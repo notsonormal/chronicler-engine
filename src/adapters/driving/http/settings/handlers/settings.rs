@@ -5,7 +5,6 @@ use axum::body::Body;
 use axum::{Form, extract::State, response::Html, response::IntoResponse, response::Response};
 
 use crate::adapters::driving::http::AppState;
-use crate::adapters::driving::http::builders::headers::role_label;
 use crate::adapters::driving::http::settings::templates::settings::{
     ConnectionFormTemplate, ConnectionTestDialogTemplate, ConnectionTestResultTemplate,
     SettingsTemplate,
@@ -34,23 +33,10 @@ pub fn render_settings_panel(app_state: &AppState) -> Result<String, Application
 }
 
 fn remove_refusal(refusal: &RemoveConnectionError) -> Refusal {
-    let roles: Vec<&str> = match refusal {
-        RemoveConnectionError::NotFound => return Refusal::NotFound(MissingRecord::Connection),
-        RemoveConnectionError::LastConnection => {
-            return Refusal::InUse("Cannot delete the last connection".to_string());
-        }
-        RemoveConnectionError::InUse(roles) => roles.iter().map(|&role| role_label(role)).collect(),
-    };
-    let message = match roles.as_slice() {
-        [one] => {
-            format!("{one} uses this connection. Change the {one} role above before deleting it.")
-        }
-        [first, second] => format!(
-            "{first} and {second} use this connection. Change those roles above before deleting it."
-        ),
-        _ => "A role uses this connection. Change that role above before deleting it.".to_string(),
-    };
-    Refusal::InUse(message)
+    match SettingsTemplate::connection_delete_refusal_text(refusal) {
+        Some(message) => Refusal::InUse(message),
+        None => Refusal::NotFound(MissingRecord::Connection),
+    }
 }
 
 fn optional_token_count(typed: &str, refusal: &str) -> Result<Option<u32>, String> {

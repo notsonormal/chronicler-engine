@@ -8,7 +8,7 @@ const ROWS: [&str; 4] = [
     "/games",
     "/games/:id/rename",
     "/fragment/prompt-presets/new",
-    "/prompt-presets/:id/activate",
+    "/prompt-presets/:id/mode-default",
 ];
 
 const ROUTER: &str = r#"
@@ -49,7 +49,7 @@ fn test_check_request_paths_have_words_accepts_a_parameter_a_query_and_a_suffix_
     let template = r#"
         <button hx-post="/games/{{ id }}/rename">Rename</button>
         <button hx-get="/fragment/prompt-presets/new?type=system">Add</button>
-        <button hx-post=\"/prompt-presets/{{ preset.id }}/activate{{ button.mode_query }}\">Use</button>
+        <button hx-post=\"/prompt-presets/{{ preset.id }}/mode-default{{ button.mode_query }}\">Use</button>
     "#;
     assert!(check_request_paths_have_words("template.rs", template, &ROWS).is_empty());
 }

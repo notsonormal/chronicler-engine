@@ -226,12 +226,14 @@ class NarrowClippyLocksTests(unittest.TestCase):
         self.assertEqual(hold_events, ["checkout:Running clippy...", "slot:build:Running clippy..."])
         expected_prefixes = [
             "cargo fmt --check",
+            "python scripts/vale_lint.py --quiet",
             "python scripts/check_test_structure.py",
             f"{self.nice_prefix}cargo clippy",
             f"{self.nice_prefix}cargo nextest list",
             "cargo nextest run --binaries-metadata",
         ]
         expected_locks = [
+            (False, False),
             (False, False),
             (False, False),
             (True, True),
@@ -250,7 +252,7 @@ class NarrowClippyLocksTests(unittest.TestCase):
     def test_locks_unwind_when_clippy_fails(self):
         completed = self._run_clippy_plan(clippy_rc=101)
         self.assertFalse(completed)
-        self.assertEqual(len(self.calls), 3)
+        self.assertEqual(len(self.calls), 4)
         self.assertFalse(_held(self.build_lock))
         self.assertFalse(_held(self.checkout_lock))
         self.assertNotIn(build.machine_slot.BUILD.held_env, os.environ)
@@ -265,7 +267,7 @@ class NarrowClippyLocksTests(unittest.TestCase):
     def test_locks_unwind_when_guardrails_build_fails(self):
         completed = self._run_clippy_plan(build_rc=101)
         self.assertFalse(completed)
-        self.assertEqual(len(self.calls), 4)
+        self.assertEqual(len(self.calls), 5)
         self.assertFalse(_held(self.build_lock))
         self.assertFalse(_held(self.checkout_lock))
         self.assertNotIn(build.machine_slot.BUILD.held_env, os.environ)

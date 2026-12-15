@@ -584,7 +584,7 @@ static STOP_ROWS: &[StopRow] = &[
     StopRow {
         kind: JobKind::Impersonate,
         held: Role::Narrator,
-        status: Some("Generating narration…"),
+        status: Some("Writing an Impersonate Input…"),
         after_stop: StoryLogAfterStop::NoMessage,
     },
     StopRow {

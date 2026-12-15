@@ -16,7 +16,7 @@ use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::settings::NarratorMode;
 use crate::domain::model::utils::settings_defaults;
 
-/// Mirrors production system presets so posture macros resolve in recorded prompts.
+/// Mirrors production system presets so Perspective and Tense macros resolve in recorded prompts.
 const FIXTURE_WRITING_STYLE: &str = "{{narrative_perspective}}-person limited perspective, focused on the protagonist.\n{{narrative_tense}} tense narrative prose.";
 
 pub fn seed_default_preset(storage: &Storage) {

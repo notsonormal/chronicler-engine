@@ -1,0 +1,33 @@
+   Compiling a-stress-probe v0.1.0 (/tmp/a-stress-probe)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.29s
+────────────
+ Nextest run ID 0c7147f2-3e26-455b-888c-a47587360ad8 with nextest profile: default
+    Starting 2 tests across 1 binary
+────────────
+ Stress test iteration 1/3 (00:00:00 elapsed so far, 3 iterations remaining)
+       START [         ] [1/3] (1/2) a-stress-probe probe_fails
+
+running 1 test
+
+thread 'probe_fails' panicked at src/lib.rs:7:5:
+assertion `left == right` failed
+  left: 1
+ right: 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test probe_fails ... FAILED
+
+failures:
+
+failures:
+    probe_fails
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+        FAIL [   0.006s] [1/3] (1/2) a-stress-probe probe_fails
+  Cancelling due to test failure: 
+ Stress test [   0.007s] iteration 1/3: 1/2 tests run: 0 passed, 1 failed, 0 skipped
+────────────
+     Summary [   0.007s] 1/3 stress run iterations: 0 passed, 1 failed
+        FAIL [   0.006s] [1/3] (1/2) a-stress-probe probe_fails
+warning: 1/2 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+error: test run failed

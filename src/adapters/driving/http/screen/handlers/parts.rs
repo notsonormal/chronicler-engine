@@ -123,8 +123,8 @@ fn render_settings_part(state: &AppState, _view: &ScreenView) -> Result<String, 
     render_settings_panel(state).map_err(|e| e.to_string())
 }
 
-fn render_prompt_presets_part(state: &AppState, _view: &ScreenView) -> Result<String, String> {
-    render_prompt_presets_panel(state).map_err(|e| e.to_string())
+fn render_prompt_presets_part(state: &AppState, view: &ScreenView) -> Result<String, String> {
+    render_prompt_presets_panel(state, view.active_game.as_ref())
 }
 
 fn render_worlds_part(state: &AppState, _view: &ScreenView) -> Result<String, String> {

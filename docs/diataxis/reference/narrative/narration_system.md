@@ -36,13 +36,9 @@ A Game plays in one of two narrator modes:
 | Novel | The player writes the protagonist in prose. The narrator world-builds around it | Rich prose |
 | Interactive Fiction | The player directs with terse commands. The narrator elaborates them | Terse commands ("take vase", "go north") |
 
-Each Game owns its mode, its posture and its presets. A create takes them from the World and the mode preset registry. A reset takes them from the Game it replaces. A Game can switch mode later.
+Each Game owns its Narrator Mode, its Perspective, its Tense and its presets. A create takes them from the World and the mode preset registry. A reset takes them from the Game it replaces. A Game can switch mode later. One Save of the Game settings writes the Display name and every Game setting together.
 
 The system preset of each mode has its own role, instructions and output format. So does the Impersonate preset: in Interactive Fiction it writes the Impersonate Input as one short Action. Steering and Options are the same in both modes.
-
-## Posture
-
-Posture is the Perspective and the Tense of a Game. One Save of the Game settings writes the Narrator Mode, the Perspective, the Tense and the presets together.
 
 ## Preset Selection
 
@@ -50,10 +46,10 @@ Two mechanisms decide which prompt presets a mode uses:
 
 | Mechanism | Question it answers | Where it lives |
 |---|---|---|
-| Mode preset registry | Which preset is the *default* for a mode. A create without Game settings and the render of the Game settings form read it. | Settings (one JSON list of per-mode bundles) |
+| Mode preset registry | Which preset is the **Mode default** for a mode. A create without Game settings and the New Game and Game settings forms read it. | Settings (one JSON list of per-mode bundles) |
 | Allowed modes | Which modes may *select* a preset at all | Each preset carries its own `allowed_modes` list |
 
-The preset selects of the Game settings form hide the presets that the Mode does not allow. A create or a Save refuses a preset that the Mode does not allow. The narrate path uses the preset ids a Game already stores as they are.
+A create or a Save refuses a preset that the Mode does not allow. The narrate path uses the preset ids a Game already stores as they are.
 
 ## Steering
 

@@ -67,7 +67,6 @@ Generated from `src/adapters/driving/http/builders/router.rs` — re-run `python
 |--------|------|---------|
 | POST | `/worlds` | `create_world_handler` |
 | POST | `/worlds/:key` | `update_world_handler` |
-| POST | `/worlds/:key/posture` | `update_world_posture_handler` |
 | GET | `/fragment/worlds/new` | `new_world_form_handler` |
 | GET | `/worlds/:key/edit` | `edit_world_form_handler` |
 | POST | `/worlds/:key/delete` | `delete_world_handler` |
@@ -98,7 +97,7 @@ Generated from `src/adapters/driving/http/builders/router.rs` — re-run `python
 | POST | `/prompt-presets/:id` | `update_preset_handler` |
 | POST | `/prompt-presets/:id/delete` | `delete_preset_handler` |
 | POST | `/prompt-presets/:id/duplicate` | `duplicate_preset_handler` |
-| POST | `/prompt-presets/:id/activate` | `activate_preset_handler` |
+| POST | `/prompt-presets/:id/mode-default` | `set_mode_default_handler` |
 
 ## Unknown areas
 

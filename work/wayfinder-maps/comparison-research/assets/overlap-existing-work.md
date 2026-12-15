@@ -147,7 +147,7 @@ Ideas: V-21, V-22, V-23, V-24, V-34, V-46.
 - [Statechart models map](../../../_closed/statechart-models/map.md) — closed — **Same idea** (V-21, V-22, V-23): `VerifyGate.tla` with 15 spec-quoted rules, 24 mutants, coverage by function, and a warning in the gate when a covered function changes.
 - [State machines next map](../../../_closed/state-machines-next/map.md) — open — **Same idea** (V-46): the map lists 53 machines and asks which one earns a model, a model test, a diagram or nothing (`map.md:12`).
 - [The first TLC run of `/statechart` has no bound](../../retro-issue-bucket/issues/107-statechart-first-run-has-no-bound.md) — open — **Related problem** (V-34): the search has no bound, which is the state-explosion question.
-- [The gate-model hash changes when only a comment changes](../../retro-issue-bucket/issues/127-gate-hash-changes-on-a-comment.md) — open — **Related problem** (V-24): keeping the model and the code in step is the record's subject.
+- The gate-model hash changes when only a comment changes (ticket 127) — open — **Related problem** (V-24): keeping the model and the code in step is the record's subject.
 
 ## 15. Modelling techniques
 
@@ -251,7 +251,7 @@ Ideas: V-70 to V-76, V-79 to V-83, V-85.
 - [Unclebob quality tools map](../../../_closed/unclebob-quality-tools/map.md) — open — **Same idea** (V-79, V-80): the CRAP report, the mutation engine and jscpd are measured on this codebase, with a value bar set by the owner after seeing the output.
 - [Build: production-first jscpd summary and a gate on new production duplicates](../../../_closed/unclebob-quality-tools/issues/08-build-jscpd-summary-and-gate.md) — claimed — **Same idea** (V-79).
 - [The build journal records which step failed](../../fable-audit/issues/08-task-failed-step-in-the-build-journal.md) — open — **Same idea** (V-71): one more column in the journal, which is the report the idea asks for.
-- [A step run of the tests stops at the first failure and does not say how to run the rest](../../retro-issue-bucket/issues/119-step-run-stops-at-first-failure-silently.md) — open — **Same idea** (V-71): the record is the missing "what to do next" line.
+- A step run of the tests stops at the first failure and does not say how to run the rest (ticket 119) — open — **Same idea** (V-71): the record is the missing "what to do next" line.
 - [The full gate regenerates the two generated docs instead of failing on them](../../retro-issue-bucket/issues/94-gate-regenerates-the-two-generated-docs.md) — open — **Same idea** (V-82): a generated file that is written whether or not its bytes change.
 - [Won't do 31](../../retro-issue-bucket/map.md:99) — won't do — **Decided against** (V-72, V-73): "Skip the browser tier when its inputs are unchanged."
 - [The free-fn guardrail fails only in the full gate](../../retro-issue-bucket/issues/101-free-fn-guardrail-only-in-the-full-gate.md) — open — **Related problem** (V-70): which tier owns a check, and why a narrow run cannot see it.

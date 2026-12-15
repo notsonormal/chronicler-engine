@@ -215,6 +215,99 @@ async fn test_text_check_autosave_stores_the_mode() {
     );
 }
 
+fn delete_button_of_connection<'a>(panel: &'a str, id: &str) -> &'a str {
+    let row = connection_row(panel, id);
+    let end = row.find(">Delete</button>").expect("Delete control");
+    let start = row[..end].rfind("<button").expect("Delete button opening");
+    &row[start..end + ">Delete</button>".len()]
+}
+
+// [docs/specs/settings.md] SCENARIO: 20.80
+#[tokio::test]
+async fn test_delete_control_is_disabled_with_its_reason_in_the_title() {
+    let settings = AppSettings {
+        connections: vec![
+            mock_connection("mock-a", "mock-model-a"),
+            mock_connection("mock-b", "mock-model-b"),
+            mock_connection("mock-c", "mock-model-c"),
+        ],
+        narration_connection_id: "mock-a".into(),
+        quantifier_connection_id: "mock-b".into(),
+        ..AppSettings::default()
+    };
+    let (app, _state, _storage) = app_with_production_graph(settings);
+
+    let panel = fetch_part(&app, "settings").await;
+    let narrator_delete = delete_button_of_connection(&panel, "mock-a");
+    assert!(
+        narrator_delete.contains(" disabled"),
+        "the Delete of a Connection that the Narrator uses must be disabled: {narrator_delete}"
+    );
+    assert!(
+        narrator_delete.contains(
+            r#"title="Narrator uses this connection. Change the Narrator role above before deleting it.""#
+        ),
+        "the disabled Delete title must name the Narrator role: {narrator_delete}"
+    );
+    let quantifier_delete = delete_button_of_connection(&panel, "mock-b");
+    assert!(
+        quantifier_delete.contains(" disabled"),
+        "the Delete of a Connection that the Quantifier uses must be disabled: {quantifier_delete}"
+    );
+    assert!(
+        quantifier_delete.contains(
+            r#"title="Quantifier uses this connection. Change the Quantifier role above before deleting it.""#
+        ),
+        "the disabled Delete title must name the Quantifier role: {quantifier_delete}"
+    );
+    let unused_delete = delete_button_of_connection(&panel, "mock-c");
+    assert!(
+        !unused_delete.contains(" disabled"),
+        "the Delete of an unused Connection must stay enabled: {unused_delete}"
+    );
+    assert!(
+        !unused_delete.contains(" title="),
+        "an enabled Delete needs no reason in its title: {unused_delete}"
+    );
+
+    let switched = post_form(&app, "/connections/set-quantifier", "connection_id=mock-a").await;
+    assert_eq!(switched.status(), StatusCode::OK);
+    let panel = fetch_part(&app, "settings").await;
+    let shared_delete = delete_button_of_connection(&panel, "mock-a");
+    assert!(
+        shared_delete.contains(" disabled"),
+        "the Delete of a Connection that both Roles use must be disabled: {shared_delete}"
+    );
+    assert!(
+        shared_delete.contains(
+            r#"title="Narrator and Quantifier use this connection. Change those roles above before deleting it.""#
+        ),
+        "the title must name both Roles: {shared_delete}"
+    );
+    let freed_delete = delete_button_of_connection(&panel, "mock-b");
+    assert!(
+        !freed_delete.contains(" disabled"),
+        "the Delete of a Connection freed by the switch must be enabled: {freed_delete}"
+    );
+    assert!(
+        !freed_delete.contains(" title="),
+        "an enabled Delete needs no reason in its title: {freed_delete}"
+    );
+
+    let (single_app, _state, _storage) =
+        app_with_production_graph(single_mock_settings("only-one", "only-model"));
+    let panel = fetch_part(&single_app, "settings").await;
+    let last_delete = delete_button_of_connection(&panel, "only-one");
+    assert!(
+        last_delete.contains(" disabled"),
+        "the Delete of the last Connection must be disabled: {last_delete}"
+    );
+    assert!(
+        last_delete.contains(r#"title="Cannot delete the last connection""#),
+        "the last Connection's Delete must say why: {last_delete}"
+    );
+}
+
 // [docs/specs/settings.md] SCENARIO: 20.8
 #[tokio::test]
 async fn test_narrator_role_select_applies_at_once() {

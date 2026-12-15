@@ -241,6 +241,8 @@ impl GenerationFailure {
 pub enum Step {
     /// Narrator LLM writing the Narration.
     Narrating,
+    /// The narrator writing an Impersonate Input.
+    WritingImpersonateInput,
     /// The story memory writer writing the memory entries of the Messages that leave,
     /// before the narrator call.
     WritingStoryMemory,

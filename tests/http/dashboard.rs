@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use axum::body::Body;
-use axum::http::{Request, StatusCode};
+use axum::http::{Request, StatusCode, header};
 use tower::util::ServiceExt;
 
 use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
@@ -21,8 +21,8 @@ use crate::support::http_assertions::{
 };
 use crate::support::http_fixtures::{append_typed_input, seed_offered_set, story_of};
 use crate::support::http_requests::{
-    fetch_status_label, fetch_body, fetch_busy_status, fetch_part, post_action, post_empty,
-    response_body, wait_for_jobs, wait_settled,
+    fetch_status_label, fetch_body, fetch_busy_status, fetch_part, get_with_headers, post_action,
+    post_empty, response_body, wait_for_jobs, wait_settled,
 };
 
 // [docs/specs/dashboard.md] SCENARIO: 39.1
@@ -48,6 +48,36 @@ async fn test_busy_status_answers_from_live_registry() {
         fetch_busy_status(&app).await,
         r#"<span class="status thinking" data-status="thinking">Generating narration…</span>"#,
         "a Job at its narrator call answers the label of its step"
+    );
+    hold.release();
+    assert!(
+        wait_settled(&state, 1000).await,
+        "the released Job should complete"
+    );
+
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("I look around.")
+            .after_narration(analysis_report(&[], None)),
+    );
+    let hold = model.hold(Role::Narrator);
+    let (app, state) = TestAppBuilder::default_test()
+        .model(Arc::clone(&model))
+        .build_with_state();
+    assert!(
+        post_action(&app, "/impersonate")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(
+        hold.wait_started(1000),
+        "the held narrator call should reach the model"
+    );
+    assert_eq!(
+        fetch_busy_status(&app).await,
+        r#"<span class="status thinking" data-status="thinking">Writing an Impersonate Input…</span>"#,
+        "an Impersonate Job at its narrator call names the Impersonate Input"
     );
     hold.release();
     assert!(
@@ -1047,4 +1077,59 @@ async fn test_the_shell_exposes_a_main_landmark_and_a_labelled_command_input() {
         label_text, placeholder,
         "the command input label must differ from its placeholder"
     );
+}
+
+fn assert_asset_asks_the_browser_to_revalidate(
+    response: &axum::response::Response<Body>,
+    label: &str,
+) {
+    let cache_control = response
+        .headers()
+        .get(header::CACHE_CONTROL)
+        .unwrap_or_else(|| panic!("{label}: the answer carries Cache-Control"))
+        .to_str()
+        .unwrap();
+    assert_eq!(
+        cache_control, "no-cache",
+        "{label}: the answer asks the browser to revalidate"
+    );
+}
+
+// [docs/specs/dashboard.md] SCENARIO: 39.28
+#[tokio::test]
+async fn test_each_asset_answer_asks_the_browser_to_revalidate_and_an_unchanged_asset_answers_304()
+{
+    let app = TestAppBuilder::default_app();
+
+    for uri in ["/assets/styles.css", "/styles.css"] {
+        let response = get_with_headers(&app, uri, &[]).await;
+        assert_eq!(response.status(), StatusCode::OK, "GET {uri}");
+        assert_asset_asks_the_browser_to_revalidate(&response, uri);
+        let last_modified = response
+            .headers()
+            .get(header::LAST_MODIFIED)
+            .unwrap_or_else(|| panic!("{uri}: the answer carries Last-Modified"))
+            .to_str()
+            .unwrap()
+            .to_string();
+
+        let unchanged = get_with_headers(
+            &app,
+            uri,
+            &[(header::IF_MODIFIED_SINCE.as_str(), last_modified.as_str())],
+        )
+        .await;
+        assert_eq!(
+            unchanged.status(),
+            StatusCode::NOT_MODIFIED,
+            "GET {uri} with If-Modified-Since of its Last-Modified"
+        );
+        assert_asset_asks_the_browser_to_revalidate(&unchanged, uri);
+    }
+
+    for uri in ["/assets/not-a-file.css", "/not-a-file.css"] {
+        let response = get_with_headers(&app, uri, &[]).await;
+        assert_eq!(response.status(), StatusCode::NOT_FOUND, "GET {uri}");
+        assert_asset_asks_the_browser_to_revalidate(&response, uri);
+    }
 }

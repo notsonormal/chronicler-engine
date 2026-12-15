@@ -19,8 +19,11 @@ test stubs::run_checks ... ok
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
 
 </system-out>
-            <system-err>--- Stub checks (1) ---
-    0.902s  [OK]  check_x
+            <system-err>start check_x
+start check_y
+--- Stub checks (2) ---
+  timings: check_x 0.902 OK check_y 0.500 FAIL
+    1.402s  total (shared browser)
 </system-err>
         </testcase>
         <testcase name="t::fails" classname="probe" timestamp="2026-10-30T22:55:20.635+00:00" time="0.007">

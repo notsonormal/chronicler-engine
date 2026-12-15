@@ -112,7 +112,14 @@ async fn test_prompt_presets_panel_renders_full_surface() {
         body.contains(r#"id="preset-card-system_default""#),
         "a card carries a stable id, so a load keeps it: {body}"
     );
-    assert!(body.contains("Default"));
+    assert!(
+        body.contains(r#"<span class="badge">Built-in</span>"#),
+        "built-in presets must carry the Built-in badge: {body}"
+    );
+    assert!(
+        !body.contains(r#"<span class="badge">Default</span>"#),
+        "the Built-in badge replaces the Default badge: {body}"
+    );
     assert!(body.contains("<h2>Impersonate Prompts</h2>"));
     assert!(body.contains("Add Impersonate Prompt Preset"));
     assert!(
@@ -318,7 +325,7 @@ async fn test_create_system_preset_renders_panel() {
     let body = panel_after(&app, response).await;
     assert!(body.contains("My System Prompt"));
     assert!(body.contains("You are a test narrator."));
-    assert!(body.contains("Set Active"));
+    assert!(body.contains("Make Novel default"));
     assert!(body.contains("Edit"));
 }
 
@@ -647,14 +654,14 @@ async fn test_delete_refuses_an_options_preset_that_an_options_slot_names() {
         .build_service();
     let app = build_router(app_state.clone());
 
-    let activate = app
+    let set_default = app
         .clone()
         .oneshot(empty_post_request(
-            "/prompt-presets/options_custom/activate?mode=interactive_fiction",
+            "/prompt-presets/options_custom/mode-default?mode=interactive_fiction",
         ))
         .await
         .unwrap();
-    assert_eq!(activate.status(), StatusCode::OK);
+    assert_eq!(set_default.status(), StatusCode::OK);
 
     let response = app
         .oneshot(empty_post_request("/prompt-presets/options_custom/delete"))
@@ -766,7 +773,7 @@ async fn test_duplicate_preset_renders_panel_with_copy() {
 
 // [docs/specs/prompt_presets.md] SCENARIO: 21.23
 #[tokio::test]
-async fn test_activate_system_preset_renders_active_badge() {
+async fn test_set_mode_default_system_preset_renders_badge() {
     let app = TestAppBuilder::default_app();
 
     let create_response = post_form(
@@ -781,19 +788,21 @@ async fn test_activate_system_preset_renders_active_badge() {
     let response = app
         .clone()
         .oneshot(empty_post_request(&format!(
-            "/prompt-presets/{preset_id}/activate"
+            "/prompt-presets/{preset_id}/mode-default"
         )))
         .await
         .unwrap();
     let body = panel_after(&app, response).await;
     let card = preset_card_slice(&body, &preset_id);
     assert!(
-        card.contains("Active · Novel"),
-        "activated preset's card must carry the Active · Novel badge"
+        card.contains(
+            r#"<span class="badge primary" title="New Novel Games, and Games switched to Novel, start with this preset.">Novel default</span>"#
+        ),
+        "mode default preset's card must carry the Novel default badge and tooltip: {card}"
     );
     assert!(
-        !card.contains("Set Active (Novel)"),
-        "activated preset's card must hide its Set Active (Novel) button once active"
+        !card.contains("Make Novel default"),
+        "mode default preset's card must hide its Make Novel default button once set: {card}"
     );
 }
 
@@ -814,7 +823,7 @@ fn storage_with_an_if_only_preset() -> Arc<Storage> {
     storage
 }
 
-async fn assert_activating_an_if_only_preset_without_the_mode_is_refused() {
+async fn assert_setting_an_if_only_preset_without_the_mode_is_refused() {
     let storage = storage_with_an_if_only_preset();
 
     let app = TestAppBuilder::default_test()
@@ -822,30 +831,30 @@ async fn assert_activating_an_if_only_preset_without_the_mode_is_refused() {
         .build();
 
     let response = app
-        .oneshot(empty_post_request("/prompt-presets/if-only/activate"))
+        .oneshot(empty_post_request("/prompt-presets/if-only/mode-default"))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     let body = body_text(response).await;
     assert_eq!(
         body,
-        "<div class=\"error-message\">The preset &quot;IF Only&quot; was not activated: Preset not allowed for novel mode.</div>"
+        "<div class=\"error-message\">The preset &quot;IF Only&quot; was not made Mode default: Preset not allowed for novel mode.</div>"
     );
 }
 
 // [docs/specs/prompt_presets.md] SCENARIO: 21.25
 #[tokio::test]
-async fn test_activate_an_if_only_preset_with_the_if_mode_populates_the_if_bundle() {
-    assert_activating_an_if_only_preset_via_if_mode_populates_the_if_bundle().await;
+async fn test_set_mode_default_if_only_preset_populates_if_bundle() {
+    assert_setting_an_if_only_preset_via_if_mode_populates_the_if_bundle().await;
 }
 
 // [docs/specs/prompt_presets.md] SCENARIO: 21.49
 #[tokio::test]
-async fn test_activate_an_if_only_preset_without_the_mode_is_refused() {
-    assert_activating_an_if_only_preset_without_the_mode_is_refused().await;
+async fn test_set_mode_default_if_only_preset_without_mode_is_refused() {
+    assert_setting_an_if_only_preset_without_the_mode_is_refused().await;
 }
 
-async fn assert_activating_an_if_only_preset_via_if_mode_populates_the_if_bundle() {
+async fn assert_setting_an_if_only_preset_via_if_mode_populates_the_if_bundle() {
     let storage = storage_with_an_if_only_preset();
 
     let app_state = TestAppBuilder::default_test()
@@ -865,14 +874,16 @@ async fn assert_activating_an_if_only_preset_via_if_mode_populates_the_if_bundle
     let response = app
         .clone()
         .oneshot(empty_post_request(
-            "/prompt-presets/if-only/activate?mode=interactive_fiction",
+            "/prompt-presets/if-only/mode-default?mode=interactive_fiction",
         ))
         .await
         .unwrap();
     let body = panel_after(&app, response).await;
     assert!(
-        body.contains("Active · Interactive Fiction"),
-        "IF activation must badge the preset Active · Interactive Fiction"
+        body.contains(
+            r#"<span class="badge primary" title="New Interactive Fiction Games, and Games switched to Interactive Fiction, start with this preset.">Interactive Fiction default</span>"#
+        ),
+        "IF mode default must badge the preset Interactive Fiction default with its tooltip: {body}"
     );
 
     let settings = app_state.settings_service.get_settings().unwrap();
@@ -881,20 +892,20 @@ async fn assert_activating_an_if_only_preset_via_if_mode_populates_the_if_bundle
         .bundle_for(NarratorMode::InteractiveFiction);
     assert_eq!(
         if_bundle.system_prompt_preset_id, "if-only",
-        "IF activation must write the IF bundle's system slot"
+        "IF mode default must write the IF bundle's system slot"
     );
     let novel_bundle = settings
         .mode_preset_registry
         .bundle_for(NarratorMode::Novel);
     assert_eq!(
         novel_bundle.system_prompt_preset_id, novel_before,
-        "IF activation must not touch the Novel bundle"
+        "IF mode default must not touch the Novel bundle"
     );
 }
 
 // [docs/specs/prompt_presets.md] SCENARIO: 21.26
 #[tokio::test]
-async fn test_panel_gates_activation_buttons_by_allowed_modes() {
+async fn test_panel_gates_mode_default_buttons_by_allowed_modes() {
     let storage = storage_with_an_if_only_preset();
 
     let app = TestAppBuilder::default_test()
@@ -902,13 +913,16 @@ async fn test_panel_gates_activation_buttons_by_allowed_modes() {
         .build();
 
     let body = fetch_part(&app, "prompt-presets").await;
+    let card = preset_card_slice(&body, "if-only");
     assert!(
-        body.contains(r#"hx-post="/prompt-presets/if-only/activate?mode=interactive_fiction""#),
-        "IF-only preset must render an IF activation button"
+        card.contains(r#"hx-post="/prompt-presets/if-only/mode-default?mode=interactive_fiction""#)
+            && card.contains("Make Interactive Fiction default"),
+        "IF-only preset must render an IF mode default button: {card}"
     );
     assert!(
-        !body.contains(r#"hx-post="/prompt-presets/if-only/activate?mode=novel""#),
-        "IF-only preset must not render a Novel activation button"
+        !card.contains(r#"hx-post="/prompt-presets/if-only/mode-default?mode=novel""#)
+            && !card.contains("Make Novel default"),
+        "IF-only preset must not render a Novel mode default button: {card}"
     );
 }
 
@@ -978,12 +992,12 @@ async fn test_allowed_modes_duplicate_edit_save_chain_http() {
     assert_answers_nothing(saved).await;
     let card = card_in_panel(&app, &copy_id).await;
     assert!(
-        card.contains("Set Active (Interactive Fiction)"),
-        "the saved card must offer Set Active (Interactive Fiction): {card}"
+        card.contains("Make Interactive Fiction default"),
+        "the saved card must offer Make Interactive Fiction default: {card}"
     );
     assert!(
-        card.contains("Set Active (Novel)"),
-        "the saved card must still offer Set Active (Novel): {card}"
+        card.contains("Make Novel default"),
+        "the saved card must still offer Make Novel default: {card}"
     );
 
     let stored = app_state
@@ -1264,15 +1278,15 @@ async fn test_prompt_presets_panel_renders_options_section() {
 
     let card = preset_card_slice(&body, "options_custom");
     assert!(
-        card.contains("Set Active (Novel)</button>")
-            && card.contains("Set Active (Interactive Fiction)</button>"),
-        "an Options card must offer one activation button for each Mode it allows: {card}"
+        card.contains("Make Novel default</button>")
+            && card.contains("Make Interactive Fiction default</button>"),
+        "an Options card must offer one Mode default button for each Mode it allows: {card}"
     );
 }
 
 // [docs/specs/prompt_presets.md] SCENARIO: 21.36
 #[tokio::test]
-async fn test_activate_options_preset_sets_the_slot_of_the_mode() {
+async fn test_set_mode_default_options_preset_sets_the_slot_of_the_mode() {
     let storage = Arc::new(empty_sqlite_storage());
     storage
         .save_preset(&TestPromptPreset::options(
@@ -1288,7 +1302,7 @@ async fn test_activate_options_preset_sets_the_slot_of_the_mode() {
     let response = app
         .clone()
         .oneshot(empty_post_request(
-            "/prompt-presets/options_custom/activate?mode=interactive_fiction",
+            "/prompt-presets/options_custom/mode-default?mode=interactive_fiction",
         ))
         .await
         .unwrap();
@@ -1296,21 +1310,23 @@ async fn test_activate_options_preset_sets_the_slot_of_the_mode() {
 
     let card = preset_card_slice(&body, "options_custom");
     assert!(
-        card.contains(r#"badge primary">Active · Interactive Fiction"#),
-        "the activated Options card must carry the Active badge of the Mode: {card}"
+        card.contains(
+            r#"badge primary" title="New Interactive Fiction Games, and Games switched to Interactive Fiction, start with this preset.">Interactive Fiction default"#
+        ),
+        "the Mode default Options card must carry the Interactive Fiction default badge: {card}"
     );
     assert!(
-        !card.contains("Set Active (Interactive Fiction)") && card.contains("Set Active (Novel)"),
-        "the Mode of the activation hides its button and the other Mode keeps its own: {card}"
+        !card.contains("Make Interactive Fiction default") && card.contains("Make Novel default"),
+        "the Mode default hides its button and the other Mode keeps its own: {card}"
     );
 
     let settings = app_state.settings().expect("settings read should succeed");
     assert_eq!(
-        settings.active_preset_id(PresetType::Options, NarratorMode::InteractiveFiction),
+        settings.mode_default_preset_id(PresetType::Options, NarratorMode::InteractiveFiction),
         "options_custom"
     );
     assert_eq!(
-        settings.active_preset_id(PresetType::Options, NarratorMode::Novel),
+        settings.mode_default_preset_id(PresetType::Options, NarratorMode::Novel),
         "options_default",
         "the Novel slot keeps its default"
     );
@@ -1614,4 +1630,84 @@ async fn test_each_list_of_the_panel_shows_the_presets_of_its_own_type() {
             );
         }
     }
+}
+
+// [docs/specs/prompt_presets.md] SCENARIO: 21.50
+#[tokio::test]
+async fn test_cards_mark_presets_used_by_the_active_game() {
+    use chronicler_engine::domain::model::game::{GameSettings, PresetSelection};
+
+    let (app, state, _storage, second_id) = two_game_app();
+    let first_id = active_game_of(&state);
+    let duplicate = app
+        .clone()
+        .oneshot(empty_post_request(
+            "/prompt-presets/system_default/duplicate",
+        ))
+        .await
+        .unwrap();
+    assert_answers_nothing(duplicate).await;
+    let copy_id = preset_id_by_name(&state.prompt_preset_service, "Default Test System (Copy)");
+
+    let first = state
+        .game_catalogue
+        .game(first_id)
+        .unwrap()
+        .expect("the first Game exists");
+    state
+        .game_catalogue
+        .save_game_settings(
+            first.id,
+            &first.display_name,
+            GameSettings {
+                presets: PresetSelection {
+                    system_id: copy_id.clone(),
+                    ..first.settings.presets.clone()
+                },
+                ..first.settings.clone()
+            },
+        )
+        .expect("the first Game switches to the copy");
+
+    let panel = fetch_part(&app, "prompt-presets").await;
+    let copy_card = preset_card_slice(&panel, &copy_id);
+    assert!(
+        copy_card.contains("Used by this Game") && copy_card.contains("Make Novel default"),
+        "the copy used by the active Game carries Used by this Game and Make Novel default: {copy_card}"
+    );
+    let default_card = preset_card_slice(&panel, "system_default");
+    assert!(
+        default_card.contains("Novel default")
+            && default_card.contains("Built-in")
+            && !default_card.contains("Used by this Game"),
+        "the Mode default keeps Novel default and Built-in without Used by this Game: {default_card}"
+    );
+
+    let switched = app
+        .clone()
+        .oneshot(empty_post_request(&format!("/games/{second_id}/switch")))
+        .await
+        .unwrap();
+    assert_answers_nothing(switched).await;
+    let after_switch = fetch_part(&app, "prompt-presets").await;
+    let default_after = preset_card_slice(&after_switch, "system_default");
+    assert!(
+        default_after.contains("Used by this Game"),
+        "switching to a Game using the Mode default marks it Used by this Game: {default_after}"
+    );
+    let copy_after = preset_card_slice(&after_switch, &copy_id);
+    assert!(
+        !copy_after.contains("Used by this Game"),
+        "switching away removes Used by this Game from the first Game's copy: {copy_after}"
+    );
+
+    let no_game_app = TestAppBuilder::default_test()
+        .storage(Arc::new(empty_sqlite_storage()))
+        .skip_seeding(true)
+        .build();
+    let no_game_panel = fetch_part(&no_game_app, "prompt-presets").await;
+    assert!(
+        !no_game_panel.contains("Used by this Game"),
+        "with no active Game, no card carries Used by this Game: {no_game_panel}"
+    );
 }

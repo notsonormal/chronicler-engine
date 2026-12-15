@@ -19,8 +19,8 @@ Create a checklist (using `TaskCreate` in `pi` or `update_steps` in Antigravity)
 
 Use when the plan or the owner asks for it: one commit of a multi-slice build, done by an implementer subagent.
 
-1. The implementer cleans its own comments and runs `python build.py --no-browser` once before it reports.
+1. The implementer runs `python build.py --no-browser` once before it reports.
 2. One `reviewer` checks spec, standards and docs in one pass, from one bundle (`prepare_review_bundle.py --uncommitted`).
 3. The fixes go back to the implementer's resumed session.
 4. Run the full gate once: `python build.py`. Then commit.
-5. Run the retro once per effort, not once per slice.
+5. Run `/chronicler-comment-fixer` and the retro once per effort, not once per slice.
