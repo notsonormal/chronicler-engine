@@ -1,7 +1,7 @@
 # Run the UI review again on the branch
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 01, 02, 03, 04, 05, 06, 08, 09, 10
 
 Every build ticket that graduates later from tickets 01, 02 and 03 joins this Blocked by line.
