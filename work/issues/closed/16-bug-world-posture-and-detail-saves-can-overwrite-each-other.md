@@ -26,4 +26,4 @@ Low. The window between the read and the write is short, and one person uses the
 
 ## Answer
 
-Closed by [Save the World editor with one Save](../../wayfinder-maps/ui-review-fixes/issues/09-build-one-save-for-the-world-editor.md): Narrator Mode, Perspective and Tense now live inside the World edit form and save together with every other World field through `"Update World"` (`POST /worlds/:key`). Removing `/worlds/:key/posture` eliminates the concurrent split-save write path and its read-modify-write overwrite race.
+Closed by [Save the World editor with one Save](../../_closed/ui-review-fixes/issues/09-build-one-save-for-the-world-editor.md): Narrator Mode, Perspective and Tense now live inside the World edit form and save together with every other World field through `"Update World"` (`POST /worlds/:key`). Removing `/worlds/:key/posture` eliminates the concurrent split-save write path and its read-modify-write overwrite race.
