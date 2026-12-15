@@ -48,7 +48,7 @@ Date the baseline from the last commit that touched `VISION.md`.
 Extract the owner's own messages from the session logs, newer than the baseline:
 
 - **Pi:** `~/.pi/agent/sessions/`, in folders whose names contain `chronicler-engine`. Each line is a JSON entry; the owner's words are message entries with role `user`.
-- **Antigravity:** `~/.gemini/antigravity-cli/brain/<conversation-id>/.system_generated/logs/transcript.jsonl` (filter to sessions for `/workspace/chronicler-engine`). The owner's words are `USER_INPUT` entries with `source: "USER_EXPLICIT"` (inside `<USER_REQUEST>`).
+- **Antigravity:** `~/.gemini/antigravity-cli/brain/<conversation-id>/.system_generated/logs/transcript.jsonl` (filter to sessions for this machine's checkout, `ENVIRONMENT.md` § Machines). The owner's words are `USER_INPUT` entries with `source: "USER_EXPLICIT"` (inside `<USER_REQUEST>`).
 - Drop subagent sessions, skill bodies, system reminders, summaries, delegate results, Inbox replies and long pasted text.
 - Many messages are voice-transcribed, so names come out wrong ("Silly Devon" is SillyTavern, "Mariner Engine" is Marinara Engine).
 

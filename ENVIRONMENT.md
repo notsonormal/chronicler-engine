@@ -1,9 +1,23 @@
 # Build environment
 
 Read this when a build or test run is slow, waits, or runs out of memory. `AGENTS.md` says how to
-run builds. Each number names the date it was measured. They are single runs on a shared host, so treat gaps under 10 % as noise.
+run builds. Each number names the date and the machine of its measurement. They are single runs on a shared host, so treat gaps under 10 % as noise.
 
-## Limits
+## Machines
+
+Two machines build this repo, each with its own checkout. Your global `AGENTS.md` names the machine you run on. The build mechanics in the rest of this file are the same on both, and the limits differ.
+
+| | `minipc` | `wsl` |
+|---|---|---|
+| Where | `ai-dev` container on the Linux mini PC `galway-minipc` | WSL 2 (Ubuntu) on the Windows PC |
+| Checkout | `/workspace/chronicler-engine` | `~/projects/chronicler-engine` |
+| CPU | 3-CPU quota, 4-thread Ryzen 3 3200U | 8 threads of an i9-12900K |
+| Memory | 8 GiB container limit | 16 GB maximum, shared with Windows |
+| Free disk (2026-12-15) | 54 GB, shared with the host | 908 GB |
+
+A session or a measurement from the other machine names that machine's paths. Read it as the same project in another folder. Every measurement in this file dated before 2026-12-15 is from `minipc`.
+
+### minipc
 
 - **CPU:** the container has a 3-CPU quota on a 4-thread host, and `nproc` says 4. Cargo reads the
   quota and runs 3 jobs. nextest's thread count is set by hand in `.config/nextest.toml`.
@@ -12,6 +26,16 @@ run builds. Each number names the date it was measured. They are single runs on 
   2026-12-07. Issue 53 traced those kills to pi instances left open.
 - **Host load:** other work on the host often saturates it, so wall times vary. `nr_throttled` in
   `cpu.stat` stays low even then, so it does not show whether CPU is free.
+
+### wsl
+
+- **CPU:** no quota applies, so `nproc` says 8 and cargo runs 8 jobs. nextest still runs the 3
+  threads that `.config/nextest.toml` sets for `minipc`. `NEXTEST_TEST_THREADS` overrides that
+  value for one shell. No higher value is measured yet.
+- **Memory:** `memory=16GB` in `C:\Users\moridin84\.wslconfig` is a maximum, not a reservation.
+  WSL takes memory from Windows when Linux uses it, and `autoMemoryReclaim=gradual` returns idle
+  page cache. Windows programs share the same 32 GB, so a full limit slows the desktop.
+- **Host load:** Windows programs share the CPU, so wall times vary with desktop use.
 
 ## Where things live
 
@@ -94,7 +118,7 @@ Each script's docstring has its details. These are the reasons and measurements 
   so a coverage run is a full gate plus the coverage build. It builds into its own
   `llvm-cov-target/` folder inside the target dir, so it does not invalidate the normal build.
   Two things install outside the repo, and `cargo-llvm-cov` lands in the user home (`~/.cargo/bin`),
-  so a rebuilt container drops it. Reinstall with `rustup component add llvm-tools-preview` and
+  so a rebuilt `minipc` container drops it. Reinstall with `rustup component add llvm-tools-preview` and
   `cargo install cargo-llvm-cov --locked` (v0.9.1, installed 2026-10-03). On rustup 1.29 the
   component is reported as `llvm-tools`. The `-preview` name still resolves.
 - **Tooling tests in the gate** (`py-tests`, `pi-tests`): both suites test developer tooling
@@ -110,6 +134,7 @@ Each script's docstring has its details. These are the reasons and measurements 
 | Warm target dir, no Rust change, `--no-browser` (2026-10-08) | 34 s | 1 | 9 | 17 | skipped |
 | Seeded new worktree, before the test speed-ups | 344 s | 52 | 37 | 136 | 98 |
 | Seed miss, before the test speed-ups | 728 s | 239 | 242 | 146 | 81 |
+| `wsl`: warm, no Rust change (2026-12-15) | 119 s | 0 | 2 | 23 | 81 |
 
 The `guardrails` column is the architecture and guardrails binaries together. The last two rows recorded only an architecture time, so their value is that time. It includes the test-tree compile.
 
@@ -125,7 +150,7 @@ The `guardrails` column is the architecture and guardrails binaries together. Th
 | `Waiting for the checkout lock` | Another `build.py` cargo step of this checkout is running, maybe its test run. Use a worktree to run in parallel. |
 | `Target seeding: no warm sibling ...` | This dir builds from scratch. The line names up to three rejected warm dirs and why each was rejected. |
 | `oom_kill` rising | Builds exceeded the memory limit. |
-| `some avg300` rising in `/sys/fs/cgroup/cpu.pressure` | The host is squeezing the container. |
+| `some avg300` rising in `/sys/fs/cgroup/cpu.pressure` | On `minipc`, the host is squeezing the container. |
 | `sccache --show-stats` reports `command not found` | A rebuilt home dropped the binary, so every compile is uncached. The header comment of `scripts/sccache-wrapper.sh` has the reinstall step. |
 
 ## What forces a rebuild
