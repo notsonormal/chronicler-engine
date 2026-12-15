@@ -18,7 +18,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **Evidence is re-checked, not trusted.** A finding is a hypothesis, and the tree moves. Re-check the cited `file:line` before deciding.
 - **Concurrency.** Other efforts edit this checkout at the same time. The user decides the scope of each commit.
 - **Skills.** `/grilling` and `/domain-modeling` for every ticket. `/writing-for-agents` for any skill or `AGENTS.md` edit. `/code-review` for an implementation ticket.
-- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 200. Numbers are never reused or reordered.
+- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 202. Numbers are never reused or reordered.
 - **Audit.** [`audit.md`](./audit.md) (2026-10-25) sorts the open tickets by whether the fix changes what the next agent does. [`audit-2026-12-15.md`](./audit-2026-12-15.md) (2026-12-15) holds the ten groups the owner chose and the closes.
 
 ## Decisions so far
@@ -237,3 +237,5 @@ Each ticket names its source session in its Context. Source evidence for 23: [`a
 - [193 — `scripts/cdp.mjs click` does not focus input elements before clicking](./issues/193-build-cdp-mjs-click-focuses-inputs.md)
 - [199 — Build: fix pre-existing accuracy errors in `ENVIRONMENT.md` and `chronicler-ui-investigator/ENVIRONMENT.md`](./issues/199-build-environment-md-preexisting-accuracy.md)
 - [200 — Browser tests still poll `edit-dialog.open` directly instead of `support::wait_until_dialog_closed`](./issues/200-browser-tests-poll-edit-dialog-open-directly.md)
+- [201 — `build.py` `--- Failures ---` epilogue hides `duplicates` causes behind trailing test clones](./issues/201-build-duplicates-failure-hidden-behind-test-clones.md)
+- [202 — `/chronicler-comment-fixer` verifies `.rs` edits with `clippy` only and misses `duplicates` gate failures](./issues/202-build-comment-fixer-misses-duplicates-gate.md)
