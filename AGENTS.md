@@ -20,7 +20,7 @@ When you respond to feedback or an analysis, judge it on its merits. Open with y
 
 `CODING_STANDARDS.md` holds the rules for code, comments, reviews, tests and docs that no check enforces. Read it before you write or review code. The gate enforces the rest, and its messages say how to fix a failure.
 
-Do not commit or merge into main without explicit approval. You can commit and push branches, especially ones sitting in worktrees. Avoid destructive git commands.
+Do not commit or merge into main without explicit approval. A commit on main that touches only `work/` and stages each path by name needs no approval. You can commit and push branches, especially ones sitting in worktrees. Avoid destructive git commands.
 
 ## Development loop
 
