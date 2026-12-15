@@ -1,4 +1,8 @@
-"""The eval loop: replay stored chat calls with named text edits, then score the answers.
+"""The eval loop: replay stored chat calls with named text edits or presets, then score the answers.
+
+Owner's rule (map Notes of prompt-evals, 2026-12-11): a trial that needs something the loop
+cannot do adds it to scripts/eval/ with a test; it does not write a script in the evidence
+folder. The evidence folder keeps only data: jobs, answers, labels and reports.
 
 A trial sends every case of a case set (``scripts/eval/cases/``), in the version
 ``base`` and in each version of a versions file, ``--repeats`` times, straight to
@@ -38,7 +42,9 @@ outputs, its one version is ``pack``, and no call goes to the model that made th
 Its folder holds ``verdicts.jsonl``, which a second run continues, ``results.md``, and
 ``pack.json``, which names the pack the folder belongs to.
 
-A versions file is described in ``versions.py``, a case set in ``case_sets.py``, the
+A versions file is described in ``versions.py`` (a version is hand-written edits, or the
+name of a prompt preset, which the loop swaps in and checks on every case before any call),
+a case set in ``case_sets.py``, the
 builders of its cases in ``case_builders.py``, the checkers in ``scoring.py`` and the
 ``ctx`` they get in ``trial_context.py``, and the token use report in ``token_use.py``.
 ``--max-tokens`` replaces the ``max_tokens`` of every stored request. The raw answers, the verdicts and

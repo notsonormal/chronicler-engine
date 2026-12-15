@@ -193,9 +193,10 @@ def quiet():
 class VersionTests(unittest.TestCase):
     def test_an_edit_replaces_its_base_text_and_leaves_the_rest(self):
         version = versions.Version("G2", (versions.TextEdit("IMPORTANT: Base your decision ONLY on", "Base your decision on"),))
-        messages = quantifier_case("c01", "x")["messages"]
+        case = quantifier_case("c01", "x")
+        messages = case["messages"]
 
-        edited = versions.apply_version(version, messages, "c01")
+        edited = versions.apply_version(version, case)
 
         self.assertIn("Base your decision on <LatestMessage>", edited[0]["content"])
         self.assertNotIn("IMPORTANT", edited[0]["content"])
@@ -203,11 +204,11 @@ class VersionTests(unittest.TestCase):
         self.assertIn("IMPORTANT", messages[0]["content"])
 
     def test_an_edit_whose_base_text_is_missing_or_repeated_is_refused_with_the_case(self):
-        messages = quantifier_case("c07", "x")["messages"]
+        case = quantifier_case("c07", "x")
         for find, count in (("not in the prompt", 0), ("Guest Wing", 2)):
             with self.subTest(find=find):
                 with self.assertRaises(versions.EditRefused) as caught:
-                    versions.apply_version(versions.Version("V", (versions.TextEdit(find, "y"),)), messages, "c07")
+                    versions.apply_version(versions.Version("V", (versions.TextEdit(find, "y"),)), case)
                 self.assertIn(f"appears {count} times in case c07", str(caught.exception))
 
     def test_base_comes_first_and_a_name_is_used_once(self):

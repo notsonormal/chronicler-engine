@@ -570,7 +570,7 @@ class LengthInRangeTests(unittest.TestCase):
                 self.assertEqual(verdict["invalid"], scoring.NOT_APPLICABLE)
 
     def test_the_option_texts_are_the_ones_criteria_md_agreed(self):
-        criteria = (EVAL.parents[1] / "work/wayfinder-maps/prompt-evals/assets/criteria.md").read_text(encoding="utf-8")
+        criteria = (EVAL.parents[1] / "work/_closed/prompt-evals/assets/criteria.md").read_text(encoding="utf-8")
         for option in length_in_range.LENGTH_OPTIONS:
             with self.subTest(option=option.name):
                 self.assertIn(option.text, criteria)
