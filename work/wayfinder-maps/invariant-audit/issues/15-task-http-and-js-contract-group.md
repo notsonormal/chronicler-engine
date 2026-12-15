@@ -13,7 +13,7 @@ Give the one verdict for the HTTP and JS contract group under the enforcement or
 | http-02 | Every Game-bound route is in `game_bound_routes`. The test compares the list with its own source, so a route that is not in the list is invisible to it. |
 | http-03 | The slash-command names in the browser palette match `Action::parse`. |
 | http-04 | The form field names that the JS builds match the Rust form structs. |
-| http-05 | The `?v=` cache bust changes with each asset change. |
+| http-05 | The `?v=` cache bust changes with each asset change. **Retired 2026-12-15:** one-off issue [92](../../../issues/closed/92-feature-assets-revalidate-instead-of-version-numbers.md) removed every `?v=` and serves assets with `Cache-Control: no-cache` (merged in `d8b570d3`). No verdict is needed. |
 | http-06 | The `index.html` compiled into the binary matches the `assets/` files read at run time. |
 
 For each finding: a guardrail test (enforcement preference 6), or one source that generates both sides.

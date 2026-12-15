@@ -33,7 +33,7 @@ Row 9 of the report also names `chronicler-after-plan-workflow-plus-review`. Tha
 ### 3. Two texts of the product (D19, row N13)
 
 - **The comment on a role failure.** The comment at `src/adapters/driving/http/builders/headers.rs:37` says that a role failure lasts until the next call of that role succeeds. Ran it: the banner cleared 26 Actions after a failed Options call, with no Options call between. Role health reads the newest 50 LLM messages, so a failure leaves when its row leaves. D3 keeps this behaviour. Make the comment say what the code does.
-- **The examples of an Options preset.** *(Handed off to [prompt-evals ticket 14](../../prompt-evals/issues/14-options-preset-and-system-deduplication.md), owner 2026-12-14.)* `data/prompt_presets/options/roadway_domains.json:5` gives fantasy examples ("forest creatures", "corrupt city guard"). Ticket 14 owns rewriting both shipped Options presets together, including replacing those fantasy examples with era-neutral ones.
+- **The examples of an Options preset.** *(Handed off to [prompt-evals ticket 14](../../../_closed/prompt-evals/issues/14-options-preset-and-system-deduplication.md), owner 2026-12-14.)* `data/prompt_presets/options/roadway_domains.json:5` gives fantasy examples ("forest creatures", "corrupt city guard"). Ticket 14 owns rewriting both shipped Options presets together, including replacing those fantasy examples with era-neutral ones.
 
 ## Rules for every change
 

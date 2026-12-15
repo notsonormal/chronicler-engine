@@ -4,8 +4,8 @@ Source: the owner, 2026-12-10. He asked for a simple check of how people use Jev
 
 ## Why
 
-- **What we know is from our own tests (known).** Ticket 02 of the [Prompt evals map](../../wayfinder-maps/prompt-evals/map.md) tested Jev on our data ([jev.md](../../wayfinder-maps/prompt-evals/assets/jev.md)). Its outside sources were a benchmark paper and the vendor's docs. We do not know how other people use such models, or which uses work for them.
-- **Who reads it.** [Build and check the judges](../../wayfinder-maps/prompt-evals/issues/07-build-and-check-the-judges.md), [Measure a Quantifier that asks Jev first](../../wayfinder-maps/prompt-evals/issues/12-measure-a-quantifier-that-asks-jev-first.md), and the exploration of [issue 75](75-task-explore-new-uses-of-the-quantifier-and-fast-decisions.md).
+- **What we know is from our own tests (known).** Ticket 02 of the [Prompt evals map](../../_closed/prompt-evals/map.md) tested Jev on our data ([jev.md](../../_closed/prompt-evals/assets/jev.md)). Its outside sources were a benchmark paper and the vendor's docs. We do not know how other people use such models, or which uses work for them.
+- **Who reads it.** [Build and check the judges](../../_closed/prompt-evals/issues/07-build-and-check-the-judges.md), [Measure a Quantifier that asks Jev first](../../_closed/prompt-evals/issues/12-measure-a-quantifier-that-asks-jev-first.md), and the exploration of [issue 75](75-task-explore-new-uses-of-the-quantifier-and-fast-decisions.md).
 
 ## Steps
 

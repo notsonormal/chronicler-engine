@@ -9,6 +9,7 @@ Endpoints:
 - `GET /debug/is_busy`
 - `GET /debug/state`
 - `GET /` (the shell that defines the icons, main landmark and command input)
+- `GET /assets/<file>` and `GET /<file>` (the static files of the shell)
 
 ## Scenarios
 
@@ -385,4 +386,20 @@ Given an engine serving GET /
 When the client requests GET /
 Then a skip link targets the main landmark (#main-content)
 And a label names #command-input "Action" and differs from the input's placeholder
+```
+
+#### Scenario 39.28: Each static file of the shell asks the browser to revalidate, and an unchanged file answers 304
+
+```gherkin
+Given an engine serving the dashboard shell at GET /
+When the client requests GET /assets/styles.css and GET /styles.css
+Then each response status is 200
+And each response carries Cache-Control "no-cache"
+And each response carries Last-Modified
+When the client requests each file again with If-Modified-Since of the Last-Modified of its first answer
+Then each response status is 304
+And each response carries Cache-Control "no-cache"
+When the client requests GET /assets/not-a-file.css and GET /not-a-file.css
+Then each response status is 404
+And each response carries Cache-Control "no-cache"
 ```

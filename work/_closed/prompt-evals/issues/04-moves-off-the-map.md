@@ -30,7 +30,7 @@ The owner has decided the behaviour. A small engine change is a ticket on this m
 
 ## Answer
 
-Resolved 2026-12-14 (owner, lplan round). The build is [Build added Rooms on the Quantifier](15-build-added-rooms-on-the-quantifier.md); the Jev Quantifier moved to its own map, [Jev in the Quantifier](../../jev-quantifier/map.md).
+Resolved 2026-12-14 (owner, lplan round). The build is [Build added Rooms on the Quantifier](15-build-added-rooms-on-the-quantifier.md); the Jev Quantifier moved to its own map, [Jev in the Quantifier](../../../wayfinder-maps/jev-quantifier/map.md).
 
 - **Today's single LLM Quantifier call learns to leave the map now.** Jev does not wait on it: the Jev design needs a new kind of Connection, and whatever names a new place there gives the same answer as here.
 - **One answer names the place and describes it.** `destination` holds a Room id or a plain place name, and a new optional `new_room_description` is read only when the name matches no Room. The prompt gains the off-map option, a rule that a new place gets a plain name and not an id, and one example.

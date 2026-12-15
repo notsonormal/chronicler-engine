@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import io
 import os
 import socket
@@ -56,6 +57,9 @@ class RegistryTests(unittest.TestCase):
             "cargo clippy --all-targets --all-features -- -D warnings",
         )
 
+    def test_clippy_help_names_the_vale_check(self):
+        self.assertIn("Vale", build.REGISTRY["clippy"].help)
+
     def test_every_spec_has_label_and_cmd(self):
         for spec in build.REGISTRY.values():
             self.assertTrue(spec.label, spec.name)
@@ -92,13 +96,15 @@ class ParseArgsTests(unittest.TestCase):
         self.assertEqual(build.parse_args(["clippy"]).command, "clippy")
 
     def test_unknown_subcommand_rejected(self):
-        with self.assertRaises(SystemExit) as ctx:
-            build.parse_args(["bogus"])
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as ctx:
+                build.parse_args(["bogus"])
         self.assertEqual(ctx.exception.code, 2)
 
     def test_test_pattern_required(self):
-        with self.assertRaises(SystemExit) as ctx:
-            build.parse_args(["test-pattern"])
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as ctx:
+                build.parse_args(["test-pattern"])
         self.assertEqual(ctx.exception.code, 2)
 
     def test_test_pattern_value(self):
@@ -109,6 +115,20 @@ class ParseArgsTests(unittest.TestCase):
     def test_test_pattern_accepts_a_test_target(self):
         args = build.parse_args(["test-pattern", "x", "--test-target", "http"])
         self.assertEqual(args.test_target, "http")
+
+    def test_test_pattern_repeat_defaults_to_none(self):
+        self.assertIsNone(build.parse_args(["test-pattern", "x"]).repeat)
+
+    def test_test_pattern_repeat_is_parsed(self):
+        args = build.parse_args(["test-pattern", "x", "--repeat", "5"])
+        self.assertEqual(args.repeat, 5)
+
+    def test_repeat_below_one_is_rejected(self):
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            with self.assertRaises(SystemExit) as ctx:
+                build.parse_args(["test-pattern", "x", "--repeat", "0"])
+        self.assertEqual(ctx.exception.code, 2)
+        self.assertIn("--repeat", stderr.getvalue())
 
     def test_py_tests_names_default_to_empty(self):
         self.assertEqual(build.parse_args(["py-tests"]).test_names, [])
@@ -140,8 +160,9 @@ class ParseArgsTests(unittest.TestCase):
         self.assertIsNone(build._step_extra_args(build.REGISTRY["clippy"], args))
 
     def test_gate_flag_after_step_rejected(self):
-        with self.assertRaises(SystemExit):
-            build.parse_args(["clippy", "--coverage"])
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                build.parse_args(["clippy", "--coverage"])
 
     def test_every_gate_flag_is_rejected_next_to_a_step_and_named(self):
         for flag in (
@@ -155,13 +176,15 @@ class ParseArgsTests(unittest.TestCase):
             self.assertIn(f"{flag} only apply to the full gate", stderr.getvalue())
 
     def test_strict_flag_rejected(self):
-        with self.assertRaises(SystemExit) as ctx:
-            build.parse_args(["clippy", "--strict"])
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as ctx:
+                build.parse_args(["clippy", "--strict"])
         self.assertEqual(ctx.exception.code, 2)
 
     def test_strict_flag_before_step_rejected(self):
-        with self.assertRaises(SystemExit) as ctx:
-            build.parse_args(["--strict", "clippy"])
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as ctx:
+                build.parse_args(["--strict", "clippy"])
         self.assertEqual(ctx.exception.code, 2)
 
     def test_no_browser_is_a_gate_flag(self):
@@ -202,8 +225,9 @@ class RunPassthroughTests(unittest.TestCase):
         self.assertEqual(build.parse_args(["run"]).server_flags, [])
 
     def test_run_without_separator_rejects_server_flag(self):
-        with self.assertRaises(SystemExit):
-            build.parse_args(["run", "--world", "x"])
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                build.parse_args(["run", "--world", "x"])
 
 
 class BindTargetTests(unittest.TestCase):
@@ -589,20 +613,45 @@ class FailModeTests(unittest.TestCase):
         self.assertEqual(done.cmd, "")
 
 
+class RepeatTests(unittest.TestCase):
+    def test_repeat_adds_stress_count_and_keeps_fail_fast(self):
+        (step,) = build._plan(
+            build.parse_args(["test-pattern", "x", "--test-target", "http", "--repeat", "5"])
+        )
+        self.assertEqual(
+            step.cmd,
+            "cargo nextest run --test http x --stress-count 5 --fail-fast",
+        )
+
+    def test_without_repeat_has_no_stress_count(self):
+        (step,) = build._plan(build.parse_args(["test-pattern", "x"]))
+        self.assertNotIn("--stress-count", step.cmd)
+
+
 class NarrowClippyStepTests(unittest.TestCase):
-    def test_clippy_runs_fmt_check_and_test_structure_before_clippy_and_guardrails(self):
+    def test_clippy_runs_fmt_check_vale_and_test_structure_before_clippy_and_guardrails(self):
         steps = build._plan(build.parse_args(["clippy"]))
         self.assertEqual(
-            [step.cmd for step in steps[:3]],
+            [step.cmd for step in steps[:4]],
             [
                 "cargo fmt --check -- -l",
+                "python scripts/vale_lint.py --quiet",
                 "python scripts/check_test_structure.py",
                 "cargo clippy --all-targets --all-features -- -D warnings",
             ],
         )
-        self.assertTrue(steps[2].carry_locks)
-        self.assertEqual(steps[3].label, "Running guardrail tests...")
-        self.assertIn("--test architecture --test guardrails", steps[3].cmd)
+        self.assertTrue(steps[3].carry_locks)
+        self.assertEqual(steps[4].label, "Running guardrail tests...")
+        self.assertIn("--test architecture --test guardrails", steps[4].cmd)
+
+    def test_the_full_gate_runs_vale_once(self):
+        labels = [step.label for step in build._plan(gate_args())]
+        self.assertEqual(labels.count(build.REGISTRY["vale"].label), 1)
+
+    def test_the_documented_clippy_line_names_the_vale_check(self):
+        agents = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        line = next(line for line in agents.splitlines() if line.startswith("- `clippy`:"))
+        self.assertIn("Vale", line)
 
     def test_a_clippy_run_requires_nextest_for_its_guardrails_step(self):
         with mock.patch.object(build, "_prelude") as prelude, mock.patch.object(build, "_run_plan"):

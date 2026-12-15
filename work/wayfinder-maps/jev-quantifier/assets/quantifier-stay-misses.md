@@ -1,6 +1,6 @@
 # Why today's Quantifier moves a Persona that stays
 
-Ticket 06 of the jev-quantifier map. The question: on `quantifier-jev-second`, why does today's Quantifier move the Persona when the Persona stays, and is the cause in the prompt that [ticket 15](../../prompt-evals/assets/quantifier-added-rooms.md) wrote?
+Ticket 06 of the jev-quantifier map. The question: on `quantifier-jev-second`, why does today's Quantifier move the Persona when the Persona stays, and is the cause in the prompt that [ticket 15](../../../_closed/prompt-evals/assets/quantifier-added-rooms.md) wrote?
 
 Labels: **known** is read in a file or counted in the evidence; **inferred** follows from known facts; **guessed** is a supposition. "Shipped" is `data/prompt_presets/quantifier/default.json` (called `rewrite1` in ticket 15's corrected files). "Base" is the prompt before ticket 15, "today" is the preset of ticket 15's `today` row (the preset before ticket 15, built right). Words as in `CONTEXT.md`: a Cycle is one Input and its Narration; the Quantifier calls here are replays of stored requests, not Cycles.
 
