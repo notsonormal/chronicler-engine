@@ -1265,7 +1265,8 @@ body {
     margin-top: var(--spacing-sm);
 }
 
-.text-check-status {
+.text-check-status,
+.role-saved {
     color: var(--color-accent-ok);
     font-size: var(--font-size-small);
 }

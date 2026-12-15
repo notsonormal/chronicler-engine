@@ -633,7 +633,7 @@ impl AppSettings {
         missing
     }
 
-    pub fn remove_connection(&mut self, id: &str) -> Result<(), RemoveConnectionError> {
+    fn connection_delete_index(&self, id: &str) -> Result<usize, RemoveConnectionError> {
         let Some(index) = self.connections.iter().position(|c| c.id == id) else {
             return Err(RemoveConnectionError::NotFound);
         };
@@ -650,6 +650,15 @@ impl AppSettings {
         if !roles.is_empty() {
             return Err(RemoveConnectionError::InUse(roles));
         }
+        Ok(index)
+    }
+
+    pub fn connection_delete_refusal(&self, id: &str) -> Option<RemoveConnectionError> {
+        self.connection_delete_index(id).err()
+    }
+
+    pub fn remove_connection(&mut self, id: &str) -> Result<(), RemoveConnectionError> {
+        let index = self.connection_delete_index(id)?;
         self.clear_optional_slots_naming(id);
         self.connections.remove(index);
         Ok(())
