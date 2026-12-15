@@ -1,9 +1,6 @@
 # Clippy configuration for Chronicler Engine
 # These settings complement the crate-level lint attributes in src/lib.rs
 
-# Line length alignment with rustfmt.toml
-# Note: this only affects certain lints that reference line length
-
 # Avoid excessive arguments
 # Forces AI to use builder patterns or structs instead of long parameter lists
 too-many-arguments-threshold = 7

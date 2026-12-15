@@ -575,7 +575,6 @@ dependencies = [
  "harper-core",
  "http",
  "libc",
- "parking_lot",
  "playwright-rs",
  "proptest",
  "pulldown-cmark",
