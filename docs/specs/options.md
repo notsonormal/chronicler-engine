@@ -16,6 +16,7 @@ Given a game with scene history and an options agent
 When the client POST /action with command="/options"
 And the Game is no longer busy
 Then GET /screen?parts=options-dock renders the options strip with one button per generated option
+And the strip's label reads "Options — pick one, or type your own"
 ```
 
 #### Scenario 24.2: /options on a Game with no story text answers 400
@@ -322,4 +323,14 @@ When the client sends a second POST /action while the Options call stays held
 Then the second POST /action is refused with 409 ("Still thinking...")
 When the held Options call answers with set A
 Then the dock renders set A and the status display carries the failure line of the event Narration
+```
+
+#### Scenario 24.34: The dock shows an Option's text like story text and keeps its raw text
+
+```gherkin
+Given a Game whose offered set holds the Option "Ask *Mrs. R.* about the <b>ledger</b> [here](https://example.com/a) ![map](map.png)"
+When the client requests GET /screen?parts=options-dock
+Then the Option's button shows "Mrs. R." in an emphasis element, with no asterisks
+And the button holds no paragraph, no link, no image and no element that the Option's text wrote, so "<b>" shows as text
+And the button's data-raw-text attribute holds the Option's raw text, asterisks included
 ```

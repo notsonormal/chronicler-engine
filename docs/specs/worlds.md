@@ -6,7 +6,6 @@ Endpoints:
 - `GET /worlds/:key/edit`
 - `POST /worlds`
 - `POST /worlds/:key`
-- `POST /worlds/:key/posture`
 - `POST /worlds/:key/delete`
 
 The Worlds panel is a part of the screen (`worlds`). Its fragment
@@ -21,33 +20,38 @@ holds the typed input. The saved World reaches the screen when the panel loads.
 
 ## Scenarios
 
-### Generic world update posture contract
+### World Narrator Mode, Perspective and Tense
 
-#### Scenario 25.1: A post omitting all posture fields preserves the stored posture
+#### Scenario 25.28: A World save writes Narrator Mode, Perspective and Tense
 
 ```gherkin
-Given a seeded world in Interactive Fiction mode with perspective "second" and tense "past"
-When the client POST /worlds/{key} with the full form but no posture fields
+Given a seeded World in Interactive Fiction mode with perspective "second" and tense "past"
+When the client POST /worlds/{key} with the full form carrying narrator_mode="novel", narrative_perspective="third", and narrative_tense="present"
 Then the response is a 200 with an empty body
-And the stored world still carries mode "interactive_fiction", perspective "second", and tense "past"
+And the stored World carries mode "novel", perspective "third", and tense "present"
+When the client POST /worlds with a new World key and the full form carrying narrator_mode="interactive_fiction", narrative_perspective="second", and narrative_tense="present"
+Then the response is a 200 with an empty body
+And the created World carries mode "interactive_fiction", perspective "second", and tense "present"
 ```
 
-#### Scenario 25.2: A partial posture post merges per field
+#### Scenario 25.29: A World save omitting or passing an unknown Narrator Mode, Perspective or Tense answers 400 and writes nothing
 
 ```gherkin
-Given a seeded world in Interactive Fiction mode with perspective "second" and tense "past"
-When the client POST /worlds/{key} with the form carrying only narrative_tense="present"
-Then the stored world's tense is "present"
-And its mode and perspective still are "interactive_fiction" and "second"
-```
-
-#### Scenario 25.3: An unknown posture value falls back to the domain default
-
-```gherkin
-Given a seeded world in Interactive Fiction mode
-When the client POST /worlds/{key} with the form carrying narrator_mode="warp_drive"
-Then the response is a 200
-And the stored world's mode is the Novel default
+Given a seeded World in Interactive Fiction mode with perspective "second" and tense "past"
+When the client POST /worlds/{key} with the name "Typed Name" and the form omitting narrative_tense
+Then the response is a 400
+And the first line of the body starts with `The World "Typed Name" was not saved:`
+When the client POST /worlds/{key} with the name "Typed Name" and the form carrying narrator_mode="warp_drive"
+Then the response is a 400
+And the first line of the body starts with `The World "Typed Name" was not saved:` and names "warp_drive"
+And the stored World still carries mode "interactive_fiction", perspective "second", and tense "past"
+When the client POST /worlds with a new key, the name "Typed Name", and the form omitting narrative_tense
+Then the response is a 400
+And the first line of the body starts with `The World "Typed Name" was not created:`
+When the client POST /worlds with a new key, the name "Typed Name", and the form carrying narrator_mode="warp_drive"
+Then the response is a 400
+And the first line of the body starts with `The World "Typed Name" was not created:` and names "warp_drive"
+And no World of that key is stored
 ```
 
 ### Options toggle grammar
@@ -64,53 +68,23 @@ When the client POST /worlds/{key} again with the form omitting options_always_o
 Then the stored world's options_always_on is false
 ```
 
-### World posture auto-save
+### World edit form
 
-The edit form's posture selects post their `closest .posture-group` to `POST /worlds/:key/posture`. The handler patches only the fields present in the post and answers an empty 200 for a saved change. The browser shows "Saved" in `#world-posture-status`, and a refused or failed save puts the select back to its rendered value, and the notice reports the failure. This is the contract the ticket-03 flake surfaced: the browser's `change` event races htmx's trigger attachment. So the contract is verified at request level, and the browser keeps only a wiring check.
-
-#### Scenario 25.5: A valid posture patch persists and answers nothing
+#### Scenario 25.6: The world edit form renders the Narrator Mode, Perspective and Tense selects with the stored values
 
 ```gherkin
-Given a seeded World in Interactive Fiction mode with tense "past"
-When the client POST /worlds/{key}/posture with a valid tense patch
-Then the response is a 200 with an empty body
-And the stored World's tense is the patched value
-```
-
-#### Scenario 25.26: An invalid posture value answers 400 and mutates nothing
-
-```gherkin
-Given a seeded World in Interactive Fiction mode
-When the client POST /worlds/{key}/posture with an invalid narrator_mode
-Then the response is a 400 carrying an error fragment
-And the stored World is unchanged
-```
-
-#### Scenario 25.27: A posture patch for an unknown World key answers 400 naming the key
-
-```gherkin
-Given a fresh app state
-When the client POST /worlds/{key}/posture for an unknown key
-Then the response is a 400 whose body names the unknown key and says the World was not found
-```
-
-#### Scenario 25.6: The world edit form renders the posture selects with the stored values
-
-```gherkin
-Given a seeded world with key "posture_world" in Interactive Fiction mode (Second person, Past)
-When the client GET /worlds/posture_world/edit
+Given a seeded world with key "if_world" in Interactive Fiction mode (Second person, Past)
+When the client GET /worlds/if_world/edit
 Then the response status is "200 OK"
 And the body contains "Edit World" (the edit form, not the create form)
-And the narrator_mode, narrative_perspective, and narrative_tense selects are rendered
+And the form posts to /worlds/if_world and holds the narrator_mode, narrative_perspective, and narrative_tense selects
 And the narrator_mode select renders "interactive_fiction" selected
 And the narrative_perspective select renders "second" selected
 And the narrative_tense select renders "past" selected
+And the form shows the hint "New Games in this World start with this Narrator Mode, Perspective and Tense."
+And the form holds no fieldset, no legend, no saved flag, and no Cancel scope note
 And the editor root is a dialog form (`data-dialog-form`) with the title `edit-dialog-title`, and carries no hx-target
-And the body contains the #world-posture-status flag, and the posture group holds no error slot
-And the posture selects auto-save to /worlds/posture_world/posture
 ```
-
-### World edit form
 
 #### Scenario 25.24: The New World form holds the inputs that a World create posts
 
@@ -121,6 +95,8 @@ Then the response status is "200 OK"
 And the body is a form that posts to /worlds
 And the form holds an input named for each field that the create route reads: key, name, description, global_rules, default_room_image, map_json, scenarios_json and options_always_on
 And the form holds the narrator_mode, narrative_perspective and narrative_tense selects
+And the form shows the hint "New Games in this World start with this Narrator Mode, Perspective and Tense."
+And the form holds no fieldset and no legend
 ```
 
 ### A World update
@@ -162,8 +138,8 @@ And the first line of each body starts with `The World "Typed Name" was not crea
 #### Scenario 25.7: Creating a World whose identifier already exists answers 400
 
 ```gherkin
-Given a seeded world with identifier "posture_world", a description and a room map
-When the client POST /worlds with a second World whose identifier is "posture_world"
+Given a seeded world with identifier "if_world", a description and a room map
+When the client POST /worlds with a second World whose identifier is "if_world"
 Then the response is a 400
 And the body names the identifier and says it already exists
 And the stored World keeps its name, description, and map
@@ -221,8 +197,8 @@ And the World is still stored
 #### Scenario 25.11: A World delete removes a World with no games, and an unknown key changes nothing
 
 ```gherkin
-Given a seeded World "posture_world" with no games
-When the client POST /worlds/posture_world/delete
+Given a seeded World "if_world" with no games
+When the client POST /worlds/if_world/delete
 Then the response is a 200 with an empty body
 And the World is no longer stored
 And a following GET /screen?parts=worlds does not list it

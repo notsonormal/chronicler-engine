@@ -4,6 +4,7 @@ use askama::Template;
 use axum::body::Body;
 use axum::{Form, extract::State, response::Html, response::IntoResponse, response::Response};
 
+use crate::domain::model::game::{Game, PresetSelection};
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::settings::{AppSettings, NarratorMode};
 use crate::domain::model::utils::settings_defaults;
@@ -22,7 +23,11 @@ use crate::adapters::driving::http::prompt_presets::templates::prompt_presets::{
     PresetAddFormTemplate, PromptPresetsTemplate,
 };
 
-fn presets_template(app_state: &AppState, settings: &AppSettings) -> PromptPresetsTemplate {
+fn presets_template(
+    app_state: &AppState,
+    settings: &AppSettings,
+    active_game_presets: Option<PresetSelection>,
+) -> PromptPresetsTemplate {
     let system_presets = app_state
         .prompt_preset_service
         .list_presets(PresetType::System)
@@ -46,6 +51,7 @@ fn presets_template(app_state: &AppState, settings: &AppSettings) -> PromptPrese
         impersonate_presets,
         options_presets,
         settings: settings.clone(),
+        active_game_presets,
     }
 }
 
@@ -98,11 +104,19 @@ pub async fn new_preset_form_handler(
     }
 }
 
-pub fn render_prompt_presets_panel(app_state: &AppState) -> Result<String, ApplicationError> {
-    let settings = app_state.settings()?;
-    presets_template(app_state, &settings)
+pub fn render_prompt_presets_panel(
+    app_state: &AppState,
+    active_game: Option<&Result<Option<Game>, ApplicationError>>,
+) -> Result<String, String> {
+    let settings = app_state.settings().map_err(|e| e.to_string())?;
+    let active_game_presets = match active_game {
+        None => None,
+        Some(Ok(game)) => game.as_ref().map(|g| g.settings.presets.clone()),
+        Some(Err(error)) => return Err(error.to_string()),
+    };
+    presets_template(app_state, &settings, active_game_presets)
         .render()
-        .map_err(|e| EngineError::Template(e.to_string()).into())
+        .map_err(|e| EngineError::Template(e.to_string()).to_string())
 }
 
 /// Independent booleans instead of `Vec`: `serde_urlencoded` fails to deserialize a single checked checkbox into a `Vec`.
@@ -254,22 +268,20 @@ pub async fn duplicate_preset_handler(
 }
 
 #[derive(Debug, Default, serde::Deserialize)]
-pub struct ActivateQuery {
+pub struct ModeDefaultQuery {
     pub mode: Option<String>,
 }
 
-pub async fn activate_preset_handler(
+pub async fn set_mode_default_handler(
     State(app_state): State<AppState>,
     axum::extract::Path(id): axum::extract::Path<String>,
-    axum::extract::Query(query): axum::extract::Query<ActivateQuery>,
+    axum::extract::Query(query): axum::extract::Query<ModeDefaultQuery>,
 ) -> Response<Body> {
     let preset = require_preset_or_invalid!(app_state.prompt_preset_service, &id);
     let name = item_named(&preset.name);
 
-    // An absent or invalid `?mode=` is Novel, the panel's single button.
     let preset_type = preset.preset_type;
     let mode = NarratorMode::parse_or_default(query.mode.as_deref().unwrap_or("novel"));
-    // Answer `400` before any write so a rejected activation leaves settings untouched.
     if !preset.allows(mode) {
         return answer_for_error(
             ApplicationError::invalid(format!("Preset not allowed for {} mode", mode.as_str())),
@@ -278,7 +290,7 @@ pub async fn activate_preset_handler(
     }
 
     let outcome = app_state.settings_service.update_settings(|settings| {
-        settings.set_active_preset(preset_type, mode, id.clone());
+        settings.set_mode_default(preset_type, mode, id.clone());
         Ok(settings.clone())
     });
 

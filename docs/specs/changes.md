@@ -66,7 +66,7 @@ When the client saves one of these, each on a fresh server:
 | POST /connections/add                        |
 | POST /settings/text-check                    |
 | POST /prompt-presets                         |
-| POST /prompt-presets/:id/activate            |
+| POST /prompt-presets/:id/mode-default        |
 | POST /worlds/:key                            |
 | POST /worlds/:key/delete                     |
 | POST /history/:id with a new text            |
@@ -83,7 +83,7 @@ When the client sends one of these saves, and the write behind it fails:
 | POST /games/:id/settings          |
 | POST /settings/text-check         |
 | POST /prompt-presets              |
-| POST /prompt-presets/:id/activate |
+| POST /prompt-presets/:id/mode-default |
 | POST /worlds                      |
 | POST /worlds/:key/delete          |
 Then the response status is 500

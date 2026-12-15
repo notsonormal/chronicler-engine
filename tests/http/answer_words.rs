@@ -61,9 +61,9 @@ fn missing_item_post_rows() -> Vec<(&'static str, String, &'static str)> {
             "The preset was not duplicated: Preset not found.",
         ),
         (
-            "/prompt-presets/does-not-exist/activate",
+            "/prompt-presets/does-not-exist/mode-default",
             String::new(),
-            "The preset was not activated: Preset not found.",
+            "The preset was not made Mode default: Preset not found.",
         ),
     ]
 }
@@ -610,11 +610,6 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
     ("/worlds", "/worlds", "The World was not created."),
     ("/worlds/:key", "/worlds/test", "The World was not saved."),
     (
-        "/worlds/:key/posture",
-        "/worlds/test/posture",
-        "The posture was not saved.",
-    ),
-    (
         "/worlds/:key/delete",
         "/worlds/test/delete",
         "The World was not deleted.",
@@ -680,9 +675,9 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
         "The preset was not duplicated.",
     ),
     (
-        "/prompt-presets/:id/activate",
-        "/prompt-presets/p1/activate",
-        "The preset was not activated.",
+        "/prompt-presets/:id/mode-default",
+        "/prompt-presets/p1/mode-default",
+        "The preset was not made Mode default.",
     ),
     (
         "/fragment/games/new",
@@ -865,9 +860,9 @@ async fn test_the_second_line_of_a_failed_answer_holds_only_the_engine_text() {
             call: StorageCall::GetPreset,
         },
         HoldCase {
-            label: "the preset Activate",
+            label: "the preset Mode default",
             method: Method::POST,
-            uri: "/prompt-presets/seed_ref/activate",
+            uri: "/prompt-presets/seed_ref/mode-default",
             form: "",
             call: StorageCall::UpdateSettings,
         },
@@ -940,20 +935,6 @@ async fn test_the_second_line_of_a_failed_answer_holds_only_the_engine_text() {
             uri: "/worlds/test/delete",
             form: "",
             call: StorageCall::DeleteWorld,
-        },
-        HoldCase {
-            label: "the World posture, read",
-            method: Method::POST,
-            uri: "/worlds/test/posture",
-            form: "narrative_tense=present",
-            call: StorageCall::GetWorld,
-        },
-        HoldCase {
-            label: "the World posture, write",
-            method: Method::POST,
-            uri: "/worlds/test/posture",
-            form: "narrative_tense=present",
-            call: StorageCall::UpdateWorld,
         },
         HoldCase {
             label: "the connection delete",

@@ -68,7 +68,7 @@ fn resolve_game_id_auto_creates_with_persona() {
 }
 
 #[test]
-fn resolve_game_id_inherits_world_posture_and_mode_matched_bundle() {
+fn resolve_game_id_inherits_world_defaults_and_mode_matched_bundle() {
     use crate::domain::model::settings::{NarratorMode, NarrativePerspective, NarrativeTense};
 
     let (db_pool, storage, world, persona) =

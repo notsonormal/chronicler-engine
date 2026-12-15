@@ -155,10 +155,6 @@ pub fn build_router(app_state: AppState) -> Router {
         .route("/worlds", post(worlds::handlers::create_world_handler))
         .route("/worlds/:key", post(worlds::handlers::update_world_handler))
         .route(
-            "/worlds/:key/posture",
-            post(worlds::handlers::update_world_posture_handler),
-        )
-        .route(
             "/fragment/worlds/new",
             get(worlds::handlers::new_world_form_handler),
         )
@@ -239,8 +235,8 @@ pub fn build_router(app_state: AppState) -> Router {
             post(prompt_presets::handlers::duplicate_preset_handler),
         )
         .route(
-            "/prompt-presets/:id/activate",
-            post(prompt_presets::handlers::activate_preset_handler),
+            "/prompt-presets/:id/mode-default",
+            post(prompt_presets::handlers::set_mode_default_handler),
         )
         .nest_service("/assets", asset_service())
         .nest_service(

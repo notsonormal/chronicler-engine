@@ -444,7 +444,7 @@ function closeActionPreview() {
 function useOption(btn) {
   const input = commandInput();
   if (!input || actionAreaState.checking || actionIsGenerating()) return;
-  input.value = btn.textContent;
+  input.value = btn.dataset.rawText;
   startNewCommandDraft();
   document.getElementById("command-form").requestSubmit();
 }
@@ -453,7 +453,7 @@ function editOption(btn) {
   const input = commandInput();
   if (!input || actionAreaState.checking) return;
   const optionBtn = btn.closest(".option-item").querySelector(".option-btn");
-  input.value = optionBtn.textContent;
+  input.value = optionBtn.dataset.rawText;
   startNewCommandDraft();
   input.focus();
 }

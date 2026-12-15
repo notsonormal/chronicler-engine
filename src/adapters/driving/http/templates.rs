@@ -70,7 +70,7 @@ impl VisualSidebarTemplate {
 
 #[derive(Template)]
 #[template(
-    source = r##"{% if vm.failure.is_some() %}<div class="options-notice" role="status"><span class="options-notice-line">{{ vm.failure.as_ref().unwrap().reason }}</span><details class="options-notice-details" data-keep="open"><summary>Details</summary><pre>{{ vm.failure.as_ref().unwrap().raw }}</pre></details></div>{% else %}{% if !vm.options.is_empty() %}<div class="options-strip"><div class="options-label"><span>options — pick one, or type your own</span><form class="options-regen-form" hx-post="/action/check" hx-swap="none" hx-sync="this:drop" hx-on::before-request="updateToThinking()" hx-on::after-request="endPendingAfterRequest(event)"><input type="hidden" name="command" value="/options" /><button type="submit" class="mini-btn" title="New options" aria-label="New options" {% if vm.is_busy %}disabled{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"/></svg></button></form></div>{% for option in vm.options %}<div class="option-item"><button type="button" class="option-btn" onclick="useOption(this)" {% if vm.is_busy %}disabled{% endif %}>{{ option }}</button><button type="button" class="mini-btn" onclick="editOption(this)" title="Edit before send" aria-label="Edit before send" {% if vm.is_busy %}disabled{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg></button></div>{% endfor %}</div>{% endif %}{% endif %}"##,
+    source = r##"{% if vm.failure.is_some() %}<div class="options-notice" role="status"><span class="options-notice-line">{{ vm.failure.as_ref().unwrap().reason }}</span><details class="options-notice-details" data-keep="open"><summary>Details</summary><pre>{{ vm.failure.as_ref().unwrap().raw }}</pre></details></div>{% else %}{% if !vm.options.is_empty() %}<div class="options-strip"><div class="options-label"><span>Options — pick one, or type your own</span><form class="options-regen-form" hx-post="/action/check" hx-swap="none" hx-sync="this:drop" hx-on::before-request="updateToThinking()" hx-on::after-request="endPendingAfterRequest(event)"><input type="hidden" name="command" value="/options" /><button type="submit" class="mini-btn" title="New options" aria-label="New options" {% if vm.is_busy %}disabled{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"/></svg></button></form></div>{% for option in vm.options %}<div class="option-item"><button type="button" class="option-btn" data-raw-text="{{ option.raw_text }}" onclick="useOption(this)" {% if vm.is_busy %}disabled{% endif %}>{{ option.text }}</button><button type="button" class="mini-btn" onclick="editOption(this)" title="Edit before send" aria-label="Edit before send" {% if vm.is_busy %}disabled{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg></button></div>{% endfor %}</div>{% endif %}{% endif %}"##,
     ext = "html"
 )]
 pub struct OptionsDockTemplate {
@@ -144,12 +144,12 @@ impl TextCheckPreviewTemplate {
 {% for msg in messages %}
 <div class="llm-message-card" id="llm-msg-{{ msg.id }}">
     <div class="llm-message-header">
-        <span class="llm-message-agent">{{ msg.agent_name }}</span>
+        <span class="llm-message-agent">{{ msg.role_name }}</span>
         {% if let Some(call_kind) = msg.call_kind %}<span class="llm-message-kind">{{ call_kind }}</span>{% endif %}
         <span class="llm-message-model">{{ msg.backend_name }} / {{ msg.model_name }}</span>
         <span class="llm-message-time">{{ msg.timestamp }}</span>
         {% if msg.error_summary.is_some() %}<span class="llm-message-error">ERROR</span>{% endif %}
-        <button type="button" class="btn-cyan llm-message-open" id="llm-msg-open-{{ msg.id }}" hx-get="/fragment/llm-messages/{{ msg.id }}" hx-target="#edit-dialog-body" hx-swap="innerHTML" aria-label="Open the record of {{ msg.agent_name }} at {{ msg.timestamp }}">Open</button>
+        <button type="button" class="btn-cyan llm-message-open" id="llm-msg-open-{{ msg.id }}" hx-get="/fragment/llm-messages/{{ msg.id }}" hx-target="#edit-dialog-body" hx-swap="innerHTML" aria-label="Open the record of {{ msg.role_name }} at {{ msg.timestamp }}">Open</button>
     </div>
     {% if let Some(summary) = msg.error_summary %}
     <div class="llm-message-error-summary">{{ summary }}</div>
@@ -184,7 +184,7 @@ impl LlmMessagesTemplate {
 #[derive(Template)]
 #[template(
     source = r##"<div class="llm-message-record" data-dialog-form>
-    <h2 id="edit-dialog-title">{{ record.agent_name }}{% if let Some(call_kind) = record.call_kind %} ({{ call_kind }}){% endif %} · {{ record.timestamp }}</h2>
+    <h2 id="edit-dialog-title">{{ record.role_name }}{% if let Some(call_kind) = record.call_kind %} ({{ call_kind }}){% endif %} · {{ record.timestamp }}</h2>
     <p class="llm-message-record-model">{{ record.backend_name }} / {{ record.model_name }}</p>
     {% if record.error_message.is_some() %}
     <div class="llm-message-failure">

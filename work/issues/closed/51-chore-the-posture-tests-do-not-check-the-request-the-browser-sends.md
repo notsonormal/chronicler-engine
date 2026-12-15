@@ -20,3 +20,7 @@ Both tests then reload the page and find "present" selected. That proves that so
 
 - Each test records the request that the select change sends, and finds a POST to the route the scenario names, with all three posture fields in its body. `start_counting_requests` in `tests/test_utils/browser.rs` already wraps `XMLHttpRequest.open`, and can grow to record the method, the path and the body.
 - Or, if the route and the body are not part of the contract, the two scenarios drop the clause, and say only that the change reaches the server.
+
+## Answer
+
+Closed by [Save the World editor with one Save](../../_closed/ui-review-fixes/issues/09-build-one-save-for-the-world-editor.md): the Game half (`Scenario 27.1`, `/games/:id/posture`) was already removed when Game settings moved to one Save, and the World half (`Scenario 29.2`, `/worlds/:key/posture`) is now removed with the World auto-save route. The replacement browser scenario (`Scenario 29.7` of `docs/specs/browser_worlds.md`, `check_world_update_saves_narration_fields_and_cancel_discards` in `tests/browser/worlds.rs`) inspects the `XMLHttpRequest` method, path, and URL-encoded body to verify that `"Update World"` sends `POST /worlds/test` with `narrator_mode`, `narrative_perspective`, and `narrative_tense`.

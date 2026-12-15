@@ -29,7 +29,7 @@ Do not commit or merge into main without explicit approval. A commit on main tha
 Every build, lint and test action goes through `python build.py` (`--help` lists the steps). Allow up to 1200 s for a build. In `pi`, run it in the foreground with the bash tool timeout set to 1200. In Antigravity, let `run_command` continue in the background and wait for completion. Other agents build at the same time. So send the output to a file of your own, and read the log named on its first `Full build log:` line:
 
 ```bash
-python build.py clippy > tmp/build-<tag>.out 2>&1
+mkdir -p tmp && python build.py clippy > tmp/build-<tag>.out 2>&1
 tail -n 10 "$(sed -n 's/^Full build log: //p' tmp/build-<tag>.out | head -1)"
 ```
 

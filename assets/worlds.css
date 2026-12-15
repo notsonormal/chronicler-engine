@@ -22,8 +22,6 @@
     gap: var(--spacing-sm);
 }
 
-/* Every world card uses one layout: the head line holds the name, the game count
-   and the actions, and the description wraps below it, whatever its length. */
 .world-item {
     background: var(--color-bg-secondary);
     border: 1px solid var(--color-border);
@@ -79,26 +77,6 @@
     padding: 0;
 }
 
-.world-form-container .posture-group {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-sm);
-    border: 1px solid var(--color-border);
-    border-radius: 6px;
-    padding: var(--spacing-md);
-}
-
-.world-form-container .posture-group legend {
-    padding: 0 var(--spacing-xs);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
-}
-
-.world-form-container .form-scope-note {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-xs);
-}
-
 .world-form-container h2 {
     margin: 0;
     font-size: 18px;
@@ -119,7 +97,6 @@
     color: var(--color-text-muted);
 }
 
-/* Overrides the form's column direction so the checkbox sits beside its text. */
 .world-form-container .checkbox-label {
     flex-direction: row;
     align-items: center;

@@ -18,7 +18,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **Evidence is re-checked, not trusted.** A finding is a hypothesis, and the tree moves. Re-check the cited `file:line` before deciding.
 - **Concurrency.** Other efforts edit this checkout at the same time. The user decides the scope of each commit.
 - **Skills.** `/grilling` and `/domain-modeling` for every ticket. `/writing-for-agents` for any skill or `AGENTS.md` edit. `/code-review` for an implementation ticket.
-- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 191. Numbers are never reused or reordered.
+- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 194. Numbers are never reused or reordered.
 - **Audit.** [`audit.md`](./audit.md) (2026-10-25) sorts the open tickets by whether the fix changes what the next agent does. [`audit-2026-12-15.md`](./audit-2026-12-15.md) (2026-12-15) holds the ten groups the owner chose and the closes.
 
 ## Decisions so far
@@ -86,6 +86,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **114 — the document review always runs and covers the docs of the changed code (2026-12-15).** `.agents/skills/simple-after-plan/SKILL.md` step 2 runs it for every scope. It covers the changed `.md` files and the docs that describe the changed code.
 - **115 — retro findings are sorted by their fix (2026-12-15).** `simple-after-plan` step 6: a check, a script or a correction to wrong text becomes a `build` ticket, and a judgement call becomes a `grilling` ticket. A "remember to check X" rule or a slip is not filed. `chief-of-staff` files its retro candidates the same way.
 - **155 and 173 — work records are committed before a worktree is made (2026-12-15).** `AGENTS.md` lets a commit on `main` that touches only `work/` and stages each path by name go without approval. `implement-batch` step 2 commits the batch's work records before it makes the integration worktree.
+- **194 — comment cleanup runs once per effort, not per slice (2026-12-15).** Option A: removed "cleans its own comments" from Slice mode step 1 of `.agents/skills/simple-after-plan/SKILL.md` and stated in Slice mode step 5 that `/chronicler-comment-fixer` and the retro both run once per effort. The ticket file is deleted.
 
 ## Won't do
 
@@ -228,3 +229,5 @@ Each ticket names its source session in its Context. Source evidence for 23: [`a
 - [171 — A sub-agent that starts background sub-agents loses its final report](./issues/171-a-sub-agent-with-children-loses-its-final-report.md)
 - [180 — Unused `pub fn` items and un-gated test-only wrappers in `src/` pass `clippy` silently](./issues/180-unused-pub-fn-in-src-passes-clippy.md)
 - [184 — Deleted spec scenario IDs cited in .agents/skills/ go unchecked by validators](./issues/184-deleted-spec-scenarios-in-skills-unchecked.md)
+- [192 — Port reuse overwrites failing TestServer logs before a browser batch finishes](./issues/192-build-preserve-failing-test-server-logs.md)
+- [193 — `scripts/cdp.mjs click` does not focus input elements before clicking](./issues/193-build-cdp-mjs-click-focuses-inputs.md)

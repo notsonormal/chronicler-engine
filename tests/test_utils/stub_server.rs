@@ -278,7 +278,7 @@ fn default_preset(
 
 struct StubPresets {
     custom: Vec<PromptPreset>,
-    active_system: String,
+    novel_default_system: String,
     copies: u32,
 }
 
@@ -289,17 +289,17 @@ impl StubPresets {
                 custom_preset("custom_ref", "My Custom Prompt"),
                 custom_preset("custom_two", "Second Custom Prompt"),
             ],
-            active_system: "system_default".to_string(),
+            novel_default_system: "system_default".to_string(),
             copies: 0,
         }
     }
 
     fn settings(&self) -> AppSettings {
         let mut settings = AppSettings::default();
-        settings.set_active_preset(
+        settings.set_mode_default(
             PresetType::System,
             NarratorMode::Novel,
-            self.active_system.clone(),
+            self.novel_default_system.clone(),
         );
         settings
     }
@@ -359,6 +359,7 @@ fn presets_html(presets: &StubPresets) -> String {
         impersonate_presets: presets.impersonate_presets(),
         options_presets: Vec::new(),
         settings: presets.settings(),
+        active_game_presets: None,
     }
     .render()
     .expect("render the Prompt Presets panel")
@@ -366,7 +367,6 @@ fn presets_html(presets: &StubPresets) -> String {
 
 struct StubWorlds {
     worlds: Vec<WorldCard>,
-    posture_failing: bool,
 }
 
 impl StubWorlds {
@@ -386,7 +386,6 @@ impl StubWorlds {
                     ..Default::default()
                 },
             ],
-            posture_failing: false,
         }
     }
 }
@@ -410,7 +409,7 @@ fn world_form_html(world: Option<&WorldCard>) -> String {
 }
 
 const CANNED_OPTIONS: [&str; 3] = [
-    "Ask the bartender about the Test Realm",
+    "Ask the bartender about *Mrs. R.* of the Test Realm",
     "Examine the merchant's pack",
     "Step outside into the night air",
 ];
@@ -485,6 +484,7 @@ struct StubState {
     status: std::sync::Mutex<StubStatus>,
     retrigger_requests: std::sync::atomic::AtomicUsize,
     action_requests: std::sync::atomic::AtomicUsize,
+    last_command: std::sync::Mutex<String>,
     two_swipes: std::sync::atomic::AtomicBool,
     switched: std::sync::atomic::AtomicBool,
     switch_fails: std::sync::atomic::AtomicBool,
@@ -611,6 +611,7 @@ impl StubServer {
             status: std::sync::Mutex::new(StubStatus::default()),
             retrigger_requests: std::sync::atomic::AtomicUsize::new(0),
             action_requests: std::sync::atomic::AtomicUsize::new(0),
+            last_command: std::sync::Mutex::new(String::new()),
             two_swipes: std::sync::atomic::AtomicBool::new(false),
             switched: std::sync::atomic::AtomicBool::new(false),
             switch_fails: std::sync::atomic::AtomicBool::new(false),
@@ -826,6 +827,7 @@ fn stub_router(state: Arc<StubState>) -> Router {
         .route("/action", post(action_send))
         .route("/connections/add", post(save_connection))
         .route("/connections/:id/edit", post(save_connection))
+        .route("/connections/set-narrator", post(set_narrator))
         .route("/connections/set-quantifier", post(set_quantifier))
         .route("/connections/test", post(test_connection_form))
         .route("/connections/:id/test", post(test_saved_connection))
@@ -838,11 +840,10 @@ fn stub_router(state: Arc<StubState>) -> Router {
             post(|| async { failed_answer("preset save failure") }),
         )
         .route("/prompt-presets/:id/delete", post(delete_preset))
-        .route("/prompt-presets/:id/activate", post(activate_preset))
+        .route("/prompt-presets/:id/mode-default", post(set_mode_default))
         .route("/prompt-presets/:id/duplicate", post(duplicate_preset))
         .route("/worlds", post(save_world))
         .route("/worlds/:key", post(save_world))
-        .route("/worlds/:key/posture", post(save_world_posture))
         .route("/settings/text-check", post(save_text_check))
         .route("/games/:id/delete", post(delete_game))
         .route("/games/:id/settings", post(save_game_settings))
@@ -1347,9 +1348,30 @@ async fn settings_fragment(State(state): State<Arc<StubState>>) -> Html<String> 
     Html(settings_html(&settings, &roles))
 }
 
+async fn set_narrator(
+    State(state): State<Arc<StubState>>,
+    Form(form): Form<HashMap<String, String>>,
+) -> Response<Body> {
+    save_role(state, form, |settings, id| {
+        settings.narration_connection_id = id;
+    })
+    .await
+}
+
 async fn set_quantifier(
     State(state): State<Arc<StubState>>,
     Form(form): Form<HashMap<String, String>>,
+) -> Response<Body> {
+    save_role(state, form, |settings, id| {
+        settings.quantifier_connection_id = id;
+    })
+    .await
+}
+
+async fn save_role(
+    state: Arc<StubState>,
+    form: HashMap<String, String>,
+    assign: impl FnOnce(&mut AppSettings, String),
 ) -> Response<Body> {
     if state
         .role_saves_failing
@@ -1361,11 +1383,8 @@ async fn set_quantifier(
         .role_saves_keep_stored_value
         .load(std::sync::atomic::Ordering::SeqCst);
     if let (Some(id), false) = (form.get("connection_id"), keeps) {
-        state
-            .settings
-            .lock()
-            .expect("stub settings lock poisoned")
-            .quantifier_connection_id = id.clone();
+        let mut settings = state.settings.lock().expect("stub settings lock poisoned");
+        assign(&mut settings, id.clone());
     }
     state.bump();
     if state
@@ -1622,6 +1641,10 @@ async fn action_check(
         .action_requests
         .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let command = form.get("command").map(String::as_str).unwrap_or_default();
+    *state
+        .last_command
+        .lock()
+        .expect("stub last command lock poisoned") = command.to_string();
     if command.contains(TEXT_CHECK_TRIGGER) {
         return (
             StatusCode::OK,
@@ -1816,21 +1839,21 @@ async fn delete_preset(
 }
 
 #[derive(serde::Deserialize)]
-struct ActivateQuery {
+struct ModeDefaultQuery {
     mode: Option<String>,
 }
 
-async fn activate_preset(
+async fn set_mode_default(
     State(state): State<Arc<StubState>>,
     axum::extract::Path(id): axum::extract::Path<String>,
-    axum::extract::Query(query): axum::extract::Query<ActivateQuery>,
+    axum::extract::Query(query): axum::extract::Query<ModeDefaultQuery>,
 ) -> Response<Body> {
     if query.mode.as_deref().unwrap_or("novel") == "novel" {
         state
             .presets
             .lock()
             .expect("stub presets lock poisoned")
-            .active_system = id;
+            .novel_default_system = id;
     }
     state.bump();
     (StatusCode::OK, "").into_response()
@@ -1935,19 +1958,6 @@ async fn save_world(
                 ..Default::default()
             }),
         }
-    }
-    state.bump();
-    (StatusCode::OK, "").into_response()
-}
-
-async fn save_world_posture(State(state): State<Arc<StubState>>) -> Response<Body> {
-    if state
-        .worlds
-        .lock()
-        .expect("stub worlds lock poisoned")
-        .posture_failing
-    {
-        return invalid_answer("Unknown narrator mode");
     }
     state.bump();
     (StatusCode::OK, "").into_response()

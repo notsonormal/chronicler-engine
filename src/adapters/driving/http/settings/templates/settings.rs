@@ -4,7 +4,7 @@ use askama::Template;
 
 use crate::application::games::view_query::RoleHealth;
 use crate::domain::model::agent::Role;
-use crate::domain::model::settings::{AppSettings, LlmConnection, TextCheckMode};
+use crate::domain::model::settings::{AppSettings, LlmConnection, RemoveConnectionError, TextCheckMode};
 use crate::adapters::driving::http::builders::headers::{
     connections_degraded, connections_degraded_marker, role_health_cell, role_health_cell_id,
     role_label,
@@ -22,9 +22,21 @@ pub struct RoleRowView {
     pub role: String,
     pub label: String,
     pub health_cell_id: String,
+    pub saved_flag_id: String,
     pub set_route: String,
     pub options: Vec<SelectOptionView>,
     pub health_html: SafeHtml,
+}
+
+pub struct ConnectionRowView {
+    pub id: String,
+    pub name: String,
+    pub provider_label: String,
+    pub model: String,
+    pub used_by_narrator: bool,
+    pub used_by_quantifier: bool,
+    pub lacks_api_key: bool,
+    pub delete_title: Option<String>,
 }
 
 #[derive(Template)]
@@ -41,9 +53,10 @@ pub struct RoleRowView {
         {% for role in roles %}
         <div class="role-row" id="role-row-{{ role.role }}" data-role="{{ role.role }}">
             <label class="role-name" for="role-select-{{ role.role }}">{{ role.label }}</label>
-            <select id="role-select-{{ role.role }}" name="connection_id" class="role-connection-select" hx-post="{{ role.set_route }}" hx-trigger="change" hx-swap="none">
+            <select id="role-select-{{ role.role }}" name="connection_id" class="role-connection-select" hx-post="{{ role.set_route }}" hx-trigger="change" hx-swap="none" data-saved-flag="{{ role.saved_flag_id }}">
                 {% for option in role.options %}<option value="{{ option.value }}"{% if option.selected %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
             </select>
+            <span class="role-saved saved-flag" id="{{ role.saved_flag_id }}" data-keep="data-saved"></span>
             <span class="role-health-slot" id="{{ role.health_cell_id }}">{{ role.health_html }}</span>
         </div>
         {% endfor %}
@@ -54,17 +67,17 @@ pub struct RoleRowView {
         <div class="connection-row" id="connection-{{ conn.id }}">
             <div class="connection-meta">
                 <span class="connection-name">{{ conn.name }}</span>
-                <span class="connection-provider">{{ conn.provider.display_label() }} - {{ conn.model }}</span>
+                <span class="connection-provider">{{ conn.provider_label }} - {{ conn.model }}</span>
             </div>
             <div class="connection-roles">
-                {% if conn.id == narration_connection_id %}<span class="badge">Narrator</span>{% endif %}
-                {% if conn.id == quantifier_connection_id %}<span class="badge quantifier">Quantifier</span>{% endif %}
-                {% if self.lacks_api_key(conn.id.as_str()) %}<span class="badge key-missing">No API key</span>{% endif %}
+                {% if conn.used_by_narrator %}<span class="badge">Narrator</span>{% endif %}
+                {% if conn.used_by_quantifier %}<span class="badge quantifier">Quantifier</span>{% endif %}
+                {% if conn.lacks_api_key %}<span class="badge key-missing">No API key</span>{% endif %}
             </div>
             <div class="connection-actions">
                 <button type="button" id="connection-edit-open-{{ conn.id }}" hx-get="/fragment/connections/{{ conn.id }}/edit" hx-target="#edit-dialog-body" hx-swap="innerHTML" class="btn-cyan">Edit</button>
                 <button type="button" id="connection-test-open-{{ conn.id }}" hx-post="/connections/{{ conn.id }}/test" hx-target="#edit-dialog-body" hx-swap="innerHTML" class="btn-cyan">Test</button>
-                <button type="button" hx-post="/connections/{{ conn.id }}/delete" hx-confirm="Delete this connection?" hx-swap="none" class="btn-danger">Delete</button>
+                <button type="button" hx-post="/connections/{{ conn.id }}/delete" hx-confirm="Delete this connection?" hx-swap="none" class="btn-danger"{% if let Some(title) = conn.delete_title %} disabled title="{{ title }}"{% endif %}>Delete</button>
             </div>
         </div>
         {% endfor %}
@@ -82,16 +95,40 @@ pub struct RoleRowView {
 pub struct SettingsTemplate {
     pub roles: Vec<RoleRowView>,
     pub degraded_marker: SafeHtml,
-    pub connections: Vec<LlmConnection>,
-    pub narration_connection_id: String,
-    pub quantifier_connection_id: String,
+    pub connections: Vec<ConnectionRowView>,
     pub text_check_card: SafeHtml,
     pub missing_api_key_warnings: Vec<MissingApiKeyWarning>,
 }
 
 impl SettingsTemplate {
+    pub fn connection_delete_refusal_text(refusal: &RemoveConnectionError) -> Option<String> {
+        match refusal {
+            RemoveConnectionError::NotFound => None,
+            RemoveConnectionError::LastConnection => {
+                Some("Cannot delete the last connection".to_string())
+            }
+            RemoveConnectionError::InUse(roles) => Some(Self::in_use_delete_message(roles)),
+        }
+    }
+
+    fn in_use_delete_message(roles: &[Role]) -> String {
+        let labels: Vec<&str> = roles.iter().map(|&role| role_label(role)).collect();
+        match labels.as_slice() {
+            [one] => {
+                format!(
+                    "{one} uses this connection. Change the {one} role above before deleting it."
+                )
+            }
+            [first, second] => format!(
+                "{first} and {second} use this connection. Change those roles above before deleting it."
+            ),
+            _ => "A role uses this connection. Change that role above before deleting it."
+                .to_string(),
+        }
+    }
+
     pub fn from_settings(settings: &AppSettings, roles: &[RoleHealth]) -> Self {
-        let missing_api_key_warnings = settings
+        let missing_api_key_warnings: Vec<MissingApiKeyWarning> = settings
             .slot_connections_missing_api_key()
             .into_iter()
             .map(|(connection, failure)| MissingApiKeyWarning {
@@ -99,15 +136,14 @@ impl SettingsTemplate {
                 message: failure.to_string(),
             })
             .collect();
+        let connections = Self::connection_rows(settings, &missing_api_key_warnings);
         Self {
             missing_api_key_warnings,
             roles: Self::role_rows(settings, roles),
             degraded_marker: SafeHtml::new(connections_degraded_marker(connections_degraded(
                 roles,
             ))),
-            connections: Self::ordered_connections(settings),
-            narration_connection_id: settings.narration_connection_id.clone(),
-            quantifier_connection_id: settings.quantifier_connection_id.clone(),
+            connections,
             text_check_card: SafeHtml::new(render_or_error_fragment(
                 &TextCheckCardTemplate::from_settings(settings),
             )),
@@ -133,10 +169,31 @@ impl SettingsTemplate {
         ordered
     }
 
-    fn lacks_api_key(&self, connection_id: &str) -> bool {
-        self.missing_api_key_warnings
-            .iter()
-            .any(|warning| warning.connection_id == connection_id)
+    fn connection_rows(
+        settings: &AppSettings,
+        missing_api_key_warnings: &[MissingApiKeyWarning],
+    ) -> Vec<ConnectionRowView> {
+        Self::ordered_connections(settings)
+            .into_iter()
+            .map(|conn| {
+                let delete_title = settings
+                    .connection_delete_refusal(&conn.id)
+                    .as_ref()
+                    .and_then(Self::connection_delete_refusal_text);
+                ConnectionRowView {
+                    used_by_narrator: conn.id == settings.narration_connection_id,
+                    used_by_quantifier: conn.id == settings.quantifier_connection_id,
+                    lacks_api_key: missing_api_key_warnings
+                        .iter()
+                        .any(|warning| warning.connection_id == conn.id),
+                    delete_title,
+                    id: conn.id,
+                    name: conn.name,
+                    provider_label: conn.provider.display_label().to_string(),
+                    model: conn.model,
+                }
+            })
+            .collect()
     }
 
     fn role_rows(settings: &AppSettings, roles: &[RoleHealth]) -> Vec<RoleRowView> {
@@ -159,6 +216,7 @@ impl SettingsTemplate {
                 role: role.agent_name().to_string(),
                 label: role_label(role).to_string(),
                 health_cell_id: role_health_cell_id(role),
+                saved_flag_id: format!("role-saved-{}", role.agent_name()),
                 set_route: format!("/connections/{route}"),
                 options: settings
                     .connections
