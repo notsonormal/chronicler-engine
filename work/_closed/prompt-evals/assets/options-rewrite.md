@@ -51,7 +51,7 @@
 
 ## `options_roadway_domains` (both Modes)
 
-The ten domains and the numbered list stay; they are what makes the preset different from the default. Removed: "building upon the established context from our previous conversation" and "established in our previous dialogue" (SillyTavern relics), and the fantasy examples (forest creatures, corrupt city guard, fake ambush), replaced by era-neutral ones (a lock, a guest list, a distraction), handed over from [fable-audit ticket 05](../../fable-audit/issues/05-task-text.md). Added: the rule to state only the protagonist's action, and the imperative-command style.
+The ten domains and the numbered list stay; they are what makes the preset different from the default. Removed: "building upon the established context from our previous conversation" and "established in our previous dialogue" (SillyTavern relics), and the fantasy examples (forest creatures, corrupt city guard, fake ambush), replaced by era-neutral ones (a lock, a guest list, a distraction), handed over from [fable-audit ticket 05](../../../wayfinder-maps/fable-audit/issues/05-task-text.md). Added: the rule to state only the protagonist's action, and the imperative-command style.
 
 It serves both Modes with one text, so it writes commands in Novel mode too. In Interactive Fiction `options_short_action` falls from 96.3 % to 29.6 % (Options average 17–19 words, longest 26, against the 20-word check). It stays an optional preset, so it is not held to the default's limit.
 

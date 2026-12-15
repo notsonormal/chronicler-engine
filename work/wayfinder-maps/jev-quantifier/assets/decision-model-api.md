@@ -17,7 +17,7 @@ Jev is not the boundary. OpenCode Go and OpenCode Console expose Jev, Gemini Dec
 - **guessed**: a tentative supposition, not relied on here.
 - **unverified**: could not be confirmed at the source. Section 8 lists every such claim.
 
-The live calls and raw files for this ticket are in `~/.local/share/chronicler-evidence/jev-quantifier/ticket-01/` [S28]. The older OpenCode Go runs in [jev.md](../../prompt-evals/assets/jev.md) [S26] come from the prompt-evals evidence folders, not from this ticket.
+The live calls and raw files for this ticket are in `~/.local/share/chronicler-evidence/jev-quantifier/ticket-01/` [S28]. The older OpenCode Go runs in [jev.md](../../../_closed/prompt-evals/assets/jev.md) [S26] come from the prompt-evals evidence folders, not from this ticket.
 
 ## 1. Providers, endpoints and models
 
@@ -171,7 +171,7 @@ All ticket-01 calls and saved outputs are in `~/.local/share/chronicler-evidence
 
 **Total live-call cost for ticket 01: $0.00001273 in `list_cost`.** The paid decision call is the only call with a non-zero `list_cost`. The other calls are metadata reads, validation errors or authentication/User-Agent probes and report no usage. The `opencode.allowance` on the paid call was $0.00007636; it is the amount counted against the Go allowance, not the list price.
 
-**Script-only probes without a saved output.** `live_call.py` also contains a POST to the base URL without `/systemone` and two User-Agent model-list probes. Their outputs are not present in the saved JSON files in `ticket-01/`. I do not count them as verified ticket-01 results. The 404 for a POST to the base URL is reported in [jev.md](../../prompt-evals/assets/jev.md) from the earlier prompt-evals ticket-02 run (`known` there [S26]) and is `unverified` for ticket-01 here.
+**Script-only probes without a saved output.** `live_call.py` also contains a POST to the base URL without `/systemone` and two User-Agent model-list probes. Their outputs are not present in the saved JSON files in `ticket-01/`. I do not count them as verified ticket-01 results. The 404 for a POST to the base URL is reported in [jev.md](../../../_closed/prompt-evals/assets/jev.md) from the earlier prompt-evals ticket-02 run (`known` there [S26]) and is `unverified` for ticket-01 here.
 
 ## 8. Unverified claims and open questions
 
@@ -217,6 +217,6 @@ These claims could not be verified at their primary source in this ticket. They 
 - **[S23]** Google, *Gemini API rate limits* — https://ai.google.dev/gemini-api/docs/rate-limits
 - **[S24]** Google, *Gemini Developer API pricing* — https://ai.google.dev/gemini-api/docs/pricing
 - **[S25]** OpenCode, *Models* (`mediaInput`, `assets` / `state` / `root`) — https://opencode.ai/docs/models
-- **[S26]** [jev.md](../../prompt-evals/assets/jev.md) — prompt-evals ticket 02 (Parts 1 and 2) and ticket 12 runs. Raw evidence: `~/.local/share/chronicler-evidence/prompt-evals/ticket-02/`, `~/.local/share/chronicler-evidence/prompt-evals/ticket-02/part-2/`, `~/.local/share/chronicler-evidence/prompt-evals/ticket-12/`. This is the source for the older 1,203-call and 3,353-call OpenCode Go measurements, including the 4 persistent 429s at 8 workers, the 3.54 s maximum, the 403 User-Agent trap, and the 64K/32K limits.
+- **[S26]** [jev.md](../../../_closed/prompt-evals/assets/jev.md) — prompt-evals ticket 02 (Parts 1 and 2) and ticket 12 runs. Raw evidence: `~/.local/share/chronicler-evidence/prompt-evals/ticket-02/`, `~/.local/share/chronicler-evidence/prompt-evals/ticket-02/part-2/`, `~/.local/share/chronicler-evidence/prompt-evals/ticket-12/`. This is the source for the older 1,203-call and 3,353-call OpenCode Go measurements, including the 4 persistent 429s at 8 workers, the 3.54 s maximum, the 403 User-Agent trap, and the 64K/32K limits.
 - **[S27]** Current code: `src/domain/model/settings.rs` (`LlmConnection`), `src/domain/model/llm_backend.rs` (`LlmBackendType`) and `src/adapters/driven/llm/transport/utils/client.rs` (`call_chat_completions`).
 - **[S28]** Ticket-01 live evidence: `~/.local/share/chronicler-evidence/jev-quantifier/ticket-01/`. Files: `live_call.py`, `live_models.py`, `live-call-systemone.json`, `live-trap-checks.json`, `live-trap-checks-2.json`, `opencode-go-models.json`, `opencode-console-models.json`, `openrouter-decision-models.json`, `or-jev-endpoints.json`, `or-zdr-decision-endpoints.json`, `or-zdr-typesafe.json`.

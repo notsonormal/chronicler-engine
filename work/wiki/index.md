@@ -11,13 +11,14 @@ The one wiki of this repo. `work-streams/` consolidates the maps, one-off issues
 - [State charts and state machines](work-streams/state-charts.md): the four TLA+ and state-machine maps, the `turn-flow` handoff, and the verification split by failure class.
 - [Agent workflow review](work-streams/agent-workflow.md): external Infinitary/Pocock comparison pointers, issue 90, and the 2026-12-14 owner directions on maps and wiki rulings.
 - [Turn flow and failure feedback](work-streams/turn-flow.md): the `turn-flow` map, ten consolidated closed issues, sibling boundaries, and the streaming seam.
+- [Prompt evals](work-streams/prompt-evals.md): the closed `prompt-evals` map, the open `prompt-evals-2` loose ends, the on-hold `jev-quantifier` map, and open prompt issues 88, 89 and 93.
 - [Dashboard UI](work-streams/dashboard-ui.md): the 2026-12-14 UI review and its fixes map, the `story-log`, `dashboard-design` and `rewrite` maps, and where each finding went.
 
 ## Reports
 
 - [Audits](reports/audits.md): every audit from 2026-08-12 to 2026-12-05, recurring problems across audits, and what waited on 2026-12-06.
 - [Oversight check, 2026-12-12](reports/oversight-check-2026-12-12.md): review coverage (86–97 % of Nov–Dec commits), comment-fixer yield, flat code-quality metrics, and cross-branch architecture drift.
-- [Harness calibration, 2026-12](reports/harness-calibration-2026-12.md): follow-up to "Unhobbling agent harnesses", issues 72 and 73, Prompt evals move (2026-12-10), and the 2026-12-13 Opus quota audit plus `judge-hydrogen` calibration.
+- [Harness calibration, 2026-12](reports/harness-calibration-2026-12.md): follow-up to "Unhobbling agent harnesses", issues 72 and 73, Prompt evals move (2026-12-10), the 2026-12-13 Opus quota audit plus `judge-hydrogen` calibration, and a 2026-12-15 update (map closed, reader now `judge-sonnet`).
 - [Integration and browser test review, 2026-12-13](reports/test-suite-review-2026-12-13.md): full inventory, runtime breakdown (`browser` 200–228 s across 49 Chromium spawns, `integration` 21–30 s uncontended), bloat findings, and `validate_feature_spec.py` ratchet diagnosis at `1ba2812b`.
 - [Host load investigation, 2026-12-07](reports/host-load-2026-12-07.md): load 43 on 4 threads — container at 8 GiB cap, unmeasured browser memory, leaked headless Chrome, and `pi-session-search` 1.6.1 worker leak.
 - [Mutation testing](reports/mutation-testing.md): decisions, `build.py mutants` runs with numbers, slot/racy-index frictions, and open items as of 2026-12-06.
