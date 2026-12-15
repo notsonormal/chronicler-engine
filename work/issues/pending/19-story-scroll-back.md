@@ -1,5 +1,7 @@
 # Idea: Scroll back through the whole story
 
+**Taken over (2026-12-15):** by the map [The story log reaches the whole story](../../wayfinder-maps/story-log/map.md). Its tickets hold the open questions now.
+
 **Before the move:** seed, 2026-11-03. From [Long-term memory and state](../../_closed/long-term-memory-and-state/map.md) (owner: a separate effort).
 
 ## Why
