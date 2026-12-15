@@ -1,0 +1,12 @@
+{
+ "kind": "quantifier",
+ "description": "12 hand-written Quantifier cases for prompt-evals ticket 15: the Room list holds added Rooms; 10 Narrations return the player to one (4 spell its name another way), 2 are stays.",
+ "source": "hand-written; request format of quantifier-issue73 case c02, generator saved at ~/.local/share/chronicler-evidence/prompt-evals/ticket-15/make_returns.py",
+ "source_commit": "b94f570c",
+ "source_commit_basis": "the request text is the stored 3d3a61ed preset of quantifier-issue73, as that set holds it; the Room list adds the added Rooms",
+ "made_by": "python tmp/make_returns.py b94f570c",
+ "name": "quantifier-added-room-returns",
+ "cases": 12,
+ "labels_sha256": "772be15cf56deb7eeaa79d6f2a0f49c9928d267be0b80f4be1178dbb2afe8964",
+ "labels_frozen_at": "2026-12-14T21:53:31Z"
+}

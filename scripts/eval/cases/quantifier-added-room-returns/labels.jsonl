@@ -1,0 +1,12 @@
+{"case": "r01", "present": [], "move": "added_salt_lane_chandlery", "amb": false, "note": "plain return to an added Room by its listed name"}
+{"case": "r02", "present": ["carla"], "move": "added_harbour_masters_office", "amb": false, "note": "return, Carla goes along"}
+{"case": "r03", "present": [], "move": "added_old_boathouse", "amb": false, "note": "return, name spelled as listed"}
+{"case": "r04", "present": ["louise"], "move": "added_parsonage_kitchen", "amb": false, "note": "return with Louise leading"}
+{"case": "r05", "present": [], "move": "added_harbour_masters_office", "amb": false, "note": "two added Rooms in the list; the right one is chosen"}
+{"case": "r06", "present": [], "move": "added_harbour_masters_office", "amb": false, "note": "the current Room is an added Room; the move is to the other added Room"}
+{"case": "r07", "present": [], "move": "added_harbour_masters_office", "amb": false, "note": "spelling in the Narration: harbourmaster's office (no space)"}
+{"case": "r08", "present": [], "move": "added_old_boathouse", "amb": false, "note": "spelling in the Narration: boat-house"}
+{"case": "r09", "present": [], "move": "added_parsonage_kitchen", "amb": false, "note": "spelling in the Narration: lower case, no article"}
+{"case": "r10", "present": ["gabriella"], "move": "added_counting_house", "amb": false, "note": "spelling in the Narration: counting-house with a hyphen; two added Rooms listed"}
+{"case": "r11", "present": [], "move": "stay", "amb": false, "note": "control: the player stays in an added Room that is in the list"}
+{"case": "r12", "present": ["carla"], "move": "stay", "amb": false, "note": "control: an added Room is named in dialogue, and the player goes nowhere"}

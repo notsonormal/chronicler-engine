@@ -12,8 +12,9 @@ use chronicler_engine::domain::model::map::Room;
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::test_support::{
-    active_game_of, analysis_report, configured_runner_without, empty_sqlite_storage,
-    ScriptedModel, TestAppBuilder, TestCharacter, TestDataBuilder, TestMap, TestPersona, TestWorld,
+    active_game_of, analysis_report, analysis_report_of_new_place, configured_runner_without,
+    empty_sqlite_storage, prompt_block, ScriptedModel, TestAppBuilder, TestCharacter,
+    TestDataBuilder, TestMap, TestPersona, TestWorld,
 };
 
 use crate::support::app_wiring::{
@@ -1125,54 +1126,142 @@ async fn test_narration_that_names_the_current_room_shows_no_room_http() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.16
+// [docs/specs/actions.md] SCENARIO: 1.22
 #[tokio::test]
-async fn test_two_added_rooms_with_the_same_name_show_one_room_name_http() {
+async fn test_a_destination_that_spells_an_added_room_moves_the_player_into_it_http() {
     let storage = Arc::new(empty_sqlite_storage());
     let (app, state) = TestAppBuilder::default_test()
         .storage(Arc::clone(&storage))
         .model(Arc::new(
             ScriptedModel::new()
-                .narration("You walk on.")
-                .after_narration(analysis_report(&[], Some("Misty Glade"))),
+                .narration("You walk back.")
+                .after_narration(analysis_report(&[], Some("the misty glade!"))),
         ))
         .build_with_state();
     let seeded_room = Room::added(
-        "dynamic_seeded",
+        "added_misty_glade".to_string(),
         "Misty Glade",
-        "A glade the player already stands in.",
+        "A glade the player visited before.",
     );
     corrupt_start_state(&storage, active_game_of(&state), |start| {
         start
             .movement
-            .dynamic_rooms
+            .added_rooms
             .insert(seeded_room.id.clone(), seeded_room.clone());
-        start.movement.current_room_id = seeded_room.id.clone();
     });
 
-    assert!(post_action(&app, "walk on").await.status().is_success());
+    assert!(post_action(&app, "walk back").await.status().is_success());
     assert!(
         wait_settled(&state, 2000).await,
         "the Action should complete"
     );
 
-    let room_id = current_room_id(&state);
-    assert!(
-        room_id.starts_with("dynamic_") && room_id != seeded_room.id,
-        "the move added a second room: {room_id}"
+    assert_eq!(
+        current_room_id(&state),
+        seeded_room.id,
+        "the player returned to the added room"
     );
-    let (room_name, _image) = state
+    let debug = state
         .game_view_query
-        .get_current_room_view(active_game_of(&state))
-        .expect("the current room reads back");
+        .get_debug_state(active_game_of(&state))
+        .expect("get_debug_state should succeed");
+    assert_eq!(debug.added_rooms, vec![seeded_room.id.clone()]);
     assert_eq!(
-        room_name, "Misty Glade",
-        "the second room carries the same name"
+        room_header_of(&state, last_narration_id(&state)).as_deref(),
+        Some("Misty Glade"),
+        "the Narration that returned the player shows the room it arrived in"
+    );
+}
+
+// [docs/specs/actions.md] SCENARIO: 1.21
+#[tokio::test]
+async fn test_a_destination_that_no_room_has_adds_a_room_with_its_own_description_http() {
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .model(Arc::new(
+            ScriptedModel::new()
+                .narration("You step into the chandlery.")
+                .after_narration(analysis_report_of_new_place(
+                    "Salt Lane Chandlery",
+                    "A cramped shop that smells of tar and rope.",
+                )),
+        ))
+        .build_with_state();
+
+    assert!(
+        post_action(&app, "go to the chandlery")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(
+        wait_settled(&state, 2000).await,
+        "the Action should complete"
+    );
+
+    assert_eq!(current_room_id(&state), "added_salt_lane_chandlery");
+    let tail = storage
+        .stories()
+        .tail(active_game_of(&state))
+        .expect("the story reads back")
+        .expect("a Game holds its story");
+    let added = &tail
+        .current_state()
+        .expect("the story holds a current state")
+        .movement
+        .added_rooms["added_salt_lane_chandlery"];
+    assert_eq!(added.name, "Salt Lane Chandlery");
+    assert_eq!(
+        added.description,
+        "A cramped shop that smells of tar and rope."
     );
     assert_eq!(
-        room_header_of(&state, last_narration_id(&state)),
-        None,
-        "two added rooms with one name show one room name"
+        room_header_of(&state, last_narration_id(&state)).as_deref(),
+        Some("Salt Lane Chandlery"),
+        "the Narration that moved the player shows the new room"
+    );
+}
+
+// [docs/specs/actions.md] SCENARIO: 1.23
+#[tokio::test]
+async fn test_the_next_narration_request_shows_the_added_room_the_player_stands_in_http() {
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("You step into the chandlery.")
+            .after_narration(analysis_report_of_new_place(
+                "Salt Lane Chandlery",
+                "A cramped shop that smells of tar and rope.",
+            ))
+            .turn("You look around the shop."),
+    );
+    let (app, state) = TestAppBuilder::default_test()
+        .model(Arc::clone(&model) as Arc<_>)
+        .build_with_state();
+
+    for command in ["go to the chandlery", "look around"] {
+        assert!(post_action(&app, command).await.status().is_success());
+        assert!(
+            wait_settled(&state, 2000).await,
+            "the Action should complete"
+        );
+    }
+
+    let narrator_calls: Vec<_> = model
+        .calls()
+        .into_iter()
+        .filter(|call| call.role == Role::Narrator)
+        .collect();
+    assert_eq!(narrator_calls.len(), 2);
+    let second = narrator_calls[1].user_prompt();
+    let game_state = prompt_block(&second, "<GameState>", "</GameState>");
+    assert!(
+        game_state.contains("Current Room: Salt Lane Chandlery"),
+        "{game_state}"
+    );
+    assert!(
+        game_state.contains("A cramped shop that smells of tar and rope."),
+        "{game_state}"
     );
 }
 

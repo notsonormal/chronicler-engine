@@ -157,7 +157,7 @@ impl GameViewQuery {
         let state = self.current_state(game_id)?;
 
         let map_rooms = world_with_map.map.rooms();
-        let added_rooms = state.movement.dynamic_rooms.values();
+        let added_rooms = state.movement.added_rooms.values();
         let persona_name = game.persona_name.clone();
         let ignored_names = [game.world_name, game.persona_name]
             .into_iter()
@@ -199,8 +199,8 @@ impl GameViewQuery {
             encounters: state.encounters.characters.clone(),
             narration_history_tail: history_tail,
             narration_history_length: count,
-            dynamic_rooms: state.movement.dynamic_rooms.keys().cloned().collect(),
-            dynamic_room_count: state.movement.dynamic_rooms.len(),
+            added_rooms: state.movement.added_rooms.keys().cloned().collect(),
+            added_room_count: state.movement.added_rooms.len(),
             last_error,
             backend_name: None,
             model_name: None,
@@ -269,7 +269,7 @@ impl GameViewQuery {
         let map_rooms = world.map.rooms().map(RoomPickerItem::of_room).collect();
         let mut added_rooms: Vec<RoomPickerItem> = state
             .movement
-            .dynamic_rooms
+            .added_rooms
             .values()
             .map(RoomPickerItem::of_room)
             .collect();

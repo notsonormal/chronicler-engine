@@ -28,6 +28,7 @@ fn quantifier(model: Arc<ScriptedModel>) -> QuantifierAgent {
 struct Turn {
     map: MapDef,
     persona: crate::domain::model::character::PersonaCard,
+    added_rooms: HashMap<String, crate::domain::model::map::Room>,
     characters: HashMap<String, CharacterCard>,
     present: Vec<CharacterCard>,
     story: Vec<StoryRow>,
@@ -46,6 +47,7 @@ impl Turn {
         Self {
             map,
             persona,
+            added_rooms: HashMap::new(),
             characters,
             present,
             story: vec![StoryRow {
@@ -74,6 +76,7 @@ impl Turn {
     fn world(&self) -> WorldView<'_> {
         WorldView {
             room: self.map.get_room_by_id("start"),
+            added_rooms: &self.added_rooms,
             map: &self.map,
             persona: &self.persona,
             characters: &self.characters,
@@ -110,6 +113,7 @@ fn test_the_agent_returns_a_quantifier_result() {
         QuantifierResult {
             present: vec![CHARACTER_ID.to_string()],
             destination: Some("room2".to_string()),
+            new_room_description: None,
         }
     );
 }
@@ -225,6 +229,7 @@ fn test_a_low_confidence_answer_is_read_again() {
         QuantifierResult {
             present: vec![],
             destination: Some("room2".to_string()),
+            new_room_description: None,
         },
         "the second answer wins"
     );

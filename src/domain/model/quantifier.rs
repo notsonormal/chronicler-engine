@@ -2,12 +2,13 @@
 
 use crate::domain::model::character::CharacterCard;
 
-/// What the Quantifier found in a generation's new text. The Game rules apply it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct QuantifierResult {
     pub present: Vec<String>,
-    /// The room the player walks to, by id or name.
+    /// By id or name; a name that no Room has makes an added Room.
     pub destination: Option<String>,
+    /// Read only when the destination matches no map Room and no added Room.
+    pub new_room_description: Option<String>,
 }
 
 impl QuantifierResult {
@@ -19,6 +20,7 @@ impl QuantifierResult {
                 .map(|character| character.id.clone())
                 .collect(),
             destination: None,
+            new_room_description: None,
         }
     }
 }
@@ -31,8 +33,7 @@ pub enum CharacterTransitionType {
     Left,
 }
 
-/// The engine computes a transition from the set difference of the Characters present before
-/// and after; the Quantifier result does not name transitions.
+/// The engine derives a transition from the set difference of the Characters present before and after.
 #[derive(Debug, Clone)]
 pub struct CharacterTransition {
     pub character_id: String,

@@ -27,6 +27,7 @@ fn options_agent(model: Arc<ScriptedModel>) -> OptionsGeneratorAgent {
 struct Scene {
     map: crate::domain::model::map::MapDef,
     persona: crate::domain::model::character::PersonaCard,
+    added_rooms: HashMap<String, crate::domain::model::map::Room>,
     characters: HashMap<String, CharacterCard>,
     present: Vec<CharacterCard>,
     story: Vec<StoryRow>,
@@ -44,6 +45,7 @@ impl Scene {
         Self {
             map,
             persona,
+            added_rooms: HashMap::new(),
             characters,
             present,
             story: vec![StoryRow {
@@ -62,6 +64,7 @@ impl Scene {
     fn world(&self) -> WorldView<'_> {
         WorldView {
             room: self.map.get_room_by_id("start"),
+            added_rooms: &self.added_rooms,
             map: &self.map,
             persona: &self.persona,
             characters: &self.characters,

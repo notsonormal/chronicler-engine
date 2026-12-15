@@ -3,7 +3,7 @@ use crate::application::agents::room_context::AgentRoomContext;
 use super::prompt::QuantifierPromptBuilder;
 use crate::test_support::fixtures::TestPersona;
 use crate::test_support::quantifier::{make_history, make_character, make_room};
-use super::types::QuantifierPromptContext;
+use super::types::{QuantifierPromptContext, RoomInfo};
 
 #[test]
 fn test_quantifier_prompt_builder_basic() {
@@ -82,4 +82,38 @@ fn test_a_prompt_without_an_override_starts_with_the_character_list() {
         "<available_character_ids>\n  <Character id=\"carla\" name=\"Carla\"/>\n</available_character_ids>\n\n\
          <available_rooms>\n</available_rooms>\n"
     );
+}
+
+#[test]
+fn test_the_room_list_holds_the_rooms_in_the_order_given() {
+    let room = make_room();
+    let rooms = vec![
+        RoomInfo {
+            id: "hall".to_string(),
+            name: "Hall".to_string(),
+        },
+        RoomInfo {
+            id: "added_widows_counter".to_string(),
+            name: "The Widow's Counter".to_string(),
+        },
+    ];
+    let context = QuantifierPromptContext {
+        room_context: AgentRoomContext {
+            room: &room,
+            characters_present: &[],
+            recent_history: &[],
+            persona: &TestPersona::standard(),
+        },
+        all_known_characters: &[],
+        all_rooms: &rooms,
+        latest_message: "I look around.",
+        quantifier_prompt_override: None,
+    };
+
+    let system = QuantifierPromptBuilder::new(&context).build().0;
+
+    assert!(system.ends_with(
+        "<available_rooms>\n  <Room id=\"hall\" name=\"Hall\"/>\n  \
+         <Room id=\"added_widows_counter\" name=\"The Widow's Counter\"/>\n</available_rooms>\n"
+    ));
 }

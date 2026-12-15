@@ -476,6 +476,18 @@ impl Drop for ModelHold {
     }
 }
 
+pub fn analysis_report_of_new_place(destination: &str, description: &str) -> String {
+    serde_json::json!({
+        "characters_present": [],
+        "movement": {
+            "type": "entering",
+            "destination": destination,
+            "new_room_description": description,
+        },
+    })
+    .to_string()
+}
+
 pub fn analysis_report(characters_present: &[&str], movement_destination: Option<&str>) -> String {
     let characters = characters_present
         .iter()

@@ -23,6 +23,7 @@ sys.path.insert(0, str(SCRIPTS / "eval"))
 import quantifier  # noqa: E402
 
 FIXTURE = Path(__file__).parent / "fixtures/eval/quantifier_answers_issue73.jsonl"
+NAME_KEYS_FIXTURE = Path(__file__).parent / "fixtures/eval/added_room_name_keys.jsonl"
 KNOWN = ["carla", "gabriella", "louise"]
 
 MAP = {
@@ -128,11 +129,30 @@ class ReaderEdgeTests(unittest.TestCase):
                 result = reading(text)
                 self.assertEqual((result.movement_type, result.destination), (None, None))
 
-    def test_a_movement_list_of_fewer_than_two_items_is_a_json_error_as_in_serde(self):
-        for movement in ("[]", '["entering"]'):
+    def test_a_movement_list_of_fewer_than_three_items_is_a_json_error_as_in_serde(self):
+        for movement in ("[]", '["entering"]', '["entering", "kitchen"]'):
             with self.subTest(movement=movement):
                 result = reading('{"characters_present": ["carla"], "movement": ' + movement + "}")
                 self.assertIsNotNone(result.json_error)
+
+    def test_the_new_room_description_is_read_beside_the_destination(self):
+        named = reading(
+            '{"characters_present": [], "movement": {"type": "entering", "destination": "Salt Lane Chandlery", '
+            '"new_room_description": "A cramped shop."}}'
+        )
+        listed = reading('["carla"]'.join(['{"characters_present": ', ', "movement": ["entering", "hall", "A hall."]}']))
+        without = reading('{"characters_present": [], "movement": {"type": "entering", "destination": "hall"}}')
+
+        self.assertEqual((named.destination, named.new_room_description), ("Salt Lane Chandlery", "A cramped shop."))
+        self.assertEqual((listed.destination, listed.new_room_description), ("hall", "A hall."))
+        self.assertIsNone(without.new_room_description)
+
+    def test_a_description_that_is_not_text_is_a_json_error_as_in_serde(self):
+        result = reading(
+            '{"characters_present": ["carla"], "movement": {"type": "entering", "destination": "hall", "new_room_description": 5}}'
+        )
+
+        self.assertIsNotNone(result.json_error)
 
     def test_a_repeated_unknown_or_nested_key_is_ignored_as_in_serde(self):
         for text in (
@@ -178,6 +198,50 @@ class OutcomeTests(unittest.TestCase):
                 movement = {"type": "entering", "destination": destination} if destination else {"type": None}
                 text = json.dumps({"characters_present": [], "movement": movement})
                 self.assertTrue(outcome(label, text)["move"])
+
+    def test_a_name_or_a_spelling_of_an_id_names_the_room_as_the_engine_does(self):
+        for destination in ("Mansion Kitchen", "the mansion kitchen!", "KITCHEN", "Kitchen_"):
+            with self.subTest(destination=destination):
+                text = json.dumps({"characters_present": [], "movement": {"type": "entering", "destination": destination}})
+                self.assertEqual(quantifier.room_of(MAP, reading(text)), "kitchen")
+
+    def test_a_room_that_a_previous_cycle_added_is_found_by_its_id_or_a_spelling_of_its_name(self):
+        added = {**MAP, "rooms": {**MAP["rooms"], "added_widows_counter": "The Widow's Counter"}}
+        for destination in ("added_widows_counter", "Widows Counter", "the widow's counter"):
+            with self.subTest(destination=destination):
+                text = json.dumps({"characters_present": [], "movement": {"type": "entering", "destination": destination}})
+                self.assertEqual(quantifier.room_of(added, reading(text)), "added_widows_counter")
+
+    def test_a_blank_destination_is_a_stay(self):
+        text = '{"characters_present": [], "movement": {"type": "entering", "destination": "  "}}'
+
+        self.assertEqual(quantifier.room_of(MAP, reading(text)), quantifier.STAY)
+
+    def test_a_name_key_drops_a_leading_the_only_when_other_words_follow(self):
+        self.assertEqual(quantifier.name_key("The Cave_of the Winds!"), "cave of the winds")
+        self.assertEqual(quantifier.name_key("The"), "the")
+        self.assertEqual(quantifier.name_key("?!"), "")
+
+    def test_the_python_name_key_keys_each_fixture_name_as_the_fixture_says(self):
+        rows = [json.loads(line) for line in NAME_KEYS_FIXTURE.read_text(encoding="utf-8").splitlines()]
+
+        mismatches = [
+            (row["name"], quantifier.name_key(row["name"]), row["key"])
+            for row in rows
+            if quantifier.name_key(row["name"]) != row["key"]
+        ]
+
+        self.assertGreaterEqual(len(rows), 15)
+        self.assertEqual(mismatches, [])
+
+    def test_a_hyphen_a_slash_and_an_underscore_separate_words_and_an_apostrophe_is_dropped(self):
+        self.assertEqual(quantifier.name_key("Parsonage-Kitchen"), "parsonage kitchen")
+        self.assertEqual(quantifier.name_key("parsonage/kitchen."), "parsonage kitchen")
+        self.assertEqual(quantifier.name_key("Lisette's Room"), "lisettes room")
+        self.assertEqual(quantifier.name_key("Lisette\u2019s Room"), "lisettes room")
+        self.assertEqual(
+            quantifier.name_key("the  Widow's Counter -- Back_Room!"), "widows counter back room"
+        )
 
     def test_a_destination_that_is_not_a_map_room_is_a_move_off_the_map(self):
         room = quantifier.room_of(MAP, reading('{"characters_present": [], "movement": {"type": "entering", "destination": "chandlery"}}'))

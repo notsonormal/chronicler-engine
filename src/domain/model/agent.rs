@@ -87,6 +87,7 @@ pub const AGENT_HISTORY_WINDOW: usize = 4;
 pub struct WorldView<'a> {
     /// `None` when the state names a room the map does not know.
     pub room: Option<&'a Room>,
+    pub added_rooms: &'a HashMap<String, Room>,
     pub map: &'a MapDef,
     pub persona: &'a PersonaCard,
     pub characters: &'a HashMap<String, CharacterCard>,
@@ -94,8 +95,7 @@ pub struct WorldView<'a> {
 }
 
 /// The names a memory entry can use: the Persona first, then the Characters of the World
-/// in id order, so the list is the same on every writer call. The Characters present are
-/// not the cast: a memory entry names whoever took part.
+/// in id order, so the list is the same on every writer call. A memory entry names whoever took part, present or not.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cast {
     persona_name: String,

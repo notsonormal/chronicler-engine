@@ -97,6 +97,20 @@ Then the story log shows the room "Room room2" on the Narration entry
 
 A switch to another Swipe gives back the state of that Swipe. `swipe_switch.md` 36.4 covers it.
 
+#### Scenario 9.10: A main retry whose redo stays put starts from the state before the move, with no added Room
+
+```gherkin
+Given a game state whose first Action moved the player into a new added Room named "Salt Lane Chandlery"
+And a quantifier backend that returns no movement for the retry prompt
+When the client sends POST /swipe/new
+And the Game is no longer busy
+Then the player stands in "room_1"
+And the Game has no added Room
+When the client switches to its first swipe
+Then the player stands in the added Room "Salt Lane Chandlery"
+And the Game has one added Room
+```
+
 #### Scenario 9.9: A Retry of the opening Narration starts from the Scenario the player switched to
 
 ```gherkin
