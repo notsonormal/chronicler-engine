@@ -19,7 +19,7 @@ The engine has a Connection for decision models, and the Quantifier uses Jev for
 
 ## Decisions so far
 
-<!-- one line per closed ticket: [title](link) — gist -->
+- [Research the decision-model API](issues/01-research-the-decision-model-api.md) — no single API: three wire shapes; Jev is one model among several; a decision Connection needs a provider profile, a wire shape, a model id and pin policy, cost reading and a retry policy; System One first covers OpenCode Go. Report: [decision-model-api.md](assets/decision-model-api.md).
 
 ## Not yet specified
 
