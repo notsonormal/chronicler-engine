@@ -179,24 +179,6 @@ pub async fn post_on_last_message(app: &axum::Router, uri: &str) -> axum::respon
     post_on_message(app, uri, last).await
 }
 
-pub async fn post_form_with_hx(
-    app: &axum::Router,
-    uri: &str,
-    body: &str,
-) -> axum::response::Response<Body> {
-    let req = Request::builder()
-        .uri(uri)
-        .method(Method::POST)
-        .header(
-            http::header::CONTENT_TYPE,
-            "application/x-www-form-urlencoded",
-        )
-        .header("HX-Request", "true")
-        .body(Body::from(body.to_string()))
-        .unwrap();
-    app.clone().oneshot(req).await.unwrap()
-}
-
 pub async fn wait_idle(state: &AppState, timeout_ms: u64) -> bool {
     let game_id = active_game_of(state);
     wait_for_condition_async(

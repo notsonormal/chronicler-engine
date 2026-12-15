@@ -21,6 +21,10 @@ Given a Game whose Job is at the narrator call of a Narration
 When the client requests GET /screen?parts=status-display
 Then the template of status-display is a status element with data-status "thinking" and the label "Generating narration…"
 
+Given a Game whose Job is at the narrator call of an Impersonate
+When the client requests GET /screen?parts=status-display
+Then the template of status-display is a status element with data-status "thinking" and the label "Writing an Impersonate Input…"
+
 Given a Game whose Job is at its analysis
 When the client requests GET /screen?parts=status-display
 Then the template of status-display is a status element with data-status "thinking" and the label "Quantifying…"
@@ -81,7 +85,7 @@ Examples:
 | Narration | the Options call | Generating options… | the Input of the Job, the Narration, and the room the Narration arrived in |
 | Narration at a history cut | the story memory writer calls | Writing the story memory… | no Message of the Job |
 | Narration before a history cut | the story memory writer call after the Narration | Writing the story memory… | the Input of the Job, the Narration and the room it arrived in, and no memory entry of the held call |
-| Impersonate | the narrator call | Generating narration… | no Message of the Job |
+| Impersonate | the narrator call | Writing an Impersonate Input… | no Message of the Job |
 | Impersonate | the analysis call | Quantifying… | the Input of the Job and no Narration |
 | event Narration | the event narrator call | Generating event… | the Narration that fired the Trigger, and no event Narration |
 | event Narration | the analysis call | Quantifying… | the Input of the Job, the Narration that fired the Trigger and the event Narration, with the one-shot Trigger fired in the state of the event Narration |

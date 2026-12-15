@@ -14,7 +14,7 @@ use crate::domain::model::world::WorldCard;
 use crate::adapters::driving::http::AppState;
 
 use crate::adapters::driving::http::utils::answer_words::item_named;
-use crate::adapters::driving::http::utils::error::{answer_for_error, invalid_answer, not_found_answer};
+use crate::adapters::driving::http::utils::error::{answer_for_error, not_found_answer};
 use crate::adapters::driving::http::utils::fragment::render_response;
 use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::error::EngineError;
@@ -50,6 +50,18 @@ impl WorldForm {
             .map_err(|e| format!("Invalid scenarios JSON: {e}"))
     }
 
+    fn parse_mode_perspective_tense(
+        &self,
+    ) -> Result<(NarratorMode, NarrativePerspective, NarrativeTense), String> {
+        let missing = || "Narrator Mode, Perspective and Tense are required".to_string();
+        let mode = NarratorMode::from_str(self.narrator_mode.as_deref().ok_or_else(missing)?)?;
+        let perspective = NarrativePerspective::from_str(
+            self.narrative_perspective.as_deref().ok_or_else(missing)?,
+        )?;
+        let tense = NarrativeTense::from_str(self.narrative_tense.as_deref().ok_or_else(missing)?)?;
+        Ok((mode, perspective, tense))
+    }
+
     fn global_rules_list(&self) -> Vec<String> {
         self.global_rules
             .lines()
@@ -63,6 +75,9 @@ impl WorldForm {
 
         let scenarios = self.parse_scenarios()?;
 
+        let (narrator_mode, narrative_perspective, narrative_tense) =
+            self.parse_mode_perspective_tense()?;
+
         let global_rules = self.global_rules_list();
 
         let world_card = WorldCard {
@@ -73,21 +88,9 @@ impl WorldForm {
             scenarios,
             default_scenario_id: None,
             default_room_image: self.default_room_image.filter(|s| !s.is_empty()),
-            narrator_mode: self
-                .narrator_mode
-                .as_deref()
-                .map(NarratorMode::parse_or_default)
-                .unwrap_or_default(),
-            narrative_perspective: self
-                .narrative_perspective
-                .as_deref()
-                .map(NarrativePerspective::parse_or_default)
-                .unwrap_or_default(),
-            narrative_tense: self
-                .narrative_tense
-                .as_deref()
-                .map(NarrativeTense::parse_or_default)
-                .unwrap_or_default(),
+            narrator_mode,
+            narrative_perspective,
+            narrative_tense,
             options_always_on: self.options_always_on,
         };
 
@@ -172,6 +175,11 @@ pub async fn update_world_handler(
         Ok(s) => s,
         Err(e) => return invalid(e),
     };
+    let (narrator_mode, narrative_perspective, narrative_tense) =
+        match form.parse_mode_perspective_tense() {
+            Ok(fields) => fields,
+            Err(e) => return invalid(e),
+        };
 
     world_card.default_scenario_id = world_card
         .default_scenario_id
@@ -181,16 +189,9 @@ pub async fn update_world_handler(
     world_card.name = form.name;
     world_card.description = form.description;
     world_card.default_room_image = form.default_room_image.filter(|s| !s.is_empty());
-
-    if let Some(mode) = form.narrator_mode {
-        world_card.narrator_mode = NarratorMode::parse_or_default(&mode);
-    }
-    if let Some(perspective) = form.narrative_perspective {
-        world_card.narrative_perspective = NarrativePerspective::parse_or_default(&perspective);
-    }
-    if let Some(tense) = form.narrative_tense {
-        world_card.narrative_tense = NarrativeTense::parse_or_default(&tense);
-    }
+    world_card.narrator_mode = narrator_mode;
+    world_card.narrative_perspective = narrative_perspective;
+    world_card.narrative_tense = narrative_tense;
     world_card.options_always_on = form.options_always_on;
 
     match state
@@ -217,68 +218,5 @@ pub async fn delete_world_handler(
                 .and_then(|(_, card, _)| item_named(&card.name));
             answer_for_error(e, name)
         }
-    }
-}
-
-#[derive(Debug, Deserialize)]
-pub struct WorldPostureForm {
-    pub narrator_mode: Option<String>,
-    pub narrative_perspective: Option<String>,
-    pub narrative_tense: Option<String>,
-}
-
-pub async fn update_world_posture_handler(
-    State(state): State<AppState>,
-    Path(key): Path<String>,
-    Form(form): Form<WorldPostureForm>,
-) -> Response<axum::body::Body> {
-    let parsed = (
-        form.narrator_mode
-            .as_deref()
-            .map(NarratorMode::from_str)
-            .transpose(),
-        form.narrative_perspective
-            .as_deref()
-            .map(NarrativePerspective::from_str)
-            .transpose(),
-        form.narrative_tense
-            .as_deref()
-            .map(NarrativeTense::from_str)
-            .transpose(),
-    );
-    let (mode, perspective, tense) = match parsed {
-        (Ok(mode), Ok(perspective), Ok(tense)) => (mode, perspective, tense),
-        (Err(e), _, _) | (_, Err(e), _) | (_, _, Err(e)) => {
-            return invalid_answer(e);
-        }
-    };
-
-    let (world_id, mut world_card, map) = match state.world_catalogue.get_world(&key) {
-        Ok(Some(w)) => w,
-        Ok(None) => {
-            return answer_for_error(
-                ApplicationError::not_found(MissingRecord::World(Some(key))),
-                None,
-            );
-        }
-        Err(e) => return answer_for_error(e, None),
-    };
-
-    if let Some(mode) = mode {
-        world_card.narrator_mode = mode;
-    }
-    if let Some(perspective) = perspective {
-        world_card.narrative_perspective = perspective;
-    }
-    if let Some(tense) = tense {
-        world_card.narrative_tense = tense;
-    }
-
-    match state
-        .world_catalogue
-        .update_world(world_id, world_card, map)
-    {
-        Ok(()) => ok(""),
-        Err(e) => answer_for_error(e, None),
     }
 }

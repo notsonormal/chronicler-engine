@@ -71,8 +71,8 @@ async fn test_failed_narration_attempt_records_and_renders_failure_http() {
 
     let panel = fetch_part(&app, "llm-messages").await;
     assert!(
-        panel.contains("narrator"),
-        "the Agent must be named: {panel}"
+        panel.contains(r#"<span class="llm-message-agent">Narrator</span>"#),
+        "the Role must be named: {panel}"
     );
     assert!(
         panel.contains(r#"<span class="llm-message-kind">Narration</span>"#),
@@ -89,7 +89,7 @@ async fn test_failed_narration_attempt_records_and_renders_failure_http() {
 
     let record = fetch_body(&app, &format!("/fragment/llm-messages/{}", failure.id)).await;
     assert!(
-        record.contains("narrator (Narration)"),
+        record.contains("Narrator (Narration)"),
         "the failed record dialog title must include its call kind: {record}"
     );
     assert!(
@@ -254,10 +254,14 @@ async fn test_llm_messages_list_sends_a_header_for_each_attempt_http() {
         &[
             active_attempt(active, -10),
             active_failed_attempt(active, -5),
+            LlmMessage {
+                agent_name: "memory".to_string(),
+                ..active_attempt(active, -1)
+            },
         ],
     );
     let ids = recorded_ids(&state);
-    assert_eq!(ids.len(), 2);
+    assert_eq!(ids.len(), 3);
 
     let panel = fetch_part(&app, "llm-messages").await;
 
@@ -278,12 +282,22 @@ async fn test_llm_messages_list_sends_a_header_for_each_attempt_http() {
         );
     }
     assert!(
-        panel.contains("narrator") && panel.contains("Mock / mock-model"),
-        "the header names the Agent and the backend/model: {panel}"
+        panel.contains(r#"<span class="llm-message-agent">Narrator</span>"#)
+            && panel.contains("Mock / mock-model"),
+        "the header names the Role and the backend/model: {panel}"
     );
     assert!(
         panel.contains("llm-message-error"),
         "the failed attempt carries the error mark: {panel}"
+    );
+    assert!(
+        panel.contains(r#"<span class="llm-message-agent">Story memory</span>"#)
+            && panel.contains("Open the record of Story memory at"),
+        "an attempt stored under the name memory shows the Role Story memory: {panel}"
+    );
+    assert!(
+        !panel.contains(">memory<") && !panel.contains("of memory"),
+        "the stored name does not reach the page text: {panel}"
     );
     for text in [
         SYSTEM_MARKER,
@@ -307,6 +321,22 @@ async fn test_llm_message_record_answers_the_full_record_as_a_dialog_http() {
     let (app, state, storage) = app_with_script(ScriptedModel::new());
     seed(&storage, &[full_attempt(-10), failed_attempt(-5)]);
     let ids = recorded_ids(&state);
+    seed(
+        &storage,
+        &[LlmMessage {
+            agent_name: "memory".to_string(),
+            ..full_attempt(-1)
+        }],
+    );
+    let memory_id = *recorded_ids(&state)
+        .iter()
+        .find(|id| !ids.contains(id))
+        .expect("the memory attempt is recorded");
+    let memory_record = fetch_body(&app, &format!("/fragment/llm-messages/{memory_id}")).await;
+    assert!(
+        memory_record.contains(r#"<h2 id="edit-dialog-title">Story memory · "#),
+        "the title shows the Role by its glossary name, not the stored name: {memory_record}"
+    );
 
     let response = get(&app, &format!("/fragment/llm-messages/{}", ids[0])).await;
     assert_eq!(response.status(), StatusCode::OK);

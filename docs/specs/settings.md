@@ -112,6 +112,23 @@ And the client GET /screen?parts=settings
 Then the Connection rows appear in order Delta, Alpha, Beta, Gamma
 ```
 
+#### Scenario 20.80: The Settings panel disables a Connection's Delete control that cannot succeed and names why in its title
+
+```gherkin
+Given an app state whose Narrator role uses a first Connection and whose Quantifier role uses a second Connection, and a third Connection that no role uses
+When the client GET /screen?parts=settings
+Then the Delete control of the first Connection is disabled and its title names Narrator
+And the Delete control of the second Connection is disabled and its title names Quantifier
+And the Delete control of the third Connection is enabled and has no title
+When the client sets the Quantifier role to the first Connection
+And the client GET /screen?parts=settings
+Then the Delete control of the first Connection is disabled and its title names Narrator and Quantifier
+And the Delete control of the second Connection is enabled and has no title
+Given an app state with one Connection that the Narrator and Quantifier roles use
+When the client GET /screen?parts=settings
+Then the Delete control of the only Connection is disabled and its title is "Cannot delete the last connection"
+```
+
 ### POST /settings/text-check — auto-save
 
 Text Check is instant: the mode applies on change, with no Save button.

@@ -85,7 +85,7 @@ And the raw transport message is reachable only inside the response's disclosure
 #### Scenario 38.5: A failure kind picks its own clamped line
 
 ```gherkin
-Given a Game whose last generation failed because its active prompt preset is missing
+Given a Game whose last generation failed because its prompt preset is missing
 When the client GET /screen?parts=status-display
 Then the response carries the missing-data line that names the preset, not the line for an unnamed failure
 And the raw text naming the missing preset is reachable only inside the response's disclosure

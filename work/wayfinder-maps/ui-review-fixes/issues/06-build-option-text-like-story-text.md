@@ -1,7 +1,7 @@
 # Render Option text like story text, and start the Options label with a capital
 
 Type: build
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -25,3 +25,11 @@ Done when:
 - Picking it or editing it sends the raw text.
 - The label starts with a capital.
 - The specs and tests match.
+
+## Answer
+
+Yes. The dock renders each Option with `markdown_to_inline_html`, which shares its sanitising events with `markdown_to_html` (the story log's renderer), so the escaping is the same. The label reads "Options — pick one, or type your own".
+
+- **Inline render, not a paragraph strip.** Stripping the `<p>` tags alone would not do: a `button` must hold inline content, and the renderer also makes headings, lists and quotes. So the inline form keeps emphasis, strong text, strikethrough, code and the curly-quote tags, turns every block end, hard break and rule into one space, lets a link give way to its words, and leaves nothing for an image.
+- **The Action stays raw.** Each Option button carries `data-raw-text`, and `useOption` and `editOption` read `btn.dataset.rawText` instead of `textContent`. `announceOptions` still reads the shown text.
+- Specs and tests: Scenario 24.1 and the new 24.34 of `docs/specs/options.md`, Scenarios 26.3 and 26.7 of `docs/specs/browser_options.md`, and the unit tests of `markdown_to_inline_html` (an exception in `tests/STRATEGY.md`).

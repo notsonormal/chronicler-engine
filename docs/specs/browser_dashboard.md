@@ -249,7 +249,7 @@ And that error has no Details control
 #### Scenario 16.31: A failed preset edit keeps its dialog and reports in the notice
 
 ```gherkin
-Given the Prompt Presets panel shows a non-default preset card
+Given the Prompt Presets panel shows a custom preset card
 And the client has opened that card's edit form in the edit dialog
 And the edit form is the same node as before the submission
 When the client submits the edit form and the server fails the save
@@ -261,7 +261,7 @@ And the raw server text is reachable in the notice's disclosure
 #### Scenario 16.32: An invalid preset delete keeps its card and reports in the notice
 
 ```gherkin
-Given the Prompt Presets panel shows a non-default preset card
+Given the Prompt Presets panel shows a custom preset card
 And the card is the same node as before the submission
 When the client deletes that preset and the server answers 400
 Then the card is still in the document

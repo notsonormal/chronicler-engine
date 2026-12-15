@@ -521,7 +521,7 @@ async fn assert_a_budget_of_the_maximum_starts_a_run() {
     );
     assert_status(
         &app,
-        "Autoplay: cycle 1/100 Generating narration…",
+        "Autoplay: cycle 1/100 Writing an Impersonate Input…",
         "100 is the largest budget",
     )
     .await;
@@ -546,7 +546,7 @@ async fn test_a_start_with_no_cycles_field_runs_with_a_budget_of_ten() {
     );
     assert_status(
         &app,
-        "Autoplay: cycle 1/10 Generating narration…",
+        "Autoplay: cycle 1/10 Writing an Impersonate Input…",
         "the default budget is 10",
     )
     .await;
@@ -830,7 +830,7 @@ async fn assert_the_status_names_the_step_of_each_job_of_a_run() {
     assert!(impersonate_narrator.wait_started(1000));
     assert_status(
         &app,
-        "Autoplay: cycle 1/2 Generating narration…",
+        "Autoplay: cycle 1/2 Writing an Impersonate Input…",
         "the Impersonate Job of cycle 1",
     )
     .await;
@@ -860,7 +860,7 @@ async fn assert_the_status_names_the_step_of_each_job_of_a_run() {
     assert!(second_impersonate.wait_started(1000));
     assert_status(
         &app,
-        "Autoplay: cycle 2/2 Generating narration…",
+        "Autoplay: cycle 2/2 Writing an Impersonate Input…",
         "the Impersonate Job of cycle 2",
     )
     .await;
@@ -1046,7 +1046,7 @@ async fn test_the_end_of_a_stopped_run_does_not_release_the_run_that_started_aft
 
     assert_status(
         &app,
-        "Autoplay: cycle 1/1 Generating narration…",
+        "Autoplay: cycle 1/1 Writing an Impersonate Input…",
         "run B still holds the Game after run A ended",
     )
     .await;
