@@ -39,6 +39,6 @@ The owner has approved a design for optional game rules: facts, Triggers that as
 
 ## Out of scope
 
-- **The Jev Quantifier.** It stays on [Prompt evals](../../_closed/prompt-evals/map.md), where it is already measured.
+- **The Jev Quantifier.** It is on [Jev in the Quantifier](../jev-quantifier/map.md), which has been on hold since 2026-12-15. The first measurement is on the closed [Prompt evals](../../_closed/prompt-evals/map.md) map.
 - **A corrector that rewrites a Narration after it is written.** It is about story quality, not rules: [An agent that corrects a Narration after it is written](../../issues/pending/77-task-an-agent-that-corrects-a-narration-after-it-is-written.md).
 - **Building.** This map plans. The build tickets it ends with run after it.
