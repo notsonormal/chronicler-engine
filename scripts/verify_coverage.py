@@ -83,7 +83,6 @@ class SkillStatus(NamedTuple):
 
 
 def hash_text(text: str) -> str:
-    """A hash of the function or trait impl block text that ignores its comments."""
     return hashlib.sha256(_comment_free_text(text).encode("utf-8")).hexdigest()[:HASH_LENGTH]
 
 
@@ -156,23 +155,25 @@ def _comment_free_text(src: str) -> str:
     pending_space = False
     pos = 0
 
+    def flush_space() -> None:
+        nonlocal pending_space
+        if pending_space:
+            out.append(" ")
+            pending_space = False
+
     def add_code(text: str) -> None:
         nonlocal pending_space
         for ch in text:
             if ch.isspace():
                 pending_space = pending_space or bool(out)
             else:
-                if pending_space:
-                    out.append(" ")
-                    pending_space = False
+                flush_space()
                 out.append(ch)
 
     for kind, start, end in _comment_and_literal_spans(src):
         add_code(src[pos:start])
         if kind == "literal":
-            if pending_space:
-                out.append(" ")
-                pending_space = False
+            flush_space()
             out.append(src[start:end])
         pos = end
     add_code(src[pos:])

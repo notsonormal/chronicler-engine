@@ -2,7 +2,6 @@
 
 pub mod browser;
 pub mod check_reports;
-mod check_reports_tests;
 pub mod convergence;
 pub mod fake_model;
 pub mod html;

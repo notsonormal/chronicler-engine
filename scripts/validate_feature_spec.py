@@ -76,6 +76,10 @@ TAG_EXEMPT_FILES = {
         "no spec link — computed-style and layout checks have no HTTP "
         "surface; the test code is the definition"
     ),
+    Path("tests/browser/check_reports_tests.rs"): (
+        "no spec link — unit test of the browser runner's shared check "
+        "reports; it has no HTTP or DOM surface"
+    ),
 }
 
 def parse_spec_scenarios(spec_path: Path) -> list[tuple[int, str]]:

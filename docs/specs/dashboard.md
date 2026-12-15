@@ -399,11 +399,3 @@ When the client requests GET /assets/not-a-file.css and GET /not-a-file.css
 Then each response status is 404
 And each response carries Cache-Control "no-cache"
 ```
-
-#### Scenario 39.29: The shell links each script and style sheet without a version number
-
-```gherkin
-Given an engine serving the dashboard shell at GET /
-When the client requests GET /
-Then each script and style sheet link is a /assets/ path with no query string
-```

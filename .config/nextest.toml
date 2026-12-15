@@ -35,7 +35,7 @@ filter = 'binary(browser)'
 threads-required = 1
 
 # build.py reads the failing tests and, for --test-timings, every test's duration and its
-# stub-check lines from this report, at logs/nextest/<profile>/junit.xml. The checkout lock
+# browser-check timings from this report, at logs/nextest/<profile>/junit.xml. The checkout lock
 # (scripts/checkout_lock.py) runs one nextest step of a checkout at a time, and build.py deletes the
 # file before each run.
 # store-success-output keeps the output of passing tests: the browser runners print their

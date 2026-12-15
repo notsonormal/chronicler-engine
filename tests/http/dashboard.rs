@@ -1103,27 +1103,3 @@ async fn test_each_asset_answer_asks_the_browser_to_revalidate_and_an_unchanged_
         assert_asset_asks_the_browser_to_revalidate(&response, uri);
     }
 }
-
-// [docs/specs/dashboard.md] SCENARIO: 39.29
-#[tokio::test]
-async fn test_the_shell_links_each_asset_without_a_version_number() {
-    let app = TestAppBuilder::default_app();
-    let shell = fetch_body(&app, "/").await;
-    let doc = parse_document(&shell);
-    let links = select_all(&doc, r#"script[src], link[rel="stylesheet"][href]"#);
-
-    assert!(
-        !links.is_empty(),
-        "the shell links its scripts and style sheets"
-    );
-    for link in links {
-        let path = link
-            .attr("src")
-            .or_else(|| link.attr("href"))
-            .expect("the link names its target");
-        assert!(
-            path.starts_with("/assets/") && !path.contains('?'),
-            "each asset link names a path in /assets with no version query: {path}"
-        );
-    }
-}

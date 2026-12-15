@@ -47,7 +47,8 @@ Re-run the finder with the same mode and confirm the count dropped by at least D
 - **`.rs`:** `python build.py clippy` (catches orphaned doc comments, formatting, and the Rust and asset guardrails).
 - **`.py`:** `python build.py docstrings` and `python build.py py-tests` (pass the matching dotted test module names when clear, else run the whole `py-tests` step).
 - **`assets/*.js` or `assets/*.html` (when no `.rs` changed):** `python build.py guardrails`.
-- **`.mjs` or `.ts`:** the finder re-run is the only check, unless the file belongs to a skill with its own checks.
+- **`.ts` under `.pi/extensions/`:** `python build.py pi-tests`.
+- **Other `.mjs` or `.ts`:** the finder re-run is the only check.
 - **`.css` only:** the finder re-run is the only check.
 
 # The KEEP test

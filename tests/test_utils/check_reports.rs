@@ -4,10 +4,10 @@ use std::time::{Duration, Instant};
 
 use futures_util::future::FutureExt;
 
-struct CheckReport {
-    name: String,
-    duration: Duration,
-    passed: bool,
+pub struct CheckReport {
+    pub name: String,
+    pub duration: Duration,
+    pub passed: bool,
 }
 
 pub struct CheckReports {
@@ -50,12 +50,7 @@ impl CheckReports {
     fn summarize(&mut self) -> Option<String> {
         self.summarized = true;
         eprintln!("--- {} checks ({}) ---", self.tier, self.reports.len());
-        let entries: Vec<_> = self
-            .reports
-            .iter()
-            .map(|report| (report.name.as_str(), report.duration, report.passed))
-            .collect();
-        eprintln!("{}", format_timings_line(&entries));
+        eprintln!("{}", format_timings_line(&self.reports));
         let total: f64 = self.reports.iter().map(|r| r.duration.as_secs_f64()).sum();
         eprintln!("  {total:>7.3}s  total (shared browser)");
 
@@ -89,13 +84,13 @@ impl Drop for CheckReports {
     }
 }
 
-pub fn format_timings_line(reports: &[(&str, Duration, bool)]) -> String {
+pub fn format_timings_line(reports: &[CheckReport]) -> String {
     let entries: Vec<String> = reports
         .iter()
-        .map(|(name, duration, passed)| {
-            let status = if *passed { "OK" } else { "FAIL" };
-            let secs = duration.as_secs_f64();
-            format!("{name} {secs:.3} {status}")
+        .map(|report| {
+            let status = if report.passed { "OK" } else { "FAIL" };
+            let secs = report.duration.as_secs_f64();
+            format!("{} {secs:.3} {status}", report.name)
         })
         .collect();
     format!("  timings: {}", entries.join(" "))

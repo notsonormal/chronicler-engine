@@ -152,9 +152,13 @@ def run_vale(
     return proc.returncode, proc.stdout, proc.stderr
 
 
-def print_text_report(stdout: str, stderr: str) -> None:
+def print_stderr(stderr: str) -> None:
     if stderr.strip():
         print(stderr, file=sys.stderr)
+
+
+def print_raw_output(stdout: str, stderr: str) -> None:
+    print_stderr(stderr)
     sys.stdout.write(stdout)
 
 
@@ -304,11 +308,10 @@ def main() -> int:
     )
 
     if args.json_output:
-        print_text_report(stdout, stderr)
+        print_raw_output(stdout, stderr)
         print_summary(len(targets), stdout)
     else:
-        if stderr.strip():
-            print(stderr, file=sys.stderr)
+        print_stderr(stderr)
         report = render_text_report(stdout, len(targets))
         sys.stdout.write(report if report is not None else stdout)
 
