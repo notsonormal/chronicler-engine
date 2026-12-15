@@ -18,7 +18,7 @@ What does the SillyTavern rewrite extension do with a Message that is already wr
   - what the model sees: the Message alone, or the story around it;
   - other SillyTavern extensions or features that do the same job, and the same in Marinara Engine.
 - In this repo, find what a rewrite would build on, with file paths: Guided Generation (`/guide`), Retry, Swipe and Swipe state, the edit of a Message if one exists, the Author's Note, and the story memory (a Memory entry belongs to the Swipe whose Job wrote it). Say what happens to the Swipe state and the story memory when the text of an earlier Message changes.
-- Overlapping work: [issue 77](../../../issues/pending/77-task-an-agent-that-corrects-a-narration-after-it-is-written.md) (an agent that corrects a Narration after it is written). List it as "also in"; it does not decide this ticket.
+- Overlapping work: [issue 77](../../../issues/closed/77-task-an-agent-that-corrects-a-narration-after-it-is-written.md) (an agent that corrects a Narration after it is written). List it as "also in"; it does not decide this ticket.
 
 ## Output
 

@@ -18,7 +18,7 @@ Build decisions 8 and 10 of [Decide the turn lifecycle: atomic save, Stop and ea
 
 ## Context
 
-- `MissingApiKey` already landed with [Fix keyless first-run UX, README defaults, and Test Realm seed](../../../_closed/simplify/issues/07-task-fix-keyless-first-run-ux-and-seed-defaults.md) (`f81d8980`). [The overflow guard asks for a one-token answer](../../../issues/pending/06-bug-overflow-guard-asks-for-a-one-token-answer.md) keeps its fix, which feeds `PromptTooLong`.
+- `MissingApiKey` already landed with [Fix keyless first-run UX, README defaults, and Test Realm seed](../../../_closed/simplify/issues/07-task-fix-keyless-first-run-ux-and-seed-defaults.md) (`f81d8980`). [The overflow guard asks for a one-token answer](../../../issues/closed/06-bug-overflow-guard-asks-for-a-one-token-answer.md) keeps its fix, which feeds `PromptTooLong`.
 - The panic test needs a seam that panics inside a Job, for example through `ScriptedModel`. If none exists, say so before adding one.
 - `job.rs` is covered by `verify-gate`: run `/verify-gate` if a covered function changes.
 - Spec scenarios in `docs/specs/failure_display.md` before the tests. `tests/browser/stub/failure_display.rs` enforces the 240 px, two-line budget for each new sentence.

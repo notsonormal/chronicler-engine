@@ -658,7 +658,7 @@ acting on them:
 his view: he did not see Redmist Estate as a murder mystery, most stories will not be mysteries, rules are optional, and
 a World without rules must play exactly as it does today. Its source is
 [the options report](../../../issues/assets/75-quantifier-and-fast-decisions/options.md) (110 options in 11 groups). The corrector is
-[An agent that corrects a Narration after it is written](../../../issues/pending/77-task-an-agent-that-corrects-a-narration-after-it-is-written.md)
+[An agent that corrects a Narration after it is written](../../../issues/closed/77-task-an-agent-that-corrects-a-narration-after-it-is-written.md)
 (pending).
 
 ### The dashboard
@@ -699,7 +699,7 @@ time, and he wants the settings of the Game to be reachable from the story.
 **Where it stands.** Six equal tabs today (known, `assets/index.html`), while `PRODUCT.md` says that a released player
 plays first and tunes less. The open map `work/wayfinder-maps/dashboard-design/map.md` holds the direction, and its
 ticket [Decide the navigation and what a released player sees](../../../wayfinder-maps/dashboard-design/issues/09-navigation.md) is open. Also open: [Stream the Narration to the screen](../../../issues/pending/30-feature-stream-the-narration-to-the-screen.md) and
-[Scroll back through the whole story](../../../issues/pending/19-story-scroll-back.md). Only the newest 50 Messages of a Game are
+[Scroll back through the whole story](../../../issues/closed/19-story-scroll-back.md). Only the newest 50 Messages of a Game are
 shown today.
 
 ### Release to other players
@@ -780,7 +780,7 @@ Two shapes are worth naming, because they recur across themes:
 - **The player keeps the whole story.** "the player needs to have the full message history as if it wasn't summarized"
   (2026-11-11, `2026-11-11T21:08:20.091Z`). The engine may compress what the model sees, and never what the player sees.
   The dashboard breaks this rule today in a smaller way: it shows the newest 50 Messages only
-  ([pending 19](../../../issues/pending/19-story-scroll-back.md)).
+  ([pending 19](../../../issues/closed/19-story-scroll-back.md)).
 
 ## Part 5: ideas raised and never built
 
@@ -801,12 +801,12 @@ place for a future state to start.
 - **Optional game rules: clues, flags, endings, relationship meters, a setup chosen at Game start.** 2026-12-11. Status:
   open map `work/wayfinder-maps/game-rules/map.md`, no design approved.
 - **An agent that corrects a finished Narration.** 2026-12-11. Status:
-  [pending 77](../../../issues/pending/77-task-an-agent-that-corrects-a-narration-after-it-is-written.md).
+  [pending 77](../../../issues/closed/77-task-an-agent-that-corrects-a-narration-after-it-is-written.md).
 - **A mapless Game, or a map that grows with the story.** 2026-10-20. Status: nothing. His note says the mapless effort
   was "only halfway done (if at all)". A Room the story invents does stay in the Game.
 - **Streaming the Narration to the screen.** Ambition audit, 2026-11-28. Status:
   [pending 30](../../../issues/pending/30-feature-stream-the-narration-to-the-screen.md). Each call sends `"stream": false` today.
-- **Scrolling back through the whole story.** 2026-11-03. Status: [pending 19](../../../issues/pending/19-story-scroll-back.md).
+- **Scrolling back through the whole story.** 2026-11-03. Status: [pending 19](../../../issues/closed/19-story-scroll-back.md).
   The dashboard shows the newest 50 Messages, and the database keeps every one.
 - **Two Games in two browser tabs.** Status: [pending 01](../../../issues/pending/01-per-tab-games.md). This is his, from the Games
   tab discussions.

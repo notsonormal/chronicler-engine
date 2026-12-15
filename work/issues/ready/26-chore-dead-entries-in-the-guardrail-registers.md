@@ -33,3 +33,8 @@ The free-fn list is worse. Its three live entries are exactly the files that hol
 - The two dead entries are gone from `PATH_EXEMPT_PATHS`.
 - A test fails when an entry names no file.
 - The empty block in `clippy.toml` is deleted or given its key.
+- The unused `parking_lot = "0.12"` line is removed from `Cargo.toml`. No `.rs` file uses it. This is the last item of patch A of the old [issue 33](../closed/33-chore-land-the-ambition-audit-deletions.md).
+
+## Comments
+
+- 2026-12-15 (owner decision): ready for an agent. The audit of 2026-12-15 found both registers still stale: `application/generation/slot.rs` and `application/pipeline/spawn.rs` still sit in `PATH_EXEMPT_PATHS` with no file, and `clippy.toml` still holds a block with no key. The `parking_lot` line was added to Done when, because the closing of issue 33 left it with no owner. It can ride with uncomplect-audit ticket 12.

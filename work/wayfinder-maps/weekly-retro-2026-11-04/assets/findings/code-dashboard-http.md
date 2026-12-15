@@ -92,7 +92,7 @@ Fix class: **one-off fix**. Keep the 405 sweep (it proves that every row reaches
 
 Evidence (known):
 - The stub part renderers keep the form of the deleted route handlers: `stub_server.rs:1139` `async fn story_log_fragment(State(state): State<Arc<StubState>>) -> Html<String>`, called as `story_log_fragment(state()).await.0` (`:1461`). Seven such functions remain.
-- `work/issues/pending/23-story-log-earlier-messages-investigation-plan.md:13` says "`#story-log` polls `GET /fragment/story-log` every 2 s". `d4e67887` deleted that route.
+- `work/issues/closed/23-story-log-earlier-messages-investigation-plan.md:13` says "`#story-log` polls `GET /fragment/story-log` every 2 s". `d4e67887` deleted that route.
 - Test names keep "fragment", for example `tests/http/failure_display.rs:243` `test_failed_panel_loads_answer_non_2xx_with_an_error_fragment`.
 
 A search for the removed routes and `X-Refusal` found no JS caller, spec, reference doc or guardrail exemption (known). Only synthetic test fixtures name them.

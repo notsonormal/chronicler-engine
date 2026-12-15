@@ -15,3 +15,7 @@ Source: `/retro` 2026-12-15 of the `ui-review-fixes` batch run (sessions `cc5065
 
 - The root cause of the `the Games tab lists one Game` timeout is reproduced or traced (with the failing server log preserved) and fixed in the test helper or production code.
 - Repeating `run_full_stack_batch_3` under concurrent browser load shows zero timeouts on Scenario 48.33.
+
+## Comments
+
+- 2026-12-15 (owner decision): this issue waited on retro decision 192 ([retro-issue-bucket/map.md](../../wayfinder-maps/retro-issue-bucket/map.md)), which preserves the failing test-server log. The audit found that 192 is the way to get the evidence that this issue needs. Issue 94 stays in `pending/` and is not merged. Now that 192 has landed, trace the cause here from the preserved failure log.

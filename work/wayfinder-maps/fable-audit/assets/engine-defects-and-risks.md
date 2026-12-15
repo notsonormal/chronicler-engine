@@ -388,7 +388,7 @@ A scout searched `.scratch/` (without the invariant audit), `docs/`, `PRODUCT.md
 | 2, Ctrl-C | No | |
 | 3, no data file reaches the database | The fact, yes. Not as a gap | `state-machines-next/assets/catalogue.md` (E3), `prompt-flexibility/assets/what-reaches-the-model.md` |
 | 4, cut Narration | No. Only the trial script marks a cut Cycle | |
-| 5, links and pictures | No. Only the raw HTML rule is recorded | `work/issues/pending/21-narration-line-break-tags.md` |
+| 5, links and pictures | No. Only the raw HTML rule is recorded | `work/issues/ready/21-narration-line-break-tags.md` |
 | 6, event Narration prompt | Fault 1 only | `weekly-retro-2026-11-04/assets/README.md` (R7) |
 | 7, streaming, limit, retry | As neutral facts. No record calls them a gap, and none puts streaming out of scope | `state-machines-next/assets/scan2-driven.md` |
 | 8, database location | The location, yes. Not the losses | `ENVIRONMENT.md` |
