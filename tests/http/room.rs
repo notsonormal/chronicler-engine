@@ -430,13 +430,13 @@ async fn test_quick_walks_to_unknown_places_keep_every_added_room_under_distinct
 
     let last_id = story_of(&state).last().expect("last message").id;
     let state_json = debug_state(&app).await;
-    assert_eq!(state_json["dynamic_room_count"].as_u64(), Some(4));
+    assert_eq!(state_json["added_room_count"].as_u64(), Some(4));
     let current_id = state_json["current_room_id"]
         .as_str()
         .expect("current_room_id string");
-    let dynamic_ids: Vec<&str> = state_json["dynamic_rooms"]
+    let dynamic_ids: Vec<&str> = state_json["added_rooms"]
         .as_array()
-        .expect("dynamic_rooms array")
+        .expect("added_rooms array")
         .iter()
         .map(|v| v.as_str().expect("room id"))
         .collect();
@@ -636,7 +636,7 @@ async fn test_stored_legacy_added_room_ids_survive_new_rooms_and_remain_walkable
     assert!(wait_settled(&state, 3000).await);
     let after_first = debug_state(&app).await;
     assert_eq!(
-        after_first["dynamic_room_count"].as_u64(),
+        after_first["added_room_count"].as_u64(),
         Some((seeded_ids.len() + 1) as u64)
     );
     let last_id = story_of(&state).last().expect("last message").id;

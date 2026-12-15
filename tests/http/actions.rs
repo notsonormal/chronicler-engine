@@ -1165,7 +1165,7 @@ async fn test_a_destination_that_spells_an_added_room_moves_the_player_into_it_h
         .game_view_query
         .get_debug_state(active_game_of(&state))
         .expect("get_debug_state should succeed");
-    assert_eq!(debug.dynamic_rooms, vec![seeded_room.id.clone()]);
+    assert_eq!(debug.added_rooms, vec![seeded_room.id.clone()]);
     assert_eq!(
         room_header_of(&state, last_narration_id(&state)).as_deref(),
         Some("Misty Glade"),

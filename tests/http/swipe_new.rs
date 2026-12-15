@@ -121,7 +121,7 @@ async fn test_retry_that_stays_put_starts_from_the_state_without_the_added_room_
         wait_settled(&state, 2000).await,
         "the moving Action should complete"
     );
-    assert_eq!(debug().dynamic_rooms, vec!["added_salt_lane_chandlery"]);
+    assert_eq!(debug().added_rooms, vec!["added_salt_lane_chandlery"]);
 
     let resp = post_on_last_message(&app, "/swipe/new").await;
     assert_eq!(resp.status(), StatusCode::OK);
@@ -130,9 +130,9 @@ async fn test_retry_that_stays_put_starts_from_the_state_without_the_added_room_
     let after_the_retry = debug();
     assert_eq!(after_the_retry.current_room_id, "room_1");
     assert!(
-        after_the_retry.dynamic_rooms.is_empty(),
+        after_the_retry.added_rooms.is_empty(),
         "the redo starts from the state before the move: {:?}",
-        after_the_retry.dynamic_rooms
+        after_the_retry.added_rooms
     );
 
     let narration = story_of(&state)
@@ -148,7 +148,7 @@ async fn test_retry_that_stays_put_starts_from_the_state_without_the_added_room_
         "added_salt_lane_chandlery"
     );
     assert_eq!(
-        after_the_switch.dynamic_rooms,
+        after_the_switch.added_rooms,
         vec!["added_salt_lane_chandlery"]
     );
 }
