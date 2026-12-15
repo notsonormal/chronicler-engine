@@ -7,10 +7,11 @@
 // the CDP session open. Chrome's "Allow debugging" modal fires once per
 // daemon (= once per tab). Daemons auto-exit after 20min idle.
 
-import { readFileSync, writeFileSync, unlinkSync, existsSync, mkdirSync } from 'fs';
+import { readFileSync, writeFileSync, unlinkSync, existsSync, mkdirSync, realpathSync } from 'fs';
 import { homedir } from 'os';
 import { resolve } from 'path';
 import { spawn } from 'child_process';
+import { fileURLToPath } from 'url';
 import net from 'net';
 
 const TIMEOUT = 15000;
@@ -20,13 +21,11 @@ const DAEMON_CONNECT_RETRIES = 20;
 const DAEMON_CONNECT_DELAY = 300;
 const MIN_TARGET_PREFIX_LEN = 8;
 const IS_WINDOWS = process.platform === 'win32';
-if (!IS_WINDOWS) process.umask(0o077);
 const RUNTIME_DIR = IS_WINDOWS
   ? resolve(process.env.LOCALAPPDATA || resolve(homedir(), 'AppData', 'Local'), 'cdp')
   : process.env.XDG_RUNTIME_DIR
     ? resolve(process.env.XDG_RUNTIME_DIR, 'cdp')
     : resolve(homedir(), '.cache', 'cdp');
-try { mkdirSync(RUNTIME_DIR, { recursive: true, mode: 0o700 }); } catch {}
 const PAGES_CACHE = resolve(RUNTIME_DIR, 'pages.json');
 
 function sockPath(targetId) {
@@ -402,19 +401,24 @@ async function netStr(cdp, sid) {
   ).join('\n');
 }
 
+function buildClickExpression(selector) {
+  const serialized = JSON.stringify(selector);
+  return `
+    (function() {
+      const el = document.querySelector(${serialized});
+      if (!el) return { ok: false, error: 'Element not found: ' + ${serialized} };
+      el.scrollIntoView({ block: 'center' });
+      if (typeof el.focus === 'function') el.focus({ preventScroll: true });
+      el.click();
+      return { ok: true, tag: el.tagName, text: (el.textContent ?? '').trim().substring(0, 80) };
+    })()
+  `;
+}
+
 // Click element by CSS selector
 async function clickStr(cdp, sid, selector) {
   if (!selector) throw new Error('CSS selector required');
-  const expr = `
-    (function() {
-      const el = document.querySelector(${JSON.stringify(selector)});
-      if (!el) return { ok: false, error: 'Element not found: ' + ${JSON.stringify(selector)} };
-      el.scrollIntoView({ block: 'center' });
-      el.click();
-      return { ok: true, tag: el.tagName, text: el.textContent.trim().substring(0, 80) };
-    })()
-  `;
-  const result = await evalStr(cdp, sid, expr);
+  const result = await evalStr(cdp, sid, buildClickExpression(selector));
   const r = JSON.parse(result);
   if (!r.ok) throw new Error(r.error);
   return `Clicked <${r.tag}> "${r.text}"`;
@@ -450,17 +454,8 @@ async function loadAllStr(cdp, sid, selector, intervalMs = 1500) {
       `!!document.querySelector(${JSON.stringify(selector)})`
     );
     if (exists !== 'true') break;
-    const clickExpr = `
-      (function() {
-        const el = document.querySelector(${JSON.stringify(selector)});
-        if (!el) return false;
-        el.scrollIntoView({ block: 'center' });
-        el.click();
-        return true;
-      })()
-    `;
-    const clicked = await evalStr(cdp, sid, clickExpr);
-    if (clicked !== 'true') break;
+    const result = await evalStr(cdp, sid, buildClickExpression(selector));
+    if (!result || !JSON.parse(result).ok) break;
     clicks++;
     await sleep(intervalMs);
   }
@@ -780,6 +775,9 @@ const NEEDS_TARGET = new Set([
 ]);
 
 async function main() {
+  if (!IS_WINDOWS) process.umask(0o077);
+  try { mkdirSync(RUNTIME_DIR, { recursive: true, mode: 0o700 }); } catch {}
+
   const [cmd, ...args] = process.argv.slice(2);
 
   // Daemon mode (internal)
@@ -879,4 +877,17 @@ async function main() {
   }
 }
 
-main().catch(e => { console.error(e.message); process.exit(1); });
+function isMainModule() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+export { clickStr, loadAllStr };
+
+if (isMainModule()) {
+  main().catch(e => { console.error(e.message); process.exit(1); });
+}
