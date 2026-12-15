@@ -6,6 +6,7 @@ Thin wrapper around `vale` (https://vale.sh) that:
     in ROOT_DOCS
   - Skips TRANSIENT (old-docs/, external_applications/) and EXCLUDED paths
   - Supports single-file, multi-file, --json, and --fix modes
+  - Prints the flagged text (Vale's Match) under each error in the text report
 
 Vale itself is responsible for rule evaluation. This wrapper owns:
   - Scope (which files Vale sees)
@@ -124,7 +125,6 @@ def find_vale() -> str | None:
 
 def run_vale(
     files: list[Path],
-    json_output: bool,
     auto_fix: bool,
     quiet: bool,
 ) -> tuple[int, str, str]:
@@ -136,9 +136,8 @@ def run_vale(
     cmd = [
         "vale",
         f"--config={VALE_INI}",
+        "--output=JSON",
     ]
-    if json_output:
-        cmd.append("--output=JSON")
     if auto_fix:
         cmd.append("--mode=auto")
     cmd.extend(str(f) for f in files)
@@ -157,6 +156,60 @@ def print_text_report(stdout: str, stderr: str) -> None:
     if stderr.strip():
         print(stderr, file=sys.stderr)
     sys.stdout.write(stdout)
+
+
+def _alert_match(alert: dict) -> str:
+    match = alert.get("Match")
+    if not isinstance(match, str):
+        return ""
+    return " ".join(match.split())
+
+
+def render_text_report(stdout: str, files_scanned: int) -> str | None:
+    """Render Vale's JSON alerts like its text report, with the flagged text under each error."""
+    try:
+        data = json.loads(stdout)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    errors = warnings = suggestions = 0
+    lines: list[str] = []
+    for path, alerts in data.items():
+        if not isinstance(alerts, list) or not alerts:
+            continue
+        lines.append("")
+        lines.append(f" {path}")
+        for alert in alerts:
+            if not isinstance(alert, dict):
+                continue
+            severity = str(alert.get("Severity") or "error").lower()
+            if severity == "error":
+                errors += 1
+            elif severity == "warning":
+                warnings += 1
+            elif severity == "suggestion":
+                suggestions += 1
+            span = alert.get("Span") or [1]
+            col = span[0] if isinstance(span, list) and span else 1
+            line_no = alert.get("Line", 0)
+            message = str(alert.get("Message") or "").strip()
+            check = str(alert.get("Check") or "").strip()
+            lines.append(f" {line_no}:{col}  {severity}  {message}  {check}")
+            flagged = _alert_match(alert)
+            if severity == "error" and flagged:
+                lines.append(f"    match: {flagged}")
+
+    def plural(count: int, word: str) -> str:
+        return f"{count} {word}{'' if count == 1 else 's'}"
+
+    mark = "✖" if errors or warnings or suggestions else "✔"
+    lines.append("")
+    lines.append(
+        f"{mark} {plural(errors, 'error')}, {plural(warnings, 'warning')} and"
+        f" {plural(suggestions, 'suggestion')} in {plural(files_scanned, 'file')}."
+    )
+    return "\n".join(lines) + "\n"
 
 
 def print_summary(total_files: int, json_out: str | None) -> None:
@@ -201,7 +254,7 @@ def main() -> int:
     parser.add_argument(
         "--quiet",
         action="store_true",
-        help="Minimal output — Vale's compact text only, no headers.",
+        help="Minimal output: the compact report without headers.",
     )
     parser.add_argument(
         "--fix",
@@ -246,15 +299,18 @@ def main() -> int:
 
     rc, stdout, stderr = run_vale(
         files=targets,
-        json_output=args.json_output,
         auto_fix=args.fix,
         quiet=args.quiet,
     )
 
-    print_text_report(stdout, stderr)
-
     if args.json_output:
+        print_text_report(stdout, stderr)
         print_summary(len(targets), stdout)
+    else:
+        if stderr.strip():
+            print(stderr, file=sys.stderr)
+        report = render_text_report(stdout, len(targets))
+        sys.stdout.write(report if report is not None else stdout)
 
     # Vale rc: 0 = clean, 1 = violations, 2+ = error
     if rc >= 2:

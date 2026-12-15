@@ -221,6 +221,67 @@ class RunStepReadsOutputTests(unittest.TestCase):
         self.assertIn("docs/narrator_mode.md:31:26 error STE 6.3", result.tail[0])
         self.assertTrue(result.tail[1].startswith("✖ 1 error, 1 warning"))
 
+    def test_a_failed_vale_step_shows_the_flagged_text_with_its_file_and_line(self):
+        step = build.Step("Linting prose with Vale...", "python scripts/vale_lint.py --quiet", output=build.OUTPUT_VALE)
+        with fake_subprocess(stdout=fixture("vale_error_with_match.txt"), rc=1), mock.patch.object(
+            build.build_report.os.path, "relpath", side_effect=lambda p: p[len("/work/") :]
+        ):
+            result = build._run_step(step, self.ctx)
+        self.assertIn("docs/narrator_mode.md:31:26 error", result.tail[0])
+        self.assertIn("match: This", result.tail[0])
+
+    def test_a_failed_python_tests_step_lists_unittest_failures_before_the_tail(self):
+        spec = build.REGISTRY["py-tests"]
+        step = build.Step(spec.label, spec.cmd, output=spec.output)
+        output = (
+            "test_x ... FAIL\n"
+            "test_ok ... ok\n"
+            "======================================================================\n"
+            "FAIL: test_x (scripts.tests.test_a.Case.test_x)\n"
+            "----------------------------------------------------------------------\n"
+            "Traceback (most recent call last):\n"
+            "======================================================================\n"
+            "ERROR: test_y (scripts.tests.test_a.Case.test_y)\n"
+            "----------------------------------------------------------------------\n"
+            "----\n"
+            "Ran 2 tests in 0.001s\n\n"
+            "FAILED (failures=1, errors=1)\n"
+        )
+        with fake_subprocess(stdout=output, rc=1):
+            result = build._run_step(step, self.ctx)
+        self.assertEqual(
+            result.tail,
+            [
+                "FAIL: test_x (scripts.tests.test_a.Case.test_x)",
+                "ERROR: test_y (scripts.tests.test_a.Case.test_y)",
+                "----",
+                "Ran 2 tests in 0.001s",
+                "FAILED (failures=1, errors=1)",
+            ],
+        )
+
+    def test_a_failed_nextest_run_with_no_failed_test_keeps_its_error_line(self):
+        output = (
+            "error: no tests to run\n"
+            "     Summary [   0.010s] 0 tests run: 0 passed, 0 failed, 593 skipped\n"
+        )
+        with fake_subprocess(stderr=output, rc=4):
+            result = build._run_step(self.nextest_step(), self.ctx)
+        self.assertEqual(result.tail, ["error: no tests to run"])
+
+    def test_a_repeated_run_keeps_the_stress_summary(self):
+        with fake_subprocess(stderr=fixture("nextest_stress.stderr"), rc=0):
+            result = build._run_step(self.nextest_step(), self.ctx)
+        self.assertEqual(result.stress.line, "repeat: 3 of 3 runs passed")
+
+    def test_a_failed_repeat_keeps_the_failed_stress_summary(self):
+        with fake_subprocess(
+            stderr=fixture("nextest_stress_failed.stderr"), rc=100
+        ):
+            result = build._run_step(self.nextest_step(), self.ctx)
+        self.assertEqual(result.stress.line, "repeat: 0 of 3 runs passed")
+        self.assertEqual(result.tail, ["error: test run failed"])
+
     def test_a_failed_vale_step_without_an_error_alert_keeps_its_last_lines(self):
         step = build.Step("Linting prose with Vale...", "python scripts/vale_lint.py --quiet", output=build.OUTPUT_VALE)
         with fake_subprocess(stdout="vale: command not found\n", rc=2):
@@ -328,7 +389,8 @@ class EpilogueTests(unittest.TestCase):
         printed, _, code, _ = self.epilogue([result])
         self.assertEqual(code, 0)
         idx = printed.index(
-            "nextest: 1 passed, 1 failed, 1 skipped, 3 not run  (Running integration tests...)"
+            "nextest: 1 passed, 1 failed, 1 skipped, 3 not run"
+            " (add --no-fail-fast to run them)  (Running integration tests...)"
             "  tests: 6 (no earlier record)"
         )
         self.assertEqual(printed[idx + 1 : idx + 3], ["=" * 60, "=== Build Complete ==="])
@@ -353,7 +415,11 @@ class EpilogueTests(unittest.TestCase):
     def test_a_run_that_is_not_a_whole_tier_has_no_count_change(self):
         counts = build.build_report.parse_summary(fixture("nextest_cancelled.stderr"))
         printed, *_ = self.epilogue([build.StepResult("Running tests...", counts=counts)])
-        self.assertIn("nextest: 1 passed, 1 failed, 1 skipped, 3 not run  (Running tests...)", printed)
+        self.assertIn(
+            "nextest: 1 passed, 1 failed, 1 skipped, 3 not run"
+            " (add --no-fail-fast to run them)  (Running tests...)",
+            printed,
+        )
 
     def test_the_count_change_compares_with_the_newest_record(self):
         counts = build.build_report.parse_summary(
@@ -372,6 +438,12 @@ class EpilogueTests(unittest.TestCase):
         result = build.StepResult("Running browser tests...", leaks=[("LEAK", "probe::leak leaks_a_child")])
         printed, *_ = self.epilogue([result])
         self.assertIn("leak test: probe::leak leaks_a_child  (Running browser tests...)", printed)
+
+    def test_a_repeat_prints_its_passed_runs_in_the_epilogue(self):
+        stress = build.build_report.parse_stress_summary(fixture("nextest_stress.stderr"))
+        result = build.StepResult("Running test-pattern step...", stress=stress)
+        printed, *_ = self.epilogue([result])
+        self.assertIn("repeat: 3 of 3 runs passed  (Running test-pattern step...)", printed)
 
     def test_the_failures_block_names_each_test_with_its_message(self):
         result = failed_tests_result()
