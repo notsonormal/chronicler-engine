@@ -1,7 +1,7 @@
 # Port reuse overwrites failing TestServer logs before a browser batch finishes
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
