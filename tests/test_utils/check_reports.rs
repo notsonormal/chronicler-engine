@@ -27,6 +27,7 @@ impl CheckReports {
 
     /// Returns rather than unwinds, so the caller still releases what the check used (its page).
     pub async fn record(&mut self, name: String, check: impl Future<Output = ()>) -> bool {
+        eprintln!("start {name}");
         let start = Instant::now();
         let passed = AssertUnwindSafe(check).catch_unwind().await.is_ok();
         self.reports.push(CheckReport {
@@ -49,14 +50,12 @@ impl CheckReports {
     fn summarize(&mut self) -> Option<String> {
         self.summarized = true;
         eprintln!("--- {} checks ({}) ---", self.tier, self.reports.len());
-        for report in &self.reports {
-            let status = if report.passed { "OK" } else { "FAIL" };
-            eprintln!(
-                "  {:>7.3}s  [{status}]  {}",
-                report.duration.as_secs_f64(),
-                report.name
-            );
-        }
+        let entries: Vec<_> = self
+            .reports
+            .iter()
+            .map(|report| (report.name.as_str(), report.duration, report.passed))
+            .collect();
+        eprintln!("{}", format_timings_line(&entries));
         let total: f64 = self.reports.iter().map(|r| r.duration.as_secs_f64()).sum();
         eprintln!("  {total:>7.3}s  total (shared browser)");
 
@@ -88,6 +87,18 @@ impl Drop for CheckReports {
             );
         }
     }
+}
+
+pub fn format_timings_line(reports: &[(&str, Duration, bool)]) -> String {
+    let entries: Vec<String> = reports
+        .iter()
+        .map(|(name, duration, passed)| {
+            let status = if *passed { "OK" } else { "FAIL" };
+            let secs = duration.as_secs_f64();
+            format!("{name} {secs:.3} {status}")
+        })
+        .collect();
+    format!("  timings: {}", entries.join(" "))
 }
 
 /// The name cannot drift from the `check_*` function it reports.

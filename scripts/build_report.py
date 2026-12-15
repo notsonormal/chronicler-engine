@@ -4,9 +4,9 @@
 
 - the nextest JUnit report (``logs/nextest/<profile>/junit.xml`` under the workspace root, the
   store that ``.config/nextest.toml`` names): the failing tests
-  with the first line of their message, the duration of every test, and the per-check lines
-  that a stub runner prints (nextest keeps the output of passing tests there, see
-  ``store-success-output`` in ``.config/nextest.toml``);
+  with the first line of their message, the duration of every test, and the check start lines
+  and timings line that a browser runner prints (nextest keeps the output of passing tests
+  there, see ``store-success-output`` in ``.config/nextest.toml``);
 - the cargo JSON message stream (``--message-format json``): the compile errors, and the
   rendered compiler output that goes to the build log;
 - the nextest ``Summary`` line: the test counts. The JUnit report has no count of ignored
@@ -40,9 +40,10 @@ _SUMMARY_RE = re.compile(r"^\s*Summary \[[^\]]*\]\s+(\d+)(?:/(\d+))? tests? run:
 # A LEAK or FLAKY result line, e.g. "LEAK [ 0.208s] (4/5) probe::leak leaks_a_child".
 # The progress counter is optional.
 _LEAK_RE = re.compile(r"^\s*(LEAK|FLAKY)\s*\[[^\]]*\]\s*(?:\([^)]*\))?\s*(\S.*)$")
-# One line of a browser runner's per-check summary (`CheckReports::summarize` in
-# tests/test_utils/check_reports.rs), e.g. "  0.902s  [OK]  check_x".
-_BROWSER_CHECK_RE = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)s\s+\[(OK|FAIL)\]\s+(check_\w+)\s*$")
+# A browser runner's timings line (`CheckReports::summarize` in
+# tests/test_utils/check_reports.rs), e.g. "  timings: check_x 0.902 OK".
+_BROWSER_CHECK_TIMINGS_RE = re.compile(r"^\s*timings:\s*(.*)$")
+_BROWSER_CHECK_TIMING_RE = re.compile(r"(check_\w+)\s+([0-9]+(?:\.[0-9]+)?)\s+(OK|FAIL)")
 
 
 class Counts(NamedTuple):
@@ -182,11 +183,11 @@ def read_junit(path: Path) -> JunitReport | None:
             failures.append((name, _failure_message(failure)))
         for stream in ("system-err", "system-out"):
             for line in (case.findtext(stream) or "").splitlines():
-                check = _BROWSER_CHECK_RE.match(line)
-                if check:
-                    browser_checks.append(
-                        (float(check.group(1)), name, check.group(3), check.group(2))
-                    )
+                match = _BROWSER_CHECK_TIMINGS_RE.match(line)
+                if match is None:
+                    continue
+                for check, secs, status in _BROWSER_CHECK_TIMING_RE.findall(match.group(1)):
+                    browser_checks.append((float(secs), name, check, status))
     return JunitReport(failures, times, browser_checks)
 
 
