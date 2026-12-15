@@ -170,7 +170,6 @@ def _alert_match(alert: dict) -> str:
 
 
 def render_text_report(stdout: str, files_scanned: int) -> str | None:
-    """Render Vale's JSON alerts like its text report, with the flagged text under each error."""
     try:
         data = json.loads(stdout)
     except json.JSONDecodeError:
@@ -315,7 +314,6 @@ def main() -> int:
         report = render_text_report(stdout, len(targets))
         sys.stdout.write(report if report is not None else stdout)
 
-    # Vale rc: 0 = clean, 1 = violations, 2+ = error
     if rc >= 2:
         return 2
     return 1 if rc == 1 else 0

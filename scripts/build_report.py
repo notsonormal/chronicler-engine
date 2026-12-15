@@ -38,7 +38,6 @@ MESSAGE_LIMIT = 200
 # A run that stopped early reads "2/5 tests run": 2 tests reached, 5 selected.
 _SUMMARY_RE = re.compile(r"^\s*Summary \[[^\]]*\]\s+(\d+)(?:/(\d+))? tests? run:(.*)$")
 # A LEAK or FLAKY result line, e.g. "LEAK [ 0.208s] (4/5) probe::leak leaks_a_child".
-# The progress counter is optional.
 _LEAK_RE = re.compile(r"^\s*(LEAK|FLAKY)\s*\[[^\]]*\]\s*(?:\([^)]*\))?\s*(\S.*)$")
 # A browser runner's timings line (`CheckReports::summarize` in
 # tests/test_utils/check_reports.rs), e.g. "  timings: check_x 0.902 OK".
@@ -167,7 +166,6 @@ def _failure_message(failure: ET.Element) -> str:
 
 
 def read_junit(path: Path) -> JunitReport | None:
-    """A test is named ``<binary> <test>``, as nextest names it."""
     try:
         root = ET.parse(path).getroot()
     except (OSError, ET.ParseError):
