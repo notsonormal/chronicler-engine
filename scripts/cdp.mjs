@@ -1,16 +1,13 @@
 #!/usr/bin/env node
-// cdp - lightweight Chrome DevTools Protocol CLI
-// Uses raw CDP over WebSocket, no Puppeteer dependency.
 // Requires Node 22+ (built-in WebSocket).
-//
-// Per-tab persistent daemon: page commands go through a daemon that holds
-// the CDP session open. Chrome's "Allow debugging" modal fires once per
-// daemon (= once per tab). Daemons auto-exit after 20min idle.
+// Per-tab daemon holds the CDP session open so Chrome's "Allow debugging" modal
+// fires once per tab rather than once per CLI invocation.
 
-import { readFileSync, writeFileSync, unlinkSync, existsSync, mkdirSync } from 'fs';
+import { readFileSync, writeFileSync, unlinkSync, existsSync, mkdirSync, realpathSync } from 'fs';
 import { homedir } from 'os';
 import { resolve } from 'path';
 import { spawn } from 'child_process';
+import { fileURLToPath } from 'url';
 import net from 'net';
 
 const TIMEOUT = 15000;
@@ -20,13 +17,11 @@ const DAEMON_CONNECT_RETRIES = 20;
 const DAEMON_CONNECT_DELAY = 300;
 const MIN_TARGET_PREFIX_LEN = 8;
 const IS_WINDOWS = process.platform === 'win32';
-if (!IS_WINDOWS) process.umask(0o077);
 const RUNTIME_DIR = IS_WINDOWS
   ? resolve(process.env.LOCALAPPDATA || resolve(homedir(), 'AppData', 'Local'), 'cdp')
   : process.env.XDG_RUNTIME_DIR
     ? resolve(process.env.XDG_RUNTIME_DIR, 'cdp')
     : resolve(homedir(), '.cache', 'cdp');
-try { mkdirSync(RUNTIME_DIR, { recursive: true, mode: 0o700 }); } catch {}
 const PAGES_CACHE = resolve(RUNTIME_DIR, 'pages.json');
 
 function sockPath(targetId) {
@@ -37,18 +32,15 @@ function sockPath(targetId) {
 
 function getWsUrl() {
   const home = homedir();
-  // macOS: ~/Library/Application Support/<name>/DevToolsActivePort
   const macBrowsers = [
     'Google/Chrome', 'Google/Chrome Beta', 'Google/Chrome for Testing',
     'Chromium', 'BraveSoftware/Brave-Browser', 'Microsoft Edge',
   ];
-  // Linux: ~/.config/<name>/DevToolsActivePort
   const linuxBrowsers = [
     'google-chrome', 'google-chrome-beta', 'chromium',
     'vivaldi', 'vivaldi-snapshot',
     'BraveSoftware/Brave-Browser', 'microsoft-edge',
   ];
-  // Linux Flatpak: ~/.var/app/<app-id>/config/<name>/DevToolsActivePort
   const flatpakBrowsers = [
     ['org.chromium.Chromium', 'chromium'],
     ['com.google.Chrome', 'google-chrome'],
@@ -70,7 +62,6 @@ function getWsUrl() {
       resolve(home, '.var/app', appId, 'config', name, 'DevToolsActivePort'),
       resolve(home, '.var/app', appId, 'config', name, 'Default/DevToolsActivePort'),
     ]),
-    // Windows: %LOCALAPPDATA%/<name>/User Data/DevToolsActivePort
     ...(IS_WINDOWS ? ['Google/Chrome', 'BraveSoftware/Brave-Browser', 'Microsoft/Edge'].flatMap(b => {
       const base = process.env.LOCALAPPDATA || resolve(home, 'AppData/Local');
       return [
@@ -112,10 +103,6 @@ function getDisplayPrefixLength(targetIds) {
   }
   return maxLen;
 }
-
-// ---------------------------------------------------------------------------
-// CDP WebSocket client
-// ---------------------------------------------------------------------------
 
 class CDP {
   #ws; #id = 0; #pending = new Map(); #eventHandlers = new Map(); #closeHandlers = [];
@@ -201,10 +188,6 @@ class CDP {
   onClose(handler) { this.#closeHandlers.push(handler); }
   close() { this.#ws.close(); }
 }
-
-// ---------------------------------------------------------------------------
-// Command implementations — return strings, take (cdp, sessionId)
-// ---------------------------------------------------------------------------
 
 async function getPages(cdp) {
   const { targetInfos } = await cdp.send('Target.getTargets');
@@ -299,7 +282,6 @@ async function evalStr(cdp, sid, expression) {
 }
 
 async function shotStr(cdp, sid, filePath, targetId) {
-  // Get device scale factor so we can report coordinate mapping
   let dpr = 1;
   try {
     const metrics = await cdp.send('Page.getLayoutMetrics', {}, sid);
@@ -308,11 +290,9 @@ async function shotStr(cdp, sid, filePath, targetId) {
         ? Math.round((metrics.visualViewport.clientWidth / metrics.cssVisualViewport.clientWidth) * 100) / 100
         : 1
       : 1;
-    // Simpler: deviceScaleFactor is on the root Page metrics
     const { deviceScaleFactor } = await cdp.send('Emulation.getDeviceMetricsOverride', {}, sid).catch(() => ({}));
     if (deviceScaleFactor) dpr = deviceScaleFactor;
   } catch {}
-  // Fallback: try to get DPR from JS
   if (dpr === 1) {
     try {
       const raw = await evalStr(cdp, sid, 'window.devicePixelRatio');
@@ -402,25 +382,28 @@ async function netStr(cdp, sid) {
   ).join('\n');
 }
 
-// Click element by CSS selector
-async function clickStr(cdp, sid, selector) {
-  if (!selector) throw new Error('CSS selector required');
-  const expr = `
+function buildClickExpression(selector) {
+  const serialized = JSON.stringify(selector);
+  return `
     (function() {
-      const el = document.querySelector(${JSON.stringify(selector)});
-      if (!el) return { ok: false, error: 'Element not found: ' + ${JSON.stringify(selector)} };
+      const el = document.querySelector(${serialized});
+      if (!el) return { ok: false, error: 'Element not found: ' + ${serialized} };
       el.scrollIntoView({ block: 'center' });
+      if (typeof el.focus === 'function') el.focus({ preventScroll: true });
       el.click();
-      return { ok: true, tag: el.tagName, text: el.textContent.trim().substring(0, 80) };
+      return { ok: true, tag: el.tagName, text: (el.textContent ?? '').trim().substring(0, 80) };
     })()
   `;
-  const result = await evalStr(cdp, sid, expr);
+}
+
+async function clickStr(cdp, sid, selector) {
+  if (!selector) throw new Error('CSS selector required');
+  const result = await evalStr(cdp, sid, buildClickExpression(selector));
   const r = JSON.parse(result);
   if (!r.ok) throw new Error(r.error);
   return `Clicked <${r.tag}> "${r.text}"`;
 }
 
-// Click at CSS pixel coordinates using Input.dispatchMouseEvent
 async function clickXyStr(cdp, sid, x, y) {
   const cx = parseFloat(x);
   const cy = parseFloat(y);
@@ -433,41 +416,26 @@ async function clickXyStr(cdp, sid, x, y) {
   return `Clicked at CSS (${cx}, ${cy})`;
 }
 
-// Type text using Input.insertText (works in cross-origin iframes, unlike eval)
+// Works in cross-origin iframes, unlike eval.
 async function typeStr(cdp, sid, text) {
   if (text == null || text === '') throw new Error('text required');
   await cdp.send('Input.insertText', { text }, sid);
   return `Typed ${text.length} characters`;
 }
 
-// Load-more: repeatedly click a button/selector until it disappears
 async function loadAllStr(cdp, sid, selector, intervalMs = 1500) {
   if (!selector) throw new Error('CSS selector required');
   let clicks = 0;
-  const deadline = Date.now() + 5 * 60 * 1000; // 5-minute hard cap
+  const deadline = Date.now() + 5 * 60 * 1000;
   while (Date.now() < deadline) {
-    const exists = await evalStr(cdp, sid,
-      `!!document.querySelector(${JSON.stringify(selector)})`
-    );
-    if (exists !== 'true') break;
-    const clickExpr = `
-      (function() {
-        const el = document.querySelector(${JSON.stringify(selector)});
-        if (!el) return false;
-        el.scrollIntoView({ block: 'center' });
-        el.click();
-        return true;
-      })()
-    `;
-    const clicked = await evalStr(cdp, sid, clickExpr);
-    if (clicked !== 'true') break;
+    const result = await evalStr(cdp, sid, buildClickExpression(selector));
+    if (!result || !JSON.parse(result).ok) break;
     clicks++;
     await sleep(intervalMs);
   }
   return `Clicked "${selector}" ${clicks} time(s) until it disappeared`;
 }
 
-// Send a raw CDP command and return the result as JSON
 async function evalRawStr(cdp, sid, method, paramsJson) {
   if (!method) throw new Error('CDP method required (e.g. "DOM.getDocument")');
   let params = {};
@@ -478,10 +446,6 @@ async function evalRawStr(cdp, sid, method, paramsJson) {
   const result = await cdp.send(method, params, sid);
   return JSON.stringify(result, null, 2);
 }
-
-// ---------------------------------------------------------------------------
-// Per-tab daemon
-// ---------------------------------------------------------------------------
 
 async function runDaemon(targetId) {
   const sp = sockPath(targetId);
@@ -504,7 +468,6 @@ async function runDaemon(targetId) {
     process.exit(1);
   }
 
-  // Shutdown helpers
   let alive = true;
   function shutdown() {
     if (!alive) return;
@@ -515,7 +478,6 @@ async function runDaemon(targetId) {
     process.exit(0);
   }
 
-  // Exit if target goes away or Chrome disconnects
   cdp.onEvent('Target.targetDestroyed', (params) => {
     if (params.targetId === targetId) shutdown();
   });
@@ -526,14 +488,12 @@ async function runDaemon(targetId) {
   process.on('SIGTERM', shutdown);
   process.on('SIGINT', shutdown);
 
-  // Idle timer
   let idleTimer = setTimeout(shutdown, IDLE_TIMEOUT);
   function resetIdle() {
     clearTimeout(idleTimer);
     idleTimer = setTimeout(shutdown, IDLE_TIMEOUT);
   }
 
-  // Handle a command
   async function handleCommand({ cmd, args }) {
     resetIdle();
     try {
@@ -579,7 +539,7 @@ async function runDaemon(targetId) {
     conn.on('data', (chunk) => {
       buf += chunk.toString();
       const lines = buf.split('\n');
-      buf = lines.pop(); // keep incomplete last line
+      buf = lines.pop();
       for (const line of lines) {
         if (!line.trim()) continue;
         let req;
@@ -607,10 +567,6 @@ async function runDaemon(targetId) {
   server.listen(sp);
 }
 
-// ---------------------------------------------------------------------------
-// CLI ↔ daemon communication
-// ---------------------------------------------------------------------------
-
 function connectToSocket(sp) {
   return new Promise((resolve, reject) => {
     const conn = net.connect(sp);
@@ -621,20 +577,17 @@ function connectToSocket(sp) {
 
 async function getOrStartTabDaemon(targetId) {
   const sp = sockPath(targetId);
-  // Try existing daemon
   try { return await connectToSocket(sp); } catch {}
 
-  // Clean stale socket
   if (!IS_WINDOWS) try { unlinkSync(sp); } catch {}
 
-  // Spawn daemon
   const child = spawn(process.execPath, [process.argv[1], '_daemon', targetId], {
     detached: true,
     stdio: 'ignore',
   });
   child.unref();
 
-  // Wait for socket (includes time for user to click Allow)
+  // Includes time for the user to click Allow in Chrome.
   for (let i = 0; i < DAEMON_CONNECT_RETRIES; i++) {
     await sleep(DAEMON_CONNECT_DELAY);
     try { return await connectToSocket(sp); } catch {}
@@ -694,10 +647,6 @@ function sendCommand(conn, req) {
   });
 }
 
-// ---------------------------------------------------------------------------
-// Stop daemons
-// ---------------------------------------------------------------------------
-
 async function stopDaemons(targetPrefix) {
   if (!existsSync(PAGES_CACHE)) return;
   const pages = JSON.parse(readFileSync(PAGES_CACHE, 'utf8'));
@@ -715,10 +664,6 @@ async function stopDaemons(targetPrefix) {
     }
   }
 }
-
-// ---------------------------------------------------------------------------
-// Main
-// ---------------------------------------------------------------------------
 
 const USAGE = `cdp - lightweight Chrome DevTools Protocol CLI (no Puppeteer)
 
@@ -780,9 +725,11 @@ const NEEDS_TARGET = new Set([
 ]);
 
 async function main() {
+  if (!IS_WINDOWS) process.umask(0o077);
+  try { mkdirSync(RUNTIME_DIR, { recursive: true, mode: 0o700 }); } catch {}
+
   const [cmd, ...args] = process.argv.slice(2);
 
-  // Daemon mode (internal)
   if (cmd === '_daemon') { await runDaemon(args[0]); return; }
 
   if (!cmd || cmd === 'help' || cmd === '--help' || cmd === '-h') {
@@ -800,13 +747,12 @@ async function main() {
     return;
   }
 
-  // Open new tab
   if (cmd === 'open') {
     const url = args[0] || 'about:blank';
     const cdp = new CDP();
     await cdp.connect(getWsUrl());
     const { targetId } = await cdp.send('Target.createTarget', { url });
-    // Refresh cache; new tab may not appear in getTargets immediately, so add it manually
+    // New tab may not appear in Target.getTargets immediately, so add it manually.
     const pages = await getPages(cdp);
     if (!pages.some(p => p.targetId === targetId)) {
       pages.push({ targetId, title: url, url });
@@ -818,13 +764,11 @@ async function main() {
     return;
   }
 
-  // Stop
   if (cmd === 'stop') {
     await stopDaemons(args[0]);
     return;
   }
 
-  // Page commands — need target prefix
   if (!NEEDS_TARGET.has(cmd)) {
     console.error(`Unknown command: ${cmd}\n`);
     console.log(USAGE);
@@ -837,7 +781,6 @@ async function main() {
     process.exit(1);
   }
 
-  // Resolve prefix → full targetId from pages cache
   if (!existsSync(PAGES_CACHE)) {
     console.error('No page list cached. Run "cdp list" first.');
     process.exit(1);
@@ -854,12 +797,10 @@ async function main() {
     if (!expr) { console.error('Error: expression required'); process.exit(1); }
     cmdArgs[0] = expr;
   } else if (cmd === 'type') {
-    // Join all remaining args as text (allows spaces)
     const text = cmdArgs.join(' ');
     if (!text) { console.error('Error: text required'); process.exit(1); }
     cmdArgs[0] = text;
   } else if (cmd === 'evalraw') {
-    // args: [method, ...jsonParts] — join json parts in case of spaces
     if (!cmdArgs[0]) { console.error('Error: CDP method required'); process.exit(1); }
     if (cmdArgs.length > 2) cmdArgs[1] = cmdArgs.slice(1).join(' ');
   }
@@ -879,4 +820,17 @@ async function main() {
   }
 }
 
-main().catch(e => { console.error(e.message); process.exit(1); });
+function isMainModule() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+export { clickStr, loadAllStr };
+
+if (isMainModule()) {
+  main().catch(e => { console.error(e.message); process.exit(1); });
+}

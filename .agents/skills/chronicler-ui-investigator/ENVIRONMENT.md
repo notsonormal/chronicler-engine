@@ -101,15 +101,18 @@ would have to propagate into every spawned subagent process.
 | `~/.pi/agent/pi-chrome-devtools.json` | `endpoint: http://127.0.0.1:9222`, `autoLaunch: false` |
 | `~/.config/google-chrome/DevToolsActivePort` | Synthesized CDP discovery file read by `cdp.mjs` |
 | `/tmp/pi-chrome-devtools` | Chrome profile — ephemeral, recreated on each launch |
-| `scripts/cdp.mjs` | Vendored `chrome-cdp` CLI (32 KB, zero dependencies, Node 22+) |
+| `scripts/cdp.mjs` | Patched `chrome-cdp` CLI (32 KB, zero dependencies, Node 22+) |
 | `/tmp/chrome-launch.log` | Chrome stdout/stderr; dbus errors here are noise |
 
 The launcher and its config are machine-scoped, not repo files. `scripts/cdp.mjs`
-is a vendored copy of the `pi-chrome-cdp` skill script, kept at a project-relative
-path so the packaged skill's literal `scripts/cdp.mjs` commands resolve from the
-repo root and so any `bash`-capable session or agent can drive it. The package also
-ships its own copy at
-`~/.pi/agent/npm/node_modules/pi-chrome-cdp/skills/chrome-cdp/scripts/cdp.mjs`.
+is a locally patched copy of the `pi-chrome-cdp` skill script. Its `click` and
+`loadall` commands focus elements with `{ preventScroll: true }` before clicking,
+and its CLI setup runs only when executed directly. The project-relative path
+lets the packaged skill's `scripts/cdp.mjs` commands resolve from the repo root
+for any `bash`-capable session or agent. If you update `scripts/cdp.mjs` from
+the package copy at
+`~/.pi/agent/npm/node_modules/pi-chrome-cdp/skills/chrome-cdp/scripts/cdp.mjs`,
+keep those local patches.
 
 ## Headed mode is unavailable
 

@@ -6,7 +6,7 @@ Read [`STRATEGY.md`](STRATEGY.md) before you place a test or write a spec scenar
 
 Quote the failure message as it is. Read the test code before you explain the failure, and check each assumption you state about it. Never explain a failure away: a failure that looks unrelated or flaky is often related, and it needs a fix either way. If you do not know why a test failed, say so and investigate.
 
-A spawned test server writes the engine output to `tmp/test_server_logs/{port}_{stream}.log`. The files stay after the run. Ports are reused, so check the time stamp.
+A spawned `TestServer` writes live engine output to `tmp/test_server_logs/{port}_{stream}.log`, and later runs on that port overwrite the file. When a check or test fails while a `TestServer` is alive, `TestServer` saves `stdout` and `stderr` under `tmp/test_server_logs/failures/`. Later port reuse does not erase those files, and `FullStackRunner` prints their paths in the failure output. Delete `tmp/test_server_logs/` to prune.
 
 ## Seam recipes
 

@@ -9,7 +9,7 @@ Source: `/retro` 2026-12-15 of the `ui-review-fixes` batch run (sessions `cc5065
 - **Known (`cc5065fc`, 2026-12-15 19:52):** failed inside `run_full_stack_batch_3` (`16.273s [FAIL] check_a_delete_of_another_game_leaves_the_panel_open`) while running all five `run_full_stack_batch_*` batches; passed when `run_full_stack_batch_3` ran alone.
 - **Known (`6a31e443`, 2026-12-15 21:38):** failed inside `run_full_stack_batch_3` during the full gate (`18.739s [FAIL]`, panicking at `tests/browser/rewrite.rs:25:5`: `timed out waiting for: the Games tab lists one Game` after the 10 s `wait_for` timeout); passed when `run_full_stack_batch_3` and the full gate ran again.
 - **Known:** After `accept_confirmations(&page)` and `open_games_tab(&page)`, the check clicks `.games-list .game-item:not(.active) button[hx-post$="/delete"]` (`settle-guard-exempt`), which returns without error (~8.7 s into the check), and then polls `.games-list .game-item` count == 1 for 10 s while `screenTick()` polls `GET /changes` every 1000 ms (`assets/dashboard-screen.js:1,406-411`).
-- **Inferred:** Under concurrent browser load, either the click raced with `open_games_tab` / `hx-confirm` dialog handling / a `screenTick` morph, or the `POST /games/{id}/delete` + `/changes` + `/screen` refresh exceeded 10 s. The failing server log was overwritten by later checks reusing the port (see retro ticket [192](../../wayfinder-maps/retro-issue-bucket/issues/192-build-preserve-failing-test-server-logs.md)).
+- **Inferred:** Under concurrent browser load, either the click raced with `open_games_tab` / `hx-confirm` dialog handling / a `screenTick` morph, or the `POST /games/{id}/delete` + `/changes` + `/screen` refresh exceeded 10 s. The failing server log was overwritten by later checks reusing the port (fixed by retro decision 192 in [retro-issue-bucket/map.md](../../wayfinder-maps/retro-issue-bucket/map.md)).
 
 ## Done when
 
@@ -18,4 +18,4 @@ Source: `/retro` 2026-12-15 of the `ui-review-fixes` batch run (sessions `cc5065
 
 ## Comments
 
-- 2026-12-15 (owner decision): this issue waits on retro ticket [192](../../wayfinder-maps/retro-issue-bucket/issues/192-build-preserve-failing-test-server-logs.md), which preserves the failing test-server log. The audit found that 192 is the way to get the evidence that this issue needs. Issue 94 stays in `pending/` and is not merged. After 192 lands, trace the cause here. Ticket 192 records issue 94 as the first user of the preserved log.
+- 2026-12-15 (owner decision): this issue waited on retro decision 192 ([retro-issue-bucket/map.md](../../wayfinder-maps/retro-issue-bucket/map.md)), which preserves the failing test-server log. The audit found that 192 is the way to get the evidence that this issue needs. Issue 94 stays in `pending/` and is not merged. Now that 192 has landed, trace the cause here from the preserved failure log.

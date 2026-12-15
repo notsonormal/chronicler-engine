@@ -9,11 +9,13 @@ fn timings_line_prints_each_check_name_duration_and_status() {
             name: "check_x".to_string(),
             duration: Duration::from_millis(902),
             passed: true,
+            failure_notes: Vec::new(),
         },
         CheckReport {
             name: "check_y".to_string(),
             duration: Duration::from_millis(500),
             passed: false,
+            failure_notes: Vec::new(),
         },
     ];
 
