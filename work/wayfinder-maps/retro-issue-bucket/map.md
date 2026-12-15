@@ -194,6 +194,8 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **108, 153, 163, 123, 175, 119 and 87 — `build.py` says what failed, and `clippy` runs Vale (2026-12-15).** `python build.py clippy` runs Vale after the fmt check (the full gate still runs it once), and the `AGENTS.md` `clippy` line names it. A Vale error in the Failures block shows Vale's `Match` with the file and line (for `SentenceLength` the `Match` is one token, accepted). A passing `py-tests` run prints no validator, `argparse`, `FAIL:` or `Asset not found` line (guarded by `scripts/tests/test_py_tests_quiet.py`, about 3 s). A failed `py-tests` lists the unittest `FAIL:`/`ERROR:` ids; a nextest step with no failed test shows nextest's `error:` line; `N not run` adds `(add --no-fail-fast to run them)`. `test-pattern --repeat N` runs `--stress-count N` and the epilogue prints `repeat: k of N runs passed`. Built as build ticket 188.
 - **166, 170, 112 and 169 — the comment finder reads Python, spec tags and `.mjs`/`.ts` (2026-12-15).** Python docstrings are found with `ast` and every `#` comment with `tokenize`, so a triple-quoted SQL string is not listed. `// [docs/specs/<spec>.md] SCENARIO: N.N` lines are skipped and counted in the header (`Skipped SCENARIO: N`). Every mode reads `.mjs` and `.ts`. The `SKILL.md` list names eight machine-enforced comment classes, with the `sleep` reasons, the `src/lib.rs` deny rationales and `src/`-only enum-variant docs. Built as build ticket 189.
 - **127 — the gate-model hash ignores comments (2026-12-15).** `scripts/verify_coverage.py` hashes each function and trait impl block with comments blanked and whitespace outside literals collapsed (needed so deleting a comment keeps the hash). All 88 entries of `coverage.toml` were migrated; none warned before, so none got a fresh stamp for a stale model. Built as build ticket 190.
+- **174 — a browser check names itself before it runs (2026-12-15).** `CheckReports::record` prints `start <check>` to stderr before the check runs, so a nextest timeout of a browser batch shows the hung check in the build log (nextest already keeps the output of a timed-out test; proven with a check that hangs on purpose). The per-check summary lines became one `timings:` line per batch, with each check's name, time and status, so a passing run prints one line per check; `--test-timings` reads that line. Built as build ticket 191.
+- **179 — assets revalidate instead of version numbers (2026-12-15).** Every response of the `/assets` service and the asset fallback carries `Cache-Control: no-cache`, so the browser asks on each page load and an unchanged file answers `304`; the 16 `?v=N` numbers are gone from `assets/index.html`. Built as [issue 92](../../issues/closed/92-feature-assets-revalidate-instead-of-version-numbers.md) (spec scenarios 39.28 and 39.29).
 
 ## Not yet specified
 
@@ -207,15 +209,6 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 ## Open tickets
 
 Each ticket names its source session in its Context. Source evidence for 23: [`assets/reflect-2026-10-07/`](./assets/reflect-2026-10-07/README.md). Verdicts: [`audit.md`](./audit.md) and [`audit-2026-12-15.md`](./audit-2026-12-15.md).
-
-Build tickets, each with its source tickets (the owner chose a fix on 2026-12-15):
-
-- [191 — Build: a browser check prints its name before it runs](./issues/191-build-browser-check-names-before-it-runs.md)
-  - 174 — A timed-out browser batch names the batch, not the check that hung
-- [Issue 92 — The browser checks each asset for changes, so `index.html` needs no version numbers](../../issues/ready/92-feature-assets-revalidate-instead-of-version-numbers.md) (one-off issue)
-  - [179 — Missing `?v=` cache-bust bumps in `assets/index.html` rely on review](./issues/179-asset-cache-bust-versions-unchecked.md)
-
-Other open tickets:
 
 - [23 — Make the mutation check unconditional for state-repair tests and fixtures](./issues/23-unconditional-mutation-check.md)
 - [90 — `pkill -f` kills the shell that runs it](./issues/90-pkill-f-kills-its-own-shell.md)
