@@ -68,7 +68,6 @@ fn lock_recovered<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// Recovers from a poisoned lock, so one panicking test cannot break a later failure dump.
 pub fn buffer_text(buffer: &Arc<Mutex<Vec<u8>>>) -> String {
     let bytes = lock_recovered(buffer).clone();
     String::from_utf8_lossy(&bytes).to_string()
@@ -80,8 +79,6 @@ pub fn tail_lines(text: &str, max_lines: usize) -> String {
     lines[start..].join("\n")
 }
 
-/// Live output for the latest server on `port`; later runs on the same port overwrite it,
-/// while failing runs copy their logs to `tmp/test_server_logs/failures/`.
 fn tee_log_path(port: u16, stream: &str) -> Option<std::path::PathBuf> {
     let dir = std::path::PathBuf::from("tmp/test_server_logs");
     fs::create_dir_all(&dir).ok()?;

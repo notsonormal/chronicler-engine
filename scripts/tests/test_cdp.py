@@ -11,7 +11,6 @@ CDP_SCRIPT = Path(__file__).resolve().parents[1] / "cdp.mjs"
 
 
 def run_node_cdp_script(js_body: str) -> dict:
-    """Run an ESM snippet against scripts/cdp.mjs and parse its JSON stdout."""
     script = f"""
 import assert from 'node:assert/strict';
 import vm from 'node:vm';

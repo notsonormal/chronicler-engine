@@ -107,8 +107,6 @@ CHECKER_SHARE = FaultShare.WITH_FAULT
 
 @dataclass(frozen=True)
 class Judge:
-    """Who gives the verdicts of a criterion, and whether that judge passed the check of ``JUDGES_REPORT``."""
-
     name: str
     passed_check: bool
 
@@ -219,9 +217,6 @@ def quantifier_verdicts(case, label, row):
 
 @dataclass(frozen=True)
 class KindScoring:
-    """``label_verdicts`` ``None``: the kind has no labels, and only the checkers score it.
-    ``answer_problem`` names why a reply that came back whole is still no answer."""
-
     label_verdicts: Callable | None
     answer_problem: Callable
     counts_words: bool
@@ -275,7 +270,6 @@ class PendingVerdict:
 
 
 def pending_verdicts(checkers, cases, outputs, requests=None):
-    """``requests`` maps a job id to the messages that job sent."""
     requests = requests or {}
     pending = []
     valid = [row for row in outputs if invalid_reason(cases[row["case_id"]], row) is None]
@@ -469,7 +463,6 @@ def passed_cell(judge):
 
 
 def change_against_base_lines(table, versions, judges):
-    """The change is the version's mean minus the base's; the spread is the larger of their two spreads."""
     lines = [
         "",
         f"## Change against `{BASE_VERSION}`",
@@ -725,7 +718,6 @@ def start_pack_scoring(folder, evidence):
 
 
 def score_pack(folder, evidence, cases, ctx, checkers, workers=DEFAULT_WORKERS):
-    """The checkers are the only calls: the pack already holds the answers."""
     if not cases:
         raise ScoreRefused(f"{evidence.folder} holds no {' or '.join(evidence.kinds)} call to score")
     folder = Path(folder)

@@ -26,7 +26,7 @@ impl CheckReports {
         }
     }
 
-    /// Returns rather than unwinds, so the caller still releases what the check used (its page).
+    /// Lets the caller close async resources (such as its page) after a check panics.
     pub async fn record(&mut self, name: String, check: impl Future<Output = ()>) -> bool {
         eprintln!("start {name}");
         let start = Instant::now();
@@ -48,7 +48,6 @@ impl CheckReports {
         }
     }
 
-    /// Panics only after `shutdown` has run, so nothing `shutdown` closes outlives the test.
     pub async fn finish(mut self, shutdown: impl Future<Output = ()>) {
         let failure = self.summarize();
         shutdown.await;
