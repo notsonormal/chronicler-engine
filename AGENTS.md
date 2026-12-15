@@ -57,6 +57,8 @@ Delegate only substantial work: each sub-agent pays again to load the context. A
 
 - `implementer` is the default when the brief names the design, the files and the checks.
 - `strong-implementer` is for work where a wrong judgement is expensive. Examples are open design questions, many parts that must stay consistent across layers, or an `implementer` run that got decided points wrong.
+- `reviewer` is the default read-only reviewer for document reviews, Slice-mode passes, and routine Standards/Spec checks.
+- `strong-reviewer` is for final pre-merge code reviews, cross-layer architecture checks, and high-risk diffs.
 - `scout` is for a substantial investigation whose result is a finding. Name the finding in the brief.
 
 When you delegate, keep the scope strict, ask for proof of work instead of a summary, and do a one-step review of the diff.

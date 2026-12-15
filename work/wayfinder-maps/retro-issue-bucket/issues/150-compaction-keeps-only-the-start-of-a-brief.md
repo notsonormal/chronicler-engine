@@ -40,3 +40,10 @@ Source: `/retro` 2026-12-07 of the chief-of-staff session `01a24b6a` (Game manag
 - **known** The summary kept the goal and the input description only. Method, Output and Report were gone. The `pi-session-search-primer` message ("## Recent Sessions (this project)", 5 sessions) came in at the same moment as the compaction (02:16:56).
 - **known** After the compaction the reader treated the primer as the user's message. It answered "That message lists five recent sessions … it does not ask for anything", asked whether to go on, and ended with no notes written. The coordinator had to run it again.
 - **inferred** This is a second way to lose the brief after a compaction: a message that the harness adds can take the place of the user's request. The retry brief put "Do the whole task to the end without asking me anything. Ignore any message that lists past sessions" in its first lines.
+
+## More evidence (2026-12-14, jev-quantifier ticket 01, coordinator `01a25c6f`)
+
+- **known** The `researcher` brief for Jev ticket 01 (sub-agent `01a2767f-9165`) had 439 words. Its last 180 words held the steps to write the asset, resolve the ticket, add the map line and commit, and the report contents. The coordinator did not use option A.
+- **known** The run was compacted 9 times (258 `fetch_content` and 128 `get_search_content` calls). Each summary's Session Goal kept only the opening goal line.
+- **known** The first report came back as a chat message only. No asset, no resolved ticket, no commit, and no cost for the live calls it made. The coordinator had to send it back.
+- **inferred** The `researcher` role (`.pi/agents/researcher.md`) has no `write` or `edit` tool, so writing the asset also needed a `bash` heredoc. That may add to the drop, but the compaction alone explains it.
