@@ -65,5 +65,5 @@ When you delegate, keep the scope strict, ask for proof of work instead of a sum
 
 ## Prototypes and temporary servers
 
-Serve prototypes and temporary HTML previews on ports `19440–19449`. Your global `AGENTS.md` says how the person opens them.
+Serve prototypes and temporary HTML previews on the prototype ports that your global `AGENTS.md` names. It also says how the person opens them.
 
