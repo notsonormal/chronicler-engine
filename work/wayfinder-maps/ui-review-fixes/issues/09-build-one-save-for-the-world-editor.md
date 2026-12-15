@@ -1,7 +1,7 @@
 # Save the World editor with one Save
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 03
 
 ## Question
