@@ -10,7 +10,7 @@ Which providers offer Jev's request shape (a `state` plus typed `questions`: Cho
 
 ## Context
 
-- **Known shape and traps.** [jev.md](../../prompt-evals/assets/jev.md), "How to call it": the endpoint `…/inference/go/systemone/v1/systemone` on OpenCode Go, a 403 for Python's default user agent, the cost in `usage.opencode.list_cost`, 64 K tokens per request, no `refusal` field seen.
+- **Known shape and traps.** [jev.md](../../../_closed/prompt-evals/assets/jev.md), "How to call it": the endpoint `…/inference/go/systemone/v1/systemone` on OpenCode Go, a 403 for Python's default user agent, the cost in `usage.opencode.list_cost`, 64 K tokens per request, no `refusal` field seen.
 - **Today's Connections (known, code).** Every Connection speaks the chat completions API (`src/adapters/driven/llm/transport/utils/client.rs`).
 - **To cover.** OpenCode Go, TypeSafe's own API, the OpenRouter route, and any other provider of a typed-decision API; how each reports errors, rate limits, timeouts and cost; the model names and versions; the SDKs, if any, and whether a Rust client must be written by hand.
 

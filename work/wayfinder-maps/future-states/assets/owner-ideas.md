@@ -610,7 +610,7 @@ against one stored story instead of a whole Game.
 2026-12-09, `2026-12-09T21:56:21.531Z`, on the system prompt that came from Marinara Engine.
 
 **Where it stands.** No judge is built into the engine (known). The evals effort is an open map,
-`work/wayfinder-maps/prompt-evals/map.md`, with Jev, a cheap decision model, and a set of judges. The trials that
+`work/_closed/prompt-evals/map.md`, with Jev, a cheap decision model, and a set of judges. The trials that
 exist are run by agents against stored stories, not by the engine.
 
 ### Game rules: clues, endings, and an agent that corrects the story

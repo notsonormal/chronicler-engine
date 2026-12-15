@@ -6,7 +6,7 @@ Source: the owner, 2026-12-12, while answering the questions of issue 75. He men
 
 - The checks on the story text in [the options report](../assets/75-quantifier-and-fast-decisions/options.md) (group C) only count a fault, mark the Message, tell the narrator in the next prompt, or redo the whole text as a new Swipe. None of them edits the written text.
 - A corrector would fix one fault, such as a slip of person or tense, or a Character who should not be present, and keep the rest of the Narration.
-- [Prompt evals](../../wayfinder-maps/prompt-evals/map.md) counts these faults (its ticket 01) and measures who can detect them (its ticket 02).
+- [Prompt evals](../../_closed/prompt-evals/map.md) counts these faults (its ticket 01) and measures who can detect them (its ticket 02).
 
 ## Open
 

@@ -5,11 +5,11 @@ Status: open
 
 ## Destination
 
-The loose ends that [Prompt evals](../prompt-evals/map.md) left are measured or settled: second-person drift in a whole Game, the rise in Impersonate false references, the Options presets in a whole Game, and the Quantifier prompt builder with fresh Quantifier cases. The two open questions below are answered or ticketed. The history of the eval loop and of every prompt trial is on the closed map.
+The loose ends that [Prompt evals](../../_closed/prompt-evals/map.md) left are measured or settled: second-person drift in a whole Game, the rise in Impersonate false references, the Options presets in a whole Game, and the Quantifier prompt builder with fresh Quantifier cases. The two open questions below are answered or ticketed. The history of the eval loop and of every prompt trial is on the closed map.
 
 ## Notes
 
-- **Origin (owner, 2026-12-15).** The owner closed [Prompt evals](../prompt-evals/map.md) because its Destination was met, and opened this map for the loose ends. The old map's Notes hold the method rules, and they still apply here. Read them before you start a ticket, and do not copy them: the reader and the reading chunks, the review of a judge prompt before it is measured, the failure modes of a replay, the Connection and the reasoning effort, how to call OpenCode Go from a script, and the rule that every trial runs through `scripts/eval/`.
+- **Origin (owner, 2026-12-15).** The owner closed [Prompt evals](../../_closed/prompt-evals/map.md) because its Destination was met, and opened this map for the loose ends. The old map's Notes hold the method rules, and they still apply here. Read them before you start a ticket, and do not copy them: the reader and the reading chunks, the review of a judge prompt before it is measured, the failure modes of a replay, the Connection and the reasoning effort, how to call OpenCode Go from a script, and the rule that every trial runs through `scripts/eval/`.
 - **Today's reader is `judge-sonnet` (owner, 2026-12-14).** `anthropic/claude-sonnet-5-5`, thinking `high`, in chunks of about 10 to 15 stories per sub-agent call, run by the coordinator. The owner chose not to calibrate it again. A comparison across two readings must have the same reader read both sides.
 - **Evidence.** `~/.local/share/chronicler-evidence/prompt-evals-2/`, copied on 2026-12-15 from the folder of the closed map, so that the 30-day expiry of that folder does not take it (295 MB, 3,166 files):
   - `ticket-11/`: the whole-Game packs (`runs/`), their scores (`scores/`), the reference comparisons (`compare/`), the blind `judge-hydrogen` reading (`blind-hydrogen/`, `blind-key.json`) and the two replay trials on `new-second` (`diag-second/`, `diag-protagonist/`).
@@ -30,7 +30,7 @@ The loose ends that [Prompt evals](../prompt-evals/map.md) left are measured or 
 
 ## Not yet specified
 
-- **The other calls.** The event Narration, Regenerate and the Story memory writer have had no prompt trial of their own. Their criteria are not written. The criteria of the Narration and Impersonate are in [criteria.md](../prompt-evals/assets/criteria.md); whether a call needs its own list or a short one is not clear yet.
+- **The other calls.** The event Narration, Regenerate and the Story memory writer have had no prompt trial of their own. Their criteria are not written. The criteria of the Narration and Impersonate are in [criteria.md](../../_closed/prompt-evals/assets/criteria.md); whether a call needs its own list or a short one is not clear yet.
 - **A regular run of the eval loop.** Whether the loop runs before a prompt change merges, or on a schedule. It depends on what a run costs and how long it takes once the Quantifier and Options cases are fresh.
 
 ## Out of scope

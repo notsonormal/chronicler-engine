@@ -1,6 +1,6 @@
 # Options button and guided `/options`
 
-Source: owner discussion while planning [prompt-evals ticket 14](../../wayfinder-maps/prompt-evals/issues/14-options-preset-and-system-deduplication.md) (2026-12-14).
+Source: owner discussion while planning [prompt-evals ticket 14](../../_closed/prompt-evals/issues/14-options-preset-and-system-deduplication.md) (2026-12-14).
 
 ## Problem
 

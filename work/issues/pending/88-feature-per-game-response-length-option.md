@@ -1,6 +1,6 @@
 # Per-Game response length setting
 
-Source: [ticket 09's length trial](../../wayfinder-maps/prompt-evals/assets/trial-results.md#length-length--cost-0937) and [criteria.md](../../wayfinder-maps/prompt-evals/assets/criteria.md#length) (owner, 2026-12-13).
+Source: [ticket 09's length trial](../../_closed/prompt-evals/assets/trial-results.md#length-length--cost-0937) and [criteria.md](../../_closed/prompt-evals/assets/criteria.md#length) (owner, 2026-12-13).
 
 ## Problem
 
