@@ -1,7 +1,7 @@
 # `scripts/cdp.mjs click` does not focus input elements before clicking
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
