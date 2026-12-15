@@ -14,7 +14,10 @@
   ``LEAK``/``FLAKY`` result lines stay the source for both;
 - the ``cargo fmt --check -- -l`` output: one path per unformatted file; and the text of a
   rustfmt syntax error (``error:`` header and ``-->`` location), because rustfmt has no JSON mode;
-- the Vale text report: the alerts of level ``error`` with their file, and the summary line.
+- the Vale text report: the alerts of level ``error`` with their file, the flagged text that
+  ``vale_lint.py`` prints under an error, and the summary line;
+- the workspace test output: the ``Counts`` of a nextest run, its stress summaries, the error
+  line of a run that failed with no failed test, and the ``FAIL:``/``ERROR:`` lines of unittest.
 
 Every function is pure: it takes text or a path and returns plain values, so the tests feed
 it recorded output from ``scripts/tests/fixtures/build_output/``.
@@ -68,7 +71,43 @@ class Counts(NamedTuple):
         ):
             if count > 0:
                 text += f", {count} {word}"
+                if word == "not run":
+                    text += " (add --no-fail-fast to run them)"
         return text
+
+
+class StressRuns(NamedTuple):
+    passed: int
+    failed: int
+    completed: int
+    total: int
+
+    @property
+    def line(self) -> str:
+        return f"repeat: {self.passed} of {self.total} runs passed"
+
+
+# nextest stress summary, e.g.
+# "Summary [ 0.020s] 3/3 stress run iterations: 3 passed, 1 failed".
+_STRESS_SUMMARY_RE = re.compile(
+    r"^\s*Summary \[[^\]]*\]\s+(\d+)/(\d+) stress run iterations?:(.*)$"
+)
+
+
+def parse_stress_summary(text: str) -> StressRuns | None:
+    found = None
+    for raw in text.splitlines():
+        match = _STRESS_SUMMARY_RE.match(raw)
+        if match is None:
+            continue
+        completed = int(match.group(1))
+        rest = match.group(3)
+        failed_hit = re.search(r"(\d+) failed", rest)
+        failed = int(failed_hit.group(1)) if failed_hit else 0
+        passed_hit = re.search(r"(\d+) passed", rest)
+        passed = int(passed_hit.group(1)) if passed_hit else max(0, completed - failed)
+        found = StressRuns(passed, failed, completed, int(match.group(2)))
+    return found
 
 
 def parse_summary(text: str) -> Counts | None:
@@ -238,32 +277,90 @@ _VALE_SUMMARY_RE = re.compile(r"^\s*[✖✔]\s")
 VALE_ERROR_LIMIT = 10
 
 
+def _vale_error_line(base: str, match: str) -> str:
+    if not match:
+        return base[:MESSAGE_LIMIT]
+    marked = f"{base}  match: {match}"
+    if len(marked) <= MESSAGE_LIMIT:
+        return marked
+    prefix, separator, rest = base.partition(" error ")
+    room = MESSAGE_LIMIT - len(prefix) - len(separator) - len(f"  match: {match}")
+    if separator and room > 0:
+        return f"{prefix}{separator}{rest[:room].rstrip()}  match: {match}"
+    return marked[:MESSAGE_LIMIT]
+
+
 def vale_failure_lines(text: str) -> list[str]:
     """Vale can print a ``warning`` after the ``error`` alert that failed the step, so the last
     lines may hold only the warning; an empty list means the text has no ``error`` alert at all
-    (Vale missing or crashed), so the caller shows the tail of the text instead.
+    (Vale missing or crashed), so the caller shows the tail of the text instead. A ``match:`` line
+    under an alert carries the flagged text that ``vale_lint.py`` prints.
     """
     errors: list[str] = []
+    matches: dict[int, str] = {}
     summary = ""
     current_file = ""
+    active_error: int | None = None
     for raw in text.splitlines():
         line = raw.strip()
         if not line:
             continue
         if _VALE_SUMMARY_RE.match(line):
             summary = line[:MESSAGE_LIMIT]
+            active_error = None
         elif alert := _VALE_ALERT_RE.match(line):
             if alert.group(2) == "error":
                 where = f"{current_file}:{alert.group(1)}" if current_file else alert.group(1)
-                errors.append(f"{where} error {alert.group(3)}"[:MESSAGE_LIMIT])
+                errors.append(f"{where} error {alert.group(3)}")
+                active_error = len(errors) - 1
+            else:
+                active_error = None
+        elif active_error is not None and line.startswith("match:"):
+            flagged = line[len("match:") :].strip()
+            if flagged:
+                matches[active_error] = flagged
         else:
             current_file = _relative_path(line)
+            active_error = None
     if not errors:
         return []
-    shown = errors[:VALE_ERROR_LIMIT]
-    if len(errors) > VALE_ERROR_LIMIT:
-        shown.append(f"... {len(errors) - VALE_ERROR_LIMIT} more errors, see the log")
+    formatted = [_vale_error_line(base, matches.get(i, "")) for i, base in enumerate(errors)]
+    shown = formatted[:VALE_ERROR_LIMIT]
+    if len(formatted) > VALE_ERROR_LIMIT:
+        shown.append(f"... {len(formatted) - VALE_ERROR_LIMIT} more errors, see the log")
     return shown + ([summary] if summary else [])
+
+
+def _bounded_matching_lines(
+    text: str, pattern: re.Pattern[str], limit: int, noun: str
+) -> list[str]:
+    lines: list[str] = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if pattern.match(line) and line[:MESSAGE_LIMIT] not in lines:
+            lines.append(line[:MESSAGE_LIMIT])
+    shown = lines[:limit]
+    if len(lines) > limit:
+        shown.append(f"... {len(lines) - limit} more {noun}, see the log")
+    return shown
+
+
+_UNITTEST_FAILURE_RE = re.compile(r"^(?:FAIL|ERROR):\s+\S")
+UNITTEST_FAILURE_LIMIT = 20
+
+
+def unittest_failure_lines(text: str) -> list[str]:
+    return _bounded_matching_lines(
+        text, _UNITTEST_FAILURE_RE, UNITTEST_FAILURE_LIMIT, "failures"
+    )
+
+
+_NEXTEST_ERROR_RE = re.compile(r"^error:\s*\S")
+NEXTEST_ERROR_LIMIT = 10
+
+
+def nextest_error_lines(text: str) -> list[str]:
+    return _bounded_matching_lines(text, _NEXTEST_ERROR_RE, NEXTEST_ERROR_LIMIT, "errors")
 
 
 def _relative_path(path: str) -> str:

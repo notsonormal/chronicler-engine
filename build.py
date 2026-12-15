@@ -197,6 +197,7 @@ OUTPUT_RUSTFMT = "rustfmt"
 OUTPUT_RUSTFMT_CHECK = "rustfmt-check"
 # A Vale warning can print after the error that failed the step, so the last lines are not the cause.
 OUTPUT_VALE = "vale"
+OUTPUT_UNITTEST = "unittest"
 
 
 class StepSpec(NamedTuple):
@@ -276,8 +277,8 @@ REGISTRY: dict[str, StepSpec] = {
             "Running clippy...",
             "cargo clippy --all-targets --all-features -- -D warnings",
             help=(
-                "Check formatting (cargo fmt --check), run the test file rules,"
-                " lint Rust sources (warnings are errors), then run the architecture"
+                "Check formatting (cargo fmt --check), lint prose with Vale, run the test file"
+                " rules, lint Rust sources (warnings are errors), then run the architecture"
                 " and guardrails test binaries."
             ),
         ),
@@ -304,6 +305,7 @@ REGISTRY: dict[str, StepSpec] = {
             "Running Python tests...",
             _PY_TESTS_DISCOVER_CMD,
             names_arg=True,
+            output=OUTPUT_UNITTEST,
             help=(
                 "Run the Python unit tests under scripts/tests with unittest. Optional names"
                 " select tests, each a dotted unittest name from the repo root, for example"
@@ -406,7 +408,9 @@ REGISTRY: dict[str, StepSpec] = {
                 "Run the tests whose name matches a pattern. With"
                 " `--test-target <name>` only that test binary is built and run"
                 f" (`--test <name>`, or `--test-target {LIB_TEST_TARGET}` for"
-                " `--lib`); with no target, every test binary runs."
+                " `--lib`); with no target, every test binary runs. `--repeat N` runs"
+                " the tests N times with nextest --stress-count and stops at the first"
+                " failure."
             ),
         ),
         StepSpec(
@@ -525,6 +529,17 @@ def parse_args(argv=None):
                     f" lib unit tests (`{LIB_TEST_TARGET}`). Default: every test binary."
                 ),
             )
+            step_parser.add_argument(
+                "--repeat",
+                dest="repeat",
+                type=int,
+                default=None,
+                metavar="N",
+                help=(
+                    "Run the matching tests N times with nextest --stress-count; stop at the"
+                    " first failure or timeout and report how many runs passed."
+                ),
+            )
         if spec.names_arg:
             step_parser.add_argument(
                 "test_names",
@@ -571,6 +586,8 @@ def parse_args(argv=None):
 
     args = parser.parse_args(argv)
     _reject_gate_flags_with_step(parser, args, gate_only)
+    if getattr(args, "repeat", None) is not None and args.repeat < 1:
+        parser.error("--repeat must be at least 1")
     if args.coverage and args.no_browser:
         parser.error(
             "--no-browser cannot be combined with --coverage: coverage needs the browser tier"
@@ -737,6 +754,7 @@ class StepResult:
     failures: list[tuple[str, str]] = field(default_factory=list)
     compile_errors: list[str] = field(default_factory=list)
     tail: list[str] = field(default_factory=list)
+    stress: build_report.StressRuns | None = None
 
     @property
     def failed(self) -> bool:
@@ -1069,6 +1087,7 @@ def _run_cmd_step(step: Step, ctx: Ctx, result: StepResult) -> None:
     result.rc = run.rc
     result.elapsed = round(run.elapsed, 2)
     result.counts = build_report.parse_summary(run.text)
+    result.stress = build_report.parse_stress_summary(run.text)
     result.leaks = build_report.find_leaks(run.text)
     result.compile_errors = run.errors
     report = None
@@ -1082,9 +1101,25 @@ def _run_cmd_step(step: Step, ctx: Ctx, result: StepResult) -> None:
         result.compile_errors = run.errors
     if step.output == OUTPUT_RUSTFMT_CHECK and run.rc != 0 and not run.errors:
         result.tail = _unformatted_detail(run.text)
-    elif run.rc != 0 and result.counts is None and not run.errors:
-        vale_lines = build_report.vale_failure_lines(run.text) if step.output == OUTPUT_VALE else []
-        result.tail = vale_lines or build_report.tail(run.text)
+    elif run.rc == 0 or run.errors:
+        return
+    elif step.output == OUTPUT_VALE:
+        result.tail = build_report.vale_failure_lines(run.text) or build_report.tail(run.text)
+    elif step.output == OUTPUT_UNITTEST:
+        result.tail = build_report.unittest_failure_lines(run.text) + build_report.tail(run.text)
+    elif (
+        step.profile
+        and not result.failures
+        and (
+            result.counts is None
+            or (result.counts.failed == 0 and result.counts.timed_out == 0)
+        )
+    ):
+        result.tail = build_report.nextest_error_lines(run.text) or (
+            build_report.tail(run.text) if result.counts is None else []
+        )
+    elif result.counts is None:
+        result.tail = build_report.tail(run.text)
 
 
 def _run_step(step: Step, ctx: Ctx) -> StepResult:
@@ -1309,9 +1344,9 @@ def _test_tier_step(name: str, args) -> Step:
 
 def _plan(args) -> list[Step]:
     """The gate's ``fmt`` step rewrites files and the gate runs the guardrails itself, so only the
-    narrow ``clippy`` step adds the format check, the test file rules and the guardrails. The full
-    gate runs its guardrails step before the test tiers, so a guardrail failure fails the build at
-    once."""
+    narrow ``clippy`` step adds the format check, the Vale prose check, the test file rules and the
+    guardrails. The full gate runs its guardrails step before the test tiers, so a guardrail failure
+    fails the build at once."""
     if args.command:
         spec = REGISTRY[args.command]
         command = _step_command(
@@ -1326,6 +1361,7 @@ def _plan(args) -> list[Step]:
             return [step]
         return [
             Step(_FORMAT_CHECK_LABEL, _FORMAT_CHECK_CMD, output=OUTPUT_RUSTFMT_CHECK),
+            _spec_step("vale", args),
             _spec_step("test-structure", args),
             step._replace(carry_locks=True),
             _spec_step("guardrails", args),
@@ -1400,6 +1436,11 @@ def _gate_tail():
 
 
 def _step_extra_args(spec: StepSpec, args) -> list[str] | None:
+    if spec.name == "test-pattern":
+        repeat = getattr(args, "repeat", None)
+        if repeat is not None:
+            return ["--stress-count", str(repeat)]
+        return None
     if spec.name == "duplicates":
         extra: list[str] = []
         if getattr(args, "duplicates_all", False):
@@ -1658,6 +1699,9 @@ def _print_epilogue(results, log_path, browser_skipped: bool) -> None:
         if baselines is not None and r.tier in sizes:
             line += f"  {build_history.size_suffix(sizes[r.tier], baselines.get(r.tier))}"
         both_print(line)
+    for r in results:
+        if r.stress is not None:
+            both_print(f"{r.stress.line}  ({r.label})")
     for r in results:
         for status, name in r.leaks:
             both_print(f"{status.lower()} test: {name}  ({r.label})")

@@ -11,6 +11,8 @@ review as a missing test.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import sys
 import tempfile
 import unittest
@@ -766,10 +768,17 @@ class TestStandardDocBodyReference(unittest.TestCase):
 class TestPathOption(unittest.TestCase):
     def test_path_accepts_a_diataxis_doc(self) -> None:
         doc = REPO_ROOT / "docs" / "diataxis" / "reference" / "game_flow.md"
-        self.assertIn(vd.main(["--path", str(doc), "--list"]), (0, 1))
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = vd.main(["--path", str(doc), "--list"])
+        self.assertIn(code, (0, 1))
 
     def test_path_rejects_a_doc_outside_diataxis(self) -> None:
-        self.assertEqual(vd.main(["--path", str(REPO_ROOT / "AGENTS.md")]), 2)
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            code = vd.main(["--path", str(REPO_ROOT / "AGENTS.md")])
+        self.assertEqual(code, 2)
+        self.assertIn("--path file must be under docs/diataxis/", stderr.getvalue())
 
 
 if __name__ == "__main__":
