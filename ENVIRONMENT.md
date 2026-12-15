@@ -13,6 +13,8 @@ Two machines build this repo, each with its own checkout. Your global `AGENTS.md
 | Checkout | `/workspace/chronicler-engine` | `~/projects/chronicler-engine` |
 | CPU | 3-CPU quota, 4-thread Ryzen 3 3200U | 8 threads of an i9-12900K |
 | Memory | 8 GiB container limit | 16 GB maximum, shared with Windows |
+| Build slot | 1 place | 3 places |
+| Browser slot | 1 place | 1 place |
 
 A session or a measurement from the other machine names that machine's paths. Read it as the same project in another folder. Every measurement in this file dated before 2026-12-15 is from `minipc`.
 
@@ -51,13 +53,16 @@ A session or a measurement from the other machine names that machine's paths. Re
 
 Each script's docstring has its details. These are the reasons and measurements the code can't show.
 
-- **Build slot** (`scripts/machine_slot.py`): one cargo compile runs at a time, because overlapping
-  builds exceed the memory limit. Check both machine-wide slots with
-  `python scripts/machine_slot.py --status`. A build that gave up waiting
+- **Build slot** (`scripts/machine_slot.py`): the Machines table lists each machine's default
+  places, and `scripts/machine_profile.py` resolves which machine is active. On `minipc`, only one
+  cargo compile runs at a time, because overlapping builds exceed the 8 GiB memory cap. Check both
+  machine-wide slots with `python scripts/machine_slot.py --status`. A build that gave up waiting
   (`CHRONICLER_BUILD_SLOT_WAIT`), or that runs with the slot disabled, holds no flock. So `--status`
-  reports free while it compiles. Each slot serves its waiters in the order in which they asked
-  (`scripts/machine_slot_line.py`). Without the order, a mutation run, which takes the build slot
-  again for each mutant, could keep a waiting build out.
+  reports free while it compiles.
+
+  Each slot serves its waiters in the order in which they asked (`scripts/machine_slot_line.py`).
+  Without the order, a mutation run, which takes the build slot again for each mutant, could keep a
+  waiting build out.
 - **Test runs outside the build slot** (`scripts/nextest_reuse.py`): a nextest step of `build.py`
   holds the build slot for its build only. So does the test run of a mutant. The coverage step
   (`cargo llvm-cov nextest`) holds it for its whole run, because cargo couples its build and run.

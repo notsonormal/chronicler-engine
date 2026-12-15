@@ -4,7 +4,8 @@ use super::game_settings::{open_new_game, NEW_GAME_IS_INTACT, OPEN_RENAME};
 use super::support::{
     eval_string, hold_requests_ending_with, hold_screen_loads, open_section, record_requests_to,
     recorded_requests, release_held_requests_and_wait_for_answers, release_screen_loads,
-    start_current, wait_for_held_screen_load, StubRunner, CANCEL_DIALOG, NOTICE,
+    start_current, wait_for_held_screen_load, wait_until_dialog_closed, StubRunner, CANCEL_DIALOG,
+    NOTICE,
 };
 use super::*;
 
@@ -14,16 +15,6 @@ const SCREEN_ERROR_TEXT: &str = r#"() => {
     const slot = document.getElementById('notice');
     return slot.hidden ? '' : slot.textContent.trim();
 }"#;
-
-async fn wait_until_dialog_closed(page: &playwright_rs::Page, why: &str) {
-    assert!(
-        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
-            eval_string(page, DIALOG_IS_OPEN).await.is_empty()
-        })
-        .await,
-        "{why}"
-    );
-}
 
 async fn wait_until_dialog_says_saving(page: &playwright_rs::Page) {
     assert!(
@@ -223,18 +214,7 @@ async fn check_the_dialog_says_saving_until_the_screen_shows_the_save(
 
     release_screen_loads(&page).await;
     wait_for_screen_current(&page).await;
-    assert!(
-        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
-            eval_string(
-                &page,
-                "() => document.getElementById('edit-dialog').open ? 'open' : ''",
-            )
-            .await
-            .is_empty()
-        })
-        .await,
-        "the dialog closes once the screen shows the save"
-    );
+    wait_until_dialog_closed(&page, "the dialog closes once the screen shows the save").await;
     assert_eq!(eval_string(&page, DIALOG_STATUS).await, "");
     let shown = page
         .locator("#game-row-2 .game-name")

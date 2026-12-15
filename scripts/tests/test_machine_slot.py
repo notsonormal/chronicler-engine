@@ -18,6 +18,7 @@ from unittest import mock
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
+import machine_profile  # noqa: E402
 import machine_slot  # noqa: E402
 import machine_slot_line  # noqa: E402
 
@@ -42,9 +43,9 @@ with machine_slot.hold(machine_slot.{slot}, {label!r}, lambda m: None) as got:
 """
 
 
-def isolate_slots(testcase: unittest.TestCase, tmp: Path) -> Path:
-    """Points every slot at a lock in ``tmp`` and clears their settings; returns the build slot's lock."""
+def isolate_slots(testcase: unittest.TestCase, tmp: Path, machine: str = "minipc") -> Path:
     env = {slot.lock_env: str(tmp / f"{slot.name}-slot.lock") for slot in machine_slot.SLOTS}
+    env[machine_profile.MACHINE_ENV] = machine
     patcher = mock.patch.dict(os.environ, env)
     patcher.start()
     testcase.addCleanup(patcher.stop)
@@ -72,8 +73,6 @@ class IsHeavyTests(unittest.TestCase):
 
 
 class WaiterSpawning:
-    """Needs ``self.slot``, ``self.lock`` and ``self.tmp``; spawns processes that hold the slot or wait for it in line."""
-
     def _line(self) -> list[dict]:
         return machine_slot_line.waiters(self.slot.line_dir())
 
@@ -84,7 +83,6 @@ class WaiterSpawning:
             time.sleep(0.02)
 
     def _spawn_holder(self, label: str = "holder-label", slot: machine_slot.Slot | None = None) -> subprocess.Popen:
-        """The holder holds a place when this returns."""
         script = _HOLDER.format(scripts=str(SCRIPTS), slot=(slot or self.slot).name.upper(), label=label)
         proc = subprocess.Popen(
             [sys.executable, "-c", script],
@@ -99,7 +97,7 @@ class WaiterSpawning:
     def _spawn_waiter(
         self, label: str, record: Path, hold_secs: float = 0.2, poll_secs: float = 0.05
     ) -> subprocess.Popen:
-        """The waiter is in line when this returns, so waiters spawned one after another ask in order."""
+        """Serializes line entry so consecutive spawns cannot race out of order."""
         joined = len(self._line())
         script = _WAITER.format(
             scripts=str(SCRIPTS),
@@ -250,7 +248,7 @@ class SlotTests(WaiterSpawning, unittest.TestCase):
             os.environ[self.slot.wait_env] = "1.2"
             with mock.patch.object(machine_slot, "POLL_SECS", 0.05):
                 with machine_slot.hold(self.slot, "waiter", self.messages.append) as got:
-                    self.assertFalse(got)  # wait limit passed, ran without the slot
+                    self.assertFalse(got)
         finally:
             proc.kill()
         joined = "\n".join(self.messages)
@@ -274,7 +272,7 @@ class SlotTests(WaiterSpawning, unittest.TestCase):
         os.environ[self.slot.wait_env] = "10"
 
         def holder_exits_during_the_first_wait(_secs):
-            proc.terminate()  # only reached after the waiter found the slot taken
+            proc.terminate()
             proc.wait()
 
         with mock.patch.object(machine_slot.time, "sleep", side_effect=holder_exits_during_the_first_wait):
@@ -510,7 +508,7 @@ class CapacityTests(WaiterSpawning, unittest.TestCase):
         self.messages: list[str] = []
 
     def test_the_capacity_defaults_to_one_and_ignores_a_bad_value(self):
-        for value, expected in ((None, 1), ("3", 3), ("0", 1), ("many", 1)):
+        for value, expected in ((None, 1), ("3", 3), ("0", 1), ("-2", 1), ("many", 1)):
             if value is None:
                 os.environ.pop(self.slot.capacity_env)
             else:
@@ -623,6 +621,54 @@ class PlacesStatusTests(unittest.TestCase):
         self.assertEqual(lines[0], "Build slot: free.")
         self.assertIn("Browser slot: held by 'browser run'", lines[1])
         self.assertEqual(lines[2:], ["Build slot: free."])
+
+
+@unittest.skipIf(machine_slot.fcntl is None, "the slot needs fcntl")
+class MachineProfileSlotTests(WaiterSpawning, unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.slot = machine_slot.BUILD
+        isolate_slots(self, Path(self.tmp.name), machine="wsl")
+        self.messages: list[str] = []
+
+    def test_wsl_profile_sets_build_capacity_to_three_and_browser_to_one(self):
+        self.assertEqual(machine_slot.BUILD.capacity(), 3)
+        self.assertEqual(machine_slot.BROWSER.capacity(), 1)
+
+        build_out: list[str] = []
+        browser_out: list[str] = []
+        self.assertEqual(machine_slot.slot_status(machine_slot.BUILD, build_out.append), 0)
+        self.assertEqual(machine_slot.slot_status(machine_slot.BROWSER, browser_out.append), 0)
+        self.assertEqual(build_out, ["Build slot: 0 of 3 places held."])
+        self.assertEqual(browser_out, ["Browser slot: free."])
+
+    def test_capacity_env_overrides_wsl_profile_and_invalid_falls_back_to_profile(self):
+        os.environ[machine_slot.BUILD.capacity_env] = "1"
+        self.assertEqual(machine_slot.BUILD.capacity(), 1)
+        out: list[str] = []
+        self.assertEqual(machine_slot.slot_status(machine_slot.BUILD, out.append), 0)
+        self.assertEqual(out, ["Build slot: free."])
+
+        for bad in ("", "0", "-2", "many"):
+            os.environ[machine_slot.BUILD.capacity_env] = bad
+            self.assertEqual(machine_slot.BUILD.capacity(), 3, repr(bad))
+
+    def test_wsl_build_slot_allows_three_holders_and_blocks_the_fourth(self):
+        self._spawn_holder("first")
+        self._spawn_holder("second")
+        self._spawn_holder("third")
+
+        out: list[str] = []
+        self.assertEqual(machine_slot.slot_status(self.slot, out.append), 1)
+        self.assertEqual(out[0], "Build slot: 3 of 3 places held.")
+
+        os.environ[self.slot.wait_env] = "0.5"
+        with mock.patch.object(machine_slot, "POLL_SECS", 0.05):
+            with machine_slot.hold(self.slot, "fourth", self.messages.append) as got:
+                self.assertFalse(got)
+        self.assertRegex(self.messages[0], r"Held by 'first' .*; 'second' .*; 'third' ")
+        self.assertEqual(self.messages[-1], "WARNING: waited 0s for the build slot; running without it.")
 
 
 if __name__ == "__main__":
