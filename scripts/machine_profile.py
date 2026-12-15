@@ -34,8 +34,6 @@ DEFAULT_MACHINE = "minipc"
 
 @dataclass(frozen=True)
 class MachineProfile:
-    """Default slot capacities for one build machine."""
-
     name: str
     build_slot_capacity: int
     browser_slot_capacity: int
@@ -54,11 +52,11 @@ PROFILES: dict[str, MachineProfile] = {
 }
 
 
-def default_config_path() -> Path:
+def _default_config_path() -> Path:
     return Path.home() / ".config" / "chronicler-engine" / "machine"
 
 
-def _normalize_profile_name(raw: str) -> str:
+def _match_profile_or_default(raw: str) -> str:
     candidate = raw.strip().lower()
     return candidate if candidate in PROFILES else DEFAULT_MACHINE
 
@@ -66,12 +64,12 @@ def _normalize_profile_name(raw: str) -> str:
 def _read_config_machine(config_path: Path) -> str | None:
     try:
         text = config_path.read_text(encoding="utf-8")
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return None
     for line in text.splitlines():
         stripped = line.strip()
         if stripped:
-            return _normalize_profile_name(stripped)
+            return _match_profile_or_default(stripped)
     return None
 
 
@@ -81,33 +79,23 @@ def _is_wsl(env: Mapping[str, str], kernel_release: str) -> bool:
     return "microsoft" in kernel_release.lower()
 
 
-def resolve_machine_name(
-    env: Mapping[str, str] | None = None,
-    config_path: Path | None = None,
-    kernel_release: str | None = None,
-) -> str:
-    """Resolve the active machine profile name using the documented precedence."""
-    active_env = os.environ if env is None else env
-    raw_env = active_env.get(MACHINE_ENV, "").strip()
-    if raw_env:
-        return _normalize_profile_name(raw_env)
-
-    active_config = default_config_path() if config_path is None else config_path
-    configured = _read_config_machine(active_config)
-    if configured is not None:
-        return configured
-
-    release = platform.release() if kernel_release is None else kernel_release
-    if _is_wsl(active_env, release):
-        return "wsl"
-
-    return DEFAULT_MACHINE
-
-
 def resolve_profile(
     env: Mapping[str, str] | None = None,
     config_path: Path | None = None,
     kernel_release: str | None = None,
 ) -> MachineProfile:
-    """Return the active MachineProfile."""
-    return PROFILES[resolve_machine_name(env=env, config_path=config_path, kernel_release=kernel_release)]
+    active_env = os.environ if env is None else env
+    raw_env = active_env.get(MACHINE_ENV, "").strip()
+    if raw_env:
+        return PROFILES[_match_profile_or_default(raw_env)]
+
+    active_config = _default_config_path() if config_path is None else config_path
+    configured = _read_config_machine(active_config)
+    if configured is not None:
+        return PROFILES[configured]
+
+    release = platform.release() if kernel_release is None else kernel_release
+    if _is_wsl(active_env, release):
+        return PROFILES["wsl"]
+
+    return PROFILES[DEFAULT_MACHINE]

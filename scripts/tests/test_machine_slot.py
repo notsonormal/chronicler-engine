@@ -512,7 +512,7 @@ class CapacityTests(WaiterSpawning, unittest.TestCase):
         self.messages: list[str] = []
 
     def test_the_capacity_defaults_to_one_and_ignores_a_bad_value(self):
-        for value, expected in ((None, 1), ("3", 3), ("0", 1), ("many", 1)):
+        for value, expected in ((None, 1), ("3", 3), ("0", 1), ("-2", 1), ("many", 1)):
             if value is None:
                 os.environ.pop(self.slot.capacity_env)
             else:
@@ -628,11 +628,13 @@ class PlacesStatusTests(unittest.TestCase):
 
 
 @unittest.skipIf(machine_slot.fcntl is None, "the slot needs fcntl")
-class MachineProfileSlotTests(unittest.TestCase):
+class MachineProfileSlotTests(WaiterSpawning, unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
+        self.slot = machine_slot.BUILD
         isolate_slots(self, Path(self.tmp.name), machine="wsl")
+        self.messages: list[str] = []
 
     def test_wsl_profile_sets_build_capacity_to_three_and_browser_to_one(self):
         self.assertEqual(machine_slot.BUILD.capacity(), 3)
@@ -652,9 +654,25 @@ class MachineProfileSlotTests(unittest.TestCase):
         self.assertEqual(machine_slot.slot_status(machine_slot.BUILD, out.append), 0)
         self.assertEqual(out, ["Build slot: free."])
 
-        for bad in ("", "many"):
+        for bad in ("", "0", "-2", "many"):
             os.environ[machine_slot.BUILD.capacity_env] = bad
             self.assertEqual(machine_slot.BUILD.capacity(), 3, repr(bad))
+
+    def test_wsl_build_slot_allows_three_holders_and_blocks_the_fourth(self):
+        self._spawn_holder("first")
+        self._spawn_holder("second")
+        self._spawn_holder("third")
+
+        out: list[str] = []
+        self.assertEqual(machine_slot.slot_status(self.slot, out.append), 1)
+        self.assertEqual(out[0], "Build slot: 3 of 3 places held.")
+
+        os.environ[self.slot.wait_env] = "0.5"
+        with mock.patch.object(machine_slot, "POLL_SECS", 0.05):
+            with machine_slot.hold(self.slot, "fourth", self.messages.append) as got:
+                self.assertFalse(got)
+        self.assertRegex(self.messages[0], r"Held by 'first' .*; 'second' .*; 'third' ")
+        self.assertEqual(self.messages[-1], "WARNING: waited 0s for the build slot; running without it.")
 
 
 if __name__ == "__main__":

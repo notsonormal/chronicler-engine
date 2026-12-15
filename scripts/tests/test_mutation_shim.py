@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import machine_profile  # noqa: E402
 import machine_slot  # noqa: E402
 import mutation  # noqa: E402
 from nextest_support import BINARIES_METADATA  # noqa: E402
@@ -57,7 +58,7 @@ class CargoShimTests(unittest.TestCase):
         self.cargo_log = self.dir / mutation.CARGO_LOG_FILE
         env = {
             machine_slot.BUILD.lock_env: str(lock),
-            "CHRONICLER_MACHINE": "minipc",
+            machine_profile.MACHINE_ENV: machine_profile.DEFAULT_MACHINE,
             mutation.REAL_CARGO_ENV: str(fake),
             mutation.CARGO_LOG_ENV: str(self.cargo_log),
             mutation.BINARIES_METADATA_ENV: str(self.metadata),

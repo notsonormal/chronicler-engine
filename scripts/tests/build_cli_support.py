@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 import build
+import machine_profile
 from nextest_support import DEFAULT_BUILD_ANSWER
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "build_output"
@@ -57,7 +58,7 @@ def make_ctx(testcase, target_dir=None, **args) -> build.Ctx:
         {
             build.machine_slot.BUILD.lock_env: str(Path(tmp.name) / "slot.lock"),
             build.machine_slot.BROWSER.lock_env: str(Path(tmp.name) / "browser-slot.lock"),
-            "CHRONICLER_MACHINE": "minipc",
+            machine_profile.MACHINE_ENV: machine_profile.DEFAULT_MACHINE,
             build.target_dir.ROOT_ENV: str(Path(tmp.name) / "targets"),
         },
     )

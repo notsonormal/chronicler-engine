@@ -128,9 +128,10 @@ class Slot:
         if not raw:
             return default
         try:
-            return max(1, int(raw))
+            value = int(raw)
         except ValueError:
             return default
+        return value if value >= 1 else default
 
     def wait_limit(self) -> float:
         try:
