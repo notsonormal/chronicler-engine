@@ -30,7 +30,7 @@ What does Chronicler's lorebook hold, and when does each part of a World enter t
   - What a story point is, and how an event brings a Character in before the Persona meets her.
   - What the Quantifier and the other calls see of Rooms and Characters outside the current area.
   - Where lore entries live in the data files.
-  - How The PK Girl uses all of this, from the dossier `assets/pk-girl-dossier.md` (written by ticket 06) and the areas that ticket 07 names.
+  - How The PK Girl uses all of this, from [the dossier](../assets/pk-girl-dossier.md) and the areas that ticket 07 names.
 - **Ticket 07 and this ticket inform each other.** Ticket 07 names the areas, the Characters of each area and what each act holds. This ticket designs the mechanism. Either can run first.
 
 ## Output

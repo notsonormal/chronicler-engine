@@ -1,7 +1,7 @@
 # Research: a source dossier of The PK Girl
 
 Type: research (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -29,3 +29,15 @@ What does The PK Girl hold that a World could use? Collect its story, cast, plac
 ## Output
 
 `assets/pk-girl-dossier.md`: a summary of ten lines at most, then one section per item above, and open questions for the owner. Mark any claim not read from the decoded text as `inferred` or `guessed`.
+
+## Answer
+
+The dossier is [pk-girl-dossier.md](../assets/pk-girl-dossier.md) (2026-12-16). Its full extracts (chapters, characters, conversations, events, relationship scores, rooms) are evidence under `~/.local/share/chronicler-evidence/new-worlds/pk-girl-extracts/`.
+
+- **The story.** Seven chapters and an epilogue over three in-world days. A young man with a motorcycle sees R.O.S.A. kidnap Cassie at the Majesty Mall, rescues her with her sister Laurie, shelters at Monika's house, is lured into a trap by Octal, R.O.S.A.'s head, and frees Laurie from the R.O.S.A. complex in a silo after Octal takes her.
+- **The cast.** 29 characters, 12 with a portrait. Eight women carry a relationship score out of 60, and 40 or more at the end gives her own ending (Laurie, Cassie, Saffy, Monika, Aileen, Katryn, Bengte, Josie). Each has a look, an age, a voice with quotes, and her ties to the others.
+- **The places.** 116 rooms, grouped by the researcher into about ten areas (inferred): the mall, the Langston Bridge area, the grey building and its cellar, Monika's house, Ethan's apartment, the plaza district, the Stein estate, the industrial site, the valley road and the R.O.S.A. complex (25 rooms, 12 of them one corridor).
+- **For the World.** 45 events that could become Triggers, out of 332 timed events. 17 possible starting points. The puzzles of each chapter, to leave out knowingly.
+- **Open questions for the owner** (dossier, last sections), to answer in ticket 07: three characters with a score are minors in the text (Cassie 16, Josie 17, Aileen 17); about a third of the characters' topics break the fourth wall (actors in the director's film); which of the 116 rooms and which chapters to use.
+
+**Check by the coordinator.** I read the whole dossier. I checked ten quotes and the four chapter titles against the decoded text: all were found. Some line numbers point at the start of the task, up to 11 lines before the quote, for example "Took Laurie!" cited at l.143685 and found at l.143696. The chapter order and the order of events within a chapter are inferred from the task chain, because the game was not run.
