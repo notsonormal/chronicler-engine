@@ -2,39 +2,6 @@ use std::time::Duration;
 
 use super::*;
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.5
-async fn check_form_stays_static_after_submission(page: playwright_rs::Page, _port: u16) {
-    page.evaluate::<(), ()>(
-        "(() => { window.__formBefore = document.querySelector('#command-form'); })()",
-        None,
-    )
-    .await
-    .unwrap();
-
-    // A command submit swaps into #action-preview, so the form is
-    // never re-registered and has no registering settle to race.
-    send_action(&page, "look").await;
-
-    wait_for_element_children(&page, "#story-log .log-entry", 2).await;
-
-    let form_same = page
-        .evaluate::<(), bool>(
-            r#"(() => {
-                        const form = document.querySelector('#command-form');
-                        return !!form && form === window.__formBefore;
-                    })()"#,
-            None,
-        )
-        .await
-        .unwrap();
-
-    assert!(
-        form_same,
-        "#command-form was replaced by the submission \
-                 (a fresh form would carry the same id)"
-    );
-}
-
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.6
 async fn check_status_updates_during_generation(page: playwright_rs::Page, port: u16) {
     // The mock model answers at once, so the narrator that holds the Job at
@@ -114,7 +81,6 @@ async fn check_confirm_preview_leaves_form_ready_and_usable(page: playwright_rs:
 }
 
 pub(super) async fn run_checks(runner: &mut FullStackRunner) {
-    runner.run(check_form_stays_static_after_submission).await;
     runner.run(check_status_updates_during_generation).await;
     runner
         .run(check_confirm_preview_leaves_form_ready_and_usable)

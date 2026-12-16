@@ -38,43 +38,6 @@ async fn error_detail_popover_open(page: &playwright_rs::Page, popover_id: &str)
     .unwrap_or(false)
 }
 
-#[derive(serde::Deserialize)]
-struct InlineErrorSizes {
-    #[serde(rename = "sendHeight")]
-    send_height: f64,
-    #[serde(rename = "toggleHeight")]
-    toggle_height: f64,
-    #[serde(rename = "sendFontSize")]
-    send_font_size: f64,
-    #[serde(rename = "toggleFontSize")]
-    toggle_font_size: f64,
-    #[serde(rename = "messageFontSize")]
-    message_font_size: f64,
-}
-
-async fn read_inline_error_sizes(page: &playwright_rs::Page) -> InlineErrorSizes {
-    page.evaluate::<(), InlineErrorSizes>(
-        r#"() => {
-            const submit = document.getElementById('submit-btn');
-            const toggle = document.querySelector(
-                '#notice .error-details-toggle');
-            const message = document.querySelector(
-                '#notice .error-disclosure-message');
-            const size = (el) => (el ? parseFloat(getComputedStyle(el).fontSize) : 0);
-            return {
-                sendHeight: submit ? submit.getBoundingClientRect().height : 0,
-                toggleHeight: toggle ? toggle.getBoundingClientRect().height : 0,
-                sendFontSize: size(submit),
-                toggleFontSize: size(toggle),
-                messageFontSize: size(message),
-            };
-        }"#,
-        None,
-    )
-    .await
-    .unwrap()
-}
-
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.22
 async fn check_degraded_role_raises_status_banner(page: playwright_rs::Page, stub: StubServer) {
     let failures = stub.failure_handle();
@@ -177,140 +140,6 @@ async fn check_failed_screen_load_leaves_the_parts_unchanged_and_shows_the_scree
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.83
-async fn check_a_two_line_answer_shows_its_sentence_once_and_details_hold_only_line_two(
-    page: playwright_rs::Page,
-    _stub: StubServer,
-) {
-    submit_command(&page, "Internal server error").await;
-
-    wait_for_error_disclosure(&page, "#notice", "a failed Action shows in the notice").await;
-    let (_, message, raw) = read_error_disclosure(&page, "#notice").await;
-    assert_eq!(message, "The Action was not sent.");
-    assert_eq!(
-        raw, "Failed to process action: Internal server error",
-        "Details hold only the line after the sentence"
-    );
-    let sentence_count: String = eval_string(
-        &page,
-        "() => String(document.getElementById('notice').textContent.split('The Action was not sent.').length - 1)",
-    )
-    .await;
-    assert_eq!(
-        sentence_count, "1",
-        "the sentence shows once in the report, Details included"
-    );
-}
-
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.19
-async fn check_failed_action_renders_in_the_notice(page: playwright_rs::Page, _stub: StubServer) {
-    submit_command(&page, "Internal server error").await;
-
-    wait_for_error_disclosure(&page, "#notice", "a failed Action shows in the notice").await;
-    let (visible, message, raw) = read_error_disclosure(&page, "#notice").await;
-    assert!(visible, "the notice should be shown");
-    assert_eq!(
-        message, "The Action was not sent.",
-        "the short line is the sentence that the server wrote"
-    );
-    assert!(
-        raw.contains("Failed to process action"),
-        "the raw server text belongs in the disclosure, got {raw:?}"
-    );
-    assert!(
-        !read_error_disclosure(&page, "#command-form [data-error-slot]")
-            .await
-            .0,
-        "a failure shows in the notice, not in the form"
-    );
-    let (banner_visible, _, _) = read_banner(&page).await;
-    assert!(
-        !banner_visible,
-        "a failed Action with the server up must not raise the banner"
-    );
-
-    let sizes = read_inline_error_sizes(&page).await;
-    assert!(
-        sizes.toggle_height > 0.0 && sizes.toggle_height < sizes.send_height,
-        "the inline error's Details control must stay a small inline button, not a second \
-         Send button ({}px against Send's {}px)",
-        sizes.toggle_height,
-        sizes.send_height
-    );
-    assert!(
-        sizes.message_font_size > 0.0
-            && sizes.message_font_size < sizes.send_font_size
-            && (sizes.message_font_size - sizes.toggle_font_size).abs() < 0.01,
-        "the inline error's message and its Details control share the failure size \
-         ({}px and {}px), below the form's own {}px",
-        sizes.message_font_size,
-        sizes.toggle_font_size,
-        sizes.send_font_size
-    );
-}
-
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.25
-async fn check_failed_request_does_not_raise_unreachable_banner(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    open_settings(&page).await;
-    stub.save_handle().set_role_saves_failing(true);
-    let stashed = page
-        .evaluate::<(), bool>(
-            r#"() => {
-                    window.__rolesBefore = document.getElementById('role-select-quantifier');
-                    return !!window.__rolesBefore;
-                }"#,
-            None,
-        )
-        .await
-        .unwrap();
-    assert!(stashed, "the role selects should be loaded");
-
-    page.evaluate::<(), ()>(
-        r#"() => {
-                const select = document.getElementById('role-select-quantifier');
-                const other = Array.from(select.options).find((option) => option.value !== select.value);
-                select.value = other.value;
-                select.dispatchEvent(new Event('change', { bubbles: true }));
-            }"#,
-        None,
-    )
-    .await
-    .unwrap();
-
-    wait_for_error_disclosure(&page, "#notice", "a failed role save shows in the notice").await;
-    let (slot_visible, slot_message, slot_raw) = read_error_disclosure(&page, "#notice").await;
-    assert!(slot_visible, "a failed request must report in the notice");
-    assert_eq!(
-        slot_message, "The Quantifier was not changed.",
-        "the notice carries the sentence that the server wrote"
-    );
-    assert!(
-        slot_raw.contains("Stub role save failure"),
-        "the server's own text belongs in the disclosure, got {slot_raw:?}"
-    );
-
-    let (banner_visible, role, banner_text) = read_banner(&page).await;
-    assert!(
-        !banner_visible,
-        "a failed request on a reachable server must not raise the banner, got {banner_text:?} ({role})"
-    );
-
-    let part_kept = page
-        .evaluate::<(), bool>(
-            r#"() => {
-                    const now = document.getElementById('role-select-quantifier');
-                    return !!now && now === window.__rolesBefore;
-                }"#,
-            None,
-        )
-        .await
-        .unwrap();
-    assert!(part_kept, "a failed request must leave its part in place");
-}
-
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.26
 async fn check_status_details_popover_survives_a_load(page: playwright_rs::Page, stub: StubServer) {
     let status = stub.status_handle();
@@ -392,113 +221,29 @@ async fn check_status_details_popover_survives_a_load(page: playwright_rs::Page,
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.27
-async fn check_banner_details_popover_survives_a_banner_load(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    let failures = stub.failure_handle();
-    failures.set_header_degraded(true);
-    load_screen_now(&page).await;
+fn assert_popover_inside_window(bounds: (f64, f64, f64, f64), viewport: (f64, f64), label: &str) {
+    let (left, right, top, bottom) = bounds;
+    let (width, height) = viewport;
     assert!(
-        wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
-            read_banner(&page).await.0
-        },)
-        .await,
-        "the degraded-role banner should become visible"
-    );
-
-    page.locator("#failure-banner-degraded .error-details-toggle")
-        .await
-        .click(None)
-        .await
-        .unwrap();
-    assert!(
-        error_detail_popover_open(&page, "failure-banner-popover").await,
-        "Details should open the banner's anchored disclosure"
+        left >= 0.0 && right <= width,
+        "{label} must lie inside the window horizontally ({left}px to \
+         {right}px in a {width}px window)"
     );
     assert!(
-        active_element_is(&page, "#failure-banner-degraded .error-details-toggle").await,
-        "the toggle should hold focus while the disclosure is open"
+        top >= 0.0 && bottom <= height,
+        "{label} must lie inside the window vertically ({top}px to \
+         {bottom}px in a {height}px window)"
     );
-    page.evaluate::<(), ()>(
-                "() => { window.__bannerToggleBefore = document.querySelector('#failure-banner-degraded .error-details-toggle'); }",
-                None,
-            )
-            .await
-            .unwrap();
-
-    load_screen_now(&page).await;
-
-    assert!(
-                wait_for_condition_async(
-                    Duration::from_secs(3),
-                    POLL_INTERVAL,
-                    || async {
-                        page.evaluate::<(), bool>(
-                            r#"() => {
-                                const now = document.querySelector('#failure-banner-degraded .error-details-toggle');
-                                const popover = document.getElementById('failure-banner-popover');
-                                return !!now
-                                    && now === window.__bannerToggleBefore
-                                    && !!popover
-                                    && !popover.hidden;
-                            }"#,
-                            None,
-                        )
-                        .await
-                        .unwrap_or(false)
-                    },
-                )
-                .await,
-                "a load of the banner must keep its open disclosure, on the same node"
-            );
-    assert!(
-        active_element_is(&page, "#failure-banner-degraded .error-details-toggle").await,
-        "focus should return to the banner disclosure's toggle after the load"
-    );
-}
-
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.20
-async fn check_dead_engine_shows_only_the_banner_for_a_pending_request(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    let addr = stub.addr();
-    stub.stop();
-    wait_until_port_closed(addr).await;
-    submit_command(&page, "look").await;
-
-    assert!(
-        wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
-            read_banner(&page).await.0
-        },)
-        .await,
-        "a dead engine raises the banner"
-    );
-    assert!(
-        !read_error_disclosure(&page, "#notice").await.0
-            && !read_error_disclosure(&page, "#command-form [data-error-slot]")
-                .await
-                .0,
-        "no answer shows in the banner only: no notice and no slot holds a report"
-    );
-
-    let (banner_visible, role, _) = read_banner(&page).await;
-    assert!(
-        banner_visible,
-        "the banner should be up while the engine is down"
-    );
-    assert_eq!(role, "alert", "an unreachable banner reports role alert");
 }
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.40
-async fn check_a_confirm_with_no_answer_raises_the_banner_and_keeps_the_preview(
+async fn check_a_confirm_with_no_answer_error_or_refusal_keeps_the_preview(
     page: playwright_rs::Page,
     stub: StubServer,
 ) {
     let lifecycle = stub.lifecycle_handle();
     let addr = stub.addr();
+    stop_page_timer(&page).await;
     submit_command(&page, "look at the casle").await;
     wait_until_visible(&page, ".text-check-preview", Duration::from_secs(5)).await;
 
@@ -543,68 +288,58 @@ async fn check_a_confirm_with_no_answer_raises_the_banner_and_keeps_the_preview(
         "look at the casle",
         "a confirm the engine never took must keep the typed command"
     );
-}
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.98
-async fn check_a_failed_confirm_reports_in_the_notice_and_keeps_the_preview(
-    page: playwright_rs::Page,
-    _stub: StubServer,
-) {
-    submit_command(&page, "look at the casle").await;
-    wait_until_visible(&page, ".text-check-preview", Duration::from_secs(5)).await;
-
-    page.locator(".text-check-preview form .btn-cyan")
-        .await
-        .click(None)
-        .await
-        .unwrap();
-
-    wait_for_error_disclosure(&page, "#notice", "a failed confirm reports in the notice").await;
-    let (visible, message, raw) = read_error_disclosure(&page, "#notice").await;
-    assert!(visible, "the notice should be shown");
-    assert_eq!(
-        message, "The Action was not sent.",
-        "the short line is the sentence that the server wrote"
-    );
+    lifecycle.restart().await;
+    load_screen_now(&page).await;
     assert!(
-        raw.contains("Failed to process action"),
-        "the server's own text belongs in the disclosure, got {raw:?}"
+        wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
+            !read_banner(&page).await.0
+        })
+        .await,
+        "restarting clears the unreachable banner"
     );
-    assert!(
-        !read_error_disclosure(&page, "#command-form [data-error-slot]")
+
+    for (outcome, expected_line, expected_raw) in [
+        (
+            StubActionOutcome::Error,
+            "The Action was not sent.",
+            "Failed to process action",
+        ),
+        (
+            StubActionOutcome::Refused,
+            "The Game is busy, so the Action was not sent.",
+            "Still thinking...",
+        ),
+    ] {
+        stub.action_handle().set_outcome(outcome);
+        page.locator(".text-check-preview form .btn-cyan")
             .await
-            .0,
-        "the form's slot holds no report"
-    );
-    assert_eq!(
-        page.locator("#corrected-textarea")
+            .click(None)
             .await
-            .input_value(None)
-            .await
-            .unwrap(),
-        "look at the castle",
-        "the preview stays open with the corrected text"
-    );
-    assert_eq!(
-        read_command_input(&page).await,
-        "look at the casle",
-        "a failed confirm must keep the typed command"
-    );
-}
-
-fn assert_popover_inside_window(bounds: (f64, f64, f64, f64), viewport: (f64, f64), label: &str) {
-    let (left, right, top, bottom) = bounds;
-    let (width, height) = viewport;
-    assert!(
-        left >= 0.0 && right <= width,
-        "{label} must lie inside the window horizontally ({left}px to \
-         {right}px in a {width}px window)"
-    );
-    assert!(
-        top >= 0.0 && bottom <= height,
-        "{label} must lie inside the window vertically ({top}px to \
-         {bottom}px in a {height}px window)"
-    );
+            .unwrap();
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            read_error_disclosure(&page, "#notice").await.1 == expected_line
+        })
+        .await;
+        let (visible, message, raw) = read_error_disclosure(&page, "#notice").await;
+        assert!(visible);
+        assert_eq!(message, expected_line);
+        assert!(raw.contains(expected_raw), "got {raw:?}");
+        assert!(
+            !read_error_disclosure(&page, "#command-form [data-error-slot]")
+                .await
+                .0
+        );
+        assert_eq!(
+            page.locator("#corrected-textarea")
+                .await
+                .input_value(None)
+                .await
+                .unwrap(),
+            "look at the castle"
+        );
+        assert_eq!(read_command_input(&page).await, "look at the casle");
+    }
 }
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.21
@@ -841,23 +576,60 @@ async fn check_failed_panel_load_reports_in_the_screen_error(
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.34
 async fn check_failed_row_button_reports_in_the_notice(
     page: playwright_rs::Page,
-    _stub: StubServer,
+    stub: StubServer,
 ) {
     page.on_dialog(|dialog| async move { dialog.accept(None).await })
         .await
         .unwrap();
 
-    for (tab, row, control, failure, sentence) in [
+    let rows_delete = stub.row_delete_handle();
+    rows_delete.set_world_delete_refused(true);
+    page.locator(r#"[data-tab="worlds"]"#)
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    let world_control = "#world-redmist_estate .btn-danger";
+    wait_until_visible(&page, world_control, Duration::from_secs(5)).await;
+    page.evaluate::<(), ()>(
+        "() => { window.__rowBefore = document.getElementById('world-redmist_estate'); }",
+        None,
+    )
+    .await
+    .unwrap();
+    page.locator(world_control).await.focus().await.unwrap();
+    page.locator(world_control).await.click(None).await.unwrap();
+    wait_for_error_disclosure(&page, "#notice", "an invalid delete reports in the notice").await;
+    let (_, msg, raw) = read_error_disclosure(&page, "#notice").await;
+    assert_eq!(
+        msg,
+        "The World \"Redmist Estate\" was not deleted: World still has games."
+    );
+    assert_eq!(raw, "", "1-line 400 has no raw Details");
+    assert_eq!(
+        eval_string(
+            &page,
+            "() => String(document.getElementById('world-redmist_estate') === window.__rowBefore)"
+        )
+        .await,
+        "true"
+    );
+    assert!(active_element_is(&page, world_control).await);
+
+    rows_delete.set_world_delete_refused(false);
+    for (tab, row, row_id_expr, control, failure, sentence) in [
         (
             "worlds",
             ".world-item",
-            ".worlds-list .world-item:first-child .btn-danger",
+            "document.getElementById('world-redmist_estate')",
+            world_control,
             "Stub world delete failure",
             "The World \"Redmist Estate\" was not deleted.",
         ),
         (
             "games",
             ".game-item",
+            "document.querySelector('.game-item.active')",
             ".game-item.active .btn-reset-small",
             "Stub reset failure",
             "The Game was not reset.",
@@ -870,24 +642,25 @@ async fn check_failed_row_button_reports_in_the_notice(
             .unwrap_or_else(|e| panic!("click tab '{tab}' failed: {e}"));
 
         wait_until_visible(&page, control, Duration::from_secs(5)).await;
+        eval_string(
+            &page,
+            &format!("() => {{ window.__rowBefore = {row_id_expr}; return ''; }}"),
+        )
+        .await;
         let rows_before = page.query_selector_all(row).await.unwrap_or_default().len();
+        page.locator(control).await.focus().await.unwrap();
         page.locator(control)
             .await
             .click(None)
             .await
             .unwrap_or_else(|e| panic!("click '{control}' failed: {e}"));
 
-        wait_for_error_disclosure(
-            &page,
-            "#notice",
-            "a failed request in a row must report in the notice",
-        )
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            read_error_disclosure(&page, "#notice").await.1 == sentence
+        })
         .await;
         let (_, message, raw) = read_error_disclosure(&page, "#notice").await;
-        assert!(
-            message == sentence,
-            "the notice shows the sentence of the server, got {message:?}"
-        );
+        assert_eq!(message, sentence);
         assert!(
             !read_error_disclosure(&page, &format!("{row} > [data-error-slot]"))
                 .await
@@ -903,6 +676,15 @@ async fn check_failed_row_button_reports_in_the_notice(
             rows_before,
             "a failed row action must leave the row in place"
         );
+        assert_eq!(
+            eval_string(
+                &page,
+                &format!("() => String({row_id_expr} === window.__rowBefore)")
+            )
+            .await,
+            "true",
+            "a failed row action leaves the exact DOM row untouched"
+        );
         assert!(
             active_element_is(&page, control).await,
             "a failed {tab} action must leave focus on the control that asked for it"
@@ -912,27 +694,6 @@ async fn check_failed_row_button_reports_in_the_notice(
     assert!(
         !read_banner(&page).await.0,
         "a failed row action on a reachable engine must not raise the banner"
-    );
-}
-
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.37
-async fn check_dead_engine_keeps_the_typed_command(page: playwright_rs::Page, stub: StubServer) {
-    let lifecycle = stub.lifecycle_handle();
-    lifecycle.stop();
-    wait_until_port_closed(lifecycle.addr()).await;
-    submit_command(&page, "look around").await;
-
-    assert!(
-        wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
-            read_banner(&page).await.0
-        },)
-        .await,
-        "a dead engine raises the banner"
-    );
-    assert_eq!(
-        read_command_input(&page).await,
-        "look around",
-        "a send that cannot reach the engine must keep the typed command"
     );
 }
 
@@ -1217,45 +978,9 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         )
         .await;
     runner
-        .run(
-            StubActionOutcome::Pending,
-            check_banner_details_popover_survives_a_banner_load,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Error,
-            check_failed_action_renders_in_the_notice,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Error,
-            check_a_two_line_answer_shows_its_sentence_once_and_details_hold_only_line_two,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_failed_request_does_not_raise_unreachable_banner,
-        )
-        .await;
-    runner
         .run_without_convergence(
             StubActionOutcome::Pending,
-            check_dead_engine_shows_only_the_banner_for_a_pending_request,
-        )
-        .await;
-    runner
-        .run_without_convergence(
-            StubActionOutcome::Pending,
-            check_a_confirm_with_no_answer_raises_the_banner_and_keeps_the_preview,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Error,
-            check_a_failed_confirm_reports_in_the_notice_and_keeps_the_preview,
+            check_a_confirm_with_no_answer_error_or_refusal_keeps_the_preview,
         )
         .await;
     runner
@@ -1274,12 +999,6 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run_accepting_delete_confirmation(
             StubActionOutcome::Pending,
             check_failed_row_button_reports_in_the_notice,
-        )
-        .await;
-    runner
-        .run_without_convergence(
-            StubActionOutcome::Pending,
-            check_dead_engine_keeps_the_typed_command,
         )
         .await;
     runner

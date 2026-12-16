@@ -6,7 +6,6 @@ async fn run_stub_batch_1() {
     let mut runner = StubRunner::launch().await;
     screen::run_checks(&mut runner).await;
     screen_morph::run_checks(&mut runner).await;
-    screen_saves::run_checks(&mut runner).await;
     runner.finish().await;
 }
 
@@ -22,8 +21,8 @@ async fn run_stub_batch_3() {
     let mut runner = StubRunner::launch().await;
     story_log_edit::run_checks(&mut runner).await;
     screen_keeps::run_checks(&mut runner).await;
+    screen_saves::run_checks(&mut runner).await;
     swipes::run_checks(&mut runner).await;
-    worlds::run_checks(&mut runner).await;
     runner.finish().await;
 }
 
@@ -31,8 +30,7 @@ async fn run_stub_batch_3() {
 async fn run_stub_batch_4() {
     let mut runner = StubRunner::launch().await;
     failure_display::run_checks(&mut runner).await;
-    form_failures::run_checks(&mut runner).await;
-    prompt_presets::run_checks(&mut runner).await;
+    rewrite::run_checks(&mut runner).await;
     announcements::run_checks(&mut runner).await;
     options::run_checks(&mut runner).await;
     htmx_events::run_checks(&mut runner).await;
@@ -45,6 +43,7 @@ async fn run_stub_batch_5() {
     story_log::run_checks(&mut runner).await;
     reports::run_checks(&mut runner).await;
     llm_messages::run_checks(&mut runner).await;
+    job_lifecycle::run_checks(&mut runner).await;
     runner.finish().await;
 }
 
@@ -54,7 +53,6 @@ async fn run_stub_batch_6() {
     dialog::run_checks(&mut runner).await;
     room::run_checks(&mut runner).await;
     action_controls::run_checks(&mut runner).await;
-    job_lifecycle::run_checks(&mut runner).await;
     runner.finish().await;
 }
 

@@ -169,6 +169,14 @@ impl StubGamesHandle {
             .reset_succeeds
             .store(succeeds, std::sync::atomic::Ordering::SeqCst);
     }
+
+    pub fn set_create_succeeds(&self, succeeds: bool) {
+        self.state
+            .games
+            .lock()
+            .expect("stub games lock poisoned")
+            .create_succeeds = succeeds;
+    }
 }
 
 #[derive(Clone)]
@@ -274,11 +282,31 @@ impl StubStoryLogHandle {
         self.state.slow_image_permits.add_permits(1);
     }
 
+    pub fn clear_slow_picture_and_addition(&self) {
+        self.state
+            .slow_image_opening
+            .store(false, std::sync::atomic::Ordering::SeqCst);
+        *self
+            .state
+            .newest_addition
+            .lock()
+            .expect("stub addition lock poisoned") = None;
+        self.state.bump();
+    }
+
     pub fn remove_newest(&self) {
         self.state
             .deleted
             .store(true, std::sync::atomic::Ordering::SeqCst);
         self.state.bump();
+    }
+
+    pub fn last_entry_text(&self) -> String {
+        super::story_entries(&self.state)
+            .last()
+            .expect("stub story has an entry")
+            .text
+            .clone()
     }
 }
 
@@ -327,6 +355,12 @@ impl StubSaveHandle {
         self.state
             .save_invalid
             .store(invalid, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    pub fn set_save_invalid_422(&self, invalid_422: bool) {
+        self.state
+            .save_invalid_422
+            .store(invalid_422, std::sync::atomic::Ordering::SeqCst);
     }
 
     /// A connection Add or Edit refuses until armed, so the tests that drive a
@@ -522,6 +556,14 @@ pub struct StubActionHandle {
 }
 
 impl StubActionHandle {
+    pub fn set_outcome(&self, outcome: StubActionOutcome) {
+        *self
+            .state
+            .action_outcome
+            .lock()
+            .expect("stub action outcome lock poisoned") = outcome;
+    }
+
     pub fn count(&self) -> usize {
         self.state
             .action_requests

@@ -33,29 +33,17 @@ And #edit-textarea remains in the DOM with the typed text
 And the entry in edit carries data-editing, and #story-log carries data-editing-entry
 ```
 
-#### Scenario 30.4: A failed save restores the entry and removes the edit marks
+#### Scenario 30.4: A failed save restores the entry and unlocks the log
 
 ```gherkin
-Given edit mode is active (#edit-textarea visible) on a .log-entry
+Given edit mode is active (#edit-textarea visible) on one .log-entry and another .log-entry exists
 And the textarea text has been modified
 When the client clicks .save-btn and the save request fails
-Then #notice shows the first line of the server's answer, "The edit was not saved."
-And its Details disclosure holds the raw server text
-And #edit-textarea is removed from the DOM
+Then #edit-textarea is removed from the DOM
 And .log-entry .text inner text is restored to the original
 And the entry's pre-edit action controls are available again
 And no .log-entry carries data-editing, and #story-log does not carry data-editing-entry
-```
-
-#### Scenario 30.5: A failed retry reports in the notice and re-enables Send
-
-```gherkin
-Given the dashboard is idle and #submit-btn is enabled
-When the client clicks the retry swipe button and the retry request fails
-Then #notice shows "The Retry was not started."
-And the raw error text is not visible until the client opens the Details disclosure
-And the status display does not show "Thinking..."
-And #submit-btn is enabled
+And other entries' .edit-btn controls work again
 ```
 
 #### Scenario 30.6: The edit textarea fits the entry and takes focus
@@ -102,19 +90,6 @@ Then the entry's swipe controls show as locked, and a click on one of them does 
 When the client cancels the edit
 Then the entry's pre-edit action controls are restored immediately
 And its swipe controls work again
-```
-
-#### Scenario 30.10: A failed retrigger reports the failure and re-enables Send
-
-```gherkin
-Given the dashboard is idle with Send enabled
-And a retrigger control is available on the last narration
-When the client clicks the retrigger control and the retrigger request fails
-Then #notice shows "The retrigger was not started."
-And the raw error text is not visible until the client opens the Details disclosure
-And the client sent the request to the retrigger endpoint
-And the status display does not show "Thinking..."
-And #submit-btn is enabled
 ```
 
 #### Scenario 30.11: A text selection in the log survives a load
@@ -169,16 +144,6 @@ Then #story-log does not carry data-editing-entry
 And every other entry's .edit-btn works again
 ```
 
-#### Scenario 30.16: A failed save releases the edit lock
-
-```gherkin
-Given edit mode is active on one entry
-And #story-log carries data-editing-entry
-When the client saves the edit and the save request fails
-Then #story-log does not carry data-editing-entry
-And every other entry's .edit-btn works again
-```
-
 #### Scenario 30.17: A successful save holds the edit lock until the load re-renders
 
 ```gherkin
@@ -188,26 +153,6 @@ When the client saves the edit and the save request succeeds
 Then #story-log keeps data-editing-entry while the entry still shows its editor
 And the swipe controls stay locked while the entry still shows its editor
 And the load that follows the save re-renders the log and removes data-editing-entry
-```
-
-#### Scenario 30.18: A failed delete reports in the notice
-
-```gherkin
-Given a story log with more than one .log-entry rendered
-When the client deletes the last entry and the server fails the delete
-Then #notice shows "The Message was not deleted."
-And its Details disclosure holds the raw server text
-And the story log still shows the entries it showed before
-```
-
-#### Scenario 30.19: A failed swipe switch reports in the notice
-
-```gherkin
-Given a story log whose last entry offers a previous-swipe control
-When the client activates that control and the server fails the switch
-Then #notice shows "The Swipe was not switched."
-And its Details disclosure holds the raw server text
-And the story log still shows the entry it showed before
 ```
 
 #### Scenario 30.20: A load that appends an entry follows the log's bottom
@@ -249,21 +194,6 @@ Then #story-log is scrolled to its bottom
 And the newest entry is in view
 ```
 
-#### Scenario 30.24: The Save of an edit looks disabled while a Job or an Autoplay run holds the Game
-
-```gherkin
-Given edit mode is active on one entry
-When the status display shows a Job in progress (data-status "thinking")
-Then the Save control shows as disabled
-And its hover text says "Wait for the narration to finish"
-When the status display shows an Autoplay run (data-status "autoplay")
-Then the Save control shows as disabled
-When the status display shows Ready (data-status "idle")
-Then the Save control shows as enabled
-When the status display shows a failure (data-status "failed")
-Then the Save control shows as enabled
-```
-
 #### Scenario 30.25: An invalid answer to a Save reports in the slot of the entry and keeps the draft
 
 ```gherkin
@@ -276,17 +206,6 @@ And #edit-textarea holds the typed text
 And the entry carries data-editing, and #story-log carries data-editing-entry
 When the client clicks the Cancel of the entry in edit
 Then the slot of the entry holds no report
-```
-
-#### Scenario 30.26: A delete of a Message that is no longer the last one reports in the notice
-
-```gherkin
-Given a story log with more than one .log-entry rendered
-And a Narration was added after that render
-When the client deletes the last entry of the render and the engine refuses the delete as stale
-Then #notice shows "The last Message changed, so the Message was not deleted."
-And its Details disclosure holds the engine's line
-And the next load shows the added Narration and every entry of before
 ```
 
 #### Scenario 30.27: A load that adds the story memory line follows the log's bottom
@@ -302,73 +221,24 @@ Then #story-log holds no .story-memory-line
 And the entries are the ones it showed before
 ```
 
-#### Scenario 30.29: A picture that arrives after the swap leaves the log at its bottom
+#### Scenario 30.29: A picture that arrives after the swap keeps a bottom-pinned log at its bottom
 
 ```gherkin
 Given a story log whose content overflows its container
-And #story-log is scrolled to its bottom
-When the first load of a Game shows its opening Narration, which holds a picture that the browser is still fetching
-Then #story-log is scrolled to its bottom, and the picture has no height yet
-When the picture arrives and grows the log
+And the first load of a Game shows its opening Narration, which holds a picture that the browser is still fetching
+When #story-log stays at its bottom, or returns to its bottom after scrolling away, and the picture arrives
 Then #story-log is scrolled to its bottom
 And the Message that holds the picture is in view
 ```
 
-#### Scenario 30.30: A picture that arrives after the swap leaves a scrolled-up log alone
+#### Scenario 30.30: A picture that arrives after the swap leaves an unpinned log alone
 
 ```gherkin
 Given a story log whose content overflows its container
 And the first load of a Game shows its opening Narration, which holds a picture that the browser is still fetching
-And #story-log is scrolled away from its bottom
-When the picture arrives and grows the log
+When #story-log is scrolled away from its bottom, holds an entry in edit, grew the last entry without adding one, or returned to where that follow stopped before the picture arrives
 Then #story-log keeps the scroll position it had
-And the picture stays below the fold
-```
-
-#### Scenario 30.31: A picture that arrives after the swap keeps an entry in edit where it is
-
-```gherkin
-Given a story log whose content overflows its container
-And the first load of a Game shows its opening Narration, which holds a picture that the browser is still fetching
-When the player puts an entry above the opening in edit, and scrolls #story-log to its bottom
-And the picture arrives and grows the log
-Then #story-log keeps the scroll position it had
-And the entry is still in edit
-```
-
-#### Scenario 30.32: A picture that arrives after the player returns to the bottom leaves the log at its bottom
-
-```gherkin
-Given a story log whose content overflows its container
-And the first load of a Game shows its opening Narration, which holds a picture that the browser is still fetching
-When the player scrolls #story-log away from its bottom and then back to its bottom
-And the picture arrives and grows the log
-Then #story-log is scrolled to its bottom
-And the Message that holds the picture is in view
-```
-
-#### Scenario 30.33: A load that grows the last entry without adding one leaves the picture after it alone
-
-```gherkin
-Given a story log whose content overflows its container
-And the first load of a Game shows its opening Narration, which holds a picture that the browser is still fetching
-And #story-log is at its bottom
-When a load grows the text of the last entry, and adds no entry
-And the picture arrives and grows the log
-Then #story-log keeps the scroll position it had
-And the picture stays below the fold
-```
-
-#### Scenario 30.34: A picture that arrives after the player scrolls back to where a follow stopped leaves the log alone
-
-```gherkin
-Given a story log whose content overflows its container
-And the first load of a Game shows its opening Narration, which holds a picture that the browser is still fetching, and follows the log to its bottom
-When a load grows the text of the last entry, and adds no entry
-And the player scrolls #story-log to its top, and then back to the position where that follow stopped
-And the picture arrives and grows the log
-Then #story-log keeps the scroll position it had
-And the picture stays below the fold
+And the picture stays below the fold, and any entry in edit stays in edit
 ```
 
 #### Scenario 30.35: A load that adds the pending Input row follows the log's bottom

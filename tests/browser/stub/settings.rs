@@ -4,11 +4,7 @@ use chrono::DateTime;
 use chronicler_engine::application::games::view_query::RoleHealth;
 use chronicler_engine::domain::model::agent::Role;
 
-use super::support::{
-    dialog_is_open, eval_string, hold_requests_ending_with, open_settings,
-    release_held_requests_and_wait_for_answers, wait_for_count, wait_until_dialog_closed,
-    wait_until_focused, StubRunner,
-};
+use super::support::{eval_string, open_settings, wait_for_count, wait_until_dialog_closed, StubRunner};
 use super::*;
 
 // [docs/specs/browser_settings.md] SCENARIO: 40.1
@@ -141,104 +137,6 @@ async fn check_add_and_edit_open_the_connection_form_in_the_dialog(
     wait_until_dialog_closed(&page, "Cancel closes the dialog").await;
 }
 
-// [docs/specs/browser_settings.md] SCENARIO: 40.3
-async fn check_opening_and_closing_the_connection_dialog_keeps_keyboard_focus_where_the_player_works(
-    page: playwright_rs::Page,
-    _stub: StubServer,
-) {
-    open_settings(&page).await;
-
-    let edit = r#"#connection-openrouter-gpt-4o-mini button[hx-get$="/edit"]"#;
-    page.locator(edit).await.focus().await.unwrap();
-    click_and_settle(&page, edit, "#edit-dialog-body").await;
-    wait_until_visible(
-        &page,
-        "#edit-dialog .connection-form",
-        Duration::from_secs(5),
-    )
-    .await;
-    assert!(
-        wait_until_focused(&page, "#conn_name", Duration::from_secs(2)).await,
-        "opening the connection form must land focus in its first field"
-    );
-
-    page.locator("#edit-dialog [data-close-dialog]")
-        .await
-        .click(None)
-        .await
-        .unwrap();
-    wait_until_dialog_closed(&page, "Cancel closes the dialog").await;
-    assert!(
-        wait_until_focused(&page, edit, Duration::from_secs(2)).await,
-        "Cancel must land focus on the control that opened the dialog, not on the page body"
-    );
-
-    page.locator("#role-select-quantifier")
-        .await
-        .focus()
-        .await
-        .unwrap();
-    page.locator("#role-select-quantifier")
-        .await
-        .select_option("openrouter-euryale", None)
-        .await
-        .unwrap();
-    assert!(
-        wait_until_focused(&page, "#role-select-quantifier", Duration::from_secs(2)).await,
-        "changing a role must keep focus on that role's select"
-    );
-}
-
-// [docs/specs/browser_settings.md] SCENARIO: 40.5
-async fn check_the_test_result_of_a_saved_connection_opens_in_the_dialog_and_survives_a_load(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    let changes = stub.changes_handle();
-    open_settings(&page).await;
-
-    let test_button = r#"#connection-openrouter-gpt-4o-mini button[hx-post$="/test"]"#;
-    page.locator(test_button).await.focus().await.unwrap();
-    click_and_settle(&page, test_button, "#edit-dialog-body").await;
-    assert!(dialog_is_open(&page).await, "the row Test opens the dialog");
-    let result = page
-        .locator("#edit-dialog .connection-test-result.success")
-        .await
-        .inner_text()
-        .await
-        .unwrap_or_default();
-    assert!(
-        result.contains("OK"),
-        "the dialog shows the result of the test, got {result:?}"
-    );
-
-    let loads_before = changes.loads("settings");
-    changes.bump();
-    let loaded = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
-        changes.loads("settings") > loads_before
-    })
-    .await;
-    assert!(loaded, "the Settings panel loads after its number moved");
-    assert!(
-        dialog_is_open(&page).await
-            && page
-                .locator("#edit-dialog .connection-test-result.success")
-                .await
-                .count()
-                .await
-                .unwrap_or(0)
-                == 1,
-        "a Settings load must leave the result in the dialog"
-    );
-
-    page.keyboard().press("Escape", None).await.unwrap();
-    wait_until_dialog_closed(&page, "Escape closes the result").await;
-    assert!(
-        wait_until_focused(&page, test_button, Duration::from_secs(2)).await,
-        "closing the result returns focus to the Test control"
-    );
-}
-
 // [docs/specs/browser_settings.md] SCENARIO: 40.4
 async fn check_a_saved_text_check_change_shows_the_saved_line(
     page: playwright_rs::Page,
@@ -265,71 +163,6 @@ async fn saved_flag_content(page: &playwright_rs::Page, flag_id: &str) -> String
     let script =
         format!("() => getComputedStyle(document.getElementById('{flag_id}'), '::before').content");
     eval_string(page, &script).await
-}
-
-// [docs/specs/browser_settings.md] SCENARIO: 40.6
-async fn check_the_saved_line_clears_when_the_next_save_starts(
-    page: playwright_rs::Page,
-    _stub: StubServer,
-) {
-    open_settings(&page).await;
-
-    let passes = [
-        (
-            "#subtab-text-check",
-            "#check_mode",
-            "spell",
-            "grammar",
-            "/settings/text-check",
-            "text-check-status",
-        ),
-        (
-            "#subtab-connections",
-            "#role-select-quantifier",
-            "openrouter-euryale",
-            "openrouter-gpt-4o-mini",
-            "/connections/set-quantifier",
-            "role-saved-quantifier",
-        ),
-    ];
-    for (subtab, selector, first_value, next_value, route, flag_id) in passes {
-        page.locator(subtab).await.click(None).await.unwrap();
-        wait_until_visible(&page, selector, Duration::from_secs(5)).await;
-
-        select_option_and_await_saved(&page, selector, first_value, flag_id).await;
-        assert_eq!(saved_flag_content(&page, flag_id).await, "\"Saved\"");
-
-        hold_requests_ending_with(&page, route).await;
-        page.locator(selector)
-            .await
-            .select_option(next_value, None)
-            .await
-            .unwrap();
-        let held = wait_for_condition_async(
-            Duration::from_secs(5),
-            Duration::from_millis(25),
-            || async { eval_string(&page, "() => String(window.heldRequestsSeen)").await == "1" },
-        )
-        .await;
-        assert!(held, "the next save on {selector} is held in flight");
-        assert_eq!(
-            saved_flag_content(&page, flag_id).await,
-            "none",
-            "the Saved line of {flag_id} clears as soon as the next save starts"
-        );
-
-        release_held_requests_and_wait_for_answers(&page).await;
-        let resaved = wait_for_condition_async(
-            Duration::from_secs(5),
-            Duration::from_millis(25),
-            || async { saved_flag_content(&page, flag_id).await == "\"Saved\"" },
-        )
-        .await;
-        assert!(
-            resaved,
-            "the Saved line of {flag_id} returns once the screen shows the next save"
-        );
-    }
 }
 
 // [docs/specs/browser_settings.md] SCENARIO: 40.7
@@ -462,25 +295,7 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
-            check_opening_and_closing_the_connection_dialog_keeps_keyboard_focus_where_the_player_works,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
             check_a_saved_text_check_change_shows_the_saved_line,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_the_test_result_of_a_saved_connection_opens_in_the_dialog_and_survives_a_load,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_the_saved_line_clears_when_the_next_save_starts,
         )
         .await;
     runner

@@ -609,77 +609,34 @@ async fn check_a_pending_state_ends_at_once_when_the_engine_does_not_take_its_re
     page: playwright_rs::Page,
     stub: StubServer,
 ) {
-    stub.save_handle().set_story_writes_refused_as_busy(true);
     wait_for_screen_current(&page).await;
-    for starter in STARTERS_BEFORE_THE_ANSWER {
-        start_pending_request(&page, starter).await;
+    for (refused_busy, action_outcome, expected_summary) in [
+        (true, StubActionOutcome::Refused, "The Game is busy"),
+        (false, StubActionOutcome::Error, "was not"),
+    ] {
+        stub.save_handle()
+            .set_story_writes_refused_as_busy(refused_busy);
+        stub.action_handle().set_outcome(action_outcome);
+        for starter in STARTERS_BEFORE_THE_ANSWER {
+            start_pending_request(&page, starter).await;
 
-        wait_for_error_disclosure(
-            &page,
-            NOTICE,
-            "the request that the engine does not take is reported in the notice",
-        )
-        .await;
-        assert_eq!(
-            action_status_text(&page).await,
-            "",
-            "{starter:?}: the engine did not take the request, so no pending state is left"
-        );
+            assert!(
+                wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+                    read_error_disclosure(&page, NOTICE)
+                        .await
+                        .1
+                        .contains(expected_summary)
+                })
+                .await,
+                "{starter:?} reports in the notice"
+            );
+            assert_eq!(
+                action_status_text(&page).await,
+                "",
+                "{starter:?}: the engine did not take the request, so no pending state is left"
+            );
+        }
     }
-}
-
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.71
-async fn check_a_409_on_the_options_regen_form_shows_exactly_one_refusal_report_in_the_notice(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    stub.save_handle().set_story_writes_refused_as_busy(true);
-    wait_for_screen_current(&page).await;
-    eval_string(
-        &page,
-        r#"() => {
-            window.__reportsWritten = 0;
-            new MutationObserver((records) => {
-                for (const record of records) {
-                    for (const node of record.addedNodes) {
-                        if (node.nodeType === 1 && node.matches('.error-disclosure')) {
-                            window.__reportsWritten += 1;
-                        }
-                    }
-                }
-            }).observe(document.getElementById('notice'), { childList: true, subtree: true });
-            return '';
-        }"#,
-    )
-    .await;
-    start_pending_request(&page, PendingStarter::NewOptions).await;
-    wait_for_error_disclosure(
-        &page,
-        NOTICE,
-        "the refused request is reported in the notice",
-    )
-    .await;
-    wait_for_screen_current(&page).await;
-
-    let (_, line, _) = read_error_disclosure(&page, NOTICE).await;
-    assert!(
-        line.contains("the Action was not sent"),
-        "the server words the refusal, got {line:?}"
-    );
-    assert_eq!(
-        eval_string(&page, "() => String(window.__reportsWritten)").await,
-        "1",
-        "one refusal is one report"
-    );
-    assert_eq!(
-        eval_string(
-            &page,
-            "() => String(document.querySelectorAll('#options-dock [data-error-slot], #options-dock .error-disclosure').length)"
-        )
-        .await,
-        "0",
-        "the options dock holds no report"
-    );
 }
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.95
@@ -1129,12 +1086,6 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Refused,
             check_a_pending_state_ends_at_once_when_the_engine_does_not_take_its_request,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Refused,
-            check_a_409_on_the_options_regen_form_shows_exactly_one_refusal_report_in_the_notice,
         )
         .await;
     runner

@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use crate::test_utils::stub_server::StubRewriteOutcome;
+
 use super::game_settings::OPEN_RENAME;
 use super::support::{
     NOTICE, accept_delete_confirmation, ask_once_without_waiting, dialog_is_open, eval_string,
@@ -161,50 +163,100 @@ async fn cancel_dialog(page: &playwright_rs::Page) {
     wait_until_dialog_closed(page, "Cancel closes the dialog").await;
 }
 
+async fn details_control_count(page: &playwright_rs::Page, container: &str) -> String {
+    eval_string(
+        page,
+        &format!(
+            "() => String(document.querySelectorAll('{container} .error-details-toggle, {container} .error-detail-popover').length)"
+        ),
+    )
+    .await
+}
+
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.73
-async fn check_a_dialog_form_that_the_engine_refuses_reports_in_the_notice_and_stays_open(
+async fn check_report_answer_routes_by_status_and_context_and_formats_details(
     page: playwright_rs::Page,
     stub: StubServer,
 ) {
     start_current(&page).await;
-    open_section(&page, "games", ".games-panel").await;
-    assert_eq!(eval_string(&page, OPEN_RENAME).await, "");
-    stub.games_handle().set_game_settings_saves_refused(true);
-    save_game_settings_dialog(&page).await;
 
-    assert_reported_in_the_notice(
-        &page,
-        "The Game is busy, so the Game settings were not saved.",
-        "Still thinking...",
-        "a refused dialog form",
+    // 1. Status 0 raises only #failure-banner and leaves #notice and slots empty.
+    let lifecycle = stop_engine(&stub).await;
+    fill_command_input(&page, "look").await;
+    page.evaluate::<(), ()>(
+        "() => { document.getElementById('command-form').requestSubmit(); }",
+        None,
     )
-    .await;
-    assert!(
-        dialog_is_open(&page).await,
-        "a refused save keeps the dialog open"
-    );
-    assert_eq!(
-        dialog_status(&page).await,
-        "The Game is busy, so the Game settings were not saved.",
-        "the dialog repeats the summary in its status line"
-    );
-    assert_eq!(
-        eval_string(
-            &page,
-            "() => document.querySelector('#edit-dialog input[name=\"display_name\"]').value"
-        )
-        .await,
-        "A typed name",
-        "the dialog keeps the draft"
-    );
-}
+    .await
+    .unwrap();
+    assert_unreachable_and_nothing_else(&page, "status 0").await;
+    restart_and_wait_for_the_banner_to_clear(&page, &lifecycle, "status 0").await;
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.99
-async fn check_an_invalid_answer_of_a_form_with_typed_input_reports_in_that_form(
-    page: playwright_rs::Page,
-    _stub: StubServer,
-) {
+    // 2. A [data-report-slot] panel (#rewrite-panel) keeps 409, 4xx, and 5xx inside its slot.
+    page.locator("#story-log .rewrite-btn")
+        .await
+        .click(None)
+        .await
+        .unwrap();
     wait_for_screen_current(&page).await;
+    wait_until_visible(&page, "#rewrite-panel .rewrite-body", WAIT).await;
+    let rewrite = stub.rewrite_handle();
+    for (outcome, expected_summary, expected_detail) in [
+        (
+            StubRewriteOutcome::Refused,
+            "The Game is busy, so the Draft was not started.",
+            Some("Still thinking..."),
+        ),
+        (
+            StubRewriteOutcome::Invalid,
+            "The Draft was not started: The request is empty.",
+            None,
+        ),
+        (
+            StubRewriteOutcome::Failed,
+            "The Draft was not started.",
+            Some("Stub rewrite failure"),
+        ),
+    ] {
+        rewrite.set_outcome(Some(outcome));
+        page.locator("#rewrite-request")
+            .await
+            .fill("Shorter", None)
+            .await
+            .unwrap();
+        page.locator("#rewrite-request")
+            .await
+            .press("Enter", None)
+            .await
+            .unwrap();
+        let slot = "#rewrite-panel .rewrite-refusal";
+        wait_for_error_disclosure(&page, slot, "panel slot receives the error").await;
+        let (_, summary, raw) = read_error_disclosure(&page, slot).await;
+        assert_eq!(summary, expected_summary);
+        match expected_detail {
+            Some(detail) => assert!(
+                raw.contains(detail) && !raw.contains(expected_summary),
+                "Details holds remaining lines only, got {raw:?}"
+            ),
+            None => assert_eq!(
+                details_control_count(&page, slot).await,
+                "0",
+                "a 1-line answer renders no Details control"
+            ),
+        }
+        assert!(!notice_is_shown(&page).await, "#notice stays empty");
+        assert_eq!(reports_on_the_page(&page).await, "1");
+    }
+    rewrite.set_outcome(None);
+    page.locator("#rewrite-panel .rewrite-close")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_until_hidden(&page, "#rewrite-panel", WAIT).await;
+
+    // 3. Other 500, 409, and 400 answers route to #notice and split line 1 vs Details.
+    stub.action_handle().set_outcome(StubActionOutcome::Error);
     fill_command_input(&page, "look around").await;
     page.evaluate::<(), ()>(
         "() => { document.getElementById('command-form').requestSubmit(); }",
@@ -212,16 +264,64 @@ async fn check_an_invalid_answer_of_a_form_with_typed_input_reports_in_that_form
     )
     .await
     .unwrap();
-    let action = "#command-form [data-error-slot]";
-    wait_for_error_disclosure(&page, action, "an invalid Action reports in its form").await;
-    let (_, line, _) = read_error_disclosure(&page, action).await;
-    assert_eq!(line, "The Action was not sent: The value is not allowed.");
-    assert!(!notice_is_shown(&page).await, "the notice stays empty");
+    assert_reported_in_the_notice(
+        &page,
+        "The Action was not sent.",
+        "Failed to process action: look around",
+        "500 on command form",
+    )
+    .await;
+    stub.action_handle().set_outcome(StubActionOutcome::Pending);
+
+    open_section(&page, "games", ".games-panel").await;
+    assert_eq!(eval_string(&page, OPEN_RENAME).await, "");
+    stub.games_handle().set_game_settings_saves_refused(true);
+    save_game_settings_dialog(&page).await;
+    assert_reported_in_the_notice(
+        &page,
+        "The Game is busy, so the Game settings were not saved.",
+        "Still thinking...",
+        "409 on dialog form",
+    )
+    .await;
+    cancel_dialog(&page).await;
+    stub.games_handle().set_game_settings_saves_refused(false);
+
+    open_worlds_and_games_ready(&page).await;
+    stub.row_delete_handle().set_world_delete_refused(true);
+    click_first_world_delete(&page).await;
+    wait_for_notice(&page, "1-line 400 on row button").await;
+    let (_, line, raw) = read_error_disclosure(&page, NOTICE).await;
     assert_eq!(
-        read_command_input(&page).await,
-        "look around",
-        "the typed text stays"
+        line,
+        "The World \"Redmist Estate\" was not deleted: World still has games."
     );
+    assert_eq!(raw, "");
+    assert_eq!(details_control_count(&page, NOTICE).await, "0");
+    assert_eq!(notice_source(&page).await, "request");
+    assert_eq!(slots_showing_outside_the_notice(&page).await, "");
+
+    // 4. 400 and 422 on a form or .edit-actions with [data-error-slot] report in that slot.
+    open_section(&page, "game", "#story-log").await;
+    stub.action_handle().set_outcome(StubActionOutcome::Invalid);
+    fill_command_input(&page, "look around").await;
+    page.evaluate::<(), ()>(
+        "() => { document.getElementById('command-form').requestSubmit(); }",
+        None,
+    )
+    .await
+    .unwrap();
+    let action_slot = "#command-form [data-error-slot]";
+    wait_for_error_disclosure(&page, action_slot, "400 Action reports in its form").await;
+    let (_, line, _) = read_error_disclosure(&page, action_slot).await;
+    assert_eq!(line, "The Action was not sent: The value is not allowed.");
+    assert_eq!(
+        details_control_count(&page, action_slot).await,
+        "0",
+        "1-line 400 in action slot renders no Details"
+    );
+    assert!(!notice_is_shown(&page).await, "#notice stays empty");
+    assert_eq!(read_command_input(&page).await, "look around");
 
     super::support::open_autoplay_menu(&page).await;
     eval_string(
@@ -234,54 +334,50 @@ async fn check_an_invalid_answer_of_a_form_with_typed_input_reports_in_that_form
         .click(None)
         .await
         .unwrap();
-    let autoplay = "#autoplay-form [data-error-slot]";
-    wait_for_error_disclosure(&page, autoplay, "invalid cycles report in their form").await;
-    let (_, line, _) = read_error_disclosure(&page, autoplay).await;
+    let autoplay_slot = "#autoplay-form [data-error-slot]";
+    wait_for_error_disclosure(&page, autoplay_slot, "400 Autoplay reports in its form").await;
+    let (_, line, _) = read_error_disclosure(&page, autoplay_slot).await;
     assert_eq!(
         line,
         "The Autoplay run did not start: The value is not allowed."
     );
-    assert!(!notice_is_shown(&page).await, "the notice stays empty");
+    assert_eq!(details_control_count(&page, autoplay_slot).await, "0");
+    assert!(!notice_is_shown(&page).await, "#notice stays empty");
     assert_eq!(
         eval_string(
             &page,
             "() => document.getElementById('autoplay-cycles').value"
         )
         .await,
-        "50",
-        "the typed cycles stay"
+        "50"
     );
-}
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.79
-async fn check_a_report_whose_sentence_is_the_whole_text_has_no_details(
-    page: playwright_rs::Page,
-    _stub: StubServer,
-) {
-    wait_for_screen_current(&page).await;
-    fill_command_input(&page, "look around").await;
-    page.evaluate::<(), ()>(
-        "() => { document.getElementById('command-form').requestSubmit(); }",
-        None,
-    )
-    .await
-    .unwrap();
-    let slot = "#command-form [data-error-slot]";
-    wait_for_error_disclosure(&page, slot, "an invalid Action reports in its form").await;
-
-    let (_, line, _) = read_error_disclosure(&page, slot).await;
-    assert_eq!(line, "The Action was not sent: The value is not allowed.");
-    assert_eq!(
-        eval_string(
-            &page,
-            &format!(
-                "() => String(document.querySelectorAll('{slot} .error-details-toggle, {slot} .error-detail-popover').length)"
-            ),
-        )
-        .await,
-        "0",
-        "the sentence is the whole report, so the slot holds no Details control and no text that repeats it"
-    );
+    stub.save_handle().set_save_invalid_422(true);
+    page.locator(".log-entry.narration .edit-btn")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_until_visible(&page, "#edit-textarea", WAIT).await;
+    page.locator("[data-editing] .save-btn")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    let edit_slot = "#story-log [data-editing] .edit-actions [data-error-slot]";
+    wait_for_error_disclosure(&page, edit_slot, "422 edit reports in .edit-actions slot").await;
+    let (_, line, _) = read_error_disclosure(&page, edit_slot).await;
+    assert_eq!(line, "The edit was not saved: The value is not allowed.");
+    assert_eq!(details_control_count(&page, edit_slot).await, "0");
+    assert!(!notice_is_shown(&page).await, "#notice stays empty");
+    page.locator("[data-editing] .cancel-btn")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_until_hidden(&page, "#edit-textarea", WAIT).await;
+    stub.save_handle().set_save_invalid_422(false);
+    stub.action_handle().set_outcome(StubActionOutcome::Pending);
 }
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.74
@@ -595,21 +691,9 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run_accepting_delete_confirmation(pending, check_the_close_control_of_the_notice_hides_it)
         .await;
     runner
-        .run(
+        .run_accepting_delete_confirmation(
             pending,
-            check_a_dialog_form_that_the_engine_refuses_reports_in_the_notice_and_stays_open,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Invalid,
-            check_an_invalid_answer_of_a_form_with_typed_input_reports_in_that_form,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Invalid,
-            check_a_report_whose_sentence_is_the_whole_text_has_no_details,
+            check_report_answer_routes_by_status_and_context_and_formats_details,
         )
         .await;
     runner

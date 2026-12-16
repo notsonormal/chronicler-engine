@@ -13,12 +13,13 @@ use super::support::{
 use super::*;
 
 pub(super) async fn run_checks(runner: &mut StubRunner) {
-    runner
-        .run(StubActionOutcome::Pending, check_story_log_scrollable)
-        .await;
-    runner
-        .run(StubActionOutcome::Pending, check_no_horizontal_overflow)
-        .await;
+    macro_rules! run_pending {
+        ($($check:ident),+ $(,)?) => {
+            $(runner.run(StubActionOutcome::Pending, $check).await;)+
+        };
+    }
+
+    run_pending!(check_story_log_scrollable, check_no_horizontal_overflow,);
     runner
         // the check appends its own entry to the story log by script
         .run_without_convergence(
@@ -26,87 +27,23 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
             check_log_entry_text_wraps_within_bubble,
         )
         .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_command_input_width_is_stable,
-        )
-        .await;
-    runner
-        .run(StubActionOutcome::Pending, check_element_positioning)
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_character_portraits_horizontal_layout,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_character_portraits_fixed_width,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_edit_textarea_matches_original_height,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_responsive_layout_under_768px,
-        )
-        .await;
-    runner
-        .run(StubActionOutcome::Pending, check_root_design_tokens)
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_every_edit_button_sits_at_the_right_edge_of_its_entry,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_the_action_row_keeps_its_layout_while_the_button_parts_are_empty,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_the_room_image_box_holds_its_size_without_the_image,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_the_header_keeps_one_line_on_a_narrow_screen,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_a_changing_number_does_not_change_the_width_of_its_text,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_every_action_control_fits_a_tablet_width,
-        )
-        .await;
-    runner
-        .run(StubActionOutcome::Pending, check_forced_colors_focus_ring)
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_action_area_makes_room_for_the_inline_error,
-        )
-        .await;
+    run_pending!(
+        check_command_input_width_is_stable,
+        check_element_positioning,
+        check_character_portraits_horizontal_layout,
+        check_character_portraits_fixed_width,
+        check_edit_textarea_matches_original_height,
+        check_responsive_layout_under_768px,
+        check_root_design_tokens,
+        check_every_edit_button_sits_at_the_right_edge_of_its_entry,
+        check_the_action_row_keeps_its_layout_while_the_button_parts_are_empty,
+        check_the_room_image_box_holds_its_size_without_the_image,
+        check_the_header_keeps_one_line_on_a_narrow_screen,
+        check_a_changing_number_does_not_change_the_width_of_its_text,
+        check_every_action_control_fits_a_tablet_width,
+        check_forced_colors_focus_ring,
+        check_action_area_makes_room_for_the_inline_error,
+    );
     runner
         // the check writes its own markup into the status display by script
         .run_without_convergence(
@@ -114,78 +51,27 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
             check_a_long_status_sentence_clamps_with_a_visible_cut,
         )
         .await;
+    run_pending!(
+        check_a_disabled_save_looks_disabled,
+        check_the_new_game_action_row_stays_inside_the_dialog_with_advanced_open,
+        check_the_story_text_and_the_world_description_keep_one_reading_measure,
+        check_the_display_name_placeholder_takes_the_placeholder_colour,
+        check_generation_error_is_drawn_in_the_error_colour_and_reads_without_details,
+        check_the_longest_failure_sentence_of_each_kind_reads_in_full,
+        check_the_open_dialog_is_centred_in_the_viewport,
+        check_a_long_sentence_without_details_reads_in_full,
+        check_the_budget_field_carries_the_visible_label_cycles,
+        check_author_images_fill_the_column_under_the_height_limit,
+        check_the_story_log_and_the_panel_split_the_width_in_half,
+        check_compact_action_bar_fits_desktop_tablet_and_phone,
+    );
     runner
         .run(
-            StubActionOutcome::Pending,
-            check_a_disabled_save_looks_disabled,
+            StubActionOutcome::Error,
+            check_the_notice_toggle_stays_an_inline_control,
         )
         .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_the_new_game_action_row_stays_inside_the_dialog_with_advanced_open,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_the_story_text_and_the_world_description_keep_one_reading_measure,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_the_display_name_placeholder_takes_the_placeholder_colour,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_generation_error_is_drawn_in_the_error_colour_and_reads_without_details,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_the_longest_failure_sentence_of_each_kind_reads_in_full,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_the_open_dialog_is_centred_in_the_viewport,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_a_long_sentence_without_details_reads_in_full,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_the_budget_field_carries_the_visible_label_cycles,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_author_images_fill_the_column_under_the_height_limit,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_the_story_log_and_the_panel_split_the_width_in_half,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_compact_action_bar_fits_desktop_tablet_and_phone,
-        )
-        .await;
+    run_pending!(check_the_save_of_an_edit_looks_disabled_while_the_game_is_busy);
 }
 
 async fn check_the_story_text_and_the_world_description_keep_one_reading_measure(
@@ -1704,16 +1590,25 @@ fn assert_action_bar_row_and_footer(
             "#stop-btn is present beside #submit-btn in {state} at {width}px: {metrics}"
         );
     }
-    assert_eq!(
-        metrics["leftToRight"],
-        serde_json::json!(true),
-        "controls keep left-to-right order in {state} at {width}px: {metrics}"
-    );
-    assert_eq!(
-        metrics["insideArea"],
-        serde_json::json!(true),
-        "controls stay inside action area in {state} at {width}px: {metrics}"
-    );
+    for (key, description) in [
+        ("leftToRight", "controls keep left-to-right order"),
+        ("insideArea", "controls stay inside action area"),
+        (
+            "hasStatusLabel",
+            "#status-display renders a .status element",
+        ),
+        (
+            "statusBelowForm",
+            "#status-display sits below #command-form",
+        ),
+        ("statusLeftAligned", "#status-display is left-aligned"),
+    ] {
+        assert_eq!(
+            metrics[key],
+            serde_json::json!(true),
+            "{description} in {state} at {width}px: {metrics}"
+        );
+    }
     assert!(
         metrics["rowSpread"].as_f64().unwrap() <= 2.0,
         "row 1 controls stay on one row in {state} at {width}px: {metrics}"
@@ -1722,24 +1617,9 @@ fn assert_action_bar_row_and_footer(
         metrics["rightGap"].as_f64().unwrap() <= 2.0,
         "rightmost row 1 button sits near the right edge of #action-area in {state} at {width}px: {metrics}"
     );
-    assert_eq!(
-        metrics["hasStatusLabel"],
-        serde_json::json!(true),
-        "#status-display renders a .status element in {state} at {width}px: {metrics}"
-    );
-    assert_eq!(
-        metrics["statusBelowForm"],
-        serde_json::json!(true),
-        "#status-display sits below #command-form in {state} at {width}px: {metrics}"
-    );
     assert!(
         metrics["statusWidthGap"].as_f64().unwrap() <= 2.0,
         "#status-display spans the action area width in {state} at {width}px: {metrics}"
-    );
-    assert_eq!(
-        metrics["statusLeftAligned"],
-        serde_json::json!(true),
-        "#status-display is left-aligned in {state} at {width}px: {metrics}"
     );
 }
 
@@ -1821,16 +1701,6 @@ async fn check_compact_action_bar_fits_desktop_tablet_and_phone(page: Page, stub
             "#action-area enters autoplay state at {width}px: {autoplay_metrics}"
         );
         assert_eq!(
-            autoplay_metrics["hasProductionStop"],
-            serde_json::json!(true),
-            "production #stop-btn.icon-btn.stop.autoplay-stop with SVG icon is rendered at {width}px: {autoplay_metrics}"
-        );
-        assert_eq!(
-            autoplay_metrics["hasAutoplayStatus"],
-            serde_json::json!(true),
-            "Autoplay .status.autoplay label is rendered at {width}px: {autoplay_metrics}"
-        );
-        assert_eq!(
             autoplay_metrics["docOverflow"].as_f64(),
             Some(0.0),
             "no document horizontal overflow in Autoplay at {width}px: {autoplay_metrics}"
@@ -1840,21 +1710,31 @@ async fn check_compact_action_bar_fits_desktop_tablet_and_phone(page: Page, stub
             Some(0.0),
             "no action-area horizontal overflow in Autoplay at {width}px: {autoplay_metrics}"
         );
-        assert_eq!(
-            autoplay_metrics["autoplaySameRow"],
-            serde_json::json!(true),
-            "Autoplay keeps Stop and status side-by-side on one row at {width}px: {autoplay_metrics}"
-        );
-        assert_eq!(
-            autoplay_metrics["autoplayInside"],
-            serde_json::json!(true),
-            "Autoplay controls stay inside #action-area at {width}px: {autoplay_metrics}"
-        );
-        assert_eq!(
-            autoplay_metrics["autoplayLeftAligned"],
-            serde_json::json!(true),
-            "Autoplay status is left-aligned at {width}px: {autoplay_metrics}"
-        );
+        for (key, description) in [
+            (
+                "hasProductionStop",
+                "production #stop-btn.icon-btn.stop.autoplay-stop with SVG icon is rendered",
+            ),
+            (
+                "hasAutoplayStatus",
+                "Autoplay .status.autoplay label is rendered",
+            ),
+            (
+                "autoplaySameRow",
+                "Autoplay keeps Stop and status side-by-side on one row",
+            ),
+            (
+                "autoplayInside",
+                "Autoplay controls stay inside #action-area",
+            ),
+            ("autoplayLeftAligned", "Autoplay status is left-aligned"),
+        ] {
+            assert_eq!(
+                autoplay_metrics[key],
+                serde_json::json!(true),
+                "{description} at {width}px: {autoplay_metrics}"
+            );
+        }
 
         status.set(StubStatus::Idle);
         load_screen_now(&page).await;
@@ -2007,4 +1887,169 @@ async fn check_the_story_log_and_the_panel_split_the_width_in_half(page: Page, _
         (log_left - inner_left).abs() <= 1.0 && (panel_right - inner_right).abs() <= 1.0,
         "together they fill .main-container: {log_left}..{panel_right} in {inner_left}..{inner_right}"
     );
+}
+
+#[derive(serde::Deserialize)]
+struct InlineErrorSizes {
+    #[serde(rename = "sendHeight")]
+    send_height: f64,
+    #[serde(rename = "toggleHeight")]
+    toggle_height: f64,
+    #[serde(rename = "sendFontSize")]
+    send_font_size: f64,
+    #[serde(rename = "toggleFontSize")]
+    toggle_font_size: f64,
+    #[serde(rename = "messageFontSize")]
+    message_font_size: f64,
+}
+
+async fn read_inline_error_sizes(page: &Page) -> InlineErrorSizes {
+    page.evaluate::<(), InlineErrorSizes>(
+        r#"() => {
+            const submit = document.getElementById('submit-btn');
+            const toggle = document.querySelector('#notice .error-details-toggle');
+            const message = document.querySelector('#notice .error-disclosure-message');
+            const size = (el) => (el ? parseFloat(getComputedStyle(el).fontSize) : 0);
+            return {
+                sendHeight: submit ? submit.getBoundingClientRect().height : 0,
+                toggleHeight: toggle ? toggle.getBoundingClientRect().height : 0,
+                sendFontSize: size(submit),
+                toggleFontSize: size(toggle),
+                messageFontSize: size(message),
+            };
+        }"#,
+        None,
+    )
+    .await
+    .unwrap()
+}
+
+async fn check_the_notice_toggle_stays_an_inline_control(page: Page, _stub: StubServer) {
+    fill_command_input(&page, "Internal server error").await;
+    page.evaluate::<(), ()>(
+        "() => { document.getElementById('command-form').requestSubmit(); }",
+        None,
+    )
+    .await
+    .unwrap();
+    wait_for_error_disclosure(&page, NOTICE, "a failed Action shows in the notice").await;
+
+    let sizes = read_inline_error_sizes(&page).await;
+    assert!(
+        sizes.toggle_height > 0.0 && sizes.toggle_height < sizes.send_height,
+        "the inline error's Details control must stay a small inline button ({}px against Send's {}px)",
+        sizes.toggle_height,
+        sizes.send_height
+    );
+    assert!(
+        sizes.message_font_size > 0.0
+            && sizes.message_font_size < sizes.send_font_size
+            && (sizes.message_font_size - sizes.toggle_font_size).abs() < 0.01,
+        "the inline error's message and its Details control share the failure size ({}px and {}px), below the form's own {}px",
+        sizes.message_font_size,
+        sizes.toggle_font_size,
+        sizes.send_font_size
+    );
+}
+
+async fn save_control_look(page: &Page) -> (bool, String) {
+    page.locator("[data-editing] .save-btn")
+        .await
+        .hover(None)
+        .await
+        .unwrap();
+    page.evaluate::<(), (bool, String)>(
+        r#"(() => {
+            const save = document.querySelector('[data-editing] .save-btn');
+            const style = getComputedStyle(save);
+            const hover = getComputedStyle(save, '::after').content;
+            return [
+                Number(style.opacity) < 1 && style.cursor === 'not-allowed',
+                hover === 'none' || hover === 'normal' ? '' : hover.replace(/^"|"$/g, ''),
+            ];
+        })()"#,
+        None,
+    )
+    .await
+    .unwrap()
+}
+
+async fn wait_for_status_selector(page: &Page, selector: &str, message: &str) {
+    let matched = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        page.evaluate::<String, bool>(
+            "(sel) => !!document.querySelector(sel)",
+            Some(&selector.to_string()),
+        )
+        .await
+        .unwrap_or(false)
+    })
+    .await;
+    assert!(matched, "{message}");
+}
+
+async fn check_the_save_of_an_edit_looks_disabled_while_the_game_is_busy(
+    page: Page,
+    stub: StubServer,
+) {
+    page.locator(".log-entry.narration .edit-btn")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_until_visible(&page, "#edit-textarea", Duration::from_millis(500)).await;
+    let status = stub.status_handle();
+
+    for busy in [
+        StubStatus::Step(Step::Narrating),
+        StubStatus::Autoplay {
+            done: 1,
+            budget: 3,
+            step: None,
+        },
+    ] {
+        status.set(busy);
+        wait_for_status_selector(
+            &page,
+            r#"#status-display [data-status="thinking"], #status-display [data-status="autoplay"]"#,
+            "the status display shows the busy Game",
+        )
+        .await;
+        let (disabled, hover) = save_control_look(&page).await;
+        assert!(
+            disabled,
+            "the Save control looks disabled while the Game is busy"
+        );
+        assert_eq!(hover, "Wait for the narration to finish");
+
+        status.set(StubStatus::Idle);
+        wait_for_status_selector(
+            &page,
+            r#"#status-display [data-status="idle"]"#,
+            "the status display shows Ready again",
+        )
+        .await;
+        let (disabled, hover) = save_control_look(&page).await;
+        assert!(
+            !disabled,
+            "the Save control looks enabled while the Game is idle"
+        );
+        assert_eq!(hover, "", "an enabled Save has no waiting text");
+    }
+
+    status.set(StubStatus::Error(
+        GenerationFailureKind::Other,
+        "narration failed".to_string(),
+    ));
+    wait_for_status_selector(
+        &page,
+        r#"#status-display [data-status="failed"]"#,
+        "the status display shows the failure",
+    )
+    .await;
+    let (disabled, hover) = save_control_look(&page).await;
+    assert!(
+        !disabled,
+        "the Save control does not look disabled when the status display shows a failure"
+    );
+    assert_eq!(hover, "", "an enabled Save has no waiting text");
 }

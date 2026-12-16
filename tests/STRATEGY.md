@@ -125,6 +125,12 @@ that the table omits then fails the test. **Check:** `integration` fails when th
 differs from the router. That a route's spec leaves out the shared responses is
 review-only.
 
+For client failure reporting (`reportAnswer`), `docs/specs/browser_dashboard.md` owns the sweep in Scenario 16.73 of `docs/specs/browser_dashboard.md`.
+Scenario 44.17 of `docs/specs/browser_screen.md` states the shared rule for keeping a dialog open on error.
+Scenario 16.34 of `docs/specs/browser_dashboard.md` states the rule for htmx errors keeping the clicked row or card untouched.
+Feature specs for individual controls state only effects beyond reporting the error. Examples are unlocking a row, enabling a button, clearing a pending line, or stopping Autoplay.
+They do not repeat where or how the client shows the error. **Check:** review-only.
+
 **Granularity.** A scenario states one "when X, then Y" rule that the client
 observes. A new scenario needs a different response, a different state change
 or a different client effect. Another input that follows the same rule extends
