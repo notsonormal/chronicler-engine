@@ -12,6 +12,7 @@ The one wiki of this repo. `work-streams/` consolidates the maps, one-off issues
 - [Agent workflow review](work-streams/agent-workflow.md): external Infinitary/Pocock comparison pointers, issue 90, and the 2026-12-14 owner directions on maps and wiki rulings.
 - [Turn flow and failure feedback](work-streams/turn-flow.md): the `turn-flow` map, ten consolidated closed issues, sibling boundaries, and the streaming seam.
 - [Prompt evals](work-streams/prompt-evals.md): the closed `prompt-evals` map, the open `prompt-evals-2` loose ends, the on-hold `jev-quantifier` map, closed issues 88 and 89, and open prompt issue 93.
+- [New worlds](work-streams/new-worlds.md): the open new-worlds map, its asset packs and The PK Girl evidence, related maps, and the lorebook design now in build.
 - [Dashboard UI](work-streams/dashboard-ui.md): the 2026-12-14 UI review and its fixes map, the `story-log`, `dashboard-design` and `rewrite` maps, and where each finding went.
 
 ## Reports

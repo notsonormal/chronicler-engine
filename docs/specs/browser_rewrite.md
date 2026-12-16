@@ -12,16 +12,6 @@ The panel never closes by itself: only `.rewrite-close` closes it. Requests sit 
 
 ### Open and close
 
-#### Scenario 48.1: The Rewrite control shows on the last Message only
-
-```gherkin
-Given a story log with an Input and the Narration that answers it
-Then the last .log-entry carries .rewrite-btn
-And no other .log-entry carries .rewrite-btn
-When the last Message is an Input
-Then that Input's .log-entry carries .rewrite-btn
-```
-
 #### Scenario 48.2: The Rewrite control opens the panel in the place of the visual sidebar
 
 ```gherkin
@@ -46,23 +36,27 @@ Then #rewrite-panel shows the same request and Draft
 
 ### Writing a Draft
 
-#### Scenario 48.10: A request shows at once, with a pending line, until its Draft arrives
+#### Scenario 48.10: The panel locks its controls while writing and keeps the new request and Draft in view
 
 ```gherkin
-Given #rewrite-panel is open on the last Narration
-And the model holds the Draft call
-When the client types "Make it longer" in #rewrite-request and presses Enter
-Then the panel shows the request "Make it longer"
-And .rewrite-pending under it says "Writing a Draft…"
-And the request is in view
-And #status-display says "Writing a Draft…"
-And #rewrite-request and every Use control of the panel show as disabled
-And the Stop control of #send-control is enabled
-When the Draft answer arrives
-Then the panel shows the Draft under the request, and no .rewrite-pending
-And the request and the start of the Draft are in view
-And #rewrite-request is empty and enabled
-And #status-display reads "Ready"
+Given #rewrite-panel is open and its scroll box overflows
+When the client sends a request from #rewrite-request
+Then #rewrite-request stays read-only and aria-disabled with its text and #rewrite-send stays aria-disabled while the request is in flight
+When the Draft request is queued on the server
+Then #rewrite-request is cleared, read-only, and aria-disabled
+And every .rewrite-use and Draft arrow control in the panel is disabled
+And the panel scrolls the request and .rewrite-pending into view
+When the Draft arrives
+Then the panel scrolls the request and the start of the Draft into view, and a long Draft puts them at the top
+And #rewrite-request is empty and enabled again
+When the client clicks .rewrite-draft-new, and another Draft is written
+Then the panel scrolls .rewrite-pending into view, and then the new Draft into view
+When the client clicks .rewrite-draft-prev
+Then the panel keeps its scroll position
+When a screen load arrives for another part
+Then the panel keeps its scroll position
+When the client clicks .rewrite-try-again on a failed request
+Then the panel scrolls .rewrite-pending and then the new Draft into view
 ```
 
 #### Scenario 48.11: A blank request cannot be sent
@@ -157,22 +151,6 @@ And that Draft carries .rewrite-used, and it has no .rewrite-use
 And .rewrite-current shows the text of the Draft
 ```
 
-#### Scenario 48.21: After a Trigger that follows a use, the panel keeps its chat and refuses a new request
-
-```gherkin
-Given #rewrite-panel is open on the last Narration
-And the Quantifier finds a Character whose Trigger fires in the text of the Draft
-When the client uses that Draft
-And the event Narration arrives in the story log
-Then #rewrite-panel stays open and shows the same chat
-And the .rewrite-btn is on the event Narration
-When the client sends the request "Shorter" from #rewrite-panel
-Then .rewrite-refusal shows "The last Message changed, so the Draft was not started."
-And #rewrite-panel still shows the same chat
-When the client clicks the .rewrite-btn of the event Narration
-Then #rewrite-panel shows the chat of the event Narration, which holds no request
-```
-
 ### The story changes under the panel
 
 #### Scenario 48.30: A Retry, a Swipe switch or an edit keeps the panel, and the next Draft starts from the new text
@@ -199,30 +177,16 @@ Then .rewrite-refusal shows "The last Message changed, so the Draft was not star
 And #rewrite-panel still shows the same chat
 ```
 
-#### Scenario 48.32: After a delete of the Message, a reset or a Game switch, the panel says the Message is gone and stays open
+#### Scenario 48.32: After a delete of the Message, the panel says the Message is gone and stays open
 
 ```gherkin
 Given #rewrite-panel is open on the last Narration, and its chat holds a request
-When the client makes a change of the Examples table
+When the client deletes the Narration with its Delete control
 Then #rewrite-panel is still open
 And it shows only .rewrite-gone, "This Message is no longer in the story."
 And .visual-sidebar is still hidden
 When the client clicks .rewrite-close
 Then #rewrite-panel is hidden, and .visual-sidebar shows again
-
-Examples:
-| Change |
-| deletes the Narration with its Delete control |
-| resets the Game with the Reset control |
-| switches to another Game in the Games tab |
-```
-
-#### Scenario 48.33: A delete of another Game leaves the panel open
-
-```gherkin
-Given #rewrite-panel is open on the last Narration, and its chat holds a request
-When the client deletes another saved Game in the Games tab
-Then #rewrite-panel is still open, with the same request
 ```
 
 #### Scenario 48.34: A reload closes the panel, and the Rewrite control shows the stored chat

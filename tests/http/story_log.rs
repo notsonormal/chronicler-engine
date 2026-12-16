@@ -272,6 +272,55 @@ async fn test_the_story_log_of_a_long_story_ends_at_the_last_message() {
     }
 }
 
+// [docs/specs/story_log.md] SCENARIO: 8.27
+#[tokio::test]
+async fn test_the_story_log_renders_the_rewrite_control_on_the_last_message_only() {
+    let (app, state, _storage) = app_with_script(ScriptedModel::new().turn("You look around."));
+
+    let resp = post_action(&app, "look").await;
+    assert!(resp.status().is_success());
+    assert!(wait_settled(&state, 1000).await);
+
+    let after_action = fetch_part(&app, "story-log").await;
+    let entries = log_entries(&after_action);
+    assert_eq!(
+        entries.len(),
+        3,
+        "opening Narration, Input, Narration: {after_action}"
+    );
+    let last_narration_id = story_of(&state).last().expect("last narration").id;
+    assert_eq!(entries.last().map(|(id, _)| *id), Some(last_narration_id));
+    for (position, (id, markup)) in entries.iter().enumerate() {
+        let is_last = position == entries.len() - 1;
+        assert_eq!(
+            markup.contains("rewrite-btn"),
+            is_last,
+            "only the last Narration (id {id}) carries .rewrite-btn: {markup}"
+        );
+    }
+
+    let delete_resp = post_on_last_message(&app, "/history/delete").await;
+    assert_eq!(delete_resp.status(), StatusCode::OK);
+
+    let after_delete = fetch_part(&app, "story-log").await;
+    let entries = log_entries(&after_delete);
+    assert_eq!(
+        entries.len(),
+        2,
+        "opening Narration and Input: {after_delete}"
+    );
+    let last_input_id = story_of(&state).last().expect("last input").id;
+    assert_eq!(entries.last().map(|(id, _)| *id), Some(last_input_id));
+    for (position, (id, markup)) in entries.iter().enumerate() {
+        let is_last = position == entries.len() - 1;
+        assert_eq!(
+            markup.contains("rewrite-btn"),
+            is_last,
+            "when Input is last, only that Input (id {id}) carries .rewrite-btn: {markup}"
+        );
+    }
+}
+
 // [docs/specs/story_log.md] SCENARIO: 8.12
 #[tokio::test]
 async fn test_delete_last_in_a_long_story_removes_the_entry_the_player_sees() {

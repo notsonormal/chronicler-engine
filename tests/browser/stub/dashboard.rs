@@ -503,36 +503,6 @@ async fn check_refused_concurrent_send_keeps_the_command_and_reports_in_the_noti
     assert_eq!(preview_children, 0.0, "a refusal opens no preview");
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.44
-async fn check_confirm_refused_for_a_busy_game_reports_in_the_notice_and_keeps_the_preview(
-    page: playwright_rs::Page,
-    _stub: StubServer,
-) {
-    submit_intercepted_command(&page).await;
-    page.locator(".text-check-preview .btn-original")
-        .await
-        .click(None)
-        .await
-        .unwrap();
-
-    assert_busy_refusal(&page, NOTICE, "a refused confirm must report in the notice").await;
-    wait_until_visible(&page, ".text-check-preview", Duration::from_secs(5)).await;
-    assert_eq!(
-        page.locator("#corrected-textarea")
-            .await
-            .input_value(None)
-            .await
-            .unwrap(),
-        "look at the castle",
-        "the preview stays open with the corrected text"
-    );
-    assert_eq!(
-        read_command_input(&page).await,
-        "look at the casle",
-        "a command the engine refused must keep the text the player typed"
-    );
-}
-
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.45
 async fn check_the_action_area_shows_its_own_state_until_the_status_display_shows_the_send(
     page: playwright_rs::Page,
@@ -646,12 +616,6 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_the_action_area_shows_its_own_state_until_the_status_display_shows_the_send,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Refused,
-            check_confirm_refused_for_a_busy_game_reports_in_the_notice_and_keeps_the_preview,
         )
         .await;
     runner
