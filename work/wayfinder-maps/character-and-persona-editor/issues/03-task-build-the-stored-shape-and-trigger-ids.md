@@ -22,6 +22,8 @@ Build the answers of [Decide the stored shape of the Swipe state](01-grilling-st
 
 - **The Trigger key** (owner, 2026-12-16, [the stable id](02-grilling-a-stable-id-for-a-trigger.md), Answer). An author-written key, unique per World, fixed after creation. The migration keys moved Triggers from their names (`_2` on a clash) in today's firing order; the first match in the World list fires. Fired marks are a sorted set of keys; orphan marks are ignored. The event record holds the key, the repeat flag, the header name and the direction.
 
+- **A Trigger whose Character or Room is missing never fires** (owner, 2026-12-16, [the delete rule](04-grilling-delete-a-card-that-saved-games-use.md), Answer 3). The game rules skip it and log why; today an `Eq 0` Trigger would fire for a Character the World lacks. `scripts/validate_data.py` warns about such a Trigger in a seed file. Add a unit test.
+
 ## Done when
 
 - A Swipe state stores Character ids, and the Triggers have stable ids, as the two answers say.
