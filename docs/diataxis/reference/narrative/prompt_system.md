@@ -85,7 +85,7 @@ Some local/quantized models ignore or poorly handle the `system` role. Each conn
 
 When player text enters the engine (a free-text Action, `/guide`, `/impersonate`, an `/options` direction, a Rewrite request, or a Message edit), the engine replaces `{{user}}` with the active Game's Persona name before text checking, storage, or prompting.
 
-The assembler passes `<PlayerInput>` and `<Request>` through `sanitize_for_prompt`, which replaces every remaining non-empty `{{…}}` pattern with `[FILTERED]`. The Options prompt builder passes `<Direction>` through `sanitize_for_prompt` as well. History entries go to the model unchanged, except that their images come out (see Overview). When the history cut keeps the current Input as the last history entry, the Narration call has no `<PlayerInput>` layer. The filter does not touch that Input.
+For `<PlayerInput>`, `<Request>`, and `<Direction>`, prompt sanitization replaces every remaining non-empty `{{…}}` pattern with `[FILTERED]`. History entries go to the model unchanged, except that their images come out (see Overview). When the history cut keeps the current Input as the last history entry, the Narration call has no `<PlayerInput>` layer. The filter does not touch that Input.
 
 ## Context Templates
 

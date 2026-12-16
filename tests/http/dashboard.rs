@@ -16,8 +16,8 @@ use chronicler_engine::test_support::{
 use crate::support::app_wiring::{story_at_a_cut_app, TALE_OF_THE_INN_ENTRIES};
 use crate::support::html_structure::{element_text, parse_document, select_all};
 use crate::support::http_assertions::{
-    assert_action_controls, defined_icons, pending_row_of, referenced_icons, story_memory_line_of,
-    ActionControls, StopShown,
+    assert_action_controls, defined_icons, fetch_action_controls, pending_row_of, referenced_icons,
+    story_memory_line_of, ActionControlExpectations, StopShown,
 };
 use crate::support::http_fixtures::{append_typed_input, seed_offered_set, story_of};
 use crate::support::http_requests::{
@@ -392,15 +392,6 @@ async fn status_with_no_active_game() {
     );
 }
 
-async fn fetch_action_controls(app: &axum::Router) -> ActionControls {
-    ActionControls {
-        send: fetch_part(app, "send-control").await,
-        more_actions: fetch_part(app, "more-actions-control").await,
-        autoplay_start: fetch_part(app, "autoplay-start-control").await,
-        autoplay: fetch_part(app, "autoplay-controls").await,
-    }
-}
-
 // [docs/specs/dashboard.md] SCENARIO: 39.12
 #[tokio::test]
 async fn test_the_action_controls_render_send_and_autoplay_enabled_while_the_game_is_idle() {
@@ -408,7 +399,12 @@ async fn test_the_action_controls_render_send_and_autoplay_enabled_while_the_gam
 
     let controls = fetch_action_controls(&app).await;
 
-    assert_action_controls(&controls, false, false, false, StopShown::Nowhere, "idle");
+    assert_action_controls(
+        &controls,
+        ActionControlExpectations::default(),
+        StopShown::Nowhere,
+        "idle",
+    );
     assert!(
         controls.send.contains(r##"href="#i-send""##)
             && controls.send.contains(r##"href="#i-chevrons-right""##)
@@ -437,9 +433,11 @@ async fn test_while_a_job_runs_send_renders_as_a_generating_indicator_and_autopl
 
     assert_action_controls(
         &during,
-        false,
-        true,
-        true,
+        ActionControlExpectations {
+            send_disabled: false,
+            more_actions_disabled: true,
+            autoplay_disabled: true,
+        },
         StopShown::ReplacesSend,
         "a Job runs",
     );
@@ -464,9 +462,7 @@ async fn test_while_a_job_runs_send_renders_as_a_generating_indicator_and_autopl
     let after = fetch_action_controls(&app).await;
     assert_action_controls(
         &after,
-        false,
-        false,
-        false,
+        ActionControlExpectations::default(),
         StopShown::Nowhere,
         "the Job ended",
     );
@@ -499,9 +495,7 @@ async fn test_a_game_with_a_failure_line_is_not_busy_so_its_action_controls_rend
 
     assert_action_controls(
         &controls,
-        false,
-        false,
-        false,
+        ActionControlExpectations::default(),
         StopShown::Nowhere,
         "a failure line",
     );
@@ -519,9 +513,7 @@ async fn test_with_no_active_game_the_action_controls_render_as_for_an_idle_game
 
     assert_action_controls(
         &controls,
-        false,
-        false,
-        false,
+        ActionControlExpectations::default(),
         StopShown::Nowhere,
         "no active Game",
     );
@@ -543,9 +535,7 @@ async fn test_a_status_that_cannot_be_read_does_not_fail_the_action_controls() {
 
     assert_action_controls(
         &controls,
-        false,
-        false,
-        false,
+        ActionControlExpectations::default(),
         StopShown::Nowhere,
         "an unreadable Game",
     );
@@ -628,9 +618,11 @@ async fn test_while_the_writer_before_the_narrator_call_runs_send_renders_genera
 
     assert_action_controls(
         &during,
-        false,
-        true,
-        true,
+        ActionControlExpectations {
+            send_disabled: false,
+            more_actions_disabled: true,
+            autoplay_disabled: true,
+        },
         StopShown::ReplacesSend,
         "a writer call runs",
     );
@@ -639,9 +631,7 @@ async fn test_while_the_writer_before_the_narrator_call_runs_send_renders_genera
     let after = fetch_action_controls(&held.app).await;
     assert_action_controls(
         &after,
-        false,
-        false,
-        false,
+        ActionControlExpectations::default(),
         StopShown::Nowhere,
         "the Job was stopped",
     );
@@ -961,9 +951,11 @@ async fn test_while_a_draft_job_runs_send_renders_disabled_beside_stop() {
     let during = fetch_action_controls(&app).await;
     assert_action_controls(
         &during,
-        false,
-        true,
-        true,
+        ActionControlExpectations {
+            send_disabled: false,
+            more_actions_disabled: true,
+            autoplay_disabled: true,
+        },
         StopShown::ReplacesSend,
         "a Draft Job runs",
     );
@@ -976,9 +968,7 @@ async fn test_while_a_draft_job_runs_send_renders_disabled_beside_stop() {
     let after = fetch_action_controls(&app).await;
     assert_action_controls(
         &after,
-        false,
-        false,
-        false,
+        ActionControlExpectations::default(),
         StopShown::Nowhere,
         "the Draft Job ended",
     );
@@ -1023,9 +1013,11 @@ async fn test_send_is_enabled_beside_stop_during_end_of_job_options_and_stop_cle
     let during = fetch_action_controls(&app).await;
     assert_action_controls(
         &during,
-        false,
-        false,
-        true,
+        ActionControlExpectations {
+            send_disabled: false,
+            more_actions_disabled: false,
+            autoplay_disabled: true,
+        },
         StopShown::BesideSend,
         "end-of-Job Options runs after Quantifier",
     );
@@ -1048,9 +1040,7 @@ async fn test_send_is_enabled_beside_stop_during_end_of_job_options_and_stop_cle
     let after = fetch_action_controls(&app).await;
     assert_action_controls(
         &after,
-        false,
-        false,
-        false,
+        ActionControlExpectations::default(),
         StopShown::Nowhere,
         "Job was stopped",
     );

@@ -64,11 +64,11 @@ The screen table below lists the parts of the Game tab. The action area holds fi
 
 The action area is in one of five states, chosen in this order: **Checking**, **Autoplay**, **Generating**, **Preview**, and **Idle**. The status display shows the step of the running Job, or the failure line of the last Job. The action area reads the status display and the server-rendered controls and writes nothing into the status display.
 
-The More actions button sits on the left of the Action input. Its menu lists four actions: New Options (`/options`), Impersonate (`/impersonate`), Guide (`/guide`), and Autoplay. New Options and Impersonate post at once without reading or clearing typed text in the Action input. Guide inserts `/guide ` into the Action input and focuses it. Autoplay expands the cycle budget field and Start control inside the menu.
+The More actions button sits on the left of the Action input.
 
-The send control sits on the right of the Action input. It shows the Continue icon when the Action input is empty and the Send icon when text is present. Before Send frees during a single Job (including Draft Jobs), Stop replaces Send in the same slot. More actions and the options dock controls also render disabled then. During a single Job the Action input stays usable, and story-changing controls stay disabled. Once the Quantifier and any fired event finish cleanly, Send, More actions, and the options dock open while tail work finishes.
+The send control sits on the right of the Action input. Before Send frees during a single Job (including Draft Jobs), Stop replaces Send in the same slot, and More actions and the options dock controls render disabled. During a single Job the Action input stays usable, and story-changing controls stay disabled. Once the Quantifier and any fired event finish cleanly, Send, More actions, and the options dock open while tail work finishes.
 
-The autoplay start control renders Start inside the More actions menu. The autoplay controls render Stop while an Autoplay run holds the Game. The action area is then in the Autoplay state, and Stop replaces More actions, the Action input, and Send.
+The autoplay start control renders Start inside the More actions menu. While an Autoplay run holds the Game, the autoplay controls render Stop, and the action area is in the Autoplay state. Stop then replaces More actions, the Action input, and Send.
 
 While an Autoplay run holds the Game, the Game is view-only and the Games list marks it. Game settings Save stays disabled during Autoplay runs, Draft Jobs, and single Jobs before Send frees. Reading, scrolling and the Game switch stay open.
 
@@ -143,7 +143,7 @@ The management panels are Settings, Prompt Presets, Worlds, Games, and LLM Messa
 
 ## Supported Viewports
 
-The dashboard is desktop-first. Desktop and tablet widths are supported, and the compact action bar stays on one row at phone widths.
+The dashboard is desktop-first. Desktop and tablet widths are supported.
 
 ## Document References
 

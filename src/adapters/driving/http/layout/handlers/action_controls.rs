@@ -3,6 +3,7 @@
 use crate::application::generation::gate::Busy;
 
 const CONTINUE_TOOLTIP: &str = "Continue — the narrator writes what happens next (Enter)";
+const SEND_AUTOPLAY_BUSY_TOOLTIP: &str = "Send — unavailable while Autoplay is running";
 const STOP_TOOLTIP: &str = "Stop the generation";
 const MORE_ACTIONS_TOOLTIP: &str = "More actions";
 const MORE_ACTIONS_BUSY_TOOLTIP: &str = "More actions — unavailable while the narrator is writing";
@@ -17,20 +18,24 @@ fn stop_button(extra_class: &str, label: &str) -> String {
     )
 }
 
-fn send_button(disabled: &str) -> String {
+fn send_button(disabled: &str, label: &str) -> String {
     format!(
-        r##"<button type="submit" id="submit-btn" class="icon-btn primary" form="command-form" data-keep="title aria-label" title="{CONTINUE_TOOLTIP}" aria-label="{CONTINUE_TOOLTIP}"{disabled}>{SEND_ICONS}</button>"##
+        r##"<button type="submit" id="submit-btn" class="icon-btn primary" form="command-form" data-keep="title aria-label" title="{label}" aria-label="{label}"{disabled}>{SEND_ICONS}</button>"##
     )
 }
 
 /// `#command-form` lives in the shell, so the button binds to it via `form`.
 pub fn send_control_answer(busy: Option<&Busy>) -> String {
     match busy {
-        None => send_button(""),
+        None => send_button("", CONTINUE_TOOLTIP),
         Some(busy) if busy.is_send_free() => {
-            format!("{}{}", send_button(""), stop_button("", ""))
+            format!(
+                "{}{}",
+                send_button("", CONTINUE_TOOLTIP),
+                stop_button("", "")
+            )
         }
-        Some(busy) if busy.is_autoplay() => send_button(" disabled"),
+        Some(busy) if busy.is_autoplay() => send_button(" disabled", SEND_AUTOPLAY_BUSY_TOOLTIP),
         Some(_) => stop_button("", ""),
     }
 }

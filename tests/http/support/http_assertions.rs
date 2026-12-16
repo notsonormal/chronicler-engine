@@ -3,7 +3,7 @@ use axum::http::StatusCode;
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::llm_message::LlmMessagesFilter;
 
-use super::http_requests::response_body;
+use super::http_requests::{fetch_part, response_body};
 
 pub const STILL_THINKING: &str = "Still thinking...";
 
@@ -246,6 +246,22 @@ pub struct ActionControls {
     pub autoplay: String,
 }
 
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ActionControlExpectations {
+    pub send_disabled: bool,
+    pub more_actions_disabled: bool,
+    pub autoplay_disabled: bool,
+}
+
+pub async fn fetch_action_controls(app: &axum::Router) -> ActionControls {
+    ActionControls {
+        send: fetch_part(app, "send-control").await,
+        more_actions: fetch_part(app, "more-actions-control").await,
+        autoplay_start: fetch_part(app, "autoplay-start-control").await,
+        autoplay: fetch_part(app, "autoplay-controls").await,
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StopShown {
     Nowhere,
@@ -270,9 +286,7 @@ fn assert_submit_btn(send: &str, send_disabled: bool, label: &str) {
 
 pub fn assert_action_controls(
     controls: &ActionControls,
-    send_disabled: bool,
-    more_actions_disabled: bool,
-    autoplay_disabled: bool,
+    expectations: ActionControlExpectations,
     stop_shown: StopShown,
     label: &str,
 ) {
@@ -287,7 +301,7 @@ pub fn assert_action_controls(
     });
     assert_eq!(
         more_tag.contains(" disabled"),
-        more_actions_disabled,
+        expectations.more_actions_disabled,
         "{label}: More actions disabled: {more_tag}"
     );
     let autoplay_tag = opening_tag_of_id(autoplay_start, "autoplay-btn").unwrap_or_else(|| {
@@ -299,7 +313,7 @@ pub fn assert_action_controls(
     );
     assert_eq!(
         autoplay_tag.contains(" disabled"),
-        autoplay_disabled,
+        expectations.autoplay_disabled,
         "{label}: Autoplay disabled: {autoplay_tag}"
     );
     assert!(
@@ -314,13 +328,13 @@ pub fn assert_action_controls(
     let autoplay_stop = opening_tag_of_id(autoplay, "stop-btn");
     let shown = match (send_stop, autoplay_stop) {
         (None, None) => {
-            assert_submit_btn(send, send_disabled, label);
+            assert_submit_btn(send, expectations.send_disabled, label);
             StopShown::Nowhere
         }
         (Some(stop), None) => {
             assert_stop_posts_the_stop(&stop, label);
             if opening_tag_of_id(send, "submit-btn").is_some() {
-                assert_submit_btn(send, send_disabled, label);
+                assert_submit_btn(send, expectations.send_disabled, label);
                 StopShown::BesideSend
             } else {
                 StopShown::ReplacesSend
@@ -328,7 +342,7 @@ pub fn assert_action_controls(
         }
         (None, Some(stop)) => {
             assert_stop_posts_the_stop(&stop, label);
-            assert_submit_btn(send, send_disabled, label);
+            assert_submit_btn(send, expectations.send_disabled, label);
             StopShown::InAutoplayPart
         }
         (Some(_), Some(_)) => panic!("{label}: both parts render Stop: {send} {autoplay}"),

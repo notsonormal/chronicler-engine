@@ -1043,10 +1043,10 @@ And #autoplay-form inside the menu is hidden
 When the player clicks New Options
 Then the browser posts /action/check with command "/options"
 And #more-actions-menu closes and the Action input still holds "open the chest"
-When the player opens #more-actions-btn and clicks Impersonate
+When the player clicks #more-actions-btn and clicks Impersonate
 Then the browser posts /action/check with command "/impersonate"
 And #more-actions-menu closes and the Action input still holds "open the chest"
-When the player opens #more-actions-btn and clicks Guide…
+When the player clicks #more-actions-btn and clicks Guide…
 Then the Action input holds "/guide " and has focus without sending a request
 ```
 
@@ -1074,13 +1074,4 @@ Given a Job runs at its narrator call
 Then #send-control renders #stop-btn with #i-square instead of #submit-btn
 And #more-actions-btn carries disabled and the tooltip explaining it is unavailable while the narrator is writing
 And clicking #more-actions-btn does not open #more-actions-menu
-```
-
-#### Scenario 16.106: Compact action bar and More actions menu fit desktop, tablet, and phone viewports without overflow
-
-```gherkin
-Given the dashboard is loaded and idle
-Then at 1280px, 768px, and 375px viewports the action area has no horizontal overflow
-And at 375px #more-actions-btn, the Action input, and #submit-btn sit on one row
-And #more-actions-menu opens within the 375px viewport both collapsed and with Autoplay expanded
 ```

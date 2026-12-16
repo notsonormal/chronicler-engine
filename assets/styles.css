@@ -692,18 +692,21 @@ body {
     box-shadow: var(--shadow-focus-ring);
 }
 
-.icon-btn.primary {
+.icon-btn.primary,
+#autoplay-btn {
     background: linear-gradient(180deg, var(--color-button-send-start) 0%, var(--color-button-send-end) 100%);
     border-color: var(--color-accent-ok);
     color: var(--color-accent-ok);
 }
 
-.icon-btn.primary:hover:not(:disabled) {
+.icon-btn.primary:hover:not(:disabled),
+#autoplay-btn:hover:not(:disabled) {
     background: var(--color-button-send-start);
     filter: brightness(1.15);
 }
 
-.icon-btn.primary:active:not(:disabled) {
+.icon-btn.primary:active:not(:disabled),
+#autoplay-btn:active:not(:disabled) {
     background: var(--color-button-send-end);
     filter: none;
 }
@@ -722,7 +725,8 @@ body {
     filter: brightness(1.15);
 }
 
-.icon-btn:disabled {
+.icon-btn:disabled,
+#autoplay-btn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
@@ -866,30 +870,14 @@ body {
     height: 30px;
     padding: 0 12px;
     border-radius: 4px;
-    border: 1px solid var(--color-accent-ok);
-    background: linear-gradient(180deg, var(--color-button-send-start) 0%, var(--color-button-send-end) 100%);
-    color: var(--color-accent-ok);
+    border-width: 1px;
+    border-style: solid;
     font-family: inherit;
     font-size: var(--font-size-base);
     font-weight: 600;
     white-space: nowrap;
     cursor: pointer;
     transition: background var(--transition-fast), filter var(--transition-fast);
-}
-
-#autoplay-btn:hover:not(:disabled) {
-    background: var(--color-button-send-start);
-    filter: brightness(1.15);
-}
-
-#autoplay-btn:active:not(:disabled) {
-    background: var(--color-button-send-end);
-    filter: none;
-}
-
-#autoplay-btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
 }
 
 #autoplay-form .inline-error-slot,
@@ -2605,10 +2593,7 @@ input[type="checkbox"]:focus {
     }
 
     .more-actions-menu {
-        left: 0;
-        right: auto;
         min-width: min(300px, calc(100vw - 2 * var(--spacing-md)));
-        max-width: calc(100vw - 2 * var(--spacing-md));
     }
 }
 .llm-messages-panel {

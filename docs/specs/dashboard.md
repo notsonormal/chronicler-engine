@@ -328,7 +328,7 @@ Then the narrator calls of both copies carry the same system prompt and the same
 ```gherkin
 Given a Game whose Draft Job is at its narrator call
 When the client requests GET /screen?parts=more-actions-control,send-control,autoplay-start-control,autoplay-controls
-Then the send answer holds #stop-btn instead of #submit-btn, which posts /status/reset-busy
+Then the send answer holds #stop-btn instead of #submit-btn, and #stop-btn posts /status/reset-busy
 And #more-actions-btn and #autoplay-btn carry the disabled attribute
 And the autoplay-controls answer holds no #stop-btn
 

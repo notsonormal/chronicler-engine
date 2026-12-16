@@ -259,7 +259,7 @@ And the narrator's prompt holds the memory entry in <MemoryEntries> and none of 
 
 #### Scenario 46.18: During the write ahead, the story log names the write and Send is enabled while edits wait
 
-The player waits for nothing during the write ahead, so Send renders enabled with its label. The story log renders its story-changing controls disabled, so it offers no control that the busy Game refuses.
+The player waits for nothing during the write ahead, so Send renders enabled. The story log renders its story-changing controls disabled, so it offers no control that the busy Game refuses.
 
 ```gherkin
 Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`

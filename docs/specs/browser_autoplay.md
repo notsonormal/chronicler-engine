@@ -4,7 +4,7 @@ Endpoint: browser DOM.
 
 The Autoplay control sits inside the More actions menu on the left of the command form. Clicking `Autoplay…` opens `#autoplay-form`, which holds a budget field `#autoplay-cycles` (default 10, from 1 to 100), the label `Cycles` before it, and a start button `#autoplay-btn`. The start button posts the budget to `POST /autoplay`.
 
-The start button `#autoplay-btn` is the `#autoplay-start-control` part of the screen. `#stop-btn` during an Autoplay run is `#autoplay-controls`. Send is `#send-control`, and More actions is `#more-actions-control`. The server renders each part's `disabled` state from the busy state. The budget field and the menu shell stay in the shell, and no script disables a control of the action area.
+The start button `#autoplay-btn` is the `#autoplay-start-control` part of the screen. `#stop-btn` during an Autoplay run is `#autoplay-controls`. Send is `#send-control`, and More actions is `#more-actions-control`. The server renders each part's `disabled` state from the busy state. The budget field and the More actions menu stay in the shell, and no script disables a control of the action area.
 
 `#more-actions-btn` and `#autoplay-btn` take clicks while the action area is Checking or shows a preview, because the Game is idle then. The budget field is enabled while a plain Job runs.
 

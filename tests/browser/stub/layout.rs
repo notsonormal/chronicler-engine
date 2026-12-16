@@ -1613,7 +1613,31 @@ async fn check_the_budget_field_carries_the_visible_label_cycles(page: Page, _st
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.106
+async fn assert_more_actions_menu_fits_phone_viewport(page: &Page, state: &str) {
+    let menu_fit: serde_json::Value = page
+        .evaluate::<(), serde_json::Value>(
+            r#"() => {
+                const menu = document.getElementById('more-actions-menu');
+                const rect = menu.getBoundingClientRect();
+                return {
+                    left: rect.left,
+                    right: rect.right,
+                    viewport: window.innerWidth,
+                    overflow: menu.scrollWidth - menu.clientWidth,
+                };
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(
+        menu_fit["left"].as_f64().unwrap() >= -0.5
+            && menu_fit["right"].as_f64().unwrap() <= 375.5
+            && menu_fit["overflow"].as_f64() == Some(0.0),
+        "{state} More actions menu fits inside 375px phone viewport without overflow: {menu_fit}"
+    );
+}
+
 async fn check_compact_action_bar_fits_desktop_tablet_and_phone(page: Page, _stub: StubServer) {
     wait_for_screen_current(&page).await;
     for (width, height) in [(1280, 800), (768, 900), (375, 812)] {
@@ -1673,29 +1697,21 @@ async fn check_compact_action_bar_fits_desktop_tablet_and_phone(page: Page, _stu
         );
     }
 
-    super::support::open_autoplay_menu(&page).await;
-    let menu_fit: serde_json::Value = page
-        .evaluate::<(), serde_json::Value>(
-            r#"() => {
-                const menu = document.getElementById('more-actions-menu');
-                const rect = menu.getBoundingClientRect();
-                return {
-                    left: rect.left,
-                    right: rect.right,
-                    viewport: window.innerWidth,
-                    overflow: menu.scrollWidth - menu.clientWidth,
-                };
-            }"#,
-            None,
-        )
+    page.locator("#more-actions-btn")
+        .await
+        .click(None)
         .await
         .unwrap();
-    assert!(
-        menu_fit["left"].as_f64().unwrap() >= -0.5
-            && menu_fit["right"].as_f64().unwrap() <= 375.5
-            && menu_fit["overflow"].as_f64() == Some(0.0),
-        "expanded More actions menu fits inside 375px phone viewport without overflow: {menu_fit}"
-    );
+    wait_until_visible(&page, "#more-actions-menu", Duration::from_secs(2)).await;
+    assert_more_actions_menu_fits_phone_viewport(&page, "collapsed").await;
+
+    page.locator("#menu-action-autoplay")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_until_visible(&page, "#autoplay-btn", Duration::from_secs(2)).await;
+    assert_more_actions_menu_fits_phone_viewport(&page, "expanded").await;
 }
 
 const AUTHOR_IMAGES_PROBE: &str = r#"(() => {

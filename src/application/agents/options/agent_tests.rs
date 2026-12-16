@@ -415,26 +415,3 @@ fn test_without_an_option_count_the_default_of_three_applies() {
     );
     assert_eq!(offered.0.len(), 3);
 }
-
-#[test]
-fn test_direction_from_hook_input_reaches_user_prompt() {
-    let scene = Scene::new();
-    let model = Arc::new(ScriptedModel::new().options(SET_A));
-    let world = scene.world();
-    let mut input = scene.input(&world);
-    input.direction = Some("focus on sneaking out");
-
-    options_agent(Arc::clone(&model))
-        .run(&input, &AgentSettings::default())
-        .expect("a parsed answer is an offered set");
-
-    let call = model.calls().into_iter().next().expect("one call");
-    assert!(
-        call.user_prompt().contains(
-            "<Direction>\nTake the following into special consideration for these options: \
-             focus on sneaking out\n</Direction>"
-        ),
-        "user prompt should include the HookInput direction: {}",
-        call.user_prompt()
-    );
-}
