@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use crate::adapters::driven::storage::Storage;
 use crate::application::narration::{NarrationValues, Narrated, Narrator, Writing};
+use crate::application::prompting::builders::sections::DRAMATIC_IRONY_CLOSING_LINE;
 use crate::application::prompting::token_budget::{
     estimate_tokens, TokenBudget, MAX_CONTEXT_TOKENS, MESSAGE_OVERHEAD_TOKENS,
 };
@@ -187,6 +188,21 @@ fn test_each_generation_makes_its_user_message_and_flags() {
             user.contains("<Persona>"),
             player_layer,
             "{label}: the player layer: {user}"
+        );
+        assert_eq!(
+            user.contains("<CharacterCards>"),
+            player_layer,
+            "{label}: the Character cards block: {user}"
+        );
+        assert_eq!(
+            user.contains(DRAMATIC_IRONY_CLOSING_LINE),
+            player_layer,
+            "{label}: the dramatic-irony closing line: {user}"
+        );
+        assert_eq!(
+            prompt_block(&user, "<CharactersPresent>", "</CharactersPresent>"),
+            "<CharactersPresent>Test Character</CharactersPresent>",
+            "{label}: names-only present block: {user}"
         );
         match guide {
             Some(guide) => assert!(user.contains(guide), "{label}: the guide: {user}"),

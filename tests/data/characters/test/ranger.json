@@ -4,8 +4,8 @@
     "description": "A rugged woodsman who knows the forest well.",
     "personality": "Quiet, observant, helpful to those who respect nature",
     "scenario": "Patrols the forest path and helps travelers",
+    "secrets": "",
     "example_dialogue": "The forest has many secrets. Tread carefully.",
     "inventory": [],
-    "profile_image": null,
-    "summary": "A rugged woodsman who knows the forest well. Quiet, observant, and helpful to those who respect nature. Patrols the forest path and aids travelers."
+    "profile_image": null
 }

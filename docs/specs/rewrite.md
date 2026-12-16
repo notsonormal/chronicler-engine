@@ -49,7 +49,7 @@ And the dock shows the Options it showed before
 Given a Game whose last Message is a Narration that answers the Input "open the door"
 And the Game has an Author's Note "Write in the present tense."
 When the client POST /rewrite for that Narration with request="Make it longer"
-Then the Draft call's prompt holds the Game's System preset, the Characters and the Author's Note
+Then the Draft call's prompt holds the Game's System preset, <CharacterCards>, <CharactersPresent> and the Author's Note
 And its history ends with the Input "open the door", and it does not hold the Narration as a history entry
 And its last block is <Rewrite>
 And the <Rewrite> block holds the text of the active Swipe of the Narration in <CurrentText>

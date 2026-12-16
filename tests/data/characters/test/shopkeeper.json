@@ -4,8 +4,8 @@
     "description": "A shrewd but fair shopkeeper with spectacles and a calculating look.",
     "personality": "Business-minded, helpful when there's profit involved",
     "scenario": "Runs the General Store and trades with adventurers",
+    "secrets": "",
     "example_dialogue": "Welcome! Take a look at my wares. Best prices in the village!",
     "inventory": [],
-    "profile_image": "tests/data/images/test_headshot_2.png",
-    "summary": "A shrewd but fair shopkeeper with spectacles and a calculating look. Business-minded and helpful when there is profit involved. Runs the General Store and trades with adventurers."
+    "profile_image": "tests/data/images/test_headshot_2.png"
 }

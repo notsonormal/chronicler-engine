@@ -11,7 +11,7 @@ pub struct DbCharacterSheet {
     pub personality: String,
     pub scenario: String,
     pub example_dialogue: String,
-    pub summary: Option<String>,
+    pub secrets: String,
     pub profile_image: Option<String>,
     pub headshot_image: Option<String>,
 }
@@ -19,13 +19,12 @@ pub struct DbCharacterSheet {
 impl DbCharacterSheet {
     /// Equals the number of columns `from_row` reads; the callers place their next column after it.
     pub const COLUMN_COUNT: usize = 8;
-    pub(crate) const COLUMNS: &str = "name, description, personality, scenario, example_dialogue, summary, profile_image, headshot_image";
+    pub(crate) const COLUMNS: &str = "name, description, personality, scenario, example_dialogue, secrets, profile_image, headshot_image";
 
     pub(crate) fn with_params<R>(
         sheet: &CharacterSheet,
         f: impl FnOnce(&[&dyn rusqlite::ToSql]) -> R,
     ) -> R {
-        let summary = sheet.summary.as_deref().filter(|s| !s.is_empty());
         let profile = sheet.profile_image.as_deref().filter(|s| !s.is_empty());
         let headshot = sheet.headshot_image.as_deref().filter(|s| !s.is_empty());
         let params: [&dyn rusqlite::ToSql; Self::COLUMN_COUNT] = [
@@ -34,7 +33,7 @@ impl DbCharacterSheet {
             &sheet.personality,
             &sheet.scenario,
             &sheet.example_dialogue,
-            &summary,
+            &sheet.secrets,
             &profile,
             &headshot,
         ];
@@ -48,7 +47,7 @@ impl DbCharacterSheet {
             personality: row.get(first_column + 2)?,
             scenario: row.get(first_column + 3)?,
             example_dialogue: row.get(first_column + 4)?,
-            summary: row.get(first_column + 5)?,
+            secrets: row.get(first_column + 5)?,
             profile_image: row.get(first_column + 6)?,
             headshot_image: row.get(first_column + 7)?,
         })
@@ -61,7 +60,7 @@ impl DbCharacterSheet {
             personality: self.personality.clone(),
             scenario: self.scenario.clone(),
             example_dialogue: self.example_dialogue.clone(),
-            summary: self.summary.clone().filter(|s| !s.is_empty()),
+            secrets: self.secrets.clone(),
             profile_image: self.profile_image.clone().filter(|s| !s.is_empty()),
             headshot_image: self.headshot_image.clone().filter(|s| !s.is_empty()),
         }

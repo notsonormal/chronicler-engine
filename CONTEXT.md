@@ -53,6 +53,9 @@ A Persona that belongs to no World and can play in any World.
 A person in a World whom the player does not play.
 _Avoid_: NPC, actor, avatar
 
+**Secrets**:
+Information on a Character or Persona card that the owner hides from other people at the start. Secrets work as dramatic irony: they shape how their owner acts, as subtext, until the story reveals them.
+
 ### The story
 
 **Message**:

@@ -489,6 +489,16 @@ fn test_a_v47_database_upgrades_to_v48_and_stores_deleted_seeds() {
     );
 }
 
+fn restore_summary_columns(conn: &Connection) {
+    conn.execute_batch(
+        "ALTER TABLE personas DROP COLUMN secrets;
+         ALTER TABLE personas ADD COLUMN summary TEXT;
+         ALTER TABLE characters DROP COLUMN secrets;
+         ALTER TABLE characters ADD COLUMN summary TEXT;",
+    )
+    .unwrap();
+}
+
 fn prepare_v48_database(conn: &Connection) {
     migrate_up_to(conn, MIGRATION_STEPS, 48).unwrap();
     conn.execute_batch(
@@ -497,15 +507,20 @@ fn prepare_v48_database(conn: &Connection) {
          ALTER TABLE characters ADD COLUMN triggers TEXT NOT NULL DEFAULT '[]';",
     )
     .unwrap();
+    restore_summary_columns(conn);
 }
 
-#[test]
-fn test_fresh_and_v48_upgraded_databases_share_the_exact_same_schema() {
+fn prepare_v49_database(conn: &Connection) {
+    migrate_up_to(conn, MIGRATION_STEPS, 49).unwrap();
+    restore_summary_columns(conn);
+}
+
+fn assert_same_schema_as_fresh(prepare_old: fn(&Connection)) {
     let fresh = Connection::open_in_memory().unwrap();
     run_migrations(&fresh).unwrap();
 
     let upgraded = Connection::open_in_memory().unwrap();
-    prepare_v48_database(&upgraded);
+    prepare_old(&upgraded);
     run_migrations(&upgraded).unwrap();
 
     assert_eq!(user_version(&fresh), LATEST_VERSION);
@@ -519,6 +534,11 @@ fn test_fresh_and_v48_upgraded_databases_share_the_exact_same_schema() {
             "columns differ on table {table}"
         );
     }
+}
+
+#[test]
+fn test_fresh_and_v48_upgraded_databases_share_the_exact_same_schema() {
+    assert_same_schema_as_fresh(prepare_v48_database);
 }
 
 #[test]
@@ -577,4 +597,71 @@ fn test_a_v48_database_upgrades_to_v49_slugifies_clashing_triggers_in_order() {
             ("gabriella_introduction_3", "gabriella"),
         ]
     );
+}
+
+#[test]
+fn test_fresh_and_v49_upgraded_databases_share_the_exact_same_schema() {
+    assert_same_schema_as_fresh(prepare_v49_database);
+}
+
+#[test]
+fn test_a_v49_database_upgrades_to_v50_adds_secrets_and_drops_summary() {
+    let db_file = tempfile::NamedTempFile::new().unwrap();
+    {
+        let conn = Connection::open(db_file.path()).unwrap();
+        prepare_v49_database(&conn);
+        conn.execute(
+            "INSERT INTO worlds (id, key, name, created_at, updated_at)
+             VALUES (1, 'estate', 'Estate', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO maps (world_id, map_data, created_at, updated_at)
+             VALUES (1, '{\"overworld\":{\"id\":\"m\",\"name\":\"M\",\"regions\":[]}}',
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO characters (key, world_id, name, description, summary, created_at, updated_at)
+             VALUES ('gabriella', 1, 'Gabriella', 'Lady of the manor.', 'Old summary', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO personas (key, world_id, name, description, summary, created_at, updated_at)
+             VALUES ('julian', 1, 'Julian', 'The cousin.', 'Old persona summary', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+    }
+
+    let pool = DbPool::new(db_file.path().to_str().unwrap()).unwrap();
+    {
+        let conn = pool.conn();
+        assert_eq!(user_version(&conn), LATEST_VERSION);
+        let char_cols: Vec<String> = table_columns(&conn, "characters")
+            .into_iter()
+            .map(|(name, _, _, _)| name)
+            .collect();
+        let persona_cols: Vec<String> = table_columns(&conn, "personas")
+            .into_iter()
+            .map(|(name, _, _, _)| name)
+            .collect();
+        assert!(!char_cols.contains(&"summary".to_string()));
+        assert!(char_cols.contains(&"secrets".to_string()));
+        assert!(!persona_cols.contains(&"summary".to_string()));
+        assert!(persona_cols.contains(&"secrets".to_string()));
+    }
+
+    let storage = Storage::new_sqlite(pool);
+    let chars = storage.list_characters(1).unwrap();
+    assert_eq!(chars.len(), 1);
+    assert_eq!(chars[0].sheet.description, "Lady of the manor.");
+    assert_eq!(chars[0].sheet.secrets, "");
+
+    let persona = storage.require_persona("julian").unwrap();
+    assert_eq!(persona.card.sheet.description, "The cousin.");
+    assert_eq!(persona.card.sheet.secrets, "");
 }

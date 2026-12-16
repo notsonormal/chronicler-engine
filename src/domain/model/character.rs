@@ -7,18 +7,6 @@ pub struct Relationship {
     pub with: String,
     #[serde(rename = "static")]
     pub static_text: String,
-    #[serde(default)]
-    pub dynamic: String,
-}
-
-impl Relationship {
-    pub fn display_text(&self) -> &str {
-        if self.dynamic.is_empty() {
-            &self.static_text
-        } else {
-            &self.dynamic
-        }
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
@@ -30,7 +18,7 @@ pub struct CharacterSheet {
     #[serde(default)]
     pub example_dialogue: String,
     #[serde(default)]
-    pub summary: Option<String>,
+    pub secrets: String,
     #[serde(default)]
     pub profile_image: Option<String>,
     #[serde(default)]

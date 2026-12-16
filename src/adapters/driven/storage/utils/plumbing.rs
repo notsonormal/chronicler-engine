@@ -75,6 +75,10 @@ pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[
         version: 49,
         apply: migrate_swipe_shape_and_triggers,
     },
+    MigrationStep {
+        version: 50,
+        apply: migrate_minimal_card_fields,
+    },
 ];
 
 const _: () = {
@@ -250,5 +254,22 @@ fn create_deleted_seeds_table(conn: &Connection) -> Result<(), EngineError> {
         );",
     )
     .db_context("Migration 48 (create_deleted_seeds_table) failed")?;
+    Ok(())
+}
+
+fn migrate_minimal_card_fields(conn: &Connection) -> Result<(), EngineError> {
+    const CTX: &str = "Migration 50 (migrate_minimal_card_fields) failed";
+    for table in ["characters", "personas"] {
+        if has_column(conn, table, "summary", CTX)? {
+            conn.execute_batch(&format!("ALTER TABLE {table} DROP COLUMN summary;"))
+                .db_context(CTX)?;
+        }
+        if !has_column(conn, table, "secrets", CTX)? {
+            conn.execute_batch(&format!(
+                "ALTER TABLE {table} ADD COLUMN secrets TEXT NOT NULL DEFAULT '';"
+            ))
+            .db_context(CTX)?;
+        }
+    }
     Ok(())
 }

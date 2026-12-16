@@ -9,7 +9,7 @@ use crate::adapters::driven::storage::models::character::DbCharacterSheet;
 use crate::adapters::driven::storage::models::persona::DbPersona;
 
 const PERSONA_SELECT: &str = "SELECT p.id, p.key, w.key, p.name, p.description, p.personality, \
-     p.scenario, p.example_dialogue, p.summary, p.profile_image, p.headshot_image, p.inventory \
+     p.scenario, p.example_dialogue, p.secrets, p.profile_image, p.headshot_image, p.inventory \
      FROM personas p LEFT JOIN worlds w ON p.world_id = w.id";
 
 impl Storage {

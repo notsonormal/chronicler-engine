@@ -493,6 +493,7 @@ impl Job {
             &leaving_calls,
             planned.memory_entries.last(),
             &planned.cast(),
+            planned.characters.all_characters,
             land,
         )?;
         self.writer.step(writing.kind().step())?;
@@ -553,13 +554,16 @@ impl Job {
         leaving_calls: &[LeavingMessages],
         previous_entry: Option<&MemoryEntry>,
         cast: &Cast,
+        characters: &[crate::domain::model::character::CharacterCard],
         land: EntriesLand,
     ) -> Result<Vec<MemoryEntry>, JobFailure> {
         if leaving_calls.is_empty() {
             return Ok(Vec::new());
         }
         match self.story_memory_call(settings) {
-            Ok(call) => self.run_writer_calls(leaving_calls, &call, previous_entry, cast, land),
+            Ok(call) => {
+                self.run_writer_calls(leaving_calls, &call, previous_entry, cast, characters, land)
+            }
             Err(error) => {
                 tracing::warn!(
                     "The Connection of the story memory writer gives no call settings: {error}"
@@ -577,13 +581,18 @@ impl Job {
         call: &CallPlan,
         previous_entry: Option<&MemoryEntry>,
         cast: &Cast,
+        characters: &[crate::domain::model::character::CharacterCard],
         land: EntriesLand,
     ) -> Result<Vec<MemoryEntry>, JobFailure> {
         let mut written: Vec<MemoryEntry> = Vec::new();
         for leaving in leaving_calls {
             self.writer.step(land.step())?;
-            let hook_input =
-                StoryMemoryHookInput::new(written.last().or(previous_entry), cast, *leaving);
+            let hook_input = StoryMemoryHookInput::new(
+                written.last().or(previous_entry),
+                cast,
+                characters,
+                *leaving,
+            );
             match self
                 .story_memory_writer
                 .run(&hook_input, &call.settings, call.budget)
@@ -672,6 +681,7 @@ impl Job {
             &leaving_calls,
             load.memory_entries.last(),
             &load.cast(),
+            &load.all_characters,
             EntriesLand::InSavedSwipe(at),
         )
         .map(|_| ())

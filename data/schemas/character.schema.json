@@ -12,7 +12,7 @@
     "personality": { "type": "string" },
     "scenario": { "type": "string" },
     "example_dialogue": { "type": "string" },
-    "summary": { "type": ["string", "null"] },
+    "secrets": { "type": "string" },
     "profile_image": { "type": ["string", "null"] },
     "headshot_image": { "type": ["string", "null"] },
     "inventory": {
@@ -25,8 +25,7 @@
         "type": "object",
         "properties": {
           "with": { "type": "string" },
-          "static": { "type": "string" },
-          "dynamic": { "type": "string" }
+          "static": { "type": "string" }
         },
         "required": ["with", "static"],
         "additionalProperties": false

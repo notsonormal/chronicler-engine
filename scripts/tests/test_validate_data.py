@@ -103,6 +103,31 @@ class SchemaTests(unittest.TestCase):
             [],
         )
 
+    def test_minimal_card_schema_accepts_secrets_and_refuses_summary_and_dynamic(self) -> None:
+        character_schema = vd.load_json(self.SCHEMAS / "character.schema.json")
+        persona = vd.persona_schema(character_schema)
+        self.assertEqual(
+            self.errors(character_schema, {**self.SHEET, "id": "x", "secrets": "Hidden."}),
+            [],
+        )
+        self.assertEqual(self.errors(persona, {**self.SHEET, "secrets": "Hidden."}), [])
+        self.assertNotEqual(
+            self.errors(character_schema, {**self.SHEET, "id": "x", "summary": "Old."}),
+            [],
+        )
+        self.assertNotEqual(self.errors(persona, {**self.SHEET, "summary": "Old."}), [])
+        self.assertNotEqual(
+            self.errors(
+                character_schema,
+                {
+                    **self.SHEET,
+                    "id": "x",
+                    "relationships": [{"with": "y", "static": "S", "dynamic": "D"}],
+                },
+            ),
+            [],
+        )
+
     def test_the_triggers_schema_accepts_world_triggers_and_requires_key_and_character_id(
         self,
     ) -> None:

@@ -91,7 +91,11 @@ fn narrator_prompt_reads_present_character_card_from_world_not_swipe_state() {
         .user_prompt();
     assert!(
         first_prompt.contains("Old guard post at the east gate."),
-        "first narration prompt must use Carla's initial World card text: {first_prompt}"
+        "first narration prompt must use Carla's initial World card text in <CharacterCards>: {first_prompt}"
+    );
+    assert!(
+        first_prompt.contains("<CharactersPresent>Carla</CharactersPresent>"),
+        "first narration prompt lists only the present Character's name: {first_prompt}"
     );
 
     let messages = storage.stories().messages(game_id).expect("messages read");
@@ -118,7 +122,11 @@ fn narrator_prompt_reads_present_character_card_from_world_not_swipe_state() {
         .user_prompt();
     assert!(
         second_prompt.contains("Updated tower watch in the courtyard."),
-        "retried narration prompt must read Carla's updated World card: {second_prompt}"
+        "retried narration prompt must read Carla's updated World card in <CharacterCards>: {second_prompt}"
+    );
+    assert!(
+        second_prompt.contains("<CharactersPresent>Carla</CharactersPresent>"),
+        "retried narration prompt lists only the present Character's name: {second_prompt}"
     );
     assert!(
         !second_prompt.contains("Old guard post at the east gate."),

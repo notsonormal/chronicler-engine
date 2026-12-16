@@ -12,6 +12,7 @@ use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense};
 use crate::domain::model::state::generation_status::Step;
 use crate::domain::model::state::message_types::StoryRow;
+use crate::domain::model::world::WorldCard;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Role {
@@ -89,6 +90,7 @@ impl Kind {
 pub const AGENT_HISTORY_WINDOW: usize = 4;
 
 pub struct WorldView<'a> {
+    pub world: &'a WorldCard,
     /// `None` when the state names a room the map does not know.
     pub room: Option<&'a Room>,
     pub added_rooms: &'a HashMap<String, Room>,
@@ -131,6 +133,7 @@ pub struct StoryMemoryHookInput<'a> {
     /// Read for the story time and the place only.
     pub previous_entry: Option<&'a MemoryEntry>,
     pub cast: &'a Cast,
+    pub characters: &'a [CharacterCard],
     leaving: LeavingMessages<'a>,
 }
 
@@ -138,11 +141,13 @@ impl<'a> StoryMemoryHookInput<'a> {
     pub fn new(
         previous_entry: Option<&'a MemoryEntry>,
         cast: &'a Cast,
+        characters: &'a [CharacterCard],
         leaving: LeavingMessages<'a>,
     ) -> Self {
         Self {
             previous_entry,
             cast,
+            characters,
             leaving,
         }
     }
