@@ -1,7 +1,7 @@
 # Research: a long list of source stories that fit the owner's taste
 
 Type: research (AFK)
-Status: claimed
+Status: resolved
 Blocked by: 02
 
 ## Question
@@ -36,3 +36,18 @@ Which existing stories, and which parts of them, could become Worlds the owner w
 - One section for each candidate, with the facts above.
 - A table of all candidates: kind, cast size, places, starting points and how well a model is likely to know it.
 - Open questions for the owner.
+
+## Answer
+
+Fourteen candidates, described in facts with no ranking, read on 2026-12-16. Each premise, setting and main cast was checked against at least one page (Steam, Wikipedia, IFWiki); The PK Girl was also checked against its decoded text. How well a model knows each source is a guess: no model was tested.
+
+- **Court and political intrigue:** A Game of Thrones (King's Landing under Ned as Hand), Shōgun (Blackthorne at Toranaga's court), Dune (the Atreides household in Arrakeen), Varicella (a palace and a schemer), Heroes of Myth (a faked prophecy).
+- **A mystery in a closed place:** Disco Elysium (Martinaise), CONSORTIUM (one airship), Varicella.
+- **Companions who follow the Persona:** The Wheel of Time (The Eye of the World, from Emond's Field onto the road), Dragonlance (Dragons of Autumn Twilight), Dragon Age: Origins (the party after Ostagar), The PK Girl.
+- **Slice of life and everyday work:** The Name of the Wind (the University), Going Postal (the Post Office), Guards! Guards! (the Night Watch).
+- **Facts to weigh, not verdicts.** Casts run from about 8 to over 40 named Characters. Four sources give the Persona a fixed role (Disco Elysium, CONSORTIUM, Heroes of Myth, Varicella). Three rest on a known death a Persona could change (Ned Stark, Mariko, Leto). Only The PK Girl has its full text in the evidence folder; the small sources (CONSORTIUM, Heroes of Myth, The PK Girl) are likely thin in a model's memory.
+- **Not covered:** Baldur's Gate, Divinity: Original Sin, and several 5-star books (Mistborn, Magician, the Elenium, Daughter of the Empire). The CONSORTIUM crew list and the Heroes of Myth court names could not be fetched.
+
+The coordinator read the summary, the first four candidates, the table and the open questions, and checked the eight Goodreads ratings the pack names against the export.
+
+[the pack](../assets/research-a-long-list-of-source-stories.md)
