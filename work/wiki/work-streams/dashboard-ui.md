@@ -10,7 +10,7 @@ Goal: a dashboard that shows the player what the engine did, in the glossary's w
 - Open map: [The story log reaches the whole story](../../wayfinder-maps/story-log/map.md) (charted 2026-12-15). It owns which Messages the story log shows, how the player reaches older ones, and when the log follows new content. It took over pending issues [19](../../issues/closed/19-story-scroll-back.md) and [23](../../issues/closed/23-story-log-earlier-messages-investigation-plan.md), and the story log parts of the UI review ticket on following new content.
 - One-off issues taken over by the UI review fixes map on 2026-12-14 (closed by ticket 09): [16](../../issues/closed/16-bug-world-posture-and-detail-saves-can-overwrite-each-other.md) and [51](../../issues/closed/51-chore-the-posture-tests-do-not-check-the-request-the-browser-sends.md).
 - Closed one-off issue: [95](../../issues/closed/95-feature-compact-action-bar.md) (compact action bar with left-side More actions menu and icon buttons, merged with [89](../../issues/closed/89-feature-options-button-and-guided-options.md) on `main` at `chronicler-engine@cf04dd97` on 2026-12-16).
-- Open one-off issue: [96](../../issues/pending/96-feature-action-bar-status-slot-gap.md) (redesign the 300 px action bar status slot and failure disclosure gap, filed 2026-12-16).
+- Open one-off issue: [96](../../issues/ready/96-feature-action-bar-status-slot-gap.md) (redesign the 300 px action bar status slot and failure disclosure gap, filed 2026-12-16).
 
 ## Key context
 
