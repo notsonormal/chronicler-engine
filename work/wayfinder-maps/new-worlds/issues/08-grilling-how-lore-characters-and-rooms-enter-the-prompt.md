@@ -1,7 +1,7 @@
 # Grilling: how lore, Characters and Rooms enter the prompt, by word, place and story point
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 06
 
 ## Question
