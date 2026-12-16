@@ -34,7 +34,7 @@ Build the two kinds of Persona: a World Persona belongs to one World, and a free
 
 - `scripts/eval/case_builders.py:93`, `persona_name`: reads `data/personas/<key>.json`. After the move, it must find the key in a World folder too.
 - `scripts/validate_data.py:115` and `:210`: these glob `personas/*.json`, so World Personas would go unchecked. Glob `personas/**/*.json`, and check that each folder names a World.
-- `src/bootstrap/run.rs:95-97`: the boot makes a Game from `--world` (default `redmist_estate`, with a fallback to the first World) and `--persona` (default `julian`). Its result is the open decision below.
+- `src/bootstrap/run.rs:95-97`: the boot makes a Game from `--world` (default `redmist_estate`, with a fallback to the first World) and `--persona` (default `julian`). It falls back to a Persona that fits the World (Comments, owner's answer).
 - `src/bootstrap/run_tests.rs:57`, `src/bootstrap/load_tests.rs` (the seed tests) and `tests/test_utils/server.rs:297` (`--persona`).
 - `tests/data/personas/test_player.json` stays a free Persona, so existing tests keep their Persona. Add one World Persona under `tests/data/personas/test/` for the new scenarios.
 - `docs/diataxis/reference/storage.md` (the `personas` table) and `CONTEXT.md` (Persona).
@@ -59,10 +59,10 @@ Build the two kinds of Persona: a World Persona belongs to one World, and a free
 - The New Game form of a World offers that World's Personas, then the free Personas, and a change of World refreshes the list. A create that names a World Persona of another World answers 400 and writes nothing.
 - A World delete removes its World Personas.
 - Spec scenarios cover the list, the refused create and the delete, each with a test at the tier that sees it: tier 1 for the create and the delete (`docs/specs/games.md`, `docs/specs/worlds.md`), and tier 2 or 3 for the browser filter (`docs/specs/browser_games.md`). A storage test pins the cascade, if no spec test sees it.
-- The callers under "Blast radius" are updated, and the boot follows the owner's answer below.
+- The callers under "Blast radius" are updated, and the boot falls back to a Persona that fits the World, with a test.
 - `CONTEXT.md` defines World Persona and free Persona, and the Persona entry no longer says "A Persona belongs to no World".
 - `python build.py` passes, a `/code-review` runs and its findings are fixed, and the owner approves the commit. The Answer records that the owner reset the dev database.
 
 ## Comments
 
-**Open decision from the plan review (2026-12-16).** The boot Game: what the boot does when `--persona` does not fit `--world`. See the chat of 2026-12-16; record the answer here.
+**The boot Game (owner, 2026-12-16, plan review Q1, option A).** When `--persona` does not fit the boot World (`src/bootstrap/run.rs:95-97`), the boot logs a warning and uses that World's first World Persona, or else the first free Persona, as it already falls back to the first World for an unknown `--world`. It stops only when the World has no Persona to offer. Rejected: stop the boot with an error (B), and skip the check at boot (C), which would make the mix the owner ruled out. Add a bootstrap test (`src/bootstrap/run_tests.rs`) for the fallback.
