@@ -1,0 +1,24 @@
+{
+  "world": "redmist_estate",
+  "persona": "julian",
+  "mode": "novel",
+  "perspective": "third",
+  "tense": "past",
+  "options_always_on": true,
+  "presets": {
+    "system": "system_default",
+    "impersonate": "impersonate_default",
+    "quantifier": "quantifier_default",
+    "options": "options_default"
+  },
+  "connections": {
+    "narration": "opencode-go-deepseek-v4.1-flash",
+    "quantifier": "opencode-go-deepseek-v4.1-flash"
+  },
+  "history_tokens": 16000,
+  "cycles": 100,
+  "token_limit": 6000000,
+  "restart_limit": 5,
+  "repeats": 1,
+  "out": "/home/node/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-03/runs/novel"
+}

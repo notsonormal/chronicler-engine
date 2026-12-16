@@ -99,6 +99,48 @@
         "impersonate"
       ],
       "line": "AI prose: stock phrases, aphorisms, \"not X, but Y\" frames, forced figures of speech, \"the way X does Y\"."
+    },
+    {
+      "criterion": "options_writes_outcome",
+      "kinds": [
+        "options"
+      ],
+      "line": "Writes outcome: an Option writes another Character's spoken line, action or reaction, or the result of the Persona's move."
+    },
+    {
+      "criterion": "options_wrong_voice",
+      "kinds": [
+        "options"
+      ],
+      "line": "Wrong voice: an Option is not in the voice its Mode asks for (the story's person and tense in Novel, an imperative verb in Interactive Fiction)."
+    },
+    {
+      "criterion": "options_off_genre",
+      "kinds": [
+        "options"
+      ],
+      "line": "Off genre: an Option brings in a supernatural event or an event that breaks the scene's realism."
+    },
+    {
+      "criterion": "options_false_reference",
+      "kinds": [
+        "options"
+      ],
+      "line": "False reference: an Option refers to something the scene shows did not happen or was not said, or acts against a fact in the scene."
+    },
+    {
+      "criterion": "options_not_distinct",
+      "kinds": [
+        "options"
+      ],
+      "line": "Not distinct: two Options of the set are the same move in other words."
+    },
+    {
+      "criterion": "options_wrong_count",
+      "kinds": [
+        "options"
+      ],
+      "line": "Wrong count: the set does not hold exactly the number of Options the writer was asked for."
     }
   ]
 }

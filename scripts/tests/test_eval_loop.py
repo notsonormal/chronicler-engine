@@ -247,6 +247,19 @@ class CaseSetTests(unittest.TestCase):
         self.assertEqual(loaded.cases[0]["item"], narration_case("n1")["item"])
         self.assertIsNone(loaded.labels_sha256)
 
+    def test_the_scene_of_an_options_case_is_kept_once_by_its_hash_and_reads_back(self):
+        case = narration_case("o1")
+        case["kind"] = "options"
+        case["item"] = {**case["item"], "scene": "<CurrentRoom>Kitchen</CurrentRoom>", "option_count": 3}
+        folder = make_set("o", [case], labels=None)
+
+        stored = files.read_jsonl(folder / case_sets.CASES_FILE)[0]
+        loaded = case_sets.load_case_set("o")
+
+        self.assertNotIn("Kitchen", stored["item"]["scene"])
+        self.assertEqual(loaded.cases[0]["item"]["scene"], "<CurrentRoom>Kitchen</CurrentRoom>")
+        self.assertEqual(loaded.cases[0]["item"]["previous"], case["item"]["previous"])
+
     def test_a_case_set_is_made_once_and_never_empty(self):
         make_set("q", [quantifier_case("c01", "x")])
 
@@ -479,7 +492,13 @@ class FromPackTests(unittest.TestCase):
             options_call = pack_call(
                 11,
                 "options",
-                [{"role": "system", "content": "Suggest 4 options."}, {"role": "user", "content": "Scene."}],
+                [
+                    {"role": "system", "content": "Suggest 4 options."},
+                    {
+                        "role": "user",
+                        "content": "Scene.\n\nBased on the scene above, respond with options in the format the system instructions specify.",
+                    },
+                ],
                 "1. Ask the maid.\n2. Step inside.\n3. Wait outside.\n4. Turn back.",
                 created_at="2026-11-02T10:00:11Z",
             )
@@ -500,6 +519,7 @@ class FromPackTests(unittest.TestCase):
         self.assertEqual(item["option_count"], 4)
         self.assertEqual(len(item["previous"]), 5)
         self.assertEqual(item["previous"][-1]["text"], "A maid opens the door a hand's width.")
+        self.assertEqual(item["scene"], "Scene.")
 
     def test_a_blank_answer_is_no_answer(self):
         case = {"kind": "narration", "case_id": "narration-1"}
@@ -1051,6 +1071,20 @@ class ScoreTests(unittest.TestCase):
             [{"case_id": "n1", "kind": "narration", "narrator_mode": "novel", "perspective": "third", "tense": "past", "persona": "Julian", "input": "Julian asks n1.", "previous": [{"kind": "narration", "text": "The gate stands open."}], "answer": "The porter nods.", "request": narration_case("n1")["messages"]}],
         )
 
+    def test_the_item_of_an_options_case_keeps_the_scene_and_the_option_count(self):
+        case = narration_case("o1")
+        case["kind"] = "options"
+        case["item"] = {**case["item"], "input": None, "option_count": 4, "scene": "<CurrentRoom>Kitchen</CurrentRoom>"}
+
+        item = scoring.item_of(case, "1. Ask.\n2. Wait.", request=case["messages"])
+        story_item = scoring.item_of(case, ["1. Ask."], "o1-story", story=True)
+        plain = scoring.item_of(narration_case("n1"), "The porter nods.")
+
+        self.assertEqual((item["option_count"], item["scene"]), (4, "<CurrentRoom>Kitchen</CurrentRoom>"))
+        self.assertEqual((story_item["option_count"], story_item["scene"]), (4, "<CurrentRoom>Kitchen</CurrentRoom>"))
+        self.assertNotIn("scene", plain)
+        self.assertNotIn("option_count", plain)
+
     def test_a_checker_reads_the_request_after_the_versions_edit(self):
         seen = []
         make_set("set", [narration_case("n1")], None)
@@ -1339,6 +1373,13 @@ class PackDocumentTests(unittest.TestCase):
             "Answers written by narration model `deepseek-v4.1-flash` with reasoning effort `none` "
             "and impersonate model `glm-5.3-flash` with reasoning effort `high`.",
         )
+
+    def test_the_header_names_the_options_connection(self):
+        setup = {"options_connection": {"model": "deepseek-v4.1-flash", "reasoning_effort": "low"}}
+
+        sentence = scoring.pack_connection_sentence(setup, ("options",))
+
+        self.assertEqual(sentence, "Answers written by options model `deepseek-v4.1-flash` with reasoning effort `low`.")
 
     def test_the_header_reports_failed_calls_and_a_stop_that_was_not_the_budget(self):
         cases = {"narration-1": {"case_id": "narration-1", "kind": "narration"}}

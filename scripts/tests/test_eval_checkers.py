@@ -27,6 +27,7 @@ import scoring  # noqa: E402
 import trial_context  # noqa: E402
 from checkers import (  # noqa: E402
     _llm_judge,
+    _options_judge,
     _story_text,
     ai_prose,
     length_in_range,
@@ -61,7 +62,16 @@ IMPERSONATE_CRITERIA = {
     "ai_prose",
 }
 LENGTH_TRIAL_CRITERIA = {"length_in_range"}
-OPTIONS_CRITERIA = {"options_format", "options_short_action"}
+OPTIONS_SCRIPT_CRITERIA = {"options_format", "options_short_action"}
+OPTIONS_JUDGE_CRITERIA = (
+    "options_writes_outcome",
+    "options_wrong_voice",
+    "options_off_genre",
+    "options_false_reference",
+    "options_not_distinct",
+    "options_wrong_count",
+)
+OPTIONS_CRITERIA = OPTIONS_SCRIPT_CRITERIA | set(OPTIONS_JUDGE_CRITERIA)
 LLM_FAULT_CRITERIA = (
     "skips_ahead",
     "logic_or_continuity_error",
@@ -688,6 +698,188 @@ class OptionsCheckerTests(unittest.TestCase):
                 verdict = options_short_action.check(options_item(text, narrator_mode="interactive_fiction"), FakeContext())
                 self.assertIs(verdict["fault"], True, verdict)
                 self.assertIn(expected, verdict["detail"])
+
+
+OPTIONS_ANSWER = (
+    "<suggestion>Julian shook his head. \"No, stay. I'd rather eat with company.\"</suggestion>\n"
+    "<suggestion>Julian opened the folder and read the first page.</suggestion>\n"
+    "<suggestion>Julian asked Carla who had lit the window.</suggestion>"
+)
+SCENE = "<CurrentRoom>\n  <Name>Mansion Kitchen</Name>\n</CurrentRoom>\n\nBased on the scene above, respond with options."
+
+
+def scene_item(answer=OPTIONS_ANSWER, **kw):
+    item = options_item(answer, **kw)
+    item["scene"] = SCENE
+    return item
+
+
+def judge_verdict(module_name, item, judge_text):
+    module = importlib.import_module(f"checkers.{module_name}")
+    ctx = FakeContext([reply(judge_text)])
+    return module.check(item, ctx), ctx
+
+
+class OptionsJudgeTests(unittest.TestCase):
+    def test_every_options_judge_has_a_rubric_and_a_one_line_definition_for_options_only(self):
+        definitions = _llm_judge.criterion_definitions()
+        for name in OPTIONS_JUDGE_CRITERIA:
+            with self.subTest(name=name):
+                rubric = FakeContext().rubric(name)
+                self.assertIn("Fault when:", rubric)
+                self.assertIn("Not a fault:", rubric)
+                self.assertIn("<scene>", rubric)
+                self.assertIn(_llm_judge.OTHER_JUDGES, rubric)
+                self.assertTrue(rubric.rstrip().splitlines()[-1].startswith('{"fault": true or false, "quote": '))
+                self.assertEqual(definitions[name]["kinds"], ["options"])
+                self.assertNotIn("\n", definitions[name]["line"])
+                self.assertTrue(definitions[name]["line"].endswith("."))
+
+    def test_the_last_line_of_every_options_rubric_is_a_json_template_that_reads_back_as_a_verdict(self):
+        for name in OPTIONS_JUDGE_CRITERIA:
+            last = FakeContext().rubric(name).rstrip().splitlines()[-1]
+            with self.subTest(name=name):
+                template = last.replace("true or false", "true").replace(
+                    "the exact words of the offending Option, or an empty string", "words"
+                )
+                self.assertEqual(_llm_judge.read_judge_answer(template), {"fault": True, "quote": "words"})
+
+    def test_the_other_judges_of_an_options_rubric_are_the_other_options_criteria_only(self):
+        definitions = _llm_judge.criterion_definitions()
+        for name in OPTIONS_JUDGE_CRITERIA:
+            prompt = _llm_judge.rubric_prompt(FakeContext(), name)
+            with self.subTest(name=name):
+                self.assertNotIn(_llm_judge.OTHER_JUDGES, prompt)
+                for other in OPTIONS_JUDGE_CRITERIA:
+                    self.assertEqual(f"- {definitions[other]['line']}\n" in prompt, other != name, other)
+                self.assertNotIn("- Wrong tense.", prompt)
+                self.assertNotIn("- Parroting:", prompt)
+
+    def test_the_other_kinds_do_not_list_the_options_criteria(self):
+        for name in ("garbled_sentence", "false_reference", "writes_julian"):
+            prompt = _llm_judge.rubric_prompt(FakeContext(), name)
+            with self.subTest(name=name):
+                self.assertNotIn("- Writes outcome:", prompt)
+                self.assertNotIn("- Wrong count:", prompt)
+
+    def test_the_options_context_holds_the_mode_persona_count_scene_and_numbered_options(self):
+        content = _options_judge.render_options_context(scene_item(perspective="second", option_count=3))
+
+        self.assertIn("Game: Novel Mode, second person, past tense.", content)
+        self.assertIn("The Persona is Julian", content)
+        self.assertIn("exactly 3 Options", content)
+        self.assertIn("<scene>", content)
+        self.assertIn("<Name>Mansion Kitchen</Name>", content)
+        self.assertIn("#1. Julian shook his head.", content)
+        self.assertIn("#2. Julian opened the folder", content)
+        self.assertIn("#3. Julian asked Carla who had lit the window.", content)
+        self.assertNotIn("<suggestion>", content)
+        self.assertLess(content.index("<scene>"), content.index("<options>"))
+
+    def test_the_options_context_names_interactive_fiction_and_a_changed_option_count(self):
+        item = scene_item("1. Ask Carla.\n2. Wait.", narrator_mode="interactive_fiction", option_count=2)
+
+        content = _options_judge.render_options_context(item)
+
+        self.assertIn("Interactive Fiction Mode", content)
+        self.assertIn("exactly 2 Options", content)
+        self.assertIn("#2. Wait.", content)
+
+    def test_the_option_count_defaults_to_three(self):
+        item = scene_item()
+        del item["option_count"]
+
+        self.assertIn("exactly 3 Options", _options_judge.render_options_context(item))
+
+    def test_the_scene_is_the_earlier_messages_when_the_case_holds_no_scene(self):
+        item = options_item(OPTIONS_ANSWER)
+        item["previous"] = [{"kind": "input", "text": "I sit."}, {"kind": "narration", "text": "Carla waited."}]
+
+        content = _options_judge.render_options_context(item)
+
+        self.assertIn("[Julian (Input)] I sit.", content)
+        self.assertIn("[Narration] Carla waited.", content)
+
+    def test_an_answer_that_does_not_parse_is_shown_as_raw_text(self):
+        content = _options_judge.render_options_context(scene_item("Here are some ideas: go west, go east."))
+
+        self.assertIn("<options> (the text you judge)\nHere are some ideas: go west, go east.\n</options>", content)
+        self.assertNotIn("#1.", content)
+
+    def test_a_numbered_answer_is_parsed_as_the_engine_parses_it(self):
+        content = _options_judge.render_options_context(scene_item("1. Ask Carla.\n2. Wait.\n3. Leave."))
+
+        self.assertIn("#1. Ask Carla.\n#2. Wait.\n#3. Leave.", content)
+
+    def test_every_options_judge_asks_glm_and_sends_the_rubric_the_scene_and_the_options(self):
+        for name in OPTIONS_JUDGE_CRITERIA:
+            module = importlib.import_module(f"checkers.{name}")
+            with self.subTest(name=name):
+                self.assertEqual((module.KINDS, module.SCOPE), ({"options"}, "answer"))
+                self.assertEqual((module.JUDGE.name, module.JUDGE.passed_check), (_llm_judge.GLM_5_3_FLASH, False))
+                verdict, ctx = judge_verdict(name, scene_item(), 'Think.\n{"fault": false, "quote": ""}')
+                self.assertIs(verdict["fault"], False)
+                call = ctx.chat_calls[0]
+                content = call["messages"][0]["content"]
+                self.assertEqual((call["model"], call["reasoning_effort"]), (module.JUDGE.name, "low"))
+                self.assertIn("Criterion:", content)
+                self.assertIn("<Name>Mansion Kitchen</Name>", content)
+                self.assertIn("#3. Julian asked Carla", content)
+
+    def test_a_flag_maps_to_a_fault_verdict_with_its_quote_in_the_detail(self):
+        for name in OPTIONS_JUDGE_CRITERIA:
+            with self.subTest(name=name):
+                verdict, _ = judge_verdict(name, scene_item(), '{"fault": true, "quote": "opened the folder and read the first page"}')
+                self.assertIs(verdict["fault"], True)
+                self.assertIsNone(verdict["invalid"])
+                self.assertIn("opened the folder", verdict["detail"])
+
+    def test_a_flag_whose_quote_is_in_no_option_is_dropped_as_a_missing_verdict(self):
+        cases = {
+            '{"fault": true, "quote": "words no option had"}': "quote_not_in_text",
+            '{"fault": true, "quote": ""}': "quote_not_in_text",
+            '{"fault": true, "quote": "Julian asked Carla"}': None,
+            '{"fault": true, "quote": "No, stay ... rather eat with company"}': None,
+            '{"fault": false, "quote": ""}': None,
+        }
+        for text, invalid in cases.items():
+            with self.subTest(text=text):
+                verdict, _ = judge_verdict("options_writes_outcome", scene_item(), text)
+                self.assertEqual(verdict["invalid"], invalid)
+                self.assertEqual(verdict["fault"] is None, invalid is not None)
+
+    def test_a_quote_may_come_from_the_scene_only_as_far_as_the_options_hold_it(self):
+        verdict, _ = judge_verdict("options_false_reference", scene_item(), '{"fault": true, "quote": "Mansion Kitchen"}')
+
+        self.assertEqual(verdict["invalid"], "quote_not_in_text")
+
+    def test_the_quote_is_checked_against_the_raw_answer_when_nothing_parses(self):
+        item = scene_item("Here are some ideas: go west, go east.")
+
+        verdict, _ = judge_verdict("options_wrong_count", item, '{"fault": true, "quote": "go west, go east"}')
+
+        self.assertIs(verdict["fault"], True)
+
+    def test_a_missing_or_unreadable_judge_answer_is_a_missing_verdict(self):
+        cases = {"": "no_answer", "No verdict here.": "unparsed", '{"fault": "yes", "quote": ""}': "unparsed"}
+        for text, invalid in cases.items():
+            with self.subTest(text=text):
+                verdict, _ = judge_verdict("options_off_genre", scene_item(), text)
+                self.assertEqual(verdict["invalid"], invalid)
+
+    def test_a_cut_off_judge_answer_raises_cut_off(self):
+        module = importlib.import_module("checkers.options_not_distinct")
+
+        with self.assertRaises(trial_context.CutOff):
+            module.check(scene_item(), FakeContext([reply("Thinking", finish_reason="length")]))
+
+    def test_the_story_judges_are_unchanged_by_the_shared_fault_verdict(self):
+        verdict = importlib.import_module("checkers.garbled_sentence").check(
+            narration_item("It was a full day's drive."), FakeContext([reply('{"fault": true, "quote": "words not in it"}')])
+        )
+
+        self.assertEqual(verdict["invalid"], "quote_not_in_text")
+        self.assertIn("flag dropped, its quote is not in the answer", verdict["detail"])
 
 
 class RealCheckerPackageTests(unittest.TestCase):

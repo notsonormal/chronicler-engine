@@ -66,12 +66,12 @@ def rubric_prompt(ctx, criterion: str) -> str:
     return rubric.replace(OTHER_JUDGES, "\n".join(f"- {line}" for line in other_judges_lines(criterion)))
 
 
-def _voice_line(item: dict) -> str:
+def voice_line(item: dict) -> str:
     narrator_mode = "Interactive Fiction" if item["narrator_mode"] == "interactive_fiction" else "Novel"
     return f"Game: {narrator_mode} Mode, {item['perspective']} person, {item['tense']} tense."
 
 
-def _message_line(message: dict, persona: str) -> str:
+def message_line(message: dict, persona: str) -> str:
     speaker = "[Narration]" if message["kind"] == "narration" else f"[{persona} (Input)]"
     return f"{speaker} {message['text'].strip()}"
 
@@ -88,13 +88,13 @@ def shown_messages(item: dict, earlier_messages_shown: int | None) -> list[dict]
 def render_story_context(item: dict, earlier_messages_shown: int | None) -> str:
     persona = item["persona"]
     answer_kind = "a Narration" if item["kind"] == "narration" else f"an Impersonate Input, written as {persona}"
-    parts = [_voice_line(item), f"The Persona is {persona}: the player plays {persona}, and the Inputs speak for {persona}."]
+    parts = [voice_line(item), f"The Persona is {persona}: the player plays {persona}, and the Inputs speak for {persona}."]
     if earlier_messages_shown == ANSWER_ALONE:
         return "\n".join(parts + ["", f"<answer> ({answer_kind}; this is the text you judge)", item["answer"].strip(), "</answer>"])
     previous = shown_messages(item, earlier_messages_shown)
     which = "all of them" if earlier_messages_shown is None else f"the last {len(previous)}"
     parts += ["", f"<earlier_messages> ({which}, oldest first)"]
-    parts.extend(_message_line(message, persona) + "\n" for message in previous)
+    parts.extend(message_line(message, persona) + "\n" for message in previous)
     parts.append("</earlier_messages>")
     if item["kind"] == "narration":
         parts += ["", "<input> (the Input the answer replies to)", item["input"] or NO_INPUT, "</input>"]
@@ -129,16 +129,9 @@ def quotes_of(answer: dict) -> str:
     return " | ".join(quotes)[:EVIDENCE_CHARS]
 
 
-def ask_llm_judge(
-    item: dict,
-    ctx,
-    rubric_name: str,
-    *,
-    model: str,
-    earlier_messages_shown: int | None,
-    note: str = "",
-) -> tuple[dict | None, dict | None]:
-    content = rubric_prompt(ctx, rubric_name).strip() + "\n\n---\n\n" + render_story_context(item, earlier_messages_shown)
+def ask_judge(ctx, rubric_name: str, context: str, *, model: str, note: str = "") -> tuple[dict | None, dict | None]:
+    """One judge call on a rendered ``context``: the reading, or the missing verdict that stands in for it."""
+    content = rubric_prompt(ctx, rubric_name).strip() + "\n\n---\n\n" + context
     if note:
         content += "\n\n" + note
     reply = ctx.chat(model, [{"role": "user", "content": content}], MAX_TOKENS, REASONING_EFFORT)
@@ -148,6 +141,18 @@ def ask_llm_judge(
     if answer is None:
         return None, verdict(detail=f"{model}: no JSON object in the answer", invalid="unparsed")
     return answer, None
+
+
+def ask_llm_judge(
+    item: dict,
+    ctx,
+    rubric_name: str,
+    *,
+    model: str,
+    earlier_messages_shown: int | None,
+    note: str = "",
+) -> tuple[dict | None, dict | None]:
+    return ask_judge(ctx, rubric_name, render_story_context(item, earlier_messages_shown), model=model, note=note)
 
 
 def unquoted_flag(answer: dict, item: dict, earlier_messages_shown: int | None) -> str | None:
@@ -173,17 +178,25 @@ def dropped_verdict(
     return verdict(detail=f"{model}: {prefix}{reason}: {quotes_of(answer)}", invalid=QUOTE_NOT_IN_TEXT)
 
 
-def judge_fault_verdict(
-    item: dict, ctx, rubric_name: str, *, model: str, earlier_messages_shown: int | None
-) -> dict:
-    """A flag whose quote the text does not hold is dropped as a missing verdict (``QUOTE_NOT_IN_TEXT``)."""
-    answer, missing = ask_llm_judge(item, ctx, rubric_name, model=model, earlier_messages_shown=earlier_messages_shown)
+def fault_verdict(answer: dict | None, missing: dict | None, *, model: str, unquoted_reason) -> dict:
+    """The verdict of a fault judge's reading. ``unquoted_reason(answer)`` is why a flag's quote is not in the
+    text, or ``None`` when it is; a flag whose quote the text does not hold is a missing verdict (``QUOTE_NOT_IN_TEXT``)."""
     if missing is not None:
         return missing
     fault = answer.get("fault")
     if not isinstance(fault, bool):
         return verdict(detail=f"{model}: 'fault' is not true or false", invalid="unparsed")
-    dropped = dropped_verdict(answer, item, model=model, earlier_messages_shown=earlier_messages_shown) if fault else None
-    if dropped is not None:
-        return dropped
+    reason = unquoted_reason(answer) if fault else None
+    if reason is not None:
+        return verdict(detail=f"{model}: flag dropped, {reason}: {quotes_of(answer)}", invalid=QUOTE_NOT_IN_TEXT)
     return verdict(fault=fault, detail=f"{model}: {quotes_of(answer)}")
+
+
+def judge_fault_verdict(
+    item: dict, ctx, rubric_name: str, *, model: str, earlier_messages_shown: int | None
+) -> dict:
+    """A flag whose quote the text does not hold is dropped as a missing verdict (``QUOTE_NOT_IN_TEXT``)."""
+    answer, missing = ask_llm_judge(item, ctx, rubric_name, model=model, earlier_messages_shown=earlier_messages_shown)
+    return fault_verdict(
+        answer, missing, model=model, unquoted_reason=lambda read: unquoted_flag(read, item, earlier_messages_shown)
+    )

@@ -116,6 +116,21 @@ def option_count_of_pack(pack):
     return int(count) if count else DEFAULT_OPTION_COUNT
 
 
+OPTIONS_CLOSING = "\nBased on the scene above, respond with options"
+
+
+def scene_of_options_call(call):
+    """The scene text the Options writer saw: the last user message of its request, without the closing line."""
+    users = [message["text"] for message in call["messages"] if message["role"] == "user"]
+    if not users:
+        raise CaseSetError(f"call {call['id']}: its Options request holds no user message")
+    scene = users[-1]
+    at = scene.rfind(OPTIONS_CLOSING)
+    if at < 0:
+        raise CaseSetError(f"call {call['id']}: its Options user message holds no closing line")
+    return scene[:at].rstrip()
+
+
 def story_case(pack, call, persona, story_name):
     index = next(i for i, entry in enumerate(pack.story) if entry["id"] == call["owner"])
     if call["kind"] == "narration":
@@ -149,6 +164,7 @@ def story_case(pack, call, persona, story_name):
     }
     if call["kind"] == "options":
         item["option_count"] = option_count_of_pack(pack)
+        item["scene"] = scene_of_options_call(call)
     return case_dict(
         f"{call['kind']}-{call['id']}",
         call["kind"],

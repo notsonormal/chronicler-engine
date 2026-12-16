@@ -242,6 +242,10 @@ def invalid_reason(case, row):
     return row.get("invalid") or scoring_of(case).answer_problem(case, row["text"])
 
 
+# What only an Options case holds: how many Options were asked for, and the scene the Options writer saw.
+OPTIONS_ITEM_FIELDS = ("option_count", "scene")
+
+
 def item_of(case, answers, case_id=None, story=False, request=None):
     item = {
         "case_id": case_id or case["case_id"],
@@ -249,8 +253,9 @@ def item_of(case, answers, case_id=None, story=False, request=None):
         **{key: case["item"][key] for key in ("narrator_mode", "perspective", "tense", "persona", "input")},
         "previous": [dict(message) for message in case["item"]["previous"]],
     }
-    if "option_count" in case["item"]:
-        item["option_count"] = case["item"]["option_count"]
+    for key in OPTIONS_ITEM_FIELDS:
+        if key in case["item"]:
+            item[key] = case["item"][key]
     if story:
         item["answers"] = answers
     else:
@@ -501,7 +506,11 @@ JUDGE_NOTE = (
 )
 PACK_NOTES = (JUDGE_NOTE,)
 TRIAL_NOTES = (SPREAD_NOTE, JUDGE_NOTE)
-PACK_CONNECTION_SLOTS = {"narration": "narration_connection", "impersonate": "impersonate_connection"}
+PACK_CONNECTION_SLOTS = {
+    "narration": "narration_connection",
+    "impersonate": "impersonate_connection",
+    "options": "options_connection",
+}
 SETUP_FIELDS_SHOWN = (
     ("world", "world"),
     ("persona", "persona"),
