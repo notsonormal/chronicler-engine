@@ -1,7 +1,7 @@
 # Measure the Impersonate false references
 
 Type: research (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -24,3 +24,13 @@ Did the ticket 10 rewrite of `impersonate/default` raise the rate at which Imper
 - One reader, `judge-sonnet`, reads both versions blind in the same chunks, with the version key held outside its folder, and each flagged quote is verified against the history. The brief gets a document review before the reading.
 - The answer gives the `false_reference` rate of each version with its repeat spread, and says whether the rise is noise, a reader effect or a preset effect. If it is a preset effect, it names the cause from the faults read and proposes one change, which this ticket does not ship.
 - The findings are in `../assets/` and linked here.
+
+## Answer
+
+Full findings: [impersonate-false-references.md](../assets/impersonate-false-references.md).
+
+- **Not a preset effect (inferred).** Replaying `impersonate-{third,second,if}-low` at 3 repeats with the old shared preset (`99c7b48c~1`) and the shipped preset of each Mode, one blind reader (`judge-sonnet`) finds `false_reference` in `9/180` old-preset answers (5.0 %, repeats 3.3–6.7 %) and `3/180` rewrite answers (1.7 %, repeats 0.0–3.3 %): not a rise (Fisher `p = 0.14`).
+- **Per set, old → rewrite.** Novel third `1/60 → 1/60`, Novel second `4/60 → 1/60`, Interactive Fiction `4/60 → 1/60`. The repeat spread is as large as the differences.
+- **A reader effect explains the ticket 11 rise (inferred).** The same `judge-sonnet` read the 60 Impersonate answers of ticket 11 and flagged `1/30` reference and `1/30` rewrite, where `judge-hydrogen` flagged `3/30` and `9/30`; it shares 2 of hydrogen's 12 flags and adds none. The ticket 11 sides were also different Games, so a story effect remains (guessed, not tested).
+- **No cause found in the faults read.** All 12 flagged faults verify against the page (wrong detail, wrong time span, wrong speaker), and none depends on a sentence that ticket 10 added. No change is proposed.
+- **Open.** Which of the two readers is right on the 10 items they split is not known; Interactive Fiction rewrite answers are 45 words against 143, which makes that set's version visible to the reader and gives it fewer claims. Cost `$0.3127` of `usage.opencode.list_cost`.
