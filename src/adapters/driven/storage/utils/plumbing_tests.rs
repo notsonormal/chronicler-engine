@@ -499,6 +499,20 @@ fn restore_summary_columns(conn: &Connection) {
     .unwrap();
 }
 
+fn prepare_v46_database(conn: &Connection) {
+    migrate_up_to(conn, MIGRATION_STEPS, 46).unwrap();
+    conn.execute_batch(
+        "DROP INDEX IF EXISTS idx_personas_world;
+         ALTER TABLE personas DROP COLUMN world_id;
+         DROP TABLE IF EXISTS deleted_seeds;
+         ALTER TABLE games ADD COLUMN persona_name TEXT NOT NULL DEFAULT '';
+         ALTER TABLE worlds DROP COLUMN triggers;
+         ALTER TABLE characters ADD COLUMN triggers TEXT NOT NULL DEFAULT '[]';",
+    )
+    .unwrap();
+    restore_summary_columns(conn);
+}
+
 fn prepare_v48_database(conn: &Connection) {
     migrate_up_to(conn, MIGRATION_STEPS, 48).unwrap();
     conn.execute_batch(
@@ -534,6 +548,11 @@ fn assert_same_schema_as_fresh(prepare_old: fn(&Connection)) {
             "columns differ on table {table}"
         );
     }
+}
+
+#[test]
+fn test_fresh_and_v46_upgraded_databases_share_the_exact_same_schema() {
+    assert_same_schema_as_fresh(prepare_v46_database);
 }
 
 #[test]

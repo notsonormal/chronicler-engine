@@ -270,7 +270,7 @@ fn test_a_persona_and_world_render_their_placeholders() {
     scene.world.description = "The manor awaits {{user}}.".to_string();
     scene.persona.sheet.description = "Heir known as {{user}}.".to_string();
     let mut card = TestCharacter::named("character_1", "Test Character");
-    card.sheet.description = "Hidden NPC detail of {{user}}.".to_string();
+    card.sheet.description = "Hidden Character detail of {{user}}.".to_string();
     scene.present = vec![card];
     let model = Arc::new(ScriptedModel::new().options(SET_A));
     let world = scene.world();

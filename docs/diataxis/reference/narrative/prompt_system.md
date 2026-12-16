@@ -30,7 +30,7 @@ The layers sit in these prompt parts, in this order:
 |-------|------|----------------------|------|---------|
 | 0 | System | Main Prompt | `system` | XML-wrapped `<role>` and `<instructions>` from the Game's system preset, plus `<global_rules>` injected from `world.json` |
 | 1 | Character Cards | Character Description | first `user` | `<CharacterCards>` whole cards for every World Character, including secrets, relationships, and example dialogue. Left out on an Impersonate generation and a Draft of an Input |
-| 2 | Player | Persona Description | first `user` | `<Persona>` Persona card, including secrets and example dialogue when set. Left out on an Impersonate generation and a Draft of an Input when both are empty, because the impersonate preset supplies the rest |
+| 2 | Player | Persona Description | first `user` | `<Persona>` Persona card, including secrets and example dialogue when set. On an Impersonate generation and a Draft of an Input, `<Persona>` holds **only** non-empty `secrets` and `example_dialogue` (because the impersonate preset supplies the rest) and is omitted when both are empty |
 | 3 | World Info | World Info / Lorebook | first `user` | `<WorldLore>` world name + description |
 | 4 | History | Chat History | one prompt part for each entry | The conversation history, wrapped and cut as the History section says |
 | 5 | Game State | Context | last `user` | `<GameState>` current room name and description |

@@ -257,7 +257,7 @@ fn test_migration_43_moves_the_interactive_fiction_games_on_the_old_default() {
         "options_house",
     );
 
-    // Step 48 discards Games, so check step 43's Game migration before step 48 runs.
+    // Step 49 discards Games, so check step 43's Game migration before step 49 runs.
     migrate_up_to(&conn, MIGRATION_STEPS, VERSION_BEFORE_THE_OPTIONS_SPLIT + 1).unwrap();
 
     assert_eq!(

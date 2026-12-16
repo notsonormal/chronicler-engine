@@ -20,17 +20,32 @@ struct LegacyCharacterTrigger {
 pub(crate) fn migrate_swipe_shape_and_triggers(conn: &Connection) -> Result<(), EngineError> {
     delete_all_games_and_messages(conn)?;
 
-    if has_column(conn, "games", "persona_name")? {
+    if super::plumbing::has_column(
+        conn,
+        "games",
+        "persona_name",
+        "Migration 49 (inspect schema) failed",
+    )? {
         conn.execute_batch("ALTER TABLE games DROP COLUMN persona_name;")
             .db_context("Migration 49 (drop games.persona_name) failed")?;
     }
 
-    if !has_column(conn, "worlds", "triggers")? {
+    if !super::plumbing::has_column(
+        conn,
+        "worlds",
+        "triggers",
+        "Migration 49 (inspect schema) failed",
+    )? {
         conn.execute_batch("ALTER TABLE worlds ADD COLUMN triggers TEXT NOT NULL DEFAULT '[]';")
             .db_context("Migration 49 (add worlds.triggers) failed")?;
     }
 
-    if has_column(conn, "characters", "triggers")? {
+    if super::plumbing::has_column(
+        conn,
+        "characters",
+        "triggers",
+        "Migration 49 (inspect schema) failed",
+    )? {
         move_character_triggers_to_worlds(conn)?;
         conn.execute_batch("ALTER TABLE characters DROP COLUMN triggers;")
             .db_context("Migration 49 (drop characters.triggers) failed")?;
@@ -50,17 +65,6 @@ fn delete_all_games_and_messages(conn: &Connection) -> Result<(), EngineError> {
          DELETE FROM games;",
     )
     .db_context("Migration 49 (discard games and messages) failed")
-}
-
-fn has_column(conn: &Connection, table: &str, column: &str) -> Result<bool, EngineError> {
-    let count: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?",
-            [table, column],
-            |row| row.get(0),
-        )
-        .db_context("Migration 49 (inspect schema) failed")?;
-    Ok(count > 0)
 }
 
 fn move_character_triggers_to_worlds(conn: &Connection) -> Result<(), EngineError> {

@@ -224,7 +224,7 @@ fn test_migration_41_moves_the_interactive_fiction_games_to_the_new_default() {
         "impersonate_house",
     );
 
-    // Step 48 discards Games, so check step 41's Game migration before step 48 runs.
+    // Step 49 discards Games, so check step 41's Game migration before step 49 runs.
     migrate_up_to(
         &conn,
         MIGRATION_STEPS,

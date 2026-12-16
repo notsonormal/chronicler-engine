@@ -9,7 +9,7 @@ OpenAI-compatible APIs expect the system role to carry instructions and the user
 
 ## Per-call card views
 
-Narration, event Narration and story memory calls receive every World Character card whole before the history. Placing every card above the history gives the model consistent voices, relationships and secrets across scenes. Impersonate and Options hide other Characters' cards so the player voice cannot act on motives or secrets it never learned. Instead, those calls see only the player's own Persona card, the World rules, the story and present names.
+Narration, event Narration and story memory calls receive every World Character card whole before the history. Placing every card above the history gives the model consistent voices, relationships and secrets across scenes. Impersonate and Options hide other Characters' cards so the player voice cannot act on motives or secrets it never learned. Instead, both calls see the World rules, the story and present names. Options receives the full `<Persona>` card, while Impersonate uses the impersonate preset plus the Persona's non-empty `secrets` and `example_dialogue`.
 
 ## Prompt order for the provider cache
 
