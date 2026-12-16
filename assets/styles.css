@@ -979,9 +979,6 @@ body {
 .action-area[data-state="autoplay"] #status-display,
 .action-area[data-state="autoplay"] #action-status {
     flex: 1 1 0;
-    width: auto;
-    min-width: 0;
-    text-align: left;
 }
 
 #action-status:empty {

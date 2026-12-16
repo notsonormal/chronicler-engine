@@ -7,7 +7,9 @@ use chronicler_engine::domain::model::state::generation_status::{
 use chronicler_engine::error::EngineError;
 use playwright_rs::{EmulateMediaOptions, ForcedColors, Page, Viewport};
 
-use super::support::{eval_string, measure_action_area, open_settings, StubRunner, NOTICE};
+use super::support::{
+    eval_string, measure_action_area, open_settings, wait_for_viewport_width, StubRunner, NOTICE,
+};
 use super::*;
 
 pub(super) async fn run_checks(runner: &mut StubRunner) {
@@ -682,7 +684,7 @@ async fn check_a_long_status_sentence_clamps_with_a_visible_cut(page: Page, _stu
                         'and API key are still valid, wait a short moment for any temporary ' +
                         'outage on the remote endpoint to clear, and then send the action ' +
                         'again or switch to another configured connection so play can resume ' +
-                        'from the same turn without losing any story state or pending input.' +
+                        'from the same Cycle without losing any story state or pending input.' +
                         '</span></span>' +
                         '<button type="button" class="error-details-toggle" ' +
                         'aria-expanded="false" aria-controls="layout-status-popover">' +
@@ -1308,22 +1310,6 @@ async fn read_clamped_line(page: &Page) -> ClampedLine {
         .unwrap()
 }
 
-async fn wait_for_viewport_width(page: &Page, width: u32) {
-    assert!(
-        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
-            (read_viewport_width(page).await - f64::from(width)).abs() < 1.0
-        },)
-        .await,
-        "the viewport should reflow to {width}px before the check measures"
-    );
-}
-
-async fn read_viewport_width(page: &Page) -> f64 {
-    page.evaluate::<(), f64>("() => window.innerWidth", None)
-        .await
-        .unwrap_or_default()
-}
-
 fn shipped_missing_api_key_payloads() -> Vec<String> {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/data/settings.json");
     let settings: AppSettings =
@@ -1642,90 +1628,188 @@ async fn assert_more_actions_menu_fits_phone_viewport(page: &Page, state: &str) 
     );
 }
 
-async fn check_compact_action_bar_fits_desktop_tablet_and_phone(page: Page, _stub: StubServer) {
+async fn measure_action_bar_row_and_footer(page: &Page, require_stop: bool) -> serde_json::Value {
+    page.evaluate::<bool, serde_json::Value>(
+        r#"(requireStop) => {
+            const area = document.getElementById('action-area');
+            const areaRect = area.getBoundingClientRect();
+            const areaStyle = getComputedStyle(area);
+            const innerWidth = area.clientWidth
+                - parseFloat(areaStyle.paddingLeft)
+                - parseFloat(areaStyle.paddingRight);
+            const innerRight = areaRect.left
+                + area.clientLeft
+                + area.clientWidth
+                - parseFloat(areaStyle.paddingRight);
+            const more = document.getElementById('more-actions-btn').getBoundingClientRect();
+            const form = document.getElementById('command-form').getBoundingClientRect();
+            const input = document.getElementById('command-input').getBoundingClientRect();
+            const submit = document.getElementById('submit-btn').getBoundingClientRect();
+            const stopEl = document.querySelector('#send-control #stop-btn');
+            const stop = stopEl ? stopEl.getBoundingClientRect() : null;
+            const status = document.getElementById('status-display');
+            const statusRect = status.getBoundingClientRect();
+            const statusLabel = status.querySelector('.status');
+            const statusAlign = getComputedStyle(status).textAlign;
+            const rightMost = requireStop && stop ? stop : submit;
+            const rowTops = requireStop && stop
+                ? [more.top, input.top, submit.top, stop.top]
+                : [more.top, input.top, submit.top];
+            const rowSpread = Math.max(...rowTops) - Math.min(...rowTops);
+            return {
+                docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                areaOverflow: area.scrollWidth - area.clientWidth,
+                areaHeight: areaRect.height,
+                hasStop: !!stop,
+                rowSpread,
+                leftToRight: more.right <= input.left
+                    && input.right <= submit.left
+                    && (!requireStop || (!!stop && submit.right <= stop.left)),
+                insideArea: more.left >= areaRect.left - 0.5
+                    && rightMost.right <= areaRect.right + 0.5,
+                rightGap: Math.abs(innerRight - rightMost.right),
+                hasStatusLabel: !!statusLabel,
+                statusBelowForm: statusRect.top >= form.bottom - 0.5,
+                statusWidthGap: Math.abs(statusRect.width - innerWidth),
+                statusLeftAligned: !!statusLabel
+                    && statusAlign === 'left'
+                    && Math.abs(statusLabel.getBoundingClientRect().left - statusRect.left) <= 2.0,
+            };
+        }"#,
+        Some(&require_stop),
+    )
+    .await
+    .unwrap()
+}
+
+fn assert_action_bar_row_and_footer(
+    metrics: &serde_json::Value,
+    state: &str,
+    width: u32,
+    require_stop: bool,
+) {
+    assert_eq!(
+        metrics["docOverflow"].as_f64(),
+        Some(0.0),
+        "no document horizontal overflow in {state} at {width}px: {metrics}"
+    );
+    assert_eq!(
+        metrics["areaOverflow"].as_f64(),
+        Some(0.0),
+        "no action-area horizontal overflow in {state} at {width}px: {metrics}"
+    );
+    if require_stop {
+        assert_eq!(
+            metrics["hasStop"],
+            serde_json::json!(true),
+            "#stop-btn is present beside #submit-btn in {state} at {width}px: {metrics}"
+        );
+    }
+    assert_eq!(
+        metrics["leftToRight"],
+        serde_json::json!(true),
+        "controls keep left-to-right order in {state} at {width}px: {metrics}"
+    );
+    assert_eq!(
+        metrics["insideArea"],
+        serde_json::json!(true),
+        "controls stay inside action area in {state} at {width}px: {metrics}"
+    );
+    assert!(
+        metrics["rowSpread"].as_f64().unwrap() <= 2.0,
+        "row 1 controls stay on one row in {state} at {width}px: {metrics}"
+    );
+    assert!(
+        metrics["rightGap"].as_f64().unwrap() <= 2.0,
+        "rightmost row 1 button sits near the right edge of #action-area in {state} at {width}px: {metrics}"
+    );
+    assert_eq!(
+        metrics["hasStatusLabel"],
+        serde_json::json!(true),
+        "#status-display renders a .status element in {state} at {width}px: {metrics}"
+    );
+    assert_eq!(
+        metrics["statusBelowForm"],
+        serde_json::json!(true),
+        "#status-display sits below #command-form in {state} at {width}px: {metrics}"
+    );
+    assert!(
+        metrics["statusWidthGap"].as_f64().unwrap() <= 2.0,
+        "#status-display spans the action area width in {state} at {width}px: {metrics}"
+    );
+    assert_eq!(
+        metrics["statusLeftAligned"],
+        serde_json::json!(true),
+        "#status-display is left-aligned in {state} at {width}px: {metrics}"
+    );
+}
+
+async fn check_compact_action_bar_fits_desktop_tablet_and_phone(page: Page, stub: StubServer) {
     wait_for_screen_current(&page).await;
+    let status = stub.status_handle();
     for (width, height) in [(1280, 800), (768, 900), (375, 812)] {
         page.set_viewport_size(Viewport { width, height })
             .await
             .unwrap();
         wait_for_viewport_width(&page, width).await;
 
-        let metrics: serde_json::Value = page
+        let idle_metrics = measure_action_bar_row_and_footer(&page, false).await;
+        assert_action_bar_row_and_footer(&idle_metrics, "Idle", width, false);
+        let idle_height = idle_metrics["areaHeight"].as_f64().unwrap();
+
+        status.set(StubStatus::Step(Step::WritingAhead));
+        load_screen_now(&page).await;
+        let tail_metrics = measure_action_bar_row_and_footer(&page, true).await;
+        assert_action_bar_row_and_footer(&tail_metrics, "WritingAhead", width, true);
+        let tail_height = tail_metrics["areaHeight"].as_f64().unwrap();
+        assert!(
+            (tail_height - idle_height).abs() <= 0.5,
+            "#action-area height stays unchanged between Idle ({idle_height}px) and \
+             WritingAhead ({tail_height}px) at {width}px: {tail_metrics}"
+        );
+
+        status.set(StubStatus::Autoplay {
+            done: 0,
+            budget: 10,
+            step: Some(Step::Narrating),
+        });
+        load_screen_now(&page).await;
+        let autoplay_metrics: serde_json::Value = page
             .evaluate::<(), serde_json::Value>(
                 r#"() => {
                     const area = document.getElementById('action-area');
                     const areaRect = area.getBoundingClientRect();
-                    const areaStyle = getComputedStyle(area);
-                    const innerWidth = area.clientWidth
-                        - parseFloat(areaStyle.paddingLeft)
-                        - parseFloat(areaStyle.paddingRight);
-                    const innerRight = areaRect.left
-                        + area.clientLeft
-                        + area.clientWidth
-                        - parseFloat(areaStyle.paddingRight);
-                    const more = document.getElementById('more-actions-btn').getBoundingClientRect();
-                    const form = document.getElementById('command-form').getBoundingClientRect();
-                    const input = document.getElementById('command-input').getBoundingClientRect();
-                    const submit = document.getElementById('submit-btn').getBoundingClientRect();
+                    const stop = document.querySelector(
+                        '#autoplay-controls #stop-btn.icon-btn.stop.autoplay-stop'
+                    );
+                    const stopIcon = stop && stop.querySelector('svg.icon');
                     const status = document.getElementById('status-display');
-                    const statusRect = status.getBoundingClientRect();
-                    const statusLabel = status.querySelector('.status');
-                    const labelRect = statusLabel ? statusLabel.getBoundingClientRect() : statusRect;
-                    const statusAlign = getComputedStyle(status).textAlign;
-
-                    const savedState = area.dataset.state || '';
-                    const autoplayControls = document.getElementById('autoplay-controls');
-                    const savedAutoplay = Array.from(autoplayControls.childNodes);
-                    const savedStatus = Array.from(status.childNodes);
-                    const stop = document.createElement('button');
-                    stop.id = 'stop-btn';
-                    stop.type = 'button';
-                    stop.className = 'btn-danger';
-                    stop.textContent = 'Stop';
-                    autoplayControls.replaceChildren(stop);
-                    const autoplayLabel = document.createElement('span');
-                    autoplayLabel.className = 'status thinking autoplay';
-                    autoplayLabel.dataset.status = 'autoplay';
-                    autoplayLabel.textContent = 'Autoplay: cycle 1/10 Generating narration…';
-                    status.replaceChildren(autoplayLabel);
-                    area.dataset.state = 'autoplay';
-                    void area.offsetWidth;
-
+                    const statusLabel = status && status.querySelector('.status.autoplay');
+                    if (!stop || !stopIcon || !statusLabel) {
+                        return {
+                            areaState: area.dataset.state || '',
+                            hasProductionStop: !!(stop && stopIcon),
+                            hasAutoplayStatus: !!statusLabel,
+                        };
+                    }
                     const stopRect = stop.getBoundingClientRect();
-                    const autoplayStatusRect = status.getBoundingClientRect();
-                    const autoplayAreaRect = area.getBoundingClientRect();
-                    const autoplayOverflow = area.scrollWidth - area.clientWidth;
-                    const autoplaySameRow = stopRect.right <= autoplayStatusRect.left + 0.5
-                        && Math.abs(
-                            (stopRect.top + stopRect.bottom) / 2
-                            - (autoplayStatusRect.top + autoplayStatusRect.bottom) / 2
-                        ) <= 2.0;
-                    const autoplayInside = stopRect.left >= autoplayAreaRect.left - 0.5
-                        && autoplayStatusRect.right <= autoplayAreaRect.right + 0.5;
-                    const autoplayAlign = getComputedStyle(status).textAlign;
-
-                    area.dataset.state = savedState;
-                    autoplayControls.replaceChildren(...savedAutoplay);
-                    status.replaceChildren(...savedStatus);
-
+                    const statusRect = status.getBoundingClientRect();
+                    const statusAlign = getComputedStyle(status).textAlign;
                     return {
+                        areaState: area.dataset.state || '',
+                        hasProductionStop: true,
+                        hasAutoplayStatus: true,
                         docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
                         areaOverflow: area.scrollWidth - area.clientWidth,
-                        moreTop: more.top,
-                        inputTop: input.top,
-                        submitTop: submit.top,
-                        leftToRight: more.right <= input.left && input.right <= submit.left,
-                        insideArea: more.left >= areaRect.left - 0.5
-                            && submit.right <= areaRect.right + 0.5,
-                        submitRightGap: Math.abs(innerRight - submit.right),
-                        statusBelowForm: statusRect.top >= form.bottom - 0.5,
-                        statusWidthGap: Math.abs(statusRect.width - innerWidth),
-                        statusLeftAligned: statusAlign === 'left'
-                            && Math.abs(labelRect.left - statusRect.left) <= 2.0,
-                        autoplayOverflow,
-                        autoplaySameRow,
-                        autoplayInside,
-                        autoplayAlign,
+                        autoplaySameRow: stopRect.right <= statusRect.left + 0.5
+                            && Math.abs(
+                                (stopRect.top + stopRect.bottom) / 2
+                                - (statusRect.top + statusRect.bottom) / 2
+                            ) <= 2.0,
+                        autoplayInside: stopRect.left >= areaRect.left - 0.5
+                            && statusRect.right <= areaRect.right + 0.5,
+                        autoplayLeftAligned: statusAlign === 'left'
+                            && Math.abs(statusLabel.getBoundingClientRect().left - statusRect.left) <= 2.0,
                     };
                 }"#,
                 None,
@@ -1733,70 +1817,48 @@ async fn check_compact_action_bar_fits_desktop_tablet_and_phone(page: Page, _stu
             .await
             .unwrap();
         assert_eq!(
-            metrics["docOverflow"].as_f64(),
+            autoplay_metrics["areaState"],
+            serde_json::json!("autoplay"),
+            "#action-area enters autoplay state at {width}px: {autoplay_metrics}"
+        );
+        assert_eq!(
+            autoplay_metrics["hasProductionStop"],
+            serde_json::json!(true),
+            "production #stop-btn.icon-btn.stop.autoplay-stop with SVG icon is rendered at {width}px: {autoplay_metrics}"
+        );
+        assert_eq!(
+            autoplay_metrics["hasAutoplayStatus"],
+            serde_json::json!(true),
+            "Autoplay .status.autoplay label is rendered at {width}px: {autoplay_metrics}"
+        );
+        assert_eq!(
+            autoplay_metrics["docOverflow"].as_f64(),
             Some(0.0),
-            "no document horizontal overflow at {width}px: {metrics}"
+            "no document horizontal overflow in Autoplay at {width}px: {autoplay_metrics}"
         );
         assert_eq!(
-            metrics["areaOverflow"].as_f64(),
+            autoplay_metrics["areaOverflow"].as_f64(),
             Some(0.0),
-            "no action-area horizontal overflow at {width}px: {metrics}"
+            "no action-area horizontal overflow in Autoplay at {width}px: {autoplay_metrics}"
         );
         assert_eq!(
-            metrics["leftToRight"],
+            autoplay_metrics["autoplaySameRow"],
             serde_json::json!(true),
-            "controls keep left-to-right order at {width}px: {metrics}"
+            "Autoplay keeps Stop and status side-by-side on one row at {width}px: {autoplay_metrics}"
         );
         assert_eq!(
-            metrics["insideArea"],
+            autoplay_metrics["autoplayInside"],
             serde_json::json!(true),
-            "controls stay inside action area at {width}px: {metrics}"
-        );
-        let more_top = metrics["moreTop"].as_f64().unwrap();
-        let input_top = metrics["inputTop"].as_f64().unwrap();
-        let submit_top = metrics["submitTop"].as_f64().unwrap();
-        assert!(
-            (more_top - input_top).abs() <= 2.0 && (input_top - submit_top).abs() <= 2.0,
-            "More actions, input, and Send stay on one row at {width}px: {metrics}"
-        );
-        assert!(
-            metrics["submitRightGap"].as_f64().unwrap() <= 2.0,
-            "Send sits near the right edge of #action-area with no 300px gap at {width}px: {metrics}"
+            "Autoplay controls stay inside #action-area at {width}px: {autoplay_metrics}"
         );
         assert_eq!(
-            metrics["statusBelowForm"],
+            autoplay_metrics["autoplayLeftAligned"],
             serde_json::json!(true),
-            "#status-display sits below #command-form at {width}px: {metrics}"
+            "Autoplay status is left-aligned at {width}px: {autoplay_metrics}"
         );
-        assert!(
-            metrics["statusWidthGap"].as_f64().unwrap() <= 2.0,
-            "#status-display spans the action area width at {width}px: {metrics}"
-        );
-        assert_eq!(
-            metrics["statusLeftAligned"],
-            serde_json::json!(true),
-            "#status-display is left-aligned at {width}px: {metrics}"
-        );
-        assert_eq!(
-            metrics["autoplayOverflow"].as_f64(),
-            Some(0.0),
-            "no action-area overflow in Autoplay at {width}px: {metrics}"
-        );
-        assert_eq!(
-            metrics["autoplaySameRow"],
-            serde_json::json!(true),
-            "Autoplay keeps Stop and status side-by-side on one row at {width}px: {metrics}"
-        );
-        assert_eq!(
-            metrics["autoplayInside"],
-            serde_json::json!(true),
-            "Autoplay controls stay inside #action-area at {width}px: {metrics}"
-        );
-        assert_eq!(
-            metrics["autoplayAlign"],
-            serde_json::json!("left"),
-            "Autoplay status is left-aligned at {width}px: {metrics}"
-        );
+
+        status.set(StubStatus::Idle);
+        load_screen_now(&page).await;
     }
 
     page.locator("#more-actions-btn")

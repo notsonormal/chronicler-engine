@@ -64,7 +64,7 @@ The screen table below lists the parts of the Game tab. The action area holds fi
 
 The action area is in one of five states, chosen in this order: **Checking**, **Autoplay**, **Generating**, **Preview**, and **Idle**. The status display shows the step of the running Job, or the failure line of the last Job. The action area reads the status display and the server-rendered controls and writes nothing into the status display.
 
-The More actions button sits on the left of the Action input. The status display sits in a full-width strip beneath the input row, and beside Stop during Autoplay.
+The More actions button sits on the left of the Action input.
 
 The send control sits on the right of the Action input. Before Send frees during a single Job (including Draft Jobs), Stop replaces Send in the same slot, and More actions and the options dock controls render disabled. During a single Job the Action input stays usable, and story-changing controls stay disabled. Once the Quantifier and any fired event finish cleanly, Send, More actions, and the options dock open while tail work finishes.
 
@@ -143,7 +143,7 @@ The management panels are Settings, Prompt Presets, Worlds, Games, and LLM Messa
 
 ## Supported Viewports
 
-The dashboard is desktop-first. Desktop and tablet widths are supported.
+The dashboard is desktop-first. Desktop, tablet, and phone widths are supported.
 
 ## Document References
 

@@ -9,7 +9,7 @@ use super::*;
 use super::support::{
     StubRunner, accept_delete_confirmation, active_element_is, ask_once_without_waiting,
     eval_string, measure_action_area, open_section, open_settings, read_banner, read_command_input,
-    start_current,
+    start_current, wait_for_viewport_width,
 };
 
 /// Keeps failure checks independent of the Send control.
@@ -592,6 +592,21 @@ async fn check_a_failed_confirm_reports_in_the_notice_and_keeps_the_preview(
     );
 }
 
+fn assert_popover_inside_window(bounds: (f64, f64, f64, f64), viewport: (f64, f64), label: &str) {
+    let (left, right, top, bottom) = bounds;
+    let (width, height) = viewport;
+    assert!(
+        left >= 0.0 && right <= width,
+        "{label} must lie inside the window horizontally ({left}px to \
+         {right}px in a {width}px window)"
+    );
+    assert!(
+        top >= 0.0 && bottom <= height,
+        "{label} must lie inside the window vertically ({top}px to \
+         {bottom}px in a {height}px window)"
+    );
+}
+
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.21
 async fn check_generation_error_clamps_to_one_line_with_popover(
     page: playwright_rs::Page,
@@ -688,15 +703,10 @@ async fn check_generation_error_clamps_to_one_line_with_popover(
         )
         .await
         .unwrap();
-    assert!(
-        popover_left >= 0.0 && popover_right <= width,
-        "the disclosure must lie inside the window horizontally ({popover_left}px to \
-         {popover_right}px in a {width}px window)"
-    );
-    assert!(
-        popover_top >= 0.0 && popover_bottom <= height,
-        "the disclosure must lie inside the window vertically ({popover_top}px to \
-         {popover_bottom}px in a {height}px window)"
+    assert_popover_inside_window(
+        (popover_left, popover_right, popover_top, popover_bottom),
+        (width, height),
+        "the disclosure",
     );
 
     page.keyboard().press("Escape", None).await.unwrap();
@@ -715,23 +725,22 @@ async fn check_generation_error_clamps_to_one_line_with_popover(
     })
     .await
     .unwrap();
-    assert!(
-        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
-            page.evaluate::<(), f64>("() => window.innerWidth", None)
-                .await
-                .unwrap_or_default()
-                == 375.0
-        })
-        .await,
-        "the viewport should narrow to 375px before checking right-edge clamping"
-    );
+    wait_for_viewport_width(&page, 375).await;
     page.locator("#status-display .error-details-toggle")
         .await
         .click(None)
         .await
         .unwrap();
-    let (toggle_left, narrow_left, narrow_right, narrow_top, narrow_bottom, narrow_w, narrow_h) =
-        page.evaluate::<(), (f64, f64, f64, f64, f64, f64, f64)>(
+    let (
+        toggle_left,
+        narrow_left,
+        narrow_right,
+        narrow_top,
+        narrow_bottom,
+        narrow_width,
+        narrow_height,
+    ) = page
+        .evaluate::<(), (f64, f64, f64, f64, f64, f64, f64)>(
             r#"() => {
                 const toggle = document.querySelector('#status-display .error-details-toggle');
                 const popover = document.getElementById('status-error-popover');
@@ -745,21 +754,16 @@ async fn check_generation_error_clamps_to_one_line_with_popover(
         .await
         .unwrap();
     assert!(
-        toggle_left + (narrow_right - narrow_left) > narrow_w,
+        toggle_left + (narrow_right - narrow_left) > narrow_width,
         "the toggle must sit closer to the right edge than the disclosure is wide for this \
          check to mean anything (toggle at {toggle_left}px, disclosure {}px wide, window \
-         {narrow_w}px)",
+         {narrow_width}px)",
         narrow_right - narrow_left
     );
-    assert!(
-        narrow_left >= 0.0 && narrow_right <= narrow_w,
-        "the clamped disclosure must lie inside the narrow window horizontally ({narrow_left}px to \
-         {narrow_right}px in a {narrow_w}px window)"
-    );
-    assert!(
-        narrow_top >= 0.0 && narrow_bottom <= narrow_h,
-        "the clamped disclosure must lie inside the narrow window vertically ({narrow_top}px to \
-         {narrow_bottom}px in a {narrow_h}px window)"
+    assert_popover_inside_window(
+        (narrow_left, narrow_right, narrow_top, narrow_bottom),
+        (narrow_width, narrow_height),
+        "the clamped disclosure",
     );
     page.keyboard().press("Escape", None).await.unwrap();
 
