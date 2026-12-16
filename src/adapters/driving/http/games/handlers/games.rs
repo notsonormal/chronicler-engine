@@ -18,7 +18,7 @@ use crate::adapters::driving::http::games::forms::GameSettingsFields;
 use crate::adapters::driving::http::utils::current_game::ActiveGameOfRequest;
 use crate::adapters::driving::http::games::templates::game_settings::{
     GameSettingsFormKind, GameSettingsFormTemplate, NoWorldTemplate, PersonaChoiceView,
-    PresetLibraries, WorldChoiceView,
+    PersonaPickerView, PresetLibraries, WorldChoiceView,
 };
 use crate::adapters::driving::http::games::templates::games::{GamesPagerView, GamesPanelTemplate};
 use crate::adapters::driving::http::games::templates::header::HeaderTemplate;
@@ -109,9 +109,10 @@ fn persona_choices(state: &AppState) -> Vec<PersonaChoiceView> {
     }
     .into_iter()
     .map(|persona| PersonaChoiceView {
-        key: persona.key,
-        name: persona.sheet.name,
-        description: persona.sheet.description,
+        key: persona.card.key,
+        world_key: persona.world_key,
+        name: persona.card.sheet.name,
+        description: persona.card.sheet.description,
     })
     .collect()
 }
@@ -165,7 +166,7 @@ fn new_game_form(
             .map(|world| WorldChoiceView::new(world, &defaults))
             .collect(),
         first_world_description: first_world.description.clone(),
-        personas: persona_choices(state),
+        persona_picker: PersonaPickerView::from_choices(&persona_choices(state), &first_world.key),
     };
     Ok(Some(GameSettingsFormTemplate::new(
         kind,

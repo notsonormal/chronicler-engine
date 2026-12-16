@@ -1254,7 +1254,7 @@ impl GameWriter {
         let world = &world_with_map.world_card;
         Ok(crate::domain::model::utils::opening::opening_message(
             world,
-            &persona.sheet.name,
+            &persona.card.sheet.name,
             &characters,
         ))
     }

@@ -142,7 +142,7 @@ pub async fn production_graph_with_a_game(settings: AppSettings) -> (axum::Route
         .expect("the World seeds");
     let persona = TestPersona::standard();
     storage
-        .seed_persona(&persona.key, &persona)
+        .seed_persona(&persona.key, None, &persona)
         .expect("the Persona seeds");
     seed_default_preset(&storage);
     let (app, state, _storage) = app_with_production_graph_over(storage, settings);

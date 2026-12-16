@@ -86,6 +86,7 @@ CREATE INDEX idx_maps_world ON maps(world_id);
 CREATE TABLE personas (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     key TEXT NOT NULL UNIQUE,
+    world_id INTEGER REFERENCES worlds(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
     personality TEXT NOT NULL DEFAULT '',
@@ -98,6 +99,8 @@ CREATE TABLE personas (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+
+CREATE INDEX idx_personas_world ON personas(world_id);
 
 CREATE TABLE characters (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

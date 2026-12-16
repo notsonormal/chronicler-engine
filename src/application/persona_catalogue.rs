@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crate::adapters::driven::storage::Storage;
 use crate::application::errors::ApplicationError;
-use crate::domain::model::character::PersonaCard;
+use crate::domain::model::character::Persona;
 
 #[derive(Clone)]
 pub struct PersonaCatalogue {
@@ -16,7 +16,7 @@ impl PersonaCatalogue {
         Self { storage }
     }
 
-    pub fn list_personas(&self) -> Result<Vec<PersonaCard>, ApplicationError> {
+    pub fn list_personas(&self) -> Result<Vec<Persona>, ApplicationError> {
         self.storage.list_personas().map_err(Into::into)
     }
 }

@@ -206,6 +206,16 @@ When the client POST /worlds/nonexistent/delete
 Then the response is a 200 with an empty body
 ```
 
+#### Scenario 25.30: Deleting a World deletes its World Personas and keeps free Personas
+
+```gherkin
+Given a seeded World "if_world" with no games, a World Persona of "if_world", and a free Persona
+When the client POST /worlds/if_world/delete
+Then the response is a 200 with an empty body
+And a following GET /fragment/games/new no longer lists that World Persona
+And it still lists the free Persona
+```
+
 ### The rules and the room image of the World form
 
 #### Scenario 25.21: The rules field saves one rule for each non-blank line, trimmed

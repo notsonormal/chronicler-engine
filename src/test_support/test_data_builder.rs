@@ -169,7 +169,7 @@ impl TestData {
             .seed_world(&self.world, &self.map)
             .expect("test setup: seed world");
         storage
-            .seed_persona(&self.persona.key, &self.persona)
+            .seed_persona(&self.persona.key, None, &self.persona)
             .expect("test setup: seed persona");
         for character in &self.characters {
             storage

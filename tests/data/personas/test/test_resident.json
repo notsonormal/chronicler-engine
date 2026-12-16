@@ -1,0 +1,8 @@
+{
+    "name": "Test Resident",
+    "description": "A resident of the Test Realm testing World Personas",
+    "personality": "Observant and helpful, familiar with every room in the Test Realm",
+    "scenario": "A local resident starting out in the Test Realm",
+    "example_dialogue": "Welcome back to the Test Realm.",
+    "inventory": []
+}

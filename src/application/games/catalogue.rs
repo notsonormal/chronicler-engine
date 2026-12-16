@@ -54,6 +54,14 @@ impl GameCatalogue {
         let player = storage
             .get_persona(persona_key)?
             .ok_or_else(|| ApplicationError::not_found(MissingRecord::Persona))?;
+        if !player.fits_world(world_key) {
+            return Err(ApplicationError::invalid(format!(
+                "Persona '{}' belongs to '{}' and cannot play in '{}'",
+                player.card.sheet.name,
+                player.world_key.as_deref().unwrap_or(""),
+                world_with_map.world_card.name,
+            )));
+        }
         let existing_names: Vec<String> = storage
             .list_games()?
             .iter()
@@ -72,7 +80,7 @@ impl GameCatalogue {
         let name = generate_game_name(&world_with_map.world_card.name, &existing_names);
         let request = Self::new_game_request(
             &world_with_map,
-            &player,
+            &player.card,
             world_key,
             persona_key,
             name,
@@ -221,7 +229,7 @@ impl GameCatalogue {
         let new_name = generate_game_name(&world_with_map.world_card.name, &existing_names);
         let request = Self::new_game_request(
             &world_with_map,
-            &player,
+            &player.card,
             &world_key,
             &persona_key,
             new_name,

@@ -1,4 +1,4 @@
-use crate::bootstrap::run::{ensure_presets, resolve_boot_game};
+use crate::bootstrap::run::{ensure_presets, resolve_boot_game, resolve_boot_persona};
 use crate::domain::model::prompt_preset::PresetType;
 use crate::adapters::driven::storage::Storage;
 
@@ -34,7 +34,7 @@ fn seed_world_and_persona(
     let storage = std::sync::Arc::new(Storage::new_sqlite(db_pool.clone()));
     storage.seed_world(&world, &boot_map()).unwrap();
     let persona = crate::test_support::TestPersona::named("Julian");
-    storage.seed_persona(&persona.key, &persona).unwrap();
+    storage.seed_persona(&persona.key, None, &persona).unwrap();
     (db_pool, storage, world, persona)
 }
 
@@ -458,5 +458,108 @@ fn resolve_game_id_resumes_newest_updated_at_over_newest_message() {
         resolve_boot_game(&storage, &world.key, &persona.key).unwrap(),
         first_game,
         "boot still resumes the Game with the newest updated_at when the older-id Game is touched"
+    );
+}
+
+#[test]
+fn resolve_boot_persona_falls_back_to_first_world_persona_else_free_else_errors() {
+    let storage = Storage::new_in_memory();
+    let redmist_id = storage.seed_world(&estate_world(), &boot_map()).unwrap();
+    let other_world = crate::domain::model::world::WorldCard {
+        key: "death_flag".to_string(),
+        name: "Death Flag".to_string(),
+        ..Default::default()
+    };
+    let death_id = storage.seed_world(&other_world, &boot_map()).unwrap();
+    let empty_world = crate::domain::model::world::WorldCard {
+        key: "empty_world".to_string(),
+        name: "Empty World".to_string(),
+        ..Default::default()
+    };
+    storage.seed_world(&empty_world, &boot_map()).unwrap();
+
+    let julian = crate::test_support::TestPersona::named("Julian");
+    let zara = crate::test_support::TestPersona::named("Zara");
+    let ada = crate::test_support::TestPersona::named("Ada");
+    let free = crate::test_support::TestPersona::named("Aaron Free");
+    storage
+        .seed_persona("julian", Some(redmist_id), &julian)
+        .unwrap();
+    storage.seed_persona("zara", Some(death_id), &zara).unwrap();
+    storage.seed_persona("ada", Some(death_id), &ada).unwrap();
+
+    // Matching World Persona stays as requested.
+    assert_eq!(
+        resolve_boot_persona(&storage, "redmist_estate", "julian").unwrap(),
+        "julian"
+    );
+
+    // Without free Personas, empty_world has no Persona to offer and stops.
+    let err = resolve_boot_persona(&storage, "empty_world", "julian").unwrap_err();
+    assert!(
+        err.to_string().contains("empty_world"),
+        "expected no-persona error naming empty_world, got: {err}"
+    );
+    let missing_err = resolve_boot_persona(&storage, "empty_world", "__missing__").unwrap_err();
+    assert!(
+        missing_err.to_string().contains("empty_world"),
+        "expected no-persona error for missing persona too, got: {missing_err}"
+    );
+
+    // Seed a free Persona that sorts alphabetically ahead of Death Flag's World Personas.
+    storage.seed_persona("aaron_free", None, &free).unwrap();
+
+    // Matching free Persona stays as requested.
+    assert_eq!(
+        resolve_boot_persona(&storage, "death_flag", "aaron_free").unwrap(),
+        "aaron_free"
+    );
+
+    // Mismatched Persona falls back to Death Flag's first World Persona ("ada") before free ("aaron_free") and warns.
+    let mismatch_logs = crate::test_support::capture_warn_logs(|| {
+        assert_eq!(
+            resolve_boot_persona(&storage, "death_flag", "julian").unwrap(),
+            "ada"
+        );
+    });
+    assert!(
+        mismatch_logs.contains("julian")
+            && mismatch_logs.contains("redmist_estate")
+            && mismatch_logs.contains("death_flag")
+            && mismatch_logs.contains("ada"),
+        "expected fallback warning naming requested persona, owner world, boot world, and fallback persona: {mismatch_logs}"
+    );
+
+    // Unknown/missing Persona falls back to the boot World's first World Persona ("ada") and warns.
+    let missing_world_logs = crate::test_support::capture_warn_logs(|| {
+        assert_eq!(
+            resolve_boot_persona(&storage, "death_flag", "__missing__").unwrap(),
+            "ada"
+        );
+    });
+    assert!(
+        missing_world_logs.contains("__missing__")
+            && missing_world_logs.contains("not found")
+            && missing_world_logs.contains("death_flag")
+            && missing_world_logs.contains("ada"),
+        "expected missing-persona warning naming requested persona, boot world, and fallback persona: {missing_world_logs}"
+    );
+
+    // World with no World Personas falls back to the first free Persona ("aaron_free") for mismatched or missing Persona.
+    assert_eq!(
+        resolve_boot_persona(&storage, "empty_world", "julian").unwrap(),
+        "aaron_free"
+    );
+    let missing_free_logs = crate::test_support::capture_warn_logs(|| {
+        assert_eq!(
+            resolve_boot_persona(&storage, "empty_world", "__missing__").unwrap(),
+            "aaron_free"
+        );
+    });
+    assert!(
+        missing_free_logs.contains("__missing__")
+            && missing_free_logs.contains("empty_world")
+            && missing_free_logs.contains("aaron_free"),
+        "expected missing-persona fallback warning to free persona: {missing_free_logs}"
     );
 }

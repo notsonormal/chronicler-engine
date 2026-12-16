@@ -169,6 +169,14 @@ impl StubGamesHandle {
             .reset_succeeds
             .store(succeeds, std::sync::atomic::Ordering::SeqCst);
     }
+
+    pub fn set_new_game_personas(&self, personas: Vec<PersonaChoiceView>) {
+        self.state
+            .games
+            .lock()
+            .expect("stub games lock poisoned")
+            .new_game_personas = personas;
+    }
 }
 
 #[derive(Clone)]

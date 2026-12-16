@@ -133,7 +133,7 @@ pub fn seeded_storage_with_initial_game() -> (Arc<Storage>, String, String, i64)
     let map = TestMap::single_room("start");
     storage.seed_world(&world, &map).unwrap();
     let player = TestPersona::standard();
-    storage.seed_persona(&player.key, &player).unwrap();
+    storage.seed_persona(&player.key, None, &player).unwrap();
 
     let initial_game_id = chronicler_engine::test_support::seed_game_row(
         &storage,

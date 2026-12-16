@@ -275,3 +275,66 @@ fn test_a_v43_database_upgrades_to_v44_and_old_rows_read_with_no_call_kind() {
     assert_eq!(rows[0].call_kind, None);
     assert_eq!(rows[1].call_kind, Some(CallKind::Quantifier));
 }
+
+#[test]
+fn test_a_v45_database_upgrades_to_v46_and_keeps_existing_personas_free() {
+    let db_file = tempfile::NamedTempFile::new().unwrap();
+    {
+        let conn = Connection::open(db_file.path()).unwrap();
+        migrate_up_to(&conn, MIGRATION_STEPS, 45).unwrap();
+        conn.execute_batch(
+            "DROP INDEX IF EXISTS idx_personas_world;
+             ALTER TABLE personas DROP COLUMN world_id;",
+        )
+        .unwrap();
+        assert!(!has_column(&conn, "personas", "world_id"));
+        conn.execute(
+            "INSERT INTO personas (key, name, created_at, updated_at)
+             VALUES ('legacy_free', 'Legacy Free', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+    }
+
+    let pool = DbPool::new(db_file.path().to_str().unwrap()).unwrap();
+    {
+        let conn = pool.conn();
+        assert_eq!(user_version(&conn), LATEST_VERSION);
+        assert!(has_column(&conn, "personas", "world_id"));
+    }
+    let storage = Storage::new_sqlite(pool);
+    let legacy = storage.get_persona("legacy_free").unwrap().unwrap();
+    assert_eq!(legacy.card.sheet.name, "Legacy Free");
+    assert_eq!(legacy.world_key, None);
+
+    let world = crate::domain::model::world::WorldCard {
+        key: "migrated_world".to_string(),
+        name: "Migrated World".to_string(),
+        ..Default::default()
+    };
+    let map = crate::domain::model::map::MapDef {
+        overworld: crate::domain::model::map::Overworld {
+            id: "m".to_string(),
+            name: "M".to_string(),
+            regions: vec![],
+        },
+    };
+    let world_id = storage.seed_world(&world, &map).unwrap();
+    let world_persona = crate::test_support::TestPersona::named("Migrated Resident");
+    storage
+        .seed_persona("migrated_resident", Some(world_id), &world_persona)
+        .unwrap();
+    assert_eq!(
+        storage
+            .get_persona("migrated_resident")
+            .unwrap()
+            .unwrap()
+            .world_key
+            .as_deref(),
+        Some("migrated_world")
+    );
+
+    storage.delete_world("migrated_world").unwrap();
+    assert!(storage.get_persona("migrated_resident").unwrap().is_none());
+    assert!(storage.get_persona("legacy_free").unwrap().is_some());
+}

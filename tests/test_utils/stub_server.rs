@@ -22,7 +22,7 @@ use chronicler_engine::adapters::driving::http::worlds::templates::worlds::{
     WorldFormTemplate, WorldsPanelTemplate,
 };
 use chronicler_engine::adapters::driving::http::games::templates::game_settings::{
-    GameSettingsFormKind,
+    GameSettingsFormKind, PersonaChoiceView,
 };
 use chronicler_engine::adapters::driving::http::settings::handlers::connection_test_failure_html;
 use chronicler_engine::adapters::driving::http::settings::templates::{
@@ -69,8 +69,8 @@ mod game_views;
 mod handles;
 
 use game_views::{
-    game_settings_form_html, games_html, header_html, new_game_form_html, stub_game_settings,
-    STUB_PERSONA_NAME, STUB_WORLD_NAME,
+    default_new_game_personas, game_settings_form_html, games_html, header_html,
+    new_game_form_html, stub_game_settings, STUB_PERSONA_NAME, STUB_WORLD_NAME,
 };
 
 pub use handles::*;
@@ -538,6 +538,7 @@ struct StubState {
 struct StubGames {
     active_name: String,
     saved: Vec<(u64, String)>,
+    new_game_personas: Vec<PersonaChoiceView>,
     settings_saves_failing: bool,
     settings_saves_refused: bool,
     switches_refused: bool,
@@ -552,6 +553,7 @@ impl StubGames {
                 (2, "Test Realm — 17 Sep 2026 (2)".to_string()),
                 (3, "Test Realm — 17 Sep 2026 (3)".to_string()),
             ],
+            new_game_personas: default_new_game_personas(),
             settings_saves_failing: false,
             settings_saves_refused: false,
             switches_refused: false,
@@ -958,8 +960,14 @@ async fn reset_game(State(state): State<Arc<StubState>>) -> Response<Body> {
     (StatusCode::OK, "").into_response()
 }
 
-async fn new_game_form_fragment() -> Html<String> {
-    Html(new_game_form_html())
+async fn new_game_form_fragment(State(state): State<Arc<StubState>>) -> Html<String> {
+    let personas = state
+        .games
+        .lock()
+        .expect("stub games lock poisoned")
+        .new_game_personas
+        .clone();
+    Html(new_game_form_html(&personas))
 }
 
 async fn room_form_fragment(
