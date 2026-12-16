@@ -1,7 +1,7 @@
 # Agree the checklist for a World that works
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 01, 03
 
 ## Question
