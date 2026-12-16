@@ -51,6 +51,18 @@ The owner's notes on the open proposals:
 - **4 (Region key words load a place just before).** Not sure. A Character introduced by an event needs her card in the prompt before the event Narration is written; lore entries likewise. Perhaps Triggers that introduce lore entries. Or: when a Narration names something that has a lore entry not in the prompt, rewrite the Narration with that entry, using the Rewrite that already exists.
 - **5 (lift the hold on the card block).** Asked what the card block is.
 
+**Round 2 (owner, 2026-12-16, six proposals, numbered 11 to 16).**
+
+Accepted:
+- **13. No story spans.** What happened is story, and the history and the story memory carry it. An entry has no "from" and no "until". Decision 8 keeps its place for a new reason: a Scenario that starts later lists the earlier one-time Triggers as fired, so that they do not fire again.
+- **16. Lift the hold on [ticket 10](../../character-and-persona-editor/issues/10-task-build-card-structure.md) and build the card block before the lorebook.**
+
+The owner's notes on the open proposals:
+- **11 (a loaded entry goes into the story and stays until the history cut).** After a cut, always-on Characters come back. A secondary Character comes back only if what stays still refers to her: if the kept Messages say "met with Katryn" and her card is gone, "Katryn" means nothing to the model and it makes things up.
+- **12 (chaining with no limit).** Not that far: Laurie names R.O.S.A., R.O.S.A. names Octal, Octal names five more, and the whole cast loads, because every entry of a story names the others. SillyTavern limits the depth. Laurie loads R.O.S.A.; R.O.S.A. loads Octal only once the story itself names R.O.S.A.; Octal loads Katryn only once the story names Octal.
+- **14 (a Trigger loads its Character and what its direction names).** A Trigger that loads entries is useful: a Region loads lore entries and Characters, and a Trigger could too; a Region is an automatic Trigger. A direction's words are not enough: if Katryn's event has her talk about Octal and Octal is not loaded, the event Narration makes things up. So a Trigger may load a Character and several lore entries, then write its event.
+- **15 (check after writing, and Rewrite once).** Better to avoid a Rewrite. A Rewrite needs its own prompt and its own detection, a key word can match where the entry makes no sense, and the Rewrite may change a little, everything or nothing.
+
 ## Output
 
 The design, written under `## Answer`, detailed enough to write the build ticket for the lorebook.
