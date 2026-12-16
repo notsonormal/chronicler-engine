@@ -4,7 +4,7 @@ Each profile sets the default capacities for the machine-wide slots in
 ``scripts/machine_slot.py``:
 
 - ``minipc``: 1 build place, 1 browser place (also the safe fallback default).
-- ``wsl``: 3 build places, 1 browser place.
+- ``wsl``: 2 build places, 1 browser place.
 
 Active machine resolution order (first match wins):
 
@@ -48,7 +48,7 @@ class MachineProfile:
 
 PROFILES: dict[str, MachineProfile] = {
     "minipc": MachineProfile(name="minipc", build_slot_capacity=1, browser_slot_capacity=1),
-    "wsl": MachineProfile(name="wsl", build_slot_capacity=3, browser_slot_capacity=1),
+    "wsl": MachineProfile(name="wsl", build_slot_capacity=2, browser_slot_capacity=1),
 }
 
 

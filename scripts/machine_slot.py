@@ -4,7 +4,7 @@ Each slot has its own lock files, holder records, waiting line and settings:
 
 - ``build``: cargo compiles across checkouts. The machine profile (``scripts/machine_profile.py``) sets
   the default places (``minipc``: 1, because overlapping builds overrun the container's memory cap;
-  ``wsl``: 3). A run of test binaries that are already built takes no build slot, because it needs a
+  ``wsl``: 2). A run of test binaries that are already built takes no build slot, because it needs a
   small part of a build's memory (``ENVIRONMENT.md``). So a nextest step of ``build.py`` and a mutant
   of a mutation run hold it for their build only (``scripts/nextest_reuse.py``). The coverage step
   (``cargo llvm-cov nextest``) holds it for its whole run.
@@ -46,7 +46,7 @@ Settings, one set per slot, with the prefix ``CHRONICLER_BUILD_SLOT`` or ``CHRON
 - ``<prefix>_WAIT`` is the wait limit in seconds (default 1800, per step). After it, the step warns
   and runs without the slot. A lock error also runs the step without the slot (fail open).
 - ``<prefix>_CAPACITY`` is the number of places (overrides the per-machine default from
-  ``scripts/machine_profile.py``: ``minipc`` has 1 build and 1 browser; ``wsl`` has 3 build and 1
+  ``scripts/machine_profile.py``: ``minipc`` has 1 build and 1 browser; ``wsl`` has 2 build and 1
   browser).
 - ``<prefix>_LOCK`` is the path of place 1. The tests use it to keep off the real slot.
 - ``<prefix>_HELD`` is set while this process holds the slot, so a child does not wait on its parent.
