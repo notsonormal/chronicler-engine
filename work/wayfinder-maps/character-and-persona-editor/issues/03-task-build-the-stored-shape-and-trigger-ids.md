@@ -1,7 +1,7 @@
 # Build the stored shape of the Swipe state and the Trigger ids
 
 Type: task (AFK)
-Status: open
+Status: claimed
 Blocked by: 01, 02
 
 ## Question
