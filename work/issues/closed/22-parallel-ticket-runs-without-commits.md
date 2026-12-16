@@ -225,3 +225,7 @@ Per Q9. `remove_worktrees.py` does not change unless Q9 picks option C.
 
 - The other retro candidate (status states in `ui_design.md` against the CSS). The review stage caught it, so no check is planned.
 - Retro tickets 02, 32, 59 and 64 themselves. This plan only names where they touch it.
+
+## Comments
+
+- 2026-12-15 (owner decision): closed. Superseded by the `implement-batch` flow on an integration branch (`1774b1ff`). `implement-spec`, which this plan names, no longer exists. Item 3 exists: `scripts/validate_feature_spec.py` already fails on a scenario number declared twice. There is no `merge_worktree.py`, and the questions Q1 to Q9 were never answered. **Item 6 was not done:** `prepare_review_bundle.py` has no empty-diff exit. If the owner wants it, file it as a small issue of its own.

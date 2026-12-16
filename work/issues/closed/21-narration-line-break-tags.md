@@ -1,7 +1,7 @@
 # Plan: Remove HTML line-break tags from model answers
 
 **Date:** 2026-11-01
-**Before the move:** Open. Waits for the merge of `prompt-flexibility` into `main` (see "Branch").
+**Before the move:** Open.
 **Goal:** A line-break tag that a model writes (`<br>`, `<br/>`, `<br />`, `</br>`, in any case) does not reach the story text, the story log or a later prompt.
 
 ## Origin
@@ -57,11 +57,12 @@ The Impeccable critique of the Game tab found a literal `</br>` in the story log
 | `parsed_response` differs from `raw_response_json` | The LLM Messages tab shows the clean text, and the raw answer keeps the tag | The thought-block cleanup works the same way today |
 | Another model writes the tag often | Extra spaces and empty lines | The HTML render collapses spaces, and Markdown ignores empty lines |
 
-## Branch
-
-`narrator_tests.rs` differs between `main` and `prompt-flexibility` by about 500 lines. So a change on `main` now can conflict with that branch (inferred). Make the change on a short branch from `main` after `prompt-flexibility` merges. The owner approves the commit.
-
 ## Done when
 
 - Both new cases pass.
 - The full `python build.py` passes.
+
+## Comments
+
+- 2026-12-15 (owner decision): ready for an agent. The Branch section is removed. It said this plan waits for the merge of `prompt-flexibility`, and that branch is merged: `origin/prompt-flexibility` is an ancestor of `main`. Make the change on a short branch from `main`. The owner approves the commit. The audit of 2026-12-15 found that `sanitize_llm_output` (`src/application/prompting/sanitize.rs`) still has no line-break-tag rule. Issue 93 (XML speaker tags) is in the same function, so consider one pass with it.
+- 2026-12-15: Closed by commit 0ded5f9a. The eight `narrator-cleanup-*` cases were removed from `narrator_tests.rs` on main, so the two `line_break_tag` cases sit beside `sanitize_llm_output` in `src/application/prompting/sanitize_tests.rs`.

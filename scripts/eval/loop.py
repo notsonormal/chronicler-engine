@@ -1,4 +1,8 @@
-"""The eval loop: replay stored chat calls with named text edits, then score the answers.
+"""The eval loop: replay stored chat calls with named text edits or presets, then score the answers.
+
+Owner's rule: a trial that needs something the loop cannot do adds it to scripts/eval/ with
+a test, in the trial's own branch; it does not write a script in the evidence folder. The
+evidence folder keeps only data: jobs, answers, labels and reports.
 
 A trial sends every case of a case set (``scripts/eval/cases/``), in the version
 ``base`` and in each version of a versions file, ``--repeats`` times, straight to
@@ -22,6 +26,10 @@ trial, and ``trial.json`` records the effort that was sent. The trial stops at
     python scripts/eval/loop.py cases from-calls <database or calls.jsonl>... --name <set> --source-commit <sha>
     python scripts/eval/loop.py cases from-pack <pack folder> --name <set> --source-commit <sha>
     python scripts/eval/loop.py cases from-issue73-quantifier <issue-73/quantifier folder> --name <set> ...
+    python scripts/eval/loop.py cases quantifier-candidates <pack folder>... --out <candidates.jsonl>
+    python scripts/eval/loop.py cases select <candidates.jsonl> --out <selection.json> --seed <n>
+    python scripts/eval/loop.py cases from-quantifier-packs --selection <selection.json> --name <set> --source-commit <sha>
+    python scripts/eval/loop.py cases sheet <set> [--ids c01,c02] [--out <file>]
     python scripts/eval/loop.py cases freeze <set>
     python scripts/eval/loop.py cases from-ticket07-reference <ticket-07 evidence folder> --name <set> ...
     python scripts/eval/loop.py agreement judge-reference-ticket07 --criterion skips_ahead \\
@@ -38,8 +46,10 @@ outputs, its one version is ``pack``, and no call goes to the model that made th
 Its folder holds ``verdicts.jsonl``, which a second run continues, ``results.md``, and
 ``pack.json``, which names the pack the folder belongs to.
 
-A versions file is described in ``versions.py``, a case set in ``case_sets.py``, the
-builders of its cases in ``case_builders.py``, the checkers in ``scoring.py`` and the
+A versions file is described in ``versions.py``. A version is hand-written edits or the
+name of a prompt preset. The loop swaps the preset in and checks every built prompt before
+any call. A case set is described in ``case_sets.py``, the builders of its cases are in
+``case_builders.py``, the checkers in ``scoring.py`` and the
 ``ctx`` they get in ``trial_context.py``, and the token use report in ``token_use.py``.
 ``--max-tokens`` replaces the ``max_tokens`` of every stored request. The raw answers, the verdicts and
 ``results.md`` go to ``~/.local/share/chronicler-evidence/prompt-evals/<trial>/`` unless
@@ -52,6 +62,7 @@ import argparse
 import json
 import shlex
 import sys
+from collections import Counter
 from pathlib import Path
 
 EVAL_DIR = Path(__file__).resolve().parent
@@ -61,16 +72,17 @@ import agreement  # noqa: E402
 import case_builders  # noqa: E402
 import case_sets  # noqa: E402
 import evidence  # noqa: E402
+import quantifier_cases  # noqa: E402
 import reference_labels  # noqa: E402
 import replay  # noqa: E402
 import scoring  # noqa: E402
 import token_use  # noqa: E402
 from errors import EvalError  # noqa: E402
-from files import jsonl_text, read_jsonl_if_present, sha256_of_text  # noqa: E402
+from files import jsonl_text, write_jsonl, read_jsonl_if_present, sha256_of_text  # noqa: E402
 import ticket07_reference  # noqa: E402
 from provider import OpenCodeGo, read_key  # noqa: E402
 from trial_context import TrialContext  # noqa: E402
-from versions import load_versions  # noqa: E402
+import versions as version_files  # noqa: E402
 
 SETTINGS = EVAL_DIR.parents[1] / "data/settings.json"
 EVIDENCE = evidence.EVIDENCE_ROOT / "prompt-evals"
@@ -125,6 +137,19 @@ def make_context(trial_name, session_owner, budget, spent):
     return TrialContext(provider, budget, spent=spent, judge_session=session_name(trial_name, JUDGE_SESSION))
 
 
+def refuse_preset_on_other_kinds(versions, cases):
+    """Before any version is built: a preset replaces the head of a system message, and only
+    the kinds of ``PRESET_KINDS`` have a data block to keep."""
+    if not any(version.preset for version in versions):
+        return
+    unsupported = sorted({case["kind"] for case in cases} - set(version_files.PRESET_KINDS))
+    if unsupported:
+        raise LoopError(
+            f"a version names a preset, and the cases hold the kinds {', '.join(unsupported)}; "
+            f"a preset version takes only the kinds {', '.join(version_files.PRESET_KINDS)}; use --kinds to replay those"
+        )
+
+
 def cmd_run(args, make_ctx=make_context, out=print):
     connection = load_connection(args.connection, args.reasoning_effort)
     case_set = case_sets.load_case_set(args.cases)
@@ -137,7 +162,8 @@ def cmd_run(args, make_ctx=make_context, out=print):
         case_set.cases = case_set.cases[: args.limit]
     if not case_set.cases:
         raise LoopError(f"case set {case_set.name} gives no case to replay")
-    versions = load_versions(args.versions)
+    versions = version_files.load_versions(args.versions)
+    refuse_preset_on_other_kinds(versions, case_set.cases)
     jobs = replay.build_jobs(case_set, versions, args.repeats, args.seed, args.max_tokens)
     folder = trial_folder(args)
     role = case_set.cases[0]["role"]
@@ -258,17 +284,21 @@ def made_by():
     return shlex.join(["python", "scripts/eval/loop.py", *sys.argv[1:]]) if sys.argv[1:] else None
 
 
-def cmd_cases_from_pack(args, out=print):
-    kinds = split_names(args.kinds)
-    call_ids = [int(value) for value in args.call_ids.split(",")] if args.call_ids else None
-    cases = case_builders.build_from_pack(args.pack, kinds, args.points, call_ids)
-    source = case_sets.CaseSetSource(
-        description=args.description or f"Calls of {args.pack}",
-        source=str(Path(args.pack).resolve()),
+def case_set_source(args, description, source):
+    return case_sets.CaseSetSource(
+        description=description,
+        source=source,
         source_commit=args.source_commit,
         source_commit_basis=args.source_commit_basis,
         made_by=made_by(),
     )
+
+
+def cmd_cases_from_pack(args, out=print):
+    kinds = split_names(args.kinds)
+    call_ids = [int(value) for value in args.call_ids.split(",")] if args.call_ids else None
+    cases = case_builders.build_from_pack(args.pack, kinds, args.points, call_ids)
+    source = case_set_source(args, args.description or f"Calls of {args.pack}", str(Path(args.pack).resolve()))
     meta = case_sets.write_case_set(args.name, "+".join(kinds), source, cases)
     out(f"{args.name}: {meta['cases']} cases")
 
@@ -279,13 +309,7 @@ def cmd_cases_from_issue73(args, out=print):
     frozen = (folder / "labels.sha256").read_text(encoding="utf-8").split()[0]
     if sha256_of_text(labels) != frozen:
         raise LoopError(f"{folder}: {case_sets.LABELS_FILE} no longer matches labels.sha256")
-    source = case_sets.CaseSetSource(
-        description=args.description,
-        source=str(folder),
-        source_commit=args.source_commit,
-        source_commit_basis=args.source_commit_basis,
-        made_by=made_by(),
-    )
+    source = case_set_source(args, args.description, str(folder))
     frozen_at = (folder / "labels.frozen-at").read_text(encoding="utf-8").strip()
     cases = case_builders.build_issue73_quantifier(folder / case_sets.CASES_FILE)
     meta = case_sets.write_case_set(args.name, "quantifier", source, cases, labels, frozen_at)
@@ -294,13 +318,7 @@ def cmd_cases_from_issue73(args, out=print):
 
 def cmd_cases_from_ticket07_reference(args, out=print):
     cases, rows, reference = ticket07_reference.build_ticket07_reference(args.folder, args.seed)
-    source = case_sets.CaseSetSource(
-        description=args.description,
-        source=str(Path(args.folder).expanduser().resolve()),
-        source_commit=args.source_commit,
-        source_commit_basis=args.source_commit_basis,
-        made_by=made_by(),
-    )
+    source = case_set_source(args, args.description, str(Path(args.folder).expanduser().resolve()))
     labels = jsonl_text(rows)
     meta = case_sets.write_case_set(args.name, reference_labels.KIND, source, cases, labels, reference=reference)
     out(f"{args.name}: {meta['cases']} cases, {len(rows)} label rows, labels sha256 {meta['labels_sha256']}")
@@ -308,16 +326,58 @@ def cmd_cases_from_ticket07_reference(args, out=print):
 
 def cmd_cases_from_calls(args, out=print):
     cases = case_builders.build_from_calls(args.sources, split_names(args.kinds))
-    source = case_sets.CaseSetSource(
-        description=args.description or f"Stored calls of {', '.join(args.sources)}",
-        source=", ".join(str(Path(path).resolve()) for path in args.sources),
-        source_commit=args.source_commit,
-        source_commit_basis=args.source_commit_basis,
-        made_by=made_by(),
+    source = case_set_source(
+        args,
+        args.description or f"Stored calls of {', '.join(args.sources)}",
+        ", ".join(str(Path(path).resolve()) for path in args.sources),
     )
     kinds = sorted({case["kind"] for case in cases})
     meta = case_sets.write_case_set(args.name, "+".join(kinds), source, cases)
     out(f"{args.name}: {meta['cases']} cases of kinds {', '.join(kinds)}")
+
+
+def cmd_cases_quantifier_candidates(args, out=print):
+    rows = []
+    for folder in args.packs:
+        rows += quantifier_cases.candidate_rows(case_builders.load_pack(folder))
+    write_jsonl(Path(args.out).expanduser(), rows)
+    out(f"{len(rows)} Quantifier calls of {len(args.packs)} packs written to {args.out}")
+
+
+def cmd_cases_select(args, out=print):
+    selection = quantifier_cases.write_selection(
+        args.candidates,
+        args.out,
+        args.seed,
+        keyword_cases=args.keyword_cases,
+        random_cases=args.random_cases,
+        keyword_hits=args.keyword_hits,
+    )
+    strata = Counter(row["stratum"] for row in selection)
+    out(f"{len(selection)} calls written to {args.out}: " + ", ".join(f"{count} {stratum}" for stratum, count in strata.items()))
+
+
+def cmd_cases_from_quantifier_packs(args, out=print):
+    selection = quantifier_cases.read_selection(args.selection)
+    cases = quantifier_cases.build_from_selection(selection)
+    source = case_set_source(
+        args,
+        args.description or f"{len(cases)} Quantifier calls of Autoplay packs, chosen by {args.selection}",
+        ", ".join(sorted({str(Path(row["pack"]).expanduser().resolve()) for row in selection})),
+    )
+    meta = case_sets.write_case_set(args.name, "quantifier", source, cases)
+    out(f"{args.name}: {meta['cases']} cases; write labels.jsonl in the set folder, then `cases freeze {args.name}`")
+
+
+def cmd_cases_sheet(args, out=print):
+    case_set = case_sets.load_case_set(args.name)
+    ids = split_names(args.ids) if args.ids else None
+    text = quantifier_cases.case_sheets(case_set, ids)
+    if args.out:
+        Path(args.out).expanduser().write_text(text, encoding="utf-8")
+        out(f"sheet of {case_set.name} written to {args.out}")
+    else:
+        out(text)
 
 
 def cmd_cases_freeze(args, out=print):
@@ -420,6 +480,36 @@ def parser():
     ticket07.add_argument("--source-commit-basis", required=True)
     ticket07.add_argument("--description", required=True)
     ticket07.set_defaults(handler=cmd_cases_from_ticket07_reference)
+    candidates = case_commands.add_parser(
+        "quantifier-candidates", help="list the Quantifier calls of reading packs, for choosing cases"
+    )
+    candidates.add_argument("packs", nargs="+", help="reading pack folders of scripts/trial.py")
+    candidates.add_argument("--out", required=True)
+    candidates.set_defaults(handler=cmd_cases_quantifier_candidates)
+    select = case_commands.add_parser(
+        "select", help="draw the strata of a Quantifier selection from the candidates of quantifier-candidates"
+    )
+    select.add_argument("candidates", help="the file written by quantifier-candidates")
+    select.add_argument("--out", required=True, help="the selection file for from-quantifier-packs")
+    select.add_argument("--seed", type=int, required=True)
+    select.add_argument("--keyword-cases", type=int, default=quantifier_cases.DEFAULT_KEYWORD_CASES)
+    select.add_argument("--random-cases", type=int, default=quantifier_cases.DEFAULT_RANDOM_CASES)
+    select.add_argument("--keyword-hits", type=int, default=quantifier_cases.DEFAULT_KEYWORD_HITS, help="movement words that put a latest message in the keyword stratum")
+    select.set_defaults(handler=cmd_cases_select)
+    from_quantifier = case_commands.add_parser(
+        "from-quantifier-packs", help="make a Quantifier case set of chosen calls of reading packs"
+    )
+    from_quantifier.add_argument("--selection", required=True, help="a JSON list of {pack, call, stratum}")
+    from_quantifier.add_argument("--name", required=True)
+    from_quantifier.add_argument("--source-commit", required=True, help="the commit the Autoplay runs played")
+    from_quantifier.add_argument("--source-commit-basis", default="named by the person who made the set")
+    from_quantifier.add_argument("--description")
+    from_quantifier.set_defaults(handler=cmd_cases_from_quantifier_packs)
+    sheet = case_commands.add_parser("sheet", help="print the Quantifier cases of a set as a reader labels them")
+    sheet.add_argument("name")
+    sheet.add_argument("--ids", help="comma-separated case ids; default every case")
+    sheet.add_argument("--out", help="write the sheet to this file")
+    sheet.set_defaults(handler=cmd_cases_sheet)
     freeze = case_commands.add_parser("freeze", help="freeze the labels of a case set")
     freeze.add_argument("name")
     freeze.set_defaults(handler=cmd_cases_freeze)

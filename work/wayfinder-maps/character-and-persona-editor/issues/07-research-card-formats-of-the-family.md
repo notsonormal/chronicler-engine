@@ -1,7 +1,7 @@
 # Research the card formats of SillyTavern and Marinara Engine
 
 Type: research (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -23,3 +23,7 @@ An asset in `../assets/` with a summary of at most ten lines first, then:
 - a field map to the Chronicler card: same meaning, near meaning, no home;
 - what an import would lose and what an export would lose;
 - the formats that the two apps read and write (for example a PNG with embedded JSON).
+
+## Answer
+
+Out of scope (owner, 2026-12-16). Characters and Personas are organised by World, and a card has no World, Rooms or Triggers, so the map drops card import and export. A copy between Worlds covers the need. See the map's Notes, "World first", and its Out of scope.

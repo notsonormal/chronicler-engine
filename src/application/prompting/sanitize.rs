@@ -39,11 +39,14 @@ pub fn sanitize_llm_output(text: &str) -> String {
         LazyLock::new(|| Regex::new(r"(?s)<\|channel>thought.*?<channel\|>").expect("valid regex"));
     static RE_TURN_MARKERS: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"<\|turn>model|<turn\|>|<\|turn>").expect("valid regex"));
+    static RE_LINE_BREAK_TAG: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?i)<\s*/?\s*br\s*/?\s*>").expect("valid regex"));
 
     let result = RE_LEADING_CHANNEL.replace(text, "");
     let result = RE_THOUGHT_BLOCK.replace_all(&result, "");
     let result = RE_CHANNEL_THOUGHT.replace_all(&result, "");
     let result = RE_TURN_MARKERS.replace_all(&result, "");
+    let result = RE_LINE_BREAK_TAG.replace_all(&result, " ");
 
     result
         .lines()

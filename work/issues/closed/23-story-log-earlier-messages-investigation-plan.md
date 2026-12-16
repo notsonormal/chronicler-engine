@@ -59,4 +59,8 @@ Choose a candidate, or a combination, from Q1 to Q4. Write the spec scenarios. W
 
 ## See also
 
-- [Idea: Scroll back through the whole story](19-story-scroll-back.md): the other one-off issue about the older Messages of a long story.
+- [Idea: Scroll back through the whole story](../closed/19-story-scroll-back.md): the other one-off issue about the older Messages of a long story.
+
+## Comments
+
+- 2026-12-15 (owner decision): closed. Taken over by the map [The story log reaches the whole story](../../wayfinder-maps/story-log/map.md). Its tickets 01 (cost), 03 (older entries), 04 (loading) and 05 hold the candidates and questions of this plan. The cursor read exists (`StoryReads::entries` with `before`), and no caller uses `before` yet. The map's links to this issue point to `closed/`.

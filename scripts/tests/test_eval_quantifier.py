@@ -261,11 +261,26 @@ class OutcomeTests(unittest.TestCase):
         self.assertEqual(set(outcome(label, "no idea").values()), {False})
 
 
+class CriteriaTests(unittest.TestCase):
+    def selected_by(self, label):
+        return [c.name.split("Persona ")[-1] for c in quantifier.CRITERIA if "Persona" in c.name and c.selects(label)]
+
+    def test_each_clear_label_belongs_to_one_of_stays_off_map_or_listed_room_and_to_moves_unless_it_stays(self):
+        self.assertEqual(self.selected_by({"move": "stay", "amb": False}), ["stays"])
+        self.assertEqual(self.selected_by({"move": "offmap", "amb": False}), ["moves", "moves off the map"])
+        self.assertEqual(self.selected_by({"move": "kitchen", "amb": False}), ["moves", "moves to a listed Room"])
+        self.assertEqual(self.selected_by({"move": "added_quay", "amb": False}), ["moves", "moves to a listed Room"])
+
+    def test_an_ambiguous_label_is_in_none_of_the_persona_criteria(self):
+        self.assertEqual(self.selected_by({"move": "offmap", "amb": True}), [])
+
+
 class MapOfRequestTests(unittest.TestCase):
     def test_the_rooms_characters_and_current_room_come_from_the_request(self):
         system = (
-            '<available_character_ids>\n  <Character id="carla" name="Carla"/>\n</available_character_ids>\n'
-            '<available_rooms>\n  <Room id="library" name="Library &amp; Study"/>\n</available_rooms>'
+            "<rules>Use the <available_character_ids> list.</rules>\n\n"
+            '<available_character_ids>\n  <Character id="carla" name="Carla"/>\n</available_character_ids>\n\n'
+            '<available_rooms>\n  <Room id="library" name="Library &amp; Study"/>\n</available_rooms>\n'
         )
         user = "<CurrentRoom>\n  <Name>Guest Wing</Name>\n</CurrentRoom>"
 
@@ -273,6 +288,12 @@ class MapOfRequestTests(unittest.TestCase):
             quantifier.map_of_request(system, user),
             {"rooms": {"library": "Library & Study"}, "known_character_ids": ["carla"], "current_room": "Guest Wing"},
         )
+
+    def test_a_system_message_without_the_engines_data_block_is_refused(self):
+        with self.assertRaises(quantifier.RequestShapeError):
+            quantifier.map_of_request("no data block here", "")
+        with self.assertRaises(quantifier.RequestShapeError):
+            quantifier.split_quantifier_system("\n\n<available_character_ids>\n</available_character_ids>\n")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 # Research: how the family handles several starting scenarios and objectives
 
 Type: research (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -30,3 +30,20 @@ How do SillyTavern, Marinara Engine and popular cards give one card or World sev
 - A table: each mechanism, what Chronicler has for it today, and what it lacks.
 - Open questions for the owner.
 - Sources, each with its URL and the date read.
+
+## Answer
+
+The researcher read the card specs, the SillyTavern and Marinara Engine docs and code, six extensions, GitHub issues and sample chub.ai cards on 2026-12-15. Its context was compacted 21 times, so a recovery pass re-read its whole session in parts and corrected the pack. The repo was read at `bea1830c`, and the recovery pass re-checked it at `39782a3d`.
+
+- **Several openings (known).** A card's extra openings are `alternate_greetings`: extra swipes of the first message. The Character definition and the scenario field stay shared. Character Card V3 adds a lorebook decorator tied to one greeting (`@@is_greeting`), but SillyTavern does not implement it.
+- **State set up by a greeting (known).** Authors put the whole situation into the greeting text, add inline instructions, set variables or tag the route (`[Route: X]`). Variables in greetings are fragile: an open SillyTavern bug runs every greeting's `{{setvar}}`. SillyTavern's maintainer turned down a scenario per greeting and doubts the scenario field is needed at all. Real cards have up to 80 greetings.
+- **Objectives (known).** Most tools keep one objective tree, arc list or quest list for the whole chat, written and judged by a model: SillyTavern Objective and SuperObjective, Story Arc, Smart-Memory, Marinara's Quest Tracker and Secret Plot.
+- **Goals per Character (known; the first pack said none exist).** Marinara Engine's Game mode gives each party member an arc with a goal and a completed flag. Its Secret Plot has an arc for one chosen Character. Smart-Memory's State Ledger keeps a goal per Character. A model writes all of them.
+- **How completion is decided (known).** Usually a model judges it: on a schedule, after each reply, or at the end of a session. The rare exception is Marinara's story scripts (unreleased): an objective is done when a flag is true or a number reaches its goal. That is how Chronicler's Triggers already fire.
+- **Chronicler today (inferred).** It already has several Scenarios per World, and its Swipe state already holds fired Triggers and meeting counts. A Scenario cannot set that state at the start of a Game, and Chronicler has no objective, arc or goal per Character.
+- **Ten open questions for the owner**, among them whether a Scenario may set Characters' starting state, where objectives live, who decides completion, and whether objectives are hidden.
+
+The coordinator read the corrected pack's summary, the corrections list, the Marinara sections and the Chronicler table.
+
+- [the pack](../assets/research-scenarios-and-objectives-in-the-family.md)
+- [the recovered findings](../assets/research-scenarios-and-objectives-recovered.md): 54 items, 15 unverified claims, 11 lost leads. The recovery notes for each part are evidence at `~/.local/share/chronicler-evidence/new-worlds/a2-session/recovery/`.

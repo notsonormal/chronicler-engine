@@ -1,7 +1,7 @@
 # Find why novel second person still drifts in a whole Game
 
 Type: research (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -26,3 +26,14 @@ In a whole Novel Game in second person, how much of the Narration's `wrong_perso
 - Every Narration flag is sorted by reading it (a script count of `'Julian'` outside quotes, and `judge-sonnet` in chunks for the rest) into a real slip, a false positive of the checker, or a case the criteria leave open. The real rate is stated with its spread, with the Cycle where the first slip comes.
 - Either a change is proposed and measured against the shipped version on the replay sets and one whole Game, or the answer says that none was found, with the reason. A change that needs code in `src/` becomes a build ticket on this map.
 - The findings are in `../assets/` and linked here.
+
+## Answer (2026-12-16)
+
+Findings, tables and the cost are in [second-person-drift.md](../assets/second-person-drift.md). Labels: known = checked against the source in this work; inferred = a conclusion, a copied figure, or a figure measured on the sample that chose the change; guessed = no test.
+
+- **Known.** With the shipped presets, two fresh 100-Cycle Novel second-Perspective Games have a real slip in 36.4 % (99 scored Narrations) and 43.0 % (100) of the Narrations; the checker flags 48.5 % and 53.0 %. Every Narration that holds "he", "him", "his" or "Julian" outside quotes was read. The false positives are 12.1 % and 10.0 % of all Narrations; the script count of `'Julian'` is about half of the real slips. The first real slip is at Narration 4 in both Games.
+- **Known.** The checker has one blind spot: a pronoun inside a contraction ("he'd") is not seen. It cost one miss in three Games.
+- **Guessed.** The cause: the request names Julian about 20 times and the preset only says "second-person limited perspective".
+- **Known, in-sample.** One added sentence cut the checker rate by 15.0 and 16.7 points on replays of the stored histories of the two Games, each inside its repeat spread. The sentence was written after reading those Games' slips.
+- **Inferred (n = 1).** The same sentence gave 0 real slips in 100 Narrations of a third Game, against 1.0 % in one whole third-Perspective Game of ticket 11 (copied). No spread, and no out-of-sample test.
+- **Next.** [05](05-build-the-perspective-rule-in-the-narrator-presets.md) tests one placeholder sentence in each Narrator preset out of sample, as data only (owner decision of 2026-12-14). Not verified: Game C's spread, third-Perspective and Interactive Fiction sets, the cost of the readers.

@@ -21,6 +21,7 @@ What happens when a person deletes a Character or a Persona that saved Games use
   - A person deletes a Character that is present in the current state of a running Game.
   - A person deletes a Character that one Game's card changes hold (when [Build the card changes](11-task-build-card-changes.md) exists).
   - A person deletes the Persona of a saved Game.
+  - A person deletes a free Persona that Games of two Worlds use, or a World Persona (2026-12-16: a World delete already takes its World Personas, and refuses while the World has Games).
   - A Retry of an old turn that had the deleted Character present.
 
 ## Open questions for the grilling

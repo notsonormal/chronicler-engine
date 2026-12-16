@@ -10,7 +10,7 @@ When an older Message is loaded above the newest ones, can the player only read 
 
 ## Context
 
-- These are Q2 and Q3 of [Plan: How the player reads earlier Messages of a long story](../../../issues/pending/23-story-log-earlier-messages-investigation-plan.md).
+- These are Q2 and Q3 of [Plan: How the player reads earlier Messages of a long story](../../../issues/closed/23-story-log-earlier-messages-investigation-plan.md).
 - **Today (known).** Every entry in the story log has Edit (`POST /history/:id`) and the Swipe switch. Delete, Retry, Retrigger and Rewrite sit on the last entry only. `GameWriter::edit` can change the active Swipe text of any Message.
 - An entry outside the range that each screen load renders can go stale after an edit or a Swipe switch, unless its own answer renders it again.
 - [Find how SillyTavern and Marinara Engine show a long chat](02-research-how-reference-apps-show-a-long-chat.md) says what the reference apps allow.

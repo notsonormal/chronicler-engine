@@ -453,13 +453,13 @@ Totals: 13 code sites, 12 test sites, 20 doc sites, 5 permission rules. A site i
 |---|---|---|---|---|
 | 111 | none | `directory stays under '/tmp', not 'target/', so that a ...` | Port locks stay under `/tmp`, not `target/`. | None. |
 
-### `work/issues/pending/21-narration-line-break-tags.md` (1 hit)
+### `work/issues/closed/21-narration-line-break-tags.md` (1 hit)
 
 | Line | Kind | Hit | What it assumes | Change |
 |---|---|---|---|---|
 | 13 | none | `- **The source.** One Narration holds the tag: Swipe 30...` | Names the probe DB `target/ui-investigator/debug/chronicler_3001.db` as evidence. | None. The plan records a past state. |
 
-### `work/issues/pending/22-parallel-ticket-runs-without-commits.md` (1 hit)
+### `work/issues/closed/22-parallel-ticket-runs-without-commits.md` (1 hit)
 
 | Line | Kind | Hit | What it assumes | Change |
 |---|---|---|---|---|

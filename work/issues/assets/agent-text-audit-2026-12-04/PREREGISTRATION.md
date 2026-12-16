@@ -71,7 +71,7 @@ In A, the root `AGENTS.md` is 3,209 bytes, down from 29,480 before step 2.
 
 - T1: `work/issues/closed/05-bug-added-room-id-from-whole-seconds.md`. Two added Rooms made in one
   second get the same id. Domain level. Needs a design decision and backward compatibility.
-- T2: `work/issues/pending/06-bug-overflow-guard-asks-for-a-one-token-answer.md`. A prompt that still
+- T2: `work/issues/closed/06-bug-overflow-guard-asks-for-a-one-token-answer.md`. A prompt that still
   overflows is sent with `max_tokens = 1` instead of failing with `ContextOverflow`. Prompting
   pipeline. The function names in the issue text are stale since commit `37402702`. That is the same
   for every condition and is part of the task.

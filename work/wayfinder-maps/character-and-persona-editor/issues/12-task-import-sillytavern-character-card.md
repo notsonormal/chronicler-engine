@@ -1,7 +1,7 @@
 # Import a SillyTavern character card in the dashboard
 
 Type: task (AFK)
-Status: open
+Status: resolved
 Blocked by: 07
 
 ## Question
@@ -28,3 +28,7 @@ How does a player upload a SillyTavern PNG (or JSON) character card on the World
 - A player can upload a SillyTavern PNG card on the Worlds tab, pick a World, and save the Character with its portrait.
 - Invalid or corrupt files fail with a clear user-facing message and leave the database unchanged.
 - `python build.py --no-browser` and `python build.py browser` pass cleanly.
+
+## Answer
+
+Out of scope (owner, 2026-12-16). Characters and Personas are organised by World, and a card has no World, Rooms or Triggers, so the map drops card import and export. A copy between Worlds covers the need. See the map's Notes, "World first", and its Out of scope.

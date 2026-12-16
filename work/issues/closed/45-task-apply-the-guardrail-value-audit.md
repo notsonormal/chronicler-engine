@@ -8,7 +8,7 @@ The guardrails step takes 25–35 s. Nearly all of that time is repeated `syn` p
 
 ## The rule before each delete or move
 
-Before you delete or move a rule, make it fire on purpose. Add a probe that breaks the rule, run the rule, see it fail, then remove the probe. After a move, the same probe must fail in the new tool. [Issue 27](../pending/27-note-guardrail-audit-claims-that-did-not-hold.md) lists five audit claims that did not hold, so do not trust a row only because the audit says so. When a probe shows that a row is wrong, stop work on that row and report it.
+Before you delete or move a rule, make it fire on purpose. Add a probe that breaks the rule, run the rule, see it fail, then remove the probe. After a move, the same probe must fail in the new tool. [Issue 27](27-note-guardrail-audit-claims-that-did-not-hold.md) lists five audit claims that did not hold, so do not trust a row only because the audit says so. When a probe shows that a row is wrong, stop work on that row and report it.
 
 ## Part 1: make the slow rules quick, then let `clippy` run the guardrails
 
@@ -112,7 +112,7 @@ Do the parts in the order 2, 3, 4, 5, 1. Deletes and moves come before the speed
 - Any change of the 15 arch-lint layer rules (A1), apart from the new scope rows of Part 3.
 - The four folder rules (free fn location, form-field safety, the unit-test allowlist, the walker rows that name files). They stay, because the owner decided on 2026-11-29 not to flatten the handler folders. Only the hole of Part 5 changes.
 - The severity of `Violation::warn` in the custom suite ([issue 24](24-bug-guardrail-severity-is-not-wired-to-behaviour.md), first half). Only its arch-lint half is settled here, by deleting A4.
-- The dead entries of the guardrail exception lists ([issue 26](../pending/26-chore-dead-entries-in-the-guardrail-registers.md)).
+- The dead entries of the guardrail exception lists ([issue 26](26-chore-dead-entries-in-the-guardrail-registers.md)).
 - Any rule the audit marks keep, apart from the speed fixes above.
 
 ## Comments

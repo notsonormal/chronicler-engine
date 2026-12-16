@@ -18,7 +18,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **Evidence is re-checked, not trusted.** A finding is a hypothesis, and the tree moves. Re-check the cited `file:line` before deciding.
 - **Concurrency.** Other efforts edit this checkout at the same time. The user decides the scope of each commit.
 - **Skills.** `/grilling` and `/domain-modeling` for every ticket. `/writing-for-agents` for any skill or `AGENTS.md` edit. `/code-review` for an implementation ticket.
-- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 202. Numbers are never reused or reordered.
+- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 204. Numbers are never reused or reordered.
 - **Audit.** [`audit.md`](./audit.md) (2026-10-25) sorts the open tickets by whether the fix changes what the next agent does. [`audit-2026-12-15.md`](./audit-2026-12-15.md) (2026-12-15) holds the ten groups the owner chose and the closes.
 
 ## Decisions so far
@@ -87,6 +87,10 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **115 — retro findings are sorted by their fix (2026-12-15).** `simple-after-plan` step 6: a check, a script or a correction to wrong text becomes a `build` ticket, and a judgement call becomes a `grilling` ticket. A "remember to check X" rule or a slip is not filed. `chief-of-staff` files its retro candidates the same way.
 - **155 and 173 — work records are committed before a worktree is made (2026-12-15).** `AGENTS.md` lets a commit on `main` that touches only `work/` and stages each path by name go without approval. `implement-batch` step 2 commits the batch's work records before it makes the integration worktree.
 - **194 — comment cleanup runs once per effort, not per slice (2026-12-15).** Option A: removed "cleans its own comments" from Slice mode step 1 of `.agents/skills/simple-after-plan/SKILL.md` and stated in Slice mode step 5 that `/chronicler-comment-fixer` and the retro both run once per effort. The ticket file is deleted.
+- **192 — failing `TestServer` logs survive port reuse (2026-12-15).** `TestServer` keeps bounded live tees (`tmp/test_server_logs/{port}_{stream}.log`) on passing runs, stops/drains with a bounded wait before releasing the port lock, and preserves both streams under `tmp/test_server_logs/failures/` on panic or undisarmed drop in `FullStackRunner`, attaching paths to `CheckReports`. Pinned in `tests/bootstrap/run_branches.rs`. The ticket file is deleted.
+- **193 — `scripts/cdp.mjs click` focuses elements before clicking (2026-12-15).** `buildClickExpression` (shared by `clickStr` and `loadAllStr`) calls `el.focus({ preventScroll: true })` before `el.click()`, CLI init runs only under `isMainModule()`, and `scripts/tests/test_cdp.py` pins the behaviour. `.agents/skills/chronicler-ui-investigator/ENVIRONMENT.md` notes the local patch. The ticket file is deleted.
+- **171 — background sub-agent answers arrive in time and once (2026-12-16).** Fixed in `pi-inline-subagents` (`notsonormal/agent-extensions` `v0.1.11`, loaded by `.pi/settings.json`). An answer enters its parent at the next pause between tool calls (`turn_end`), each answer enters once (`subagent_send` carries a held answer in its result), a new `subagent_wait` tool waits for answers, and a delegating sub-agent is told that its parent receives only its last message. Plan, checks and accepted risks: [`old-docs/archived-plans/subagent-answers-in-time.md`](../../../old-docs/archived-plans/subagent-answers-in-time.md). The interim workaround (foreground slices, or `subagent_send` to collect) is no longer needed. The ticket file is deleted.
+- **90 — `pkill -f` kills its own shell.** The owner added a deny rule `"pkill -f *"` to `.pi/extensions/pi-permission-system/config.json` (2026-12-16) whose reason names `pkill -A -f`: procps-ng 4.0.4's `-A` skips the command's own parents. Only the form that caused every case is blocked; `pgrep -f … | kill` (two cases) is left alone.
 
 ## Won't do
 
@@ -215,8 +219,9 @@ Each ticket names its source session in its Context. Source evidence for 23: [`a
 - [196 — A passing `py-tests` run still prints script paths, request lines and `ResourceWarning`s](./issues/196-build-passing-py-tests-still-print-noise.md)
 - [197 — The prerequisites in `build.py` and `README.md` disagree with each other and with the gate](./issues/197-build-prerequisites-text-disagrees-with-the-gate.md)
 - [198 — `/implement-batch` leaves a slice's gate red on the map links, and its branch cleanup fails](./issues/198-build-implement-batch-skill-misses-two-steps.md)
+- [199 — `scripts/close_map.py` and `scripts/validate_work_records.py` ignore `work/wayfinder-maps/` paths in `scripts/`](./issues/199-build-close-map-and-validator-check-scripts-work-paths.md)
+- [200 — `build.py` skips `py-tests` when `work/` changes, even though `scripts/tests/` reads `work/` assets](./issues/200-grilling-py-tests-skip-on-work-changes.md)
 - [23 — Make the mutation check unconditional for state-repair tests and fixtures](./issues/23-unconditional-mutation-check.md)
-- [90 — `pkill -f` kills the shell that runs it](./issues/90-pkill-f-kills-its-own-shell.md)
 - [100 — The review bundle takes the whole tree, also the files of another session](./issues/100-review-bundle-takes-the-whole-tree.md)
 - [102 — A spec scenario that the ticket's rule changes stays as it was, and the Spec review passes it](./issues/102-spec-scenario-against-the-ticket-rule.md)
 - [110 — `test-pattern` cannot select the tests of a spec scenario](./issues/110-test-pattern-cannot-select-a-scenario.md)
@@ -230,12 +235,9 @@ Each ticket names its source session in its Context. Source evidence for 23: [`a
 - [147 — A test of many carried-over values was red on one value only, and two reviews each found part of the gap](./issues/147-carry-over-test-red-on-one-value-only.md)
 - [151 — A screenshot of a native confirm dialog hangs, and the browser notes do not say so](./issues/151-native-confirm-dialog-blocks-the-shot.md)
 - [159 — The document review reads a moving tree and a two-dot diff, so it reports work that is not in the change](./issues/159-document-review-reads-a-moving-tree.md)
-- [171 — A sub-agent that starts background sub-agents loses its final report](./issues/171-a-sub-agent-with-children-loses-its-final-report.md)
 - [180 — Unused `pub fn` items and un-gated test-only wrappers in `src/` pass `clippy` silently](./issues/180-unused-pub-fn-in-src-passes-clippy.md)
 - [184 — Deleted spec scenario IDs cited in .agents/skills/ go unchecked by validators](./issues/184-deleted-spec-scenarios-in-skills-unchecked.md)
-- [192 — Port reuse overwrites failing TestServer logs before a browser batch finishes](./issues/192-build-preserve-failing-test-server-logs.md)
-- [193 — `scripts/cdp.mjs click` does not focus input elements before clicking](./issues/193-build-cdp-mjs-click-focuses-inputs.md)
-- [199 — Build: fix pre-existing accuracy errors in `ENVIRONMENT.md` and `chronicler-ui-investigator/ENVIRONMENT.md`](./issues/199-build-environment-md-preexisting-accuracy.md)
-- [200 — Browser tests still poll `edit-dialog.open` directly instead of `support::wait_until_dialog_closed`](./issues/200-browser-tests-poll-edit-dialog-open-directly.md)
 - [201 — `build.py` `--- Failures ---` epilogue hides `duplicates` causes behind trailing test clones](./issues/201-build-duplicates-failure-hidden-behind-test-clones.md)
 - [202 — `/chronicler-comment-fixer` verifies `.rs` edits with `clippy` only and misses `duplicates` gate failures](./issues/202-build-comment-fixer-misses-duplicates-gate.md)
+- [203 — Build: fix pre-existing accuracy errors in `ENVIRONMENT.md` and `chronicler-ui-investigator/ENVIRONMENT.md`](./issues/203-build-environment-md-preexisting-accuracy.md)
+- [204 — Browser tests still poll `edit-dialog.open` directly instead of `support::wait_until_dialog_closed`](./issues/204-browser-tests-poll-edit-dialog-open-directly.md)

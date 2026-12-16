@@ -63,7 +63,7 @@ def build_jobs(case_set, versions, repeats, seed=DEFAULT_SEED, max_tokens=None):
     jobs = []
     for case in case_set.cases:
         for version in versions:
-            messages = apply_version(version, case["messages"], case["case_id"])
+            messages = apply_version(version, case)
             for repeat in range(1, repeats + 1):
                 jobs.append(
                     {

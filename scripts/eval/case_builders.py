@@ -51,25 +51,43 @@ DEFAULT_OPTION_COUNT = 3
 PACK_VERSION = "pack"
 
 
-def quantifier_case(stored):
+def load_pack(folder):
+    return trial.load_pack(Path(folder).expanduser())
+
+
+def case_dict(case_id, kind, role, story, source_call_id, max_tokens, messages, **extra):
+    """The fields every case of every kind holds; ``extra`` is what only its kind holds."""
+    return {
+        "case_id": case_id,
+        "kind": kind,
+        "role": role,
+        "story": story,
+        "source_call_id": source_call_id,
+        "max_tokens": max_tokens,
+        "messages": messages,
+        **extra,
+    }
+
+
+def issue73_quantifier_case(stored):
     request = stored["request"]
     messages = [{"role": m["role"], "content": m["content"]} for m in request["messages"]]
     system = next((m["content"] for m in messages if m["role"] == "system"), "")
     user = "\n\n".join(m["content"] for m in messages if m["role"] != "system")
-    return {
-        "case_id": stored["case"],
-        "kind": "quantifier",
-        "role": "quantifier",
-        "story": "/".join(Path(stored["run"]).parts[-2:]),
-        "source_call_id": int(stored["call_id"]),
-        "max_tokens": request["max_tokens"],
-        "messages": messages,
-        "quantifier": map_of_request(system, user),
-    }
+    return case_dict(
+        stored["case"],
+        "quantifier",
+        "quantifier",
+        "/".join(Path(stored["run"]).parts[-2:]),
+        int(stored["call_id"]),
+        request["max_tokens"],
+        messages,
+        quantifier=map_of_request(system, user),
+    )
 
 
 def build_issue73_quantifier(cases_path):
-    return [quantifier_case(stored) for stored in read_jsonl(cases_path)]
+    return [issue73_quantifier_case(stored) for stored in read_jsonl(cases_path)]
 
 
 def persona_name(persona_key, personas=PERSONAS):
@@ -131,16 +149,16 @@ def story_case(pack, call, persona, story_name):
     }
     if call["kind"] == "options":
         item["option_count"] = option_count_of_pack(pack)
-    return {
-        "case_id": f"{call['kind']}-{call['id']}",
-        "kind": call["kind"],
-        "role": call["agent_name"],
-        "story": story_name,
-        "source_call_id": call["id"],
-        "max_tokens": request.get("max_tokens"),
-        "messages": [{"role": m["role"], "content": m["text"]} for m in call["messages"]],
-        "item": item,
-    }
+    return case_dict(
+        f"{call['kind']}-{call['id']}",
+        call["kind"],
+        call["agent_name"],
+        story_name,
+        call["id"],
+        request.get("max_tokens"),
+        [{"role": m["role"], "content": m["text"]} for m in call["messages"]],
+        item=item,
+    )
 
 
 def stored_calls_of_database(path):
@@ -169,15 +187,15 @@ def stored_calls_of(path):
 
 def stored_call_case(call, kind, source_label):
     request = json.loads(call["raw_request_json"])
-    return {
-        "case_id": f"{kind}-{source_label}-{call['id']}",
-        "kind": kind,
-        "role": call["agent_name"],
-        "story": source_label,
-        "source_call_id": call["id"],
-        "max_tokens": request.get("max_tokens"),
-        "messages": [{"role": m["role"], "content": m["content"]} for m in request["messages"]],
-    }
+    return case_dict(
+        f"{kind}-{source_label}-{call['id']}",
+        kind,
+        call["agent_name"],
+        source_label,
+        call["id"],
+        request.get("max_tokens"),
+        [{"role": m["role"], "content": m["content"]} for m in request["messages"]],
+    )
 
 
 def build_from_calls(sources, kinds=CALL_CASE_KINDS):
@@ -207,7 +225,7 @@ def build_from_calls(sources, kinds=CALL_CASE_KINDS):
 
 
 def build_from_pack(pack_folder, kinds=DEFAULT_PACK_CASE_KINDS, points=20, call_ids=None, personas=PERSONAS):
-    return pack_cases(trial.load_pack(Path(pack_folder)), kinds, points, call_ids, personas)
+    return pack_cases(load_pack(pack_folder), kinds, points, call_ids, personas)
 
 
 def pack_cases(pack, kinds=DEFAULT_PACK_CASE_KINDS, points=20, call_ids=None, personas=PERSONAS):
@@ -303,6 +321,6 @@ def pack_evidence(pack, cases, kinds=DEFAULT_PACK_CASE_KINDS, version=PACK_VERSI
 
 
 def build_pack_scoring_inputs(pack_folder, kinds=DEFAULT_PACK_CASE_KINDS):
-    pack = trial.load_pack(Path(pack_folder))
+    pack = load_pack(pack_folder)
     cases = pack_cases(pack, kinds, points=None)
     return cases, pack_evidence(pack, cases, kinds)
