@@ -40,7 +40,7 @@ And the generation status is Idle
 #### Scenario 1.4: Action whose quantifier detects a Character fires the trigger
 
 ```gherkin
-Given a game state with a Character "character_1" whose Trigger fires on the first meeting
+Given a game state whose World holds a Trigger for Character "character_1" on the first meeting
 And the current room's Characters include "character_1"
 And a quantifier backend that responds with {"characters_present": ["character_1"]} for the quantifier prompt
 And a narrator backend that returns valid narration for both main and trigger prompts
@@ -76,11 +76,11 @@ And the player has met "gabriella" once
 And the player is currently meeting "gabriella"
 ```
 
-#### Scenario 1.7: Character without triggers produces narration with no event header
+#### Scenario 1.7: A World without triggers produces narration with no event header
 
 ```gherkin
 Given a game state with a Character "bartender" in the current room
-And the Character has no triggers
+And the World has no triggers
 And a quantifier backend that returns {"characters_present": ["bartender"]} for the quantifier prompt
 And a narrator backend that returns "The bartender nods." for the main narration prompt
 When the client POST /action with command="talk to bartender"
@@ -93,7 +93,7 @@ And the generation status is Idle
 #### Scenario 1.8: Repeat action against a one-shot trigger does not refire
 
 ```gherkin
-Given a game state with a Character "shopkeeper" whose Trigger fires on the first meeting
+Given a game state whose World holds a Trigger for Character "shopkeeper" on the first meeting
 And the current room's Characters include "shopkeeper"
 And a quantifier backend that returns {"characters_present": ["shopkeeper"]} for every quantifier call
 And a narrator backend that returns valid narration for both main and trigger prompts
@@ -228,7 +228,7 @@ Then the generation status is an error whose text is non-empty
 #### Scenario 2.4: Trigger narration failure preserves the main narration and reports an error
 
 ```gherkin
-Given a game state with a Character "character_1" whose Trigger fires on the first meeting
+Given a game state whose World holds a Trigger for Character "character_1" on the first meeting
 And a quantifier backend that returns {"characters_present": ["character_1"]}
 And a narrator backend that succeeds for the main prompt but fails for the trigger prompt
 When the client POST /action with command="examine the character"

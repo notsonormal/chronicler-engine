@@ -7,6 +7,7 @@ use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
     analysis_report, ScriptedModel, TestAppBuilder, TestCharacter, TestDataBuilder, TestPersona,
+    TestTrigger,
 };
 
 use crate::support::app_wiring::{
@@ -328,12 +329,13 @@ async fn test_story_log_fragment_declares_no_log_container() {
 #[tokio::test]
 async fn test_story_log_icon_buttons_have_accessible_names() {
     let data = TestDataBuilder::default_test()
-        .characters(vec![TestCharacter::with_times_met_trigger(
+        .characters(vec![TestCharacter::named("character_1", "Test Character")])
+        .trigger(TestTrigger::times_met(
             "character_1",
             "Test Character",
             ComparisonOperator::Eq,
             0,
-        )])
+        ))
         .build();
     let (app, state) = TestAppBuilder::default_test()
         .data(data)

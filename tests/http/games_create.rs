@@ -48,7 +48,6 @@ async fn test_create_game_handler() {
             &world.name,
             &world.key,
             &player.key,
-            &player.sheet.name,
             "Initial Game",
         ),
     )

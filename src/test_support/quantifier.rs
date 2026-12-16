@@ -31,7 +31,6 @@ pub fn make_character(id: &str, name: &str) -> CharacterCard {
             headshot_image: None,
         },
         inventory: vec![],
-        triggers: vec![],
         relationships: vec![],
     }
 }

@@ -6,6 +6,7 @@ use super::interactive_fiction_impersonate_migration::rewrite_default_presets_an
 use super::options_mode_split_migration::split_options_presets_by_mode;
 use super::refresh_quantifier_default_migration::refresh_quantifier_default;
 use super::refresh_system_default_presets_migration::refresh_system_default_presets;
+use super::swipe_shape_and_triggers_migration::migrate_swipe_shape_and_triggers;
 use crate::error::{DatabaseContext, EngineError};
 
 pub(crate) fn parse_datetime(
@@ -62,6 +63,10 @@ pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[
     MigrationStep {
         version: 47,
         apply: create_deleted_seeds_table,
+    },
+    MigrationStep {
+        version: 48,
+        apply: migrate_swipe_shape_and_triggers,
     },
 ];
 

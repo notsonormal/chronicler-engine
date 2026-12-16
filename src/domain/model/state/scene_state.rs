@@ -1,11 +1,9 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
 
 use serde::{Deserialize, Serialize};
-use crate::domain::model::character::CharacterCard;
 
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SceneState {
-    /// The stored key is `npcs_in_area`.
-    #[serde(rename = "npcs_in_area")]
-    pub characters_present: Vec<CharacterCard>,
+    #[serde(default)]
+    pub characters_present: Vec<String>,
 }

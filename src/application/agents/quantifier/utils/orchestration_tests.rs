@@ -132,7 +132,10 @@ fn determine_characters_with_room(
     let map = map_with_room(current_room);
     let persona = TestPersona::standard();
     let characters = character_map_from_ids(character_pool_ids);
-    state.scene.characters_present = scene_characters.to_vec();
+    state.scene.characters_present = scene_characters
+        .iter()
+        .map(|character| character.id.clone())
+        .collect();
     let story: Vec<StoryRow> = Vec::new();
     let world = WorldView {
         room: Some(current_room),
@@ -140,7 +143,7 @@ fn determine_characters_with_room(
         map: &map,
         persona: &persona,
         characters: &characters,
-        present: scene_characters,
+        present: scene_characters.to_vec(),
     };
     let input = HookInput {
         text: Some(latest_message),
@@ -300,7 +303,7 @@ fn test_the_request_lists_the_added_rooms_after_the_map_rooms_in_id_order() {
         map: &map,
         persona: &persona,
         characters: &characters,
-        present: &[],
+        present: vec![],
     };
     let story: Vec<StoryRow> = Vec::new();
     let input = HookInput {

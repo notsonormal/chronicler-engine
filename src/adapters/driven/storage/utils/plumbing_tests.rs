@@ -64,16 +64,46 @@ fn test_a_fresh_database_gets_the_base_schema_and_migrations() {
     );
 }
 
+fn insert_world(conn: &Connection) {
+    conn.execute(
+        "INSERT INTO worlds (key, name, created_at, updated_at) \
+         VALUES ('w', 'World', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        [],
+    )
+    .unwrap();
+}
+
+fn count_worlds(conn: &Connection) -> i64 {
+    conn.query_row("SELECT COUNT(*) FROM worlds", [], |row| row.get(0))
+        .unwrap()
+}
+
+fn table_columns(conn: &Connection, table: &str) -> Vec<(String, String, i64, Option<String>)> {
+    let mut stmt = conn
+        .prepare(&format!(
+            "SELECT name, type, \"notnull\", dflt_value FROM pragma_table_info('{table}')"
+        ))
+        .unwrap();
+    stmt.query_map([], |row| {
+        Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+    })
+    .unwrap()
+    .collect::<Result<Vec<_>, _>>()
+    .unwrap()
+}
+
 #[test]
-fn test_a_database_at_the_base_version_opens_again_and_keeps_its_rows() {
+fn test_a_database_at_the_base_version_opens_again_and_keeps_worlds() {
     let conn = Connection::open_in_memory().unwrap();
     migrate_up_to(&conn, &[], BASE_VERSION).unwrap();
+    insert_world(&conn);
     insert_game(&conn);
 
     run_migrations(&conn).unwrap();
 
     assert_eq!(user_version(&conn), LATEST_VERSION);
-    assert_eq!(count_games(&conn), 1);
+    assert_eq!(count_worlds(&conn), 1);
+    assert_eq!(count_games(&conn), 0);
     assert!(table_names(&conn).iter().any(|name| name == "rewrite_rows"));
 }
 
@@ -416,5 +446,95 @@ fn test_a_v46_database_upgrades_to_v47_and_stores_deleted_seeds() {
         storage
             .is_seed_deleted(DeletedSeedKey::Persona("legacy_persona"))
             .unwrap()
+    );
+}
+
+fn prepare_v47_database(conn: &Connection) {
+    migrate_up_to(conn, MIGRATION_STEPS, 47).unwrap();
+    conn.execute_batch(
+        "ALTER TABLE games ADD COLUMN persona_name TEXT NOT NULL DEFAULT '';
+         ALTER TABLE worlds DROP COLUMN triggers;
+         ALTER TABLE characters ADD COLUMN triggers TEXT NOT NULL DEFAULT '[]';",
+    )
+    .unwrap();
+}
+
+#[test]
+fn test_fresh_and_v47_upgraded_databases_share_the_exact_same_schema() {
+    let fresh = Connection::open_in_memory().unwrap();
+    run_migrations(&fresh).unwrap();
+
+    let upgraded = Connection::open_in_memory().unwrap();
+    prepare_v47_database(&upgraded);
+    run_migrations(&upgraded).unwrap();
+
+    assert_eq!(user_version(&fresh), LATEST_VERSION);
+    assert_eq!(user_version(&upgraded), LATEST_VERSION);
+    let tables = table_names(&fresh);
+    assert_eq!(tables, table_names(&upgraded));
+    for table in tables {
+        assert_eq!(
+            table_columns(&fresh, &table),
+            table_columns(&upgraded, &table),
+            "columns differ on table {table}"
+        );
+    }
+}
+
+#[test]
+fn test_a_v47_database_upgrades_to_v48_slugifies_clashing_triggers_in_order() {
+    let db_file = tempfile::NamedTempFile::new().unwrap();
+    {
+        let conn = Connection::open(db_file.path()).unwrap();
+        prepare_v47_database(&conn);
+        conn.execute(
+            "INSERT INTO worlds (id, key, name, created_at, updated_at)
+             VALUES (1, 'redmist_estate', 'Redmist Estate', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO maps (world_id, map_data, created_at, updated_at)
+             VALUES (1, '{\"overworld\":{\"id\":\"m\",\"name\":\"M\",\"regions\":[]}}', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        let triggers_b = r#"[
+            {"requirement":{"operator":"Eq","threshold":0},"narration":{"name":"Gabriella Introduction","narration_prompt":"First hello."},"repeat":false,"room_id":"entrance_hall"},
+            {"requirement":{"operator":"Gte","threshold":1},"narration":{"name":"Gabriella Introduction","narration_prompt":"Second hello."},"repeat":true}
+        ]"#;
+        let triggers_a = r#"[
+            {"requirement":{"operator":"Eq","threshold":0},"narration":{"name":"Gabriella Introduction","narration_prompt":"Alma first."},"repeat":false}
+        ]"#;
+        conn.execute(
+            "INSERT INTO characters (key, world_id, name, triggers, created_at, updated_at)
+             VALUES ('gabriella', 1, 'Gabriella', ?1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [triggers_b],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO characters (key, world_id, name, triggers, created_at, updated_at)
+             VALUES ('alma', 1, 'Alma', ?1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [triggers_a],
+        )
+        .unwrap();
+    }
+
+    let pool = DbPool::new(db_file.path().to_str().unwrap()).unwrap();
+    let storage = Storage::new_sqlite(pool);
+    let world = storage.require_world("redmist_estate").unwrap();
+    let keys_and_chars: Vec<(&str, &str)> = world
+        .world_card
+        .triggers
+        .iter()
+        .map(|t| (t.key.as_str(), t.character_id.as_str()))
+        .collect();
+    assert_eq!(
+        keys_and_chars,
+        vec![
+            ("gabriella_introduction", "alma"),
+            ("gabriella_introduction_2", "gabriella"),
+            ("gabriella_introduction_3", "gabriella"),
+        ]
     );
 }

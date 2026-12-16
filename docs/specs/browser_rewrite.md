@@ -161,7 +161,7 @@ And .rewrite-current shows the text of the Draft
 
 ```gherkin
 Given #rewrite-panel is open on the last Narration
-And the Quantifier finds a Character whose Trigger fires in the text of the Draft
+And the World holds a Trigger for a Character that fires in the text of the Draft
 When the client uses that Draft
 And the event Narration arrives in the story log
 Then #rewrite-panel stays open and shows the same chat

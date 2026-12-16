@@ -51,7 +51,6 @@ async fn test_games_fragment_lists_other_saved_games_http() {
             &active.world_name,
             &active.world_key,
             &active.persona_key,
-            &active.persona_name,
             "Second Game",
         ),
     );
@@ -85,7 +84,6 @@ async fn test_games_fragment_is_the_panel_content_with_stable_row_ids_http() {
             &active.world_name,
             &active.world_key,
             &active.persona_key,
-            &active.persona_name,
             "Second Game",
         ),
     )
@@ -144,7 +142,6 @@ async fn test_a_game_display_name_with_html_characters_renders_as_escaped_text_h
             &active.world_name,
             &active.world_key,
             &active.persona_key,
-            &active.persona_name,
             "<script>alert('xss')</script>",
         ),
     );
@@ -177,7 +174,6 @@ async fn test_each_game_row_shows_the_name_of_its_world_http() {
             &other_world.name,
             &other_world.key,
             &active.persona_key,
-            &active.persona_name,
             "Game B",
         ),
     );
@@ -1078,7 +1074,6 @@ async fn test_new_game_form_shows_empty_state_when_chosen_world_has_no_personas_
             "Empty World",
             "world_empty",
             "hero_b",
-            "Hero B",
             "Empty Start",
         ),
     );

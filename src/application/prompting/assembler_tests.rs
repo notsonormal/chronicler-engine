@@ -39,7 +39,6 @@ fn character_card(
             headshot_image: None,
         },
         inventory: vec![],
-        triggers: vec![],
         relationships,
     }
 }

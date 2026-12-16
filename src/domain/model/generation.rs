@@ -113,11 +113,8 @@ impl GenerationOrder {
             },
             Generation::Event(record) => {
                 let mut state = self.base_state(start);
-                if !record.trigger.trigger_repeat {
-                    state.encounters.mark_trigger_fired(
-                        &record.trigger.character_id,
-                        record.trigger.trigger_idx,
-                    );
+                if !record.repeat {
+                    state.fired_triggers.insert(record.trigger_key.clone());
                 }
                 NewSwipe {
                     message_type: MessageType::Narration,

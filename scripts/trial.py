@@ -1094,7 +1094,7 @@ def state_line(entry):
     if state is None:
         return "?", []
     room = (state.get("movement") or {}).get("current_room_id", "?")
-    present = [npc.get("id") for npc in (state.get("scene") or {}).get("npcs_in_area", [])]
+    present = list((state.get("scene") or {}).get("characters_present", []))
     return room, present
 
 

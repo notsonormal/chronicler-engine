@@ -10,6 +10,7 @@ pub struct DbWorld {
     pub description: String,
     pub global_rules: String, // JSON: Vec<String>
     pub scenarios: String,    // JSON: Vec<StartingScenario>
+    pub triggers: String,     // JSON: Vec<Trigger>
     pub default_scenario_id: Option<String>,
     pub default_room_image: Option<String>,
     pub narrator_mode: String,
@@ -29,6 +30,7 @@ impl DbWorld {
             description: row.get("description")?,
             global_rules: row.get("global_rules")?,
             scenarios: row.get("scenarios")?,
+            triggers: row.get("triggers")?,
             default_scenario_id: row.get("default_scenario_id")?,
             default_room_image: row.get("default_room_image")?,
             narrator_mode: row.get("narrator_mode")?,
@@ -50,6 +52,8 @@ impl DbWorld {
             })?,
             scenarios: serde_json::from_str(&self.scenarios)
                 .map_err(|e| EngineError::Parse(format!("Failed to deserialize scenarios: {e}")))?,
+            triggers: serde_json::from_str(&self.triggers)
+                .map_err(|e| EngineError::Parse(format!("Failed to deserialize triggers: {e}")))?,
             default_scenario_id: self.default_scenario_id.clone().filter(|s| !s.is_empty()),
             default_room_image: self.default_room_image.clone().filter(|s| !s.is_empty()),
             narrator_mode: crate::domain::model::settings::NarratorMode::parse_or_default(

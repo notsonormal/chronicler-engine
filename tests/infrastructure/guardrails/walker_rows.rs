@@ -17,6 +17,14 @@ pub const BANNED_NAME_ROWS: &[BannedNameRow] = &[
         scope: "application/generation/gate.rs",
         banned: &[NamePrefix("Narrator"), NameContains("Agent")],
     },
+    BannedNameRow {
+        rule: 22,
+        reason: "The Swipe state stores Character ids, never whole `CharacterCard` structs \
+                 that go stale when a Character changes. Readers turn ids into cards through \
+                 `WorldBundle::view`.",
+        scope: "domain/model/state/",
+        banned: &[NamePrefix("CharacterCard")],
+    },
 ];
 
 pub const GENERATION_CALLEES: &[&str] = &[

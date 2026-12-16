@@ -72,6 +72,7 @@ Each Swipe holds one **Swipe state**. The **current state** is the Swipe state o
 
 - The **start state** of a Message is the Swipe state of the active Swipe of the Message before it. `Tail` derives the start state and the current state.
 - The World writes the first Swipes of the **opening Narration**: one for each Scenario, or one empty Swipe when the World has none. Each holds its opening text and starting Swipe state. The opening Narration has no Message before it, so its start state comes from a Swipe the World wrote.
+- A Swipe state stores the ids of the Characters present, encounters, and fired Trigger keys. `WorldBundle::view` resolves those ids against the World in id order and skips any missing id with a warning.
 - A Job or a Game create writes each Swipe's state. While the Game is idle, the player can also change the Room on the active Swipe of the last Message. A player-chosen Room carries onto the start state of a Retry or Rewrite of that Message. A new Message starts in that Room and clears the player-chosen mark. A Quantifier move sets the new Room and clears that mark. A Job writes the **pre-analysis state** at the text save, then the **analysed state** at the state update.
 - A Retry adds a Swipe to the last Message, from the start state of that Message. Only a Message that the model wrote has a Retry.
 - The **memory entries** that a Job writes belong to the Swipe that the Job saves, beside its Swipe state. A Draft Job saves its entries on the active Swipe of the last Message. A Swipe made from a Draft starts with a copy of the entries of the Swipe it came from. A call reads the memory entries of the active Swipes of the Messages before its place. So a swipe switch or a delete changes them with the Swipe.
@@ -88,11 +89,11 @@ One transaction creates a Game with its dock record and its opening Narration. A
 
 ### Trigger Evaluation
 
-The game rules check the Characters in the order of their id, and the Triggers of each Character in the order of the Character file. The first matching Trigger fires. Its event record starts one event generation. The event generation runs with no movement and no Trigger check. The game rules apply the Quantifier result in this order:
+The game rules check the World's Triggers in list order, skipping, with a warning, any Trigger whose Character or Room is missing from the World. The first matching Trigger fires. Its event record starts one event generation. The event generation runs with no movement and no Trigger check. The game rules apply the Quantifier result in this order:
 
 1. Movement resolves.
 2. The game rules set the Characters present from the Quantifier result.
-3. Trigger requirements read the encounters, before the next part of the generation changes them.
+3. Trigger requirements read the encounters and the fired Trigger keys on the Swipe state, before the next part of the generation changes them.
 4. Character enter and leave events update `currently_meeting` and `times_met`. `times_met` counts the visits of a Character. A visit starts when the Character joins the Characters present. The Characters present at the Scenario start make the first visit.
 
 ## Document References

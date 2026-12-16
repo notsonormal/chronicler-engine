@@ -13,10 +13,7 @@ fn swipe(text: &str) -> Swipe {
 }
 
 fn game_of(storage: &Storage, name: &str) -> GameId {
-    seed_game_row(
-        storage,
-        &test_new_game("World", "world", "persona", "Persona", name),
-    )
+    seed_game_row(storage, &test_new_game("World", "world", "persona", name))
 }
 
 /// The ids of the Game's Messages, one Swipe each, oldest first.

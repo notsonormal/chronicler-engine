@@ -26,6 +26,8 @@ pub struct TriggerNarration {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Trigger {
+    pub key: String,
+    pub character_id: String,
     pub requirement: TriggerRequirement,
     pub narration: TriggerNarration,
     pub repeat: bool,
@@ -39,16 +41,12 @@ pub struct Encounter {
     /// The visits of the Character. A visit starts when the Character joins the Characters
     /// present, and the Characters present at the Scenario start make the first visit.
     pub times_met: u32,
-    /// Fired non-repeatable trigger indices.
-    pub trigger_fired: HashMap<usize, bool>,
     /// Set on Entered, cleared on Left.
     pub currently_meeting: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct Encounters {
-    /// The stored key is `npcs`.
-    #[serde(rename = "npcs")]
     pub characters: HashMap<String, Encounter>,
 }
 
@@ -56,11 +54,6 @@ impl Encounters {
     pub fn increment_times_met(&mut self, character_id: &str) {
         let entry = self.characters.entry(character_id.to_string()).or_default();
         entry.times_met += 1;
-    }
-
-    pub fn mark_trigger_fired(&mut self, character_id: &str, trigger_index: usize) {
-        let entry = self.characters.entry(character_id.to_string()).or_default();
-        entry.trigger_fired.insert(trigger_index, true);
     }
 
     pub fn set_currently_meeting(&mut self, character_id: &str, meeting: bool) {
@@ -73,14 +66,6 @@ impl Encounters {
             .get(character_id)
             .map(|s| s.times_met)
             .unwrap_or(0)
-    }
-
-    pub fn is_trigger_fired(&self, character_id: &str, trigger_index: usize) -> bool {
-        self.characters
-            .get(character_id)
-            .and_then(|s| s.trigger_fired.get(&trigger_index))
-            .copied()
-            .unwrap_or(false)
     }
 
     #[cfg(feature = "testing")]

@@ -258,7 +258,7 @@ And the Narration has 3 Swipes
 #### Scenario 47.18: A Trigger that fires after a used Draft adds an event Narration, and a request on the used Narration is refused
 
 ```gherkin
-Given a Game with a Character whose Trigger fires in "room2", and the player stands in "room_1"
+Given a Game whose World has a Trigger for a Character in "room2", and the player stands in "room_1"
 And a last Narration whose chat holds a Draft
 And a Quantifier backend that moves the player to "room2" for that Draft
 When the client POST /rewrite/use with that Draft

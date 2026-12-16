@@ -3,7 +3,7 @@ use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
-    analysis_report, ScriptedModel, TestCharacter, TestDataBuilder, TestMap,
+    analysis_report, ScriptedModel, TestCharacter, TestDataBuilder, TestMap, TestTrigger,
 };
 
 use super::{assert_accepted, chat_block, current_text_block, Rewrite, DRAFT_ONE, NARRATION};
@@ -242,13 +242,14 @@ async fn test_a_draft_used_on_an_impersonate_input_runs_the_quantifier_and_keeps
 async fn test_a_draft_used_on_an_event_narration_keeps_its_event_header_and_moves_nobody() {
     let data = TestDataBuilder::default_test()
         .map(TestMap::two_rooms("room_1", "room2"))
-        .characters(vec![TestCharacter::with_room_scoped_trigger(
+        .characters(vec![TestCharacter::named("gabriella", "Gabriella")])
+        .trigger(TestTrigger::room_scoped(
             "gabriella",
             "Gabriella",
             ComparisonOperator::Eq,
             0,
             "room2",
-        )])
+        ))
         .build();
     let rewrite = Rewrite::over(
         data,
@@ -317,13 +318,14 @@ async fn test_a_trigger_after_a_used_draft_adds_an_event_narration_and_the_old_m
 {
     let data = TestDataBuilder::default_test()
         .map(TestMap::two_rooms("room_1", "room2"))
-        .characters(vec![TestCharacter::with_room_scoped_trigger(
+        .characters(vec![TestCharacter::named("gabriella", "Gabriella")])
+        .trigger(TestTrigger::room_scoped(
             "gabriella",
             "Gabriella",
             ComparisonOperator::Eq,
             0,
             "room2",
-        )])
+        ))
         .build();
     let rewrite = Rewrite::over(
         data,

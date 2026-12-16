@@ -31,7 +31,6 @@ fn state_with_saved_games(saved: usize) -> (AppState, Vec<u64>) {
                     &active.world_name,
                     &active.world_key,
                     &active.persona_key,
-                    &active.persona_name,
                     &format!("Saga {number:02}"),
                 ),
             )

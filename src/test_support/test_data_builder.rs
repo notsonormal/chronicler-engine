@@ -6,6 +6,7 @@ use crate::adapters::driven::storage::Storage;
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::game::GameId;
 use crate::domain::model::map::{MapDef, Overworld, Region, Room};
+use crate::domain::model::trigger::Trigger;
 use crate::domain::model::world::WorldCard;
 
 pub struct TestDataBuilder {
@@ -84,7 +85,6 @@ impl TestDataBuilder {
                 headshot_image: Some("data/images/character_headshot.png".to_string()),
             },
             inventory: vec![],
-            triggers: vec![],
             relationships: vec![],
         }];
 
@@ -124,6 +124,16 @@ impl TestDataBuilder {
 
     pub fn room_character(mut self, character_id: &str) -> Self {
         self.room_characters.push(character_id.to_string());
+        self
+    }
+
+    pub fn trigger(mut self, trigger: Trigger) -> Self {
+        self.world.triggers.push(trigger);
+        self
+    }
+
+    pub fn triggers(mut self, triggers: Vec<Trigger>) -> Self {
+        self.world.triggers = triggers;
         self
     }
 
@@ -182,7 +192,6 @@ impl TestData {
                 &self.world.name,
                 &self.world.key,
                 &self.persona.key,
-                &self.persona.sheet.name,
                 "Test Game",
             ),
         )

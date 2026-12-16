@@ -236,7 +236,7 @@ And the next Action does not show the newer memory entry
 
 ```gherkin
 Given a Game whose story is longer than the history space of its Connection
-And a Character whose Trigger the Narration fires
+And a Trigger on the Game's World for a Character that the Narration fires
 When the client sends POST /action with command="look"
 Then the Narration's cut writes a memory entry
 And the event Narration call's prompt holds that memory entry in a <StoryMemory> block
@@ -346,7 +346,7 @@ And the narrator's prompt holds the memory entry in <MemoryEntries>
 #### Scenario 46.24: A Job that ends with a failure line writes nothing ahead
 
 ```gherkin
-Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`, with a Character whose Trigger the Narration fires
+Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`, with a Trigger on its World for a Character that the Narration fires
 And a model whose event Narration call fails
 When the client sends POST /action with command="look"
 Then the status display answers with the failure line of the event Narration

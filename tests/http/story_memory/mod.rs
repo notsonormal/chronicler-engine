@@ -13,7 +13,8 @@ use chronicler_engine::domain::model::settings::LlmConnection;
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::test_support::{
-    analysis_report, empty_sqlite_storage, ModelCall, ScriptedModel, TestCharacter, TestDataBuilder,
+    analysis_report, empty_sqlite_storage, ModelCall, ScriptedModel, TestCharacter,
+    TestDataBuilder, TestTrigger,
 };
 
 use crate::support::app_wiring::{pad_story, padded_story_app_over, story_connection};
@@ -1015,12 +1016,9 @@ async fn test_a_delete_of_the_last_message_gives_the_older_entries_back() {
 // [docs/specs/story_memory.md] SCENARIO: 46.12
 #[tokio::test]
 async fn test_the_event_narration_call_shows_the_story_memory() {
-    let character = TestCharacter::with_times_met_trigger(
-        "character_1",
-        "Test Character",
-        ComparisonOperator::Eq,
-        0,
-    );
+    let character = TestCharacter::named("character_1", "Test Character");
+    let trigger =
+        TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);
     let model = Arc::new(
         ScriptedModel::new()
             .story_memory(scene(FIRST_ENTRY))
@@ -1038,6 +1036,7 @@ async fn test_the_event_narration_call_shows_the_story_memory() {
         connection,
         TestDataBuilder::default_test()
             .characters(vec![character])
+            .trigger(trigger)
             .build(),
         empty_sqlite_storage(),
         ONE_CUT.padding,

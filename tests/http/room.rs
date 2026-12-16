@@ -6,7 +6,7 @@ use chronicler_engine::domain::model::state::swipe_state::SwipeState;
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
     active_game_of, analysis_report, empty_sqlite_storage, ScriptedModel, TestAppBuilder,
-    TestCharacter, TestDataBuilder, TestMap,
+    TestCharacter, TestDataBuilder, TestMap, TestTrigger,
 };
 use serde_json::{json, Value};
 
@@ -21,14 +21,15 @@ fn two_rooms_with_trigger() -> chronicler_engine::test_support::TestData {
         .map(TestMap::two_rooms("room_1", "room2"))
         .characters(vec![
             TestCharacter::named("carla", "Carla"),
-            TestCharacter::with_room_scoped_trigger(
-                "gabriella",
-                "Gabriella",
-                ComparisonOperator::Eq,
-                0,
-                "room2",
-            ),
+            TestCharacter::named("gabriella", "Gabriella"),
         ])
+        .trigger(TestTrigger::room_scoped(
+            "gabriella",
+            "Gabriella",
+            ComparisonOperator::Eq,
+            0,
+            "room2",
+        ))
         .build()
 }
 
@@ -80,10 +81,7 @@ async fn test_selecting_a_world_map_room_updates_state_without_firing_triggers()
     let game = active_game_of(&state);
     let opening_id = story_of(&state)[0].id;
     corrupt_start_state(&storage, game, |start| {
-        start
-            .scene
-            .characters_present
-            .push(TestCharacter::named("carla", "Carla"));
+        start.scene.characters_present.push("carla".to_string());
     });
     seed_offered_set(&state, &["Inspect the gate", "Call Carla"]);
 

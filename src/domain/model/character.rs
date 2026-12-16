@@ -84,15 +84,12 @@ pub struct CharacterCard {
     #[serde(default)]
     pub inventory: Vec<String>,
     #[serde(default)]
-    pub triggers: Vec<crate::domain::model::trigger::Trigger>,
-    #[serde(default)]
     pub relationships: Vec<Relationship>,
 }
 
 impl CharacterCard {
-    /// Every prompt renders its card lists through this, and the game rules check
-    /// Triggers in this order. So the order a scene holds its cards in cannot
-    /// change the prompt text or the Trigger that fires.
+    /// Every prompt renders its card lists through this, so the order a scene
+    /// holds its cards in cannot change the prompt text.
     pub fn in_id_order<'a>(
         cards: impl IntoIterator<Item = &'a CharacterCard>,
     ) -> Vec<&'a CharacterCard> {

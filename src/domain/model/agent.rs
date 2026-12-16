@@ -95,7 +95,7 @@ pub struct WorldView<'a> {
     pub map: &'a MapDef,
     pub persona: &'a PersonaCard,
     pub characters: &'a HashMap<String, CharacterCard>,
-    pub present: &'a [CharacterCard],
+    pub present: Vec<CharacterCard>,
 }
 
 /// The names a memory entry can use: the Persona first, then the Characters of the World

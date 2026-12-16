@@ -128,7 +128,6 @@ pub struct NewGame {
     pub world_name: String,
     pub world_key: String,
     pub persona_key: String,
-    pub persona_name: String,
     pub name: String,
     pub chosen_display_name: Option<DisplayName>,
     pub settings: GameSettings,

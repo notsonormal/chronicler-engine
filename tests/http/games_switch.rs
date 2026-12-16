@@ -5,7 +5,7 @@ use tower::util::ServiceExt;
 
 use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
 use chronicler_engine::test_support::{
-    active_game_of, empty_sqlite_storage, seed_game_row, test_new_game, TestPersona,
+    active_game_of, empty_sqlite_storage, seed_game_row, test_new_game,
 };
 use chronicler_engine::TestAppBuilder;
 
@@ -64,7 +64,6 @@ async fn test_switch_the_storage_rejects_keeps_the_active_game_http() {
             "Test World",
             "Test World",
             "test_player",
-            &TestPersona::standard().sheet.name,
             "Test World_2026-01-01_1",
         ),
     )

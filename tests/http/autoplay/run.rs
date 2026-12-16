@@ -16,7 +16,7 @@ use chronicler_engine::domain::model::prompt_preset::PresetType;
 use chronicler_engine::domain::model::utils::settings_defaults::default_preset_id;
 use chronicler_engine::test_support::{
     active_game_of, analysis_report, configured_runner, empty_sqlite_storage, ScriptedModel,
-    TestMap, TestCharacter,
+    TestCharacter, TestMap, TestTrigger,
 };
 
 use super::{
@@ -134,7 +134,8 @@ async fn test_a_run_whose_last_message_is_an_unanswered_input_starts_with_a_cont
 #[tokio::test]
 async fn test_a_trigger_in_a_continue_job_adds_its_event_narration_to_the_cycle() {
     const EVENT_NARRATION: &str = "The Character greets you warmly.";
-    let character = TestCharacter::with_room_scoped_trigger(
+    let character = TestCharacter::named("character_1", "Test Character");
+    let trigger = TestTrigger::room_scoped(
         "character_1",
         "Test Character",
         ComparisonOperator::Eq,
@@ -152,8 +153,12 @@ async fn test_a_trigger_in_a_continue_job_adds_its_event_narration_to_the_cycle(
         .after_narration(analysis_report(&[], None))
         .narration(SECOND_NARRATION)
         .after_narration(analysis_report(&[], None));
-    let (app, state) =
-        app_with_a_triggered_character(TestMap::two_rooms("room_1", "room2"), character, model);
+    let (app, state) = app_with_a_triggered_character(
+        TestMap::two_rooms("room_1", "room2"),
+        character,
+        trigger,
+        model,
+    );
     let game = active_game_of(&state);
 
     let started = start_autoplay(&app, "cycles=2").await;
@@ -189,7 +194,8 @@ async fn test_a_trigger_in_a_continue_job_adds_its_event_narration_to_the_cycle(
 #[tokio::test]
 async fn test_a_trigger_in_an_impersonate_job_answers_the_input_and_ends_the_cycle() {
     const EVENT_NARRATION: &str = "The Character greets you warmly.";
-    let character = TestCharacter::with_room_scoped_trigger(
+    let character = TestCharacter::named("character_1", "Test Character");
+    let trigger = TestTrigger::room_scoped(
         "character_1",
         "Test Character",
         ComparisonOperator::Eq,
@@ -205,8 +211,12 @@ async fn test_a_trigger_in_an_impersonate_job_answers_the_input_and_ends_the_cyc
         .after_narration(analysis_report(&[], None))
         .narration(SECOND_NARRATION)
         .after_narration(analysis_report(&[], None));
-    let (app, state) =
-        app_with_a_triggered_character(TestMap::two_rooms("room_1", "room2"), character, model);
+    let (app, state) = app_with_a_triggered_character(
+        TestMap::two_rooms("room_1", "room2"),
+        character,
+        trigger,
+        model,
+    );
     let game = active_game_of(&state);
 
     let started = start_autoplay(&app, "cycles=2").await;

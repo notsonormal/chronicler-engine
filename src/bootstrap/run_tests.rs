@@ -45,17 +45,18 @@ fn resolve_game_id_auto_creates_with_persona() {
     let game_id = resolve_boot_game(&storage, &world.key, &persona.key).unwrap();
     assert!(game_id.0 > 0);
 
-    let (world_key, persona_key, persona_name): (String, String, String) = db_pool
+    let (world_key, persona_key): (String, String) = db_pool
         .conn()
         .query_row(
-            "SELECT world_key, persona_key, persona_name FROM games WHERE id = ?1",
+            "SELECT world_key, persona_key FROM games WHERE id = ?1",
             rusqlite::params![game_id.0 as i64],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .unwrap();
     assert_eq!(world_key, "redmist_estate");
     assert_eq!(persona_key, "julian");
-    assert_eq!(persona_name, "Julian");
+    let loaded_game = storage.require_game(game_id.0).unwrap();
+    assert_eq!(loaded_game.persona_name, "Julian");
 
     let again = resolve_boot_game(&storage, &world.key, &persona.key).unwrap();
     assert_eq!(again, game_id);
@@ -403,13 +404,7 @@ fn resolve_game_id_resumes_newest_updated_at_over_newest_message() {
     let create_game_with_message = |name: &str| {
         storage
             .transaction_new_game(
-                &test_new_game(
-                    &world.name,
-                    &world.key,
-                    &persona.key,
-                    &persona.sheet.name,
-                    name,
-                ),
+                &test_new_game(&world.name, &world.key, &persona.key, name),
                 tx_token(),
                 |game_id, tx| {
                     let message = dummy_message("A story beat.");

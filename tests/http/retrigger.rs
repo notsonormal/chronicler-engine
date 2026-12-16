@@ -7,8 +7,8 @@ use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
-    active_game_of, analysis_report, ScriptedModel, TestAppBuilder, TestDataBuilder, TestMap,
-    TestCharacter,
+    active_game_of, analysis_report, ScriptedModel, TestAppBuilder, TestCharacter, TestDataBuilder,
+    TestMap, TestTrigger,
 };
 
 use crate::support::app_wiring::{
@@ -30,12 +30,9 @@ fn story_log_holds_event_narration(state: &AppState) -> bool {
 // [docs/specs/retrigger.md] SCENARIO: 13.1
 #[tokio::test]
 async fn test_retrigger_creates_new_event_narration_no_rollback_http() {
-    let character = TestCharacter::with_times_met_trigger(
-        "character_1",
-        "Test Character",
-        ComparisonOperator::Eq,
-        0,
-    );
+    let character = TestCharacter::named("character_1", "Test Character");
+    let trigger =
+        TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);
     let model = ScriptedModel::new()
         .narration("Main narration")
         .after_narration(analysis_report(&["character_1"], None))
@@ -43,7 +40,7 @@ async fn test_retrigger_creates_new_event_narration_no_rollback_http() {
         .event_narration("The event fires again.")
         .after_narration(analysis_report(&["character_1"], None));
     let (app, state) =
-        app_with_a_triggered_character(TestMap::single_room("room_1"), character, model);
+        app_with_a_triggered_character(TestMap::single_room("room_1"), character, trigger, model);
 
     assert!(post_action(&app, "look").await.status().is_success());
     assert!(
@@ -82,20 +79,21 @@ async fn test_retrigger_creates_new_event_narration_no_rollback_http() {
 #[tokio::test]
 async fn test_retrigger_does_not_move_the_player_http() {
     // The event's analysis names "room_1" as a tripwire because a retrigger applies no movement.
-    let character = TestCharacter::with_times_met_trigger(
-        "character_1",
-        "Test Character",
-        ComparisonOperator::Eq,
-        0,
-    );
+    let character = TestCharacter::named("character_1", "Test Character");
+    let trigger =
+        TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);
     let model = ScriptedModel::new()
         .narration("You walk into the next room.")
         .after_narration(analysis_report(&["character_1"], Some("room2")))
         .failed(Role::Trigger)
         .event_narration("The event fires again.")
         .after_narration(analysis_report(&[], Some("room_1")));
-    let (app, state) =
-        app_with_a_triggered_character(TestMap::two_rooms("room_1", "room2"), character, model);
+    let (app, state) = app_with_a_triggered_character(
+        TestMap::two_rooms("room_1", "room2"),
+        character,
+        trigger,
+        model,
+    );
 
     assert!(post_action(&app, "walk north").await.status().is_success());
     assert!(
@@ -130,13 +128,10 @@ async fn test_retrigger_does_not_move_the_player_http() {
 // [docs/specs/retrigger.md] SCENARIO: 13.3
 #[tokio::test]
 async fn test_retrigger_sends_the_rendered_direction_to_the_model_http() {
-    let mut character = TestCharacter::with_times_met_trigger(
-        "character_1",
-        "Test Character",
-        ComparisonOperator::Eq,
-        0,
-    );
-    character.triggers[0].narration.narration_prompt = "{{user}} notices the lamp.".to_string();
+    let character = TestCharacter::named("character_1", "Test Character");
+    let mut trigger =
+        TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);
+    trigger.narration.narration_prompt = "{{user}} notices the lamp.".to_string();
     let model = Arc::new(
         ScriptedModel::new()
             .narration("Main narration")
@@ -148,6 +143,7 @@ async fn test_retrigger_sends_the_rendered_direction_to_the_model_http() {
     let data = TestDataBuilder::default_test()
         .map(TestMap::single_room("room_1"))
         .characters(vec![character])
+        .trigger(trigger)
         .build();
     let (app, state) = TestAppBuilder::default_test()
         .data(data)
@@ -249,12 +245,9 @@ async fn test_retrigger_no_event_record_returns_400_http() {
 #[tokio::test]
 async fn test_retrigger_last_message_is_a_typed_input_returns_400_http() {
     // A typed Input copies the state of the Narration before it.
-    let character = TestCharacter::with_times_met_trigger(
-        "character_1",
-        "Test Character",
-        ComparisonOperator::Eq,
-        0,
-    );
+    let character = TestCharacter::named("character_1", "Test Character");
+    let trigger =
+        TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);
     let model = ScriptedModel::new()
         .narration("Main narration")
         .after_narration(analysis_report(&["character_1"], None))
@@ -263,7 +256,7 @@ async fn test_retrigger_last_message_is_a_typed_input_returns_400_http() {
         .after_narration(analysis_report(&["character_1"], None))
         .failed(Role::Trigger);
     let (app, state) =
-        app_with_a_triggered_character(TestMap::single_room("room_1"), character, model);
+        app_with_a_triggered_character(TestMap::single_room("room_1"), character, trigger, model);
     assert!(post_action(&app, "look").await.status().is_success());
     assert!(
         wait_settled(&state, 2000).await,
@@ -309,19 +302,16 @@ async fn test_retrigger_last_message_is_a_typed_input_returns_400_http() {
 // [docs/specs/retrigger.md] SCENARIO: 14.4
 #[tokio::test]
 async fn test_retrigger_last_message_is_event_continuation_returns_400_http() {
-    let character = TestCharacter::with_times_met_trigger(
-        "character_1",
-        "Test Character",
-        ComparisonOperator::Eq,
-        0,
-    );
+    let character = TestCharacter::named("character_1", "Test Character");
+    let trigger =
+        TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);
     let model = ScriptedModel::new()
         .narration("Main narration")
         .after_narration(analysis_report(&["character_1"], None))
         .event_narration("The event lands.")
         .after_narration(analysis_report(&["character_1"], None));
     let (app, state) =
-        app_with_a_triggered_character(TestMap::single_room("room_1"), character, model);
+        app_with_a_triggered_character(TestMap::single_room("room_1"), character, trigger, model);
 
     assert!(post_action(&app, "look").await.status().is_success());
     assert!(
@@ -350,19 +340,16 @@ async fn test_retrigger_last_message_is_event_continuation_returns_400_http() {
 // [docs/specs/retrigger.md] SCENARIO: 14.5
 #[tokio::test]
 async fn test_retrigger_trigger_narration_failure_sets_failed_http() {
-    let character = TestCharacter::with_times_met_trigger(
-        "character_1",
-        "Test Character",
-        ComparisonOperator::Eq,
-        0,
-    );
+    let character = TestCharacter::named("character_1", "Test Character");
+    let trigger =
+        TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);
     let model = ScriptedModel::new()
         .narration("Main narration")
         .after_narration(analysis_report(&["character_1"], None))
         .failed(Role::Trigger)
         .failed(Role::Trigger);
     let (app, state) =
-        app_with_a_triggered_character(TestMap::single_room("room_1"), character, model);
+        app_with_a_triggered_character(TestMap::single_room("room_1"), character, trigger, model);
 
     assert!(post_action(&app, "look").await.status().is_success());
     assert!(
@@ -416,5 +403,71 @@ async fn test_retrigger_trigger_narration_failure_sets_failed_http() {
         &story_log,
         last.id,
         "the main narration must be the last rendered entry",
+    );
+}
+
+// [docs/specs/retrigger.md] SCENARIO: 13.5
+#[tokio::test]
+async fn test_retrigger_runs_from_stored_event_record_after_trigger_is_removed_http() {
+    use chronicler_engine::test_support::empty_sqlite_storage;
+
+    let storage = Arc::new(empty_sqlite_storage());
+    let character = TestCharacter::named("character_1", "Test Character");
+    let mut trigger =
+        TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);
+    trigger.narration.name = "Secret Bell".to_string();
+    trigger.narration.narration_prompt = "{{user}} hears a distant bell.".to_string();
+    let data = TestDataBuilder::default_test()
+        .map(TestMap::single_room("room_1"))
+        .characters(vec![character])
+        .trigger(trigger)
+        .build();
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("Main narration")
+            .after_narration(analysis_report(&["character_1"], None))
+            .failed(Role::Trigger)
+            .event_narration("The bell echoes through the hall.")
+            .after_narration(analysis_report(&["character_1"], None)),
+    );
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .storage(Arc::clone(&storage))
+        .model(Arc::clone(&model))
+        .build_with_state();
+
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(
+        wait_settled(&state, 2000).await,
+        "the Action should settle after its failed continuation"
+    );
+
+    let mut world = storage.require_world("test").expect("world reads");
+    world.world_card.triggers.clear();
+    storage
+        .update_world(world.world_id, &world.world_card, &world.map)
+        .expect("removing the Trigger lands");
+
+    let resp = post_on_last_message(&app, "/retrigger").await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert!(
+        wait_settled(&state, 2000).await,
+        "retrigger should succeed even after the Trigger was removed"
+    );
+
+    let event_message = story_of(&state)
+        .into_iter()
+        .rfind(|m| m.message_type == MessageType::Narration && m.event_header().is_some())
+        .expect("event narration landed");
+    assert_eq!(event_message.event_header(), Some("Secret Bell"));
+    let retrigger_call = model
+        .calls()
+        .into_iter()
+        .rfind(|call| call.role == Role::Trigger)
+        .expect("retrigger made an event call");
+    assert!(
+        retrigger_call
+            .user_prompt()
+            .contains("Test Player hears a distant bell.")
     );
 }
