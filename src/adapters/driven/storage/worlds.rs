@@ -12,7 +12,7 @@ use crate::domain::model::map::MapDef;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::utils::game_rules::GameWorld;
 use crate::domain::model::world::WorldCard;
-use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
+use crate::adapters::driven::storage::{Backend, DeletedSeedKey, Storage, StorageCall};
 use crate::adapters::driven::storage::models::map::DbMap;
 use crate::adapters::driven::storage::models::world::DbWorld;
 
@@ -115,6 +115,8 @@ impl Storage {
         })
     }
 
+    /// Leaves any `deleted_seeds` tombstone intact: seed files stay on disk, so clearing it
+    /// would re-seed the deleted World's Characters and World Personas on the next boot.
     pub fn create_world(&self, world_card: &WorldCard, map: &MapDef) -> Result<i64, EngineError> {
         self.with_backend_mut(StorageCall::CreateWorld, |backend| {
             Self::write_world(backend, world_card, map, WorldWriteMode::Insert)
@@ -344,8 +346,17 @@ impl Storage {
                         game_count: count as usize,
                     });
                 }
-                conn.execute("DELETE FROM worlds WHERE key = ?", [key])
+                let tx = conn
+                    .unchecked_transaction()
+                    .db_context("Failed to begin the world delete")?;
+                let deleted = tx
+                    .execute("DELETE FROM worlds WHERE key = ?", [key])
                     .db_context("Failed to delete the world")?;
+                if deleted > 0 {
+                    DeletedSeedKey::World(key).record_in(&tx)?;
+                }
+                tx.commit()
+                    .db_context("Failed to commit the world delete")?;
                 Ok(())
             }
         })

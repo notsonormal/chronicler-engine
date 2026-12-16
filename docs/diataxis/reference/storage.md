@@ -81,6 +81,7 @@ The tables form three logical clusters:
 - **`maps`** — map data per world.
 - **`characters`** — Character definitions per world. Each Character has a unique `key` within its world.
 - **`personas`** — the Personas, identified by a unique `key`. A World Persona carries a foreign key to its World that cascades on delete, and a free Persona has none.
+- **`deleted_seeds`** — keys of deleted Worlds, Characters and Personas. A Character entry is scoped by its World key. Deleting a World records its key atomically, and creating a World leaves `deleted_seeds` intact.
 
 ### Engine-wide tables
 

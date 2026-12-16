@@ -59,6 +59,10 @@ pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[
         version: 46,
         apply: add_persona_world_id_column,
     },
+    MigrationStep {
+        version: 47,
+        apply: create_deleted_seeds_table,
+    },
 ];
 
 const _: () = {
@@ -195,5 +199,19 @@ fn add_persona_world_id_column(conn: &Connection) -> Result<(), EngineError> {
     }
     conn.execute_batch("CREATE INDEX IF NOT EXISTS idx_personas_world ON personas(world_id);")
         .db_context("Migration 46 (add_persona_world_id_column) failed")?;
+    Ok(())
+}
+
+fn create_deleted_seeds_table(conn: &Connection) -> Result<(), EngineError> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS deleted_seeds (
+            kind TEXT NOT NULL CHECK (kind IN ('world', 'character', 'persona')),
+            world_key TEXT NOT NULL DEFAULT '',
+            record_key TEXT NOT NULL,
+            deleted_at TEXT NOT NULL,
+            PRIMARY KEY (kind, world_key, record_key)
+        );",
+    )
+    .db_context("Migration 47 (create_deleted_seeds_table) failed")?;
     Ok(())
 }

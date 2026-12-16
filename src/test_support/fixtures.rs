@@ -511,6 +511,10 @@ pub fn empty_sqlite_storage() -> Storage {
     Storage::new_sqlite(pool)
 }
 
+pub fn seed_game_data(storage: &Storage, data_dir: &std::path::Path) -> crate::error::Result<()> {
+    crate::bootstrap::load::seed_game_data(storage, data_dir)
+}
+
 pub fn tx_token() -> TxToken {
     TxToken::new()
 }

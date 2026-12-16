@@ -3,7 +3,7 @@ use rusqlite::Connection;
 use super::plumbing::{
     BASE_VERSION, LATEST_VERSION, MIGRATION_STEPS, MigrationStep, migrate_up_to, run_migrations,
 };
-use crate::adapters::driven::storage::{db::DbPool, Storage};
+use crate::adapters::driven::storage::{db::DbPool, DeletedSeedKey, Storage};
 use crate::domain::model::llm_message::{CallKind, LlmMessagesFilter};
 use crate::error::{DatabaseContext, EngineError};
 use crate::test_support::fixtures::llm_message;
@@ -46,6 +46,7 @@ fn test_a_fresh_database_gets_the_base_schema_and_migrations() {
         table_names(&conn),
         [
             "characters",
+            "deleted_seeds",
             "game_docks",
             "games",
             "llm_messages",
@@ -337,4 +338,83 @@ fn test_a_v45_database_upgrades_to_v46_and_keeps_existing_personas_free() {
     storage.delete_world("migrated_world").unwrap();
     assert!(storage.get_persona("migrated_resident").unwrap().is_none());
     assert!(storage.get_persona("legacy_free").unwrap().is_some());
+}
+
+#[test]
+fn test_a_v46_database_upgrades_to_v47_and_stores_deleted_seeds() {
+    let db_file = tempfile::NamedTempFile::new().unwrap();
+    {
+        let conn = Connection::open(db_file.path()).unwrap();
+        migrate_up_to(&conn, MIGRATION_STEPS, 46).unwrap();
+        conn.execute_batch("DROP TABLE IF EXISTS deleted_seeds;")
+            .unwrap();
+        assert!(
+            !table_names(&conn)
+                .iter()
+                .any(|name| name == "deleted_seeds")
+        );
+        conn.execute(
+            "INSERT INTO worlds (key, name, created_at, updated_at)
+             VALUES ('legacy_world', 'Legacy World', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        let world_id = conn.last_insert_rowid();
+        conn.execute(
+            "INSERT INTO maps (world_id, map_data, created_at, updated_at)
+             VALUES (?1, '{\"overworld\":{\"id\":\"m\",\"name\":\"M\",\"regions\":[]}}',
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [world_id],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO personas (key, name, created_at, updated_at)
+             VALUES ('legacy_persona', 'Legacy Persona', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+    }
+
+    let pool = DbPool::new(db_file.path().to_str().unwrap()).unwrap();
+    {
+        let conn = pool.conn();
+        assert_eq!(user_version(&conn), LATEST_VERSION);
+        assert!(
+            table_names(&conn)
+                .iter()
+                .any(|name| name == "deleted_seeds")
+        );
+    }
+    let storage = Storage::new_sqlite(pool);
+    assert!(storage.get_world("legacy_world").unwrap().is_some());
+    assert!(storage.get_persona("legacy_persona").unwrap().is_some());
+
+    storage.delete_world("legacy_world").unwrap();
+    assert!(
+        storage
+            .is_seed_deleted(DeletedSeedKey::World("legacy_world"))
+            .unwrap()
+    );
+    storage
+        .record_deleted_seed(DeletedSeedKey::Character {
+            world_key: "other_world",
+            character_key: "ada",
+        })
+        .unwrap();
+    storage
+        .record_deleted_seed(DeletedSeedKey::Persona("legacy_persona"))
+        .unwrap();
+    assert!(
+        storage
+            .is_seed_deleted(DeletedSeedKey::Character {
+                world_key: "other_world",
+                character_key: "ada",
+            })
+            .unwrap()
+    );
+    assert!(
+        storage
+            .is_seed_deleted(DeletedSeedKey::Persona("legacy_persona"))
+            .unwrap()
+    );
 }

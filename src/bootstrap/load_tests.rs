@@ -1,4 +1,5 @@
-use crate::adapters::driven::storage::Storage;
+use crate::adapters::driven::storage::db::DbPool;
+use crate::adapters::driven::storage::{DeletedSeedKey, Storage};
 use crate::bootstrap::load::seed_game_data;
 use crate::domain::model::prompt_preset::PresetType;
 use crate::domain::model::settings::NarratorMode;
@@ -167,18 +168,20 @@ fn test_seed_settings_dangling_optional_slot_fails() {
     );
 }
 
-fn write_world_with_characters(data_dir: &std::path::Path) -> std::path::PathBuf {
-    let world_dir = data_dir.join("worlds").join("cast_world");
+fn write_world_files(data_dir: &std::path::Path, key: &str, name: &str) -> std::path::PathBuf {
+    let world_dir = data_dir.join("worlds").join(key);
     std::fs::create_dir_all(&world_dir).unwrap();
     std::fs::write(
         world_dir.join("world.json"),
-        r#"{
-            "id": "cast_world",
-            "name": "Cast World",
-            "description": "A world with a cast",
-            "global_rules": [],
-            "map_file": "map.json"
-        }"#,
+        format!(
+            r#"{{
+                "id": "{key}",
+                "name": "{name}",
+                "description": "A world with a cast",
+                "global_rules": [],
+                "map_file": "map.json"
+            }}"#
+        ),
     )
     .unwrap();
     std::fs::write(
@@ -190,9 +193,13 @@ fn write_world_with_characters(data_dir: &std::path::Path) -> std::path::PathBuf
         ]}}"#,
     )
     .unwrap();
-    let characters_dir = data_dir.join("characters").join("cast_world");
+    let characters_dir = data_dir.join("characters").join(key);
     std::fs::create_dir_all(&characters_dir).unwrap();
     characters_dir
+}
+
+fn write_world_with_characters(data_dir: &std::path::Path) -> std::path::PathBuf {
+    write_world_files(data_dir, "cast_world", "Cast World")
 }
 
 fn write_character(characters_dir: &std::path::Path, id: &str) {
@@ -424,5 +431,185 @@ fn test_shipped_data_and_test_data_seed_world_personas_and_free_personas() {
             .unwrap()
             .world_key,
         None
+    );
+}
+
+#[test]
+fn test_seed_game_data_skips_a_deleted_world_and_its_cast_while_a_new_world_arrives() {
+    let storage = Storage::new_in_memory();
+    let temp_data = tempfile::TempDir::new().unwrap();
+    let cast_chars = write_world_files(temp_data.path(), "cast_world", "Cast World");
+    write_character(&cast_chars, "ada");
+    write_persona(
+        &temp_data.path().join("personas").join("cast_world"),
+        "native",
+        GOOD_PERSONA,
+    );
+
+    seed_game_data(&storage, temp_data.path()).expect("initial seed");
+    assert!(storage.get_world("cast_world").unwrap().is_some());
+    assert!(storage.get_persona("native").unwrap().is_some());
+
+    storage.delete_world("cast_world").unwrap();
+
+    let fresh_chars = write_world_files(temp_data.path(), "fresh_world", "Fresh World");
+    write_character(&fresh_chars, "bram");
+    write_persona(
+        &temp_data.path().join("personas").join("fresh_world"),
+        "fresh_native",
+        GOOD_PERSONA,
+    );
+
+    let logs = crate::test_support::capture_warn_logs(|| {
+        seed_game_data(&storage, temp_data.path()).expect("reboot seed");
+    });
+
+    assert!(storage.get_world("cast_world").unwrap().is_none());
+    assert!(storage.get_persona("native").unwrap().is_none());
+    assert!(
+        !logs.contains("cast_world"),
+        "deleted World's persona folder must not emit an unknown-folder warning: {logs}"
+    );
+    let fresh = storage.get_world("fresh_world").unwrap().unwrap();
+    assert_eq!(
+        storage
+            .list_characters(fresh.world_id)
+            .unwrap()
+            .into_iter()
+            .map(|c| c.id)
+            .collect::<Vec<_>>(),
+        vec!["bram".to_string()]
+    );
+    assert_eq!(
+        storage
+            .get_persona("fresh_native")
+            .unwrap()
+            .unwrap()
+            .world_key
+            .as_deref(),
+        Some("fresh_world")
+    );
+}
+
+#[test]
+fn test_seed_game_data_skips_a_deleted_character_while_a_sibling_character_arrives() {
+    let pool = DbPool::new(":memory:").unwrap();
+    let storage = Storage::new_sqlite(pool.clone());
+    let temp_data = tempfile::TempDir::new().unwrap();
+    let characters_dir = write_world_with_characters(temp_data.path());
+    write_character(&characters_dir, "ada");
+
+    seed_game_data(&storage, temp_data.path()).expect("initial seed");
+    assert_eq!(cast_of(&storage), vec!["ada".to_string()]);
+
+    pool.conn()
+        .execute("DELETE FROM characters WHERE key = 'ada'", [])
+        .unwrap();
+    storage
+        .record_deleted_seed(DeletedSeedKey::Character {
+            world_key: "cast_world",
+            character_key: "ada",
+        })
+        .unwrap();
+
+    write_character(&characters_dir, "bram");
+    seed_game_data(&storage, temp_data.path()).expect("reboot seed");
+
+    assert_eq!(
+        cast_of(&storage),
+        vec!["bram".to_string()],
+        "deleted Character stays deleted while a new sibling Character arrives"
+    );
+}
+
+#[test]
+fn test_seed_game_data_skips_deleted_free_and_world_personas_while_new_personas_arrive() {
+    let pool = DbPool::new(":memory:").unwrap();
+    let storage = Storage::new_sqlite(pool.clone());
+    let temp_data = tempfile::TempDir::new().unwrap();
+    write_world_with_characters(temp_data.path());
+    let world_personas_dir = temp_data.path().join("personas").join("cast_world");
+    let free_personas_dir = temp_data.path().join("personas");
+    write_persona(&world_personas_dir, "native", GOOD_PERSONA);
+    write_persona(&free_personas_dir, "wanderer", GOOD_PERSONA);
+
+    seed_game_data(&storage, temp_data.path()).expect("initial seed");
+    assert!(storage.get_persona("native").unwrap().is_some());
+    assert!(storage.get_persona("wanderer").unwrap().is_some());
+
+    pool.conn()
+        .execute(
+            "DELETE FROM personas WHERE key IN ('native', 'wanderer')",
+            [],
+        )
+        .unwrap();
+    storage
+        .record_deleted_seed(DeletedSeedKey::Persona("native"))
+        .unwrap();
+    storage
+        .record_deleted_seed(DeletedSeedKey::Persona("wanderer"))
+        .unwrap();
+
+    write_persona(&world_personas_dir, "companion", GOOD_PERSONA);
+    write_persona(&free_personas_dir, "newcomer", GOOD_PERSONA);
+    seed_game_data(&storage, temp_data.path()).expect("reboot seed");
+
+    assert!(storage.get_persona("native").unwrap().is_none());
+    assert!(storage.get_persona("wanderer").unwrap().is_none());
+    assert_eq!(
+        storage
+            .get_persona("companion")
+            .unwrap()
+            .unwrap()
+            .world_key
+            .as_deref(),
+        Some("cast_world")
+    );
+    assert_eq!(
+        storage.get_persona("newcomer").unwrap().unwrap().world_key,
+        None
+    );
+}
+
+#[test]
+fn test_seed_game_data_does_not_reseed_cast_into_recreated_world_key() {
+    let storage = Storage::new_in_memory();
+    let temp_data = tempfile::TempDir::new().unwrap();
+    let cast_chars = write_world_with_characters(temp_data.path());
+    write_character(&cast_chars, "ada");
+    write_persona(
+        &temp_data.path().join("personas").join("cast_world"),
+        "native",
+        GOOD_PERSONA,
+    );
+
+    seed_game_data(&storage, temp_data.path()).expect("initial seed");
+    storage.delete_world("cast_world").unwrap();
+
+    let recreated = crate::domain::model::world::WorldCard {
+        key: "cast_world".to_string(),
+        name: "Custom Cast World".to_string(),
+        ..Default::default()
+    };
+    let map = crate::domain::model::map::MapDef {
+        overworld: crate::domain::model::map::Overworld {
+            id: "custom_m".to_string(),
+            name: "Custom M".to_string(),
+            regions: vec![],
+        },
+    };
+    let new_world_id = storage.create_world(&recreated, &map).unwrap();
+
+    seed_game_data(&storage, temp_data.path()).expect("reboot seed");
+
+    let stored = storage.get_world("cast_world").unwrap().unwrap();
+    assert_eq!(stored.world_card.name, "Custom Cast World");
+    assert!(
+        storage.list_characters(new_world_id).unwrap().is_empty(),
+        "recreating a deleted World's key must not pull back the deleted seed's Characters"
+    );
+    assert!(
+        storage.get_persona("native").unwrap().is_none(),
+        "recreating a deleted World's key must not pull back the deleted seed's World Personas"
     );
 }

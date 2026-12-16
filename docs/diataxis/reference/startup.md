@@ -7,7 +7,7 @@ title: Startup and Bootstrap
 
 Bootstrap has two phases with a strict boundary:
 
-- **File seeding** reads JSON seed files and creates any missing database rows. Seeding is idempotent.
+- **File seeding** reads JSON seed files and creates missing database rows for keys absent from `deleted_seeds`. Seeding is idempotent. When a seeded World sits in `deleted_seeds`, startup skips its World, map, Characters and World Personas without warning on its persona folder.
 - **DB-first runtime** uses database rows for all subsequent reads.
 
 File seeding reads the Worlds, Characters and Personas of `data/` and of each `--seed-dir` folder, and the HTTP server serves `images/` from each folder under `/data/images/` (and under `/<seed-dir>/images/` for a relative `--seed-dir`). The test World, its Characters, the test Personas and the test images live in `tests/data/`, so only a run with `--seed-dir tests/data` seeds and serves them.

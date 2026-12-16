@@ -30,6 +30,7 @@ A malformed `data/settings.json` stops the boot. The engine does not start with 
 Each property of seeding supports a development workflow:
 
 - **Idempotent.** A re-run over a seeded database writes nothing new, so the engine can restart without a rebuild of the world catalogue.
+- **Delete-preserving.** Boot seeding skips any key in `deleted_seeds` while accepting new seed files. Dashboard deletes leave JSON seed files untouched on disk, so the database tracks deleted keys instead. Leaving `deleted_seeds` intact on World creation ensures a deleted World's seed Characters and World Personas stay absent on restart.
 - **Startup-blocking.** A partial seed has broken foreign-key edges, so the server binds only after seeding completes.
 - **Non-fatal on a corrupt file.** A typo in one Character's file stops only that Character. The rest of the world stays playable, and the warning is in the log.
 
@@ -77,5 +78,5 @@ Each Message depends on the state of the Message before it. That state is the Ch
 
 ## Document References
 
-- [Storage](../reference/storage.md) — the storage contract and the records of a Game.
+- [Storage](../reference/storage.md) — the storage contract, the records of a Game and the deleted-seed invariants.
 - [Startup and Bootstrap](../reference/startup.md) — the bootstrap boundary and the seeding order.
