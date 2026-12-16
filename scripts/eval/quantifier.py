@@ -42,6 +42,8 @@ import re
 import unicodedata
 from typing import NamedTuple
 
+from errors import EvalError
+
 FENCE_START = "```json"
 FENCE_END = "```"
 STAY = "stay"
@@ -210,11 +212,41 @@ CHARACTER_PATTERN = re.compile(r'<Character id="([^"]+)" name="[^"]*"/>')
 CURRENT_ROOM_PATTERN = re.compile(r"<CurrentRoom>\s*<Name>(.*?)</Name>", re.S)
 
 
+class RequestShapeError(EvalError):
+    """A Quantifier system message whose data block is missing or not the engine's."""
+
+
+DATA_BLOCK_MARKER = "\n\n<available_character_ids>\n"
+TAGLESS = r"(?:(?!</?available_)[\s\S])*"
+DATA_BLOCK = re.compile(
+    rf"<available_character_ids>\n({TAGLESS})</available_character_ids>\n\n"
+    rf"<available_rooms>\n({TAGLESS})</available_rooms>\n"
+)
+
+
+def split_quantifier_system(text):
+    """The head, up to and with the blank line before the data block, and the data block.
+
+    The data block starts at the last ``<available_character_ids>`` that opens a block
+    after a blank line (the first mention is inside the rules). It must be exactly
+    ``<available_character_ids>...</available_character_ids>``, a blank line,
+    ``<available_rooms>...</available_rooms>`` and a newline, with nothing after it.
+    """
+    start = text.rfind(DATA_BLOCK_MARKER)
+    if start < 0:
+        raise RequestShapeError("its system message holds no data block that starts with <available_character_ids>")
+    head, data = text[: start + 2], text[start + 2 :]
+    if not DATA_BLOCK.fullmatch(data):
+        raise RequestShapeError(
+            "its data block is not <available_character_ids>..</available_character_ids>, a blank line, "
+            "<available_rooms>..</available_rooms> and a newline with nothing after it"
+        )
+    return head, data
+
+
 def map_of_request(system_text, user_text):
-    rooms_block = system_text.split("<available_rooms>")[-1]
-    characters_block = system_text.split("<available_character_ids>")[-1].split(
-        "</available_character_ids>"
-    )[0]
+    _, data = split_quantifier_system(system_text)
+    characters_block, rooms_block = DATA_BLOCK.fullmatch(data).groups()
     current = CURRENT_ROOM_PATTERN.search(user_text)
     return {
         "rooms": {
@@ -324,6 +356,16 @@ CRITERIA = (
     QuantifierCriterion(
         "Movement right, clear cases where the Persona moves",
         lambda label: is_clear_label(label) and label["move"] != STAY,
+        lambda outcome: outcome["move"],
+    ),
+    QuantifierCriterion(
+        "Movement right, clear cases where the Persona moves off the map",
+        lambda label: is_clear_label(label) and label["move"] == OFF_MAP,
+        lambda outcome: outcome["move"],
+    ),
+    QuantifierCriterion(
+        "Movement right, clear cases where the Persona moves to a listed Room",
+        lambda label: is_clear_label(label) and label["move"] not in (STAY, OFF_MAP),
         lambda outcome: outcome["move"],
     ),
     QuantifierCriterion(

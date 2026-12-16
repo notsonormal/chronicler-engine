@@ -1,0 +1,24 @@
+{
+  "world": "redmist_estate",
+  "persona": "julian",
+  "mode": "novel",
+  "perspective": "third",
+  "tense": "past",
+  "presets": {
+    "system": "system_default",
+    "impersonate": "impersonate_default",
+    "quantifier": "quantifier_default",
+    "options": "options_default"
+  },
+  "connections": {
+    "narration": "opencode-go-deepseek-v4.1-flash",
+    "quantifier": "opencode-go-deepseek-v4.1-flash"
+  },
+  "history_tokens": 16000,
+  "cycles": 25,
+  "token_limit": 1200000,
+  "restart_limit": 5,
+  "repeats": 1,
+  "out": "/home/node/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-04/packs/third-b",
+  "authors_note": "Take the story off the estate and keep it moving between named places in the harbour town of Islaport: the Anchor and Fiddle tavern, Maren's Coffee Shop, the Harbour Merchant's Bank and the quay. After the first visit to each place, bring Julian back to a place he has already been to at least three times (the tavern after the bank, the coffee shop after the quay, the bank again before the end), and spend a few paragraphs there each time. Once, bring him back to the estate (the Entrance Hall) and then out again. Characters from the estate may join him in town or leave him on the way. Always say plainly where Julian is."
+}
