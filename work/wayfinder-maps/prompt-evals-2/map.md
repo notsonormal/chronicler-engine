@@ -22,7 +22,7 @@ The loose ends that [Prompt evals](../../_closed/prompt-evals/map.md) left are m
 - **Builds.** A ticket that adds to `scripts/eval/` works in a linked worktree under `/workspace/worktrees/chronicler-engine/<name>/` and merges to `main` with the owner's approval.
 - **Related maps and issues.** [Jev in the Quantifier](../jev-quantifier/map.md) is on hold (owner, 2026-12-15); the Quantifier case sets of this map's last ticket are the ones it would need. Open issue: [93](../../issues/pending/93-bug-narration-writes-xml-speaker-tags.md) (XML speaker tags). Closed: [88](../../issues/closed/88-feature-per-game-response-length-option.md) (response length, merged 2026-12-16) and [89](../../issues/closed/89-feature-options-button-and-guided-options.md) (guided `/options` and Options menu entry, merged 2026-12-16).
 - **Skills.** `/simple-after-plan` for a ticket that changes `scripts/eval/`.
-- **Tickets.** [Check the Options presets in a whole Game and calibrate a judge for them](issues/03-options-presets-in-a-whole-game.md) can start now (issue 89 shipped 2026-12-16). [Build the Perspective rule in the Narrator presets](issues/05-build-the-perspective-rule-in-the-narrator-presets.md) and [Warn when a case set predates its request code](issues/06-warn-when-a-case-set-predates-its-request-code.md) are resolved on `prompt-evals-2/integration` (awaiting merge to `main`).
+- **Tickets.** [Check the Options presets in a whole Game and calibrate a judge for them](issues/03-options-presets-in-a-whole-game.md) is the remaining open ticket (issue 89 shipped 2026-12-16).
 
 ## Decisions so far
 
