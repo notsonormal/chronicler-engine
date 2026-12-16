@@ -26,6 +26,9 @@ trial, and ``trial.json`` records the effort that was sent. The trial stops at
     python scripts/eval/loop.py cases from-calls <database or calls.jsonl>... --name <set> --source-commit <sha>
     python scripts/eval/loop.py cases from-pack <pack folder> --name <set> --source-commit <sha>
     python scripts/eval/loop.py cases from-issue73-quantifier <issue-73/quantifier folder> --name <set> ...
+    python scripts/eval/loop.py cases quantifier-candidates <pack folder>... --out <candidates.jsonl>
+    python scripts/eval/loop.py cases from-quantifier-packs --selection <selection.json> --name <set> --source-commit <sha>
+    python scripts/eval/loop.py cases sheet <set> [--ids c01,c02] [--out <file>]
     python scripts/eval/loop.py cases freeze <set>
     python scripts/eval/loop.py cases from-ticket07-reference <ticket-07 evidence folder> --name <set> ...
     python scripts/eval/loop.py agreement judge-reference-ticket07 --criterion skips_ahead \\
@@ -67,12 +70,13 @@ import agreement  # noqa: E402
 import case_builders  # noqa: E402
 import case_sets  # noqa: E402
 import evidence  # noqa: E402
+import quantifier_cases  # noqa: E402
 import reference_labels  # noqa: E402
 import replay  # noqa: E402
 import scoring  # noqa: E402
 import token_use  # noqa: E402
 from errors import EvalError  # noqa: E402
-from files import jsonl_text, read_jsonl_if_present, sha256_of_text  # noqa: E402
+from files import jsonl_text, write_jsonl, read_jsonl_if_present, sha256_of_text  # noqa: E402
 import ticket07_reference  # noqa: E402
 from provider import OpenCodeGo, read_key  # noqa: E402
 from trial_context import TrialContext  # noqa: E402
@@ -326,6 +330,39 @@ def cmd_cases_from_calls(args, out=print):
     out(f"{args.name}: {meta['cases']} cases of kinds {', '.join(kinds)}")
 
 
+def cmd_cases_quantifier_candidates(args, out=print):
+    rows = []
+    for folder in args.packs:
+        rows += quantifier_cases.candidate_rows(case_builders.trial.load_pack(Path(folder).expanduser()))
+    write_jsonl(Path(args.out).expanduser(), rows)
+    out(f"{len(rows)} Quantifier calls of {len(args.packs)} packs written to {args.out}")
+
+
+def cmd_cases_from_quantifier_packs(args, out=print):
+    selection = quantifier_cases.read_selection(args.selection)
+    cases = quantifier_cases.build_from_selection(selection)
+    source = case_sets.CaseSetSource(
+        description=args.description or f"{len(cases)} Quantifier calls of Autoplay packs, chosen by {args.selection}",
+        source=", ".join(sorted({str(Path(row["pack"]).expanduser().resolve()) for row in selection})),
+        source_commit=args.source_commit,
+        source_commit_basis=args.source_commit_basis,
+        made_by=made_by(),
+    )
+    meta = case_sets.write_case_set(args.name, "quantifier", source, cases)
+    out(f"{args.name}: {meta['cases']} cases; write labels.jsonl in the set folder, then `cases freeze {args.name}`")
+
+
+def cmd_cases_sheet(args, out=print):
+    case_set = case_sets.load_case_set(args.name)
+    ids = split_names(args.ids) if args.ids else None
+    text = quantifier_cases.case_sheets(case_set, ids)
+    if args.out:
+        Path(args.out).expanduser().write_text(text, encoding="utf-8")
+        out(f"sheet of {case_set.name} written to {args.out}")
+    else:
+        out(text)
+
+
 def cmd_cases_freeze(args, out=print):
     meta = case_sets.freeze_labels(args.name)
     out(f"{meta['name']}: labels frozen, sha256 {meta['labels_sha256']}")
@@ -426,6 +463,26 @@ def parser():
     ticket07.add_argument("--source-commit-basis", required=True)
     ticket07.add_argument("--description", required=True)
     ticket07.set_defaults(handler=cmd_cases_from_ticket07_reference)
+    candidates = case_commands.add_parser(
+        "quantifier-candidates", help="list the Quantifier calls of reading packs, for choosing cases"
+    )
+    candidates.add_argument("packs", nargs="+", help="reading pack folders of scripts/trial.py")
+    candidates.add_argument("--out", required=True)
+    candidates.set_defaults(handler=cmd_cases_quantifier_candidates)
+    from_quantifier = case_commands.add_parser(
+        "from-quantifier-packs", help="make a Quantifier case set of chosen calls of reading packs"
+    )
+    from_quantifier.add_argument("--selection", required=True, help="a JSON list of {pack, call, stratum}")
+    from_quantifier.add_argument("--name", required=True)
+    from_quantifier.add_argument("--source-commit", required=True, help="the commit the Autoplay runs played")
+    from_quantifier.add_argument("--source-commit-basis", default="named by the person who made the set")
+    from_quantifier.add_argument("--description")
+    from_quantifier.set_defaults(handler=cmd_cases_from_quantifier_packs)
+    sheet = case_commands.add_parser("sheet", help="print the Quantifier cases of a set as a reader labels them")
+    sheet.add_argument("name")
+    sheet.add_argument("--ids", help="comma-separated case ids; default every case")
+    sheet.add_argument("--out", help="write the sheet to this file")
+    sheet.set_defaults(handler=cmd_cases_sheet)
     freeze = case_commands.add_parser("freeze", help="freeze the labels of a case set")
     freeze.add_argument("name")
     freeze.set_defaults(handler=cmd_cases_freeze)

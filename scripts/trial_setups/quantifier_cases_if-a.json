@@ -1,0 +1,25 @@
+{
+  "world": "redmist_estate",
+  "persona": "julian",
+  "mode": "interactive_fiction",
+  "perspective": "second",
+  "tense": "present",
+  "scenario": "bodyguard_intro_second",
+  "presets": {
+    "system": "system_if_default",
+    "impersonate": "impersonate_if_default",
+    "quantifier": "quantifier_default",
+    "options": "options_if_default"
+  },
+  "connections": {
+    "narration": "opencode-go-deepseek-v4.1-flash",
+    "quantifier": "opencode-go-deepseek-v4.1-flash"
+  },
+  "history_tokens": 16000,
+  "cycles": 25,
+  "token_limit": 1200000,
+  "restart_limit": 5,
+  "repeats": 1,
+  "out": "/home/node/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-04/packs/if-a",
+  "authors_note": "Take the story off the estate. Within the first scenes Julian leaves the Redmist Estate with Carla and spends most of the story in the harbour town of Islaport, in named places off the estate: first the Anchor and Fiddle tavern, then a chandler's shop on Salt Lane, then the Harbour Merchant's Bank. Mid-story, bring Julian back to the estate for one scene (the Entrance Hall or the Library), then send him back to the Anchor and Fiddle tavern, and on to the quay. Characters from the estate may join him in town or leave him on the way. Always say plainly where Julian is."
+}

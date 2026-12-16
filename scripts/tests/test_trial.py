@@ -273,6 +273,29 @@ class ApplySetupTests(unittest.TestCase):
             ],
         )
 
+    def test_a_setup_that_names_an_authors_note_sends_it_with_the_new_game(self):
+        conn = make_db()
+        server = RecordingServer(conn)
+        with tempfile.TemporaryDirectory() as directory:
+            setup = trial.load_setup(write_setup(directory, authors_note="Take the story off the estate."))
+
+            trial.apply_setup(probe_client(server), setup, conn)
+
+        create = next(request for request in server.requests if request[1] == "/games")
+        self.assertEqual(create[2]["authors_note"], "Take the story off the estate.")
+
+    def test_a_setup_without_an_authors_note_sends_none_and_a_blank_one_is_refused(self):
+        conn = make_db()
+        server = RecordingServer(conn)
+        with tempfile.TemporaryDirectory() as directory:
+            setup = trial.load_setup(write_setup(directory))
+            trial.apply_setup(probe_client(server), setup, conn)
+            with self.assertRaisesRegex(trial.TrialError, "authors_note"):
+                trial.load_setup(write_setup(directory, authors_note="  "))
+
+        create = next(request for request in server.requests if request[1] == "/games")
+        self.assertNotIn("authors_note", create[2])
+
     def test_a_setup_that_names_a_scenario_switches_the_opening_message(self):
         conn = make_db()
         server = RecordingServer(conn)

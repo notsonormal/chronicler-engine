@@ -12,7 +12,9 @@ Narration, an Impersonate Input or an event Narration. The script writes it in t
 probe DB before the run, or removes the size when the field is absent, so the
 default applies. The pack shows the size. The optional field ``scenario`` names a
 starting scenario of the World, and the script switches the opening Message of the
-new Game to that scenario's Swipe before Autoplay starts.
+new Game to that scenario's Swipe before Autoplay starts. The optional field
+``authors_note`` is the Author's Note of the new Game, which steers a story, for example
+off the map of the World.
 
     python scripts/trial.py run scripts/trial_setups/redmist_julian.json
     python scripts/trial.py export tmp/pf18/redmist_julian/trial-1
@@ -77,6 +79,7 @@ SETUP_FIELDS = {
     "perspective",
     "tense",
     "scenario",
+    "authors_note",
     "options_always_on",
     "presets",
     "connections",
@@ -428,6 +431,13 @@ def scenario_field(given):
     return text_field(given, "scenario")
 
 
+def authors_note_field(given):
+    """`None` when the setup names none: the Game then takes the Author's Note of its World."""
+    if "authors_note" not in given:
+        return None
+    return text_field(given, "authors_note")
+
+
 def load_setup(path, cycles_override=None):
     """Refuses a field that cannot be applied before any request goes out."""
     try:
@@ -448,6 +458,7 @@ def load_setup(path, cycles_override=None):
         "perspective": text_field(given, "perspective"),
         "tense": text_field(given, "tense"),
         "scenario": scenario_field(given),
+        "authors_note": authors_note_field(given),
         "options_always_on": options_always_on_field(given),
         "presets": text_fields(
             given, "presets", ("system", "impersonate", "quantifier", "options")
@@ -574,6 +585,8 @@ def create_game_request(setup, options_always_on):
     }
     if options_always_on:
         fields["options_always_on"] = "true"
+    if setup["authors_note"] is not None:
+        fields["authors_note"] = setup["authors_note"]
     return TrialRequest("POST", "/games", fields)
 
 
@@ -676,6 +689,7 @@ def setup_snapshot(conn, setup, game_id):
         "narrator_mode": setup["mode"],
         "posture": posture_of(setup["perspective"], setup["tense"]),
         "scenario": setup["scenario"],
+        "authors_note": setup["authors_note"],
         "options_always_on": bool(game["options_always_on"]),
         "cycles": setup["cycles"],
         "token_limit": setup["token_limit"],
