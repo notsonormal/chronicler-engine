@@ -1186,8 +1186,13 @@ impl GameWriter {
             Some(tail) => self.chat_or_not_accepted(game, tail.last.id, opener)?,
             None => RewriteChat::default(),
         };
+        let offered_options = self
+            .dock_of(game)
+            .map_err(|error| self.unreadable(game, Record::Story, &error, opener))?
+            .offered;
         Ok(StoryEnd {
             tail,
+            offered_options,
             has_text,
             chat,
         })

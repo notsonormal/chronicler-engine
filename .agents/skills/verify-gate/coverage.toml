@@ -100,7 +100,7 @@ path = "src/application/autoplay/driver.rs"
 functions = [
   { name = "AutoplayRun::start", hash = "4fe50a0e3d1cdd85" },
   { name = "AutoplayRun::run_jobs", hash = "1e7b3e44cabf1dd1" },
-  { name = "AutoplayRun::decide", hash = "8aba6e112f2ea2bc" },
+  { name = "AutoplayRun::decide", hash = "cc4854c06eff2732" },
   { name = "Drop for AutoplayRun", hash = "a1a5df493900ced8" },
 ]
 

@@ -115,7 +115,7 @@ impl AutoplayRun {
         if done >= progress.budget {
             Decision::Finish(progress)
         } else {
-            Decision::Next(progress, JobRequest::next_in_autoplay(story.tail.as_ref()))
+            Decision::Next(progress, JobRequest::next_in_autoplay(story))
         }
     }
 

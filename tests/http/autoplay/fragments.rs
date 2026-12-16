@@ -153,6 +153,8 @@ async fn assert_controls_disabled_between_two_jobs_of_a_run() {
     assert_dock_controls(&fetch_part(&app, "options-dock").await, false, "no run");
 
     let pause = pause_between_two_jobs(&app, &state, game).await;
+    // The first Job of the run answered the offered Option, and its Narration emptied the dock.
+    seed_offered_set(&state, &["Ask the bartender"]);
     let during = fetch_part(&app, "story-log").await;
     assert_controls(
         &between_jobs_controls(&during),

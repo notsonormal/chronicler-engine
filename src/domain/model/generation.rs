@@ -238,9 +238,13 @@ impl JobRequest {
         }
     }
 
-    pub fn next_in_autoplay(tail: Option<&Tail>) -> Self {
-        match tail {
-            Some(tail) if tail.awaits_narration() => Self::Action(String::new()),
+    /// An unanswered Input is answered first. Then the first offered Option goes in as an
+    /// ordinary Action, as the dashboard sends it on a click; with no Option offered,
+    /// the Persona is impersonated.
+    pub fn next_in_autoplay(story: &StoryEnd) -> Self {
+        match (&story.tail, story.offered_options.first()) {
+            (Some(tail), _) if tail.awaits_narration() => Self::Action(String::new()),
+            (_, Some(first_option)) => Self::Action(first_option.clone()),
             _ => Self::Impersonate(None),
         }
     }
@@ -347,6 +351,8 @@ pub enum JobPlan {
 #[derive(Debug, Clone, PartialEq)]
 pub struct StoryEnd {
     pub tail: Option<Tail>,
+    /// The raw text of the Options that the dock offers for the last Narration.
+    pub offered_options: Vec<String>,
     pub has_text: bool,
     pub chat: RewriteChat,
 }
@@ -381,6 +387,7 @@ impl JobPlan {
             tail,
             has_text,
             chat,
+            offered_options: _,
         } = story;
         match request {
             JobRequest::Options(_) if !has_text => Err(PlanError::BadRequest(

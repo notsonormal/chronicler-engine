@@ -7,11 +7,15 @@ Endpoints:
 - `GET /fragment/games/:id/settings` (the Game settings form)
 - `GET /screen?parts=status-display` (the status display)
 
-An Autoplay **run** plays the Persona by itself. It starts ordinary Jobs one after the other: an `/impersonate` Job, then a Continue Job that answers the Input the first one wrote. The run holds its Game from its start until it ends, also between two Jobs. When the budget or an accept that cannot read a record ends the run, that accept lets go of the Game.
+An Autoplay **run** plays the Persona by itself. It starts ordinary Jobs one after the other: an `/impersonate` Job, then a Continue Job that answers the Input the first one wrote. When the last Narration offers Options, the run picks the first Option instead of writing an Impersonate Input. The run holds its Game from its start until it ends, also between two Jobs. When the budget or an accept that cannot read a record ends the run, that accept lets go of the Game.
 
 A **cycle** ends when a Job of the run ends without a failure line and leaves the story on a Narration. So a Continue Job answers an Input. Or the event Narration of a Trigger answers it, when the Trigger fires in the Job that wrote the Input. The **budget** is the number of cycles: it counts the answered Inputs of the run.
 
-The next Job of a run is a Continue when the last Message is an Input, and an Impersonate in every other case. This rule also picks the first Job.
+The next Job of a run is picked by the first of these rules that applies. This rule also picks the first Job.
+
+- A Continue, when the last Message is an Input.
+- An Action whose text is the raw text of the first Option, when the dock offers Options. This is the Action that a click on that Option sends. Every turn that offers Options uses the first one.
+- An Impersonate, in every other case. So a Game with the always-on Options toggle off, and a Game whose Options run failed, impersonate.
 
 A run ends for one of these reasons:
 
@@ -82,7 +86,32 @@ And an Options run that fails at the end of each Continue Job
 When the client POST /autoplay with cycles=2
 And the run ends
 Then the story log holds both cycles
+And the run made two Impersonate Jobs, since no Option was offered
 And the dock shows the Options failure of the failed Options run
+And the Game is idle
+```
+
+#### Scenario 41.32: A Narration that offers Options is answered with the first Option as an Action
+
+```gherkin
+Given a Game whose World has the always-on Options toggle
+And an Options run after each Narration that offers "Search the desk", "Question the guard" and "Leave the hall", in this order
+When the client POST /autoplay with cycles=2
+And the run ends
+Then the story log holds, after the opening Narration, an Impersonate Input, a Narration, the Input "Search the desk" and a Narration, in this order
+And the run made one Impersonate Job, one Continue Job and one Action Job, with no second Impersonate call
+And the Game is idle
+```
+
+#### Scenario 41.33: A run whose last Message is a Narration with offered Options starts with the first Option
+
+```gherkin
+Given a Game whose World has the always-on Options toggle
+And a Game whose last Message is a Narration that offers "Search the desk", "Question the guard" and "Leave the hall", in this order
+When the client POST /autoplay with cycles=1
+And the run ends
+Then the first Job of the run is an Action Job, with no Impersonate call
+And the story log holds, after that Narration, the Input "Search the desk" and a Narration
 And the Game is idle
 ```
 

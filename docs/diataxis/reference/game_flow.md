@@ -11,7 +11,7 @@ The TLA+ model of the gate, `.agents/skills/verify-gate/model/`, holds the order
 
 ## The Job
 
-A free-text Action, `/guide`, `/impersonate`, `/options`, Retry, Retrigger, a Rewrite and the use of a Draft start a Job. An Autoplay run starts plain Jobs one after the other, and it owns the budget and the cycles.
+A free-text Action, `/guide`, `/impersonate`, `/options`, Retry, Retrigger, a Rewrite and the use of a Draft start a Job. An Autoplay run starts plain Jobs one after the other, and it owns the budget and the cycles. After a Narration it starts an Action Job with the first offered Option's text when the dock offers Options, and an Impersonate Job otherwise (`JobRequest::next_in_autoplay`).
 
 - A Job runs on the Game that its request named, and every write of the Job names that Game.
 - A Job runs at most two generations: the Narration, and the event Narration of a fired Trigger. When Options or **write ahead** follow cleanly after the Quantifier and any fired event, a plain Narration Job frees Send for that tail work. Story-mutating requests and Autoplay runs wait until all active and tail work ends.

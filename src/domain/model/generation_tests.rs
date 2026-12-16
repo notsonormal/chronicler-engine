@@ -65,6 +65,7 @@ fn tail_of_the_opening() -> Tail {
 fn story_of(tail: Tail) -> StoryEnd {
     StoryEnd {
         tail: Some(tail),
+        offered_options: Vec::new(),
         has_text: true,
         chat: RewriteChat::default(),
     }
@@ -173,6 +174,7 @@ fn plan_options_carries_direction_and_refuses_empty_story() {
         &JobRequest::Options(Some("be cautious".to_string())),
         StoryEnd {
             tail: Some(tail),
+            offered_options: Vec::new(),
             has_text: false,
             chat: RewriteChat::default(),
         },

@@ -303,12 +303,7 @@ async fn test_a_failed_options_run_writes_its_options_failure_and_the_run_goes_o
             .options(UNPARSEABLE),
     );
     let (app, state, storage) = app_with_script(Arc::clone(&model));
-    storage
-        .seed_world(&always_on_world(), &TestMap::single_room("start"))
-        .expect("the always-on World seeds");
-    let created = post_create_game(&app, &state, "always_on_world", "test_player").await;
-    assert!(created.status().is_success(), "the Game should be created");
-    let game = active_game_of(&state);
+    let game = always_on_game(&app, &state, &storage).await;
 
     let started = start_autoplay(&app, "cycles=2").await;
     assert!(started.status().is_success(), "the start should accept");
@@ -329,6 +324,115 @@ async fn test_a_failed_options_run_writes_its_options_failure_and_the_run_goes_o
         "the dock shows the Options failure of the failed Options run, got: {dock}"
     );
     assert_status(&app, "Ready", "a failed Options run leaves no failure line").await;
+    assert_eq!(
+        narrator_calls(&model).len(),
+        4,
+        "with no Option offered, the second cycle impersonates: two Impersonates and two Continues"
+    );
+}
+
+const OFFERED_OPTIONS: &str = "<suggestion>Search the desk</suggestion>\
+<suggestion>Question the guard</suggestion><suggestion>Leave the hall</suggestion>";
+const FIRST_OPTION: &str = "Search the desk";
+
+async fn always_on_game(
+    app: &axum::Router,
+    state: &chronicler_engine::adapters::driving::http::AppState,
+    storage: &chronicler_engine::adapters::driven::storage::Storage,
+) -> chronicler_engine::domain::model::game::GameId {
+    storage
+        .seed_world(&always_on_world(), &TestMap::single_room("start"))
+        .expect("the always-on World seeds");
+    let created = post_create_game(app, state, "always_on_world", "test_player").await;
+    assert!(created.status().is_success(), "the Game should be created");
+    active_game_of(state)
+}
+
+// [docs/specs/autoplay.md] SCENARIO: 41.32
+#[tokio::test]
+async fn test_a_narration_that_offers_options_is_answered_with_the_first_option_as_an_action() {
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn(FIRST_INPUT)
+            .turn(FIRST_NARRATION)
+            .options(OFFERED_OPTIONS)
+            .turn(SECOND_NARRATION)
+            .options(OFFERED_OPTIONS),
+    );
+    let (app, state, storage) = app_with_script(Arc::clone(&model));
+    let game = always_on_game(&app, &state, &storage).await;
+
+    let started = start_autoplay(&app, "cycles=2").await;
+    assert!(started.status().is_success(), "the start should accept");
+    wait_for_run(&state, game).await;
+
+    assert_eq!(
+        story_after_opening(&state, game),
+        vec![
+            (MessageType::Input, FIRST_INPUT.to_string()),
+            (MessageType::Narration, FIRST_NARRATION.to_string()),
+            (MessageType::Input, FIRST_OPTION.to_string()),
+            (MessageType::Narration, SECOND_NARRATION.to_string()),
+        ],
+        "the second cycle answers the first offered Option, not an Impersonate Input"
+    );
+    let calls = narrator_calls(&model);
+    assert_eq!(
+        calls.len(),
+        3,
+        "one Impersonate, one Continue and one Action: no second Impersonate call"
+    );
+    assert!(
+        calls[2].user_prompt().contains(FIRST_OPTION),
+        "the Action Job sends the Option's raw text to the narrator, got: {}",
+        calls[2].user_prompt()
+    );
+    assert_status(&app, "Ready", "the Game is idle after the run").await;
+}
+
+// [docs/specs/autoplay.md] SCENARIO: 41.33
+#[tokio::test]
+async fn test_a_run_whose_last_message_offers_options_starts_with_the_first_option() {
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn(FIRST_NARRATION)
+            .options(OFFERED_OPTIONS)
+            .turn(SECOND_NARRATION)
+            .options(OFFERED_OPTIONS),
+    );
+    let (app, state, storage) = app_with_script(Arc::clone(&model));
+    let game = always_on_game(&app, &state, &storage).await;
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(
+        wait_settled(&state, 2000).await,
+        "the setup Job and its Options run end"
+    );
+    assert!(
+        fetch_part(&app, "options-dock")
+            .await
+            .contains(FIRST_OPTION),
+        "the setup leaves the Options in the dock"
+    );
+
+    let started = start_autoplay(&app, "cycles=1").await;
+    assert!(started.status().is_success(), "the start should accept");
+    wait_for_run(&state, game).await;
+
+    assert_eq!(
+        story_after_opening(&state, game),
+        vec![
+            (MessageType::Input, "look".to_string()),
+            (MessageType::Narration, FIRST_NARRATION.to_string()),
+            (MessageType::Input, FIRST_OPTION.to_string()),
+            (MessageType::Narration, SECOND_NARRATION.to_string()),
+        ],
+        "the first Job of the run is the Action of the first Option"
+    );
+    assert_eq!(
+        narrator_calls(&model).len(),
+        2,
+        "the setup made one narrator call and the run one: no Impersonate call"
+    );
 }
 
 fn always_on_world() -> WorldCard {
