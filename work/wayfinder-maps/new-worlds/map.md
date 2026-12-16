@@ -30,6 +30,7 @@ A written way to choose and build Worlds that are fun to play in Chronicler. It 
 - **No rules about what a good story is (owner, 2026-12-16).** A checklist of rules for a World was proposed and rejected; see ticket 02. A story may have no pressure, Characters may simply help the Persona, and an opening may be any length. The owner picks stories by taste, and play shows what works.
 - **Order: World first (owner, 2026-12-16).** Build and play one new World with today's engine. What hurts in play decides which engine change comes first.
 - **Engine work goes to a new map (owner, 2026-12-16), not yet charted.** Four items, none designed: facts that enter the prompt only under a condition (a lorebook; the owner thinks it may be a prerequisite for the others); a Scenario that sets its own starting state (Characters already met, Triggers already fired, standings); objectives for the story and for each Character; a World that offers Personas, including a Persona who takes the place of one of the World's Characters. Ticket 03 records how the family does the first three.
+- **Triggers move to the World (2026-12-16).** [Decide where a Trigger lives](../character-and-persona-editor/issues/15-grilling-where-a-trigger-lives.md) moves Triggers from the Character card to the World, each naming one Character. The engine map's Scenario state and richer Trigger conditions build on that.
 - **Skills.** `/research` for research tickets; `/grilling` and `/domain-modeling` for decisions.
 
 ## Decisions so far

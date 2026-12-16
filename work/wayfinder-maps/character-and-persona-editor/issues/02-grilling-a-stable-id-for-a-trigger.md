@@ -29,7 +29,7 @@ What names a Trigger in a saved Game, so that an editor can add, remove, reorder
 - What a fired mark or an event record does when its Trigger no longer exists.
 - A copy of a Character to another World copies its Triggers (2026-12-16, [what a copy carries](14-grilling-what-a-copy-carries.md)). An id that is unique per Character survives the copy. An id that is unique across the database needs a new id on each copy.
 
-- **Waits for [Decide where a Trigger lives](15-grilling-where-a-trigger-lives.md)** (owner, 2026-12-16). If Triggers move to the World, the id may be unique per World, and the fired marks may move off the Character encounter.
+- **Settled by [Decide where a Trigger lives](15-grilling-where-a-trigger-lives.md)** (owner, 2026-12-16, Answer 1 and 6). Triggers belong to the World, and each names one Character. A Trigger id is unique within its World. The fired marks become one set of fired Trigger ids on the Swipe state, and the event record names the Trigger by its id. A Character copy carries no Triggers. Still open here: what the id is, how the migration gives ids and turns old positions into them, and what a fired mark or an event record does when its Trigger is gone. The Facts above describe the shape before the move.
 
 ## Output
 

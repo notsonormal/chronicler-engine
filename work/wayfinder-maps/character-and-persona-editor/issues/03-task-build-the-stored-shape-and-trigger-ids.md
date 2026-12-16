@@ -16,6 +16,8 @@ Build the answers of [Decide the stored shape of the Swipe state](01-grilling-st
 - A migration is a new entry at the end of `MIGRATION_STEPS` (`src/adapters/driven/storage/utils/plumbing.rs`).
 - [Build the card changes](11-task-build-card-changes.md) waits for this ticket.
 
+- **The Trigger move builds here** (owner, 2026-12-16, [where a Trigger lives](15-grilling-where-a-trigger-lives.md), Answer 6). The same migration stage moves each Character's stored Triggers to her World, with a link to her, and turns the per-Character fired marks and the event records into Trigger ids. The Character card loses `triggers`; the seed files move them to `data/worlds/<key>/triggers.json`.
+
 ## Done when
 
 - A Swipe state stores Character ids, and the Triggers have stable ids, as the two answers say.

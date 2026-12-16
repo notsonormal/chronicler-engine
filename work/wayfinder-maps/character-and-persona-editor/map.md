@@ -54,12 +54,13 @@ A person creates, edits and deletes the Characters and the World Personas of a W
 ## Decisions so far
 
 - [Decide what a copy of a Character or a Persona carries](issues/14-grilling-what-a-copy-carries.md) — the whole author's card word for word, no Game's card changes; relationships kept and flagged; a name clash refuses; key kept or `_2` suffix; images shared; opens the copy's editor; no copy into its own target; no effect on a running Game. Triggers handed to ticket 15.
+- [Decide where a Trigger lives](issues/15-grilling-where-a-trigger-lives.md) — in the World, each naming one Character as today; a Character copy carries none; a Trigger never names an absent Character (ticket 04 decides how a delete keeps that); a Triggers section on the World page; ids unique per World and fired marks as Trigger ids, built in ticket 03.
 
 ## Not yet specified
 
 - **The build tickets of the editor.** The routes, the spec scenarios, the forms and the browser checks of create, edit and delete. They graduate when [the prototype](issues/05-prototype-place-and-layout-of-the-editor.md), [the delete rule](issues/04-grilling-delete-a-card-that-saved-games-use.md) and [the portrait upload](issues/06-grilling-where-an-uploaded-portrait-lives.md) are answered. They build on today's card fields (plan review Q2).
 - **The checks of an edited card.** A Trigger names at most one Room (`room_id`), and its condition counts the meetings with its own Character. A relationship names a Character id (`src/domain/model/trigger.rs`, `character.rs`). What the editor refuses, and what it only warns about. It depends on [the Trigger id](issues/02-grilling-a-stable-id-for-a-trigger.md) and on the prototype.
-- **The build of the copy.** The routes and the controls of a copy. [What a copy carries](issues/14-grilling-what-a-copy-carries.md) is answered. It graduates when [where a Trigger lives](issues/15-grilling-where-a-trigger-lives.md) and [the prototype](issues/05-prototype-place-and-layout-of-the-editor.md) are answered.
+- **The build of the copy.** The routes and the controls of a copy. [What a copy carries](issues/14-grilling-what-a-copy-carries.md) is answered. [Where a Trigger lives](issues/15-grilling-where-a-trigger-lives.md) is answered too. It graduates when [the prototype](issues/05-prototype-place-and-layout-of-the-editor.md) is answered.
 - **The outside checks as tickets.** Check 3 needs a copy of a `db/saved/` database that holds Games. It becomes a task when the migration of [03](issues/03-task-build-the-stored-shape-and-trigger-ids.md) exists.
 
 - **The view of the card changes in the dashboard** (2026-12-06). The closed long-term memory map planned a view where a person reads, edits and reverts the card changes of one Game, as a prototype with `/impeccable`. The owner moved the card tickets here and did not say whether that view comes too. Adding it would widen the destination, so the owner decides.
@@ -68,5 +69,6 @@ A person creates, edits and deletes the Characters and the World Personas of a W
 
 - **Lore entries in the dashboard.** They stay out, as in [Long-term memory and state](../../_closed/long-term-memory-and-state/map.md), Out of scope. When they come, a lorebook belongs to a World, as a Character does (owner, 2026-12-16).
 - **Card import and export** (owner, 2026-12-16, World first 4). A card has no World, Rooms or Triggers, so it never fits a World without hand work, and the copy covers the need. Closed: [Import a SillyTavern character card in the dashboard](issues/12-task-import-sillytavern-character-card.md) and [Research the card formats of SillyTavern and Marinara Engine](issues/07-research-card-formats-of-the-family.md). Export to a file and Marinara Engine card import go with them.
+- **Triggers of one Scenario** (owner, 2026-12-16, [where a Trigger lives](issues/15-grilling-where-a-trigger-lives.md), 7). A Scenario that sets up its own Triggers or fired Triggers belongs to the engine map that [Find and build Worlds worth playing](../new-worlds/map.md) plans. So does a Trigger with no Character or with several. This map's World Triggers are its base.
 - **Art from code.** [The map "art from code for the Characters"](../character-art-from-code/map.md) owns it. This map uploads and picks an image file.
 - **The rest of the World editor.** It exists, and this map does not change what it edits.
