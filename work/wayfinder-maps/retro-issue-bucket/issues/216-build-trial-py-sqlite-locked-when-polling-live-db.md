@@ -1,7 +1,7 @@
 # Enable SQLite WAL mode in `DbPool` so concurrent readers do not hit `database is locked`
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
