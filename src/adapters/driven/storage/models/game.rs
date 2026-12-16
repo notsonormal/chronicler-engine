@@ -30,9 +30,6 @@ pub struct DbGame {
 }
 
 impl DbGame {
-    /// The columns of `games` (joined with `personas` for the current Persona name) that
-    /// every read of a Game selects. `from_row` reads each by its name, so the order of
-    /// this list does not matter.
     pub const COLUMNS: &'static str = "g.id, g.world_name, g.name, g.created_at, g.updated_at, \
         g.world_key, g.persona_key, COALESCE(p.name, '') AS persona_name, g.narrator_mode, \
         g.narrative_perspective, g.narrative_tense, g.active_system_prompt_preset_id, \
@@ -94,9 +91,7 @@ impl DbGame {
         })
     }
 
-    /// The Game settings columns of `games`, each with its value. The `INSERT` of a Game and
-    /// the Save of its Game settings both bind from this one list. The destructure names every
-    /// field, so a new Game setting does not compile until it has its column here.
+    /// Exhaustive destructure ensures adding a `GameSettings` field fails to compile until mapped here.
     pub(crate) fn settings_columns(settings: &GameSettings) -> [(&'static str, Value); 9] {
         let GameSettings {
             narrator_mode,

@@ -17,7 +17,6 @@ use crate::error::Result;
 #[cfg(feature = "diagnostics")]
 use crate::error::{EngineError, InternalError};
 
-/// For an answer that names a new place and gives no description.
 const ADDED_ROOM_FALLBACK_DESCRIPTION: &str = "A place you have never seen before.";
 
 #[derive(Debug, Clone, Copy)]
@@ -28,17 +27,13 @@ pub struct GameWorld<'a> {
     pub persona_name: &'a str,
 }
 
-/// The rules write no story: the caller saves `state` and, when `fired` is set,
-/// orders the event generation.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RulesOutcome {
     pub state: SwipeState,
-    /// The Trigger that fired, with its direction rendered. An event generation fires none.
+    /// Always `None` for `Kind::Event` generations, which never chain another Trigger.
     pub fired: Option<EventRecord>,
 }
 
-/// `Err` is the contradiction of the consistency check, on the state the rules leave.
-///
 /// The Trigger reads `times_met` before the Character events advance it; swapping the
 /// two suppresses every first-encounter Trigger.
 pub fn apply(
@@ -135,8 +130,6 @@ fn apply_character_transitions(state: &mut SwipeState, events: &[CharacterTransi
     }
 }
 
-/// Walks the World's Trigger list in order so `fired_trigger` picks the first
-/// match deterministically.
 fn evaluate_triggers<'a>(state: &SwipeState, world: &GameWorld<'a>) -> Vec<&'a Trigger> {
     let current_room_id = &state.movement.current_room_id;
     let mut results = Vec::new();
@@ -205,9 +198,6 @@ fn evaluate_triggers<'a>(state: &SwipeState, world: &GameWorld<'a>) -> Vec<&'a T
     results
 }
 
-/// The check omits the "last Narration after last player Input" ordering: `POST /history/delete`
-/// legitimately pops a trailing Narration, so a state whose last Message is an Input is a valid
-/// rest state.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn assert_state_consistency(
     state: &SwipeState,

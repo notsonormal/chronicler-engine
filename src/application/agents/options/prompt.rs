@@ -8,8 +8,6 @@ use crate::application::prompting::builders::sections::{
 use crate::domain::model::template::TemplateVars;
 use crate::domain::model::utils::xml::render_global_rules_xml;
 
-/// Used when the active options preset is unreadable so the agent still
-/// produces parseable output instead of a bare scene dump.
 const FALLBACK_SYSTEM_PROMPT: &str = "You write pickable next-turn options for {{user}} in a \
 story. Offer exactly {{option_count}} distinct, grounded options for what {{user}} can say or \
 do next in the current scene. Write only what {{user}} says, thinks, or does, in \
@@ -17,7 +15,6 @@ do next in the current scene. Write only what {{user}} says, thinks, or does, in
 {{option_count}} `<suggestion>...</suggestion>` blocks, one per option, with no wrapper tags, \
 preamble, or extra commentary.";
 
-/// The persona's name stays out of this line: the system prompt already names the protagonist.
 const CLOSING_LINE: &str = "Based on the scene above, respond with options in the format the \
 system instructions specify. Each option is a possible player move — something the protagonist \
 could say or do next — not a story outcome or another character's reaction.\n";

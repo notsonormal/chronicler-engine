@@ -43,7 +43,6 @@ pub struct PersonaCard {
     pub inventory: Vec<String>,
 }
 
-/// A Persona record: its authored card and the key of the World it belongs to (`None` for a free Persona).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Persona {
     pub card: PersonaCard,
@@ -76,8 +75,7 @@ pub struct CharacterCard {
 }
 
 impl CharacterCard {
-    /// Every prompt renders its card lists through this, so the order a scene
-    /// holds its cards in cannot change the prompt text.
+    /// Keeps prompt rendering deterministic regardless of scene card order.
     pub fn in_id_order<'a>(
         cards: impl IntoIterator<Item = &'a CharacterCard>,
     ) -> Vec<&'a CharacterCard> {

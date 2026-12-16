@@ -68,8 +68,7 @@ pub(crate) fn render_non_blank_layer(open: &str, lead: &str, body: &str, close: 
     format!("{open}\n{lead}{body}\n{close}\n")
 }
 
-/// The narrator calls and the Options call show the same block. The player writes the note
-/// as configuration, like a preset, so it renders template variables and is not sanitized.
+/// Author's Note is configuration like a preset, so it renders template variables and is not sanitized.
 pub(crate) fn render_authors_note(authors_note: &str, vars: &TemplateVars) -> String {
     let note = vars.render(authors_note);
     render_non_blank_layer("<AuthorsNote>", "", note.trim(), "</AuthorsNote>")
@@ -85,7 +84,6 @@ pub(crate) fn build_post_history_prompt(preset: &PromptPreset, vars: &TemplateVa
         .join("\n\n")
 }
 
-/// The memory entries block and the writer prompt share this text.
 pub(crate) fn render_memory_entry(entry: &MemoryEntry) -> String {
     let took_part = if entry.took_part.is_empty() {
         "nobody of the cast".to_string()

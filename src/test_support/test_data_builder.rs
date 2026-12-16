@@ -137,8 +137,7 @@ impl TestDataBuilder {
         self
     }
 
-    /// Add a room to the first region's room list — keeps the default
-    /// starting room (`room_1`) reachable while seeding extra rooms.
+    /// Appends rather than replacing so the default starting room (`room_1`) stays reachable.
     pub fn room(mut self, room: Room) -> Self {
         let region = self
             .map
@@ -171,9 +170,6 @@ pub struct TestData {
 }
 
 impl TestData {
-    /// Returns the seeded Game's id. The story is not written —
-    /// `TestAppBuilder` owns it and points its app's active-Game pointer at the
-    /// Game.
     pub fn seed_into(&self, storage: &Storage) -> GameId {
         let world_id = storage
             .seed_world(&self.world, &self.map)

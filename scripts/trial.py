@@ -55,14 +55,12 @@ DEFAULT_TOKEN_LIMIT = 6_000_000
 DEFAULT_RESTART_LIMIT = 5
 DEFAULT_TIMEOUT = 3600
 
-# Mirrors `Budget::MAX` of `application/autoplay/budget.rs`: `POST /autoplay`
-# refuses any other budget.
+# Mirrors `Budget::MAX` in `src/application/autoplay/budget.rs`.
 BUDGET_MAX = 100
-# Mirrors `Budget::DEFAULT` of the same file: the Budget of a run that names none.
+# Mirrors `Budget::DEFAULT` of the same file.
 BUDGET_DEFAULT = 10
 
-# Mirrors `DEFAULT_MAX_HISTORY_TOKENS` of `domain/model/settings.rs`: the history size of
-# a Connection whose field is empty.
+# Mirrors `DEFAULT_MAX_HISTORY_TOKENS` in `src/domain/model/settings.rs`.
 HISTORY_TOKENS_DEFAULT = 65_536
 # `CHARS_PER_TOKEN` of `src/application/prompting/token_budget.rs`.
 CHARS_PER_TOKEN = 4
@@ -166,8 +164,6 @@ class RouteRefused(TrialError):
 
 
 class RunInterrupted(TrialError):
-    """The probe server refused a request mid-run; the pack is still written."""
-
     def __init__(self, stop, message):
         super().__init__(message)
         self.stop = stop
@@ -329,7 +325,6 @@ def game_story(conn, game_id):
 
 
 def message_type_of(raw):
-    """The `message_type` column holds JSON, so `"Input"` reads as Input."""
     try:
         value = json.loads(raw)
     except (TypeError, json.JSONDecodeError):
@@ -414,7 +409,6 @@ def history_tokens_field(given):
 
 
 def options_always_on_field(given):
-    """`None` when the setup does not name it: the Game then takes the World's value."""
     if "options_always_on" not in given:
         return None
     value = given["options_always_on"]
@@ -424,15 +418,12 @@ def options_always_on_field(given):
 
 
 def optional_text_field(given, name):
-    """`None` when the setup does not name the field: the Game then opens on the World's
-    default scenario, and its Author's Note is empty."""
     if name not in given:
         return None
     return text_field(given, name)
 
 
 def load_setup(path, cycles_override=None):
-    """Refuses a field that cannot be applied before any request goes out."""
     try:
         given = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
@@ -479,7 +470,6 @@ def load_setup(path, cycles_override=None):
 
 
 def check_connections(conn, setup):
-    """Refuses an id the DB does not hold: a setup names a Connection and never creates one."""
     found = rows(conn, "select * from settings")
     if not found:
         raise TrialError("the database holds no settings row")
@@ -530,7 +520,7 @@ def stored_slot(settings_row, slot):
 
 
 def slot_connection(settings, setup, slot):
-    """Mirrors `AppSettings::connection_for`: an empty slot uses the Narration Connection."""
+    """Mirrors `AppSettings::connection_for`."""
     connections = {
         connection["id"]: connection
         for connection in json.loads(settings["connections"] or "[]")
@@ -584,7 +574,6 @@ def create_game_request(setup, options_always_on):
 
 
 def game_header(game_id):
-    """Ties a request to the trial's Game, so another active Game cannot take its writes."""
     return {GAME_HEADER: str(game_id)}
 
 
@@ -619,7 +608,6 @@ def scenario_swipe_index(conn, setup):
 
 
 def opening_swipe_request(conn, game_id, index):
-    """The opening Message of the new Game is its oldest Message."""
     opening = rows(
         conn,
         "select id from messages where game_id = ? order by id asc limit 1",
@@ -821,7 +809,6 @@ def run_record(
     failed,
     game_failure,
 ):
-    """`run.json`, which a played run and a rebuild share so the two cannot drift."""
     return {
         "game_id": game_id,
         "started": started,
@@ -960,8 +947,6 @@ def words(text):
 
 
 def sent_messages(call):
-    """An old row holds the messages in its two prompt columns; a new row leaves them empty
-    and keeps them in the `messages` of its `raw_request_json`."""
     system, user = call.get("system_prompt") or "", call.get("user_prompt") or ""
     if system or user:
         return [
@@ -982,8 +967,6 @@ def sent_messages(call):
 
 
 def read_prompts(call):
-    """The other text joins every message after the system messages, so the readers that
-    look for a block (`<LatestMessage>`) find it in an old row and in a new one."""
     call["old_row"] = bool(call.get("system_prompt") or call.get("user_prompt"))
     call["messages"] = sent_messages(call)
     call["system_prompt"] = "\n\n".join(
@@ -1119,7 +1102,6 @@ def render_memory_entry(memory_entry):
 
 
 def memory_lines(written, listed):
-    """`listed` holds every active entry up to and including `written`."""
     if not written:
         return []
     size = estimate_tokens("\n\n".join(render_memory_entry(found) for found in listed))
@@ -1168,9 +1150,6 @@ WRITER_FIRST_MESSAGE = re.compile(r"<Messages>\s*\[#(\d+)\b")
 
 @dataclass
 class Turn:
-    """`wait` runs from the end of the newest call outside its Job to the end of the story
-    call; `writer_time` to the end of its last writer call."""
-
     story_call: dict
     backup_calls: list
     wait: float | None
@@ -1180,8 +1159,6 @@ class Turn:
 
 @dataclass
 class WriteAhead:
-    """`hold`: how long the writer calls held the Game after the last other call of the Job."""
-
     after: dict
     calls: list
     hold: float
@@ -1213,12 +1190,9 @@ def history_start(call):
 
 
 def read_waits(calls, story):
-    """A writer call whose entries belong to the story entry before the run is a write ahead of
-    the Job before. Any other writer call, a failed one included, counts in the Job of the
-    story call after the run, which is the worst case for the write ahead. A run that no
-    story call follows, such as one at the end of the trial, is all write ahead. A Job holds
-    the Game, so the next Job starts only after the write ahead ends.
-    """
+    """Failed writer calls cannot be matched to an entry, so they count in the next Job as
+    worst case; trailing writer calls are all write-ahead because a Job holds the Game until they
+    finish."""
     owner_of_first = {
         memory_entry["from"]: entry["id"]
         for entry in story

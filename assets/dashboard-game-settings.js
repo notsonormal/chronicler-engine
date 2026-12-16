@@ -76,7 +76,7 @@ function fillWorldDefaults(form, select) {
   for (const [name, value] of Object.entries(settings)) {
     const field = form.elements[name];
     if (!field) continue;
-    // The settings carry each field as the form posts it: a checked box posts "true".
+    // `data-settings` carries form-post strings, not JSON booleans.
     if (field.type === "checkbox") field.checked = value === "true";
     else chooseValue(field, String(value));
   }

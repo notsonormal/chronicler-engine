@@ -75,7 +75,6 @@ impl WorldBundle {
 }
 
 impl Storage {
-    /// `where_clause` is appended verbatim. `DbWorld::from_row` reads every column by name.
     fn world_select_sql(where_clause: &str) -> String {
         format!(
             "SELECT id, {}, created_at, updated_at FROM worlds {where_clause}",
@@ -156,8 +155,6 @@ impl Storage {
                 let conn = pool.conn();
                 let now = Utc::now().to_rfc3339();
 
-                // World and map are one write: a failed map write must not
-                // leave a re-seeded world behind a stale map.
                 let tx = conn
                     .unchecked_transaction()
                     .db_context("Failed to begin the world write")?;
@@ -169,7 +166,6 @@ impl Storage {
         }
     }
 
-    /// In `Insert` mode the `worlds.key UNIQUE` constraint is the authority for the refusal.
     fn write_world_row(
         conn: &rusqlite::Connection,
         world_card: &WorldCard,
@@ -235,7 +231,6 @@ impl Storage {
         )
     }
 
-    /// Updated in place, so a re-seed never leaves a second map behind.
     fn write_map_row(
         conn: &rusqlite::Connection,
         world_id: i64,
@@ -316,8 +311,6 @@ impl Storage {
         ])
     }
 
-    /// World and map are read with separate statements: `DbWorld` reads by
-    /// column name, `DbMap` positionally within its own result set.
     fn read_world_with_map(
         conn: &rusqlite::Connection,
         where_clause: &str,
@@ -387,9 +380,7 @@ impl Storage {
     }
 }
 
-/// The `worlds` columns every write binds, in `params!` order. The insert
-/// column list, the upsert set, `update_world`'s set and the read query all
-/// derive from it, so a new column is listed here once.
+/// Positional order must match `world_column_values`.
 const WORLD_COLUMNS: &[&str] = &[
     "key",
     "name",

@@ -169,7 +169,6 @@ pub fn app_with_a_triggered_character(
         .build_with_state()
 }
 
-/// Scripts no Retrigger reply (unlike `app_ready_to_retrigger_after_a_failed_event`).
 pub async fn app_after_an_impersonate_with_a_failed_event() -> (axum::Router, AppState) {
     impersonated_app_with_a_failed_event(false).await
 }
@@ -337,7 +336,6 @@ pub fn story_near_a_cut_app(
     padded_story_app_over(model, connection, data, storage, 180)
 }
 
-/// The returned `u64` is the inactive second Game's id.
 pub fn two_game_app() -> (axum::Router, AppState, Arc<Storage>, u64) {
     let (storage, _world_key, persona_key, _initial_game_id) = seeded_storage_with_initial_game();
     let (app, state) = TestAppBuilder::default_test()

@@ -265,8 +265,6 @@ fn matched(swipe: &mut SwipeState, deps: &RulesDeps, named: &[&str]) -> Option<E
         .fired
 }
 
-/// The state the text save of an event Narration writes: the Swipe state the rules
-/// read for the generation after it.
 fn event_state_of(start: &SwipeState, record: &EventRecord) -> SwipeState {
     GenerationOrder::event_after(
         SwipeAt {

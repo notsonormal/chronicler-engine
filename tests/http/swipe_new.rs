@@ -921,8 +921,6 @@ async fn test_event_retry_after_a_deleted_action_keeps_its_own_trigger_http() {
 async fn test_event_retry_matches_with_a_prior_swipe_switch_http() {
     let (app, state, event_id) = app_with_an_event_that_meets_gabriella().await;
 
-    // Re-selecting the event's only Swipe makes it the active Swipe again; the
-    // retry must read the world from the Message before it.
     let resp = post_empty(&app, &format!("/message/{event_id}/swipe/0")).await;
     assert_eq!(resp.status(), StatusCode::OK);
 
@@ -1070,7 +1068,6 @@ async fn test_retry_empty_narration_sets_failed_http() {
 // [docs/specs/swipe_new.md] SCENARIO: 11.7
 #[tokio::test]
 async fn test_retry_room_not_found_sets_failed_http() {
-    // The room resolves before the model call, so this retry makes none.
     let storage = Arc::new(empty_sqlite_storage());
     let (app, state) = TestAppBuilder::default_test()
         .storage(Arc::clone(&storage))

@@ -95,8 +95,7 @@ enum EntriesLand {
 }
 
 impl EntriesLand {
-    /// Only the write ahead saves into a Swipe the Job already saved, so the land names
-    /// which of the two writers runs.
+    /// Only write-ahead saves into a Swipe the Job already saved.
     fn step(&self) -> Step {
         match self {
             Self::WithTheText | Self::InRewrittenSwipe(_) => Step::WritingStoryMemory,
@@ -165,8 +164,6 @@ impl Job {
         Ok(())
     }
 
-    /// Runs on the calling thread, so the run's loop starts no second Job before
-    /// this one ends.
     #[instrument(
         skip(accepted, deps),
         fields(
@@ -200,8 +197,7 @@ impl Job {
         span.record("step", tracing::field::debug(plan.first_step()));
     }
 
-    /// Earlier step transactions remain committed if a later step fails; write-ahead runs
-    /// last so an earlier failure lands before any write-ahead calls.
+    /// Earlier step transactions are not rolled back if a later step fails.
     fn run(&self, plan: JobPlan) -> JobEnd {
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match plan {
             JobPlan::Story(plan) => self.run_story(plan),
@@ -426,7 +422,6 @@ impl Job {
         })
     }
 
-    /// Drafts create no new Swipe, so reuse and persist story memory entries directly on the rewritten Swipe.
     fn narrate_draft(&self, order: &DraftOrder) -> Result<String, JobFailure> {
         let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
@@ -687,8 +682,7 @@ impl Job {
         .map(|_| ())
     }
 
-    /// The writer records its call through the Narration slot, so the Connection of
-    /// that slot sets the ceiling for every kind of generation.
+    /// Story memory has no Connection slot of its own, so it uses the Narration slot (`PresetType::System`).
     fn story_memory_call(&self, settings: &AppSettings) -> Result<CallPlan, EngineError> {
         let connection = settings.connection_for(PresetType::System)?;
         let max_tokens = connection.max_tokens_for(MEMORY_WRITER_MAX_TOKENS);

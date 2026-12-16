@@ -481,7 +481,6 @@ enum JobKind {
     NarrationAtCut,
     /// The Job writes ahead: its writer call comes after the Narration.
     NarrationBeforeCut,
-    /// The Input of an Impersonate Job comes at its text save.
     Impersonate,
     EventNarration,
     /// Held at the event's own analysis call, the second analysis call of the Job.

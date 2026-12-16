@@ -6,8 +6,7 @@ use rusqlite::Connection;
 use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
 use crate::error::{DatabaseContext, EngineError};
 
-/// Key of a deleted seed record. `Persona` covers both World Personas and free Personas because
-/// Persona keys are unique across both.
+/// `Persona` omits `world_key` because Persona keys are unique across World and free Personas.
 /// [TRIVIAL_ENUM]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeletedSeedKey<'a> {

@@ -10,7 +10,6 @@ use crate::test_utils::{panel_section_html_slice, part_of_screen};
 
 const PAGE_SIZE: usize = 50;
 
-/// The oldest saved Game is "Saga 01": each row is written after the one before it.
 fn app_with_saved_games(saved: usize) -> (axum::Router, Vec<u64>) {
     let (state, ids) = state_with_saved_games(saved);
     (build_router(state), ids)

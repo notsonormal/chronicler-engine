@@ -11,8 +11,7 @@ use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::settings::NarratorMode;
 use crate::domain::model::world::WorldCard;
 
-/// `modes` names the Narrator Modes that the preset allows; the dialog script hides the
-/// option under any other Narrator Mode unless it is selected.
+/// `modes` is space-separated allowed Narrator Modes for the dialog script (`data-modes`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PresetOptionView {
     pub value: String,
@@ -45,7 +44,7 @@ impl PresetOptionView {
         Self::with_missing_first(options, selected_id, mode.as_str())
     }
 
-    /// Synthesize a `(missing)` option for an unknown `selected_id` so the form never sends an empty preset.
+    /// Prevents `<select>` from submitting an empty or wrong preset when `selected_id` is missing.
     fn with_missing_first(mut options: Vec<Self>, selected_id: &str, modes: &str) -> Vec<Self> {
         if !options.iter().any(|option| option.selected) {
             options.insert(
@@ -238,7 +237,6 @@ pub enum GameSettingsFormKind {
         display_name: String,
         world_name: String,
         persona_name: String,
-        /// True when an active-phase Job, a Draft Job, or an Autoplay run holds the Game.
         held: bool,
     },
 }

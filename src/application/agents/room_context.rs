@@ -5,10 +5,6 @@ use crate::domain::model::map::Room;
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::domain::model::template::TemplateVars;
 
-/// Room, present-Character, history, and Persona inputs shared by agent prompt builders.
-/// Quantifier uses [`Self::render`] with `<PreviousCharactersPresent>`; Options uses the room
-/// and history helpers directly alongside `<Persona>`, `<WorldLore>`, and names-only
-/// `<CharactersPresent>`.
 #[derive(Clone, Copy)]
 pub struct AgentRoomContext<'a> {
     pub room: &'a Room,
@@ -18,8 +14,6 @@ pub struct AgentRoomContext<'a> {
 }
 
 impl AgentRoomContext<'_> {
-    /// `characters_tag` names the Characters block, so each Agent says what the
-    /// list means to its question.
     pub(crate) fn render(&self, characters_tag: &'static str, vars: &TemplateVars) -> String {
         let mut context = self.render_current_room();
         context.push_str(&self.render_characters(characters_tag, vars));

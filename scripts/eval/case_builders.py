@@ -56,7 +56,6 @@ def load_pack(folder):
 
 
 def case_dict(case_id, kind, role, story, source_call_id, max_tokens, messages, **extra):
-    """The fields every case of every kind holds; ``extra`` is what only its kind holds."""
     return {
         "case_id": case_id,
         "kind": kind,
@@ -263,12 +262,8 @@ def pack_cases(pack, kinds=DEFAULT_PACK_CASE_KINDS, points=20, call_ids=None, pe
 
 @dataclass(frozen=True)
 class PackEvidence:
-    """The answers a pack already holds, and the setup that made them.
-
-    ``outputs`` holds one row per case in the shape ``replay.py`` writes, so the scorer
-    reads a pack as it reads a replayed trial. A pack records when a call was made but not
-    how long it took, so its rows carry no ``seconds``.
-    """
+    """``outputs`` uses ``replay.py``'s row shape so the scorer reads a pack like a replayed trial;
+    ``seconds`` is absent because packs record timestamps, not durations."""
 
     folder: Path
     version: str

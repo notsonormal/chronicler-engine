@@ -3,8 +3,7 @@
 use crate::error::EngineError;
 use crate::domain::model::character::{CharacterSheet, CharacterCard, Relationship};
 
-/// The sheet columns that the `characters` and the `personas` rows share, in
-/// the order of their SELECT.
+/// Positional columns (`from_row`): callers' SELECT must list them in this order.
 pub struct DbCharacterSheet {
     pub name: String,
     pub description: String,
@@ -17,7 +16,6 @@ pub struct DbCharacterSheet {
 }
 
 impl DbCharacterSheet {
-    /// Equals the number of columns `from_row` reads; the callers place their next column after it.
     pub const COLUMN_COUNT: usize = 8;
     pub(crate) const COLUMNS: &str = "name, description, personality, scenario, example_dialogue, secrets, profile_image, headshot_image";
 

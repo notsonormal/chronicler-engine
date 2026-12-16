@@ -13,7 +13,6 @@ pub struct DebugStateView {
     pub current_room_id: String,
     pub characters_present: Vec<String>,
     pub generation_status: GenerationStatus,
-    /// The step of the running Job; `None` when no Job runs.
     pub step: Option<Step>,
     pub encounters: HashMap<String, Encounter>,
     pub fired_triggers: BTreeSet<String>,

@@ -78,7 +78,7 @@ pub enum StorageCall {
 }
 
 impl StorageCall {
-    /// A transaction bumps the revision at its own commit, and only when it wrote.
+    /// `Transaction` returns `false` because a transaction bumps the revision at commit only when it wrote.
     #[deny(clippy::wildcard_enum_match_arm)]
     const fn writes(self) -> bool {
         match self {

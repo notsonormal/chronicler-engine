@@ -363,7 +363,6 @@ async fn test_trigger_continuation_reruns_quantifier_detects_new_character_http(
 // [docs/specs/actions.md] SCENARIO: 2.1
 #[tokio::test]
 async fn test_nonexistent_room_sets_failed_status_http() {
-    // The room lookup fails before the first model call, so the script is empty.
     let storage = Arc::new(empty_sqlite_storage());
     let (app, state) = TestAppBuilder::default_test()
         .storage(Arc::clone(&storage))
@@ -498,9 +497,7 @@ async fn test_trigger_narration_failure_preserves_main_sets_failed_http() {
 // [docs/specs/actions.md] SCENARIO: 2.5
 #[tokio::test]
 async fn test_quantifier_failure_completes_action_and_keeps_characters_http() {
-    // The quantifier retries once, so a failed analysis fails twice, an
-    // unparseable answer is read twice, and a cut answer runs both attempts
-    // before keeping the scene.
+    // Quantifier retries once, so each failure case consumes two scripted replies.
     let failed_twice = ScriptedModel::new()
         .narration("The innkeeper glances your way.")
         .failed(Role::Quantifier)

@@ -6,8 +6,6 @@ use crate::domain::model::map::MapDef;
 use crate::domain::model::world::WorldCard;
 use crate::adapters::driven::storage::Storage;
 
-/// A sheet of eight fields from eight words, each with its own tag in front, so a column
-/// read from the wrong place gives another text.
 fn distinct_sheet(words: &[String]) -> CharacterSheet {
     CharacterSheet {
         name: format!("name {}", words[0]),
@@ -72,7 +70,6 @@ fn test_a_stored_empty_image_reads_as_none() {
     );
 }
 
-/// A `Storage` holding one World, the parent row a Character's foreign key needs.
 fn storage_with_world() -> (Storage, i64) {
     let storage = Storage::new_in_memory();
     let (world_card, map) = test_world_data();

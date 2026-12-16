@@ -230,7 +230,6 @@ enum JobHolder {
 }
 
 impl JobHolder {
-    /// Returns `true` when removing `id` leaves no Jobs in the holder.
     fn remove_job(&mut self, id: u64) -> bool {
         match self {
             Self::Active { entry, tail } if entry.id == id => {
@@ -559,8 +558,7 @@ impl GameWriter {
         }
     }
 
-    /// Unchanged preset ids skip validation under the same Mode so stale/deleted presets still
-    /// save, while a Mode change checks every preset.
+    /// Unchanged preset ids skip validation under the same Mode so stale or deleted presets still save.
     pub(crate) fn check_presets(
         &self,
         base: &GameSettings,
@@ -1455,7 +1453,6 @@ impl JobWriter {
         })
     }
 
-    /// Late Options from a tail Job never overwrite a newer Swipe's dock.
     pub fn save_options(
         &self,
         target_at: SwipeAt,

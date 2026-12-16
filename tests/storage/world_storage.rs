@@ -98,7 +98,6 @@ fn make_tagged_world(key: &str, tag: &str, variant: bool) -> WorldCard {
     }
 }
 
-/// Assert every persisted world column carries `tag` and the `variant` flags.
 fn assert_tagged_card(card: &WorldCard, key: &str, tag: &str, variant: bool) {
     assert_eq!(card.key, key, "re-seeding must keep the world key");
     assert_eq!(card.name, format!("{tag} name"));
@@ -379,7 +378,6 @@ fn test_v48_database_migrates_to_v49_discarding_games_and_moving_triggers_with_c
     let db_file = tempfile::NamedTempFile::new().unwrap();
     let db_path = db_file.path().to_str().unwrap().to_string();
     {
-        // Initialize at current schema, then roll schema back to exact v48 shape and populate it.
         let pool = DbPool::new(&db_path).unwrap();
         Storage::new_sqlite(pool.clone())
             .save_settings(&AppSettings {

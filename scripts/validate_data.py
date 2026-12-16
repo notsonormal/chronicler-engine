@@ -10,8 +10,7 @@ from jsonschema import ValidationError
 
 SEED_DIRS = ("data", "tests/data")
 
-# These names must match the slot fields of `AppSettings`, which `connection_for`
-# maps to the Connection a call uses.
+# Must match the slot fields of Rust `AppSettings`.
 CONNECTION_SLOTS = (
     "narration_connection_id",
     "quantifier_connection_id",
@@ -39,7 +38,7 @@ def validate_group(files, schema, label):
 
 
 def persona_schema(char_schema):
-    """The Character schema less the fields a Persona file has no use for: its key is the filename."""
+    """Persona files use the filename as their key rather than an `id` field."""
     schema = json.loads(json.dumps(char_schema))
     schema["title"] = "Persona Card"
     schema["description"] = "Configuration for a Persona: the protagonist that the player plays."

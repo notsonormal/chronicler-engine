@@ -52,8 +52,6 @@ fn opening_swipe(
     Swipe::new(text, Maker::WorldOpening, state)
 }
 
-/// The World description as the player reads it above the opening, with the opening's
-/// template variables.
 pub fn shown_world_description(world: &WorldCard, persona_name: &str) -> Option<String> {
     let description = TemplateVars::new(persona_name).render(&world.description);
     (!description.trim().is_empty()).then_some(description)

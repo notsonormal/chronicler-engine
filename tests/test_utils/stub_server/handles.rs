@@ -61,7 +61,6 @@ impl StubChangesHandle {
         changes.snapshot.revision += 1;
     }
 
-    /// The `X-Chronicler-Game` header of each `POST` to `path`, in arrival order.
     pub fn game_headers(&self, path: &str) -> Vec<Option<String>> {
         self.state.request_layers.game_headers(path)
     }
@@ -236,7 +235,6 @@ pub struct StubStoryLogHandle {
 }
 
 impl StubStoryLogHandle {
-    /// The opening shows a tall image, and the World description shows above it.
     pub fn set_author_images(&self, shown: bool) {
         self.state
             .author_images
@@ -411,14 +409,10 @@ impl StubRowDeleteHandle {
     }
 }
 
-/// How the stub sends the body of a `GET /screen` answer, in pieces of
-/// `SCREEN_ANSWER_PIECES`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ScreenAnswerPace {
     Whole,
-    /// Each piece follows the one before it after `SCREEN_ANSWER_PIECE_GAP`.
     Trickle,
-    /// The first piece arrives and the rest never does.
     StallAfterStart,
 }
 
@@ -450,14 +444,12 @@ impl StubFailureHandle {
             .store(failing, std::sync::atomic::Ordering::SeqCst);
     }
 
-    /// While armed, `GET /changes` gets no answer at all.
     pub fn set_asks_held(&self, held: bool) {
         self.state
             .asks_held
             .store(held, std::sync::atomic::Ordering::SeqCst);
     }
 
-    /// While armed, `GET /screen` gets no answer at all.
     pub fn set_screen_loads_held(&self, held: bool) {
         self.state
             .screen_loads_held
@@ -536,7 +528,6 @@ impl StubActionHandle {
             .load(std::sync::atomic::Ordering::SeqCst)
     }
 
-    /// The `command` field of the newest `/action/check` request, as the browser sent it.
     pub fn last_command(&self) -> String {
         self.state
             .last_command

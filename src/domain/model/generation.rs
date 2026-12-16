@@ -329,7 +329,6 @@ pub struct DraftOrder {
     pub message: u64,
     pub order: GenerationOrder,
     pub of: DraftOf,
-    /// A new request, which the accept saves in its transaction.
     pub request: Option<String>,
 }
 

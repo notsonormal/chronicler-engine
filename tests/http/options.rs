@@ -1098,7 +1098,6 @@ async fn test_mode_switch_keeps_offered_set_http() {
     );
 }
 
-// `useOption` submits `/action/check`, the request this test makes.
 // [docs/specs/options.md] SCENARIO: 24.13
 #[tokio::test]
 async fn test_using_offered_option_submits_as_input_http() {

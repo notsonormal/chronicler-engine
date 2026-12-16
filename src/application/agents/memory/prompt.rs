@@ -13,7 +13,6 @@ const NO_PREVIOUS_ENTRY: &str = "(none: these are the first Messages of the stor
 
 const NARRATION_LABEL: &str = "Narration";
 
-/// The name of a Persona that has none, so a label or a sentence never holds an empty name.
 const NAMELESS_PERSONA_LABEL: &str = "Player";
 
 /// No preset type holds the writer's instructions, so they are code.

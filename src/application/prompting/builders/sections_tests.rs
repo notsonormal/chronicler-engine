@@ -163,8 +163,6 @@ fn test_nested_braces_in_the_players_text_filter_the_outer_pattern() {
     assert!(prompt.contains("[FILTERED]"), "{prompt}");
 }
 
-/// The player's text with each `{{…}}` block filtered, found by a plain search: from
-/// each `{{`, the first `}}` closes the block, and an empty or unclosed block stays.
 fn filtered_by_a_plain_search(input: &str) -> String {
     let mut filtered = String::new();
     let mut rest = input;

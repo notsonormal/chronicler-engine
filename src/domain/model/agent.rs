@@ -81,7 +81,6 @@ impl Kind {
         }
     }
 
-    /// A Narration save empties the dock and may start an Options run; an Input save does neither.
     pub fn saves_a_narration(self) -> bool {
         matches!(self, Self::Narration | Self::Event)
     }
@@ -100,8 +99,7 @@ pub struct WorldView<'a> {
     pub present: Vec<CharacterCard>,
 }
 
-/// The names a memory entry can use: the Persona first, then the Characters of the World
-/// in id order, so the list is the same on every writer call. A memory entry names whoever took part, present or not.
+/// Includes all World Characters in id order (not only those present) so writer prompts stay deterministic across calls.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cast {
     persona_name: String,
@@ -130,7 +128,6 @@ impl Cast {
 }
 
 pub struct StoryMemoryHookInput<'a> {
-    /// Read for the story time and the place only.
     pub previous_entry: Option<&'a MemoryEntry>,
     pub cast: &'a Cast,
     pub characters: &'a [CharacterCard],
@@ -166,11 +163,9 @@ impl<'a> StoryMemoryHookInput<'a> {
 }
 
 pub struct HookInput<'a> {
-    /// The text the Job saved, for a hook that runs after the narrator call.
     pub text: Option<&'a str>,
     pub story: &'a [StoryRow],
     pub world: &'a WorldView<'a>,
-    /// A one-time direction from `/options`, for the Options Agent.
     pub direction: Option<&'a str>,
 }
 
@@ -179,9 +174,7 @@ pub struct AgentSettings {
     pub preset: Option<String>,
     pub call: CallSettings,
     pub option_count: Option<u32>,
-    /// Only the Options Agent shows it.
     pub authors_note: String,
-    /// The Game's Perspective and Tense, for the template variables of the Options call.
     pub narrative_perspective: NarrativePerspective,
     pub narrative_tense: NarrativeTense,
 }

@@ -35,7 +35,6 @@ pub struct AssembledPrompt {
 #[derive(Debug, Clone)]
 pub struct PromptContext<'a> {
     pub world: &'a WorldCard,
-    /// Resolved game-first, with the World's values as the fallback.
     pub narrative_perspective: NarrativePerspective,
     pub narrative_tense: NarrativeTense,
     pub room: &'a Room,
@@ -45,8 +44,7 @@ pub struct PromptContext<'a> {
     pub history: &'a [StoryRow],
     pub template_vars: TemplateVars,
     pub guide: Option<String>,
-    /// Omits `<CharacterCards>` and the dramatic-irony closing line; `<Persona>` carries only
-    /// non-empty `secrets` and `example_dialogue` since the impersonate preset supplies the rest.
+    /// When true, the impersonate preset supplies the Persona's profile and scene instructions.
     pub impersonate: bool,
     pub memory_entries: &'a MemoryEntries,
     pub authors_note: &'a str,
@@ -526,7 +524,6 @@ impl<'a> LayerRenderer<'a> {
         render_non_blank_layer("<PlayerInput>", "", &sanitized, "</PlayerInput>")
     }
 
-    /// Only `ChatLine::Request` is player text, so only it is sanitized.
     fn render_rewrite_layer(&self, rewrite: &RewriteBlock) -> String {
         let message = match rewrite.of {
             DraftOf::Narration => "a Narration",

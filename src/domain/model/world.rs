@@ -28,7 +28,6 @@ pub struct WorldCard {
     pub narrative_perspective: NarrativePerspective,
     #[serde(default = "world_defaults::default_world_narrative_tense")]
     pub narrative_tense: NarrativeTense,
-    /// Games inherit this at creation; each Game can override it.
     #[serde(default = "world_defaults::default_options_always_on")]
     pub options_always_on: bool,
 }

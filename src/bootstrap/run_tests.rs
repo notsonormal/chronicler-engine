@@ -524,13 +524,11 @@ fn resolve_boot_persona_falls_back_to_first_world_persona_else_free_else_errors(
     storage.seed_persona("zara", Some(death_id), &zara).unwrap();
     storage.seed_persona("ada", Some(death_id), &ada).unwrap();
 
-    // Matching World Persona stays as requested.
     assert_eq!(
         resolve_boot_persona(&storage, "redmist_estate", "julian").unwrap(),
         "julian"
     );
 
-    // Without free Personas, empty_world has no Persona to offer and stops.
     let err = resolve_boot_persona(&storage, "empty_world", "julian").unwrap_err();
     assert!(
         err.to_string().contains("empty_world"),
@@ -545,13 +543,11 @@ fn resolve_boot_persona_falls_back_to_first_world_persona_else_free_else_errors(
     // Seed a free Persona that sorts alphabetically ahead of Death Flag's World Personas.
     storage.seed_persona("aaron_free", None, &free).unwrap();
 
-    // Matching free Persona stays as requested.
     assert_eq!(
         resolve_boot_persona(&storage, "death_flag", "aaron_free").unwrap(),
         "aaron_free"
     );
 
-    // Mismatched Persona falls back to Death Flag's first World Persona ("ada") before free ("aaron_free") and warns.
     let mismatch_logs = crate::test_support::capture_warn_logs(|| {
         assert_eq!(
             resolve_boot_persona(&storage, "death_flag", "julian").unwrap(),
@@ -566,7 +562,6 @@ fn resolve_boot_persona_falls_back_to_first_world_persona_else_free_else_errors(
         "expected fallback warning naming requested persona, owner world, boot world, and fallback persona: {mismatch_logs}"
     );
 
-    // Unknown/missing Persona falls back to the boot World's first World Persona ("ada") and warns.
     let missing_world_logs = crate::test_support::capture_warn_logs(|| {
         assert_eq!(
             resolve_boot_persona(&storage, "death_flag", "__missing__").unwrap(),
@@ -581,7 +576,6 @@ fn resolve_boot_persona_falls_back_to_first_world_persona_else_free_else_errors(
         "expected missing-persona warning naming requested persona, boot world, and fallback persona: {missing_world_logs}"
     );
 
-    // World with no World Personas falls back to the first free Persona ("aaron_free") for mismatched or missing Persona.
     assert_eq!(
         resolve_boot_persona(&storage, "empty_world", "julian").unwrap(),
         "aaron_free"

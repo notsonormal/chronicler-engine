@@ -35,13 +35,11 @@ pub struct Trigger {
     pub room_id: Option<String>,
 }
 
-/// Per-Character encounter state.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct Encounter {
     /// The visits of the Character. A visit starts when the Character joins the Characters
     /// present, and the Characters present at the Scenario start make the first visit.
     pub times_met: u32,
-    /// Set on Entered, cleared on Left.
     pub currently_meeting: bool,
 }
 
