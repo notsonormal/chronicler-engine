@@ -2,7 +2,7 @@
 
 Endpoints:
 - `GET /screen?parts=status-display` (the status display)
-- `GET /screen?parts=send-control` (Send, and Stop during a single Job) and `GET /screen?parts=autoplay-controls` (Autoplay, and Stop during an Autoplay run)
+- `GET /screen?parts=send-control` (Send or Stop during a single Job), `GET /screen?parts=more-actions-control` (More actions), `GET /screen?parts=autoplay-start-control` (Start Autoplay), and `GET /screen?parts=autoplay-controls` (Stop during an Autoplay run)
 - `GET /screen?parts=story-log` (the pending row and the story memory line at the end of the story log)
 - `POST /status/reset-busy` (the stop)
 - `GET /screen?parts=options-dock`
@@ -165,65 +165,68 @@ When the client requests GET /screen?parts=status-display
 Then the template of status-display is a status element with data-status "idle" and the label "Ready"
 ```
 
-#### Scenario 39.12: The action controls render Send and Autoplay enabled while the Game is idle
+#### Scenario 39.12: The action controls render More actions, Send and Autoplay enabled while the Game is idle
 
-The action controls are two parts of the screen. `send-control` holds Send, and Stop while a single Job runs. `autoplay-controls` holds Autoplay, and Stop while an Autoplay run holds the Game. The server renders their `disabled` state from the busy state of the Game, and no script writes it. Send belongs to `#command-form` and Autoplay belongs to `#autoplay-form` through the `form` attribute, so each submits the form that stays in the shell. Each scenario below requests both parts.
+The action controls are four parts of the screen. `more-actions-control` holds the More actions trigger `#more-actions-btn`. `send-control` holds Send `#submit-btn`, and `#stop-btn` while a single Job runs. `autoplay-start-control` holds Autoplay Start `#autoplay-btn`, and `autoplay-controls` holds Stop while an Autoplay run holds the Game.
+
+The server renders their `disabled` state from the busy state of the Game, and no script writes it. Send submits `#command-form` and Autoplay submits `#autoplay-form` through the `form` attribute. Each scenario below requests all four parts.
 
 ```gherkin
 Given a Game with no Job and no failure line
-When the client requests GET /screen?parts=send-control,autoplay-controls
-Then the send answer holds #submit-btn with form "command-form" and the Send label (not "Generating…")
-And #submit-btn does not carry the disabled attribute
-And the autoplay answer holds #autoplay-btn with form "autoplay-form"
+When the client requests GET /screen?parts=more-actions-control,send-control,autoplay-start-control,autoplay-controls
+Then the send answer holds #submit-btn with form "command-form" and the Send and Continue icons
+And #submit-btn does not carry the disabled attribute or the text "Generating…"
+And #more-actions-btn does not carry the disabled attribute
+And the autoplay-start answer holds #autoplay-btn with form "autoplay-form"
 And #autoplay-btn does not carry the disabled attribute
-And neither answer holds a #stop-btn
+And none of the answers holds a #stop-btn
 ```
 
-#### Scenario 39.13: While a Job runs, Send renders disabled as a generating indicator, Stop renders beside it, and Autoplay renders disabled
+#### Scenario 39.13: While a Job runs, Stop replaces Send, More actions and Autoplay render disabled
 
-A single Job can be stopped like an Autoplay run. Its Stop sits beside Send.
+A single Job can be stopped like an Autoplay run. Before Send frees, Stop renders in Send's place and locks More actions.
 
 ```gherkin
 Given a Game whose Job is at the narrator call of a Narration
-When the client requests GET /screen?parts=send-control,autoplay-controls
-Then #submit-btn carries the disabled attribute and the label "Generating…"
-And the send answer holds #stop-btn after #submit-btn, which posts /status/reset-busy
+When the client requests GET /screen?parts=more-actions-control,send-control,autoplay-start-control,autoplay-controls
+Then the send answer holds #stop-btn with #i-square instead of #submit-btn, and #stop-btn posts /status/reset-busy
+And #more-actions-btn carries the disabled attribute and explains that it is unavailable while the narrator is writing
 And #autoplay-btn carries the disabled attribute
-And the autoplay answer holds no #stop-btn
+And the autoplay-controls answer holds no #stop-btn
 
 When the Job ends
-And the client requests GET /screen?parts=send-control,autoplay-controls
-Then #submit-btn does not carry the disabled attribute and has the Send label (not "Generating…")
-And #autoplay-btn does not carry the disabled attribute
-And neither answer holds a #stop-btn
+And the client requests GET /screen?parts=more-actions-control,send-control,autoplay-start-control,autoplay-controls
+Then #submit-btn returns without the disabled attribute or "Generating…"
+And #more-actions-btn and #autoplay-btn do not carry the disabled attribute
+And none of the answers holds a #stop-btn
 ```
 
 #### Scenario 39.14: A Game with a failure line is not busy, so its action controls render enabled
 
 ```gherkin
 Given a Game with no Job and a failure line
-When the client requests GET /screen?parts=send-control,autoplay-controls
-Then #submit-btn and #autoplay-btn do not carry the disabled attribute
-And neither answer holds a #stop-btn
+When the client requests GET /screen?parts=more-actions-control,send-control,autoplay-start-control,autoplay-controls
+Then #submit-btn, #more-actions-btn and #autoplay-btn do not carry the disabled attribute
+And none of the answers holds a #stop-btn
 ```
 
 #### Scenario 39.15: With no active Game, the action controls render as for an idle Game
 
 ```gherkin
 Given no active Game
-When the client requests GET /screen?parts=send-control,autoplay-controls
+When the client requests GET /screen?parts=more-actions-control,send-control,autoplay-start-control,autoplay-controls
 Then the answer is 200
-And #submit-btn and #autoplay-btn do not carry the disabled attribute
-And neither answer holds a #stop-btn
+And #submit-btn, #more-actions-btn and #autoplay-btn do not carry the disabled attribute
+And none of the answers holds a #stop-btn
 ```
 
 #### Scenario 39.16: A status that cannot be read does not fail the action controls
 
 ```gherkin
 Given a Game whose record cannot be read
-When the client requests GET /screen?parts=send-control,autoplay-controls
+When the client requests GET /screen?parts=more-actions-control,send-control,autoplay-start-control,autoplay-controls
 Then the answer is 200
-And #submit-btn and #autoplay-btn do not carry the disabled attribute
+And #submit-btn, #more-actions-btn and #autoplay-btn do not carry the disabled attribute
 ```
 
 #### Scenario 39.17: A stop of an idle Game clears its failure line
@@ -236,19 +239,19 @@ Then the stop answers "reset"
 And the status display answers Ready
 ```
 
-#### Scenario 39.18: While the writer before the narrator call runs, Send renders disabled with the label "Generating…"
+#### Scenario 39.18: While the writer before the narrator call runs, Stop replaces Send and More actions renders disabled
 
-The Narration is still to come, so Send reads as it does at every other step that comes before the Narration. During the write ahead the Narration is on screen, and Send keeps the Send label (not "Generating…") (Scenario 46.18 of `docs/specs/story_memory.md`).
+The Narration is still to come, so Stop replaces Send as it does before every Narration. During the write ahead the Narration is on screen, and Send unlocks beside Stop (Scenario 46.18 of `docs/specs/story_memory.md`).
 
 ```gherkin
 Given a Game whose Job is at a story memory writer call before its narrator call
-When the client requests GET /screen?parts=send-control
-Then #submit-btn carries the disabled attribute and the label "Generating…"
-And #submit-btn shows the spinning icon (.icon-spin)
+When the client requests GET /screen?parts=more-actions-control,send-control
+Then the send answer holds #stop-btn in place of #submit-btn
+And #more-actions-btn carries the disabled attribute
 
 When the client stops the Job
-And the client requests GET /screen?parts=send-control
-Then #submit-btn does not carry the disabled attribute and has the Send label (not "Generating…")
+And the client requests GET /screen?parts=more-actions-control,send-control
+Then #submit-btn and #more-actions-btn render enabled with no #stop-btn
 ```
 
 #### Scenario 39.19: While a story memory writer call runs, the story log ends with the story memory line
@@ -320,40 +323,39 @@ And the second copy holds the Input "look" as a saved Message, and the client se
 Then the narrator calls of both copies carry the same system prompt and the same user prompt
 ```
 
-#### Scenario 39.23: While a Draft Job runs, Send renders disabled beside Stop
+#### Scenario 39.23: While a Draft Job runs, Stop replaces Send and More actions renders disabled
 
 ```gherkin
 Given a Game whose Draft Job is at its narrator call
-When the client requests GET /screen?parts=send-control,autoplay-controls
-Then #submit-btn carries the disabled attribute and the label "Generating…"
-And the send answer holds #stop-btn after #submit-btn, which posts /status/reset-busy
-And #autoplay-btn carries the disabled attribute
-And the autoplay answer holds no #stop-btn
+When the client requests GET /screen?parts=more-actions-control,send-control,autoplay-start-control,autoplay-controls
+Then the send answer holds #stop-btn instead of #submit-btn, and #stop-btn posts /status/reset-busy
+And #more-actions-btn and #autoplay-btn carry the disabled attribute
+And the autoplay-controls answer holds no #stop-btn
 
 When the Draft Job ends
-And the client requests GET /screen?parts=send-control,autoplay-controls
-Then #submit-btn does not carry the disabled attribute and has the label "Send"
-And #autoplay-btn does not carry the disabled attribute
-And neither answer holds a #stop-btn
+And the client requests GET /screen?parts=more-actions-control,send-control,autoplay-start-control,autoplay-controls
+Then #submit-btn returns enabled
+And #more-actions-btn and #autoplay-btn do not carry the disabled attribute
+And none of the answers holds a #stop-btn
 ```
 
-#### Scenario 39.24: Once the Quantifier and any fired Trigger finish, Send renders enabled beside Stop while Options or the write ahead run
+#### Scenario 39.24: Once the Quantifier and any fired Trigger finish, Send and More actions render enabled beside Stop while Options or the write ahead run
 
-Once the Narration, its Quantifier and any fired event Narration finish with no failure and Options or write ahead follow, the Job frees Send. Autoplay stays disabled, and Stop stays beside Send so the player can cancel the remaining work.
+Once the Narration, its Quantifier and any fired event Narration finish with no failure and Options or write ahead follow, the Job frees Send. More actions unlocks with Send. Autoplay stays disabled, and Stop stays beside Send so the player can cancel the remaining work.
 
 ```gherkin
 Given a Game whose Job is at its end-of-Job Options call after the Quantifier
-When the client requests GET /screen?parts=send-control,autoplay-controls
-Then #submit-btn does not carry the disabled attribute and has the Send label (not "Generating…")
+When the client requests GET /screen?parts=more-actions-control,send-control,autoplay-start-control,autoplay-controls
+Then #submit-btn does not carry the disabled attribute and has no "Generating…" label
+And #more-actions-btn does not carry the disabled attribute
 And the send answer holds #stop-btn after #submit-btn, which posts /status/reset-busy
 And #autoplay-btn carries the disabled attribute
 And the status display answers "Generating options…"
 
 When the client stops the Job with POST /status/reset-busy
-And the client requests GET /screen?parts=send-control,autoplay-controls
-Then #submit-btn does not carry the disabled attribute
-And #autoplay-btn does not carry the disabled attribute
-And neither answer holds a #stop-btn
+And the client requests GET /screen?parts=more-actions-control,send-control,autoplay-start-control,autoplay-controls
+Then #submit-btn, #more-actions-btn and #autoplay-btn do not carry the disabled attribute
+And none of the answers holds a #stop-btn
 ```
 
 #### Scenario 39.25: A status display read across the Failed-to-Busy transition never answers Idle
@@ -376,7 +378,7 @@ Given a Game whose first Action reached post-Quantifier Options held in the mode
 And a second Action whose narrator call fails while the first Job's Options call stays held
 When the client requests GET /screen?parts=status-display,send-control,story-log
 Then the status display carries data-status="failed" and the failure line of the second Job
-And #submit-btn renders enabled with "Send" beside #stop-btn and the story log holds no element with data-pending
+And #submit-btn renders enabled beside #stop-btn and the story log holds no element with data-pending
 ```
 
 #### Scenario 39.27: The shell exposes a main landmark and a labelled command input

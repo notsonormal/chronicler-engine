@@ -11,6 +11,7 @@ pub struct OptionsPromptContext<'a> {
     pub options_prompt_override: Option<String>,
     pub option_count: u32,
     pub authors_note: &'a str,
+    pub direction: Option<&'a str>,
     pub narrative_perspective: NarrativePerspective,
     pub narrative_tense: NarrativeTense,
 }

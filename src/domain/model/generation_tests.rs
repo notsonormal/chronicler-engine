@@ -1,7 +1,8 @@
 use std::collections::BTreeSet;
 
 use super::generation::{
-    Generation, GenerationOrder, JobPlan, JobRequest, NextCall, PlanError, Place, StoryEnd,
+    Generation, GenerationOrder, JobPlan, JobRequest, NextCall, OptionsRun, PlanError, Place,
+    StoryEnd, StoryPlan,
 };
 use super::message::{Maker, Message, Swipe, SwipeAt};
 use super::prompt_preset::PresetType;
@@ -134,4 +135,73 @@ fn only_the_narration_of_a_new_input_takes_a_stand_in_input() {
         assert_eq!(call.takes_a_new_input(), takes_a_new_input, "{call:?}");
         assert_eq!(call.preset_type(), preset_type, "{call:?}");
     }
+}
+
+#[test]
+fn job_request_replaces_user_placeholder_in_options_direction() {
+    assert_eq!(
+        JobRequest::Options(Some("{{user}} asks {{system}}".to_string()))
+            .with_user_placeholder_replaced("Julian"),
+        JobRequest::Options(Some("Julian asks {{system}}".to_string()))
+    );
+    assert_eq!(
+        JobRequest::Options(None).with_user_placeholder_replaced("Julian"),
+        JobRequest::Options(None)
+    );
+}
+
+#[test]
+fn plan_options_carries_direction_and_refuses_empty_story() {
+    let tail = tail_of_the_opening();
+    let planned = plan(
+        JobRequest::Options(Some("be cautious".to_string())),
+        tail.clone(),
+    )
+    .expect("guided /options plans on a story with text");
+    assert_eq!(
+        planned,
+        JobPlan::Story(StoryPlan {
+            input: None,
+            draft: None,
+            first: None,
+            options: OptionsRun::OnDemand(Some("be cautious".to_string())),
+        })
+    );
+
+    let refused = JobPlan::for_request(
+        &JobRequest::Options(Some("be cautious".to_string())),
+        StoryEnd {
+            tail: Some(tail),
+            has_text: false,
+            chat: RewriteChat::default(),
+        },
+    );
+    assert_eq!(
+        refused,
+        Err(PlanError::BadRequest(
+            "No scene to generate options for yet".to_string()
+        ))
+    );
+}
+
+#[test]
+fn plan_guide_requires_non_empty_direction() {
+    let tail = tail_of_the_opening();
+    for blank in ["", "   "] {
+        assert_eq!(
+            plan(JobRequest::Guide(blank.to_string()), tail.clone()),
+            Err(PlanError::BadRequest(
+                "Enter a direction after /guide".to_string()
+            )),
+            "blank={blank:?}"
+        );
+    }
+
+    let order = first_order(plan(JobRequest::Guide("look north".to_string()), tail));
+    assert_eq!(
+        order.generation,
+        Generation::Narration {
+            guide: Some("look north".to_string()),
+        }
+    );
 }

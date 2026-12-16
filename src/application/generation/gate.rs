@@ -646,7 +646,7 @@ impl GameWriter {
             JobRequest::Action(_)
                 | JobRequest::Guide(_)
                 | JobRequest::Impersonate(_)
-                | JobRequest::Options
+                | JobRequest::Options(_)
         )
     }
 
@@ -675,7 +675,7 @@ impl GameWriter {
             Self::check_accept_slot(holders, game, &request)?;
             let job_id = self.next_job_id();
             let story = self.story_end_or_not_accepted(game, opener)?;
-            let is_options = matches!(request, JobRequest::Options);
+            let is_options = matches!(request, JobRequest::Options(_));
             let plan = self.plan_and_start(opener, game, story, request)?;
             let mut tail = match holders.remove(&game) {
                 Some(Holder::Job(JobHolder::Active { entry, mut tail })) => {

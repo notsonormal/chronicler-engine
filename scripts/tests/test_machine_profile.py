@@ -22,10 +22,10 @@ class MachineProfileTableTests(unittest.TestCase):
         wsl = machine_profile.PROFILES["wsl"]
 
         self.assertEqual((minipc.name, minipc.build_slot_capacity, minipc.browser_slot_capacity), ("minipc", 1, 1))
-        self.assertEqual((wsl.name, wsl.build_slot_capacity, wsl.browser_slot_capacity), ("wsl", 3, 1))
+        self.assertEqual((wsl.name, wsl.build_slot_capacity, wsl.browser_slot_capacity), ("wsl", 2, 1))
         self.assertEqual(minipc.slot_capacity("build"), 1)
         self.assertEqual(minipc.slot_capacity("browser"), 1)
-        self.assertEqual(wsl.slot_capacity("build"), 3)
+        self.assertEqual(wsl.slot_capacity("build"), 2)
         self.assertEqual(wsl.slot_capacity("browser"), 1)
 
     def test_unknown_slot_name_raises_value_error(self):

@@ -40,3 +40,8 @@ Source: `/retro` 2026-11-29, the chief-of-staff session of [issue 45](../../../i
 
 - **known** Ticket 09 went to one `strong-implementer`: the menu, the tab change, the keyboard rules, specs and tests on three tiers, a mutation for each value, and three screenshots. It ran 40 minutes and 191 turns, and was compacted twice (23:00 and 23:10).
 - **known** The compaction cut the brief after its first 256 words, so the builder lost the proof steps and the report format. Ticket 150 has the mechanism and the evidence; it closed on 2026-12-15 (map Decisions so far, [`assets/150-compaction-trial/`](../assets/150-compaction-trial/)).
+
+## Recurrence (2026-12-16, Issues 95 + 89 Part 2, builder `82fb41cc-64a7`)
+
+- **known** The coordinator (`8a109155`) sent [issue 95](../../../issues/closed/95-feature-compact-action-bar.md), Part 2 of [issue 89](../../../issues/closed/89-feature-options-button-and-guided-options.md), and a live result prototype (`tmp/prototype-95-result/`) to one implementer (`82fb41cc`).
+- **known** The run spanned 532 transcript events (`17:46`–`18:12`), compacted at step 202 (`cache_read_tokens: 509,701`), changed 40 files in `420bd768`, and produced review fixes across 17 files (`5079b9db`). Splitting Issue 95 + Issue 89 Part 2 + prototype (or Issue 95 into slices) was skipped without a rule.

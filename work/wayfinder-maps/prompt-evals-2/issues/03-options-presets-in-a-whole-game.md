@@ -2,7 +2,7 @@
 
 Type: research (AFK)
 Status: open
-Blocked by: [issue 89, the Options button and a guided `/options`](../../../issues/ready/89-feature-options-button-and-guided-options.md) (a one-off issue, so not a ticket of this map)
+Blocked by: [issue 89, the Options button and a guided `/options`](../../../issues/closed/89-feature-options-button-and-guided-options.md) (part 2 — needs the Options trigger only, not the direction; a one-off issue, so not a ticket of this map)
 
 ## Question
 
@@ -14,7 +14,7 @@ Do the Options presets of ticket 14 (`options_default`, `options_if_default`) ho
 - **Known.** Only two faults have a script checker, `options_format` (0.0 % after the rewrite) and `options_short_action` (0.0 %, Interactive Fiction). The semantic faults (`writes_outcome` 28/29 → 0/29, `wrong_voice` 27/29 → 0/29, `off_genre` 7/29 → 0/29, `false_reference` 1/29 → 2/29) rest on one blind Opus reading of 29 scenes.
 - **Known.** Nobody has calibrated a judge for the Options. A judge counts only after it catches planted faults and agrees with the reference reader ([criteria.md](../../../_closed/prompt-evals/assets/criteria.md), [judges.md](../../../_closed/prompt-evals/assets/judges.md)).
 - **Known.** The Options slot is per Mode (migration 43), and the Interactive Fiction Options are bare commands.
-- **Inferred.** Why this waits for issue 89: a click on an Option needs the Options trigger to exist as a button, and Autoplay would have to pick one. Whether Autoplay can click an Option without a change in `src/` is not known. If it cannot, the change is a build ticket on this map.
+- **Inferred.** Why this waits for issue 89: a click on an Option needs the Options trigger to exist as a button (part 2 only — it does not need the guided `/options` direction), and Autoplay would have to pick one. Whether Autoplay can click an Option without a change in `src/` is not known. If it cannot, the change is a build ticket on this map.
 - **Guessed.** A clicked Option may change the Narration that follows it (an Option that writes a long passage becomes the Input), so the Narration criteria may need a second look in a Game that uses Options.
 - **Evidence (copies, 2026-12-15).** `~/.local/share/chronicler-evidence/prompt-evals-2/ticket-14/` (`capture/`, `stage2/`, `blind-opus/`).
 

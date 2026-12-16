@@ -152,7 +152,7 @@ async fn test_a_read_leaves_the_revision() {
         "/screen?parts=story-log",
         "/screen?parts=visual-sidebar",
         "/screen?parts=options-dock",
-        "/screen?parts=send-control,autoplay-controls",
+        "/screen?parts=more-actions-control,send-control,autoplay-start-control,autoplay-controls",
         "/screen?parts=games",
         "/screen?parts=worlds",
         "/screen?parts=settings",

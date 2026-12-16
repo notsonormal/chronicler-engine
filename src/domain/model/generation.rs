@@ -202,8 +202,8 @@ pub enum JobRequest {
     /// `/impersonate`: the narrator writes the player's next Message as the Persona,
     /// following the optional direction.
     Impersonate(Option<String>),
-    /// `/options`: the Options run alone.
-    Options,
+    /// `/options`: the Options run alone. The optional payload steers them.
+    Options(Option<String>),
     /// A Retry of the last model-written Message; the id is the last Message shown on the page.
     Retry(u64),
     /// A Retrigger of the Trigger the last Message holds. The id is the Message that
@@ -221,22 +221,15 @@ pub enum JobRequest {
 
 impl JobRequest {
     pub fn with_user_placeholder_replaced(self, persona_name: &str) -> Self {
+        let replace = |text: &str| TemplateVars::replace_user_placeholder(text, persona_name);
         match self {
-            Self::Action(text) => {
-                Self::Action(TemplateVars::replace_user_placeholder(&text, persona_name))
-            }
-            Self::Guide(text) => {
-                Self::Guide(TemplateVars::replace_user_placeholder(&text, persona_name))
-            }
-            Self::Impersonate(Some(direction)) => Self::Impersonate(Some(
-                TemplateVars::replace_user_placeholder(&direction, persona_name),
-            )),
-            Self::Rewrite {
+            Self::Action(text) => Self::Action(replace(&text)),
+            Self::Guide(text) => Self::Guide(replace(&text)),
+            Self::Impersonate(direction) => Self::Impersonate(direction.as_deref().map(replace)),
+            Self::Options(direction) => Self::Options(direction.as_deref().map(replace)),
+            Self::Rewrite { message, request } => Self::Rewrite {
                 message,
-                request: Some(text),
-            } => Self::Rewrite {
-                message,
-                request: Some(TemplateVars::replace_user_placeholder(&text, persona_name)),
+                request: request.as_deref().map(replace),
             },
             other => other,
         }
@@ -293,19 +286,30 @@ impl NextCall {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OptionsRun {
     /// The run follows the Job's last Narration, when the toggle is on.
     AfterNarration,
-    /// The run is the whole Job: `/options`.
-    OnDemand,
+    /// The run is the whole Job: `/options`, with an optional steering direction.
+    OnDemand(Option<String>),
 }
 
 impl OptionsRun {
-    pub fn follows(self, narration_saved: bool, entry_moved: bool) -> bool {
+    pub fn follows(&self, narration_saved: bool, entry_moved: bool) -> bool {
         match self {
-            Self::OnDemand => true,
+            Self::OnDemand(_) => true,
             Self::AfterNarration => narration_saved && !entry_moved,
+        }
+    }
+
+    pub fn is_after_narration(&self) -> bool {
+        matches!(self, Self::AfterNarration)
+    }
+
+    pub fn direction(&self) -> Option<&str> {
+        match self {
+            Self::OnDemand(direction) => direction.as_deref(),
+            Self::AfterNarration => None,
         }
     }
 }
@@ -376,14 +380,14 @@ impl JobPlan {
             chat,
         } = story;
         match request {
-            JobRequest::Options if !has_text => Err(PlanError::BadRequest(
+            JobRequest::Options(_) if !has_text => Err(PlanError::BadRequest(
                 "No scene to generate options for yet".to_string(),
             )),
-            JobRequest::Options => Ok(Self::Story(StoryPlan {
+            JobRequest::Options(direction) => Ok(Self::Story(StoryPlan {
                 input: None,
                 draft: None,
                 first: None,
-                options: OptionsRun::OnDemand,
+                options: OptionsRun::OnDemand(direction.clone()),
             })),
             JobRequest::Retry(named) => {
                 let tail =
@@ -405,6 +409,9 @@ impl JobPlan {
                 let input = (!text.is_empty()).then(|| PendingRow::new(text));
                 Self::narration_like(tail.as_ref(), Generation::Narration { guide: None }, input)
             }
+            JobRequest::Guide(guide) if guide.trim().is_empty() => Err(PlanError::BadRequest(
+                "Enter a direction after /guide".to_string(),
+            )),
             JobRequest::Guide(guide) => Self::narration_like(
                 tail.as_ref(),
                 Generation::Narration {

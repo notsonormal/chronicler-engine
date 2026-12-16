@@ -11,7 +11,7 @@ The one wiki of this repo. `work-streams/` consolidates the maps, one-off issues
 - [State charts and state machines](work-streams/state-charts.md): the four TLA+ and state-machine maps, the `turn-flow` handoff, and the verification split by failure class.
 - [Agent workflow review](work-streams/agent-workflow.md): external Infinitary/Pocock comparison pointers, issue 90, and the 2026-12-14 owner directions on maps and wiki rulings.
 - [Turn flow and failure feedback](work-streams/turn-flow.md): the `turn-flow` map, ten consolidated closed issues, sibling boundaries, and the streaming seam.
-- [Prompt evals](work-streams/prompt-evals.md): the closed `prompt-evals` map, the open `prompt-evals-2` loose ends, the on-hold `jev-quantifier` map, closed issue 88, and open prompt issues 89 and 93.
+- [Prompt evals](work-streams/prompt-evals.md): the closed `prompt-evals` map, the open `prompt-evals-2` loose ends, the on-hold `jev-quantifier` map, closed issues 88 and 89, and open prompt issue 93.
 - [Dashboard UI](work-streams/dashboard-ui.md): the 2026-12-14 UI review and its fixes map, the `story-log`, `dashboard-design` and `rewrite` maps, and where each finding went.
 
 ## Reports
@@ -21,5 +21,6 @@ The one wiki of this repo. `work-streams/` consolidates the maps, one-off issues
 - [Harness calibration, 2026-12](reports/harness-calibration-2026-12.md): follow-up to "Unhobbling agent harnesses", issues 72 and 73, Prompt evals move (2026-12-10), the 2026-12-13 Opus quota audit plus `judge-hydrogen` calibration, and a 2026-12-15 update (map closed, reader now `judge-sonnet`).
 - [Integration and browser test review, 2026-12-13](reports/test-suite-review-2026-12-13.md): full inventory, runtime breakdown (`browser` 200–228 s across 49 Chromium spawns, `integration` 21–30 s uncontended), bloat findings, and `validate_feature_spec.py` ratchet diagnosis at `1ba2812b`.
 - [Host load investigation, 2026-12-07](reports/host-load-2026-12-07.md): load 43 on 4 threads — container at 8 GiB cap, unmeasured browser memory, leaked headless Chrome, and `pi-session-search` 1.6.1 worker leak.
+- [WSL health check, 2026-12-16](reports/wsl-health-check-2026-12-16.md): `wsl` baseline at `4d642e0b` — zero OOMs or leaked processes and 85–98 s warm gates, but high page-cache/I/O reclaim PSI, 2× slowdown under 3-slot × 8-job compile overlap, Windows RAM at 79 %, and 11.5 GiB of orphaned target dirs.
 - [Mutation testing](reports/mutation-testing.md): decisions, `build.py mutants` runs with numbers, slot/racy-index frictions, and open items as of 2026-12-06.
 - [The compaction method: pi-blackhole kept after a three-way trial](reports/compaction-method-pi-blackhole.md): 2026-12-03 offline trial (blackhole 71 %, pi default 53 %, pi-vcc 28 %); 2026-12-15 update: sub-agent briefs cut at 256 words, owner chose to put the task back after compaction (retro 150).

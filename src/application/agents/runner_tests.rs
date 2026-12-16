@@ -63,6 +63,7 @@ fn test_runner_from_configs_keeps_one_agent_per_hook() {
         text: Some("You look around."),
         story: &story,
         world: &world,
+        direction: None,
     };
 
     let reading = runner.after_narration(&input, &AgentSettings::default());

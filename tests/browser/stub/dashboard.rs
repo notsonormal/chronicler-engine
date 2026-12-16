@@ -64,12 +64,19 @@ async fn confirm_text_check_preview(page: &playwright_rs::Page) {
     wait_for_status_busy(page).await;
 }
 
-async fn read_submit_button(page: &playwright_rs::Page) -> (bool, String) {
-    page.evaluate::<(), (bool, String)>(
+async fn read_send_controls(page: &playwright_rs::Page) -> (bool, bool, bool, String, String) {
+    page.evaluate::<(), (bool, bool, bool, String, String)>(
         r#"(() => {
-            const btn = document.getElementById('submit-btn');
-            if (!btn) return [false, ''];
-            return [btn.disabled, btn.innerText.trim()];
+            const submit = document.getElementById('submit-btn');
+            const stop = document.querySelector('#send-control #stop-btn');
+            const more = document.getElementById('more-actions-btn');
+            return [
+                !!submit && !submit.disabled,
+                !!stop,
+                !!more && more.disabled,
+                submit ? (submit.getAttribute('title') || '') : '',
+                more ? (more.getAttribute('title') || '') : '',
+            ];
         })()"#,
         None,
     )
@@ -93,18 +100,14 @@ async fn check_primary_button_locks_and_unlocks_after_confirm(
     submit_intercepted_command(&page).await;
     confirm_text_check_preview(&page).await;
 
-    let (disabled, label) = read_submit_button(&page).await;
+    let (send_enabled, has_stop, more_disabled, _, more_title) = read_send_controls(&page).await;
     assert!(
-        disabled,
-        "Send should lock while the turn runs (label {label:?})"
+        !send_enabled && has_stop,
+        "Stop replaces Send inside #send-control while the turn runs"
     );
     assert!(
-        !label.contains("Stop"),
-        "the locked button must not claim a Stop action, got {label:?}"
-    );
-    assert!(
-        label.contains("Generating"),
-        "the locked button should read as a generating indicator, got {label:?}"
+        more_disabled && more_title.contains("unavailable while the narrator is writing"),
+        "More actions locks with its busy tooltip while generating, got {more_title:?}"
     );
 
     let (form_same, status_same) = action_area_nodes_unchanged(&page).await;
@@ -117,14 +120,14 @@ async fn check_primary_button_locks_and_unlocks_after_confirm(
     status.set(StubStatus::Idle);
     load_screen_now(&page).await;
     wait_for_status_ready(&page).await;
-    let (disabled, label) = read_submit_button(&page).await;
+    let (send_enabled, has_stop, more_disabled, send_title, _) = read_send_controls(&page).await;
     assert!(
-        !disabled,
-        "Send should unlock once the status returns to Ready"
+        send_enabled && !has_stop && !more_disabled,
+        "Send and More actions should unlock once the status returns to Ready"
     );
-    assert_eq!(
-        label, "Continue",
-        "the send cleared the Action input, so the unlocked button reads Continue"
+    assert!(
+        send_title.starts_with("Continue"),
+        "the send cleared the Action input, so the unlocked button carries the Continue tooltip, got {send_title:?}"
     );
 }
 
@@ -362,10 +365,11 @@ async fn check_status_load_leaves_generating_and_enter_submits(
     load_screen_now(&page).await;
     assert!(
         wait_for_condition_async(Duration::from_secs(8), POLL_INTERVAL, || async {
-            read_submit_button(&page).await.0
+            let (send_enabled, has_stop, more_disabled, ..) = read_send_controls(&page).await;
+            !send_enabled && has_stop && more_disabled
         },)
         .await,
-        "the status load's phase should lock Send"
+        "the status load's phase should swap Send for Stop and lock More actions"
     );
     let status_text = page
         .locator("#status-display")
@@ -381,10 +385,10 @@ async fn check_status_load_leaves_generating_and_enter_submits(
     status.set(StubStatus::Idle);
     load_screen_now(&page).await;
     wait_for_status_ready(&page).await;
-    let (disabled, _) = read_submit_button(&page).await;
+    let (send_enabled, has_stop, more_disabled, ..) = read_send_controls(&page).await;
     assert!(
-        !disabled,
-        "Send should unlock once the status load reports idle"
+        send_enabled && !has_stop && !more_disabled,
+        "Send and More actions should return enabled once the status load reports idle"
     );
 
     // Only a real Enter runs the browser's disabled-default-button check;
@@ -594,11 +598,10 @@ async fn check_the_action_area_shows_its_own_state_until_the_status_display_show
         "Generating narration…",
         "the status display shows the label of the Job's step"
     );
-    let (disabled, label) = read_submit_button(&page).await;
-    assert!(disabled, "Send stays locked while the Job runs");
+    let (send_enabled, has_stop, more_disabled, ..) = read_send_controls(&page).await;
     assert!(
-        label.contains("Generating"),
-        "the server renders the locked button as a generating indicator, got {label:?}"
+        !send_enabled && has_stop && more_disabled,
+        "the server replaces Send with Stop and disables More actions while the Job runs"
     );
 }
 

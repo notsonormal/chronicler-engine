@@ -8,7 +8,7 @@ Endpoints:
 - the Game-bound `POST` routes: `POST /action`, `POST /action/check`, `POST /autoplay`, `POST /swipe/new`, `POST /retrigger`, `POST /reset`, `POST /message/:id/swipe/:index`, `POST /message/:id/room`, `POST /history/:id`, `POST /history/delete`, `POST /rewrite`, `POST /rewrite/new-draft`, `POST /rewrite/show`, `POST /rewrite/use` and `POST /status/reset-busy`
 - the Game-bound `GET` route: `GET /debug/is_busy`
 
-The screen is the header, the failure banner and the parts of the visible tab. The `rewrite-panel` part renders the Rewrite chat of the Message that `rewrite_message` names (`docs/specs/rewrite.md`). `GET /screen` renders the parts that the page names, in one answer. The part names are `header`, `failure-banner`, `story-log`, `visual-sidebar`, `rewrite-panel`, `options-dock`, `send-control`, `autoplay-controls`, `status-display`, `settings`, `prompt-presets`, `worlds`, `games` and `llm-messages`.
+The screen is the header, the failure banner and the parts of the visible tab. The `rewrite-panel` part renders the Rewrite chat of the Message that `rewrite_message` names (`docs/specs/rewrite.md`). `GET /screen` renders the parts that the page names, in one answer. The part names are `header`, `failure-banner`, `story-log`, `visual-sidebar`, `rewrite-panel`, `options-dock`, `more-actions-control`, `send-control`, `autoplay-start-control`, `autoplay-controls`, `status-display`, `settings`, `prompt-presets`, `worlds`, `games` and `llm-messages`.
 
 A request that a control sends is a `POST` request, or a `GET` that opens a dialog. A `POST` answers its outcome: a status code and the headers below. The client reads the data of a request from the screen, not from the answer.
 

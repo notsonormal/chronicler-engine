@@ -400,6 +400,15 @@ And the story log gained no player-input message
 And the generation status is Idle
 ```
 
+#### Scenario 1.24: A blank `/guide` answers 400 and starts no generation
+
+```gherkin
+Given a Game whose story log holds only its opening Narration
+When the client POST /action or POST /action/check with command="/guide" or command="/guide   "
+Then every response is 400 Bad Request carrying "Enter a direction after /guide"
+And the Game starts no Job, makes no model call, and the story log gains no Message
+```
+
 #### Scenario 6.7: `/guide` and `/impersonate` replace `{{user}}` with the Persona's name, and `/impersonate` filters other template variables
 
 ```gherkin
@@ -425,9 +434,9 @@ Then the response is 200 with an empty body, and it contains no text-check previ
 And the guide action is dispatched directly
 And the Game is no longer busy
 And a narration message has created scene history
-When the client POST /action/check with command="/options" (an engine command the dispatch layer handles)
-Then the response is 200 with an empty body, and it contains no text-check preview
-And the options action is dispatched directly
+When the client POST /action/check with command="/options" and again with command="/options look at the casle" (engine commands the dispatch layer handles)
+Then each response is 200 with an empty body and no text-check preview
+And each options action is dispatched directly
 And the Game is no longer busy
 When the client POST /action/check with command="look at the casle" (same words, plain input)
 Then the response contains a text-check preview

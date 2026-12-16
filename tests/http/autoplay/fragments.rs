@@ -10,8 +10,8 @@ use super::{
     SECOND_NARRATION,
 };
 use crate::support::http_assertions::{
-    assert_action_controls, assert_controls, StopShown, button_tags_with_class, opening_tag_of_id,
-    story_changing_controls, ActionControls,
+    assert_action_controls, assert_controls, button_tags_with_class, fetch_action_controls,
+    opening_tag_of_id, story_changing_controls, ActionControlExpectations, StopShown,
 };
 use crate::support::app_wiring::{app_after_an_impersonate_with_a_failed_event, app_with_script};
 use crate::support::http_fixtures::{create_game_from, seed_offered_set, story_of_game};
@@ -391,13 +391,6 @@ async fn test_while_a_run_holds_the_game_its_game_settings_form_renders_save_dis
     assert_settings_form(&after, false, "after the stop");
 }
 
-async fn fetch_action_controls(app: &axum::Router) -> ActionControls {
-    ActionControls {
-        send: fetch_part(app, "send-control").await,
-        autoplay: fetch_part(app, "autoplay-controls").await,
-    }
-}
-
 // [docs/specs/autoplay.md] SCENARIO: 41.25
 #[tokio::test]
 async fn test_while_a_run_holds_the_game_the_action_controls_render_send_and_autoplay_disabled_and_stop_present()
@@ -410,13 +403,28 @@ async fn test_while_a_run_holds_the_game_the_action_controls_render_send_and_aut
     let during = fetch_action_controls(&app).await;
     assert_action_controls(
         &during,
-        true,
-        true,
+        ActionControlExpectations {
+            send_disabled: true,
+            more_actions_disabled: true,
+            autoplay_disabled: true,
+        },
         StopShown::InAutoplayPart,
         "a run holds the Game",
+    );
+    assert!(
+        during
+            .send
+            .contains("unavailable while Autoplay is running"),
+        "disabled Send explains why it is unavailable during Autoplay: {}",
+        during.send
     );
 
     end_paused_run(&app, &state, game, &pause).await;
     let after = fetch_action_controls(&app).await;
-    assert_action_controls(&after, false, false, StopShown::Nowhere, "after the stop");
+    assert_action_controls(
+        &after,
+        ActionControlExpectations::default(),
+        StopShown::Nowhere,
+        "after the stop",
+    );
 }

@@ -1,7 +1,7 @@
 # Grilling: the shape of The PK Girl World
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 06
 
 ## Question

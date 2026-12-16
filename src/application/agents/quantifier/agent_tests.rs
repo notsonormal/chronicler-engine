@@ -92,6 +92,7 @@ impl Turn {
             text: Some(&self.text),
             story: &self.story,
             world,
+            direction: None,
         }
     }
 }

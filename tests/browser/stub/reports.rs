@@ -223,6 +223,7 @@ async fn check_an_invalid_answer_of_a_form_with_typed_input_reports_in_that_form
         "the typed text stays"
     );
 
+    super::support::open_autoplay_menu(&page).await;
     eval_string(
         &page,
         "() => { document.getElementById('autoplay-cycles').value = '50'; return ''; }",

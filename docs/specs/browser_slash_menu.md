@@ -12,6 +12,7 @@ When the client types "/" into the command input
 Then a #slash-menu element appears in the DOM
 And #slash-menu contains three .slash-suggestion elements
 And the suggestions are /impersonate, /guide, and /options
+And the /options suggestion's description notes that added text steers the Options
 And #slash-menu exposes a listbox with one option per suggestion
 And the command input reports the menu expanded and points at the first option
 And the first option reports itself selected
@@ -67,5 +68,15 @@ Given the command suggestion menu is open (#slash-menu visible)
 When the client clicks a .slash-suggestion element
 Then the command input value becomes that suggestion's command followed by a space
 And #slash-menu is removed from the DOM
+```
+
+#### Scenario 31.7: The slash menu and More actions menu never stay open together
+
+```gherkin
+Given the More actions menu is open
+When the client types "/" into the command input
+Then #slash-menu opens and #more-actions-menu closes
+When the client opens the More actions menu while #slash-menu is open
+Then #more-actions-menu opens and #slash-menu closes
 ```
 

@@ -3,7 +3,7 @@
 use crate::application::agents::options::types::OptionsPromptContext;
 use crate::application::prompting::builders::sections::{
     render_authors_note, render_characters_present_names, render_named_description_layer,
-    render_persona_block, LAYER_SEPARATOR,
+    render_non_blank_layer, render_persona_block, sanitize_for_prompt, LAYER_SEPARATOR,
 };
 use crate::domain::model::template::TemplateVars;
 use crate::domain::model::utils::xml::render_global_rules_xml;
@@ -79,6 +79,7 @@ impl<'a> OptionsPromptBuilder<'a> {
             render_characters_present_names(room_context.characters_present),
             room_context.render_recent_history(),
             render_authors_note(self.context.authors_note, vars),
+            self.render_direction(),
         ];
         let mut prompt = sections
             .into_iter()
@@ -89,5 +90,15 @@ impl<'a> OptionsPromptBuilder<'a> {
         prompt.push_str(LAYER_SEPARATOR);
         prompt.push_str(CLOSING_LINE);
         prompt
+    }
+
+    fn render_direction(&self) -> String {
+        let sanitized = sanitize_for_prompt(self.context.direction.unwrap_or_default().trim());
+        render_non_blank_layer(
+            "<Direction>",
+            "Take the following into special consideration for these options: ",
+            sanitized.trim(),
+            "</Direction>",
+        )
     }
 }

@@ -151,6 +151,7 @@ fn determine_characters_with_room(
         text: Some(latest_message),
         story: &story,
         world: &world,
+        direction: None,
     };
     determine_characters_present(
         &input,
@@ -314,6 +315,7 @@ fn test_the_request_lists_the_added_rooms_after_the_map_rooms_in_id_order() {
         text: Some("test"),
         story: &story,
         world: &world,
+        direction: None,
     };
     let model = Arc::new(ScriptedModel::new().after_narration(analysis_report(&["carla"], None)));
     let recorder = recorder_with(Arc::clone(&model));

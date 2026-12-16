@@ -12,7 +12,7 @@ use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::test_support::{
     analysis_report, configured_runner, configured_runner_without, empty_sqlite_storage,
-    set_game_settings_row, ScriptedModel, TestAppBuilder, TestDataBuilder, TestMap,
+    set_game_settings_row, ScriptedModel, TestAppBuilder, TestDataBuilder, TestMap, TestPersona,
     TestPromptPreset, TestWorld,
 };
 
@@ -202,27 +202,29 @@ async fn test_options_without_scene_history_errors_http() {
         .model(Arc::new(ScriptedModel::new()))
         .build_with_state();
 
-    let resp = post_action(&app, "/options").await;
-    assert_eq!(resp.status(), axum::http::StatusCode::BAD_REQUEST);
-    let body = axum::body::to_bytes(resp.into_body(), 8192).await.unwrap();
-    let body_str = String::from_utf8_lossy(&body);
-    assert!(
-        body_str.contains("No scene to generate options for yet"),
-        "the validation failure must be named: {body_str}"
-    );
-    assert!(wait_settled(&state, 1000).await);
+    for command in ["/options", "/options cautious"] {
+        let resp = post_action(&app, command).await;
+        assert_eq!(resp.status(), axum::http::StatusCode::BAD_REQUEST);
+        let body = axum::body::to_bytes(resp.into_body(), 8192).await.unwrap();
+        let body_str = String::from_utf8_lossy(&body);
+        assert!(
+            body_str.contains("No scene to generate options for yet"),
+            "the validation failure must be named for {command}: {body_str}"
+        );
+        assert!(wait_settled(&state, 1000).await);
 
-    let dock = fetch_part(&app, "options-dock").await;
-    assert!(
-        !dock.contains("options-strip"),
-        "a rejected /options must render no options strip: {dock}"
-    );
-    assert_eq!(
-        dock_options_failure(&app).await,
-        None,
-        "a rejected /options writes no Options failure: {dock}"
-    );
-    assert!(current_options(&state).is_empty());
+        let dock = fetch_part(&app, "options-dock").await;
+        assert!(
+            !dock.contains("options-strip"),
+            "a rejected {command} must render no options strip: {dock}"
+        );
+        assert_eq!(
+            dock_options_failure(&app).await,
+            None,
+            "a rejected {command} writes no Options failure: {dock}"
+        );
+        assert!(current_options(&state).is_empty());
+    }
 }
 
 // [docs/specs/options.md] SCENARIO: 24.4
@@ -1221,5 +1223,70 @@ async fn test_a_dangling_options_slot_ends_the_job_with_the_settings_failure_htt
     assert!(
         status_error_message(&status).contains("gone-connection"),
         "the disclosure names the missing Connection: {status}"
+    );
+}
+
+// [docs/specs/options.md] SCENARIO: 24.35
+#[tokio::test]
+async fn test_guided_options_puts_direction_in_prompt_and_plain_omits_it_http() {
+    let model = Arc::new(ScriptedModel::new().options(SET_A).options(SET_B));
+    let data = TestDataBuilder::default_test()
+        .persona(TestPersona::named("Julian"))
+        .build();
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .model(Arc::clone(&model))
+        .build_with_state();
+    let count_before = message_count(&state);
+
+    let resp = post_action(&app, "/options {{user}} asks {{system}} to wait").await;
+    assert!(resp.status().is_success());
+    assert!(
+        wait_settled(&state, 1000).await,
+        "guided /options should complete"
+    );
+
+    let dock = fetch_part(&app, "options-dock").await;
+    assert!(dock.contains("Search the desk"), "{dock}");
+    assert_eq!(
+        message_count(&state),
+        count_before,
+        "guided /options must not add history entries"
+    );
+
+    let resp = post_action(&app, "/options").await;
+    assert!(resp.status().is_success());
+    assert!(
+        wait_settled(&state, 1000).await,
+        "plain /options should complete"
+    );
+
+    let dock = fetch_part(&app, "options-dock").await;
+    assert!(dock.contains("Open the gate"), "{dock}");
+
+    let options_calls: Vec<_> = model
+        .calls()
+        .into_iter()
+        .filter(|call| call.role == Role::Options)
+        .collect();
+    assert_eq!(options_calls.len(), 2, "expected two Options calls");
+
+    let guided_prompt = options_calls[0].user_prompt();
+    assert!(
+        guided_prompt.contains(
+            "<Direction>\nTake the following into special consideration for these options: \
+             Julian asks [FILTERED] to wait\n</Direction>"
+        ),
+        "guided /options prompt must hold sanitized <Direction> with Persona name: {guided_prompt}"
+    );
+    assert!(
+        !guided_prompt.contains("{{user}}"),
+        "guided /options prompt must not hold raw {{user}}: {guided_prompt}"
+    );
+
+    let plain_prompt = options_calls[1].user_prompt();
+    assert!(
+        !plain_prompt.contains("<Direction>"),
+        "plain /options prompt must omit <Direction>: {plain_prompt}"
     );
 }

@@ -1524,7 +1524,7 @@ async fn test_failed_second_job_during_tail_surfaces_failure_line_and_keeps_send
     let send_html = fetch_part(&app, "send-control").await;
     assert!(
         !send_html.contains("disabled")
-            && send_html.contains(">Send<")
+            && send_html.contains(r#"id="submit-btn""#)
             && send_html.contains("stop-btn"),
         "Send stays enabled beside Stop while tail Job remains in flight: {send_html}"
     );
@@ -1903,8 +1903,9 @@ async fn test_event_narration_failure_keeps_send_locked_during_options_and_keeps
 
     let send_during_options = fetch_part(&app, "send-control").await;
     assert!(
-        send_during_options.contains("disabled"),
-        "Send stays disabled while failed event Job runs Options: {send_during_options}"
+        !send_during_options.contains("submit-btn")
+            && send_during_options.contains(r#"id="stop-btn""#),
+        "Stop keeps replacing Send while failed event Job runs Options: {send_during_options}"
     );
     let refused = post_action(&app, "second").await;
     assert_eq!(

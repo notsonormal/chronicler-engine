@@ -66,6 +66,34 @@ async fn control_is_usable(page: &playwright_rs::Page, selector: &str) -> bool {
     locator.is_visible().await.unwrap() && locator.is_enabled().await.unwrap()
 }
 
+async fn open_autoplay_menu(page: &playwright_rs::Page) {
+    let more = page.locator("#more-actions-btn").await;
+    more.click(None) // settle-guard-exempt: opening More actions makes no htmx request.
+        .await
+        .unwrap();
+    wait_for("More actions menu opens", || async {
+        page.locator("#menu-action-autoplay")
+            .await
+            .is_visible()
+            .await
+            .unwrap()
+    })
+    .await;
+    let autoplay_item = page.locator("#menu-action-autoplay").await;
+    autoplay_item
+        .click(None) // settle-guard-exempt: expanding Autoplay makes no htmx request.
+        .await
+        .unwrap();
+    wait_for("Autoplay panel opens", || async {
+        page.locator("#autoplay-btn")
+            .await
+            .is_visible()
+            .await
+            .unwrap()
+    })
+    .await;
+}
+
 async fn start_a_held_run(page: &playwright_rs::Page, port: u16) -> SilentModel {
     send_action(page, "look").await;
     wait_for_status_ready(page).await;
@@ -76,6 +104,7 @@ async fn start_a_held_run(page: &playwright_rs::Page, port: u16) -> SilentModel 
     );
 
     let silent_model = inject_silent_narrator(port).await;
+    open_autoplay_menu(page).await;
     click_and_settle(page, "#autoplay-btn", "#status-display")
         .await
         .expect_settled("start the run");
@@ -107,6 +136,7 @@ async fn check_the_autoplay_control_starts_a_run_with_the_default_budget(
     );
 
     let _silent_model = inject_silent_narrator(port).await;
+    open_autoplay_menu(&page).await;
     click_and_settle(&page, "#autoplay-btn", "#status-display")
         .await
         .expect_settled("start the run");
@@ -178,6 +208,7 @@ async fn check_the_games_list_marks_a_game_that_a_run_holds(page: playwright_rs:
     show_tab(&page, "game").await;
 
     let _silent_model = inject_silent_narrator(port).await;
+    open_autoplay_menu(&page).await;
     click_and_settle(&page, "#autoplay-btn", "#status-display")
         .await
         .expect_settled("start the run");

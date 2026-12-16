@@ -13,7 +13,7 @@ Two machines build this repo, each with its own checkout. Your global `AGENTS.md
 | Checkout | `/workspace/chronicler-engine` | `~/projects/chronicler-engine` |
 | CPU | 3-CPU quota, 4-thread Ryzen 3 3200U | 8 threads of an i9-12900K |
 | Memory | 8 GiB container limit | 16 GB maximum, shared with Windows |
-| Build slot | 1 place | 3 places |
+| Build slot | 1 place | 2 places |
 | Browser slot | 1 place | 1 place |
 
 A session or a measurement from the other machine names that machine's paths. Read it as the same project in another folder. Every measurement in this file dated before 2026-12-15 is from `minipc`.
@@ -55,14 +55,17 @@ Each script's docstring has its details. These are the reasons and measurements 
 
 - **Build slot** (`scripts/machine_slot.py`): the Machines table lists each machine's default
   places, and `scripts/machine_profile.py` resolves which machine is active. On `minipc`, only one
-  cargo compile runs at a time, because overlapping builds exceed the 8 GiB memory cap. Check both
-  machine-wide slots with `python scripts/machine_slot.py --status`. A build that gave up waiting
-  (`CHRONICLER_BUILD_SLOT_WAIT`), or that runs with the slot disabled, holds no flock. So `--status`
-  reports free while it compiles.
+  cargo compile runs at a time, because overlapping builds exceed the 8 GiB memory cap. On `wsl`,
+  the slot allows 2 places. With 4 physical cores (8 threads) and 16 GB shared RAM, a third
+  concurrent compile adds contention without matching CPU capacity (inferred). On 2026-12-16, one
+  3-worktree overlap slowed a full gate to 169 s against 85–98 s solo
+  ([WSL health check](work/wiki/reports/wsl-health-check-2026-12-16.md)).
 
-  Each slot serves its waiters in the order in which they asked (`scripts/machine_slot_line.py`).
-  Without the order, a mutation run, which takes the build slot again for each mutant, could keep a
-  waiting build out.
+  Check both machine-wide slots with `python scripts/machine_slot.py --status`. A build that gave
+  up waiting (`CHRONICLER_BUILD_SLOT_WAIT`), or that runs with the slot disabled, holds no flock. So
+  `--status` reports free while it compiles. Each slot serves its waiters in the order in which
+  they asked (`scripts/machine_slot_line.py`). Without the order, a mutation run, which takes the
+  build slot again for each mutant, could keep a waiting build out.
 - **Test runs outside the build slot** (`scripts/nextest_reuse.py`): a nextest step of `build.py`
   holds the build slot for its build only. So does the test run of a mutant. The coverage step
   (`cargo llvm-cov nextest`) holds it for its whole run, because cargo couples its build and run.
@@ -99,7 +102,8 @@ Each script's docstring has its details. These are the reasons and measurements 
   about 5 GiB. A busy day of worktrees can fill the disk before the idle cutoff triggers. A pruned
   target dir costs only build time, because the next build re-seeds from a warm sibling (344 s
   against 728 s cold). That low recovery cost lets the gate reclaim an idle or excess target dir
-  apart from its tree's git state.
+  apart from its tree's git state, and reclaim an orphan target dir whose checkout is gone right
+  away without counting it against the keep cap.
 - **lld linker** (`build.py`, `scripts/lld-linker.sh`): it links about 4 times faster than GNU ld.
   It is set through an environment variable, not `.cargo/config.toml`, because cargo hashes the
   linker's absolute path into every unit.

@@ -869,6 +869,51 @@ async fn test_slash_guide_does_not_persist_input_http() {
     );
 }
 
+// [docs/specs/actions.md] SCENARIO: 1.24
+#[tokio::test]
+async fn test_blank_slash_guide_returns_400_and_starts_no_job_http() {
+    let model = Arc::new(ScriptedModel::new());
+    let (app, state) = app_with_model(Arc::clone(&model));
+    let initial_messages = story_of(&state).len();
+    assert_eq!(
+        initial_messages, 1,
+        "starts with only the opening Narration"
+    );
+
+    for command in ["/guide", "/guide   "] {
+        for resp in [
+            post_action(&app, command).await,
+            post_action_check(&app, command).await,
+        ] {
+            assert_eq!(
+                resp.status(),
+                StatusCode::BAD_REQUEST,
+                "blank {command:?} must answer 400"
+            );
+            let body = response_body(resp).await;
+            assert!(
+                body.contains("Enter a direction after /guide"),
+                "blank {command:?} must name the missing direction: {body}"
+            );
+            assert_eq!(
+                fetch_status_label(&app).await,
+                "Ready",
+                "blank {command:?} starts no Job and leaves the Game Idle"
+            );
+            assert!(
+                model.calls().is_empty(),
+                "blank {command:?} must make no model call: {:?}",
+                model.calls()
+            );
+            assert_eq!(
+                story_of(&state).len(),
+                initial_messages,
+                "blank {command:?} must persist no Message"
+            );
+        }
+    }
+}
+
 // [docs/specs/actions.md] SCENARIO: 1.12
 #[tokio::test]
 async fn test_slash_command_bypasses_text_check_http() {
@@ -883,6 +928,7 @@ async fn test_slash_command_bypasses_text_check_http() {
         Arc::new(
             ScriptedModel::new()
                 .turn("You look at the castle.")
+                .options(OFFERED_SET)
                 .options(OFFERED_SET),
         ),
         settings,
@@ -896,12 +942,14 @@ async fn test_slash_command_bypasses_text_check_http() {
     );
 
     // `/options` needs story text, which the `/guide` leg above already wrote.
-    let resp = post_action_check(&app, "/options").await;
-    assert_answers_nothing(resp).await;
-    assert!(
-        wait_settled(&state, 2000).await,
-        "/options action should complete"
-    );
+    for command in ["/options", "/options look at the casle"] {
+        let resp = post_action_check(&app, command).await;
+        assert_answers_nothing(resp).await;
+        assert!(
+            wait_settled(&state, 2000).await,
+            "{command} action should complete"
+        );
+    }
 
     let resp = post_action_check(&app, "look at the casle").await;
     assert!(resp.status().is_success());
