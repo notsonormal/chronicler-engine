@@ -11,7 +11,7 @@ The one wiki of this repo. `work-streams/` consolidates the maps, one-off issues
 - [State charts and state machines](work-streams/state-charts.md): the four TLA+ and state-machine maps, the `turn-flow` handoff, and the verification split by failure class.
 - [Agent workflow review](work-streams/agent-workflow.md): external Infinitary/Pocock comparison pointers, issue 90, and the 2026-12-14 owner directions on maps and wiki rulings.
 - [Turn flow and failure feedback](work-streams/turn-flow.md): the `turn-flow` map, ten consolidated closed issues, sibling boundaries, and the streaming seam.
-- [Prompt evals](work-streams/prompt-evals.md): the closed `prompt-evals` map, the open `prompt-evals-2` loose ends, the on-hold `jev-quantifier` map, and open prompt issues 88, 89 and 93.
+- [Prompt evals](work-streams/prompt-evals.md): the closed `prompt-evals` map, the open `prompt-evals-2` loose ends, the on-hold `jev-quantifier` map, closed issue 88, and open prompt issues 89 and 93.
 - [Dashboard UI](work-streams/dashboard-ui.md): the 2026-12-14 UI review and its fixes map, the `story-log`, `dashboard-design` and `rewrite` maps, and where each finding went.
 
 ## Reports
