@@ -9,8 +9,6 @@ async fn check_preset_duplicate_edit_save_click_chain(page: playwright_rs::Page,
     let seed_name = "Wiring Guard Preset";
     seed_system_preset(port, seed_name, "Seed instructions for the preset guard.").await;
 
-    // Reload so the first load of the tab shows the new card;
-    // `open_prompt_presets_tab` awaits that load.
     page.reload(None)
         .await
         .expect("reload after seeding a preset");
@@ -26,8 +24,6 @@ async fn check_preset_duplicate_edit_save_click_chain(page: playwright_rs::Page,
     let copy_card = preset_card_selector(&copy_name);
     wait_until_visible(&page, &copy_card, Duration::from_millis(5000)).await;
 
-    // A copy that already held both modes would pass the post-save check for the wrong
-    // reason.
     let copy_html_before: String = page
         .locator(&copy_card)
         .await
@@ -52,8 +48,6 @@ async fn check_preset_duplicate_edit_save_click_chain(page: playwright_rs::Page,
     let save_selector = format!("{edit_form} button:has-text('Save')");
     click_and_settle(&page, &save_selector, ".prompt-presets-panel").await;
 
-    // Reload before asserting: a fragment edit that only re-rendered
-    // client-side would pass an assertion made in the same document.
     page.reload(None)
         .await
         .expect("reload after saving the preset");
@@ -256,6 +250,54 @@ async fn check_used_by_this_game_badges_and_reload_on_game_changes(
     );
 }
 
+// [docs/specs/browser_prompt_presets.md] SCENARIO: 28.8
+async fn check_preset_duplicate_edit_response_length_persists(
+    page: playwright_rs::Page,
+    _port: u16,
+) {
+    open_prompt_presets_tab(&page).await;
+
+    let default_card = "#preset-card-system_default";
+    wait_until_visible(&page, default_card, Duration::from_millis(5000)).await;
+
+    let duplicate_selector = format!("{default_card} button:has-text('Duplicate')");
+    click_and_settle(&page, &duplicate_selector, ".prompt-presets-panel").await;
+
+    let copy_card = preset_card_selector("Default (Copy)");
+    wait_until_visible(&page, &copy_card, Duration::from_millis(5000)).await;
+
+    open_preset_editor(&page, &copy_card).await;
+
+    let edit_form = "#edit-dialog .edit-form";
+    page.locator(&format!(r#"{edit_form} select[name="response_length"]"#))
+        .await
+        .select_option("short", None) // settle-guard-exempt: the response_length select carries no hx attribute — the form posts only via the settle-gated Save click.
+        .await
+        .expect("select short response length");
+
+    let save_selector = format!("{edit_form} button:has-text('Save')");
+    click_and_settle(&page, &save_selector, ".prompt-presets-panel").await;
+
+    page.reload(None)
+        .await
+        .expect("reload after saving response length");
+    open_prompt_presets_tab(&page).await;
+    wait_until_visible(&page, &copy_card, Duration::from_millis(5000)).await;
+
+    open_preset_editor(&page, &copy_card).await;
+    let selected = page
+        .evaluate::<(), String>(
+            r#"() => document.querySelector('#edit-dialog .edit-form select[name="response_length"]').value"#,
+            None,
+        )
+        .await
+        .expect("read selected response_length");
+    assert_eq!(
+        selected, "short",
+        "the saved response_length must persist across a page reload"
+    );
+}
+
 pub(super) async fn run_checks(runner: &mut FullStackRunner) {
     runner
         .run(check_preset_duplicate_edit_save_click_chain)
@@ -265,5 +307,8 @@ pub(super) async fn run_checks(runner: &mut FullStackRunner) {
         .await;
     runner
         .run(check_used_by_this_game_badges_and_reload_on_game_changes)
+        .await;
+    runner
+        .run(check_preset_duplicate_edit_response_length_persists)
         .await;
 }

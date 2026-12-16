@@ -109,6 +109,39 @@ fn serde_missing_parameters_and_option_count_default_to_unset() {
 
     assert_eq!(preset.parameters, Default::default());
     assert_eq!(preset.option_count, None);
+    assert_eq!(preset.response_length, None);
+}
+
+#[test]
+fn validate_refuses_response_length_on_non_system_presets() {
+    use crate::domain::model::settings::ResponseLength;
+
+    for preset_type in [
+        PresetType::Quantifier,
+        PresetType::Impersonate,
+        PresetType::Options,
+    ] {
+        let preset = PromptPreset {
+            id: "non-system".into(),
+            preset_type,
+            response_length: Some(ResponseLength::Short),
+            ..Default::default()
+        };
+
+        let error = preset.validate().unwrap_err().to_string();
+        assert!(
+            error.contains("not a System preset"),
+            "{preset_type:?}: {error}"
+        );
+    }
+
+    let valid = PromptPreset {
+        id: "system".into(),
+        preset_type: PresetType::System,
+        response_length: Some(ResponseLength::Short),
+        ..Default::default()
+    };
+    assert!(valid.validate().is_ok());
 }
 
 #[test]

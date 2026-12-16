@@ -9,7 +9,7 @@ use crate::domain::model::llm_backend::LlmBackendType;
 use crate::domain::model::llm_message::{CallKind, LlmMessage, LlmMessagesFilter};
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
 use crate::domain::model::settings::{
-    NarrativePerspective, NarrativeTense, NarratorMode, ReasoningEffort,
+    NarrativePerspective, NarrativeTense, NarratorMode, ReasoningEffort, ResponseLength,
 };
 use crate::application::generation::gate::PendingRow;
 use crate::domain::model::state::message_types::MessageType;
@@ -71,6 +71,18 @@ impl SelectOptionView {
                 value: tense.as_str().to_string(),
                 label: tense.display_label().to_string(),
                 selected: tense == selected,
+                description: None,
+            })
+            .collect()
+    }
+
+    pub fn response_lengths(selected: ResponseLength) -> Vec<Self> {
+        ResponseLength::ALL
+            .into_iter()
+            .map(|length| Self {
+                value: length.as_str().to_string(),
+                label: length.display_label().to_string(),
+                selected: length == selected,
                 description: None,
             })
             .collect()

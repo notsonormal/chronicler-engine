@@ -35,3 +35,14 @@ pub(crate) fn textarea_field_readonly(label: &str, value: Option<&str>, rows: us
         value = html_escape(value),
     )
 }
+
+pub(crate) fn input_field_readonly(label: &str, value: &str) -> String {
+    format!(
+        r#"<div class="form-group">
+    <label>{label}</label>
+    <input type="text" value="{value}" readonly />
+</div>"#,
+        label = html_escape(label),
+        value = html_escape(value),
+    )
+}

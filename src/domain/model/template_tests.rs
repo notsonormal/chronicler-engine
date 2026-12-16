@@ -287,3 +287,27 @@ fn replace_user_placeholder_leaves_text_unchanged_when_persona_name_is_blank() {
         text
     );
 }
+
+#[test]
+fn system_seeds_render_every_response_length_with_no_unrendered_macro() {
+    use crate::domain::model::settings::ResponseLength;
+
+    for seed in [NOVEL_SYSTEM_SEED, IF_SYSTEM_SEED] {
+        let preset = seed_preset(seed);
+        for length in ResponseLength::ALL {
+            let vars = make_vars("third", "past").with_response_length(length);
+            let output_format = rendered_field(&preset, &vars, PresetField::OutputFormat);
+            assert!(
+                output_format.contains(length.prompt_text()),
+                "{} must contain {:?} prompt text: {output_format}",
+                preset.id,
+                length
+            );
+            assert!(
+                !output_format.contains("{{"),
+                "{} leaves a macro unrendered: {output_format}",
+                preset.id
+            );
+        }
+    }
+}

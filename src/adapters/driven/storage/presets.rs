@@ -6,65 +6,48 @@ use crate::domain::model::utils::name_is_available;
 use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
 use crate::adapters::driven::storage::models::prompt_preset::DbPromptPreset;
 
+const PRESET_COLUMNS: &str = "id, name, preset_type, role, instructions, writing_style, output_format, is_default, created_at, updated_at, allowed_modes, parameters, option_count, response_length";
+
 impl Storage {
+    fn query_presets(
+        conn: &rusqlite::Connection,
+        where_and_order: &str,
+        param: &str,
+    ) -> Result<Vec<PromptPreset>, EngineError> {
+        let sql = format!("SELECT {PRESET_COLUMNS} FROM prompt_presets {where_and_order}");
+        let mut stmt = conn
+            .prepare(&sql)
+            .db_context("Failed to prepare the presets query")?;
+        let rows = stmt
+            .query_map([param], DbPromptPreset::from_row)
+            .db_context("Failed to query presets")?;
+        let mut presets = Vec::new();
+        for row in rows {
+            let db = row.db_context("Failed to read preset row")?;
+            presets.push(db.into_preset()?);
+        }
+        Ok(presets)
+    }
+
     pub fn list_presets(&self, preset_type: PresetType) -> Result<Vec<PromptPreset>, EngineError> {
         self.with_backend_mut(StorageCall::ListPresets, |backend| match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                let mut stmt = conn
-                    .prepare(
-                        "SELECT id, name, preset_type, role, instructions, writing_style, output_format, is_default, created_at, updated_at, allowed_modes, parameters, option_count
-                         FROM prompt_presets
-                         WHERE preset_type = ?1
-                         ORDER BY updated_at DESC",
-                    )
-                    .db_context("Failed to prepare the presets query")?;
-
-                let rows = stmt
-                    .query_map([preset_type.as_str()], DbPromptPreset::from_row)
-                    .db_context("Failed to query presets")?;
-
-                let mut presets = Vec::new();
-                for row in rows {
-                    let db = row.db_context("Failed to read preset row")?;
-                    presets.push(db.into_preset()?);
-                }
-                Ok(presets)
-            }
+            Backend::Sqlite { pool } => Self::query_presets(
+                &pool.conn(),
+                "WHERE preset_type = ?1 ORDER BY updated_at DESC",
+                preset_type.as_str(),
+            ),
         })
     }
 
     pub fn get_preset(&self, id: &str) -> Result<Option<PromptPreset>, EngineError> {
         self.with_backend_mut(StorageCall::GetPreset, |backend| match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                let mut stmt = conn
-                    .prepare(
-                        "SELECT id, name, preset_type, role, instructions, writing_style, output_format, is_default, created_at, updated_at, allowed_modes, parameters, option_count
-                         FROM prompt_presets
-                         WHERE id = ?1",
-                    )
-                    .db_context("Failed to prepare the preset query")?;
-
-                let mut rows = stmt
-                    .query_map([id], DbPromptPreset::from_row)
-                    .db_context("Failed to query preset")?;
-
-                match rows.next() {
-                    Some(row) => {
-                        let db = row.db_context("Failed to read the preset row")?;
-                        Ok(Some(db.into_preset()?))
-                    }
-                    None => Ok(None),
-                }
-            }
+            Backend::Sqlite { pool } => Ok(Self::query_presets(&pool.conn(), "WHERE id = ?1", id)?
+                .into_iter()
+                .next()),
         })
     }
 
-    /// Runs inside the same backend acquisition as the write in `save_preset`,
-    /// so check-and-write is one step and two concurrent creates cannot both
-    /// pass. The check is a scan, not a `UNIQUE` constraint, so a legacy
-    /// database that already holds duplicates still opens.
+    /// Uses a scan rather than a `UNIQUE` constraint so legacy databases with duplicates still open.
     fn ensure_preset_name_available(
         backend: &Backend,
         preset: &PromptPreset,
@@ -123,8 +106,8 @@ impl Storage {
                 let is_default = if preset.is_default { 1 } else { 0 };
 
                 conn.execute(
-                    "INSERT INTO prompt_presets (id, name, preset_type, role, instructions, writing_style, output_format, is_default, created_at, updated_at, allowed_modes, parameters, option_count)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+                    "INSERT INTO prompt_presets (id, name, preset_type, role, instructions, writing_style, output_format, is_default, created_at, updated_at, allowed_modes, parameters, option_count, response_length)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
                      ON CONFLICT(id) DO UPDATE SET
                          name = excluded.name,
                          preset_type = excluded.preset_type,
@@ -136,7 +119,8 @@ impl Storage {
                          updated_at = excluded.updated_at,
                          allowed_modes = excluded.allowed_modes,
                          parameters = excluded.parameters,
-                         option_count = excluded.option_count",
+                         option_count = excluded.option_count,
+                         response_length = excluded.response_length",
                     rusqlite::params![
                         preset.id,
                         preset.name,
@@ -157,6 +141,7 @@ impl Storage {
                                 "Failed to serialize parameters: {e}"
                             )))?,
                         preset.option_count,
+                        preset.response_length.map(|length| length.as_str()),
                     ],
                 )
                 .db_context("Failed to save preset")?;
