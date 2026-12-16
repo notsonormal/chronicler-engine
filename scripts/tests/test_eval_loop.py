@@ -851,7 +851,7 @@ class RunTests(unittest.TestCase):
         with self.assertRaises(replay.TrialRefused):
             self.run_trial(AnsweringProvider(quantifier_answer), repeats=3)
 
-    def test_a_preset_version_is_refused_up_front_when_a_case_is_of_a_kind_without_a_data_block(self):
+    def test_a_preset_version_is_refused_up_front_when_a_case_is_of_an_unsupported_kind(self):
         make_set("mixed", [quantifier_case("c01", "x"), dict(narration_case("n01"), kind="impersonate")])
         path = Path(self.directory.name) / "preset.json"
         path.write_text(json.dumps({"versions": [{"name": "shipped", "preset": "data/prompt_presets/quantifier/default.json"}]}), encoding="utf-8")
@@ -969,8 +969,10 @@ class RequestStalenessTests(unittest.TestCase):
         staleness = request_staleness.check_request_staleness("missing-set", None, ["quantifier"], repo_root=self.repo)
 
         self.assertIsNone(staleness.commits)
-        self.assertEqual(staleness.error, "case set has no source_commit")
-        self.assertTrue(any("has no source_commit" in line for line in staleness.warning_lines()))
+        self.assertEqual(staleness.error, "missing source_commit")
+        lines = staleness.warning_lines()
+        self.assertEqual(len(lines), 1)
+        self.assertIn("missing source_commit for case set missing-set", lines[0])
 
     def test_warns_once_when_all_active_kinds_are_unmapped(self):
         staleness = request_staleness.check_request_staleness(
@@ -981,6 +983,33 @@ class RequestStalenessTests(unittest.TestCase):
         self.assertIsNone(staleness.commits)
         self.assertEqual(len(lines), 1)
         self.assertIn("no request-code path map for kind(s) custom-kind", lines[0])
+
+    def test_mixed_mapped_and_unmapped_kinds_only_name_mapped_kinds_as_changed(self):
+        changed = request_staleness.check_request_staleness(
+            "mixed-set", self.base_commit, ["quantifier", "custom-kind"], repo_root=self.repo
+        )
+        changed_lines = changed.warning_lines()
+        self.assertEqual(
+            changed_lines[0],
+            "warning: no request-code path map for kind(s) custom-kind in case set mixed-set",
+        )
+        self.assertEqual(
+            changed_lines[1],
+            f"warning: request code for quantifier changed since case set mixed-set ({self.base_commit}):",
+        )
+        self.assertIn("add available rooms", changed_lines[2])
+
+        missing = request_staleness.check_request_staleness(
+            "mixed-set", None, ["quantifier", "custom-kind"], repo_root=self.repo
+        )
+        missing_lines = missing.warning_lines()
+        self.assertEqual(
+            missing_lines,
+            [
+                "warning: no request-code path map for kind(s) custom-kind in case set mixed-set",
+                "warning: missing source_commit for case set mixed-set; cannot check whether request code changed since the set",
+            ],
+        )
 
     def test_every_call_kind_and_repo_case_set_maps_to_existing_paths(self):
         self.assertEqual(set(request_staleness.REQUEST_CODE_PATHS), set(trial_script.CALL_KINDS))

@@ -26,6 +26,10 @@ _NARRATOR_REQUEST_PATHS = (
     "src/domain/model/history_cut.rs",
 )
 
+# Keep each list narrow to avoid noisy warnings: sanitize.rs is included because
+# sanitize_prompt mutates outgoing messages, whereas prompt_preset.rs, template.rs,
+# and settings.rs are excluded so shared plumbing/settings edits do not trigger false alarms
+# (preset text changes are already tracked under data/prompt_presets/).
 REQUEST_CODE_PATHS: dict[str, tuple[str, ...]] = {
     "quantifier": (
         "src/application/agents/quantifier/agent.rs",
@@ -80,24 +84,21 @@ class RequestStaleness:
 
     def warning_lines(self) -> list[str]:
         lines: list[str] = []
+        no_path_map_error = self.error is not None and self.error.startswith("no request-code path map")
+        if self.unmapped_kinds and not no_path_map_error:
+            lines.append(
+                f"warning: no request-code path map for kind(s) {', '.join(self.unmapped_kinds)} "
+                f"in case set {self.case_set_name}"
+            )
         if self.error is not None:
-            if self.unmapped_kinds and set(self.unmapped_kinds) != set(self.kinds):
-                lines.append(
-                    f"warning: no request-code path map for kind(s) {', '.join(self.unmapped_kinds)} "
-                    f"in case set {self.case_set_name}"
-                )
             lines.append(
                 f"warning: {self.error} for case set {self.case_set_name}; "
                 "cannot check whether request code changed since the set"
             )
             return lines
-        if self.unmapped_kinds:
-            lines.append(
-                f"warning: no request-code path map for kind(s) {', '.join(self.unmapped_kinds)} "
-                f"in case set {self.case_set_name}"
-            )
         if self.commits:
-            kinds_label = ", ".join(self.kinds)
+            mapped_kinds = [kind for kind in self.kinds if kind in REQUEST_CODE_PATHS]
+            kinds_label = ", ".join(mapped_kinds)
             lines.append(
                 f"warning: request code for {kinds_label} changed since case set "
                 f"{self.case_set_name} ({self.source_commit}):"
@@ -128,7 +129,7 @@ def check_request_staleness(
             source_commit=source_commit,
             kinds=unique_kinds,
             commits=None,
-            error="case set has no source_commit",
+            error="missing source_commit",
             unmapped_kinds=unmapped,
         )
     if not paths:

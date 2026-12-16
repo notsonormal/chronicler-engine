@@ -333,7 +333,6 @@ fn test_migration_47_refreshes_untouched_system_defaults_with_perspective_rule()
 
     run_migrations(&conn).unwrap();
 
-    assert_eq!(user_version(&conn), 47);
     assert_eq!(user_version(&conn), LATEST_VERSION);
     for (name, json) in SYSTEM_DEFAULT_SEEDS {
         let seed = parse_seed_for_test(name, json);

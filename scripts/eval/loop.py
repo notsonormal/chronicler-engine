@@ -169,8 +169,6 @@ def cmd_run(args, make_ctx=make_context, out=print):
     refuse_preset_on_other_kinds(versions, case_set.cases)
     jobs = replay.build_jobs(case_set, versions, args.repeats, args.seed, args.max_tokens)
     staleness = request_staleness.check_case_set(case_set, active_kinds)
-    for line in staleness.warning_lines():
-        out(line)
     folder = trial_folder(args)
     role = case_set.cases[0]["role"]
     setup = {
@@ -178,7 +176,7 @@ def cmd_run(args, make_ctx=make_context, out=print):
         "case_set": {
             "name": case_set.name,
             "cases": len(case_set.cases),
-            "source_commit": case_set.meta.get("source_commit"),
+            "source_commit": case_set.meta["source_commit"],
             "labels_sha256": case_set.labels_sha256,
             "set_sha256": case_set.set_sha256,
         },
@@ -195,6 +193,8 @@ def cmd_run(args, make_ctx=make_context, out=print):
         **({"request_code_check_error": staleness.error} if staleness.error else {}),
     }
     replay.start_trial(folder, setup, jobs)
+    for line in staleness.warning_lines():
+        out(line)
     ctx = make_ctx(args.trial, role, args.budget, spent_in(folder))
     report = replay.run_jobs(folder, jobs, ctx, connection, args.workers)
     out(f"trial folder: {folder}")

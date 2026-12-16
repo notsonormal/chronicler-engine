@@ -60,7 +60,7 @@ The screen table below lists the parts of the Game tab. The action area holds fi
 - **Visual sidebar**: the image of the current room and the portraits of the Characters in it.
 - **Rewrite panel**: the Rewrite chat of one Message, beside the story log.
 - **Options dock**: the Options that the player can pick from, or the Options failure of the Game.
-- **Action area**: the More actions button and menu, the Action input, the send control, the cycle budget, the autoplay start and stop controls, the text-check preview, and the status display.
+- **Action area**: the More actions button and menu, the Action input, the send control, and the cycle budget. It also holds the autoplay start and stop controls, the text-check preview, and the status display.
 
 The action area is in one of five states, chosen in this order: **Checking**, **Autoplay**, **Generating**, **Preview**, and **Idle**. The status display shows the step of the running Job, or the failure line of the last Job. The action area reads the status display and the server-rendered controls and writes nothing into the status display.
 

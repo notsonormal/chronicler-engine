@@ -60,6 +60,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -128,11 +129,10 @@ class Preset:
         return [tag for tag in PRESET_SECTIONS if self.content.get(tag) is not None]
 
     def rendered(self, tags=None, transform=None):
-        """The text of the chosen sections wrapped in XML; default is every section with a trailing blank line."""
+        """The text of the chosen sections wrapped in XML, joined by a blank line."""
         chosen = self.sections() if tags is None else [tag for tag in tags if self.content.get(tag) is not None]
         render = transform or (lambda text: text)
-        body = "\n\n".join(wrapped_section(tag, render(self.content[tag])) for tag in chosen)
-        return body + "\n\n" if tags is None else body
+        return "\n\n".join(wrapped_section(tag, render(self.content[tag])) for tag in chosen)
 
 
 @dataclass(frozen=True)
@@ -310,7 +310,7 @@ def apply_quantifier_preset(preset, case):
     except RequestShapeError as error:
         raise VersionRefused(f"case {case['case_id']}: {error}") from error
     messages = [dict(message) for message in case["messages"]]
-    messages[position]["content"] = preset.rendered() + data
+    messages[position]["content"] = preset.rendered() + "\n\n" + data
     return messages, {"pos": position, "data": data}
 
 
@@ -347,7 +347,13 @@ def apply_narration_preset(preset, case):
     messages = [dict(message) for message in case["messages"]]
     messages[sys_pos]["content"] = sys_head + ("\n\n" + global_rules if global_rules else "")
     messages[user_pos]["content"] = before + "\n\n" + post_head + after
-    return messages, {"sys_pos": sys_pos, "user_pos": user_pos, "global_rules": global_rules, "before": before}
+    return messages, {
+        "sys_pos": sys_pos,
+        "user_pos": user_pos,
+        "global_rules": global_rules,
+        "before": before,
+        "after": after,
+    }
 
 
 def check_narration_built(preset, case, messages, state):
@@ -367,12 +373,14 @@ def check_narration_built(preset, case, messages, state):
         if "{{" in sys_head:
             problems.append("unrendered template variable `{{` in system prompt")
     try:
-        built_before, built_post, _ = split_narration_user(built_usr)
+        built_before, built_post, built_after = split_narration_user(built_usr)
     except RequestShapeError as error:
         problems.append(str(error))
     else:
         if built_before != state["before"]:
             problems.append("its scene layers before post-history changed")
+        if built_after != state["after"]:
+            problems.append("its <PlayerInput>/<Guide> after post-history changed")
         check_tags_once(post_tags, built_post, problems)
         if "{{" in built_post:
             problems.append("unrendered template variable `{{` in post-history prompt")
@@ -380,9 +388,16 @@ def check_narration_built(preset, case, messages, state):
         raise VersionRefused(f"preset {preset.source}, case {case['case_id']}: the built prompt is wrong: {'; '.join(problems)}")
 
 
+@dataclass(frozen=True)
+class PresetKindSpec:
+    preset_type: str
+    apply_preset: Callable[..., tuple[list[dict], dict]]
+    check_built: Callable[..., None]
+
+
 PRESET_KINDS = {
-    "quantifier": ("Quantifier", apply_quantifier_preset, check_quantifier_built),
-    "narration": ("System", apply_narration_preset, check_narration_built),
+    "quantifier": PresetKindSpec("Quantifier", apply_quantifier_preset, check_quantifier_built),
+    "narration": PresetKindSpec("System", apply_narration_preset, check_narration_built),
 }
 
 
@@ -390,16 +405,16 @@ def with_preset(preset, case):
     kind = case["kind"]
     if kind not in PRESET_KINDS:
         raise VersionRefused(
-            f"case {case['case_id']} is of kind {kind}, which has no data block after its preset; "
+            f"case {case['case_id']} is of kind {kind}, which does not support preset substitution; "
             f"a preset version takes only {', '.join(PRESET_KINDS)}"
         )
-    wanted, apply_fn, _ = PRESET_KINDS[kind]
-    if preset.content.get("preset_type") != wanted:
+    spec = PRESET_KINDS[kind]
+    if preset.content.get("preset_type") != spec.preset_type:
         raise VersionRefused(
             f"preset {preset.source} has preset_type {preset.content.get('preset_type')!r}; "
-            f"a {kind} case takes {wanted}"
+            f"a {kind} case takes {spec.preset_type}"
         )
-    return apply_fn(preset, case)
+    return spec.apply_preset(preset, case)
 
 
 def apply_version(version, case):
@@ -419,7 +434,7 @@ def apply_version(version, case):
             if edit.find in message["content"]:
                 message["content"] = message["content"].replace(edit.find, edit.replace)
     if version.preset:
-        PRESET_KINDS[case["kind"]][2](version.preset, case, edited, state)
+        PRESET_KINDS[case["kind"]].check_built(version.preset, case, edited, state)
     return edited
 
 
