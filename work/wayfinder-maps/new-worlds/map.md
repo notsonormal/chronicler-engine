@@ -27,6 +27,9 @@ A written way to choose and build Worlds that are fun to play in Chronicler. It 
 - **World first (owner, 2026-12-16).** Characters and Personas are organised by World. A World ships its own Characters and its own World Personas, and a free Persona can play in any World. [Characters and Personas in the dashboard](../character-and-persona-editor/map.md) holds the decisions (Notes, "World first") and builds them in [Build World Personas](../character-and-persona-editor/issues/13-build-world-personas.md). A World built on this map seeds its Personas under `data/personas/<world>/` once that build lands.
 - **Related map.** [Rooms and Scene Transitions](../rooms-and-transitions/map.md) designs Scene Transitions and Time Skips, which change how freely a Persona moves between places.
 - **Evidence rules.** Mark each claim known, inferred or guessed. A known claim cites a path at a recorded commit, or a URL with the date it was read.
+- **No rules about what a good story is (owner, 2026-12-16).** A checklist of rules for a World was proposed and rejected; see ticket 02. A story may have no pressure, Characters may simply help the Persona, and an opening may be any length. The owner picks stories by taste, and play shows what works.
+- **Order: World first (owner, 2026-12-16).** Build and play one new World with today's engine. What hurts in play decides which engine change comes first.
+- **Engine work goes to a new map (owner, 2026-12-16), not yet charted.** Four items, none designed: facts that enter the prompt only under a condition (a lorebook; the owner thinks it may be a prerequisite for the others); a Scenario that sets its own starting state (Characters already met, Triggers already fired, standings); objectives for the story and for each Character; a World that offers Personas, including a Persona who takes the place of one of the World's Characters. Ticket 03 records how the family does the first three.
 - **Skills.** `/research` for research tickets; `/grilling` and `/domain-modeling` for decisions.
 
 ## Decisions so far
@@ -35,17 +38,18 @@ A written way to choose and build Worlds that are fun to play in Chronicler. It 
 
 - [Research: what makes a story or World work for LLM play](issues/01-research-what-makes-a-world-work.md) — the guides agree on a live situation, a pressure, secrets, a small cast with wants of their own, and short positive text; places are keyword facts, not maps, so Room size is Chronicler's own question; a draft checklist of 13 criteria; both current Worlds fail on pressure and Triggers.
 - [Research: several starting scenarios and objectives in the family](issues/03-research-scenarios-and-objectives-in-the-family.md) — cards share one definition across greetings and carry each situation in the greeting text, with fragile variables; most objective tools keep one model-judged list for the whole chat, but Marinara and Smart-Memory also keep goals per Character; rule-based completion is rare and matches how Triggers fire; Chronicler's Swipe state holds fired Triggers, but a Scenario cannot set it.
+- [Grilling: agree the checklist for a World that works](issues/02-grilling-agree-the-world-checklist.md) — no checklist: its rules came from chat-card guides and our two failing Worlds, and the owner gave counterexamples for each; instead, candidates are described in facts and the owner picks, a note says how Chronicler uses each part of a World, and a list of known causes is used after play; World first, engine work to a new map; no limit on opening size, no rule on rating, the Persona can be anyone.
 
 ## Not yet specified
 
-- **Where sources come from and how to pick one.** Ticket 04 makes a long list from the owner's taste. Still open: how to pick from it. Novels, text adventures, visual novels, games, sets of cards. What makes one source easier to adapt than another (a contained place and period, a small cast, an open situation rather than a fixed plot).
-- **How to distil a source into a World.** A repeatable process, and a template for the World, its Scenarios, Characters and Triggers.
-- **A World's set of Scenarios.** Progression, routes and standings with Characters across Scenarios, and what state a Scenario sets up beyond its opening text: Characters already met, Triggers already fired or its own Triggers, changes to Characters. Ticket 03 records how the family does it.
-- **Objectives.** Goals for the story and the Characters, where they live (World, Scenario, Character) and how they push the story. Ticket 03 records how the family does it.
+- **Where sources come from and how to pick one.** Ticket 04 describes a long list of candidates in facts, from the owner's taste, and the owner picks. Still open: what makes one source easier to adapt than another.
+- **How to distil a source into a World.** A repeatable process, and a template for the World, its Scenarios, Characters and Triggers. Ticket 05 writes the facts it builds on. How a World states its changes from the source's canon is provisional (ticket 02).
+- **A World's set of Scenarios.** Progression, routes and standings with Characters across Scenarios, written as text today. A Scenario that sets its own state is engine work for the new map.
+- **Long opening or short scene.** Whether an opening that holds a large part of a book's chapter plays better than naming the book with a short scene. Trials decide it.
 - **How many Characters one scene can hold in Chronicler.** Trials, not guides, decide it.
 - **How fine Rooms should be.** How many Rooms a World needs, whether Regions should mean something (a mall, a house, a city), and whether a mapless World is needed after all.
-- **How to tell that a World is fun.** Playing by hand, Autoplay, or both, and what to look for.
-- **Better Scenarios for the two current Worlds.** For example, a Death Flag Scenario that starts in the action. A cheap test, because Scenarios need no engine change.
+- **How to tell that a World is fun.** Playing by hand, Autoplay, or both. Ticket 05 starts a list of known causes for a World that plays badly.
+- **Better Scenarios for the two current Worlds.** For example, a new Death Flag Scenario. A cheap test, because Scenarios need no engine change.
 
 ## Out of scope
 
