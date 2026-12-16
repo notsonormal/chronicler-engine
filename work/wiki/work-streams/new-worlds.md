@@ -4,7 +4,7 @@ Goal: a written way to choose and build Worlds that are fun to play in Chronicle
 
 ## Where the work lives
 
-- Map: [Find and build Worlds worth playing](../../wayfinder-maps/new-worlds/map.md) (open; tickets [01–10](../../wayfinder-maps/new-worlds/issues/), ticket 07 claimed, tickets 09 and 10 open).
+- Map: [Find and build Worlds worth playing](../../wayfinder-maps/new-worlds/map.md) (tickets in [its issues folder](../../wayfinder-maps/new-worlds/issues/)).
 - Asset packs: [Notes for writing a World](../../wayfinder-maps/new-worlds/assets/notes-for-writing-a-world.md) (how each authored field reaches the prompt at `chronicler-engine@7b24ee88`, and a post-play troubleshooting list), [The PK Girl dossier](../../wayfinder-maps/new-worlds/assets/pk-girl-dossier.md) (facts from the decoded game, ticket 06), [a long list of source stories](../../wayfinder-maps/new-worlds/assets/research-a-long-list-of-source-stories.md) (14 unranked candidates, ticket 04), [scenarios and objectives in the family](../../wayfinder-maps/new-worlds/assets/research-scenarios-and-objectives-in-the-family.md) and [its recovered findings](../../wayfinder-maps/new-worlds/assets/research-scenarios-and-objectives-recovered.md) (ticket 03), and [what makes a World work](../../wayfinder-maps/new-worlds/assets/research-what-makes-a-world-work.md) (guides and a draft checklist, ticket 01).
 - Evidence: `~/.local/share/chronicler-evidence/new-worlds/` (decoded PK Girl text in `pk-girl-decoded.txt`, `pk-girl-extracts/`, the Goodreads export `goodreads_library_export.csv` kept out of the repo as personal data, and the researcher a2 session recovery in `a2-session/`).
 - Source game clone: `/workspace/pk-girl` (private repo, clones over SSH).

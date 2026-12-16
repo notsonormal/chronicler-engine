@@ -20,6 +20,7 @@ Line numbers (`l.N`) are lines of `~/.local/share/chronicler-evidence/new-worlds
 - Tasks whose command starts with `#` are the game's named steps (chapters, cutscenes, set-ups). Index: `chapters.md`.
 - Conversation menus are text replacements named `[L-3,0,0]` (menu), `[L-3,0,1]` (line), `[LR-3,2]` (reply). A conversation's state number is the choice path: choice `c` from state `s` leads to `3*s+c`. See `conversations.md`.
 - Variables named `<name>_doing`, `<name>_talk_situation` and `know_<name>` are each character's current activity, conversation and whether the player knows her name. Descriptions of rooms and characters change with these variables.
+- **Correction (2026-12-16, found while preparing ticket 07).** In the extract `events.md`, each `where:` room is one lower than the room numbers of this dossier and of `rooms.md`. For example, E3 (Laurie on the bench) says R5 Software Shop, but the bench is in R6 Majesty Mall Center; E260 says R105, but Detainment is R106. Add 1 to an `events.md` room. This dossier's own room numbers are right (checked for E3, E260 and E272).
 - I parsed the file with my own script (`/workspace/chronicler-engine/tmp/ticket06/parse.py`, scratch, not part of the repo). It read all 211,984 lines with no leftover.
 
 ## Extract files (full text)
