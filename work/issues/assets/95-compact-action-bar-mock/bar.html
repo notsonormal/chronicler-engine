@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="stylesheet" href="/assets/styles.css" />
+<style>
+  html, body { height: auto; overflow: hidden; }
+  body { display: block; }
+  .story-stub { height: 210px; border: 1px solid var(--color-border); border-bottom: none; color: var(--color-text-muted);
+    font-size: var(--font-size-xs); padding: 12px var(--spacing-md); background: var(--color-bg-secondary); }
+  .action-area { position: relative; gap: var(--spacing-sm); }
+  .icon-btn { width: var(--input-height); height: var(--input-height); flex: none; display: inline-flex; align-items: center;
+    justify-content: center; border-radius: 4px; cursor: pointer; background: transparent;
+    border: 1px solid var(--color-button-border); color: var(--color-text-muted); padding: 0; }
+  .icon-btn .icon { width: 18px; height: 18px; }
+  .icon-btn:hover, .icon-btn[aria-expanded="true"] { border-color: var(--color-accent-ok); color: var(--color-accent-ok); }
+  .icon-btn.primary { background: linear-gradient(180deg, var(--color-button-send-start) 0%, var(--color-button-send-end) 100%);
+    border-color: var(--color-accent-ok); color: var(--color-accent-ok); }
+  .icon-btn.stop { background: var(--color-tint-red); border-color: var(--color-accent-red); color: var(--color-accent-red); }
+  .status { min-width: 0; }
+  .tip { position: absolute; bottom: calc(100% + 6px); right: 56px; background: #2a2a2a; border: 1px solid var(--color-border);
+    color: var(--color-text-primary); font-size: var(--font-size-small); padding: 4px 8px; border-radius: 4px; white-space: nowrap; }
+  .more-wrap { position: relative; flex: none; display: flex; }
+  .more-wrap.left .menu { right: auto; left: 0; }
+  .menu { position: absolute; bottom: calc(100% + 14px); right: 0; min-width: 300px; background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border); border-radius: 6px; box-shadow: 0 -4px 16px rgba(0,0,0,.5); padding: 4px 0; z-index: 10; }
+  .menu .item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; cursor: pointer; }
+  .menu .item:hover, .menu .item.active { background: var(--color-bg-header); }
+  .menu .item .icon { width: 16px; height: 16px; color: var(--color-accent-ok); flex: none; }
+  .menu .name { color: var(--color-text-primary); font-size: var(--font-size-base); }
+  .menu .desc { color: var(--color-text-muted); font-size: var(--font-size-small); }
+  .menu .cmd { margin-left: auto; color: var(--color-accent-cyan); font-size: var(--font-size-small); font-family: monospace; }
+  .menu hr { border: 0; border-top: 1px solid var(--color-border); margin: 4px 0; }
+  .menu .cycles { display: flex; align-items: center; gap: 8px; padding: 6px 12px 8px 38px; }
+  .menu .cycles input { width: 64px; height: 30px; background: var(--color-bg-primary); border: 1px solid var(--color-button-border);
+    color: var(--color-text-primary); border-radius: 4px; padding: 0 8px; }
+  .menu .cycles label { color: var(--color-text-muted); font-size: var(--font-size-small); }
+  .menu .cycles button { height: 30px; padding: 0 12px; border-radius: 4px; border: 1px solid var(--color-accent-ok);
+    background: linear-gradient(180deg, var(--color-button-send-start) 0%, var(--color-button-send-end) 100%); color: var(--color-accent-ok); font-weight: 600; cursor: pointer; }
+  @media (max-width: 480px) {
+    .action-area { flex-direction: row; flex-wrap: wrap; }
+    #command-form { flex: 1 1 0; width: auto; }
+    #command-form input { min-width: 0; }
+    .action-area .status#status-display { flex: 1 1 100%; text-align: right; }
+    .menu { right: -48px; min-width: 290px; }
+    .more-wrap.left .menu { left: 0; right: auto; }
+    .tip { right: 8px; }
+  }
+</style></head>
+<body>
+    <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+      <symbol id="i-pencil" viewBox="0 0 24 24">
+        <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
+        <path d="m15 5 4 4" />
+      </symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24">
+        <path d="M10 11v6" />
+        <path d="M14 11v6" />
+        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+        <path d="M3 6h18" />
+        <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      </symbol>
+      <symbol id="i-play" viewBox="0 0 24 24">
+        <path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />
+      </symbol>
+      <symbol id="i-zap" viewBox="0 0 24 24">
+        <path d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z" />
+      </symbol>
+      <symbol id="i-refresh-cw" viewBox="0 0 24 24">
+        <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+        <path d="M21 3v5h-5" />
+        <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+        <path d="M8 16H3v5" />
+      </symbol>
+      <symbol id="i-rotate-ccw" viewBox="0 0 24 24">
+        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+        <path d="M3 3v5h5" />
+      </symbol>
+      <symbol id="i-chevron-left" viewBox="0 0 24 24">
+        <path d="m15 18-6-6 6-6" />
+      </symbol>
+      <symbol id="i-chevron-right" viewBox="0 0 24 24">
+        <path d="m9 18 6-6-6-6" />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="M20 6 9 17l-5-5" />
+      </symbol>
+      <symbol id="i-wand-sparkles" viewBox="0 0 24 24">
+        <path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72" />
+        <path d="m14 7 3 3" />
+        <path d="M5 6v4" />
+        <path d="M19 14v4" />
+        <path d="M10 2v2" />
+        <path d="M7 8H3" />
+        <path d="M21 16h-4" />
+        <path d="M11 3H9" />
+      </symbol>
+      <symbol id="i-x" viewBox="0 0 24 24">
+        <path d="M18 6 6 18" />
+        <path d="m6 6 12 12" />
+      </symbol>
+      <symbol id="i-send" viewBox="0 0 24 24">
+        <path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" />
+        <path d="m21.854 2.147-10.94 10.939" />
+      </symbol>
+      <symbol id="i-loader-circle" viewBox="0 0 24 24">
+        <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+      </symbol>
+      <symbol id="i-spell-check" viewBox="0 0 24 24">
+        <path d="m20 15-5.5 5.5L12 18" />
+        <path d="m4 16 6-12 5.115 10.23" />
+        <path d="M6 12h8" />
+      </symbol>
+      <symbol id="i-map-pin" viewBox="0 0 24 24">
+        <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" />
+        <circle cx="12" cy="10" r="3" />
+      </symbol>
+      <symbol id="i-triangle-alert" viewBox="0 0 24 24">
+        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+        <path d="M12 9v4" />
+        <path d="M12 17h.01" />
+      </symbol>
+    
+<symbol id="i-ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+<symbol id="i-square" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></symbol>
+<symbol id="i-user-round" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+<symbol id="i-compass" viewBox="0 0 24 24"><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/><circle cx="12" cy="12" r="10"/></symbol>
+<symbol id="i-chevrons-right" viewBox="0 0 24 24"><path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/></symbol>
+</svg>
+
+<div id="root"></div>
+<script>
+const v = new URLSearchParams(location.search).get("v") || "menu";
+const icon = (id) => `<svg class="icon" aria-hidden="true"><use href="#${id}"></use></svg>`;
+const opt = (t) => `<div class="option-item"><button type="button" class="option-btn">${t}</button><button type="button" class="mini-btn">${icon("i-pencil")}</button></div>`;
+const dock = `<div id="options-dock"><div class="options-strip"><div class="options-label"><span>Options — pick one, or type your own</span><button type="button" class="mini-btn" title="New Options">${icon("i-refresh-cw")}</button></div>
+${opt("Julian closed the distance she’d left by taking a step forward and offered her a small, rehearsed smile.")}
+${opt("“Six years,” Julian repeated, letting the number sit in the hall.")}</div></div>`;
+const item = (ic, name, desc, cmd) => `<div class="item">${icon(ic)}<div><div class="name">${name}</div><div class="desc">${desc}</div></div><span class="cmd">${cmd}</span></div>`;
+const left = v.startsWith("left");
+const menuOpen = v === "menu-open" || v === "menu-autoplay" || v === "left-open";
+const menu = menuOpen ? `<div class="menu" role="menu">
+  ${item("i-list", "New Options", "Suggest moves you can pick", "/options")}
+  ${item("i-user-round", "Impersonate", "The narrator writes your next move", "/impersonate")}
+  ${item("i-compass", "Guide…", "Steer the next Narration", "/guide")}
+  <hr/>
+  ${item("i-play", "Autoplay…", "The engine plays for you", "")}
+  ${v === "menu-autoplay" ? `<div class="cycles"><label>Cycles</label><input type="number" value="10"/><button>Start</button></div>` : ""}
+</div>` : "";
+const tip = v === "tooltip" ? `<div class="tip">Continue — the narrator writes what happens next (Enter)</div>` : "";
+const busy = v === "busy";
+const sendBtn = busy
+  ? `<button class="icon-btn stop" title="Stop the generation">${icon("i-square")}</button>`
+  : `<button class="icon-btn primary" title="Continue — the narrator writes what happens next (Enter)">${icon("i-chevrons-right")}</button>`;
+const moreBtn = `<button class="icon-btn" aria-haspopup="menu" aria-expanded="${menuOpen}" title="More actions"${busy ? " disabled style=\"opacity:.5\"" : ""}>${icon("i-ellipsis")}</button>`;
+const status = busy ? `<span class="status thinking">Generating narration…</span>` : `<span class="status ready">Ready</span>`;
+let controls;
+if (v === "icons") {
+  controls = `<button class="icon-btn" title="New Options">${icon("i-list")}</button>
+  <button class="icon-btn" title="Impersonate">${icon("i-user-round")}</button>
+  <button class="icon-btn" title="Autoplay">${icon("i-play")}</button>${sendBtn}`;
+} else {
+  controls = left ? sendBtn : `<span class="more-wrap">${menu}${moreBtn}</span>${sendBtn}`;
+}
+const leftMore = left ? `<span class="more-wrap left">${menu}${moreBtn}</span>` : "";
+document.getElementById("root").outerHTML = `<div class="story-stub">… story log …</div>${dock}
+<div class="action-area" id="action-area">${tip}
+  ${leftMore}<form id="command-form"><input id="command-input" type="text" name="command" placeholder="Enter an action..." autocomplete="off" ${busy ? 'value="I open the door"' : ""}/></form>
+  ${controls}
+  <div class="status" id="status-display">${status}</div>
+</div>`;
+</script></body></html>
