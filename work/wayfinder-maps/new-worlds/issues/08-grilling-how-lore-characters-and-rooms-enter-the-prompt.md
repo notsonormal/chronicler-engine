@@ -33,6 +33,24 @@ What does Chronicler's lorebook hold, and when does each part of a World enter t
   - How The PK Girl uses all of this, from [the dossier](../assets/pk-girl-dossier.md) and the areas that ticket 07 names.
 - **Ticket 07 and this ticket inform each other.** Ticket 07 names the areas, the Characters of each area and what each act holds. This ticket designs the mechanism. Either can run first.
 
+## Grilling notes
+
+**Round 1 (owner, 2026-12-16, an lplan of ten proposals).**
+
+Accepted:
+- **2. A Region is an area:** a group of Rooms that shares lore and Characters. One level, no areas inside areas. A Room the Quantifier adds joins the Region the Persona was in. `CONTEXT.md` gets "Region" with the build.
+- **6. The World says how each of its Characters loads,** next to its Triggers. The card holds only who she is. Lore entries live in the World. Key words default to her first name and full name.
+- **7. Rooms: no change.** The narrator sees only the current Room. The Quantifier keeps seeing every Room name. A Room the Persona may not enter yet is a locked Room of [the optional game rules map](../../game-rules/map.md).
+- **8. A Scenario lists the Triggers already fired at its start.** Its reason in round 1 was story spans, which round 2 reopens.
+- **9. Build order:** Trigger keys ([Characters and Personas, ticket 03](../../character-and-persona-editor/issues/03-task-build-the-stored-shape-and-trigger-ids.md)), then the card block ([ticket 10](../../character-and-persona-editor/issues/10-task-build-card-structure.md), held), then the lorebook, then The PK Girl World. The lorebook does not wait for [the keyed-mode probe](../../character-and-persona-editor/issues/09-prototype-keyed-mode-probe.md); play of The PK Girl checks the same questions.
+- **10. Secrets** live in a Character's `secrets` field, or in a lore entry for a secret of a place or of the story. A Trigger's direction stages the moment it comes out.
+
+The owner's notes on the open proposals:
+- **1 (one loading rule).** Laurie is always on and knows R.O.S.A., so R.O.S.A. must be in the prompt whenever she is. SillyTavern loads an entry that another loaded entry names (recursion), and R.O.S.A. leads to Octal, then to Katryn. The story should know more than the player; that is normal. Do not overthink it. Because of the cache, a loaded entry should be added into the story at the point it loads ("this entry was added, so now the story knows it"), not into a block at the start.
+- **3 (story points as fired Triggers, "from" and "until").** Not sure. When a Trigger fires, its event Narration writes what happened into the story, and the story memory keeps it. That is story, not lore: "Laurie is taken" needs no lore entry.
+- **4 (Region key words load a place just before).** Not sure. A Character introduced by an event needs her card in the prompt before the event Narration is written; lore entries likewise. Perhaps Triggers that introduce lore entries. Or: when a Narration names something that has a lore entry not in the prompt, rewrite the Narration with that entry, using the Rewrite that already exists.
+- **5 (lift the hold on the card block).** Asked what the card block is.
+
 ## Output
 
 The design, written under `## Answer`, detailed enough to write the build ticket for the lorebook.
