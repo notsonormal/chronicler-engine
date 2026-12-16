@@ -29,10 +29,11 @@ In a whole Novel Game in second person, how much of the Narration's `wrong_perso
 
 ## Answer (2026-12-16)
 
-Findings, tables and the cost are in [second-person-drift.md](../assets/second-person-drift.md).
+Findings, tables and the cost are in [second-person-drift.md](../assets/second-person-drift.md). Labels: known = checked against the source in this work; inferred = a conclusion, a copied figure, or a figure measured on the sample that chose the change; guessed = no test.
 
-- **Real rate.** Two fresh 100-Cycle Games with the shipped presets have a real slip in 36.4 % and 42.0 % of the Narrations (the checker says 48.5 % and 53.0 %). About three of four flags are real; the other flags (11–12 % of all Narrations) are false positives on a "he" for a male Character, and none of 26 unflagged controls was a slip.
-- **The script count undercounts.** `'Julian'` outside quotes is 22 and 19 of the real 36 and 42. The rest are "him"/"his" for Julian. The first real slip is at Cycle 4 in both Games, with a clean history; names come from Cycle 16 and dominate the last third.
-- **Cause.** Guessed: the request names Julian about 20 times in the third person (known for one request) and the preset only says "second-person limited perspective", with no rule on how to call him.
-- **Change.** One `Person:` sentence at the end of the Narrator's `<output_format>` cut the checker's rate by 15.0 and 16.7 points on two replay sets (each inside its spread) and gave 0 real slips in 100 Narrations in one whole Game, with `ai_prose`, `wrong_tense` and length unchanged.
-- **Build.** The sentence is only right for second person, so it needs code or a preset per person: [05](05-build-the-person-rule-in-the-narrator-preset.md). Not verified: the spread of the changed Game (n = 1), the third-person and Interactive Fiction sets, and the cost of the readers.
+- **Known.** With the shipped presets, two fresh 100-Cycle Novel second-Perspective Games have a real slip in 36.4 % (99 scored Narrations) and 43.0 % (100) of the Narrations; the checker flags 48.5 % and 53.0 %. Every Narration that holds "he", "him", "his" or "Julian" outside quotes was read. The false positives are 12.1 % and 10.0 % of all Narrations; the script count of `'Julian'` is about half of the real slips. The first real slip is at Narration 4 in both Games.
+- **Known.** The checker has one blind spot: a pronoun inside a contraction ("he'd") is not seen. It cost one miss in three Games.
+- **Guessed.** The cause: the request names Julian about 20 times and the preset only says "second-person limited perspective".
+- **Known, in-sample.** One added sentence cut the checker rate by 15.0 and 16.7 points on replays of the stored histories of the two Games, each inside its repeat spread. The sentence was written after reading those Games' slips.
+- **Inferred (n = 1).** The same sentence gave 0 real slips in 100 Narrations of a third Game, against 1.0 % in one whole third-Perspective Game of ticket 11 (copied). No spread, and no out-of-sample test.
+- **Next.** [05](05-build-the-perspective-rule-in-the-narrator-presets.md) tests one placeholder sentence in each Narrator preset out of sample, as data only (owner decision of 2026-12-14). Not verified: Game C's spread, third-Perspective and Interactive Fiction sets, the cost of the readers.

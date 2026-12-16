@@ -1,123 +1,95 @@
 # Second-person drift of the Narration in a whole Game
 
-Findings of [Find why novel second person still drifts in a whole Game](../issues/01-novel-second-person-drift-in-a-whole-game.md) (prompt-evals-2 ticket 01, played and read on 2026-12-15 and 2026-12-16).
+Findings of [Find why novel second person still drifts in a whole Game](../issues/01-novel-second-person-drift-in-a-whole-game.md), played and read on 2026-12-15 and 2026-12-16.
 
-Labels: **known** = measured here or read in a file; **inferred** = a conclusion from known facts; **guessed** = no test.
+## Terms
+
+- **known**: checked against the primary source in this work (a file, a count, a read text).
+- **inferred**: a conclusion, a figure copied from another document, or a figure measured on the sample that chose the change.
+- **guessed**: no test.
+- **Narration n**: the n-th Narration of a Game that the checker scored. It is not a Cycle number. The opening Narration and the event Narration are not scored.
+- **real slip**: the Narration outside quotes calls the Persona (Julian) anything but "you" in a second-Perspective Game. **False positive**: every "he", "him" or "his" outside quotes is another Character.
+- **Flag**: a Narration that the `wrong_person` checker reports (the script finds `'Julian'` outside quotes, or Jev scores "names him" at 0.25 or more).
 
 ## Short answer
 
-- **Known.** With the shipped presets, a 100-Cycle Novel second-person Game on `redmist_estate` (Persona `julian`, `deepseek-v4.1-flash`, reasoning `low`) has **36.4 % and 42.0 %** of its Narrations with a real slip out of second person (two Games, 95 % interval 27.6–46.2 and 32.8–51.8). The checker's `wrong_person` reports 48.5 % and 53.0 %. The third-person Novel sits at 0.5–1.7 % ([whole-game-check.md](../../../_closed/prompt-evals/assets/whole-game-check.md)).
-- **Known.** About 3 of 4 flags are real. The checker is wrong on 11–12 % of all Narrations (false positives: a "he" for a male Character) and missed none of 26 unflagged control Narrations. Its flags are not all slips, and the old script count of `'Julian'` outside quotes (22 and 19) is not the whole of the real slips: 14 and 23 more are "him"/"his" for Julian.
-- **Known.** One sentence at the end of the Narrator's `<output_format>` (the `you-rule-end` below) brought a whole Game to **0 real slips in 100 Narrations** (95 % interval 0–3.7 %) and 0 `'Julian'` outside quotes. On two replay sets of stored histories it cut the checker's rate by 15.0 and 16.7 points, each inside its repeat spread.
-- **Known.** The sentence cannot be a plain preset edit: the Narrator preset is shared by all persons, and the sentence is only right for second person. A build ticket on this map covers it ([05](../issues/05-build-the-person-rule-in-the-narrator-preset.md)).
+- **Known.** With the shipped presets, a real slip is in 36.4 % (Game A) and 43.0 % (Game B) of the scored Narrations of a 100-Cycle Novel second-Perspective Game. The checker flags 48.5 % and 53.0 %. The third-Perspective comparator is 1.0 % in one whole Game of ticket 11 and 1.7 % on `narration-third-low` (copied, so inferred).
+- **Known.** The false positives are 12.1 % (A) and 10.0 % (B) of all Narrations. The script count of `'Julian'` (22 and 19) is about half of the real slips.
+- **Inferred (n = 1).** One added sentence gave 0 real slips in 100 Narrations of Game C.
+- **Known, in-sample.** On replays of the stored histories of A and B the sentence cut the checker rate by 15–17 points, each inside its repeat spread. The sentence was written after reading A and B's slips.
+- **Not shown.** That the cut holds out of sample. Ticket [05](../issues/05-build-the-perspective-rule-in-the-narrator-presets.md) measures it.
 
 ## Method
 
-- **Games (known).** `python scripts/trial.py run` on a probe server built from this worktree (`12b31482`, the shipped presets of `main` with migration 42), scenario `bodyguard_intro_second`, `history_tokens` 16,000, 100 Cycles, ports `18601`. Setup files: `~/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-01/setup-{a,b,c}.json`. Each Game is one Autoplay run; the Game is new in a database that holds the earlier ones.
-- **Scoring (known).** `python scripts/eval/loop.py score-pack <pack> --out <scores> --kinds narration,impersonate --passing-only`.
-- **A "Cycle" in this file** is the n-th Narration call of the Game (Cycle 1 is the first Narration after the scenario opening). The older packs numbered the same Narration one or two higher.
-- **Sorting every flag (known).** Each Narration the checker flagged was sorted into three classes:
-  - **real slip:** the Narration outside quotes treats Julian as other than "you";
-  - **false positive:** every "he", "him" or "his" outside quotes is another Character;
-  - **open:** the criteria do not decide.
-  - A script listed every `'Julian'` outside quotes with its sentence. I read the 52 sentences of the 41 Narrations with a hit in Games A and B (none in Game C): every one of the 41 has a real slip. One hit in Game A, Cycle 55, is the signature `*Julian Redmist*` of a letter and alone would be open; the same Narration also has "Julian laid the sealed letter", which is real.
-  - The other flags (Jev only) and a random control of unflagged Narrations went to a blind reader in chunks of 11–13, mixed, with the key held outside its folder. The reader is `judge-sonnet`. Brief: `reader/brief.md`, document-reviewed by a `reviewer` before the reading; I took its 9 points (the main ones: a role noun alone is `open`; "Julian" in the narration's own report of speech is a `slip`; an unclosed quote runs on). 112 items read in 9 chunks (Jev flags 60 + 13 and controls 39). A script checked that every quote the reader gave appears verbatim in its answer: 112 of 112. I also read five items in context (A 4, B 44, B 59, B 98, C 94): all agree with the reader.
-- **Replays (known).** `loop.py run` with `--repeats 3` on two 20-case sets made from Games A and B (`loop.py cases from-pack`, source commit `12b31482`; copies in the evidence folder, not added to the repo). The shipped version is `base`.
-- **Two versions of one added sentence (known).**
-  - `you-rule`: after `second-person limited perspective, focused on the protagonist.` in `<writing_style>`: `In the narration the protagonist is always "you" or "your": never write the protagonist's name, "he", "him" or "his" outside quoted speech. Characters may say the name in their spoken lines.`
-  - `you-rule-end`: after the `Response Length` paragraph in `<output_format>`: `Person: the narration calls the protagonist "you" or "your" and never uses the protagonist's name, "he", "him" or "his" outside quoted speech.`
+- **Games (known).** `python scripts/trial.py run`, probe server of this worktree (`12b31482`, shipped presets with migration 42), scenario `bodyguard_intro_second`, `deepseek-v4.1-flash`, reasoning `low`, history 16,000 tokens, 100 Cycles each. Scored with `loop.py score-pack --passing-only`.
+- **Scored Narrations (known).** A has 99 Narration calls: its event Narration took the place of the Narration of one Cycle, as `CONTEXT.md` says. B and C have 100 scored Narrations and one extra event Narration after a Narration. I do not know why B and C differ from A. The event Narrations were not scored and not read.
+- **Reading (known).** A script listed every `'Julian'` outside quotes: every one of the 41 Narrations with a hit in A and B is a real slip. The other 73 flags, 39 random unflagged controls and then the 29 remaining unflagged Narrations that hold "he", "him", "his" or "Julian" outside quotes went blind to `judge-sonnet` (141 reads in 12 chunks of 9–13, key outside its folder, mixed). A `reviewer` reviewed the brief before the reading and I applied its nine points. A script verified every quote of every reader answer verbatim.
+- **Read pool (known).** Every Narration of the three Games that holds such a word outside quotes is now read. The ones not read hold none, so they cannot hold a slip of this kind. A slip as a role noun or "I" is not covered.
+- **Checker blind spot (known).** B's Narration 33 has a real slip ("before he'd reached the bottom step") that the script missed: its word split keeps "he'd" as one token, so the script saw no pronoun and Jev never ran. It is the only one in the three Games.
 
-## Result 1: how much is real (Games A and B, shipped presets)
+## Result 1: how much is real (shipped presets)
 
-| Game | Narrations | Flagged by the checker | `'Julian'` outside quotes (script) | Real, "him"/"his" only | False positives | Open | **Real slips** | Real rate (95 % interval) |
+| Game | Scored | Flags | `'Julian'` | Real "him"/"his" | False positives | Open | Real slips | Real rate (95 % interval) |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| A | 99 | 48 (48.5 %) | 22 | 14 | 12 | 0 | **36** | **36.4 %** (27.6–46.2) |
-| B | 100 | 53 (53.0 %) | 19 | 23 | 10 | 1 | **42** | **42.0 %** (32.8–51.8) |
-| A + B | 199 | 101 | 41 | 37 | 22 | 1 | **78** | **39.2 %** |
+| A | 99 | 48 | 22 | 14 | 12 | 0 | 36 | 36.4 % (27.6–46.2) |
+| B | 100 | 53 | 19 | 24 (23 flagged, 1 not) | 10 | 1 | 43 | 43.0 % (33.7–52.8) |
 
-- **Known.** Spread between the two Games: 5.6 points of real rate, 4.5 points of flagged rate. Intervals are Wilson intervals of one Game; two Games do not give a repeat spread of their own.
-- **Known.** The controls: 13 unflagged Narrations of each Game, 26 of 26 `no_slip`. The upper bound of the miss rate of the checker, among unflagged Narrations, is about 11 % (rule of three, 3/26).
-- **Known.** The one open case (B, Cycle 44): "She looked at the sheet rather than at him", with Julian and a male Character both present.
-- **Known.** The earlier whole-Game reading of `new-second` (before migration 42): 55 flagged, 27 `'Julian'`. The shipped presets now read 48 and 53 flagged and 22 and 19 `'Julian'`. The pre-rewrite Game (`ref-second`) read 27 flagged, 4 `'Julian'`. Inferred: migration 42 did not close the gap to the pre-rewrite Game in a whole Game (one Game each; the pre-rewrite Game was not read and not replayed here).
+- **Known.** The two Games differ by 6.6 points. Two Games give no repeat spread of their own.
+- **Known.** The first real slip is at Narration 4 in both Games, with a history of three Narrations in second Perspective ("Carla regarded him for a beat"). Names appear from Narration 16–18. In the last third nearly all slips are names (A 14 of 14, B 12 of 15).
+- **Known.** The kind is constant: a Character looks at, follows or hands something to "him", and the Narration leaves "you" for the Character's side of the exchange.
+- **Known.** Impersonate Inputs have one `'Julian'` outside quotes in the three Games (B, `impersonate-744`). Impersonate flags (A 8, B 9, C 16) were not read.
+- **Guessed.** The cause. The request of Narration 41 in A names Julian 20 times outside the history (counted) and the preset says only "second-person limited perspective". Nothing was removed to test it.
 
-### Where in the Game the slips come
+## Result 2: one sentence
 
-| Game | Real slips, thirds early / mid / late (33, 33, 33–34 Narrations) | of these `'Julian'` by name | First real slip | First `'Julian'` |
-|---|---|---|---|---|
-| A | 13 / 9 / 14 | 4 / 4 / 14 | Cycle 4 | Cycle 18 |
-| B | 12 / 15 / 15 | 3 / 4 / 12 | Cycle 4 | Cycle 16 |
+The sentence (`you-rule-end`), added after the `Response Length` paragraph of `<output_format>`: `Person: the narration calls the protagonist "you" or "your" and never uses the protagonist's name, "he", "him" or "his" outside quoted speech.`
 
-- **Known.** No real slip comes before Cycle 4 in either Game (the checker flagged B's Cycle 3, a false positive). The first slip is at Cycle 4, with a history of three Narrations and the scenario opening in second person, and it is "him"/"his" (A: "Carla regarded him for a beat"; B: "She stepped inside after him"). Names come from Cycle 16–18, and in the last third nearly all slips are names (A: 14 of 14, B: 12 of 15).
-- **Known.** The slips are the same kind early and late: a Character looks at, follows or hands something to "him", and the Narration drops out of "you" for the Character's side of the exchange.
-- **Inferred.** The first slip does not need a slip in the history. An early slip is not the only cause.
-- **Known, weak.** After a slip in the last 3 Narrations, the next Narration slips in 43 % (A) and 43 % (B); after none, in 23 % (A, n = 31) and 39 % (B, n = 18). The two Games do not agree, and the groups are small. Inferred: the history may feed the drift, and the data do not show how much.
-- **Known (one request).** The request of the Narration at Cycle 40 of Game A holds "Julian" 20 times outside the history: 3 in `<global_rules>` ("Julian Redmist", "Julian's personal bodyguard"), 10 in the first data message (every Character's summary, `<Persona>`), and 7 in the last message (`<CharactersPresent>`: "bodyguard of Julian", "Carla will never speak for Julian"). The preset line about the person is `second-person limited perspective, focused on the protagonist.` and says nothing on how to call him. **Guessed** as the cause of the slips: the prompt names him in the third person 20 times and tells the model "second person" once.
+### Replay (stored histories, 20 cases × 3 repeats per set; known, in-sample)
 
-## Result 2: a change, replayed and played
-
-### Replay (stored histories of A and B, which contain their slips; 20 cases × 3 repeats = 60 answers per version)
-
-| Set | Version | Checker `wrong_person` (repeats) | Spread | `'Julian'` outside quotes | `ai_prose` | `wrong_tense` |
+| Set | Version | Checker `wrong_person` (repeats) | Spread | `'Julian'` | `ai_prose` | `wrong_tense` |
 |---|---|---|---:|---:|---|---|
-| A | `base` (shipped) | 46.7 % (55 / 50 / 35) | 20.0 | 12 / 60 | 0.8 | 0.0 % |
-| A | `you-rule` | 26.7 % (20 / 30 / 30) | 10.0 | 8 / 60 | 0.8 | 3.3 % (spread 5.0) |
+| A | `base` | 46.7 % (55 / 50 / 35) | 20.0 | 12 / 60 | 0.8 | 0.0 % |
 | A | `you-rule-end` | 30.0 % (25 / 35 / 30) | 10.0 | 6 / 60 | 0.8 | 0.0 % |
-| B | `base` (shipped) | 56.7 % (65 / 50 / 55) | 15.0 | 14 / 60 | 0.7 | 0.0 % |
-| B | `you-rule-end` | 41.7 % (40 / 45 / 40) | 5.0 | 11 / 60 | 0.7 | 1.7 % (spread 5.0) |
+| B | `base` | 56.7 % (65 / 50 / 55) | 15.0 | 14 / 60 | 0.7 | 0.0 % |
+| B | `you-rule-end` | 41.7 % (40 / 45 / 40) | 5.0 | 11 / 60 | 0.7 | 1.7 % |
 
-- **Known.** The change in `wrong_person` is −20.0 (`you-rule`) and −16.7 (`you-rule-end`) on A, −15.0 on B, each against a spread of 20.0 and 15.0: **not beyond the repeat spread on either set**, as in ticket 11. Pooled over A and B for `you-rule-end`: 51.7 % → 35.8 % (62 → 43 flags of 120), in the same direction on 2 of 2 sets.
-- **Known.** `ai_prose` and `wrong_tense` do not move beyond their spreads.
-- **Known.** The replay answers were not read. The checker's rate counts false positives, so the real change is not known; the script count of `'Julian'` falls 12 → 8 / 6 (A) and 14 → 11 (B).
-- **Inferred.** The replay understates the change: the stored histories carry their own slips, which the new sentence cannot undo. Game C starts with the sentence and keeps a clean history.
-- **Not run.** `narration-second-low` (histories of the pre-rewrite Game) and the third-person and Interactive Fiction sets: the cap of the ticket was nearly spent (see Cost).
+- **Known.** The cuts (−16.7 and −15.0) are each inside their repeat spread. The answers were not read, so false positives stay in the rates.
+- **Known.** Another wording in `<writing_style>` (`you-rule`) was replayed on A only (26.7 %); it is left out of the choice.
+- **Guessed.** The stored histories hold slips that the sentence cannot undo, so a replay may understate its effect.
 
-### One whole Game with `you-rule-end` (Game C, fresh Game, shipped presets except the added sentence)
+### One whole Game (Game C; inferred, n = 1)
 
-| Game | Narrations | Flagged | `'Julian'` outside quotes | Real slips (read) | False positives | Real rate (95 % interval) |
+| Game | Scored | Flags | `'Julian'` | Real slips (read) | False positives | Real rate (95 % interval) |
 |---|---:|---:|---:|---:|---:|---|
-| A (shipped) | 99 | 48 | 22 | 36 | 12 | 36.4 % (27.6–46.2) |
-| B (shipped) | 100 | 53 | 19 | 42 | 10 | 42.0 % (32.8–51.8) |
-| **C (`you-rule-end`)** | 100 | 13 | **0** | **0** | 13 | **0.0 %** (0.0–3.7) |
+| C | 100 | 13 | 0 | 0 | 13 | 0.0 % (0.0–3.7) |
 
-- **Known.** Game C was played with the sentence in a copy of `system_default` that I added to the probe database as `system_p2_you` (`data/` was not edited). A script confirmed the sentence is in the last message of the request.
-- **Known.** The 13 flags of C: every one is a "he"/"him"/"his" for another Character (Pell, Mabb, Dory, Fenn). 26 of 26 read Narrations (13 flagged, 13 control) are `no_slip`. 0 failed calls; 3,357 s.
-- **Known.** Other passing checkers on C against A and B: Narration `ai_prose` 0.81 (A 0.86, B 0.65), `wrong_tense` 1.0 % (A 2.0 %, B 0.0 %), median Narration length 131 words (A 135, B 127), tokens in/out 3.57 M / 126 k (A 3.53 M / 137 k, B 3.34 M / 113 k).
-- **Known, unread.** The Impersonate checker flagged 16 of 100 Inputs in C against 8 and 9 in A and B, with 0 `'Julian'` outside quotes in all three. The Impersonate preset was not changed. These flags were not read; in ticket 11 every inspected Impersonate flag was a false positive. **Guessed** noise; not verified.
-- **Inferred.** The change brings a whole Game down to the third-person level (0.5–1.7 %) in the one Game played. One Game does not give a repeat spread. The size of the gap (0 against 36 and 42 real slips of 100) is far beyond the 5.6-point spread of the two shipped Games; the exact rate of the changed Game is only bounded: at most 3.7 % at 95 %.
+- **Known.** C ran in a copy of `system_default` added to the probe database; `data/` was not edited. All 13 flags are "he"/"him"/"his" for another Character, and all 17 unflagged Narrations with such words read `no_slip`.
+- **Known.** `ai_prose` 0.81 (A 0.86, B 0.65), `wrong_tense` 1.0 % (A 2.0 %, B 0.0 %), median length 131 words (A 135, B 127). No failed call.
+- **Inferred.** One Game has no spread. The gap (0 against 36 and 43) is larger than the 6.6 points between A and B, and the interval says at most 3.7 %.
 
-## Verdict on the ticket's question
+## Where this differs from whole-game-check.md
 
-- **Known.** A real slip of the model is the main part of the checker's `wrong_person` in a second-person Game: 36–42 % of Narrations, three-quarters of the flags. The checker over-reports by 11–12 points and misses nothing in the 26 controls; its false positives are "he" for a male Character.
-- **Known.** The script count of `'Julian'` underestimates the real rate by half.
-- **Inferred.** The slips come from the model dropping out of "you" for the Character's side of an exchange; the prompt names Julian in the third person about 20 times and gives no rule on how to call him.
-- **Known (one Game).** A one-line person rule at the end of the Narrator's `<output_format>` removes the slips in a whole Game and costs nothing on `ai_prose`, `wrong_tense` or length.
-- **Inferred.** A history with no early slip helps, and the sentence keeps the history clean. The two cannot be separated in this data. The ticket's guess that a clean history would help more than another sentence is **not supported**: the sentence alone, from Cycle 1, gave 0 real slips; and on histories that already carry slips it still lowered the checker's rate.
+- **Cause.** [whole-game-check.md](../../../_closed/prompt-evals/assets/whole-game-check.md) names early third-Perspective history as the main driver. Here the first slip is at Narration 4 with a clean history, and after a slip in the last three Narrations the next one slips in 43 % (A) and 43 % (B), against 23 % and 44 % after none: the two Games do not agree, and the groups are small (inferred).
+- **Slip count.** It counts 27 `'Julian'` in `new-second` as the slips. The real rate is about twice the name count in A and B.
+- **False positives.** It reports a steady 10–18 % on clean scenes. Here they are 12.1 % and 10.0 % of all Narrations, and 22 of 101 flags.
+- **The guess of ticket 01** that a clean history would help more than one sentence is not supported: a clean history from Narration 1 is what Game C had, with the sentence.
 
-## Proposal for the change (not made; a build ticket)
+## Verdict
 
-- **Wording.** The `you-rule-end` text above.
-- **Why not a plain preset edit.** The sentence names "you", so it is wrong in a third-person Game. The preset is one text for every person; the only person-aware line is the `{{narrative_perspective}}-person limited perspective` line of `<writing_style>`. A person-specific line needs code in `src/` (a value that the prompt assembler fills by person, or one preset per person) or a wording that holds for all persons (not tested). This is [ticket 05](../issues/05-build-the-person-rule-in-the-narrator-preset.md).
-- **To measure there.** Third-person Novel and Interactive Fiction Narrations must not get worse; `narration-third-low`, `narration-if-low` and `narration-second-low` replays, one whole Game per person; whether Interactive Fiction second person present needs the line (its flags were all false positives in ticket 11); and a second whole second-person Game with the change, to give a spread.
+- **Known.** Most of the checker's `wrong_person` is real: about three in four flags. The rest are false positives on "he" for a male Character.
+- **Inferred.** A person rule in the preset is the one lever tried. It cannot go in as written: the Narrator preset serves every Perspective, so "you" is wrong in third.
+- **Proposal, not made.** [05](../issues/05-build-the-perspective-rule-in-the-narrator-presets.md): one ordinary preset sentence in each Narrator System preset that uses `{{narrative_perspective}}`, measured out of sample.
 
 ## Cost
 
-- **Known.** `usage.opencode.list_cost`: Game A $0.2164, Game B $0.3444, Game C $0.4008; scoring of the three packs $0.0410, $0.0380, $0.0389; replay A $0.1973 (180 answers plus 540 scoring verdicts); replay B $0.1287 (120 answers plus 360 verdicts). **Total $1.4055** of the $1.50 cap.
-- **Not counted.** The nine reading chunks and the one brief review ran on Anthropic models through sub-agents. They have no `list_cost`. I do not know what they cost.
+- **Known.** `usage.opencode.list_cost`: games $0.2164 + $0.3444 + $0.4008, scoring $0.1179, replays $0.1973 + $0.1287. **Total $1.4055** of $1.50. The second reading (29 items) made no `list_cost` call.
+- **Not known.** What the reader and reviewer sub-agents cost; they run on Anthropic models.
 
-## Claims I could not verify
+## Not verified
 
-- **Reader cost** (above).
-- **Game B had an interruption.** Autoplay stopped at Cycle 30 on a 429 (3 failed calls, the last at call 539). I resumed it on the same Game with 70 more Cycles (`scripts/resume.py`) and rebuilt the pack with `trial.py rebuild`, so its `run.json` says `client_died` and has no wall time. Its story is one Game; the pause is not visible in the text.
-- **Game C is one Game.** The zero rate has no repeat spread. Whether a second Game with the sentence also reads near zero is not known.
-- **Replays were not read** (checker flags only), and `narration-second-low` was not run.
-- **The cause is not proven.** The 20 mentions of "Julian" in the request are known; that they drive the slips is a guess. A test would remove the name from the data blocks (not done).
-- **The Impersonate rise** in C (16 against 8–9) is unread.
-- **Pre-rewrite was not replayed** for the comparison of migration 42 with the pre-rewrite presets.
+- Game B stopped on a 429 at Narration 30 (3 failed calls), resumed on the same Game for 70 Cycles, and its pack was rebuilt from the database (`client_died` in `run.json`, no wall time).
+- Game C has no repeat; the replays were not read; `narration-second-low` and the third-Perspective and Interactive Fiction sets were not run; the pre-rewrite presets were not replayed; Impersonate flags and event Narrations were not read.
 
-## Evidence on disk
+## Evidence
 
-`~/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-01/`:
-
-- `setup-{a,b,c}.json`, `versions-mine.json`, `versions-end.json`, `runs/game-{a,b,c-you}/trial-1/`, `scores/game-{a,b,c}/`, `replay-{a,b}/`, `cases/p2t01-narration-{a,b}/`.
-- `items-{a,b,c}.json` (every Narration with its Cycle, verdict and checker detail), `reader/` (brief, chunks, labels), `reader-key/`, `reader-unblinded.json`.
-- `scripts/`: `extract.py`, `julian_ctx.py`, `make_chunks.py`, `unblind.py`, `analyze.py`, `rep_summary.py`, `resume.py`. The scripts only read and tabulate the packs; they do not call a model.
+`~/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-01/`: setups, `runs/`, `scores/`, `replay-{a,b}/`, `items-{a,b,c}.json`, `reader/` and `reader2/` (brief, chunks, labels), `reader-key/`, `reader2-key/`, `reader-unblinded.json`, `reader2-unblinded.json`, `scripts/`.
