@@ -26,3 +26,8 @@ An asset with the arms, the counts and the cost. The answer says:
 - how a judge counts a stand-in Character (T14 of [the grilling prep](../../../_closed/long-term-memory-and-state/assets/12-prompt-entry-modes-grilling.md));
 - whether the stay of 4 Messages holds, or the number it should be;
 - whether the keyed mode is fit to build, and the facts its build ticket needs.
+
+## Comments
+
+**The design changed (owner, 2026-12-16, [the new-worlds map, ticket 08](../../new-worlds/issues/08-grilling-how-lore-characters-and-rooms-enter-the-prompt.md), Answer).** Two rules that this probe tests are gone. There is no stay of 4 Messages: a loaded entry goes into the story where it loads and stays there until a history cut. Always-on text no longer loads the keyed Characters it names. A fired Trigger can load entries. The lorebook build does not wait for this probe, because play of The PK Girl checks the same questions. Before paid runs, check with the owner what the probe should still measure, for example stand-ins and wrong entries before a card loads.
+

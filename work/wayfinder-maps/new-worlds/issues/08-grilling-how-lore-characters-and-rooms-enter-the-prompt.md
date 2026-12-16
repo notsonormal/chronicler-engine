@@ -1,7 +1,7 @@
 # Grilling: how lore, Characters and Rooms enter the prompt, by word, place and story point
 
 Type: grilling
-Status: claimed
+Status: resolved
 Blocked by: 06
 
 ## Question
@@ -71,6 +71,55 @@ The owner's notes on the open proposals:
 - **20 (no automatic Rewrite in the first build).** The fix gets its own ticket so that it is not lost: [ticket 09](09-grilling-a-narration-that-names-an-entry-not-in-its-prompt.md). He thinks a fix is almost certainly needed, and wonders whether it is a use of Jev. The first build logs each case.
 - **17 (what comes back after a history cut).** No comment.
 
+**Round 4 (owner, 2026-12-16, proposals 21 to 24): all accepted.** 21 replaces 1, 12 and 18; 22 replaces 4, 14 and 19; 23 replaces 11 and 17; 24 is new.
+
 ## Output
 
 The design, written under `## Answer`, detailed enough to write the build ticket for the lorebook.
+
+## Answer
+
+Owner, 2026-12-16, an lplan of four rounds. The rule for the whole design (owner, round 3): keep it simple, even if it is not exactly what he wants, and change it after play. The numbers below are the proposal numbers of the Grilling notes.
+
+**The rule in one table.** An entry is a keyed Character or a lore entry. It is in the prompt when:
+
+| Case | Example from The PK Girl |
+|---|---|
+| it is always on | Laurie; R.O.S.A., if the author marks it always on |
+| one of its key words is in the Input or the last 2 Messages | "Who is Octal?" loads Octal |
+| a fired Trigger lists it | arrival at the R.O.S.A. complex loads its lore and Characters |
+| after a history cut, the kept story still names it | the story memory says "met with Katryn" |
+
+**Kept from [the design of 2026-12-05](../../../_closed/long-term-memory-and-state/issues/12-prompt-entry-modes.md).** Two modes, always on and keyed. Key words default to a Character's first name and full name, and match as whole words in any case. A lore entry is a text, key words and a mode. A key word in the Input loads the entry for that call; a key word in the narrator's own reply loads it for the next call. A relationship line to a keyed Character who is not loaded is left out. No cap on loaded entries. The `secrets` field and the card block of [ticket 10 on the Characters and Personas map](../../character-and-persona-editor/issues/10-task-build-card-structure.md).
+
+**Changed from the design of 2026-12-05.**
+- **No chaining, and always-on text loads nothing (21).** The 2026-12-05 rule that always-on text loads the keyed Characters it names is dropped. If an always-on text needs an entry, the author marks that entry always on. Play shows whether chaining is needed.
+- **A loaded entry goes into the story where it loads, and stays (23).** This replaces both the place after the history (T11) and the stay of 4 Messages after the story last names a Character. The provider's cache keeps the part of the prompt before the entry.
+- **At a history cut,** the same key-word scan runs over the story memory and the kept Messages. The entries it finds come back in one block at the start of the kept history, where the story memory already changes the prompt (23).
+- **The lorebook does not wait for the keyed-mode probe (9).** Play of The PK Girl checks the same questions.
+
+**Where each part lives.**
+- **The World** holds each Character's mode and key words, next to its Triggers, and the lore entries (6). The card holds only who she is.
+- **A Region** is an area: a group of Rooms, one level, with no areas inside areas. A Room the Quantifier adds joins the Region the Persona was in (2). A Region has no loading rule of its own; a Trigger's condition can name it (22). `CONTEXT.md` gets "Region" with the build.
+- **Rooms do not change (7).** The narrator sees only the current Room, and the Quantifier keeps seeing every Room name.
+- **The Swipe state** holds the list of loaded entries, as it holds the fired Triggers (24). A Retry, a new Swipe or a deleted Message undoes the loads that came with it.
+
+**Triggers (22).**
+- A Trigger gets a list of entries that it loads, before its event Narration is written.
+- Its event Narration is optional: a Trigger can only load.
+- Its place can be a Room or a Region.
+- It names a Character only when its condition counts meetings. This relaxes answer 2 of [Decide where a Trigger lives](../../character-and-persona-editor/issues/15-grilling-where-a-trigger-lives.md).
+- Every Trigger that matches loads its list. Only one event Narration is written per Action, as today.
+- A Trigger that repeats keeps its list loaded while its condition holds, after a history cut too.
+- The game-rules map's "one format for when and then" may replace this small condition later.
+
+**Story points are story, not lore (13).** An entry has no "from" and no "until". What happened is in the history and the story memory. A Scenario lists the Triggers already fired at its start, so that a Scenario in a later chapter does not fire the one-time Triggers of earlier chapters again (8).
+
+**Secrets (10)** live in a Character's `secrets` field, or in a lore entry for a secret of a place or of the story. A Trigger's direction stages the moment a secret comes out.
+
+**A Narration that names an entry not in its prompt (20).** The first build fixes nothing. It logs each case, and the view of each call shows it. [Ticket 09](09-grilling-a-narration-that-names-an-entry-not-in-its-prompt.md) decides the fix with the counts from play.
+
+**Build order (9, 16).** [Build the stored shape and the Trigger ids](../../character-and-persona-editor/issues/03-task-build-the-stored-shape-and-trigger-ids.md), then [the card block](../../character-and-persona-editor/issues/10-task-build-card-structure.md) (hold lifted), then [the lorebook build](10-build-the-lorebook.md), then The PK Girl World.
+
+**Left to the lorebook build.** Its plan review settles these, and asks the owner where a choice changes what the player gets: the file layout of lore entries and Character modes in a World; the text that marks a loaded entry in the story; whether the story memory writer, Impersonate and Options read loaded entries; the data checks; the form of the log for ticket 09.
+
