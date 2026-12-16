@@ -18,15 +18,19 @@ The loose ends that [Prompt evals](../../_closed/prompt-evals/map.md) left are m
   - `ticket-14/`: the Options captures (`capture/`), the five-version trial (`stage2/`) and the blind Opus reading (`blind-opus/`).
   - `ticket-15/remeasure/`: the corrected Quantifier measurement and the fixed builder `make_versions_fixed.py`.
   - Scripts in it still name the old folder (`prompt-evals/`) in their paths. The originals stay in the old folder until it expires on 2027-01-14 (inferred: 30 days after the close of 2026-12-15). New data goes to the `prompt-evals-2/` folder only.
-- **Case sets are in the repo** (`scripts/eval/cases/`): `narration-{third,second,if}-low`, `impersonate-{third,second,if}-low`, `options-{third,second,if}-low`, `quantifier-issue73`, `quantifier-jev-second` and `quantifier-added-room-returns`.
+- **Case sets are in the repo** (`scripts/eval/cases/`): `narration-{third,second,if}-low`, `impersonate-{third,second,if}-low`, `options-{third,second,if}-low`, `quantifier-issue73`, `quantifier-jev-second`, `quantifier-added-room-returns` and `quantifier-fresh-main` (ticket 04: recorded from today's engine, so it is the one to use for the Quantifier).
 - **Builds.** A ticket that adds to `scripts/eval/` works in a linked worktree under `/workspace/worktrees/chronicler-engine/<name>/` and merges to `main` with the owner's approval.
 - **Related maps and issues.** [Jev in the Quantifier](../jev-quantifier/map.md) is on hold (owner, 2026-12-15); the Quantifier case sets of this map's last ticket are the ones it would need. Open issues: [88](../../issues/pending/88-feature-per-game-response-length-option.md) (response length), [89](../../issues/pending/89-feature-options-button-and-guided-options.md) (the Options button) and [93](../../issues/pending/93-bug-narration-writes-xml-speaker-tags.md) (XML speaker tags).
 - **Skills.** `/simple-after-plan` for a ticket that changes `scripts/eval/`.
-- **Tickets.** [Find why novel second person still drifts in a whole Game](issues/01-novel-second-person-drift-in-a-whole-game.md), [Measure the Impersonate false references](issues/02-impersonate-false-reference-after-the-rewrite.md) and [Move the Quantifier prompt builder into the repo and record fresh Quantifier cases](issues/04-quantifier-prompt-builder-and-fresh-cases.md) can start now. [Check the Options presets in a whole Game and calibrate a judge for them](issues/03-options-presets-in-a-whole-game.md) waits for issue 89.
+- **Tickets.** [Build the Perspective rule in the Narrator presets](issues/05-build-the-perspective-rule-in-the-narrator-presets.md) can start now. [Check the Options presets in a whole Game and calibrate a judge for them](issues/03-options-presets-in-a-whole-game.md) waits for issue 89.
 
 ## Decisions so far
 
 <!-- the index — one line per closed ticket: enough to judge relevance, then zoom the link for the detail the ticket holds -->
+
+- [01](issues/01-novel-second-person-drift-in-a-whole-game.md): Novel second person really slips in 36-43 % of Narrations of a whole Game; about three in four checker flags are real. One added sentence gave 0 slips in one Game (n = 1, in-sample), so [05](issues/05-build-the-perspective-rule-in-the-narrator-presets.md) tests a placeholder sentence out of sample. [Report](assets/second-person-drift.md).
+- [02](issues/02-impersonate-false-reference-after-the-rewrite.md): no rise in Impersonate false references in replays (9/180 old preset, 3/180 new); the ticket 11 rise is not explained, and its two readers disagree. No change. [Report](assets/impersonate-false-references.md).
+- [04](issues/04-quantifier-prompt-builder-and-fresh-cases.md): a preset version in `scripts/eval/versions.py` checks every built prompt; Quantifier cases are built in `scripts/eval/`; `quantifier-fresh-main` (93 cases) gives 99.3 % stays and 90.9 % off-map moves for the shipped preset. [Report](assets/fresh-quantifier-cases.md).
 
 ## Not yet specified
 
