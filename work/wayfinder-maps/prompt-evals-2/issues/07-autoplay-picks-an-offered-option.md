@@ -40,9 +40,9 @@ Yes. An Autoplay run sends the first offered Option as an ordinary Action, and n
 - verify-gate: `AutoplayRun::decide` and `GameWriter::accept_for_autoplay` are covered functions. The model gets a `pick` parameter on `TheRunAccepts`: after a Narration the run starts an `impersonate` or an `action` Job, since the model holds no dock. `scenarios.mjs`, one mutant text, the `SKILL.md` action table and the diagrams are updated. `check.py` passes all 8 configs, all 46 mutants are caught, and the hashes are recorded.
 - The three Vale SentenceLength errors on `main` (`ENVIRONMENT.md:104`, `docs/diataxis/reference/frontend/dashboard.md:63`, `docs/specs/dashboard.md:342`) were fixed separately in `prompt-evals-2/integration`; this branch copies those three doc hunks (commit `8ee80f71`) so its Vale step passes.
 
-**Gate.** FILL_IN_AFTER_GATE.
+**Gate.** The full `python build.py` gate passes (exit 0): 262 guardrail tests, 1014 integration tests and 14 browser tests, with no tracked file rewritten.
 
-**Commits.** FILL_IN_AFTER_COMMIT. Nothing is merged or pushed.
+**Commits.** `b001b107` (the change), `383777c5` (record the answer), `8d5bba21` (merge main), `8ee80f71` (the three Vale doc hunks from main), `fdf07e2d` (review fix: read the dock only on the Autoplay accept path). Nothing is pushed or merged into main.
 
 **Caveats.**
 
