@@ -15,7 +15,7 @@ use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::memory_entry::MemoryEntries;
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, DEFAULT_MAX_HISTORY_TOKENS};
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
-use crate::domain::model::state::event_record::{EventRecord, TriggerRef};
+use crate::domain::model::state::event_record::EventRecord;
 use crate::test_support::fixtures::{default_story_row, prompt_block, TestSwipeState};
 use crate::test_support::prompt_scene::{prompt_preset, TestPromptScene};
 use crate::test_support::{
@@ -133,12 +133,8 @@ fn prompt_of(model: &ScriptedModel) -> ModelCall {
 
 fn event_record() -> EventRecord {
     EventRecord {
-        trigger: TriggerRef {
-            character_id: "character_1".to_string(),
-            trigger_idx: 0,
-            trigger_name: "The gate opens".to_string(),
-            trigger_repeat: false,
-        },
+        trigger_key: "the_gate_opens".to_string(),
+        repeat: false,
         header_name: "The gate opens".to_string(),
         direction: "the gate swings open".to_string(),
     }

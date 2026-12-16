@@ -5,6 +5,7 @@ use std::{fs, path::Path};
 use crate::error::EngineError;
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::map::MapDef;
+use crate::domain::model::trigger::Trigger;
 use crate::domain::model::world::{WorldCard, WorldManifest};
 use crate::adapters::driven::storage::{DeletedSeedKey, Storage};
 
@@ -113,7 +114,13 @@ fn process_world_dir(
         Some(existing) => existing.world_id,
         None => {
             let map_file = manifest.map_file.clone();
-            let world_card: WorldCard = manifest.into();
+            let mut world_card: WorldCard = manifest.into();
+            let triggers_path = world_dir.join("triggers.json");
+            if triggers_path.exists() {
+                if let Some(triggers) = read_seed_file::<Vec<Trigger>>(&triggers_path) {
+                    world_card.triggers = triggers;
+                }
+            }
             let map_path = world_dir.join(&map_file);
             let Some(map) = read_seed_file::<MapDef>(&map_path) else {
                 return Ok(());

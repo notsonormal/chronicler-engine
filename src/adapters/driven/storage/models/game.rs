@@ -30,13 +30,15 @@ pub struct DbGame {
 }
 
 impl DbGame {
-    /// The columns of `games` that every read of a Game selects. `from_row` reads each by its
-    /// name, so the order of this list does not matter.
-    pub const COLUMNS: &'static str = "id, world_name, name, created_at, updated_at, world_key, \
-        persona_key, persona_name, narrator_mode, narrative_perspective, narrative_tense, \
-        active_system_prompt_preset_id, active_quantifier_prompt_preset_id, \
-        active_impersonate_prompt_preset_id, active_options_prompt_preset_id, options_always_on, \
-        display_name, failure, authors_note";
+    /// The columns of `games` (joined with `personas` for the current Persona name) that
+    /// every read of a Game selects. `from_row` reads each by its name, so the order of
+    /// this list does not matter.
+    pub const COLUMNS: &'static str = "g.id, g.world_name, g.name, g.created_at, g.updated_at, \
+        g.world_key, g.persona_key, COALESCE(p.name, '') AS persona_name, g.narrator_mode, \
+        g.narrative_perspective, g.narrative_tense, g.active_system_prompt_preset_id, \
+        g.active_quantifier_prompt_preset_id, g.active_impersonate_prompt_preset_id, \
+        g.active_options_prompt_preset_id, g.options_always_on, g.display_name, g.failure, \
+        g.authors_note";
 
     pub fn from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Self> {
         Ok(DbGame {

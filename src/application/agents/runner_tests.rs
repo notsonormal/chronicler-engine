@@ -53,7 +53,7 @@ fn test_runner_from_configs_keeps_one_agent_per_hook() {
         map: &map,
         persona: &persona,
         characters: &characters,
-        present: &present,
+        present,
     };
     let input = HookInput {
         text: Some("You look around."),

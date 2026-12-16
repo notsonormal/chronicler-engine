@@ -37,18 +37,19 @@ fn newest_swipes(state: &AppState, message_type: MessageType) -> usize {
 
 async fn app_with_an_event_that_meets_gabriella() -> (axum::Router, AppState, u64) {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
-    use chronicler_engine::test_support::TestCharacter;
+    use chronicler_engine::test_support::{TestCharacter, TestTrigger};
 
     let storage = Arc::new(empty_sqlite_storage());
     let data = TestDataBuilder::default_test()
         .map(TestMap::two_rooms("room_1", "room2"))
-        .characters(vec![TestCharacter::with_room_scoped_trigger(
+        .characters(vec![TestCharacter::named("gabriella", "Gabriella")])
+        .trigger(TestTrigger::room_scoped(
             "gabriella",
             "Gabriella",
             ComparisonOperator::Eq,
             0,
             "room2",
-        )])
+        ))
         .build();
     let model = Arc::new(
         ScriptedModel::new()
@@ -361,9 +362,10 @@ async fn test_retry_uses_edited_input_text_http() {
 #[tokio::test]
 async fn test_retry_reevaluates_triggers_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
-    use chronicler_engine::test_support::TestCharacter;
+    use chronicler_engine::test_support::{TestCharacter, TestTrigger};
 
-    let shopkeeper = TestCharacter::with_room_scoped_trigger(
+    let shopkeeper = TestCharacter::named("shopkeeper", "Shopkeeper Sarah");
+    let trigger = TestTrigger::room_scoped(
         "shopkeeper",
         "Shopkeeper Sarah",
         ComparisonOperator::Eq,
@@ -373,6 +375,7 @@ async fn test_retry_reevaluates_triggers_http() {
     let data = TestDataBuilder::default_test()
         .map(TestMap::two_rooms("room_1", "room2"))
         .characters(vec![shopkeeper])
+        .trigger(trigger)
         .build();
 
     let model = ScriptedModel::new()
@@ -503,15 +506,11 @@ async fn test_retry_swipe_without_movement_shows_no_room_http() {
 #[tokio::test]
 async fn test_event_retry_replaces_event_narration_with_new_swipe_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
-    use chronicler_engine::test_support::TestCharacter;
+    use chronicler_engine::test_support::{TestCharacter, TestTrigger};
 
-    let character = TestCharacter::with_room_scoped_trigger(
-        "gabriella",
-        "Gabriella",
-        ComparisonOperator::Eq,
-        0,
-        "room2",
-    );
+    let character = TestCharacter::named("gabriella", "Gabriella");
+    let trigger =
+        TestTrigger::room_scoped("gabriella", "Gabriella", ComparisonOperator::Eq, 0, "room2");
     let model = ScriptedModel::new()
         .narration("You walk into the next room.")
         .after_narration(analysis_report(&[], Some("room2")))
@@ -519,8 +518,12 @@ async fn test_event_retry_replaces_event_narration_with_new_swipe_http() {
         .after_narration(analysis_report(&["gabriella"], None))
         .event_narration("The event happens again.")
         .after_narration(analysis_report(&[], None));
-    let (app, state) =
-        app_with_a_triggered_character(TestMap::two_rooms("room_1", "room2"), character, model);
+    let (app, state) = app_with_a_triggered_character(
+        TestMap::two_rooms("room_1", "room2"),
+        character,
+        trigger,
+        model,
+    );
 
     assert!(post_action(&app, "walk north").await.status().is_success());
     assert!(
@@ -574,17 +577,13 @@ async fn test_event_retry_replaces_event_narration_with_new_swipe_http() {
 #[tokio::test]
 async fn test_event_retry_does_not_move_the_player_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
-    use chronicler_engine::test_support::TestCharacter;
+    use chronicler_engine::test_support::{TestCharacter, TestTrigger};
 
     // The retry's analysis names "room_1" as a tripwire: an event generation
     // applies no movement.
-    let character = TestCharacter::with_room_scoped_trigger(
-        "gabriella",
-        "Gabriella",
-        ComparisonOperator::Eq,
-        0,
-        "room2",
-    );
+    let character = TestCharacter::named("gabriella", "Gabriella");
+    let trigger =
+        TestTrigger::room_scoped("gabriella", "Gabriella", ComparisonOperator::Eq, 0, "room2");
     let model = ScriptedModel::new()
         .narration("You walk into the next room.")
         .after_narration(analysis_report(&[], Some("room2")))
@@ -592,8 +591,12 @@ async fn test_event_retry_does_not_move_the_player_http() {
         .after_narration(analysis_report(&["gabriella"], None))
         .event_narration("The event happens again.")
         .after_narration(analysis_report(&[], Some("room_1")));
-    let (app, state) =
-        app_with_a_triggered_character(TestMap::two_rooms("room_1", "room2"), character, model);
+    let (app, state) = app_with_a_triggered_character(
+        TestMap::two_rooms("room_1", "room2"),
+        character,
+        trigger,
+        model,
+    );
 
     assert!(post_action(&app, "walk north").await.status().is_success());
     assert!(
@@ -626,18 +629,85 @@ async fn test_event_retry_does_not_move_the_player_http() {
     );
 }
 
+// [docs/specs/swipe_new.md] SCENARIO: 10.9
+#[tokio::test]
+async fn test_event_retry_runs_from_stored_event_record_after_trigger_is_removed_http() {
+    use chronicler_engine::domain::model::trigger::ComparisonOperator;
+    use chronicler_engine::test_support::{TestCharacter, TestTrigger};
+
+    let storage = Arc::new(empty_sqlite_storage());
+    let character = TestCharacter::named("gabriella", "Gabriella");
+    let mut trigger =
+        TestTrigger::room_scoped("gabriella", "Gabriella", ComparisonOperator::Eq, 0, "room2");
+    trigger.narration.name = "Distant Chime".to_string();
+    trigger.narration.narration_prompt = "{{user}} notices the silver chime.".to_string();
+    let data = TestDataBuilder::default_test()
+        .map(TestMap::two_rooms("room_1", "room2"))
+        .characters(vec![character])
+        .trigger(trigger)
+        .build();
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("You walk into the next room.")
+            .after_narration(analysis_report(&[], Some("room2")))
+            .event_narration("The chime rings once.")
+            .after_narration(analysis_report(&["gabriella"], None))
+            .event_narration("The chime rings again.")
+            .after_narration(analysis_report(&[], None)),
+    );
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .storage(Arc::clone(&storage))
+        .model(Arc::clone(&model))
+        .build_with_state();
+
+    assert!(post_action(&app, "walk north").await.status().is_success());
+    assert!(
+        wait_settled(&state, 2000).await,
+        "the Action that fires the Trigger should complete"
+    );
+
+    let mut world = storage.require_world("test").expect("world reads");
+    world.world_card.triggers.clear();
+    storage
+        .update_world(world.world_id, &world.world_card, &world.map)
+        .expect("removing the Trigger lands");
+
+    let resp = post_on_last_message(&app, "/swipe/new").await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert!(
+        wait_settled(&state, 2000).await,
+        "event retry should complete even after the Trigger was removed"
+    );
+
+    let event_narration = story_of(&state)
+        .into_iter()
+        .rfind(|m| m.message_type == MessageType::Narration && m.event_header().is_some())
+        .expect("event narration exists");
+    assert_eq!(event_narration.swipes.len(), 2);
+    assert_eq!(event_narration.text(), "The chime rings again.");
+    assert_eq!(event_narration.event_header(), Some("Distant Chime"));
+    let retry_call = model
+        .calls()
+        .into_iter()
+        .rfind(|call| call.role == Role::Trigger)
+        .expect("event retry made a call");
+    assert!(
+        retry_call
+            .user_prompt()
+            .contains("Test Player notices the silver chime.")
+    );
+}
+
 // [docs/specs/swipe_new.md] SCENARIO: 10.4
 #[tokio::test]
 async fn test_event_retry_after_retrigger_adds_a_swipe_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
-    use chronicler_engine::test_support::TestCharacter;
+    use chronicler_engine::test_support::{TestCharacter, TestTrigger};
 
-    let character = TestCharacter::with_times_met_trigger(
-        "character_1",
-        "Test Character",
-        ComparisonOperator::Eq,
-        0,
-    );
+    let character = TestCharacter::named("character_1", "Test Character");
+    let trigger =
+        TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);
     let model = ScriptedModel::new()
         .narration("You look around.")
         .after_narration(analysis_report(&["character_1"], None))
@@ -646,8 +716,12 @@ async fn test_event_retry_after_retrigger_adds_a_swipe_http() {
         .after_narration(analysis_report(&["character_1"], None))
         .event_narration("The event fires once more.")
         .after_narration(analysis_report(&["character_1"], None));
-    let (app, state) =
-        app_with_a_triggered_character(TestMap::two_rooms("room_1", "room2"), character, model);
+    let (app, state) = app_with_a_triggered_character(
+        TestMap::two_rooms("room_1", "room2"),
+        character,
+        trigger,
+        model,
+    );
 
     assert!(post_action(&app, "look").await.status().is_success());
     assert!(
@@ -746,24 +820,17 @@ async fn test_event_retry_does_not_carry_the_previous_swipes_encounter_http() {
 #[tokio::test]
 async fn test_event_retry_after_a_deleted_action_keeps_its_own_trigger_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
-    use chronicler_engine::test_support::TestCharacter;
+    use chronicler_engine::test_support::{TestCharacter, TestTrigger};
 
     let data = TestDataBuilder::default_test()
         .map(TestMap::two_rooms("room_1", "room2"))
         .characters(vec![
-            TestCharacter::with_times_met_trigger(
-                "character_1",
-                "Test Character",
-                ComparisonOperator::Eq,
-                0,
-            ),
-            TestCharacter::with_room_scoped_trigger(
-                "gabriella",
-                "Gabriella",
-                ComparisonOperator::Eq,
-                0,
-                "room2",
-            ),
+            TestCharacter::named("character_1", "Test Character"),
+            TestCharacter::named("gabriella", "Gabriella"),
+        ])
+        .triggers(vec![
+            TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0),
+            TestTrigger::room_scoped("gabriella", "Gabriella", ComparisonOperator::Eq, 0, "room2"),
         ])
         .build();
     let model = ScriptedModel::new()
@@ -1047,22 +1114,23 @@ async fn test_retry_room_not_found_sets_failed_http() {
 #[tokio::test]
 async fn test_event_retry_trigger_narration_failure_sets_failed_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
-    use chronicler_engine::test_support::TestCharacter;
+    use chronicler_engine::test_support::{TestCharacter, TestTrigger};
 
-    let character = TestCharacter::with_times_met_trigger(
-        "character_1",
-        "Test Character",
-        ComparisonOperator::Eq,
-        0,
-    );
+    let character = TestCharacter::named("character_1", "Test Character");
+    let trigger =
+        TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);
     let model = ScriptedModel::new()
         .narration("The main narration.")
         .after_narration(analysis_report(&["character_1"], Some("room2")))
         .event_narration("The Character greets you.")
         .after_narration(analysis_report(&["character_1"], None))
         .failed(Role::Trigger);
-    let (app, state) =
-        app_with_a_triggered_character(TestMap::two_rooms("room_1", "room2"), character, model);
+    let (app, state) = app_with_a_triggered_character(
+        TestMap::two_rooms("room_1", "room2"),
+        character,
+        trigger,
+        model,
+    );
 
     assert!(post_action(&app, "walk north").await.status().is_success());
     assert!(
@@ -1106,13 +1174,8 @@ async fn test_event_retry_trigger_narration_failure_sets_failed_http() {
         debug.current_room_id, "room2",
         "failed event retry must not roll the turn's movement back"
     );
-    assert_eq!(
-        debug
-            .encounters
-            .get("character_1")
-            .and_then(|state| state.trigger_fired.get(&0))
-            .copied(),
-        Some(true),
+    assert!(
+        debug.fired_triggers.contains("character_1_trigger"),
         "failed event retry must not clear the fired trigger"
     );
 }
@@ -1170,9 +1233,10 @@ async fn test_failed_retry_does_not_roll_the_movement_back_http() {
 #[tokio::test]
 async fn test_retry_that_wrote_its_narration_keeps_that_world_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
-    use chronicler_engine::test_support::TestCharacter;
+    use chronicler_engine::test_support::{TestCharacter, TestTrigger};
 
-    let character = TestCharacter::with_room_scoped_trigger(
+    let character = TestCharacter::named("shopkeeper", "Shopkeeper Sarah");
+    let trigger = TestTrigger::room_scoped(
         "shopkeeper",
         "Shopkeeper Sarah",
         ComparisonOperator::Eq,
@@ -1185,8 +1249,12 @@ async fn test_retry_that_wrote_its_narration_keeps_that_world_http() {
         .narration("You enter room2.")
         .after_narration(analysis_report(&[], Some("room2")))
         .failed(Role::Trigger);
-    let (app, state) =
-        app_with_a_triggered_character(TestMap::two_rooms("room_1", "room2"), character, model);
+    let (app, state) = app_with_a_triggered_character(
+        TestMap::two_rooms("room_1", "room2"),
+        character,
+        trigger,
+        model,
+    );
 
     assert!(post_action(&app, "look").await.status().is_success());
     assert!(

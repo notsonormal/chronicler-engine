@@ -7,18 +7,5 @@
     "example_dialogue": "Welcome! Take a look at my wares. Best prices in the village!",
     "inventory": [],
     "profile_image": "tests/data/images/test_headshot_2.png",
-    "triggers": [
-        {
-            "requirement": {
-                "operator": "Eq",
-                "threshold": 0
-            },
-            "narration": {
-                "name": "Shopkeeper Greeting",
-                "narration_prompt": "The shopkeeper looks up from behind the counter with a warm smile."
-            },
-            "repeat": false
-        }
-    ],
     "summary": "A shrewd but fair shopkeeper with spectacles and a calculating look. Business-minded and helpful when there is profit involved. Runs the General Store and trades with adventurers."
 }

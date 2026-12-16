@@ -60,7 +60,7 @@ Then the story log contains a Narration entry whose text reflects "sprint forwar
 #### Scenario 9.5: Main retry re-evaluates triggers
 
 ```gherkin
-Given a game state with a Character whose trigger fires when the player is in "room2"
+Given a game state whose World holds a trigger that fires when the player is in "room2"
 And a quantifier backend that returns no movement on the first action, then movement to "room2" on the retry prompt
 When the client sends POST /action (no trigger fires — player not in "room2")
 And the Game is no longer busy
@@ -207,6 +207,18 @@ Then the event Narration has 2 swipes
 And the story log shows no room on the event Narration
 When the client switches to its first swipe
 Then the story log shows no room on the event Narration
+```
+
+#### Scenario 10.9: An event retry runs from the stored event record after the Trigger is removed
+
+```gherkin
+Given a Game whose last Message is an event Narration from an event record
+And that Trigger has since been removed from the World
+And a narrator backend that returns a non-empty continuation for the trigger prompt
+When the client sends POST /swipe/new
+And the Game is no longer busy
+Then the event Narration gains a new Swipe generated from the stored event record
+And the generation status is Idle
 ```
 
 ### Retry error cases

@@ -12,11 +12,11 @@ use chronicler_engine::domain::model::game::GameId;
 use chronicler_engine::domain::model::llm_backend::LlmBackendType;
 use chronicler_engine::domain::model::map::MapDef;
 use chronicler_engine::domain::model::settings::{AppSettings, LlmConnection};
-use chronicler_engine::domain::model::trigger::ComparisonOperator;
+use chronicler_engine::domain::model::trigger::{ComparisonOperator, Trigger};
 use chronicler_engine::test_support::{
     active_game_of, analysis_report, configured_runner, empty_sqlite_storage, seed_default_preset,
     seed_game_row, test_connection, test_new_game, ScriptedModel, TestAppBuilder, TestCharacter,
-    TestData, TestDataBuilder, TestMap, TestPersona, TestWorld,
+    TestData, TestDataBuilder, TestMap, TestPersona, TestTrigger, TestWorld,
 };
 
 use crate::support::http_fixtures::{
@@ -155,11 +155,13 @@ pub async fn production_graph_with_a_game(settings: AppSettings) -> (axum::Route
 pub fn app_with_a_triggered_character(
     map: MapDef,
     character: CharacterCard,
+    trigger: Trigger,
     model: ScriptedModel,
 ) -> (axum::Router, AppState) {
     let data = TestDataBuilder::default_test()
         .map(map)
         .characters(vec![character])
+        .trigger(trigger)
         .build();
     TestAppBuilder::default_test()
         .data(data)
@@ -179,12 +181,9 @@ pub async fn app_ready_to_retrigger_after_a_failed_event() -> (axum::Router, App
 async fn impersonated_app_with_a_failed_event(
     scripts_a_retrigger: bool,
 ) -> (axum::Router, AppState) {
-    let character = TestCharacter::with_times_met_trigger(
-        "character_1",
-        "Test Character",
-        ComparisonOperator::Eq,
-        0,
-    );
+    let character = TestCharacter::named("character_1", "Test Character");
+    let trigger =
+        TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);
     let model = ScriptedModel::new()
         .narration("I say hello.")
         .after_narration(analysis_report(&["character_1"], None))
@@ -197,7 +196,7 @@ async fn impersonated_app_with_a_failed_event(
         model
     };
     let (app, state) =
-        app_with_a_triggered_character(TestMap::single_room("room_1"), character, model);
+        app_with_a_triggered_character(TestMap::single_room("room_1"), character, trigger, model);
 
     assert!(
         post_action(&app, "/impersonate hello")
@@ -350,7 +349,6 @@ pub fn two_game_app() -> (axum::Router, AppState, Arc<Storage>, u64) {
             "Test World",
             "Test World",
             &persona_key,
-            &TestPersona::standard().sheet.name,
             "Test World_2026-01-01_1",
         ),
     )

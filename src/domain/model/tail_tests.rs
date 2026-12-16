@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::HashSet;
 
 use crate::domain::model::message::{Maker, Message, Swipe};
 use crate::domain::model::state::message_types::{MessageKind, MessageType};
@@ -6,7 +6,7 @@ use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::tail::Tail;
 
 fn state() -> SwipeState {
-    SwipeState::starting(None, &HashMap::new(), "hall")
+    SwipeState::starting(None, &HashSet::new(), "hall")
 }
 
 fn opening_of(makers: &[Maker], active_swipe_index: usize) -> Tail {

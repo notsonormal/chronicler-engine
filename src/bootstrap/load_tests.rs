@@ -613,3 +613,18 @@ fn test_seed_game_data_does_not_reseed_cast_into_recreated_world_key() {
         "recreating a deleted World's key must not pull back the deleted seed's World Personas"
     );
 }
+
+#[test]
+fn test_seed_game_data_loads_world_triggers_json() {
+    let storage = Storage::new_in_memory();
+    let data_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data");
+
+    seed_game_data(&storage, &data_dir).expect("shipped data seeds");
+
+    let redmist = storage.require_world("redmist_estate").unwrap();
+    assert_eq!(redmist.world_card.triggers.len(), 1);
+    let trigger = &redmist.world_card.triggers[0];
+    assert_eq!(trigger.key, "gabriella_introduction");
+    assert_eq!(trigger.character_id, "gabriella");
+    assert_eq!(trigger.room_id.as_deref(), Some("entrance_hall"));
+}

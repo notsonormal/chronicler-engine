@@ -6,7 +6,6 @@ CREATE TABLE games (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     persona_key TEXT NOT NULL DEFAULT '',
-    persona_name TEXT NOT NULL DEFAULT '',
     narrator_mode TEXT NOT NULL DEFAULT 'novel',
     -- The narration path reads Perspective and Tense from the Game, so these copies from the World are live data.
     narrative_perspective TEXT NOT NULL DEFAULT 'third',
@@ -70,7 +69,8 @@ CREATE TABLE worlds (
     narrator_mode TEXT NOT NULL DEFAULT 'novel',
     narrative_perspective TEXT NOT NULL DEFAULT 'third',
     narrative_tense TEXT NOT NULL DEFAULT 'past',
-    options_always_on INTEGER NOT NULL DEFAULT 0
+    options_always_on INTEGER NOT NULL DEFAULT 0,
+    triggers TEXT NOT NULL DEFAULT '[]'
 );
 
 CREATE TABLE maps (
@@ -115,7 +115,6 @@ CREATE TABLE characters (
     profile_image TEXT,
     headshot_image TEXT,
     inventory TEXT NOT NULL DEFAULT '[]',      -- JSON: Vec<String>
-    triggers TEXT NOT NULL DEFAULT '[]',       -- JSON: Vec<Trigger>
     relationships TEXT NOT NULL DEFAULT '[]',  -- JSON: Vec<Relationship>
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,

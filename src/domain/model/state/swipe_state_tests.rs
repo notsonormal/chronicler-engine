@@ -1,8 +1,6 @@
-use std::collections::HashMap;
+use std::collections::HashSet;
 
-use crate::domain::model::character::CharacterCard;
 use crate::domain::model::scenario::StartingScenario;
-use crate::test_support::TestCharacter;
 
 use super::swipe_state::SwipeState;
 
@@ -17,10 +15,8 @@ fn scenario_with(characters: &[&str]) -> StartingScenario {
     }
 }
 
-fn characters(ids: &[&str]) -> HashMap<String, CharacterCard> {
-    ids.iter()
-        .map(|id| (id.to_string(), TestCharacter::named(id, "Carla")))
-        .collect()
+fn character_ids(ids: &[&str]) -> HashSet<String> {
+    ids.iter().map(|id| id.to_string()).collect()
 }
 
 #[test]
@@ -29,11 +25,14 @@ fn starting_state_marks_each_starting_character_met_once_and_met_now() {
 
     let state = SwipeState::starting(
         Some(&scenario),
-        &characters(&["character_1", "character_2"]),
+        &character_ids(&["character_1", "character_2"]),
         "room1",
     );
 
-    assert_eq!(state.scene.characters_present.len(), 2);
+    assert_eq!(
+        state.scene.characters_present,
+        vec!["character_1".to_string(), "character_2".to_string()]
+    );
     for id in ["character_1", "character_2"] {
         assert_eq!(state.encounters.get_times_met(id), 1, "{id}");
         assert!(
@@ -49,7 +48,7 @@ fn a_room_the_player_creates_gets_its_id_from_the_name_and_is_new_even_when_the_
     use crate::test_support::TestMap;
 
     let map = TestMap::two_rooms("room1", "room2");
-    let mut state = SwipeState::starting(None, &HashMap::new(), "room1");
+    let mut state = SwipeState::starting(None, &HashSet::new(), "room1");
     let create = |state: &mut SwipeState, name: &str| {
         state
             .apply_room_choice(

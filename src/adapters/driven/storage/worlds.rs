@@ -36,18 +36,39 @@ impl WorldBundle {
         GameWorld {
             map: &self.map,
             characters: &self.characters,
+            triggers: &self.world.triggers,
             persona_name: &self.persona.sheet.name,
         }
     }
 
     pub fn view<'a>(&'a self, state: &'a SwipeState) -> WorldView<'a> {
+        let mut present_ids: Vec<&str> = state
+            .scene
+            .characters_present
+            .iter()
+            .map(String::as_str)
+            .collect();
+        present_ids.sort_unstable();
+        present_ids.dedup();
+        let mut present = Vec::with_capacity(present_ids.len());
+        for id in present_ids {
+            if let Some(character) = self.characters.get(id) {
+                present.push(character.clone());
+            } else {
+                tracing::warn!(
+                    world_key = %self.world.key,
+                    character_id = %id,
+                    "Swipe state references Character id missing from World; skipping"
+                );
+            }
+        }
         WorldView {
             room: state.room(&self.map),
             added_rooms: &state.movement.added_rooms,
             map: &self.map,
             persona: &self.persona,
             characters: &self.characters,
-            present: &state.scene.characters_present,
+            present,
         }
     }
 }
@@ -179,32 +200,18 @@ impl Storage {
             ),
         };
 
-        conn.execute(
-            &sql,
-            rusqlite::params![
-                world_card.key,
-                world_card.name,
-                world_card.description,
-                serde_json::to_string(&world_card.global_rules)?,
-                serde_json::to_string(&world_card.scenarios)?,
-                world_card.default_scenario_id.clone().unwrap_or_default(),
-                world_card.default_room_image.clone().unwrap_or_default(),
-                world_card.narrator_mode.as_str(),
-                world_card.narrative_perspective.as_str(),
-                world_card.narrative_tense.as_str(),
-                world_card.options_always_on as i64,
-                now,
-            ],
-        )
-        .map_err(|e| match mode {
-            WorldWriteMode::Insert if Self::is_unique_violation(&e) => {
-                EngineError::WorldAlreadyExists(world_card.key.clone())
-            }
-            _ => EngineError::Database {
-                context: "Failed to write the world row",
-                source: e,
-            },
-        })?;
+        let mut params = Self::world_column_values(world_card)?;
+        params.push(now.to_string().into());
+        conn.execute(&sql, rusqlite::params_from_iter(params))
+            .map_err(|e| match mode {
+                WorldWriteMode::Insert if Self::is_unique_violation(&e) => {
+                    EngineError::WorldAlreadyExists(world_card.key.clone())
+                }
+                _ => EngineError::Database {
+                    context: "Failed to write the world row",
+                    source: e,
+                },
+            })?;
 
         match mode {
             WorldWriteMode::Insert => Ok(conn.last_insert_rowid()),
@@ -267,29 +274,45 @@ impl Storage {
                     .map(|column| format!("{column}=?"))
                     .collect::<Vec<_>>()
                     .join(", ");
+                let mut params = Self::world_column_values(world_card)?;
+                params.push(now.clone().into());
+                params.push(id.into());
                 conn.execute(
                     &format!("UPDATE worlds SET {assignments}, updated_at=? WHERE id=?"),
-                    rusqlite::params![
-                        world_card.key,
-                        world_card.name,
-                        world_card.description,
-                        serde_json::to_string(&world_card.global_rules)?,
-                        serde_json::to_string(&world_card.scenarios)?,
-                        world_card.default_scenario_id.clone().unwrap_or_default(),
-                        world_card.default_room_image.clone().unwrap_or_default(),
-                        world_card.narrator_mode.as_str(),
-                        world_card.narrative_perspective.as_str(),
-                        world_card.narrative_tense.as_str(),
-                        world_card.options_always_on as i64,
-                        &now,
-                        &id
-                    ],
+                    rusqlite::params_from_iter(params),
                 )
                 .db_context("Failed to update the world")?;
                 Self::write_map_row(&conn, id, map, &now)?;
                 Ok(())
             }
         })
+    }
+
+    fn world_column_values(
+        world_card: &WorldCard,
+    ) -> Result<Vec<rusqlite::types::Value>, EngineError> {
+        Ok(vec![
+            world_card.key.clone().into(),
+            world_card.name.clone().into(),
+            world_card.description.clone().into(),
+            serde_json::to_string(&world_card.global_rules)?.into(),
+            serde_json::to_string(&world_card.scenarios)?.into(),
+            world_card
+                .default_scenario_id
+                .clone()
+                .unwrap_or_default()
+                .into(),
+            world_card
+                .default_room_image
+                .clone()
+                .unwrap_or_default()
+                .into(),
+            world_card.narrator_mode.as_str().to_string().into(),
+            world_card.narrative_perspective.as_str().to_string().into(),
+            world_card.narrative_tense.as_str().to_string().into(),
+            (world_card.options_always_on as i64).into(),
+            serde_json::to_string(&world_card.triggers)?.into(),
+        ])
     }
 
     /// World and map are read with separate statements: `DbWorld` reads by
@@ -378,6 +401,7 @@ const WORLD_COLUMNS: &[&str] = &[
     "narrative_perspective",
     "narrative_tense",
     "options_always_on",
+    "triggers",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

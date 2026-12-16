@@ -768,25 +768,28 @@ fn seed_world_with_a_firing_trigger(
     };
     use chronicler_engine::test_support::TestPersona;
 
+    let mut world = always_on_world();
+    world.triggers = vec![Trigger {
+        key: "greeting".to_string(),
+        character_id: "character_1".to_string(),
+        requirement: TriggerRequirement {
+            operator: ComparisonOperator::Eq,
+            threshold: 0,
+        },
+        narration: TriggerNarration {
+            name: "Greeting".to_string(),
+            narration_prompt: "The guard greets you.".to_string(),
+        },
+        repeat: false,
+        room_id: None,
+    }];
     let world_id = storage
-        .seed_world(&always_on_world(), &TestMap::single_room("start"))
+        .seed_world(&world, &TestMap::single_room("start"))
         .expect("seed always-on world");
     let character = CharacterCard {
         id: "character_1".to_string(),
         sheet: TestPersona::standard().sheet,
         inventory: vec![],
-        triggers: vec![Trigger {
-            requirement: TriggerRequirement {
-                operator: ComparisonOperator::Eq,
-                threshold: 0,
-            },
-            narration: TriggerNarration {
-                name: "Greeting".to_string(),
-                narration_prompt: "The guard greets you.".to_string(),
-            },
-            repeat: false,
-            room_id: None,
-        }],
         relationships: vec![],
     };
     storage

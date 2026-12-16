@@ -449,6 +449,7 @@ async fn test_mid_job_settings_save_refused_in_active_phase_and_accepted_when_se
 fn trigger_world() -> chronicler_engine::test_support::TestData {
     TestDataBuilder::default_test()
         .characters(vec![triggered_character()])
+        .trigger(event_trigger())
         .build()
 }
 
@@ -742,10 +743,14 @@ async fn start_stop_job(index: usize, row: &StopRow, harness: &StopHarness) -> S
         JobKind::Narration { fires_trigger } => {
             harness.restore_default_settings();
             let character = fires_trigger.then(triggered_character);
+            let mut world = always_on_world_card();
+            if fires_trigger {
+                world.triggers.push(event_trigger());
+            }
             let game = seed_stop_game(
                 harness,
                 &world_key,
-                always_on_world_card(),
+                world,
                 TestMap::two_rooms(STARTING_ROOM, MOVED_ROOM),
                 character.as_ref(),
                 0,
@@ -867,10 +872,12 @@ async fn start_stop_job(index: usize, row: &StopRow, harness: &StopHarness) -> S
         JobKind::EventNarration | JobKind::EventNarrationAnalysis => {
             harness.restore_default_settings();
             let character = triggered_character();
+            let mut world = default_world_without_starting_characters();
+            world.triggers.push(event_trigger());
             let game = seed_stop_game(
                 harness,
                 &world_key,
-                default_world_without_starting_characters(),
+                world,
                 TestMap::single_room(STARTING_ROOM),
                 Some(&character),
                 0,
@@ -1011,28 +1018,34 @@ async fn start_stop_job(index: usize, row: &StopRow, harness: &StopHarness) -> S
 }
 
 fn triggered_character() -> chronicler_engine::domain::model::character::CharacterCard {
-    use chronicler_engine::domain::model::trigger::{
-        ComparisonOperator, Trigger, TriggerNarration, TriggerRequirement,
-    };
     use chronicler_engine::test_support::TestPersona;
 
     chronicler_engine::domain::model::character::CharacterCard {
         id: "character_1".to_string(),
         sheet: TestPersona::standard().sheet,
         inventory: vec![],
-        triggers: vec![Trigger {
-            requirement: TriggerRequirement {
-                operator: ComparisonOperator::Eq,
-                threshold: 0,
-            },
-            narration: TriggerNarration {
-                name: "Greeting".to_string(),
-                narration_prompt: EVENT_NARRATION.to_string(),
-            },
-            repeat: false,
-            room_id: None,
-        }],
         relationships: vec![],
+    }
+}
+
+fn event_trigger() -> chronicler_engine::domain::model::trigger::Trigger {
+    use chronicler_engine::domain::model::trigger::{
+        ComparisonOperator, Trigger, TriggerNarration, TriggerRequirement,
+    };
+
+    Trigger {
+        key: "greeting".to_string(),
+        character_id: "character_1".to_string(),
+        requirement: TriggerRequirement {
+            operator: ComparisonOperator::Eq,
+            threshold: 0,
+        },
+        narration: TriggerNarration {
+            name: "Greeting".to_string(),
+            narration_prompt: EVENT_NARRATION.to_string(),
+        },
+        repeat: false,
+        room_id: None,
     }
 }
 
@@ -1280,13 +1293,8 @@ async fn assert_story_log_after_stop(row: &StopRow, label: &str, start: &StopJob
                 .game_view_query
                 .get_debug_state(start.game)
                 .expect("the debug state reads back");
-            assert_eq!(
-                debug
-                    .encounters
-                    .get("character_1")
-                    .and_then(|encounter| encounter.trigger_fired.get(&0))
-                    .copied(),
-                Some(true),
+            assert!(
+                debug.fired_triggers.contains("greeting"),
                 "{label}: the one-shot Trigger is fired in the pre-analysis state the stop keeps"
             );
         }
@@ -1393,7 +1401,10 @@ async fn active_game_on_an_always_on_world(
     storage: &Arc<Storage>,
     fires_trigger: bool,
 ) -> GameId {
-    let world = always_on_world_card();
+    let mut world = always_on_world_card();
+    if fires_trigger {
+        world.triggers.push(event_trigger());
+    }
     let world_id = storage
         .seed_world(&world, &TestMap::two_rooms(STARTING_ROOM, MOVED_ROOM))
         .expect("the always-on World seeds");

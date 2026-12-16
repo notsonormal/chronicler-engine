@@ -43,11 +43,15 @@ fn test_trigger_narration_serde() {
 #[test]
 fn test_trigger_serde_without_room_id() {
     let json = r#"{
+        "key": "guard_recognition",
+        "character_id": "guard",
         "requirement": {"operator": "Gte", "threshold": 2},
         "narration": {"name": "Guard Recognition", "narration_prompt": "The guard recognizes you."},
         "repeat": false
     }"#;
     let trigger: Trigger = serde_json::from_str(json).unwrap();
+    assert_eq!(trigger.key, "guard_recognition");
+    assert_eq!(trigger.character_id, "guard");
     assert_eq!(
         trigger.requirement,
         TriggerRequirement {
@@ -66,12 +70,16 @@ fn test_trigger_serde_without_room_id() {
 #[test]
 fn test_trigger_serde_with_room_id() {
     let json = r#"{
+        "key": "gabriella_introduction",
+        "character_id": "gabriella",
         "requirement": {"operator": "Eq", "threshold": 0},
         "narration": {"name": "Introduction", "narration_prompt": "They appear."},
         "repeat": false,
         "room_id": "entrance_hall"
     }"#;
     let trigger: Trigger = serde_json::from_str(json).unwrap();
+    assert_eq!(trigger.key, "gabriella_introduction");
+    assert_eq!(trigger.character_id, "gabriella");
     assert_eq!(
         trigger.requirement,
         TriggerRequirement {

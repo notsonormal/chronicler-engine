@@ -94,7 +94,6 @@ fn test_character_card(id: &str, name: &str) -> CharacterCard {
             headshot_image: None,
         },
         inventory: Vec::new(),
-        triggers: Vec::new(),
         relationships: Vec::new(),
     }
 }

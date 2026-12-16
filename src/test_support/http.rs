@@ -41,7 +41,6 @@ pub fn active_and_second_game() -> (
             &data.world.name,
             &data.world.key,
             &data.persona.key,
-            &data.persona.sheet.name,
             "Second Game",
         ),
     );

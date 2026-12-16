@@ -56,6 +56,18 @@ Then the story log gained one Message, an event Narration
 And the generation status is Idle
 ```
 
+#### Scenario 13.5: Retrigger runs from the stored event record after the Trigger is removed
+
+```gherkin
+Given a Game whose last Message has an event record in its Swipe state
+And that Trigger has since been removed from the World
+And a narrator backend that returns a non-empty continuation for the trigger prompt
+When the client sends POST /retrigger
+And the Game is no longer busy
+Then the story log gained one Message, an event Narration using the stored header and direction
+And the generation status is Idle
+```
+
 ### Retrigger error cases
 
 #### Scenario 14.1: Retrigger with no event record returns 400

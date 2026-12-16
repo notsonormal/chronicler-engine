@@ -80,7 +80,7 @@ impl Turn {
             map: &self.map,
             persona: &self.persona,
             characters: &self.characters,
-            present: &self.present,
+            present: self.present.clone(),
         }
     }
 

@@ -6,7 +6,6 @@ use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::error::EngineError;
 use crate::application::games::active::ActiveGame;
 use crate::adapters::driven::storage::worlds::WorldWithMap;
-use crate::domain::model::character::PersonaCard;
 use crate::domain::model::world::WorldCard;
 use crate::domain::model::game::{
     DisplayName, Game, GameId, GameSettings, GameSettingsSave, GameSettingsDefaults, NewGame,
@@ -80,7 +79,6 @@ impl GameCatalogue {
         let name = generate_game_name(&world_with_map.world_card.name, &existing_names);
         let request = Self::new_game_request(
             &world_with_map,
-            &player.card,
             world_key,
             persona_key,
             name,
@@ -214,7 +212,7 @@ impl GameCatalogue {
         let world_with_map = storage
             .get_world(&world_key)?
             .ok_or_else(|| ApplicationError::not_found(MissingRecord::World(None)))?;
-        let player = storage
+        storage
             .get_persona(&persona_key)?
             .ok_or_else(|| ApplicationError::not_found(MissingRecord::Persona))?;
 
@@ -229,7 +227,6 @@ impl GameCatalogue {
         let new_name = generate_game_name(&world_with_map.world_card.name, &existing_names);
         let request = Self::new_game_request(
             &world_with_map,
-            &player.card,
             &world_key,
             &persona_key,
             new_name,
@@ -251,7 +248,6 @@ impl GameCatalogue {
 
     fn new_game_request(
         world: &WorldWithMap,
-        persona: &PersonaCard,
         world_key: &str,
         persona_key: &str,
         name: String,
@@ -262,7 +258,6 @@ impl GameCatalogue {
             world_name: world.world_card.name.clone(),
             world_key: world_key.to_string(),
             persona_key: persona_key.to_string(),
-            persona_name: persona.sheet.name.clone(),
             name,
             chosen_display_name,
             settings,

@@ -122,27 +122,16 @@ impl GameViewQuery {
         &self,
         game_id: GameId,
     ) -> Result<Vec<(String, String)>, ApplicationError> {
-        let storage = &self.storage;
-        let game = storage.require_game(game_id.0)?;
-        let world_with_map = storage.require_world(&game.world_key)?;
-        let characters_list = storage.list_characters(world_with_map.world_id)?;
+        let bundle = self.storage.world_bundle_for(game_id.0)?;
+        let state = self.current_state(game_id)?;
+        let view = bundle.view(&state);
 
-        let character_ids: Vec<String> = self
-            .current_state(game_id)?
-            .scene
-            .characters_present
-            .iter()
-            .map(|character| character.id.clone())
-            .collect();
-
-        let character_data: Vec<(String, String)> = character_ids
-            .iter()
-            .filter_map(|id| {
-                let character = characters_list
-                    .iter()
-                    .find(|character| &character.id == id)?;
+        let character_data: Vec<(String, String)> = view
+            .present
+            .into_iter()
+            .filter_map(|character| {
                 let image_path = character.sheet.preferred_image()?.to_string();
-                let name = character.sheet.name.clone();
+                let name = character.sheet.name;
                 Some((image_path, name))
             })
             .collect();
@@ -188,15 +177,11 @@ impl GameViewQuery {
 
         Ok(DebugStateView {
             current_room_id: state.movement.current_room_id.clone(),
-            characters_present: state
-                .scene
-                .characters_present
-                .iter()
-                .map(|character| character.id.clone())
-                .collect(),
+            characters_present: state.scene.characters_present.clone(),
             generation_status,
             step,
             encounters: state.encounters.characters.clone(),
+            fired_triggers: state.fired_triggers.clone(),
             narration_history_tail: history_tail,
             narration_history_length: count,
             added_rooms: state.movement.added_rooms.keys().cloned().collect(),

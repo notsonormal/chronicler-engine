@@ -126,7 +126,7 @@ fn newest_saved(storage: &Storage) -> crate::domain::model::llm_message::LlmMess
 #[test]
 fn complete_records_the_game_of_the_call() {
     let storage = Arc::new(Storage::new_in_memory());
-    let game = seed_game_row(&storage, &test_new_game("W", "w", "p", "P", "G"));
+    let game = seed_game_row(&storage, &test_new_game("W", "w", "p", "G"));
     let recorder =
         make_test_recorder_with_storage(Arc::new(MockBackend::new()), Arc::clone(&storage));
 
@@ -150,7 +150,7 @@ fn complete_records_the_game_of_the_call() {
 #[test]
 fn complete_records_the_game_of_a_failed_call() {
     let storage = Arc::new(Storage::new_in_memory());
-    let game = seed_game_row(&storage, &test_new_game("W", "w", "p", "P", "G"));
+    let game = seed_game_row(&storage, &test_new_game("W", "w", "p", "G"));
     let provider = Arc::new(BodyFailureProvider {
         failure: || LlmFailure::TokenBudgetSpent {
             raw_response: SPENT_BODY.to_string(),
@@ -180,7 +180,7 @@ fn complete_records_the_game_of_a_failed_call() {
 #[test]
 fn complete_and_read_skips_save_and_retry_when_job_is_not_live() {
     let storage = Arc::new(Storage::new_in_memory());
-    let game = seed_game_row(&storage, &test_new_game("W", "w", "p", "P", "Stopped"));
+    let game = seed_game_row(&storage, &test_new_game("W", "w", "p", "Stopped"));
     let game_writer = GameWriter::new(Arc::clone(&storage));
     let model = Arc::new(
         ScriptedModel::new()

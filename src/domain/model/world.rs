@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::domain::model::scenario::StartingScenario;
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
+use crate::domain::model::trigger::Trigger;
 use crate::domain::model::utils::world_defaults;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -15,6 +16,8 @@ pub struct WorldCard {
     pub global_rules: Vec<String>,
     #[serde(default)]
     pub scenarios: Vec<StartingScenario>,
+    #[serde(default)]
+    pub triggers: Vec<Trigger>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_scenario_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -79,6 +82,7 @@ impl From<WorldManifest> for WorldCard {
             description: manifest.description,
             global_rules: manifest.global_rules,
             scenarios: manifest.scenarios,
+            triggers: Vec::new(),
             default_scenario_id: manifest.default_scenario_id,
             default_room_image: manifest.default_room_image,
             narrator_mode: manifest.narrator_mode,

@@ -141,7 +141,6 @@ pub fn seeded_storage_with_initial_game() -> (Arc<Storage>, String, String, i64)
             &world.name,
             &world.key,
             &player.key,
-            &player.sheet.name,
             "Initial Game",
         ),
     )

@@ -519,10 +519,12 @@ impl Job {
     ) -> Result<NarrationLoad, JobFailure> {
         let bundle = self.world_bundle()?;
         let start = self.start_state(order)?;
-        let room = start
-            .room(&bundle.map)
+        let view = bundle.view(&start);
+        let room = view
+            .room
             .cloned()
             .ok_or_else(|| Self::invalid_room(&start.movement.current_room_id))?;
+        let characters_present = view.present;
         let tail = self.tail()?;
         let before = match order.place {
             Place::NewMessage => None,
@@ -536,7 +538,7 @@ impl Job {
             narrative_tense: game_settings.narrative_tense,
             room,
             all_characters: bundle.characters.into_values().collect(),
-            characters_present: start.scene.characters_present,
+            characters_present,
             persona: bundle.persona,
             history,
             tail,

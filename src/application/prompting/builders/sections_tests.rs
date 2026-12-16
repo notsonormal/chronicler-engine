@@ -20,7 +20,6 @@ fn character_card(id: &str, name: &str, summary: Option<&str>, description: &str
             headshot_image: None,
         },
         inventory: vec![],
-        triggers: vec![],
         relationships: vec![],
     }
 }

@@ -1,10 +1,25 @@
+use std::collections::BTreeSet;
+
+use chronicler_engine::domain::model::game::GameId;
+use chronicler_engine::domain::model::llm_message::LlmMessagesFilter;
 use chronicler_engine::domain::model::map::{MapDef, Overworld};
 use chronicler_engine::domain::model::scenario::StartingScenario;
-use chronicler_engine::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
+use chronicler_engine::domain::model::settings::{
+    AppSettings, NarrativePerspective, NarrativeTense, NarratorMode,
+};
+use chronicler_engine::domain::model::state::movement::MovementState;
+use chronicler_engine::domain::model::state::scene_state::SceneState;
+use chronicler_engine::domain::model::state::swipe_state::SwipeState;
+use chronicler_engine::domain::model::trigger::{
+    ComparisonOperator, Encounters, Trigger, TriggerNarration, TriggerRequirement,
+};
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::adapters::driven::storage::db::DbPool;
 use chronicler_engine::adapters::driven::storage::{DeletedSeedKey, Storage};
 use chronicler_engine::error::EngineError;
+use chronicler_engine::test_support::{
+    capture_warn_logs, seed_game_row, test_new_game, TestCharacter, TestPersona,
+};
 
 use crate::fixtures::create_test_storage;
 
@@ -66,6 +81,20 @@ fn make_tagged_world(key: &str, tag: &str, variant: bool) -> WorldCard {
             NarrativeTense::Past
         },
         options_always_on: variant,
+        triggers: vec![Trigger {
+            key: format!("{tag}_trigger"),
+            character_id: format!("{tag}_char"),
+            requirement: TriggerRequirement {
+                operator: ComparisonOperator::Eq,
+                threshold: 0,
+            },
+            narration: TriggerNarration {
+                name: format!("{tag} Trigger"),
+                narration_prompt: format!("{tag} prompt"),
+            },
+            repeat: variant,
+            room_id: None,
+        }],
     }
 }
 
@@ -114,6 +143,10 @@ fn assert_tagged_card(card: &WorldCard, key: &str, tag: &str, variant: bool) {
         }
     );
     assert_eq!(card.options_always_on, variant);
+    assert_eq!(card.triggers.len(), 1);
+    assert_eq!(card.triggers[0].key, format!("{tag}_trigger"));
+    assert_eq!(card.triggers[0].character_id, format!("{tag}_char"));
+    assert_eq!(card.triggers[0].repeat, variant);
 }
 
 #[test]
@@ -339,4 +372,284 @@ fn test_delete_world_rolls_back_if_recording_deleted_seed_fails() {
         storage.get_world("atomic_world").unwrap().is_some(),
         "World delete must roll back when recording the deleted seed key fails"
     );
+}
+
+#[test]
+fn test_v47_database_migrates_to_v48_discarding_games_and_moving_triggers_with_clash_suffixes() {
+    let db_file = tempfile::NamedTempFile::new().unwrap();
+    let db_path = db_file.path().to_str().unwrap().to_string();
+    {
+        // Initialize at current schema, then roll schema back to exact v47 shape and populate it.
+        let pool = DbPool::new(&db_path).unwrap();
+        Storage::new_sqlite(pool.clone())
+            .save_settings(&AppSettings {
+                narration_connection_id: "custom-conn".to_string(),
+                ..AppSettings::default()
+            })
+            .unwrap();
+        let conn = pool.conn();
+        conn.pragma_update(None, "foreign_keys", false).unwrap();
+        conn.execute_batch(
+            "PRAGMA user_version = 47;
+             ALTER TABLE games ADD COLUMN persona_name TEXT NOT NULL DEFAULT '';
+             ALTER TABLE worlds DROP COLUMN triggers;
+             ALTER TABLE characters ADD COLUMN triggers TEXT NOT NULL DEFAULT '[]';",
+        )
+        .unwrap();
+
+        conn.execute(
+            "INSERT INTO worlds (id, key, name, description, created_at, updated_at)
+             VALUES (1, 'redmist_estate', 'Redmist Estate', 'A mansion.', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO maps (world_id, map_data, created_at, updated_at)
+             VALUES (1, '{\"overworld\":{\"id\":\"m\",\"name\":\"M\",\"regions\":[]}}',
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO personas (key, name, created_at, updated_at)
+             VALUES ('julian', 'Julian', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        let gabriella_triggers = r#"[
+            {"requirement":{"operator":"Eq","threshold":0},"narration":{"name":"Gabriella Introduction","narration_prompt":"First greeting."},"repeat":false,"room_id":"entrance_hall"},
+            {"requirement":{"operator":"Gte","threshold":1},"narration":{"name":"Arrival","narration_prompt":"Gabriella returns."},"repeat":true}
+        ]"#;
+        let carla_triggers = r#"[
+            {"requirement":{"operator":"Eq","threshold":0},"narration":{"name":"Arrival","narration_prompt":"Carla checks the gate."},"repeat":false}
+        ]"#;
+        conn.execute(
+            "INSERT INTO characters (key, world_id, name, triggers, created_at, updated_at)
+             VALUES ('gabriella', 1, 'Gabriella', ?1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [gabriella_triggers],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO characters (key, world_id, name, triggers, created_at, updated_at)
+             VALUES ('carla', 1, 'Carla', ?1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [carla_triggers],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO deleted_seeds (kind, world_key, record_key, deleted_at)
+             VALUES ('character', 'redmist_estate', 'removed_maid', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO prompt_presets (id, name, preset_type, created_at, updated_at)
+             VALUES ('custom_sys', 'Custom System', 'system', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+
+        conn.execute(
+            "INSERT INTO games (id, world_name, world_key, persona_key, persona_name, name, display_name, created_at, updated_at)
+             VALUES (7, 'Redmist Estate', 'redmist_estate', 'julian', 'Julian', 'Old Game', 'Old Game', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO game_docks (game_id, offered) VALUES (7, '[\"Look\"]')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO messages (id, game_id, message_type, kind, timestamp, active_swipe_index)
+             VALUES (10, 7, 'narration', 'narration', '2026-01-01T00:00:00Z', 0)",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO message_swipes (id, message_id, swipe_index, text, state, maker)
+             VALUES (20, 10, 0, 'Old text', '{}', 'narrator')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO rewrite_rows (message_id, text) VALUES (10, 'Old rewrite')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO memory_entries (swipe_id, position, from_message, to_message, story_time, place, took_part, others, what_happened)
+             VALUES (20, 0, 1, 1, 'Night', 'Hall', '[]', '[]', 'Nothing.')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO llm_messages (agent_name, backend_name, model_name, raw_request_json, raw_response_json, parsed_response, created_at, game_id)
+             VALUES ('narrator', 'Mock', 'm1', '{}', '{}', 'ok', '2026-01-01T00:00:00Z', 7),
+                    ('narrator', 'Mock', 'global-m', '{}', '{}', 'ok', '2026-01-02T00:00:00Z', NULL)",
+            [],
+        )
+        .unwrap();
+    }
+
+    let pool = DbPool::new(&db_path).unwrap();
+    {
+        let conn = pool.conn();
+        let version: i32 = conn
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .unwrap();
+        assert!(version >= 48);
+        for table in [
+            "games",
+            "game_docks",
+            "messages",
+            "message_swipes",
+            "rewrite_rows",
+            "memory_entries",
+        ] {
+            let count: i64 = conn
+                .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
+                    row.get(0)
+                })
+                .unwrap();
+            assert_eq!(count, 0, "migration 48 must clear {table}");
+        }
+    }
+
+    let storage = Storage::new_sqlite(pool);
+    assert!(storage.list_games().unwrap().is_empty());
+
+    let world = storage.require_world("redmist_estate").unwrap();
+    assert_eq!(world.world_card.triggers.len(), 3);
+    // Characters ordered by key (`carla` then `gabriella`), then list order within each Character.
+    assert_eq!(world.world_card.triggers[0].key, "arrival");
+    assert_eq!(world.world_card.triggers[0].character_id, "carla");
+    assert_eq!(world.world_card.triggers[1].key, "gabriella_introduction");
+    assert_eq!(world.world_card.triggers[1].character_id, "gabriella");
+    assert_eq!(
+        world.world_card.triggers[1].room_id.as_deref(),
+        Some("entrance_hall")
+    );
+    assert_eq!(world.world_card.triggers[2].key, "arrival_2");
+    assert_eq!(world.world_card.triggers[2].character_id, "gabriella");
+    assert!(world.world_card.triggers[2].repeat);
+
+    let characters = storage.list_characters(world.world_id).unwrap();
+    assert_eq!(characters.len(), 2);
+    assert_eq!(
+        storage
+            .get_persona("julian")
+            .unwrap()
+            .unwrap()
+            .card
+            .sheet
+            .name,
+        "Julian"
+    );
+    assert!(
+        storage
+            .is_seed_deleted(DeletedSeedKey::Character {
+                world_key: "redmist_estate",
+                character_key: "removed_maid",
+            })
+            .unwrap()
+    );
+    assert!(storage.get_preset("custom_sys").unwrap().is_some());
+    assert_eq!(
+        storage.get_settings().unwrap().narration_connection_id,
+        "custom-conn"
+    );
+    let llm_rows = storage
+        .list_latest_llm_messages(LlmMessagesFilter::All, 10)
+        .unwrap();
+    assert_eq!(llm_rows.len(), 1);
+    assert_eq!(llm_rows[0].model_name, "global-m");
+    assert_eq!(llm_rows[0].game, None);
+}
+
+#[test]
+fn test_world_bundle_view_resolves_present_ids_in_order_and_skips_missing_with_warning() {
+    let storage = Storage::new_in_memory();
+    let world_id = storage
+        .seed_world(&make_test_world("w", "World"), &make_test_map("m", "Map"))
+        .unwrap();
+    storage
+        .seed_character(world_id, &TestCharacter::named("zora", "Zora"))
+        .unwrap();
+    storage
+        .seed_character(world_id, &TestCharacter::named("alma", "Alma"))
+        .unwrap();
+    let persona = TestPersona::named("Julian");
+    storage.seed_persona(&persona.key, None, &persona).unwrap();
+    let game_id = seed_game_row(&storage, &test_new_game("World", "w", &persona.key, "Game"));
+
+    let bundle = storage.world_bundle_for(game_id.0).unwrap();
+    let state = SwipeState {
+        movement: MovementState::at("start"),
+        scene: SceneState {
+            characters_present: vec![
+                "zora".to_string(),
+                "missing_character".to_string(),
+                "alma".to_string(),
+                "zora".to_string(),
+            ],
+        },
+        encounters: Encounters::default(),
+        fired_triggers: BTreeSet::new(),
+        event_record: None,
+    };
+
+    let mut present_ids = Vec::new();
+    let logs = capture_warn_logs(|| {
+        let view = bundle.view(&state);
+        present_ids = view.present.iter().map(|c| c.id.clone()).collect();
+    });
+
+    assert_eq!(
+        present_ids,
+        vec!["alma".to_string(), "zora".to_string()],
+        "present cards are returned in id order, deduplicated, without missing characters"
+    );
+    assert!(
+        logs.contains("missing_character"),
+        "expected warning naming skipped character id, got: {logs}"
+    );
+}
+
+#[test]
+fn test_game_reads_renamed_persona_name_from_personas() {
+    let pool = DbPool::new(":memory:").unwrap();
+    let storage = Storage::new_sqlite(pool.clone());
+    storage
+        .seed_world(&make_test_world("w", "World"), &make_test_map("m", "Map"))
+        .unwrap();
+    let persona = TestPersona::named("Julian");
+    storage.seed_persona(&persona.key, None, &persona).unwrap();
+    let first = seed_game_row(
+        &storage,
+        &test_new_game("World", "w", &persona.key, "Game 1"),
+    );
+    let second = seed_game_row(
+        &storage,
+        &test_new_game("World", "w", &persona.key, "Game 2"),
+    );
+
+    pool.conn()
+        .execute(
+            "UPDATE personas SET name = 'Lord Julian' WHERE key = ?1",
+            [&persona.key],
+        )
+        .unwrap();
+
+    assert_eq!(
+        storage.require_game(first.0).unwrap().persona_name,
+        "Lord Julian"
+    );
+    let listed = storage.list_games().unwrap();
+    assert!(listed.iter().all(|g| g.persona_name == "Lord Julian"));
+    let saved = storage
+        .list_saved_games_page(Some(GameId(first.0)), 10, 0)
+        .unwrap();
+    assert_eq!(saved.len(), 1);
+    assert_eq!(saved[0].id, second.0);
+    assert_eq!(saved[0].persona_name, "Lord Julian");
 }

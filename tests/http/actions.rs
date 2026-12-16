@@ -114,22 +114,25 @@ async fn test_quantifier_character_fires_trigger_http() {
         id: "character_1".to_string(),
         sheet: chronicler_engine::test_support::TestPersona::standard().sheet,
         inventory: vec![],
-        triggers: vec![Trigger {
-            requirement: TriggerRequirement {
-                operator: ComparisonOperator::Eq,
-                threshold: 0,
-            },
-            narration: TriggerNarration {
-                name: "Greeting".to_string(),
-                narration_prompt: "The Character greets you warmly.".to_string(),
-            },
-            repeat: false,
-            room_id: None,
-        }],
         relationships: vec![],
+    };
+    let trigger = Trigger {
+        key: "greeting".to_string(),
+        character_id: "character_1".to_string(),
+        requirement: TriggerRequirement {
+            operator: ComparisonOperator::Eq,
+            threshold: 0,
+        },
+        narration: TriggerNarration {
+            name: "Greeting".to_string(),
+            narration_prompt: "The Character greets you warmly.".to_string(),
+        },
+        repeat: false,
+        room_id: None,
     };
     let data = TestDataBuilder::default_test()
         .characters(vec![character])
+        .trigger(trigger)
         .build();
 
     let (app, state) = TestAppBuilder::default_test()
@@ -215,16 +218,14 @@ async fn test_no_trigger_character_produces_narration_no_event_http() {
 #[tokio::test]
 async fn test_trigger_does_not_refire_on_second_encounter_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
-    use chronicler_engine::test_support::TestCharacter;
+    use chronicler_engine::test_support::{TestCharacter, TestTrigger};
 
-    let shopkeeper = TestCharacter::with_times_met_trigger(
-        "shopkeeper",
-        "Shopkeeper Sarah",
-        ComparisonOperator::Eq,
-        0,
-    );
+    let shopkeeper = TestCharacter::named("shopkeeper", "Shopkeeper Sarah");
+    let trigger =
+        TestTrigger::times_met("shopkeeper", "Shopkeeper Sarah", ComparisonOperator::Eq, 0);
     let data = TestDataBuilder::default_test()
         .characters(vec![shopkeeper])
+        .trigger(trigger)
         .build();
 
     let (app, state) = TestAppBuilder::default_test()
@@ -310,19 +311,17 @@ async fn test_empty_command_continuation_no_input_http() {
 #[tokio::test]
 async fn test_trigger_continuation_reruns_quantifier_detects_new_character_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
-    use chronicler_engine::test_support::TestCharacter;
+    use chronicler_engine::test_support::{TestCharacter, TestTrigger};
 
-    // evaluate_triggers iterates every world Character, not just characters_present, so the
+    // evaluate_triggers checks every World Trigger, not just characters_present, so the
     // shopkeeper's times_met trigger fires the continuation.
-    let shopkeeper = TestCharacter::with_times_met_trigger(
-        "shopkeeper",
-        "Shopkeeper Sarah",
-        ComparisonOperator::Eq,
-        0,
-    );
+    let shopkeeper = TestCharacter::named("shopkeeper", "Shopkeeper Sarah");
+    let trigger =
+        TestTrigger::times_met("shopkeeper", "Shopkeeper Sarah", ComparisonOperator::Eq, 0);
     let gabriella = TestCharacter::named("gabriella", "Gabriella");
     let data = chronicler_engine::test_support::TestDataBuilder::default_test()
         .characters(vec![shopkeeper, gabriella])
+        .trigger(trigger)
         .room_character("gabriella")
         .build();
 
@@ -417,22 +416,25 @@ async fn test_trigger_narration_failure_preserves_main_sets_failed_http() {
         id: "character_1".to_string(),
         sheet: chronicler_engine::test_support::TestPersona::standard().sheet,
         inventory: vec![],
-        triggers: vec![Trigger {
-            requirement: TriggerRequirement {
-                operator: ComparisonOperator::Eq,
-                threshold: 0,
-            },
-            narration: TriggerNarration {
-                name: "Greeting".to_string(),
-                narration_prompt: "The Character greets you.".to_string(),
-            },
-            repeat: false,
-            room_id: None,
-        }],
         relationships: vec![],
+    };
+    let trigger = Trigger {
+        key: "greeting".to_string(),
+        character_id: "character_1".to_string(),
+        requirement: TriggerRequirement {
+            operator: ComparisonOperator::Eq,
+            threshold: 0,
+        },
+        narration: TriggerNarration {
+            name: "Greeting".to_string(),
+            narration_prompt: "The Character greets you.".to_string(),
+        },
+        repeat: false,
+        room_id: None,
     };
     let data = TestDataBuilder::default_test()
         .characters(vec![character])
+        .trigger(trigger)
         .build();
 
     let (app, state) = TestAppBuilder::default_test()

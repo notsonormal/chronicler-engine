@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use chronicler_engine::adapters::driven::storage::db::DbPool;
 use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::domain::model::dock::OptionsFailure;
@@ -14,13 +16,7 @@ use chronicler_engine::test_support::{test_new_game, tx_token};
 const WORLD_KEY: &str = "record_world";
 
 fn new_game(name: &str) -> NewGame {
-    test_new_game(
-        "Record World",
-        WORLD_KEY,
-        "record_persona",
-        "Record Persona",
-        name,
-    )
+    test_new_game("Record World", WORLD_KEY, "record_persona", name)
 }
 
 fn state_in(room: &str) -> SwipeState {
@@ -28,6 +24,7 @@ fn state_in(room: &str) -> SwipeState {
         movement: MovementState::at(room),
         scene: SceneState::default(),
         encounters: Encounters::default(),
+        fired_triggers: BTreeSet::new(),
         event_record: None,
     }
 }
@@ -168,32 +165,30 @@ fn an_active_swipe_index_past_the_swipes_reads_as_the_first() {
     assert_eq!(tail.last.active_swipe_index, 0);
 }
 
-const SWIPE_STATE_WITH_THE_OLD_KEYS: &str = r#"{
+const SWIPE_STATE_WITH_GLOSSARY_KEYS: &str = r#"{
     "movement": {"current_room_id": "room1", "dynamic_rooms": {}},
-    "scene": {"npcs_in_area": [
-        {"id": "character_1", "name": "Carla", "description": "d", "personality": "p", "scenario": "s",
-         "example_dialogue": "", "summary": null, "profile_image": null, "headshot_image": null,
-         "inventory": [], "triggers": [], "relationships": []}
-    ]},
-    "npc_encounter_log": {"npcs": {
-        "character_1": {"times_met": 2, "trigger_fired": {"0": true}, "currently_meeting": true}
+    "scene": {"characters_present": ["character_1"]},
+    "encounters": {"characters": {
+        "character_1": {"times_met": 2, "currently_meeting": true}
     }},
-    "trigger_context": {
-        "trigger": {"npc_id": "character_1", "trigger_idx": 0, "trigger_name": "The gate opens", "trigger_repeat": false},
-        "name": "The gate opens",
+    "fired_triggers": ["the_gate_opens"],
+    "event_record": {
+        "trigger_key": "the_gate_opens",
+        "repeat": false,
+        "header_name": "The gate opens",
         "direction": "the gate swings open"
     }
 }"#;
 
 #[test]
-fn a_swipe_state_stored_with_the_old_keys_still_loads() {
+fn a_swipe_state_stored_with_the_glossary_keys_loads() {
     let pool = DbPool::new(":memory:").expect("in-memory db should open");
     let storage = Storage::new_sqlite(pool.clone());
     let (game_id, message_id) = game_with_message(&storage, "Story", "text", "room1");
     pool.conn()
         .execute(
             "UPDATE message_swipes SET state = ?1 WHERE message_id = ?2 AND swipe_index = 0",
-            rusqlite::params![SWIPE_STATE_WITH_THE_OLD_KEYS, message_id as i64],
+            rusqlite::params![SWIPE_STATE_WITH_GLOSSARY_KEYS, message_id as i64],
         )
         .expect("the state column should update");
 
@@ -210,13 +205,15 @@ fn a_swipe_state_stored_with_the_old_keys_still_loads() {
         .expect("the Swipe holds a state");
 
     assert_eq!(state.movement.current_room_id, "room1");
-    assert_eq!(state.scene.characters_present.len(), 1);
-    assert_eq!(state.scene.characters_present[0].id, "character_1");
+    assert_eq!(
+        state.scene.characters_present,
+        vec!["character_1".to_string()]
+    );
     assert_eq!(state.encounters.get_times_met("character_1"), 2);
-    assert!(state.encounters.is_trigger_fired("character_1", 0));
+    assert!(state.fired_triggers.contains("the_gate_opens"));
     assert!(state.encounters.is_currently_meeting("character_1"));
     let record = state.event_record.expect("the event record loads");
-    assert_eq!(record.trigger.character_id, "character_1");
+    assert_eq!(record.trigger_key, "the_gate_opens");
     assert_eq!(record.header_name, "The gate opens");
 }
 
@@ -225,7 +222,7 @@ fn a_swipe_state_stored_with_the_removed_story_memory_key_still_loads() {
     let pool = DbPool::new(":memory:").expect("in-memory db should open");
     let storage = Storage::new_sqlite(pool.clone());
     let (game_id, message_id) = game_with_message(&storage, "Story", "text", "room1");
-    let with_the_key = SWIPE_STATE_WITH_THE_OLD_KEYS.replacen(
+    let with_the_key = SWIPE_STATE_WITH_GLOSSARY_KEYS.replacen(
         '{',
         r#"{"story_memory": {"text": "Mara waits at the gate.", "covers_up_to": 40},"#,
         1,
@@ -258,7 +255,7 @@ fn the_added_rooms_of_a_swipe_stored_as_dynamic_rooms_still_load() {
     let pool = DbPool::new(":memory:").expect("in-memory db should open");
     let storage = Storage::new_sqlite(pool.clone());
     let (game_id, message_id) = game_with_message(&storage, "Story", "text", "room1");
-    let with_a_dynamic_room = SWIPE_STATE_WITH_THE_OLD_KEYS.replacen(
+    let with_a_dynamic_room = SWIPE_STATE_WITH_GLOSSARY_KEYS.replacen(
         r#""dynamic_rooms": {}"#,
         r#""dynamic_rooms": {"dynamic_1700000000": {"id": "dynamic_1700000000",
             "name": "Misty Glade", "description": "A place you have never seen before.",
@@ -291,7 +288,7 @@ fn the_added_rooms_of_a_swipe_stored_as_dynamic_rooms_still_load() {
 }
 
 #[test]
-fn a_swipe_state_is_written_with_the_old_keys() {
+fn a_swipe_state_is_written_with_the_glossary_keys() {
     let pool = DbPool::new(":memory:").expect("in-memory db should open");
     let storage = Storage::new_sqlite(pool.clone());
     let (game_id, message_id) = game_with_message(&storage, "Story", "text", "room1");
@@ -300,7 +297,7 @@ fn a_swipe_state_is_written_with_the_old_keys() {
         swipe: 0,
     };
     let state: SwipeState =
-        serde_json::from_str(SWIPE_STATE_WITH_THE_OLD_KEYS).expect("the old keys load");
+        serde_json::from_str(SWIPE_STATE_WITH_GLOSSARY_KEYS).expect("the glossary keys load");
 
     storage
         .transaction(game_id, tx_token(), |tx| tx.set_swipe_state(at, &state))
@@ -316,7 +313,7 @@ fn a_swipe_state_is_written_with_the_old_keys() {
         .map(|json| serde_json::from_str(&json).expect("the column holds JSON"))
         .expect("the state column should read");
     let expected: serde_json::Value =
-        serde_json::from_str(SWIPE_STATE_WITH_THE_OLD_KEYS).expect("the fixture is JSON");
+        serde_json::from_str(SWIPE_STATE_WITH_GLOSSARY_KEYS).expect("the fixture is JSON");
     assert_eq!(stored, expected, "the stored keys do not change");
 }
 
