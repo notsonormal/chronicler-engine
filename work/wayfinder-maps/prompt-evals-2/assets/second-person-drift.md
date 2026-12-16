@@ -14,7 +14,7 @@ Findings of [Find why novel second person still drifts in a whole Game](../issue
 ## Short answer
 
 - **Known.** With the shipped presets, a real slip is in 36.4 % (Game A) and 43.0 % (Game B) of the scored Narrations of a 100-Cycle Novel second-Perspective Game. The checker flags 48.5 % and 53.0 %. The third-Perspective comparator is 1.0 % in one whole Game of ticket 11 and 1.7 % on `narration-third-low` (copied, so inferred).
-- **Known.** The false positives are 12.1 % (A) and 10.0 % (B) of all Narrations. The script count of `'Julian'` (22 and 19) is about half of the real slips.
+- **Known.** The false positives are 12.1 % (A) and 10.0 % (B) of all Narrations. The script count of `'Julian'` (22 and 19) is 61 % (A) and 44 % (B) of the real slips.
 - **Inferred (n = 1).** One added sentence gave 0 real slips in 100 Narrations of Game C.
 - **Known, in-sample.** On replays of the stored histories of A and B the sentence cut the checker rate by 15–17 points, each inside its repeat spread. The sentence was written after reading A and B's slips.
 - **Not shown.** That the cut holds out of sample. Ticket [05](../issues/05-build-the-perspective-rule-in-the-narrator-presets.md) measures it.
@@ -72,7 +72,7 @@ The sentence (`you-rule-end`), added after the `Response Length` paragraph of `<
 - **Cause.** [whole-game-check.md](../../../_closed/prompt-evals/assets/whole-game-check.md) names early third-Perspective history as the main driver. Here the first slip is at Narration 4 with a clean history, and after a slip in the last three Narrations the next one slips in 43 % (A) and 43 % (B), against 23 % and 44 % after none: the two Games do not agree, and the groups are small (inferred).
 - **Slip count.** It counts 27 `'Julian'` in `new-second` as the slips. The real rate is about twice the name count in A and B.
 - **False positives.** It reports a steady 10–18 % on clean scenes. Here they are 12.1 % and 10.0 % of all Narrations, and 22 of 101 flags.
-- **The guess of ticket 01** that a clean history would help more than one sentence is not supported: a clean history from Narration 1 is what Game C had, with the sentence.
+- **Inferred.** The guess of ticket 01, that a clean history would help more than one sentence, was not tested. A and B had a clean history and still slipped at Narration 4. Game C had both a clean start and the sentence, so it cannot separate them.
 
 ## Verdict
 
