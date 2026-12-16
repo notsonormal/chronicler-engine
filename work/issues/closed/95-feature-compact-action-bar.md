@@ -1,6 +1,6 @@
 # Compact action bar: a "More actions" menu and icon buttons
 
-Source: owner, 2026-12-16, while planning [issue 89](89-feature-options-button-and-guided-options.md). An outlined Options button beside Send was mocked first. The owner rejected it, because Send, Continue and Autoplay are already too large and take width from the input, and each new action would make this worse. All decisions below were accepted in one planning session (lplan, 2026-12-16).
+Source: owner, 2026-12-16, while planning [issue 89](../closed/89-feature-options-button-and-guided-options.md). An outlined Options button beside Send was mocked first. The owner rejected it, because Send, Continue and Autoplay are already too large and take width from the input, and each new action would make this worse. All decisions below were accepted in one planning session (lplan, 2026-12-16).
 
 ## Problem
 

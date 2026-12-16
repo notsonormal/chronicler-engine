@@ -43,5 +43,5 @@ Source: `/retro` 2026-11-29, the chief-of-staff session of [issue 45](../../../i
 
 ## Recurrence (2026-12-16, Issues 95 + 89 Part 2, builder `82fb41cc-64a7`)
 
-- **known** The coordinator (`8a109155`) sent [issue 95](../../../issues/ready/95-feature-compact-action-bar.md), Part 2 of [issue 89](../../../issues/ready/89-feature-options-button-and-guided-options.md), and a live result prototype (`tmp/prototype-95-result/`) to one implementer (`82fb41cc`).
+- **known** The coordinator (`8a109155`) sent [issue 95](../../../issues/closed/95-feature-compact-action-bar.md), Part 2 of [issue 89](../../../issues/closed/89-feature-options-button-and-guided-options.md), and a live result prototype (`tmp/prototype-95-result/`) to one implementer (`82fb41cc`).
 - **known** The run spanned 532 transcript events (`17:46`–`18:12`), compacted at step 202 (`cache_read_tokens: 509,701`), changed 40 files in `420bd768`, and produced review fixes across 17 files (`5079b9db`). Splitting Issue 95 + Issue 89 Part 2 + prototype (or Issue 95 into slices) was skipped without a rule.

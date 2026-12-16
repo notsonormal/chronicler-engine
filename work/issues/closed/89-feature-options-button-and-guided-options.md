@@ -2,7 +2,7 @@
 
 Source: owner discussion while planning [prompt-evals ticket 14](../../_closed/prompt-evals/issues/14-options-preset-and-system-deduplication.md) (2026-12-14). Decisions: owner, 2026-12-16 (lplan session).
 
-Blocked by: [issue 95, the compact action bar](../ready/95-feature-compact-action-bar.md), for part 2 only. Part 1 can ship first.
+Blocked by: [issue 95, the compact action bar](95-feature-compact-action-bar.md), for part 2 only. Part 1 can ship first.
 
 ## Problem
 
