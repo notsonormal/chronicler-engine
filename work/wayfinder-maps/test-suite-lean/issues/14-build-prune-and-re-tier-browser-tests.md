@@ -1,7 +1,7 @@
 # Prune and re-tier the browser test suite
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: 11
 
 ## Question
