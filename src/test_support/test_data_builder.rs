@@ -6,6 +6,7 @@ use crate::adapters::driven::storage::Storage;
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::game::GameId;
 use crate::domain::model::map::{MapDef, Overworld, Region, Room};
+use crate::domain::model::trigger::Trigger;
 use crate::domain::model::world::WorldCard;
 
 pub struct TestDataBuilder {
@@ -64,7 +65,7 @@ impl TestDataBuilder {
                 personality: "Brave".to_string(),
                 scenario: "Test scenario.".to_string(),
                 example_dialogue: "Hello!".to_string(),
-                summary: None,
+                secrets: String::new(),
                 profile_image: None,
                 headshot_image: None,
             },
@@ -79,12 +80,11 @@ impl TestDataBuilder {
                 personality: "Friendly".to_string(),
                 scenario: "Test scenario.".to_string(),
                 example_dialogue: "Hello there!".to_string(),
-                summary: None,
+                secrets: String::new(),
                 profile_image: Some("data/images/character.png".to_string()),
                 headshot_image: Some("data/images/character_headshot.png".to_string()),
             },
             inventory: vec![],
-            triggers: vec![],
             relationships: vec![],
         }];
 
@@ -127,8 +127,17 @@ impl TestDataBuilder {
         self
     }
 
-    /// Add a room to the first region's room list — keeps the default
-    /// starting room (`room_1`) reachable while seeding extra rooms.
+    pub fn trigger(mut self, trigger: Trigger) -> Self {
+        self.world.triggers.push(trigger);
+        self
+    }
+
+    pub fn triggers(mut self, triggers: Vec<Trigger>) -> Self {
+        self.world.triggers = triggers;
+        self
+    }
+
+    /// Appends rather than replacing so the default starting room (`room_1`) stays reachable.
     pub fn room(mut self, room: Room) -> Self {
         let region = self
             .map
@@ -161,15 +170,12 @@ pub struct TestData {
 }
 
 impl TestData {
-    /// Returns the seeded Game's id. The story is not written —
-    /// `TestAppBuilder` owns it and points its app's active-Game pointer at the
-    /// Game.
     pub fn seed_into(&self, storage: &Storage) -> GameId {
         let world_id = storage
             .seed_world(&self.world, &self.map)
             .expect("test setup: seed world");
         storage
-            .seed_persona(&self.persona.key, &self.persona)
+            .seed_persona(&self.persona.key, None, &self.persona)
             .expect("test setup: seed persona");
         for character in &self.characters {
             storage
@@ -182,7 +188,6 @@ impl TestData {
                 &self.world.name,
                 &self.world.key,
                 &self.persona.key,
-                &self.persona.sheet.name,
                 "Test Game",
             ),
         )

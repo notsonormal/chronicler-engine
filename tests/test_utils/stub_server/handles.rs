@@ -171,6 +171,14 @@ impl StubGamesHandle {
             .expect("stub games lock poisoned")
             .create_succeeds = succeeds;
     }
+
+    pub fn set_new_game_personas(&self, personas: Vec<PersonaChoiceView>) {
+        self.state
+            .games
+            .lock()
+            .expect("stub games lock poisoned")
+            .new_game_personas = personas;
+    }
 }
 
 #[derive(Clone)]
@@ -230,7 +238,6 @@ pub struct StubStoryLogHandle {
 }
 
 impl StubStoryLogHandle {
-    /// The opening shows a tall image, and the World description shows above it.
     pub fn set_author_images(&self, shown: bool) {
         self.state
             .author_images

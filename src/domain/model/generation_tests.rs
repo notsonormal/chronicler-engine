@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use super::generation::{
     Generation, GenerationOrder, JobPlan, JobRequest, NextCall, OptionsRun, PlanError, Place,
     StoryEnd, StoryPlan,
@@ -9,7 +11,7 @@ use super::state::message_types::{MessageKind, MessageType};
 use super::state::movement::MovementState;
 use super::state::scene_state::SceneState;
 use super::state::swipe_state::SwipeState;
-use super::state::event_record::{EventRecord, TriggerRef};
+use super::state::event_record::EventRecord;
 use super::tail::Tail;
 use super::trigger::Encounters;
 
@@ -18,18 +20,15 @@ fn state_in(room: &str, event_record: Option<EventRecord>) -> SwipeState {
         movement: MovementState::at(room),
         scene: SceneState::default(),
         encounters: Encounters::default(),
+        fired_triggers: BTreeSet::new(),
         event_record,
     }
 }
 
 fn event_record_repeating(repeat: bool) -> EventRecord {
     EventRecord {
-        trigger: TriggerRef {
-            character_id: "character_1".to_string(),
-            trigger_idx: 0,
-            trigger_name: "The gate opens".to_string(),
-            trigger_repeat: repeat,
-        },
+        trigger_key: "the_gate_opens".to_string(),
+        repeat,
         header_name: "The gate opens".to_string(),
         direction: "the gate swings open".to_string(),
     }
@@ -117,10 +116,10 @@ fn write_event_marks_one_shot() {
         .state;
 
     assert!(one_shot.event_record.is_none());
-    assert!(one_shot.encounters.is_trigger_fired("character_1", 0));
+    assert!(one_shot.fired_triggers.contains("the_gate_opens"));
     assert!(repeating.event_record.is_none());
     assert!(
-        !repeating.encounters.is_trigger_fired("character_1", 0),
+        !repeating.fired_triggers.contains("the_gate_opens"),
         "a repeating Trigger is not added to the fired set"
     );
 }

@@ -40,7 +40,7 @@ async fn test_create_game_handler() {
     map.overworld.regions[0].rooms[0].id = "start".to_string();
     storage.seed_world(&world, &map).unwrap();
     let player = TestPersona::standard();
-    storage.seed_persona(&player.key, &player).unwrap();
+    storage.seed_persona(&player.key, None, &player).unwrap();
 
     let initial_game_id = chronicler_engine::test_support::seed_game_row(
         &storage,
@@ -48,7 +48,6 @@ async fn test_create_game_handler() {
             &world.name,
             &world.key,
             &player.key,
-            &player.sheet.name,
             "Initial Game",
         ),
     )
@@ -271,4 +270,48 @@ async fn test_an_empty_create_form_answers_400_and_makes_no_game() {
 
     assert_eq!(active_game_of(&state), previous);
     assert_eq!(game_count(&state), games_before, "no Game was made");
+}
+
+// [docs/specs/games.md] SCENARIO: 20.82
+#[tokio::test]
+async fn test_a_create_with_a_persona_of_another_world_answers_400_while_a_free_persona_plays_any_world_http()
+ {
+    let (app, state, storage) = app_with_script(ScriptedModel::new());
+    let world_a = WorldCard {
+        key: "world_a".to_string(),
+        name: "World A".to_string(),
+        ..TestWorld::minimal()
+    };
+    let world_b = WorldCard {
+        key: "world_b".to_string(),
+        name: "World B".to_string(),
+        ..TestWorld::minimal()
+    };
+    let map = TestMap::single_room("start");
+    let world_a_id = storage.seed_world(&world_a, &map).unwrap();
+    let world_b_id = storage.seed_world(&world_b, &map).unwrap();
+    let persona_a = crate::support::http_fixtures::persona_with_key("persona_a", "Persona A");
+    let persona_b = crate::support::http_fixtures::persona_with_key("persona_b", "Persona B");
+    let free = crate::support::http_fixtures::persona_with_key("free_hero", "Free Hero");
+    storage
+        .seed_persona("persona_a", Some(world_a_id), &persona_a)
+        .unwrap();
+    storage
+        .seed_persona("persona_b", Some(world_b_id), &persona_b)
+        .unwrap();
+    storage.seed_persona("free_hero", None, &free).unwrap();
+
+    let previous = active_game_of(&state);
+    let games_before = game_count(&state);
+
+    let refused = post_create_game(&app, &state, "world_b", "persona_a").await;
+    assert_refused(refused, "Persona A").await;
+    assert_eq!(active_game_of(&state), previous);
+    assert_eq!(game_count(&state), games_before, "no Game was made");
+
+    let accepted = post_create_game(&app, &state, "world_b", "free_hero").await;
+    assert_answers_nothing(accepted).await;
+    let created = active_game(&state);
+    assert_eq!(created.world_key, "world_b");
+    assert_eq!(created.persona_key, "free_hero");
 }

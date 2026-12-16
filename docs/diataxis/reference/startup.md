@@ -7,19 +7,19 @@ title: Startup and Bootstrap
 
 Bootstrap has two phases with a strict boundary:
 
-- **File seeding** reads JSON seed files and creates any missing database rows. Seeding is idempotent.
+- **File seeding** reads JSON seed files and creates missing database rows for keys absent from `deleted_seeds`. Seeding is idempotent. When a seeded World sits in `deleted_seeds`, startup skips its World, map, Triggers, Characters and World Personas without warning on its persona folder.
 - **DB-first runtime** uses database rows for all subsequent reads.
 
-File seeding reads the Worlds, Characters and Personas of `data/` and of each `--seed-dir` folder, and the HTTP server serves `images/` from each folder under `/data/images/` (and under `/<seed-dir>/images/` for a relative `--seed-dir`). The test World, its Characters, the test Persona and the test images live in `tests/data/`, so only a run with `--seed-dir tests/data` seeds and serves them.
+File seeding reads the Worlds, Triggers, Characters and Personas of `data/` and of each `--seed-dir` folder, and the HTTP server serves `images/` from each folder under `/data/images/` (and under `/<seed-dir>/images/` for a relative `--seed-dir`). The test World, its Characters, the test Personas and the test images live in `tests/data/`, so only a run with `--seed-dir tests/data` seeds and serves them.
 
 ### Seeding Order
 
 The dependency invariant for seed rows is:
 
-- **Worlds and maps precede characters.** Character rows depend on the world being present.
+- **Worlds and maps precede Characters and World Personas.** Character and World Persona rows depend on the World being present.
 - **Settings are independent.** Their seed pass inserts the singleton row when it is absent. A malformed `data/settings.json` halts bootstrap. It is the one fail-loud exception to skip-and-continue.
 
-Seeding completes before the HTTP server starts. A malformed World, map, Character, Persona or preset file is skipped with a warning, and seeding goes on. A malformed map file skips its World.
+Seeding completes before the HTTP server starts. A malformed World, map, Trigger, Character, Persona or preset file is skipped with a warning, and seeding goes on. A malformed map file skips its World.
 
 ## Game-State Initialization
 
@@ -29,14 +29,16 @@ A World with no Game gets one through
 
 ## Schema Files
 
-`validate-data` checks the World, map, Character, Persona and settings files against the JSON Schema files under `data/schemas/`. The schemas name the fields of each file and refuse other fields. A Persona file uses the Character schema without the fields that only a Character has.
+`validate-data` checks the World, map, Trigger, Character, Persona and settings files against the JSON Schema files under `data/schemas/`. The schemas name the fields of each file and refuse other fields. A Persona file uses the Character schema without the fields that only a Character has. Trigger files must keep unique keys within their World, and `validate-data` warns when a Trigger names a missing Character or Room.
 
 ## Invariants Outside the Schemas
 
 ### Character identity and file locations
 
 - The key of a Persona is the stem of its file name.
+- World Persona files live at `personas/<world_id>/*.json` inside a seed folder (`data/` or a `--seed-dir` folder). Free Persona files live directly at `personas/*.json`.
 - Character files live at `characters/<group>/*.json` inside a seed folder (`data/` or a `--seed-dir` folder), where `<group>` is the world's `characters_dir` value. When that value is empty, the loader uses the world `id`.
+- World Trigger files live at `worlds/<world_id>/triggers.json` inside a seed folder (`data/` or a `--seed-dir` folder).
 
 ### Seed-only world pointers
 

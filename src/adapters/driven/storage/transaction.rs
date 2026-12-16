@@ -50,8 +50,7 @@ impl TxToken {
     }
 }
 
-/// Every write goes to the Game the `Tx` holds, so no write can reach another Game. A
-/// `Storage` call inside the closure deadlocks on the backend mutex the unit holds.
+/// Calling `Storage` inside a transaction closure deadlocks on the backend mutex held by `Tx`.
 pub struct Tx<'a> {
     conn: rusqlite::Transaction<'a>,
     guard: WriteGuard,
@@ -94,7 +93,6 @@ impl<'a> Tx<'a> {
             "world_name",
             "world_key",
             "persona_key",
-            "persona_name",
             "name",
             "display_name",
             "created_at",
@@ -105,7 +103,6 @@ impl<'a> Tx<'a> {
             Value::Text(request.world_name.clone()),
             Value::Text(request.world_key.clone()),
             Value::Text(request.persona_key.clone()),
-            Value::Text(request.persona_name.clone()),
             Value::Text(request.name.clone()),
             Value::Text(request.display_name()),
             Value::Text(now.clone()),
@@ -238,8 +235,7 @@ impl<'a> Tx<'a> {
         Ok(message_id)
     }
 
-    /// Appends after the entries the Swipe already holds, so the entries that the write
-    /// ahead saves call by call read back in the order they were written.
+    /// Appends rather than replacing so write-ahead calls persist entries incrementally in order.
     pub fn insert_memory_entries(
         &mut self,
         at: SwipeAt,

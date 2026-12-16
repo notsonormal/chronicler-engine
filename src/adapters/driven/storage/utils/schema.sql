@@ -6,7 +6,6 @@ CREATE TABLE games (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     persona_key TEXT NOT NULL DEFAULT '',
-    persona_name TEXT NOT NULL DEFAULT '',
     narrator_mode TEXT NOT NULL DEFAULT 'novel',
     -- The narration path reads Perspective and Tense from the Game, so these copies from the World are live data.
     narrative_perspective TEXT NOT NULL DEFAULT 'third',
@@ -71,7 +70,8 @@ CREATE TABLE worlds (
     narrator_mode TEXT NOT NULL DEFAULT 'novel',
     narrative_perspective TEXT NOT NULL DEFAULT 'third',
     narrative_tense TEXT NOT NULL DEFAULT 'past',
-    options_always_on INTEGER NOT NULL DEFAULT 0
+    options_always_on INTEGER NOT NULL DEFAULT 0,
+    triggers TEXT NOT NULL DEFAULT '[]'
 );
 
 CREATE TABLE maps (
@@ -92,13 +92,16 @@ CREATE TABLE personas (
     personality TEXT NOT NULL DEFAULT '',
     scenario TEXT NOT NULL DEFAULT '',
     example_dialogue TEXT NOT NULL DEFAULT '',
-    summary TEXT,
     profile_image TEXT,
     headshot_image TEXT,
     inventory TEXT NOT NULL DEFAULT '[]',  -- JSON: Vec<String>
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    world_id INTEGER REFERENCES worlds(id) ON DELETE CASCADE,
+    secrets TEXT NOT NULL DEFAULT ''
 );
+
+CREATE INDEX idx_personas_world ON personas(world_id);
 
 CREATE TABLE characters (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -109,18 +112,25 @@ CREATE TABLE characters (
     personality TEXT NOT NULL DEFAULT '',
     scenario TEXT NOT NULL DEFAULT '',
     example_dialogue TEXT NOT NULL DEFAULT '',
-    summary TEXT,
     profile_image TEXT,
     headshot_image TEXT,
     inventory TEXT NOT NULL DEFAULT '[]',      -- JSON: Vec<String>
-    triggers TEXT NOT NULL DEFAULT '[]',       -- JSON: Vec<Trigger>
     relationships TEXT NOT NULL DEFAULT '[]',  -- JSON: Vec<Relationship>
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
+    secrets TEXT NOT NULL DEFAULT '',
     UNIQUE(key, world_id)
 );
 
 CREATE INDEX idx_characters_world ON characters(world_id);
+
+CREATE TABLE deleted_seeds (
+    kind TEXT NOT NULL CHECK (kind IN ('world', 'character', 'persona')),
+    world_key TEXT NOT NULL DEFAULT '',
+    record_key TEXT NOT NULL,
+    deleted_at TEXT NOT NULL,
+    PRIMARY KEY (kind, world_key, record_key)
+);
 
 CREATE TABLE settings (
     id INTEGER PRIMARY KEY CHECK (id = 1),

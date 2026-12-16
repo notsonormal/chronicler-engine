@@ -106,7 +106,34 @@ fn test_character_card_relationships_deserialize() {
         character.relationships[0].static_text,
         "Carla distrusts Gabriella."
     );
-    assert_eq!(character.relationships[0].dynamic, "open hostility");
+}
+
+#[test]
+fn test_character_card_secrets_deserialize_and_default_empty() {
+    let with_secrets: CharacterCard = serde_json::from_str(
+        r#"{
+            "id": "gabriella",
+            "name": "Gabriella",
+            "description": "Lady of the manor",
+            "personality": "Guarded",
+            "scenario": "Hosting dinner",
+            "secrets": "Hiding the will."
+        }"#,
+    )
+    .unwrap();
+    assert_eq!(with_secrets.sheet.secrets, "Hiding the will.");
+
+    let without_secrets: CharacterCard = serde_json::from_str(
+        r#"{
+            "id": "carla",
+            "name": "Carla",
+            "description": "Guard",
+            "personality": "Strict",
+            "scenario": "Guarding"
+        }"#,
+    )
+    .unwrap();
+    assert_eq!(without_secrets.sheet.secrets, "");
 }
 
 #[test]

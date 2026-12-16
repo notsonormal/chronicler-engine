@@ -37,9 +37,6 @@ pub struct Game {
     pub failure: Option<GenerationFailure>,
 }
 
-/// The one rule for a Display name: surrounding whitespace is cut, and a blank text is no
-/// name. A form that requires a name refuses `None`; a form that may leave it out takes
-/// `None` as "no name chosen".
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DisplayName(String);
 
@@ -128,7 +125,6 @@ pub struct NewGame {
     pub world_name: String,
     pub world_key: String,
     pub persona_key: String,
-    pub persona_name: String,
     pub name: String,
     pub chosen_display_name: Option<DisplayName>,
     pub settings: GameSettings,

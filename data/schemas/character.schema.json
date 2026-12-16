@@ -12,42 +12,12 @@
     "personality": { "type": "string" },
     "scenario": { "type": "string" },
     "example_dialogue": { "type": "string" },
-    "summary": { "type": ["string", "null"] },
+    "secrets": { "type": "string" },
     "profile_image": { "type": ["string", "null"] },
     "headshot_image": { "type": ["string", "null"] },
     "inventory": {
       "type": "array",
       "items": { "type": "string" }
-    },
-    "triggers": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "requirement": {
-            "type": "object",
-            "properties": {
-              "operator": { "type": "string", "enum": ["Eq", "Lt", "Gte"] },
-              "threshold": { "type": "integer", "minimum": 0 }
-            },
-            "required": ["operator", "threshold"],
-            "additionalProperties": false
-          },
-          "narration": {
-            "type": "object",
-            "properties": {
-              "name": { "type": "string" },
-              "narration_prompt": { "type": "string" }
-            },
-            "required": ["name", "narration_prompt"],
-            "additionalProperties": false
-          },
-          "repeat": { "type": "boolean" },
-          "room_id": { "type": ["string", "null"] }
-        },
-        "required": ["requirement", "narration", "repeat"],
-        "additionalProperties": false
-      }
     },
     "relationships": {
       "type": "array",
@@ -55,8 +25,7 @@
         "type": "object",
         "properties": {
           "with": { "type": "string" },
-          "static": { "type": "string" },
-          "dynamic": { "type": "string" }
+          "static": { "type": "string" }
         },
         "required": ["with", "static"],
         "additionalProperties": false

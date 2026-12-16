@@ -146,7 +146,7 @@ fn static_character_result(
     world: &crate::domain::model::agent::WorldView<'_>,
     movement: MovementParseResult,
 ) -> QuantifierReading {
-    let kept = QuantifierResult::keeping_present(world.present);
+    let kept = QuantifierResult::keeping_present(&world.present);
 
     QuantifierReading {
         characters: QuantifierParseResult {

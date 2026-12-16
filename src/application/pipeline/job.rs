@@ -95,8 +95,7 @@ enum EntriesLand {
 }
 
 impl EntriesLand {
-    /// Only the write ahead saves into a Swipe the Job already saved, so the land names
-    /// which of the two writers runs.
+    /// Only write-ahead saves into a Swipe the Job already saved.
     fn step(&self) -> Step {
         match self {
             Self::WithTheText | Self::InRewrittenSwipe(_) => Step::WritingStoryMemory,
@@ -165,8 +164,6 @@ impl Job {
         Ok(())
     }
 
-    /// Runs on the calling thread, so the run's loop starts no second Job before
-    /// this one ends.
     #[instrument(
         skip(accepted, deps),
         fields(
@@ -200,8 +197,7 @@ impl Job {
         span.record("step", tracing::field::debug(plan.first_step()));
     }
 
-    /// Earlier step transactions remain committed if a later step fails; write-ahead runs
-    /// last so an earlier failure lands before any write-ahead calls.
+    /// Earlier step transactions are not rolled back if a later step fails.
     fn run(&self, plan: JobPlan) -> JobEnd {
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match plan {
             JobPlan::Story(plan) => self.run_story(plan),
@@ -426,7 +422,6 @@ impl Job {
         })
     }
 
-    /// Drafts create no new Swipe, so reuse and persist story memory entries directly on the rewritten Swipe.
     fn narrate_draft(&self, order: &DraftOrder) -> Result<String, JobFailure> {
         let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
@@ -493,6 +488,7 @@ impl Job {
             &leaving_calls,
             planned.memory_entries.last(),
             &planned.cast(),
+            planned.characters.all_characters,
             land,
         )?;
         self.writer.step(writing.kind().step())?;
@@ -519,10 +515,12 @@ impl Job {
     ) -> Result<NarrationLoad, JobFailure> {
         let bundle = self.world_bundle()?;
         let start = self.start_state(order)?;
-        let room = start
-            .room(&bundle.map)
+        let view = bundle.view(&start);
+        let room = view
+            .room
             .cloned()
             .ok_or_else(|| Self::invalid_room(&start.movement.current_room_id))?;
+        let characters_present = view.present;
         let tail = self.tail()?;
         let before = match order.place {
             Place::NewMessage => None,
@@ -536,7 +534,7 @@ impl Job {
             narrative_tense: game_settings.narrative_tense,
             room,
             all_characters: bundle.characters.into_values().collect(),
-            characters_present: start.scene.characters_present,
+            characters_present,
             persona: bundle.persona,
             history,
             tail,
@@ -551,13 +549,16 @@ impl Job {
         leaving_calls: &[LeavingMessages],
         previous_entry: Option<&MemoryEntry>,
         cast: &Cast,
+        characters: &[crate::domain::model::character::CharacterCard],
         land: EntriesLand,
     ) -> Result<Vec<MemoryEntry>, JobFailure> {
         if leaving_calls.is_empty() {
             return Ok(Vec::new());
         }
         match self.story_memory_call(settings) {
-            Ok(call) => self.run_writer_calls(leaving_calls, &call, previous_entry, cast, land),
+            Ok(call) => {
+                self.run_writer_calls(leaving_calls, &call, previous_entry, cast, characters, land)
+            }
             Err(error) => {
                 tracing::warn!(
                     "The Connection of the story memory writer gives no call settings: {error}"
@@ -575,13 +576,18 @@ impl Job {
         call: &CallPlan,
         previous_entry: Option<&MemoryEntry>,
         cast: &Cast,
+        characters: &[crate::domain::model::character::CharacterCard],
         land: EntriesLand,
     ) -> Result<Vec<MemoryEntry>, JobFailure> {
         let mut written: Vec<MemoryEntry> = Vec::new();
         for leaving in leaving_calls {
             self.writer.step(land.step())?;
-            let hook_input =
-                StoryMemoryHookInput::new(written.last().or(previous_entry), cast, *leaving);
+            let hook_input = StoryMemoryHookInput::new(
+                written.last().or(previous_entry),
+                cast,
+                characters,
+                *leaving,
+            );
             match self
                 .story_memory_writer
                 .run(&hook_input, &call.settings, call.budget)
@@ -670,13 +676,13 @@ impl Job {
             &leaving_calls,
             load.memory_entries.last(),
             &load.cast(),
+            &load.all_characters,
             EntriesLand::InSavedSwipe(at),
         )
         .map(|_| ())
     }
 
-    /// The writer records its call through the Narration slot, so the Connection of
-    /// that slot sets the ceiling for every kind of generation.
+    /// Story memory has no Connection slot of its own, so it uses the Narration slot (`PresetType::System`).
     fn story_memory_call(&self, settings: &AppSettings) -> Result<CallPlan, EngineError> {
         let connection = settings.connection_for(PresetType::System)?;
         let max_tokens = connection.max_tokens_for(MEMORY_WRITER_MAX_TOKENS);

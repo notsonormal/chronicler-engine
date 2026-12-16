@@ -20,7 +20,7 @@ A memory entry belongs to one Swipe. The Job that saves the Swipe writes its ent
 
 A call shows the entries of the active Swipes of the Messages before its place. For a Retry, that is the Messages before the last Message. A Draft call also shows the entries of the active Swipe of the last Message that cover only the Messages before it.
 
-Each writer call gets the Messages that leave, the cast names, and the last memory entry written before. A cut over 4,000 tokens of Messages goes to several writer calls of at most 4,000 tokens each, one after the other.
+Each writer call gets `<CharacterCards>` for every Character in the World, the cast names, the Messages that leave, and the last memory entry written before. A cut over 4,000 tokens of Messages goes to several writer calls of at most 4,000 tokens each, one after the other.
 
 The engine sets the last Message of each scene, so the entries of one call cover its Messages with no gap. A writer call that fails is tried once more with the same prompt. A call that fails twice adds nothing.
 
@@ -236,7 +236,7 @@ And the next Action does not show the newer memory entry
 
 ```gherkin
 Given a Game whose story is longer than the history space of its Connection
-And a Character whose Trigger the Narration fires
+And a Trigger on the Game's World for a Character that the Narration fires
 When the client sends POST /action with command="look"
 Then the Narration's cut writes a memory entry
 And the event Narration call's prompt holds that memory entry in a <StoryMemory> block
@@ -346,7 +346,7 @@ And the narrator's prompt holds the memory entry in <MemoryEntries>
 #### Scenario 46.24: A Job that ends with a failure line writes nothing ahead
 
 ```gherkin
-Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`, with a Character whose Trigger the Narration fires
+Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`, with a Trigger on its World for a Character that the Narration fires
 And a model whose event Narration call fails
 When the client sends POST /action with command="look"
 Then the status display answers with the failure line of the event Narration

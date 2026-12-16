@@ -1,0 +1,16 @@
+[
+    {
+        "key": "gabriella_introduction",
+        "character_id": "gabriella",
+        "requirement": {
+            "operator": "Eq",
+            "threshold": 0
+        },
+        "narration": {
+            "name": "Gabriella Introduction",
+            "narration_prompt": "Gabriella greets the player as if she has been waiting for them. She is radiant, overdressed for the occasion, and clearly performing a role of her own invention. The specifics of how she plays it are up to her."
+        },
+        "repeat": false,
+        "room_id": "entrance_hall"
+    }
+]

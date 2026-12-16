@@ -41,6 +41,7 @@ pub enum StorageCall {
     GetPreset,
     GetSettings,
     GetWorld,
+    IsSeedDeleted,
     ListCharacters,
     ListGames,
     ListLatestLlmMessages,
@@ -52,6 +53,7 @@ pub enum StorageCall {
     RewriteMessageChat,
     NewestGameOfWorld,
     NewestLlmMessageOfRole,
+    RecordDeletedSeed,
     SaveLlmMessage,
     SavePreset,
     SaveSettings,
@@ -76,13 +78,14 @@ pub enum StorageCall {
 }
 
 impl StorageCall {
-    /// A transaction bumps the revision at its own commit, and only when it wrote.
+    /// `Transaction` returns `false` because a transaction bumps the revision at commit only when it wrote.
     #[deny(clippy::wildcard_enum_match_arm)]
     const fn writes(self) -> bool {
         match self {
             Self::CreateWorld
             | Self::DeletePreset
             | Self::DeleteWorld
+            | Self::RecordDeletedSeed
             | Self::SaveLlmMessage
             | Self::SavePreset
             | Self::SaveSettings
@@ -103,6 +106,7 @@ impl StorageCall {
             | Self::GetPreset
             | Self::GetSettings
             | Self::GetWorld
+            | Self::IsSeedDeleted
             | Self::ListCharacters
             | Self::ListGames
             | Self::ListLatestLlmMessages

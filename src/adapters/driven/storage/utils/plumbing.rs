@@ -9,6 +9,7 @@ use super::interactive_fiction_impersonate_migration::rewrite_default_presets_an
 use super::options_mode_split_migration::split_options_presets_by_mode;
 use super::refresh_quantifier_default_migration::refresh_quantifier_default;
 use super::refresh_system_default_presets_migration::refresh_system_default_presets;
+use super::swipe_shape_and_triggers_migration::migrate_swipe_shape_and_triggers;
 use crate::error::{DatabaseContext, EngineError};
 
 pub(crate) fn parse_datetime(
@@ -61,6 +62,22 @@ pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[
     MigrationStep {
         version: 46,
         apply: add_prompt_preset_response_length,
+    },
+    MigrationStep {
+        version: 47,
+        apply: add_persona_world_id_column,
+    },
+    MigrationStep {
+        version: 48,
+        apply: create_deleted_seeds_table,
+    },
+    MigrationStep {
+        version: 49,
+        apply: migrate_swipe_shape_and_triggers,
+    },
+    MigrationStep {
+        version: 50,
+        apply: migrate_minimal_card_fields,
     },
 ];
 
@@ -207,4 +224,52 @@ fn add_prompt_preset_response_length(conn: &Connection) -> Result<(), EngineErro
             .db_context("Migration 46 (add_prompt_preset_response_length) failed")?;
     }
     update_built_in_default_seeds(conn, SYSTEM_DEFAULT_SEEDS, MIGRATION_46_REFRESH)
+}
+
+fn add_persona_world_id_column(conn: &Connection) -> Result<(), EngineError> {
+    if !has_column(
+        conn,
+        "personas",
+        "world_id",
+        "Migration 47 (add_persona_world_id_column) failed",
+    )? {
+        conn.execute_batch(
+            "ALTER TABLE personas ADD COLUMN world_id INTEGER REFERENCES worlds(id) ON DELETE CASCADE;",
+        )
+        .db_context("Migration 47 (add_persona_world_id_column) failed")?;
+    }
+    conn.execute_batch("CREATE INDEX IF NOT EXISTS idx_personas_world ON personas(world_id);")
+        .db_context("Migration 47 (add_persona_world_id_column) failed")?;
+    Ok(())
+}
+
+fn create_deleted_seeds_table(conn: &Connection) -> Result<(), EngineError> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS deleted_seeds (
+            kind TEXT NOT NULL CHECK (kind IN ('world', 'character', 'persona')),
+            world_key TEXT NOT NULL DEFAULT '',
+            record_key TEXT NOT NULL,
+            deleted_at TEXT NOT NULL,
+            PRIMARY KEY (kind, world_key, record_key)
+        );",
+    )
+    .db_context("Migration 48 (create_deleted_seeds_table) failed")?;
+    Ok(())
+}
+
+fn migrate_minimal_card_fields(conn: &Connection) -> Result<(), EngineError> {
+    const CTX: &str = "Migration 50 (migrate_minimal_card_fields) failed";
+    for table in ["characters", "personas"] {
+        if has_column(conn, table, "summary", CTX)? {
+            conn.execute_batch(&format!("ALTER TABLE {table} DROP COLUMN summary;"))
+                .db_context(CTX)?;
+        }
+        if !has_column(conn, table, "secrets", CTX)? {
+            conn.execute_batch(&format!(
+                "ALTER TABLE {table} ADD COLUMN secrets TEXT NOT NULL DEFAULT '';"
+            ))
+            .db_context(CTX)?;
+        }
+    }
+    Ok(())
 }

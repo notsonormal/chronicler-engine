@@ -1,6 +1,6 @@
 //! [DOC: docs/diataxis/reference/frontend/http_routes.md]
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use serde::Serialize;
 
@@ -13,9 +13,9 @@ pub struct DebugStateView {
     pub current_room_id: String,
     pub characters_present: Vec<String>,
     pub generation_status: GenerationStatus,
-    /// The step of the running Job; `None` when no Job runs.
     pub step: Option<Step>,
     pub encounters: HashMap<String, Encounter>,
+    pub fired_triggers: BTreeSet<String>,
     pub narration_history_tail: Vec<StoryRow>,
     pub narration_history_length: usize,
     pub added_rooms: Vec<String>,

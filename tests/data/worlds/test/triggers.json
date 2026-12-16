@@ -1,0 +1,28 @@
+[
+    {
+        "key": "ranger_recognition",
+        "character_id": "forest_ranger",
+        "requirement": {
+            "operator": "Lt",
+            "threshold": 3
+        },
+        "narration": {
+            "name": "Ranger Recognition",
+            "narration_prompt": "The ranger adjusts their bow and nods in recognition."
+        },
+        "repeat": true
+    },
+    {
+        "key": "shopkeeper_greeting",
+        "character_id": "shopkeeper",
+        "requirement": {
+            "operator": "Eq",
+            "threshold": 0
+        },
+        "narration": {
+            "name": "Shopkeeper Greeting",
+            "narration_prompt": "The shopkeeper looks up from behind the counter with a warm smile."
+        },
+        "repeat": false
+    }
+]

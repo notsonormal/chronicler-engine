@@ -72,15 +72,16 @@ Open accepts an unversioned database or a database whose version is from the bas
 The tables form three logical clusters:
 
 1. **Game state** — the records of a Game (the table above), rooted at `games`.
-2. **World catalogue** — the static world definitions and Characters, rooted at `worlds`.
+2. **World catalogue** — the static world definitions, Characters and World Personas, rooted at `worlds`.
 3. **Engine-wide** — settings, prompt presets and LLM messages. Settings and prompt presets belong to no Game or World.
 
 ### World catalogue cluster
 
-- **`worlds`** — world definitions, identified by a unique `key`. Root of the world catalogue: `maps` and `characters` belong to a world.
+- **`worlds`** — world definitions, identified by a unique `key`, and their ordered Triggers. Root of the world catalogue: `maps`, `characters` and World Personas belong to a world.
 - **`maps`** — map data per world.
 - **`characters`** — Character definitions per world. Each Character has a unique `key` within its world.
-- **`personas`** — the Personas, identified by a unique `key`.
+- **`personas`** — the Personas, identified by a unique `key`. A World Persona carries a foreign key to its World that cascades on delete, and a free Persona has none.
+- **`deleted_seeds`** — keys of deleted Worlds, Characters and Personas. A Character entry is scoped by its World key. Deleting a World records its key atomically, and creating a World leaves `deleted_seeds` intact.
 
 ### Engine-wide tables
 
@@ -114,10 +115,11 @@ flowchart TD
     worlds["worlds<br/>world definitions"]
     maps["maps<br/>per-world map data"]
     characters["characters<br/>per-world Characters"]
-    personas["personas<br/>Personas"]
+    personas["personas<br/>World Personas and free Personas"]
 
     worlds -->|"1 → ∞, cascades"| maps
     worlds -->|"1 → ∞, cascades"| characters
+    worlds -->|"1 → ∞, optional, cascades"| personas
 ```
 
 ### Cross-cluster logical references (no SQL FKs)
@@ -125,7 +127,7 @@ flowchart TD
 Several relationships between clusters are **not** SQL foreign keys. Integrity for these is the application's responsibility:
 
 - **`games.world_key → worlds.key`** (game state → world catalogue) — pins the world a game was created with.
-- **`games.persona_key → personas.key`** (game state → world catalogue) — pins the persona a game was created with.
+- **`games.persona_key → personas.key`** (game state → world catalogue) — pins the persona a game was created with. Game reads resolve the Persona's current name through this reference.
 
 ## Document References
 

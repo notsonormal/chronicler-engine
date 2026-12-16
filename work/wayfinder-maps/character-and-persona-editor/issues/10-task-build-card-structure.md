@@ -1,7 +1,7 @@
 # Build the card structure and the view of each call
 
 Type: task (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -32,3 +32,19 @@ The change, with its seam cases and data check, and the trial's reading pack. Th
 **Held (owner, 2026-12-05).** The owner is holding this ticket for later. It stays open; do not work on it until the owner lifts the hold.
 
 **Hold lifted (owner, 2026-12-16).** In [the new-worlds map, ticket 08](../../new-worlds/issues/08-grilling-how-lore-characters-and-rooms-enter-the-prompt.md), round 2, proposal 16: build the card block before the lorebook. Later the same day, the owner added `OPENCODE_GO_API_KEY` on `wsl` and approved work on this ticket (and its check trial) and ticket 09.
+
+## Answer
+
+### Code build (`db53bf50`)
+
+- **Card data, schema, and docs (`src/`, `data/`, `tests/data/`, `docs/`)**: Added `secrets` and removed `summary` across Character and Persona Rust models, `data/schemas/character.schema.json`, and SQLite schema plus migration (`src/adapters/driven/storage/utils/schema.sql`, `plumbing.rs`). Updated all five `data/characters/redmist_estate/` cards (`gabriella.json` and `jezebel.json` split `secrets` from `scenario`, and `carla.json` dropped the `"Carla will never speak for {{user}}"` rule), all `death_flag` and `tests/data` cards, `CONTEXT.md`, `docs/diataxis/explanation/{agent,prompt}_system_design.md`, `docs/diataxis/reference/narrative/{agent,prompt}_system.md`, `docs/specs/rewrite.md`, and `docs/specs/story_memory.md`.
+- **Prompt views (`src/application/prompting/`, `src/application/agents/`)**: Replaced `<KnownCharacters>` and full-card `<CharactersPresent>` with `<CharacterCards>` (`render_character_cards_block` in `id` order showing `Description`, `Personality`, `Scenario`, `Secrets (dramatic irony):`, `Relationships:` using `static`, and `Example dialogue (an example of her voice, not an event of the story):`) plus names-only `<CharactersPresent>` and `DRAMATIC_IRONY_CLOSING_LINE` for Narration and Event Narration. Impersonate (`PromptContext.impersonate` set via `with_impersonate(true)`) omits `<CharacterCards>`, `Relationships:`, and the closing line while placing Julian's `secrets`/`example_dialogue` in `<Persona>`. Options omits `<CharacterCards>` and other Characters' cards while keeping full `<Persona>`, `<CurrentRoom>`, and names-only `<CharactersPresent>`. Quantifier keeps Character `description` only in `<PreviousCharactersPresent>` (omitted when nobody stood present), and Memory Writer receives `<CharacterCards>`.
+- **Full gate (`tmp/build-s10-full.out`)**: Passed at `Total: 157.85s` (`262` guardrail, `1047` integration, and `14` browser tests passed with `0` failures, while `2` live external test cases were skipped). Seam tests cover `assembler_tests.rs`, `sections_tests.rs`, `options/agent_tests.rs`, `options/prompt_tests.rs`, `memory/agent_tests.rs`, `narrator_tests.rs`, and `scripts/tests/test_validate_data.py`.
+
+### 100-Cycle check trial
+
+See [the check trial report](../assets/card-structure-trial.md) (comparing candidate `db53bf50` against reference `3c0f2e98`, both `100` Cycles on `redmist_julian` with `opencode-go-deepseek-v4.1-flash`, `0` restarts, and `1` failed Memory call each).
+
+- **Who-knows-what faults**: Known counts show Character-card secret and private-fact leaks dropped from `1` leak chain in the reference (`#49`/`#50`, echoed `#81`/`#82`, where Carla and Julian cited Lisette's ten-year tenure from `<KnownCharacters>` and `<CharactersPresent>`) to `0` card-fact leaks in the candidate (`#54` Gabriella used only her `scenario` fishing-tackle fact, and `#161` Julian stayed generic). Two non-card story continuity errors appeared late in candidate Narration (`#184` Teague claiming `"I wrote"` the `#130`/`#152` note, and `#202` Carla placing harbour clerk Wick `"on the estate's account"`).
+- **Entry faults**: Known count is `0` in the reference vs `1` in the candidate (`#50`/`#52`, Gabriella claiming twenty years with Bernard against her `31`-year-old card, while the other four Characters entered matching their cards).
+- **Call views and Impersonate voice**: Live requests across Narration, Event Narration (Game `6` probe), Impersonate, Options (Game `3` probe), Quantifier, and Memory Writer matched the target layouts. Known observations show `0` first-person or second-person perspective slips, `0` nervous-stutter echoes across `100` Cycles, Cycle-1 Impersonate tokens dropping from `1,768` to `1,166`, Narration cache hits rising from `85 %` to `90 %`, and overall cached input rising from `79 %` to `85 %` (`3,470,202` vs `3,522,268` total input tokens). Inferred: Julian's `example_dialogue` caused zero perspective regressions, while the static `<CharacterCards>` layout raised Narration cache hits and omitting other Characters cut Impersonate size.

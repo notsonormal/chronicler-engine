@@ -35,6 +35,40 @@ function switchMode(form, select) {
   showPresetsOf(form, select.value);
 }
 
+function filterPersonasForWorld(form, worldKey) {
+  const select = form.elements.persona_key;
+  if (!select) return;
+  let firstVisible = null;
+  for (const option of select.options) {
+    const world = option.dataset.world || "";
+    const visible = world === "" || world === worldKey;
+    option.hidden = !visible;
+    if (visible && !firstVisible) firstVisible = option;
+  }
+  for (const group of select.querySelectorAll("optgroup")) {
+    group.hidden = !Array.from(group.querySelectorAll("option")).some(
+      (option) => !option.hidden,
+    );
+  }
+  const picker = form.querySelector(".game-settings-persona-picker");
+  const empty = form.querySelector(".game-settings-persona-empty");
+  const submit = form.querySelector("button[type=submit]");
+  const hasPersona = firstVisible !== null;
+  if (picker) picker.hidden = !hasPersona;
+  if (empty) empty.hidden = hasPersona;
+  select.disabled = !hasPersona;
+  if (submit) submit.disabled = !hasPersona;
+  if (!hasPersona) {
+    select.value = "";
+    showDescription(select);
+    return;
+  }
+  if (select.selectedOptions[0]?.hidden || !select.value) {
+    select.value = firstVisible.value;
+  }
+  showDescription(select);
+}
+
 function fillWorldDefaults(form, select) {
   const option = select.selectedOptions[0];
   if (!option) return;
@@ -42,7 +76,7 @@ function fillWorldDefaults(form, select) {
   for (const [name, value] of Object.entries(settings)) {
     const field = form.elements[name];
     if (!field) continue;
-    // The settings carry each field as the form posts it: a checked box posts "true".
+    // `data-settings` carries form-post strings, not JSON booleans.
     if (field.type === "checkbox") field.checked = value === "true";
     else chooseValue(field, String(value));
   }
@@ -51,13 +85,14 @@ function fillWorldDefaults(form, select) {
     showPresetsOf(form, mode.value);
     showDescription(mode);
   }
+  filterPersonasForWorld(form, option.value);
 }
 
 function showDescription(select) {
   const group = select.closest(".form-group");
   const description = group && group.querySelector(".game-settings-description");
   const option = select.selectedOptions[0];
-  if (description && option) description.textContent = option.dataset.description || "";
+  if (description) description.textContent = option ? option.dataset.description || "" : "";
 }
 
 document.addEventListener("change", function (evt) {

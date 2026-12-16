@@ -1,8 +1,8 @@
 use askama::Template;
 
 use chronicler_engine::adapters::driving::http::games::templates::game_settings::{
-    GameSettingsFormKind, GameSettingsFormTemplate, PersonaChoiceView, PresetLibraries,
-    WorldChoiceView,
+    GameSettingsFormKind, GameSettingsFormTemplate, PersonaChoiceView, PersonaPickerView,
+    PresetLibraries, WorldChoiceView,
 };
 use chronicler_engine::adapters::driving::http::games::templates::games::{
     GameRowView, GamesPagerView, GamesPanelTemplate,
@@ -89,11 +89,12 @@ fn new_game_worlds() -> Vec<WorldCard> {
     ]
 }
 
-fn new_game_personas() -> Vec<PersonaChoiceView> {
+pub(super) fn default_new_game_personas() -> Vec<PersonaChoiceView> {
     // The engine seeds each Persona with a description, and the form shows the one of the
     // chosen Persona, so a stub Persona without one renders a form shorter than the real one.
-    let persona = |key: &str, name: &str| PersonaChoiceView {
+    let persona = |key: &str, world_key: Option<&str>, name: &str| PersonaChoiceView {
         key: key.to_string(),
+        world_key: world_key.map(str::to_string),
         name: name.to_string(),
         description: format!(
             "{name} keeps a notebook of every place and every face met on the road. \
@@ -101,8 +102,9 @@ fn new_game_personas() -> Vec<PersonaChoiceView> {
         ),
     };
     vec![
-        persona("julian", "Julian"),
-        persona("test_player", STUB_PERSONA_NAME),
+        persona("julian", Some("redmist_estate"), "Julian"),
+        persona("test_resident", Some("test"), "Test Resident"),
+        persona("test_player", None, STUB_PERSONA_NAME),
     ]
 }
 
@@ -236,7 +238,7 @@ pub(super) fn game_settings_form_html(
     .expect("render the Game settings form")
 }
 
-pub(super) fn new_game_form_html() -> String {
+pub(super) fn new_game_form_html(personas: &[PersonaChoiceView]) -> String {
     let defaults = game_settings_defaults();
     let worlds = new_game_worlds();
     let choices = worlds
@@ -247,7 +249,7 @@ pub(super) fn new_game_form_html() -> String {
         GameSettingsFormKind::New {
             worlds: choices,
             first_world_description: worlds[0].description.clone(),
-            personas: new_game_personas(),
+            persona_picker: PersonaPickerView::from_choices(personas, &worlds[0].key),
         },
         &defaults.of_world(&worlds[0]),
     )

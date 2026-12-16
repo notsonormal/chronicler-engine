@@ -13,7 +13,7 @@ use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::map::{MapDef, Overworld, Region, Room};
 use crate::domain::model::state::message_types::StoryRow;
 use crate::domain::model::state::swipe_state::SwipeState;
-use crate::test_support::fixtures::{TestCharacter, TestPersona, TestSwipeState};
+use crate::test_support::fixtures::{create_test_world, TestCharacter, TestPersona, TestSwipeState};
 use crate::test_support::quantifier::{make_character, make_room};
 use crate::adapters::driven::storage::Storage;
 use crate::domain::model::llm_message::LlmMessagesFilter;
@@ -132,15 +132,20 @@ fn determine_characters_with_room(
     let map = map_with_room(current_room);
     let persona = TestPersona::standard();
     let characters = character_map_from_ids(character_pool_ids);
-    state.scene.characters_present = scene_characters.to_vec();
+    state.scene.characters_present = scene_characters
+        .iter()
+        .map(|character| character.id.clone())
+        .collect();
     let story: Vec<StoryRow> = Vec::new();
+    let world_card = create_test_world();
     let world = WorldView {
+        world: &world_card,
         room: Some(current_room),
         added_rooms: &std::collections::HashMap::new(),
         map: &map,
         persona: &persona,
         characters: &characters,
-        present: scene_characters,
+        present: scene_characters.to_vec(),
     };
     let input = HookInput {
         text: Some(latest_message),
@@ -295,13 +300,15 @@ fn test_the_request_lists_the_added_rooms_after_the_map_rooms_in_id_order() {
             (id.to_string(), Room::added(id.to_string(), &name, "d"))
         })
         .collect();
+    let world_card = create_test_world();
     let world = WorldView {
+        world: &world_card,
         room: Some(&room),
         added_rooms: &added_rooms,
         map: &map,
         persona: &persona,
         characters: &characters,
-        present: &[],
+        present: vec![],
     };
     let story: Vec<StoryRow> = Vec::new();
     let input = HookInput {

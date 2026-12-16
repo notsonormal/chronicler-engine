@@ -497,12 +497,9 @@ async fn test_the_job_of_an_impersonate_writes_ahead_for_the_narration_that_answ
 // [docs/specs/story_memory.md] SCENARIO: 46.24
 #[tokio::test]
 async fn test_a_job_that_ends_with_a_failure_line_writes_nothing_ahead() {
-    let character = TestCharacter::with_times_met_trigger(
-        "character_1",
-        "Test Character",
-        ComparisonOperator::Eq,
-        0,
-    );
+    let character = TestCharacter::named("character_1", "Test Character");
+    let trigger =
+        TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);
     let model = Arc::new(
         ScriptedModel::new()
             .narration(NEAR_A_CUT_NARRATION)
@@ -513,6 +510,7 @@ async fn test_a_job_that_ends_with_a_failure_line_writes_nothing_ahead() {
         Arc::clone(&model),
         TestDataBuilder::default_test()
             .characters(vec![character])
+            .trigger(trigger)
             .build(),
         empty_sqlite_storage(),
     );

@@ -15,7 +15,7 @@ No prompt part holds a Markdown image. The LLM call recorder takes every image o
 
 The prompt is a sequence of ten layers mapped from SillyTavern's Prompt Manager.
 
-A post-history splice of `<writing_style>` and `<output_format>` sits between Layer 7 and Layer 8. It joins the last `user` message too.
+A post-history splice of `<writing_style>` and `<output_format>` sits between Layer 7 and Layer 8. It joins the last `user` message too. On non-Impersonate calls (Narration, event Narration, and Draft of a Narration), a closing sentence on dramatic irony follows `<output_format>`, after `<PlayerInput>` and `<Guide>` or right before `<Rewrite>`.
 
 Every card list renders in Character id order.
 
@@ -29,12 +29,12 @@ The layers sit in these prompt parts, in this order:
 | Layer | Name | SillyTavern Equivalent | Prompt part | Content |
 |-------|------|----------------------|------|---------|
 | 0 | System | Main Prompt | `system` | XML-wrapped `<role>` and `<instructions>` from the Game's system preset, plus `<global_rules>` injected from `world.json` |
-| 1 | Known Characters | Character Description | first `user` | `<KnownCharacters>` condensed entry for every World Character: name and summary (or the start of the description) |
-| 2 | Player | Persona Description | first `user` | `<Persona>` persona sheet. Left out on an Impersonate generation, which gets the Persona through the impersonate preset |
+| 1 | Character Cards | Character Description | first `user` | `<CharacterCards>` whole cards for every World Character, including secrets, relationships, and example dialogue. Left out on an Impersonate generation and a Draft of an Input |
+| 2 | Player | Persona Description | first `user` | `<Persona>` Persona card, including secrets and example dialogue when set. On an Impersonate generation and a Draft of an Input, `<Persona>` holds **only** non-empty `secrets` and `example_dialogue` (because the impersonate preset supplies the rest) and is omitted when both are empty |
 | 3 | World Info | World Info / Lorebook | first `user` | `<WorldLore>` world name + description |
 | 4 | History | Chat History | one prompt part for each entry | The conversation history, wrapped and cut as the History section says |
 | 5 | Game State | Context | last `user` | `<GameState>` current room name and description |
-| 6 | Characters Present | Character Description | last `user` | `<CharactersPresent>` full cards for the Characters in the current room |
+| 6 | Characters Present | Character Description | last `user` | `<CharactersPresent>` comma-separated names of the Characters in the current Room, in id order, or `nobody` |
 | 7 | Author's Note | Author's Note | last `user` | `<AuthorsNote>` the Author's Note of the Game. Left out when it is blank |
 | 8 | User Input | User Message | last `user` | `<PlayerInput>` sanitized current player input. Left out when it is blank, or when its text is the last history entry already |
 | 9 | Guide | — | last `user` | Transient guide text on a Guided Generation. Left out otherwise, or when it is blank |
@@ -89,7 +89,9 @@ For `<PlayerInput>`, `<Request>`, and `<Direction>`, prompt sanitization replace
 
 ## Context Templates
 
-The template engine substitutes template variables into author-controlled text at render time. They hold the player persona's fields and the Game's Perspective and Tense. Narrator calls also fill the System preset's narration length rule, and Options calls fill the option count. In the Narrator call, the text is the preset fields, the Author's Note and the World, Room, Persona, Character and rule text. In the Quantifier call, it is the preset text and the card descriptions, and the Perspective and Tense are always third person and past tense. In the Options call, it is the preset text, the card descriptions and the Author's Note.
+The template engine substitutes template variables into author-controlled text at render time. They hold the player persona's fields and the Game's Perspective and Tense. Narrator calls also fill the System preset's narration length rule, and Options calls fill the option count.
+
+In the Narrator call, the text is the preset fields, the Author's Note and the World, Room, Persona, Character and rule text. In the Quantifier call, it is the preset text and the present Characters' descriptions. That call always uses third person and past tense. In the Options call, it is the preset text, the Persona card, the World description, the global rules and the Author's Note.
 
 ## Prompt Presets
 
@@ -105,5 +107,5 @@ Only a System preset can set `response_length`, the narration length rule. The r
 
 ## Document References
 
-- [`../../explanation/prompt_system_design.md`](../../explanation/prompt_system_design.md) — why the prompt system is shaped this way: system/user separation, two-tier Character cards, the history cut, and the layer order for the provider cache.
+- [`../../explanation/prompt_system_design.md`](../../explanation/prompt_system_design.md) — why the prompt system is shaped this way: system/user separation, per-call card views, the history cut, and the layer order for the provider cache.
 - [`narration_system.md`](narration_system.md) — the prompt rules of each kind of generation.

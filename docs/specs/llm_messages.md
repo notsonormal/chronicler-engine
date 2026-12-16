@@ -120,7 +120,7 @@ And it holds no header for the 10 oldest attempts
 #### Scenario 33.10: Every model call records its call kind and shows it on its row
 
 ```gherkin
-Given an active Game with a Character whose Trigger fires after a Narration, Options enabled, and a short history window that triggers a story memory write
+Given an active Game whose World holds a Trigger that fires for a Character after a Narration, Options enabled, and a short history window that triggers a story memory write
 When the client runs an Action, an Impersonate Input, an event Narration, a Rewrite, a Quantifier call, an Options call and a story memory call
 Then each recorded attempt carries its call kind: Narration, Impersonate, Event, Quantifier, Options, Story memory or Rewrite
 And GET /screen?parts=llm-messages shows the call kind on each attempt's row
