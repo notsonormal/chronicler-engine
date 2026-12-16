@@ -751,7 +751,7 @@ body {
     bottom: calc(100% + 14px);
     left: 0;
     right: auto;
-    min-width: 300px;
+    min-width: 340px;
     max-width: calc(100vw - 2 * var(--spacing-md));
     background: var(--color-bg-secondary);
     border: 1px solid var(--color-border);
@@ -759,6 +759,10 @@ body {
     box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.5);
     padding: 4px 0;
     z-index: 1000;
+}
+
+.more-actions-menu:focus {
+    outline: none;
 }
 
 .more-actions-menu[hidden] {
@@ -2593,7 +2597,7 @@ input[type="checkbox"]:focus {
     }
 
     .more-actions-menu {
-        min-width: min(300px, calc(100vw - 2 * var(--spacing-md)));
+        min-width: min(340px, calc(100vw - 2 * var(--spacing-md)));
     }
 }
 .llm-messages-panel {

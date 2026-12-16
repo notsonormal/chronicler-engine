@@ -18,7 +18,7 @@ function setMoreMenuActive(index) {
   const { items } = moreActionsElements();
   items.forEach((item, i) => item.classList.toggle("active", i === index));
   if (index >= 0 && items[index]) {
-    items[index].focus();
+    items[index].focus({ preventScroll: true });
   }
 }
 
@@ -28,7 +28,7 @@ function setAutoplayPanelOpen(open) {
   autoplayForm.hidden = !open;
   autoplayToggle.setAttribute("aria-expanded", String(open));
   if (open && cyclesInput) {
-    cyclesInput.focus();
+    cyclesInput.focus({ preventScroll: true });
     cyclesInput.select();
   }
 }
@@ -40,7 +40,7 @@ function closeMoreActionsMenu({ restoreFocus = false } = {}) {
   if (btn) btn.setAttribute("aria-expanded", "false");
   items.forEach((item) => item.classList.remove("active"));
   setAutoplayPanelOpen(false);
-  if (restoreFocus && btn && !btn.disabled) btn.focus();
+  if (restoreFocus && btn && !btn.disabled) btn.focus({ preventScroll: true });
 }
 
 function openMoreActionsMenu(focusIndex = -1) {
@@ -53,7 +53,7 @@ function openMoreActionsMenu(focusIndex = -1) {
     setMoreMenuActive(focusIndex);
   } else {
     items.forEach((item) => item.classList.remove("active"));
-    menu.focus();
+    menu.focus({ preventScroll: true });
   }
 }
 
