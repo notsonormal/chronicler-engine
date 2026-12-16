@@ -1,7 +1,7 @@
 # Warn when a case set predates the code that builds its requests
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -26,3 +26,14 @@ Can `scripts/eval/loop.py run` warn, before any model call, when the engine code
 - Run on `quantifier-jev-second`, it lists ticket 15's commits. Run on `quantifier-fresh-main`, it lists none, or only commits that do not change the request (say which).
 - `python build.py py-tests` passes.
 - Merged to `main` with the owner's approval.
+
+## Answer
+
+Implemented request-staleness checking in `scripts/eval/request_staleness.py` and wired it into `scripts/eval/loop.py` (`cmd_run`).
+
+- **Narrow path map (`REQUEST_CODE_PATHS`).** Maps each replayed call kind (`quantifier`, `options`, `memory`, `narration`, `impersonate`, `event-narration`) to the specific Rust request-building files, `src/domain/model/history_cut.rs` (for `memory` and narrator kinds), `src/application/prompting/sanitize.rs` (`sanitize_prompt`), and the matching `data/prompt_presets/` folder. Excludes `*_tests.rs`, output parsers, `pipeline/job.rs`, `llm_recorder.rs`, `settings.rs`, `prompt_preset.rs`, and `template.rs` so unrelated commits do not trigger warnings.
+- **Check before the first call.** Before `replay.start_trial` and before any model call, `cmd_run` runs `git log --oneline <source_commit>..HEAD -- <paths>` over the active case kinds, prints any matching commits as warnings, records them in `trial.json` under `request_code_changed_since_set` (or `[]` when clean), and never blocks the replay. Missing or unknown `source_commit` values print a clear warning and record `null` with `request_code_check_error` without failing.
+- **Verification on repo case sets (no model calls):**
+  - `quantifier-jev-second` (`10b094a3`): lists 11 commits including prompt-evals ticket 15's commits (`f7cea890`, `4e2625a6`, `d1530276`, `3c852f9e`, `3c6fdb40`).
+  - `quantifier-fresh-main` (`cb364e75`): lists only `0ded5f9a` (`fix(prompting): remove HTML line-break tags from model answers`), which edits `sanitize_llm_output` in `src/application/prompting/sanitize.rs` and does not change requests.
+- **Tests.** Added `RequestStalenessTests` in `scripts/tests/test_eval_loop.py`; `python build.py py-tests` passes.

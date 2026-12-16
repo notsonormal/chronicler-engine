@@ -75,6 +75,7 @@ import evidence  # noqa: E402
 import quantifier_cases  # noqa: E402
 import reference_labels  # noqa: E402
 import replay  # noqa: E402
+import request_staleness  # noqa: E402
 import scoring  # noqa: E402
 import token_use  # noqa: E402
 from errors import EvalError  # noqa: E402
@@ -162,9 +163,13 @@ def cmd_run(args, make_ctx=make_context, out=print):
         case_set.cases = case_set.cases[: args.limit]
     if not case_set.cases:
         raise LoopError(f"case set {case_set.name} gives no case to replay")
+    active_kinds = sorted({case["kind"] for case in case_set.cases})
     versions = version_files.load_versions(args.versions)
     refuse_preset_on_other_kinds(versions, case_set.cases)
     jobs = replay.build_jobs(case_set, versions, args.repeats, args.seed, args.max_tokens)
+    staleness = request_staleness.check_case_set(case_set, active_kinds)
+    for line in staleness.warning_lines():
+        out(line)
     folder = trial_folder(args)
     role = case_set.cases[0]["role"]
     setup = {
@@ -172,7 +177,7 @@ def cmd_run(args, make_ctx=make_context, out=print):
         "case_set": {
             "name": case_set.name,
             "cases": len(case_set.cases),
-            "source_commit": case_set.meta["source_commit"],
+            "source_commit": case_set.meta.get("source_commit"),
             "labels_sha256": case_set.labels_sha256,
             "set_sha256": case_set.set_sha256,
         },
@@ -185,6 +190,8 @@ def cmd_run(args, make_ctx=make_context, out=print):
         "budget": args.budget,
         "session": session_name(args.trial, role),
         "checkout_commit": replay.checkout_commit(),
+        "request_code_changed_since_set": staleness.commits,
+        **({"request_code_check_error": staleness.error} if staleness.error else {}),
     }
     replay.start_trial(folder, setup, jobs)
     ctx = make_ctx(args.trial, role, args.budget, spent_in(folder))
