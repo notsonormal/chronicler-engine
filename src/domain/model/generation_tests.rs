@@ -184,3 +184,25 @@ fn plan_options_carries_direction_and_refuses_empty_story() {
         ))
     );
 }
+
+#[test]
+fn plan_guide_requires_non_empty_direction() {
+    let tail = tail_of_the_opening();
+    for blank in ["", "   "] {
+        assert_eq!(
+            plan(JobRequest::Guide(blank.to_string()), tail.clone()),
+            Err(PlanError::BadRequest(
+                "Enter a direction after /guide".to_string()
+            )),
+            "blank={blank:?}"
+        );
+    }
+
+    let order = first_order(plan(JobRequest::Guide("look north".to_string()), tail));
+    assert_eq!(
+        order.generation,
+        Generation::Narration {
+            guide: Some("look north".to_string()),
+        }
+    );
+}

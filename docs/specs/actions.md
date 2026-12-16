@@ -400,6 +400,15 @@ And the story log gained no player-input message
 And the generation status is Idle
 ```
 
+#### Scenario 1.24: A blank `/guide` answers 400 and starts no generation
+
+```gherkin
+Given a Game whose story log holds only its opening Narration
+When the client POST /action or POST /action/check with command="/guide" or command="/guide   "
+Then every response is 400 Bad Request carrying "Enter a direction after /guide"
+And the Game starts no Job, makes no model call, and the story log gains no Message
+```
+
 #### Scenario 6.7: `/guide` and `/impersonate` replace `{{user}}` with the Persona's name, and `/impersonate` filters other template variables
 
 ```gherkin

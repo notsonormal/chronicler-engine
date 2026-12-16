@@ -412,6 +412,9 @@ impl JobPlan {
                 let input = (!text.is_empty()).then(|| PendingRow::new(text));
                 Self::narration_like(tail.as_ref(), Generation::Narration { guide: None }, input)
             }
+            JobRequest::Guide(guide) if guide.trim().is_empty() => Err(PlanError::BadRequest(
+                "Enter a direction after /guide".to_string(),
+            )),
             JobRequest::Guide(guide) => Self::narration_like(
                 tail.as_ref(),
                 Generation::Narration {
