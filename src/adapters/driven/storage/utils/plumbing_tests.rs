@@ -315,3 +315,62 @@ fn test_migration_46_adds_response_length_and_refreshes_system_defaults() {
         "user-edited presets keep their text and stay with NULL response_length"
     );
 }
+
+#[test]
+fn test_migration_47_refreshes_untouched_system_defaults_with_perspective_rule() {
+    let conn = Connection::open_in_memory().unwrap();
+    migrate_up_to(&conn, MIGRATION_STEPS, 46).unwrap();
+
+    insert_preset(&conn, "system_default", "Old Default", "system", true);
+    insert_preset(&conn, "system_if_default", "Old IF", "system", true);
+    let custom_parameters = r#"{"temperature":0.7}"#;
+    conn.execute(
+        "UPDATE prompt_presets SET parameters = ?1, response_length = 'short'
+         WHERE id IN ('system_default', 'system_if_default')",
+        [custom_parameters],
+    )
+    .unwrap();
+
+    run_migrations(&conn).unwrap();
+
+    assert_eq!(user_version(&conn), 47);
+    assert_eq!(user_version(&conn), LATEST_VERSION);
+    for (name, json) in SYSTEM_DEFAULT_SEEDS {
+        let seed = parse_seed_for_test(name, json);
+        let output_format = seed.output_format.as_deref().unwrap();
+        assert!(output_format.contains("{{narrative_perspective}}"));
+        assert!(output_format.contains("Perspective: keep every reference to the protagonist"));
+        let mut expected = StoredPreset::of_seed(&seed);
+        expected.parameters = custom_parameters.to_string();
+        expected.response_length = Some("short".to_string());
+        assert_eq!(
+            stored_preset(&conn, &seed.id),
+            Some(expected),
+            "{} refreshes to the perspective output_format while keeping parameters and response_length",
+            seed.id
+        );
+    }
+}
+
+#[test]
+fn test_migration_47_leaves_player_edited_system_copies_untouched() {
+    let conn = Connection::open_in_memory().unwrap();
+    migrate_up_to(&conn, MIGRATION_STEPS, 46).unwrap();
+
+    insert_preset(&conn, "system_default", "Edited Default", "system", false);
+    insert_preset(&conn, "system_if_default", "Edited IF", "system", false);
+    insert_preset(&conn, "system_player_copy", "Player Copy", "system", false);
+    let default_before = stored_preset(&conn, "system_default").unwrap();
+    let if_before = stored_preset(&conn, "system_if_default").unwrap();
+    let copy_before = stored_preset(&conn, "system_player_copy").unwrap();
+
+    run_migrations(&conn).unwrap();
+
+    assert_eq!(user_version(&conn), LATEST_VERSION);
+    assert_eq!(stored_preset(&conn, "system_default"), Some(default_before));
+    assert_eq!(stored_preset(&conn, "system_if_default"), Some(if_before));
+    assert_eq!(
+        stored_preset(&conn, "system_player_copy"),
+        Some(copy_before)
+    );
+}

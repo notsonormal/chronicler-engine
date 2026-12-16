@@ -138,15 +138,16 @@ def make_context(trial_name, session_owner, budget, spent):
 
 
 def refuse_preset_on_other_kinds(versions, cases):
-    """Before any version is built: a preset replaces the head of a system message, and only
-    the kinds of ``PRESET_KINDS`` have a data block to keep."""
+    """Before any version is built: a preset replaces stored preset sections, and only
+    the kinds of ``PRESET_KINDS`` support preset substitution."""
     if not any(version.preset for version in versions):
         return
     unsupported = sorted({case["kind"] for case in cases} - set(version_files.PRESET_KINDS))
     if unsupported:
+        supported = ", ".join(sorted(version_files.PRESET_KINDS))
         raise LoopError(
             f"a version names a preset, and the cases hold the kinds {', '.join(unsupported)}; "
-            f"a preset version takes only the kinds {', '.join(version_files.PRESET_KINDS)}; use --kinds to replay those"
+            f"a preset version takes only the kinds {supported}; use --kinds to replay those"
         )
 
 
