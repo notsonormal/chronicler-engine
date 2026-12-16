@@ -1,7 +1,7 @@
 # Prune and re-tier the browser test suite
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by: 11
 
 ## Question
@@ -66,3 +66,20 @@ Follow every rule in `tests/STRATEGY.md` (especially never reusing a deleted sce
 - `python scripts/validate_feature_spec.py` passes with zero missing/extra tags or broken references.
 - `python build.py clippy`, `python build.py --no-browser`, and `python build.py browser` all pass (or full `python build.py`).
 - `/simple-after-plan` has run and passed on the branch before proposing merge to `main`.
+
+
+## Answer
+
+Built on branch `test-suite-lean/14-browser-pruning` (`c3d0e7a9`, `651bc74d`, `2987ffc6`, `c3458cad`, 2026-12-16) and merged into `main` as `bc5e6583` (`52 files changed, +2,628 / -5,787` = `-3,159` net lines).
+
+- **Counts before -> after:**
+  - Declared browser scenarios (`docs/specs/browser_*.md`): `267 -> 199` (`-68`)
+  - Tier-2 stub tagged (`tests/browser/stub/`): `227 -> 180` (`-47`); untagged: `34 -> 36` (`+2` in `layout.rs` for `16.19` toggle-size and `30.24` busy edit Save look)
+  - Tier-3 full-stack (`tests/browser/`): `40 -> 19` (`-21` cold server+browser boots; `rewrite.rs` `17 -> 8`, new `tests/browser/stub/rewrite.rs` with 6 checks, `tests/browser/settings.rs` and 3 emptied stub modules deleted)
+  - Tier-1 HTTP: `+1` (`Scenario 8.27` in `docs/specs/story_log.md` and `tests/http/story_log.rs`, moved from `browser_rewrite.md` `48.1`)
+  - Runner batches: 8 stub batches (`24–33` checks each) and 4 full-stack batches (`4–6` checks each), `13` nextest tests in `browser`
+- **Verification:**
+  - `python3 scripts/validate_feature_spec.py`: `711 declared, 711 covered, 0 gap(s), 0 orphan(s), 0 untagged, 0 unwired, 0 surface mismatch(es)`
+  - Full gate (`python3 build.py` on `2987ffc6`, log `logs/build_20261216_210250_457622.log` in worktree): passed in **`69.68 s`** (`guardrails` 262 passed in `1.79 s`, `integration` 1,013 passed in `13.33 s`, `browser` 13 passed in `48.20 s`), followed by `validate-docs` + `clippy` on `c3458cad` (`.agents/skills/verify-gate/SKILL.md` scenario ref update).
+  - `/simple-after-plan` completed: document review, Standards + Spec reviews, `/chronicler-comment-fixer` (`-45` comment lines), full gate, and `/retro` (amended retro tickets 131 and 184; filed tickets 214 and 215 on `main` in `e091578c`).
+- Unblocks [Run final wall-time benchmark and targeted mutation check](15-task-final-benchmark-and-mutation-check.md).
