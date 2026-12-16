@@ -852,12 +852,14 @@ class RunTests(unittest.TestCase):
             self.run_trial(AnsweringProvider(quantifier_answer), repeats=3)
 
     def test_a_preset_version_is_refused_up_front_when_a_case_is_of_a_kind_without_a_data_block(self):
-        make_set("mixed", [quantifier_case("c01", "x"), narration_case("n01")])
+        make_set("mixed", [quantifier_case("c01", "x"), dict(narration_case("n01"), kind="impersonate")])
         path = Path(self.directory.name) / "preset.json"
         path.write_text(json.dumps({"versions": [{"name": "shipped", "preset": "data/prompt_presets/quantifier/default.json"}]}), encoding="utf-8")
         fake = AnsweringProvider(quantifier_answer)
 
-        with quiet(), self.assertRaisesRegex(loop.LoopError, "kinds narration; a preset version takes only the kinds quantifier"):
+        with quiet(), self.assertRaisesRegex(
+            loop.LoopError, "kinds impersonate; a preset version takes only the kinds narration, quantifier"
+        ):
             loop.cmd_run(run_args("mixed", self.out, versions=str(path)), make_ctx=context_maker(fake))
 
         self.assertEqual(fake.payloads, [])

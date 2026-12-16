@@ -171,9 +171,9 @@ class PresetVersionTests(unittest.TestCase):
             versions.apply_version(self.version(), case)
 
     def test_a_kind_that_has_no_data_block_is_refused(self):
-        case = dict(self.cases[0], kind="narration")
+        case = dict(self.cases[0], kind="impersonate")
 
-        with self.assertRaisesRegex(versions.VersionRefused, "kind narration, which has no data block"):
+        with self.assertRaisesRegex(versions.VersionRefused, "kind impersonate, which has no data block"):
             versions.apply_version(self.version(), case)
 
     def test_the_version_names_its_preset_and_the_checksum_of_its_content(self):
@@ -301,6 +301,134 @@ class PresetRefusalTests(unittest.TestCase):
             jobs = replay.build_jobs(case_set, loaded, repeats=1)
 
         self.assertEqual(len(jobs), 2)
+
+
+SYSTEM_PRESET = {
+    "preset_type": "System",
+    "allowed_modes": ["novel"],
+    "role": "You are the narrator.",
+    "instructions": "Keep state.\n- Stay fair.",
+    "writing_style": "{{narrative_perspective}}-person limited perspective.\n{{narrative_tense}} tense prose.",
+    "output_format": "Narrate now.\n\nResponse Length:\n{{response_length}}",
+}
+NARRATION_GLOBAL_RULES = "<global_rules>\n    - Bernard died.\n</global_rules>"
+NARRATION_SCENE_BEFORE = (
+    "<LastMessage>\nJulian knocks.\n</LastMessage>\n\n"
+    "<GameState>\nCurrent Room: Foyer\n</GameState>\n\n"
+    "<CharactersPresent>\n- Carla\n</CharactersPresent>\n"
+)
+
+
+def narration_fixture(perspective="second", tense="past", narrator_mode="novel", tail=""):
+    system = "<role>\n    Old role.\n</role>\n\n<instructions>\n    Old rule.\n</instructions>\n\n" + NARRATION_GLOBAL_RULES
+    user = (
+        f"{NARRATION_SCENE_BEFORE}\n\n"
+        "<writing_style>\n    Old style.\n</writing_style>\n\n"
+        "<output_format>\n    Old format.\n</output_format>"
+        f"{tail}"
+    )
+    return {
+        "case_id": f"n-{perspective}",
+        "kind": "narration",
+        "role": "narrator",
+        "story": "fixture",
+        "max_tokens": 6144,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "assistant", "content": "The door opened."},
+            {"role": "user", "content": user},
+        ],
+        "item": {
+            "narrator_mode": narrator_mode,
+            "perspective": perspective,
+            "tense": tense,
+            "persona": "Julian",
+            "input": "Julian knocks.",
+            "previous": [{"kind": "narration", "text": "The door opened."}],
+        },
+    }
+
+
+class NarrationPresetVersionTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.folder = Path(directory.name)
+        self.preset_path = self.folder / "system.json"
+        self.preset_path.write_text(json.dumps(SYSTEM_PRESET), encoding="utf-8")
+
+    def version(self, **extra):
+        return versions.versions_from({"versions": [{"name": "sys", "preset": str(self.preset_path), **extra}]})[1]
+
+    def test_every_built_narration_prompt_renders_template_vars_and_keeps_data_blocks(self):
+        expected_system = (
+            "<role>\n    You are the narrator.\n</role>\n\n"
+            "<instructions>\n    Keep state.\n    - Stay fair.\n</instructions>\n\n"
+            + NARRATION_GLOBAL_RULES
+        )
+        flexible = versions.RESPONSE_LENGTH_PROMPTS["flexible"]
+        for perspective in ("second", "third"):
+            with self.subTest(perspective=perspective):
+                case = narration_fixture(perspective=perspective)
+                built = versions.apply_version(self.version(), case)
+                expected_user = (
+                    f"{NARRATION_SCENE_BEFORE}\n\n"
+                    f"<writing_style>\n    {perspective}-person limited perspective.\n    past tense prose.\n</writing_style>\n\n"
+                    f"<output_format>\n    Narrate now.\n\n    Response Length:\n    {flexible}\n</output_format>"
+                )
+                self.assertEqual(built[0]["content"], expected_system)
+                self.assertEqual(built[1], case["messages"][1])
+                self.assertEqual(built[2]["content"], expected_user)
+
+    def test_stale_rules_after_global_rules_or_output_format_are_refused(self):
+        bad_sys = narration_fixture()
+        bad_sys["messages"][0]["content"] += "\n\n<instructions>stale</instructions>"
+        with self.assertRaises(versions.VersionRefused):
+            versions.apply_version(self.version(), bad_sys)
+
+        bad_usr = narration_fixture(tail="\n\n<output_format>stale</output_format>")
+        with self.assertRaises(versions.VersionRefused):
+            versions.apply_version(self.version(), bad_usr)
+
+    def test_unknown_template_var_wrong_mode_and_wrong_preset_type_are_refused(self):
+        self.preset_path.write_text(json.dumps(dict(SYSTEM_PRESET, role="Hello {{unknown}}.")), encoding="utf-8")
+        with self.assertRaisesRegex(versions.VersionRefused, "unsupported template variable"):
+            versions.load_preset(str(self.preset_path))
+
+        self.preset_path.write_text(json.dumps(SYSTEM_PRESET), encoding="utf-8")
+        with self.assertRaisesRegex(versions.VersionRefused, "allows modes"):
+            versions.apply_version(self.version(), narration_fixture(narrator_mode="interactive_fiction"))
+
+        q_ver = versions.versions_from({"versions": [{"name": "q", "preset": "data/prompt_presets/quantifier/default.json"}]})[1]
+        with self.assertRaisesRegex(versions.VersionRefused, "takes System"):
+            versions.apply_version(q_ver, narration_fixture())
+
+    def test_edit_changing_scene_before_post_history_or_adding_duplicate_tag_is_refused(self):
+        bad_scene = self.version(edits=[{"find": "Current Room: Foyer", "replace": "Current Room: Hall"}])
+        with self.assertRaisesRegex(versions.VersionRefused, "scene layers before post-history changed"):
+            versions.apply_version(bad_scene, narration_fixture())
+
+        dup_tag = self.version(edits=[{"find": "Narrate now.", "replace": "<writing_style>x</writing_style>"}])
+        with self.assertRaisesRegex(versions.VersionRefused, "<writing_style> appears 2 times"):
+            versions.apply_version(dup_tag, narration_fixture())
+
+    def test_shipped_system_presets_build_for_all_stored_narration_sets(self):
+        novel = versions.versions_from({"versions": [{"name": "novel", "preset": "data/prompt_presets/system/default.json"}]})[1]
+        if_ver = versions.versions_from({"versions": [{"name": "if", "preset": "data/prompt_presets/system/if_default.json"}]})[1]
+        for set_name, version in (
+            ("narration-second-low", novel),
+            ("narration-new-second-low", novel),
+            ("narration-third-low", novel),
+            ("narration-if-low", if_ver),
+        ):
+            cases = case_sets.load_case_set(set_name).cases
+            self.assertEqual(len(cases), 20)
+            for case in cases:
+                with self.subTest(case_set=set_name, case=case["case_id"]):
+                    built = versions.apply_version(version, case)
+                    self.assertNotIn("{{", built[0]["content"])
+                    self.assertNotIn("{{", built[-1]["content"])
+                    self.assertIn(f"{case['item']['perspective']}-person limited perspective", built[-1]["content"])
 
 
 if __name__ == "__main__":
