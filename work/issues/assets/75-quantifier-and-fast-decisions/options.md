@@ -8,7 +8,7 @@ Words: a **decision model** is a model such as Jev that gives typed answers only
 
 ## 1. Short answer
 
-The Quantifier answers two things because the Game rules can use only two things (known). I infer that the Game rules stayed this small because each extra answer cost a slow LLM call and more parser. A decision call removes that reason: six to eight typed questions in one request cost about $0.00006 and 0.25 s (known, `work/wayfinder-maps/prompt-evals/assets/jev.md`). So the question for the owner is no longer "what can we afford to ask". It is "how much of a game should the engine run".
+The Quantifier answers two things because the Game rules can use only two things (known). I infer that the Game rules stayed this small because each extra answer cost a slow LLM call and more parser. A decision call removes that reason: six to eight typed questions in one request cost about $0.00006 and 0.25 s (known, `work/_closed/prompt-evals/assets/jev.md`). So the question for the owner is no longer "what can we afford to ask". It is "how much of a game should the engine run".
 
 This report has 110 options in 11 groups (section 3), 8 building blocks that they share (section 4) and 12 questions for the owner (section 5). The eight I find most promising, and why:
 
@@ -40,7 +40,7 @@ A second fact from outside is a warning (known, `work/issues/assets/76-decision-
 | The World data has almost nothing that waits for an answer. Redmist has 11 Rooms, 5 Characters and exactly one Trigger. `death_flag` has 3 Rooms, 8 Characters and no Trigger. In both Worlds no Room has an item, and every `inventory` is empty. | `data/worlds/*/map.json`, `data/characters/redmist_estate/`, `data/characters/death_flag/`, `data/personas/` (the Trigger is in `gabriella.json`) | Nobody needs the Quantifier to find an item or a clue, because no World declares one. |
 | The narrator's `<GameState>` block holds the Room name and its description, and nothing else. | `render_game_state_layer` in `src/application/prompting/assembler.rs` | A new state field would not reach the narrator. |
 | The Quantifier sees the last 4 Messages and no story memory. | `AGENT_HISTORY_WINDOW` in `src/domain/model/agent.rs`, used in `src/application/pipeline/job.rs` | It can answer only about the newest text. |
-| Each answer came from one LLM call of 1.1 to 1.6 s, and each new field made the parser depend on more of the answer. | `work/wayfinder-maps/prompt-evals/assets/jev-quantifier.md` (the time); `work/_closed/prompt-flexibility/assets/long-term-state.md`, "the Quantifier as one state writer" (the parser) | Asking more was slow and fragile. This is the limit that decision calls remove. |
+| Each answer came from one LLM call of 1.1 to 1.6 s, and each new field made the parser depend on more of the answer. | `work/_closed/prompt-evals/assets/jev-quantifier.md` (the time); `work/_closed/prompt-flexibility/assets/long-term-state.md`, "the Quantifier as one state writer" (the parser) | Asking more was slow and fragile. This is the limit that decision calls remove. |
 | Every Connection speaks the chat completions API. | Ticket 12 of the Prompt evals map | The engine cannot call a decision model at all today. |
 
 ### 2.2 What in today's Quantifier keeps the game design small
@@ -154,7 +154,7 @@ Today a Trigger is "the n-th visit of one Character, in one Room, causes one eve
 
 ### 3.4 Group C: guards on the story text
 
-A guard reads a new text and looks for one fault. On a hit it can do one of four things, from mild to strong: **count** it for the tuning tabs, **mark** the Message in the story log, **tell** the narrator in the next prompt, or **redo** the text as a new Swipe before the player sees it. A redo costs one more Narration. The counts in the Risks and Fit cells are known, from `work/wayfinder-maps/prompt-evals/assets/failure-modes.md` (283 Narrations and 120 Impersonate Inputs of trial stories).
+A guard reads a new text and looks for one fault. On a hit it can do one of four things, from mild to strong: **count** it for the tuning tabs, **mark** the Message in the story log, **tell** the narrator in the next prompt, or **redo** the text as a new Swipe before the player sees it. A redo costs one more Narration. The counts in the Risks and Fit cells are known, from `work/_closed/prompt-evals/assets/failure-modes.md` (283 Narrations and 120 Impersonate Inputs of trial stories).
 
 | # | Option, and what the player or the author sees | Decisions, and how often | Check, cost and time | Change | Risks | Fit |
 |---|---|---|---|---|---|---|
@@ -349,7 +349,7 @@ Each question names the options that wait for its answer.
 - The state and the rules: `src/domain/model/utils/game_rules.rs`, `src/domain/model/trigger.rs`, `src/domain/model/state/swipe_state.rs`, `src/domain/model/map.rs`, `src/domain/model/agent.rs`, `src/domain/model/memory_entry.rs`, `src/application/agents/trait_def.rs`, `src/application/agents/runner.rs`, `src/application/prompting/assembler.rs`, `src/application/autoplay/driver.rs`.
 - Docs: `docs/diataxis/reference/game_flow.md`, `docs/diataxis/reference/narrative/agent_system.md`, `docs/diataxis/reference/frontend/dashboard.md`.
 - World data: `data/worlds/redmist_estate/`, `data/characters/redmist_estate/`, `data/worlds/death_flag/`.
-- Decision models: `work/wayfinder-maps/prompt-evals/assets/jev.md`, `work/wayfinder-maps/prompt-evals/assets/jev-quantifier.md`, `work/wayfinder-maps/prompt-evals/assets/failure-modes.md`, `work/wayfinder-maps/prompt-evals/issues/12-measure-a-quantifier-that-asks-jev-first.md`, `work/issues/assets/76-decision-model-usage/survey.md`.
+- Decision models: `work/_closed/prompt-evals/assets/jev.md`, `work/_closed/prompt-evals/assets/jev-quantifier.md`, `work/_closed/prompt-evals/assets/failure-modes.md`, `work/_closed/prompt-evals/issues/12-measure-a-quantifier-that-asks-jev-first.md`, `work/issues/assets/76-decision-model-usage/survey.md`.
 - Earlier research and decisions: `work/_closed/prompt-flexibility/assets/long-term-state.md`, `work/_closed/layout-trials/assets/story-inconsistencies.md`, `work/_closed/long-term-memory-and-state/map.md`.
 
 **Outside** (all read 2026-12-11):

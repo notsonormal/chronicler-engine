@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="UTF-8"><title>Issue 89 — compact action bar mock</title>
+<style>body{background:#0b0b0b;color:#ddd;font-family:system-ui,sans-serif;margin:24px}
+h1{font-size:20px} h2{font-size:16px;margin:28px 0 4px} p{margin:0 0 10px;color:#aaa;font-size:13px}
+iframe{border:1px solid #444;background:#121212;display:block} figure{margin:0 0 12px} figcaption{font-size:12px;color:#888;margin-bottom:4px}
+.row{display:flex;gap:24px;align-items:flex-start} section{border-top:1px solid #333;padding-top:8px}</style></head>
+<body><h1>Compact action bar — static mock</h1><p>Real <code>assets/styles.css</code>; states are drawn, not clickable.</p><section><h2>Menu on the left of the input (SillyTavern’s place)</h2><p>Send stays alone on the right.</p><div class="row">
+ <figure><figcaption>1280 px</figcaption><iframe src="bar.html?v=left" width="1280" height="520"></iframe></figure></div>
+ <div class="row"><figure><figcaption>375 px</figcaption><iframe src="bar.html?v=left" width="375" height="600"></iframe></figure></div></section><section><h2>Menu on the left, open</h2><p></p><div class="row">
+ <figure><figcaption>1280 px</figcaption><iframe src="bar.html?v=left-open" width="1280" height="520"></iframe></figure></div>
+ <div class="row"><figure><figcaption>375 px</figcaption><iframe src="bar.html?v=left-open" width="375" height="600"></iframe></figure></div></section><section><h2>Proposal 11: input, “More actions” menu, Send</h2><p>Closed. Send is a single icon; its tooltip changes between Send and Continue.</p><div class="row">
+ <figure><figcaption>1280 px</figcaption><iframe src="bar.html?v=menu" width="1280" height="520"></iframe></figure></div>
+ <div class="row"><figure><figcaption>768 px</figcaption><iframe src="bar.html?v=menu" width="768" height="520"></iframe></figure>
+ <figure><figcaption>375 px</figcaption><iframe src="bar.html?v=menu" width="375" height="600"></iframe></figure></div></section><section><h2>Tooltip on Send (empty input)</h2><p>The tooltip says what will happen, not just the button name.</p><div class="row">
+ <figure><figcaption>1280 px</figcaption><iframe src="bar.html?v=tooltip" width="1280" height="520"></iframe></figure></div>
+ <div class="row"><figure><figcaption>768 px</figcaption><iframe src="bar.html?v=tooltip" width="768" height="520"></iframe></figure>
+ <figure><figcaption>375 px</figcaption><iframe src="bar.html?v=tooltip" width="375" height="600"></iframe></figure></div></section><section><h2>Menu open</h2><p>Each entry has a name, what it does, and the slash command it equals.</p><div class="row">
+ <figure><figcaption>1280 px</figcaption><iframe src="bar.html?v=menu-open" width="1280" height="520"></iframe></figure></div>
+ <div class="row"><figure><figcaption>768 px</figcaption><iframe src="bar.html?v=menu-open" width="768" height="520"></iframe></figure>
+ <figure><figcaption>375 px</figcaption><iframe src="bar.html?v=menu-open" width="375" height="600"></iframe></figure></div></section><section><h2>Autoplay… expanded</h2><p>Cycles and Start live inside the menu.</p><div class="row">
+ <figure><figcaption>1280 px</figcaption><iframe src="bar.html?v=menu-autoplay" width="1280" height="520"></iframe></figure></div>
+ <div class="row"><figure><figcaption>768 px</figcaption><iframe src="bar.html?v=menu-autoplay" width="768" height="520"></iframe></figure>
+ <figure><figcaption>375 px</figcaption><iframe src="bar.html?v=menu-autoplay" width="375" height="600"></iframe></figure></div></section><section><h2>A Job is running</h2><p>Stop takes Send's place; the menu is disabled.</p><div class="row">
+ <figure><figcaption>1280 px</figcaption><iframe src="bar.html?v=busy" width="1280" height="520"></iframe></figure></div>
+ <div class="row"><figure><figcaption>768 px</figcaption><iframe src="bar.html?v=busy" width="768" height="520"></iframe></figure>
+ <figure><figcaption>375 px</figcaption><iframe src="bar.html?v=busy" width="375" height="600"></iframe></figure></div></section><section><h2>Alternative 11A: a row of icons, no menu</h2><p>Each new action adds one more icon.</p><div class="row">
+ <figure><figcaption>1280 px</figcaption><iframe src="bar.html?v=icons" width="1280" height="520"></iframe></figure></div>
+ <div class="row"><figure><figcaption>768 px</figcaption><iframe src="bar.html?v=icons" width="768" height="520"></iframe></figure>
+ <figure><figcaption>375 px</figcaption><iframe src="bar.html?v=icons" width="375" height="600"></iframe></figure></div></section></body></html>

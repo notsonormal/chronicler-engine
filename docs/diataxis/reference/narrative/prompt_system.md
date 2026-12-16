@@ -5,7 +5,7 @@ title: Prompt System
 
 ## Overview
 
-The engine assembles a structured prompt for every Game Master call from an active preset of the Game plus the current game state. An Impersonate and a Draft of an Input use the impersonate preset. Every other generation uses the system preset.
+The engine assembles a structured prompt for every Game Master call from the preset the Game uses plus the current game state. An Impersonate and a Draft of an Input use the impersonate preset. Every other generation uses the system preset.
 
 The call carries a list of prompt parts. Each prompt part has a role and a text, and it goes to the model as one chat message. The system part holds XML-sectioned instructions. The history goes as one prompt part for each entry. The user parts carry the XML-wrapped game data and the player's input. The Quantifier, the Options agent and the story memory writer build their own prompts, apart from this layered stack.
 
@@ -28,7 +28,7 @@ The layers sit in these prompt parts, in this order:
 
 | Layer | Name | SillyTavern Equivalent | Prompt part | Content |
 |-------|------|----------------------|------|---------|
-| 0 | System | Main Prompt | `system` | XML-wrapped `<role>` and `<instructions>` from the active preset, plus `<global_rules>` injected from `world.json` |
+| 0 | System | Main Prompt | `system` | XML-wrapped `<role>` and `<instructions>` from the Game's system preset, plus `<global_rules>` injected from `world.json` |
 | 1 | Known Characters | Character Description | first `user` | `<KnownCharacters>` condensed entry for every World Character: name and summary (or the start of the description) |
 | 2 | Player | Persona Description | first `user` | `<Persona>` persona sheet. Left out on an Impersonate generation, which gets the Persona through the impersonate preset |
 | 3 | World Info | World Info / Lorebook | first `user` | `<WorldLore>` world name + description |
@@ -89,11 +89,11 @@ The assembler passes `<PlayerInput>` and `<Request>` through `sanitize_for_promp
 
 ## Context Templates
 
-The template engine fills placeholders in author-controlled text at render time. The placeholders hold the Persona's fields, the Game's posture, the System preset's narration length rule (on Narrator calls) and the option count (on Options calls). In the Narrator call, the text is the preset fields, the Author's Note and the World, Room, Persona, Character and rule text. In the Quantifier call, it is the preset text and the card descriptions, and the posture is always third person and past tense. In the Options call, it is the preset text, the card descriptions and the Author's Note.
+The template engine substitutes template variables into author-controlled text at render time. They hold the player persona's fields and the Game's Perspective and Tense. Narrator calls also fill the System preset's narration length rule, and Options calls fill the option count. In the Narrator call, the text is the preset fields, the Author's Note and the World, Room, Persona, Character and rule text. In the Quantifier call, it is the preset text and the card descriptions, and the Perspective and Tense are always third person and past tense. In the Options call, it is the preset text, the card descriptions and the Author's Note.
 
 ## Prompt Presets
 
-The prompt system stores presets of four types: system (the narrator voice), quantifier, impersonate and options. A default preset is read-only, and a copy of it is editable. Each Game references one active preset per type. `PromptPresetService` gives the preset of a Game to the Narrator and to each hook, and every call reads the referenced preset fresh from storage. `PromptPreset::validate` refuses a preset that breaks the rules below. A save and the seed at startup both call it.
+The prompt system stores presets of four types: system (the narrator voice), quantifier, impersonate and options. A built-in preset is read-only, and a copy of it is editable. Each Game references one preset per type. `PromptPresetService` gives the preset of a Game to the Narrator and to each hook, and every call reads the referenced preset fresh from storage. `PromptPreset::validate` refuses a preset that breaks the rules below. A save and the seed at startup both call it.
 
 A preset carries its generation parameters: the output token limit (`max_tokens`), the samplers `temperature` and `top_p`, and a free object `custom` for other samplers. `custom` cannot set a key that the engine owns or that the preset has a field for, and the refusal names the key. A key that the engine writes in the request replaces the same key of `custom`.
 

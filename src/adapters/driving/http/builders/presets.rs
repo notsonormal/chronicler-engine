@@ -8,6 +8,7 @@ use crate::adapters::driving::http::builders::forms::{
 use crate::adapters::driving::http::utils::fragment::render_or_error_fragment;
 use crate::adapters::driving::http::utils::template_helpers::{select_options_html, truncated_preview};
 use crate::adapters::driving::http::view_models::{SafeHtml, SelectOptionView};
+use crate::domain::model::game::PresetSelection;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::settings::{AppSettings, NarratorMode};
 
@@ -171,59 +172,90 @@ pub fn preset_edit_form_html(preset: &PromptPreset, preset_type: &str) -> String
 
 #[derive(Template)]
 #[template(
-    source = r##"<div class="preset-card{% if preset.is_default %} default{% endif %}{% if !self.active_badges.is_empty() %} active{% endif %}" id="preset-card-{{ preset.id }}"><div class="card-header"><span class="card-title">{{ preset.name }}</span><div class="card-badges">{% if preset.is_default %}<span class="badge">Default</span>{% endif %}{% for badge in self.active_badges %}<span class="badge primary">{{ badge }}</span>{% endfor %}</div></div><div class="card-details preset-preview">{{ preview }}</div><div class="card-actions">{% for button in self.activate_buttons %}<button hx-post="/prompt-presets/{{ preset.id }}/activate{{ button.mode_query }}" hx-swap="none" class="btn-primary">{{ button.label }}</button>{% endfor %}{% if preset.is_default %}<button id="preset-view-open-{{ preset.id }}" hx-get="/fragment/prompt-presets/{{ preset.id }}/view" hx-target="#edit-dialog-body" hx-swap="innerHTML" class="btn-cyan">View</button>{% else %}<button id="preset-edit-open-{{ preset.id }}" hx-get="/fragment/prompt-presets/{{ preset.id }}/edit" hx-target="#edit-dialog-body" hx-swap="innerHTML" class="btn-cyan">Edit</button><button hx-post="/prompt-presets/{{ preset.id }}/delete" hx-confirm="Delete this preset?" hx-swap="none" class="btn-danger">Delete</button>{% endif %}<button hx-post="/prompt-presets/{{ preset.id }}/duplicate" hx-swap="none" class="btn-cyan">Duplicate</button></div></div>"##,
+    source = r##"<div class="preset-card{% if preset.is_default %} default{% endif %}{% if !self.mode_default_badges.is_empty() %} mode-default{% endif %}{% if self.used_by_game %} used{% endif %}" id="preset-card-{{ preset.id }}"><div class="card-header"><span class="card-title">{{ preset.name }}</span><div class="card-badges">{% if preset.is_default %}<span class="badge">Built-in</span>{% endif %}{% for badge in self.mode_default_badges %}<span class="badge primary" title="{{ badge.tooltip }}">{{ badge.label }}</span>{% endfor %}{% if self.used_by_game %}<span class="badge used">Used by this Game</span>{% endif %}</div></div><div class="card-details preset-preview">{{ preview }}</div><div class="card-actions">{% for button in self.mode_default_buttons %}<button hx-post="/prompt-presets/{{ preset.id }}/mode-default{{ button.mode_query }}" hx-swap="none" class="btn-primary">{{ button.label }}</button>{% endfor %}{% if preset.is_default %}<button id="preset-view-open-{{ preset.id }}" hx-get="/fragment/prompt-presets/{{ preset.id }}/view" hx-target="#edit-dialog-body" hx-swap="innerHTML" class="btn-cyan">View</button>{% else %}<button id="preset-edit-open-{{ preset.id }}" hx-get="/fragment/prompt-presets/{{ preset.id }}/edit" hx-target="#edit-dialog-body" hx-swap="innerHTML" class="btn-cyan">Edit</button><button hx-post="/prompt-presets/{{ preset.id }}/delete" hx-confirm="Delete this preset?" hx-swap="none" class="btn-danger">Delete</button>{% endif %}<button hx-post="/prompt-presets/{{ preset.id }}/duplicate" hx-swap="none" class="btn-cyan">Duplicate</button></div></div>"##,
     ext = "html"
 )]
 pub struct PresetCardTemplate {
     pub preset: PromptPreset,
     pub preview: String,
-    pub active_badges: Vec<String>,
-    pub activate_buttons: Vec<ActivateButton>,
+    pub mode_default_badges: Vec<ModeDefaultBadge>,
+    pub mode_default_buttons: Vec<ModeDefaultButton>,
+    pub used_by_game: bool,
 }
 
-pub struct ActivateButton {
+pub struct ModeDefaultBadge {
+    pub label: String,
+    pub tooltip: String,
+}
+
+pub struct ModeDefaultButton {
     pub label: String,
     pub mode_query: String,
 }
 
 impl PresetCardTemplate {
-    pub fn from_settings(preset: &PromptPreset, settings: &AppSettings) -> Self {
-        let (active_badges, activate_buttons) =
-            mode_slot_actions(preset, preset.preset_type, settings);
+    pub fn from_settings(
+        preset: &PromptPreset,
+        settings: &AppSettings,
+        active_game_presets: Option<&PresetSelection>,
+    ) -> Self {
+        let (mode_default_badges, mode_default_buttons) =
+            mode_default_actions(preset, preset.preset_type, settings);
+        let used_by_game = active_game_presets
+            .is_some_and(|selection| selection.preset_id(preset.preset_type) == preset.id);
         Self {
             preset: preset.clone(),
             preview: truncated_preview(preset.preview_text()),
-            active_badges,
-            activate_buttons,
+            mode_default_badges,
+            mode_default_buttons,
+            used_by_game,
         }
     }
 }
 
-fn mode_slot_actions(
+fn mode_default_actions(
     preset: &PromptPreset,
     preset_type: PresetType,
     settings: &AppSettings,
-) -> (Vec<String>, Vec<ActivateButton>) {
-    let mut active_badges = Vec::new();
-    let mut activate_buttons = Vec::new();
+) -> (Vec<ModeDefaultBadge>, Vec<ModeDefaultButton>) {
+    let mut mode_default_badges = Vec::new();
+    let mut mode_default_buttons = Vec::new();
     for mode in NarratorMode::ALL {
-        let is_active = settings.active_preset_id(preset_type, mode) == preset.id;
-        if is_active {
-            active_badges.push(format!("Active · {}", mode.display_label()));
+        let mode_label = mode.display_label();
+        let is_mode_default = settings.mode_default_preset_id(preset_type, mode) == preset.id;
+        if is_mode_default {
+            mode_default_badges.push(ModeDefaultBadge {
+                label: format!("{mode_label} default"),
+                tooltip: format!(
+                    "New {mode_label} Games, and Games switched to {mode_label}, start with this preset."
+                ),
+            });
         } else if preset.allows(mode) {
-            activate_buttons.push(ActivateButton {
-                label: format!("Set Active ({})", mode.display_label()),
+            mode_default_buttons.push(ModeDefaultButton {
+                label: format!("Make {mode_label} default"),
                 mode_query: format!("?mode={}", mode.as_str()),
             });
         }
     }
-    (active_badges, activate_buttons)
+    (mode_default_badges, mode_default_buttons)
 }
 
-pub(crate) fn preset_card_html(preset: &PromptPreset, settings: &AppSettings) -> String {
-    render_or_error_fragment(&PresetCardTemplate::from_settings(preset, settings))
+pub(crate) fn preset_card_html(
+    preset: &PromptPreset,
+    settings: &AppSettings,
+    active_game_presets: Option<&PresetSelection>,
+) -> String {
+    render_or_error_fragment(&PresetCardTemplate::from_settings(
+        preset,
+        settings,
+        active_game_presets,
+    ))
 }
 
-pub(crate) fn preset_card_view(preset: &PromptPreset, settings: &AppSettings) -> SafeHtml {
-    SafeHtml::new(preset_card_html(preset, settings))
+pub(crate) fn preset_card_view(
+    preset: &PromptPreset,
+    settings: &AppSettings,
+    active_game_presets: Option<&PresetSelection>,
+) -> SafeHtml {
+    SafeHtml::new(preset_card_html(preset, settings, active_game_presets))
 }

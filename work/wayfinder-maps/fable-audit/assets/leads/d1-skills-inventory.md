@@ -184,7 +184,7 @@ Every repository path, script, doc and command named by a skill, checked with `l
 | `impeccable/SKILL.md:8,20` | `.pi/skills/impeccable/scripts/impeccable`, `impeccable.cmd` | **both yes** | fine |
 | `retro/SKILL.md` (`package.json`) | `package.json` | **no** at root | **stale** (soft): "its `package.json`/build-tool `lint`/`check` scripts". Repo is Rust + `build.py`. |
 
-Missing skills named by other files (not by skills): `work/wayfinder-maps/retro-issue-bucket/` names five skill folders that no longer exist — `commit-and-push`, `tdd`, `to-spec`, `to-tickets`, `setup-matt-pocock-skills`. Proof: `work/issues/pending/22-parallel-ticket-runs-without-commits.md:186` — "Remove from the skill: ... the references to `/to-spec`, `/to-tickets` and `/setup-matt-pocock-skills`." Those `.scratch` files are historical records, so this is stale-but-expected. **inferred**.
+Missing skills named by other files (not by skills): `work/wayfinder-maps/retro-issue-bucket/` names five skill folders that no longer exist — `commit-and-push`, `tdd`, `to-spec`, `to-tickets`, `setup-matt-pocock-skills`. Proof: `work/issues/closed/22-parallel-ticket-runs-without-commits.md:186` — "Remove from the skill: ... the references to `/to-spec`, `/to-tickets` and `/setup-matt-pocock-skills`." Those `.scratch` files are historical records, so this is stale-but-expected. **inferred**.
 
 **Summary: 5 hard stale references in skills** (`CONTRIBUTING.md`, two `docs/adr/` claims, `session_list`, `package.json`), plus **4 soft** (`CLAUDE.md` x3, `TaskCreate`).
 

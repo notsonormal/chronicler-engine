@@ -34,6 +34,7 @@ pub struct AssembledPrompt {
 #[derive(Debug, Clone)]
 pub struct PromptContext<'a> {
     pub world: &'a WorldCard,
+    /// Resolved game-first, with the World's values as the fallback.
     pub narrative_perspective: NarrativePerspective,
     pub narrative_tense: NarrativeTense,
     pub room: &'a Room,

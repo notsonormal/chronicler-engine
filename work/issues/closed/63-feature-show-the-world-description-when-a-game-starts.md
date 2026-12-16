@@ -27,7 +27,7 @@ Every World shows its description to the player when a Game starts, as a collaps
 
 ## Decided (owner, plan review answers, 2026-12-06)
 
-1. **The block sits at the top of the story log.** It leaves the screen with the opening Narration once the story log holds more than 50 entries (`STORY_WINDOW_SIZE`, `src/application/games/view_query.rs`; [issue 19](../pending/19-story-scroll-back.md)). The Worlds tab keeps the full text. Chosen over a strip that is always there and a control in the Game header.
+1. **The block sits at the top of the story log.** It leaves the screen with the opening Narration once the story log holds more than 50 entries (`STORY_WINDOW_SIZE`, `src/application/games/view_query.rs`; [issue 19](19-story-scroll-back.md)). The Worlds tab keeps the full text. Chosen over a strip that is always there and a control in the Game header.
 2. **The block is open by default**, so the player reads it first, as the card's front page.
 
 ## What already exists

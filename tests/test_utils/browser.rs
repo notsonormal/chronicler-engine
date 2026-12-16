@@ -16,21 +16,61 @@ pub use super::wait::wait_for_status_ready;
 use super::wait::wait_for_action_acknowledged;
 pub use super::wait::wait_for_story_log;
 
+#[derive(Debug, serde::Deserialize)]
+pub struct RecordedRequest {
+    pub method: String,
+    pub path: String,
+    pub body: String,
+}
+
 pub async fn start_counting_requests(page: &playwright_rs::Page) {
     page.evaluate::<(), ()>(
         r#"() => {
             window.__requestsSent = 0;
+            window.__recordedRequests = [];
+            if (window.__requestCounterInstalled) return;
+            window.__requestCounterInstalled = true;
             const counts = (url) => !String(url).split('?')[0].endsWith('/changes');
+            const encodeBody = (body) => {
+                if (body == null) return '';
+                if (body instanceof FormData || body instanceof URLSearchParams) {
+                    return new URLSearchParams(body).toString();
+                }
+                return String(body);
+            };
             const open = XMLHttpRequest.prototype.open;
             XMLHttpRequest.prototype.open = function (method, url, ...rest) {
+                this.__recordedMethod = String(method).toUpperCase();
+                this.__recordedUrl = String(url);
                 if (counts(url)) window.__requestsSent += 1;
                 return open.call(this, method, url, ...rest);
             };
+            const xhrSend = XMLHttpRequest.prototype.send;
+            XMLHttpRequest.prototype.send = function (body, ...rest) {
+                if (this.__recordedUrl && counts(this.__recordedUrl)) {
+                    window.__recordedRequests.push({
+                        method: this.__recordedMethod || 'GET',
+                        path: this.__recordedUrl.split('?')[0],
+                        body: encodeBody(body),
+                    });
+                }
+                return xhrSend.call(this, body, ...rest);
+            };
             const send = window.fetch;
-            window.fetch = function (input, ...rest) {
+            window.fetch = function (input, init, ...rest) {
                 const url = typeof input === 'string' ? input : input.url;
-                if (counts(url)) window.__requestsSent += 1;
-                return send.call(this, input, ...rest);
+                if (counts(url)) {
+                    window.__requestsSent += 1;
+                    const method = (init && init.method)
+                        ? String(init.method).toUpperCase()
+                        : (typeof input !== 'string' && input.method ? String(input.method).toUpperCase() : 'GET');
+                    window.__recordedRequests.push({
+                        method,
+                        path: String(url).split('?')[0],
+                        body: encodeBody(init && init.body),
+                    });
+                }
+                return send.call(this, input, init, ...rest);
             };
         }"#,
         None,
@@ -41,6 +81,12 @@ pub async fn start_counting_requests(page: &playwright_rs::Page) {
 
 pub async fn requests_counted(page: &playwright_rs::Page) -> u64 {
     page.evaluate::<(), u64>("() => window.__requestsSent", None)
+        .await
+        .unwrap()
+}
+
+pub async fn recorded_requests(page: &playwright_rs::Page) -> Vec<RecordedRequest> {
+    page.evaluate::<(), Vec<RecordedRequest>>("() => window.__recordedRequests", None)
         .await
         .unwrap()
 }
@@ -223,14 +269,17 @@ pub async fn open_prompt_presets_tab(page: &playwright_rs::Page) {
     open_tab(page, "prompt-presets", ".prompt-presets-panel").await;
 }
 
+pub async fn open_settings_tab(page: &playwright_rs::Page) {
+    open_tab(page, "settings", ".settings-panel").await;
+    wait_until_visible(page, "#subtab-connections", Duration::from_secs(5)).await;
+}
+
 /// The engine seeds two worlds, so an unscoped Edit selector hits Playwright
 /// strict mode; scoping by the world name also stays order-independent.
 pub async fn open_world_edit(page: &playwright_rs::Page) {
     open_worlds_tab(page).await;
     let edit_selector = r#".world-item:has(strong:text-is("Test Realm")) button:has-text('Edit')"#;
     click_and_settle(page, edit_selector, "#edit-dialog-body").await;
-    // #world-posture-status is a zero-sized span, so Playwright never sees it as
-    // visible; wait on the posture selects.
     wait_until_visible(
         page,
         r#"#edit-dialog select[name="narrator_mode"]"#,
@@ -275,7 +324,7 @@ pub async fn select_option_and_await_saved(
     );
 }
 
-/// Closing sends no request, so no htmx settle follows.
+/// For Cancel or an empty-response submit, which close the dialog without an htmx settle.
 pub async fn click_and_close_dialog(page: &playwright_rs::Page, selector: &str) {
     page.locator(selector)
         .await
@@ -514,8 +563,6 @@ pub async fn capture_failure_state(page: &playwright_rs::Page, test_name: &str) 
         Err(e) => println!("⚠️  Failed to get page content: {e}"),
     }
 
-    // Locks recover from poisoning so one panicking test cannot break
-    // another test's diagnostics.
     let logs = registered_server_logs();
     if logs.is_empty() {
         println!("⚠️  No engine logs registered (server already dropped?)");

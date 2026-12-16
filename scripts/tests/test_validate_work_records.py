@@ -7,6 +7,8 @@ or via ``build.py``.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import sys
 import tempfile
 import unittest
@@ -286,9 +288,13 @@ class MainTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             write(root, "work/wiki/index.md", "[ok](index.md)\n")
-            self.assertEqual(validate_work_records.main(["--root", str(root)]), 0)
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(validate_work_records.main(["--root", str(root)]), 0)
+            self.assertIn("Work records OK", output.getvalue())
             write(root, "work/wiki/page.md", "[gone](nowhere.md)\n")
-            self.assertEqual(validate_work_records.main(["--root", str(root)]), 1)
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(validate_work_records.main(["--root", str(root)]), 1)
+            self.assertIn("BROKEN_RECORD_LINK: nowhere.md", output.getvalue())
 
 
 if __name__ == "__main__":

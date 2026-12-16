@@ -10,7 +10,7 @@ How many Messages does the story log show at first, what loads older ones (scrol
 
 ## Context
 
-- The candidates are in [Plan: How the player reads earlier Messages of a long story](../../../issues/pending/23-story-log-earlier-messages-investigation-plan.md): show earlier above the window (A), paging (B), a separate page (C, ruled out by the map's destination), a changes-only update (D), and a larger window or all Messages (E). They can combine.
+- The candidates are in [Plan: How the player reads earlier Messages of a long story](../../../issues/closed/23-story-log-earlier-messages-investigation-plan.md): show earlier above the window (A), paging (B), a separate page (C, ruled out by the map's destination), a changes-only update (D), and a larger window or all Messages (E). They can combine.
 - **A cursor read exists (known, 2026-10-20).** `StoryReads::entries(game, before, limit)` (`src/adapters/driven/storage/stories.rs`) reads the `limit` newest Messages before the id `before`. Check that it still has no caller.
 - The numbers from [Measure what a long story log costs the server and the browser](01-task-measure-the-cost-of-a-long-story-log.md) decide whether the whole loaded range can render again on each change.
 - The answer of [Decide what the player can do on an older entry](03-grilling-what-the-player-can-do-on-an-older-entry.md) decides whether older entries need their controls and fresh text.

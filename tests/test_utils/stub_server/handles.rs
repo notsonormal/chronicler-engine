@@ -472,14 +472,6 @@ impl StubFailureHandle {
             .store(failing, std::sync::atomic::Ordering::SeqCst);
     }
 
-    pub fn set_world_posture_failing(&self, failing: bool) {
-        self.state
-            .worlds
-            .lock()
-            .expect("stub worlds lock poisoned")
-            .posture_failing = failing;
-    }
-
     pub fn set_preset_card_refused(&self, refused: bool) {
         self.state
             .preset_card_refused
@@ -534,6 +526,15 @@ impl StubActionHandle {
         self.state
             .action_requests
             .load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// The `command` field of the newest `/action/check` request, as the browser sent it.
+    pub fn last_command(&self) -> String {
+        self.state
+            .last_command
+            .lock()
+            .expect("stub last command lock poisoned")
+            .clone()
     }
 }
 

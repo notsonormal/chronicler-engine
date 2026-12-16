@@ -12,7 +12,7 @@ Example, checked on 2026-12-14 at `9aa2eb1e`:
 
 - [Harness calibration, 2026-12](../../wiki/reports/harness-calibration-2026-12.md), the bullet "2026-12-10, providers (owner)": no model goes through OpenRouter, except TypeSafe's Jev decision model. No code, check or other doc holds it.
 
-The same page shows the right shape for a rule of one map. It records the judge chunking rule (about 10 to 15 stories per subagent call) as history, and the version in force sits in the map that owns it, [judges.md](../../wayfinder-maps/prompt-evals/assets/judges.md).
+The same page shows the right shape for a rule of one map. It records the judge chunking rule (about 10 to 15 stories per subagent call) as history, and the version in force sits in the map that owns it, [judges.md](../../_closed/prompt-evals/assets/judges.md).
 
 ## Goal
 

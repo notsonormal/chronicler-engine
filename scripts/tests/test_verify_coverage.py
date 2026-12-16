@@ -142,6 +142,21 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(status.changed, ["Other::hold"])
         self.assertEqual(status.unhashed, [])
 
+    def test_a_comment_only_edit_keeps_the_hash_and_a_code_edit_changes_it(self):
+        self.write_coverage(["Gate::release", "Drop for Gate"])
+        vc.record(self.root)
+        self.edit_source(
+            "        // a stray } in a comment\n        let c = '{';\n",
+            "        /* a longer block comment\n           with lines } */\n        let c = '{';\n",
+        )
+        self.edit_source(
+            "    fn drop(&mut self) {\n        let raw = r#\"} \"quoted\" {\"#;\n",
+            "    // a comment inside the trait impl block\n    fn drop(&mut self) {\n        let raw = r#\"} \"quoted\" {\"#;\n",
+        )
+        self.assertEqual(self.status().changed, [])
+        self.edit_source("let c = '{';", "let c = '(';")
+        self.assertEqual(self.status().changed, ["Gate::release"])
+
     def test_an_edit_outside_every_listed_function_gives_no_warning(self):
         vc.record(self.root)
         self.edit_source("pub struct Other;", "pub struct Other;\n\nfn added() {}\n")

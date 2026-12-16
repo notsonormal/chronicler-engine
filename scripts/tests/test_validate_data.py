@@ -5,6 +5,8 @@ Run via ``python -m unittest discover scripts/tests`` or via ``build.py``.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import sys
 import tempfile
 import unittest
@@ -57,7 +59,9 @@ class ImageLineTests(unittest.TestCase):
 
     def test_a_local_image_line_whose_file_is_missing_fails(self) -> None:
         text = "![Gone](data/images/gone.png)\n![Up](assets/gone.png)"
-        self.assertEqual(vd.check_image_lines(self.base_dir, text, "ctx"), 2)
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(vd.check_image_lines(self.base_dir, text, "ctx"), 2)
+        self.assertIn("Asset not found: 'data/images/gone.png'", output.getvalue())
 
     def test_a_remote_image_line_is_not_checked(self) -> None:
         text = "![Remote](https://example.com/a.png)\n![Plain](http://example.com/b.png)"

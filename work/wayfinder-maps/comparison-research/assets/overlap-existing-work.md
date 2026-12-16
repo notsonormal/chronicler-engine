@@ -73,7 +73,7 @@ Ideas: W-11, W-12, W-13, V-7, V-15.
 
 Ideas: W-14, W-27, W-47.
 
-- [Parallel ticket runs without commits](../../../issues/pending/22-parallel-ticket-runs-without-commits.md) — open — **Related problem** (W-14): "Each implementer ran the full gate. Five full gates (about 5 minutes each with the browser tier) queued on the build slot" (`22-parallel-ticket-runs-without-commits.md:17`).
+- [Parallel ticket runs without commits](../../../issues/closed/22-parallel-ticket-runs-without-commits.md) — open — **Related problem** (W-14): "Each implementer ran the full gate. Five full gates (about 5 minutes each with the browser tier) queued on the build slot" (`22-parallel-ticket-runs-without-commits.md:17`).
 - [A probe server in a worktree has no API keys](../../retro-issue-bucket/issues/97-worktree-probe-server-has-no-api-keys.md) — resolved — **Related problem** (W-27): a fresh tree needs a start step that links `.env` (`_link_main_env`), and that step was missing.
 - **No match found** for W-14's "run the tests first in each session" and for V-47's "read `AGENTS.md` in full before any work": no record asks for either. Search terms: "session start", "first run", "warm", "target seed", "setup".
 
@@ -147,7 +147,7 @@ Ideas: V-21, V-22, V-23, V-24, V-34, V-46.
 - [Statechart models map](../../../_closed/statechart-models/map.md) — closed — **Same idea** (V-21, V-22, V-23): `VerifyGate.tla` with 15 spec-quoted rules, 24 mutants, coverage by function, and a warning in the gate when a covered function changes.
 - [State machines next map](../../../_closed/state-machines-next/map.md) — open — **Same idea** (V-46): the map lists 53 machines and asks which one earns a model, a model test, a diagram or nothing (`map.md:12`).
 - [The first TLC run of `/statechart` has no bound](../../retro-issue-bucket/issues/107-statechart-first-run-has-no-bound.md) — open — **Related problem** (V-34): the search has no bound, which is the state-explosion question.
-- [The gate-model hash changes when only a comment changes](../../retro-issue-bucket/issues/127-gate-hash-changes-on-a-comment.md) — open — **Related problem** (V-24): keeping the model and the code in step is the record's subject.
+- The gate-model hash changes when only a comment changes (ticket 127) — open — **Related problem** (V-24): keeping the model and the code in step is the record's subject.
 
 ## 15. Modelling techniques
 
@@ -230,7 +230,7 @@ Ideas: V-65, V-66, W-88.
 
 Ideas: W-51 to W-59, W-101, V-69.
 
-- [Parallel ticket runs without commits](../../../issues/pending/22-parallel-ticket-runs-without-commits.md) — open — **Decided against** (W-56, W-57): "The integration-branch and draft-PR flow of `implement-spec` is rejected" (`:25`), and "Commits happen only after the owner reviews the merged tree and approves the commit" (`:9`).
+- [Parallel ticket runs without commits](../../../issues/closed/22-parallel-ticket-runs-without-commits.md) — open — **Decided against** (W-56, W-57): "The integration-branch and draft-PR flow of `implement-spec` is rejected" (`:25`), and "Commits happen only after the owner reviews the merged tree and approves the commit" (`:9`).
 - [Decide how an effort closes and what review owns](../../weekly-retro-2026-11-04/issues/03-grilling-effort-close-and-review.md) — open — **Related problem** (W-55, W-101): what a close-out records, and whether the merge is the record.
 - [Architecture review of the rebuild, Opus](../../../_closed/rust-rebuild-build/issues/14-architecture-review-opus.md) — closed — **Part of it** (W-51, W-59): a review is tied to an exact commit, and the ticket names it (`:12`).
 - **No match found** for W-51 (a model trailer in the commit), W-53 (a link to the agent session), W-54 and W-101 (transcripts). The research of this map counts two `Co-authored-by` lines in 946 commits, and no work record asks for either.
@@ -251,7 +251,7 @@ Ideas: V-70 to V-76, V-79 to V-83, V-85.
 - [Unclebob quality tools map](../../../_closed/unclebob-quality-tools/map.md) — open — **Same idea** (V-79, V-80): the CRAP report, the mutation engine and jscpd are measured on this codebase, with a value bar set by the owner after seeing the output.
 - [Build: production-first jscpd summary and a gate on new production duplicates](../../../_closed/unclebob-quality-tools/issues/08-build-jscpd-summary-and-gate.md) — claimed — **Same idea** (V-79).
 - [The build journal records which step failed](../../fable-audit/issues/08-task-failed-step-in-the-build-journal.md) — open — **Same idea** (V-71): one more column in the journal, which is the report the idea asks for.
-- [A step run of the tests stops at the first failure and does not say how to run the rest](../../retro-issue-bucket/issues/119-step-run-stops-at-first-failure-silently.md) — open — **Same idea** (V-71): the record is the missing "what to do next" line.
+- A step run of the tests stops at the first failure and does not say how to run the rest (ticket 119) — open — **Same idea** (V-71): the record is the missing "what to do next" line.
 - [The full gate regenerates the two generated docs instead of failing on them](../../retro-issue-bucket/issues/94-gate-regenerates-the-two-generated-docs.md) — open — **Same idea** (V-82): a generated file that is written whether or not its bytes change.
 - [Won't do 31](../../retro-issue-bucket/map.md:99) — won't do — **Decided against** (V-72, V-73): "Skip the browser tier when its inputs are unchanged."
 - [The free-fn guardrail fails only in the full gate](../../retro-issue-bucket/issues/101-free-fn-guardrail-only-in-the-full-gate.md) — open — **Related problem** (V-70): which tier owns a check, and why a narrow run cannot see it.
@@ -285,7 +285,7 @@ Ideas: W-70 to W-74, W-76, W-77, W-89, W-90, W-91.
 - [R2 of the weekly retro, the cost of a review](../../weekly-retro-2026-11-04/assets/dispositions.md:44) — open — **Same idea** (W-72): "A reviewer session costs $1.68 on average... The most expensive efforts of the week cost $20 to $104."
 - [Long-term memory map run: a subagent cannot start subagents](../../../wiki/long-term-memory-map-run.md:15) — decided — **Related problem** (W-76): the depth of delegation, and who runs the reviews.
 - [Scan the code again with another model family](../../../_closed/state-machines-next/issues/02-research-scan-again-with-another-model-family.md) — resolved — **Part of it** (W-75).
-- [Parallel ticket runs without commits](../../../issues/pending/22-parallel-ticket-runs-without-commits.md) — open — **Part of it** (W-89, W-90): parallel agents in worktrees, and the queue on the build slot.
+- [Parallel ticket runs without commits](../../../issues/closed/22-parallel-ticket-runs-without-commits.md) — open — **Part of it** (W-89, W-90): parallel agents in worktrees, and the queue on the build slot.
 - [The delegate tool is missing, so the subagent steps of the after-plan skills cannot run](../../retro-issue-bucket/issues/93-delegate-tool-missing-from-the-session.md) — open — **Related problem** (W-73): a delegated run that silently does not happen.
 
 ## 29. Plan before code

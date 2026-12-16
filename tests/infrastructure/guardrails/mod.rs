@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::sync::LazyLock;
 
 pub mod answer_words;
@@ -648,6 +649,21 @@ fn guardrails_draft_control_exceptions_are_used() {
     assert_violations(
         &errors,
         "every draft-control exception names a file that needs it",
+    );
+}
+
+/// Every `PATH_EXEMPT_PATHS` entry grandfathers one existing file, so a stale
+/// path would exempt a future file at that path without review.
+#[test]
+fn guardrails_free_fn_exempt_paths_exist() {
+    let missing: Vec<&str> = PATH_EXEMPT_PATHS
+        .iter()
+        .filter(|path| !Path::new("src").join(path).is_file())
+        .copied()
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "`PATH_EXEMPT_PATHS` in tests/infrastructure/guardrails/free_fn.rs names no file under `src/`: {missing:?}"
     );
 }
 

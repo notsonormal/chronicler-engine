@@ -630,14 +630,14 @@ impl Default for AppSettings {
 }
 
 impl AppSettings {
-    pub fn active_preset_id(&self, preset_type: PresetType, mode: NarratorMode) -> String {
+    pub fn mode_default_preset_id(&self, preset_type: PresetType, mode: NarratorMode) -> String {
         self.mode_preset_registry
             .bundle_for(mode)
             .slot(preset_type)
             .to_string()
     }
 
-    pub fn set_active_preset(&mut self, preset_type: PresetType, mode: NarratorMode, id: String) {
+    pub fn set_mode_default(&mut self, preset_type: PresetType, mode: NarratorMode, id: String) {
         let mut bundle = self.mode_preset_registry.bundle_for(mode);
         *bundle.slot_mut(preset_type) = id;
         self.mode_preset_registry.set_bundle(bundle);
@@ -696,7 +696,7 @@ impl AppSettings {
         missing
     }
 
-    pub fn remove_connection(&mut self, id: &str) -> Result<(), RemoveConnectionError> {
+    fn connection_delete_index(&self, id: &str) -> Result<usize, RemoveConnectionError> {
         let Some(index) = self.connections.iter().position(|c| c.id == id) else {
             return Err(RemoveConnectionError::NotFound);
         };
@@ -713,6 +713,15 @@ impl AppSettings {
         if !roles.is_empty() {
             return Err(RemoveConnectionError::InUse(roles));
         }
+        Ok(index)
+    }
+
+    pub fn connection_delete_refusal(&self, id: &str) -> Option<RemoveConnectionError> {
+        self.connection_delete_index(id).err()
+    }
+
+    pub fn remove_connection(&mut self, id: &str) -> Result<(), RemoveConnectionError> {
+        let index = self.connection_delete_index(id)?;
         self.clear_optional_slots_naming(id);
         self.connections.remove(index);
         Ok(())

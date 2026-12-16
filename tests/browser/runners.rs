@@ -18,6 +18,7 @@ async fn run_full_stack_batch_2() {
 async fn run_full_stack_batch_3() {
     let mut runner = FullStackRunner::launch().await;
     rewrite::run_message_gone_checks(&mut runner).await;
+    settings::run_checks(&mut runner).await;
     runner.finish().await;
 }
 

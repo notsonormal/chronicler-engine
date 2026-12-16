@@ -1,0 +1,30 @@
+{
+ "kind": "quantifier",
+ "description": "Fresh Quantifier cases recorded from four 25-Cycle Autoplay runs of today's engine with an Author's Note that sends the story off the map; each request lists the added Rooms and the current Room. Labelled and frozen before any variant call.",
+ "source": "/home/node/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-04/packs/if-a/trial-1, /home/node/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-04/packs/second-b/trial-1, /home/node/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-04/packs/third-a/trial-1, /home/node/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-04/packs/third-b/trial-1",
+ "source_commit": "cb364e75",
+ "source_commit_basis": "known: the probe server was built from this worktree, whose engine code is main at cb364e75 (the branch adds only scripts/ and work/ files)",
+ "made_by": "python scripts/eval/loop.py cases from-quantifier-packs --selection /home/node/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-04/selection.json --name quantifier-fresh-main --source-commit cb364e75 --source-commit-basis 'known: the probe server was built from this worktree, whose engine code is main at cb364e75 (the branch adds only scripts/ and work/ files)' --description 'Fresh Quantifier cases recorded from four 25-Cycle Autoplay runs of today'\"'\"'s engine with an Author'\"'\"'s Note that sends the story off the map; each request lists the added Rooms and the current Room. Labelled and frozen before any variant call.'",
+ "name": "quantifier-fresh-main",
+ "cases": 93,
+ "labels_first_frozen": {
+  "sha256": "4bab4c2adf32ca89bcdbe4a65a6fecd85ffac24bc8f15ba060bcfb73ef285e4c",
+  "at": "2026-12-16T01:53:40Z",
+  "note": "one reader; revised once after a blind second reader of 25 cases (c59 and c88 made ambiguous); the revision was frozen before the second run"
+ },
+ "labels_sha256": "ea8e0600bf64bff1145443252ea2e91e3ff63fd32a3cd6462bddc01ae3ff5441",
+ "labels_frozen_at": "2026-12-16T02:17:31Z",
+ "second_reader": {
+  "reader": "claude-sonnet-5-5 sub-agent, sheets and rules only, no labels, no repository",
+  "cases": 25,
+  "movement_same_primary": 23,
+  "characters_same_primary": 23,
+  "movement_inside_final_label": 25,
+  "characters_inside_final_label": 25,
+  "changed_labels": [
+   "c59",
+   "c88"
+  ],
+  "files": "~/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-04/second-reader/"
+ }
+}

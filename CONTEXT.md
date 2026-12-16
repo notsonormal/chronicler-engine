@@ -106,6 +106,10 @@ _Avoid_: Suggestions, quick actions, auto-inputs
 Which of two stances the narrator takes in a Game: Novel or Interactive Fiction. In Novel the player writes what the Persona does and says, and in Interactive Fiction the narrator writes it from the player's short Actions.
 _Avoid_: Style, tone, personality, narrator persona
 
+**Mode default**:
+The preset of each kind that a Game takes when it starts in a Narrator Mode, or switches to it. After that, the Game keeps its own presets.
+_Avoid_: Active preset
+
 **Response Length**:
 The System Prompt Preset's narration length rule (`Flexible`, `Short`, `Moderate`, or `Long`), distinct from the output token limit (`max_tokens`).
 
@@ -164,7 +168,7 @@ The background work of one accepted request, such as an Action or a Retry. A pla
 _Avoid_: Turn
 
 **Step**:
-One named part of a Job that the player sees while the Job runs. The Steps are writing the story memory, narrating, writing a Draft, quantifying, generating an event, making Options, and writing ahead.
+One named part of a Job that the player sees while the Job runs. The Steps are writing the story memory, narrating, writing an Impersonate Input, writing a Draft, quantifying, generating an event, making Options, and writing ahead.
 _Avoid_: Phase, stage, hook
 
 **Pending row**:

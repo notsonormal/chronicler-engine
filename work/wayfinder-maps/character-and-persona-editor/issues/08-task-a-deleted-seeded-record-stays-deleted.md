@@ -1,7 +1,7 @@
 # Keep a deleted seeded record deleted
 
 Type: task (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question

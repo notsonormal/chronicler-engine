@@ -142,6 +142,117 @@ async fn panel(page: &playwright_rs::Page) -> PanelView {
     .unwrap()
 }
 
+#[derive(Debug, Clone, Deserialize)]
+struct RewriteEntryScrollBox {
+    request_in_view: bool,
+    request_at_top: bool,
+    pending_in_view: bool,
+    draft_start_in_view: bool,
+    use_in_view: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct PanelScroll {
+    overflows: bool,
+    scroll_top: f64,
+    last_entry: Option<RewriteEntryScrollBox>,
+}
+
+async fn panel_scroll(page: &playwright_rs::Page) -> PanelScroll {
+    page.evaluate::<(), PanelScroll>(
+        r#"() => {
+            const part = document.querySelector('#rewrite-panel .rewrite-part');
+            const view = part.getBoundingClientRect();
+            const inView = (el) => {
+                if (!el) return false;
+                const r = el.getBoundingClientRect();
+                return r.top >= view.top - 1 && r.bottom <= view.bottom + 1;
+            };
+            const startsInView = (el) => {
+                if (!el) return false;
+                const r = el.getBoundingClientRect();
+                return r.top >= view.top - 1 && r.top < view.bottom - 1;
+            };
+            const entries = part.querySelectorAll('.rewrite-turn');
+            const last = entries[entries.length - 1];
+            let last_entry = null;
+            if (last) {
+                const req = last.querySelector('.rewrite-request');
+                const pending = last.querySelector('.rewrite-pending');
+                const draftText = last.querySelector('.rewrite-draft-text');
+                const useBtn = last.querySelector('.rewrite-use');
+                const reqRect = req ? req.getBoundingClientRect() : null;
+                last_entry = {
+                    request_in_view: inView(req),
+                    request_at_top: !!reqRect && reqRect.top >= view.top - 1 && reqRect.top <= view.top + 32,
+                    pending_in_view: inView(pending),
+                    draft_start_in_view: startsInView(draftText),
+                    use_in_view: inView(useBtn),
+                };
+            }
+            return {
+                overflows: part.scrollHeight > part.clientHeight,
+                scroll_top: part.scrollTop,
+                last_entry,
+            };
+        }"#,
+        None,
+    )
+    .await
+    .unwrap()
+}
+
+async fn scroll_rewrite_part(page: &playwright_rs::Page, top: f64) {
+    page.evaluate::<f64, ()>(
+        "(top) => { document.querySelector('#rewrite-panel .rewrite-part').scrollTop = top; }",
+        Some(&top),
+    )
+    .await
+    .unwrap();
+}
+
+async fn scroll_element_to_view_bottom(page: &playwright_rs::Page, selector: &str) {
+    page.evaluate::<String, ()>(
+        r#"(selector) => {
+            const part = document.querySelector('#rewrite-panel .rewrite-part');
+            const el = document.querySelector(selector);
+            const partRect = part.getBoundingClientRect();
+            const rect = el.getBoundingClientRect();
+            part.scrollTop = Math.max(0, part.scrollTop + (rect.bottom - partRect.top) - part.clientHeight);
+        }"#,
+        Some(&selector.to_string()),
+    )
+    .await
+    .unwrap();
+}
+
+async fn assert_pending_in_view(page: &playwright_rs::Page, context: &str) -> PanelScroll {
+    let scroll = panel_scroll(page).await;
+    let entry = scroll.last_entry.as_ref().unwrap();
+    assert!(
+        entry.request_in_view && entry.pending_in_view,
+        "the request and its pending line are in view of .rewrite-part ({context}): {scroll:?}"
+    );
+    scroll
+}
+
+async fn assert_draft_in_view(page: &playwright_rs::Page, context: &str) -> PanelScroll {
+    let scroll = panel_scroll(page).await;
+    let entry = scroll.last_entry.as_ref().unwrap();
+    assert!(
+        entry.request_in_view && entry.draft_start_in_view && entry.use_in_view,
+        "the request, the start of the Draft, and Use this are in view ({context}): {scroll:?}"
+    );
+    scroll
+}
+
+fn multi_paragraph_draft(count: usize) -> String {
+    (1..=count)
+        .map(|i| format!("Paragraph {i} of the Draft."))
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}
+
 async fn refusal_line(page: &playwright_rs::Page) -> String {
     let (shown, line, _) = read_error_disclosure(page, "#rewrite-panel .rewrite-refusal").await;
     if shown { line } else { String::new() }
@@ -415,8 +526,15 @@ async fn check_a_request_shows_at_once_with_a_pending_line_until_its_draft_arriv
 ) {
     let fake = play_an_action(&page, port).await;
     open_the_panel(&page).await;
+    fake.answer(FakeCall::Draft, &multi_paragraph_draft(30));
     ask_for_a_draft(&page, "Shorter").await;
-    fake.hold(FakeCall::Draft, "A longer Draft.");
+    assert!(
+        panel_scroll(&page).await.overflows,
+        "the Rewrite panel overflows so scroll assertions are non-trivial"
+    );
+    scroll_rewrite_part(&page, 0.0).await;
+    let draft_text = "A longer Draft.\n\nSecond paragraph.";
+    fake.hold(FakeCall::Draft, draft_text);
 
     send_request(&page, "Make it longer").await;
 
@@ -428,6 +546,11 @@ async fn check_a_request_shows_at_once_with_a_pending_line_until_its_draft_arriv
             && view.request_disabled
     })
     .await;
+    let pending_scroll = assert_pending_in_view(&page, "after sending a request").await;
+    assert!(
+        pending_scroll.scroll_top > 0.0,
+        "sending a request scrolled .rewrite-part down from top: {pending_scroll:?}"
+    );
     wait_for_status(&page, "Writing a Draft…").await;
     let uses_disabled = page
                 .evaluate::<(), bool>(
@@ -456,11 +579,12 @@ async fn check_a_request_shows_at_once_with_a_pending_line_until_its_draft_arriv
     })
     .await;
 
+    scroll_rewrite_part(&page, 0.0).await;
     fake.release();
     wait_for("the Draft shows under the request", || async {
         let view = panel(&page).await;
         let turn = view.last_turn();
-        turn.draft.as_deref() == Some("A longer Draft.")
+        turn.draft.as_deref() == Some(draft_text)
             && view.turns.iter().all(|turn| turn.pending.is_none())
     })
     .await;
@@ -470,6 +594,42 @@ async fn check_a_request_shows_at_once_with_a_pending_line_until_its_draft_arriv
         view.request.is_empty() && !view.request_disabled
     })
     .await;
+    let arrived_scroll = assert_draft_in_view(&page, "when the Draft arrives").await;
+    assert!(
+        arrived_scroll.scroll_top > 0.0,
+        "the arrived Draft scrolled .rewrite-part down from top: {arrived_scroll:?}"
+    );
+
+    scroll_rewrite_part(&page, 0.0).await;
+    let long_draft = multi_paragraph_draft(35);
+    fake.answer(FakeCall::Draft, &long_draft);
+    ask_for_a_draft(&page, "Even longer").await;
+    let long_scroll = panel_scroll(&page).await;
+    let long_entry = long_scroll.last_entry.as_ref().unwrap();
+    assert!(
+        long_entry.request_at_top && long_entry.draft_start_in_view,
+        "a long Draft puts its request and start at the top of .rewrite-part: {long_scroll:?}"
+    );
+
+    scroll_rewrite_part(&page, 25.0).await;
+    let entries = story_log(&page).await.len();
+    let answer = reqwest::Client::new()
+        .post(format!("http://127.0.0.1:{port}/action"))
+        .form(&[("command", "look")])
+        .send()
+        .await
+        .unwrap();
+    assert!(answer.status().is_success(), "an unrelated Action starts");
+    wait_for("the unrelated Action updates the story log", || async {
+        story_log(&page).await.len() > entries
+    })
+    .await;
+    wait_for_status_ready(&page).await;
+    let after_unrelated = panel_scroll(&page).await;
+    assert!(
+        (after_unrelated.scroll_top - 25.0).abs() < 1.0,
+        "an unrelated screen load keeps .rewrite-part scrollTop at 25: {after_unrelated:?}"
+    );
 }
 
 // [docs/specs/browser_rewrite.md] SCENARIO: 48.11
@@ -530,7 +690,7 @@ async fn check_only_the_last_draft_has_the_arrows_and_the_right_arrow_of_the_new
 ) {
     let fake = play_an_action(&page, port).await;
     open_the_panel(&page).await;
-    fake.answer(FakeCall::Draft, "First Draft.");
+    fake.answer(FakeCall::Draft, &multi_paragraph_draft(30));
     ask_for_a_draft(&page, "Shorter").await;
     fake.answer(FakeCall::Draft, "Second Draft.");
     ask_for_a_draft(&page, "Darker").await;
@@ -550,20 +710,44 @@ async fn check_only_the_last_draft_has_the_arrows_and_the_right_arrow_of_the_new
         1
     );
 
-    fake.answer(FakeCall::Draft, "Third Draft.");
+    scroll_element_to_view_bottom(&page, "#rewrite-panel .rewrite-arrows .rewrite-draft-new").await;
+    let before_new_draft_click = panel_scroll(&page).await;
+    assert!(
+        before_new_draft_click.overflows,
+        "the Rewrite panel overflows before clicking the new-Draft arrow"
+    );
+    fake.hold(FakeCall::Draft, "Third Draft.");
     click_and_settle(
         &page,
         "#rewrite-panel .rewrite-arrows .rewrite-draft-new",
         ".rewrite-part",
     )
     .await;
+    wait_for("the pending line shows under the second Draft", || async {
+        panel(&page).await.last_turn().pending.as_deref() == Some("Writing a Draft…")
+    })
+    .await;
+    let pending_scroll = assert_pending_in_view(&page, "after clicking the new-Draft arrow").await;
+    assert!(
+        pending_scroll.scroll_top > before_new_draft_click.scroll_top,
+        "clicking the new-Draft arrow scrolled down to show .rewrite-pending: before={before_new_draft_click:?}, after={pending_scroll:?}"
+    );
+    scroll_rewrite_part(&page, 0.0).await;
+    fake.release();
     wait_for("the new Draft shows with the counter 2 / 2", || async {
         let turn = panel(&page).await.last_turn().clone();
         turn.counter.as_deref() == Some("2 / 2") && turn.draft.as_deref() == Some("Third Draft.")
     })
     .await;
     wait_for_status(&page, "Ready").await;
+    let new_draft_scroll = assert_draft_in_view(&page, "for the new Draft from the arrow").await;
+    assert!(
+        new_draft_scroll.scroll_top > 0.0,
+        "the new Draft from the arrow scrolled .rewrite-part down from top: {new_draft_scroll:?}"
+    );
 
+    let before_prev = (new_draft_scroll.scroll_top - 10.0).max(0.0);
+    scroll_rewrite_part(&page, before_prev).await;
     click_and_settle(
         &page,
         "#rewrite-panel .rewrite-arrows .rewrite-draft-prev",
@@ -579,6 +763,11 @@ async fn check_only_the_last_draft_has_the_arrows_and_the_right_arrow_of_the_new
         },
     )
     .await;
+    let after_prev = panel_scroll(&page).await;
+    assert!(
+        (after_prev.scroll_top - before_prev).abs() < 1.0,
+        "switching to an existing Draft keeps .rewrite-part scrollTop: before={before_prev}, after={after_prev:?}"
+    );
 }
 
 // [docs/specs/browser_rewrite.md] SCENARIO: 48.13
@@ -615,7 +804,24 @@ async fn check_a_failed_draft_job_shows_its_failure_and_try_again_writes_a_draft
     port: u16,
 ) {
     let fake = play_an_action(&page, port).await;
+    let long_narration = "Long narration sentence. ".repeat(120).trim().to_string();
+    fake.answer(FakeCall::Narration, &long_narration);
+    click_and_settle(
+        &page,
+        r#"#story-log .swipe-btn[aria-label="Retry"]"#,
+        "#story-log",
+    )
+    .await;
+    wait_for("the Narration shows the long Swipe", || async {
+        last_entry(&page).await.text == long_narration
+    })
+    .await;
+    wait_for_status_ready(&page).await;
     open_the_panel(&page).await;
+    assert!(
+        panel_scroll(&page).await.overflows,
+        "the Rewrite panel overflows before Try again"
+    );
     fake.fail(FakeCall::Draft);
 
     send_request(&page, "Shorter").await;
@@ -642,8 +848,20 @@ async fn check_a_failed_draft_job_shows_its_failure_and_try_again_writes_a_draft
     })
     .await;
 
-    fake.answer(FakeCall::Draft, "A shorter Draft.");
+    scroll_rewrite_part(&page, 0.0).await;
+    fake.hold(FakeCall::Draft, "A shorter Draft.");
     click_and_settle(&page, "#rewrite-panel .rewrite-try-again", ".rewrite-part").await;
+    wait_for("the pending line shows after Try again", || async {
+        panel(&page).await.last_turn().pending.as_deref() == Some("Writing a Draft…")
+    })
+    .await;
+    let try_pending = assert_pending_in_view(&page, "after Try again").await;
+    assert!(
+        try_pending.overflows && try_pending.scroll_top > 0.0,
+        "Try again scrolled .rewrite-part to show the pending line: {try_pending:?}"
+    );
+    scroll_rewrite_part(&page, 0.0).await;
+    fake.release();
     wait_for("a Draft under the request, and no failed line", || async {
         let view = panel(&page).await;
         view.turns.len() == 1
@@ -652,6 +870,11 @@ async fn check_a_failed_draft_job_shows_its_failure_and_try_again_writes_a_draft
     })
     .await;
     wait_for_status(&page, "Ready").await;
+    let try_draft = assert_draft_in_view(&page, "after Try again").await;
+    assert!(
+        try_draft.scroll_top > 0.0,
+        "the Draft after Try again scrolled .rewrite-part down from top: {try_draft:?}"
+    );
 }
 
 enum PanelControl {

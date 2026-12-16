@@ -15,12 +15,21 @@ Create a checklist (using `TaskCreate` in `pi` or `update_steps` in Antigravity)
    - A judgement call that needs the owner becomes a `grilling` ticket.
    - A "remember to check X" rule or a one-off model slip is not filed. The retro report names it.
 
+## Reports-only mode
+
+Use when the branch changes only files under `work/` and `docs/`, such as a research ticket's report. Steps 2, 4 and 5 do not apply.
+
+1. One `reviewer` does the document review and the spec review in one pass: does the report answer the ticket's "Done when", and does each claim hold against the raw data?
+2. Verify each finding, fix the valid ones, and list each rejected finding with the reason. Send the implementer the reviewer's findings word for word, not a summary.
+3. Run `python build.py validate-work-records`.
+4. Run the retro as in step 6.
+
 ## Slice mode
 
 Use when the plan or the owner asks for it: one commit of a multi-slice build, done by an implementer subagent.
 
-1. The implementer cleans its own comments and runs `python build.py --no-browser` once before it reports.
+1. The implementer runs `python build.py --no-browser` once before it reports.
 2. One `reviewer` checks spec, standards and docs in one pass, from one bundle (`prepare_review_bundle.py --uncommitted`).
 3. The fixes go back to the implementer's resumed session.
 4. Run the full gate once: `python build.py`. Then commit.
-5. Run the retro once per effort, not once per slice.
+5. Run `/chronicler-comment-fixer` and the retro once per effort, not once per slice.

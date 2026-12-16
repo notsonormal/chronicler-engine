@@ -17,9 +17,9 @@ The owner has approved a design for optional game rules: facts, Triggers that as
 - **Known facts at charting (`365f43c4`).**
   - A Trigger requirement compares a number of visits of one Character (`src/domain/model/trigger.rs`). Redmist has one Trigger. `death_flag` has none.
   - The Quantifier runs at reasoning "low" since `7e3de527` (2026-12-11).
-  - Jev, a decision model on OpenCode Go, answers typed questions in a median of 0.24 s. Its request shape, its endpoint and three traps (user agent, session header, cost field) are in [jev.md](../prompt-evals/assets/jev.md).
+  - Jev, a decision model on OpenCode Go, answers typed questions in a median of 0.24 s. Its request shape, its endpoint and three traps (user agent, session header, cost field) are in [jev.md](../../_closed/prompt-evals/assets/jev.md).
   - Stored Narrations to test questions on: the prompt-evals evidence under `~/.local/share/chronicler-evidence/prompt-evals/` (`ticket-01/`, `ticket-12/`).
-- **Related work on other maps.** [Jev in the Quantifier](../jev-quantifier/map.md) owns the Jev Quantifier and the Connection for decision models (2026-12-14); [Prompt evals](../prompt-evals/map.md) owns the judges. [Long-term memory and state](../../_closed/long-term-memory-and-state/map.md) owns the memory entries. Its rule that a new kind of state needs a trial fault first applies to that map only (owner, 2026-12-12).
+- **Related work on other maps.** [Jev in the Quantifier](../jev-quantifier/map.md) owns the Jev Quantifier and the Connection for decision models (2026-12-14); [Prompt evals](../../_closed/prompt-evals/map.md) owns the judges. [Long-term memory and state](../../_closed/long-term-memory-and-state/map.md) owns the memory entries. Its rule that a new kind of state needs a trial fault first applies to that map only (owner, 2026-12-12).
 - **Evidence rules.** Mark each claim known, inferred or guessed. A known claim cites a path at a recorded commit, or a measurement. Model calls go through scripts in the map's evidence folder `~/.local/share/chronicler-evidence/game-rules/`. Packs go to `assets/`.
 - **Skills.** `grilling` and `domain-modeling` for the HITL tickets. New words go into `CONTEXT.md` only when a design ticket settles them.
 
@@ -39,6 +39,6 @@ The owner has approved a design for optional game rules: facts, Triggers that as
 
 ## Out of scope
 
-- **The Jev Quantifier.** It stays on [Prompt evals](../prompt-evals/map.md), where it is already measured.
-- **A corrector that rewrites a Narration after it is written.** It is about story quality, not rules: [An agent that corrects a Narration after it is written](../../issues/pending/77-task-an-agent-that-corrects-a-narration-after-it-is-written.md).
+- **The Jev Quantifier.** It is on [Jev in the Quantifier](../jev-quantifier/map.md), which has been on hold since 2026-12-15. The first measurement is on the closed [Prompt evals](../../_closed/prompt-evals/map.md) map.
+- **A corrector that rewrites a Narration after it is written.** It is about story quality, not rules: [An agent that corrects a Narration after it is written](../../issues/closed/77-task-an-agent-that-corrects-a-narration-after-it-is-written.md).
 - **Building.** This map plans. The build tickets it ends with run after it.

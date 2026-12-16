@@ -63,7 +63,7 @@ At midnight she closes Book Three. The engine binds it: a file with chapter titl
 
 #### What is different from today
 
-- **The whole story can be read.** Today the dashboard shows only the newest 50 entries of a Game (known, `work/issues/pending/19-story-scroll-back.md`).
+- **The whole story can be read.** Today the dashboard shows only the newest 50 entries of a Game (known, `work/issues/closed/19-story-scroll-back.md`).
 - **The history is an object with views.** Today the engine writes memory entries, and no screen shows them (known, `work/issues/pending/61-feature-build-memory-view.md`). Here the Chronicle has chapters, a timeline, a file for each Character, a list of promises, and a list of places.
 - **The history can be asked.** This does not exist today.
 - **A story has Books and an edition to keep.** I found no export in `src/` (known, a search for "export", "epub" and "download" at `f9f24752` found only a hint about an environment variable).
@@ -196,7 +196,7 @@ The owner's dashboard still exists. It is the Referee's bench: an author reads t
 
 - **The engine.** A public contract for rulings before the Narration, a tool server (F49), a SillyTavern extension in JavaScript (F50), a login for use on a home network, and a small reference client made from today's Game tab.
 - **The World data.** Rules worth asking about. Today the state says where the player is, which Characters are present and which Triggers fired (known, `VISION.md`). That is too little to referee. So this future needs future zero first: what the Persona holds (`75-A5`), exits and locks (`75-G1`, `75-G2`), who knows what (`75-A7`). The Referee is the way future zero reaches other people.
-- **The models.** The client's own model narrates. The Referee uses decision models: six to eight typed questions in one request cost about $0.00006 and 0.25 s (known, `work/wayfinder-maps/prompt-evals/assets/jev.md`).
+- **The models.** The client's own model narrates. The Referee uses decision models: six to eight typed questions in one request cost about $0.00006 and 0.25 s (known, `work/_closed/prompt-evals/assets/jev.md`).
 - **Cost and time.** The player pays the Referee almost nothing. Each turn waits 0.25 to 0.5 s more for the ruling (inferred).
 
 #### Risks, and what would make it fail
@@ -692,7 +692,7 @@ Sources in the repo, at commit `f9f24752`:
 - `VISION.md`, `PRODUCT.md`, `CONTEXT.md`, `docs/diataxis/reference/game_flow.md`
 - `work/wayfinder-maps/future-states/assets/owner-ideas.md`
 - `work/issues/assets/75-quantifier-and-fast-decisions/options.md` and `work/wayfinder-maps/game-rules/map.md`
-- `work/issues/assets/76-decision-model-usage/survey.md` and `work/wayfinder-maps/prompt-evals/assets/jev.md`
+- `work/issues/assets/76-decision-model-usage/survey.md` and `work/_closed/prompt-evals/assets/jev.md`
 - `work/_closed/long-term-memory-and-state/assets/model-context.md` and `issues/08-history-cut.md`
 - `work/issues/pending/`: 01, 03, 19, 23, 30, 39, 58, 60, 61, 62, 66, 77, 78
 - `data/worlds/redmist_estate/`, `data/worlds/death_flag/`, `data/characters/`

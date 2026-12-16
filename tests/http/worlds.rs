@@ -10,14 +10,14 @@ use chronicler_engine::test_support::{TestAppBuilder, TestMap, empty_sqlite_stor
 
 use crate::support::http_fixtures::{world_form_body, world_with_key};
 use crate::support::http_requests::{
-    assert_answers_nothing, fetch_body, post_form, post_form_with_hx, response_body, fetch_part,
+    assert_answers_nothing, fetch_body, fetch_part, post_form, response_body,
 };
 use crate::support::http_assertions::assert_option_selected;
 
-fn posture_world() -> WorldCard {
+fn if_world() -> WorldCard {
     WorldCard {
-        key: "posture_world".to_string(),
-        name: "Posture World".to_string(),
+        key: "if_world".to_string(),
+        name: "IF World".to_string(),
         description: "A world for the update contract tests.".to_string(),
         narrator_mode: NarratorMode::InteractiveFiction,
         narrative_perspective: NarrativePerspective::Second,
@@ -26,7 +26,7 @@ fn posture_world() -> WorldCard {
     }
 }
 
-fn posture_world_app() -> (
+fn if_world_app() -> (
     axum::Router,
     chronicler_engine::adapters::driving::http::AppState,
 ) {
@@ -35,8 +35,8 @@ fn posture_world_app() -> (
         .storage(Arc::clone(&storage))
         .build_with_state();
     storage
-        .seed_world(&posture_world(), &TestMap::single_room("start"))
-        .expect("seed posture world");
+        .seed_world(&if_world(), &TestMap::single_room("start"))
+        .expect("seed IF world");
     (app, state)
 }
 
@@ -45,72 +45,148 @@ async fn updated_world(
 ) -> (WorldCard, chronicler_engine::domain::model::map::MapDef) {
     let (_world_id, card, map) = state
         .world_catalogue
-        .get_world("posture_world")
+        .get_world("if_world")
         .expect("get_world should succeed")
         .expect("the world should exist");
     (card, map)
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.1
+// [docs/specs/worlds.md] SCENARIO: 25.28
 #[tokio::test]
-async fn test_world_update_without_posture_fields_preserves_posture_http() {
-    let (app, state) = posture_world_app();
-    let world = posture_world();
+async fn test_world_save_writes_narrator_mode_perspective_and_tense_http() {
+    let (app, state) = if_world_app();
+    let updated = WorldCard {
+        narrator_mode: NarratorMode::Novel,
+        narrative_perspective: NarrativePerspective::Third,
+        narrative_tense: NarrativeTense::Present,
+        ..if_world()
+    };
 
     let resp = post_form(
         &app,
-        "/worlds/posture_world",
-        &world_form_body(&world, &TestMap::single_room("start")),
+        "/worlds/if_world",
+        &world_form_body(&updated, &TestMap::single_room("start")),
     )
     .await;
-    assert!(resp.status().is_success(), "the update should succeed");
+    assert_answers_nothing(resp).await;
+
+    let (stored, _) = updated_world(&state).await;
+    assert_eq!(stored.narrator_mode, NarratorMode::Novel);
+    assert_eq!(stored.narrative_perspective, NarrativePerspective::Third);
+    assert_eq!(stored.narrative_tense, NarrativeTense::Present);
+
+    let created = WorldCard {
+        key: "created_if_world".to_string(),
+        name: "Created IF World".to_string(),
+        narrator_mode: NarratorMode::InteractiveFiction,
+        narrative_perspective: NarrativePerspective::Second,
+        narrative_tense: NarrativeTense::Present,
+        ..Default::default()
+    };
+    let create_resp = post_form(
+        &app,
+        "/worlds",
+        &world_form_body(&created, &TestMap::single_room("start")),
+    )
+    .await;
+    assert_answers_nothing(create_resp).await;
+
+    let stored_created = world_read(&state, "created_if_world");
+    assert_eq!(
+        stored_created.narrator_mode,
+        NarratorMode::InteractiveFiction
+    );
+    assert_eq!(
+        stored_created.narrative_perspective,
+        NarrativePerspective::Second
+    );
+    assert_eq!(stored_created.narrative_tense, NarrativeTense::Present);
+}
+
+// [docs/specs/worlds.md] SCENARIO: 25.29
+#[tokio::test]
+async fn test_world_save_rejects_missing_or_unknown_mode_perspective_or_tense_http() {
+    let (app, state) = if_world_app();
+    let base_world = WorldCard {
+        name: "Typed Name".to_string(),
+        ..if_world()
+    };
+    let valid_update = world_form_body(&base_world, &TestMap::single_room("start"));
+
+    let missing_tense = valid_update.replace("&narrative_tense=past", "");
+    assert!(
+        !missing_tense.contains("narrative_tense"),
+        "test setup: narrative_tense must be omitted: {missing_tense}"
+    );
+    let resp = post_form(&app, "/worlds/if_world", &missing_tense).await;
+    assert_eq!(resp.status(), http::StatusCode::BAD_REQUEST);
+    let body = response_body(resp).await;
+    assert!(
+        body.contains("The World &quot;Typed Name&quot; was not saved:"),
+        "missing field error must name Typed Name: {body}"
+    );
+
+    let invalid_mode = valid_update.replace(
+        "narrator_mode=interactive_fiction",
+        "narrator_mode=warp_drive",
+    );
+    let resp = post_form(&app, "/worlds/if_world", &invalid_mode).await;
+    assert_eq!(resp.status(), http::StatusCode::BAD_REQUEST);
+    let body = response_body(resp).await;
+    assert!(
+        body.contains("The World &quot;Typed Name&quot; was not saved:")
+            && body.contains("warp_drive"),
+        "unknown mode error must name Typed Name and warp_drive: {body}"
+    );
 
     let (stored, _) = updated_world(&state).await;
     assert_eq!(stored.narrator_mode, NarratorMode::InteractiveFiction);
     assert_eq!(stored.narrative_perspective, NarrativePerspective::Second);
     assert_eq!(stored.narrative_tense, NarrativeTense::Past);
-}
 
-// [docs/specs/worlds.md] SCENARIO: 25.2
-#[tokio::test]
-async fn test_world_update_partial_posture_merges_per_field_http() {
-    let (app, state) = posture_world_app();
-    let world = posture_world();
+    let create_world = WorldCard {
+        key: "rejected_world".to_string(),
+        name: "Typed Name".to_string(),
+        ..if_world()
+    };
+    let valid_create = world_form_body(&create_world, &TestMap::single_room("start"));
 
-    let body = format!(
-        "{}&narrative_tense=present",
-        world_form_body(&world, &TestMap::single_room("start"))
-    );
-    let resp = post_form(&app, "/worlds/posture_world", &body).await;
-    assert!(resp.status().is_success());
-
-    let (stored, _) = updated_world(&state).await;
-    assert_eq!(stored.narrative_tense, NarrativeTense::Present);
-    assert_eq!(stored.narrator_mode, NarratorMode::InteractiveFiction);
-    assert_eq!(stored.narrative_perspective, NarrativePerspective::Second);
-}
-
-// [docs/specs/worlds.md] SCENARIO: 25.3
-#[tokio::test]
-async fn test_world_update_unknown_posture_value_falls_back_to_default_http() {
-    let (app, state) = posture_world_app();
-    let world = posture_world();
-
-    let body = format!(
-        "{}&narrator_mode=warp_drive",
-        world_form_body(&world, &TestMap::single_room("start"))
-    );
-    let resp = post_form(&app, "/worlds/posture_world", &body).await;
+    let resp = post_form(
+        &app,
+        "/worlds",
+        &valid_create.replace("&narrative_tense=past", ""),
+    )
+    .await;
+    assert_eq!(resp.status(), http::StatusCode::BAD_REQUEST);
+    let body = response_body(resp).await;
     assert!(
-        resp.status().is_success(),
-        "the update should still succeed"
+        body.contains("The World &quot;Typed Name&quot; was not created:"),
+        "missing field error on create must name Typed Name: {body}"
     );
 
-    let (stored, _) = updated_world(&state).await;
-    assert_eq!(
-        stored.narrator_mode,
-        NarratorMode::Novel,
-        "an unknown value must fall back to the domain default"
+    let resp = post_form(
+        &app,
+        "/worlds",
+        &valid_create.replace(
+            "narrator_mode=interactive_fiction",
+            "narrator_mode=warp_drive",
+        ),
+    )
+    .await;
+    assert_eq!(resp.status(), http::StatusCode::BAD_REQUEST);
+    let body = response_body(resp).await;
+    assert!(
+        body.contains("The World &quot;Typed Name&quot; was not created:")
+            && body.contains("warp_drive"),
+        "unknown mode error on create must name Typed Name and warp_drive: {body}"
+    );
+    assert!(
+        state
+            .world_catalogue
+            .get_world("rejected_world")
+            .expect("get_world should succeed")
+            .is_none(),
+        "a rejected create must store no World"
     );
 }
 
@@ -174,112 +250,17 @@ async fn test_a_world_update_keeps_the_default_scenario_only_while_the_form_hold
     );
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.5
-#[tokio::test]
-async fn test_world_posture_endpoint_patches_and_answers_nothing_http() {
-    assert_a_valid_posture_patch_answers_nothing_and_persists().await;
-}
-
-// [docs/specs/worlds.md] SCENARIO: 25.26
-#[tokio::test]
-async fn test_world_posture_endpoint_rejects_invalid_value_and_mutates_nothing_http() {
-    assert_an_invalid_posture_value_answers_an_error_and_mutates_nothing().await;
-}
-
-// [docs/specs/worlds.md] SCENARIO: 25.27
-#[tokio::test]
-async fn test_world_posture_endpoint_of_unknown_world_names_key_http() {
-    assert_a_posture_patch_of_an_unknown_world_names_the_key().await;
-}
-
-async fn assert_a_valid_posture_patch_answers_nothing_and_persists() {
-    let (app, state) = posture_world_app();
-
-    let resp = post_form_with_hx(
-        &app,
-        "/worlds/posture_world/posture",
-        "narrative_tense=present",
-    )
-    .await;
-    assert_eq!(
-        resp.status(),
-        http::StatusCode::OK,
-        "the auto-save should succeed"
-    );
-    let body = response_body(resp).await;
-    assert_eq!(body, "", "a saved posture answers nothing");
-
-    let (stored, _) = updated_world(&state).await;
-    assert_eq!(
-        stored.narrative_tense,
-        NarrativeTense::Present,
-        "the tense patch must be persisted"
-    );
-}
-
-async fn assert_an_invalid_posture_value_answers_an_error_and_mutates_nothing() {
-    let (app, state) = posture_world_app();
-
-    let resp = post_form_with_hx(
-        &app,
-        "/worlds/posture_world/posture",
-        "narrator_mode=warp_drive",
-    )
-    .await;
-    assert_eq!(
-        resp.status(),
-        http::StatusCode::BAD_REQUEST,
-        "an invalid value is a refusal: non-2xx, so the select goes back"
-    );
-    let body = response_body(resp).await;
-    assert!(
-        body.contains("error"),
-        "an invalid posture value must render an error fragment, got: {body:?}"
-    );
-
-    let (stored, _) = updated_world(&state).await;
-    assert_eq!(
-        stored.narrator_mode,
-        NarratorMode::InteractiveFiction,
-        "an invalid patch must mutate nothing"
-    );
-}
-
-async fn assert_a_posture_patch_of_an_unknown_world_names_the_key() {
-    let storage = Arc::new(empty_sqlite_storage());
-    let (app, _state) = TestAppBuilder::default_test()
-        .storage(Arc::clone(&storage))
-        .build_with_state();
-
-    let resp = post_form_with_hx(
-        &app,
-        "/worlds/absent_world/posture",
-        "narrative_tense=present",
-    )
-    .await;
-    assert_eq!(
-        resp.status(),
-        http::StatusCode::BAD_REQUEST,
-        "an unknown world key must be a 400"
-    );
-    let body = response_body(resp).await;
-    assert!(
-        body.contains("absent_world") && body.contains("not found"),
-        "the refusal names the unknown World key, got: {body:?}"
-    );
-}
-
 // [docs/specs/worlds.md] SCENARIO: 25.4
 #[tokio::test]
 async fn test_world_update_options_toggle_checkbox_grammar_http() {
-    let (app, state) = posture_world_app();
-    let world = posture_world();
+    let (app, state) = if_world_app();
+    let world = if_world();
 
     let checked = format!(
         "{}&options_always_on=true",
         world_form_body(&world, &TestMap::single_room("start"))
     );
-    let resp = post_form(&app, "/worlds/posture_world", &checked).await;
+    let resp = post_form(&app, "/worlds/if_world", &checked).await;
     assert!(resp.status().is_success());
     let (stored, _) = updated_world(&state).await;
     assert!(
@@ -289,7 +270,7 @@ async fn test_world_update_options_toggle_checkbox_grammar_http() {
 
     let resp = post_form(
         &app,
-        "/worlds/posture_world",
+        "/worlds/if_world",
         &world_form_body(&world, &TestMap::single_room("start")),
     )
     .await;
@@ -303,31 +284,42 @@ async fn test_world_update_options_toggle_checkbox_grammar_http() {
 
 // [docs/specs/worlds.md] SCENARIO: 25.6
 #[tokio::test]
-async fn test_world_edit_form_renders_posture_selects_http() {
-    let (app, _state) = posture_world_app();
+async fn test_world_edit_form_renders_mode_perspective_and_tense_selects_http() {
+    let (app, _state) = if_world_app();
 
-    let html = fetch_body(&app, "/worlds/posture_world/edit").await;
+    let html = fetch_body(&app, "/worlds/if_world/edit").await;
     assert!(
         html.contains("Edit World"),
         "the edit form must render, not the create form: {html}"
     );
     assert!(
-        html.contains(r#"class="posture-group""#),
-        "the posture group must render: {html}"
+        html.contains(r#"hx-post="/worlds/if_world""#),
+        "the edit form must post to the World update route: {html}"
     );
     assert!(
-        html.contains("Posture — saves automatically"),
-        "the posture group must be labelled as auto-saving: {html}"
+        !html.contains("<fieldset") && !html.contains("<legend"),
+        "the edit form renders plain fields with no fieldset or legend: {html}"
     );
     assert!(
-        html.contains("Cancel applies to the details fields only"),
-        "the form must state Cancel's scope: {html}"
+        !html.contains("Cancel applies to") && !html.contains("saved-flag"),
+        "the edit form carries no split-save copy or auto-save flag: {html}"
+    );
+    assert!(
+        html.contains(
+            "New Games in this World start with this Narrator Mode, Perspective and Tense."
+        ),
+        "the edit form must show the hint under the three selects: {html}"
     );
 
+    let form_end = html.find("</form>").expect("edit form must close");
     for name in ["narrator_mode", "narrative_perspective", "narrative_tense"] {
+        let needle = format!(r#"<select name="{name}""#);
+        let pos = html
+            .find(&needle)
+            .unwrap_or_else(|| panic!("the {name} select must be rendered: {html}"));
         assert!(
-            html.contains(&format!(r#"<select name="{name}""#)),
-            "the {name} select must be rendered: {html}"
+            pos < form_end,
+            "the {name} select must sit inside the form: {html}"
         );
     }
 
@@ -344,24 +336,12 @@ async fn test_world_edit_form_renders_posture_selects_http() {
     assert_option_selected(&html, "past", "the stored Past tense must render selected");
 
     assert!(
-        html.contains(r#"id="world-posture-status""#),
-        "the posture status flag must be rendered: {html}"
-    );
-    assert!(
-        !html.contains(r#"data-error-slot="world-posture""#),
-        "the posture group is no form with typed input, so its report shows in the notice: {html}"
-    );
-    assert!(
         html.contains("data-dialog-form") && html.contains(r#"<h2 id="edit-dialog-title">"#),
         "the editor is a dialog form with the title that names the dialog: {html}"
     );
     assert!(
         html.contains(r#"data-error-slot="world-form""#),
         "the world form must carry its own error slot: {html}"
-    );
-    assert!(
-        html.contains(r#"hx-post="/worlds/posture_world/posture""#),
-        "the posture selects must auto-save to this world: {html}"
     );
     assert!(
         !html.contains("hx-target"),
@@ -401,6 +381,16 @@ async fn test_the_new_world_form_holds_the_inputs_that_a_world_create_posts_http
             "the New World form renders the {name} select: {html}"
         );
     }
+    assert!(
+        html.contains(
+            "New Games in this World start with this Narrator Mode, Perspective and Tense."
+        ),
+        "the New World form must show the hint under the three selects: {html}"
+    );
+    assert!(
+        !html.contains("<fieldset") && !html.contains("<legend"),
+        "the New World form renders plain fields with no fieldset or legend: {html}"
+    );
 }
 
 // [docs/specs/worlds.md] SCENARIO: 25.23
@@ -476,10 +466,10 @@ async fn test_worlds_fragment_pluralises_game_count_http() {
 // [docs/specs/worlds.md] SCENARIO: 25.7
 #[tokio::test]
 async fn test_world_create_existing_key_is_refused_http() {
-    let (app, state) = posture_world_app();
+    let (app, state) = if_world_app();
 
     let second = WorldCard {
-        key: "posture_world".to_string(),
+        key: "if_world".to_string(),
         name: "Second World".to_string(),
         description: "A second world that must never be stored.".to_string(),
         ..Default::default()
@@ -498,16 +488,16 @@ async fn test_world_create_existing_key_is_refused_http() {
     );
     let body = response_body(resp).await;
     assert!(
-        body.contains("posture_world") && body.contains("already exists"),
+        body.contains("if_world") && body.contains("already exists"),
         "the refusal must name the key and say it exists: {body:?}"
     );
 
     let (stored, stored_map) = updated_world(&state).await;
     assert_eq!(
-        stored.name, "Posture World",
+        stored.name, "IF World",
         "the existing world must not be overwritten"
     );
-    assert_eq!(stored.key, "posture_world");
+    assert_eq!(stored.key, "if_world");
     assert_eq!(
         stored.description, "A world for the update contract tests.",
         "the existing description must not be overwritten"
@@ -563,9 +553,9 @@ async fn test_world_delete_refusal_pluralises_the_game_count_http() {
 // [docs/specs/worlds.md] SCENARIO: 25.11
 #[tokio::test]
 async fn test_world_delete_removes_a_world_with_no_games_http() {
-    let (app, state) = posture_world_app();
+    let (app, state) = if_world_app();
 
-    let resp = post_form(&app, "/worlds/posture_world/delete", "").await;
+    let resp = post_form(&app, "/worlds/if_world/delete", "").await;
     assert_eq!(resp.status(), http::StatusCode::OK);
     assert_eq!(
         response_body(resp).await,
@@ -575,14 +565,14 @@ async fn test_world_delete_removes_a_world_with_no_games_http() {
     assert!(
         state
             .world_catalogue
-            .get_world("posture_world")
+            .get_world("if_world")
             .expect("read the world")
             .is_none(),
         "the deleted World is no longer stored"
     );
     let list = fetch_part(&app, "worlds").await;
     assert!(
-        !list.contains(r#"id="world-posture_world""#),
+        !list.contains(r#"id="world-if_world""#),
         "a following list does not hold the deleted World: {list}"
     );
 
@@ -608,12 +598,15 @@ fn world_form_with_broken(field: BrokenField) -> String {
         BrokenField::Scenarios => (valid_map, broken),
     };
     serde_urlencoded::to_string([
-        ("key", "posture_world"),
+        ("key", "if_world"),
         ("name", "Typed Name"),
         ("description", "d"),
         ("global_rules", ""),
         ("map_json", map.as_str()),
         ("scenarios_json", scenarios.as_str()),
+        ("narrator_mode", "novel"),
+        ("narrative_perspective", "third"),
+        ("narrative_tense", "past"),
     ])
     .expect("form serializes")
 }
@@ -621,18 +614,13 @@ fn world_form_with_broken(field: BrokenField) -> String {
 // [docs/specs/worlds.md] SCENARIO: 25.17
 #[tokio::test]
 async fn test_world_update_with_invalid_json_names_the_typed_name_http() {
-    let (app, _state) = posture_world_app();
+    let (app, _state) = if_world_app();
 
     for (field, expected) in [
         (BrokenField::Map, "Invalid map JSON"),
         (BrokenField::Scenarios, "Invalid scenarios JSON"),
     ] {
-        let resp = post_form(
-            &app,
-            "/worlds/posture_world",
-            &world_form_with_broken(field),
-        )
-        .await;
+        let resp = post_form(&app, "/worlds/if_world", &world_form_with_broken(field)).await;
 
         assert_eq!(resp.status(), http::StatusCode::BAD_REQUEST);
         let body = response_body(resp).await;
@@ -648,7 +636,7 @@ async fn test_world_update_with_invalid_json_names_the_typed_name_http() {
 // [docs/specs/worlds.md] SCENARIO: 25.19
 #[tokio::test]
 async fn test_world_create_with_invalid_json_names_the_typed_name_http() {
-    let (app, _state) = posture_world_app();
+    let (app, _state) = if_world_app();
 
     for (field, expected) in [
         (BrokenField::Map, "Invalid map JSON"),
@@ -674,7 +662,7 @@ async fn test_world_row_shows_a_shortened_description_http() {
         key: "long_world".to_string(),
         name: "Long World".to_string(),
         description: format!("Opening {} FINAL-WORD", "lantern ".repeat(60)),
-        ..posture_world()
+        ..if_world()
     };
     let storage = Arc::new(empty_sqlite_storage());
     let (app, _state) = TestAppBuilder::default_test()
@@ -710,6 +698,9 @@ fn world_form_with(key: &str, rules: &str, image: Option<&str>) -> String {
             serde_json::to_string(&TestMap::single_room("start")).expect("map serializes"),
         ),
         ("scenarios_json", "[]".to_string()),
+        ("narrator_mode", "novel".to_string()),
+        ("narrative_perspective", "third".to_string()),
+        ("narrative_tense", "past".to_string()),
     ];
     if let Some(image) = image {
         pairs.push(("default_room_image", image.to_string()));
@@ -732,18 +723,18 @@ fn world_read(
 // [docs/specs/worlds.md] SCENARIO: 25.21
 #[tokio::test]
 async fn test_world_rules_field_saves_one_rule_per_non_blank_line_http() {
-    let (app, state) = posture_world_app();
+    let (app, state) = if_world_app();
     let rules = "a\n\n  b  \n";
 
     let updated = post_form(
         &app,
-        "/worlds/posture_world",
-        &world_form_with("posture_world", rules, None),
+        "/worlds/if_world",
+        &world_form_with("if_world", rules, None),
     )
     .await;
     assert_answers_nothing(updated).await;
     assert_eq!(
-        world_read(&state, "posture_world").global_rules,
+        world_read(&state, "if_world").global_rules,
         vec!["a".to_string(), "b".to_string()],
         "an update keeps the trimmed non-blank lines, in order"
     );
@@ -765,30 +756,30 @@ async fn test_world_rules_field_saves_one_rule_per_non_blank_line_http() {
 // [docs/specs/worlds.md] SCENARIO: 25.22
 #[tokio::test]
 async fn test_world_default_room_image_field_saves_a_path_and_drops_an_empty_value_http() {
-    let (app, state) = posture_world_app();
+    let (app, state) = if_world_app();
 
     let with_path = post_form(
         &app,
-        "/worlds/posture_world",
-        &world_form_with("posture_world", "", Some("/x.png")),
+        "/worlds/if_world",
+        &world_form_with("if_world", "", Some("/x.png")),
     )
     .await;
     assert_answers_nothing(with_path).await;
     assert_eq!(
-        world_read(&state, "posture_world").default_room_image,
+        world_read(&state, "if_world").default_room_image,
         Some("/x.png".to_string()),
         "an update stores the path"
     );
 
     let with_empty = post_form(
         &app,
-        "/worlds/posture_world",
-        &world_form_with("posture_world", "", Some("")),
+        "/worlds/if_world",
+        &world_form_with("if_world", "", Some("")),
     )
     .await;
     assert_answers_nothing(with_empty).await;
     assert_eq!(
-        world_read(&state, "posture_world").default_room_image,
+        world_read(&state, "if_world").default_room_image,
         None,
         "an update with an empty value stores no image"
     );

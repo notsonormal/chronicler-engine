@@ -4,16 +4,6 @@ Endpoint: browser DOM.
 
 ## Scenarios
 
-#### Scenario 29.2: Changing a world posture select reaches the server
-
-```gherkin
-Given the world edit form is open in the edit dialog with #world-posture-status rendered
-When the client changes the Tense select to "present"
-Then the browser POSTs /worlds/test/posture with the posture group
-And #world-posture-status shows the text "Saved"
-And after a reload the re-opened edit form shows "present" selected
-```
-
 #### Scenario 29.3: Cancelling the world edit closes the dialog and returns focus to the panel
 
 ```gherkin
@@ -49,11 +39,20 @@ And both rows stay in place, as the same elements
 And the Delete control keeps focus
 ```
 
-#### Scenario 29.6: A world posture save leaves the dialog open with the draft
+#### Scenario 29.7: Updating a World saves Narrator Mode, Perspective and Tense together, and Cancel discards changes
 
 ```gherkin
-Given the world edit form is open in the edit dialog, with a changed name
-When the client changes the Tense select and the engine accepts the save
-Then #world-posture-status shows the text "Saved"
-And the edit dialog is still open with the same form and the changed name
+Given the World edit form is open in the edit dialog for "test" in Novel mode (Third person, Past)
+When the client changes Narrator Mode to "interactive_fiction", Perspective to "second", and Tense to "present"
+And the client activates Cancel
+Then the browser sent no request
+And the edit dialog is closed
+When the client opens the World edit form for "test" again
+Then the Narrator Mode, Perspective and Tense selects still show "novel", "third", and "past"
+When the client changes Narrator Mode to "interactive_fiction", Perspective to "second", and Tense to "present"
+And the client presses "Update World"
+Then the browser POSTs /worlds/test with narrator_mode="interactive_fiction", narrative_perspective="second", and narrative_tense="present"
+And the edit dialog is closed
+When the page reloads and the client opens the World edit form for "test"
+Then the Narrator Mode, Perspective and Tense selects show "interactive_fiction", "second", and "present"
 ```

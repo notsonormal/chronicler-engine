@@ -4,10 +4,11 @@ use std::time::{Duration, Instant};
 
 use futures_util::future::FutureExt;
 
-struct CheckReport {
-    name: String,
-    duration: Duration,
-    passed: bool,
+pub struct CheckReport {
+    pub name: String,
+    pub duration: Duration,
+    pub passed: bool,
+    pub failure_notes: Vec<String>,
 }
 
 pub struct CheckReports {
@@ -25,19 +26,28 @@ impl CheckReports {
         }
     }
 
-    /// Returns rather than unwinds, so the caller still releases what the check used (its page).
+    /// Lets the caller close async resources (such as its page) after a check panics.
     pub async fn record(&mut self, name: String, check: impl Future<Output = ()>) -> bool {
+        eprintln!("start {name}");
         let start = Instant::now();
         let passed = AssertUnwindSafe(check).catch_unwind().await.is_ok();
         self.reports.push(CheckReport {
             name,
             duration: start.elapsed(),
             passed,
+            failure_notes: Vec::new(),
         });
         passed
     }
 
-    /// Panics only after `shutdown` has run, so nothing `shutdown` closes outlives the test.
+    pub fn attach_failure_notes(&mut self, notes: Vec<String>) {
+        if let Some(last) = self.reports.last_mut() {
+            if !last.passed {
+                last.failure_notes.extend(notes);
+            }
+        }
+    }
+
     pub async fn finish(mut self, shutdown: impl Future<Output = ()>) {
         let failure = self.summarize();
         shutdown.await;
@@ -49,22 +59,26 @@ impl CheckReports {
     fn summarize(&mut self) -> Option<String> {
         self.summarized = true;
         eprintln!("--- {} checks ({}) ---", self.tier, self.reports.len());
+        eprintln!("{}", format_timings_line(&self.reports));
         for report in &self.reports {
-            let status = if report.passed { "OK" } else { "FAIL" };
-            eprintln!(
-                "  {:>7.3}s  [{status}]  {}",
-                report.duration.as_secs_f64(),
-                report.name
-            );
+            for note in &report.failure_notes {
+                eprintln!("  failure ({}): {note}", report.name);
+            }
         }
         let total: f64 = self.reports.iter().map(|r| r.duration.as_secs_f64()).sum();
         eprintln!("  {total:>7.3}s  total (shared browser)");
 
-        let failed: Vec<&str> = self
+        let failed: Vec<String> = self
             .reports
             .iter()
             .filter(|report| !report.passed)
-            .map(|report| report.name.as_str())
+            .map(|report| {
+                if report.failure_notes.is_empty() {
+                    report.name.clone()
+                } else {
+                    format!("{} ({})", report.name, report.failure_notes.join(", "))
+                }
+            })
             .collect();
         if failed.is_empty() {
             None
@@ -73,7 +87,7 @@ impl CheckReports {
                 "{} {} check(s) failed: {}",
                 failed.len(),
                 self.tier.to_lowercase(),
-                failed.join(", ")
+                failed.join("; ")
             ))
         }
     }
@@ -88,6 +102,18 @@ impl Drop for CheckReports {
             );
         }
     }
+}
+
+pub fn format_timings_line(reports: &[CheckReport]) -> String {
+    let entries: Vec<String> = reports
+        .iter()
+        .map(|report| {
+            let status = if report.passed { "OK" } else { "FAIL" };
+            let secs = report.duration.as_secs_f64();
+            format!("{} {secs:.3} {status}", report.name)
+        })
+        .collect();
+    format!("  timings: {}", entries.join(" "))
 }
 
 /// The name cannot drift from the `check_*` function it reports.

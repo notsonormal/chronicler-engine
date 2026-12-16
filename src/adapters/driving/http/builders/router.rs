@@ -1,10 +1,13 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
 
 use axum::{
-    Router, middleware,
+    Router,
+    http::{HeaderValue, header},
+    middleware,
     routing::{get, post},
 };
 use tower_http::services::ServeDir;
+use tower_http::set_header::SetResponseHeader;
 
 use crate::adapters::driving::http::AppState;
 use crate::adapters::driving::http::action;
@@ -75,6 +78,15 @@ fn game_bound_routes() -> Router<AppState> {
     )
 }
 
+fn asset_service() -> SetResponseHeader<ServeDir, HeaderValue> {
+    // Revalidate on each page load so `assets/index.html` needs no version query.
+    SetResponseHeader::overriding(
+        ServeDir::new("assets"),
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("no-cache"),
+    )
+}
+
 pub(crate) fn with_game_header_check(router: Router<AppState>) -> Router<AppState> {
     router.route_layer(middleware::from_fn(refuse_stale_game))
 }
@@ -142,10 +154,6 @@ pub fn build_router(app_state: AppState) -> Router {
         )
         .route("/worlds", post(worlds::handlers::create_world_handler))
         .route("/worlds/:key", post(worlds::handlers::update_world_handler))
-        .route(
-            "/worlds/:key/posture",
-            post(worlds::handlers::update_world_posture_handler),
-        )
         .route(
             "/fragment/worlds/new",
             get(worlds::handlers::new_world_form_handler),
@@ -227,16 +235,16 @@ pub fn build_router(app_state: AppState) -> Router {
             post(prompt_presets::handlers::duplicate_preset_handler),
         )
         .route(
-            "/prompt-presets/:id/activate",
-            post(prompt_presets::handlers::activate_preset_handler),
+            "/prompt-presets/:id/mode-default",
+            post(prompt_presets::handlers::set_mode_default_handler),
         )
-        .nest_service("/assets", ServeDir::new("assets"))
+        .nest_service("/assets", asset_service())
         .nest_service(
             "/data",
             data_files::data_service(app_state.seed_dirs.clone()),
         );
     let routes = data_files::mount_seed_image_routes(routes, &app_state.seed_dirs)
-        .fallback_service(ServeDir::new("assets"));
+        .fallback_service(asset_service());
     with_request_layers(routes, &app_state)
         .layer(tower_http::trace::TraceLayer::new_for_http())
         .with_state(app_state)

@@ -5,6 +5,7 @@ pub use test_utils::*;
 use support::FullStackRunner;
 
 mod autoplay;
+mod check_reports_tests;
 mod dashboard;
 mod games;
 mod options;
@@ -12,6 +13,7 @@ mod prompt_presets;
 mod rewrite;
 mod room;
 mod runners;
+mod settings;
 mod stub;
 mod support;
 mod worlds;

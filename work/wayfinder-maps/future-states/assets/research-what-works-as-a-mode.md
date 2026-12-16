@@ -285,7 +285,7 @@ shape). Which one is right is ticket 07's question.
 
 ## Part 4: the eval evidence in this repo
 
-The [prompt-evals map](../../prompt-evals/map.md) holds every measurement of how well a model keeps
+The [prompt-evals map](../../../_closed/prompt-evals/map.md) holds every measurement of how well a model keeps
 to a Narrator Mode. It is evidence about the two Modes, and it is thin in one place.
 
 - **The two second-person cases exist (known).** Ticket 01's evidence folder "holds the two new
@@ -293,7 +293,7 @@ to a Narrator Mode. It is evidence about the two Modes, and it is thin in one pl
   third-person ones. "v1 IF" is the Interactive Fiction Mode in second person, present tense, and it is scored
   against the same criteria as the Novel stories. The Novel set is v1 to v4 in third person, past
   tense, plus "v1 2nd" in second person, past tense.
-  ([failure-modes.md](../../prompt-evals/assets/failure-modes.md), "Groups".)
+  ([failure-modes.md](../../../_closed/prompt-evals/assets/failure-modes.md), "Groups".)
 - **The one Mode-specific fault is I10, "Not a short Action in Interactive Fiction Mode" (known).**
   Definition: "the Input is a full prose turn (asterisks around the actions in the first 7) instead
   of a short Action". 7 of the 20 Interactive Fiction Inputs carry the asterisks, and the section's
@@ -311,18 +311,18 @@ to a Narrator Mode. It is evidence about the two Modes, and it is thin in one pl
   "The Narration addresses the Persona as 'you' in 3 of 41. It changes person in the middle of the
   story (sec-37, sec-41, if-40). Impersonate is in the wrong person in 20 of 20 second-person Novel
   Inputs (I3)." The Impersonate table gives I3 as 20 in the second-person story and 10 in the
-  Interactive Fiction story. ([failure-modes.md](../../prompt-evals/assets/failure-modes.md), "The
+  Interactive Fiction story. ([failure-modes.md](../../../_closed/prompt-evals/assets/failure-modes.md), "The
   known faults and views, tested".)
 - **The checkers for both Mode faults pass (known).** "Not a short Action (Interactive Fiction)" is a
   script with 100 % of 17 planted faults found and 0 false alarms in 10, and "Wrong person" passes
-  ([judges.md](../../prompt-evals/assets/judges.md), the Impersonate table).
+  ([judges.md](../../../_closed/prompt-evals/assets/judges.md), the Impersonate table).
 - **The 8 combinations are a planned trial, not a result (known).** Ticket 09 carries "Person and
   tense combinations": all 8 of Mode × person × tense, scored by Wrong person and Wrong tense, with
   "a combination with more than 1 wrong answer in 10" going to the owner as a removal proposal. It
   also carries the Persona rule for each Mode, scored by "Writes Julian", and that checker does not
   pass yet. Neither has run: ticket 09 is claimed, and `../assets/trial-results.md` does not exist.
-  ([criteria.md](../../prompt-evals/assets/criteria.md), "Person and tense combinations" and "When
-  the Narrator may write the Persona"; [ticket 09](../../prompt-evals/issues/09-run-the-prompt-trials.md).)
+  ([criteria.md](../../../_closed/prompt-evals/assets/criteria.md), "Person and tense combinations" and "When
+  the Narrator may write the Persona"; [ticket 09](../../../_closed/prompt-evals/issues/09-run-the-prompt-trials.md).)
 - **The criteria already word the two Modes apart (known).** "Novel only: the Narration retells the
   player's action in the player's words", and "Interactive Fiction: writing out the command as an
   action". The two sentences the presets should carry are written out in criteria.md, one per Mode,
