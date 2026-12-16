@@ -33,13 +33,14 @@ A written way to choose and build Worlds that are fun to play in Chronicler. It 
 <!-- the index — one line per closed ticket: enough to judge relevance, then zoom the link for the detail the ticket holds -->
 
 - [Research: what makes a story or World work for LLM play](issues/01-research-what-makes-a-world-work.md) — the guides agree on a live situation, a pressure, secrets, a small cast with wants of their own, and short positive text; places are keyword facts, not maps, so Room size is Chronicler's own question; a draft checklist of 13 criteria; both current Worlds fail on pressure and Triggers.
+- [Research: several starting scenarios and objectives in the family](issues/03-research-scenarios-and-objectives-in-the-family.md) — cards share one definition across greetings and carry each situation in the greeting text, with fragile variables; most objective tools keep one model-judged list for the whole chat, but Marinara and Smart-Memory also keep goals per Character; rule-based completion is rare and matches how Triggers fire; Chronicler's Swipe state holds fired Triggers, but a Scenario cannot set it.
 
 ## Not yet specified
 
 - **Where sources come from and how to pick one.** Ticket 04 makes a long list from the owner's taste. Still open: how to pick from it. Novels, text adventures, visual novels, games, sets of cards. What makes one source easier to adapt than another (a contained place and period, a small cast, an open situation rather than a fixed plot).
 - **How to distil a source into a World.** A repeatable process, and a template for the World, its Scenarios, Characters and Triggers.
-- **A World's set of Scenarios.** Progression, routes and standings with Characters across Scenarios, and what state a Scenario sets up beyond its opening text: Characters already met, Triggers already fired or its own Triggers, changes to Characters. Ticket 03 researches how the family does it.
-- **Objectives.** Goals for the story and the Characters, where they live (World, Scenario, Character) and how they push the story. Ticket 03 researches how the family does it.
+- **A World's set of Scenarios.** Progression, routes and standings with Characters across Scenarios, and what state a Scenario sets up beyond its opening text: Characters already met, Triggers already fired or its own Triggers, changes to Characters. Ticket 03 records how the family does it.
+- **Objectives.** Goals for the story and the Characters, where they live (World, Scenario, Character) and how they push the story. Ticket 03 records how the family does it.
 - **How many Characters one scene can hold in Chronicler.** Trials, not guides, decide it.
 - **How fine Rooms should be.** How many Rooms a World needs, whether Regions should mean something (a mall, a house, a city), and whether a mapless World is needed after all.
 - **How to tell that a World is fun.** Playing by hand, Autoplay, or both, and what to look for.
