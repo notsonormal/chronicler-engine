@@ -1,4 +1,4 @@
-use crate::application::prompting::sanitize::sanitize_prompt;
+use crate::application::prompting::sanitize::{sanitize_llm_output, sanitize_prompt};
 use crate::domain::model::prompt_part::PromptPart;
 
 fn sanitized_text(text: &str) -> String {
@@ -37,4 +37,16 @@ fn every_part_keeps_its_role_and_loses_its_images() {
 fn a_text_with_no_image_stays_the_same() {
     let text = "A [link](https://example.com) and ! [not an image] (x).\n\n\nEnd.";
     assert_eq!(sanitized_text(text), text);
+}
+
+#[test]
+fn a_line_break_tag_alone_on_a_line_is_removed() {
+    assert_eq!(sanitize_llm_output("\"Read it.\"\n</br>"), "\"Read it.\"");
+}
+
+#[test]
+fn a_line_break_tag_inside_a_line_becomes_a_space_in_each_form() {
+    for answer in ["A<br>B", "A<br/>B", "A<br />B", "A</br>B", "A<BR>B"] {
+        assert_eq!(sanitize_llm_output(answer), "A B", "{answer}");
+    }
 }

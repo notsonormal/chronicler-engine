@@ -453,7 +453,7 @@ Totals: 13 code sites, 12 test sites, 20 doc sites, 5 permission rules. A site i
 |---|---|---|---|---|
 | 111 | none | `directory stays under '/tmp', not 'target/', so that a ...` | Port locks stay under `/tmp`, not `target/`. | None. |
 
-### `work/issues/ready/21-narration-line-break-tags.md` (1 hit)
+### `work/issues/closed/21-narration-line-break-tags.md` (1 hit)
 
 | Line | Kind | Hit | What it assumes | Change |
 |---|---|---|---|---|

@@ -21,7 +21,7 @@ A test server with the opening Swipe edited to hold two image lines showed (`~/.
 - **Who made the text.** Each Swipe stores its `Maker` (`WorldOpening`, `Player`, `Narrator`; `src/domain/model/message.rs`, the `message_swipes.maker` column). `opening_message` makes the opening with `Maker::WorldOpening`. `StoryRow` (`src/domain/model/state/message_types.rs`) does not carry the maker yet.
 - **The reader of the World description for prompts** (known, by search): only `render_world_info_layer` (`<WorldLore>`, `src/application/prompting/assembler.rs`). Its image lines must come out there too.
 - **The readers of story text for prompts** (known, by search): `render_history_entry` and `opening_text` (narrator), `room_context.rs` (Options and Quantifier), `agents/memory/prompt.rs` (memory entries), `narration/narrator.rs` (two reads), `pipeline/job.rs` (the stand-in Action).
-- **The model output seam.** `sanitize_llm_output` (`src/application/prompting/sanitize.rs`) runs on every model answer before it is saved. [Issue 21](../ready/21-narration-line-break-tags.md) plans to remove line-break tags there.
+- **The model output seam.** `sanitize_llm_output` (`src/application/prompting/sanitize.rs`) runs on every model answer before it is saved. [Issue 21](21-narration-line-break-tags.md) plans to remove line-break tags there.
 - **Asset checks.** `check_asset` in `scripts/validate_data.py` already checks that Room and World image paths exist.
 
 ## Decided (plan review, 2026-12-06)
