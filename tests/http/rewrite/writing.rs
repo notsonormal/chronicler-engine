@@ -66,8 +66,12 @@ async fn test_the_draft_prompt_shows_the_story_as_a_retry_and_ends_with_the_clos
         "the System preset: {prompt}"
     );
     assert!(
+        prompt.contains("<CharacterCards>"),
+        "the Character cards: {prompt}"
+    );
+    assert!(
         prompt.contains("<CharactersPresent>"),
-        "the Characters: {prompt}"
+        "the Characters present: {prompt}"
     );
     assert!(
         prompt.contains("Write in the present tense."),
@@ -289,6 +293,12 @@ async fn test_a_draft_of_a_narration_uses_the_system_preset_and_of_an_input_the_
     assert!(record.contains(SYSTEM_MARK), "{record}");
     assert!(!record.contains(IMPERSONATE_MARK), "{record}");
     assert!(record.contains("That Message is a Narration."), "{record}");
+    assert!(record.contains("<CharacterCards>"), "{record}");
+    assert!(record.contains("<CharactersPresent>"), "{record}");
+    assert!(
+        record.contains("Secrets work as dramatic irony:"),
+        "{record}"
+    );
 
     let (typed_app, typed_state) = production_game().await;
     settled_post(&typed_app, &typed_state, "/action", "command=I+walk+north.").await;
@@ -323,6 +333,18 @@ async fn test_a_draft_of_a_narration_uses_the_system_preset_and_of_an_input_the_
         );
         assert!(record.contains(IMPERSONATE_MARK), "{label}: {record}");
         assert!(!record.contains(SYSTEM_MARK), "{label}: {record}");
+        assert!(
+            !record.contains("<CharacterCards>"),
+            "{label}: Input Draft omits <CharacterCards>: {record}"
+        );
+        assert!(
+            !record.contains("Secrets work as dramatic irony:"),
+            "{label}: Input Draft omits dramatic-irony closing line: {record}"
+        );
+        assert!(
+            record.contains("<CharactersPresent>"),
+            "{label}: Input Draft keeps present names: {record}"
+        );
         assert!(
             record.contains(&format!(
                 "That Message is an Input of {persona}, written as {persona}."

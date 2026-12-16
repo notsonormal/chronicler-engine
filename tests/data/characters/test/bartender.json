@@ -4,8 +4,8 @@
     "description": "A friendly tavern keeper with a bushy beard and kind eyes.",
     "personality": "Helpful, cheerful, always ready for a chat",
     "scenario": "Runs the Test Tavern and knows everyone in the village",
+    "secrets": "",
     "example_dialogue": "Welcome, traveler! What can I get you?",
     "inventory": [],
-    "profile_image": "tests/data/images/test_headshot_1.png",
-    "summary": "A friendly tavern keeper with a bushy beard and kind eyes. Helpful, cheerful, and always ready for a chat. Runs the Test Tavern and knows everyone in the village."
+    "profile_image": "tests/data/images/test_headshot_1.png"
 }

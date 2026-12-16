@@ -1,12 +1,13 @@
-use std::collections::HashSet;
-
 use proptest::prelude::*;
 
-use super::sections::{render_known_character_entry, render_present_relationships, sanitize_for_prompt};
-use crate::domain::model::character::{CharacterCard, CharacterSheet, Relationship};
+use super::sections::{
+    render_character_card, render_character_cards_block, render_characters_present_names,
+    render_persona_block, sanitize_for_prompt,
+};
+use crate::domain::model::character::{CharacterCard, CharacterSheet, PersonaCard, Relationship};
 use crate::domain::model::template::TemplateVars;
 
-fn character_card(id: &str, name: &str, summary: Option<&str>, description: &str) -> CharacterCard {
+fn character_card(id: &str, name: &str, secrets: &str, description: &str) -> CharacterCard {
     CharacterCard {
         id: id.to_string(),
         sheet: CharacterSheet {
@@ -15,7 +16,7 @@ fn character_card(id: &str, name: &str, summary: Option<&str>, description: &str
             personality: "Steady.".to_string(),
             scenario: "At the inn.".to_string(),
             example_dialogue: String::new(),
-            summary: summary.map(|text| text.to_string()),
+            secrets: secrets.to_string(),
             profile_image: None,
             headshot_image: None,
         },
@@ -24,28 +25,96 @@ fn character_card(id: &str, name: &str, summary: Option<&str>, description: &str
     }
 }
 
-fn known_entry(character: &CharacterCard) -> String {
-    render_known_character_entry(character, &TemplateVars::new("Player"))
+#[test]
+fn test_a_character_card_renders_the_minimal_fields_in_irony_layout() {
+    let mut partner = character_card("p2", "Partner", "", "Partner desc.");
+    partner.sheet.name = "Partner".to_string();
+    let mut character = character_card(
+        "n1",
+        "Alice",
+        "She forged the ledger.",
+        "Desc for {{user}}.",
+    );
+    character.sheet.example_dialogue = "\"Quiet,\" Alice told {{user}}.".to_string();
+    character.relationships = vec![Relationship {
+        with: "p2".to_string(),
+        static_text: "Alice trusts Partner around {{user}}.".to_string(),
+    }];
+
+    let card = render_character_card(
+        &character,
+        &[partner, character.clone()],
+        &TemplateVars::new("Julian"),
+    );
+
+    assert_eq!(
+        card,
+        "--- Alice ---\n\
+         Description: Desc for Julian.\n\
+         Personality: Steady.\n\
+         Scenario: At the inn.\n\
+         Secrets (dramatic irony): She forged the ledger.\n\
+         Relationships:\n\
+         - Partner: Alice trusts Partner around Julian.\n\
+         Example dialogue (an example of her voice, not an event of the story):\n\
+         \"Quiet,\" Alice told Julian."
+    );
 }
 
 #[test]
-fn test_a_character_with_a_summary_renders_that_summary() {
-    let character = character_card("n1", "Alice", Some("Short summary."), "Long desc.");
+fn test_characters_present_renders_names_only_or_nobody() {
+    assert_eq!(
+        render_characters_present_names(&[]),
+        "<CharactersPresent>nobody</CharactersPresent>\n"
+    );
+    let a = character_card("b", "Bea", "", "d");
+    let b = character_card("a", "Ada", "", "d");
+    assert_eq!(
+        render_characters_present_names(&[a, b]),
+        "<CharactersPresent>Ada, Bea</CharactersPresent>\n"
+    );
+}
 
-    let known = known_entry(&character);
+#[test]
+fn test_character_cards_block_renders_sorted_cards_and_omits_blank_optional_sections() {
+    let a = character_card("b", "Bea", "", "Second.");
+    let mut b = character_card("a", "Ada", "", "First.");
+    b.sheet.scenario = "   ".to_string();
+    let block = render_character_cards_block(&[a, b], &TemplateVars::new("Julian"));
+    assert_eq!(
+        block,
+        "<CharacterCards>\n\
+         --- Ada ---\nDescription: First.\nPersonality: Steady.\n\n\
+         --- Bea ---\nDescription: Second.\nPersonality: Steady.\nScenario: At the inn.\n\
+         </CharacterCards>\n"
+    );
+}
 
-    assert!(
-        known.contains("- Alice\n"),
-        "the known entry opens with the name line: {known}"
-    );
-    assert!(
-        known.contains("Short summary."),
-        "the summary is the known entry: {known}"
-    );
-    assert!(
-        !known.contains("Long desc."),
-        "the long description stays out of the known entry: {known}"
-    );
+#[test]
+fn test_persona_block_renders_secrets_and_example_dialogue_only_when_present() {
+    let bare = PersonaCard {
+        key: "julian".to_string(),
+        sheet: CharacterSheet {
+            name: "Julian".to_string(),
+            description: "Heir".to_string(),
+            personality: "Observant".to_string(),
+            scenario: "Estate".to_string(),
+            ..Default::default()
+        },
+        inventory: vec![],
+    };
+    let bare_block = render_persona_block(&bare, &TemplateVars::from_persona(&bare));
+    assert!(!bare_block.contains("Secrets"));
+    assert!(!bare_block.contains("Example dialogue"));
+
+    let mut rich = bare;
+    rich.sheet.secrets = "Carries a burned letter.".to_string();
+    rich.sheet.example_dialogue = "\"Morning.\"".to_string();
+    let rich_block = render_persona_block(&rich, &TemplateVars::from_persona(&rich));
+    assert!(rich_block.contains("Secrets (dramatic irony): Carries a burned letter."));
+    assert!(rich_block.contains(
+        "Example dialogue (an example of Julian's voice, not an event of the story):\n\"Morning.\""
+    ));
 }
 
 #[test]
@@ -132,30 +201,22 @@ proptest! {
 }
 
 #[test]
-fn test_a_relationship_line_names_the_partner_it_points_to() {
-    let mut self_card = character_card("n1", "Self", None, "d");
+fn test_a_relationship_line_points_to_absent_or_present_characters() {
+    let mut self_card = character_card("n1", "Self", "", "d");
     self_card.relationships = vec![Relationship {
         with: "p2".to_string(),
         static_text: "allies".to_string(),
-        dynamic: String::new(),
     }];
     let others = [
-        character_card("p1", "Bystander", None, "d"),
-        character_card("p2", "Partner", None, "d"),
+        character_card("p1", "Bystander", "", "d"),
+        character_card("p2", "Partner", "", "d"),
     ];
     let all_characters = [self_card.clone(), others[0].clone(), others[1].clone()];
-    let present: HashSet<&str> = ["n1", "p1", "p2"].into_iter().collect();
 
-    let block = render_present_relationships(
-        &self_card,
-        &all_characters,
-        &present,
-        &TemplateVars::new("Player"),
-    );
+    let rendered = render_character_card(&self_card, &all_characters, &TemplateVars::new("Player"));
 
-    assert_eq!(
-        block.as_deref(),
-        Some("Relationships:\n  → Partner: allies\n"),
-        "the line names the Character whose id the relationship holds"
+    assert!(
+        rendered.contains("Relationships:\n- Partner: allies"),
+        "every relationship renders with its static text and partner name: {rendered}"
     );
 }

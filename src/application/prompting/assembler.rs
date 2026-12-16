@@ -3,7 +3,7 @@
 use std::num::NonZeroUsize;
 
 use crate::error::EngineError;
-use crate::domain::model::character::{CharacterCard, PersonaCard};
+use crate::domain::model::character::PersonaCard;
 use crate::domain::model::history_cut::HistoryCut;
 use crate::domain::model::map::Room;
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
@@ -18,8 +18,9 @@ use crate::application::prompting::token_budget::{
 };
 use crate::application::prompting::builders::sections::{
     build_post_history_prompt, build_system_prompt, render_authors_note,
-    render_known_character_entry, render_non_blank_layer, render_present_relationships,
-    sanitize_for_prompt, LAYER_SEPARATOR,
+    render_character_cards_block, render_characters_present_names, render_named_description_layer,
+    render_non_blank_layer, render_persona_block, render_persona_extras_block, sanitize_for_prompt,
+    DRAMATIC_IRONY_CLOSING_LINE, LAYER_SEPARATOR,
 };
 use crate::application::prompting::builders::story_memory::{render_story_memory_layer, MemorySpace};
 use crate::application::prompting::types::{CharacterContext, RewriteBlock};
@@ -44,7 +45,8 @@ pub struct PromptContext<'a> {
     pub history: &'a [StoryRow],
     pub template_vars: TemplateVars,
     pub guide: Option<String>,
-    /// Drops the player-character layer; the impersonate preset supplies the voice.
+    /// Omits `<CharacterCards>` and the dramatic-irony closing line; `<Persona>` carries only
+    /// non-empty `secrets` and `example_dialogue` since the impersonate preset supplies the rest.
     pub impersonate: bool,
     pub memory_entries: &'a MemoryEntries,
     pub authors_note: &'a str,
@@ -325,8 +327,12 @@ impl<'a> LayerRenderer<'a> {
     /// The Player Input and the Guide stay out of it: a new Input changes them.
     fn fixed_tokens(&self) -> usize {
         let tags = format!("{HISTORY_OPEN}{HISTORY_CLOSE}{LAST_MESSAGE_OPEN}{LAST_MESSAGE_CLOSE}");
+        let mut after = self.fixed_after_layers();
+        if !self.impersonate {
+            after.push(DRAMATIC_IRONY_CLOSING_LINE.to_string());
+        }
         estimate_tokens(&Self::join_layers(self.before_layers()))
-            + estimate_tokens(&Self::join_layers(self.fixed_after_layers()))
+            + estimate_tokens(&Self::join_layers(after))
             + estimate_tokens(&tags)
             + FIXED_USER_PARTS * MESSAGE_OVERHEAD_TOKENS
     }
@@ -370,7 +376,7 @@ impl<'a> LayerRenderer<'a> {
 
     fn before_layers(&self) -> Vec<String> {
         vec![
-            self.render_known_characters_layer(),
+            self.render_character_cards_layer(),
             self.render_persona_layer(),
             self.render_world_info_layer(),
         ]
@@ -388,6 +394,9 @@ impl<'a> LayerRenderer<'a> {
     fn after_layers(&self, last_kept: Option<&PromptPart>) -> Vec<String> {
         if let Some(rewrite) = &self.rewrite {
             let mut layers = self.fixed_after_layers();
+            if !self.impersonate {
+                layers.push(DRAMATIC_IRONY_CLOSING_LINE.to_string());
+            }
             layers.push(self.render_rewrite_layer(rewrite));
             return layers;
         }
@@ -399,6 +408,9 @@ impl<'a> LayerRenderer<'a> {
             layers.push(self.render_user_layer());
         }
         layers.push(self.render_guide_layer());
+        if !self.impersonate {
+            layers.push(DRAMATIC_IRONY_CLOSING_LINE.to_string());
+        }
         layers
     }
 
@@ -454,74 +466,18 @@ impl<'a> LayerRenderer<'a> {
         name: &str,
         description: &str,
     ) -> String {
-        let description = self.template_vars.render(description);
-        format!("<{tag}>\n{label}: {name}\n\n{description}\n\n</{tag}>\n")
+        render_named_description_layer(tag, label, name, description, &self.template_vars)
     }
 
-    fn render_known_characters_layer(&self) -> String {
-        let mut output = String::new();
-
-        output.push_str("<KnownCharacters>");
-        if self.characters.all_characters.is_empty() {
-            output.push_str("No characters in this world.\n");
-        } else {
-            for character in CharacterCard::in_id_order(self.characters.all_characters) {
-                output.push_str(&render_known_character_entry(
-                    character,
-                    &self.template_vars,
-                ));
-            }
+    fn render_character_cards_layer(&self) -> String {
+        if self.impersonate {
+            return String::new();
         }
-        output.push_str("</KnownCharacters>\n");
-        output
+        render_character_cards_block(self.characters.all_characters, &self.template_vars)
     }
 
     fn render_characters_present_layer(&self) -> String {
-        let mut output = String::new();
-        let present_ids: std::collections::HashSet<_> = self
-            .characters
-            .characters_present
-            .iter()
-            .map(|n| n.id.as_str())
-            .collect();
-
-        output.push_str("<CharactersPresent>");
-        if self.characters.characters_present.is_empty() {
-            output.push_str("No Characters are present in this Room.\n");
-        } else {
-            for character in CharacterCard::in_id_order(self.characters.characters_present) {
-                output.push_str("--- ");
-                output.push_str(&character.sheet.name);
-                output.push_str(" ---\n");
-                output.push_str("Description: ");
-                output.push_str(&self.template_vars.render(&character.sheet.description));
-                output.push('\n');
-                output.push_str("Personality: ");
-                output.push_str(&self.template_vars.render(&character.sheet.personality));
-                output.push('\n');
-                if !character.sheet.scenario.is_empty() {
-                    // Card field label for the model, distinct from the glossary's Scenario.
-                    output.push_str("Scenario: ");
-                    output.push_str(&self.template_vars.render(&character.sheet.scenario));
-                    output.push('\n');
-                }
-
-                let relations_block = render_present_relationships(
-                    character,
-                    self.characters.all_characters,
-                    &present_ids,
-                    &self.template_vars,
-                );
-                if let Some(relations_block) = relations_block {
-                    output.push_str(&relations_block);
-                }
-
-                output.push('\n');
-            }
-        }
-        output.push_str("</CharactersPresent>\n");
-
-        output
+        render_characters_present_names(self.characters.characters_present)
     }
 
     fn render_authors_note_layer(&self) -> String {
@@ -529,25 +485,10 @@ impl<'a> LayerRenderer<'a> {
     }
 
     fn render_persona_layer(&self) -> String {
-        if self.impersonate {
-            return String::new();
+        if !self.impersonate {
+            return render_persona_block(self.persona, &self.template_vars);
         }
-        let mut output = String::from("<Persona>\n");
-        output.push_str("Name: ");
-        output.push_str(&self.persona.sheet.name);
-        output.push_str("\n\n");
-        output.push_str("Description: ");
-        output.push_str(&self.template_vars.render(&self.persona.sheet.description));
-        output.push_str("\n\n");
-        output.push_str("Personality: ");
-        output.push_str(&self.template_vars.render(&self.persona.sheet.personality));
-        output.push_str("\n\n");
-        output.push_str("Background: ");
-        output.push_str(&self.template_vars.render(&self.persona.sheet.scenario));
-        output.push('\n');
-
-        output.push_str("</Persona>\n");
-        output
+        render_persona_extras_block(self.persona, &self.template_vars)
     }
 
     fn render_world_info_layer(&self) -> String {

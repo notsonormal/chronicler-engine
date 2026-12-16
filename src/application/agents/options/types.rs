@@ -2,9 +2,11 @@
 
 use crate::application::agents::room_context::AgentRoomContext;
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense};
+use crate::domain::model::world::WorldCard;
 
 #[derive(Clone)]
 pub struct OptionsPromptContext<'a> {
+    pub world: &'a WorldCard,
     pub room_context: AgentRoomContext<'a>,
     pub options_prompt_override: Option<String>,
     pub option_count: u32,

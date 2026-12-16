@@ -26,7 +26,7 @@ pub fn make_character(id: &str, name: &str) -> CharacterCard {
             personality: "Mysterious".to_string(),
             scenario: "Investigating".to_string(),
             example_dialogue: String::new(),
-            summary: None,
+            secrets: String::new(),
             profile_image: None,
             headshot_image: None,
         },

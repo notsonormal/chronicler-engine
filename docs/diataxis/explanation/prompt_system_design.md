@@ -7,9 +7,9 @@ title: Prompt System Design
 
 OpenAI-compatible APIs expect the system role to carry instructions and the user role to carry context. So the preset's directives go to the system message, and the scene goes to user messages.
 
-## Two tiers of Character awareness
+## Per-call card views
 
-`<CharactersPresent>` holds full cards, and `<KnownCharacters>` holds a roster of every Character in the World. Full cards carry the description, personality, scenario and relationships that the model needs for a Character in the Room. The roster carries enough identity for the model to name an absent Character or write its entrance.
+Narration, event Narration and story memory calls receive every World Character card whole before the history. Placing every card above the history gives the model consistent voices, relationships and secrets across scenes. Impersonate and Options hide other Characters' cards so the player voice cannot act on motives or secrets it never learned. Instead, those calls see only the player's own Persona card, the World rules, the story and present names.
 
 ## Prompt order for the provider cache
 
@@ -17,7 +17,7 @@ The history is the largest part of the prompt, and it grows with each Cycle. A p
 
 Every card list renders in Character id order. A random order breaks the cache at the first card. It also makes two runs of one setup differ in a part that no author chose. The Character id is unique and stable in a World, so it gives one order for every call.
 
-The blocks that stay the same during a story come before the history. The blocks that follow the Room, `<GameState>` and `<CharactersPresent>`, come after it. A Room change or a Character that enters or leaves then ends the cache after the history. For the same reason, the `<KnownCharacters>` roster holds only what stays the same: the name and the summary. A Character with no summary shows the start of its description, which also stays the same.
+The blocks that stay the same during a story come before the history, including `<CharacterCards>`, `<Persona>` and `<WorldLore>`. The blocks that follow the Room, `<GameState>` and the names in `<CharactersPresent>`, come after it. A Room change or a Character that enters or leaves then ends the cache after the history, without re-sending or moving the Character cards.
 
 The history cut drops Messages in blocks. A cut that moved on every call would end the cache at the history. A cut in blocks holds the history start still between two cuts while the history space stays the same.
 
@@ -53,7 +53,7 @@ An empty block near the end of the prompt reads as an empty instruction at the p
 
 The Author's Note changes the World for one Game, for example "nobody in this world can lie". It is a Game setting, not a preset or a World field. So the player can try a new change in each Game, without a copy of a preset or an edit of the World.
 
-The full Character cards describe each Character as in the original World. So the note must outweigh the cards. The note stands after `<CharactersPresent>` and before `<writing_style>`, in the last user message. Recency gives it more weight than the cards above it. In the system message, the same note would carry less weight than the cards near the end.
+The Character cards above the history describe each Character as in the original World. The Author's Note must outweigh those cards. So the note stands after `<CharactersPresent>` and before `<writing_style>`, in the last user message. Recency gives it more weight there than in the system message or above the history.
 
 A trial in issue 59 supports this place. It sent the same changes to the World in two places. As the note, 16 of 24 answers clearly showed the changed World. In the system preset, 8 of 24 did.
 

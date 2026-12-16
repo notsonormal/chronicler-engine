@@ -63,6 +63,7 @@ impl WorldBundle {
             }
         }
         WorldView {
+            world: &self.world,
             room: state.room(&self.map),
             added_rooms: &state.movement.added_rooms,
             map: &self.map,

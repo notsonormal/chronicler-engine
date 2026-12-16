@@ -93,12 +93,12 @@ CREATE TABLE personas (
     personality TEXT NOT NULL DEFAULT '',
     scenario TEXT NOT NULL DEFAULT '',
     example_dialogue TEXT NOT NULL DEFAULT '',
-    summary TEXT,
     profile_image TEXT,
     headshot_image TEXT,
     inventory TEXT NOT NULL DEFAULT '[]',  -- JSON: Vec<String>
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    secrets TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX idx_personas_world ON personas(world_id);
@@ -112,13 +112,13 @@ CREATE TABLE characters (
     personality TEXT NOT NULL DEFAULT '',
     scenario TEXT NOT NULL DEFAULT '',
     example_dialogue TEXT NOT NULL DEFAULT '',
-    summary TEXT,
     profile_image TEXT,
     headshot_image TEXT,
     inventory TEXT NOT NULL DEFAULT '[]',      -- JSON: Vec<String>
     relationships TEXT NOT NULL DEFAULT '[]',  -- JSON: Vec<Relationship>
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
+    secrets TEXT NOT NULL DEFAULT '',
     UNIQUE(key, world_id)
 );
 

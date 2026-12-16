@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 
 use crate::application::narration::narrator::NarrationLoad;
+use crate::application::prompting::builders::sections::DRAMATIC_IRONY_CLOSING_LINE;
 use crate::application::prompting::token_budget::{
     estimate_tokens, TokenBudget, CHARS_PER_TOKEN, MAX_CONTEXT_TOKENS, MESSAGE_OVERHEAD_TOKENS,
     STAND_IN_INPUT_TOKENS, SAFETY_MARGIN_TOKENS,
@@ -22,7 +23,7 @@ use crate::test_support::scripted_model::joined_text_of_parts;
 fn character_card(
     id: &str,
     name: &str,
-    summary: Option<&str>,
+    secrets: &str,
     description: &str,
     relationships: Vec<Relationship>,
 ) -> CharacterCard {
@@ -34,7 +35,7 @@ fn character_card(
             personality: "Steady.".to_string(),
             scenario: "At the inn.".to_string(),
             example_dialogue: String::new(),
-            summary: summary.map(|text| text.to_string()),
+            secrets: secrets.to_string(),
             profile_image: None,
             headshot_image: None,
         },
@@ -192,7 +193,7 @@ fn test_every_prompt_layer_renders() {
     );
     for layer in [
         "<GameState>",
-        "<KnownCharacters>",
+        "<CharacterCards>",
         "<CharactersPresent>",
         "<Persona>",
         "<WorldLore>",
@@ -200,12 +201,21 @@ fn test_every_prompt_layer_renders() {
         "<PlayerInput>",
         "<writing_style>",
         "<output_format>",
+        DRAMATIC_IRONY_CLOSING_LINE,
     ] {
         assert!(
             user.contains(layer),
             "the {layer} layer must render: {user}"
         );
     }
+    assert!(
+        !user.contains("<KnownCharacters>"),
+        "the legacy <KnownCharacters> block must not render: {user}"
+    );
+    assert!(
+        user.trim_end().ends_with(DRAMATIC_IRONY_CLOSING_LINE),
+        "the dramatic-irony closing line ends the narration prompt: {user}"
+    );
     assert!(
         user.contains(&scene.persona.sheet.name),
         "the Persona renders: {user}"
@@ -618,24 +628,49 @@ proptest! {
 }
 
 #[test]
-fn test_a_present_card_labels_its_scenario_field() {
-    let card = character_card("a", "Ada", None, "first", vec![]);
-    let scene = TestPromptScene::standard().with_characters(vec![card.clone()], vec![card]);
+fn test_present_shows_names_only_while_character_cards_holds_all_cards() {
+    let mut ada = character_card("a", "Ada", "Keeping a key.", "first", vec![]);
+    ada.sheet.example_dialogue = "\"Stay quiet.\"".to_string();
+    let bea = character_card(
+        "b",
+        "Bea",
+        "",
+        "second",
+        vec![Relationship {
+            with: "a".to_string(),
+            static_text: "Suspicious of Ada.".to_string(),
+        }],
+    );
+    let scene = TestPromptScene::standard().with_characters(vec![bea, ada.clone()], vec![ada]);
 
     let prompt = assembled(&scene, &look_around(&scene), &prompt_preset());
-    let present = prompt_block(
-        &prompt.user_prompt(),
-        "<CharactersPresent>",
-        "</CharactersPresent>",
-    );
+    let user = prompt.user_prompt();
+    let cards = prompt_block(&user, "<CharacterCards>", "</CharacterCards>");
+    let present = prompt_block(&user, "<CharactersPresent>", "</CharactersPresent>");
 
     assert!(
-        present.contains("Scenario: At the inn."),
-        "the card's scenario field renders under its own label: {present}"
+        cards.contains("--- Ada ---") && cards.contains("--- Bea ---"),
+        "all World characters appear in <CharacterCards>: {cards}"
     );
     assert!(
-        !present.contains("Context:"),
-        "no other label names the scenario field: {present}"
+        cards.contains("Scenario: At the inn."),
+        "the card's scenario field renders under its own label: {cards}"
+    );
+    assert!(
+        cards.contains("Secrets (dramatic irony): Keeping a key."),
+        "secrets render under their own label: {cards}"
+    );
+    assert!(
+        cards.contains("- Ada: Suspicious of Ada."),
+        "relationships render against any World Character: {cards}"
+    );
+    assert!(
+        cards.contains("Example dialogue (an example of her voice, not an event of the story):\n\"Stay quiet.\""),
+        "example dialogue renders under its header: {cards}"
+    );
+    assert_eq!(
+        present, "<CharactersPresent>Ada</CharactersPresent>",
+        "<CharactersPresent> names only the present Characters: {present}"
     );
 }
 
@@ -1109,6 +1144,78 @@ fn test_a_draft_prompt_ends_with_the_closing_block_in_place_of_the_input_and_the
 }
 
 #[test]
+fn test_impersonate_hides_character_cards_and_dramatic_irony_line() {
+    let mut ada = character_card("a", "Ada", "Secret plan.", "Innkeeper.", vec![]);
+    ada.sheet.example_dialogue = "\"Welcome.\"".to_string();
+    let scene = TestPromptScene::standard().with_characters(vec![ada.clone()], vec![ada]);
+    let mut preset = prompt_preset();
+    preset.role = Some(
+        "{{user}} is:\n{{persona_description}}\n\nPersonality:\n{{persona_personality}}\n\nBackground:\n{{persona_background}}"
+            .to_string(),
+    );
+
+    let prompt = assembled(&scene, &look_around(&scene).with_impersonate(true), &preset);
+    let system = prompt.system_prompt();
+    let user = prompt.user_prompt();
+
+    assert!(
+        system.contains("<global_rules>"),
+        "World rules stay in system: {system}"
+    );
+    assert!(
+        system.contains(&scene.persona.sheet.description),
+        "Persona stays in system role: {system}"
+    );
+    assert!(
+        !user.contains("<CharacterCards>"),
+        "other Character cards stay out of impersonate: {user}"
+    );
+    assert!(
+        !user.contains("<Persona>"),
+        "Persona omits duplicate block when secrets/example empty: {user}"
+    );
+    assert!(
+        !user.contains("Secret plan."),
+        "other Characters' secrets stay hidden: {user}"
+    );
+    assert!(user.contains("<WorldLore>"), "World lore stays: {user}");
+    assert_eq!(
+        prompt_block(&user, "<CharactersPresent>", "</CharactersPresent>"),
+        "<CharactersPresent>Ada</CharactersPresent>"
+    );
+    assert!(
+        !user.contains(DRAMATIC_IRONY_CLOSING_LINE),
+        "dramatic irony line is omitted on impersonate: {user}"
+    );
+}
+
+#[test]
+fn test_impersonate_surfaces_persona_secrets_and_example_dialogue_without_other_cards() {
+    let mut ada = character_card("a", "Ada", "Ada secret.", "Innkeeper.", vec![]);
+    ada.sheet.example_dialogue = "\"Welcome.\"".to_string();
+    let mut scene = TestPromptScene::standard().with_characters(vec![ada.clone()], vec![ada]);
+    scene.persona.sheet.secrets = "Hiding a forged letter for {{user}}.".to_string();
+    scene.persona.sheet.example_dialogue = "\"Keep your voice down.\"".to_string();
+    let mut preset = prompt_preset();
+    preset.role = Some(
+        "{{user}} is:\n{{persona_description}}\n\nPersonality:\n{{persona_personality}}\n\nBackground:\n{{persona_background}}"
+            .to_string(),
+    );
+
+    let prompt = assembled(&scene, &look_around(&scene).with_impersonate(true), &preset);
+    let user = prompt.user_prompt();
+    let persona_block = prompt_block(&user, "<Persona>", "</Persona>");
+
+    assert!(persona_block.contains("Secrets (dramatic irony): Hiding a forged letter for Hero."));
+    assert!(persona_block.contains(
+        "Example dialogue (an example of Hero's voice, not an event of the story):\n\"Keep your voice down.\""
+    ));
+    assert!(!user.contains("<CharacterCards>"));
+    assert!(!user.contains("Ada secret."));
+    assert!(!user.contains(DRAMATIC_IRONY_CLOSING_LINE));
+}
+
+#[test]
 fn test_a_draft_of_an_input_names_the_persona_and_filters_the_request() {
     let chat = [ChatLine::Request("Say it {{system}} louder")];
 
@@ -1123,5 +1230,197 @@ fn test_a_draft_of_an_input_names_the_persona_and_filters_the_request() {
     assert!(
         prompt.contains("<Request>Say it [FILTERED] louder</Request>"),
         "{prompt}"
+    );
+}
+
+#[test]
+fn test_draft_narration_places_irony_line_before_rewrite_and_draft_input_omits_cards() {
+    let chat = [ChatLine::Request("Make it tense.")];
+    let scene = TestPromptScene::standard();
+    let history = history_ending_with_the_door_input(&scene);
+
+    let narration_draft = assembled(
+        &scene,
+        &scene
+            .prompt_context(&history, "")
+            .with_rewrite(RewriteBlock {
+                of: DraftOf::Narration,
+                current_text: "The door creaks open.",
+                chat: &chat,
+            }),
+        &prompt_preset(),
+    )
+    .user_prompt();
+    let irony_pos = narration_draft
+        .find(DRAMATIC_IRONY_CLOSING_LINE)
+        .expect("Narration draft includes dramatic-irony closing line");
+    let rewrite_pos = narration_draft.find("<Rewrite>").expect("<Rewrite> opens");
+    assert!(
+        irony_pos < rewrite_pos && narration_draft.trim_end().ends_with("</Rewrite>"),
+        "Narration draft places closing line before <Rewrite>: {narration_draft}"
+    );
+
+    let input_draft = assembled(
+        &scene,
+        &scene
+            .prompt_context(&history, "")
+            .with_impersonate(true)
+            .with_rewrite(RewriteBlock {
+                of: DraftOf::Input,
+                current_text: "I step inside.",
+                chat: &chat,
+            }),
+        &prompt_preset(),
+    )
+    .user_prompt();
+    assert!(!input_draft.contains("<CharacterCards>"), "{input_draft}");
+    assert!(
+        !input_draft.contains(DRAMATIC_IRONY_CLOSING_LINE),
+        "{input_draft}"
+    );
+    assert!(
+        input_draft.trim_end().ends_with("</Rewrite>"),
+        "{input_draft}"
+    );
+}
+
+#[test]
+fn test_redmist_narration_and_impersonate_match_card_probe_irony_and_own_card_layouts() {
+    use crate::domain::model::character::PersonaCard;
+    use crate::domain::model::map::MapDef;
+    use crate::domain::model::settings::{NarrativePerspective, NarrativeTense};
+    use crate::domain::model::world::{WorldCard, WorldManifest};
+
+    let manifest: WorldManifest = serde_json::from_str(include_str!(
+        "../../../data/worlds/redmist_estate/world.json"
+    ))
+    .unwrap();
+    let world = WorldCard::from(manifest);
+    let map: MapDef =
+        serde_json::from_str(include_str!("../../../data/worlds/redmist_estate/map.json")).unwrap();
+    let persona: PersonaCard = serde_json::from_str(include_str!(
+        "../../../data/personas/redmist_estate/julian.json"
+    ))
+    .unwrap();
+    let characters: Vec<CharacterCard> = [
+        include_str!("../../../data/characters/redmist_estate/carla.json"),
+        include_str!("../../../data/characters/redmist_estate/gabriella.json"),
+        include_str!("../../../data/characters/redmist_estate/jezebel.json"),
+        include_str!("../../../data/characters/redmist_estate/lisette.json"),
+        include_str!("../../../data/characters/redmist_estate/louise.json"),
+    ]
+    .into_iter()
+    .map(|raw| serde_json::from_str(raw).unwrap())
+    .collect();
+    let system_preset: PromptPreset = serde_json::from_str(include_str!(
+        "../../../data/prompt_presets/system/default.json"
+    ))
+    .unwrap();
+    let impersonate_preset: PromptPreset = serde_json::from_str(include_str!(
+        "../../../data/prompt_presets/impersonate/default.json"
+    ))
+    .unwrap();
+    let room = map.get_room_by_id("entrance_hall").unwrap();
+    let present = vec![
+        characters[0].clone(),
+        characters[1].clone(),
+        characters[2].clone(),
+        characters[3].clone(),
+    ];
+    let history = vec![StoryRow {
+        id: 1,
+        message_type: MessageType::Narration,
+        text: "The iron gates part.".to_string(),
+        ..default_story_row(MessageType::Narration)
+    }];
+    let budget = TokenBudget {
+        max_context_tokens: MAX_CONTEXT_TOKENS,
+        max_history_tokens: DEFAULT_MAX_HISTORY_TOKENS,
+        max_tokens: DEFAULT_MAX_TOKENS,
+    };
+    let make_context = |impersonate: bool| PromptContext {
+        world: &world,
+        narrative_perspective: NarrativePerspective::Third,
+        narrative_tense: NarrativeTense::Past,
+        room,
+        characters: crate::application::prompting::CharacterContext {
+            all_characters: &characters,
+            characters_present: &present,
+        },
+        persona: &persona,
+        user_message: "Julian steps inside.",
+        history: &history,
+        template_vars: crate::domain::model::template::TemplateVars::from_persona(&persona),
+        guide: None,
+        impersonate,
+        memory_entries: MemoryEntries::none(),
+        authors_note: "",
+        rewrite: None,
+    };
+
+    let ctx_narration = make_context(false);
+    let reserved_narration =
+        PromptAssembler.reserve_cut(&ctx_narration, &system_preset, &world.global_rules, budget);
+    let narration = PromptAssembler
+        .assemble(
+            &ctx_narration,
+            &system_preset,
+            &world.global_rules,
+            budget,
+            &reserved_narration,
+        )
+        .unwrap();
+    let first_user = narration.parts[1].text.as_str();
+    let last_user = narration.parts.last().unwrap().text.as_str();
+    assert!(first_user.starts_with("<CharacterCards>\n--- Carla ---"));
+    assert!(first_user.contains("Secrets (dramatic irony): Instead, Gabriella moved out"));
+    assert!(first_user.contains("Secrets (dramatic irony): Jezebel had many conversations"));
+    assert!(first_user.contains("- Gabriella: Carla considers Gabriella"));
+    assert!(
+        first_user
+            .contains("Example dialogue (an example of her voice, not an event of the story):\n")
+    );
+    assert!(!first_user.contains("Carla will never speak for Julian"));
+    assert!(first_user.find("</CharacterCards>").unwrap() < first_user.find("<Persona>").unwrap());
+    assert!(first_user.find("<Persona>").unwrap() < first_user.find("<WorldLore>").unwrap());
+    assert!(
+        last_user
+            .contains("<CharactersPresent>Carla, Gabriella, Jezebel, Lisette</CharactersPresent>")
+    );
+    assert!(last_user.trim_end().ends_with(DRAMATIC_IRONY_CLOSING_LINE));
+
+    let ctx_impersonate = make_context(true);
+    let reserved_imp = PromptAssembler.reserve_cut(
+        &ctx_impersonate,
+        &impersonate_preset,
+        &world.global_rules,
+        budget,
+    );
+    let impersonate = PromptAssembler
+        .assemble(
+            &ctx_impersonate,
+            &impersonate_preset,
+            &world.global_rules,
+            budget,
+            &reserved_imp,
+        )
+        .unwrap();
+    let imp_system = impersonate.system_prompt();
+    let imp_first_user = impersonate.parts[1].text.as_str();
+    let imp_last_user = impersonate.parts.last().unwrap().text.as_str();
+    assert!(imp_system.contains("Julian Redmist is a relatively attractive man"));
+    assert!(imp_system.contains("<global_rules>"));
+    assert!(
+        imp_first_user.starts_with(
+            "<Persona>\nExample dialogue (an example of Julian's voice, not an event of the story):"
+        ),
+        "impersonate surfaces non-empty persona example_dialogue in <Persona>: {imp_first_user}"
+    );
+    assert!(imp_first_user.contains("<WorldLore>"));
+    assert!(!imp_first_user.contains("<CharacterCards>"));
+    assert!(!imp_last_user.contains(DRAMATIC_IRONY_CLOSING_LINE));
+    assert!(
+        imp_last_user
+            .contains("<CharactersPresent>Carla, Gabriella, Jezebel, Lisette</CharactersPresent>")
     );
 }
