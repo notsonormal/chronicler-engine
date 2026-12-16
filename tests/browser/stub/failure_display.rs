@@ -676,27 +676,18 @@ async fn check_generation_error_clamps_to_one_line_with_popover(
         .unwrap();
     assert!(open, "Details should open the anchored disclosure");
     assert_eq!(raw, raw_shown, "the disclosure shows the raw text");
-    let (toggle_left, popover_left, popover_right, popover_top, popover_bottom, width, height) =
-        page.evaluate::<(), (f64, f64, f64, f64, f64, f64, f64)>(
+    let (popover_left, popover_right, popover_top, popover_bottom, width, height) = page
+        .evaluate::<(), (f64, f64, f64, f64, f64, f64)>(
             r#"() => {
-                const toggle = document.querySelector('#status-display .error-details-toggle');
                 const popover = document.getElementById('status-error-popover');
-                const t = toggle.getBoundingClientRect();
                 const p = popover.getBoundingClientRect();
-                return [t.left, p.left, p.right, p.top, p.bottom,
+                return [p.left, p.right, p.top, p.bottom,
                         window.innerWidth, window.innerHeight];
             }"#,
             None,
         )
         .await
         .unwrap();
-    assert!(
-        toggle_left + (popover_right - popover_left) > width,
-        "the toggle must sit closer to the right edge than the disclosure is wide for this \
-         check to mean anything (toggle at {toggle_left}px, disclosure {}px wide, window \
-         {width}px)",
-        popover_right - popover_left
-    );
     assert!(
         popover_left >= 0.0 && popover_right <= width,
         "the disclosure must lie inside the window horizontally ({popover_left}px to \
@@ -717,6 +708,60 @@ async fn check_generation_error_clamps_to_one_line_with_popover(
                 .await
                 .unwrap();
     assert!(closed, "Escape should close the disclosure");
+
+    page.set_viewport_size(playwright_rs::Viewport {
+        width: 375,
+        height: 812,
+    })
+    .await
+    .unwrap();
+    assert!(
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            page.evaluate::<(), f64>("() => window.innerWidth", None)
+                .await
+                .unwrap_or_default()
+                == 375.0
+        })
+        .await,
+        "the viewport should narrow to 375px before checking right-edge clamping"
+    );
+    page.locator("#status-display .error-details-toggle")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    let (toggle_left, narrow_left, narrow_right, narrow_top, narrow_bottom, narrow_w, narrow_h) =
+        page.evaluate::<(), (f64, f64, f64, f64, f64, f64, f64)>(
+            r#"() => {
+                const toggle = document.querySelector('#status-display .error-details-toggle');
+                const popover = document.getElementById('status-error-popover');
+                const t = toggle.getBoundingClientRect();
+                const p = popover.getBoundingClientRect();
+                return [t.left, p.left, p.right, p.top, p.bottom,
+                        window.innerWidth, window.innerHeight];
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(
+        toggle_left + (narrow_right - narrow_left) > narrow_w,
+        "the toggle must sit closer to the right edge than the disclosure is wide for this \
+         check to mean anything (toggle at {toggle_left}px, disclosure {}px wide, window \
+         {narrow_w}px)",
+        narrow_right - narrow_left
+    );
+    assert!(
+        narrow_left >= 0.0 && narrow_right <= narrow_w,
+        "the clamped disclosure must lie inside the narrow window horizontally ({narrow_left}px to \
+         {narrow_right}px in a {narrow_w}px window)"
+    );
+    assert!(
+        narrow_top >= 0.0 && narrow_bottom <= narrow_h,
+        "the clamped disclosure must lie inside the narrow window vertically ({narrow_top}px to \
+         {narrow_bottom}px in a {narrow_h}px window)"
+    );
+    page.keyboard().press("Escape", None).await.unwrap();
 
     status.set(StubStatus::Idle);
     load_screen_now(&page).await;

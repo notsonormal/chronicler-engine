@@ -62,7 +62,6 @@
     --action-area-height: 64px;
     --input-height: 40px;
     --button-min-width: 100px;
-    --input-min-width: 200px;
 
     --transition-fast: 0.2s;
 }
@@ -569,11 +568,14 @@ body {
     background: var(--color-bg-header);
     border: 1px solid var(--color-border);
     border-bottom: none;
-    padding: 10px var(--spacing-md);
+    padding: 10px var(--spacing-md) 8px;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--spacing-sm);
-    height: var(--action-area-height);
+    row-gap: 6px;
+    height: auto;
+    min-height: var(--action-area-height);
     flex-shrink: 0;
 }
 
@@ -600,7 +602,7 @@ body {
 
 #command-form input {
     flex: 1;
-    min-width: var(--input-min-width);
+    min-width: 0;
     background: var(--color-bg-primary);
     border: 1px solid var(--color-button-border);
     border-radius: 4px;
@@ -940,9 +942,9 @@ body {
 .status {
     font-size: var(--font-size-small);
     font-variant-numeric: tabular-nums;
-    margin-left: auto;
+    margin-left: 0;
     min-width: 0;
-    text-align: right;
+    text-align: left;
 }
 
 .status.ready {
@@ -963,19 +965,23 @@ body {
 
 #status-display,
 #action-status {
-    flex: 0 0 300px;
-    width: 300px;
-    /* One line is reserved while the part is empty, so the stacked action area
-       of a narrow screen does not grow when the label arrives. */
+    flex: 1 1 100%;
+    width: auto;
+    /* One line-height matches a one-line error disclosure with its Details button,
+       so status changes keep the footer row height unchanged. */
+    line-height: 1.75;
     min-height: 1lh;
     min-width: 0;
+    text-align: left;
     overflow: hidden;
 }
 
 .action-area[data-state="autoplay"] #status-display,
 .action-area[data-state="autoplay"] #action-status {
-    flex: 1 1 auto;
+    flex: 1 1 0;
     width: auto;
+    min-width: 0;
+    text-align: left;
 }
 
 #action-status:empty {
@@ -987,25 +993,21 @@ body {
 }
 
 #status-display .error-disclosure {
-    justify-content: flex-end;
+    justify-content: flex-start;
     max-width: 100%;
     white-space: normal;
 }
 
-/* The failure line wraps inside the fixed column (two lines fit the action area's
-   height). The clamp sits on the text element inside this one, where the wrapping
-   width is. */
+/* The failure line wraps inside the footer strip, clamped to two lines if a
+   message exceeds one full-width line. The clamp sits on the text element
+   inside this one, where the wrapping width is. */
 #status-display .error-disclosure-message {
     min-width: 0;
     white-space: normal;
 }
 
 /* The clamp needs a block box of its own: Chrome does not fragment a line clamp
-   on a flex item. The Details control beside it is its own flex item.
-
-   The clamp draws its ellipsis only for left-aligned text, so the failure line
-   parts with the column's right alignment (`.status`); the disclosure as a
-   whole still sits against the column's right edge. */
+   on a flex item. The Details control beside it is its own flex item. */
 #status-display .error-disclosure-text {
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -1017,6 +1019,11 @@ body {
     text-overflow: clip;
     line-height: 1.4;
     max-height: 2.8em;
+}
+
+/* Keeps a one-line error disclosure plus its Details button within the 1lh footer height. */
+#status-display .error-details-toggle {
+    line-height: 1.25;
 }
 
 .options-strip {
@@ -2539,63 +2546,7 @@ input[type="checkbox"]:focus {
     }
 }
 
-@media (min-width: 481px) and (max-width: 900px) {
-    .action-area {
-        flex-wrap: wrap;
-        height: auto;
-        min-height: var(--action-area-height);
-        row-gap: var(--spacing-sm);
-    }
-
-    #command-form input {
-        min-width: 0;
-    }
-
-    #status-display,
-    #action-status {
-        flex: 0 1 200px;
-        width: auto;
-        min-width: 100px;
-    }
-}
-
 @media (max-width: 480px) {
-    .action-area {
-        flex-direction: row;
-        flex-wrap: wrap;
-        height: auto;
-        min-height: var(--action-area-height);
-        gap: var(--spacing-sm);
-    }
-
-    #command-form {
-        flex: 1 1 0;
-        width: auto;
-        min-width: 0;
-    }
-
-    #command-form input {
-        width: 100%;
-        min-width: 0;
-    }
-
-    .status {
-        margin-left: 0;
-    }
-
-    #status-display,
-    #action-status {
-        flex: 1 1 100%;
-        width: auto;
-        text-align: right;
-    }
-
-    .action-area[data-state="autoplay"] #status-display,
-    .action-area[data-state="autoplay"] #action-status {
-        flex: 1 1 0;
-        width: auto;
-    }
-
     .more-actions-menu {
         min-width: min(340px, calc(100vw - 2 * var(--spacing-md)));
     }
