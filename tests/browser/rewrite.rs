@@ -563,20 +563,25 @@ async fn check_a_request_shows_at_once_with_a_pending_line_until_its_draft_arriv
                 .await
                 .unwrap();
     assert!(uses_disabled, "every Use control of the panel is disabled");
-    wait_for("the Stop control shows enabled beside Send", || async {
-        page.evaluate::<(), bool>(
-            r#"() => {
+    wait_for(
+        "Stop replaces Send and More actions is disabled",
+        || async {
+            page.evaluate::<(), bool>(
+                r#"() => {
                         const shown = (element) => !!element && element.getClientRects().length > 0;
                         const stop = document.querySelector('#send-control #stop-btn');
+                        const more = document.getElementById('more-actions-btn');
                         return shown(stop) && !stop.disabled
+                            && !document.getElementById('submit-btn')
                             && shown(document.getElementById('command-form'))
-                            && shown(document.getElementById('autoplay-btn'));
+                            && !!more && more.disabled;
                     }"#,
-            None,
-        )
-        .await
-        .unwrap()
-    })
+                None,
+            )
+            .await
+            .unwrap()
+        },
+    )
     .await;
 
     scroll_rewrite_part(&page, 0.0).await;

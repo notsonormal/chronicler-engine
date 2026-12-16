@@ -47,3 +47,13 @@ Given the dock shows an option whose text holds "*Mrs. R.*", so its button shows
 When the player clicks the option's Use button
 Then the browser POSTs /action/check with the command "...*Mrs. R.*...", the raw option text
 ```
+
+#### Scenario 26.8: Clicking New Options in the More actions menu requests unguided Options and keeps typed input
+
+```gherkin
+Given the dashboard is idle and the Action input holds "open the chest"
+When the player opens the More actions menu and clicks New Options
+Then the browser posts /action/check with "/options"
+And #options-dock populates with new Options
+And the Action input still holds "open the chest"
+```

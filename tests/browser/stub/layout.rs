@@ -178,6 +178,12 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
             check_the_story_log_and_the_panel_split_the_width_in_half,
         )
         .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_compact_action_bar_fits_desktop_tablet_and_phone,
+        )
+        .await;
 }
 
 async fn check_the_story_text_and_the_world_description_keep_one_reading_measure(
@@ -332,79 +338,39 @@ async fn check_log_entry_text_wraps_within_bubble(page: Page, _stub: StubServer)
 async fn check_command_input_width_is_stable(page: Page, stub: StubServer) {
     const MEASURE: &str = r#"() => {
         const input = document.querySelector('#command-form input[name="command"]');
-        const button = document.getElementById('submit-btn');
-        // A button clips its content and reports no scroll overflow, so the label's
-        // own box is measured against the button's content box.
-        const style = getComputedStyle(button);
-        const contentWidth = button.clientWidth
-            - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-        const label = document.createRange();
-        label.selectNodeContents(button);
-        // A wrapped label keeps every line inside the content box, so the lines are
-        // counted by the distinct tops of the text's line boxes. The icon sits at its
-        // own top, so only text nodes count.
-        const tops = new Set();
-        const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-            if (!node.textContent.trim()) continue;
-            const text = document.createRange();
-            text.selectNodeContents(node);
-            for (const rect of text.getClientRects()) tops.add(Math.round(rect.top));
-        }
-        const lines = tops.size;
+        const sendControl = document.getElementById('send-control');
+        const submit = document.getElementById('submit-btn');
         const stop = document.querySelector('#send-control #stop-btn');
-        const stopWidth = stop
-            ? stop.getBoundingClientRect().width
-                + parseFloat(getComputedStyle(document.getElementById('send-control')).columnGap)
-            : 0;
         return [
-            input.getBoundingClientRect().width + stopWidth,
-            label.getBoundingClientRect().width - contentWidth,
-            button.getBoundingClientRect().width,
-            button.innerText.trim(),
-            lines,
+            input.getBoundingClientRect().width,
+            sendControl.getBoundingClientRect().width,
+            !!submit,
+            !!stop,
         ];
     }"#;
     wait_for_screen_current(&page).await;
-    let idle: (f64, f64, f64, String, u32) = page
-        .evaluate::<(), (f64, f64, f64, String, u32)>(MEASURE, None)
-        .await
-        .unwrap();
-    assert_eq!(
-        idle.3, "Continue",
-        "an idle Game with an empty Action input labels the button Continue"
-    );
+    let idle: (f64, f64, bool, bool) = page.evaluate::<(), _>(MEASURE, None).await.unwrap();
+    assert!(idle.2 && !idle.3, "idle shows #submit-btn and no #stop-btn");
 
-    for (step, label) in [(Step::Narrating, "Generating…")] {
-        stub.status_handle().set(StubStatus::Step(step));
-        ask_once(&page).await;
-        let busy: (f64, f64, f64, String, u32) = page
-            .evaluate::<(), (f64, f64, f64, String, u32)>(MEASURE, None)
-            .await
-            .unwrap();
-        assert_eq!(
-            busy.3, label,
-            "a Job at this step makes the server render its busy label"
-        );
-        assert!(
-            (idle.0 - busy.0).abs() < 0.5,
-            "the command input gives up only the width of Stop while the button reads {label} \
-             (idle {} against busy {} with the width of Stop)",
-            idle.0,
-            busy.0
-        );
-        assert!(
-            busy.1 <= 0.5,
-            "the {label} label must fit the width of the button (overflows by {}px, button {}px)",
-            busy.1,
-            busy.2
-        );
-        assert_eq!(
-            busy.4, 1,
-            "the {label} label must stay on one line (button {}px)",
-            busy.2
-        );
-    }
+    stub.status_handle().set(StubStatus::Step(Step::Narrating));
+    ask_once(&page).await;
+    let busy: (f64, f64, bool, bool) = page.evaluate::<(), _>(MEASURE, None).await.unwrap();
+    assert!(
+        !busy.2 && busy.3,
+        "while narrating, #stop-btn replaces #submit-btn"
+    );
+    assert!(
+        (idle.0 - busy.0).abs() < 0.5,
+        "the command input keeps the same width when Stop replaces Send (idle {}, busy {})",
+        idle.0,
+        busy.0
+    );
+    assert!(
+        (idle.1 - busy.1).abs() < 0.5,
+        "#send-control keeps the same width when Stop replaces Send (idle {}, busy {})",
+        idle.1,
+        busy.1
+    );
 
     stub.status_handle().set(StubStatus::Idle);
     ask_once(&page).await;
@@ -871,13 +837,13 @@ async fn check_the_action_row_keeps_its_layout_while_the_button_parts_are_empty(
     let (filled, empty): (Vec<f64>, Vec<f64>) = page
         .evaluate::<(), (Vec<f64>, Vec<f64>)>(
             r#"() => {
-                const ids = ['command-input', 'send-control', 'autoplay-controls', 'autoplay-form'];
+                const ids = ['more-actions-control', 'command-input', 'send-control', 'autoplay-controls'];
                 const measure = () => ids.map((id) => {
                     const rect = document.getElementById(id).getBoundingClientRect();
                     return [rect.x, rect.width];
                 }).flat();
                 const filled = measure();
-                const parts = ['send-control', 'autoplay-controls'].map((id) => document.getElementById(id));
+                const parts = ['more-actions-control', 'send-control', 'autoplay-controls'].map((id) => document.getElementById(id));
                 const children = parts.map((part) => Array.from(part.childNodes));
                 parts.forEach((part) => part.replaceChildren());
                 const empty = measure();
@@ -1575,47 +1541,28 @@ async fn check_the_budget_field_carries_the_visible_label_cycles(page: Page, _st
     .await
     .unwrap();
     wait_for_screen_current(&page).await;
-    let controls_ready =
-        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
-            page.evaluate::<(), bool>(
-                "() => !!document.getElementById('submit-btn') && !!document.getElementById('autoplay-btn')",
-                None,
-            )
-            .await
-            .unwrap_or(false)
-        })
-        .await;
-    assert!(controls_ready, "the screen shows Send and Autoplay");
+    super::support::open_autoplay_menu(&page).await;
 
     let report: serde_json::Value = page
         .evaluate::<(), serde_json::Value>(
             r#"() => {
                 const area = document.getElementById('action-area');
+                const menu = document.getElementById('more-actions-menu');
                 const label = document.querySelector('label[for="autoplay-cycles"]');
                 const field = document.getElementById('autoplay-cycles');
-                const send = document.getElementById('submit-btn');
                 const autoplay = document.getElementById('autoplay-btn');
                 const labelBox = label.getBoundingClientRect();
                 const fieldBox = field.getBoundingClientRect();
-                const sendBox = send.getBoundingClientRect();
-                const autoplayBox = autoplay.getBoundingClientRect();
-                const token = (name) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
                 return {
                     viewport: [window.innerWidth, window.innerHeight],
                     text: label.textContent.trim(),
                     clip: getComputedStyle(label).clip,
                     drawn: labelBox.width > 1 && labelBox.height > 1,
                     labelVisible: label.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
-                    sendVisible: send.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
                     autoplayVisible: autoplay.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
                     leftOfField: labelBox.right <= fieldBox.left,
-                    sendWidth: sendBox.width,
-                    sendToken: token('--action-button-width'),
-                    sendRight: sendBox.right,
-                    autoplayWidth: autoplayBox.width,
-                    autoplayToken: token('--autoplay-button-width'),
-                    autoplayRight: autoplayBox.right,
-                    overflow: area.scrollWidth - area.clientWidth,
+                    areaOverflow: area.scrollWidth - area.clientWidth,
+                    menuOverflow: menu.scrollWidth - menu.clientWidth,
                 };
             }"#,
             None,
@@ -1640,11 +1587,6 @@ async fn check_the_budget_field_carries_the_visible_label_cycles(page: Page, _st
         "the label is visible, at a size a sighted player can read: {report}"
     );
     assert_eq!(
-        report["sendVisible"],
-        serde_json::json!(true),
-        "#submit-btn is visible: {report}"
-    );
-    assert_eq!(
         report["autoplayVisible"],
         serde_json::json!(true),
         "#autoplay-btn is visible: {report}"
@@ -1660,19 +1602,99 @@ async fn check_the_budget_field_carries_the_visible_label_cycles(page: Page, _st
         "the label sits before the field that it names: {report}"
     );
     assert_eq!(
-        report["sendWidth"].as_f64(),
-        report["sendToken"].as_f64(),
-        "Send keeps the width of its part, so the label takes nothing from it: {report}"
-    );
-    assert_eq!(
-        report["autoplayWidth"].as_f64(),
-        report["autoplayToken"].as_f64(),
-        "Autoplay keeps the width of its part, so the label takes nothing from it: {report}"
-    );
-    assert_eq!(
-        report["overflow"].as_f64(),
+        report["areaOverflow"].as_f64(),
         Some(0.0),
-        "the label pushes no control of the action area out of the row: {report}"
+        "the action bar has no horizontal overflow: {report}"
+    );
+    assert_eq!(
+        report["menuOverflow"].as_f64(),
+        Some(0.0),
+        "the More actions menu has no horizontal overflow: {report}"
+    );
+}
+
+// [docs/specs/browser_dashboard.md] SCENARIO: 16.106
+async fn check_compact_action_bar_fits_desktop_tablet_and_phone(page: Page, _stub: StubServer) {
+    wait_for_screen_current(&page).await;
+    for (width, height) in [(1280, 800), (768, 900), (375, 812)] {
+        page.set_viewport_size(Viewport { width, height })
+            .await
+            .unwrap();
+        wait_for_viewport_width(&page, width).await;
+
+        let metrics: serde_json::Value = page
+            .evaluate::<(), serde_json::Value>(
+                r#"() => {
+                    const area = document.getElementById('action-area');
+                    const more = document.getElementById('more-actions-btn').getBoundingClientRect();
+                    const input = document.getElementById('command-input').getBoundingClientRect();
+                    const submit = document.getElementById('submit-btn').getBoundingClientRect();
+                    return {
+                        docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                        areaOverflow: area.scrollWidth - area.clientWidth,
+                        moreTop: more.top,
+                        inputTop: input.top,
+                        submitTop: submit.top,
+                        leftToRight: more.right <= input.left && input.right <= submit.left,
+                        insideArea: more.left >= area.getBoundingClientRect().left - 0.5
+                            && submit.right <= area.getBoundingClientRect().right + 0.5,
+                    };
+                }"#,
+                None,
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            metrics["docOverflow"].as_f64(),
+            Some(0.0),
+            "no document horizontal overflow at {width}px: {metrics}"
+        );
+        assert_eq!(
+            metrics["areaOverflow"].as_f64(),
+            Some(0.0),
+            "no action-area horizontal overflow at {width}px: {metrics}"
+        );
+        assert_eq!(
+            metrics["leftToRight"],
+            serde_json::json!(true),
+            "controls keep left-to-right order at {width}px: {metrics}"
+        );
+        assert_eq!(
+            metrics["insideArea"],
+            serde_json::json!(true),
+            "controls stay inside action area at {width}px: {metrics}"
+        );
+        let more_top = metrics["moreTop"].as_f64().unwrap();
+        let input_top = metrics["inputTop"].as_f64().unwrap();
+        let submit_top = metrics["submitTop"].as_f64().unwrap();
+        assert!(
+            (more_top - input_top).abs() <= 2.0 && (input_top - submit_top).abs() <= 2.0,
+            "More actions, input, and Send stay on one row at {width}px: {metrics}"
+        );
+    }
+
+    super::support::open_autoplay_menu(&page).await;
+    let menu_fit: serde_json::Value = page
+        .evaluate::<(), serde_json::Value>(
+            r#"() => {
+                const menu = document.getElementById('more-actions-menu');
+                const rect = menu.getBoundingClientRect();
+                return {
+                    left: rect.left,
+                    right: rect.right,
+                    viewport: window.innerWidth,
+                    overflow: menu.scrollWidth - menu.clientWidth,
+                };
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(
+        menu_fit["left"].as_f64().unwrap() >= -0.5
+            && menu_fit["right"].as_f64().unwrap() <= 375.5
+            && menu_fit["overflow"].as_f64() == Some(0.0),
+        "expanded More actions menu fits inside 375px phone viewport without overflow: {menu_fit}"
     );
 }
 

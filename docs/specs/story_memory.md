@@ -268,14 +268,14 @@ When the client sends POST /action with command="look"
 Then the story log shows the Narration
 And the story log ends with .story-memory-line under the Narration, which says "Writing the story memory…"
 And every Edit, Delete and Retry control of the story log carries the `disabled` attribute
-And Send renders enabled with the Send label (not "Generating…") and no spinning icon
+And Send and More actions render enabled beside Stop without "Generating…" or a spinning icon
 And the status display answers "Writing the story memory…"
 And POST /swipe/new is refused with 409
 When the writer answers
 Then the Game is idle
 And the story log holds no .story-memory-line
 And no Edit, Delete or Retry control carries the `disabled` attribute
-And Send renders enabled with the Send label (not "Generating…")
+And Send renders enabled without #stop-btn
 ```
 
 #### Scenario 46.19: An Input longer than the stand-in leaves the rest of the cut to the writer before the narrator call

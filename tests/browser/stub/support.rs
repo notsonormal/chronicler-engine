@@ -515,3 +515,19 @@ pub(super) async fn measure_action_area(page: &playwright_rs::Page) -> (f64, f64
     .await
     .unwrap()
 }
+
+pub(super) async fn open_autoplay_menu(page: &playwright_rs::Page) {
+    wait_until_visible(page, "#more-actions-btn", Duration::from_secs(5)).await;
+    page.locator("#more-actions-btn")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_until_visible(page, "#menu-action-autoplay", Duration::from_secs(2)).await;
+    page.locator("#menu-action-autoplay")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_until_visible(page, "#autoplay-btn", Duration::from_secs(2)).await;
+}

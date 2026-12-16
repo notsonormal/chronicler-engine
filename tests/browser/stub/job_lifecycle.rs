@@ -66,12 +66,23 @@ async fn fail_the_job(page: &playwright_rs::Page, stub: &StubServer) {
     );
 }
 
-async fn send_label(page: &playwright_rs::Page) -> String {
-    eval_string(
-        page,
-        "() => document.getElementById('submit-btn').innerText.trim()",
+async fn read_send_controls_state(page: &playwright_rs::Page) -> (String, String, bool, bool) {
+    page.evaluate::<(), (String, String, bool, bool)>(
+        r#"(() => {
+            const btn = document.getElementById('submit-btn');
+            const sendIcon = btn && btn.querySelector('.send-icon-send');
+            const contIcon = btn && btn.querySelector('.send-icon-continue');
+            return [
+                btn ? (btn.getAttribute('title') || '') : '',
+                btn ? (btn.getAttribute('aria-label') || '') : '',
+                !!sendIcon && getComputedStyle(sendIcon).display !== 'none',
+                !!contIcon && getComputedStyle(contIcon).display !== 'none',
+            ];
+        })()"#,
+        None,
     )
     .await
+    .unwrap()
 }
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.87
@@ -189,11 +200,14 @@ async fn check_a_single_job_stop_leaves_ready_and_gives_the_action_back(
             r#"() => {
                 const visible = (el) => !!el && el.checkVisibility();
                 const input = document.getElementById('command-input');
+                const more = document.getElementById('more-actions-btn');
                 return {
                     inputVisible: visible(input),
                     inputEnabled: !input.disabled,
-                    sendVisible: visible(document.getElementById('submit-btn')),
+                    submitPresent: !!document.getElementById('submit-btn'),
+                    stopInSend: visible(document.querySelector('#send-control #stop-btn')),
                     stopInAutoplay: !!document.querySelector('#autoplay-controls #stop-btn'),
+                    moreDisabled: !!more && more.disabled,
                     state: document.getElementById('action-area').dataset.state,
                 };
             }"#,
@@ -206,11 +220,13 @@ async fn check_a_single_job_stop_leaves_ready_and_gives_the_action_back(
         serde_json::json!({
             "inputVisible": true,
             "inputEnabled": true,
-            "sendVisible": true,
+            "submitPresent": false,
+            "stopInSend": true,
             "stopInAutoplay": false,
+            "moreDisabled": true,
             "state": "generating",
         }),
-        "a single Job keeps the Action input usable, with Stop beside Send"
+        "a single Job keeps the Action input usable, replaces Send with Stop, and disables More actions"
     );
 
     page.locator("#stop-btn").await.click(None).await.unwrap();
@@ -240,6 +256,15 @@ async fn check_a_single_job_stop_leaves_ready_and_gives_the_action_back(
         eval_string(&page, "() => String(!!document.getElementById('stop-btn'))").await,
         "false",
         "Stop leaves with the Job"
+    );
+    assert_eq!(
+        eval_string(
+            &page,
+            "() => String(!!document.getElementById('submit-btn') && !document.getElementById('more-actions-btn').disabled)"
+        )
+        .await,
+        "true",
+        "Send and More actions return enabled once the Job stops"
     );
 }
 
@@ -305,10 +330,15 @@ async fn check_a_failed_impersonate_gives_its_action_back(
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.92
 async fn check_an_empty_send_reads_continue(page: playwright_rs::Page, _stub: StubServer) {
     wait_for_screen_current(&page).await;
+    let (title, aria, send_icon, cont_icon) = read_send_controls_state(&page).await;
     assert_eq!(
-        send_label(&page).await,
-        "Continue",
-        "an empty Action input makes Send narrate on from the story"
+        title,
+        "Continue — the narrator writes what happens next (Enter)"
+    );
+    assert_eq!(aria, title);
+    assert!(
+        !send_icon && cont_icon,
+        "an empty Action input shows the Continue icon"
     );
 
     page.locator("#command-input")
@@ -316,10 +346,12 @@ async fn check_an_empty_send_reads_continue(page: playwright_rs::Page, _stub: St
         .fill("look", None)
         .await
         .unwrap();
-    assert_eq!(
-        send_label(&page).await,
-        "Send",
-        "text in the input makes Send send it"
+    let (title, aria, send_icon, cont_icon) = read_send_controls_state(&page).await;
+    assert_eq!(title, "Send your action (Enter)");
+    assert_eq!(aria, title);
+    assert!(
+        send_icon && !cont_icon,
+        "text in the input switches to the Send icon"
     );
 
     page.locator("#command-input")
@@ -327,10 +359,15 @@ async fn check_an_empty_send_reads_continue(page: playwright_rs::Page, _stub: St
         .fill("", None)
         .await
         .unwrap();
+    let (title, aria, send_icon, cont_icon) = read_send_controls_state(&page).await;
     assert_eq!(
-        send_label(&page).await,
-        "Continue",
-        "an emptied input reads Continue again"
+        title,
+        "Continue — the narrator writes what happens next (Enter)"
+    );
+    assert_eq!(aria, title);
+    assert!(
+        !send_icon && cont_icon,
+        "an emptied input returns to the Continue icon"
     );
 }
 

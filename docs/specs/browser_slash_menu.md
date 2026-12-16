@@ -70,3 +70,13 @@ Then the command input value becomes that suggestion's command followed by a spa
 And #slash-menu is removed from the DOM
 ```
 
+#### Scenario 31.7: The slash menu and More actions menu never stay open together
+
+```gherkin
+Given the More actions menu is open
+When the client types "/" into the command input
+Then #slash-menu opens and #more-actions-menu closes
+When the client opens the More actions menu while #slash-menu is open
+Then #more-actions-menu opens and #slash-menu closes
+```
+

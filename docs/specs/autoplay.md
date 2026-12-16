@@ -378,15 +378,15 @@ And the Game is idle
 
 ```gherkin
 Given a run that holds the Game before its first Job on the active Game
-When the client requests GET /screen?parts=send-control,autoplay-controls
-Then #submit-btn and #autoplay-btn carry the disabled attribute
-And the autoplay answer holds #stop-btn, which posts to /status/reset-busy
+When the client requests GET /screen?parts=more-actions-control,send-control,autoplay-start-control,autoplay-controls
+Then #submit-btn, #more-actions-btn and #autoplay-btn carry the disabled attribute
+And the autoplay-controls answer holds #stop-btn, which posts to /status/reset-busy
 And the send answer holds no #stop-btn
 
 When the client POST /status/reset-busy
-And the client requests GET /screen?parts=send-control,autoplay-controls
-Then #submit-btn and #autoplay-btn do not carry the disabled attribute
-And the autoplay answer holds no #stop-btn
+And the client requests GET /screen?parts=more-actions-control,send-control,autoplay-start-control,autoplay-controls
+Then #submit-btn, #more-actions-btn and #autoplay-btn do not carry the disabled attribute
+And the autoplay-controls answer holds no #stop-btn
 ```
 
 #### Scenario 41.26: The run that a stop ended does not start a Job on the Game of the run that started after it

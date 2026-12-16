@@ -84,9 +84,52 @@ async fn check_options_use_click_submits_rendered_option_text(
     );
 }
 
+// [docs/specs/browser_options.md] SCENARIO: 26.8
+async fn check_menu_new_options_requests_unguided_options_and_keeps_input(
+    page: playwright_rs::Page,
+    _port: u16,
+) {
+    send_action(&page, "look").await;
+    wait_for_status_ready(&page).await;
+
+    let input = page.locator("#command-input").await;
+    input.fill("open the chest", None).await.unwrap();
+
+    let more = page.locator("#more-actions-btn").await;
+    more.click(None) // settle-guard-exempt: opening More actions makes no htmx request.
+        .await
+        .unwrap();
+    wait_until_visible(
+        &page,
+        "#menu-action-options",
+        std::time::Duration::from_secs(2),
+    )
+    .await;
+
+    click_and_settle(&page, "#menu-action-options", "#status-display")
+        .await
+        .expect_settled("request unguided options from More actions");
+    wait_for_status_ready(&page).await;
+    wait_for_element_children(&page, "#options-dock .option-item", 3).await;
+
+    let remaining = page
+        .locator("#command-input")
+        .await
+        .input_value(None)
+        .await
+        .unwrap_or_default();
+    assert_eq!(
+        remaining, "open the chest",
+        "New Options must leave typed text in #command-input untouched"
+    );
+}
+
 pub(super) async fn run_checks(runner: &mut FullStackRunner) {
     runner.run(check_options_dock_survives_reload).await;
     runner
         .run(check_options_use_click_submits_rendered_option_text)
+        .await;
+    runner
+        .run(check_menu_new_options_requests_unguided_options_and_keeps_input)
         .await;
 }

@@ -30,7 +30,8 @@ use chronicler_engine::adapters::driving::http::settings::templates::{
     SettingsTemplate,
 };
 use chronicler_engine::adapters::driving::http::layout::handlers::{
-    autoplay_controls_answer, busy_answer, failure_answer, idle_answer, send_control_answer,
+    autoplay_controls_answer, autoplay_start_control_answer, busy_answer, failure_answer,
+    idle_answer, more_actions_control_answer, send_control_answer,
 };
 use chronicler_engine::adapters::driving::http::utils::answer_words::{
     answer_response, describe_answers, item_named, ErrorAnswer, RefusalKind,
@@ -1557,6 +1558,8 @@ async fn screen_part_html(
         "visual-sidebar" => FIXTURE_VISUAL_SIDEBAR.to_string(),
         "rewrite-panel" => String::new(),
         "options-dock" => options_dock_fragment(state()).await.0,
+        "more-actions-control" => more_actions_control_answer(stub_busy(&state().0).as_ref()),
+        "autoplay-start-control" => autoplay_start_control_answer(stub_busy(&state().0).as_ref()),
         "send-control" => send_control_answer(stub_busy(&state().0).as_ref()),
         "autoplay-controls" => autoplay_controls_answer(stub_busy(&state().0).as_ref()),
         "status-display" => status_display_html(&state().0),

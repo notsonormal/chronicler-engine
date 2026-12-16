@@ -188,13 +188,15 @@ async fn test_while_the_write_ahead_runs_the_log_shows_the_narration_and_the_gam
         "the write ahead holds the Game",
     );
     let send = fetch_part(&story.app, "send-control").await;
+    let more = fetch_part(&story.app, "more-actions-control").await;
     assert!(
-        send.contains(">Send<")
+        send.contains(r#"id="submit-btn""#)
             && !send.contains(" disabled")
             && !send.contains("Generating")
             && !send.contains("icon-spin")
-            && send.contains(r#"id="stop-btn""#),
-        "Send renders enabled beside Stop with its own label and no spinner: {send}"
+            && send.contains(r#"id="stop-btn""#)
+            && !more.contains(" disabled"),
+        "Send and More actions render enabled beside Stop with no spinner: {send} {more}"
     );
     assert_eq!(
         fetch_status_label(&story.app).await,
@@ -223,8 +225,10 @@ async fn test_while_the_write_ahead_runs_the_log_shows_the_narration_and_the_gam
     assert_controls(&edit_delete_and_retry(&log), false, "the write ahead ended");
     let send = fetch_part(&story.app, "send-control").await;
     assert!(
-        send.contains(">Send<") && !send.contains(" disabled"),
-        "Send renders enabled again: {send}"
+        send.contains(r#"id="submit-btn""#)
+            && !send.contains(" disabled")
+            && !send.contains("stop-btn"),
+        "Send renders enabled without Stop again: {send}"
     );
 }
 

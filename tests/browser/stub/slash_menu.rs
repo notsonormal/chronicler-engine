@@ -222,6 +222,34 @@ async fn check_slash_menu_click_populates_input(page: playwright_rs::Page, _stub
     );
 }
 
+// [docs/specs/browser_slash_menu.md] SCENARIO: 31.7
+async fn check_slash_menu_and_more_actions_menu_do_not_clash(
+    page: playwright_rs::Page,
+    _stub: StubServer,
+) {
+    wait_for_screen_current(&page).await;
+    wait_until_visible(&page, "#more-actions-btn", Duration::from_secs(5)).await;
+
+    page.locator("#more-actions-btn")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_until_visible(&page, "#more-actions-menu", Duration::from_secs(2)).await;
+
+    type_into_command(&page, "/").await;
+    wait_until_visible(&page, "#slash-menu", Duration::from_secs(2)).await;
+    wait_until_hidden(&page, "#more-actions-menu", Duration::from_secs(2)).await;
+
+    page.locator("#more-actions-btn")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_until_visible(&page, "#more-actions-menu", Duration::from_secs(2)).await;
+    wait_until_hidden(&page, "#slash-menu", Duration::from_secs(2)).await;
+}
+
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(StubActionOutcome::Pending, check_slash_menu_opens_on_slash)
@@ -251,6 +279,12 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_slash_menu_click_populates_input,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_slash_menu_and_more_actions_menu_do_not_clash,
         )
         .await;
 }

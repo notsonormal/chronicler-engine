@@ -49,7 +49,13 @@ async fn is_enabled(page: &playwright_rs::Page, selector: &str) -> bool {
     page.locator(selector).await.is_enabled().await.unwrap()
 }
 
-const COMMAND_FORM_AND_START: [&str; 3] = ["#command-input", "#submit-btn", "#autoplay-btn"];
+const BAR_CONTROLS_WITHOUT_MENU: [&str; 3] = ["#more-actions-btn", "#command-input", "#submit-btn"];
+const HIDDEN_DURING_AUTOPLAY: [&str; 4] = [
+    "#more-actions-btn",
+    "#command-input",
+    "#submit-btn",
+    "#autoplay-btn",
+];
 
 // [docs/specs/browser_autoplay.md] SCENARIO: 42.2
 async fn check_status_shows_the_run_progress_and_the_action_area_offers_only_stop(
@@ -74,7 +80,7 @@ async fn check_status_shows_the_run_progress_and_the_action_area_offers_only_sto
         is_visible(&page, "#autoplay-controls #stop-btn").await,
         "Stop shows during a run"
     );
-    for selector in COMMAND_FORM_AND_START {
+    for selector in HIDDEN_DURING_AUTOPLAY {
         assert!(
             !is_visible(&page, selector).await,
             "{selector} is out of sight while a run holds the Game"
@@ -103,12 +109,17 @@ async fn check_status_shows_the_run_progress_and_the_action_area_offers_only_sto
         !is_visible(&page, "#stop-btn").await,
         "Stop is gone once the run ends"
     );
-    for selector in COMMAND_FORM_AND_START {
+    for selector in BAR_CONTROLS_WITHOUT_MENU {
         assert!(
             is_visible(&page, selector).await && is_enabled(&page, selector).await,
             "{selector} is usable again once the run ends"
         );
     }
+    super::support::open_autoplay_menu(&page).await;
+    assert!(
+        is_visible(&page, "#autoplay-btn").await && is_enabled(&page, "#autoplay-btn").await,
+        "#autoplay-btn is usable inside the menu once the run ends"
+    );
 }
 
 // [docs/specs/browser_autoplay.md] SCENARIO: 42.5
@@ -241,6 +252,7 @@ async fn check_a_start_refused_for_a_busy_game_reports_in_the_notice(
     page: playwright_rs::Page,
     _stub: StubServer,
 ) {
+    super::support::open_autoplay_menu(&page).await;
     page.locator("#autoplay-btn")
         .await
         .click(None)
@@ -406,6 +418,7 @@ async fn check_autoplay_takes_clicks_while_checking(page: playwright_rs::Page, _
     )
     .await;
     assert!(checking, "the action area enters Checking");
+    super::support::open_autoplay_menu(&page).await;
     assert!(
         is_enabled(&page, "#autoplay-btn").await,
         "#autoplay-btn stays enabled while Checking"
@@ -448,6 +461,7 @@ async fn check_autoplay_takes_clicks_while_preview(page: playwright_rs::Page, _s
         "the action area is in Preview"
     );
 
+    super::support::open_autoplay_menu(&page).await;
     page.locator("#autoplay-btn")
         .await
         .click(None)

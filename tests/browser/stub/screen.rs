@@ -8,12 +8,14 @@ use super::support::{
 use super::*;
 use crate::test_utils::screen_part_table::PARTS;
 
-const GAME_TAB_PARTS: [&str; 8] = [
+const GAME_TAB_PARTS: [&str; 10] = [
     "header",
     "failure-banner",
     "story-log",
     "visual-sidebar",
     "options-dock",
+    "more-actions-control",
+    "autoplay-start-control",
     "send-control",
     "autoplay-controls",
     "status-display",

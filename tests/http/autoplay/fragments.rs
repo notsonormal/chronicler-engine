@@ -394,6 +394,8 @@ async fn test_while_a_run_holds_the_game_its_game_settings_form_renders_save_dis
 async fn fetch_action_controls(app: &axum::Router) -> ActionControls {
     ActionControls {
         send: fetch_part(app, "send-control").await,
+        more_actions: fetch_part(app, "more-actions-control").await,
+        autoplay_start: fetch_part(app, "autoplay-start-control").await,
         autoplay: fetch_part(app, "autoplay-controls").await,
     }
 }
@@ -412,11 +414,19 @@ async fn test_while_a_run_holds_the_game_the_action_controls_render_send_and_aut
         &during,
         true,
         true,
+        true,
         StopShown::InAutoplayPart,
         "a run holds the Game",
     );
 
     end_paused_run(&app, &state, game, &pause).await;
     let after = fetch_action_controls(&app).await;
-    assert_action_controls(&after, false, false, StopShown::Nowhere, "after the stop");
+    assert_action_controls(
+        &after,
+        false,
+        false,
+        false,
+        StopShown::Nowhere,
+        "after the stop",
+    );
 }

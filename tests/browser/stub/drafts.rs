@@ -215,11 +215,14 @@ async fn check_no_part_of_any_tab_holds_a_draft_control(
             .await
             .unwrap();
         wait_until_visible(&page, &format!("#{tab}-tab.active"), WAIT).await;
+        wait_for_screen_current(&page).await;
         let loaded = wait_for_condition_async(WAIT, POLL_INTERVAL, || async {
             page.evaluate::<String, bool>(
                 r#"(tab) => {
-                    const parts = document.querySelectorAll('#' + tab + '-tab [data-part]:not([hidden])');
-                    return parts.length > 0 && Array.from(parts).every((part) => part.childNodes.length > 0);
+                    const parts = Array.from(document.querySelectorAll(
+                        '#' + tab + '-tab [data-part]:not([hidden]):not([data-part="autoplay-controls"])'
+                    ));
+                    return parts.length > 0 && parts.every((part) => part.childNodes.length > 0);
                 }"#,
                 Some(&tab.to_string()),
             )

@@ -15,7 +15,31 @@ async fn read_controls(page: &playwright_rs::Page) -> (bool, bool, String, Strin
             const send = document.getElementById('submit-btn');
             const input = document.getElementById('command-input');
             const area = document.getElementById('action-area');
-            return [send.disabled, input.disabled, send.innerText.trim(), area.dataset.state || ''];
+            return [
+                send ? send.disabled : true,
+                input.disabled,
+                send ? (send.getAttribute('title') || '') : '',
+                area.dataset.state || '',
+            ];
+        })()"#,
+        None,
+    )
+    .await
+    .unwrap()
+}
+
+async fn read_bar_parts(page: &playwright_rs::Page) -> (bool, bool, bool, String) {
+    page.evaluate::<(), (bool, bool, bool, String)>(
+        r#"(() => {
+            const submit = document.getElementById('submit-btn');
+            const stop = document.querySelector('#send-control #stop-btn');
+            const more = document.getElementById('more-actions-btn');
+            return [
+                !!submit,
+                !!stop,
+                !!more && more.disabled,
+                more ? (more.getAttribute('title') || '') : '',
+            ];
         })()"#,
         None,
     )
@@ -208,21 +232,24 @@ async fn check_a_load_during_a_check_request_renders_send_as_the_server_does(
     .await;
 
     stub.status_handle().set(StubStatus::Step(Step::Narrating));
-    wait_for_controls(
-        &page,
-        "the load that lands during the request renders Send as the server does",
-        |(send, _, label, _)| *send && label.contains("Generating"),
-    )
+    let reached = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        let (has_submit, has_stop, more_disabled, _) = read_bar_parts(&page).await;
+        !has_submit && has_stop && more_disabled
+    })
     .await;
+    assert!(
+        reached,
+        "the load that lands during the request swaps Send for Stop and locks More actions"
+    );
 
     release_held_requests_and_wait_for_answers(&page).await;
     wait_for_screen_current(&page).await;
-    wait_for_controls(
-        &page,
-        "the end of the request leaves Send as the server renders it",
-        |(send, input, label, _)| *send && !input && label.contains("Generating"),
-    )
-    .await;
+    let (has_submit, has_stop, more_disabled, _) = read_bar_parts(&page).await;
+    let (_, input_disabled, ..) = read_controls(&page).await;
+    assert!(
+        !has_submit && has_stop && more_disabled && !input_disabled,
+        "the end of the request leaves Stop in Send's place, More actions disabled, and input enabled"
+    );
 }
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.65
@@ -232,15 +259,23 @@ async fn check_a_check_request_never_writes_disabled_on_send(
 ) {
     stub.status_handle().set(StubStatus::Step(Step::Narrating));
     load_screen_now(&page).await;
-    wait_for_controls(&page, "the server renders Send disabled", |(send, ..)| {
-        *send
-    })
-    .await;
+    assert!(
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            let (has_submit, has_stop, more_disabled, _) = read_bar_parts(&page).await;
+            !has_submit && has_stop && more_disabled
+        })
+        .await,
+        "the server renders Stop in Send's place and disables More actions"
+    );
     page.evaluate::<(), ()>(
         r#"() => {
-            window.__sendDisabledWrites = 0;
-            new MutationObserver((records) => { window.__sendDisabledWrites += records.length; })
-                .observe(document.getElementById('submit-btn'), { attributes: true, attributeFilter: ['disabled'] });
+            window.__disabledWrites = 0;
+            new MutationObserver((records) => { window.__disabledWrites += records.length; })
+                .observe(document.getElementById('action-area'), {
+                    attributes: true,
+                    attributeFilter: ['disabled'],
+                    subtree: true,
+                });
         }"#,
         None,
     )
@@ -264,18 +299,17 @@ async fn check_a_check_request_never_writes_disabled_on_send(
     );
     wait_for_screen_current(&page).await;
 
-    wait_for_controls(
-        &page,
-        "the end of the request leaves Send disabled and generating",
-        |(send, _, label, _)| *send && label.contains("Generating"),
-    )
-    .await;
+    let (has_submit, has_stop, more_disabled, _) = read_bar_parts(&page).await;
+    assert!(
+        !has_submit && has_stop && more_disabled,
+        "the end of the request leaves Stop in Send's place and More actions disabled"
+    );
     assert_eq!(
-        page.evaluate::<(), f64>("() => window.__sendDisabledWrites", None)
+        page.evaluate::<(), f64>("() => window.__disabledWrites", None)
             .await
             .unwrap(),
         0.0,
-        "the request wrote `disabled` on Send neither at its start nor at its end"
+        "the request wrote `disabled` on no action-area control at its start or end"
     );
 }
 
@@ -305,13 +339,10 @@ async fn check_the_action_area_is_in_the_preview_state_while_the_preview_is_open
     .await;
 }
 
-async fn tab_order_from_the_action_input(
-    page: &playwright_rs::Page,
-    presses: usize,
-) -> Vec<String> {
-    page.evaluate::<(), ()>(
-        "() => document.getElementById('command-input').focus()",
-        None,
+async fn tab_order_from(page: &playwright_rs::Page, start_id: &str, presses: usize) -> Vec<String> {
+    page.evaluate::<String, ()>(
+        "(id) => document.getElementById(id).focus()",
+        Some(&start_id.to_string()),
     )
     .await
     .unwrap();
@@ -330,7 +361,7 @@ async fn tab_order_from_the_action_input(
 async fn visual_order_of_the_controls(page: &playwright_rs::Page) -> Vec<String> {
     page.evaluate::<(), Vec<String>>(
         r#"(() => {
-            const ids = ['command-input', 'submit-btn', 'autoplay-cycles', 'autoplay-btn'];
+            const ids = ['more-actions-btn', 'command-input', 'submit-btn'];
             return ids
                 .map((id) => [id, document.getElementById(id).getBoundingClientRect().left])
                 .sort((a, b) => a[1] - b[1])
@@ -352,18 +383,24 @@ async fn check_tab_follows_the_visual_order_of_the_action_controls(
 
     assert_eq!(
         visual_order_of_the_controls(&page).await,
-        [
-            "command-input",
-            "submit-btn",
-            "autoplay-cycles",
-            "autoplay-btn"
-        ],
-        "from left to right: the Action input, Send, the cycles field, Autoplay"
+        ["more-actions-btn", "command-input", "submit-btn"],
+        "from left to right: More actions, the Action input, Send"
     );
     assert_eq!(
-        tab_order_from_the_action_input(&page, 3).await,
-        ["submit-btn", "autoplay-cycles", "autoplay-btn"],
-        "Tab from the Action input reaches Send, the cycles field, then Autoplay"
+        tab_order_from(&page, "more-actions-btn", 2).await,
+        ["command-input", "submit-btn"],
+        "Tab from More actions reaches the Action input, then Send"
+    );
+
+    super::support::open_autoplay_menu(&page).await;
+    assert!(
+        active_element_is(&page, "#autoplay-cycles").await,
+        "opening Autoplay focuses #autoplay-cycles"
+    );
+    assert_eq!(
+        tab_order_from(&page, "autoplay-cycles", 1).await,
+        ["autoplay-btn"],
+        "Tab from #autoplay-cycles reaches #autoplay-btn"
     );
 }
 
@@ -416,7 +453,9 @@ async fn check_a_swap_that_throws_leaves_the_command_form_dead_and_the_screen_lo
     wait_for_controls(
         &page,
         "a load after the failed swap renders Send enabled, the area is not checking, and the Action input stays enabled",
-        |(send, input, label, state)| !send && !input && label == "Send" && state != "checking",
+        |(send, input, label, state)| {
+            !send && !input && label.starts_with("Send") && state != "checking"
+        },
     )
     .await;
     assert!(
@@ -481,6 +520,7 @@ async fn start_pending_request(page: &playwright_rs::Page, starter: PendingStart
                 .unwrap();
         }
         PendingStarter::AutoplayStart => {
+            super::support::open_autoplay_menu(page).await;
             page.locator("#autoplay-btn")
                 .await
                 .click(None)
@@ -678,6 +718,303 @@ async fn check_a_refused_second_send_keeps_the_pending_state_of_the_first(
     ask_once(&page).await;
 }
 
+// [docs/specs/browser_dashboard.md] SCENARIO: 16.103
+async fn check_more_actions_menu_entries_and_immediate_actions(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    wait_for_screen_current(&page).await;
+    fill_command_input(&page, "open the chest").await;
+
+    page.locator("#more-actions-btn")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_until_visible(&page, "#more-actions-menu", Duration::from_secs(2)).await;
+
+    let menu_info: (Vec<String>, Vec<String>, bool) = page
+        .evaluate::<(), (Vec<String>, Vec<String>, bool)>(
+            r#"(() => {
+                const items = Array.from(document.querySelectorAll('#more-actions-menu [role="menuitem"]'));
+                const names = items.map((el) => el.querySelector('.more-menu-name').textContent.trim());
+                const cmds = items
+                    .map((el) => el.querySelector('.more-menu-cmd'))
+                    .filter(Boolean)
+                    .map((el) => el.textContent.trim());
+                const autoplayHidden = document.getElementById('autoplay-form').hidden;
+                return [names, cmds, autoplayHidden];
+            })()"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        menu_info.0,
+        vec!["New Options", "Impersonate", "Guide…", "Autoplay…"],
+        "More actions menu lists its four actions in order"
+    );
+    assert_eq!(
+        menu_info.1,
+        vec!["/options", "/impersonate", "/guide"],
+        "the command-backed menu entries show their slash commands"
+    );
+    assert!(
+        menu_info.2,
+        "#autoplay-form starts collapsed inside the menu"
+    );
+
+    let actions = stub.action_handle();
+    page.locator("#menu-action-options")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_until_hidden(&page, "#more-actions-menu", Duration::from_secs(2)).await;
+    let sent_options = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        actions.count() == 1
+    })
+    .await;
+    assert!(sent_options, "clicking New Options posts /action/check");
+    assert_eq!(actions.last_command(), "/options");
+    assert_eq!(
+        read_command_input(&page).await,
+        "open the chest",
+        "New Options leaves typed text in the Action input untouched"
+    );
+
+    stub.status_handle().set(StubStatus::Idle);
+    load_screen_now(&page).await;
+    wait_for_status_ready(&page).await;
+    wait_for_controls(&page, "the action area returns idle", |(.., state)| {
+        state == "idle"
+    })
+    .await;
+
+    page.locator("#more-actions-btn")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_until_visible(&page, "#more-actions-menu", Duration::from_secs(2)).await;
+    page.locator("#menu-action-impersonate")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_until_hidden(&page, "#more-actions-menu", Duration::from_secs(2)).await;
+    let sent_impersonate =
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            actions.count() == 2
+        })
+        .await;
+    assert!(sent_impersonate, "clicking Impersonate posts /action/check");
+    assert_eq!(actions.last_command(), "/impersonate");
+    assert_eq!(
+        read_command_input(&page).await,
+        "open the chest",
+        "Impersonate leaves typed text in the Action input untouched"
+    );
+
+    stub.status_handle().set(StubStatus::Idle);
+    load_screen_now(&page).await;
+    wait_for_status_ready(&page).await;
+    wait_for_controls(&page, "the action area returns idle", |(.., state)| {
+        state == "idle"
+    })
+    .await;
+
+    page.locator("#more-actions-btn")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_until_visible(&page, "#more-actions-menu", Duration::from_secs(2)).await;
+    page.locator("#menu-action-guide")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_until_hidden(&page, "#more-actions-menu", Duration::from_secs(2)).await;
+    assert_eq!(
+        read_command_input(&page).await,
+        "/guide ",
+        "Guide… puts /guide with a trailing space in the input"
+    );
+    assert!(
+        active_element_is(&page, "#command-input").await,
+        "Guide… focuses the Action input"
+    );
+    assert_eq!(actions.count(), 2, "Guide… sends no action request");
+}
+
+// [docs/specs/browser_dashboard.md] SCENARIO: 16.104
+async fn check_more_actions_menu_keyboard_and_dismiss(
+    page: playwright_rs::Page,
+    _stub: StubServer,
+) {
+    wait_for_screen_current(&page).await;
+    wait_until_visible(&page, "#more-actions-btn", Duration::from_secs(5)).await;
+
+    let aria_closed: (String, String) = page
+        .evaluate::<(), (String, String)>(
+            r#"(() => {
+                const btn = document.getElementById('more-actions-btn');
+                const menu = document.getElementById('more-actions-menu');
+                return [
+                    btn.getAttribute('aria-haspopup') || '',
+                    btn.getAttribute('aria-expanded') || '',
+                ];
+            })()"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(aria_closed.0, "menu");
+    assert_eq!(aria_closed.1, "false");
+
+    page.locator("#more-actions-btn")
+        .await
+        .focus()
+        .await
+        .unwrap();
+    page.keyboard().press("ArrowDown", None).await.unwrap();
+    wait_until_visible(&page, "#more-actions-menu", Duration::from_secs(2)).await;
+    assert_eq!(
+        eval_string(
+            &page,
+            "() => document.getElementById('more-actions-btn').getAttribute('aria-expanded')"
+        )
+        .await,
+        "true"
+    );
+    assert!(active_element_is(&page, "#menu-action-options").await);
+
+    page.keyboard().press("ArrowDown", None).await.unwrap();
+    assert!(active_element_is(&page, "#menu-action-impersonate").await);
+
+    page.keyboard().press("End", None).await.unwrap();
+    assert!(active_element_is(&page, "#menu-action-autoplay").await);
+
+    page.keyboard().press("Home", None).await.unwrap();
+    assert!(active_element_is(&page, "#menu-action-options").await);
+
+    page.keyboard().press("ArrowUp", None).await.unwrap();
+    assert!(active_element_is(&page, "#menu-action-autoplay").await);
+
+    page.keyboard().press("Enter", None).await.unwrap();
+    wait_until_visible(&page, "#autoplay-form", Duration::from_secs(2)).await;
+    assert!(
+        active_element_is(&page, "#autoplay-cycles").await,
+        "pressing Enter on Autoplay… opens the panel and focuses #autoplay-cycles"
+    );
+    assert_eq!(
+        eval_string(
+            &page,
+            "() => document.getElementById('autoplay-cycles').value"
+        )
+        .await,
+        "10"
+    );
+
+    page.keyboard().press("ArrowDown", None).await.unwrap();
+    page.keyboard().press("ArrowUp", None).await.unwrap();
+    page.locator("#autoplay-cycles")
+        .await
+        .press_sequentially("5", None)
+        .await
+        .unwrap();
+    assert!(
+        is_menu_open(&page).await,
+        "arrow keys and typing inside #autoplay-cycles keep the menu open"
+    );
+    assert!(active_element_is(&page, "#autoplay-cycles").await);
+
+    page.keyboard().press("Escape", None).await.unwrap();
+    wait_until_hidden(&page, "#more-actions-menu", Duration::from_secs(2)).await;
+    assert!(
+        active_element_is(&page, "#more-actions-btn").await,
+        "Escape closes the menu and returns focus to #more-actions-btn"
+    );
+    assert_eq!(
+        eval_string(
+            &page,
+            "() => document.getElementById('more-actions-btn').getAttribute('aria-expanded')"
+        )
+        .await,
+        "false"
+    );
+
+    page.locator("#more-actions-btn")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_until_visible(&page, "#more-actions-menu", Duration::from_secs(2)).await;
+    page.locator("#story-log").await.click(None).await.unwrap();
+    wait_until_hidden(&page, "#more-actions-menu", Duration::from_secs(2)).await;
+}
+
+async fn is_menu_open(page: &playwright_rs::Page) -> bool {
+    page.evaluate::<(), bool>(
+        "() => !document.getElementById('more-actions-menu').hidden",
+        None,
+    )
+    .await
+    .unwrap()
+}
+
+// [docs/specs/browser_dashboard.md] SCENARIO: 16.105
+async fn check_job_replaces_send_with_stop_and_disables_more_actions(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    stub.status_handle().set(StubStatus::Step(Step::Narrating));
+    load_screen_now(&page).await;
+    assert!(
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            let (has_submit, has_stop, more_disabled, _) = read_bar_parts(&page).await;
+            !has_submit && has_stop && more_disabled
+        })
+        .await,
+        "Stop replaces Send and More actions is disabled while a Job runs at narrator"
+    );
+
+    let (stop_icon, stop_title, more_title) = page
+        .evaluate::<(), (bool, String, String)>(
+            r#"(() => {
+                const stop = document.querySelector('#send-control #stop-btn');
+                const use = stop && stop.querySelector('use');
+                const more = document.getElementById('more-actions-btn');
+                return [
+                    !!use && use.getAttribute('href') === '#i-square',
+                    stop ? (stop.getAttribute('title') || '') : '',
+                    more ? (more.getAttribute('title') || '') : '',
+                ];
+            })()"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(stop_icon, "Stop uses #i-square in Send's place");
+    assert_eq!(stop_title, "Stop the generation");
+    assert_eq!(
+        more_title,
+        "More actions — unavailable while the narrator is writing"
+    );
+
+    page.evaluate::<(), ()>(
+        "() => document.getElementById('more-actions-btn').click()",
+        None,
+    )
+    .await
+    .unwrap();
+    assert!(
+        !is_menu_open(&page).await,
+        "a disabled #more-actions-btn cannot open the menu"
+    );
+}
+
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
@@ -749,6 +1086,24 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_a_refused_second_send_keeps_the_pending_state_of_the_first,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_more_actions_menu_entries_and_immediate_actions,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_more_actions_menu_keyboard_and_dismiss,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_job_replaces_send_with_stop_and_disables_more_actions,
         )
         .await;
 }

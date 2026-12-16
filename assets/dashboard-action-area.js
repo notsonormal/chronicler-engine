@@ -108,13 +108,18 @@ function statusShows(state) {
   );
 }
 
-function submitIsDisabled() {
-  const submit = document.getElementById("submit-btn");
-  return !!(submit && submit.disabled);
+function commandInput() {
+  return document.querySelector('#command-form input[name="command"]');
+}
+
+function sendIsLocked() {
+  const sendControl = document.getElementById("send-control");
+  const submit = sendControl && sendControl.querySelector("#submit-btn");
+  return !submit || submit.disabled;
 }
 
 function statusIsGenerating() {
-  return statusShows("thinking") && submitIsDisabled();
+  return statusShows("thinking") && sendIsLocked();
 }
 
 function statusIsAutoplay() {
@@ -165,8 +170,21 @@ function focusCommandInput() {
 
 let previewWasOpen = false;
 
+const CONTINUE_LABEL = "Continue — the narrator writes what happens next (Enter)";
+const SEND_LABEL = "Send your action (Enter)";
+
+function syncSubmitButtonLabel() {
+  const btn = document.getElementById("submit-btn");
+  const input = commandInput();
+  if (!btn || !input) return;
+  const label = input.value === "" ? CONTINUE_LABEL : SEND_LABEL;
+  if (btn.getAttribute("title") !== label) btn.setAttribute("title", label);
+  if (btn.getAttribute("aria-label") !== label) btn.setAttribute("aria-label", label);
+}
+
 function syncActionState() {
   applyActionState(actionAreaState);
+  syncSubmitButtonLabel();
   const open = actionAreaState.preview;
   if (open && !previewWasOpen) {
     focusCorrectedTextarea();
@@ -344,6 +362,15 @@ function syncCommandDraft() {
   else if (!form.hasAttribute("data-draft-game")) {
     form.setAttribute("data-draft-game", screenRoot.dataset.game || "");
   }
+  syncSubmitButtonLabel();
+}
+
+function fillCommandPrefix(cmd, input) {
+  input.value = cmd + " ";
+  input.focus();
+  const len = input.value.length;
+  input.setSelectionRange(len, len);
+  syncCommandDraft();
 }
 
 // An Option comes from the screen of the current Game, so it starts a new draft.
@@ -426,6 +453,9 @@ function onPreviewSendAfterRequest(event) {
 function onAutoplayAfterRequest(event) {
   const answer = requestAnswer(event);
   if (answer.outcome !== "done") return;
+  if (typeof closeMoreActionsMenu === "function") {
+    closeMoreActionsMenu({ restoreFocus: false });
+  }
   moveActionArea({ type: "pendingStarted" });
   endPendingWhenScreenShows(answer.stamp);
 }

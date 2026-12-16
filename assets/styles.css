@@ -62,9 +62,6 @@
     --action-area-height: 64px;
     --input-height: 40px;
     --button-min-width: 100px;
-    /* Send holds "Generating…" and Stop holds a run's control, so both get the wide slot. */
-    --action-button-width: 150px;
-    --autoplay-button-width: 120px;
     --input-min-width: 200px;
 
     --transition-fast: 0.2s;
@@ -568,13 +565,14 @@ body {
 }
 
 .action-area {
+    position: relative;
     background: var(--color-bg-header);
     border: 1px solid var(--color-border);
     border-bottom: none;
     padding: 10px var(--spacing-md);
     display: flex;
     align-items: center;
-    gap: var(--spacing-md);
+    gap: var(--spacing-sm);
     height: var(--action-area-height);
     flex-shrink: 0;
 }
@@ -593,14 +591,14 @@ body {
 
 #command-form {
     display: flex;
-    flex: 1;
+    flex: 1 1 0;
+    min-width: 0;
     flex-wrap: wrap;
     gap: var(--spacing-sm);
     align-items: center;
 }
 
-#command-form input,
-#autoplay-form input {
+#command-form input {
     flex: 1;
     min-width: var(--input-min-width);
     background: var(--color-bg-primary);
@@ -615,8 +613,7 @@ body {
     transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
-#command-form input:focus,
-#autoplay-form input:focus {
+#command-form input:focus {
     border-color: var(--color-accent-ok);
     box-shadow: var(--shadow-focus-ring);
 }
@@ -660,85 +657,239 @@ body {
     white-space: nowrap;
 }
 
-/* Named by id: the form's inline-error slot injects a Details button that must not take the Send style. */
-#submit-btn,
-#autoplay-btn,
-#stop-btn {
-    background: linear-gradient(180deg, var(--color-button-send-start) 0%, var(--color-button-send-end) 100%);
-    border: 1px solid var(--color-accent-ok);
-    border-radius: 4px;
-    color: var(--color-accent-ok);
-    padding: 8px var(--spacing-md);
-    cursor: pointer;
+.icon-btn {
+    width: var(--input-height);
     height: var(--input-height);
-    width: 100%;
-    white-space: nowrap;
-    font-family: inherit;
-    font-size: var(--font-size-base);
-    font-weight: bold;
-    transition: background var(--transition-fast), filter var(--transition-fast);
-    display: flex;
+    flex: none;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    border-radius: 4px;
+    cursor: pointer;
+    background: transparent;
+    border: 1px solid var(--color-button-border);
+    color: var(--color-text-muted);
+    padding: 0;
+    font-family: inherit;
+    font-size: var(--font-size-base);
+    transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), filter var(--transition-fast);
 }
 
-#submit-btn .icon,
-#autoplay-btn .icon,
-#stop-btn .icon {
-    width: 16px;
-    height: 16px;
+.icon-btn .icon {
+    width: 18px;
+    height: 18px;
 }
 
-#submit-btn:hover:not(:disabled),
-#autoplay-btn:hover:not(:disabled),
-#stop-btn:hover:not(:disabled) {
+.icon-btn:hover:not(:disabled),
+.icon-btn[aria-expanded="true"]:not(:disabled) {
+    border-color: var(--color-accent-ok);
+    color: var(--color-accent-ok);
+}
+
+.icon-btn:focus-visible {
+    outline: none;
+    border-color: var(--color-accent-ok);
+    box-shadow: var(--shadow-focus-ring);
+}
+
+.icon-btn.primary {
+    background: linear-gradient(180deg, var(--color-button-send-start) 0%, var(--color-button-send-end) 100%);
+    border-color: var(--color-accent-ok);
+    color: var(--color-accent-ok);
+}
+
+.icon-btn.primary:hover:not(:disabled) {
     background: var(--color-button-send-start);
     filter: brightness(1.15);
 }
 
-#submit-btn:active:not(:disabled),
-#autoplay-btn:active:not(:disabled),
-#stop-btn:active:not(:disabled) {
+.icon-btn.primary:active:not(:disabled) {
     background: var(--color-button-send-end);
     filter: none;
 }
 
-#submit-btn:disabled,
-#autoplay-btn:disabled,
-#stop-btn:disabled {
+.icon-btn.stop {
+    background: var(--color-tint-red);
+    border-color: var(--color-accent-red);
+    color: var(--color-accent-red);
+}
+
+.icon-btn.stop:hover:not(:disabled),
+.icon-btn.stop:active:not(:disabled) {
+    background: var(--color-tint-red);
+    border-color: var(--color-accent-red);
+    color: var(--color-accent-red);
+    filter: brightness(1.15);
+}
+
+.icon-btn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
 
-#autoplay-form {
-    display: flex;
+.more-wrap {
+    position: relative;
     flex: none;
-    flex-wrap: wrap;
-    gap: var(--spacing-sm);
+    display: flex;
     align-items: center;
 }
 
-#autoplay-form input {
+/* Holds the button slot size before the first screen load fills it. */
+#more-actions-control {
+    width: var(--input-height);
+    height: var(--input-height);
     flex: none;
-    width: 72px;
+    display: flex;
+}
+
+.more-actions-menu {
+    position: absolute;
+    bottom: calc(100% + 14px);
+    left: 0;
+    right: auto;
+    min-width: 300px;
+    max-width: calc(100vw - 2 * var(--spacing-md));
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.5);
+    padding: 4px 0;
+    z-index: 1000;
+}
+
+.more-actions-menu[hidden] {
+    display: none;
+}
+
+.more-menu-item {
+    width: 100%;
+    background: transparent;
+    border: none;
+    text-align: left;
+    font-family: inherit;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    cursor: pointer;
+}
+
+.more-menu-item:hover,
+.more-menu-item:focus-visible,
+.more-menu-item.active {
+    background: var(--color-bg-header);
+    outline: none;
+}
+
+.more-menu-item .icon {
+    width: 16px;
+    height: 16px;
+    color: var(--color-accent-ok);
+    flex: none;
+}
+
+.more-menu-text {
+    display: flex;
+    flex-direction: column;
     min-width: 0;
 }
 
-/* Fits the 1280px action row without hiding the Cycles label behind a tooltip. */
-#autoplay-form .cycles-label {
-    font-size: var(--font-size-small);
+.more-menu-name {
+    color: var(--color-text-primary);
+    font-size: var(--font-size-base);
+}
+
+.more-menu-desc {
     color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+}
+
+.more-menu-cmd {
+    margin-left: auto;
+    color: var(--color-accent-cyan);
+    font-size: var(--font-size-small);
+    font-family: monospace;
     white-space: nowrap;
 }
 
-#autoplay-form input:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
+.more-menu-divider {
+    border: 0;
+    border-top: 1px solid var(--color-border);
+    margin: 4px 0;
+}
+
+.more-autoplay-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px 12px 8px 38px;
+}
+
+.more-autoplay-panel[hidden] {
+    display: none;
+}
+
+.more-autoplay-panel .cycles {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.more-autoplay-panel .cycles-label {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    white-space: nowrap;
+}
+
+#autoplay-cycles {
+    width: 64px;
+    min-width: 0;
+    height: 30px;
+    flex: none;
+    background: var(--color-bg-primary);
+    border: 1px solid var(--color-button-border);
+    border-radius: 4px;
+    color: var(--color-text-primary);
+    padding: 0 8px;
+    font-family: inherit;
+    font-size: var(--font-size-base);
+    outline: none;
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+#autoplay-cycles:focus {
+    border-color: var(--color-accent-ok);
+    box-shadow: var(--shadow-focus-ring);
 }
 
 #autoplay-btn {
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 4px;
+    border: 1px solid var(--color-accent-ok);
+    background: linear-gradient(180deg, var(--color-button-send-start) 0%, var(--color-button-send-end) 100%);
+    color: var(--color-accent-ok);
+    font-family: inherit;
+    font-size: var(--font-size-base);
+    font-weight: 600;
     white-space: nowrap;
+    cursor: pointer;
+    transition: background var(--transition-fast), filter var(--transition-fast);
+}
+
+#autoplay-btn:hover:not(:disabled) {
+    background: var(--color-button-send-start);
+    filter: brightness(1.15);
+}
+
+#autoplay-btn:active:not(:disabled) {
+    background: var(--color-button-send-end);
+    filter: none;
+}
+
+#autoplay-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 #autoplay-form .inline-error-slot,
@@ -746,54 +897,41 @@ body {
     font-size: var(--font-size-small);
 }
 
-#stop-btn {
-    background: var(--color-tint-red);
-    border-color: var(--color-accent-red);
-    color: var(--color-accent-red);
-}
-
-#stop-btn:hover:not(:disabled),
-#stop-btn:active:not(:disabled) {
-    background: var(--color-tint-red);
-}
-
+.action-area[data-state="autoplay"] .more-wrap,
 .action-area[data-state="autoplay"] #command-form,
-.action-area[data-state="autoplay"] #autoplay-form,
-.action-area[data-state="autoplay"] #send-control,
-.action-area[data-state="autoplay"] #autoplay-btn {
+.action-area[data-state="autoplay"] #send-control {
     display: none;
 }
 
-.action-area:has(#command-input:placeholder-shown) #submit-btn .send-label-send,
-.action-area:not(:has(#command-input:placeholder-shown)) #submit-btn .send-label-continue {
+.action-area:has(#command-input:placeholder-shown) #submit-btn .send-icon-send,
+.action-area:not(:has(#command-input:placeholder-shown)) #submit-btn .send-icon-continue {
     display: none;
 }
 
-/* Each part has the size of its button, so the row keeps its layout while a part
-   is empty (before the first load, after a tab change clears it). The input must
-   not narrow when the buttons arrive or when the Send label grows to "Generating…". */
-#send-control,
+/* Holds the icon slot size while a part is empty before the first load or after a tab change. */
+#send-control {
+    display: flex;
+    flex: none;
+    min-width: var(--input-height);
+    height: var(--input-height);
+    gap: var(--spacing-sm);
+}
+
 #autoplay-controls {
     display: flex;
     flex: none;
     height: var(--input-height);
 }
 
-#send-control {
-    width: var(--action-button-width);
-    gap: var(--spacing-sm);
+#autoplay-controls:empty {
+    display: none;
 }
 
-#send-control:has(#stop-btn) {
-    width: calc(var(--action-button-width) * 2 + var(--spacing-sm));
-}
-
-#autoplay-controls {
-    width: var(--autoplay-button-width);
-}
-
-.action-area[data-state="autoplay"] #autoplay-controls {
-    width: var(--action-button-width);
+#autoplay-controls #stop-btn {
+    width: auto;
+    padding: 0 var(--spacing-md);
+    gap: 6px;
+    font-weight: 700;
 }
 
 /* Between an accepted send and the load that shows its Job, the parts still render
@@ -801,6 +939,7 @@ body {
 .action-area:has(#command-form.htmx-request) #submit-btn,
 .action-area:has(#autoplay-form.htmx-request) #autoplay-btn,
 .action-area[data-state="generating"] #submit-btn,
+.action-area[data-state="generating"] #more-actions-btn,
 .action-area[data-state="generating"] #autoplay-btn {
     opacity: 0.5;
     pointer-events: none;
@@ -810,7 +949,7 @@ body {
     font-size: var(--font-size-small);
     font-variant-numeric: tabular-nums;
     margin-left: auto;
-    min-width: 100px;
+    min-width: 0;
     text-align: right;
 }
 
@@ -2412,42 +2551,40 @@ input[type="checkbox"]:focus {
     .action-area {
         flex-wrap: wrap;
         height: auto;
+        min-height: var(--action-area-height);
         row-gap: var(--spacing-sm);
     }
 
-    #command-form {
-        flex: 1 1 100%;
+    #command-form input {
+        min-width: 0;
     }
 
     #status-display,
     #action-status {
-        flex: 1 1 0;
+        flex: 0 1 200px;
         width: auto;
+        min-width: 100px;
     }
 }
 
 @media (max-width: 480px) {
     .action-area {
-        flex-direction: column;
+        flex-direction: row;
+        flex-wrap: wrap;
         height: auto;
+        min-height: var(--action-area-height);
         gap: var(--spacing-sm);
     }
 
     #command-form {
-        width: 100%;
-        flex-direction: column;
+        flex: 1 1 0;
+        width: auto;
+        min-width: 0;
     }
 
     #command-form input {
         width: 100%;
-        min-width: unset;
-    }
-
-    #send-control,
-    #send-control:has(#stop-btn),
-    #autoplay-form,
-    .action-area[data-state="autoplay"] #autoplay-controls {
-        width: 100%;
+        min-width: 0;
     }
 
     .status {
@@ -2456,8 +2593,22 @@ input[type="checkbox"]:focus {
 
     #status-display,
     #action-status {
-        flex: 0 0 auto;
+        flex: 1 1 100%;
         width: auto;
+        text-align: right;
+    }
+
+    .action-area[data-state="autoplay"] #status-display,
+    .action-area[data-state="autoplay"] #action-status {
+        flex: 1 1 0;
+        width: auto;
+    }
+
+    .more-actions-menu {
+        left: 0;
+        right: auto;
+        min-width: min(300px, calc(100vw - 2 * var(--spacing-md)));
+        max-width: calc(100vw - 2 * var(--spacing-md));
     }
 }
 .llm-messages-panel {

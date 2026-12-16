@@ -84,6 +84,34 @@
         <path d="M12 9v4" />
         <path d="M12 17h.01" />
       </symbol>
+      <symbol id="i-ellipsis" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="1" />
+        <circle cx="19" cy="12" r="1" />
+        <circle cx="5" cy="12" r="1" />
+      </symbol>
+      <symbol id="i-square" viewBox="0 0 24 24">
+        <rect x="6" y="6" width="12" height="12" rx="2" />
+      </symbol>
+      <symbol id="i-list" viewBox="0 0 24 24">
+        <path d="M3 12h.01" />
+        <path d="M3 18h.01" />
+        <path d="M3 6h.01" />
+        <path d="M8 12h13" />
+        <path d="M8 18h13" />
+        <path d="M8 6h13" />
+      </symbol>
+      <symbol id="i-user-round" viewBox="0 0 24 24">
+        <circle cx="12" cy="8" r="5" />
+        <path d="M20 21a8 8 0 0 0-16 0" />
+      </symbol>
+      <symbol id="i-compass" viewBox="0 0 24 24">
+        <path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z" />
+        <circle cx="12" cy="12" r="10" />
+      </symbol>
+      <symbol id="i-chevrons-right" viewBox="0 0 24 24">
+        <path d="m6 17 5-5-5-5" />
+        <path d="m13 17 5-5-5-5" />
+      </symbol>
     </svg>
     <a class="skip-link" href="#main-content">Skip to content</a>
     <div class="header-bar">
@@ -164,6 +192,119 @@
       <div id="options-dock" data-part="options-dock"></div>
       <div class="action-area" id="action-area">
         <div id="action-preview" class="action-preview"></div>
+        <div class="more-wrap" id="more-actions">
+          <div id="more-actions-control" data-part="more-actions-control"></div>
+          <div
+            class="more-actions-menu"
+            id="more-actions-menu"
+            role="menu"
+            aria-label="More actions"
+            tabindex="-1"
+            hidden
+          >
+            <button
+              type="button"
+              class="more-menu-item"
+              id="menu-action-options"
+              role="menuitem"
+              tabindex="-1"
+              data-action="immediate"
+              data-command="/options"
+              hx-post="/action/check"
+              hx-vals='{"command":"/options"}'
+              hx-swap="none"
+              hx-sync="this:drop"
+              hx-on::before-request="updateToThinking()"
+              hx-on::after-request="endPendingAfterRequest(event)"
+            >
+              <svg class="icon" aria-hidden="true"><use href="#i-list"></use></svg>
+              <span class="more-menu-text">
+                <span class="more-menu-name">New Options</span>
+                <span class="more-menu-desc">Suggest moves you can pick</span>
+              </span>
+              <span class="more-menu-cmd">/options</span>
+            </button>
+            <button
+              type="button"
+              class="more-menu-item"
+              id="menu-action-impersonate"
+              role="menuitem"
+              tabindex="-1"
+              data-action="immediate"
+              data-command="/impersonate"
+              hx-post="/action/check"
+              hx-vals='{"command":"/impersonate"}'
+              hx-swap="none"
+              hx-sync="this:drop"
+              hx-on::before-request="updateToThinking()"
+              hx-on::after-request="endPendingAfterRequest(event)"
+            >
+              <svg class="icon" aria-hidden="true"><use href="#i-user-round"></use></svg>
+              <span class="more-menu-text">
+                <span class="more-menu-name">Impersonate</span>
+                <span class="more-menu-desc">The narrator writes your next move</span>
+              </span>
+              <span class="more-menu-cmd">/impersonate</span>
+            </button>
+            <button
+              type="button"
+              class="more-menu-item"
+              id="menu-action-guide"
+              role="menuitem"
+              tabindex="-1"
+              data-action="prefix"
+              data-prefix="/guide"
+            >
+              <svg class="icon" aria-hidden="true"><use href="#i-compass"></use></svg>
+              <span class="more-menu-text">
+                <span class="more-menu-name">Guide…</span>
+                <span class="more-menu-desc">Steer the next Narration</span>
+              </span>
+              <span class="more-menu-cmd">/guide</span>
+            </button>
+            <hr class="more-menu-divider" />
+            <button
+              type="button"
+              class="more-menu-item"
+              id="menu-action-autoplay"
+              role="menuitem"
+              tabindex="-1"
+              aria-expanded="false"
+              aria-controls="autoplay-form"
+              data-action="toggle-autoplay"
+            >
+              <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
+              <span class="more-menu-text">
+                <span class="more-menu-name">Autoplay…</span>
+                <span class="more-menu-desc">The engine plays for you</span>
+              </span>
+            </button>
+            <form
+              id="autoplay-form"
+              class="more-autoplay-panel"
+              hx-post="/autoplay"
+              hx-swap="none"
+              hx-sync="this:drop"
+              hx-on::after-request="onAutoplayAfterRequest(event)"
+              hidden
+            >
+              <div class="cycles">
+                <label class="cycles-label" for="autoplay-cycles">Cycles</label>
+                <input
+                  id="autoplay-cycles"
+                  type="number"
+                  name="cycles"
+                  value="10"
+                  min="1"
+                  max="100"
+                  step="1"
+                />
+                <span id="autoplay-start-control" data-part="autoplay-start-control"></span>
+              </div>
+              <div class="inline-error-slot" data-error-slot="autoplay" hidden></div>
+            </form>
+          </div>
+        </div>
         <form
           id="command-form"
           hx-post="/action/check"
@@ -189,25 +330,6 @@
           <div class="inline-error-slot" data-error-slot="action" hidden></div>
         </form>
         <div id="send-control" data-part="send-control"></div>
-        <form
-          id="autoplay-form"
-          hx-post="/autoplay"
-          hx-swap="none"
-          hx-sync="this:drop"
-          hx-on::after-request="onAutoplayAfterRequest(event)"
-        >
-          <label class="cycles-label" for="autoplay-cycles">Cycles</label>
-          <input
-            id="autoplay-cycles"
-            type="number"
-            name="cycles"
-            value="10"
-            min="1"
-            max="100"
-            step="1"
-          />
-          <div class="inline-error-slot" data-error-slot="autoplay" hidden></div>
-        </form>
         <div id="autoplay-controls" data-part="autoplay-controls"></div>
         <div class="status thinking" id="action-status"></div>
         <div
@@ -275,6 +397,7 @@
     <script src="/assets/dashboard-action-area.js"></script>
     <script src="/assets/dashboard-story-log.js"></script>
     <script src="/assets/dashboard-slash-menu.js"></script>
+    <script src="/assets/dashboard-more-actions.js"></script>
     <script src="/assets/dashboard-panels.js"></script>
     <script src="/assets/dashboard-dialog.js"></script>
     <script src="/assets/dashboard-game-settings.js"></script>

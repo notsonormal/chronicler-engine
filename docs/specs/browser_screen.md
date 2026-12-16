@@ -7,7 +7,7 @@ The dashboard shows one **screen**: the header, the failure banner and the visib
 | Section | Parts |
 |---|---|
 | none | `header`, `failure-banner` |
-| Game | `story-log`, `visual-sidebar`, `rewrite-panel`, `options-dock`, `send-control`, `autoplay-controls`, `status-display` |
+| Game | `story-log`, `visual-sidebar`, `rewrite-panel`, `options-dock`, `more-actions-control`, `send-control`, `autoplay-start-control`, `autoplay-controls`, `status-display` |
 | Settings | `settings` |
 | Prompt Presets | `prompt-presets` |
 | Worlds | `worlds` |
