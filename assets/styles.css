@@ -62,7 +62,6 @@
     --action-area-height: 64px;
     --input-height: 40px;
     --button-min-width: 100px;
-    --input-min-width: 200px;
 
     --transition-fast: 0.2s;
 }
@@ -190,7 +189,7 @@ body {
     border: 0;
 }
 
-/* The symbols must stay referenceable by <use>, so the sprite is zero-sized instead of display:none. */
+/* SVG <use> cannot reference symbols inside display: none. */
 .icon-sprite {
     position: absolute;
     width: 0;
@@ -380,8 +379,7 @@ body {
     color: var(--color-accent-yellow);
 }
 
-/* Matches the World card's own page; the max-height keeps a tall image from pushing
-   the paragraphs off screen. */
+/* Matches the World card's own page. */
 .log-entry .text img,
 .world-description-text img {
     display: block;
@@ -477,10 +475,8 @@ body {
     margin-bottom: var(--spacing-sm);
 }
 
-/* The Room image box has its size before the image arrives, so the portraits
-   below it do not move when it loads. The placeholder of a Room without an image
-   has the same box, so a move between Rooms does not move them either. Room art
-   is landscape, close to 3:2; `contain` letterboxes the rest. */
+/* Reserves the box before load and for imageless Rooms so portraits below stay put;
+   Room art is landscape (~3:2). */
 .location-header-bar > .image-container {
     width: 100%;
     aspect-ratio: 3 / 2;
@@ -569,11 +565,14 @@ body {
     background: var(--color-bg-header);
     border: 1px solid var(--color-border);
     border-bottom: none;
-    padding: 10px var(--spacing-md);
+    padding: 10px var(--spacing-md) 8px;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--spacing-sm);
-    height: var(--action-area-height);
+    row-gap: 6px;
+    height: auto;
+    min-height: var(--action-area-height);
     flex-shrink: 0;
 }
 
@@ -600,7 +599,7 @@ body {
 
 #command-form input {
     flex: 1;
-    min-width: var(--input-min-width);
+    min-width: 0;
     background: var(--color-bg-primary);
     border: 1px solid var(--color-button-border);
     border-radius: 4px;
@@ -940,9 +939,9 @@ body {
 .status {
     font-size: var(--font-size-small);
     font-variant-numeric: tabular-nums;
-    margin-left: auto;
+    margin-left: 0;
     min-width: 0;
-    text-align: right;
+    text-align: left;
 }
 
 .status.ready {
@@ -963,19 +962,20 @@ body {
 
 #status-display,
 #action-status {
-    flex: 0 0 300px;
-    width: 300px;
-    /* One line is reserved while the part is empty, so the stacked action area
-       of a narrow screen does not grow when the label arrives. */
+    flex: 1 1 100%;
+    width: auto;
+    /* One line-height matches a one-line error disclosure with its Details button,
+       so status changes keep the footer row height unchanged. */
+    line-height: 1.75;
     min-height: 1lh;
     min-width: 0;
+    text-align: left;
     overflow: hidden;
 }
 
 .action-area[data-state="autoplay"] #status-display,
 .action-area[data-state="autoplay"] #action-status {
-    flex: 1 1 auto;
-    width: auto;
+    flex: 1 1 0;
 }
 
 #action-status:empty {
@@ -987,25 +987,17 @@ body {
 }
 
 #status-display .error-disclosure {
-    justify-content: flex-end;
+    justify-content: flex-start;
     max-width: 100%;
     white-space: normal;
 }
 
-/* The failure line wraps inside the fixed column (two lines fit the action area's
-   height). The clamp sits on the text element inside this one, where the wrapping
-   width is. */
 #status-display .error-disclosure-message {
     min-width: 0;
     white-space: normal;
 }
 
-/* The clamp needs a block box of its own: Chrome does not fragment a line clamp
-   on a flex item. The Details control beside it is its own flex item.
-
-   The clamp draws its ellipsis only for left-aligned text, so the failure line
-   parts with the column's right alignment (`.status`); the disclosure as a
-   whole still sits against the column's right edge. */
+/* Chrome does not fragment -webkit-line-clamp on a flex item. */
 #status-display .error-disclosure-text {
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -1017,6 +1009,11 @@ body {
     text-overflow: clip;
     line-height: 1.4;
     max-height: 2.8em;
+}
+
+/* Keeps a one-line error disclosure plus its Details button within the 1lh footer height. */
+#status-display .error-details-toggle {
+    line-height: 1.25;
 }
 
 .options-strip {
@@ -1823,7 +1820,7 @@ body {
     display: block;
     line-height: 1.5;
     margin: 0;
-    /* autoResizeTextarea grows this; the cap keeps the box inside the viewport. */
+    /* Caps JS autoResizeTextarea growth. */
     max-height: 50vh;
     overflow-y: auto;
 }
@@ -2020,8 +2017,6 @@ body:has(#status-display [data-status="thinking"], #status-display [data-status=
     min-width: 0;
 }
 
-/* The form's inline error takes a row of its own, so the area grows to hold it
-   instead of overflowing its fixed height over the story log. */
 .action-area:has(#command-form [data-error-slot]:not([hidden])) {
     height: auto;
     min-height: var(--action-area-height);
@@ -2539,63 +2534,7 @@ input[type="checkbox"]:focus {
     }
 }
 
-@media (min-width: 481px) and (max-width: 900px) {
-    .action-area {
-        flex-wrap: wrap;
-        height: auto;
-        min-height: var(--action-area-height);
-        row-gap: var(--spacing-sm);
-    }
-
-    #command-form input {
-        min-width: 0;
-    }
-
-    #status-display,
-    #action-status {
-        flex: 0 1 200px;
-        width: auto;
-        min-width: 100px;
-    }
-}
-
 @media (max-width: 480px) {
-    .action-area {
-        flex-direction: row;
-        flex-wrap: wrap;
-        height: auto;
-        min-height: var(--action-area-height);
-        gap: var(--spacing-sm);
-    }
-
-    #command-form {
-        flex: 1 1 0;
-        width: auto;
-        min-width: 0;
-    }
-
-    #command-form input {
-        width: 100%;
-        min-width: 0;
-    }
-
-    .status {
-        margin-left: 0;
-    }
-
-    #status-display,
-    #action-status {
-        flex: 1 1 100%;
-        width: auto;
-        text-align: right;
-    }
-
-    .action-area[data-state="autoplay"] #status-display,
-    .action-area[data-state="autoplay"] #action-status {
-        flex: 1 1 0;
-        width: auto;
-    }
-
     .more-actions-menu {
         min-width: min(340px, calc(100vw - 2 * var(--spacing-md)));
     }

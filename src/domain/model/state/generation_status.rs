@@ -17,7 +17,7 @@ pub enum GenerationStatus {
 }
 
 impl GenerationFailureKind {
-    /// Clamped to two lines in a 300px column; any remedy named here must be actionable in the dashboard.
+    /// Clamped to two lines in the status footer; any remedy named here must be actionable in the dashboard.
     pub fn line(self, named: &str) -> String {
         let named = named.trim_end_matches('.');
         match self {
