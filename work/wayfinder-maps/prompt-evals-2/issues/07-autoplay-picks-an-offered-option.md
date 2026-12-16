@@ -41,6 +41,8 @@ Yes. An Autoplay run sends the first offered Option as an ordinary Action, and n
 
 **Gate.** Every step passes except Vale. The full gate stops at step 14 (Vale) on three errors in files this branch does not touch: `ENVIRONMENT.md:104`, `docs/diataxis/reference/frontend/dashboard.md:63`, `docs/specs/dashboard.md:342` (all `STE 6.3`, sentences over 25 words). They also fail on the branch base and on `main`. Clippy and the guardrails (spec coverage, test structure) pass, the `integration` step passes (1014 tests), and the `browser` step passes (14 tests). The full gate's later steps were therefore run as those separate steps.
 
+**Commits.** `b001b107` (the change). Nothing is merged or pushed.
+
 **Caveats.**
 
 - A dock read error now fails the accept of every Job with the "the story" failure line (it was read only by Autoplay and the views before). No Record variant was added for the dock.
