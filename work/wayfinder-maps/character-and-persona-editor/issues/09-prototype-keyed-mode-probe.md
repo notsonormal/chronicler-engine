@@ -1,7 +1,7 @@
 # Probe the keyed mode of a Character
 
 Type: prototype (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question

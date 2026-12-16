@@ -1,7 +1,7 @@
 # Build the card structure and the view of each call
 
 Type: task (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
@@ -28,3 +28,5 @@ The change, with its seam cases and data check, and the trial's reading pack. Th
 ## Comments
 
 **Held (owner, 2026-12-05).** The owner is holding this ticket for later. It stays open; do not work on it until the owner lifts the hold.
+
+**Hold lifted (owner, 2026-12-16).** The owner lifted the hold and added `OPENCODE_GO_API_KEY` on `wsl`, approving work on this ticket and ticket 09.
