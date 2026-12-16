@@ -112,7 +112,7 @@ Do the parts in the order 2, 3, 4, 5, 1. Deletes and moves come before the speed
 - Any change of the 15 arch-lint layer rules (A1), apart from the new scope rows of Part 3.
 - The four folder rules (free fn location, form-field safety, the unit-test allowlist, the walker rows that name files). They stay, because the owner decided on 2026-11-29 not to flatten the handler folders. Only the hole of Part 5 changes.
 - The severity of `Violation::warn` in the custom suite ([issue 24](24-bug-guardrail-severity-is-not-wired-to-behaviour.md), first half). Only its arch-lint half is settled here, by deleting A4.
-- The dead entries of the guardrail exception lists ([issue 26](../ready/26-chore-dead-entries-in-the-guardrail-registers.md)).
+- The dead entries of the guardrail exception lists ([issue 26](26-chore-dead-entries-in-the-guardrail-registers.md)).
 - Any rule the audit marks keep, apart from the speed fixes above.
 
 ## Comments
