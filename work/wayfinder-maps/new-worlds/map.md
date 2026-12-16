@@ -60,7 +60,7 @@ A written way to choose and build Worlds that are fun to play in Chronicler. It 
 - **How many Characters one scene can hold in Chronicler.** Trials, not guides, decide it.
 - **How fine Rooms should be.** How many Rooms a World needs, whether Regions should mean something (a mall, a house, a city), and whether a mapless World is needed after all. Ticket 08 may give Regions a job: an area with its own lore, Characters and Rooms.
 - **How to tell that a World is fun.** Playing by hand, Autoplay, or both. Ticket 05 started a post-play list of known causes in [notes-for-writing-a-world.md](assets/notes-for-writing-a-world.md).
-- **Build the lorebook, then write and play The PK Girl World.** The build follows ticket 08's design. The World follows tickets 07 and 08 and the build. Each becomes a ticket when its design is decided.
+- **Build the lorebook, then write and play The PK Girl World.** The build follows ticket 08's design. The World follows tickets 07 and 08 and the build. Each becomes a ticket when its design is decided. What the engine does when a Narration names an entry that was not in its prompt is [ticket 09](issues/09-grilling-a-narration-that-names-an-entry-not-in-its-prompt.md), which waits for counts from play.
 - **Engine items with no home yet.** A Scenario that sets its own starting state (Characters already met, Triggers already fired, standings). A Persona who takes the place of one of the World's Characters.
 - **Better Scenarios for the two current Worlds.** For example, a new Death Flag Scenario. A cheap test, because Scenarios need no engine change.
 
