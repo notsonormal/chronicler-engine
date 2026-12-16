@@ -3,7 +3,9 @@
 use serde::{Deserialize, Serialize};
 
 use crate::domain::model::generation_parameters::GenerationParameters;
-use crate::domain::model::settings::{NarratorMode, DEFAULT_AGENT_MAX_TOKENS, DEFAULT_MAX_TOKENS};
+use crate::domain::model::settings::{
+    NarratorMode, ResponseLength, DEFAULT_AGENT_MAX_TOKENS, DEFAULT_MAX_TOKENS,
+};
 use crate::domain::model::template::TemplateVars;
 use crate::domain::model::utils::settings_defaults;
 use crate::domain::model::utils::xml::wrap_xml;
@@ -77,6 +79,8 @@ pub struct PromptPreset {
     pub parameters: GenerationParameters,
     #[serde(default)]
     pub option_count: Option<u32>,
+    #[serde(default)]
+    pub response_length: Option<ResponseLength>,
 }
 
 impl Default for PromptPreset {
@@ -93,6 +97,7 @@ impl Default for PromptPreset {
             preset_type: PresetType::default(),
             parameters: GenerationParameters::default(),
             option_count: None,
+            response_length: None,
         }
     }
 }
@@ -102,6 +107,12 @@ impl PromptPreset {
         if let Some(key) = self.parameters.refused_custom_key() {
             return Err(EngineError::Validation(format!(
                 "Preset '{}' cannot set `{key}` in its custom parameters: the engine or a field of the preset sets it",
+                self.id
+            )));
+        }
+        if self.response_length.is_some() && self.preset_type != PresetType::System {
+            return Err(EngineError::Validation(format!(
+                "Preset '{}' is not a System preset and cannot set a response length",
                 self.id
             )));
         }

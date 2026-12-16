@@ -1,7 +1,7 @@
 # Build the card structure and the view of each call
 
 Type: task (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
@@ -19,6 +19,8 @@ Build the minimal card form of [Decide the structure of a Character card and who
 - **The order.** It starts after [Write the story memory after the response, while the player reads](../../../_closed/long-term-memory-and-state/issues/21-write-the-story-memory-after-the-response.md) is merged, because both change the prompt assembly. A change of the prompt seams needs their seam cases, and a change of `job.rs` or `gate.rs` runs `/verify-gate`.
 - **The check.** A 100-Cycle trial of `redmist_julian` against a reference on the same base, judged for the entry faults and the who-knows-what faults of the baseline. The trial uses the OpenCode Go key, so it needs the owner's yes.
 - **The editor of Characters and Personas.** [Characters and Personas in the dashboard](../map.md) builds its editor on today's card fields. If the editor exists when this ticket runs, this ticket adds `secrets` and removes `summary` in the editor too.
+- **Work that touches the same code (2026-12-16, known from the files at `9ec0520b`).** [Build the stored shape and the Trigger ids](03-task-build-the-stored-shape-and-trigger-ids.md) (ticket 03, claimed) changes where the prompt takes the card text of the Characters present, moves `triggers` out of the stored Character row (`src/adapters/driven/storage/models/character.rs`, which also holds `summary`) and out of `gabriella.json`, and adds a step to `MIGRATION_STEPS`. [Build World Personas](13-build-world-personas.md) (ticket 13, claimed) changes the stored Persona, which holds `summary` (`src/adapters/driven/storage/personas.rs`). This ticket changes all of these too. The order agreed on 2026-12-16 is ticket 03 first, then this ticket. A run that starts before ticket 03 is merged works in its own worktree and rebases on it.
+- **The lorebook design does not change this ticket** ([the new-worlds map, ticket 08](../../new-worlds/issues/08-grilling-how-lore-characters-and-rooms-enter-the-prompt.md), open on 2026-12-16). Every Character stays always on here. Keyed Characters, lore entries and where a loaded entry goes are the later lorebook build.
 - **Docs.** The prompt system docs, the data schema of the cards and `CONTEXT.md` (the term "secrets" when its code lands).
 
 ## Output
@@ -28,3 +30,5 @@ The change, with its seam cases and data check, and the trial's reading pack. Th
 ## Comments
 
 **Held (owner, 2026-12-05).** The owner is holding this ticket for later. It stays open; do not work on it until the owner lifts the hold.
+
+**Hold lifted (owner, 2026-12-16).** In [the new-worlds map, ticket 08](../../new-worlds/issues/08-grilling-how-lore-characters-and-rooms-enter-the-prompt.md), round 2, proposal 16: build the card block before the lorebook. Later the same day, the owner added `OPENCODE_GO_API_KEY` on `wsl` and approved work on this ticket (and its check trial) and ticket 09.

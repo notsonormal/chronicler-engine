@@ -13,7 +13,8 @@ use chronicler_engine::domain::model::generation_parameters::GenerationParameter
 use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
 use chronicler_engine::application::prompting::token_budget::MAX_CONTEXT_TOKENS;
 use chronicler_engine::domain::model::settings::{
-    AppSettings, LlmConnection, NarratorMode, DEFAULT_AGENT_MAX_TOKENS, DEFAULT_MAX_TOKENS,
+    AppSettings, LlmConnection, NarratorMode, ResponseLength, DEFAULT_AGENT_MAX_TOKENS,
+    DEFAULT_MAX_TOKENS,
 };
 use chronicler_engine::test_support::TestPromptPreset;
 use chronicler_engine::test_support::empty_sqlite_storage;
@@ -1630,6 +1631,404 @@ async fn test_each_list_of_the_panel_shows_the_presets_of_its_own_type() {
             );
         }
     }
+}
+
+// [docs/specs/prompt_presets.md] SCENARIO: 21.51
+#[tokio::test]
+async fn test_prompt_preset_dialogs_show_response_length_for_system_presets_only() {
+    let storage = Arc::new(empty_sqlite_storage());
+    let mut system_preset = TestPromptPreset::system("sys_mod", "System Moderate");
+    system_preset.response_length = Some(ResponseLength::Moderate);
+    storage.save_preset(&system_preset).unwrap();
+    storage
+        .save_preset(&TestPromptPreset::system_default(
+            "system_default",
+            "Default Test System",
+        ))
+        .unwrap();
+    storage
+        .save_preset(&TestPromptPreset::quantifier("quant_edit", "Quant Edit"))
+        .unwrap();
+    storage
+        .save_preset(&TestPromptPreset::impersonate("imp_edit", "Imp Edit"))
+        .unwrap();
+    storage
+        .save_preset(&TestPromptPreset::options("opt_edit", "Opt Edit"))
+        .unwrap();
+
+    let app = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .build();
+
+    for (preset_type, has_response_length) in [
+        ("system", true),
+        ("quantifier", false),
+        ("impersonate", false),
+        ("options", false),
+    ] {
+        let body = fetch_body(
+            &app,
+            &format!("/fragment/prompt-presets/new?type={preset_type}"),
+        )
+        .await;
+        assert_eq!(
+            body.contains(r#"name="response_length""#),
+            has_response_length,
+            "Add form for {preset_type} response_length presence: {body}"
+        );
+        if has_response_length {
+            assert!(
+                body.contains(r#"<option value="flexible" selected>Flexible</option>"#),
+                "System Add form defaults to Flexible selected: {body}"
+            );
+            for length in ResponseLength::ALL {
+                assert!(
+                    body.contains(&format!(r#"value="{}""#, length.as_str())),
+                    "System Add form lists {}: {body}",
+                    length.as_str()
+                );
+            }
+        }
+    }
+
+    let sys_edit = fetch_body(&app, "/fragment/prompt-presets/sys_mod/edit").await;
+    assert!(
+        sys_edit.contains(r#"name="response_length""#),
+        "System Edit form renders response_length select: {sys_edit}"
+    );
+    assert!(
+        sys_edit.contains(&format!(
+            r#"<option value="moderate" selected>{}</option>"#,
+            ResponseLength::Moderate.display_label()
+        )),
+        "System Edit form selects stored Moderate length: {sys_edit}"
+    );
+
+    for non_system in ["quant_edit", "imp_edit", "opt_edit"] {
+        let edit = fetch_body(&app, &format!("/fragment/prompt-presets/{non_system}/edit")).await;
+        assert!(
+            !edit.contains(r#"name="response_length""#),
+            "{non_system} Edit form must omit response_length: {edit}"
+        );
+        let view = fetch_body(&app, &format!("/fragment/prompt-presets/{non_system}/view")).await;
+        assert!(
+            !view.contains("Response Length"),
+            "{non_system} View form must omit Response Length: {view}"
+        );
+    }
+
+    let sys_view = fetch_body(&app, "/fragment/prompt-presets/sys_mod/view").await;
+    assert!(
+        sys_view.contains("Response Length")
+            && sys_view.contains(ResponseLength::Moderate.display_label()),
+        "System View form displays Response Length label: {sys_view}"
+    );
+    let default_view = fetch_body(&app, "/fragment/prompt-presets/system_default/view").await;
+    assert!(
+        default_view.contains("Response Length")
+            && default_view.contains(ResponseLength::Flexible.display_label()),
+        "Default System View form displays Flexible Response Length: {default_view}"
+    );
+}
+
+// [docs/specs/prompt_presets.md] SCENARIO: 21.52
+#[tokio::test]
+async fn test_create_duplicate_and_update_preserve_or_change_response_length() {
+    let app_state = TestAppBuilder::default_test().build_service();
+    let app = build_router(app_state.clone());
+
+    let created = post_form(
+        &app,
+        "/prompt-presets",
+        "name=Short+Story&instructions=Short.&preset_type=system&response_length=short",
+    )
+    .await;
+    assert_answers_nothing(created).await;
+    let source_id = preset_id_by_name(&app_state.prompt_preset_service, "Short Story");
+
+    let edit = fetch_body(&app, &format!("/fragment/prompt-presets/{source_id}/edit")).await;
+    assert!(
+        edit.contains(r#"<option value="short" selected>"#),
+        "created preset edit form selects short: {edit}"
+    );
+
+    let duplicated = app
+        .clone()
+        .oneshot(empty_post_request(&format!(
+            "/prompt-presets/{source_id}/duplicate"
+        )))
+        .await
+        .unwrap();
+    assert_answers_nothing(duplicated).await;
+    let copy_id = preset_id_by_name(&app_state.prompt_preset_service, "Short Story (Copy)");
+    let copy_edit = fetch_body(&app, &format!("/fragment/prompt-presets/{copy_id}/edit")).await;
+    assert!(
+        copy_edit.contains(r#"<option value="short" selected>"#),
+        "duplicated preset preserves short: {copy_edit}"
+    );
+
+    let updated = post_form(
+        &app,
+        &format!("/prompt-presets/{copy_id}"),
+        "name=Long+Story&instructions=Long.&preset_type=system&response_length=long",
+    )
+    .await;
+    assert_answers_nothing(updated).await;
+    let updated_edit = fetch_body(&app, &format!("/fragment/prompt-presets/{copy_id}/edit")).await;
+    assert!(
+        updated_edit.contains(r#"<option value="long" selected>"#),
+        "updated preset selects long: {updated_edit}"
+    );
+
+    let kept = post_form(
+        &app,
+        &format!("/prompt-presets/{copy_id}"),
+        "name=Long+Story+Kept&instructions=Kept.&preset_type=system",
+    )
+    .await;
+    assert_answers_nothing(kept).await;
+    let kept_edit = fetch_body(&app, &format!("/fragment/prompt-presets/{copy_id}/edit")).await;
+    assert!(
+        kept_edit.contains(r#"<option value="long" selected>"#),
+        "omitting response_length on update keeps stored long: {kept_edit}"
+    );
+}
+
+// [docs/specs/prompt_presets.md] SCENARIO: 21.53
+#[tokio::test]
+async fn test_unknown_or_non_system_response_length_is_rejected_with_400() {
+    let storage = Arc::new(empty_sqlite_storage());
+    let mut sys = TestPromptPreset::system("sys_editable", "Sys Editable");
+    sys.response_length = Some(ResponseLength::Short);
+    storage.save_preset(&sys).unwrap();
+    storage
+        .save_preset(&TestPromptPreset::quantifier(
+            "quant_editable",
+            "Quant Editable",
+        ))
+        .unwrap();
+    let app_state = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .build_service();
+    let app = build_router(app_state.clone());
+
+    let bad_create = post_form(
+        &app,
+        "/prompt-presets",
+        "name=Bad+Len&instructions=Test.&preset_type=system&response_length=bogus",
+    )
+    .await;
+    assert_eq!(bad_create.status(), StatusCode::BAD_REQUEST);
+    assert!(
+        app_state
+            .prompt_preset_service
+            .list_presets(PresetType::System)
+            .unwrap()
+            .into_iter()
+            .all(|preset| preset.name != "Bad Len"),
+        "rejected create must not store the preset"
+    );
+
+    let bad_update = post_form(
+        &app,
+        "/prompt-presets/sys_editable",
+        "name=Sys+Editable&instructions=Changed.&preset_type=system&response_length=bogus",
+    )
+    .await;
+    assert_eq!(bad_update.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        app_state
+            .prompt_preset_service
+            .get_preset("sys_editable")
+            .unwrap()
+            .unwrap()
+            .response_length,
+        Some(ResponseLength::Short),
+        "rejected update must leave stored response_length unchanged"
+    );
+
+    let non_system_create = post_form(
+        &app,
+        "/prompt-presets",
+        "name=Bad+Quant&instructions=Test.&preset_type=quantifier&response_length=short",
+    )
+    .await;
+    assert_eq!(non_system_create.status(), StatusCode::BAD_REQUEST);
+    assert!(
+        app_state
+            .prompt_preset_service
+            .list_presets(PresetType::Quantifier)
+            .unwrap()
+            .into_iter()
+            .all(|preset| preset.name != "Bad Quant"),
+        "non-System preset with response_length must not be created"
+    );
+
+    let non_system_update = post_form(
+        &app,
+        "/prompt-presets/quant_editable",
+        "name=Quant+Editable&instructions=Changed.&preset_type=quantifier&response_length=short",
+    )
+    .await;
+    assert_eq!(non_system_update.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        app_state
+            .prompt_preset_service
+            .get_preset("quant_editable")
+            .unwrap()
+            .unwrap()
+            .response_length,
+        None
+    );
+}
+
+// [docs/specs/prompt_presets.md] SCENARIO: 21.54
+#[tokio::test]
+async fn test_system_response_length_renders_into_narrator_prompts_when_placeholder_is_present() {
+    let settings = AppSettings {
+        connections: vec![
+            connection_with_room("narration-conn", "narration-model"),
+            connection_with_room("quantifier-conn", "quantifier-model"),
+            connection_with_room("options-conn", "options-model"),
+        ],
+        narration_connection_id: "narration-conn".into(),
+        quantifier_connection_id: "quantifier-conn".into(),
+        options_connection_id: Some("options-conn".into()),
+        ..AppSettings::default()
+    };
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn("Flexible response.")
+            .turn("Explicit flexible response.")
+            .turn("Short response.")
+            .turn("Moderate response.")
+            .turn("Long response.")
+            .turn("No placeholder response.")
+            .turn("Impersonated action."),
+    );
+    let (app, state, storage) =
+        app_with_script_and_agents(Arc::clone(&model), settings, configured_runner);
+
+    let cases: [(&str, Option<ResponseLength>, ResponseLength); 5] = [
+        ("sys_unset", None, ResponseLength::Flexible),
+        (
+            "sys_flex",
+            Some(ResponseLength::Flexible),
+            ResponseLength::Flexible,
+        ),
+        (
+            "sys_short",
+            Some(ResponseLength::Short),
+            ResponseLength::Short,
+        ),
+        (
+            "sys_mod",
+            Some(ResponseLength::Moderate),
+            ResponseLength::Moderate,
+        ),
+        ("sys_long", Some(ResponseLength::Long), ResponseLength::Long),
+    ];
+
+    for (id, stored_length, expected_length) in cases {
+        let preset = PromptPreset {
+            id: id.to_string(),
+            name: id.to_string(),
+            role: Some("You are a narrator.".to_string()),
+            output_format: Some("Response Length:\n{{response_length}}".to_string()),
+            preset_type: PresetType::System,
+            response_length: stored_length,
+            ..PromptPreset::default()
+        };
+        state.prompt_preset_service.save_preset(&preset).unwrap();
+        choose_preset(&storage, &state, PresetType::System, id);
+
+        let before_count = model.calls().len();
+        assert!(post_action(&app, "look").await.status().is_success());
+        assert!(
+            wait_settled(&state, 2000).await,
+            "{id} Action should settle"
+        );
+
+        let calls = model.calls();
+        let narrator_call = calls[before_count..]
+            .iter()
+            .find(|call| call.role == Role::Narrator)
+            .expect("the Action makes one Narrator call");
+        let full_prompt: String = narrator_call
+            .parts
+            .iter()
+            .map(|part| part.text.as_str())
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(
+            full_prompt.contains(expected_length.prompt_text()),
+            "{id}: Narrator call must contain {expected_length:?} instruction: {full_prompt}",
+        );
+        assert!(
+            !full_prompt.contains("{{response_length}}"),
+            "{id}: Narrator call must not leave unrendered placeholder: {full_prompt}"
+        );
+    }
+
+    let no_placeholder = PromptPreset {
+        id: "sys_no_placeholder".to_string(),
+        name: "No Placeholder".to_string(),
+        role: Some("You are a narrator.".to_string()),
+        output_format: Some("Write plain prose.".to_string()),
+        preset_type: PresetType::System,
+        response_length: Some(ResponseLength::Short),
+        ..PromptPreset::default()
+    };
+    state
+        .prompt_preset_service
+        .save_preset(&no_placeholder)
+        .unwrap();
+    choose_preset(&storage, &state, PresetType::System, "sys_no_placeholder");
+
+    let before_noop = model.calls().len();
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(wait_settled(&state, 2000).await);
+    let noop_calls = model.calls();
+    let noop_call = noop_calls[before_noop..]
+        .iter()
+        .find(|call| call.role == Role::Narrator)
+        .expect("missing-placeholder Action makes one Narrator call");
+    let noop_prompt: String = noop_call
+        .parts
+        .iter()
+        .map(|part| part.text.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(
+        !noop_prompt.contains(ResponseLength::Short.prompt_text())
+            && !noop_prompt.contains("{{response_length}}"),
+        "missing placeholder must be a silent no-op: {noop_prompt}"
+    );
+
+    let before_imp = model.calls().len();
+    assert!(
+        post_action(&app, "/impersonate")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(wait_settled(&state, 2000).await);
+    let imp_calls = model.calls();
+    let imp_call = imp_calls[before_imp..]
+        .iter()
+        .find(|call| call.role == Role::Narrator)
+        .expect("/impersonate makes one Narrator-slot call");
+    let imp_prompt: String = imp_call
+        .parts
+        .iter()
+        .map(|part| part.text.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(
+        !imp_prompt.contains(ResponseLength::Short.prompt_text())
+            && !imp_prompt.contains("{{response_length}}"),
+        "Impersonate must not inject System preset response length: {imp_prompt}"
+    );
 }
 
 // [docs/specs/prompt_presets.md] SCENARIO: 21.50

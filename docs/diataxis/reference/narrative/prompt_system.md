@@ -59,7 +59,7 @@ An empty history has no message. A marker inside `<ConversationHistory>` in the 
 
 The history cut drops whole Messages from the front of the history, in blocks. The cut walks the history from its first Message. It drops the oldest Messages when the kept Messages pass the history space, the tokens the history may fill. Between two cuts the history start stays where it is, while the history space stays the same.
 
-The history space is the smaller of two sizes: the history size of the Connection (`max_history_tokens`) and the free space in the window. The free space is the input limit, less every part of the prompt except the `<PlayerInput>` layer, the Guide and the story memory (see Story memory). A reserve for the Input and the Guide also comes off. A Connection with no history size uses `DEFAULT_MAX_HISTORY_TOKENS`. The input limit depends on the window of the Connection and on the response length of the call (see Prompt Presets).
+The history space is the smaller of two sizes: the history size of the Connection (`max_history_tokens`) and the free space in the window. The free space is the input limit, less every part of the prompt except the `<PlayerInput>` layer, the Guide and the story memory (see Story memory). A reserve for the Input and the Guide also comes off. A Connection with no history size uses `DEFAULT_MAX_HISTORY_TOKENS`. The input limit depends on the window of the Connection and on the output token limit of the call (see Prompt Presets).
 
 When Messages exist and the cut keeps none, a marker inside `<ConversationHistory>` in the first `user` message says that the history is cut.
 
@@ -89,17 +89,19 @@ For `<PlayerInput>`, `<Request>`, and `<Direction>`, prompt sanitization replace
 
 ## Context Templates
 
-The template engine substitutes template variables into author-controlled text at render time: the player persona's fields, the Game's Perspective and Tense, and the option count. In the Narrator call, the text is the preset fields, the Author's Note and the World, Room, Persona, Character and rule text. In the Quantifier call, it is the preset text and the card descriptions, and the Perspective and Tense are always third person and past tense. In the Options call, it is the preset text, the card descriptions and the Author's Note.
+The template engine substitutes template variables into author-controlled text at render time. They hold the player persona's fields and the Game's Perspective and Tense. Narrator calls also fill the System preset's narration length rule, and Options calls fill the option count. In the Narrator call, the text is the preset fields, the Author's Note and the World, Room, Persona, Character and rule text. In the Quantifier call, it is the preset text and the card descriptions, and the Perspective and Tense are always third person and past tense. In the Options call, it is the preset text, the card descriptions and the Author's Note.
 
 ## Prompt Presets
 
 The prompt system stores presets of four types: system (the narrator voice), quantifier, impersonate and options. A built-in preset is read-only, and a copy of it is editable. Each Game references one preset per type. `PromptPresetService` gives the preset of a Game to the Narrator and to each hook, and every call reads the referenced preset fresh from storage. `PromptPreset::validate` refuses a preset that breaks the rules below. A save and the seed at startup both call it.
 
-A preset carries its generation parameters: the response length (`max_tokens`), the samplers `temperature` and `top_p`, and a free object `custom` for other samplers. `custom` cannot set a key that the engine owns or that the preset has a field for, and the refusal names the key. A key that the engine writes in the request replaces the same key of `custom`.
+A preset carries its generation parameters: the output token limit (`max_tokens`), the samplers `temperature` and `top_p`, and a free object `custom` for other samplers. `custom` cannot set a key that the engine owns or that the preset has a field for, and the refusal names the key. A key that the engine writes in the request replaces the same key of `custom`.
 
-A Connection can set a ceiling on the response length (`max_tokens_ceiling`). A call asks for the response length of its preset, or the default of its preset type when the preset sets none (`PresetType::default_max_tokens`). It never asks for more than the ceiling. The story memory writer has no preset and asks for `MEMORY_WRITER_MAX_TOKENS`. When the free space in the context window is smaller, a call of the narrator or of the story memory writer asks for less.
+A Connection can set a ceiling on the output token limit (`max_tokens_ceiling`). A call asks for the output token limit of its preset, or the default of its preset type when the preset sets none (`PresetType::default_max_tokens`). It never asks for more than the ceiling. The story memory writer has no preset and asks for `MEMORY_WRITER_MAX_TOKENS`. When the free space in the context window is smaller, a call of the narrator or of the story memory writer asks for less.
 
 An Options preset can set `option_count`, the number of Options. The count must be at least 1, and no other preset type can set it. The count fills the `{{option_count}}` placeholder and caps the Options that the parser keeps. An Options preset with no count uses `DEFAULT_OPTION_COUNT`.
+
+Only a System preset can set `response_length`, the narration length rule. The rule fills the `{{response_length}}` placeholder in author-controlled text. When `response_length` is unset, it defaults to `Flexible`.
 
 ## Document References
 

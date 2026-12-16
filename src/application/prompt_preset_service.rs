@@ -6,7 +6,7 @@ use crate::adapters::driven::storage::Storage;
 use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::error::Result;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
-use crate::domain::model::settings::NarratorMode;
+use crate::domain::model::settings::{NarratorMode, ResponseLength};
 use crate::domain::model::utils::name_is_available;
 use crate::error::EngineError;
 
@@ -18,6 +18,7 @@ pub struct PresetEdit {
     pub writing_style: Option<String>,
     pub output_format: Option<String>,
     pub allowed_modes: Option<Vec<NarratorMode>>,
+    pub response_length: Option<ResponseLength>,
 }
 
 #[derive(Clone)]
@@ -88,6 +89,9 @@ impl PromptPresetService {
         preset.output_format = edit.output_format;
         if let Some(modes) = edit.allowed_modes {
             preset.allowed_modes = modes;
+        }
+        if let Some(response_length) = edit.response_length {
+            preset.response_length = Some(response_length);
         }
         self.save_preset(&preset)?;
         Ok(preset)

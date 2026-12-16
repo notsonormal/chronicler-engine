@@ -1,6 +1,7 @@
 use chrono::{TimeZone, Utc};
 
 use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
+use chronicler_engine::domain::model::settings::ResponseLength;
 use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::adapters::driven::storage::db::DbPool;
 use chronicler_engine::error::EngineError;
@@ -30,8 +31,6 @@ fn test_sqlite_list_presets_ordered_by_updated_at_desc() {
     let pool = DbPool::new(":memory:").expect("in-memory db should open");
     let storage = Storage::new_sqlite(pool.clone());
 
-    // Explicit timestamps in the stored format (RFC 3339), inserted oldest
-    // last, so only the query's `ORDER BY updated_at DESC` can order them.
     let ordered = [
         ("oldest", Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap()),
         ("middle", Utc.with_ymd_and_hms(2026, 1, 2, 0, 0, 0).unwrap()),
@@ -126,5 +125,41 @@ fn test_a_negative_option_count_is_a_parse_error() {
     assert!(
         matches!(&error, EngineError::Parse(message) if message.contains("option_count")),
         "the parse error names the count: {error:?}"
+    );
+}
+
+#[test]
+fn test_save_preset_roundtrips_response_length_and_unknown_db_value_falls_back_to_flexible() {
+    let pool = DbPool::new(":memory:").expect("in-memory db should open");
+    let storage = Storage::new_sqlite(pool.clone());
+
+    for length in ResponseLength::ALL {
+        let id = format!("len_{}", length.as_str());
+        let mut preset = make_system_preset(&id, &id);
+        preset.response_length = Some(length);
+        storage.save_preset(&preset).unwrap();
+
+        let loaded = storage.get_preset(&id).unwrap().unwrap();
+        assert_eq!(loaded.response_length, Some(length));
+    }
+
+    {
+        let conn = pool.conn();
+        conn.execute(
+            "INSERT INTO prompt_presets
+             (id, name, preset_type, role, instructions, writing_style, output_format, is_default, created_at, updated_at, allowed_modes, response_length)
+             VALUES ('unknown_len', 'Unknown Len', 'system', NULL, NULL, NULL, NULL, 0, ?1, ?1, '[]', 'bogus')",
+            rusqlite::params![Utc::now().to_rfc3339()],
+        )
+        .expect("raw insert of unknown response_length must succeed");
+    }
+
+    let loaded = storage.get_preset("unknown_len").unwrap().unwrap();
+    assert_eq!(loaded.response_length, Some(ResponseLength::Flexible));
+    let listed = storage.list_presets(PresetType::System).unwrap();
+    assert!(
+        listed
+            .iter()
+            .any(|p| p.id == "unknown_len" && p.response_length == Some(ResponseLength::Flexible))
     );
 }

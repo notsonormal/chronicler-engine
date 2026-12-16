@@ -90,3 +90,15 @@ Then the copy's card still carries "Used by this Game" and the Novel default's c
 When the active Game switches while the Prompt Presets tab stays open
 Then the Prompt Presets tab reloads and moves "Used by this Game" to the new active Game's preset
 ```
+
+#### Scenario 28.8: Duplicating a System preset and changing its response length persists across reloads
+
+```gherkin
+Given the Prompt Presets tab shows the built-in Default System preset
+When the client clicks the Default preset card's Duplicate button
+Then the panel loads with a copy named "Default (Copy)"
+When the client opens Edit on "Default (Copy)", selects "short" in the Response Length select, and clicks Save
+Then the dialog closes and the panel reloads
+When the page is reloaded and the client reopens Edit on "Default (Copy)"
+Then the Response Length select has "short" selected
+```
