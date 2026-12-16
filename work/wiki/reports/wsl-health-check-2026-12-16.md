@@ -30,4 +30,5 @@ On 2026-12-16 at 18:48 UTC, a read-only investigation checked how the `wsl` mach
 
 ## Update, 2026-12-16
 
-- On 2026-12-16, the owner decided to lower `wsl` `build_slot_capacity` from `3` to `2` without running an A/B benchmark first. Applied in `chronicler-engine@2764698a` (`scripts/machine_profile.py`, `scripts/machine_slot.py`, `scripts/tests/`, and `ENVIRONMENT.md`). The other two options (pruning orphaned target folders sooner and benchmarking higher `NEXTEST_TEST_THREADS` on `wsl`) remain open.
+- On 2026-12-16, the owner decided to lower `wsl` `build_slot_capacity` from `3` to `2` without running an A/B benchmark first. Applied in `chronicler-engine@2764698a` (`scripts/machine_profile.py`, `scripts/machine_slot.py`, `scripts/tests/`, and `ENVIRONMENT.md`).
+- On 2026-12-16, the owner decided to prune orphaned target directories immediately when their recorded checkout path no longer exists, excluding them from `--keep-targets`. Applied in `chronicler-engine@10496d9c` (`scripts/remove_worktrees.py`, `scripts/tests/test_remove_worktrees.py`, `build.py`, and `ENVIRONMENT.md`). Benchmarking higher `NEXTEST_TEST_THREADS` on `wsl` remains open.
