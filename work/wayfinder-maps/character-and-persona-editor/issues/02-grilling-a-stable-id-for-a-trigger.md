@@ -25,11 +25,11 @@ What names a Trigger in a saved Game, so that an editor can add, remove, reorder
 ## Open questions for the grilling
 
 - What the id is: a key that the author writes, an id that the engine makes, or the Trigger name.
-- How the migration gives the existing Triggers their ids, and how it turns the positions in old rows into those ids.
+- How the migration gives the Triggers it moves from the Characters their ids. Saved Games are discarded ([the stored shape](01-grilling-stored-shape-of-the-swipe-state.md), Answer 1), so no old position needs to become an id.
 - What a fired mark or an event record does when its Trigger no longer exists.
 - A copy of a Character to another World copies its Triggers (2026-12-16, [what a copy carries](14-grilling-what-a-copy-carries.md)). An id that is unique per Character survives the copy. An id that is unique across the database needs a new id on each copy.
 
-- **Settled by [Decide where a Trigger lives](15-grilling-where-a-trigger-lives.md)** (owner, 2026-12-16, Answer 1 and 6). Triggers belong to the World, and each names one Character. A Trigger id is unique within its World. The fired marks become one set of fired Trigger ids on the Swipe state, and the event record names the Trigger by its id. A Character copy carries no Triggers. Still open here: what the id is, how the migration gives ids and turns old positions into them, and what a fired mark or an event record does when its Trigger is gone. The Facts above describe the shape before the move.
+- **Settled by [Decide where a Trigger lives](15-grilling-where-a-trigger-lives.md)** (owner, 2026-12-16, Answer 1 and 6). Triggers belong to the World, and each names one Character. A Trigger id is unique within its World. The fired marks become one set of fired Trigger ids on the Swipe state, and the event record names the Trigger by its id. A Character copy carries no Triggers. Still open here: what the id is, how the migration gives the moved Triggers their ids, and what a fired mark or an event record does when its Trigger is gone. The Facts above describe the shape before the move.
 
 ## Output
 

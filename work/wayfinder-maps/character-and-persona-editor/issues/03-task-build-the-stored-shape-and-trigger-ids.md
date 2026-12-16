@@ -16,13 +16,15 @@ Build the answers of [Decide the stored shape of the Swipe state](01-grilling-st
 - A migration is a new entry at the end of `MIGRATION_STEPS` (`src/adapters/driven/storage/utils/plumbing.rs`).
 - [Build the card changes](11-task-build-card-changes.md) waits for this ticket.
 
-- **The Trigger move builds here** (owner, 2026-12-16, [where a Trigger lives](15-grilling-where-a-trigger-lives.md), Answer 6). The same migration stage moves each Character's stored Triggers to her World, with a link to her, and turns the per-Character fired marks and the event records into Trigger ids. The Character card loses `triggers`; the seed files move them to `data/worlds/<key>/triggers.json`.
+- **The Trigger move builds here** (owner, 2026-12-16, [where a Trigger lives](15-grilling-where-a-trigger-lives.md), Answer 6). The same migration stage moves each Character's stored Triggers to her World, with a link to her. The fired marks become a set of Trigger ids and the event record names a Trigger id. The Character card loses `triggers`; the seed files move them to `data/worlds/<key>/triggers.json`.
+
+- **Saved Games are discarded** (owner, 2026-12-16, [the stored shape](01-grilling-stored-shape-of-the-swipe-state.md), Answer 1 and 2). One migration step deletes every Game and its Messages and moves the Triggers; everything else stays. The stored shape is the domain serde shape with Character ids and the glossary key names. `WorldBundle::view` turns ids into cards and skips a missing id with a warning. The Game row drops `persona_name`.
 
 ## Done when
 
 - A Swipe state stores Character ids, and the Triggers have stable ids, as the two answers say.
-- A storage test (`tests/storage/`, the driven-adapter tier) reads rows in the old shapes (whole cards under `npcs_in_area`, fired marks and event records by position) and checks the new shape.
+- A storage test (`tests/storage/`, the driven-adapter tier) migrates a database at the version before the step, with a Game and a Character Trigger: the Game is gone, the Trigger is on its World with a link to its Character, and the Worlds, Characters and Personas stay.
 - A unit test shows that the narrator prompt takes the card text of each Character present from the World, not from the Swipe state.
-- A copy of `db/saved/lt15-main-before-new-trial-20261102.db` opens on the dev server after the migration, keeps every Game and plays one Action (outside check 3). The Action is a paid call, so ask the owner first. Record the result in the Answer.
+- The owner's dev database opens on the dev server after the migration, and a new Game plays one Action (outside check 3, as replaced on 2026-12-16). The Action is a paid call, so ask the owner first. Record the result in the Answer.
 - The guardrail row is in place.
 - `python build.py` passes, `/verify-gate` runs if a covered function changed, a `/code-review` runs and its findings are fixed, and the owner approves the commit.
