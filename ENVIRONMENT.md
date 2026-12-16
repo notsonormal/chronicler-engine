@@ -102,7 +102,8 @@ Each script's docstring has its details. These are the reasons and measurements 
   about 5 GiB. A busy day of worktrees can fill the disk before the idle cutoff triggers. A pruned
   target dir costs only build time, because the next build re-seeds from a warm sibling (344 s
   against 728 s cold). That low recovery cost lets the gate reclaim an idle or excess target dir
-  apart from its tree's git state.
+  apart from its tree's git state, and reclaim an orphan target dir whose checkout is gone right
+  away without counting it against the keep cap.
 - **lld linker** (`build.py`, `scripts/lld-linker.sh`): it links about 4 times faster than GNU ld.
   It is set through an environment variable, not `.cargo/config.toml`, because cargo hashes the
   linker's absolute path into every unit.

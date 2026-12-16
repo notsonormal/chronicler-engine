@@ -342,10 +342,71 @@ class RemoveTests(unittest.TestCase):
         self.assertIn(f"pruned  {target}", out)
         self.assertFalse(target.exists())
 
-    def test_target_of_a_checkout_that_is_gone_is_kept_while_fresh(self):
+    def test_fresh_orphan_target_is_pruned_in_dry_run_and_apply(self):
         target = self.add_target(self.root / "moved-away", age_hours=1)
+        dry = self.remove("--prune-targets")
+        self.assertRegex(
+            dry,
+            rf"prune   {re.escape(str(target))} \(dry run; .*, checkout missing\)",
+        )
+        self.assertTrue(target.is_dir())
+
         out = self.remove("--apply", "--prune-targets")
-        self.assertIn(f"keep    {target}: idle 1.0h (minimum 24h)", out)
+        self.assertRegex(
+            out,
+            rf"pruned  {re.escape(str(target))} \(freed .*, checkout missing\)",
+        )
+        self.assertFalse(target.exists())
+
+    @unittest.skipUnless(Path("/proc/self/cwd").exists(), "needs /proc")
+    def test_live_process_inside_orphan_target_keeps_it(self):
+        target = self.add_target(self.root / "moved-away", age_hours=0.1)
+        proc = subprocess.Popen(["sleep", "30"], cwd=target)
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        out = self.remove("--apply", "--prune-targets")
+        self.assertIn(f"keep    {target}: live process cwd inside tree (", out)
+        self.assertTrue(target.is_dir())
+
+    def test_orphan_target_is_kept_without_proc(self):
+        target = self.add_target(self.root / "moved-away", age_hours=0.1)
+        with mock.patch.object(live_use, "PROC", self.root / "no-proc"):
+            out = self.remove("--apply", "--prune-targets")
+        self.assertIn(f"keep    {target}: cannot inspect processes (no /proc)", out)
+        self.assertTrue(target.is_dir())
+
+    def test_symlinked_orphan_target_is_kept_and_left_alone(self):
+        gone = self.root / "moved-away"
+        elsewhere = self.root / "elsewhere"
+        (elsewhere / "debug").mkdir(parents=True)
+        (elsewhere / "debug" / "artifact").write_bytes(b"x")
+        (elsewhere / target_dir.CHECKOUT_FILE).write_text(f"{gone}\n")
+        self.set_target_age(elsewhere, 0.1)
+        link = target_dir.checkout_target_dir(gone)
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(elsewhere)
+
+        out = self.remove("--apply", "--prune-targets")
+        self.assertNotIn(str(link), out)
+        self.assertTrue(link.is_symlink())
+        self.assertTrue((elsewhere / "debug" / "artifact").is_file())
+
+        direct = io.StringIO()
+        with contextlib.redirect_stdout(direct):
+            pruned, freed = remove_worktrees.prune_target(
+                link,
+                gone,
+                None,
+                remove_worktrees.LiveUse.read(),
+                remove_worktrees.DEFAULT_MIN_AGE_HOURS,
+                True,
+                keep_if_fresh=False,
+                prune_reason="checkout missing",
+            )
+        self.assertFalse(pruned)
+        self.assertEqual(freed, 0)
+        self.assertIn(f"keep    {link}: is a symlink", direct.getvalue())
+        self.assertTrue((elsewhere / "debug" / "artifact").is_file())
 
     def test_target_of_another_live_checkout_is_left_out(self):
         other_clone = self.root / "other-clone"
@@ -473,23 +534,30 @@ class RemoveTests(unittest.TestCase):
         self.assertFalse(oldest_target.exists())
         self.assertTrue(oldest.is_dir())
 
-    def test_keep_targets_ranks_recorded_orphans_and_ignores_stray_folders(self):
+    def test_orphan_targets_do_not_consume_keep_targets_budget(self):
         stray = self.targets / "stray"
         (stray / "debug").mkdir(parents=True)
         self.set_target_age(stray, 0.1)
-        fresh_orphan = self.add_target(self.root / "gone-recent", age_hours=1)
-        older_tree = self.add_tree("older-tree", age_hours=3)
-        older_target = self.add_target(older_tree, age_hours=3)
+        fresh_orphan = self.add_target(self.root / "gone-recent", age_hours=0.2)
+        kept_tree = self.add_tree("kept-tree", age_hours=2)
+        kept_target = self.add_target(kept_tree, age_hours=2)
+        older_tree = self.add_tree("older-tree", age_hours=4)
+        older_target = self.add_target(older_tree, age_hours=4)
 
         out = self.remove("--apply", "--prune-targets", "--keep-targets", "1")
         self.assertIn(f"keep    {stray}: no checkout recorded", out)
-        self.assertIn(f"keep    {fresh_orphan}: idle 1.0h (minimum 24h)", out)
+        self.assertRegex(
+            out,
+            rf"pruned  {re.escape(str(fresh_orphan))} \(freed .*, checkout missing\)",
+        )
+        self.assertIn(f"keep    {kept_target}: idle 2.0h (minimum 24h)", out)
         self.assertRegex(
             out,
             rf"pruned  {re.escape(str(older_target))} \(freed .*, over keep limit\)",
         )
         self.assertTrue(stray.is_dir())
-        self.assertTrue(fresh_orphan.is_dir())
+        self.assertFalse(fresh_orphan.exists())
+        self.assertTrue(kept_target.is_dir())
         self.assertFalse(older_target.exists())
 
     @unittest.skipUnless(Path("/proc/self/cwd").exists(), "needs /proc")
