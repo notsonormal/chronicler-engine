@@ -75,11 +75,11 @@ impl AutoplayRun {
         loop {
             self.deps.pause.point(self.game);
             let budget = self.budget;
-            let accepted = self
-                .writer
-                .accept_for_autoplay(self.game, self.run, |story| {
-                    Self::decide(story, done, after_job, budget)
-                });
+            let accepted =
+                self.writer
+                    .accept_for_autoplay(self.game, self.run, |story, offered| {
+                        Self::decide(story, offered, done, after_job, budget)
+                    });
             let accepted_job = match accepted {
                 AutoplayAccept::Ended => return RunEnd::Stopped,
                 AutoplayAccept::NotAccepted(not_accepted) => {
@@ -106,7 +106,13 @@ impl AutoplayRun {
 
     /// The gate runs it under its lock, so it takes no `self`: it reads only the end
     /// of the story and the loop's own copies.
-    fn decide(story: &StoryEnd, done: u32, after_job: bool, budget: Budget) -> Decision {
+    fn decide(
+        story: &StoryEnd,
+        offered: &[String],
+        done: u32,
+        after_job: bool,
+        budget: Budget,
+    ) -> Decision {
         let done = done + u32::from(after_job && story.ends_a_cycle());
         let progress = AutoplayProgress {
             done,
@@ -115,7 +121,10 @@ impl AutoplayRun {
         if done >= progress.budget {
             Decision::Finish(progress)
         } else {
-            Decision::Next(progress, JobRequest::next_in_autoplay(story))
+            Decision::Next(
+                progress,
+                JobRequest::next_in_autoplay(story.tail.as_ref(), offered),
+            )
         }
     }
 

@@ -116,7 +116,7 @@ The System Prompt Preset's narration length rule (`Flexible`, `Short`, `Moderate
 ### Autoplay and the busy state
 
 **Autoplay run**:
-A series of Jobs that the engine starts one after the other, so that the Persona plays by itself. When the last Narration offers Options, the run sends the first one as an Action. Otherwise it impersonates. It holds its Game from its start until it ends, also between two Jobs. When the budget or an accept that cannot read a record ends the run, that accept lets go of the Game.
+A series of Jobs that the engine starts one after the other, so that the Persona plays by itself. It holds its Game from its start until it ends, also between two Jobs. When the budget or an accept that cannot read a record ends the run, that accept lets go of the Game.
 _Avoid_: Run (alone), auto mode, bot, simulation
 
 **Cycle**:
