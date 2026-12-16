@@ -1,7 +1,7 @@
 # Move the Quantifier prompt builder into the repo and record fresh Quantifier cases
 
 Type: task (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -24,3 +24,13 @@ Can the builder that swaps a Quantifier preset into stored requests live in `scr
 - A fresh Quantifier case set is recorded from Autoplay runs on `main` (the commit named in `set.json`), through `scripts/eval/` and not a script outside the repo, with off-map moves, stays, returns to an added Room and Rooms of the map. Its cases are labelled, and the labels are frozen with a hash before any variant is run.
 - One run of the shipped preset on the fresh set reports the stays and off-map figures, so that the question of jev-quantifier ticket 06 (a request that lists the current place) has a number.
 - The change merges to `main` with the owner's approval.
+
+## Answer
+
+Resolved, except the merge into `main`, which needs the owner's approval. Report: [fresh-quantifier-cases.md](../assets/fresh-quantifier-cases.md). Cost in `list_cost`: $0.3123 (four Autoplay runs $0.1419, one trial $0.1704). Raw files: `~/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-04/`.
+
+- **The builder is in the loop (known).** `scripts/eval/versions.py` has a version kind `{"name": ..., "preset": "<repo path>" or "git:<rev>:<path>"}`. It renders the preset, replaces everything before the case's data block, and asserts on every case, before any call, that the head equals the rendered preset and that `<output_format>` and `</instructions>` each appear once. `scripts/tests/test_eval_preset_versions.py` builds every case of a fixture set and has the negative control of ticket 15 (a cut at the first `<available_character_ids>`, which leaves a stale copy of the old rules): with the builder mutated to cut there (`negative-control-mutation.diff`), 3 tests fail and 182 error, as expected, and all 12 pass on the real builder.
+- **A Quantifier case builder is in the loop (known).** `loop.py cases quantifier-candidates`, `from-quantifier-packs` and `sheet` (`scripts/eval/quantifier_cases.py`, tests in `test_eval_quantifier_cases.py`) list the Quantifier calls of reading packs, build a set from a chosen list and print what a reader labels from, with no stored answer. No one-off script outside the repo made the set.
+- **`quantifier-fresh-main` has 93 cases, labels frozen (known).** From four 25-Cycle Autoplay runs on `src/` and `data/` of `main` at `cb364e75`: 56 stays (50 in an added Room that the request lists), 2 moves to a map Room, 5 returns to an added Room, 30 off-map moves; 77 clear, 16 ambiguous. All 93 requests list the current place.
+- **One run of the shipped preset: stays 99.3 %, off-map moves 84.1 % (known, 3 repeats, DeepSeek V4.1 Flash, effort low).** The stays loss of `quantifier-jev-second` (84.6 %) does not appear on requests that list the current place. This is the number that ticket 06 of jev-quantifier lacked (inferred: it supports the cause named there; the sets differ, so the comparison is between two sets).
+- **Caveats (known).** One reader labelled the set, with no second reader. The `engine-moved` stratum (39 cases) was chosen with the engine's next Room, which can favour moves. Map-Room moves are 2 cases, too few for a figure. `c59`, `c13` and `c16` are labels the model contradicts with a fair reading; no label was changed after the freeze.
