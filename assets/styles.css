@@ -189,7 +189,7 @@ body {
     border: 0;
 }
 
-/* The symbols must stay referenceable by <use>, so the sprite is zero-sized instead of display:none. */
+/* SVG <use> cannot reference symbols inside display: none. */
 .icon-sprite {
     position: absolute;
     width: 0;
@@ -379,8 +379,7 @@ body {
     color: var(--color-accent-yellow);
 }
 
-/* Matches the World card's own page; the max-height keeps a tall image from pushing
-   the paragraphs off screen. */
+/* Matches the World card's own page. */
 .log-entry .text img,
 .world-description-text img {
     display: block;
@@ -476,10 +475,8 @@ body {
     margin-bottom: var(--spacing-sm);
 }
 
-/* The Room image box has its size before the image arrives, so the portraits
-   below it do not move when it loads. The placeholder of a Room without an image
-   has the same box, so a move between Rooms does not move them either. Room art
-   is landscape, close to 3:2; `contain` letterboxes the rest. */
+/* Reserves the box before load and for imageless Rooms so portraits below stay put;
+   Room art is landscape (~3:2). */
 .location-header-bar > .image-container {
     width: 100%;
     aspect-ratio: 3 / 2;
@@ -995,16 +992,12 @@ body {
     white-space: normal;
 }
 
-/* The failure line wraps inside the footer strip, clamped to two lines if a
-   message exceeds one full-width line. The clamp sits on the text element
-   inside this one, where the wrapping width is. */
 #status-display .error-disclosure-message {
     min-width: 0;
     white-space: normal;
 }
 
-/* The clamp needs a block box of its own: Chrome does not fragment a line clamp
-   on a flex item. The Details control beside it is its own flex item. */
+/* Chrome does not fragment -webkit-line-clamp on a flex item. */
 #status-display .error-disclosure-text {
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -1827,7 +1820,7 @@ body {
     display: block;
     line-height: 1.5;
     margin: 0;
-    /* autoResizeTextarea grows this; the cap keeps the box inside the viewport. */
+    /* Caps JS autoResizeTextarea growth. */
     max-height: 50vh;
     overflow-y: auto;
 }
@@ -2024,8 +2017,6 @@ body:has(#status-display [data-status="thinking"], #status-display [data-status=
     min-width: 0;
 }
 
-/* The form's inline error takes a row of its own, so the area grows to hold it
-   instead of overflowing its fixed height over the story log. */
 .action-area:has(#command-form [data-error-slot]:not([hidden])) {
     height: auto;
     min-height: var(--action-area-height);

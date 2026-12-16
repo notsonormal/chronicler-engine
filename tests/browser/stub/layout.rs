@@ -695,8 +695,7 @@ async fn check_a_long_status_sentence_clamps_with_a_visible_cut(page: Page, _stu
                     const toggle = display.querySelector('.error-details-toggle');
                     if (!text || !toggle) return ['', '', 0, 0, 0, 0, 0, 0, false];
                     const style = getComputedStyle(text);
-                    // The clamp fragments the text it cuts, so the height the
-                    // sentence really needs is measured off a clone of it.
+                    // The clamp fragments the text it cuts, hiding its full height on the element.
                     const unclamped = document.createElement('div');
                     unclamped.style.cssText =
                         'position:absolute;left:-9999px;top:0;white-space:normal;' +
