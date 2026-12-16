@@ -6,10 +6,11 @@ Blocked by: —
 
 ## Question
 
-Where in the dashboard does a person edit a Character and a Persona, and how does the editor lay out the card, the relationships, the inventory, the Triggers and the portrait?
+How does a World's page lay out its Characters and its World Personas, how does the panel of free Personas look, where does the copy control sit, and how does the editor lay out the card, the relationships, the inventory, the Triggers and the portrait?
 
 ## Context
 
+- **Narrowed** (owner, 2026-12-16, map Notes "World first"). The place is decided: the Worlds tab opens a World, and its page holds its Characters and World Personas. Free Personas have a panel of their own. There is no Character list outside a World. A copy control copies a Character to another World, and a Persona between a World and free ([what a copy carries](14-grilling-what-a-copy-carries.md)).
 - **Decided** (owner, charting round 2, Q3). This prototype decides the place. It does not wait for [Decide the navigation and what a released player sees](../../dashboard-design/issues/09-navigation.md). One idea to test: Characters inside the World editor, Personas in a panel of their own.
 - **The fields.** [Decide the structure of a Character card](../../../_closed/long-term-memory-and-state/issues/10-card-structure.md) (Answer) holds the fields after [Build the card structure](10-task-build-card-structure.md): `description`, `personality`, `scenario`, `example_dialogue` and `secrets`, with `summary` removed. Read [the data schema](../../../../data/schemas/character.schema.json) for the Triggers, the relationships and the inventory.
 - **The pattern.** The World editor opens in the edit dialog (`#edit-dialog-body`), and a save answers an empty 200 (`docs/specs/worlds.md`). Follow `docs/diataxis/explanation/dashboard_design.md` and `docs/diataxis/reference/frontend/dashboard.md`.
