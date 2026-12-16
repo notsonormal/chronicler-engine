@@ -1,7 +1,7 @@
 # Decide where an uploaded portrait lives
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -28,3 +28,17 @@ Where does the engine keep a portrait that a person uploads, and what does it ac
 ## Output
 
 The answer. It feeds the build tickets of the editor (map, Not yet specified).
+
+## Answer
+
+Owner, 2026-12-16, an lplan of seven proposals, all accepted. Facts it rests on (known, `2cab7b30`): the dashboard shows one picture of a card, the headshot or else the profile picture, in the portrait strip (`view_query.rs`, `preferred_image`); the seeded pictures are PNGs up to 3.4 MB; the database lives in the git-ignored `db/`; [Choose the Portrait approach](../../character-art-from-code/issues/09-grill-choose-the-approach.md) is open and waits for nine tickets.
+
+1. **Uploads live in the database,** in an `images` table keyed by the hash of the content, served at `/images/<hash>`. The database stays the one runtime truth, and a content key can never be overwritten, so a copy shares safely and the same upload is stored once.
+2. **A card's image field names a seed image by its path, as today, or an upload as `/images/<hash>`.** The picker of existing images lists both. Seed images stay files under `data/`.
+3. **PNG, JPEG and WebP, up to 10 MB,** with the type checked from the bytes. SVG, GIF and anything else are refused. No resize.
+4. **Two optional slots, headshot and profile picture, with no crop.** The portrait strip keeps showing the headshot, else the profile picture.
+5. **The upload goes with the card's Save** (multipart; axum's `multipart` feature is off today). The editor previews the file in the browser; Cancel discards it; nothing is stored before Save.
+6. **An upload is deleted when the last card that names it changes away from it or is deleted,** checked at each card save and delete. Seed images are never deleted.
+7. **It does not wait for the Portrait approach.** Art from code would add a kind of Portrait or fall back to these pictures, as that map's fog already says.
+
+Room pictures stay out of scope. A Persona's images follow the same rules.

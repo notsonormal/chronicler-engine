@@ -22,6 +22,8 @@ How does a World's page lay out its Characters and its World Personas, how does 
 
 - **Flags and the delete confirmation** (owner, 2026-12-16, [the delete rule](04-grilling-delete-a-card-that-saved-games-use.md), Answers 3, 5, 6). The World's Triggers section flags a Trigger whose Character or Room is missing; a Character's editor flags a relationship with a missing Character. A Character delete confirmation says how many Games go on without her, that her Triggers stay but no longer fire, and which relationships will name nobody. A Persona delete that Games use is refused with their names.
 
+- **The portrait slots** (owner, 2026-12-16, [the portrait upload](06-grilling-where-an-uploaded-portrait-lives.md), Answers 2, 4, 5). Two optional slots, headshot and profile picture, each with an upload or a pick from the existing images (seed and uploaded). A chosen file shows as a preview before Save; Cancel discards it.
+
 ## Output
 
 A prototype as a linked asset, and the owner's choices on it. The choices feed the build tickets of the editor (map, Not yet specified).
