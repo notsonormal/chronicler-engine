@@ -1,7 +1,7 @@
 # Build World Personas
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
