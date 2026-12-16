@@ -1,5 +1,3 @@
-// The slash menu: the command palette rendered from the shipped shell's input listener.
-
 const SLASH_COMMANDS = [
   { cmd: "/impersonate", desc: "Write as the player persona" },
   { cmd: "/guide", desc: "Steer the next generation (Guided Generation)" },

@@ -1,6 +1,5 @@
 //! [DOC: docs/diataxis/reference/narrative/narration_system.md]
 
-/// How the pipeline treats one submitted player input.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Action {
     /// Ordinary player text — typed input or an unrecognized slash command —
@@ -39,9 +38,7 @@ impl Action {
         (!argument.is_empty()).then(|| argument.to_string())
     }
 
-    /// True for slash commands the engine itself handles. These bypass the
-    /// player-input text check; unknown slash commands stay `FreeAction` and
-    /// are checked like ordinary player text.
+    /// Engine commands bypass the player-input text check.
     pub fn is_engine_command(&self) -> bool {
         !matches!(self, Self::FreeAction(_))
     }

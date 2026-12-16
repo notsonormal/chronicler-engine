@@ -24,7 +24,7 @@ fn send_button(disabled: &str, label: &str) -> String {
     )
 }
 
-/// `#command-form` lives in the shell, so the button binds to it via `form`.
+/// `#command-form` lives in the shell.
 pub fn send_control_answer(busy: Option<&Busy>) -> String {
     match busy {
         None => send_button("", CONTINUE_TOOLTIP),

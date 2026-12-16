@@ -1,5 +1,3 @@
-// The "More actions" menu beside the Action input.
-
 function moreActionsElements() {
   const wrap = document.getElementById("more-actions");
   const btn = document.getElementById("more-actions-btn");
