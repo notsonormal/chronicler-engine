@@ -1,7 +1,7 @@
 # Find why novel second person still drifts in a whole Game
 
 Type: research (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -26,3 +26,13 @@ In a whole Novel Game in second person, how much of the Narration's `wrong_perso
 - Every Narration flag is sorted by reading it (a script count of `'Julian'` outside quotes, and `judge-sonnet` in chunks for the rest) into a real slip, a false positive of the checker, or a case the criteria leave open. The real rate is stated with its spread, with the Cycle where the first slip comes.
 - Either a change is proposed and measured against the shipped version on the replay sets and one whole Game, or the answer says that none was found, with the reason. A change that needs code in `src/` becomes a build ticket on this map.
 - The findings are in `../assets/` and linked here.
+
+## Answer (2026-12-16)
+
+Findings, tables and the cost are in [second-person-drift.md](../assets/second-person-drift.md).
+
+- **Real rate.** Two fresh 100-Cycle Games with the shipped presets have a real slip in 36.4 % and 42.0 % of the Narrations (the checker says 48.5 % and 53.0 %). About three of four flags are real; the other flags (11–12 % of all Narrations) are false positives on a "he" for a male Character, and none of 26 unflagged controls was a slip.
+- **The script count undercounts.** `'Julian'` outside quotes is 22 and 19 of the real 36 and 42. The rest are "him"/"his" for Julian. The first real slip is at Cycle 4 in both Games, with a clean history; names come from Cycle 16 and dominate the last third.
+- **Cause.** Guessed: the request names Julian about 20 times in the third person (known for one request) and the preset only says "second-person limited perspective", with no rule on how to call him.
+- **Change.** One `Person:` sentence at the end of the Narrator's `<output_format>` cut the checker's rate by 15.0 and 16.7 points on two replay sets (each inside its spread) and gave 0 real slips in 100 Narrations in one whole Game, with `ai_prose`, `wrong_tense` and length unchanged.
+- **Build.** The sentence is only right for second person, so it needs code or a preset per person: [05](05-build-the-person-rule-in-the-narrator-preset.md). Not verified: the spread of the changed Game (n = 1), the third-person and Interactive Fiction sets, and the cost of the readers.
