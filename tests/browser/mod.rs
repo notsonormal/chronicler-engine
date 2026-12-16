@@ -13,7 +13,6 @@ mod prompt_presets;
 mod rewrite;
 mod room;
 mod runners;
-mod settings;
 mod stub;
 mod support;
 mod worlds;

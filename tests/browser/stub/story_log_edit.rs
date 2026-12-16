@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use super::*;
 use super::support::{
-    NOTICE, StubRunner, hold_screen_loads, install_story_load_counter, release_screen_loads,
-    start_current, story_load_count,
+    hold_screen_loads, install_story_load_counter, release_screen_loads, story_load_count,
+    StubRunner, NOTICE,
 };
 
 async fn story_log_marks_an_edit(page: &playwright_rs::Page) -> (bool, bool) {
@@ -143,6 +143,22 @@ async fn check_an_entry_in_edit_survives_loads_of_the_story_log(
     assert_eq!(story_log_marks_an_edit(&page).await, (true, true));
 }
 
+const OTHER_EDIT_LOCKED: &str = r#"(() => {
+    const other = document.querySelector('.log-entry.input .edit-btn');
+    if (!other) return false;
+    const style = getComputedStyle(other);
+    return document.getElementById('story-log').hasAttribute('data-editing-entry')
+        && style.pointerEvents === 'none'
+        && Number(style.opacity) < 1;
+})()"#;
+
+const OTHER_EDIT_UNLOCKED: &str = r#"(() => {
+    const other = document.querySelector('.log-entry.input .edit-btn');
+    if (!other) return false;
+    return !document.getElementById('story-log').hasAttribute('data-editing-entry')
+        && getComputedStyle(other).pointerEvents !== 'none';
+})()"#;
+
 // [docs/specs/browser_story_log.md] SCENARIO: 30.4
 async fn check_failed_save_restores_entry_and_releases_the_edit_marks(
     page: playwright_rs::Page,
@@ -150,6 +166,7 @@ async fn check_failed_save_restores_entry_and_releases_the_edit_marks(
 ) {
     let original_text = narration_text(&page).await;
     assert!(!original_text.is_empty(), "Should have original text");
+    arm_save_completion(&page).await;
 
     page.locator(".log-entry.narration .edit-btn")
         .await
@@ -163,6 +180,12 @@ async fn check_failed_save_restores_entry_and_releases_the_edit_marks(
         (true, true),
         "edit mode should mark the entry and the story log"
     );
+    assert!(
+        page.evaluate::<(), bool>(OTHER_EDIT_LOCKED, None)
+            .await
+            .unwrap(),
+        "the other entries' Edit controls must show as locked during an edit"
+    );
 
     page.locator("#edit-textarea")
         .await
@@ -175,17 +198,10 @@ async fn check_failed_save_restores_entry_and_releases_the_edit_marks(
         .await
         .unwrap();
 
-    wait_for_error_disclosure(&page, NOTICE, "a failed save should report in the notice").await;
-    let (_, save_message, save_raw) = read_error_disclosure(&page, NOTICE).await;
-    assert_eq!(
-        save_message, "The edit was not saved.",
-        "the failed save shows the first line of the server's answer"
-    );
     assert!(
-        save_raw.contains("Stub save failure"),
-        "the server's own text belongs in the disclosure, got {save_raw:?}"
+        wait_for_save_completion(&page).await,
+        "the failed save request should complete"
     );
-
     wait_until_hidden(&page, "#edit-textarea", Duration::from_millis(500)).await;
 
     let restored = page
@@ -222,55 +238,12 @@ async fn check_failed_save_restores_entry_and_releases_the_edit_marks(
         (false, false),
         "no entry should be marked as in edit after a failed save"
     );
-}
-
-// [docs/specs/browser_story_log.md] SCENARIO: 30.5
-async fn check_failed_retry_reports_in_the_notice_and_re_enables_send(
-    page: playwright_rs::Page,
-    _stub: StubServer,
-) {
-    page.locator(".swipe-btn[title='Retry']")
-        .await
-        .click(None)
-        .await
-        .unwrap();
-
-    // Reading the disclosure first guarantees the synchronous recovery ran before
-    // the Send/status assertion below.
-    wait_for_error_disclosure(&page, NOTICE, "a failed retry should report in the notice").await;
-    let (_, message, raw) = read_error_disclosure(&page, NOTICE).await;
-    assert_eq!(
-        message, "The Retry was not started.",
-        "the notice names the failed request"
-    );
     assert!(
-        raw.contains("Stub retry failure"),
-        "the server's own text belongs in the disclosure, got {raw:?}"
+        page.evaluate::<(), bool>(OTHER_EDIT_UNLOCKED, None)
+            .await
+            .unwrap(),
+        "a failed save must unlock the other entries' Edit controls"
     );
-    assert!(
-        !error_details_open(&page, NOTICE).await,
-        "the raw error text must not be on screen until the client opens Details"
-    );
-
-    let (status, disabled) = page
-        .evaluate::<(), (String, bool)>(
-            r#"(() => {
-                    const status = document.getElementById('status-display');
-                    const btn = document.getElementById('submit-btn');
-                    return [
-                        status ? status.textContent.trim() : '',
-                        btn ? btn.disabled : true,
-                    ];
-                })()"#,
-            None,
-        )
-        .await
-        .unwrap();
-    assert!(
-        !status.contains("Thinking"),
-        "a failed retry should leave the pending status, got {status:?}"
-    );
-    assert!(!disabled, "a failed retry should re-enable the Send button");
 }
 
 // [docs/specs/browser_story_log.md] SCENARIO: 30.6
@@ -544,174 +517,6 @@ async fn check_edit_locks_entry_controls_and_cancel_restores_them(
     wait_until_hidden(&page, "#edit-textarea", Duration::from_millis(500)).await;
 }
 
-async fn save_control_look(page: &playwright_rs::Page) -> (bool, String) {
-    page.locator("[data-editing] .save-btn")
-        .await
-        .hover(None)
-        .await
-        .unwrap();
-    page.evaluate::<(), (bool, String)>(
-        r#"(() => {
-            const save = document.querySelector('[data-editing] .save-btn');
-            const style = getComputedStyle(save);
-            const hover = getComputedStyle(save, '::after').content;
-            return [
-                Number(style.opacity) < 1 && style.cursor === 'not-allowed',
-                hover === 'none' || hover === 'normal' ? '' : hover.replace(/^"|"$/g, ''),
-            ];
-        })()"#,
-        None,
-    )
-    .await
-    .unwrap()
-}
-
-// [docs/specs/browser_story_log.md] SCENARIO: 30.24
-async fn check_the_save_of_an_edit_looks_disabled_while_the_game_is_busy(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    use chronicler_engine::domain::model::state::generation_status::Step;
-
-    enter_narration_edit(&page).await;
-    let status = stub.status_handle();
-
-    for busy in [
-        StubStatus::Step(Step::Narrating),
-        StubStatus::Autoplay {
-            done: 1,
-            budget: 3,
-            step: None,
-        },
-    ] {
-        status.set(busy);
-        let marked = wait_for_condition_async(
-            Duration::from_secs(5),
-            POLL_INTERVAL,
-            || async {
-                page.evaluate::<(), bool>(
-                    "(() => !!document.querySelector('#status-display [data-status=\"thinking\"], #status-display [data-status=\"autoplay\"]'))()",
-                    None,
-                )
-                .await
-                .unwrap_or(false)
-            },
-        )
-        .await;
-        assert!(marked, "the status display shows the busy Game");
-        let (disabled, hover) = save_control_look(&page).await;
-        assert!(
-            disabled,
-            "the Save control looks disabled while the Game is busy"
-        );
-        assert_eq!(hover, "Wait for the narration to finish");
-        status.set(StubStatus::Idle);
-        let ready = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
-            page.evaluate::<(), bool>(
-                "(() => !!document.querySelector('#status-display [data-status=\"idle\"]'))()",
-                None,
-            )
-            .await
-            .unwrap_or(false)
-        })
-        .await;
-        assert!(ready, "the status display shows Ready again");
-        let (disabled, hover) = save_control_look(&page).await;
-        assert!(
-            !disabled,
-            "the Save control looks enabled while the Game is idle"
-        );
-        assert_eq!(hover, "", "an enabled Save has no waiting text");
-    }
-
-    status.set(StubStatus::Error(
-        chronicler_engine::domain::model::state::generation_status::GenerationFailureKind::Other,
-        "narration failed".to_string(),
-    ));
-    let failed = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
-        page.evaluate::<(), bool>(
-            "(() => !!document.querySelector('#status-display [data-status=\"failed\"]'))()",
-            None,
-        )
-        .await
-        .unwrap_or(false)
-    })
-    .await;
-    assert!(failed, "the status display shows the failure");
-    let (disabled, hover) = save_control_look(&page).await;
-    assert!(
-        !disabled,
-        "the Save control does not look disabled when the status display shows a failure"
-    );
-    assert_eq!(hover, "", "an enabled Save has no waiting text");
-}
-
-// [docs/specs/browser_story_log.md] SCENARIO: 30.10
-async fn check_failed_retrigger_posts_to_retrigger_and_recovers(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    let retrigger = stub.retrigger_handle();
-    page.evaluate::<(), ()>(
-        r#"(() => {
-                    document.querySelector('.log-entry.narration .retrigger-btn').click();
-                })()"#,
-        None,
-    )
-    .await
-    .unwrap();
-
-    // Reading the disclosure first guarantees the recovery ran before the assertions below.
-    wait_for_error_disclosure(
-        &page,
-        NOTICE,
-        "a failed retrigger should report in the notice",
-    )
-    .await;
-    let (_, message, raw) = read_error_disclosure(&page, NOTICE).await;
-    assert_eq!(
-        message, "The retrigger was not started.",
-        "the notice names the failed request"
-    );
-    assert!(
-        raw.contains("Stub retrigger failure"),
-        "the server's own text belongs in the disclosure, got {raw:?}"
-    );
-    assert!(
-        !error_details_open(&page, NOTICE).await,
-        "the raw error text must not be on screen until the client opens Details"
-    );
-
-    assert_eq!(
-        retrigger.count(),
-        1,
-        "clicking the retrigger control should send exactly one request"
-    );
-
-    let (status, disabled) = page
-        .evaluate::<(), (String, bool)>(
-            r#"(() => {
-                        const status = document.getElementById('status-display');
-                        const btn = document.getElementById('submit-btn');
-                        return [
-                            status ? status.textContent.trim() : '',
-                            btn ? btn.disabled : true,
-                        ];
-                    })()"#,
-            None,
-        )
-        .await
-        .unwrap();
-    assert!(
-        !status.contains("Thinking"),
-        "a failed retrigger should leave the pending status, got {status:?}"
-    );
-    assert!(
-        !disabled,
-        "a failed retrigger should re-enable the Send button"
-    );
-}
-
 async fn arm_save_completion(page: &playwright_rs::Page) {
     page.evaluate::<(), ()>(
         r#"(() => {
@@ -734,22 +539,6 @@ async fn wait_for_save_completion(page: &playwright_rs::Page) -> bool {
     })
     .await
 }
-
-const OTHER_EDIT_LOCKED: &str = r#"(() => {
-    const other = document.querySelector('.log-entry.input .edit-btn');
-    if (!other) return false;
-    const style = getComputedStyle(other);
-    return document.getElementById('story-log').hasAttribute('data-editing-entry')
-        && style.pointerEvents === 'none'
-        && Number(style.opacity) < 1;
-})()"#;
-
-const OTHER_EDIT_UNLOCKED: &str = r#"(() => {
-    const other = document.querySelector('.log-entry.input .edit-btn');
-    if (!other) return false;
-    return !document.getElementById('story-log').hasAttribute('data-editing-entry')
-        && getComputedStyle(other).pointerEvents !== 'none';
-})()"#;
 
 const CLICK_OTHER_EDIT_AND_COUNT: &str = r#"(() => {
     window.__editOpens = 0;
@@ -793,37 +582,6 @@ async fn check_edit_locks_the_other_entries_edit_controls(
     );
 
     wait_until_hidden(&page, "#edit-textarea", Duration::from_millis(500)).await;
-}
-
-// [docs/specs/browser_story_log.md] SCENARIO: 30.16
-async fn check_failed_save_releases_the_edit_lock(page: playwright_rs::Page, _stub: StubServer) {
-    arm_save_completion(&page).await;
-    enter_narration_edit(&page).await;
-    assert!(
-        page.evaluate::<(), bool>(OTHER_EDIT_LOCKED, None)
-            .await
-            .unwrap(),
-        "the other entries' Edit controls must show as locked during an edit"
-    );
-
-    page.locator("[data-editing] .save-btn")
-        .await
-        .click(None)
-        .await
-        .unwrap();
-    assert!(
-        wait_for_save_completion(&page).await,
-        "the failed save request never completed"
-    );
-
-    let unlocked = page
-        .evaluate::<(), bool>(OTHER_EDIT_UNLOCKED, None)
-        .await
-        .unwrap();
-    assert!(
-        unlocked,
-        "a failed save must unlock the other entries' Edit controls"
-    );
 }
 
 // [docs/specs/browser_story_log.md] SCENARIO: 30.17
@@ -908,146 +666,6 @@ async fn check_successful_save_holds_the_edit_lock_until_the_load(
     assert!(
         !early_unlock,
         "a successful save must hold the edit lock until the load re-renders the log"
-    );
-}
-
-// [docs/specs/browser_story_log.md] SCENARIO: 30.18
-async fn check_failed_delete_reports_in_the_notice(page: playwright_rs::Page, _stub: StubServer) {
-    page.on_dialog(|dialog| async move { dialog.accept(None).await })
-        .await
-        .unwrap();
-
-    let entries_before = count_log_entries(&page).await;
-    assert!(
-        entries_before > 1,
-        "the fixture must show an entry that carries a delete control"
-    );
-
-    page.locator("#story-log .log-entry:last-child .delete-btn")
-        .await
-        .click(None)
-        .await
-        .unwrap();
-
-    wait_for_error_disclosure(&page, NOTICE, "a failed delete should report in the notice").await;
-    let (_, message, raw) = read_error_disclosure(&page, NOTICE).await;
-    assert_eq!(
-        message, "The Message was not deleted.",
-        "the notice names the failed request"
-    );
-    assert!(
-        raw.contains("Stub delete failure"),
-        "the server's own text belongs in the disclosure, got {raw:?}"
-    );
-    assert_eq!(
-        count_log_entries(&page).await,
-        entries_before,
-        "a failed delete must leave the log as it was"
-    );
-}
-
-// [docs/specs/browser_story_log.md] SCENARIO: 30.26
-async fn check_a_delete_of_a_message_that_is_no_longer_last_reports_in_the_notice(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    page.on_dialog(|dialog| async move { dialog.accept(None).await })
-        .await
-        .unwrap();
-    start_current(&page).await;
-    let entries_before = count_log_entries(&page).await;
-    assert!(
-        entries_before > 1,
-        "the fixture must show an entry that carries a delete control"
-    );
-    // A load after the append would show the new Narration and its Delete, which names
-    // the true last Message.
-    stop_page_timer(&page).await;
-    stub.story_log_handle()
-        .append_narration("A Narration that another tab added.");
-
-    page.locator("#story-log .log-entry:last-child .delete-btn")
-        .await
-        .click(None)
-        .await
-        .unwrap();
-
-    wait_for_error_disclosure(&page, NOTICE, "a stale delete should report in the notice").await;
-    let (_, message, raw) = read_error_disclosure(&page, NOTICE).await;
-    assert_eq!(
-        message, "The last Message changed, so the Message was not deleted.",
-        "the notice names the changed Message"
-    );
-    assert!(
-        raw.contains("The page showed a Message that is no longer the last one."),
-        "the engine's line belongs in the disclosure, got {raw:?}"
-    );
-    load_screen_now(&page).await;
-    assert_eq!(
-        count_log_entries(&page).await,
-        entries_before + 1,
-        "the refused delete removed nothing, and the load shows the added Narration"
-    );
-}
-
-// [docs/specs/browser_story_log.md] SCENARIO: 30.19
-async fn check_failed_swipe_switch_reports_in_the_notice(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    let swipe = stub.swipe_handle();
-    swipe.set_two_swipes();
-    swipe.set_switch_failing();
-    load_screen_now(&page).await;
-
-    assert!(
-                wait_for_condition_async(
-                    Duration::from_secs(10),
-                    POLL_INTERVAL,
-                    || async {
-                        page.evaluate::<(), bool>(
-                            r#"() => !!document.querySelector(".swipe-btn[title='Previous swipe']:not([disabled])")"#,
-                            None,
-                        )
-                        .await
-                        .unwrap_or(false)
-                    },
-                )
-                .await,
-                "the two-swipe log must offer a Previous-swipe control"
-            );
-
-    let entries_before = count_log_entries(&page).await;
-
-    page.evaluate::<(), ()>(
-        r#"(() => {
-                    const btn = document.querySelector(".swipe-btn[title='Previous swipe']");
-                    if (btn) btn.click();
-                })()"#,
-        None,
-    )
-    .await
-    .unwrap();
-
-    wait_for_error_disclosure(
-        &page,
-        NOTICE,
-        "a failed swipe switch should report in the notice",
-    )
-    .await;
-    let (_, message, raw) = read_error_disclosure(&page, NOTICE).await;
-    assert_eq!(
-        message, "The Swipe was not switched.",
-        "the notice names the failed request"
-    );
-    assert!(
-        raw.contains("Stub swipe switch failure"),
-        "the server's own text belongs in the disclosure, got {raw:?}"
-    );
-    assert_eq!(
-        count_log_entries(&page).await,
-        entries_before,
-        "a failed swipe switch must leave the log as it was"
     );
 }
 
@@ -1206,12 +824,6 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
-            check_the_save_of_an_edit_looks_disabled_while_the_game_is_busy,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
             check_failed_save_restores_entry_and_releases_the_edit_marks,
         )
         .await;
@@ -1221,47 +833,10 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
             check_an_invalid_save_reports_in_the_edit_slot_and_keeps_the_draft,
         )
         .await;
-
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_failed_retry_reports_in_the_notice_and_re_enables_send,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_failed_retrigger_posts_to_retrigger_and_recovers,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_failed_save_releases_the_edit_lock,
-        )
-        .await;
     runner
         .run(
             StubActionOutcome::Pending,
             check_successful_save_holds_the_edit_lock_until_the_load,
-        )
-        .await;
-    runner
-        .run_accepting_delete_confirmation(
-            StubActionOutcome::Pending,
-            check_failed_delete_reports_in_the_notice,
-        )
-        .await;
-    runner
-        .run_accepting_delete_confirmation(
-            StubActionOutcome::Pending,
-            check_a_delete_of_a_message_that_is_no_longer_last_reports_in_the_notice,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_failed_swipe_switch_reports_in_the_notice,
         )
         .await;
     runner

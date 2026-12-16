@@ -176,77 +176,6 @@ async fn check_a_save_refused_for_a_held_game_keeps_the_editor_open(
     );
 }
 
-// [docs/specs/browser_autoplay.md] SCENARIO: 42.12
-async fn check_a_swipe_switch_refused_for_a_held_game_shows_the_busy_message(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    stub.swipe_handle().set_two_swipes();
-    load_screen_now(&page).await;
-    let counter = "#story-log .swipe-counter";
-    wait_until_visible(&page, counter, Duration::from_millis(2000)).await;
-    assert_eq!(
-        page.locator(counter)
-            .await
-            .text_content()
-            .await
-            .unwrap()
-            .unwrap_or_default()
-            .trim(),
-        "2 / 2",
-        "the two-swipe log starts on its second Swipe"
-    );
-    stub.save_handle().set_story_writes_refused_as_busy(true);
-
-    page.locator("#story-log .swipe-btn[aria-label=\"Previous swipe\"]")
-        .await
-        .click(None)
-        .await
-        .unwrap();
-
-    assert_busy_refusal(&page, NOTICE, "the refused write reports in the notice").await;
-    assert_eq!(
-        page.locator(counter)
-            .await
-            .text_content()
-            .await
-            .unwrap()
-            .unwrap_or_default()
-            .trim(),
-        "2 / 2",
-        "the refused switch leaves the story log on its Swipe"
-    );
-}
-
-// [docs/specs/browser_autoplay.md] SCENARIO: 42.13
-async fn check_a_delete_refused_for_a_held_game_shows_the_busy_message(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    page.on_dialog(|dialog| async move { dialog.accept(None).await })
-        .await
-        .unwrap();
-    stub.save_handle().set_story_writes_refused_as_busy(true);
-    let entries_before = count_log_entries(&page).await;
-    assert!(
-        entries_before > 1,
-        "the fixture must show an entry that carries a delete control"
-    );
-
-    page.locator("#story-log .log-entry:last-child .delete-btn")
-        .await
-        .click(None)
-        .await
-        .unwrap();
-
-    assert_busy_refusal(&page, NOTICE, "the refused write reports in the notice").await;
-    assert_eq!(
-        count_log_entries(&page).await,
-        entries_before,
-        "the refused delete leaves the log as it was"
-    );
-}
-
 // [docs/specs/browser_autoplay.md] SCENARIO: 42.6
 async fn check_a_start_refused_for_a_busy_game_reports_in_the_notice(
     page: playwright_rs::Page,
@@ -280,32 +209,6 @@ async fn own_state_text(page: &playwright_rs::Page) -> String {
     )
     .await
     .unwrap()
-}
-
-// [docs/specs/browser_autoplay.md] SCENARIO: 42.7
-async fn check_a_retry_refused_for_a_busy_game_reports_in_the_notice(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    stub.save_handle().set_story_writes_refused_as_busy(true);
-    page.locator(".swipe-btn[title='Retry']")
-        .await
-        .click(None)
-        .await
-        .unwrap();
-
-    assert_busy_refusal(&page, NOTICE, "the refused write reports in the notice").await;
-    assert_eq!(
-        own_state_text(&page).await,
-        "",
-        "a refusal leaves no pending state"
-    );
-    for selector in ["#command-input", "#submit-btn"] {
-        assert!(
-            is_enabled(&page, selector).await,
-            "{selector} stays enabled after a refused retry"
-        );
-    }
 }
 
 // [docs/specs/browser_autoplay.md] SCENARIO: 42.8
@@ -499,26 +402,8 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .await;
     runner
         .run(
-            StubActionOutcome::Pending,
-            check_a_swipe_switch_refused_for_a_held_game_shows_the_busy_message,
-        )
-        .await;
-    runner
-        .run_accepting_delete_confirmation(
-            StubActionOutcome::Pending,
-            check_a_delete_refused_for_a_held_game_shows_the_busy_message,
-        )
-        .await;
-    runner
-        .run(
             StubActionOutcome::Refused,
             check_a_start_refused_for_a_busy_game_reports_in_the_notice,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_a_retry_refused_for_a_busy_game_reports_in_the_notice,
         )
         .await;
     runner

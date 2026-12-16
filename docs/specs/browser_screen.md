@@ -129,16 +129,6 @@ Then the answer is morphed in around the entry in edit
 And the textarea is the same element, with its text and focus
 ```
 
-#### Scenario 44.11: A disclosure that lists its open state in data-keep stays open through a load
-
-```gherkin
-Given #options-dock shows an Options failure with its Details disclosure open
-When the revision moves, and the page asks
-Then #options-dock loads
-And the Details disclosure is the same element
-And it is still open
-```
-
 #### Scenario 44.12: Focus moves to a surviving row when a load removes the focused node
 
 ```gherkin
@@ -201,15 +191,17 @@ Then the story log loads exactly once
 And the `games` part holds no content
 ```
 
-#### Scenario 44.17: A save that fails keeps the dialog open with its typed values
+#### Scenario 44.17: An error or refusal keeps the dialog open with its draft
 
 ```gherkin
-Given the Game settings form of a saved Game is open in the edit dialog, with a changed name, a changed Narrator Mode, and a changed Quantifier preset and Options preset
-When the client presses Save and the engine answers 500
-Then #notice shows "The Game settings were not saved."
-And the dialog status line repeats that sentence
-And the dialog is still open with the same form, the changed name and focus
-And the form keeps the changed Narrator Mode, the Perspective that the Mode set, and the changed presets
+Given the Game settings form is open in the edit dialog with a changed name, Mode, and presets
+When the client presses Save and the engine answers 500 or refuses with 409
+Then #notice shows the summary and #edit-dialog-status repeats it
+And the dialog stays open with the same form, focus, typed name, Mode, Perspective, and presets
+Given the Preset Add form with an inline slot is open in the edit dialog with typed text
+When the client submits the form and the engine answers 400
+Then the dialog stays open with the same form and typed text
+And the form's slot shows the inline error while #notice and #edit-dialog-status stay empty
 ```
 
 #### Scenario 44.18: A control that saves on change goes back to its rendered value when the save fails
@@ -243,31 +235,6 @@ Then the `prompt-presets` part loads exactly once
 And the form is the same element, with its changed name and focus
 When the client cancels the dialog
 Then Cancel sent no request
-```
-
-#### Scenario 44.21: A World form in the dialog survives a Save of the Game settings
-
-```gherkin
-Given the `worlds` part is open
-And the World edit form is open in the edit dialog, with a changed name and focus
-When the Game settings of a Game are saved, so the revision moves, and the page asks
-Then the form is the same element, with its changed name and focus
-And the `worlds` part loads exactly once
-When the client cancels the dialog
-Then the dialog is closed
-```
-
-#### Scenario 44.22: A connection form in the dialog survives a Settings load, and Cancel sends no request
-
-```gherkin
-Given the `settings` part is open, with the Text Check sub-tab chosen
-And the connection form is open in the edit dialog, with a typed name and focus
-When the revision moves, and the page asks
-Then the `settings` part loads exactly once
-And the form is the same element, with its typed name and focus
-When the client cancels the dialog
-Then Cancel sent no request
-And the Text Check sub-tab is still the chosen one
 ```
 
 #### Scenario 44.24: A load skips a select whose request is in flight

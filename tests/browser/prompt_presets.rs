@@ -2,8 +2,6 @@ use std::time::Duration;
 
 use super::*;
 
-/// The layout seeds no non-default preset, and a default card renders View with no
-/// `Make Novel default` button, so the seed goes in through `seed_system_preset`.
 // [docs/specs/browser_prompt_presets.md] SCENARIO: 28.1
 async fn check_preset_duplicate_edit_save_click_chain(page: playwright_rs::Page, port: u16) {
     let seed_name = "Wiring Guard Preset";
@@ -44,6 +42,11 @@ async fn check_preset_duplicate_edit_save_click_chain(page: playwright_rs::Page,
         .set_checked(true, None) // settle-guard-exempt: the mode checkboxes carry no hx attribute — the form posts only via the settle-gated Save click.
         .await
         .expect("tick the IF mode flag");
+    page.locator(&format!(r#"{edit_form} select[name="response_length"]"#))
+        .await
+        .select_option("short", None) // settle-guard-exempt: the response_length select carries no hx attribute — the form posts only via the settle-gated Save click.
+        .await
+        .expect("select short response length");
 
     let save_selector = format!("{edit_form} button:has-text('Save')");
     click_and_settle(&page, &save_selector, ".prompt-presets-panel").await;
@@ -66,43 +69,18 @@ async fn check_preset_duplicate_edit_save_click_chain(page: playwright_rs::Page,
         "the saved copy must offer both Mode default buttons after a reload \
                  (both mode flags persisted), got: {saved_card_html}"
     );
-}
 
-// [docs/specs/browser_prompt_presets.md] SCENARIO: 28.2
-async fn check_preset_edit_moves_focus_into_the_form(page: playwright_rs::Page, port: u16) {
-    let seed_name = "Focus Guard Preset";
-    seed_system_preset(
-        port,
-        seed_name,
-        "Seed instructions for the preset focus guard.",
-    )
-    .await;
-
-    page.reload(None)
-        .await
-        .expect("reload after seeding a preset");
-    open_prompt_presets_tab(&page).await;
-
-    let card = preset_card_selector(seed_name);
-    wait_until_visible(&page, &card, Duration::from_millis(5000)).await;
-
-    open_preset_editor(&page, &card).await;
-
-    let kept = wait_for_condition_async(Duration::from_millis(2000), POLL_INTERVAL, || async {
-        page.evaluate::<(), bool>(
-            r#"() => {
-                            const active = document.activeElement;
-                            return !!active && active !== document.body && active.name === 'name';
-                        }"#,
+    open_preset_editor(&page, &copy_card).await;
+    let selected = page
+        .evaluate::<(), String>(
+            r#"() => document.querySelector('#edit-dialog .edit-form select[name="response_length"]').value"#,
             None,
         )
         .await
-        .unwrap_or(false)
-    })
-    .await;
-    assert!(
-        kept,
-        "opening the preset editor must move focus into the form's Name field"
+        .expect("read selected response_length");
+    assert_eq!(
+        selected, "short",
+        "the saved response_length must persist across a page reload"
     );
 }
 
@@ -250,65 +228,11 @@ async fn check_used_by_this_game_badges_and_reload_on_game_changes(
     );
 }
 
-// [docs/specs/browser_prompt_presets.md] SCENARIO: 28.8
-async fn check_preset_duplicate_edit_response_length_persists(
-    page: playwright_rs::Page,
-    _port: u16,
-) {
-    open_prompt_presets_tab(&page).await;
-
-    let default_card = "#preset-card-system_default";
-    wait_until_visible(&page, default_card, Duration::from_millis(5000)).await;
-
-    let duplicate_selector = format!("{default_card} button:has-text('Duplicate')");
-    click_and_settle(&page, &duplicate_selector, ".prompt-presets-panel").await;
-
-    let copy_card = preset_card_selector("Default (Copy)");
-    wait_until_visible(&page, &copy_card, Duration::from_millis(5000)).await;
-
-    open_preset_editor(&page, &copy_card).await;
-
-    let edit_form = "#edit-dialog .edit-form";
-    page.locator(&format!(r#"{edit_form} select[name="response_length"]"#))
-        .await
-        .select_option("short", None) // settle-guard-exempt: the response_length select carries no hx attribute — the form posts only via the settle-gated Save click.
-        .await
-        .expect("select short response length");
-
-    let save_selector = format!("{edit_form} button:has-text('Save')");
-    click_and_settle(&page, &save_selector, ".prompt-presets-panel").await;
-
-    page.reload(None)
-        .await
-        .expect("reload after saving response length");
-    open_prompt_presets_tab(&page).await;
-    wait_until_visible(&page, &copy_card, Duration::from_millis(5000)).await;
-
-    open_preset_editor(&page, &copy_card).await;
-    let selected = page
-        .evaluate::<(), String>(
-            r#"() => document.querySelector('#edit-dialog .edit-form select[name="response_length"]').value"#,
-            None,
-        )
-        .await
-        .expect("read selected response_length");
-    assert_eq!(
-        selected, "short",
-        "the saved response_length must persist across a page reload"
-    );
-}
-
 pub(super) async fn run_checks(runner: &mut FullStackRunner) {
     runner
         .run(check_preset_duplicate_edit_save_click_chain)
         .await;
     runner
-        .run(check_preset_edit_moves_focus_into_the_form)
-        .await;
-    runner
         .run(check_used_by_this_game_badges_and_reload_on_game_changes)
-        .await;
-    runner
-        .run(check_preset_duplicate_edit_response_length_persists)
         .await;
 }

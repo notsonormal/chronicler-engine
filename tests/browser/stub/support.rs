@@ -38,7 +38,6 @@ impl StubRunner {
             .await;
     }
 
-    /// The check's dialog listener is page-level, and a navigation does not remove it.
     pub(super) async fn run_accepting_delete_confirmation<Fut>(
         &mut self,
         outcome: StubActionOutcome,
@@ -330,25 +329,6 @@ pub(super) async fn wait_until_focused(
 ) -> bool {
     wait_for_condition_async(timeout, POLL_INTERVAL, || async {
         active_element_is(page, selector).await
-    })
-    .await
-}
-
-pub(super) async fn wait_until_focus_within(
-    page: &playwright_rs::Page,
-    selector: &str,
-    timeout: Duration,
-) -> bool {
-    wait_for_condition_async(timeout, POLL_INTERVAL, || async {
-        page.evaluate::<String, bool>(
-            r#"(selector) => {
-                const el = document.querySelector(selector);
-                return !!el && el.contains(document.activeElement);
-            }"#,
-            Some(&selector.to_string()),
-        )
-        .await
-        .unwrap()
     })
     .await
 }

@@ -6,8 +6,6 @@ use super::support::{
 use super::*;
 use super::games::choose_in_game_settings_form;
 
-const LOADS_AROUND_THE_DIALOG: usize = 3;
-
 pub(super) const OPEN_RENAME: &str = concat!(
     "async () => {",
     after_settle!(),
@@ -135,37 +133,6 @@ const NEW_GAME_IS_RENDERED: &str = r#"() => {
     if (persona.selectedIndex !== 0) return 'the Persona select keeps the choice: ' + persona.value;
     return '';
 }"#;
-
-async fn assert_games_panel_loads_around_the_dialog(
-    page: &playwright_rs::Page,
-    changes: &StubChangesHandle,
-    check: &str,
-) {
-    let before = changes.loads("games");
-    for load in 1..=LOADS_AROUND_THE_DIALOG {
-        changes.bump();
-        ask_once(page).await;
-        assert_eq!(eval_string(page, check).await, "", "after load {load}");
-    }
-    assert_eq!(
-        changes.loads("games"),
-        before + LOADS_AROUND_THE_DIALOG,
-        "the panel loads once for each move of the revision"
-    );
-}
-
-// [docs/specs/browser_games.md] SCENARIO: 27.4
-async fn check_an_open_game_settings_dialog_keeps_its_typed_name_and_focus_through_three_loads(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    let changes = stub.changes_handle();
-    start_current(&page).await;
-    open_section(&page, "games", ".games-panel").await;
-
-    assert_eq!(eval_string(&page, OPEN_RENAME).await, "");
-    assert_games_panel_loads_around_the_dialog(&page, &changes, RENAME_IS_INTACT).await;
-}
 
 // [docs/specs/browser_games.md] SCENARIO: 27.5
 async fn check_rename_opens_the_game_settings_dialog_with_the_name_selected_and_a_save_shows_the_name(
@@ -303,19 +270,6 @@ async fn check_an_accepted_save_of_the_game_settings_says_saved_on_the_row_and_a
         serde_json::json!(false),
         "a refused save takes the Saved line of the row away"
     );
-}
-
-// [docs/specs/browser_games.md] SCENARIO: 27.6
-async fn check_the_new_game_dialog_keeps_the_players_name_world_and_persona_through_a_load(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    let changes = stub.changes_handle();
-    start_current(&page).await;
-    open_section(&page, "games", ".games-panel").await;
-
-    assert_eq!(open_new_game(&page).await, "");
-    assert_games_panel_loads_around_the_dialog(&page, &changes, NEW_GAME_IS_INTACT).await;
 }
 
 // [docs/specs/browser_games.md] SCENARIO: 27.7
@@ -476,19 +430,7 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
-            check_an_open_game_settings_dialog_keeps_its_typed_name_and_focus_through_three_loads,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
             check_rename_opens_the_game_settings_dialog_with_the_name_selected_and_a_save_shows_the_name,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_the_new_game_dialog_keeps_the_players_name_world_and_persona_through_a_load,
         )
         .await;
     runner

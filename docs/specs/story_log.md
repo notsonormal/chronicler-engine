@@ -277,3 +277,14 @@ When the client POST /action with command="look"
 Then the story log shows the words of the first link, with no link and no "javascript:"
 And the story log shows the second link with its address
 ```
+
+#### Scenario 8.27: The Rewrite control shows on the last Message only
+
+```gherkin
+Given a story log with an Input and the Narration that answers it
+When the client GET /screen?parts=story-log
+Then the last .log-entry carries .rewrite-btn
+And no other .log-entry carries .rewrite-btn
+When the last Message is an Input
+Then that Input's .log-entry carries .rewrite-btn
+```

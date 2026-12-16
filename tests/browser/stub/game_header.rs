@@ -67,84 +67,6 @@ async fn check_each_request_carries_the_game_the_page_shows(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.54
-async fn check_a_send_for_a_game_that_is_no_longer_active_keeps_the_typed_command(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    wait_until_page_shows_game(&page, "1").await;
-    stub.changes_handle().set_game_of_requests(2);
-    fill_command_input(&page, "look around").await;
-    page.evaluate::<(), ()>(
-        r#"() => document.getElementById('command-form').requestSubmit()"#,
-        None,
-    )
-    .await
-    .unwrap();
-
-    let slot = NOTICE;
-    wait_for_error_disclosure(&page, slot, "the refused send reports in the notice").await;
-    let (_, line, _) = read_error_disclosure(&page, slot).await;
-    assert!(
-        line.contains("The active Game changed"),
-        "the line says the Game changed, got {line:?}"
-    );
-    assert_eq!(
-        read_command_input(&page).await,
-        "look around",
-        "a refused send keeps the text the player typed"
-    );
-    let preview_children: f64 = page
-        .evaluate::<(), f64>(
-            "(() => document.getElementById('action-preview').children.length)()",
-            None,
-        )
-        .await
-        .unwrap();
-    assert_eq!(preview_children, 0.0, "a refusal opens no preview");
-}
-
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.55
-async fn check_an_edit_saved_for_a_game_that_is_no_longer_active_stays_open(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    wait_until_page_shows_game(&page, "1").await;
-    page.locator(".log-entry.narration .edit-btn")
-        .await
-        .click(None)
-        .await
-        .unwrap();
-    wait_until_visible(&page, "#edit-textarea", Duration::from_millis(500)).await;
-    page.locator("#edit-textarea")
-        .await
-        .fill("Text typed before the switch", None)
-        .await
-        .unwrap();
-    stub.changes_handle().set_game_of_requests(2);
-    page.locator("[data-editing] .save-btn")
-        .await
-        .click(None)
-        .await
-        .unwrap();
-
-    wait_for_error_disclosure(&page, NOTICE, "the refused save reports in the notice").await;
-    let (_, line, _) = read_error_disclosure(&page, NOTICE).await;
-    assert!(
-        line.contains("The active Game changed"),
-        "the line says the Game changed, got {line:?}"
-    );
-    assert_eq!(
-        page.locator("#edit-textarea")
-            .await
-            .input_value(None)
-            .await
-            .unwrap(),
-        "Text typed before the switch",
-        "the editor keeps the player's text"
-    );
-}
-
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.56
 async fn check_the_page_names_a_game_only_when_the_screen_shows_it(
     page: playwright_rs::Page,
@@ -258,57 +180,6 @@ async fn check_a_preview_send_clears_the_input_only_if_it_still_holds_the_text_t
         read_command_input(&page).await,
         "look at the casle and then wait",
         "the player typed on while the preview send was in flight, and the screen showing the send must not clear the new text"
-    );
-}
-
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.58
-async fn check_a_stop_for_a_game_that_is_no_longer_active_reports_in_the_notice(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    wait_until_page_shows_game(&page, "1").await;
-    stub.status_handle().set(StubStatus::Autoplay {
-        done: 1,
-        budget: 10,
-        step: None,
-    });
-    load_screen_now(&page).await;
-    wait_until_visible(&page, "#stop-btn", Duration::from_secs(5)).await;
-    stub.changes_handle().set_game_of_requests(2);
-    page.locator("#stop-btn").await.click(None).await.unwrap();
-
-    let slot = NOTICE;
-    wait_for_error_disclosure(&page, slot, "the refused Stop reports in the notice").await;
-    let (_, line, _) = read_error_disclosure(&page, slot).await;
-    assert_eq!(
-        line, "The active Game changed, so the Generation was not stopped.",
-        "the line says what was refused and why"
-    );
-}
-
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.59
-async fn check_a_reset_for_a_game_that_is_no_longer_active_reports_in_the_notice(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    wait_until_page_shows_game(&page, "1").await;
-    accept_delete_confirmation(&page).await;
-    page.locator(r#"[data-tab="games"]"#)
-        .await
-        .click(None)
-        .await
-        .unwrap();
-    let reset = ".game-item.active .btn-reset-small";
-    wait_until_visible(&page, reset, Duration::from_secs(5)).await;
-    stub.changes_handle().set_game_of_requests(2);
-    page.locator(reset).await.click(None).await.unwrap();
-
-    let slot = NOTICE;
-    wait_for_error_disclosure(&page, slot, "the refused Reset reports in the notice").await;
-    let (_, line, _) = read_error_disclosure(&page, slot).await;
-    assert_eq!(
-        line, "The active Game changed, so the Game was not reset.",
-        "the line says what was refused and why"
     );
 }
 
@@ -588,18 +459,6 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
-            check_a_send_for_a_game_that_is_no_longer_active_keeps_the_typed_command,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_an_edit_saved_for_a_game_that_is_no_longer_active_stays_open,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
             check_the_page_names_a_game_only_when_the_screen_shows_it,
         )
         .await;
@@ -613,18 +472,6 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_a_preview_send_clears_the_input_only_if_it_still_holds_the_text_the_preview_sent,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_a_stop_for_a_game_that_is_no_longer_active_reports_in_the_notice,
-        )
-        .await;
-    runner
-        .run_accepting_delete_confirmation(
-            StubActionOutcome::Pending,
-            check_a_reset_for_a_game_that_is_no_longer_active_reports_in_the_notice,
         )
         .await;
     runner

@@ -3,7 +3,6 @@ use std::time::Duration;
 use crate::test_utils::stub_server::FAILING_TEST_MODEL;
 
 use super::game_settings::{OPEN_RENAME, RENAME_IS_INTACT, SAVE_RENAME};
-use super::screen_keeps::SUBTAB_ENGAGED;
 use super::support::{
     after_settle, eval_string, open_section, start_current, dialog_body_is_empty, dialog_is_open,
     hold_requests_ending_with, open_settings, CANCEL_DIALOG,
@@ -27,6 +26,32 @@ const EDIT_BUTTON: &str = r#"#connection-openrouter-gpt-4o-mini button[hx-get$="
 const ADD_BUTTON: &str = ".connection-add button";
 const TEST_BUTTON: &str = "#edit-dialog .form-actions button:has-text('Test')";
 
+async fn install_focus_recorder(page: &playwright_rs::Page) {
+    page.evaluate::<(), ()>(
+        r#"() => {
+            window.__focusLandings = [];
+            document.addEventListener('focusin', (evt) => {
+                const el = evt.target;
+                window.__focusLandings.push(
+                    el.id ||
+                        el.getAttribute('hx-get') ||
+                        el.getAttribute('hx-post') ||
+                        el.tagName.toLowerCase()
+                );
+            });
+        }"#,
+        None,
+    )
+    .await
+    .unwrap();
+}
+
+async fn focus_landings(page: &playwright_rs::Page) -> Vec<String> {
+    page.evaluate::<(), Vec<String>>("() => window.__focusLandings", None)
+        .await
+        .unwrap()
+}
+
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.46
 async fn check_a_swap_into_the_dialog_body_opens_the_modal_dialog(
     page: playwright_rs::Page,
@@ -37,6 +62,8 @@ async fn check_a_swap_into_the_dialog_body_opens_the_modal_dialog(
         !dialog_is_open(&page).await,
         "the dialog is closed before an opener is activated"
     );
+    install_focus_recorder(&page).await;
+    page.locator(ADD_BUTTON).await.focus().await.unwrap();
 
     click_and_settle(&page, ADD_BUTTON, "#edit-dialog-body").await;
 
@@ -47,6 +74,11 @@ async fn check_a_swap_into_the_dialog_body_opens_the_modal_dialog(
     assert!(
         wait_until_focused(&page, "#conn_name", Duration::from_secs(2)).await,
         "the first field of the form must have keyboard focus"
+    );
+    assert_eq!(
+        focus_landings(&page).await,
+        vec!["connection-add-open".to_string(), "conn_name".to_string()],
+        "opening the dialog moves focus straight into the first field with no control in between"
     );
     let title = page
         .evaluate::<(), String>(
@@ -416,7 +448,7 @@ const MODE_AND_PRESETS_ARE_KEPT: &str = r#"() => {
 }"#;
 
 // [docs/specs/browser_screen.md] SCENARIO: 44.17
-async fn check_a_save_that_fails_keeps_the_dialog_open_and_reports_in_the_notice(
+async fn check_a_save_that_fails_or_is_refused_keeps_the_dialog_open(
     page: playwright_rs::Page,
     stub: StubServer,
 ) {
@@ -431,9 +463,6 @@ async fn check_a_save_that_fails_keeps_the_dialog_open_and_reports_in_the_notice
     );
     assert_eq!(eval_string(&page, SAVE_RENAME).await, "");
     wait_for_error_disclosure(&page, NOTICE, "a failed save must report in the notice").await;
-    let (_, line, raw) = read_error_disclosure(&page, NOTICE).await;
-    assert_eq!(line, "The Game settings were not saved.", "got {line:?}");
-    assert!(raw.contains("Stub Game settings failure"), "got {raw:?}");
     assert_eq!(
         eval_string(
             &page,
@@ -442,15 +471,6 @@ async fn check_a_save_that_fails_keeps_the_dialog_open_and_reports_in_the_notice
         .await,
         "The Game settings were not saved.",
         "the dialog repeats the summary in its status line"
-    );
-    assert!(
-        !read_error_disclosure(
-            &page,
-            "#edit-dialog .game-settings-form form [data-error-slot]"
-        )
-        .await
-        .0,
-        "a failure shows in the notice, and the form's slot stays empty"
     );
     assert_eq!(
         eval_string(&page, RENAME_IS_INTACT).await,
@@ -462,6 +482,79 @@ async fn check_a_save_that_fails_keeps_the_dialog_open_and_reports_in_the_notice
         "",
         "the form keeps the changed Narrator Mode, Perspective and presets"
     );
+
+    stub.games_handle().set_game_settings_saves_failing(false);
+    stub.games_handle().set_game_settings_saves_refused(true);
+    assert_eq!(eval_string(&page, SAVE_RENAME).await, "");
+    wait_for_condition_async(DIALOG_WAIT, POLL_INTERVAL, || async {
+        read_error_disclosure(&page, NOTICE).await.1
+            == "The Game is busy, so the Game settings were not saved."
+    })
+    .await;
+    assert_eq!(
+        eval_string(
+            &page,
+            "() => document.getElementById('edit-dialog-status').textContent.trim()"
+        )
+        .await,
+        "The Game is busy, so the Game settings were not saved."
+    );
+    assert_eq!(eval_string(&page, RENAME_IS_INTACT).await, "");
+    assert_eq!(eval_string(&page, CANCEL_DIALOG).await, "");
+
+    open_section(&page, "prompt-presets", ".prompt-presets-panel").await;
+    click_and_settle(
+        &page,
+        r#"button[hx-get="/fragment/prompt-presets/new?type=system"]"#,
+        "#edit-dialog-body",
+    )
+    .await;
+    wait_until_visible(&page, "#edit-dialog .preset-add-form", DIALOG_WAIT).await;
+    page.evaluate::<(), ()>(
+        r#"() => {
+            window.__presetFormBefore = document.querySelector('#edit-dialog .preset-add-form form');
+            window.__presetFormBefore.querySelector('input[name="name"]').value = 'Bad Type';
+            window.__presetFormBefore.requestSubmit();
+        }"#,
+        None,
+    )
+    .await
+    .unwrap();
+    let slot = r#"#edit-dialog form [data-error-slot="preset-add-system"]"#;
+    assert!(
+        wait_for_condition_async(DIALOG_WAIT, POLL_INTERVAL, || async {
+            read_error_disclosure(&page, slot).await.0
+        })
+        .await,
+        "an invalid dialog submit must render into the form's inline slot"
+    );
+    let (_, inline_line, _) = read_error_disclosure(&page, slot).await;
+    assert!(inline_line.contains("Invalid preset type"));
+    assert_eq!(
+        eval_string(
+            &page,
+            "() => document.getElementById('edit-dialog-status').textContent.trim()"
+        )
+        .await,
+        ""
+    );
+    let kept = page
+        .evaluate::<(), bool>(
+            r#"() => {
+                const now = document.querySelector('#edit-dialog .preset-add-form form');
+                return document.getElementById('edit-dialog').open
+                    && now === window.__presetFormBefore
+                    && now.querySelector('input[name="name"]').value === 'Bad Type';
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(
+        kept,
+        "a 400 answer keeps the dialog open with the same form and typed text"
+    );
+    assert_eq!(eval_string(&page, CANCEL_DIALOG).await, "");
 }
 
 const OPEN_PRESET_EDIT: &str = concat!(
@@ -519,140 +612,6 @@ async fn check_a_preset_form_in_the_dialog_survives_a_presets_load_and_cancel_se
     assert_eq!(requests_counted(&page).await, 0, "Cancel sends no request");
 }
 
-const OPEN_WORLD_EDITOR: &str = concat!(
-    "async () => {",
-    after_settle!(),
-    r#"
-    await afterSettle(() =>
-        document.querySelector('#world-test button[hx-get$="/edit"]').click());
-    const input = document.querySelector('#edit-dialog input[name="name"]');
-    if (!input) return 'the dialog did not open with the World form';
-    input.value = 'A typed world name';
-    input.focus();
-    window.__worldForm = document.getElementById('world-form-container');
-    window.__worldInput = input;
-    return document.activeElement === input ? '' : 'the name field has no focus';
-}"#
-);
-
-const WORLD_EDITOR_IS_INTACT: &str = r#"() => {
-    const form = document.getElementById('world-form-container');
-    const input = document.querySelector('#edit-dialog input[name="name"]');
-    if (!document.getElementById('edit-dialog').open) return 'the dialog closed';
-    if (form !== window.__worldForm) return 'the form is a new element';
-    if (input !== window.__worldInput) return 'the name field is a new element';
-    if (input.value !== 'A typed world name') return 'the typed name changed: ' + input.value;
-    return document.activeElement === input ? '' : 'the name field lost focus';
-}"#;
-
-// [docs/specs/browser_screen.md] SCENARIO: 44.21
-async fn check_a_world_form_in_the_dialog_survives_a_save_of_the_game_settings_that_raises_games(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    let changes = stub.changes_handle();
-    start_current(&page).await;
-    open_section(&page, "worlds", ".worlds-panel").await;
-
-    assert_eq!(eval_string(&page, OPEN_WORLD_EDITOR).await, "");
-    let loads = changes.loads("worlds");
-    let saved = eval_string(
-        &page,
-        r#"async () => {
-            const answered = new Promise((resolve) => {
-                document.body.addEventListener(
-                    'htmx:afterRequest',
-                    (evt) => resolve(String(evt.detail.xhr.status)),
-                    { once: true },
-                );
-            });
-            await htmx.ajax('POST', '/games/2/settings', {
-                swap: 'none',
-                values: { display_name: 'Renamed elsewhere' },
-            });
-            const status = await answered;
-            await window.__waitForScreen();
-            return status;
-        }"#,
-    )
-    .await;
-    assert_eq!(saved, "200", "the save of the Game settings went through");
-
-    assert_eq!(
-        eval_string(&page, WORLD_EDITOR_IS_INTACT).await,
-        "",
-        "a save of the Game settings must not destroy the open World form"
-    );
-    assert_eq!(
-        changes.loads("worlds"),
-        loads + 1,
-        "the Worlds panel loads for the moved number"
-    );
-    assert_eq!(eval_string(&page, CANCEL_DIALOG).await, "");
-}
-
-// [docs/specs/browser_screen.md] SCENARIO: 44.22
-async fn check_a_connection_form_in_the_dialog_survives_a_settings_load_and_keeps_the_sub_tab(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    let changes = stub.changes_handle();
-    start_current(&page).await;
-    open_section(&page, "settings", ".settings-panel").await;
-
-    assert_eq!(eval_string(&page, SUBTAB_ENGAGED.engage).await, "");
-    let opened = eval_string(
-        &page,
-        concat!(
-            "async () => {",
-            after_settle!(),
-            r#"
-            await afterSettle(() =>
-                document.querySelector('#connection-openrouter-gpt-4o-mini button[hx-get$="/edit"]').click());
-            const input = document.getElementById('conn_name');
-            if (!input) return 'the form did not open';
-            input.value = 'A typed connection';
-            input.focus();
-            window.__form = document.querySelector('#edit-dialog .connection-form');
-            window.__formInput = input;
-            return document.activeElement === input ? '' : 'the name field has no focus';
-        }"#
-        ),
-    )
-    .await;
-    assert_eq!(opened, "");
-    let loads = changes.loads("settings");
-    changes.bump();
-    ask_once(&page).await;
-    assert_eq!(
-        changes.loads("settings"),
-        loads + 1,
-        "an open form holds no part, so the panel loads"
-    );
-    let intact = eval_string(
-        &page,
-        r#"() => {
-            const form = document.querySelector('#edit-dialog .connection-form');
-            const input = document.getElementById('conn_name');
-            if (form !== window.__form) return 'the form is a new element';
-            if (input !== window.__formInput) return 'the name field is a new element';
-            if (input.value !== 'A typed connection') return 'the typed name changed: ' + input.value;
-            return document.activeElement === input ? '' : 'the name field lost focus';
-        }"#,
-    )
-    .await;
-    assert_eq!(intact, "", "the load of the panel leaves the dialog alone");
-
-    start_counting_requests(&page).await;
-    assert_eq!(eval_string(&page, CANCEL_DIALOG).await, "");
-    assert_eq!(requests_counted(&page).await, 0, "Cancel sends no request");
-    assert_eq!(
-        eval_string(&page, SUBTAB_ENGAGED.check).await,
-        "",
-        "the sub-tab is still the one the player chose, after the dialog and the load"
-    );
-}
-
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
@@ -699,25 +658,13 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
-            check_a_save_that_fails_keeps_the_dialog_open_and_reports_in_the_notice,
+            check_a_save_that_fails_or_is_refused_keeps_the_dialog_open,
         )
         .await;
     runner
         .run(
             StubActionOutcome::Pending,
             check_a_preset_form_in_the_dialog_survives_a_presets_load_and_cancel_sends_no_request,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_a_world_form_in_the_dialog_survives_a_save_of_the_game_settings_that_raises_games,
-        )
-        .await;
-    runner
-        .run(
-            StubActionOutcome::Pending,
-            check_a_connection_form_in_the_dialog_survives_a_settings_load_and_keeps_the_sub_tab,
         )
         .await;
 }

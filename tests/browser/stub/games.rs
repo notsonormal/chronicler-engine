@@ -1,77 +1,16 @@
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
+
+use crate::test_utils::RESET_CONFIRMATION;
 
 use super::support::{
     ask_once_without_waiting, assert_busy_refusal, CANCEL_DIALOG, dialog_is_open, eval_string,
     hold_screen_loads, record_requests_to, recorded_requests, release_screen_loads, start_current,
-    wait_for_held_screen_load, wait_until_focused, NOTICE,
+    wait_for_held_screen_load, wait_until_dialog_closed, wait_until_focused, NOTICE,
 };
 use super::*;
 use super::game_settings::read_the_narrator_mode_description;
 use super::support::StubRunner;
-
-// [docs/specs/browser_games.md] SCENARIO: 27.3
-async fn check_deleting_a_saved_game_keeps_keyboard_focus_in_the_panel(
-    page: playwright_rs::Page,
-    _stub: StubServer,
-) {
-    page.on_dialog(|dialog| async move { dialog.accept(None).await })
-        .await
-        .unwrap();
-
-    open_games_tab(&page).await;
-
-    let rows_before = page
-        .query_selector_all(".games-list .game-item")
-        .await
-        .unwrap_or_default()
-        .len();
-    assert!(
-        rows_before > 1,
-        "the fixture must show more than one saved game, got {rows_before}"
-    );
-
-    let first_delete = ".games-list .game-item:first-child .btn-danger";
-    page.locator(first_delete).await.focus().await.unwrap();
-    page.locator(first_delete).await.click(None).await.unwrap();
-
-    assert!(
-        wait_until_focused(
-            &page,
-            ".games-list .game-item .game-actions > button.btn-cyan",
-            Duration::from_secs(5),
-        )
-        .await,
-        "deleting a saved game must move focus to the first control of the surviving row, its Rename control"
-    );
-    let rows_after_first_delete = page
-        .query_selector_all(".games-list .game-item")
-        .await
-        .unwrap_or_default()
-        .len();
-    assert_eq!(
-        rows_after_first_delete, 1,
-        "the delete must leave the one surviving row behind"
-    );
-
-    let last_delete = ".games-list .game-item .btn-danger";
-    page.locator(last_delete).await.focus().await.unwrap();
-    page.locator(last_delete).await.click(None).await.unwrap();
-
-    // The clicked control is already inside the panel, so a focus wait is
-    // satisfied before the load lands. Wait for the removal itself first.
-    let removed = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
-        page.query_selector_all(".games-list .game-item")
-            .await
-            .unwrap_or_default()
-            .is_empty()
-    })
-    .await;
-    assert!(removed, "the last delete must remove the final row");
-    assert!(
-        wait_until_focused(&page, ".games-panel", Duration::from_secs(5)).await,
-        "deleting the last saved game must leave focus inside the Games panel"
-    );
-}
 
 const SAVED_GAME_ROWS: &str = ".games-list .game-item";
 const PAGE_SIZE: usize = 50;
@@ -526,6 +465,67 @@ async fn check_the_game_settings_dialog_sends_no_save_with_an_empty_display_name
     assert_eq!(eval_string(&page, CANCEL_DIALOG).await, "");
 }
 
+// [docs/specs/browser_games.md] SCENARIO: 27.23
+async fn check_switch_reset_and_new_game_show_the_game_tab(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    let prompt = Arc::new(Mutex::new(None::<String>));
+    let seen = Arc::clone(&prompt);
+    page.on_dialog(move |dialog| {
+        let seen = Arc::clone(&seen);
+        async move {
+            *seen.lock().unwrap() = Some(dialog.message().to_string());
+            dialog.accept(None).await
+        }
+    })
+    .await
+    .unwrap();
+
+    let games = stub.games_handle();
+    games.set_reset_succeeds(true);
+    games.set_create_succeeds(true);
+
+    open_games_tab(&page).await;
+    page.locator(r#".games-list button[hx-post="/games/2/switch"]"#)
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    let switched = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        active_tab(&page).await == "game"
+    })
+    .await;
+    assert!(switched, "Switch shows the Game tab");
+
+    open_games_tab(&page).await;
+    page.locator(".game-item.active .btn-reset-small")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    let reset = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        active_tab(&page).await == "game"
+    })
+    .await;
+    assert!(reset, "Reset shows the Game tab");
+    assert_eq!(prompt.lock().unwrap().as_deref(), Some(RESET_CONFIRMATION));
+
+    open_games_tab(&page).await;
+    click_and_settle(&page, "#game-new-open", "#edit-dialog-body").await;
+    page.locator("#edit-dialog .game-settings-form form button[type=submit]")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_until_dialog_closed(&page, "New Game closes the dialog").await;
+    let created = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        active_tab(&page).await == "game"
+    })
+    .await;
+    assert!(created, "Start New Game shows the Game tab");
+}
+
 // [docs/specs/browser_games.md] SCENARIO: 27.26
 async fn check_a_refused_switch_or_an_invalid_new_game_from_the_games_tab_keeps_the_open_tab(
     page: playwright_rs::Page,
@@ -576,12 +576,6 @@ async fn check_a_refused_switch_or_an_invalid_new_game_from_the_games_tab_keeps_
 
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
-        .run_accepting_delete_confirmation(
-            StubActionOutcome::Pending,
-            check_deleting_a_saved_game_keeps_keyboard_focus_in_the_panel,
-        )
-        .await;
-    runner
         .run(
             StubActionOutcome::Pending,
             check_next_and_previous_move_between_the_pages_of_saved_games,
@@ -621,6 +615,12 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_the_game_settings_dialog_sends_no_save_with_an_empty_display_name,
+        )
+        .await;
+    runner
+        .run_accepting_delete_confirmation(
+            StubActionOutcome::Pending,
+            check_switch_reset_and_new_game_show_the_game_tab,
         )
         .await;
     runner

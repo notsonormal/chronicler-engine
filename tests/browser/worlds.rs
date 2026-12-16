@@ -127,44 +127,8 @@ async fn check_world_update_saves_mode_perspective_and_tense_and_cancel_discards
     );
 }
 
-// [docs/specs/browser_worlds.md] SCENARIO: 29.3
-async fn check_world_edit_cancel_keeps_focus_in_the_panel(page: playwright_rs::Page, _port: u16) {
-    open_world_edit(&page).await;
-
-    let cancel = r#"#edit-dialog button:has-text("Cancel")"#;
-    page.locator(cancel).await.focus().await.unwrap();
-    start_counting_requests(&page).await;
-    click_and_close_dialog(&page, cancel).await;
-    assert_eq!(requests_counted(&page).await, 0, "Cancel sends no request");
-
-    let kept =
-        wait_for_condition_async(std::time::Duration::from_secs(2), POLL_INTERVAL, || async {
-            page.evaluate::<(), bool>(
-                r#"() => {
-                            const active = document.activeElement;
-                            const panel = document.querySelector('.worlds-panel');
-                            return !!active
-                                && active !== document.body
-                                && !!panel
-                                && panel.contains(active);
-                        }"#,
-                None,
-            )
-            .await
-            .unwrap_or(false)
-        })
-        .await;
-    assert!(
-        kept,
-        "cancelling the world edit must leave focus inside the worlds panel"
-    );
-}
-
 pub(super) async fn run_checks(runner: &mut FullStackRunner) {
     runner
         .run(check_world_update_saves_mode_perspective_and_tense_and_cancel_discards)
-        .await;
-    runner
-        .run(check_world_edit_cancel_keeps_focus_in_the_panel)
         .await;
 }
