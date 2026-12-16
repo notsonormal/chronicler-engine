@@ -284,6 +284,9 @@ fn process_preset_file(
     let Some(option_count) = seed_field(&seed, "option_count", path) else {
         return Ok(());
     };
+    let Some(response_length) = seed_field(&seed, "response_length", path) else {
+        return Ok(());
+    };
 
     let id = seed["id"].as_str().unwrap_or("default").to_string();
     let preset = PromptPreset {
@@ -301,6 +304,7 @@ fn process_preset_file(
         preset_type,
         parameters,
         option_count,
+        response_length,
     };
     if let Err(refusal) = preset.validate() {
         tracing::warn!("Skipping prompt preset seed {}: {refusal}", path.display());

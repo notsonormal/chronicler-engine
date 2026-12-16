@@ -434,24 +434,24 @@ And the Options slot of the Novel bundle is unchanged
 
 ### The preset parameters at a model call
 
-A preset's response length and temperature reach the model call that the Job
-makes. A Connection's ceiling lowers the response length when the preset asks
+A preset's output token limit and temperature reach the model call that the Job
+makes. A Connection's ceiling lowers the output token limit when the preset asks
 for more. Each slot reads the preset of its own kind and the Connection of its
 own kind.
 
 #### Scenario 21.44: The preset parameters and the Connection ceilings set the calls
 
 ```gherkin
-Given a Game whose System preset asks for a response length of 900 tokens and a temperature of 0.3
-And whose Quantifier preset asks for a response length of 900 tokens and a temperature of 0.5
+Given a Game whose System preset asks for an output token limit of 900 tokens and a temperature of 0.3
+And whose Quantifier preset asks for an output token limit of 900 tokens and a temperature of 0.5
 And a Narration Connection whose ceiling is 700 tokens
 And a Quantifier Connection whose ceiling is 600 tokens
 And an Options Connection whose ceiling is 500 tokens
 When the client POST /action with command="look"
 And the client POST /action with command="/options"
-Then the Narrator call carries a response length of 700 tokens, a temperature of 0.3 and the Game's id
-And the Quantifier call carries a response length of 600 tokens, a temperature of 0.5 and the Game's id
-And the Options call carries a response length of 500 tokens
+Then the Narrator call carries an output token limit of 700 tokens, a temperature of 0.3 and the Game's id
+And the Quantifier call carries an output token limit of 600 tokens, a temperature of 0.5 and the Game's id
+And the Options call carries an output token limit of 500 tokens
 ```
 
 ### Create with one mode, and the four lists of the panel
@@ -481,20 +481,20 @@ And the "Impersonate Prompts" section shows the name of the Impersonate preset
 And the "Options Prompts" section shows the name of the Options preset
 ```
 
-### A preset with no response length
+### A preset with no output token limit
 
-A preset that sets no response length leaves its call to ask for the default of the preset type.
+A preset that sets no output token limit leaves its call to ask for the default of the preset type.
 
-#### Scenario 21.48: A call whose preset sets no response length asks for the default of its preset type
+#### Scenario 21.48: A call whose preset sets no output token limit asks for the default of its preset type
 
 ```gherkin
-Given a Game whose System, Quantifier and Options presets set no response length
+Given a Game whose System, Quantifier and Options presets set no output token limit
 And Connections with no ceiling, whose context windows leave room for the defaults
 When the client POST /action with command="look"
 And the client POST /action with command="/options"
-Then the Narrator call carries the default response length of the System preset type
-And the Quantifier call carries the default response length of the Quantifier preset type
-And the Options call carries the default response length of the Options preset type
+Then the Narrator call carries the default output token limit of the System preset type
+And the Quantifier call carries the default output token limit of the Quantifier preset type
+And the Options call carries the default output token limit of the Options preset type
 ```
 
 ### Active Game usage
@@ -513,4 +513,62 @@ Then the Novel default's card carries a "Used by this Game" badge and the copy's
 Given an engine with no active Game
 When the client GET /screen?parts=prompt-presets
 Then no card carries a "Used by this Game" badge
+```
+
+### System preset response length
+
+A System preset carries an optional Response Length setting (`flexible`, `short`, `moderate`, or `long`). When unset, it defaults to `flexible`. Only System presets show or accept it. When a System preset's text includes `{{response_length}}`, Narrator calls substitute that choice's instruction.
+
+#### Scenario 21.51: Prompt preset dialogs show Response Length for System presets only
+
+```gherkin
+Given a fresh app state with editable and default presets of each type
+When the client GET /fragment/prompt-presets/new?type={type} for system, quantifier, impersonate and options
+Then only the System Add form includes a response_length select with flexible selected by default
+When the client GET /fragment/prompt-presets/{id}/edit for a System preset with response_length "moderate" and for a Quantifier preset
+Then the System edit form selects "moderate" in response_length and the Quantifier edit form omits response_length
+When the client GET /fragment/prompt-presets/{id}/view for a System preset and for a Quantifier preset
+Then the System view form displays Response Length and its value, and the Quantifier view form omits it
+```
+
+#### Scenario 21.52: Create, duplicate, and update preserve or change a System preset's response length
+
+```gherkin
+Given a fresh app state
+When the client POST /prompt-presets with name="Short Story", preset_type="system", and response_length="short"
+Then the response is 200 with an empty body
+And the edit form for "Short Story" selects "short" in response_length
+When the client POST /prompt-presets/{id}/duplicate for "Short Story"
+Then the copy's edit form still selects "short" in response_length
+When the client POST /prompt-presets/{copy_id} with name="Long Story", preset_type="system", and response_length="long"
+Then the copy's edit form selects "long" in response_length
+When the client POST /prompt-presets/{copy_id} with name="Long Story Kept", preset_type="system", and no response_length field
+Then the copy's edit form still selects "long" in response_length
+```
+
+#### Scenario 21.53: Unknown or non-System response length is rejected with 400
+
+```gherkin
+Given a fresh app state with an editable System preset and an editable Quantifier preset
+When the client POST /prompt-presets with preset_type="system" and response_length="bogus"
+Then the response is 400 and no preset is created
+When the client POST /prompt-presets/{system_id} with response_length="bogus"
+Then the response is 400 and the System preset stays unchanged
+When the client POST /prompt-presets with preset_type="quantifier" and response_length="short"
+Then the response is 400 and no preset is created
+When the client POST /prompt-presets/{quantifier_id} with response_length="short"
+Then the response is 400 and the Quantifier preset stays unchanged
+```
+
+#### Scenario 21.54: System preset response length renders into Narrator prompts when the placeholder is present
+
+```gherkin
+Given a Game whose System preset output format contains "{{response_length}}"
+When the preset sets each response length (unset, flexible, short, moderate, long) and the client POST /action with command="look"
+Then the Narrator model call carries that choice's exact response length text
+When the Game's System preset sets response length "short" but its output format omits "{{response_length}}"
+And the client POST /action with command="look"
+Then the Narrator model call carries neither "{{response_length}}" nor the Short instruction
+When the client POST /action with command="/impersonate"
+Then the Impersonate model call carries neither "{{response_length}}" nor the Short instruction
 ```

@@ -1,5 +1,9 @@
 use rusqlite::Connection;
 
+use super::built_in_default_seeds::SYSTEM_DEFAULT_SEEDS;
+use super::built_in_default_seeds::test_support::{
+    StoredPreset, insert_preset, parse_seed_for_test, stored_preset,
+};
 use super::plumbing::{
     BASE_VERSION, LATEST_VERSION, MIGRATION_STEPS, MigrationStep, migrate_up_to, run_migrations,
 };
@@ -168,13 +172,7 @@ const STEPS_AFTER_THE_BASE: &[MigrationStep] = &[
 ];
 
 fn has_column(conn: &Connection, table: &str, column: &str) -> bool {
-    conn.query_row(
-        "SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?",
-        [table, column],
-        |row| row.get::<_, i64>(0),
-    )
-    .unwrap()
-        > 0
+    super::plumbing::has_column(conn, table, column, "test has_column").unwrap()
 }
 
 #[test]
@@ -308,11 +306,53 @@ fn test_a_v43_database_upgrades_to_v44_and_old_rows_read_with_no_call_kind() {
 }
 
 #[test]
-fn test_a_v45_database_upgrades_to_v46_and_keeps_existing_personas_free() {
+fn test_migration_46_adds_response_length_and_refreshes_system_defaults() {
+    let conn = Connection::open_in_memory().unwrap();
+    migrate_up_to(&conn, MIGRATION_STEPS, 45).unwrap();
+    conn.execute_batch("ALTER TABLE prompt_presets DROP COLUMN response_length;")
+        .unwrap();
+    assert!(!has_column(&conn, "prompt_presets", "response_length"));
+
+    insert_preset(&conn, "system_default", "Old Default", "system", true);
+    insert_preset(&conn, "system_if_default", "Old IF", "system", true);
+    insert_preset(&conn, "system_custom", "My System", "system", false);
+    let custom_parameters = r#"{"temperature":0.7}"#;
+    conn.execute(
+        "UPDATE prompt_presets SET parameters = ?1
+         WHERE id IN ('system_default', 'system_if_default')",
+        [custom_parameters],
+    )
+    .unwrap();
+    let custom_before = stored_preset(&conn, "system_custom").unwrap();
+
+    run_migrations(&conn).unwrap();
+
+    assert_eq!(user_version(&conn), LATEST_VERSION);
+    assert!(has_column(&conn, "prompt_presets", "response_length"));
+    for (name, json) in SYSTEM_DEFAULT_SEEDS {
+        let seed = parse_seed_for_test(name, json);
+        let mut expected = StoredPreset::of_seed(&seed);
+        expected.parameters = custom_parameters.to_string();
+        assert_eq!(
+            stored_preset(&conn, &seed.id),
+            Some(expected),
+            "{} refreshes to the response_length template while keeping parameters and NULL response_length",
+            seed.id
+        );
+    }
+    assert_eq!(
+        stored_preset(&conn, "system_custom"),
+        Some(custom_before),
+        "user-edited presets keep their text and stay with NULL response_length"
+    );
+}
+
+#[test]
+fn test_a_v46_database_upgrades_to_v47_and_keeps_existing_personas_free() {
     let db_file = tempfile::NamedTempFile::new().unwrap();
     {
         let conn = Connection::open(db_file.path()).unwrap();
-        migrate_up_to(&conn, MIGRATION_STEPS, 45).unwrap();
+        migrate_up_to(&conn, MIGRATION_STEPS, 46).unwrap();
         conn.execute_batch(
             "DROP INDEX IF EXISTS idx_personas_world;
              ALTER TABLE personas DROP COLUMN world_id;",
@@ -371,11 +411,11 @@ fn test_a_v45_database_upgrades_to_v46_and_keeps_existing_personas_free() {
 }
 
 #[test]
-fn test_a_v46_database_upgrades_to_v47_and_stores_deleted_seeds() {
+fn test_a_v47_database_upgrades_to_v48_and_stores_deleted_seeds() {
     let db_file = tempfile::NamedTempFile::new().unwrap();
     {
         let conn = Connection::open(db_file.path()).unwrap();
-        migrate_up_to(&conn, MIGRATION_STEPS, 46).unwrap();
+        migrate_up_to(&conn, MIGRATION_STEPS, 47).unwrap();
         conn.execute_batch("DROP TABLE IF EXISTS deleted_seeds;")
             .unwrap();
         assert!(
@@ -449,8 +489,8 @@ fn test_a_v46_database_upgrades_to_v47_and_stores_deleted_seeds() {
     );
 }
 
-fn prepare_v47_database(conn: &Connection) {
-    migrate_up_to(conn, MIGRATION_STEPS, 47).unwrap();
+fn prepare_v48_database(conn: &Connection) {
+    migrate_up_to(conn, MIGRATION_STEPS, 48).unwrap();
     conn.execute_batch(
         "ALTER TABLE games ADD COLUMN persona_name TEXT NOT NULL DEFAULT '';
          ALTER TABLE worlds DROP COLUMN triggers;
@@ -460,12 +500,12 @@ fn prepare_v47_database(conn: &Connection) {
 }
 
 #[test]
-fn test_fresh_and_v47_upgraded_databases_share_the_exact_same_schema() {
+fn test_fresh_and_v48_upgraded_databases_share_the_exact_same_schema() {
     let fresh = Connection::open_in_memory().unwrap();
     run_migrations(&fresh).unwrap();
 
     let upgraded = Connection::open_in_memory().unwrap();
-    prepare_v47_database(&upgraded);
+    prepare_v48_database(&upgraded);
     run_migrations(&upgraded).unwrap();
 
     assert_eq!(user_version(&fresh), LATEST_VERSION);
@@ -482,11 +522,11 @@ fn test_fresh_and_v47_upgraded_databases_share_the_exact_same_schema() {
 }
 
 #[test]
-fn test_a_v47_database_upgrades_to_v48_slugifies_clashing_triggers_in_order() {
+fn test_a_v48_database_upgrades_to_v49_slugifies_clashing_triggers_in_order() {
     let db_file = tempfile::NamedTempFile::new().unwrap();
     {
         let conn = Connection::open(db_file.path()).unwrap();
-        prepare_v47_database(&conn);
+        prepare_v48_database(&conn);
         conn.execute(
             "INSERT INTO worlds (id, key, name, created_at, updated_at)
              VALUES (1, 'redmist_estate', 'Redmist Estate', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",

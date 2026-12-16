@@ -1,7 +1,7 @@
 # Warn when a case set predates the code that builds its requests
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question

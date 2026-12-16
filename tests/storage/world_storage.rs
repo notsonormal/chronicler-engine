@@ -375,11 +375,11 @@ fn test_delete_world_rolls_back_if_recording_deleted_seed_fails() {
 }
 
 #[test]
-fn test_v47_database_migrates_to_v48_discarding_games_and_moving_triggers_with_clash_suffixes() {
+fn test_v48_database_migrates_to_v49_discarding_games_and_moving_triggers_with_clash_suffixes() {
     let db_file = tempfile::NamedTempFile::new().unwrap();
     let db_path = db_file.path().to_str().unwrap().to_string();
     {
-        // Initialize at current schema, then roll schema back to exact v47 shape and populate it.
+        // Initialize at current schema, then roll schema back to exact v48 shape and populate it.
         let pool = DbPool::new(&db_path).unwrap();
         Storage::new_sqlite(pool.clone())
             .save_settings(&AppSettings {
@@ -390,7 +390,7 @@ fn test_v47_database_migrates_to_v48_discarding_games_and_moving_triggers_with_c
         let conn = pool.conn();
         conn.pragma_update(None, "foreign_keys", false).unwrap();
         conn.execute_batch(
-            "PRAGMA user_version = 47;
+            "PRAGMA user_version = 48;
              ALTER TABLE games ADD COLUMN persona_name TEXT NOT NULL DEFAULT '';
              ALTER TABLE worlds DROP COLUMN triggers;
              ALTER TABLE characters ADD COLUMN triggers TEXT NOT NULL DEFAULT '[]';",
@@ -497,7 +497,7 @@ fn test_v47_database_migrates_to_v48_discarding_games_and_moving_triggers_with_c
         let version: i32 = conn
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .unwrap();
-        assert!(version >= 48);
+        assert!(version >= 49);
         for table in [
             "games",
             "game_docks",
@@ -511,7 +511,7 @@ fn test_v47_database_migrates_to_v48_discarding_games_and_moving_triggers_with_c
                     row.get(0)
                 })
                 .unwrap();
-            assert_eq!(count, 0, "migration 48 must clear {table}");
+            assert_eq!(count, 0, "migration 49 must clear {table}");
         }
     }
 

@@ -1,12 +1,14 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
 
+use std::str::FromStr;
+
 use askama::Template;
 use axum::body::Body;
 use axum::{Form, extract::State, response::Html, response::IntoResponse, response::Response};
 
 use crate::domain::model::game::{Game, PresetSelection};
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
-use crate::domain::model::settings::{AppSettings, NarratorMode};
+use crate::domain::model::settings::{AppSettings, NarratorMode, ResponseLength};
 use crate::domain::model::utils::settings_defaults;
 use crate::error::EngineError;
 use crate::application::prompt_preset_service::{PresetEdit, PromptPresetService};
@@ -132,6 +134,8 @@ pub struct PresetForm {
     pub allowed_mode_novel: bool,
     #[serde(default)]
     pub allowed_mode_if: bool,
+    #[serde(default)]
+    pub response_length: Option<String>,
 }
 
 fn form_allowed_modes(novel: bool, if_mode: bool) -> Vec<NarratorMode> {
@@ -146,11 +150,19 @@ fn form_allowed_modes(novel: bool, if_mode: bool) -> Vec<NarratorMode> {
 }
 
 impl PresetForm {
+    fn parse_response_length(&self) -> Result<Option<ResponseLength>, String> {
+        match self.response_length.as_deref() {
+            None | Some("") => Ok(None),
+            Some(raw) => ResponseLength::from_str(raw).map(Some),
+        }
+    }
+
     fn into_preset(
         self,
         id: String,
         preset_type: PresetType,
         allowed_modes: Vec<NarratorMode>,
+        response_length: Option<ResponseLength>,
     ) -> PromptPreset {
         PromptPreset {
             id,
@@ -164,6 +176,7 @@ impl PresetForm {
             preset_type,
             parameters: Default::default(),
             option_count: None,
+            response_length,
         }
     }
 }
@@ -176,6 +189,10 @@ pub async fn save_preset_handler(
         Some(pt) => pt,
         None => return invalid_answer("Invalid preset type"),
     };
+    let response_length = match form.parse_response_length() {
+        Ok(length) => length,
+        Err(_) => return invalid_answer("Invalid response length"),
+    };
 
     // Create forms omit mode checkboxes, so both-false means "not offered" rather than empty.
     let allowed_modes = if form.allowed_mode_novel || form.allowed_mode_if {
@@ -184,7 +201,12 @@ pub async fn save_preset_handler(
         settings_defaults::default_allowed_modes()
     };
 
-    let preset = form.into_preset(generate_storage_id("preset"), preset_type, allowed_modes);
+    let preset = form.into_preset(
+        generate_storage_id("preset"),
+        preset_type,
+        allowed_modes,
+        response_length,
+    );
 
     if let Err(e) = app_state.prompt_preset_service.save_preset(&preset) {
         return answer_for_error(e, item_named(&preset.name));
@@ -209,10 +231,16 @@ pub async fn update_preset_handler(
     axum::extract::Path(id): axum::extract::Path<String>,
     Form(form): Form<PresetForm>,
 ) -> Response<Body> {
+    let name = item_named(&form.name);
+    let response_length = match form.parse_response_length() {
+        Ok(length) => length,
+        Err(_) => {
+            return answer_for_error(ApplicationError::invalid("Invalid response length"), name);
+        }
+    };
     // Both-false preserves stored modes because urlencoded forms cannot distinguish "all unchecked" from "omitted".
     let allowed_modes = (form.allowed_mode_novel || form.allowed_mode_if)
         .then(|| form_allowed_modes(form.allowed_mode_novel, form.allowed_mode_if));
-    let name = item_named(&form.name);
     let edit = PresetEdit {
         name: form.name,
         role: form.role,
@@ -220,6 +248,7 @@ pub async fn update_preset_handler(
         writing_style: form.writing_style,
         output_format: form.output_format,
         allowed_modes,
+        response_length,
     };
 
     match app_state.prompt_preset_service.edit_preset(&id, edit) {

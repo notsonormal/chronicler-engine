@@ -3,7 +3,7 @@
 use crate::error::EngineError;
 use crate::domain::model::generation_parameters::GenerationParameters;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
-use crate::domain::model::settings::NarratorMode;
+use crate::domain::model::settings::{NarratorMode, ResponseLength};
 
 pub struct DbPromptPreset {
     pub id: String,
@@ -19,6 +19,7 @@ pub struct DbPromptPreset {
     pub allowed_modes: String, // JSON: Vec<NarratorMode>
     pub parameters: String,    // JSON: GenerationParameters
     pub option_count: Option<i64>,
+    pub response_length: Option<String>,
 }
 
 impl DbPromptPreset {
@@ -37,6 +38,7 @@ impl DbPromptPreset {
             allowed_modes: row.get(10)?,
             parameters: row.get(11)?,
             option_count: row.get(12)?,
+            response_length: row.get(13)?,
         })
     }
 
@@ -55,6 +57,10 @@ impl DbPromptPreset {
                 })
             })
             .transpose()?;
+        let response_length = self
+            .response_length
+            .as_deref()
+            .map(ResponseLength::parse_or_default);
         Ok(PromptPreset {
             id: self.id,
             name: self.name,
@@ -67,6 +73,7 @@ impl DbPromptPreset {
             preset_type,
             parameters,
             option_count,
+            response_length,
         })
     }
 }

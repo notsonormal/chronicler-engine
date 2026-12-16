@@ -50,7 +50,8 @@ CREATE TABLE prompt_presets (
     updated_at TEXT NOT NULL,
     allowed_modes TEXT NOT NULL DEFAULT '["novel","interactive_fiction"]',
     parameters TEXT NOT NULL DEFAULT '{}',
-    option_count INTEGER
+    option_count INTEGER,
+    response_length TEXT
 );
 
 CREATE INDEX idx_prompt_presets_type ON prompt_presets(preset_type);

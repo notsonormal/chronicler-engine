@@ -2,10 +2,12 @@
 
 use askama::Template;
 
-use crate::adapters::driving::http::builders::forms::{textarea_field, textarea_field_readonly};
+use crate::adapters::driving::http::builders::forms::{
+    input_field_readonly, textarea_field, textarea_field_readonly,
+};
 use crate::adapters::driving::http::utils::fragment::render_or_error_fragment;
-use crate::adapters::driving::http::utils::template_helpers::truncated_preview;
-use crate::adapters::driving::http::view_models::SafeHtml;
+use crate::adapters::driving::http::utils::template_helpers::{select_options_html, truncated_preview};
+use crate::adapters::driving::http::view_models::{SafeHtml, SelectOptionView};
 use crate::domain::model::game::PresetSelection;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::settings::{AppSettings, NarratorMode};
@@ -22,6 +24,7 @@ use crate::domain::model::settings::{AppSettings, NarratorMode};
     {{ instructions_field }}
     {{ writing_style_field }}
     {{ output_format_field }}
+    {{ response_length_field }}
     <div class="form-actions">
         <button type="button" class="btn-cyan" data-close-dialog>Close</button>
     </div>
@@ -34,9 +37,18 @@ struct PresetViewFormTemplate {
     instructions_field: SafeHtml,
     writing_style_field: SafeHtml,
     output_format_field: SafeHtml,
+    response_length_field: SafeHtml,
 }
 
 pub fn preset_view_form_html(preset: &PromptPreset) -> String {
+    let response_length_html = if preset.preset_type == PresetType::System {
+        input_field_readonly(
+            "Response Length",
+            preset.response_length.unwrap_or_default().display_label(),
+        )
+    } else {
+        String::new()
+    };
     render_or_error_fragment(&PresetViewFormTemplate {
         name: preset.name.clone(),
         role_field: SafeHtml::new(textarea_field_readonly("Role", preset.role.as_deref(), 4)),
@@ -55,6 +67,7 @@ pub fn preset_view_form_html(preset: &PromptPreset) -> String {
             preset.output_format.as_deref(),
             6,
         )),
+        response_length_field: SafeHtml::new(response_length_html),
     })
 }
 
@@ -72,6 +85,14 @@ pub fn preset_view_form_html(preset: &PromptPreset) -> String {
         {{ instructions_field }}
         {{ writing_style_field }}
         {{ output_format_field }}
+        {% if has_response_length %}
+        <div class="form-group">
+            <label for="edit-response-length-{{ id }}">Response Length</label>
+            <select id="edit-response-length-{{ id }}" name="response_length">
+                {{ response_length_options }}
+            </select>
+        </div>
+        {% endif %}
         <div class="form-group">
             <label>Allowed Modes</label>
             <label class="checkbox-label"><input type="checkbox" name="allowed_mode_novel" value="true"{% if novel_checked %} checked{% endif %} /> {{ novel_label }}</label>
@@ -94,6 +115,8 @@ struct PresetEditFormTemplate {
     instructions_field: SafeHtml,
     writing_style_field: SafeHtml,
     output_format_field: SafeHtml,
+    has_response_length: bool,
+    response_length_options: SafeHtml,
     novel_checked: bool,
     interactive_fiction_checked: bool,
     novel_label: &'static str,
@@ -136,6 +159,10 @@ pub fn preset_edit_form_html(preset: &PromptPreset, preset_type: &str) -> String
             &preset.output_format,
             6,
         ),
+        has_response_length: preset.preset_type == PresetType::System,
+        response_length_options: select_options_html(SelectOptionView::response_lengths(
+            preset.response_length.unwrap_or_default(),
+        )),
         novel_checked: preset.allows(NarratorMode::Novel),
         interactive_fiction_checked: preset.allows(NarratorMode::InteractiveFiction),
         novel_label: NarratorMode::Novel.display_label(),

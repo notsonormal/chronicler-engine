@@ -83,19 +83,19 @@ And the narrator's prompt holds the old memory entry and the new one in <MemoryE
 
 ```gherkin
 Given a Game whose story is longer than the history space of its Connection
-And a Narration Connection whose ceiling is 700 tokens, under the response length of a writer call
+And a Narration Connection whose ceiling is 700 tokens, under the output token limit of a writer call
 When the client sends POST /action with command="look"
-Then the story memory writer call carries a response length of 700 tokens
+Then the story memory writer call carries an output token limit of 700 tokens
 And the call names the Game
 ```
 
-#### Scenario 46.27: A writer call under no ceiling asks for the whole response length of a writer call
+#### Scenario 46.27: A writer call under no ceiling asks for the whole output token limit of a writer call
 
 ```gherkin
 Given a Game whose story is longer than the history space of its Connection
-And a Narration Connection with no ceiling, whose context window leaves room for the whole response length of a writer call
+And a Narration Connection with no ceiling, whose context window leaves room for the whole output token limit of a writer call
 When the client sends POST /action with command="look"
-Then the story memory writer call carries the whole response length of a writer call
+Then the story memory writer call carries the whole output token limit of a writer call
 ```
 
 #### Scenario 46.13: One cut writes at most one history space of the Messages that left
@@ -106,7 +106,7 @@ When the client sends POST /action with command="look"
 Then the writer's prompt holds the oldest Messages of the story
 And it holds none of the newer Messages that left the history
 And each writer call holds at most 4,000 tokens of Messages
-And each writer call, with its response length, fits the context window of the Connection
+And each writer call, with its output token limit, fits the context window of the Connection
 When the client sends POST /action with command="wait"
 Then the first Message in the writer's prompt is the first Message after the ones that the memory entries cover
 ```
@@ -180,12 +180,12 @@ Then the writer's prompt holds the earlier memory entry as the previous entry
 And it holds the Messages that the failed call missed
 ```
 
-#### Scenario 46.6: A writer answer that the response length cut off, on both tries, keeps the earlier memory entries
+#### Scenario 46.6: A writer answer that the output token limit cut off, on both tries, keeps the earlier memory entries
 
 ```gherkin
 Given a Game whose last Narration keeps a memory entry from a cut
 And enough new Messages after it that the history is cut again
-And a model that stops its story memory writer answer at the response length, on both tries, before and after the narrator call
+And a model that stops its story memory writer answer at the output token limit, on both tries, before and after the narrator call
 When the client sends POST /action with command="look"
 Then the Narration is saved
 And the narrator's prompt holds the earlier memory entry

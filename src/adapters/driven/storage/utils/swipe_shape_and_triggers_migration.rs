@@ -22,18 +22,18 @@ pub(crate) fn migrate_swipe_shape_and_triggers(conn: &Connection) -> Result<(), 
 
     if has_column(conn, "games", "persona_name")? {
         conn.execute_batch("ALTER TABLE games DROP COLUMN persona_name;")
-            .db_context("Migration 48 (drop games.persona_name) failed")?;
+            .db_context("Migration 49 (drop games.persona_name) failed")?;
     }
 
     if !has_column(conn, "worlds", "triggers")? {
         conn.execute_batch("ALTER TABLE worlds ADD COLUMN triggers TEXT NOT NULL DEFAULT '[]';")
-            .db_context("Migration 48 (add worlds.triggers) failed")?;
+            .db_context("Migration 49 (add worlds.triggers) failed")?;
     }
 
     if has_column(conn, "characters", "triggers")? {
         move_character_triggers_to_worlds(conn)?;
         conn.execute_batch("ALTER TABLE characters DROP COLUMN triggers;")
-            .db_context("Migration 48 (drop characters.triggers) failed")?;
+            .db_context("Migration 49 (drop characters.triggers) failed")?;
     }
 
     Ok(())
@@ -49,7 +49,7 @@ fn delete_all_games_and_messages(conn: &Connection) -> Result<(), EngineError> {
          DELETE FROM llm_messages WHERE game_id IS NOT NULL;
          DELETE FROM games;",
     )
-    .db_context("Migration 48 (discard games and messages) failed")
+    .db_context("Migration 49 (discard games and messages) failed")
 }
 
 fn has_column(conn: &Connection, table: &str, column: &str) -> Result<bool, EngineError> {
@@ -59,7 +59,7 @@ fn has_column(conn: &Connection, table: &str, column: &str) -> Result<bool, Engi
             [table, column],
             |row| row.get(0),
         )
-        .db_context("Migration 48 (inspect schema) failed")?;
+        .db_context("Migration 49 (inspect schema) failed")?;
     Ok(count > 0)
 }
 
@@ -67,14 +67,14 @@ fn move_character_triggers_to_worlds(conn: &Connection) -> Result<(), EngineErro
     let worlds = {
         let mut stmt = conn
             .prepare("SELECT id, triggers FROM worlds ORDER BY id ASC")
-            .db_context("Migration 48 (query worlds) failed")?;
+            .db_context("Migration 49 (query worlds) failed")?;
         let rows = stmt
             .query_map([], |row| {
                 Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
             })
-            .db_context("Migration 48 (read worlds) failed")?;
+            .db_context("Migration 49 (read worlds) failed")?;
         rows.collect::<Result<Vec<_>, _>>()
-            .db_context("Migration 48 (collect worlds) failed")?
+            .db_context("Migration 49 (collect worlds) failed")?
     };
 
     for (world_id, existing_json) in worlds {
@@ -90,14 +90,14 @@ fn move_character_triggers_to_worlds(conn: &Connection) -> Result<(), EngineErro
                 .prepare(
                     "SELECT key, triggers FROM characters WHERE world_id = ?1 ORDER BY key ASC",
                 )
-                .db_context("Migration 48 (query world characters) failed")?;
+                .db_context("Migration 49 (query world characters) failed")?;
             let rows = stmt
                 .query_map([world_id], |row| {
                     Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
                 })
-                .db_context("Migration 48 (read world characters) failed")?;
+                .db_context("Migration 49 (read world characters) failed")?;
             rows.collect::<Result<Vec<_>, _>>()
-                .db_context("Migration 48 (collect world characters) failed")?
+                .db_context("Migration 49 (collect world characters) failed")?
         };
 
         for (character_key, triggers_json) in characters {
@@ -117,13 +117,13 @@ fn move_character_triggers_to_worlds(conn: &Connection) -> Result<(), EngineErro
         }
 
         let updated_json = serde_json::to_string(&world_triggers).map_err(|e| {
-            EngineError::Parse(format!("Migration 48: failed to serialize triggers: {e}"))
+            EngineError::Parse(format!("Migration 49: failed to serialize triggers: {e}"))
         })?;
         conn.execute(
             "UPDATE worlds SET triggers = ?1 WHERE id = ?2",
             rusqlite::params![updated_json, world_id],
         )
-        .db_context("Migration 48 (write world triggers) failed")?;
+        .db_context("Migration 49 (write world triggers) failed")?;
     }
 
     Ok(())
@@ -137,7 +137,7 @@ fn parse_triggers_json<T: serde::de::DeserializeOwned>(
         return Ok(Vec::new());
     }
     serde_json::from_str(json).map_err(|e| {
-        EngineError::Parse(format!("Migration 48: failed to deserialize {column}: {e}"))
+        EngineError::Parse(format!("Migration 49: failed to deserialize {column}: {e}"))
     })
 }
 

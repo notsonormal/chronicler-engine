@@ -1,7 +1,7 @@
 # Build the Perspective rule in the Narrator presets
 
 Type: task (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question

@@ -2,7 +2,7 @@
 
 Type: research (AFK)
 Status: open
-Blocked by: [issue 89, the Options button and a guided `/options`](../../../issues/pending/89-feature-options-button-and-guided-options.md) (a one-off issue, so not a ticket of this map)
+Blocked by: [issue 89, the Options button and a guided `/options`](../../../issues/ready/89-feature-options-button-and-guided-options.md) (a one-off issue, so not a ticket of this map)
 
 ## Question
 
