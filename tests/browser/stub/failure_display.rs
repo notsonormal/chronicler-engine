@@ -12,7 +12,6 @@ use super::support::{
     start_current, wait_for_viewport_width,
 };
 
-/// Keeps failure checks independent of the Send control.
 async fn submit_command(page: &playwright_rs::Page, command: &str) {
     fill_command_input(page, command).await;
     page.evaluate::<(), ()>(

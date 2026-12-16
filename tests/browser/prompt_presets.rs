@@ -2,8 +2,6 @@ use std::time::Duration;
 
 use super::*;
 
-/// The layout seeds no non-default preset, and a default card renders View with no
-/// `Make Novel default` button, so the seed goes in through `seed_system_preset`.
 // [docs/specs/browser_prompt_presets.md] SCENARIO: 28.1
 async fn check_preset_duplicate_edit_save_click_chain(page: playwright_rs::Page, port: u16) {
     let seed_name = "Wiring Guard Preset";

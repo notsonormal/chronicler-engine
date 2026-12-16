@@ -414,7 +414,6 @@ async fn check_the_rewrite_panel_locks_while_writing_and_keeps_requests_and_draf
     })
     .await;
 
-    // .rewrite-draft-new scrolls pending then Draft into view; .rewrite-draft-prev keeps scrollTop.
     scroll_element_to_view_bottom(&page, "#rewrite-panel .rewrite-arrows .rewrite-draft-new").await;
     let before_new_draft = panel_scroll(&page).await;
     rewrite.queue_draft("Third Draft.");
@@ -485,7 +484,6 @@ async fn check_the_rewrite_panel_locks_while_writing_and_keeps_requests_and_draf
         "switching to previous Draft keeps scrollTop: before={before_prev}, after={after_prev:?}"
     );
 
-    // A failed request lets Try again scroll pending and its arriving Draft into view.
     scroll_rewrite_part(&page, 0.0).await;
     rewrite.set_hold_next_draft(true);
     send_request(&page, "Failed once").await;
@@ -528,7 +526,6 @@ async fn check_the_rewrite_panel_locks_while_writing_and_keeps_requests_and_draf
         "the Draft after Try again scrolled into view: {try_draft:?}"
     );
 
-    // Long Draft puts its request and start at the top; unrelated screen loads keep scrollTop.
     scroll_rewrite_part(&page, 0.0).await;
     rewrite.set_hold_next_draft(false);
     rewrite.queue_draft(&multi_paragraph_draft(35));

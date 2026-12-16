@@ -483,7 +483,6 @@ async fn check_a_save_that_fails_or_is_refused_keeps_the_dialog_open(
         "the form keeps the changed Narrator Mode, Perspective and presets"
     );
 
-    // 409 refusal keeps the same dialog open and updates status and #notice.
     stub.games_handle().set_game_settings_saves_failing(false);
     stub.games_handle().set_game_settings_saves_refused(true);
     assert_eq!(eval_string(&page, SAVE_RENAME).await, "");
@@ -503,7 +502,6 @@ async fn check_a_save_that_fails_or_is_refused_keeps_the_dialog_open(
     assert_eq!(eval_string(&page, RENAME_IS_INTACT).await, "");
     assert_eq!(eval_string(&page, CANCEL_DIALOG).await, "");
 
-    // 400 on a dialog form with an inline slot keeps the dialog open with its draft.
     open_section(&page, "prompt-presets", ".prompt-presets-panel").await;
     click_and_settle(
         &page,

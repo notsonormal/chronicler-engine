@@ -43,7 +43,6 @@ async fn open_dialog_with(page: &playwright_rs::Page, opener: &str) {
     );
 }
 
-/// A preset is named by the text of its option.
 #[derive(serde::Serialize)]
 struct FormValues<'a> {
     display_name: &'a str,
@@ -55,8 +54,7 @@ struct FormValues<'a> {
     presets: [&'a str; 4],
 }
 
-/// The Narrator Mode goes first because its change sets the Perspective and
-/// presets; "Advanced" opens before the presets are chosen.
+/// Narrator Mode goes first because its change sets Perspective and presets.
 const FILL_FORM: &str = r#"(values) => {
     const form = document.querySelector('#edit-dialog .game-settings-form form');
     const choose = (name, value) => {
@@ -115,7 +113,6 @@ async fn fill_form(page: &playwright_rs::Page, values: &FormValues<'_>) {
     );
 }
 
-/// The dialog closes only when the engine accepted the Save and the screen shows it.
 async fn submit_and_wait_for_the_dialog_to_close(page: &playwright_rs::Page) {
     page.locator("#edit-dialog .game-settings-form button[type=submit]")
         .await
@@ -180,8 +177,6 @@ async fn cancel_dialog(page: &playwright_rs::Page) {
         .unwrap();
 }
 
-/// The Game settings that a Game of the World starts with, as the New Game form carries them:
-/// the World option holds their values and the preset selects hold the names of their ids.
 const WORLD_DEFAULTS: &str = r#"(world_key) => {
     const form = document.querySelector('#edit-dialog .game-settings-form form');
     const option = Array.from(form.elements.world_key.options)
@@ -352,7 +347,6 @@ async fn check_start_new_game_makes_the_active_game_with_the_typed_name_and_the_
 
     open_dialog_with(&page, "#game-new-open").await;
     assert_eq!(dialog_title(&page).await, "New Game");
-    // The last option differs from the default, so the form must read the select.
     let (world, persona) = page
                 .evaluate::<(), (String, String)>(
                     r#"() => {

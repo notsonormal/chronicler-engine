@@ -139,7 +139,6 @@ async fn check_autoplay_lifecycle_locks_controls_marks_games_list_and_ends_on_st
         .await
         .expect_settled("start the run");
 
-    // Screen revision bumps on start, so polling shows it well within 3 s.
     wait_for_within(
         Duration::from_secs(3),
         "the status display shows the run with its budget",

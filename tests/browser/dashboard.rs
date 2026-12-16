@@ -4,8 +4,6 @@ use super::*;
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.6
 async fn check_status_updates_during_generation(page: playwright_rs::Page, port: u16) {
-    // The mock model answers at once, so the narrator that holds the Job at
-    // its call is a model that never answers.
     let _silent_model = inject_silent_narrator(port).await;
     send_action(&page, "wait").await;
 

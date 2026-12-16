@@ -180,7 +180,6 @@ async fn check_report_answer_routes_by_status_and_context_and_formats_details(
 ) {
     start_current(&page).await;
 
-    // 1. Status 0 raises only #failure-banner and leaves #notice and slots empty.
     let lifecycle = stop_engine(&stub).await;
     fill_command_input(&page, "look").await;
     page.evaluate::<(), ()>(
@@ -192,7 +191,6 @@ async fn check_report_answer_routes_by_status_and_context_and_formats_details(
     assert_unreachable_and_nothing_else(&page, "status 0").await;
     restart_and_wait_for_the_banner_to_clear(&page, &lifecycle, "status 0").await;
 
-    // 2. A [data-report-slot] panel (#rewrite-panel) keeps 409, 4xx, and 5xx inside its slot.
     page.locator("#story-log .rewrite-btn")
         .await
         .click(None)
@@ -255,7 +253,6 @@ async fn check_report_answer_routes_by_status_and_context_and_formats_details(
         .unwrap();
     wait_until_hidden(&page, "#rewrite-panel", WAIT).await;
 
-    // 3. Other 500, 409, and 400 answers route to #notice and split line 1 vs Details.
     stub.action_handle().set_outcome(StubActionOutcome::Error);
     fill_command_input(&page, "look around").await;
     page.evaluate::<(), ()>(
@@ -301,7 +298,6 @@ async fn check_report_answer_routes_by_status_and_context_and_formats_details(
     assert_eq!(notice_source(&page).await, "request");
     assert_eq!(slots_showing_outside_the_notice(&page).await, "");
 
-    // 4. 400 and 422 on a form or .edit-actions with [data-error-slot] report in that slot.
     open_section(&page, "game", "#story-log").await;
     stub.action_handle().set_outcome(StubActionOutcome::Invalid);
     fill_command_input(&page, "look around").await;

@@ -473,12 +473,8 @@ pub enum StubActionOutcome {
 pub enum StubStatus {
     #[default]
     Idle,
-    /// A Job runs at this step with no pending row.
     Step(Step),
-    /// A Job runs with a pending row shown in the story log.
     Pending(PendingRow),
-    /// An Autoplay run holds the Game: the cycle, the budget and the step of the
-    /// run's Job, or none between two Jobs.
     Autoplay {
         done: u32,
         budget: u32,

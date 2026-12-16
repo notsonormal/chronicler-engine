@@ -38,7 +38,6 @@ impl StubRunner {
             .await;
     }
 
-    /// The check's dialog listener is page-level, and a navigation does not remove it.
     pub(super) async fn run_accepting_delete_confirmation<Fut>(
         &mut self,
         outcome: StubActionOutcome,
