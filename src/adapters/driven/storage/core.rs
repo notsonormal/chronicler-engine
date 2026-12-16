@@ -41,6 +41,7 @@ pub enum StorageCall {
     GetPreset,
     GetSettings,
     GetWorld,
+    IsSeedDeleted,
     ListCharacters,
     ListGames,
     ListLatestLlmMessages,
@@ -52,6 +53,7 @@ pub enum StorageCall {
     RewriteMessageChat,
     NewestGameOfWorld,
     NewestLlmMessageOfRole,
+    RecordDeletedSeed,
     SaveLlmMessage,
     SavePreset,
     SaveSettings,
@@ -83,6 +85,7 @@ impl StorageCall {
             Self::CreateWorld
             | Self::DeletePreset
             | Self::DeleteWorld
+            | Self::RecordDeletedSeed
             | Self::SaveLlmMessage
             | Self::SavePreset
             | Self::SaveSettings
@@ -103,6 +106,7 @@ impl StorageCall {
             | Self::GetPreset
             | Self::GetSettings
             | Self::GetWorld
+            | Self::IsSeedDeleted
             | Self::ListCharacters
             | Self::ListGames
             | Self::ListLatestLlmMessages

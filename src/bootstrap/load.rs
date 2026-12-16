@@ -6,7 +6,7 @@ use crate::error::EngineError;
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::map::MapDef;
 use crate::domain::model::world::{WorldCard, WorldManifest};
-use crate::adapters::driven::storage::Storage;
+use crate::adapters::driven::storage::{DeletedSeedKey, Storage};
 
 fn read_json_file<T: serde::de::DeserializeOwned>(path: &Path) -> crate::error::Result<T> {
     let json = fs::read_to_string(path).map_err(|e| EngineError::DataLoad {
@@ -103,6 +103,9 @@ fn process_world_dir(
         return Ok(());
     };
     let world_key = manifest.id.clone();
+    if storage.is_seed_deleted(DeletedSeedKey::World(&world_key))? {
+        return Ok(());
+    }
     let characters_dir = manifest.characters_dir.clone();
 
     let world_with_map = storage.get_world(&world_key)?;
@@ -126,7 +129,7 @@ fn process_world_dir(
     };
     let chars_dir = data_dir.join("characters").join(chars_group);
     if chars_dir.is_dir() {
-        seed_world_characters(storage, world_id, &chars_dir)?;
+        seed_world_characters(storage, world_id, &world_key, &chars_dir)?;
     }
 
     let personas_dir = data_dir.join("personas").join(&world_key);
@@ -139,6 +142,7 @@ fn process_world_dir(
 fn seed_world_characters(
     storage: &Storage,
     world_id: i64,
+    world_key: &str,
     chars_dir: &Path,
 ) -> crate::error::Result<()> {
     let existing_chars: std::collections::HashSet<String> = storage
@@ -155,7 +159,11 @@ fn seed_world_characters(
         let Some(character) = read_seed_file::<CharacterCard>(&path) else {
             continue;
         };
-        if !existing_chars.contains(&character.id) {
+        let deleted_key = DeletedSeedKey::Character {
+            world_key,
+            character_key: &character.id,
+        };
+        if !existing_chars.contains(&character.id) && !storage.is_seed_deleted(deleted_key)? {
             storage.seed_character(world_id, &character)?;
             tracing::info!("Seeded character: {}", character.id);
         }
@@ -190,6 +198,9 @@ fn seed_persona_file(
     else {
         return Ok(());
     };
+    if storage.is_seed_deleted(DeletedSeedKey::Persona(key))? {
+        return Ok(());
+    }
     if let Some(existing) = storage.get_persona(key)? {
         let expected_world = world.map(|(_, world_key)| world_key);
         if existing.world_key.as_deref() != expected_world {
@@ -225,7 +236,9 @@ fn warn_if_unknown_persona_folder(storage: &Storage, path: &Path) -> crate::erro
     let Some(folder_name) = path.file_name().and_then(|s| s.to_str()) else {
         return Ok(());
     };
-    if storage.get_world(folder_name)?.is_none() {
+    if storage.get_world(folder_name)?.is_none()
+        && !storage.is_seed_deleted(DeletedSeedKey::World(folder_name))?
+    {
         tracing::warn!(
             "Skipping persona folder {}: no World with key '{folder_name}'",
             path.display()

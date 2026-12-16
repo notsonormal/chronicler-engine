@@ -3,7 +3,7 @@ use chronicler_engine::domain::model::scenario::StartingScenario;
 use chronicler_engine::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::adapters::driven::storage::db::DbPool;
-use chronicler_engine::adapters::driven::storage::Storage;
+use chronicler_engine::adapters::driven::storage::{DeletedSeedKey, Storage};
 use chronicler_engine::error::EngineError;
 
 use crate::fixtures::create_test_storage;
@@ -204,4 +204,139 @@ fn test_delete_world_cascades_world_personas_and_keeps_free_personas() {
         .unwrap()
         .expect("deleting a World must keep free Personas");
     assert_eq!(surviving.world_key, None);
+}
+
+#[test]
+fn test_deleted_seed_keys_round_trip_for_world_character_and_persona() {
+    let storage = Storage::new_in_memory();
+    let world_key = DeletedSeedKey::World("redmist_estate");
+    let char_key = DeletedSeedKey::Character {
+        world_key: "redmist_estate",
+        character_key: "carla",
+    };
+    let other_world_char = DeletedSeedKey::Character {
+        world_key: "death_flag",
+        character_key: "carla",
+    };
+    let persona_key = DeletedSeedKey::Persona("julian");
+
+    assert!(!storage.is_seed_deleted(world_key).unwrap());
+    assert!(!storage.is_seed_deleted(char_key).unwrap());
+    assert!(!storage.is_seed_deleted(persona_key).unwrap());
+
+    storage.record_deleted_seed(world_key).unwrap();
+    storage.record_deleted_seed(world_key).unwrap();
+    storage.record_deleted_seed(char_key).unwrap();
+    storage.record_deleted_seed(persona_key).unwrap();
+
+    assert!(storage.is_seed_deleted(world_key).unwrap());
+    assert!(storage.is_seed_deleted(char_key).unwrap());
+    assert!(
+        !storage.is_seed_deleted(other_world_char).unwrap(),
+        "deleted Character key must be scoped by World key"
+    );
+    assert!(storage.is_seed_deleted(persona_key).unwrap());
+    assert!(
+        !storage
+            .is_seed_deleted(DeletedSeedKey::World("death_flag"))
+            .unwrap()
+    );
+    assert!(
+        !storage
+            .is_seed_deleted(DeletedSeedKey::Persona("wanderer"))
+            .unwrap()
+    );
+}
+
+#[test]
+fn test_delete_world_records_deleted_key_only_when_deletion_succeeds() {
+    let storage = create_test_storage(1);
+    storage
+        .seed_world(
+            &make_test_world("test", "Test World"),
+            &make_test_map("m", "M"),
+        )
+        .unwrap();
+
+    let refused = storage.delete_world("test").unwrap_err();
+    assert!(matches!(
+        refused,
+        EngineError::WorldHasGames { game_count: 1 }
+    ));
+    assert!(storage.get_world("test").unwrap().is_some());
+    assert!(
+        !storage
+            .is_seed_deleted(DeletedSeedKey::World("test"))
+            .unwrap(),
+        "refused delete must not record a deleted seed key"
+    );
+
+    storage.delete_world("unknown_world").unwrap();
+    assert!(
+        !storage
+            .is_seed_deleted(DeletedSeedKey::World("unknown_world"))
+            .unwrap(),
+        "deleting a nonexistent key must not record a deleted seed key"
+    );
+
+    storage
+        .seed_world(
+            &make_test_world("empty_world", "Empty World"),
+            &make_test_map("em", "EM"),
+        )
+        .unwrap();
+    storage.delete_world("empty_world").unwrap();
+    assert!(storage.get_world("empty_world").unwrap().is_none());
+    assert!(
+        storage
+            .is_seed_deleted(DeletedSeedKey::World("empty_world"))
+            .unwrap(),
+        "deleting an existing World with no games must record its deleted seed key"
+    );
+
+    storage
+        .create_world(
+            &make_test_world("empty_world", "Recreated Empty World"),
+            &make_test_map("em2", "EM2"),
+        )
+        .unwrap();
+    assert!(storage.get_world("empty_world").unwrap().is_some());
+    assert!(
+        storage
+            .is_seed_deleted(DeletedSeedKey::World("empty_world"))
+            .unwrap(),
+        "create_world must keep the deleted seed key suppressed for future boots"
+    );
+}
+
+#[test]
+fn test_delete_world_rolls_back_if_recording_deleted_seed_fails() {
+    let pool = DbPool::new(":memory:").expect("in-memory db should open");
+    let storage = Storage::new_sqlite(pool.clone());
+    storage
+        .seed_world(
+            &make_test_world("atomic_world", "Atomic World"),
+            &make_test_map("am", "AM"),
+        )
+        .unwrap();
+    pool.conn()
+        .execute(
+            "CREATE TRIGGER refuse_deleted_seeds BEFORE INSERT ON deleted_seeds \
+             BEGIN SELECT RAISE(ABORT, 'tombstone insert refused'); END",
+            [],
+        )
+        .expect("trigger should be created");
+
+    let err = storage.delete_world("atomic_world").unwrap_err();
+    assert!(matches!(
+        err,
+        EngineError::Database {
+            context: "Failed to record the deleted seed key",
+            ..
+        }
+    ));
+    assert!(
+        storage.get_world("atomic_world").unwrap().is_some(),
+        "World delete must roll back when recording the deleted seed key fails"
+    );
 }

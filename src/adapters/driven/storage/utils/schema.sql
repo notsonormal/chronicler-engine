@@ -124,6 +124,14 @@ CREATE TABLE characters (
 
 CREATE INDEX idx_characters_world ON characters(world_id);
 
+CREATE TABLE deleted_seeds (
+    kind TEXT NOT NULL CHECK (kind IN ('world', 'character', 'persona')),
+    world_key TEXT NOT NULL DEFAULT '',
+    record_key TEXT NOT NULL,
+    deleted_at TEXT NOT NULL,
+    PRIMARY KEY (kind, world_key, record_key)
+);
+
 CREATE TABLE settings (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     connections TEXT NOT NULL DEFAULT '[]',  -- JSON: Vec<Connection>

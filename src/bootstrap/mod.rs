@@ -2,7 +2,7 @@
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
 pub mod init_game;
-mod load;
+pub(crate) mod load;
 mod logging;
 mod run;
 pub mod wiring;

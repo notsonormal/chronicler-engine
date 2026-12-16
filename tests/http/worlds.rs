@@ -6,7 +6,7 @@ use chronicler_engine::adapters::driving::http::builders::router::build_router;
 use chronicler_engine::domain::model::scenario::StartingScenario;
 use chronicler_engine::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
 use chronicler_engine::domain::model::world::WorldCard;
-use chronicler_engine::test_support::{TestAppBuilder, TestMap, empty_sqlite_storage};
+use chronicler_engine::test_support::{TestAppBuilder, TestMap, empty_sqlite_storage, seed_game_data};
 
 use crate::support::http_fixtures::{world_form_body, world_with_key};
 use crate::support::http_requests::{
@@ -854,5 +854,97 @@ async fn test_world_delete_deletes_its_world_personas_and_keeps_free_personas_ht
     assert!(
         !after_html.contains("World Hero") && after_html.contains("Free Hero"),
         "New Game form drops deleted World Persona and keeps free Persona: {after_html}"
+    );
+}
+
+fn write_seed_world_files(seed_dir: &std::path::Path, key: &str, name: &str) {
+    let world_dir = seed_dir.join("worlds").join(key);
+    std::fs::create_dir_all(&world_dir).expect("create seed world dir");
+    std::fs::write(
+        world_dir.join("world.json"),
+        format!(
+            r#"{{"id": "{key}", "name": "{name}", "description": "Seeded world", "global_rules": [], "map_file": "map.json"}}"#
+        ),
+    )
+    .expect("write world.json");
+    std::fs::write(
+        world_dir.join("map.json"),
+        serde_json::to_string(&TestMap::single_room("start")).expect("serialize map"),
+    )
+    .expect("write map.json");
+}
+
+fn write_seed_persona_file(dir: &std::path::Path, key: &str, name: &str) {
+    std::fs::create_dir_all(dir).expect("create seed persona dir");
+    std::fs::write(
+        dir.join(format!("{key}.json")),
+        format!(
+            r#"{{"name": "{name}", "description": "d", "personality": "p", "scenario": "s", "example_dialogue": "e", "inventory": []}}"#
+        ),
+    )
+    .expect("write persona json");
+}
+
+// [docs/specs/worlds.md] SCENARIO: 25.31
+#[tokio::test]
+async fn test_deleted_seeded_world_stays_deleted_across_restart_while_new_world_arrives_http() {
+    let seed_dir = tempfile::TempDir::new().expect("seed temp dir");
+    write_seed_world_files(seed_dir.path(), "seed_a", "Seed A");
+    write_seed_world_files(seed_dir.path(), "other", "Other World");
+    write_seed_persona_file(
+        &seed_dir.path().join("personas").join("seed_a"),
+        "native_a",
+        "Native A",
+    );
+    write_seed_persona_file(&seed_dir.path().join("personas"), "free_hero", "Free Hero");
+
+    let storage = Arc::new(empty_sqlite_storage());
+    seed_game_data(&storage, seed_dir.path()).expect("initial boot seed");
+
+    let (app, _state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .skip_seeding(true)
+        .build_with_state();
+
+    let list_before_delete = fetch_part(&app, "worlds").await;
+    assert!(
+        list_before_delete.contains(r#"id="world-seed_a""#),
+        "initial seed must populate seed_a: {list_before_delete}"
+    );
+    let new_game_before = fetch_body(&app, "/fragment/games/new").await;
+    assert!(
+        new_game_before.contains("Native A"),
+        "World Persona of seed_a must appear before delete: {new_game_before}"
+    );
+
+    let resp = post_form(&app, "/worlds/seed_a/delete", "").await;
+    assert_answers_nothing(resp).await;
+    let list_after_delete = fetch_part(&app, "worlds").await;
+    assert!(
+        !list_after_delete.contains(r#"id="world-seed_a""#),
+        "deleted World must leave the Worlds panel: {list_after_delete}"
+    );
+
+    write_seed_world_files(seed_dir.path(), "seed_b", "Seed B");
+    seed_game_data(&storage, seed_dir.path()).expect("restart boot seed");
+
+    let (restarted_app, _restarted_state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .skip_seeding(true)
+        .build_with_state();
+
+    let list_after_restart = fetch_part(&restarted_app, "worlds").await;
+    assert!(
+        !list_after_restart.contains(r#"id="world-seed_a""#),
+        "deleted seeded World must stay absent after restart: {list_after_restart}"
+    );
+    assert!(
+        list_after_restart.contains(r#"id="world-seed_b""#),
+        "new seed World must arrive after restart: {list_after_restart}"
+    );
+    let new_game_html = fetch_body(&restarted_app, "/fragment/games/new").await;
+    assert!(
+        !new_game_html.contains("Native A") && new_game_html.contains("Free Hero"),
+        "World Persona of deleted World must stay absent while free Persona stays: {new_game_html}"
     );
 }

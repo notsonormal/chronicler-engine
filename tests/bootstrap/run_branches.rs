@@ -311,3 +311,99 @@ async fn test_failing_check_preserves_server_log_across_port_reuse() {
         let _ = std::fs::remove_file(path);
     }
 }
+
+fn write_bootstrap_seed_world(seed_dir: &Path, key: &str, name: &str) {
+    let world_dir = seed_dir.join("worlds").join(key);
+    std::fs::create_dir_all(&world_dir).expect("create seed world dir");
+    std::fs::write(
+        world_dir.join("world.json"),
+        format!(
+            r#"{{"id": "{key}", "name": "{name}", "description": "Seed world", "global_rules": [], "map_file": "map.json"}}"#
+        ),
+    )
+    .expect("write world.json");
+    std::fs::write(
+        world_dir.join("map.json"),
+        r#"{"overworld": {"id": "m", "name": "M", "regions": [{"id": "r", "name": "R", "rooms": [{"id": "start", "name": "Start", "description": "d", "exits": {}}]}]}}"#,
+    )
+    .expect("write map.json");
+}
+
+#[test]
+fn test_run_keeps_deleted_seeded_world_deleted_across_restarts_and_seeds_new_world() {
+    let boot_world = first_available_world_key().expect("shipped worlds exist in data/worlds/");
+    let seed_dir = tempfile::tempdir().expect("temp seed dir");
+    write_bootstrap_seed_world(seed_dir.path(), "boot_deleted_world", "Boot Deleted");
+    let persona_dir = seed_dir.path().join("personas").join("boot_deleted_world");
+    std::fs::create_dir_all(&persona_dir).expect("create world persona dir");
+    std::fs::write(
+        persona_dir.join("boot_resident.json"),
+        r#"{"name": "Boot Resident", "description": "d", "personality": "p", "scenario": "s", "example_dialogue": "e", "inventory": []}"#,
+    )
+    .expect("write world persona");
+
+    let db_dir = tempfile::tempdir().expect("temp db dir");
+    let (listener_one, port_one) = held_port();
+    let args_one = Args {
+        world: boot_world.clone(),
+        persona: "__fallback__".to_string(),
+        list_worlds: false,
+        port: port_one,
+        host: IpAddr::V4(Ipv4Addr::LOCALHOST),
+        db: db_dir.path().join("restarts.db"),
+        seed_dirs: vec![seed_dir.path().to_path_buf()],
+    };
+    let db_path = args_one.database_path();
+    let err_one = run(args_one).expect_err("held listener must stop first boot at bind");
+    assert!(
+        err_one
+            .to_string()
+            .contains(&format!("Failed to bind to port {port_one}"))
+    );
+    drop(listener_one);
+
+    {
+        let storage = Storage::new_sqlite(
+            DbPool::new(db_path.to_str().expect("UTF-8 path")).expect("open DB after boot 1"),
+        );
+        assert!(storage.get_world("boot_deleted_world").unwrap().is_some());
+        assert!(storage.get_persona("boot_resident").unwrap().is_some());
+        storage.delete_world("boot_deleted_world").unwrap();
+    }
+
+    write_bootstrap_seed_world(seed_dir.path(), "boot_new_world", "Boot New");
+
+    let (listener_two, port_two) = held_port();
+    let args_two = Args {
+        world: boot_world,
+        persona: "__fallback__".to_string(),
+        list_worlds: false,
+        port: port_two,
+        host: IpAddr::V4(Ipv4Addr::LOCALHOST),
+        db: db_path.clone(),
+        seed_dirs: vec![seed_dir.path().to_path_buf()],
+    };
+    let err_two = run(args_two).expect_err("held listener must stop second boot at bind");
+    assert!(
+        err_two
+            .to_string()
+            .contains(&format!("Failed to bind to port {port_two}"))
+    );
+    drop(listener_two);
+
+    let storage = Storage::new_sqlite(
+        DbPool::new(db_path.to_str().expect("UTF-8 path")).expect("open DB after boot 2"),
+    );
+    assert!(
+        storage.get_world("boot_deleted_world").unwrap().is_none(),
+        "deleted seeded World must remain absent after restart"
+    );
+    assert!(
+        storage.get_persona("boot_resident").unwrap().is_none(),
+        "World Persona of deleted seeded World must remain absent after restart"
+    );
+    assert!(
+        storage.get_world("boot_new_world").unwrap().is_some(),
+        "new World seed file must be seeded after restart"
+    );
+}
