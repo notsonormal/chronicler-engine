@@ -143,7 +143,7 @@ The management panels are Settings, Prompt Presets, Worlds, Games, and LLM Messa
 
 ## Supported Viewports
 
-The dashboard is desktop-first. Desktop and tablet widths are supported.
+The dashboard is desktop-first. Desktop, tablet, and phone widths are supported.
 
 ## Document References
 

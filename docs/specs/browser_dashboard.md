@@ -142,7 +142,7 @@ When the status display reports a generation error
 Then the status display shows one short line and the raw text is not visible
 And the action area's height and the command input's width are unchanged
 And the error's Details control opens its disclosure, which shows the raw text
-And the disclosure lies inside the window, though its control sits at the window's right edge
+And the disclosure lies inside the window, even when a narrow window puts the Details control near the right edge
 When the client presses Escape
 Then the disclosure is closed
 When the status returns to Ready
