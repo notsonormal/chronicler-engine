@@ -59,14 +59,11 @@ function openMoreActionsMenu(focusIndex = -1) {
 
 function handleMoreMenuItemClick(item) {
   const action = item.dataset.action;
-  if (action === "immediate") {
-    closeMoreActionsMenu({ restoreFocus: false });
-    focusCommandInput();
-  } else if (action === "prefix") {
+  if (action === "prefix") {
     const prefix = item.dataset.prefix || "";
     closeMoreActionsMenu({ restoreFocus: false });
     const input = commandInput();
-    if (input && prefix) fillCommandPrefix(prefix, input);
+    if (input && prefix) prependCommandPrefix(prefix, input);
   } else if (action === "toggle-autoplay") {
     const { autoplayForm } = moreActionsElements();
     if (autoplayForm) setAutoplayPanelOpen(autoplayForm.hidden);

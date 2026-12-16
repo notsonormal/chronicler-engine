@@ -1032,22 +1032,29 @@ When the engine becomes reachable again
 Then #failure-banner becomes hidden again while the dismissed Role stays hidden
 ```
 
-#### Scenario 16.103: More actions menu lists its actions and sends immediate commands without touching typed input
+#### Scenario 16.103: More actions menu lists its actions and prefixes slash commands into the Action input
 
 ```gherkin
 Given the dashboard is loaded and idle
-And the Action input holds "open the chest"
+And the Action input is empty and #submit-btn shows the Continue icon and Continue tooltip
 When the player clicks #more-actions-btn
-Then #more-actions-menu opens with four items: New Options, Impersonate, Guide…, and Autoplay…
+Then #more-actions-menu opens with four items: Options, Impersonate, Guide, and Autoplay…
 And #autoplay-form inside the menu is hidden
-When the player clicks New Options
-Then the browser posts /action/check with command "/options"
-And #more-actions-menu closes and the Action input still holds "open the chest"
+When the player clicks Options
+Then #more-actions-menu closes without sending a request
+And the Action input holds "/options " with focus at the end
+And #submit-btn shows the Send icon and Send tooltip
+When the player enters "open the chest", clicks #more-actions-btn, and clicks Options
+Then #more-actions-menu closes without sending a request
+And the Action input holds "/options open the chest" with focus at the end
 When the player clicks #more-actions-btn and clicks Impersonate
-Then the browser posts /action/check with command "/impersonate"
-And #more-actions-menu closes and the Action input still holds "open the chest"
-When the player clicks #more-actions-btn and clicks Guide…
-Then the Action input holds "/guide " and has focus without sending a request
+Then #more-actions-menu closes without sending a request
+And the Action input holds "/impersonate open the chest" with focus at the end
+When the player clicks #more-actions-btn and clicks Guide
+Then #more-actions-menu closes without sending a request
+And the Action input holds "/guide open the chest" with focus at the end
+When the player clears the Action input
+Then #submit-btn shows the Continue icon and Continue tooltip
 ```
 
 #### Scenario 16.104: More actions menu supports keyboard navigation, safe Autoplay entry, and dismiss

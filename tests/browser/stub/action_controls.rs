@@ -718,13 +718,74 @@ async fn check_a_refused_second_send_keeps_the_pending_state_of_the_first(
     ask_once(&page).await;
 }
 
+async fn read_submit_button_state(page: &playwright_rs::Page) -> (String, String, bool, bool) {
+    page.evaluate::<(), (String, String, bool, bool)>(
+        r#"(() => {
+            const btn = document.getElementById('submit-btn');
+            const sendIcon = btn && btn.querySelector('.send-icon-send');
+            const continueIcon = btn && btn.querySelector('.send-icon-continue');
+            return [
+                btn ? (btn.getAttribute('title') || '') : '',
+                btn ? (btn.getAttribute('aria-label') || '') : '',
+                !!sendIcon && getComputedStyle(sendIcon).display !== 'none',
+                !!continueIcon && getComputedStyle(continueIcon).display !== 'none',
+            ];
+        })()"#,
+        None,
+    )
+    .await
+    .unwrap()
+}
+
+async fn read_input_focus_and_selection(
+    page: &playwright_rs::Page,
+) -> (String, bool, usize, usize) {
+    page.evaluate::<(), (String, bool, usize, usize)>(
+        r#"(() => {
+            const input = document.getElementById('command-input');
+            return [
+                input ? input.value : '',
+                !!input && document.activeElement === input,
+                input ? (input.selectionStart ?? 0) : 0,
+                input ? (input.selectionEnd ?? 0) : 0,
+            ];
+        })()"#,
+        None,
+    )
+    .await
+    .unwrap()
+}
+
+async fn select_more_menu_item(page: &playwright_rs::Page, item_selector: &str) {
+    page.locator("#more-actions-btn")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_until_visible(page, "#more-actions-menu", Duration::from_secs(2)).await;
+    page.locator(item_selector).await.click(None).await.unwrap();
+    wait_until_hidden(page, "#more-actions-menu", Duration::from_secs(2)).await;
+}
+
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.103
-async fn check_more_actions_menu_entries_and_immediate_actions(
+async fn check_more_actions_menu_entries_and_prefix_actions(
     page: playwright_rs::Page,
     stub: StubServer,
 ) {
+    const CONTINUE_LABEL: &str = "Continue — the narrator writes what happens next (Enter)";
+    const SEND_LABEL: &str = "Send your action (Enter)";
+
     wait_for_screen_current(&page).await;
-    fill_command_input(&page, "open the chest").await;
+    wait_until_visible(&page, "#more-actions-btn", Duration::from_secs(5)).await;
+    wait_until_visible(&page, "#submit-btn", Duration::from_secs(5)).await;
+
+    let (title, aria_label, send_visible, continue_visible) = read_submit_button_state(&page).await;
+    assert_eq!(title, CONTINUE_LABEL);
+    assert_eq!(aria_label, CONTINUE_LABEL);
+    assert!(
+        continue_visible && !send_visible,
+        "empty input shows Continue icon and hides Send icon"
+    );
 
     page.locator("#more-actions-btn")
         .await
@@ -751,7 +812,7 @@ async fn check_more_actions_menu_entries_and_immediate_actions(
         .unwrap();
     assert_eq!(
         menu_info.0,
-        vec!["New Options", "Impersonate", "Guide…", "Autoplay…"],
+        vec!["Options", "Impersonate", "Guide", "Autoplay…"],
         "More actions menu lists its four actions in order"
     );
     assert_eq!(
@@ -771,81 +832,75 @@ async fn check_more_actions_menu_entries_and_immediate_actions(
         .await
         .unwrap();
     wait_until_hidden(&page, "#more-actions-menu", Duration::from_secs(2)).await;
-    let sent_options = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
-        actions.count() == 1
-    })
-    .await;
-    assert!(sent_options, "clicking New Options posts /action/check");
-    assert_eq!(actions.last_command(), "/options");
     assert_eq!(
-        read_command_input(&page).await,
-        "open the chest",
-        "New Options leaves typed text in the Action input untouched"
+        read_input_focus_and_selection(&page).await,
+        ("/options ".to_string(), true, 9, 9),
+        "Options on empty input inserts /options with a trailing space and focuses at the end"
     );
-
-    stub.status_handle().set(StubStatus::Idle);
-    load_screen_now(&page).await;
-    wait_for_status_ready(&page).await;
-    wait_for_controls(&page, "the action area returns idle", |(.., state)| {
-        state == "idle"
-    })
-    .await;
-
-    page.locator("#more-actions-btn")
-        .await
-        .click(None)
-        .await
-        .unwrap();
-    wait_until_visible(&page, "#more-actions-menu", Duration::from_secs(2)).await;
-    page.locator("#menu-action-impersonate")
-        .await
-        .click(None)
-        .await
-        .unwrap();
-    wait_until_hidden(&page, "#more-actions-menu", Duration::from_secs(2)).await;
-    let sent_impersonate =
-        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
-            actions.count() == 2
-        })
-        .await;
-    assert!(sent_impersonate, "clicking Impersonate posts /action/check");
-    assert_eq!(actions.last_command(), "/impersonate");
-    assert_eq!(
-        read_command_input(&page).await,
-        "open the chest",
-        "Impersonate leaves typed text in the Action input untouched"
-    );
-
-    stub.status_handle().set(StubStatus::Idle);
-    load_screen_now(&page).await;
-    wait_for_status_ready(&page).await;
-    wait_for_controls(&page, "the action area returns idle", |(.., state)| {
-        state == "idle"
-    })
-    .await;
-
-    page.locator("#more-actions-btn")
-        .await
-        .click(None)
-        .await
-        .unwrap();
-    wait_until_visible(&page, "#more-actions-menu", Duration::from_secs(2)).await;
-    page.locator("#menu-action-guide")
-        .await
-        .click(None)
-        .await
-        .unwrap();
-    wait_until_hidden(&page, "#more-actions-menu", Duration::from_secs(2)).await;
-    assert_eq!(
-        read_command_input(&page).await,
-        "/guide ",
-        "Guide… puts /guide with a trailing space in the input"
-    );
+    let (title, aria_label, send_visible, continue_visible) = read_submit_button_state(&page).await;
+    assert_eq!(title, SEND_LABEL);
+    assert_eq!(aria_label, SEND_LABEL);
     assert!(
-        active_element_is(&page, "#command-input").await,
-        "Guide… focuses the Action input"
+        send_visible && !continue_visible,
+        "prefixing /options flips Continue icon to Send icon"
     );
-    assert_eq!(actions.count(), 2, "Guide… sends no action request");
+    assert_eq!(
+        actions.count(),
+        0,
+        "clicking Options sends no request immediately"
+    );
+
+    page.locator("#command-input")
+        .await
+        .fill("open the chest", None)
+        .await
+        .unwrap();
+    for (item_selector, expected) in [
+        ("#menu-action-options", "/options open the chest"),
+        ("#menu-action-impersonate", "/impersonate open the chest"),
+        ("#menu-action-guide", "/guide open the chest"),
+    ] {
+        select_more_menu_item(&page, item_selector).await;
+        let expected_len = expected.len();
+        assert_eq!(
+            read_input_focus_and_selection(&page).await,
+            (expected.to_string(), true, expected_len, expected_len),
+            "{item_selector} prefixes {expected:?} cleanly and focuses at the end"
+        );
+    }
+
+    page.locator("#command-input")
+        .await
+        .fill("/GUIDE", None)
+        .await
+        .unwrap();
+    select_more_menu_item(&page, "#menu-action-impersonate").await;
+    assert_eq!(
+        read_input_focus_and_selection(&page).await,
+        ("/impersonate ".to_string(), true, 13, 13),
+        "replacing a bare leading command keeps a single trailing space"
+    );
+
+    page.locator("#command-input")
+        .await
+        .fill("", None)
+        .await
+        .unwrap();
+    let (title, aria_label, send_visible, continue_visible) = read_submit_button_state(&page).await;
+    assert_eq!(title, CONTINUE_LABEL);
+    assert_eq!(aria_label, CONTINUE_LABEL);
+    assert!(
+        continue_visible && !send_visible,
+        "clearing the input returns to Continue icon and tooltip"
+    );
+
+    // Outlast any async htmx submit if a menu click regressed into posting.
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(
+        actions.count(),
+        0,
+        "prefix items never post /action/check on click"
+    );
 }
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.104
@@ -1091,7 +1146,7 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
-            check_more_actions_menu_entries_and_immediate_actions,
+            check_more_actions_menu_entries_and_prefix_actions,
         )
         .await;
     runner

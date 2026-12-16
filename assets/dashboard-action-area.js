@@ -365,12 +365,33 @@ function syncCommandDraft() {
   syncSubmitButtonLabel();
 }
 
-function fillCommandPrefix(cmd, input) {
-  input.value = cmd + " ";
-  input.focus();
+function setCommandInputAndFocus(input, value) {
+  input.value = value;
+  input.focus({ preventScroll: true });
   const len = input.value.length;
   input.setSelectionRange(len, len);
   syncCommandDraft();
+}
+
+function fillCommandPrefix(cmd, input) {
+  setCommandInputAndFocus(input, cmd + " ");
+}
+
+function prependCommandPrefix(cmd, input) {
+  const trimmed = input.value.trimStart();
+  let nextValue;
+  if (trimmed === "") {
+    nextValue = cmd + " ";
+  } else {
+    const match = trimmed.match(/^\/(?:options|impersonate|guide)(?:\s+([\s\S]*))?$/i);
+    if (match) {
+      const rest = match[1] || "";
+      nextValue = rest ? cmd + " " + rest : cmd + " ";
+    } else {
+      nextValue = cmd + " " + trimmed;
+    }
+  }
+  setCommandInputAndFocus(input, nextValue);
 }
 
 // An Option comes from the screen of the current Game, so it starts a new draft.

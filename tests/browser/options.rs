@@ -84,43 +84,112 @@ async fn check_options_use_click_submits_rendered_option_text(
     );
 }
 
+async fn choose_options_from_more_actions(page: &playwright_rs::Page) {
+    let more = page.locator("#more-actions-btn").await;
+    more.click(None) // settle-guard-exempt: opening More actions makes no htmx request.
+        .await
+        .unwrap();
+    wait_until_visible(
+        page,
+        "#menu-action-options",
+        std::time::Duration::from_secs(2),
+    )
+    .await;
+    page.locator("#menu-action-options")
+        .await
+        .click(None) // settle-guard-exempt: clicking Options prefixes #command-input and sends no htmx request.
+        .await
+        .unwrap();
+    wait_until_hidden(
+        page,
+        "#more-actions-menu",
+        std::time::Duration::from_secs(2),
+    )
+    .await;
+}
+
 // [docs/specs/browser_options.md] SCENARIO: 26.8
-async fn check_menu_new_options_requests_unguided_options_and_keeps_input(
+async fn check_menu_options_prefixes_input_and_submitting_populates_dock(
     page: playwright_rs::Page,
     _port: u16,
 ) {
     send_action(&page, "look").await;
     wait_for_status_ready(&page).await;
 
-    let input = page.locator("#command-input").await;
-    input.fill("open the chest", None).await.unwrap();
-
-    let more = page.locator("#more-actions-btn").await;
-    more.click(None) // settle-guard-exempt: opening More actions makes no htmx request.
+    choose_options_from_more_actions(&page).await;
+    let (value, focused, option_count): (String, bool, usize) = page
+        .evaluate::<(), (String, bool, usize)>(
+            r#"(() => {
+                const input = document.getElementById('command-input');
+                return [
+                    input ? input.value : '',
+                    !!input && document.activeElement === input,
+                    document.querySelectorAll('#options-dock .option-item').length,
+                ];
+            })()"#,
+            None,
+        )
         .await
         .unwrap();
-    wait_until_visible(
-        &page,
-        "#menu-action-options",
-        std::time::Duration::from_secs(2),
-    )
-    .await;
+    assert_eq!(value, "/options ");
+    assert!(focused, "Options must focus #command-input");
+    assert_eq!(
+        option_count, 0,
+        "Options must not submit or populate #options-dock before Enter"
+    );
 
-    click_and_settle(&page, "#menu-action-options", "#status-display")
-        .await
-        .expect_settled("request unguided options from More actions");
+    page.keyboard().press("Enter", None).await.unwrap();
+    wait_for_action_acknowledged(&page).await;
     wait_for_status_ready(&page).await;
     wait_for_element_children(&page, "#options-dock .option-item", 3).await;
 
-    let remaining = page
-        .locator("#command-input")
+    send_action(&page, "wait").await;
+    wait_for_status_ready(&page).await;
+    let cleared_count: usize = page
+        .evaluate::<(), usize>(
+            "() => document.querySelectorAll('#options-dock .option-item').length",
+            None,
+        )
         .await
-        .input_value(None)
+        .unwrap();
+    assert_eq!(cleared_count, 0, "a normal Action clears #options-dock");
+
+    let entries_before = count_log_entries(&page).await;
+    page.locator("#command-input")
         .await
-        .unwrap_or_default();
+        .fill("open the chest", None)
+        .await
+        .unwrap();
+    choose_options_from_more_actions(&page).await;
+    let (guided_value, guided_focused, before_submit_count): (String, bool, usize) = page
+        .evaluate::<(), (String, bool, usize)>(
+            r#"(() => {
+                const input = document.getElementById('command-input');
+                return [
+                    input ? input.value : '',
+                    !!input && document.activeElement === input,
+                    document.querySelectorAll('#options-dock .option-item').length,
+                ];
+            })()"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(guided_value, "/options open the chest");
+    assert!(guided_focused, "Options must focus #command-input");
     assert_eq!(
-        remaining, "open the chest",
-        "New Options must leave typed text in #command-input untouched"
+        before_submit_count, 0,
+        "Options must not populate #options-dock before Enter"
+    );
+
+    page.keyboard().press("Enter", None).await.unwrap();
+    wait_for_action_acknowledged(&page).await;
+    wait_for_status_ready(&page).await;
+    wait_for_element_children(&page, "#options-dock .option-item", 3).await;
+    assert_eq!(
+        count_log_entries(&page).await,
+        entries_before,
+        "submitting /options open the chest generates Options without adding a story entry"
     );
 }
 
@@ -130,6 +199,6 @@ pub(super) async fn run_checks(runner: &mut FullStackRunner) {
         .run(check_options_use_click_submits_rendered_option_text)
         .await;
     runner
-        .run(check_menu_new_options_requests_unguided_options_and_keeps_input)
+        .run(check_menu_options_prefixes_input_and_submitting_populates_dock)
         .await;
 }

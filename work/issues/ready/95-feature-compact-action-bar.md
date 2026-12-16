@@ -30,6 +30,10 @@ Today the action bar holds the input, a wide Send/Continue button (150 px), Stop
 
 The static mock is in [`assets/95-compact-action-bar-mock/`](../assets/95-compact-action-bar-mock/index.html). It loads `/assets/styles.css`, so serve it from the repo root (`python -m http.server 19450 --bind 0.0.0.0`, then open `/work/issues/assets/95-compact-action-bar-mock/index.html`). The versions "Menu on the left" are the decided layout. The other versions show the menu beside Send, which was not chosen.
 
+### Amendment (owner, 2026-12-16, prototype review)
+
+In Decision 3, the owner unified **Options** (`/options`), **Impersonate** (`/impersonate`), and **Guide** (`/guide`) to **prefix-and-focus**: each item closes the menu, prepends its slash command at the front of `#command-input` (preserving typed text, or cleanly replacing an existing leading slash command), focuses `#command-input`, and syncs the Send/Continue button. **Autoplay…** stays inline inside the menu.
+
 ## What already exists
 
 - `send_control_answer` and `autoplay_controls_answer` (`src/adapters/driving/http/layout/handlers/action_controls.rs`) render Send/Stop and Autoplay/Stop from the busy state (`Busy::is_send_free`, `Busy::is_autoplay`).
