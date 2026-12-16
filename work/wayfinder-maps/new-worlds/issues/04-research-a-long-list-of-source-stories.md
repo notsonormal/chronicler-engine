@@ -1,7 +1,7 @@
 # Research: a long list of source stories that fit the owner's taste
 
 Type: research (AFK)
-Status: open
+Status: claimed
 Blocked by: 02
 
 ## Question
