@@ -27,3 +27,7 @@ On 2026-12-16 at 18:48 UTC, a read-only investigation checked how the `wsl` mach
 - Lower `wsl` `build_slot_capacity` from `3` to `2` (or cap `CARGO_BUILD_JOBS` when multiple slots are active) instead of raising the `16 GB` WSL RAM cap, because Windows physical RAM is already at ~79 % used.
 - Measure higher `NEXTEST_TEST_THREADS` (for example `6` or `8`) for non-browser tests on `wsl`, keeping `browser` at `3` for Chromium memory safety.
 - Prune target directories immediately when their git worktree is gone (or shorten the idle cutoff) to reduce `ext4.vhdx` growth and page-cache churn.
+
+## Update, 2026-12-16
+
+- On 2026-12-16, the owner decided to lower `wsl` `build_slot_capacity` from `3` to `2` without running an A/B benchmark first. Applied in `chronicler-engine@2764698a` (`scripts/machine_profile.py`, `scripts/machine_slot.py`, `scripts/tests/`, and `ENVIRONMENT.md`). The other two options (pruning orphaned target folders sooner and benchmarking higher `NEXTEST_TEST_THREADS` on `wsl`) remain open.
