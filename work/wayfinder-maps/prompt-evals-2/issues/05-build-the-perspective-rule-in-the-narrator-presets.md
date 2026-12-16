@@ -1,7 +1,7 @@
 # Build the Perspective rule in the Narrator presets
 
 Type: task (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -29,3 +29,12 @@ Does one ordinary sentence in each Narrator System preset, written with the exis
 - `python build.py` passes.
 - The spend stays under a `usage.opencode.list_cost` cap of $1.50.
 - The change merges to `main` with the owner's approval.
+
+## Answer (2026-12-16)
+
+Tables, counts, and cost details sit in [perspective-rule-presets.md](../assets/perspective-rule-presets.md). Labels follow [second-person-drift.md](../assets/second-person-drift.md). Here `known` means checked against a primary file, count, or read output. `inferred` means a copied figure or one `n = 1` whole-Game measure.
+
+- **Known (shipped change).** Both [default.json](../../../../data/prompt_presets/system/default.json) (`system_default`) and [if_default.json](../../../../data/prompt_presets/system/if_default.json) (`system_if_default`) now end `output_format` with one `{{narrative_perspective}}` rule as data-only text. Migration 51 (`refresh_system_default_perspective` in [plumbing.rs](../../../../src/adapters/driven/storage/utils/plumbing.rs)) updates untouched built-in rows (`is_default = 1`) only. Tests in [plumbing_tests.rs](../../../../src/adapters/driven/storage/utils/plumbing_tests.rs) verify both untouched refreshes and player-edited copies staying untouched.
+- **Known (out-of-sample replays & third-Perspective guard).** Against `base` over 3 repeats, `cand1` cut `wrong_person` on `narration-new-second-low` (`55.0 % -> 41.7 %`, `-13.3` beyond the `10.0`-point spread) and cut `'Julian'` (`14/60 -> 9/60`). On `narration-second-low`, `wrong_person` fell (`28.3 % -> 20.0 %`, `-8.3` inside `20.0`) and `'Julian'` fell (`2/60 -> 0/60`). On `narration-third-low`, `judge-hydrogen` read `30` of `120` outputs and found `0 / 60` (`0.0 %`) real slips in both `cand1` and `base`. On `narration-if-low`, `cand1` had `1` `cut_off` answer (`2,048` reasoning tokens) and stayed inside repeat spreads (`wrong_person` `6.7 % -> 11.9 %`, `wrong_tense` `1.7 % -> 6.8 %`).
+- **Inferred (n = 1 whole Game).** One Novel second-Perspective Game with the shipped presets played `99` scored Narrations before the `3,600` s cap. `judge-hydrogen` read `53` items (`26` flagged, `17` extra regex matches, and `10` controls). It found **3 / 99 real slips (`3.0 %`, 95 % Wilson interval `1.0–8.5 %`)**, down from `36.4 %` and `43.0 %` in Ticket 01. Zero singular `"he"`, `"him"`, or `"his"` slips occurred (`2` `"Julian"` slips, `1` unflagged plural `"them"` slip, and `24/26` false-positive flags).
+- **Known (cost & checks).** Total `usage.opencode.list_cost` was **`$0.7922`** (`$0.5443` replays + `$0.2085` whole Game + `$0.0394` scoring) under the `$1.50` cap. Full `python build.py` passed on `prompt-evals-2/integration` (`1,315` Python tests, `262` guardrail tests, `1,014` integration tests, `14` browser tests, `0` failures).

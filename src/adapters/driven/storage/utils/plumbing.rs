@@ -79,6 +79,10 @@ pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[
         version: 50,
         apply: migrate_minimal_card_fields,
     },
+    MigrationStep {
+        version: 51,
+        apply: refresh_system_default_perspective,
+    },
 ];
 
 const _: () = {
@@ -272,4 +276,13 @@ fn migrate_minimal_card_fields(conn: &Connection) -> Result<(), EngineError> {
         }
     }
     Ok(())
+}
+
+const MIGRATION_51_REFRESH: SeedRefreshLabels = SeedRefreshLabels {
+    migration: "Migration 51 (refresh_system_default_perspective)",
+    update_context: "Migration 51 (refresh_system_default_perspective) updates a System default",
+};
+
+fn refresh_system_default_perspective(conn: &Connection) -> Result<(), EngineError> {
+    update_built_in_default_seeds(conn, SYSTEM_DEFAULT_SEEDS, MIGRATION_51_REFRESH)
 }

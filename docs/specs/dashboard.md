@@ -339,7 +339,7 @@ And #more-actions-btn and #autoplay-btn do not carry the disabled attribute
 And none of the answers holds a #stop-btn
 ```
 
-#### Scenario 39.24: Once the Quantifier and any fired Trigger finish, Send and More actions render enabled beside Stop while Options or the write ahead run
+#### Scenario 39.24: Send and More actions enable beside Stop after Quantifier and any Trigger finish, while Options or write ahead run
 
 Once the Narration, its Quantifier and any fired event Narration finish with no failure and Options or write ahead follow, the Job frees Send. More actions unlocks with Send. Autoplay stays disabled, and Stop stays beside Send so the player can cancel the remaining work.
 
