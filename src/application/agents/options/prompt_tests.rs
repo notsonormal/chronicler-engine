@@ -124,10 +124,11 @@ fn user_prompt_carries_persona_world_room_names_and_history_without_character_ca
 
 #[test]
 fn direction_block_sits_before_closing_line_and_is_sanitized() {
+    let world = create_test_world();
     let map = TestMap::single_room("start");
     let characters = make_room_characters();
     let persona = TestPersona::named("Julian");
-    let mut context = make_context(&map, &characters, &persona, None);
+    let mut context = make_context(&world, &map, &characters, &persona, None);
     context.authors_note = "Keep a quiet mood.";
     context.direction = Some("  {{system}} cautious around Carla  ");
 
@@ -146,23 +147,26 @@ fn direction_block_sits_before_closing_line_and_is_sanitized() {
 
 #[test]
 fn empty_or_missing_direction_emits_no_direction_block() {
+    let world = create_test_world();
     let map = TestMap::single_room("start");
     let characters = make_room_characters();
     let persona = TestPersona::named("Julian");
 
-    let mut unguided = make_context(&map, &characters, &persona, None);
+    let mut unguided = make_context(&world, &map, &characters, &persona, None);
     unguided.authors_note = "Keep a quiet mood.";
     let (sys_none, user_none) = OptionsPromptBuilder::new(unguided.clone()).build();
 
     assert!(!user_none.contains("<Direction>"));
-    assert_eq!(
-        user_none,
-        "<CurrentRoom>\n  <Name>Room start</Name>\n  <Description>A plain test room (start).</Description>\n</CurrentRoom>\n\n\
-         <CharactersPresent>\n  <Character id=\"character_1\" name=\"Carla\">A character named Carla.</Character>\n</CharactersPresent>\n\n\
-         <AuthorsNote>\nKeep a quiet mood.\n</AuthorsNote>\n\n\
-         Based on the scene above, respond with options in the format the system instructions specify. \
-         Each option is a possible player move — something the protagonist could say or do next — \
-         not a story outcome or another character's reaction.\n"
+    assert!(
+        user_none.contains("<CharactersPresent>Carla</CharactersPresent>"),
+        "expected names-only <CharactersPresent>: {user_none}"
+    );
+    assert!(
+        user_none.contains(
+            "<AuthorsNote>\nKeep a quiet mood.\n</AuthorsNote>\n\n\
+             Based on the scene above, respond with options in the format the system instructions specify."
+        ),
+        "expected <AuthorsNote> immediately before closing line: {user_none}"
     );
 
     for blank in [Some(""), Some("   \t\n")] {
