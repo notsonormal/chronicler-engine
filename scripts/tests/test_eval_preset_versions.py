@@ -220,7 +220,6 @@ class PresetVersionTests(unittest.TestCase):
         self.assertEqual(built_count, sum(len(case_sets.load_case_set(name).cases) for name in QUANTIFIER_SETS))
 
     def test_the_rendered_shipped_preset_is_the_head_of_every_stored_system_message(self):
-        """The oracle: the engine recorded these heads, so the renderer must reproduce them."""
         rendered = versions.load_preset(SHIPPED).rendered() + "\n\n"
         cases = case_sets.load_case_set("quantifier-fresh-main").cases
 
@@ -231,8 +230,6 @@ class PresetVersionTests(unittest.TestCase):
 
 
 class RendererTests(unittest.TestCase):
-    """The expected text is written out by hand, following ``assemble_text`` and ``wrap_xml``."""
-
     def render(self, **sections):
         return versions.Preset("test", {"preset_type": "Quantifier", **sections}).rendered()
 

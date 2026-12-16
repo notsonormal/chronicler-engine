@@ -328,7 +328,6 @@ def entry(entry_id, text, message_type, impersonated=False, timestamp=None):
 
 
 def write_pack_files(folder, setup, story, calls):
-    """The four files of a pack, and the persona file its setup names."""
     folder.mkdir(parents=True)
     (folder / "setup.json").write_text(json.dumps(setup), encoding="utf-8")
     (folder / "run.json").write_text("{}", encoding="utf-8")
@@ -341,7 +340,6 @@ def write_pack_files(folder, setup, story, calls):
 
 
 def write_pack(directory, posture="second person, present tense", replies=None):
-    """A pack of one typed Input, one Impersonate Input and two Narrations, with its persona file."""
     opening, typed, reply, impersonated, reply_two = (
         "The gate stands open and the lamps are lit.",
         "Julian asks the porter about the gate.",
@@ -373,7 +371,6 @@ def pack_timestamp(step):
 
 
 def write_long_pack(directory, narrations=30):
-    """A pack of ``narrations`` Narrations, each the answer to its own typed Input."""
     story, calls = [], []
     for number in range(1, narrations + 1):
         typed = f"Julian asks question {number} of the porter."
@@ -513,7 +510,6 @@ class FromPackTests(unittest.TestCase):
 
 
 def write_engine_database(path, calls, story):
-    """The columns that ``trial.story_rows`` and ``case_builders.stored_calls_of`` read."""
     conn = sqlite3.connect(path)
     conn.executescript(
         "create table games (id integer primary key);"
@@ -1423,7 +1419,6 @@ def rewrite_calls(pack, change):
 
 
 def cut_off_call(pack, call_id):
-    """Make one call's answer come back cut off at max_tokens, its text kept."""
     response = {"choices": [{"finish_reason": "length"}], "usage": {"opencode": {"list_cost": 0.02}}}
     rewrite_calls(pack, lambda call: {**call, "raw_response_json": json.dumps(response)} if call["id"] == call_id else call)
 
@@ -1436,7 +1431,6 @@ def fail_call(pack, call_id):
 
 
 def append_impersonate(pack, answer):
-    """Add one more Impersonate answer, so a story checker reads the pack's answers together."""
     story_path = pack / "story.json"
     story = json.loads(story_path.read_text(encoding="utf-8"))
     story.append(entry(11, answer, "Input", True))

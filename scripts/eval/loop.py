@@ -139,8 +139,6 @@ def make_context(trial_name, session_owner, budget, spent):
 
 
 def refuse_preset_on_other_kinds(versions, cases):
-    """Before any version is built: a preset replaces stored preset sections, and only
-    the kinds of ``PRESET_KINDS`` support preset substitution."""
     if not any(version.preset for version in versions):
         return
     unsupported = sorted({case["kind"] for case in cases} - set(version_files.PRESET_KINDS))

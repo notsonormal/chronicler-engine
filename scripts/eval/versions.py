@@ -129,7 +129,6 @@ class Preset:
         return [tag for tag in PRESET_SECTIONS if self.content.get(tag) is not None]
 
     def rendered(self, tags=None, transform=None):
-        """The text of the chosen sections wrapped in XML, joined by a blank line."""
         chosen = self.sections() if tags is None else [tag for tag in tags if self.content.get(tag) is not None]
         render = transform or (lambda text: text)
         return "\n\n".join(wrapped_section(tag, render(self.content[tag])) for tag in chosen)
@@ -225,7 +224,6 @@ def load_preset(source):
 
 
 def split_narration_system(text):
-    """The head (<role>, <instructions>) and optional <global_rules> data block of a Narration system message."""
     if GLOBAL_RULES_MARKER in text:
         pos = text.rfind(GLOBAL_RULES_MARKER)
         head, data = text[:pos], text[pos + 2 :]
@@ -239,7 +237,6 @@ def split_narration_system(text):
 
 
 def split_narration_user(text):
-    """The scene layers before post-history, the <writing_style>/<output_format> block, and any trailing Input/Guide."""
     ws = text.rfind("\n\n<writing_style>\n")
     of = text.rfind("\n\n<output_format>\n")
     candidates = [pos for pos in (ws, of) if pos >= 0]
