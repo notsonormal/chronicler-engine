@@ -5,7 +5,7 @@ use chrono::Utc;
 use crate::error::{DatabaseContext, EngineError};
 use crate::domain::model::character::CharacterCard;
 use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
-use crate::adapters::driven::storage::models::character::DbCharacter;
+use crate::adapters::driven::storage::models::character::{DbCharacter, DbCharacterSheet};
 
 impl Storage {
     pub fn list_characters(&self, world_id: i64) -> Result<Vec<CharacterCard>, EngineError> {
@@ -13,7 +13,7 @@ impl Storage {
             Backend::Sqlite { pool } => {
                 let conn = pool.conn();
                 let mut stmt = conn.prepare(
-                    "SELECT id, key, world_id, name, description, personality, scenario, example_dialogue, summary, profile_image, headshot_image, inventory, triggers, relationships FROM characters WHERE world_id = ?",
+                    "SELECT id, key, world_id, name, description, personality, scenario, example_dialogue, secrets, profile_image, headshot_image, inventory, relationships FROM characters WHERE world_id = ?",
                 ).db_context("Failed to prepare the characters query")?;
                 let rows = stmt
                     .query_map([world_id], DbCharacter::from_row)
@@ -32,32 +32,27 @@ impl Storage {
                 let now = Utc::now().to_rfc3339();
                 let inventory_json = serde_json::to_string(&card.inventory)
                     .map_err(|e| EngineError::Parse(format!("Failed to serialize inventory: {e}")))?;
-                let triggers_json = serde_json::to_string(&card.triggers)
-                    .map_err(|e| EngineError::Parse(format!("Failed to serialize triggers: {e}")))?;
                 let relationships_json = serde_json::to_string(&card.relationships)
                     .map_err(|e| EngineError::Parse(format!("Failed to serialize relationships: {e}")))?;
 
-                conn.execute(
-                    "INSERT OR IGNORE INTO characters (key, world_id, name, description, personality, scenario, example_dialogue, summary, profile_image, headshot_image, inventory, triggers, relationships, created_at, updated_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    rusqlite::params![
-                        card.id,
-                        world_id,
-                        card.sheet.name,
-                        card.sheet.description,
-                        card.sheet.personality,
-                        card.sheet.scenario,
-                        card.sheet.example_dialogue,
-                        card.sheet.summary.as_deref().filter(|s| !s.is_empty()),
-                        card.sheet.profile_image.as_deref().filter(|s| !s.is_empty()),
-                        card.sheet.headshot_image.as_deref().filter(|s| !s.is_empty()),
-                        inventory_json,
-                        triggers_json,
-                        relationships_json,
-                        now,
-                        now,
-                    ],
-                )
+                DbCharacterSheet::with_params(&card.sheet, |sheet_params| {
+                    let mut params: Vec<&dyn rusqlite::ToSql> = vec![&card.id, &world_id];
+                    params.extend_from_slice(sheet_params);
+                    params.extend([
+                        &inventory_json as &dyn rusqlite::ToSql,
+                        &relationships_json,
+                        &now,
+                        &now,
+                    ]);
+                    conn.execute(
+                        &format!(
+                            "INSERT OR IGNORE INTO characters (key, world_id, {}, inventory, relationships, created_at, updated_at)
+                             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            DbCharacterSheet::COLUMNS
+                        ),
+                        params.as_slice(),
+                    )
+                })
                 .db_context("Failed to seed the character")?;
                 Ok(())
             }

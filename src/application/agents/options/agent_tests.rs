@@ -8,7 +8,7 @@ use crate::domain::model::agent::{AgentSettings, HookInput, WorldView};
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::test_support::fixtures::{
-    default_story_row, prompt_block, TestMap, TestCharacter, TestPersona,
+    create_test_world, default_story_row, prompt_block, TestMap, TestCharacter, TestPersona,
 };
 use crate::test_support::{
     sent_user_text, make_test_recorder, make_test_recorder_with_storage, ScriptedModel,
@@ -25,6 +25,7 @@ fn options_agent(model: Arc<ScriptedModel>) -> OptionsGeneratorAgent {
 }
 
 struct Scene {
+    world: crate::domain::model::world::WorldCard,
     map: crate::domain::model::map::MapDef,
     persona: crate::domain::model::character::PersonaCard,
     added_rooms: HashMap<String, crate::domain::model::map::Room>,
@@ -43,6 +44,7 @@ impl Scene {
             .map(|character| (character.id.clone(), character.clone()))
             .collect();
         Self {
+            world: create_test_world(),
             map,
             persona,
             added_rooms: HashMap::new(),
@@ -63,12 +65,13 @@ impl Scene {
 
     fn world(&self) -> WorldView<'_> {
         WorldView {
+            world: &self.world,
             room: self.map.get_room_by_id("start"),
             added_rooms: &self.added_rooms,
             map: &self.map,
             persona: &self.persona,
             characters: &self.characters,
-            present: &self.present,
+            present: self.present.clone(),
         }
     }
 
@@ -226,7 +229,7 @@ fn test_an_answer_with_no_option_is_recorded_with_the_readers_error() {
 }
 
 #[test]
-fn test_the_card_list_renders_in_character_id_order() {
+fn test_present_names_render_in_character_id_order() {
     let cards = vec![
         TestCharacter::named("c", "Cid"),
         TestCharacter::named("a", "Ada"),
@@ -256,15 +259,19 @@ fn test_the_card_list_renders_in_character_id_order() {
         .collect();
     assert!(
         positions.windows(2).all(|pair| pair[0] < pair[1]),
-        "the cards render in id order: {present_block}"
+        "present Character names render in id order: {present_block}"
     );
 }
 
 #[test]
-fn test_a_cards_text_renders_its_placeholders() {
+fn test_a_persona_and_world_render_their_placeholders() {
+    let mut scene = Scene::new();
+    scene.world.global_rules = vec!["Protect {{user}} in the hall.".to_string()];
+    scene.world.description = "The manor awaits {{user}}.".to_string();
+    scene.persona.sheet.description = "Heir known as {{user}}.".to_string();
     let mut card = TestCharacter::named("character_1", "Test Character");
-    card.sheet.description = "A friend of {{user}}.".to_string();
-    let scene = Scene::new().with_present(vec![card]);
+    card.sheet.description = "Hidden Character detail of {{user}}.".to_string();
+    scene.present = vec![card];
     let model = Arc::new(ScriptedModel::new().options(SET_A));
     let world = scene.world();
     options_agent(Arc::clone(&model))
@@ -272,26 +279,51 @@ fn test_a_cards_text_renders_its_placeholders() {
         .expect("a parsed answer is an offered set");
 
     let call = model.calls().into_iter().next().expect("one call");
-    let present_block = prompt_block(
-        &call.user_prompt(),
-        "<CharactersPresent>",
-        "</CharactersPresent>",
+    let system = call.system_prompt();
+    let user = call.user_prompt();
+    assert!(
+        system.contains("Protect Hero in the hall."),
+        "global_rules render placeholders: {system}"
     );
     assert!(
-        present_block.contains(&format!("A friend of {}.", scene.persona.sheet.name)),
-        "the card text renders its placeholders: {present_block}"
+        user.contains("The manor awaits Hero.") && user.contains("Heir known as Hero."),
+        "WorldLore and Persona render placeholders: {user}"
+    );
+    let present_block = prompt_block(&user, "<CharactersPresent>", "</CharactersPresent>");
+    assert_eq!(
+        present_block,
+        "<CharactersPresent>Test Character</CharactersPresent>"
     );
     assert!(
-        !present_block.contains("{{user}}"),
-        "no raw placeholder reaches the model: {present_block}"
+        !user.contains("Hidden NPC detail") && !user.contains("{{user}}"),
+        "other Character details and raw placeholders do not reach the model: {user}"
     );
 }
 
 #[test]
-fn test_a_cards_option_count_renders_the_preset_count() {
-    let mut card = TestCharacter::named("character_1", "Test Character");
-    card.sheet.description = "One of {{option_count}} faces.".to_string();
-    let scene = Scene::new().with_present(vec![card]);
+fn test_empty_present_renders_nobody_in_options() {
+    let scene = Scene::new().with_present(vec![]);
+    let model = Arc::new(ScriptedModel::new().options(SET_A));
+    let world = scene.world();
+    options_agent(Arc::clone(&model))
+        .run(&scene.input(&world), &AgentSettings::default())
+        .expect("a parsed answer is an offered set");
+
+    let call = model.calls().into_iter().next().expect("one call");
+    assert_eq!(
+        prompt_block(
+            &call.user_prompt(),
+            "<CharactersPresent>",
+            "</CharactersPresent>"
+        ),
+        "<CharactersPresent>nobody</CharactersPresent>"
+    );
+}
+
+#[test]
+fn test_the_option_count_renders_the_preset_count() {
+    let mut scene = Scene::new();
+    scene.world.global_rules = vec!["Generate {{option_count}} moves.".to_string()];
     let model = Arc::new(ScriptedModel::new().options(SET_A));
     let settings = AgentSettings {
         preset: Some("Offer {{option_count}} moves.".to_string()),
@@ -304,14 +336,10 @@ fn test_a_cards_option_count_renders_the_preset_count() {
         .expect("a parsed answer is an offered set");
 
     let call = model.calls().into_iter().next().expect("one call");
-    let present_block = prompt_block(
-        &call.user_prompt(),
-        "<CharactersPresent>",
-        "</CharactersPresent>",
-    );
+    let system = call.system_prompt();
     assert!(
-        present_block.contains("One of 5 faces."),
-        "the card text renders the count of the preset: {present_block}"
+        system.contains("Offer 5 moves.") && system.contains("Generate 5 moves."),
+        "the preset and rules render the option count: {system}"
     );
 }
 

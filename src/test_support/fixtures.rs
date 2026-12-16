@@ -68,7 +68,7 @@ impl TestPersona {
                 personality: "Determined".to_string(),
                 scenario: "Test scenario.".to_string(),
                 example_dialogue: String::new(),
-                summary: None,
+                secrets: String::new(),
                 profile_image: None,
                 headshot_image: None,
             },
@@ -91,7 +91,7 @@ impl TestCharacter {
             personality: "Neutral".to_string(),
             scenario: "Test scenario.".to_string(),
             example_dialogue: String::new(),
-            summary: None,
+            secrets: String::new(),
             profile_image: None,
             headshot_image: None,
         }
@@ -102,61 +102,82 @@ impl TestCharacter {
             id: id.to_string(),
             sheet: Self::sheet(name),
             inventory: vec![],
-            triggers: vec![],
             relationships: vec![],
         }
     }
+}
 
-    pub fn with_times_met_trigger(
-        id: &str,
+pub struct TestTrigger;
+
+impl TestTrigger {
+    pub fn with_key(
+        key: &str,
+        character_id: &str,
         name: &str,
         op: ComparisonOperator,
         n: u32,
-    ) -> CharacterCard {
-        CharacterCard {
-            id: id.to_string(),
-            sheet: Self::sheet(name),
-            inventory: vec![],
-            triggers: vec![Trigger {
-                requirement: TriggerRequirement {
-                    operator: op,
-                    threshold: n,
-                },
-                narration: TriggerNarration {
-                    name: format!("{name} Introduction"),
-                    narration_prompt: format!("{name} introduces themselves."),
-                },
-                repeat: false,
-                room_id: None,
-            }],
-            relationships: vec![],
-        }
+    ) -> Trigger {
+        Self::build(
+            key.to_string(),
+            character_id,
+            op,
+            n,
+            format!("{name} Introduction"),
+            format!("{name} introduces themselves."),
+            None,
+        )
     }
 
-    pub fn with_room_scoped_trigger(
-        id: &str,
+    pub fn times_met(character_id: &str, name: &str, op: ComparisonOperator, n: u32) -> Trigger {
+        Self::with_key(
+            &format!("{character_id}_trigger"),
+            character_id,
+            name,
+            op,
+            n,
+        )
+    }
+
+    pub fn room_scoped(
+        character_id: &str,
         name: &str,
         op: ComparisonOperator,
         n: u32,
         room_id: &str,
-    ) -> CharacterCard {
-        CharacterCard {
-            id: id.to_string(),
-            sheet: Self::sheet(name),
-            inventory: vec![],
-            triggers: vec![Trigger {
-                requirement: TriggerRequirement {
-                    operator: op,
-                    threshold: n,
-                },
-                narration: TriggerNarration {
-                    name: format!("{name} Encounter in {room_id}"),
-                    narration_prompt: format!("{name} acknowledges you in this specific room."),
-                },
-                repeat: false,
-                room_id: Some(room_id.to_string()),
-            }],
-            relationships: vec![],
+    ) -> Trigger {
+        Self::build(
+            format!("{character_id}_trigger_{room_id}"),
+            character_id,
+            op,
+            n,
+            format!("{name} Encounter in {room_id}"),
+            format!("{name} acknowledges you in this specific room."),
+            Some(room_id.to_string()),
+        )
+    }
+
+    fn build(
+        key: String,
+        character_id: &str,
+        op: ComparisonOperator,
+        n: u32,
+        header_name: String,
+        narration_prompt: String,
+        room_id: Option<String>,
+    ) -> Trigger {
+        Trigger {
+            key,
+            character_id: character_id.to_string(),
+            requirement: TriggerRequirement {
+                operator: op,
+                threshold: n,
+            },
+            narration: TriggerNarration {
+                name: header_name,
+                narration_prompt,
+            },
+            repeat: false,
+            room_id,
         }
     }
 }
@@ -214,7 +235,7 @@ pub struct TestSwipeState;
 
 impl TestSwipeState {
     pub fn in_room(room_id: &str) -> SwipeState {
-        SwipeState::starting(None, &HashMap::new(), room_id)
+        SwipeState::starting(None, &std::collections::HashSet::new(), room_id)
     }
 }
 
@@ -313,7 +334,7 @@ impl TestCharacterSheet {
             personality: "Brave".to_string(),
             scenario: "Default".to_string(),
             example_dialogue: "".to_string(),
-            summary: None,
+            secrets: String::new(),
             profile_image: None,
             headshot_image: None,
         }
@@ -410,23 +431,11 @@ pub fn shopkeeper_character() -> CharacterCard {
             personality: "Business-minded".into(),
             scenario: "Runs the shop".into(),
             example_dialogue: "Welcome!".into(),
-            summary: None,
+            secrets: String::new(),
             profile_image: None,
             headshot_image: None,
         },
         inventory: vec![],
-        triggers: vec![Trigger {
-            requirement: TriggerRequirement {
-                operator: ComparisonOperator::Eq,
-                threshold: 0,
-            },
-            narration: TriggerNarration {
-                name: "Greeting".into(),
-                narration_prompt: "The shopkeeper greets you.".into(),
-            },
-            repeat: false,
-            room_id: None,
-        }],
         relationships: vec![],
     }
 }
@@ -437,8 +446,8 @@ pub fn seed_default_game_row(
 ) -> Result<(), crate::error::EngineError> {
     let conn = pool.conn();
     conn.execute(
-        "INSERT INTO games (id, world_name, world_key, persona_key, persona_name, name, display_name, created_at, updated_at)
-         VALUES (?1, 'test', 'test', 'test_player', 'Test Player', 'Test Game', 'Test Game', ?2, ?2)",
+        "INSERT INTO games (id, world_name, world_key, persona_key, name, display_name, created_at, updated_at)
+         VALUES (?1, 'test', 'test', 'test_player', 'Test Game', 'Test Game', ?2, ?2)",
         rusqlite::params![game_id as i64, chrono::Utc::now().to_rfc3339()],
     )
     .map_err(|e| crate::error::EngineError::Config(format!("seed_default_game_row: {e}")))?;
@@ -455,14 +464,12 @@ pub fn test_new_game(
     world_name: &str,
     world_key: &str,
     persona_key: &str,
-    persona_name: &str,
     name: &str,
 ) -> crate::domain::model::game::NewGame {
     crate::domain::model::game::NewGame {
         world_name: world_name.to_string(),
         world_key: world_key.to_string(),
         persona_key: persona_key.to_string(),
-        persona_name: persona_name.to_string(),
         name: name.to_string(),
         chosen_display_name: None,
         settings: crate::domain::model::game::GameSettings {
@@ -509,6 +516,10 @@ pub fn set_game_settings_row(storage: &Storage, game: &crate::domain::model::gam
 pub fn empty_sqlite_storage() -> Storage {
     let pool = DbPool::new(":memory:").expect("test setup: in-memory SQLite must open");
     Storage::new_sqlite(pool)
+}
+
+pub fn seed_game_data(storage: &Storage, data_dir: &std::path::Path) -> crate::error::Result<()> {
+    crate::bootstrap::load::seed_game_data(storage, data_dir)
 }
 
 pub fn tx_token() -> TxToken {
@@ -628,4 +639,37 @@ pub fn sent_system_text(message: &LlmMessage) -> String {
 
 pub fn sent_user_text(message: &LlmMessage) -> String {
     joined_text_of_parts(&message.sent_parts(), |role| role != PromptRole::System)
+}
+
+#[derive(Clone)]
+struct WarnLogBuffer(Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl std::io::Write for WarnLogBuffer {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for WarnLogBuffer {
+    type Writer = WarnLogBuffer;
+
+    fn make_writer(&'a self) -> Self::Writer {
+        self.clone()
+    }
+}
+
+pub fn capture_warn_logs(run_fn: impl FnOnce()) -> String {
+    let bytes = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let subscriber = tracing_subscriber::fmt()
+        .with_max_level(tracing::Level::WARN)
+        .with_writer(WarnLogBuffer(Arc::clone(&bytes)))
+        .with_ansi(false)
+        .finish();
+    tracing::subscriber::with_default(subscriber, run_fn);
+    String::from_utf8(bytes.lock().unwrap().clone()).unwrap()
 }

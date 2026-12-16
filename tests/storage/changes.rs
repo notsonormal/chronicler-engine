@@ -13,13 +13,7 @@ use chronicler_engine::test_support::{
 };
 
 fn new_game(name: &str) -> NewGame {
-    test_new_game(
-        "Seam World",
-        "seam_world",
-        "seam_persona",
-        "Seam Persona",
-        name,
-    )
+    test_new_game("Seam World", "seam_world", "seam_persona", name)
 }
 
 fn gate_memory_entry() -> MemoryEntry {

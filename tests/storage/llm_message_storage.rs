@@ -28,7 +28,7 @@ fn storage_keeps_the_1000_newest_llm_messages() {
 #[test]
 fn a_call_that_ends_after_its_game_was_deleted_is_kept_without_a_game() {
     let storage = empty_sqlite_storage();
-    let game = seed_game_row(&storage, &test_new_game("W", "w", "p", "P", "Gone"));
+    let game = seed_game_row(&storage, &test_new_game("W", "w", "p", "Gone"));
     storage
         .transaction(game, tx_token(), |tx| tx.delete_game())
         .expect("the delete commits");
@@ -50,9 +50,9 @@ fn a_call_that_ends_after_its_game_was_deleted_is_kept_without_a_game() {
 #[test]
 fn a_reset_gives_the_llm_messages_of_the_old_game_to_the_new_game() {
     let storage = empty_sqlite_storage();
-    let old = seed_game_row(&storage, &test_new_game("W", "w", "p", "P", "Old"));
-    let other = seed_game_row(&storage, &test_new_game("W", "w", "p", "P", "Other"));
-    let new = seed_game_row(&storage, &test_new_game("W", "w", "p", "P", "New"));
+    let old = seed_game_row(&storage, &test_new_game("W", "w", "p", "Old"));
+    let other = seed_game_row(&storage, &test_new_game("W", "w", "p", "Other"));
+    let new = seed_game_row(&storage, &test_new_game("W", "w", "p", "New"));
     for (game, model, offset) in [(old, "old", 0), (other, "other", 1)] {
         storage
             .save_llm_message(&LlmMessage {
@@ -83,8 +83,8 @@ fn a_reset_gives_the_llm_messages_of_the_old_game_to_the_new_game() {
 #[test]
 fn filtered_listing_returns_only_one_game_or_all_including_deleted_game_rows() {
     let storage = empty_sqlite_storage();
-    let first = seed_game_row(&storage, &test_new_game("W", "w", "p", "P", "First"));
-    let second = seed_game_row(&storage, &test_new_game("W", "w", "p", "P", "Second"));
+    let first = seed_game_row(&storage, &test_new_game("W", "w", "p", "First"));
+    let second = seed_game_row(&storage, &test_new_game("W", "w", "p", "Second"));
     for (game, model, call_kind, offset) in [
         (Some(first), "m-first", Some(CallKind::Narration), -30),
         (Some(second), "m-second", Some(CallKind::Options), -20),

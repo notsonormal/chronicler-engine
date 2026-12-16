@@ -5,7 +5,9 @@ use crate::adapters::driven::llm::providers::MockBackend;
 use crate::application::agents::runner::AgentRunner;
 use crate::domain::model::agent::{AgentConfig, AgentSettings, HookInput, WorldView};
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
-use crate::test_support::fixtures::{default_story_row, TestCharacter, TestMap, TestPersona};
+use crate::test_support::fixtures::{
+    create_test_world, default_story_row, TestCharacter, TestMap, TestPersona,
+};
 use crate::test_support::{analysis_report, make_test_recorder, ScriptedModel};
 
 fn mock_recorder() -> Arc<crate::application::llm_recorder::LlmCallRecorder> {
@@ -47,13 +49,15 @@ fn test_runner_from_configs_keeps_one_agent_per_hook() {
         text: "You look around.".to_string(),
         ..default_story_row(MessageType::Narration)
     }];
+    let world_card = create_test_world();
     let world = WorldView {
+        world: &world_card,
         room: map.get_room_by_id("room1"),
         added_rooms: &std::collections::HashMap::new(),
         map: &map,
         persona: &persona,
         characters: &characters,
-        present: &present,
+        present,
     };
     let input = HookInput {
         text: Some("You look around."),

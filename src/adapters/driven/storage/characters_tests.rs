@@ -6,8 +6,6 @@ use crate::domain::model::map::MapDef;
 use crate::domain::model::world::WorldCard;
 use crate::adapters::driven::storage::Storage;
 
-/// A sheet of eight fields from eight words, each with its own tag in front, so a column
-/// read from the wrong place gives another text.
 fn distinct_sheet(words: &[String]) -> CharacterSheet {
     CharacterSheet {
         name: format!("name {}", words[0]),
@@ -15,7 +13,7 @@ fn distinct_sheet(words: &[String]) -> CharacterSheet {
         personality: format!("personality {}", words[2]),
         scenario: format!("scenario {}", words[3]),
         example_dialogue: format!("example {}", words[4]),
-        summary: Some(format!("summary {}", words[5])),
+        secrets: format!("secrets {}", words[5]),
         profile_image: Some(format!("/profile/{}.png", words[6])),
         headshot_image: Some(format!("/headshot/{}.png", words[7])),
     }
@@ -43,7 +41,7 @@ proptest! {
 }
 
 #[test]
-fn test_a_stored_empty_summary_or_image_reads_as_none() {
+fn test_a_stored_empty_image_reads_as_none() {
     let pool = DbPool::new(":memory:").unwrap();
     let storage = Storage::new_sqlite(pool.clone());
     let (world_card, map) = test_world_data();
@@ -55,7 +53,7 @@ fn test_a_stored_empty_summary_or_image_reads_as_none() {
     storage.seed_character(world_id, &card).unwrap();
     pool.conn()
         .execute(
-            "UPDATE characters SET summary = '', profile_image = '', headshot_image = ''",
+            "UPDATE characters SET secrets = '', profile_image = '', headshot_image = ''",
             [],
         )
         .unwrap();
@@ -63,7 +61,7 @@ fn test_a_stored_empty_summary_or_image_reads_as_none() {
     let listed = storage.list_characters(world_id).unwrap();
 
     let sheet = &listed[0].sheet;
-    assert_eq!(sheet.summary, None);
+    assert_eq!(sheet.secrets, "");
     assert_eq!(sheet.profile_image, None);
     assert_eq!(sheet.headshot_image, None);
     assert_eq!(
@@ -72,7 +70,6 @@ fn test_a_stored_empty_summary_or_image_reads_as_none() {
     );
 }
 
-/// A `Storage` holding one World, the parent row a Character's foreign key needs.
 fn storage_with_world() -> (Storage, i64) {
     let storage = Storage::new_in_memory();
     let (world_card, map) = test_world_data();
@@ -89,12 +86,11 @@ fn test_character_card(id: &str, name: &str) -> CharacterCard {
             personality: "Test personality".to_string(),
             scenario: "Test scenario".to_string(),
             example_dialogue: String::new(),
-            summary: None,
+            secrets: String::new(),
             profile_image: None,
             headshot_image: None,
         },
         inventory: Vec::new(),
-        triggers: Vec::new(),
         relationships: Vec::new(),
     }
 }

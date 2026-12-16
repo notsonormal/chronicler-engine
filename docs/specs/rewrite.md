@@ -49,7 +49,7 @@ And the dock shows the Options it showed before
 Given a Game whose last Message is a Narration that answers the Input "open the door"
 And the Game has an Author's Note "Write in the present tense."
 When the client POST /rewrite for that Narration with request="Make it longer"
-Then the Draft call's prompt holds the Game's System preset, the Characters and the Author's Note
+Then the Draft call's prompt holds the Game's System preset, <CharacterCards>, <CharactersPresent> and the Author's Note
 And its history ends with the Input "open the door", and it does not hold the Narration as a history entry
 And its last block is <Rewrite>
 And the <Rewrite> block holds the text of the active Swipe of the Narration in <CurrentText>
@@ -258,7 +258,7 @@ And the Narration has 3 Swipes
 #### Scenario 47.18: A Trigger that fires after a used Draft adds an event Narration, and a request on the used Narration is refused
 
 ```gherkin
-Given a Game with a Character whose Trigger fires in "room2", and the player stands in "room_1"
+Given a Game whose World has a Trigger for a Character in "room2", and the player stands in "room_1"
 And a last Narration whose chat holds a Draft
 And a Quantifier backend that moves the player to "room2" for that Draft
 When the client POST /rewrite/use with that Draft

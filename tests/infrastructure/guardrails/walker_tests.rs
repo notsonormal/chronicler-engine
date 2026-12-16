@@ -213,6 +213,25 @@ pub const BANNED_NAME_CASES: &[WalkerCase<BannedNameRow>] = &[
         )],
         names: &["trait bound `AfterNarrationAgent`"],
     },
+    WalkerCase {
+        row: BannedNameRow {
+            rule: 22,
+            reason: FIXTURE_REASON,
+            scope: "domain/model/state/",
+            banned: &[BannedName::NamePrefix("CharacterCard")],
+        },
+        files: &[
+            (
+                "domain/model/state/scene_state.rs",
+                "use crate::domain::model::character::CharacterCard;\npub struct SceneState {\n    pub characters_present: Vec<CharacterCard>,\n}\n",
+            ),
+            (
+                "domain/model/state/swipe_state.rs",
+                "pub struct SwipeState {\n    pub characters_present: Vec<String>,\n}\n",
+            ),
+        ],
+        names: &["import `CharacterCard`", "type `CharacterCard`"],
+    },
 ];
 
 pub const CALL_SITE_CASES: &[WalkerCase<CallSiteRow>] = &[

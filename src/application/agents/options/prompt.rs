@@ -1,13 +1,13 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
 
-use crate::domain::model::template::TemplateVars;
 use crate::application::agents::options::types::OptionsPromptContext;
 use crate::application::prompting::builders::sections::{
-    render_authors_note, render_non_blank_layer, sanitize_for_prompt,
+    render_authors_note, render_characters_present_names, render_named_description_layer,
+    render_non_blank_layer, render_persona_block, sanitize_for_prompt, LAYER_SEPARATOR,
 };
+use crate::domain::model::template::TemplateVars;
+use crate::domain::model::utils::xml::render_global_rules_xml;
 
-/// Used when the active options preset is unreadable so the agent still
-/// produces parseable output instead of a bare scene dump.
 const FALLBACK_SYSTEM_PROMPT: &str = "You write pickable next-turn options for {{user}} in a \
 story. Offer exactly {{option_count}} distinct, grounded options for what {{user}} can say or \
 do next in the current scene. Write only what {{user}} says, thinks, or does, in \
@@ -15,7 +15,6 @@ do next in the current scene. Write only what {{user}} says, thinks, or does, in
 {{option_count}} `<suggestion>...</suggestion>` blocks, one per option, with no wrapper tags, \
 preamble, or extra commentary.";
 
-/// The persona's name stays out of this line: the system prompt already names the protagonist.
 const CLOSING_LINE: &str = "Based on the scene above, respond with options in the format the \
 system instructions specify. Each option is a possible player move — something the protagonist \
 could say or do next — not a story outcome or another character's reaction.\n";
@@ -51,24 +50,42 @@ impl<'a> OptionsPromptBuilder<'a> {
             .as_deref()
             .filter(|text| !text.trim().is_empty())
             .unwrap_or(FALLBACK_SYSTEM_PROMPT);
-        vars.render(base)
+        let mut system = vars.render(base);
+        if let Some(rules_block) =
+            render_global_rules_xml(&self.context.world.global_rules, Some(vars))
+        {
+            system.push_str(LAYER_SEPARATOR);
+            system.push_str(&rules_block);
+        }
+        system
     }
 
     fn build_user_prompt(&self, vars: &TemplateVars) -> String {
-        let mut prompt = self.context.room_context.render("CharactersPresent", vars);
-        let authors_note = render_authors_note(self.context.authors_note, vars);
-        if !authors_note.is_empty() {
-            prompt.push_str(&authors_note);
-            prompt.push('\n');
-        }
-        let direction = self.render_direction();
-        if !direction.is_empty() {
-            prompt.push_str(&direction);
-            prompt.push('\n');
-        }
-
+        let world = self.context.world;
+        let room_context = &self.context.room_context;
+        let sections = [
+            render_persona_block(room_context.persona, vars),
+            render_named_description_layer(
+                "WorldLore",
+                "World",
+                &world.name,
+                &world.description,
+                vars,
+            ),
+            room_context.render_current_room(),
+            render_characters_present_names(room_context.characters_present),
+            room_context.render_recent_history(),
+            render_authors_note(self.context.authors_note, vars),
+            self.render_direction(),
+        ];
+        let mut prompt = sections
+            .into_iter()
+            .filter(|section| !section.is_empty())
+            .map(|section| section.trim_end_matches('\n').to_string())
+            .collect::<Vec<_>>()
+            .join(LAYER_SEPARATOR);
+        prompt.push_str(LAYER_SEPARATOR);
         prompt.push_str(CLOSING_LINE);
-
         prompt
     }
 

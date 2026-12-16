@@ -1,7 +1,7 @@
 # Run final wall-time benchmark and targeted mutation check
 
 Type: task (AFK)
-Status: open
+Status: claimed
 Blocked by: 14
 
 ## Question

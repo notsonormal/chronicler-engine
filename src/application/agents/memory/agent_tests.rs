@@ -25,8 +25,14 @@ const PERSONA: &str = "Julian";
 const NOT_JSON: &str = "Julian asked Mara when they would leave.";
 const MEMORY_ENTRIES_FORMAT: &str = "memory entries";
 
+fn characters() -> Vec<crate::domain::model::character::CharacterCard> {
+    let mut mara = TestCharacter::named("mara", "Mara");
+    mara.sheet.secrets = "Hiding the key.".to_string();
+    vec![mara]
+}
+
 fn cast() -> Cast {
-    Cast::new(PERSONA, &[TestCharacter::named("mara", "Mara")])
+    Cast::new(PERSONA, &characters())
 }
 
 fn writer(model: Arc<ScriptedModel>) -> StoryMemoryWriter {
@@ -121,9 +127,11 @@ fn run_with(
 ) -> Result<Vec<MemoryEntry>, EngineError> {
     let rows = leaving();
     let cast = cast();
+    let characters = characters();
     let input = StoryMemoryHookInput::new(
         previous,
         &cast,
+        &characters,
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
     writer(Arc::clone(model)).run(&input, &settings(), budget())
@@ -150,9 +158,11 @@ fn recorded_run(model: ScriptedModel) -> Vec<LlmMessage> {
     let storage = Arc::new(Storage::new_in_memory());
     let rows = leaving();
     let cast = cast();
+    let characters = characters();
     let input = StoryMemoryHookInput::new(
         None,
         &cast,
+        &characters,
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
     let recorder = make_test_recorder_with_storage(Arc::new(model), Arc::clone(&storage));
@@ -257,6 +267,12 @@ fn test_the_prompt_holds_the_cast_the_previous_entry_and_the_messages() {
         "the cast and the player character: {user}"
     );
     assert!(
+        user.contains("<CharacterCards>")
+            && user.contains("--- Mara ---")
+            && user.contains("Secrets (dramatic irony): Hiding the key."),
+        "the character cards block: {user}"
+    );
+    assert!(
         user.contains(
             "<PreviousEntry>\n[#8-#11] Day 1, evening. The inn. Took part: Julian.\n\
              Julian rented a room for three nights.\n</PreviousEntry>"
@@ -294,10 +310,12 @@ fn test_the_prompt_holds_the_cast_the_previous_entry_and_the_messages() {
 fn test_a_persona_with_no_name_is_labelled_player_in_the_prompt() {
     let model = Arc::new(ScriptedModel::new().story_memory(answer(&[(12, 15)])));
     let rows = leaving();
-    let cast = Cast::new("", &[TestCharacter::named("mara", "Mara")]);
+    let characters = [TestCharacter::named("mara", "Mara")];
+    let cast = Cast::new("", &characters);
     let input = StoryMemoryHookInput::new(
         None,
         &cast,
+        &characters,
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
 
@@ -329,10 +347,12 @@ fn test_a_persona_with_no_name_is_labelled_player_in_the_prompt() {
 fn test_a_character_with_no_name_is_not_labelled_player_in_the_prompt() {
     let model = Arc::new(ScriptedModel::new().story_memory(answer(&[(12, 15)])));
     let rows = leaving();
-    let cast = Cast::new(PERSONA, &[TestCharacter::named("mara", "")]);
+    let characters = [TestCharacter::named("mara", "")];
+    let cast = Cast::new(PERSONA, &characters);
     let input = StoryMemoryHookInput::new(
         None,
         &cast,
+        &characters,
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
 
@@ -486,9 +506,11 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
     let model = Arc::new(ScriptedModel::new().story_memory(good.clone()));
     let rows = leaving();
     let cast = cast();
+    let characters = characters();
     let input = StoryMemoryHookInput::new(
         None,
         &cast,
+        &characters,
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
     StoryMemoryWriter::new(make_test_recorder_with_storage(model, Arc::clone(&storage)))
@@ -566,9 +588,11 @@ fn replay(measured: &MeasuredAnswer) -> Result<Vec<MemoryEntry>, EngineError> {
         })
         .collect();
     let cast = cast();
+    let characters = characters();
     let input = StoryMemoryHookInput::new(
         None,
         &cast,
+        &characters,
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
     writer(Arc::new(

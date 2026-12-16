@@ -417,6 +417,16 @@ class FromPackTests(unittest.TestCase):
         self.assertEqual(by_id["narration-4"]["max_tokens"], 2048)
         self.assertEqual(by_id["narration-8"]["role"], "narrator")
 
+    def test_persona_name_reads_a_world_persona_in_a_world_folder(self):
+        with tempfile.TemporaryDirectory() as directory:
+            personas = Path(directory)
+            world_dir = personas / "redmist_estate"
+            world_dir.mkdir()
+            (world_dir / "julian.json").write_text('{"name": "Julian"}', encoding="utf-8")
+
+            self.assertEqual(case_builders.persona_name("julian", personas=personas), "Julian")
+            self.assertEqual(case_builders.persona_name("missing", personas=personas), "missing")
+
     def test_a_pack_whose_posture_does_not_read_is_refused(self):
         with tempfile.TemporaryDirectory() as directory:
             folder, personas = write_pack(directory, posture="second, present")

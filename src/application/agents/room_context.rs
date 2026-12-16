@@ -5,9 +5,6 @@ use crate::domain::model::map::Room;
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::domain::model::template::TemplateVars;
 
-/// What the Options Agent and the Quantifier read of the Game before their
-/// question. The Quantifier reads `characters_present` as the Characters present
-/// before the latest Message.
 #[derive(Clone, Copy)]
 pub struct AgentRoomContext<'a> {
     pub room: &'a Room,
@@ -17,8 +14,6 @@ pub struct AgentRoomContext<'a> {
 }
 
 impl AgentRoomContext<'_> {
-    /// `characters_tag` names the Characters block, so each Agent says what the
-    /// list means to its question.
     pub(crate) fn render(&self, characters_tag: &'static str, vars: &TemplateVars) -> String {
         let mut context = self.render_current_room();
         context.push_str(&self.render_characters(characters_tag, vars));
@@ -26,7 +21,7 @@ impl AgentRoomContext<'_> {
         context
     }
 
-    fn render_current_room(&self) -> String {
+    pub(crate) fn render_current_room(&self) -> String {
         let room = self.room;
         let mut block = String::from("<CurrentRoom>\n");
         block.push_str(&format!("  <Name>{}</Name>\n", room.name));
@@ -60,7 +55,7 @@ impl AgentRoomContext<'_> {
         block
     }
 
-    fn render_recent_history(&self) -> String {
+    pub(crate) fn render_recent_history(&self) -> String {
         if self.recent_history.is_empty() {
             return String::new();
         }

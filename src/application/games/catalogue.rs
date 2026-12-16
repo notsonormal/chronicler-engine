@@ -6,7 +6,6 @@ use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::error::EngineError;
 use crate::application::games::active::ActiveGame;
 use crate::adapters::driven::storage::worlds::WorldWithMap;
-use crate::domain::model::character::PersonaCard;
 use crate::domain::model::world::WorldCard;
 use crate::domain::model::game::{
     DisplayName, Game, GameId, GameSettings, GameSettingsSave, GameSettingsDefaults, NewGame,
@@ -54,6 +53,14 @@ impl GameCatalogue {
         let player = storage
             .get_persona(persona_key)?
             .ok_or_else(|| ApplicationError::not_found(MissingRecord::Persona))?;
+        if !player.fits_world(world_key) {
+            return Err(ApplicationError::invalid(format!(
+                "Persona '{}' belongs to '{}' and cannot play in '{}'",
+                player.card.sheet.name,
+                player.world_key.as_deref().unwrap_or(""),
+                world_with_map.world_card.name,
+            )));
+        }
         let existing_names: Vec<String> = storage
             .list_games()?
             .iter()
@@ -72,7 +79,6 @@ impl GameCatalogue {
         let name = generate_game_name(&world_with_map.world_card.name, &existing_names);
         let request = Self::new_game_request(
             &world_with_map,
-            &player,
             world_key,
             persona_key,
             name,
@@ -80,8 +86,6 @@ impl GameCatalogue {
             chosen_display_name,
         );
 
-        // The pointer moves only after the create landed, so a failed create leaves the
-        // previous Game active.
         let mut pointer = self.active_game.lock();
         let new_id = self.game_writer.create(&request)?;
         pointer.set_new(new_id);
@@ -156,7 +160,6 @@ impl GameCatalogue {
         self.storage.get_game(id.0).map_err(Into::into)
     }
 
-    /// The sort is stable, so the Worlds after the first keep the order by name of storage.
     pub fn worlds_for_new_game(
         &self,
         active: Option<GameId>,
@@ -206,7 +209,7 @@ impl GameCatalogue {
         let world_with_map = storage
             .get_world(&world_key)?
             .ok_or_else(|| ApplicationError::not_found(MissingRecord::World(None)))?;
-        let player = storage
+        storage
             .get_persona(&persona_key)?
             .ok_or_else(|| ApplicationError::not_found(MissingRecord::Persona))?;
 
@@ -221,7 +224,6 @@ impl GameCatalogue {
         let new_name = generate_game_name(&world_with_map.world_card.name, &existing_names);
         let request = Self::new_game_request(
             &world_with_map,
-            &player,
             &world_key,
             &persona_key,
             new_name,
@@ -234,8 +236,6 @@ impl GameCatalogue {
         if pointer.get() != Some(current_id) {
             return Err(ApplicationError::NotAccepted(NotAccepted::GameChanged));
         }
-        // The pointer moves only after the replace landed, so a failed replace leaves the old
-        // Game active.
         let new_id = self.game_writer.replace(current_id, &request)?;
         pointer.set_new(new_id);
         Ok(())
@@ -243,7 +243,6 @@ impl GameCatalogue {
 
     fn new_game_request(
         world: &WorldWithMap,
-        persona: &PersonaCard,
         world_key: &str,
         persona_key: &str,
         name: String,
@@ -254,7 +253,6 @@ impl GameCatalogue {
             world_name: world.world_card.name.clone(),
             world_key: world_key.to_string(),
             persona_key: persona_key.to_string(),
-            persona_name: persona.sheet.name.clone(),
             name,
             chosen_display_name,
             settings,

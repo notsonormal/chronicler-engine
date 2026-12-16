@@ -9,7 +9,7 @@ use crate::domain::model::character::CharacterCard;
 use crate::domain::model::map::MapDef;
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::test_support::fixtures::{
-    default_story_row, prompt_block, TestMap, TestCharacter, TestPersona,
+    create_test_world, default_story_row, prompt_block, TestCharacter, TestMap, TestPersona,
 };
 use crate::test_support::{
     sent_system_text, sent_user_text, make_test_recorder, make_test_recorder_with_storage,
@@ -26,6 +26,7 @@ fn quantifier(model: Arc<ScriptedModel>) -> QuantifierAgent {
 }
 
 struct Turn {
+    world: crate::domain::model::world::WorldCard,
     map: MapDef,
     persona: crate::domain::model::character::PersonaCard,
     added_rooms: HashMap<String, crate::domain::model::map::Room>,
@@ -45,6 +46,7 @@ impl Turn {
             .map(|character| (character.id.clone(), character.clone()))
             .collect();
         Self {
+            world: create_test_world(),
             map,
             persona,
             added_rooms: HashMap::new(),
@@ -75,12 +77,13 @@ impl Turn {
 
     fn world(&self) -> WorldView<'_> {
         WorldView {
+            world: &self.world,
             room: self.map.get_room_by_id("start"),
             added_rooms: &self.added_rooms,
             map: &self.map,
             persona: &self.persona,
             characters: &self.characters,
-            present: &self.present,
+            present: self.present.clone(),
         }
     }
 

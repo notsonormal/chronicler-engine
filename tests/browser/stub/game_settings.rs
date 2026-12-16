@@ -388,6 +388,136 @@ async fn check_the_description_under_the_world_and_the_persona_selects_follows_e
     );
 }
 
+const READ_PERSONA_FILTER_STATE: &str = r#"() => {
+    const form = document.querySelector('#edit-dialog .game-settings-form form');
+    const select = document.getElementById('game-settings-persona');
+    const picker = form.querySelector('.game-settings-persona-picker');
+    const empty = form.querySelector('.game-settings-persona-empty');
+    const submit = form.querySelector('button[type=submit]');
+    const description = document.getElementById('game-settings-persona-description');
+    const visible = Array.from(select.options)
+        .filter((opt) => !opt.hidden)
+        .map((opt) => opt.value);
+    const hidden = Array.from(select.options)
+        .filter((opt) => opt.hidden)
+        .map((opt) => opt.value);
+    return JSON.stringify({
+        sameSelect: select === window.__filterPersonaSelect,
+        value: select.value,
+        visible,
+        hidden,
+        pickerHidden: picker.hidden,
+        emptyHidden: empty.hidden,
+        emptyText: empty.textContent.trim(),
+        submitDisabled: submit.disabled,
+        description: description ? description.textContent.trim() : '',
+    });
+}"#;
+
+async fn persona_filter_state(page: &playwright_rs::Page) -> serde_json::Value {
+    let text = eval_string(page, READ_PERSONA_FILTER_STATE).await;
+    serde_json::from_str(&text).unwrap_or_else(|_| panic!("persona state reads: {text}"))
+}
+
+// [docs/specs/browser_games.md] SCENARIO: 27.31
+async fn check_a_world_change_filters_personas_and_keeps_a_free_persona(
+    page: playwright_rs::Page,
+    _stub: StubServer,
+) {
+    start_current(&page).await;
+    open_section(&page, "games", ".games-panel").await;
+    assert_eq!(eval_string(&page, OPEN_NEW_GAME_WITHOUT_CHOOSING).await, "");
+    eval_string(
+        &page,
+        "() => { window.__filterPersonaSelect = document.getElementById('game-settings-persona'); return ''; }",
+    )
+    .await;
+
+    let initial = persona_filter_state(&page).await;
+    assert_eq!(initial["value"], "julian");
+    assert_eq!(
+        initial["visible"],
+        serde_json::json!(["julian", "test_player"])
+    );
+    assert_eq!(initial["hidden"], serde_json::json!(["test_resident"]));
+
+    choose_the_second_world(&page).await;
+    let on_test = persona_filter_state(&page).await;
+    assert_eq!(on_test["sameSelect"], serde_json::json!(true));
+    assert_eq!(
+        on_test["visible"],
+        serde_json::json!(["test_resident", "test_player"])
+    );
+    assert_eq!(on_test["hidden"], serde_json::json!(["julian"]));
+    assert_eq!(
+        on_test["value"], "test_resident",
+        "choosing another World selects its first visible Persona when the old one hides"
+    );
+    assert!(
+        on_test["description"]
+            .as_str()
+            .unwrap()
+            .starts_with("Test Resident "),
+        "Persona description updates with the auto-selected Persona: {}",
+        on_test["description"]
+    );
+
+    choose_in_game_settings_form(&page, "persona_key", "test_player").await;
+    choose_in_game_settings_form(&page, "world_key", "redmist_estate").await;
+    let back_on_redmist = persona_filter_state(&page).await;
+    assert_eq!(back_on_redmist["sameSelect"], serde_json::json!(true));
+    assert_eq!(
+        back_on_redmist["value"], "test_player",
+        "a free Persona stays selected across World changes"
+    );
+}
+
+// [docs/specs/browser_games.md] SCENARIO: 27.32
+async fn check_switching_to_a_world_with_no_personas_shows_empty_state_and_disables_submit(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    use chronicler_engine::adapters::driving::http::games::templates::game_settings::PersonaChoiceView;
+
+    stub.games_handle()
+        .set_new_game_personas(vec![PersonaChoiceView {
+            key: "julian".to_string(),
+            world_key: Some("redmist_estate".to_string()),
+            name: "Julian".to_string(),
+            description: "Julian of Redmist Estate.".to_string(),
+        }]);
+    start_current(&page).await;
+    open_section(&page, "games", ".games-panel").await;
+    assert_eq!(eval_string(&page, OPEN_NEW_GAME_WITHOUT_CHOOSING).await, "");
+    eval_string(
+        &page,
+        "() => { window.__filterPersonaSelect = document.getElementById('game-settings-persona'); return ''; }",
+    )
+    .await;
+
+    let initial = persona_filter_state(&page).await;
+    assert_eq!(initial["pickerHidden"], serde_json::json!(false));
+    assert_eq!(initial["emptyHidden"], serde_json::json!(true));
+    assert_eq!(initial["submitDisabled"], serde_json::json!(false));
+
+    choose_the_second_world(&page).await;
+    let on_empty_world = persona_filter_state(&page).await;
+    assert_eq!(on_empty_world["pickerHidden"], serde_json::json!(true));
+    assert_eq!(on_empty_world["emptyHidden"], serde_json::json!(false));
+    assert_eq!(
+        on_empty_world["emptyText"],
+        "No personas available. Create a persona first."
+    );
+    assert_eq!(on_empty_world["submitDisabled"], serde_json::json!(true));
+
+    choose_in_game_settings_form(&page, "world_key", "redmist_estate").await;
+    let restored = persona_filter_state(&page).await;
+    assert_eq!(restored["pickerHidden"], serde_json::json!(false));
+    assert_eq!(restored["emptyHidden"], serde_json::json!(true));
+    assert_eq!(restored["submitDisabled"], serde_json::json!(false));
+    assert_eq!(restored["value"], "julian");
+}
+
 async fn read_the_description(page: &playwright_rs::Page, id: &str) -> String {
     page.evaluate::<String, String>(
         r#"(id) => {
@@ -455,6 +585,18 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_the_description_under_the_world_and_the_persona_selects_follows_each_select,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_a_world_change_filters_personas_and_keeps_a_free_persona,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_switching_to_a_world_with_no_personas_shows_empty_state_and_disables_submit,
         )
         .await;
 }

@@ -122,7 +122,6 @@ pub fn room_header_of(state: &AppState, message: u64) -> Option<String> {
         .room_header
 }
 
-/// The offered set an Options call installs, in the shape the parser reads.
 pub const OFFERED_SET: &str = "<suggestion>Search the desk</suggestion>\
 <suggestion>Question the guard</suggestion><suggestion>Leave the hall</suggestion>";
 
@@ -133,7 +132,7 @@ pub fn seeded_storage_with_initial_game() -> (Arc<Storage>, String, String, i64)
     let map = TestMap::single_room("start");
     storage.seed_world(&world, &map).unwrap();
     let player = TestPersona::standard();
-    storage.seed_persona(&player.key, &player).unwrap();
+    storage.seed_persona(&player.key, None, &player).unwrap();
 
     let initial_game_id = chronicler_engine::test_support::seed_game_row(
         &storage,
@@ -141,7 +140,6 @@ pub fn seeded_storage_with_initial_game() -> (Arc<Storage>, String, String, i64)
             &world.name,
             &world.key,
             &player.key,
-            &player.sheet.name,
             "Initial Game",
         ),
     )
@@ -282,8 +280,6 @@ pub fn seed_offered_set(state: &AppState, options: &[&str]) {
         .expect("the offered set should persist");
 }
 
-/// Padding, not a turned scene: no Input, the same room, and one Swipe holding the
-/// current state.
 pub fn append_narrations(
     storage: &Storage,
     game: GameId,
@@ -333,7 +329,6 @@ pub fn append_typed_input_with_swipes(storage: &Storage, game: GameId, texts: &[
         .expect("the seeded Input should persist");
 }
 
-/// Presents a broken record that no client request writes.
 pub fn corrupt_start_state(storage: &Storage, game: GameId, edit: impl FnOnce(&mut SwipeState)) {
     let tail = storage
         .stories()

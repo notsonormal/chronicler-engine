@@ -371,7 +371,6 @@ async fn rich_screen_app() -> (axum::Router, u64) {
             "Test World",
             "test",
             &TestPersona::standard().key,
-            &TestPersona::standard().sheet.name,
             "Second Saved Game",
         ),
     );

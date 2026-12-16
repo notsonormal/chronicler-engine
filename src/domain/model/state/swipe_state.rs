@@ -1,10 +1,9 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::domain::model::character::CharacterCard;
 use crate::domain::model::map::{MapDef, Room};
 use crate::domain::model::scenario::StartingScenario;
 use crate::domain::model::trigger::Encounters;
@@ -19,30 +18,28 @@ use super::event_record::EventRecord;
 pub struct SwipeState {
     pub movement: MovementState,
     pub scene: SceneState,
-    #[serde(rename = "npc_encounter_log")]
     pub encounters: Encounters,
-    #[serde(
-        default,
-        rename = "trigger_context",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default)]
+    pub fired_triggers: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub event_record: Option<EventRecord>,
 }
 
 impl SwipeState {
     pub fn starting(
         scenario: Option<&StartingScenario>,
-        characters: &HashMap<String, CharacterCard>,
+        known_character_ids: &HashSet<String>,
         starting_room: &str,
     ) -> Self {
         let mut state = Self {
             movement: MovementState::at(starting_room),
             scene: SceneState::default(),
             encounters: Encounters::default(),
+            fired_triggers: BTreeSet::new(),
             event_record: None,
         };
         if let Some(scenario) = scenario {
-            state.init_scenario_characters(scenario, characters);
+            state.init_scenario_characters(scenario, known_character_ids);
         }
         state
     }
@@ -106,10 +103,10 @@ impl SwipeState {
     pub fn init_scenario_characters(
         &mut self,
         scenario: &StartingScenario,
-        characters: &HashMap<String, CharacterCard>,
+        known_character_ids: &HashSet<String>,
     ) {
         for character_id in &scenario.characters_present {
-            if let Some(character) = characters.get(character_id).cloned() {
+            if known_character_ids.contains(character_id) {
                 let encounter = self
                     .encounters
                     .characters
@@ -121,9 +118,9 @@ impl SwipeState {
                     .scene
                     .characters_present
                     .iter()
-                    .any(|n| n.id == *character_id)
+                    .any(|id| id == character_id)
                 {
-                    self.scene.characters_present.push(character);
+                    self.scene.characters_present.push(character_id.clone());
                 }
             }
         }

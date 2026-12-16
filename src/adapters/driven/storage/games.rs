@@ -7,27 +7,11 @@ use crate::adapters::driven::storage::models::game::DbGame;
 
 impl Storage {
     pub fn list_games(&self) -> Result<Vec<Game>, EngineError> {
-        self.with_backend_mut(StorageCall::ListGames, |backend| match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                let mut stmt = conn
-                    .prepare(&format!(
-                        "SELECT {columns}
-                         FROM games
-                         ORDER BY updated_at DESC, id DESC",
-                        columns = DbGame::COLUMNS,
-                    ))
-                    .db_context("Failed to prepare list games")?;
-
-                let db_games: Vec<DbGame> = stmt
-                    .query_map([], DbGame::from_row)
-                    .db_context("Failed to list games")?
-                    .collect::<Result<Vec<_>, _>>()
-                    .db_context("Failed to read game row")?;
-
-                db_games.iter().map(DbGame::to_game).collect()
-            }
-        })
+        self.query_games(
+            StorageCall::ListGames,
+            "ORDER BY g.updated_at DESC, g.id DESC",
+            &[],
+        )
     }
 
     pub fn list_saved_games_page(
@@ -36,36 +20,16 @@ impl Storage {
         limit: u64,
         offset: u64,
     ) -> Result<Vec<Game>, EngineError> {
-        self.with_backend_mut(StorageCall::ListSavedGames, |backend| match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                let mut stmt = conn
-                    .prepare(&format!(
-                        "SELECT {columns}
-                         FROM games
-                         WHERE id IS NOT ?1
-                         ORDER BY updated_at DESC, id DESC
-                         LIMIT ?2 OFFSET ?3",
-                        columns = DbGame::COLUMNS,
-                    ))
-                    .db_context("Failed to prepare list saved games")?;
-
-                let db_games: Vec<DbGame> = stmt
-                    .query_map(
-                        rusqlite::params![
-                            active.map(|id| id.0 as i64),
-                            limit as i64,
-                            offset as i64
-                        ],
-                        DbGame::from_row,
-                    )
-                    .db_context("Failed to list saved games")?
-                    .collect::<Result<Vec<_>, _>>()
-                    .db_context("Failed to read game row")?;
-
-                db_games.iter().map(DbGame::to_game).collect()
-            }
-        })
+        let active_id = active.map(|id| id.0 as i64);
+        let limit_i64 = limit as i64;
+        let offset_i64 = offset as i64;
+        self.query_games(
+            StorageCall::ListSavedGames,
+            "WHERE g.id IS NOT ?1
+             ORDER BY g.updated_at DESC, g.id DESC
+             LIMIT ?2 OFFSET ?3",
+            &[&active_id, &limit_i64, &offset_i64],
+        )
     }
 
     pub fn count_saved_games(&self, active: Option<GameId>) -> Result<u64, EngineError> {
@@ -85,26 +49,38 @@ impl Storage {
     }
 
     pub fn get_game(&self, id: u64) -> Result<Option<Game>, EngineError> {
-        self.with_backend_mut(StorageCall::GetGame, |backend| match backend {
+        let game_id = id as i64;
+        let mut games =
+            self.query_games(StorageCall::GetGame, "WHERE g.id = ?1 LIMIT 1", &[&game_id])?;
+        Ok(games.pop())
+    }
+
+    fn query_games(
+        &self,
+        call: StorageCall,
+        sql_tail: &str,
+        params: &[&dyn rusqlite::ToSql],
+    ) -> Result<Vec<Game>, EngineError> {
+        self.with_backend_mut(call, |backend| match backend {
             Backend::Sqlite { pool } => {
                 let conn = pool.conn();
                 let mut stmt = conn
                     .prepare(&format!(
                         "SELECT {columns}
-                         FROM games
-                         WHERE id = ?1
-                         LIMIT 1",
+                         FROM games g
+                         LEFT JOIN personas p ON g.persona_key = p.key
+                         {sql_tail}",
                         columns = DbGame::COLUMNS,
                     ))
-                    .db_context("Failed to prepare get game")?;
+                    .db_context("Failed to prepare game query")?;
 
-                let db_result = stmt.query_row(rusqlite::params![id as i64], DbGame::from_row);
+                let db_games: Vec<DbGame> = stmt
+                    .query_map(params, DbGame::from_row)
+                    .db_context("Failed to query games")?
+                    .collect::<Result<Vec<_>, _>>()
+                    .db_context("Failed to read game row")?;
 
-                match db_result {
-                    Ok(db) => Ok(Some(db.to_game()?)),
-                    Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
-                    Err(e) => Err(e).db_context("Failed to get game"),
-                }
+                db_games.iter().map(DbGame::to_game).collect()
             }
         })
     }
