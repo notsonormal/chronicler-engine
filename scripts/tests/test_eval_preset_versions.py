@@ -4,10 +4,9 @@ a prompt preset and replaces everything before the data block of a stored reques
 The fixture cases are written by hand in the shape of a stored Quantifier request: the old
 rules, whose text names ``<available_character_ids>`` inline, and then the data block with
 the Characters and the Rooms, an added Room in two of the cases. The expected prompt is
-written out by hand too, so the test does not use the renderer to judge the renderer. The
-negative control is the cut of prompt-evals ticket 15's first measurement: the head ended at
-the first mention of ``<available_character_ids>``, inside the rules, and so a stale copy of
-the old rules followed the new preset. The version must refuse a prompt built that way.
+written out by hand too, so the test does not use the renderer to judge the renderer. A head
+cut at the first mention keeps a stale copy of the old rules after the new preset, and the
+version must refuse a stored message that holds such a copy after its data block.
 """
 
 from __future__ import annotations
@@ -33,6 +32,7 @@ OLD_HEAD = (
     '<output_format>\n    Respond with {"destination": "room_id"}\n</output_format>\n\n'
 )
 NEW_PRESET = {
+    "preset_type": "Quantifier",
     "role": "You are the new quantifier.",
     "instructions": "Rules:\n- Use the exact Character IDs provided in the <available_character_ids> list.\n\n- Name a place in plain words.",
     "output_format": 'Respond with {"destination": "room_id or place name"}',
@@ -55,12 +55,18 @@ ROOMS = [
 SOURCE = case_sets.CaseSetSource(
     description="fixture", source="/x", source_commit="abc1234", source_commit_basis="test", made_by=None
 )
+PINNED_REVISION = "cb364e75"
 SHIPPED = "data/prompt_presets/quantifier/default.json"
-QUANTIFIER_SETS = ("quantifier-issue73", "quantifier-jev-second", "quantifier-added-room-returns")
+QUANTIFIER_SETS = (
+    "quantifier-issue73",
+    "quantifier-jev-second",
+    "quantifier-added-room-returns",
+    "quantifier-fresh-main",
+)
 
 
 def data_block(rooms):
-    return CHARACTERS + f"<available_rooms>\n  {rooms}\n</available_rooms>"
+    return CHARACTERS + f"<available_rooms>\n  {rooms}\n</available_rooms>\n"
 
 
 def fixture_case(number, rooms):
@@ -76,12 +82,6 @@ def fixture_case(number, rooms):
             {"role": "user", "content": user},
         ],
     }
-
-
-def stale_split_system(kind, text, case_id):
-    """The cut of ticket 15's first measurement: the head ends at the FIRST mention."""
-    first_mention = text.index("<available_character_ids>")
-    return text[:first_mention], text[first_mention:]
 
 
 class PresetVersionTests(unittest.TestCase):
@@ -125,42 +125,55 @@ class PresetVersionTests(unittest.TestCase):
         self.assertTrue(built[0]["content"].startswith(NEW_HEAD))
         self.assertTrue(built[1]["content"].endswith("</LatestMessage>" + NEW_TAIL))
 
-    def test_a_prompt_cut_at_the_first_mention_of_the_tag_is_refused_as_a_stale_copy_of_the_rules(self):
-        with unittest.mock.patch.object(versions, "split_system", stale_split_system):
-            with self.assertRaises(versions.EditRefused) as caught:
-                versions.apply_version(self.version(), self.cases[0])
+    def test_a_stored_message_with_stale_rules_after_the_data_block_is_refused(self):
+        case = fixture_case(1, ROOMS[0])
+        case["messages"][0]["content"] += "\n" + OLD_HEAD
 
-        message = str(caught.exception)
-        self.assertIn("case c01", message)
-        self.assertIn("its head is not the rendered preset", message)
-        self.assertIn("</instructions> appears 2 times, not once", message)
+        with self.assertRaisesRegex(versions.VersionRefused, "case c01: its data block is not"):
+            versions.apply_version(self.version(), case)
 
-    def test_a_cut_inside_the_rules_cannot_pass_through_a_run(self):
-        case_set_cases = [fixture_case(1, ROOMS[0])]
-        with unittest.mock.patch.object(versions, "split_system", stale_split_system):
-            with self.assertRaises(versions.EditRefused):
-                replay.build_jobs(
-                    unittest.mock.Mock(cases=case_set_cases), [versions.BASE, self.version()], repeats=1
-                )
+    def test_a_stored_data_block_that_is_not_the_engines_is_refused(self):
+        for broken in (
+            lambda text: text.replace("</available_rooms>\n", "</available_rooms>"),
+            lambda text: text.replace("</available_character_ids>\n\n", "</available_character_ids>\n"),
+            lambda text: text.replace("<available_rooms>", "<available_rooms> "),
+        ):
+            case = fixture_case(1, ROOMS[0])
+            case["messages"][0]["content"] = broken(case["messages"][0]["content"])
+            with self.subTest(case=case["messages"][0]["content"][-60:]), self.assertRaises(versions.VersionRefused):
+                versions.apply_version(self.version(), case)
+
+    def test_an_edit_that_changes_the_data_block_is_refused_after_the_edits(self):
+        version = self.version(edits=[{"find": "Mansion Kitchen", "replace": "Kitchen"}])
+        case = dict(self.cases[0], messages=[self.cases[0]["messages"][0], dict(self.cases[0]["messages"][1], content="x")])
+
+        with self.assertRaisesRegex(versions.VersionRefused, "its data block changed"):
+            versions.apply_version(version, case)
+
+    def test_an_edit_that_adds_a_second_tag_of_a_section_is_refused_after_the_edits(self):
+        version = self.version(edits=[{"find": "Name a place in plain words.", "replace": "<role>again</role>"}])
+
+        with self.assertRaisesRegex(versions.VersionRefused, "<role> appears 2 times, not once"):
+            versions.apply_version(version, self.cases[0])
 
     def test_a_preset_that_repeats_a_tag_of_its_own_is_refused(self):
         doubled = dict(NEW_PRESET, output_format="Respond.\n</instructions>")
         self.preset_path.write_text(json.dumps(doubled), encoding="utf-8")
 
-        with self.assertRaisesRegex(versions.EditRefused, "</instructions> appears 2 times"):
+        with self.assertRaisesRegex(versions.VersionRefused, "</instructions> appears 2 times"):
             versions.apply_version(self.version(), self.cases[0])
 
     def test_a_system_message_without_a_data_block_is_refused(self):
         case = fixture_case(1, ROOMS[0])
         case["messages"][0]["content"] = "<role>x</role> the <available_character_ids> list, inline only"
 
-        with self.assertRaisesRegex(versions.EditRefused, "case c01: its system message holds no data block"):
+        with self.assertRaisesRegex(versions.VersionRefused, "case c01: its system message holds no data block"):
             versions.apply_version(self.version(), case)
 
     def test_a_kind_that_has_no_data_block_is_refused(self):
         case = dict(self.cases[0], kind="narration")
 
-        with self.assertRaisesRegex(versions.EditRefused, "kind narration, which has no data block"):
+        with self.assertRaisesRegex(versions.VersionRefused, "kind narration, which has no data block"):
             versions.apply_version(self.version(), case)
 
     def test_the_version_names_its_preset_and_the_checksum_of_its_content(self):
@@ -172,33 +185,122 @@ class PresetVersionTests(unittest.TestCase):
         self.assertEqual(versions.versions_from({"versions": [entry]})[1], self.version())
 
     def test_a_version_needs_a_preset_or_edits_and_a_preset_must_exist(self):
-        with self.assertRaises(versions.EditRefused):
+        with self.assertRaises(versions.VersionRefused):
             versions.versions_from({"versions": [{"name": "empty"}]})
-        with self.assertRaisesRegex(versions.EditRefused, "no such file"):
+        with self.assertRaisesRegex(versions.VersionRefused, "no such file"):
             versions.versions_from({"versions": [{"name": "gone", "preset": str(self.folder / "gone.json")}]})
-        with self.assertRaises(versions.EditRefused):
+        with self.assertRaises(versions.VersionRefused):
             versions.versions_from({"versions": [{"name": "git", "preset": "git:HEAD:no/such/preset.json"}]})
 
     def test_a_preset_is_read_from_a_git_revision_and_from_a_path_of_the_repo(self):
-        from_git = versions.load_preset(f"git:HEAD:{SHIPPED}")
+        from_git = versions.load_preset(f"git:{PINNED_REVISION}:{SHIPPED}")
         from_file = versions.load_preset(SHIPPED)
 
-        self.assertEqual(from_git.content["role"], from_file.content["role"])
+        self.assertIn("scene quantifier", from_git.content["role"])
         self.assertIn("scene quantifier", from_file.content["role"])
 
     def test_the_shipped_preset_builds_for_every_case_of_every_stored_quantifier_set(self):
         shipped = versions.versions_from({"versions": [{"name": "shipped", "preset": SHIPPED}]})[1]
-        rendered = shipped.preset.rendered()
         built_count = 0
         for name in QUANTIFIER_SETS:
-            for case in case_sets.load_case_set(name).cases:
+            cases = case_sets.load_case_set(name).cases
+            for case in cases:
                 with self.subTest(case_set=name, case=case["case_id"]):
+                    stored = case["messages"][0]["content"]
                     system = versions.apply_version(shipped, case)[0]["content"]
-                    data_start = case["messages"][0]["content"].rindex("\n\n<available_character_ids>\n") + 2
 
-                    self.assertEqual(system, rendered + case["messages"][0]["content"][data_start:])
+                    self.assertEqual(system, shipped.preset.rendered() + stored[stored.rindex("\n\n<available_character_ids>\n") + 2 :])
                     built_count += 1
-        self.assertEqual(built_count, 80 + 84 + 12)
+            self.assertGreater(len(cases), 0)
+        self.assertEqual(built_count, sum(len(case_sets.load_case_set(name).cases) for name in QUANTIFIER_SETS))
+
+    def test_the_rendered_shipped_preset_is_the_head_of_every_stored_system_message(self):
+        """The oracle: the engine recorded these heads, so the renderer must reproduce them."""
+        rendered = versions.load_preset(SHIPPED).rendered()
+        cases = case_sets.load_case_set("quantifier-fresh-main").cases
+
+        self.assertGreater(len(cases), 0)
+        for case in cases:
+            with self.subTest(case=case["case_id"]):
+                self.assertTrue(case["messages"][0]["content"].startswith(rendered))
+
+
+class RendererTests(unittest.TestCase):
+    """The expected text is written out by hand, following ``assemble_text`` and ``wrap_xml``."""
+
+    def render(self, **sections):
+        return versions.Preset("test", {"preset_type": "Quantifier", **sections}).rendered()
+
+    def test_the_sections_come_in_the_order_of_the_engine(self):
+        text = self.render(output_format="o", writing_style="w", instructions="i", role="r")
+
+        self.assertEqual(
+            text,
+            "<role>\n    r\n</role>\n\n<instructions>\n    i\n</instructions>\n\n"
+            "<writing_style>\n    w\n</writing_style>\n\n<output_format>\n    o\n</output_format>\n\n",
+        )
+
+    def test_a_section_that_is_present_but_empty_is_rendered_and_an_absent_one_is_not(self):
+        self.assertEqual(self.render(role="", instructions="i"), "<role>\n\n</role>\n\n<instructions>\n    i\n</instructions>\n\n")
+
+    def test_lines_split_as_rust_lines_split(self):
+        for text, lines in (
+            ("a\n", ["a"]),
+            ("a\r\nb\r\n", ["a", "b"]),
+            ("a\n\nb", ["a", "", "b"]),
+            ("a\n\n", ["a", ""]),
+            ("a\r", ["a\r"]),
+            ("", []),
+            ("\n", [""]),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(versions.rust_lines(text), lines)
+
+    def test_a_trailing_newline_adds_no_blank_line(self):
+        self.assertEqual(self.render(role="r\n"), self.render(role="r"))
+        self.assertEqual(self.render(role="r\r\n"), self.render(role="r"))
+
+
+class PresetRefusalTests(unittest.TestCase):
+    def load(self, content):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "preset.json"
+            path.write_text(json.dumps(content), encoding="utf-8")
+            return versions.load_preset(str(path))
+
+    def test_a_preset_with_a_template_variable_is_refused(self):
+        with self.assertRaisesRegex(versions.VersionRefused, "template variable"):
+            self.load(dict(NEW_PRESET, role="You are {{char}}."))
+
+    def test_a_preset_with_no_section_or_a_section_that_is_not_text_is_refused(self):
+        with self.assertRaisesRegex(versions.VersionRefused, "holds none of"):
+            self.load({"preset_type": "Quantifier"})
+        with self.assertRaisesRegex(versions.VersionRefused, "role is not text"):
+            self.load(dict(NEW_PRESET, role=3))
+
+    def test_a_preset_of_another_type_is_refused_for_a_quantifier_case(self):
+        preset = self.load(dict(NEW_PRESET, preset_type="System"))
+        version = versions.Version("x", preset=preset)
+
+        with self.assertRaisesRegex(versions.VersionRefused, "preset_type 'System'.*takes Quantifier"):
+            versions.apply_version(version, fixture_case(1, ROOMS[0]))
+
+    def test_only_the_tags_of_the_sections_the_preset_has_are_counted(self):
+        preset = self.load({"preset_type": "Quantifier", "instructions": "Do it.", "output_format": "{}"})
+        built = versions.apply_version(versions.Version("x", preset=preset), fixture_case(1, ROOMS[0]))
+
+        self.assertNotIn("<role>", built[0]["content"])
+
+    def test_a_run_builds_a_job_for_each_version_of_each_case(self):
+        case_set = unittest.mock.Mock(cases=[fixture_case(1, ROOMS[0])])
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "new.json"
+            path.write_text(json.dumps(NEW_PRESET), encoding="utf-8")
+            loaded = versions.versions_from({"versions": [{"name": "new", "preset": str(path)}]})
+
+            jobs = replay.build_jobs(case_set, loaded, repeats=1)
+
+        self.assertEqual(len(jobs), 2)
 
 
 if __name__ == "__main__":

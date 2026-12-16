@@ -44,10 +44,10 @@ import workers  # noqa: E402
 from checkers._story_text import ends_on_question as text_ends_on_question  # noqa: E402
 
 SYSTEM = (
-    "<role>scene quantifier</role>\nIMPORTANT: Base your decision ONLY on <LatestMessage>.\n"
+    "<role>scene quantifier</role>\nIMPORTANT: Base your decision ONLY on <LatestMessage>.\n\n"
     '<available_character_ids>\n  <Character id="carla" name="Carla"/>\n  <Character id="louise" name="Louise"/>\n'
-    '</available_character_ids>\n<available_rooms>\n  <Room id="kitchen" name="Mansion Kitchen"/>\n'
-    '  <Room id="guest_wing" name="Guest Wing"/>\n</available_rooms>'
+    '</available_character_ids>\n\n<available_rooms>\n  <Room id="kitchen" name="Mansion Kitchen"/>\n'
+    '  <Room id="guest_wing" name="Guest Wing"/>\n</available_rooms>\n'
 )
 CONNECTION = {"id": "conn-go", "provider": "OpenCodeGo", "model": "deepseek-v4.1-flash", "reasoning_effort": "none"}
 STAY_ANSWER = '{"characters_present": ["carla"], "movement": {"type": null}}'
@@ -207,7 +207,7 @@ class VersionTests(unittest.TestCase):
         case = quantifier_case("c07", "x")
         for find, count in (("not in the prompt", 0), ("Guest Wing", 2)):
             with self.subTest(find=find):
-                with self.assertRaises(versions.EditRefused) as caught:
+                with self.assertRaises(versions.VersionRefused) as caught:
                     versions.apply_version(versions.Version("V", (versions.TextEdit(find, "y"),)), case)
                 self.assertIn(f"appears {count} times in case c07", str(caught.exception))
 
@@ -216,11 +216,11 @@ class VersionTests(unittest.TestCase):
 
         self.assertEqual([version.name for version in loaded], ["base", "G2"])
         for bad in ("base", "G2"):
-            with self.subTest(name=bad), self.assertRaises(versions.EditRefused):
+            with self.subTest(name=bad), self.assertRaises(versions.VersionRefused):
                 versions.versions_from({"versions": [{"name": "G2", "edits": [{"find": "a", "replace": "b"}]}, {"name": bad, "edits": [{"find": "a", "replace": "c"}]}]})
 
     def test_a_version_without_edits_is_refused(self):
-        with self.assertRaises(versions.EditRefused):
+        with self.assertRaises(versions.VersionRefused):
             versions.versions_from({"versions": [{"name": "empty", "edits": []}]})
 
 
@@ -836,7 +836,7 @@ class RunTests(unittest.TestCase):
         path.write_text(json.dumps({"versions": [{"name": "bad", "edits": [{"find": "nowhere", "replace": "x"}]}]}), encoding="utf-8")
         fake = AnsweringProvider(quantifier_answer)
 
-        with self.assertRaises(versions.EditRefused):
+        with self.assertRaises(versions.VersionRefused):
             self.run_trial(fake, versions=str(path))
 
         self.assertEqual(fake.payloads, [])
@@ -846,6 +846,18 @@ class RunTests(unittest.TestCase):
 
         with self.assertRaises(replay.TrialRefused):
             self.run_trial(AnsweringProvider(quantifier_answer), repeats=3)
+
+    def test_a_preset_version_is_refused_up_front_when_a_case_is_of_a_kind_without_a_data_block(self):
+        make_set("mixed", [quantifier_case("c01", "x"), narration_case("n01")])
+        path = Path(self.directory.name) / "preset.json"
+        path.write_text(json.dumps({"versions": [{"name": "shipped", "preset": "data/prompt_presets/quantifier/default.json"}]}), encoding="utf-8")
+        fake = AnsweringProvider(quantifier_answer)
+
+        with quiet(), self.assertRaisesRegex(loop.LoopError, "kinds narration; a preset version takes only the kinds quantifier"):
+            loop.cmd_run(run_args("mixed", self.out, versions=str(path)), make_ctx=context_maker(fake))
+
+        self.assertEqual(fake.payloads, [])
+        self.assertFalse(self.out.exists())
 
     def test_a_connection_of_another_provider_is_refused(self):
         with self.assertRaises(loop.LoopError):

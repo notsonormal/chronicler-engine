@@ -20,6 +20,7 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS / "eval"))
 
+import case_builders  # noqa: E402
 import case_sets  # noqa: E402
 import loop  # noqa: E402
 import quantifier_cases  # noqa: E402
@@ -46,15 +47,16 @@ STORY_TEXT = {
 
 
 def request_of(current_room, rooms, previous, latest, history="Julian looks about."):
+    entries = "" if history is None else f'  <Entry sender="Narrator">Older.</Entry>\n  <Entry sender="Julian">{history}</Entry>\n'
     characters = "".join(f'<Character id="{cid}" name="{cid.title()}">x</Character>\n' for cid in previous)
     user = (
         f"<CurrentRoom>\n  <Name>{current_room}</Name>\n</CurrentRoom>\n\n"
         f"<PreviousCharactersPresent>\n{characters}</PreviousCharactersPresent>\n\n"
-        f'<RecentHistory>\n  <Entry sender="Narrator">Older.</Entry>\n  <Entry sender="Julian">{history}</Entry>\n</RecentHistory>\n\n'
+        f'<RecentHistory>\n{entries}</RecentHistory>\n\n'
         f"<LatestMessage>\n  {latest}\n</LatestMessage>\n\n"
         "Base your decision on what happens in <LatestMessage>.\n"
     )
-    system = SYSTEM_HEAD + CHARACTERS + f"<available_rooms>\n  {rooms}\n</available_rooms>"
+    system = SYSTEM_HEAD + CHARACTERS + f"<available_rooms>\n  {rooms}\n</available_rooms>\n"
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
 
@@ -85,12 +87,13 @@ def story_entry(entry_id, kind, text):
     }
 
 
-def write_pack(directory, failed_call=None):
+def write_pack(directory, failed_call=None, more_calls=()):
     calls = [
         quantifier_call(2, request_of("Mansion Kitchen", MAP_ROOMS, ["carla"], LATEST[2])),
         quantifier_call(4, request_of("Mansion Kitchen", MAP_ROOMS + ADDED_ROOM, ["carla"], LATEST[4], "Julian goes to the quay.")),
         quantifier_call(6, request_of("The Quay", MAP_ROOMS + ADDED_ROOM, ["carla", "louise"], LATEST[6])),
         quantifier_call(8, request_of("The Quay", MAP_ROOMS + ADDED_ROOM, [], LATEST[8])),
+        *more_calls,
     ]
     if failed_call is not None:
         next(call for call in calls if call["id"] == failed_call)["error_message"] = "429"
@@ -104,6 +107,10 @@ def write_pack(directory, failed_call=None):
     return folder
 
 
+def cases_of(path):
+    return quantifier_cases.build_from_selection(quantifier_cases.read_selection(path))
+
+
 def selection_file(directory, folder, rows):
     path = Path(directory) / "selection.json"
     path.write_text(json.dumps([{"pack": str(folder), "call": call, "stratum": stratum} for call, stratum in rows]), encoding="utf-8")
@@ -113,7 +120,7 @@ def selection_file(directory, folder, rows):
 class CandidateTests(unittest.TestCase):
     def test_a_row_holds_what_the_request_shows_and_the_room_the_next_request_names(self):
         with tempfile.TemporaryDirectory() as directory:
-            rows = quantifier_cases.candidate_rows(quantifier_cases.trial.load_pack(write_pack(directory)))
+            rows = quantifier_cases.candidate_rows(case_builders.load_pack(write_pack(directory)))
 
         self.assertEqual([row["call"] for row in rows], [2, 4, 6, 8])
         first, second, third, last = rows
@@ -128,9 +135,35 @@ class CandidateTests(unittest.TestCase):
 
     def test_a_call_that_failed_is_not_a_candidate(self):
         with tempfile.TemporaryDirectory() as directory:
-            rows = quantifier_cases.candidate_rows(quantifier_cases.trial.load_pack(write_pack(directory, failed_call=4)))
+            rows = quantifier_cases.candidate_rows(case_builders.load_pack(write_pack(directory, failed_call=4)))
 
         self.assertEqual([row["call"] for row in rows], [2, 6, 8])
+
+
+def input_call():
+    """The Quantifier call of the Input ``Julian eats.``, from a Room the map does not list, with no history."""
+    return quantifier_call(10, request_of("Garden", MAP_ROOMS, [], "Julian eats.", history=None))
+
+
+class CandidateBranchTests(unittest.TestCase):
+    def test_a_row_counts_the_narrations_before_its_latest_message_and_names_an_input(self):
+        with tempfile.TemporaryDirectory() as directory:
+            rows = quantifier_cases.candidate_rows(case_builders.load_pack(write_pack(directory, more_calls=[input_call()])))
+
+        self.assertEqual([row["narrations_so_far"] for row in rows], [1, 2, 3, 4, 1])
+        self.assertEqual([row["latest_message_is"] for row in rows], ["Narration"] * 4 + ["Input"])
+
+    def test_a_current_room_that_the_request_does_not_list_is_marked(self):
+        with tempfile.TemporaryDirectory() as directory:
+            rows = quantifier_cases.candidate_rows(case_builders.load_pack(write_pack(directory, more_calls=[input_call()])))
+
+        self.assertEqual([row["current_room_is_listed"] for row in rows], [True, True, True, True, False])
+
+    def test_the_next_room_skips_a_call_that_failed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            rows = quantifier_cases.candidate_rows(case_builders.load_pack(write_pack(directory, failed_call=4)))
+
+        self.assertEqual(rows[0]["current_room_in_next_request"], "The Quay")
 
 
 class BuildTests(unittest.TestCase):
@@ -139,7 +172,7 @@ class BuildTests(unittest.TestCase):
             folder = write_pack(directory)
             path = selection_file(directory, folder, [(6, "request"), (2, "random")])
 
-            cases = quantifier_cases.build_from_selection_file(path)
+            cases = cases_of(path)
 
         self.assertEqual([case["case_id"] for case in cases], ["c01", "c02"])
         first = cases[0]
@@ -161,18 +194,30 @@ class BuildTests(unittest.TestCase):
             folder = write_pack(directory, failed_call=4)
             for rows, message in (([(4, "x")], "no Quantifier call with an answer has the id 4"), ([(99, "x")], "id 99"), ([(2, "x"), (2, "y")], "selected twice")):
                 with self.subTest(rows=rows), self.assertRaisesRegex(case_sets.CaseSetError, message):
-                    quantifier_cases.build_from_selection_file(selection_file(directory, folder, rows))
+                    cases_of(selection_file(directory, folder, rows))
             bad = Path(directory) / "bad.json"
             bad.write_text(json.dumps([{"pack": str(folder), "call": 2}]), encoding="utf-8")
             with self.assertRaisesRegex(case_sets.CaseSetError, "has the keys"):
                 quantifier_cases.read_selection(bad)
+
+    def test_a_selection_row_with_a_field_of_the_wrong_type_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "selection.json"
+            good = {"pack": "/p", "call": 2, "stratum": "random"}
+            for field, value in (("call", "2"), ("call", True), ("pack", 5), ("stratum", None)):
+                with self.subTest(field=field, value=value):
+                    path.write_text(json.dumps([good | {field: value}]), encoding="utf-8")
+                    with self.assertRaisesRegex(case_sets.CaseSetError, "a call id as a number"):
+                        quantifier_cases.read_selection(path)
+            path.write_text(json.dumps([good]), encoding="utf-8")
+            self.assertEqual(quantifier_cases.read_selection(path), [good])
 
 
 class SheetTests(unittest.TestCase):
     def test_the_sheet_shows_the_room_the_added_rooms_the_history_and_the_latest_message_and_no_answer(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = write_pack(directory)
-            cases = quantifier_cases.build_from_selection_file(selection_file(directory, folder, [(4, "request")]))
+            cases = cases_of(selection_file(directory, folder, [(4, "request")]))
 
             sheet = quantifier_cases.case_sheet(cases[0])
 
@@ -184,6 +229,76 @@ class SheetTests(unittest.TestCase):
         self.assertIn("Julian: Julian goes to the quay.", sheet)
         self.assertIn(LATEST[4], sheet)
         self.assertNotIn(ANSWER_MARKER, sheet)
+
+    def test_a_request_with_no_history_entry_says_none(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = write_pack(directory, more_calls=[input_call()])
+            cases = cases_of(selection_file(directory, folder, [(10, "random")]))
+
+            sheet = quantifier_cases.case_sheet(cases[0])
+
+        self.assertIn("Last entry of RecentHistory:\n(none)\n", sheet)
+        self.assertIn("PreviousCharactersPresent: (none)", sheet)
+
+    def test_sheets_of_a_set_of_another_kind_are_refused(self):
+        narrations = case_sets.CaseSet("n", Path("."), {"kind": "narration"}, [], {})
+
+        with self.assertRaisesRegex(case_sets.CaseSetError, "a sheet is for a quantifier set, and this one holds narration cases"):
+            quantifier_cases.case_sheets(narrations)
+
+
+def candidate(pack, call, room, next_room, latest="He sat."):
+    return {"pack": pack, "call": call, "current_room": room, "current_room_in_next_request": next_room, "latest_message": latest}
+
+
+MOVING = "He walked to the door, went outside and crossed the yard."
+
+
+class SelectionTests(unittest.TestCase):
+    def candidates(self):
+        rows = []
+        for pack in ("/b", "/a"):
+            for call in range(1, 41):
+                if call % 10 == 0:
+                    rows.append(candidate(pack, call, "Hall", "Yard"))
+                elif call % 10 == 5:
+                    rows.append(candidate(pack, call, "Hall", "Hall", MOVING))
+                else:
+                    rows.append(candidate(pack, call, "Hall", "Hall" if call % 7 else None))
+        return rows
+
+    def test_every_call_after_which_the_engine_moved_is_in_and_the_draws_come_from_the_rest(self):
+        rows = self.candidates()
+        selection = quantifier_cases.select_calls(rows, seed=4, keyword_cases=5, random_cases=9)
+
+        by_stratum = {}
+        for chosen in selection:
+            by_stratum.setdefault(chosen["stratum"], []).append((chosen["pack"], chosen["call"]))
+        moved = {(row["pack"], row["call"]) for row in rows if row["current_room_in_next_request"] not in (None, "Hall")}
+        keyword = {(row["pack"], row["call"]) for row in rows if row["latest_message"] == MOVING}
+        self.assertEqual(set(by_stratum["engine-moved (inferred)"]), moved)
+        self.assertEqual((len(by_stratum["request-keywords"]), len(by_stratum["random"])), (5, 9))
+        self.assertTrue(set(by_stratum["request-keywords"]) <= keyword)
+        self.assertFalse(set(by_stratum["random"]) & (moved | keyword))
+        self.assertEqual(len(selection), len({(chosen["pack"], chosen["call"]) for chosen in selection}))
+
+    def test_the_selection_follows_the_pack_order_of_the_candidates_and_then_the_call_id(self):
+        selection = quantifier_cases.select_calls(self.candidates(), seed=4, keyword_cases=5, random_cases=9)
+
+        self.assertEqual([chosen["pack"] for chosen in selection], sorted((chosen["pack"] for chosen in selection), reverse=True))
+        for pack in ("/a", "/b"):
+            calls = [chosen["call"] for chosen in selection if chosen["pack"] == pack]
+            self.assertEqual(calls, sorted(calls))
+
+    def test_the_same_seed_gives_the_same_selection_and_another_seed_another(self):
+        draw = lambda seed: quantifier_cases.select_calls(self.candidates(), seed=seed, keyword_cases=5, random_cases=9)
+
+        self.assertEqual(draw(4), draw(4))
+        self.assertNotEqual(draw(4), draw(5))
+
+    def test_a_stratum_that_the_candidates_cannot_fill_is_refused(self):
+        with self.assertRaisesRegex(case_sets.CaseSetError, "99 random cases are asked for and the candidates hold"):
+            quantifier_cases.select_calls(self.candidates(), seed=4, keyword_cases=5, random_cases=99)
 
 
 class CommandTests(unittest.TestCase):
@@ -211,6 +326,19 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("4 Quantifier calls of 1 packs", shown)
         self.assertEqual([json.loads(line)["call"] for line in out.read_text(encoding="utf-8").splitlines()], [2, 4, 6, 8])
+
+    def test_select_writes_a_selection_that_the_set_builder_reads(self):
+        candidates, selection = self.directory / "candidates.jsonl", self.directory / "selection.json"
+        self.run_loop("cases", "quantifier-candidates", str(self.folder), "--out", str(candidates))
+
+        code, shown = self.run_loop("cases", "select", str(candidates), "--out", str(selection), "--seed", "1", "--keyword-cases", "0", "--random-cases", "2")
+
+        self.assertEqual(code, 0)
+        self.assertIn("3 calls written", shown)
+        rows = quantifier_cases.read_selection(selection)
+        self.assertEqual([(row["call"], row["stratum"]) for row in rows if row["stratum"] != "random"], [(4, "engine-moved (inferred)")])
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(len(quantifier_cases.build_from_selection(rows)), 3)
 
     def test_a_set_is_made_labelled_by_hand_and_frozen_before_a_trial_can_load_it(self):
         path = selection_file(self.directory, self.folder, [(2, "random"), (4, "request")])
@@ -240,6 +368,20 @@ class CommandTests(unittest.TestCase):
         self.assertNotIn("## c01", shown)
         code, _ = self.run_loop("cases", "sheet", "fresh", "--ids", "c09")
         self.assertEqual(code, 1)
+
+    def test_the_sheet_command_writes_the_sheet_to_the_file_that_out_names(self):
+        path = selection_file(self.directory, self.folder, [(2, "random"), (4, "request")])
+        self.run_loop("cases", "from-quantifier-packs", "--selection", str(path), "--name", "fresh", "--source-commit", "abc1234")
+        out = self.directory / "sheet.md"
+
+        code, shown = self.run_loop("cases", "sheet", "fresh", "--out", str(out))
+
+        self.assertEqual(code, 0)
+        self.assertIn(f"sheet of fresh written to {out}", shown)
+        written = out.read_text(encoding="utf-8")
+        self.assertIn("## c01", written)
+        self.assertIn("## c02", written)
+        self.assertNotIn("## c01", shown)
 
 
 if __name__ == "__main__":

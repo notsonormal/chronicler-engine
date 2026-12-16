@@ -278,8 +278,9 @@ class CriteriaTests(unittest.TestCase):
 class MapOfRequestTests(unittest.TestCase):
     def test_the_rooms_characters_and_current_room_come_from_the_request(self):
         system = (
-            '<available_character_ids>\n  <Character id="carla" name="Carla"/>\n</available_character_ids>\n'
-            '<available_rooms>\n  <Room id="library" name="Library &amp; Study"/>\n</available_rooms>'
+            "<rules>Use the <available_character_ids> list.</rules>\n\n"
+            '<available_character_ids>\n  <Character id="carla" name="Carla"/>\n</available_character_ids>\n\n'
+            '<available_rooms>\n  <Room id="library" name="Library &amp; Study"/>\n</available_rooms>\n'
         )
         user = "<CurrentRoom>\n  <Name>Guest Wing</Name>\n</CurrentRoom>"
 
@@ -287,6 +288,12 @@ class MapOfRequestTests(unittest.TestCase):
             quantifier.map_of_request(system, user),
             {"rooms": {"library": "Library & Study"}, "known_character_ids": ["carla"], "current_room": "Guest Wing"},
         )
+
+    def test_a_system_message_without_the_engines_data_block_is_refused(self):
+        with self.assertRaises(quantifier.RequestShapeError):
+            quantifier.map_of_request("no data block here", "")
+        with self.assertRaises(quantifier.RequestShapeError):
+            quantifier.split_quantifier_system("\n\n<available_character_ids>\n</available_character_ids>\n")
 
 
 if __name__ == "__main__":

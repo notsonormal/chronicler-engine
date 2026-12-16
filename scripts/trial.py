@@ -423,19 +423,12 @@ def options_always_on_field(given):
     return value
 
 
-def scenario_field(given):
-    """`None` when the setup does not name one: the Game then opens on the World's
-    default scenario."""
-    if "scenario" not in given:
+def optional_text_field(given, name):
+    """`None` when the setup does not name the field: the Game then opens on the World's
+    default scenario, and its Author's Note is empty."""
+    if name not in given:
         return None
-    return text_field(given, "scenario")
-
-
-def authors_note_field(given):
-    """`None` when the setup names none: the Game then takes the Author's Note of its World."""
-    if "authors_note" not in given:
-        return None
-    return text_field(given, "authors_note")
+    return text_field(given, name)
 
 
 def load_setup(path, cycles_override=None):
@@ -457,8 +450,8 @@ def load_setup(path, cycles_override=None):
         "mode": text_field(given, "mode"),
         "perspective": text_field(given, "perspective"),
         "tense": text_field(given, "tense"),
-        "scenario": scenario_field(given),
-        "authors_note": authors_note_field(given),
+        "scenario": optional_text_field(given, "scenario"),
+        "authors_note": optional_text_field(given, "authors_note"),
         "options_always_on": options_always_on_field(given),
         "presets": text_fields(
             given, "presets", ("system", "impersonate", "quantifier", "options")
@@ -689,7 +682,7 @@ def setup_snapshot(conn, setup, game_id):
         "narrator_mode": setup["mode"],
         "posture": posture_of(setup["perspective"], setup["tense"]),
         "scenario": setup["scenario"],
-        "authors_note": setup["authors_note"],
+        "authors_note": game["authors_note"],
         "options_always_on": bool(game["options_always_on"]),
         "cycles": setup["cycles"],
         "token_limit": setup["token_limit"],

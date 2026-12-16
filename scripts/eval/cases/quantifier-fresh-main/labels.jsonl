@@ -56,7 +56,7 @@
 {"case": "c56", "present": ["carla"], "move": "offmap", "amb": false, "note": "into the tavern"}
 {"case": "c57", "present": ["carla"], "move": "stay", "amb": false, "note": "at the bar"}
 {"case": "c58", "present": ["carla"], "move": "stay", "amb": false, "note": "at the bar"}
-{"case": "c59", "present": ["carla"], "move": "added_islaport_harbour", "amb": false, "note": "out of the tavern onto the quay"}
+{"case": "c59", "present": ["carla"], "move": "added_islaport_harbour", "amb": true, "note": "out of the tavern onto the quay; second reader also accepts offmap (Salt Lane, where he says he is heading) or stay", "alt": {"move": ["offmap", "stay"]}}
 {"case": "c60", "present": ["carla"], "move": "stay", "amb": false, "note": "in the chandlery, decides on the bank"}
 {"case": "c61", "present": ["carla", "jezebel"], "move": "offmap", "amb": false, "note": "to the bank and Jezebel's office"}
 {"case": "c62", "present": ["carla"], "move": "added_anchor_and_fiddle", "amb": false, "note": "back to the tavern, Jezebel stays"}
@@ -85,7 +85,7 @@
 {"case": "c85", "present": ["carla", "jezebel"], "move": "stay", "amb": true, "alt": {"move": ["offmap"]}, "note": "walking up the street toward the custom house"}
 {"case": "c86", "present": ["carla", "jezebel"], "move": "stay", "amb": false, "note": "at the green door"}
 {"case": "c87", "present": ["carla", "jezebel"], "move": "stay", "amb": false, "note": "at the green door, chain on"}
-{"case": "c88", "present": ["carla", "jezebel"], "move": "offmap", "amb": false, "note": "into Quill's office"}
+{"case": "c88", "present": ["carla", "jezebel"], "move": "offmap", "amb": true, "note": "into Quill's office; second reader: stay at the door (alt offmap)", "alt": {"move": ["stay"]}}
 {"case": "c89", "present": ["carla", "jezebel"], "move": "stay", "amb": false, "note": "in the office"}
 {"case": "c90", "present": ["carla", "jezebel"], "move": "offmap", "amb": true, "alt": {"move": ["added_green_door_off_the_custom_house"]}, "note": "out to the corner by Maren's"}
 {"case": "c91", "present": ["carla", "jezebel"], "move": "stay", "amb": false, "note": "inside Maren's"}
