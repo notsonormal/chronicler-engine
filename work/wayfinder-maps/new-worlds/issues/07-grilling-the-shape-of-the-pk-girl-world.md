@@ -1,0 +1,29 @@
+# Grilling: the shape of The PK Girl World
+
+Type: grilling
+Status: open
+Blocked by: 06
+
+## Question
+
+What does The PK Girl World hold, and how does it use the source? Decide with the owner, from the facts in the dossier.
+
+## Context
+
+- Read [the map](../map.md), the dossier `assets/pk-girl-dossier.md` (written by ticket 06) and the Answer in [Agree the checklist for a World that works](02-grilling-agree-the-world-checklist.md): there are no rules about what a good story is, so each question is the owner's choice, not a test. If [ticket 05](05-task-notes-for-writing-a-world.md) is resolved, use its note on how Chronicler uses each part of a World.
+- The World is built with today's engine (owner, 2026-12-16: World first). What it cannot do today goes to the engine map, not into this World.
+- **Decisions to reach** (the order may change with the owner's answers):
+  - Whole story, or a part (one chapter or one area).
+  - How closely play follows the source's plot.
+  - Who the Persona is.
+  - Which Characters the World holds.
+  - Which places become Rooms, and whether the areas (mall, bridge area, house) mean anything.
+  - Which Scenarios, and what each starts from.
+  - How the eight relationship routes show up: in text today, or as engine work.
+  - What Triggers carry.
+  - How much of the source's own text the World uses.
+  - Whether the game's portraits become Character images.
+
+## Output
+
+The decisions, written under `## Answer`, detailed enough to write the World files from.
