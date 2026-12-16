@@ -1,4 +1,4 @@
-# `scripts/trial.py` fails with `sqlite3.OperationalError: database is locked` when polling a live server DB
+# Enable SQLite WAL mode in `DbPool` so concurrent readers do not hit `database is locked`
 
 Type: build (AFK)
 Status: open
@@ -6,16 +6,19 @@ Blocked by: —
 
 ## Question
 
-Should `scripts/trial.py` open the live probe server's SQLite database read-only with a generous busy timeout and bounded lock retry so concurrent polling does not crash long 100-Cycle trials?
+Enable SQLite WAL (`Write-Ahead Logging`) mode and an explicit busy timeout in `DbPool::new` (`src/adapters/driven/storage/db.rs`) so concurrent readers (`scripts/trial.py`, `sqlite3` inspection) and the running server do not block each other on whole-file `DELETE`-journal locks.
 
 ## Context
 
-Source: `/retro` 2026-12-16 of the `character-and-persona-editor` batch (`91d5ab8e`, subagent `517307ec`, steps 117–148).
+Source: `/retro` 2026-12-16 of the `character-and-persona-editor` batch (`91d5ab8e`, subagent `517307ec`, steps 117–148). Owner decision (2026-12-16): fix SQLite concurrency at the database layer with WAL mode rather than adding retry/timeout workarounds in `scripts/trial.py` or test-only JSON HTTP endpoints.
 
-- **Known:** `scripts/trial.py:924,928` opens the running probe server's SQLite DB with bare `sqlite3.connect(str(db_path))` (default 5 s timeout, read-write), while the server (`src/adapters/driven/storage/db.rs:17-20`, `journal_mode=delete`, no `busy_timeout`) writes concurrently.
-- **Known:** During the Ticket 10 100-Cycle check trial (`517307ec`), both the reference run (after 21 minutes of live API calls) and the candidate run (on Cycle 1) crashed in `scripts/trial.py:241-243` (`rows()`, called from `poll_run` -> `copy_new_calls` at `:721,:751`) with `sqlite3.OperationalError: database is locked`. The runner had to switch both DBs to `WAL` and wrap `trial.py` with `timeout=60` to finish.
+- **Known:** `src/adapters/driven/storage/db.rs:17-20` opens SQLite with no `journal_mode` pragma (default `DELETE` mode), so readers and writers contend on whole-file locks.
+- **Known:** During the Ticket 10 100-Cycle check trial (`517307ec`), both the reference run (after 21 minutes of live calls) and the candidate run (on Cycle 1) crashed in `scripts/trial.py:247` (`rows()`) with `sqlite3.OperationalError: database is locked`. Switching both trial databases to `PRAGMA journal_mode = WAL` let both 100-Cycle runs complete cleanly in parallel with zero lock errors.
+- **Note on tests & docs:** Check whether any test inspects sibling files in a temp DB folder (e.g., `tests/bootstrap/run_branches.rs` checks only `chronicler_*` prefixes, so `-wal`/`-shm` sidecars on `probe-copy.db` should be fine, and in-memory `:memory:` DBs report `memory` instead of `wal`). Update `docs/diataxis/reference/storage.md` / `docs/diataxis/explanation/storage_design.md` to note WAL mode and that copying a live `.db` snapshot requires stopping the server or checkpointing first.
 
 ## Done when
 
-1. `scripts/trial.py` opens read-only polling connections (`file:...?mode=ro`, `uri=True`) with `timeout=60` (`PRAGMA busy_timeout = 60000`) and retries bounded transient `database is locked` errors in `rows()`.
-2. A test in `scripts/tests/test_trial.py` pins the read-only/busy-timeout connection and lock-retry handling, and `python build.py py-tests` passes.
+1. `DbPool::new` (`src/adapters/driven/storage/db.rs`) enables `PRAGMA journal_mode = WAL` (for file-backed DBs) and sets an explicit `busy_timeout` (e.g. `5000` ms or via `conn.busy_timeout(...)`).
+2. A storage test (`tests/storage/` or `src/adapters/driven/storage/db_tests.rs`) verifies a file-backed `DbPool` opens in `wal` journal mode and allows a concurrent reader while a write transaction is active without returning `database is locked`.
+3. `docs/diataxis/reference/storage.md` and `docs/diataxis/explanation/storage_design.md` document WAL mode and live-copy checkpointing cleanly.
+4. `python build.py` passes and a `/code-review` passes with its findings fixed.

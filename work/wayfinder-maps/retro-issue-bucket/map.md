@@ -250,7 +250,7 @@ Each ticket names its source session in its Context. Source evidence for 23: [`a
 - [211 — Commits merged to `origin/main` with Vale `SentenceLength` errors, blocking downstream `python build.py`](./issues/211-grilling-upstream-main-commits-bypass-vale-lint.md)
 - [212 — `src/application/prompting/sanitize.rs` mixes prompt and output sanitization, causing false eval staleness warnings](./issues/212-grilling-split-prompt-and-output-sanitization-for-staleness.md)
 - [213 — Fix stale `sanitize_for_prompt` function name in `docs/diataxis/explanation/prompt_system_design.md:62`](./issues/213-build-fix-stale-sanitize-for-prompt-doc-name.md)
-- [216 — `scripts/trial.py` fails with `sqlite3.OperationalError: database is locked` when polling a live server DB](./issues/216-build-trial-py-sqlite-locked-when-polling-live-db.md)
+- [216 — Enable SQLite WAL mode in `DbPool` so concurrent readers do not hit `database is locked`](./issues/216-build-trial-py-sqlite-locked-when-polling-live-db.md)
 - [217 — Fix broken `DEFAULT_PACK` (`ROOT / "~..."` and archived `lt15` path) in `long-term-memory-and-state` probe scripts](./issues/217-build-fix-broken-default-pack-in-ltm-probe-scripts.md)
 - [218 — Decide how `plumbing_tests` prevents `schema.sql` vs `MIGRATION_STEPS` column-order drift](./issues/218-grilling-schema-sql-vs-migration-steps-column-order-parity.md)
 - [219 — Allow `/// [TRIVIAL_ENUM]` enums to carry variant docs on non-obvious variants only](./issues/219-grilling-trivial-enum-variant-docs-on-mixed-enums.md)
