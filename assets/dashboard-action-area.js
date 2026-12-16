@@ -108,13 +108,18 @@ function statusShows(state) {
   );
 }
 
-function submitIsDisabled() {
-  const submit = document.getElementById("submit-btn");
-  return !!(submit && submit.disabled);
+function commandInput() {
+  return document.querySelector('#command-form input[name="command"]');
+}
+
+function sendIsLocked() {
+  const sendControl = document.getElementById("send-control");
+  const submit = sendControl && sendControl.querySelector("#submit-btn");
+  return !submit || submit.disabled;
 }
 
 function statusIsGenerating() {
-  return statusShows("thinking") && submitIsDisabled();
+  return statusShows("thinking") && sendIsLocked();
 }
 
 function statusIsAutoplay() {
@@ -165,8 +170,21 @@ function focusCommandInput() {
 
 let previewWasOpen = false;
 
+const CONTINUE_LABEL = "Continue — the narrator writes what happens next (Enter)";
+const SEND_LABEL = "Send your action (Enter)";
+
+function syncSubmitButtonLabel() {
+  const btn = document.getElementById("submit-btn");
+  const input = commandInput();
+  if (!btn || !input) return;
+  const label = input.value === "" ? CONTINUE_LABEL : SEND_LABEL;
+  if (btn.getAttribute("title") !== label) btn.setAttribute("title", label);
+  if (btn.getAttribute("aria-label") !== label) btn.setAttribute("aria-label", label);
+}
+
 function syncActionState() {
   applyActionState(actionAreaState);
+  syncSubmitButtonLabel();
   const open = actionAreaState.preview;
   if (open && !previewWasOpen) {
     focusCorrectedTextarea();
@@ -344,6 +362,36 @@ function syncCommandDraft() {
   else if (!form.hasAttribute("data-draft-game")) {
     form.setAttribute("data-draft-game", screenRoot.dataset.game || "");
   }
+  syncSubmitButtonLabel();
+}
+
+function setCommandInputAndFocus(input, value) {
+  input.value = value;
+  input.focus({ preventScroll: true });
+  const len = input.value.length;
+  input.setSelectionRange(len, len);
+  syncCommandDraft();
+}
+
+function fillCommandPrefix(cmd, input) {
+  setCommandInputAndFocus(input, cmd + " ");
+}
+
+function prependCommandPrefix(cmd, input) {
+  const trimmed = input.value.trimStart();
+  let nextValue;
+  if (trimmed === "") {
+    nextValue = cmd + " ";
+  } else {
+    const match = trimmed.match(/^\/(?:options|impersonate|guide)(?:\s+([\s\S]*))?$/i);
+    if (match) {
+      const rest = match[1] || "";
+      nextValue = rest ? cmd + " " + rest : cmd + " ";
+    } else {
+      nextValue = cmd + " " + trimmed;
+    }
+  }
+  setCommandInputAndFocus(input, nextValue);
 }
 
 // An Option comes from the screen of the current Game, so it starts a new draft.
@@ -426,6 +474,9 @@ function onPreviewSendAfterRequest(event) {
 function onAutoplayAfterRequest(event) {
   const answer = requestAnswer(event);
   if (answer.outcome !== "done") return;
+  if (typeof closeMoreActionsMenu === "function") {
+    closeMoreActionsMenu({ restoreFocus: false });
+  }
   moveActionArea({ type: "pendingStarted" });
   endPendingWhenScreenShows(answer.stamp);
 }

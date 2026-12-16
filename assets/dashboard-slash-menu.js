@@ -1,16 +1,19 @@
-// The slash menu: the command palette rendered from the shipped shell's input listener.
-
 const SLASH_COMMANDS = [
   { cmd: "/impersonate", desc: "Write as the player persona" },
   { cmd: "/guide", desc: "Steer the next generation (Guided Generation)" },
-  { cmd: "/options", desc: "Offer Options to pick from" },
+  { cmd: "/options", desc: "Offer Options to pick from — add text to steer them" },
 ];
 let slashMenu = null;
 let slashMatches = [];
 let slashActiveIndex = -1;
 
-function commandInput() {
-  return document.querySelector('#command-form input[name="command"]');
+function nextMenuIndex(current, key, count) {
+  if (count <= 0) return -1;
+  if (key === "ArrowDown") return current < 0 ? 0 : (current + 1) % count;
+  if (key === "ArrowUp") return current < 0 ? count - 1 : (current - 1 + count) % count;
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  return -1;
 }
 
 function closeSlashMenu() {
@@ -87,14 +90,14 @@ function syncSlashActiveDescendant(input) {
 function openSlashMenu(input) {
   slashMatches = slashMatchesFor(input.value);
   slashActiveIndex = slashMatches.length > 0 ? 0 : -1;
+  if (slashMatches.length > 0 && typeof closeMoreActionsMenu === "function") {
+    closeMoreActionsMenu({ restoreFocus: false });
+  }
   renderSlashMenu(input);
 }
 
 function selectSlash(cmd, input) {
-  input.value = cmd + " ";
-  input.focus();
-  const len = input.value.length;
-  input.setSelectionRange(len, len);
+  fillCommandPrefix(cmd, input);
   closeSlashMenu();
 }
 
@@ -121,16 +124,10 @@ document.addEventListener("keydown", function (e) {
   const input = commandInput();
   if (!input || e.target !== input) return;
   if (!slashMenu) return;
-  if (e.key === "ArrowDown") {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
-    if (slashMatches.length > 0) {
-      setSlashActive((slashActiveIndex + 1) % slashMatches.length);
-    }
-  } else if (e.key === "ArrowUp") {
-    e.preventDefault();
-    if (slashMatches.length > 0) {
-      setSlashActive((slashActiveIndex - 1 + slashMatches.length) % slashMatches.length);
-    }
+    const next = nextMenuIndex(slashActiveIndex, e.key, slashMatches.length);
+    if (next >= 0) setSlashActive(next);
   } else if (e.key === "Enter") {
     if (slashMatches.length > 0 && slashActiveIndex >= 0) {
       e.preventDefault();

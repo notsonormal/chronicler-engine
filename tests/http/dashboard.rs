@@ -16,8 +16,8 @@ use chronicler_engine::test_support::{
 use crate::support::app_wiring::{story_at_a_cut_app, TALE_OF_THE_INN_ENTRIES};
 use crate::support::html_structure::{element_text, parse_document, select_all};
 use crate::support::http_assertions::{
-    assert_action_controls, defined_icons, pending_row_of, referenced_icons, story_memory_line_of,
-    ActionControls, StopShown,
+    assert_action_controls, defined_icons, fetch_action_controls, pending_row_of, referenced_icons,
+    story_memory_line_of, ActionControlExpectations, StopShown,
 };
 use crate::support::http_fixtures::{append_typed_input, seed_offered_set, story_of};
 use crate::support::http_requests::{
@@ -392,13 +392,6 @@ async fn status_with_no_active_game() {
     );
 }
 
-async fn fetch_action_controls(app: &axum::Router) -> ActionControls {
-    ActionControls {
-        send: fetch_part(app, "send-control").await,
-        autoplay: fetch_part(app, "autoplay-controls").await,
-    }
-}
-
 // [docs/specs/dashboard.md] SCENARIO: 39.12
 #[tokio::test]
 async fn test_the_action_controls_render_send_and_autoplay_enabled_while_the_game_is_idle() {
@@ -406,10 +399,17 @@ async fn test_the_action_controls_render_send_and_autoplay_enabled_while_the_gam
 
     let controls = fetch_action_controls(&app).await;
 
-    assert_action_controls(&controls, false, false, StopShown::Nowhere, "idle");
+    assert_action_controls(
+        &controls,
+        ActionControlExpectations::default(),
+        StopShown::Nowhere,
+        "idle",
+    );
     assert!(
-        controls.send.contains("Send") && !controls.send.contains("Generating"),
-        "an idle Game labels the primary button Send: {}",
+        controls.send.contains(r##"href="#i-send""##)
+            && controls.send.contains(r##"href="#i-chevrons-right""##)
+            && !controls.send.contains("Generating"),
+        "an idle Game renders Send/Continue icons without Generating text: {}",
         controls.send
     );
 }
@@ -431,11 +431,27 @@ async fn test_while_a_job_runs_send_renders_as_a_generating_indicator_and_autopl
 
     let during = fetch_action_controls(&app).await;
 
-    assert_action_controls(&during, true, true, StopShown::BesideSend, "a Job runs");
+    assert_action_controls(
+        &during,
+        ActionControlExpectations {
+            send_disabled: false,
+            more_actions_disabled: true,
+            autoplay_disabled: true,
+        },
+        StopShown::ReplacesSend,
+        "a Job runs",
+    );
     assert!(
-        during.send.contains("Generating…"),
-        "the primary button is the generating indicator: {}",
+        during.send.contains(r##"href="#i-square""##),
+        "Stop renders as a square icon in Send's place: {}",
         during.send
+    );
+    assert!(
+        during
+            .more_actions
+            .contains("unavailable while the narrator is writing"),
+        "More actions explains why it is disabled: {}",
+        during.more_actions
     );
 
     hold.release();
@@ -444,10 +460,15 @@ async fn test_while_a_job_runs_send_renders_as_a_generating_indicator_and_autopl
         "the released Job should complete"
     );
     let after = fetch_action_controls(&app).await;
-    assert_action_controls(&after, false, false, StopShown::Nowhere, "the Job ended");
+    assert_action_controls(
+        &after,
+        ActionControlExpectations::default(),
+        StopShown::Nowhere,
+        "the Job ended",
+    );
     assert!(
-        after.send.contains("Send") && !after.send.contains("Generating"),
-        "the primary button is labelled Send again: {}",
+        after.send.contains(r##"href="#i-send""##) && !after.send.contains("Generating"),
+        "the Send icon returns when the Job ends: {}",
         after.send
     );
 }
@@ -474,8 +495,7 @@ async fn test_a_game_with_a_failure_line_is_not_busy_so_its_action_controls_rend
 
     assert_action_controls(
         &controls,
-        false,
-        false,
+        ActionControlExpectations::default(),
         StopShown::Nowhere,
         "a failure line",
     );
@@ -493,8 +513,7 @@ async fn test_with_no_active_game_the_action_controls_render_as_for_an_idle_game
 
     assert_action_controls(
         &controls,
-        false,
-        false,
+        ActionControlExpectations::default(),
         StopShown::Nowhere,
         "no active Game",
     );
@@ -516,8 +535,7 @@ async fn test_a_status_that_cannot_be_read_does_not_fail_the_action_controls() {
 
     assert_action_controls(
         &controls,
-        false,
-        false,
+        ActionControlExpectations::default(),
         StopShown::Nowhere,
         "an unreadable Game",
     );
@@ -600,35 +618,22 @@ async fn test_while_the_writer_before_the_narrator_call_runs_send_renders_genera
 
     assert_action_controls(
         &during,
-        true,
-        true,
-        StopShown::BesideSend,
+        ActionControlExpectations {
+            send_disabled: false,
+            more_actions_disabled: true,
+            autoplay_disabled: true,
+        },
+        StopShown::ReplacesSend,
         "a writer call runs",
-    );
-    assert!(
-        during.send.contains("Generating…"),
-        "Send reads Generating… while the Narration is still to come: {}",
-        during.send
-    );
-    assert!(
-        during.send.contains("icon-spin"),
-        "Send keeps its spinner: {}",
-        during.send
     );
 
     held.stop().await;
     let after = fetch_action_controls(&held.app).await;
     assert_action_controls(
         &after,
-        false,
-        false,
+        ActionControlExpectations::default(),
         StopShown::Nowhere,
         "the Job was stopped",
-    );
-    assert!(
-        after.send.contains("Send") && !after.send.contains("Generating…"),
-        "Send is labelled Send again: {}",
-        after.send
     );
 }
 
@@ -946,15 +951,13 @@ async fn test_while_a_draft_job_runs_send_renders_disabled_beside_stop() {
     let during = fetch_action_controls(&app).await;
     assert_action_controls(
         &during,
-        true,
-        true,
-        StopShown::BesideSend,
+        ActionControlExpectations {
+            send_disabled: false,
+            more_actions_disabled: true,
+            autoplay_disabled: true,
+        },
+        StopShown::ReplacesSend,
         "a Draft Job runs",
-    );
-    assert!(
-        during.send.contains("Generating…"),
-        "Send renders Generating… during a Draft Job: {}",
-        during.send
     );
 
     hold.release();
@@ -965,15 +968,9 @@ async fn test_while_a_draft_job_runs_send_renders_disabled_beside_stop() {
     let after = fetch_action_controls(&app).await;
     assert_action_controls(
         &after,
-        false,
-        false,
+        ActionControlExpectations::default(),
         StopShown::Nowhere,
         "the Draft Job ended",
-    );
-    assert!(
-        after.send.contains("Send") && !after.send.contains("Generating"),
-        "Send is labelled Send again: {}",
-        after.send
     );
 }
 
@@ -1016,14 +1013,17 @@ async fn test_send_is_enabled_beside_stop_during_end_of_job_options_and_stop_cle
     let during = fetch_action_controls(&app).await;
     assert_action_controls(
         &during,
-        false,
-        true,
+        ActionControlExpectations {
+            send_disabled: false,
+            more_actions_disabled: false,
+            autoplay_disabled: true,
+        },
         StopShown::BesideSend,
         "end-of-Job Options runs after Quantifier",
     );
     assert!(
-        during.send.contains(">Send<") && !during.send.contains("Generating"),
-        "Send shows the Send label during send_free Options: {}",
+        during.send.contains(r##"href="#i-send""##) && !during.send.contains("Generating"),
+        "Send renders without Generating during send_free Options: {}",
         during.send
     );
     assert_eq!(
@@ -1038,7 +1038,12 @@ async fn test_send_is_enabled_beside_stop_during_end_of_job_options_and_stop_cle
     assert!(wait_for_jobs(&state, 2000).await);
 
     let after = fetch_action_controls(&app).await;
-    assert_action_controls(&after, false, false, StopShown::Nowhere, "Job was stopped");
+    assert_action_controls(
+        &after,
+        ActionControlExpectations::default(),
+        StopShown::Nowhere,
+        "Job was stopped",
+    );
 }
 
 // [docs/specs/dashboard.md] SCENARIO: 39.27

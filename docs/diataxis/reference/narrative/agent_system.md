@@ -27,7 +27,7 @@ An Agent reads values, never storage: the input of its hook and the settings of 
 
 The offered set of the Options agent lives in the dock record of the Game, apart from the story. "Generate options after each narration" is a setting of the Game. A create copies it from the World, and a reset keeps it.
 
-Of the three Agents, only the Options agent shows the Author's Note. In the user prompt of the Options call, the `<AuthorsNote>` block follows the Room, the Characters present and the recent history. The question that asks for the Options comes after it.
+Of the three Agents, only the Options agent shows the Author's Note. In the user prompt of the Options call, the `<AuthorsNote>` block follows the Room, the Characters present and the recent history. An optional `<Direction>` block from `/options` comes before the question that asks for the Options.
 
 ## The second try
 

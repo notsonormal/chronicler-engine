@@ -77,6 +77,7 @@ impl Scene {
             text: Some("You look around the inn."),
             story: &self.story,
             world,
+            direction: None,
         }
     }
 }

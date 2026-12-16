@@ -2,7 +2,9 @@
 
 use crate::domain::model::template::TemplateVars;
 use crate::application::agents::options::types::OptionsPromptContext;
-use crate::application::prompting::builders::sections::render_authors_note;
+use crate::application::prompting::builders::sections::{
+    render_authors_note, render_non_blank_layer, sanitize_for_prompt,
+};
 
 /// Used when the active options preset is unreadable so the agent still
 /// produces parseable output instead of a bare scene dump.
@@ -59,9 +61,24 @@ impl<'a> OptionsPromptBuilder<'a> {
             prompt.push_str(&authors_note);
             prompt.push('\n');
         }
+        let direction = self.render_direction();
+        if !direction.is_empty() {
+            prompt.push_str(&direction);
+            prompt.push('\n');
+        }
 
         prompt.push_str(CLOSING_LINE);
 
         prompt
+    }
+
+    fn render_direction(&self) -> String {
+        let sanitized = sanitize_for_prompt(self.context.direction.unwrap_or_default().trim());
+        render_non_blank_layer(
+            "<Direction>",
+            "Take the following into special consideration for these options: ",
+            sanitized.trim(),
+            "</Direction>",
+        )
     }
 }

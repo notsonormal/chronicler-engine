@@ -14,7 +14,7 @@ impl Part {
     }
 }
 
-pub const PARTS: [Part; 14] = [
+pub const PARTS: [Part; 16] = [
     Part {
         selector: "#header",
         name: "header",
@@ -48,6 +48,18 @@ pub const PARTS: [Part; 14] = [
     Part {
         selector: "#options-dock",
         name: "options-dock",
+        section: "game",
+        closed: false,
+    },
+    Part {
+        selector: "#more-actions-control",
+        name: "more-actions-control",
+        section: "game",
+        closed: false,
+    },
+    Part {
+        selector: "#autoplay-start-control",
+        name: "autoplay-start-control",
         section: "game",
         closed: false,
     },

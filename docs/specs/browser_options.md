@@ -47,3 +47,22 @@ Given the dock shows an option whose text holds "*Mrs. R.*", so its button shows
 When the player clicks the option's Use button
 Then the browser POSTs /action/check with the command "...*Mrs. R.*...", the raw option text
 ```
+
+#### Scenario 26.8: Clicking Options in the More actions menu prefixes /options into the input and submitting populates the dock
+
+```gherkin
+Given the dashboard is idle with scene history and an empty Action input
+When the player opens the More actions menu and clicks Options
+Then #command-input holds "/options " and has focus
+And #options-dock stays empty until the player submits
+When the player presses Enter
+Then the browser posts /action/check with "/options "
+And #options-dock populates with new Options
+When a normal Action clears #options-dock and the player enters "open the chest"
+And the player opens the More actions menu and clicks Options
+Then #command-input holds "/options open the chest" and has focus
+And #options-dock stays empty until the player submits
+When the player presses Enter
+Then the browser posts /action/check with "/options open the chest"
+And #options-dock populates with new Options
+```

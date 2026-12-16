@@ -30,7 +30,7 @@ fn dispatch_action(state: &AppState, game_id: GameId, command: String) -> Respon
         Action::FreeAction(text) => JobRequest::Action(text),
         Action::Guide(guide) => JobRequest::Guide(guide),
         Action::Impersonate(direction) => JobRequest::Impersonate(direction),
-        Action::Options => JobRequest::Options,
+        Action::Options(direction) => JobRequest::Options(direction),
     };
     match Job::start(&state.game_writer, state.job_deps.clone(), game_id, request) {
         Ok(()) => ok(""),

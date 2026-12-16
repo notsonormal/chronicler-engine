@@ -259,7 +259,7 @@ And the narrator's prompt holds the memory entry in <MemoryEntries> and none of 
 
 #### Scenario 46.18: During the write ahead, the story log names the write and Send is enabled while edits wait
 
-The player waits for nothing during the write ahead, so Send renders enabled with its label. The story log renders its story-changing controls disabled, so it offers no control that the busy Game refuses.
+The player waits for nothing during the write ahead, so Send renders enabled. The story log renders its story-changing controls disabled, so it offers no control that the busy Game refuses.
 
 ```gherkin
 Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`
@@ -268,14 +268,14 @@ When the client sends POST /action with command="look"
 Then the story log shows the Narration
 And the story log ends with .story-memory-line under the Narration, which says "Writing the story memory…"
 And every Edit, Delete and Retry control of the story log carries the `disabled` attribute
-And Send renders enabled with the Send label (not "Generating…") and no spinning icon
+And Send and More actions render enabled beside Stop without "Generating…" or a spinning icon
 And the status display answers "Writing the story memory…"
 And POST /swipe/new is refused with 409
 When the writer answers
 Then the Game is idle
 And the story log holds no .story-memory-line
 And no Edit, Delete or Retry control carries the `disabled` attribute
-And Send renders enabled with the Send label (not "Generating…")
+And Send renders enabled without #stop-btn
 ```
 
 #### Scenario 46.19: An Input longer than the stand-in leaves the rest of the cut to the writer before the narrator call

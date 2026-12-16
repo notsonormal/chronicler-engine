@@ -261,7 +261,7 @@ impl Job {
         }
         if saved.last.is_some() {
             if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                self.run_tail_steps(options, &saved, &mut failure);
+                self.run_tail_steps(&options, &saved, &mut failure);
             })) {
                 let message = Self::panic_message(&*payload);
                 tracing::error!(
@@ -271,14 +271,14 @@ impl Job {
                 );
             }
         } else {
-            self.run_tail_steps(options, &saved, &mut failure);
+            self.run_tail_steps(&options, &saved, &mut failure);
         }
         self.end(failure)
     }
 
     fn run_tail_steps(
         &self,
-        options: OptionsRun,
+        options: &OptionsRun,
         saved: &SavedTexts,
         failure: &mut Option<JobFailure>,
     ) {
@@ -731,6 +731,7 @@ impl Job {
             text: Some(text),
             story: &history,
             world: &world,
+            direction: None,
         };
         Ok(self.agent_runner.after_narration(&hook_input, &settings))
     }
@@ -752,8 +753,8 @@ impl Job {
             .map(|record| GenerationOrder::event_after(at, record)))
     }
 
-    fn options_step(&self, run: OptionsRun) -> Result<(), JobFailure> {
-        if run == OptionsRun::AfterNarration && !self.options_enabled()? {
+    fn options_step(&self, run: &OptionsRun) -> Result<(), JobFailure> {
+        if run.is_after_narration() && !self.options_enabled()? {
             return Ok(());
         }
         self.run_step(Step::Options, None, || {
@@ -770,6 +771,7 @@ impl Job {
                 text: None,
                 story: &story,
                 world: &world,
+                direction: run.direction(),
             };
 
             let outcome = match self.agent_runner.end_of_job(&hook_input, &settings) {

@@ -1,6 +1,6 @@
 # Compact action bar: a "More actions" menu and icon buttons
 
-Source: owner, 2026-12-16, while planning [issue 89](89-feature-options-button-and-guided-options.md). An outlined Options button beside Send was mocked first. The owner rejected it, because Send, Continue and Autoplay are already too large and take width from the input, and each new action would make this worse. All decisions below were accepted in one planning session (lplan, 2026-12-16).
+Source: owner, 2026-12-16, while planning [issue 89](../closed/89-feature-options-button-and-guided-options.md). An outlined Options button beside Send was mocked first. The owner rejected it, because Send, Continue and Autoplay are already too large and take width from the input, and each new action would make this worse. All decisions below were accepted in one planning session (lplan, 2026-12-16).
 
 ## Problem
 
@@ -29,6 +29,10 @@ Today the action bar holds the input, a wide Send/Continue button (150 px), Stop
 8. **Phone width:** one row: ⋯, input, Send. The menu opens upward from ⋯ and fits 375 px.
 
 The static mock is in [`assets/95-compact-action-bar-mock/`](../assets/95-compact-action-bar-mock/index.html). It loads `/assets/styles.css`, so serve it from the repo root (`python -m http.server 19450 --bind 0.0.0.0`, then open `/work/issues/assets/95-compact-action-bar-mock/index.html`). The versions "Menu on the left" are the decided layout. The other versions show the menu beside Send, which was not chosen.
+
+### Amendment (owner, 2026-12-16, prototype review)
+
+In Decision 3, the owner unified **Options** (`/options`), **Impersonate** (`/impersonate`), and **Guide** (`/guide`) to **prefix-and-focus**: each item closes the menu, prepends its slash command at the front of `#command-input` (preserving typed text, or cleanly replacing an existing leading slash command), focuses `#command-input`, and syncs the Send/Continue button. **Autoplay…** stays inline inside the menu.
 
 ## What already exists
 

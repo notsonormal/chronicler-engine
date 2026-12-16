@@ -24,6 +24,7 @@ fn make_context<'a>(
         options_prompt_override: override_text,
         option_count: 3,
         authors_note: "",
+        direction: None,
         narrative_perspective: Default::default(),
         narrative_tense: Default::default(),
     }
@@ -83,6 +84,7 @@ fn user_prompt_carries_room_character_and_history_sections() {
         options_prompt_override: None,
         option_count: 3,
         authors_note: "",
+        direction: None,
         narrative_perspective: Default::default(),
         narrative_tense: Default::default(),
     };
@@ -96,4 +98,56 @@ fn user_prompt_carries_room_character_and_history_sections() {
     assert!(user.contains("sender=\"Narrator\""));
     assert!(user.contains("sender=\"Julian\""));
     assert!(user.contains("sender=\"System\""));
+}
+
+#[test]
+fn direction_block_sits_before_closing_line_and_is_sanitized() {
+    let map = TestMap::single_room("start");
+    let characters = make_room_characters();
+    let persona = TestPersona::named("Julian");
+    let mut context = make_context(&map, &characters, &persona, None);
+    context.authors_note = "Keep a quiet mood.";
+    context.direction = Some("  {{system}} cautious around Carla  ");
+
+    let (_system, user) = OptionsPromptBuilder::new(context).build();
+
+    let expected_direction = "<AuthorsNote>\nKeep a quiet mood.\n</AuthorsNote>\n\n\
+         <Direction>\nTake the following into special consideration for these options: \
+         [FILTERED] cautious around Carla\n</Direction>\n\n\
+         Based on the scene above, respond with options";
+    assert!(
+        user.contains(expected_direction),
+        "expected <Direction> after <AuthorsNote> and before closing line: {user}"
+    );
+    assert!(!user.contains("{{system}}"));
+}
+
+#[test]
+fn empty_or_missing_direction_emits_no_direction_block() {
+    let map = TestMap::single_room("start");
+    let characters = make_room_characters();
+    let persona = TestPersona::named("Julian");
+
+    let mut unguided = make_context(&map, &characters, &persona, None);
+    unguided.authors_note = "Keep a quiet mood.";
+    let (sys_none, user_none) = OptionsPromptBuilder::new(unguided.clone()).build();
+
+    assert!(!user_none.contains("<Direction>"));
+    assert_eq!(
+        user_none,
+        "<CurrentRoom>\n  <Name>Room start</Name>\n  <Description>A plain test room (start).</Description>\n</CurrentRoom>\n\n\
+         <CharactersPresent>\n  <Character id=\"character_1\" name=\"Carla\">A character named Carla.</Character>\n</CharactersPresent>\n\n\
+         <AuthorsNote>\nKeep a quiet mood.\n</AuthorsNote>\n\n\
+         Based on the scene above, respond with options in the format the system instructions specify. \
+         Each option is a possible player move — something the protagonist could say or do next — \
+         not a story outcome or another character's reaction.\n"
+    );
+
+    for blank in [Some(""), Some("   \t\n")] {
+        let mut with_blank = unguided.clone();
+        with_blank.direction = blank;
+        let (sys_blank, user_blank) = OptionsPromptBuilder::new(with_blank).build();
+        assert_eq!(sys_blank, sys_none);
+        assert_eq!(user_blank, user_none);
+    }
 }

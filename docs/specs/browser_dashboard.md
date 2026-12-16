@@ -2,11 +2,13 @@
 
 Endpoint: browser DOM.
 
-The action controls are two parts of the screen. `#send-control` holds Send, and Stop during a single Job. `#autoplay-controls` holds Autoplay, and Stop during an Autoplay run. The server renders their `disabled` state from the busy state of the Game, and no script writes `disabled`. The DOM order is the visual order. The order is the Action input, Send, the Stop of a single Job, the cycles field, Autoplay, then the Stop of an Autoplay run.
+The action controls are four parts of the screen. `#more-actions-control` holds `#more-actions-btn`, the trigger of the More actions menu on the left of the Action input. `#send-control` holds Send `#submit-btn`, and Stop `#stop-btn` while a single Job runs.
 
-The disabled state follows the busy state of the Game and the request in flight, not the view states of the action area. Two differences from the script that wrote `disabled` before stage 7 are kept:
+`#autoplay-start-control` holds `#autoplay-btn` inside the More actions menu's Autoplay form, and `#autoplay-controls` holds Stop while an Autoplay run holds the Game. The server renders their `disabled` state from the busy state of the Game, and no script writes `disabled`. The bar order from left to right is `#more-actions-btn`, the Action input, then `#send-control` (or `#autoplay-controls` during Autoplay).
 
-- Autoplay takes clicks while the state of the action area is Checking or Preview, because the Game is idle then. A run can start while the preview stays open.
+The disabled state follows the busy state of the Game and the request in flight, not the view states of the action area. Two differences from an earlier script are kept:
+
+- `#more-actions-btn` and `#autoplay-btn` take clicks while the state of the action area is Checking or Preview, because the Game is idle then. A run can start while the preview stays open.
 - The cycles field is enabled while a Job runs, and a request of its own form leaves it enabled. Enter in the field does not submit the form during a Job, because its default button, Autoplay, is disabled.
 
 ## Scenarios
@@ -30,15 +32,17 @@ Then #status-display text is not "Ready" within 500ms
 And #status-display text contains the label of the Job's step, "Generating narration…"
 ```
 
-#### Scenario 16.9: Primary button locks and unlocks with the screen after confirming a preview
+#### Scenario 16.9: Stop replaces Send during generation and Send returns after confirming a preview
 
 ```gherkin
 Given the client submitted a command the text-check preview intercepted, so the preview is open
 When the client confirms the preview, so a generation starts
-Then the primary button is disabled and labelled as a generating indicator
+Then #stop-btn replaces #submit-btn inside #send-control
+And #more-actions-btn is disabled and explains it is unavailable while the narrator is writing
 And the command form is the same node as before
 When the screen loads idle and the status display returns to Ready
-Then the primary button is enabled again with the label "Continue", since the send cleared the Action input
+Then #submit-btn returns enabled with the Continue tooltip, since the send cleared the Action input
+And #more-actions-btn is enabled
 ```
 
 #### Scenario 16.10: A status error after confirming a preview shows in the status display
@@ -212,15 +216,15 @@ And focus is still in its Details control
 And the banner is still up
 ```
 
-#### Scenario 16.28: A screen load that leaves generating re-enables Send
+#### Scenario 16.28: A screen load that leaves generating restores Send
 
 ```gherkin
 Given the dashboard is loaded and the screen loads a generation step
 Then #status-display shows a generating state
-And #submit-btn is disabled
+And #stop-btn replaces #submit-btn and #more-actions-btn is disabled
 When the screen loads idle
 Then #status-display returns to Ready
-And #submit-btn is enabled
+And #submit-btn and #more-actions-btn are enabled
 And pressing Enter in #command-form input[name="command"] submits the form
 ```
 
@@ -404,7 +408,7 @@ And the primary button takes no click
 When the status display can load and the page asks
 Then #action-status is empty
 And #status-display shows the label of the Job's step
-And the primary button is disabled and labelled as a generating indicator
+And #stop-btn replaces #submit-btn and #more-actions-btn is disabled
 ```
 
 #### Scenario 16.46: A swap into the dialog body opens the modal dialog
@@ -593,24 +597,24 @@ When the engine answers the request
 Then the engine has received one request that checks a command
 ```
 
-#### Scenario 16.64: A load that lands during a check request renders Send as the server does
+#### Scenario 16.64: A load that lands during a check request renders the action controls as the server does
 
 ```gherkin
 Given the dashboard is loaded and idle, and the engine holds the request that checks a command
 When the client submits a command
 And the Game starts a Job, so the page loads the screen while the request runs
-Then #submit-btn is disabled and labelled as a generating indicator, as the server renders it
+Then #stop-btn replaces #submit-btn and #more-actions-btn is disabled, as the server renders them
 When the engine answers the request without a screen change
-Then #submit-btn is still disabled and labelled as a generating indicator
+Then #stop-btn stays in place of #submit-btn and #more-actions-btn stays disabled
 ```
 
-#### Scenario 16.65: A check request writes no `disabled` on Send
+#### Scenario 16.65: A check request writes no `disabled` on the action controls
 
 ```gherkin
-Given the dashboard shows a Job that runs, so #submit-btn is disabled
+Given the dashboard shows a Job that runs, so #stop-btn replaces #submit-btn and #more-actions-btn is disabled
 When the client submits the command form and the engine answers the check
-Then #submit-btn is disabled and labelled as a generating indicator
-And its `disabled` attribute was not written at the start or at the end of the request
+Then #stop-btn stays in place of #submit-btn and #more-actions-btn stays disabled
+And no `disabled` attribute on #action-area controls was written at the start or end of the request
 ```
 
 #### Scenario 16.66: #action-area carries the state "preview" while the text-check preview is open
@@ -628,9 +632,11 @@ Then #action-area no longer carries the state "preview"
 
 ```gherkin
 Given the dashboard is loaded and idle
-Then, from left to right, the controls are the Action input, Send, the cycles field, and Autoplay
-When the client focuses the Action input and presses Tab three times
-Then focus is on Send, then on the cycles field, then on Autoplay
+Then, from left to right, the bar controls are #more-actions-btn, the Action input, and #submit-btn
+When the client focuses #more-actions-btn and presses Tab twice
+Then focus reaches the Action input, then #submit-btn
+When the player opens Autoplay inside the More actions menu
+Then focus reaches #autoplay-cycles, and Tab reaches #autoplay-btn
 ```
 
 #### Scenario 16.68: A check answer whose swap throws leaves the command form dead and the screen loading
@@ -903,35 +909,36 @@ And the Action input stays empty
 
 ```gherkin
 Given the player sent "look at the door" and its Job runs
-Then #stop-btn shows inside #send-control, beside Send
+Then #stop-btn replaces #submit-btn inside #send-control
+And #more-actions-btn is disabled
 And the Action input is visible and enabled, and the action area is in the state "generating"
 When the player presses Stop
 Then the status display answers Ready with no failure line
 And the story log holds no .log-entry[data-pending]
 And the Action input holds "look at the door"
-And the page shows no #stop-btn
+And #submit-btn and #more-actions-btn return enabled with no #stop-btn
 ```
 
 #### Scenario 16.91: A failed /impersonate gives its Action back
 
 ```gherkin
 Given the player sent "/impersonate"
-Then the Job shows Stop beside Send and #story-log holds no .log-entry[data-pending]
+Then the Job shows Stop in place of Send and #story-log holds no .log-entry[data-pending]
 When the Job fails before its text save
 Then the Action input holds "/impersonate"
 ```
 
-#### Scenario 16.92: Send reads "Continue" while the Action input is empty
+#### Scenario 16.92: Send switches icon, title and aria-label between Continue and Send
 
 An empty Send narrates on from the story.
 
 ```gherkin
 Given an idle Game whose Action input is empty
-Then #submit-btn reads "Continue"
+Then #submit-btn shows #i-chevrons-right and carries the Continue tooltip and aria-label
 When the player types "look"
-Then #submit-btn reads "Send"
+Then #submit-btn shows #i-send and carries the Send tooltip and aria-label
 When the player empties the input
-Then #submit-btn reads "Continue"
+Then #submit-btn shows #i-chevrons-right and carries the Continue tooltip and aria-label again
 ```
 
 #### Scenario 16.93: A switch to another Game keeps the unsaved Action of its own Game
@@ -1023,4 +1030,55 @@ And #failure-banner-unreachable carries no dismiss control
 And the dismissed Role's failure block stays hidden
 When the engine becomes reachable again
 Then #failure-banner becomes hidden again while the dismissed Role stays hidden
+```
+
+#### Scenario 16.103: More actions menu lists its actions and prefixes slash commands into the Action input
+
+```gherkin
+Given the dashboard is loaded and idle
+And the Action input is empty and #submit-btn shows the Continue icon and Continue tooltip
+When the player clicks #more-actions-btn
+Then #more-actions-menu opens with four items: Options, Impersonate, Guide, and Autoplay…
+And #autoplay-form inside the menu is hidden
+When the player clicks Options
+Then #more-actions-menu closes without sending a request
+And the Action input holds "/options " with focus at the end
+And #submit-btn shows the Send icon and Send tooltip
+When the player enters "open the chest", clicks #more-actions-btn, and clicks Options
+Then #more-actions-menu closes without sending a request
+And the Action input holds "/options open the chest" with focus at the end
+When the player clicks #more-actions-btn and clicks Impersonate
+Then #more-actions-menu closes without sending a request
+And the Action input holds "/impersonate open the chest" with focus at the end
+When the player clicks #more-actions-btn and clicks Guide
+Then #more-actions-menu closes without sending a request
+And the Action input holds "/guide open the chest" with focus at the end
+When the player clears the Action input
+Then #submit-btn shows the Continue icon and Continue tooltip
+```
+
+#### Scenario 16.104: More actions menu supports keyboard navigation, safe Autoplay entry, and dismiss
+
+```gherkin
+Given the dashboard is loaded and idle
+When the player focuses #more-actions-btn and presses ArrowDown
+Then #more-actions-btn reports aria-expanded "true" and focus moves to the first menu item
+When the player navigates with ArrowDown, End, Home, and ArrowUp
+Then focus moves through the menu items and wraps cleanly
+When the player presses Enter on Autoplay…
+Then #autoplay-form opens with #autoplay-cycles focused and holding 10
+And typing digits and pressing ArrowUp or ArrowDown inside #autoplay-cycles keeps the menu open
+When the player presses Escape
+Then #more-actions-menu closes and focus returns to #more-actions-btn
+When the player opens #more-actions-menu and clicks outside it
+Then #more-actions-menu closes
+```
+
+#### Scenario 16.105: While a Job runs before Send frees, Stop replaces Send and More actions is disabled
+
+```gherkin
+Given a Job runs at its narrator call
+Then #send-control renders #stop-btn with #i-square instead of #submit-btn
+And #more-actions-btn carries disabled and the tooltip explaining it is unavailable while the narrator is writing
+And clicking #more-actions-btn does not open #more-actions-menu
 ```
