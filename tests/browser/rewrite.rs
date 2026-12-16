@@ -1,7 +1,10 @@
 use std::time::Duration;
 
-use serde::Deserialize;
-
+use super::support::{
+    ask_for_rewrite_draft, close_rewrite_panel, refusal_line, rewrite_panel as panel,
+    send_rewrite_request as send_request, sidebar_shows_the_pictures, wait_for_within,
+    LAST_REWRITE_CONTROL,
+};
 use super::*;
 
 const ACTION_NARRATION: &str = "The door creaks open.";
@@ -13,20 +16,16 @@ const BARTENDER_PRESENT: &str = r#"{"characters_present": ["bartender"], "moveme
 const NOT_STARTED: &str = "The last Message changed, so the Draft was not started.";
 const GONE: &str = "This Message is no longer in the story.";
 const NO_DRAFT: &str = "No Draft was written.";
-
-const LAST_REWRITE_CONTROL: &str = "#story-log .rewrite-btn";
+const WAIT: Duration = Duration::from_secs(10);
 
 async fn wait_for<Fut>(description: &str, condition: impl Fn() -> Fut)
 where
     Fut: std::future::Future<Output = bool>,
 {
-    assert!(
-        wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, condition).await,
-        "timed out waiting for: {description}"
-    );
+    wait_for_within(WAIT, description, condition).await;
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
 struct LogEntry {
     id: String,
     text: String,
@@ -54,101 +53,6 @@ async fn last_entry(page: &playwright_rs::Page) -> LogEntry {
         .await
         .pop()
         .expect("the story log shows an entry")
-}
-
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-struct Turn {
-    request: String,
-    draft: Option<String>,
-    pending: Option<String>,
-    failed: Option<String>,
-    counter: Option<String>,
-    used: bool,
-    offers_use: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-struct PanelView {
-    open: bool,
-    message: String,
-    current: Option<String>,
-    gone: Option<String>,
-    part_children: u32,
-    turns: Vec<Turn>,
-    form_shown: bool,
-    request_disabled: bool,
-    sidebar_shown: bool,
-}
-
-impl PanelView {
-    fn chat(&self) -> Vec<(String, Option<String>)> {
-        self.turns
-            .iter()
-            .map(|turn| (turn.request.clone(), turn.draft.clone()))
-            .collect()
-    }
-
-    fn last_turn(&self) -> &Turn {
-        self.turns.last().expect("the panel shows a request")
-    }
-}
-
-async fn panel(page: &playwright_rs::Page) -> PanelView {
-    page.evaluate::<(), PanelView>(
-        r#"() => {
-            const shown = (element) => !!element && element.getClientRects().length > 0;
-            const text = (element) => (element ? element.textContent.trim() : null);
-            const panel = document.getElementById('rewrite-panel');
-            const part = panel.querySelector('[data-part="rewrite-panel"]');
-            const request = document.getElementById('rewrite-request');
-            return {
-                open: shown(panel),
-                message: part.dataset.rewriteMessage || '',
-                current: text(part.querySelector('.rewrite-current')),
-                gone: text(part.querySelector('.rewrite-gone')),
-                part_children: part.children.length,
-                turns: Array.from(part.querySelectorAll('.rewrite-turn')).map((turn) => {
-                    const draft = turn.querySelector('.rewrite-draft');
-                    const failed = turn.querySelector('.rewrite-failed');
-                    return {
-                        request: text(turn.querySelector('.rewrite-request')),
-                        draft: draft ? text(draft.querySelector('.rewrite-draft-text')) : null,
-                        pending: text(turn.querySelector('.rewrite-pending')),
-                        failed: failed ? failed.firstChild.textContent.trim() : null,
-                        counter: text(turn.querySelector('.rewrite-draft-counter')),
-                        used: !!draft && draft.classList.contains('rewrite-used'),
-                        offers_use: !!turn.querySelector('.rewrite-use'),
-                    };
-                }),
-                form_shown: shown(document.getElementById('rewrite-form')),
-                request_disabled: request.getAttribute('aria-disabled') === 'true',
-                sidebar_shown: shown(document.querySelector('.visual-sidebar')),
-            };
-        }"#,
-        None,
-    )
-    .await
-    .unwrap()
-}
-
-async fn refusal_line(page: &playwright_rs::Page) -> String {
-    let (shown, line, _) = read_error_disclosure(page, "#rewrite-panel .rewrite-refusal").await;
-    if shown { line } else { String::new() }
-}
-
-async fn sidebar_shows_the_pictures(page: &playwright_rs::Page) -> bool {
-    page.evaluate::<(), bool>(
-        r#"() => {
-            const shown = (element) => !!element && element.getClientRects().length > 0;
-            const sidebar = document.querySelector('.visual-sidebar');
-            return shown(sidebar)
-                && shown(sidebar.querySelector('.location-image img'))
-                && Array.from(sidebar.querySelectorAll('.character-portrait img')).some(shown);
-        }"#,
-        None,
-    )
-    .await
-    .unwrap()
 }
 
 async fn wait_for_status(page: &playwright_rs::Page, status: &str) {
@@ -182,36 +86,9 @@ async fn open_the_panel(page: &playwright_rs::Page) {
     .await;
 }
 
-async fn send_request(page: &playwright_rs::Page, request: &str) {
-    let field = page.locator("#rewrite-request").await;
-    field.fill(request, None).await.unwrap();
-    field.press("Enter", None).await.unwrap();
-}
-
 async fn ask_for_a_draft(page: &playwright_rs::Page, request: &str) {
-    let requests = panel(page).await.turns.len();
-    send_request(page, request).await;
-    wait_for(
-        &format!("a Draft under the request {request:?}"),
-        || async {
-            let view = panel(page).await;
-            view.turns.len() == requests + 1
-                && view.turns.last().is_some_and(|turn| {
-                    turn.request == request && turn.draft.is_some() && turn.pending.is_none()
-                })
-        },
-    )
-    .await;
+    ask_for_rewrite_draft(page, WAIT, request).await;
     wait_for_status(page, "Ready").await;
-}
-
-async fn close_the_panel(page: &playwright_rs::Page) {
-    page.locator("#rewrite-panel .rewrite-close")
-        .await
-        .click(None) // settle-guard-exempt: the close control sends no request.
-        .await
-        .unwrap();
-    wait_for("the panel closes", || async { !panel(page).await.open }).await;
 }
 
 async fn accept_confirmations(page: &playwright_rs::Page) {
@@ -234,10 +111,10 @@ async fn check_only_the_last_draft_has_the_arrows_and_the_right_arrow_of_the_new
 
     let view = panel(&page).await;
     assert_eq!(
-        view.turns[0].counter, None,
+        view.entries[0].counter, None,
         "the first request has no arrows"
     );
-    assert_eq!(view.turns[1].counter.as_deref(), Some("1 / 1"));
+    assert_eq!(view.entries[1].counter.as_deref(), Some("1 / 1"));
     assert_eq!(
         page.locator("#rewrite-panel .rewrite-arrows")
             .await
@@ -255,8 +132,8 @@ async fn check_only_the_last_draft_has_the_arrows_and_the_right_arrow_of_the_new
     )
     .await;
     wait_for("the new Draft shows with the counter 2 / 2", || async {
-        let turn = panel(&page).await.last_turn().clone();
-        turn.counter.as_deref() == Some("2 / 2") && turn.draft.as_deref() == Some("Third Draft.")
+        let entry = panel(&page).await.last_entry().clone();
+        entry.counter.as_deref() == Some("2 / 2") && entry.draft.as_deref() == Some("Third Draft.")
     })
     .await;
     wait_for_status(&page, "Ready").await;
@@ -270,9 +147,9 @@ async fn check_only_the_last_draft_has_the_arrows_and_the_right_arrow_of_the_new
     wait_for(
         "the first Draft of the request shows with the counter 1 / 2",
         || async {
-            let turn = panel(&page).await.last_turn().clone();
-            turn.counter.as_deref() == Some("1 / 2")
-                && turn.draft.as_deref() == Some("Second Draft.")
+            let entry = panel(&page).await.last_entry().clone();
+            entry.counter.as_deref() == Some("1 / 2")
+                && entry.draft.as_deref() == Some("Second Draft.")
         },
     )
     .await;
@@ -289,9 +166,9 @@ async fn check_a_stop_during_a_draft_job_ends_it_and_the_panel_says_no_draft_was
     send_request(&page, "Shorter").await;
     wait_for("the pending line under the request", || async {
         let view = panel(&page).await;
-        view.turns
+        view.entries
             .last()
-            .is_some_and(|turn| turn.request == "Shorter" && turn.pending.is_some())
+            .is_some_and(|entry| entry.request == "Shorter" && entry.pending.is_some())
     })
     .await;
     wait_for_status(&page, "Writing a Draft…").await;
@@ -301,7 +178,7 @@ async fn check_a_stop_during_a_draft_job_ends_it_and_the_panel_says_no_draft_was
     wait_for_status(&page, "Ready").await;
     wait_for("the request says that no Draft was written", || async {
         let view = panel(&page).await;
-        view.last_turn().failed.as_deref() == Some(NO_DRAFT) && !view.request_disabled
+        view.last_entry().failed.as_deref() == Some(NO_DRAFT) && !view.request_disabled
     })
     .await;
 }
@@ -334,8 +211,8 @@ async fn check_a_failed_draft_job_shows_its_failure_and_try_again_writes_a_draft
     );
     wait_for("the request says that no Draft was written", || async {
         let view = panel(&page).await;
-        let turn = view.last_turn();
-        turn.request == "Shorter" && turn.failed.as_deref() == Some(NO_DRAFT)
+        let entry = view.last_entry();
+        entry.request == "Shorter" && entry.failed.as_deref() == Some(NO_DRAFT)
     })
     .await;
 
@@ -343,9 +220,9 @@ async fn check_a_failed_draft_job_shows_its_failure_and_try_again_writes_a_draft
     click_and_settle(&page, "#rewrite-panel .rewrite-try-again", ".rewrite-part").await;
     wait_for("a Draft under the request, and no failed line", || async {
         let view = panel(&page).await;
-        view.turns.len() == 1
-            && view.turns[0].draft.as_deref() == Some("A shorter Draft.")
-            && view.turns[0].failed.is_none()
+        view.entries.len() == 1
+            && view.entries[0].draft.as_deref() == Some("A shorter Draft.")
+            && view.entries[0].failed.is_none()
     })
     .await;
     wait_for_status(&page, "Ready").await;
@@ -378,10 +255,10 @@ async fn check_use_this_makes_the_draft_the_active_swipe_and_the_panel_marks_it(
     wait_for_status(&page, "Ready").await;
     wait_for("the panel marks the Draft as used", || async {
         let view = panel(&page).await;
-        let turn = view.last_turn();
+        let entry = view.last_entry();
         view.open
-            && turn.used
-            && !turn.offers_use
+            && entry.used
+            && !entry.offers_use
             && view.current.as_deref() == Some("The ranger waves at you.")
     })
     .await;
@@ -488,9 +365,9 @@ async fn check_an_action_leaves_the_panel_open_on_the_old_message_and_its_next_r
         "the panel and its request field stay"
     );
     assert_eq!(view.message, before.message);
-    assert_eq!(view.turns, before.turns, "the same request and Draft");
+    assert_eq!(view.entries, before.entries, "the same request and Draft");
     assert!(
-        view.last_turn().offers_use,
+        view.last_entry().offers_use,
         "the Draft keeps its Use control"
     );
 
@@ -499,7 +376,7 @@ async fn check_an_action_leaves_the_panel_open_on_the_old_message_and_its_next_r
         refusal_line(&page).await == NOT_STARTED
     })
     .await;
-    assert_eq!(panel(&page).await.turns, before.turns, "the same chat");
+    assert_eq!(panel(&page).await.entries, before.entries, "the same chat");
 }
 
 // [docs/specs/browser_rewrite.md] SCENARIO: 48.32
@@ -524,7 +401,7 @@ async fn check_after_a_delete_the_panel_says_the_message_is_gone(
     assert!(!view.form_shown, "the request field is hidden");
     assert!(!view.sidebar_shown, "the picture sidebar is still hidden");
 
-    close_the_panel(&page).await;
+    close_rewrite_panel(&page, WAIT).await;
     wait_for("the picture sidebar shows again", || async {
         panel(&page).await.sidebar_shown
     })
@@ -553,7 +430,7 @@ async fn check_a_reload_closes_the_panel_and_the_rewrite_control_shows_the_store
 
     open_the_panel(&page).await;
     wait_for("the panel shows the same request and Draft", || async {
-        panel(&page).await.turns == before.turns
+        panel(&page).await.entries == before.entries
     })
     .await;
 }

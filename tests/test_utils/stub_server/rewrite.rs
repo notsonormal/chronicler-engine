@@ -219,93 +219,40 @@ async fn maybe_hold_xhr(state: &StubState) {
     }
 }
 
-pub(super) async fn rewrite_request(
-    State(state): State<Arc<StubState>>,
-    Form(form): Form<RewriteRequestForm>,
-) -> Response<Body> {
-    maybe_hold_xhr(&state).await;
+fn check_rewrite_target(
+    state: &StubState,
+    message: Option<u64>,
+) -> Result<u64, Box<Response<Body>>> {
     if let Some(outcome) = state
         .rewrite
         .lock()
         .expect("stub rewrite lock poisoned")
         .outcome_override
     {
-        return outcome.answer();
+        return Err(Box::new(outcome.answer()));
     }
-    let Some(message_id) = form.message else {
-        return names_no_message();
-    };
-    if let Some(refusal) = refuse_unless_last_message(&state, message_id) {
-        return refusal;
+    let message_id = message.ok_or_else(|| Box::new(names_no_message()))?;
+    if let Some(refusal) = refuse_unless_last_message(state, message_id) {
+        return Err(Box::new(refusal));
     }
-    let text = form.request.unwrap_or_default();
-    if text.trim().is_empty() {
-        return invalid_answer(ChatRefusal::EmptyRequest.line());
-    }
-    let mut rewrite = state.rewrite.lock().expect("stub rewrite lock poisoned");
-    let request_id = rewrite.alloc_id();
-    let draft_text = rewrite.take_draft_text();
-    let hold_draft = rewrite.hold_next_draft;
-    let chat = rewrite.chats.entry(message_id).or_default();
-    if hold_draft {
-        chat.requests.push(ChatRequest {
-            id: request_id,
-            text,
-            drafts: Vec::new(),
-            shown: None,
-        });
-        rewrite.pending_draft = Some((message_id, draft_text));
-        drop(rewrite);
-        *state.status.lock().expect("stub status lock poisoned") =
-            StubStatus::Step(Step::WritingDraft);
-    } else {
-        let draft_id = rewrite.alloc_id();
-        let chat = rewrite.chats.entry(message_id).or_default();
-        chat.requests.push(ChatRequest {
-            id: request_id,
-            text,
-            drafts: vec![Draft {
-                id: draft_id,
-                text: draft_text,
-                used: false,
-            }],
-            shown: Some(0),
-        });
-        drop(rewrite);
-    }
-    state.bump();
-    (StatusCode::OK, "").into_response()
+    Ok(message_id)
 }
 
-pub(super) async fn rewrite_new_draft(
-    State(state): State<Arc<StubState>>,
-    Form(form): Form<RewriteRequestForm>,
-) -> Response<Body> {
-    if let Some(outcome) = state
-        .rewrite
-        .lock()
-        .expect("stub rewrite lock poisoned")
-        .outcome_override
-    {
-        return outcome.answer();
-    }
-    let Some(message_id) = form.message else {
-        return names_no_message();
-    };
-    if let Some(refusal) = refuse_unless_last_message(&state, message_id) {
-        return refusal;
-    }
+fn check_rewrite_draft_target(
+    state: &StubState,
+    form: &RewriteDraftForm,
+) -> Result<(u64, u64), Box<Response<Body>>> {
+    let message_id = check_rewrite_target(state, form.message)?;
+    let draft_id = form
+        .draft
+        .ok_or_else(|| Box::new(invalid_answer("The request names no Draft")))?;
+    Ok((message_id, draft_id))
+}
+
+fn finish_draft_generation(state: &StubState, message_id: u64) -> Response<Body> {
     let mut rewrite = state.rewrite.lock().expect("stub rewrite lock poisoned");
-    let has_last = rewrite
-        .chats
-        .get(&message_id)
-        .is_some_and(|chat| !chat.requests.is_empty());
-    if !has_last {
-        return invalid_answer(ChatRefusal::NoRequestYet.line());
-    }
     let draft_text = rewrite.take_draft_text();
-    let hold_draft = rewrite.hold_next_draft;
-    if hold_draft {
+    if rewrite.hold_next_draft {
         rewrite.pending_draft = Some((message_id, draft_text));
         drop(rewrite);
         *state.status.lock().expect("stub status lock poisoned") =
@@ -316,40 +263,77 @@ pub(super) async fn rewrite_new_draft(
             .chats
             .get_mut(&message_id)
             .and_then(|chat| chat.requests.last_mut())
-            .expect("last request checked above");
+            .expect("target request exists before drafting");
         last.drafts.push(Draft {
             id: draft_id,
             text: draft_text,
             used: false,
         });
         last.shown = Some(last.drafts.len() - 1);
-        drop(rewrite);
     }
     state.bump();
     (StatusCode::OK, "").into_response()
+}
+
+pub(super) async fn rewrite_request(
+    State(state): State<Arc<StubState>>,
+    Form(form): Form<RewriteRequestForm>,
+) -> Response<Body> {
+    maybe_hold_xhr(&state).await;
+    let message_id = match check_rewrite_target(&state, form.message) {
+        Ok(id) => id,
+        Err(response) => return *response,
+    };
+    let text = form.request.unwrap_or_default();
+    if text.trim().is_empty() {
+        return invalid_answer(ChatRefusal::EmptyRequest.line());
+    }
+    let mut rewrite = state.rewrite.lock().expect("stub rewrite lock poisoned");
+    let request_id = rewrite.alloc_id();
+    rewrite
+        .chats
+        .entry(message_id)
+        .or_default()
+        .requests
+        .push(ChatRequest {
+            id: request_id,
+            text,
+            drafts: Vec::new(),
+            shown: None,
+        });
+    drop(rewrite);
+    finish_draft_generation(&state, message_id)
+}
+
+pub(super) async fn rewrite_new_draft(
+    State(state): State<Arc<StubState>>,
+    Form(form): Form<RewriteRequestForm>,
+) -> Response<Body> {
+    let message_id = match check_rewrite_target(&state, form.message) {
+        Ok(id) => id,
+        Err(response) => return *response,
+    };
+    let has_last = state
+        .rewrite
+        .lock()
+        .expect("stub rewrite lock poisoned")
+        .chats
+        .get(&message_id)
+        .is_some_and(|chat| !chat.requests.is_empty());
+    if !has_last {
+        return invalid_answer(ChatRefusal::NoRequestYet.line());
+    }
+    finish_draft_generation(&state, message_id)
 }
 
 pub(super) async fn rewrite_show(
     State(state): State<Arc<StubState>>,
     Form(form): Form<RewriteDraftForm>,
 ) -> Response<Body> {
-    if let Some(outcome) = state
-        .rewrite
-        .lock()
-        .expect("stub rewrite lock poisoned")
-        .outcome_override
-    {
-        return outcome.answer();
-    }
-    let Some(message_id) = form.message else {
-        return names_no_message();
+    let (message_id, draft_id) = match check_rewrite_draft_target(&state, &form) {
+        Ok(ids) => ids,
+        Err(response) => return *response,
     };
-    let Some(draft_id) = form.draft else {
-        return invalid_answer("The request names no Draft");
-    };
-    if let Some(refusal) = refuse_unless_last_message(&state, message_id) {
-        return refusal;
-    }
     let mut rewrite = state.rewrite.lock().expect("stub rewrite lock poisoned");
     let Some(last) = rewrite
         .chats
@@ -371,23 +355,10 @@ pub(super) async fn rewrite_use(
     State(state): State<Arc<StubState>>,
     Form(form): Form<RewriteDraftForm>,
 ) -> Response<Body> {
-    if let Some(outcome) = state
-        .rewrite
-        .lock()
-        .expect("stub rewrite lock poisoned")
-        .outcome_override
-    {
-        return outcome.answer();
-    }
-    let Some(message_id) = form.message else {
-        return names_no_message();
+    let (message_id, draft_id) = match check_rewrite_draft_target(&state, &form) {
+        Ok(ids) => ids,
+        Err(response) => return *response,
     };
-    let Some(draft_id) = form.draft else {
-        return invalid_answer("The request names no Draft");
-    };
-    if let Some(refusal) = refuse_unless_last_message(&state, message_id) {
-        return refusal;
-    }
     let mut rewrite = state.rewrite.lock().expect("stub rewrite lock poisoned");
     let Some(chat) = rewrite.chats.get_mut(&message_id) else {
         return invalid_answer(ChatRefusal::DraftNotFound.line());

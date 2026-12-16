@@ -2,6 +2,8 @@
 
 Endpoint: browser DOM.
 
+## Scenarios
+
 #### Scenario 40.1: The Settings sub-tabs switch and keep their place across a top-level tab change
 
 ```gherkin

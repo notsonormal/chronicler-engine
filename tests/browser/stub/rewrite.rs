@@ -2,10 +2,14 @@ use std::time::Duration;
 
 use serde::Deserialize;
 
+use super::super::support::{
+    ask_for_rewrite_draft, close_rewrite_panel, refusal_line, rewrite_panel as panel,
+    send_rewrite_request as send_request, sidebar_shows_the_pictures, wait_for_within,
+    LAST_REWRITE_CONTROL,
+};
 use super::support::{eval_string, record_requests_to, recorded_requests, StubRunner};
 use super::*;
 
-const LAST_REWRITE_CONTROL: &str = "#story-log .rewrite-btn";
 const WAIT: Duration = Duration::from_secs(5);
 
 const NOT_STARTED: &str = "The last Message changed, so the Draft was not started.";
@@ -17,75 +21,7 @@ async fn wait_for<Fut>(description: &str, condition: impl Fn() -> Fut)
 where
     Fut: std::future::Future<Output = bool>,
 {
-    assert!(
-        wait_for_condition_async(WAIT, POLL_INTERVAL, condition).await,
-        "timed out waiting for: {description}"
-    );
-}
-
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-struct Turn {
-    request: String,
-    draft: Option<String>,
-    pending: Option<String>,
-    failed: Option<String>,
-    counter: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-struct PanelView {
-    open: bool,
-    message: String,
-    current: Option<String>,
-    turns: Vec<Turn>,
-    request: String,
-    request_read_only: bool,
-    request_disabled: bool,
-    send_disabled: bool,
-    sidebar_shown: bool,
-}
-
-impl PanelView {
-    fn last_turn(&self) -> &Turn {
-        self.turns.last().expect("the panel shows a request")
-    }
-}
-
-async fn panel(page: &playwright_rs::Page) -> PanelView {
-    page.evaluate::<(), PanelView>(
-        r#"() => {
-            const shown = (element) => !!element && element.getClientRects().length > 0;
-            const text = (element) => (element ? element.textContent.trim() : null);
-            const panel = document.getElementById('rewrite-panel');
-            const part = panel.querySelector('[data-part="rewrite-panel"]');
-            const request = document.getElementById('rewrite-request');
-            return {
-                open: shown(panel),
-                message: part.dataset.rewriteMessage || '',
-                current: text(part.querySelector('.rewrite-current')),
-                turns: Array.from(part.querySelectorAll('.rewrite-turn')).map((turn) => {
-                    const draft = turn.querySelector('.rewrite-draft');
-                    const failed = turn.querySelector('.rewrite-failed');
-                    return {
-                        request: text(turn.querySelector('.rewrite-request')),
-                        draft: draft ? text(draft.querySelector('.rewrite-draft-text')) : null,
-                        pending: text(turn.querySelector('.rewrite-pending')),
-                        failed: failed ? failed.firstChild.textContent.trim() : null,
-                        counter: text(turn.querySelector('.rewrite-draft-counter')),
-                    };
-                }),
-                request: request.value,
-                request_read_only: request.readOnly,
-                request_disabled: request.getAttribute('aria-disabled') === 'true',
-                send_disabled:
-                    document.getElementById('rewrite-send').getAttribute('aria-disabled') === 'true',
-                sidebar_shown: shown(document.querySelector('.visual-sidebar')),
-            };
-        }"#,
-        None,
-    )
-    .await
-    .unwrap()
+    wait_for_within(WAIT, description, condition).await;
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -228,50 +164,11 @@ async fn open_the_panel(page: &playwright_rs::Page) {
 }
 
 async fn close_the_panel(page: &playwright_rs::Page) {
-    page.locator("#rewrite-panel .rewrite-close")
-        .await
-        .click(None)
-        .await
-        .unwrap();
-    wait_for("the panel closes", || async { !panel(page).await.open }).await;
-}
-
-async fn send_request(page: &playwright_rs::Page, request: &str) {
-    let field = page.locator("#rewrite-request").await;
-    field.fill(request, None).await.unwrap();
-    field.press("Enter", None).await.unwrap();
+    close_rewrite_panel(page, WAIT).await;
 }
 
 async fn ask_for_a_draft(page: &playwright_rs::Page, request: &str) {
-    let requests = panel(page).await.turns.len();
-    send_request(page, request).await;
-    wait_for(
-        &format!("a Draft under the request {request:?}"),
-        || async {
-            let view = panel(page).await;
-            view.turns.len() == requests + 1
-                && view
-                    .turns
-                    .last()
-                    .is_some_and(|turn| turn.request == request && turn.draft.is_some())
-        },
-    )
-    .await;
-}
-
-async fn sidebar_shows_the_pictures(page: &playwright_rs::Page) -> bool {
-    page.evaluate::<(), bool>(
-        r#"() => {
-            const shown = (element) => !!element && element.getClientRects().length > 0;
-            const sidebar = document.querySelector('.visual-sidebar');
-            return shown(sidebar)
-                && shown(sidebar.querySelector('.location-image img'))
-                && Array.from(sidebar.querySelectorAll('.character-portrait img')).some(shown);
-        }"#,
-        None,
-    )
-    .await
-    .unwrap()
+    ask_for_rewrite_draft(page, WAIT, request).await;
 }
 
 async fn panel_answers(page: &playwright_rs::Page) -> u64 {
@@ -292,11 +189,6 @@ async fn count_panel_answers(page: &playwright_rs::Page) {
     )
     .await
     .unwrap();
-}
-
-async fn refusal_line(page: &playwright_rs::Page) -> String {
-    let (shown, line, _) = read_error_disclosure(page, "#rewrite-panel .rewrite-refusal").await;
-    if shown { line } else { String::new() }
 }
 
 #[derive(Debug, PartialEq, Deserialize)]
@@ -402,7 +294,7 @@ async fn check_the_close_control_brings_the_picture_sidebar_back_and_the_chat_st
 ) {
     open_the_panel(&page).await;
     ask_for_a_draft(&page, "Shorter").await;
-    let chat = panel(&page).await.turns;
+    let chat = panel(&page).await.entries;
 
     close_the_panel(&page).await;
     wait_for(
@@ -413,7 +305,7 @@ async fn check_the_close_control_brings_the_picture_sidebar_back_and_the_chat_st
 
     open_the_panel(&page).await;
     wait_for("the panel shows the same request and Draft", || async {
-        panel(&page).await.turns == chat
+        panel(&page).await.entries == chat
     })
     .await;
 }
@@ -460,9 +352,9 @@ async fn check_the_rewrite_panel_locks_while_writing_and_keeps_requests_and_draf
         "the pending request clears the box and locks controls",
         || async {
             let view = panel(&page).await;
-            let turn = view.last_turn();
-            turn.request == "Make it longer"
-                && turn.pending.as_deref() == Some("Writing a Draft…")
+            let entry = view.last_entry();
+            entry.request == "Make it longer"
+                && entry.pending.as_deref() == Some("Writing a Draft…")
                 && view.request.is_empty()
                 && view.request_read_only
                 && view.request_disabled
@@ -494,9 +386,9 @@ async fn check_the_rewrite_panel_locks_while_writing_and_keeps_requests_and_draf
         "the Draft shows under the request and unlocks input",
         || async {
             let view = panel(&page).await;
-            let turn = view.last_turn();
-            turn.draft.as_deref() == Some(draft_text)
-                && turn.pending.is_none()
+            let entry = view.last_entry();
+            entry.draft.as_deref() == Some(draft_text)
+                && entry.pending.is_none()
                 && view.request.is_empty()
                 && !view.request_read_only
                 && !view.request_disabled
@@ -508,6 +400,19 @@ async fn check_the_rewrite_panel_locks_while_writing_and_keeps_requests_and_draf
         arrived_scroll.scroll_top > 0.0,
         "the arrived Draft scrolled .rewrite-part down from top: {arrived_scroll:?}"
     );
+
+    rewrite.set_hold_next_draft(false);
+    let second_draft = "Second Draft.";
+    rewrite.queue_draft(second_draft);
+    page.locator("#rewrite-panel .rewrite-arrows .rewrite-draft-new")
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_for("a second Draft renders both Draft arrows", || async {
+        panel(&page).await.last_entry().counter.as_deref() == Some("2 / 2")
+    })
+    .await;
 
     // .rewrite-draft-new scrolls pending then Draft into view; .rewrite-draft-prev keeps scrollTop.
     scroll_element_to_view_bottom(&page, "#rewrite-panel .rewrite-arrows .rewrite-draft-new").await;
@@ -522,18 +427,26 @@ async fn check_the_rewrite_panel_locks_while_writing_and_keeps_requests_and_draf
     wait_for(
         "the pending line shows after clicking new-Draft arrow",
         || async {
-            panel(&page).await.last_turn().pending.as_deref() == Some("Writing a Draft…")
+            panel(&page).await.last_entry().pending.as_deref() == Some("Writing a Draft…")
         },
     )
     .await;
-    let arrow_disabled = eval_string(
+    let arrows_disabled = eval_string(
         &page,
-        r#"() => String(document.querySelector('#rewrite-panel .rewrite-arrows .rewrite-draft-new').disabled)"#,
+        r#"() => {
+            const uses = Array.from(document.querySelectorAll('#rewrite-panel .rewrite-use'));
+            const prevs = Array.from(document.querySelectorAll('#rewrite-panel .rewrite-draft-prev'));
+            const news = Array.from(document.querySelectorAll('#rewrite-panel .rewrite-draft-new'));
+            return String(
+                uses.length > 0 && prevs.length > 0 && news.length > 0
+                && [...uses, ...prevs, ...news].every((el) => el.disabled)
+            );
+        }"#,
     )
     .await;
     assert_eq!(
-        arrow_disabled, "true",
-        "new-Draft arrow disables while writing"
+        arrows_disabled, "true",
+        "previous, new-Draft, and Use controls disable while writing"
     );
     let new_draft_pending_scroll =
         assert_pending_in_view(&page, "after clicking .rewrite-draft-new").await;
@@ -543,9 +456,9 @@ async fn check_the_rewrite_panel_locks_while_writing_and_keeps_requests_and_draf
     );
     scroll_rewrite_part(&page, 0.0).await;
     rewrite.complete_pending_draft();
-    wait_for("the second Draft shows with counter 2 / 2", || async {
-        let turn = panel(&page).await.last_turn().clone();
-        turn.counter.as_deref() == Some("2 / 2") && turn.draft.as_deref() == Some("Third Draft.")
+    wait_for("the third Draft shows with counter 3 / 3", || async {
+        let entry = panel(&page).await.last_entry().clone();
+        entry.counter.as_deref() == Some("3 / 3") && entry.draft.as_deref() == Some("Third Draft.")
     })
     .await;
     let new_draft_scroll = assert_draft_in_view(&page, "after .rewrite-draft-new arrives").await;
@@ -561,9 +474,9 @@ async fn check_the_rewrite_panel_locks_while_writing_and_keeps_requests_and_draf
         .click(None)
         .await
         .unwrap();
-    wait_for("previous Draft shows with counter 1 / 2", || async {
-        let turn = panel(&page).await.last_turn().clone();
-        turn.counter.as_deref() == Some("1 / 2") && turn.draft.as_deref() == Some(draft_text)
+    wait_for("previous Draft shows with counter 2 / 3", || async {
+        let entry = panel(&page).await.last_entry().clone();
+        entry.counter.as_deref() == Some("2 / 3") && entry.draft.as_deref() == Some(second_draft)
     })
     .await;
     let after_prev = panel_scroll(&page).await;
@@ -577,14 +490,14 @@ async fn check_the_rewrite_panel_locks_while_writing_and_keeps_requests_and_draf
     rewrite.set_hold_next_draft(true);
     send_request(&page, "Failed once").await;
     wait_for("pending shows before failure", || async {
-        let turn = panel(&page).await.last_turn().clone();
-        turn.request == "Failed once" && turn.pending.is_some()
+        let entry = panel(&page).await.last_entry().clone();
+        entry.request == "Failed once" && entry.pending.is_some()
     })
     .await;
     rewrite.fail_pending_draft("Stub draft failure");
     wait_for(".rewrite-failed shows with Try again enabled", || async {
         let view = panel(&page).await;
-        view.last_turn().failed.as_deref() == Some(NO_DRAFT) && !view.request_disabled
+        view.last_entry().failed.as_deref() == Some(NO_DRAFT) && !view.request_disabled
     })
     .await;
     scroll_rewrite_part(&page, 0.0).await;
@@ -595,7 +508,7 @@ async fn check_the_rewrite_panel_locks_while_writing_and_keeps_requests_and_draf
         .await
         .unwrap();
     wait_for("pending shows after Try again", || async {
-        panel(&page).await.last_turn().pending.as_deref() == Some("Writing a Draft…")
+        panel(&page).await.last_entry().pending.as_deref() == Some("Writing a Draft…")
     })
     .await;
     let try_pending = assert_pending_in_view(&page, "after clicking .rewrite-try-again").await;
@@ -606,7 +519,7 @@ async fn check_the_rewrite_panel_locks_while_writing_and_keeps_requests_and_draf
     scroll_rewrite_part(&page, 0.0).await;
     rewrite.complete_pending_draft();
     wait_for("Recovered Draft arrives after Try again", || async {
-        panel(&page).await.last_turn().draft.as_deref() == Some("Recovered Draft.")
+        panel(&page).await.last_entry().draft.as_deref() == Some("Recovered Draft.")
     })
     .await;
     let try_draft = assert_draft_in_view(&page, "after .rewrite-try-again arrives").await;
@@ -669,13 +582,13 @@ async fn check_a_blank_request_cannot_be_sent(page: playwright_rs::Page, _stub: 
     wait_for("the Draft of the real request", || async {
         panel(&page)
             .await
-            .turns
+            .entries
             .iter()
-            .any(|turn| turn.draft.is_some())
+            .any(|entry| entry.draft.is_some())
     })
     .await;
     assert_eq!(recorded_requests(&page).await.len(), 1);
-    assert_eq!(panel(&page).await.turns.len(), 1);
+    assert_eq!(panel(&page).await.entries.len(), 1);
 }
 
 enum PanelControl {
@@ -699,7 +612,7 @@ async fn check_each_control_of_the_panel_shows_its_refusal_in_the_panel_and_the_
         .await
         .unwrap();
     wait_for("the request has two Drafts", || async {
-        panel(&page).await.last_turn().counter.as_deref() == Some("2 / 2")
+        panel(&page).await.last_entry().counter.as_deref() == Some("2 / 2")
     })
     .await;
 
@@ -710,7 +623,7 @@ async fn check_each_control_of_the_panel_shows_its_refusal_in_the_panel_and_the_
         .unwrap();
 
     let (narrated_id, narrated_text) = last_entry_id_and_text(&page).await;
-    let chat = panel(&page).await.turns;
+    let chat = panel(&page).await.entries;
     stub.story_log_handle()
         .append_narration("A newer Narration ended the story.");
     wait_for("the newer Narration loads in #story-log", || async {
@@ -749,7 +662,7 @@ async fn check_each_control_of_the_panel_shows_its_refusal_in_the_panel_and_the_
         })
         .await;
         let view = panel(&page).await;
-        assert_eq!(view.turns, chat, "the panel shows the same chat");
+        assert_eq!(view.entries, chat, "the panel shows the same chat");
         assert_eq!(view.request, "Shorter", "the request field keeps its text");
         let preserved = eval_string(
             &page,

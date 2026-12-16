@@ -236,7 +236,7 @@ And the Message that holds the picture is in view
 ```gherkin
 Given a story log whose content overflows its container
 And the first load of a Game shows its opening Narration, which holds a picture that the browser is still fetching
-When #story-log is scrolled away from its bottom, holds an entry in edit, grew the last entry without adding one, or returned to where that follow stopped before the picture arrives
+When #story-log is scrolled away from its bottom, holds an entry in edit, grew the last entry without adding one, or returned to where an earlier follow stopped before the picture arrives
 Then #story-log keeps the scroll position it had
 And the picture stays below the fold, and any entry in edit stays in edit
 ```

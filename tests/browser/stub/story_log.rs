@@ -695,6 +695,52 @@ async fn reset_slow_image_run(
     wait_for_screen_current(page).await;
 }
 
+async fn release_and_measure_slow_image(
+    page: &playwright_rs::Page,
+    story: &crate::test_utils::stub_server::StubStoryLogHandle,
+) -> (SlowImageLoadReading, SlowImage) {
+    story.release_slow_image();
+    let reading = wait_for_slow_image_load_reading(page).await;
+    wait_two_frames(page).await;
+    let after = read_slow_image(page).await;
+    assert!(
+        after.height > 100.0,
+        "the picture must grow the log, height {} px",
+        after.height
+    );
+    (reading, after)
+}
+
+async fn assert_unpinned_after_slow_image(
+    page: &playwright_rs::Page,
+    story: &crate::test_utils::stub_server::StubStoryLogHandle,
+    expected_scroll_top: f64,
+    check_below_fold: bool,
+    why_initial: &str,
+    why_after: &str,
+) {
+    install_slow_image_load_recorder(page).await;
+    let (reading, after) = release_and_measure_slow_image(page, story).await;
+    assert_eq!(reading.scroll_top, expected_scroll_top, "{why_initial}");
+    assert!(
+        reading.bottom_gap > 8.0,
+        "the picture grew the log below the fold, gap {} px",
+        reading.bottom_gap
+    );
+    if check_below_fold {
+        assert!(
+            !reading.picture_in_view,
+            "the picture that grew the log is below the fold"
+        );
+    }
+    assert_eq!(after.scroll_top, expected_scroll_top, "{why_after}");
+    assert!(
+        after.bottom_gap > 8.0,
+        "the grown picture stays below the fold after the next frames, gap {} px",
+        after.bottom_gap
+    );
+}
+
 // [docs/specs/browser_story_log.md] SCENARIO: 30.29
 async fn check_the_first_load_picture_pins_and_follows_the_bottom(
     page: playwright_rs::Page,
@@ -707,7 +753,6 @@ async fn check_the_first_load_picture_pins_and_follows_the_bottom(
         "the canned log must overflow its container for the follow check"
     );
 
-    // Case 1: stays pinned at the bottom from first load until picture arrives.
     story.show_a_slow_picture_in_the_opening();
     load_the_first_screen_of_the_game(&page).await;
 
@@ -744,7 +789,6 @@ async fn check_the_first_load_picture_pins_and_follows_the_bottom(
         "the Message that holds the picture must be in view"
     );
 
-    // Case 2: scrolls away and returns to the bottom before the picture arrives.
     reset_slow_image_run(&page, &story).await;
     story.show_a_slow_picture_in_the_opening();
     load_the_first_screen_of_the_game(&page).await;
@@ -766,16 +810,7 @@ async fn check_the_first_load_picture_pins_and_follows_the_bottom(
     );
 
     install_slow_image_load_recorder(&page).await;
-    story.release_slow_image();
-    wait_for_slow_image_load_reading(&page).await;
-
-    wait_two_frames(&page).await;
-    let after = read_slow_image(&page).await;
-    assert!(
-        after.height > 100.0,
-        "the picture must grow the log, height {} px",
-        after.height
-    );
+    let (_, after) = release_and_measure_slow_image(&page, &story).await;
     assert!(
         after.bottom_gap <= 8.0,
         "an arriving picture leaves a log that the player returned to its bottom at its bottom, gap {} px",
@@ -799,54 +834,27 @@ async fn check_the_first_load_picture_leaves_an_unpinned_log_alone(
         "the canned log must overflow its container for the scroll check"
     );
 
-    // Case 1: scrolled away from the bottom.
     story.show_a_slow_picture_in_the_opening();
     load_the_first_screen_of_the_game(&page).await;
     wait_for_pending_slow_image(&page).await;
     wait_for_the_logs_bottom(&page, "the first load must end at the log's bottom").await;
 
-    install_slow_image_load_recorder(&page).await;
     scroll_story_log_and_settle(&page, false).await;
     let scrolled = read_story_log_scroll(&page).await;
     assert!(
         scrolled.bottom_gap > 8.0,
         "the test must start with the log scrolled away from its bottom"
     );
+    assert_unpinned_after_slow_image(
+        &page,
+        &story,
+        scrolled.scroll_top,
+        true,
+        "an arriving picture must not move a log the player scrolled away from its bottom",
+        "the log keeps its position after the picture's own event",
+    )
+    .await;
 
-    story.release_slow_image();
-    let reading = wait_for_slow_image_load_reading(&page).await;
-    assert_eq!(
-        reading.scroll_top, scrolled.scroll_top,
-        "an arriving picture must not move a log the player scrolled away from its bottom"
-    );
-    assert!(
-        reading.bottom_gap > 8.0,
-        "the grown picture stays below the fold, gap {} px",
-        reading.bottom_gap
-    );
-    assert!(
-        !reading.picture_in_view,
-        "the picture that grew the log is below the fold"
-    );
-
-    wait_two_frames(&page).await;
-    let after = read_slow_image(&page).await;
-    assert!(
-        after.height > 100.0,
-        "the picture must grow the log, height {} px",
-        after.height
-    );
-    assert_eq!(
-        after.scroll_top, scrolled.scroll_top,
-        "the log keeps its position after the picture's own event"
-    );
-    assert!(
-        after.bottom_gap > 8.0,
-        "the grown picture stays below the fold after the next frames, gap {} px",
-        after.bottom_gap
-    );
-
-    // Case 2: an entry above the opening is in edit while scrolled to bottom.
     reset_slow_image_run(&page, &story).await;
     story.show_a_slow_picture_in_the_opening();
     load_the_first_screen_of_the_game(&page).await;
@@ -859,7 +867,6 @@ async fn check_the_first_load_picture_leaves_an_unpinned_log_alone(
         .unwrap();
     wait_until_visible(&page, "#edit-textarea", Duration::from_millis(500)).await;
 
-    install_slow_image_load_recorder(&page).await;
     scroll_story_log_and_settle(&page, true).await;
     let scrolled = read_story_log_scroll(&page).await;
     assert!(
@@ -867,35 +874,15 @@ async fn check_the_first_load_picture_leaves_an_unpinned_log_alone(
         "the test must start with the log at its bottom, gap {} px",
         scrolled.bottom_gap
     );
-
-    story.release_slow_image();
-    let reading = wait_for_slow_image_load_reading(&page).await;
-    assert_eq!(
-        reading.scroll_top, scrolled.scroll_top,
-        "an arriving picture must not move a log that an entry in edit owns"
-    );
-    assert!(
-        reading.bottom_gap > 8.0,
-        "the picture grew the log below the log's position, gap {} px",
-        reading.bottom_gap
-    );
-
-    wait_two_frames(&page).await;
-    let after = read_slow_image(&page).await;
-    assert!(
-        after.height > 100.0,
-        "the picture must grow the log, height {} px",
-        after.height
-    );
-    assert_eq!(
-        after.scroll_top, scrolled.scroll_top,
-        "the log keeps the position of an entry in edit after the picture's own event"
-    );
-    assert!(
-        after.bottom_gap > 8.0,
-        "the grown picture stays below the log's position after the next frames, gap {} px",
-        after.bottom_gap
-    );
+    assert_unpinned_after_slow_image(
+        &page,
+        &story,
+        scrolled.scroll_top,
+        false,
+        "an arriving picture must not move a log that an entry in edit owns",
+        "the log keeps the position of an entry in edit after the picture's own event",
+    )
+    .await;
     let still_editing = page
         .evaluate::<(), bool>(
             "(() => document.getElementById('edit-textarea') !== null)()",
@@ -908,40 +895,18 @@ async fn check_the_first_load_picture_leaves_an_unpinned_log_alone(
         "the entry stays in edit while the picture arrives"
     );
 
-    // Case 3: a load grew the last entry without adding an entry.
     reset_slow_image_run(&page, &story).await;
     let GrownLog { grown, .. } = load_a_log_that_grows_under_its_follow(&page, &stub).await;
+    assert_unpinned_after_slow_image(
+        &page,
+        &story,
+        grown.scroll_top,
+        true,
+        "a picture must not move a log that a load grew past its end",
+        "the log keeps its position after the picture's own event",
+    )
+    .await;
 
-    install_slow_image_load_recorder(&page).await;
-    story.release_slow_image();
-    let reading = wait_for_slow_image_load_reading(&page).await;
-    assert_eq!(
-        reading.scroll_top, grown.scroll_top,
-        "a picture must not move a log that a load grew past its end"
-    );
-    assert!(
-        !reading.picture_in_view,
-        "the picture that grew the log stays below the fold"
-    );
-
-    wait_two_frames(&page).await;
-    let after = read_slow_image(&page).await;
-    assert!(
-        after.height > 100.0,
-        "the picture must grow the log, height {} px",
-        after.height
-    );
-    assert_eq!(
-        after.scroll_top, grown.scroll_top,
-        "the log keeps its position after the picture's own event"
-    );
-    assert!(
-        after.bottom_gap > 8.0,
-        "the grown picture stays below the fold after the next frames, gap {} px",
-        after.bottom_gap
-    );
-
-    // Case 4: player scrolls away and back to the position where that follow stopped.
     reset_slow_image_run(&page, &story).await;
     let GrownLog {
         followed_scroll_top,
@@ -966,31 +931,15 @@ async fn check_the_first_load_picture_leaves_an_unpinned_log_alone(
         "that position is no longer the end of the grown log, gap {} px",
         scrolled.bottom_gap
     );
-
-    install_slow_image_load_recorder(&page).await;
-    story.release_slow_image();
-    let reading = wait_for_slow_image_load_reading(&page).await;
-    assert_eq!(
-        reading.scroll_top, scrolled.scroll_top,
-        "a scroll to the position of an old follow must not pin the log there"
-    );
-
-    wait_two_frames(&page).await;
-    let after = read_slow_image(&page).await;
-    assert!(
-        after.height > 100.0,
-        "the picture must grow the log, height {} px",
-        after.height
-    );
-    assert_eq!(
-        after.scroll_top, scrolled.scroll_top,
-        "the log keeps its position after the picture's own event"
-    );
-    assert!(
-        after.bottom_gap > 8.0,
-        "the grown picture stays below the fold after the next frames, gap {} px",
-        after.bottom_gap
-    );
+    assert_unpinned_after_slow_image(
+        &page,
+        &story,
+        scrolled.scroll_top,
+        false,
+        "a scroll to the position of an old follow must not pin the log there",
+        "the log keeps its position after the picture's own event",
+    )
+    .await;
 }
 
 struct GrownLog {

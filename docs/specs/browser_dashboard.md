@@ -245,7 +245,6 @@ Given the dashboard is loaded with text check enabled and the preview is open
 When the client confirms the preview while the engine has stopped, fails the Action, or refuses the command with 409
 Then the preview stays open with the corrected text
 And the command input still holds the typed command
-And no answer raises only the banner, while 500 or 409 reports in #notice
 ```
 
 #### Scenario 16.42: A refused concurrent send keeps the typed command and reports in the notice
@@ -488,8 +487,7 @@ Then #action-status is empty
 ```gherkin
 Given the dashboard is loaded and idle
 When the client retries, retriggers, or asks for new options, and the engine refuses the request with 409 or fails it with 500
-Then #notice shows one report
-And #action-status is empty
+Then #action-status is empty
 ```
 
 #### Scenario 16.72: The Close control of the notice hides it
@@ -503,8 +501,6 @@ Then #notice is hidden and its report is empty
 And focus is on #main-content
 ```
 
-Scenario 16.73 of `docs/specs/browser_dashboard.md` sweeps client failure reporting. Scenario 44.17 of `docs/specs/browser_screen.md` keeps a dialog open on error, and Scenario 16.34 of `docs/specs/browser_dashboard.md` keeps a row untouched on error. Feature scenarios (`16.40`, `16.42`, `16.70`, `16.95`, `42.5`, `42.6`, `44.18`, `30.4`, `30.25`, `48.15`) cover only effects beyond reporting the error.
-
 #### Scenario 16.73: Request answers route by status and context and format line one and Details
 
 ```gherkin
@@ -513,7 +509,7 @@ When a request gets status 0
 Then #failure-banner reports the engine unreachable while #notice and every form slot stay empty
 When a request inside a panel with a report slot gets 409, 4xx, or 5xx
 Then that panel's slot shows the report while #notice stays empty
-When a 400 or 422 answer lands on a form or story-log edit group that has a slot
+When a one-line 400 or 422 answer lands on a form or story-log edit group that has a slot
 Then that control's slot shows the sentence with no Details control while #notice stays empty
 When any other 409, 4xx, or 5xx answer arrives
 Then #notice shows line 1 as its sentence with remaining lines only in Details

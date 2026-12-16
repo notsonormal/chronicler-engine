@@ -463,9 +463,6 @@ async fn check_a_save_that_fails_or_is_refused_keeps_the_dialog_open(
     );
     assert_eq!(eval_string(&page, SAVE_RENAME).await, "");
     wait_for_error_disclosure(&page, NOTICE, "a failed save must report in the notice").await;
-    let (_, line, raw) = read_error_disclosure(&page, NOTICE).await;
-    assert_eq!(line, "The Game settings were not saved.", "got {line:?}");
-    assert!(raw.contains("Stub Game settings failure"), "got {raw:?}");
     assert_eq!(
         eval_string(
             &page,
@@ -474,15 +471,6 @@ async fn check_a_save_that_fails_or_is_refused_keeps_the_dialog_open(
         .await,
         "The Game settings were not saved.",
         "the dialog repeats the summary in its status line"
-    );
-    assert!(
-        !read_error_disclosure(
-            &page,
-            "#edit-dialog .game-settings-form form [data-error-slot]"
-        )
-        .await
-        .0,
-        "a failure shows in the notice, and the form's slot stays empty"
     );
     assert_eq!(
         eval_string(&page, RENAME_IS_INTACT).await,
@@ -544,10 +532,6 @@ async fn check_a_save_that_fails_or_is_refused_keeps_the_dialog_open(
     );
     let (_, inline_line, _) = read_error_disclosure(&page, slot).await;
     assert!(inline_line.contains("Invalid preset type"));
-    assert!(
-        !read_error_disclosure(&page, NOTICE).await.0,
-        "400 in an inline slot leaves #notice empty"
-    );
     assert_eq!(
         eval_string(
             &page,

@@ -198,7 +198,7 @@ Given the Game settings form is open in the edit dialog with a changed name, Mod
 When the client presses Save and the engine answers 500 or refuses with 409
 Then #notice shows the summary and #edit-dialog-status repeats it
 And the dialog stays open with the same form, focus, typed name, Mode, Perspective, and presets
-Given a Connection or Preset form with an inline slot is open in the edit dialog with typed text
+Given the Preset Add form with an inline slot is open in the edit dialog with typed text
 When the client submits the form and the engine answers 400
 Then the dialog stays open with the same form and typed text
 And the form's slot shows the inline error while #notice and #edit-dialog-status stay empty
