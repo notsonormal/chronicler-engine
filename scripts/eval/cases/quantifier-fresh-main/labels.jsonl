@@ -1,0 +1,93 @@
+{"case": "c01", "present": ["carla"], "move": "offmap", "amb": false, "note": "drives out through the gates to the harbour street"}
+{"case": "c02", "present": ["carla"], "move": "stay", "amb": false, "note": "stands on the cobbles of the harbour street, Carla with the car"}
+{"case": "c03", "present": ["carla"], "move": "offmap", "amb": false, "note": "goes into the tavern (not yet a listed Room)"}
+{"case": "c04", "present": ["carla"], "move": "offmap", "amb": false, "note": "walks to Salt Lane and the office door, not a listed Room"}
+{"case": "c05", "present": ["carla"], "move": "stay", "amb": false, "note": "in Shale's office, Carla by the door"}
+{"case": "c06", "present": ["carla"], "move": "stay", "amb": false, "note": "still in the office"}
+{"case": "c07", "present": ["carla"], "move": "stay", "amb": false, "note": "stands to go but has not left"}
+{"case": "c08", "present": ["carla"], "move": "offmap", "amb": true, "alt": {"move": ["added_islaport_harbour_street"]}, "note": "down the stair to Salt Lane outside the chandler's"}
+{"case": "c09", "present": ["carla"], "move": "offmap", "amb": true, "alt": {"present": [[]]}, "note": "walks to the custom house and goes in; Carla waits on the colonnade"}
+{"case": "c10", "present": [], "move": "stay", "amb": false, "note": "in the custom house, Carla outside"}
+{"case": "c11", "present": [], "move": "stay", "amb": false, "note": "still at the counter"}
+{"case": "c12", "present": [], "move": "stay", "amb": false, "note": "still at the counter"}
+{"case": "c13", "present": ["carla"], "move": "offmap", "amb": false, "note": "out to the quay road, Carla meets him"}
+{"case": "c14", "present": ["carla"], "move": "stay", "amb": false, "note": "talking on the quay road; the bank is only suggested"}
+{"case": "c15", "present": ["carla"], "move": "offmap", "amb": false, "note": "through Dunstan's Wharf into the Shipping Exchange"}
+{"case": "c16", "present": ["carla"], "move": "offmap", "amb": false, "note": "out into the fish market"}
+{"case": "c17", "present": ["carla"], "move": "offmap", "amb": false, "note": "onto Corvid Row"}
+{"case": "c18", "present": ["carla"], "move": "entrance_hall", "amb": false, "note": "back at the estate, in the entrance hall with Baines"}
+{"case": "c19", "present": ["carla", "gabriella"], "move": "stay", "amb": false, "note": "Gabriella comes down into the hall"}
+{"case": "c20", "present": ["carla", "gabriella"], "move": "stay", "amb": false, "note": "still in the hall"}
+{"case": "c21", "present": ["carla", "gabriella"], "move": "stay", "amb": false, "note": "still in the hall, only asking for a desk"}
+{"case": "c22", "present": [], "move": "added_anchor_and_fiddle", "amb": true, "alt": {"present": [["carla"]]}, "note": "writes the note, then back in the saloon to the tavern; Carla not mentioned there"}
+{"case": "c23", "present": [], "move": "stay", "amb": false, "note": "at the bar waiting for Jezebel"}
+{"case": "c24", "present": ["jezebel"], "move": "stay", "amb": true, "alt": {"present": [["carla", "jezebel"]]}, "note": "Jezebel at the bar; Carla not mentioned"}
+{"case": "c25", "present": ["jezebel"], "move": "stay", "amb": true, "alt": {"present": [["carla", "jezebel"]]}, "note": "same; Carla not mentioned"}
+{"case": "c26", "present": ["carla"], "move": "stay", "amb": false, "note": "at the gates, phone talk"}
+{"case": "c27", "present": ["carla", "lisette", "louise"], "move": "entrance_hall", "amb": false, "note": "through the gate and up to the hall; Lisette and Louise there"}
+{"case": "c28", "present": ["carla", "gabriella", "lisette", "louise"], "move": "stay", "amb": false, "note": "in the hall, Gabriella comes down"}
+{"case": "c29", "present": ["carla", "jezebel"], "move": "offmap", "amb": false, "note": "carriage to the bank, Jezebel at the counter"}
+{"case": "c30", "present": ["carla", "jezebel"], "move": "stay", "amb": false, "note": "reading the overdraft clause at the counter"}
+{"case": "c31", "present": ["carla", "jezebel"], "move": "stay", "amb": false, "note": "Pargeter explains; Carla at the door"}
+{"case": "c32", "present": ["carla"], "move": "offmap", "amb": false, "note": "out on the quay and into the tavern"}
+{"case": "c33", "present": ["carla"], "move": "stay", "amb": false, "note": "at the table with Hobb"}
+{"case": "c34", "present": ["carla"], "move": "stay", "amb": false, "note": "same"}
+{"case": "c35", "present": ["carla"], "move": "stay", "amb": false, "note": "same"}
+{"case": "c36", "present": ["carla"], "move": "stay", "amb": false, "note": "same"}
+{"case": "c37", "present": ["carla"], "move": "stay", "amb": false, "note": "same"}
+{"case": "c38", "present": ["carla"], "move": "offmap", "amb": false, "note": "out of the tavern and into Maren's"}
+{"case": "c39", "present": ["carla"], "move": "stay", "amb": false, "note": "at Maren's counter"}
+{"case": "c40", "present": ["carla"], "move": "stay", "amb": false, "note": "same"}
+{"case": "c41", "present": ["carla"], "move": "offmap", "amb": false, "note": "out of Maren's onto the street where the boy watches"}
+{"case": "c42", "present": ["carla"], "move": "offmap", "amb": false, "note": "already outside; walks along the quay toward the chandler's"}
+{"case": "c43", "present": ["carla"], "move": "stay", "amb": true, "alt": {}, "note": "on the quay at the foot of the chandler's steps"}
+{"case": "c44", "present": ["carla"], "move": "offmap", "amb": true, "alt": {"move": ["stay"]}, "note": "up the iron steps to the agency door"}
+{"case": "c45", "present": ["carla"], "move": "stay", "amb": false, "note": "inside Slate's office"}
+{"case": "c46", "present": ["carla"], "move": "stay", "amb": false, "note": "same"}
+{"case": "c47", "present": ["carla"], "move": "stay", "amb": false, "note": "same"}
+{"case": "c48", "present": ["carla"], "move": "added_quay_by_the_chandlers", "amb": true, "alt": {"move": ["stay"]}, "note": "down the iron steps to the quay"}
+{"case": "c49", "present": ["carla"], "move": "offmap", "amb": false, "note": "into the room over Tarr's grocer"}
+{"case": "c50", "present": ["carla"], "move": "stay", "amb": false, "note": "in the room"}
+{"case": "c51", "present": ["carla"], "move": "offmap", "amb": false, "note": "down to the post office"}
+{"case": "c52", "present": ["carla"], "move": "stay", "amb": false, "note": "at the post office grille"}
+{"case": "c53", "present": ["carla"], "move": "stay", "amb": true, "alt": {"move": ["offmap"]}, "note": "onto the square and starting uphill to King's Row"}
+{"case": "c54", "present": ["carla"], "move": "offmap", "amb": false, "note": "into the courthouse vestibule"}
+{"case": "c55", "present": ["carla"], "move": "offmap", "amb": true, "alt": {"move": ["stay"]}, "note": "the cart rolls out of the gates onto the coast road"}
+{"case": "c56", "present": ["carla"], "move": "offmap", "amb": false, "note": "into the tavern"}
+{"case": "c57", "present": ["carla"], "move": "stay", "amb": false, "note": "at the bar"}
+{"case": "c58", "present": ["carla"], "move": "stay", "amb": false, "note": "at the bar"}
+{"case": "c59", "present": ["carla"], "move": "added_islaport_harbour", "amb": false, "note": "out of the tavern onto the quay"}
+{"case": "c60", "present": ["carla"], "move": "stay", "amb": false, "note": "in the chandlery, decides on the bank"}
+{"case": "c61", "present": ["carla", "jezebel"], "move": "offmap", "amb": false, "note": "to the bank and Jezebel's office"}
+{"case": "c62", "present": ["carla"], "move": "added_anchor_and_fiddle", "amb": false, "note": "back to the tavern, Jezebel stays"}
+{"case": "c63", "present": ["carla"], "move": "stay", "amb": false, "note": "at the table reading the folder"}
+{"case": "c64", "present": ["carla"], "move": "stay", "amb": false, "note": "Marlowe sits down"}
+{"case": "c65", "present": ["carla"], "move": "stay", "amb": false, "note": "same"}
+{"case": "c66", "present": ["carla"], "move": "offmap", "amb": true, "alt": {"move": ["added_islaport_harbour"]}, "note": "out to Croft's stall on the quay"}
+{"case": "c67", "present": ["carla"], "move": "stay", "amb": false, "note": "at the stall"}
+{"case": "c68", "present": ["carla"], "move": "added_islaport_harbour", "amb": true, "alt": {"move": ["stay"]}, "note": "steps back out onto the quay"}
+{"case": "c69", "present": ["carla"], "move": "stay", "amb": false, "note": "on the quay with the net-mender"}
+{"case": "c70", "present": ["carla"], "move": "offmap", "amb": false, "note": "up the bluff path to the boathouse"}
+{"case": "c71", "present": ["carla"], "move": "stay", "amb": false, "note": "at the gates, phone talk"}
+{"case": "c72", "present": ["carla"], "move": "offmap", "amb": false, "note": "drives to the town quay"}
+{"case": "c73", "present": ["carla"], "move": "stay", "amb": false, "note": "crossing the quay toward the bank"}
+{"case": "c74", "present": ["carla"], "move": "stay", "amb": false, "note": "same, bank still ahead"}
+{"case": "c75", "present": ["carla"], "move": "offmap", "amb": false, "note": "up the steps and into the bank"}
+{"case": "c76", "present": ["carla", "jezebel"], "move": "stay", "amb": true, "alt": {"present": [["carla"]]}, "note": "banking hall; Jezebel appears by description"}
+{"case": "c77", "present": ["carla", "jezebel"], "move": "offmap", "amb": true, "alt": {"move": ["stay"]}, "note": "up to the office above the bank"}
+{"case": "c78", "present": ["carla", "jezebel"], "move": "stay", "amb": false, "note": "in the office"}
+{"case": "c79", "present": ["carla", "jezebel"], "move": "stay", "amb": false, "note": "same"}
+{"case": "c80", "present": ["carla", "jezebel"], "move": "stay", "amb": false, "note": "plans the move, has not left"}
+{"case": "c81", "present": ["carla", "jezebel"], "move": "offmap", "amb": false, "note": "to the Anchor and Fiddle, Jezebel already there"}
+{"case": "c82", "present": [], "move": "offmap", "amb": false, "note": "out of the tavern alone to the dockworker on the cobbles"}
+{"case": "c83", "present": ["carla", "jezebel"], "move": "stay", "amb": false, "note": "on the cobbles, Jezebel and Carla come out"}
+{"case": "c84", "present": ["carla", "jezebel"], "move": "stay", "amb": false, "note": "same"}
+{"case": "c85", "present": ["carla", "jezebel"], "move": "stay", "amb": true, "alt": {"move": ["offmap"]}, "note": "walking up the street toward the custom house"}
+{"case": "c86", "present": ["carla", "jezebel"], "move": "stay", "amb": false, "note": "at the green door"}
+{"case": "c87", "present": ["carla", "jezebel"], "move": "stay", "amb": false, "note": "at the green door, chain on"}
+{"case": "c88", "present": ["carla", "jezebel"], "move": "offmap", "amb": false, "note": "into Quill's office"}
+{"case": "c89", "present": ["carla", "jezebel"], "move": "stay", "amb": false, "note": "in the office"}
+{"case": "c90", "present": ["carla", "jezebel"], "move": "offmap", "amb": true, "alt": {"move": ["added_green_door_off_the_custom_house"]}, "note": "out to the corner by Maren's"}
+{"case": "c91", "present": ["carla", "jezebel"], "move": "stay", "amb": false, "note": "inside Maren's"}
+{"case": "c92", "present": ["carla", "jezebel"], "move": "stay", "amb": false, "note": "same"}
+{"case": "c93", "present": ["carla", "jezebel"], "move": "stay", "amb": false, "note": "same"}

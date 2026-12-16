@@ -261,6 +261,20 @@ class OutcomeTests(unittest.TestCase):
         self.assertEqual(set(outcome(label, "no idea").values()), {False})
 
 
+class CriteriaTests(unittest.TestCase):
+    def selected_by(self, label):
+        return [c.name.split("Persona ")[-1] for c in quantifier.CRITERIA if "Persona" in c.name and c.selects(label)]
+
+    def test_each_clear_label_belongs_to_one_of_stays_off_map_or_listed_room_and_to_moves_unless_it_stays(self):
+        self.assertEqual(self.selected_by({"move": "stay", "amb": False}), ["stays"])
+        self.assertEqual(self.selected_by({"move": "offmap", "amb": False}), ["moves", "moves off the map"])
+        self.assertEqual(self.selected_by({"move": "kitchen", "amb": False}), ["moves", "moves to a listed Room"])
+        self.assertEqual(self.selected_by({"move": "added_quay", "amb": False}), ["moves", "moves to a listed Room"])
+
+    def test_an_ambiguous_label_is_in_none_of_the_persona_criteria(self):
+        self.assertEqual(self.selected_by({"move": "offmap", "amb": True}), [])
+
+
 class MapOfRequestTests(unittest.TestCase):
     def test_the_rooms_characters_and_current_room_come_from_the_request(self):
         system = (

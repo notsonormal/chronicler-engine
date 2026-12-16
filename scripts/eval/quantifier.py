@@ -327,6 +327,16 @@ CRITERIA = (
         lambda outcome: outcome["move"],
     ),
     QuantifierCriterion(
+        "Movement right, clear cases where the Persona moves off the map",
+        lambda label: is_clear_label(label) and label["move"] == OFF_MAP,
+        lambda outcome: outcome["move"],
+    ),
+    QuantifierCriterion(
+        "Movement right, clear cases where the Persona moves to a listed Room",
+        lambda label: is_clear_label(label) and label["move"] not in (STAY, OFF_MAP),
+        lambda outcome: outcome["move"],
+    ),
+    QuantifierCriterion(
         "Movement right, clear cases where the Persona stays",
         lambda label: is_clear_label(label) and label["move"] == STAY,
         lambda outcome: outcome["move"],
