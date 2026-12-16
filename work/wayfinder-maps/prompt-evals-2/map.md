@@ -22,7 +22,7 @@ The loose ends that [Prompt evals](../../_closed/prompt-evals/map.md) left are m
 - **Builds.** A ticket that adds to `scripts/eval/` works in a linked worktree under `/workspace/worktrees/chronicler-engine/<name>/` and merges to `main` with the owner's approval.
 - **Related maps and issues.** [Jev in the Quantifier](../jev-quantifier/map.md) is on hold (owner, 2026-12-15); the Quantifier case sets of this map's last ticket are the ones it would need. Open issues: [88](../../issues/pending/88-feature-per-game-response-length-option.md) (response length), [89](../../issues/pending/89-feature-options-button-and-guided-options.md) (the Options button) and [93](../../issues/pending/93-bug-narration-writes-xml-speaker-tags.md) (XML speaker tags).
 - **Skills.** `/simple-after-plan` for a ticket that changes `scripts/eval/`.
-- **Tickets.** [Build the Perspective rule in the Narrator presets](issues/05-build-the-perspective-rule-in-the-narrator-presets.md) can start now. [Check the Options presets in a whole Game and calibrate a judge for them](issues/03-options-presets-in-a-whole-game.md) waits for issue 89.
+- **Tickets.** [Build the Perspective rule in the Narrator presets](issues/05-build-the-perspective-rule-in-the-narrator-presets.md) and [Warn when a case set predates its request code](issues/06-warn-when-a-case-set-predates-its-request-code.md) can start now. [Check the Options presets in a whole Game and calibrate a judge for them](issues/03-options-presets-in-a-whole-game.md) waits for issue 89.
 
 ## Decisions so far
 

@@ -24,7 +24,11 @@
       "timeout *": {
         "action": "deny",
         "reason": "Do not use the timeout command. Set the timeout parameter of the bash tool instead"
-      }
+      },
+      "pkill -f *": {
+        "action": "deny",
+        "reason": "pkill -f also matches the shell that runs it and kills it. Use pkill -A -f <pattern> instead."
+      }      
     }
   }
 }

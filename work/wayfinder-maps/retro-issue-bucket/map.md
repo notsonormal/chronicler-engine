@@ -90,6 +90,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **192 — failing `TestServer` logs survive port reuse (2026-12-15).** `TestServer` keeps bounded live tees (`tmp/test_server_logs/{port}_{stream}.log`) on passing runs, stops/drains with a bounded wait before releasing the port lock, and preserves both streams under `tmp/test_server_logs/failures/` on panic or undisarmed drop in `FullStackRunner`, attaching paths to `CheckReports`. Pinned in `tests/bootstrap/run_branches.rs`. The ticket file is deleted.
 - **193 — `scripts/cdp.mjs click` focuses elements before clicking (2026-12-15).** `buildClickExpression` (shared by `clickStr` and `loadAllStr`) calls `el.focus({ preventScroll: true })` before `el.click()`, CLI init runs only under `isMainModule()`, and `scripts/tests/test_cdp.py` pins the behaviour. `.agents/skills/chronicler-ui-investigator/ENVIRONMENT.md` notes the local patch. The ticket file is deleted.
 - **171 — background sub-agent answers arrive in time and once (2026-12-16).** Fixed in `pi-inline-subagents` (`notsonormal/agent-extensions` `v0.1.11`, loaded by `.pi/settings.json`). An answer enters its parent at the next pause between tool calls (`turn_end`), each answer enters once (`subagent_send` carries a held answer in its result), a new `subagent_wait` tool waits for answers, and a delegating sub-agent is told that its parent receives only its last message. Plan, checks and accepted risks: [`old-docs/archived-plans/subagent-answers-in-time.md`](../../../old-docs/archived-plans/subagent-answers-in-time.md). The interim workaround (foreground slices, or `subagent_send` to collect) is no longer needed. The ticket file is deleted.
+- **90 — `pkill -f` kills its own shell.** The owner added a deny rule `"pkill -f *"` to `.pi/extensions/pi-permission-system/config.json` (2026-12-16) whose reason names `pkill -A -f`: procps-ng 4.0.4's `-A` skips the command's own parents. Only the form that caused every case is blocked; `pgrep -f … | kill` (two cases) is left alone.
 
 ## Won't do
 
@@ -221,7 +222,6 @@ Each ticket names its source session in its Context. Source evidence for 23: [`a
 - [199 — `scripts/close_map.py` and `scripts/validate_work_records.py` ignore `work/wayfinder-maps/` paths in `scripts/`](./issues/199-build-close-map-and-validator-check-scripts-work-paths.md)
 - [200 — `build.py` skips `py-tests` when `work/` changes, even though `scripts/tests/` reads `work/` assets](./issues/200-grilling-py-tests-skip-on-work-changes.md)
 - [23 — Make the mutation check unconditional for state-repair tests and fixtures](./issues/23-unconditional-mutation-check.md)
-- [90 — `pkill -f` kills the shell that runs it](./issues/90-pkill-f-kills-its-own-shell.md)
 - [100 — The review bundle takes the whole tree, also the files of another session](./issues/100-review-bundle-takes-the-whole-tree.md)
 - [102 — A spec scenario that the ticket's rule changes stays as it was, and the Spec review passes it](./issues/102-spec-scenario-against-the-ticket-rule.md)
 - [110 — `test-pattern` cannot select the tests of a spec scenario](./issues/110-test-pattern-cannot-select-a-scenario.md)

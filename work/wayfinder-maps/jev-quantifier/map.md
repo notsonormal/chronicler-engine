@@ -21,7 +21,7 @@ Nobody works on this map's tickets for now. They stay open.
 - **The owner's doubt (2026-12-14).** The Quantifier is not a choice between an LLM and a decision model. Even when Jev decides the Room, a new Room needs something that names it, and a mix of Jev and an LLM may make the Quantifier much more complicated. [Decide how Jev and an LLM share the Quantifier's work](issues/05-decide-how-jev-and-an-llm-share-the-quantifier.md) holds that question.
 - **Shared with the game-rules map.** This map designs and builds the Connection for decision models; [the game-rules map](../game-rules/map.md) uses it for its rules and keeps the rules. That map's rule applies here too: the engine must still work with no decision model set.
 - **Providers (owner, 2026-12-10).** Jev goes through OpenCode Go first, and OpenRouter only if OpenCode Go does not work.
-- **Evidence rules.** Mark each claim known, inferred or guessed. Model calls go through scripts in `~/.local/share/chronicler-evidence/jev-quantifier/`; reports go to `assets/`. Quantifier case sets live in `scripts/eval/cases/` and are scored by `scripts/eval/loop.py`.
+- **Evidence rules.** Mark each claim known, inferred or guessed. Every trial runs through `scripts/eval/`, and a trial that needs something the loop cannot do adds it there with a test (owner's rule, carried from the closed prompt-evals map). Raw output goes to `~/.local/share/chronicler-evidence/jev-quantifier/`; reports go to `assets/`. Quantifier case sets live in `scripts/eval/cases/` and are scored by `scripts/eval/loop.py`.
 - **Skills.** `grilling` and `domain-modeling` for the HITL tickets. New words (decision model, Noul, Choice) go into `CONTEXT.md` only when a design ticket settles them.
 
 ## Decisions so far

@@ -1,7 +1,7 @@
 # Notes for writing a World: how Chronicler uses each part, and why a World can play badly
 
 Type: task (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
