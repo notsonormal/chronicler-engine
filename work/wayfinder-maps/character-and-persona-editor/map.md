@@ -56,6 +56,7 @@ A person creates, edits and deletes the Characters and the World Personas of a W
 - [Decide what a copy of a Character or a Persona carries](issues/14-grilling-what-a-copy-carries.md) — the whole author's card word for word, no Game's card changes; relationships kept and flagged; a name clash refuses; key kept or `_2` suffix; images shared; opens the copy's editor; no copy into its own target; no effect on a running Game. Triggers handed to ticket 15.
 - [Decide where a Trigger lives](issues/15-grilling-where-a-trigger-lives.md) — in the World, each naming one Character as today; a Character copy carries none; a Trigger never names an absent Character (ticket 04 decides how a delete keeps that); a Triggers section on the World page; ids unique per World and fired marks as Trigger ids, built in ticket 03.
 - [Decide the stored shape of the Swipe state](issues/01-grilling-stored-shape-of-the-swipe-state.md) — saved Games are discarded (one step deletes Games and moves Triggers; outside check 3 replaced); the domain serde shape with Character ids and glossary key names; `WorldBundle::view` turns ids into cards and skips a missing one; the Game row drops `persona_name`.
+- [Decide a stable id for a Trigger](issues/02-grilling-a-stable-id-for-a-trigger.md) — an author-written key per World, fixed after creation; edits never reset a fired mark; a removed Trigger's marks are ignored and its event Narration still retries from the stored record; the first match in the World's list fires; moved Triggers keyed from their names.
 
 ## Not yet specified
 

@@ -20,6 +20,8 @@ Build the answers of [Decide the stored shape of the Swipe state](01-grilling-st
 
 - **Saved Games are discarded** (owner, 2026-12-16, [the stored shape](01-grilling-stored-shape-of-the-swipe-state.md), Answer 1 and 2). One migration step deletes every Game and its Messages and moves the Triggers; everything else stays. The stored shape is the domain serde shape with Character ids and the glossary key names. `WorldBundle::view` turns ids into cards and skips a missing id with a warning. The Game row drops `persona_name`.
 
+- **The Trigger key** (owner, 2026-12-16, [the stable id](02-grilling-a-stable-id-for-a-trigger.md), Answer). An author-written key, unique per World, fixed after creation. The migration keys moved Triggers from their names (`_2` on a clash) in today's firing order; the first match in the World list fires. Fired marks are a sorted set of keys; orphan marks are ignored. The event record holds the key, the repeat flag, the header name and the direction.
+
 ## Done when
 
 - A Swipe state stores Character ids, and the Triggers have stable ids, as the two answers say.

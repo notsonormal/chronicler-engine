@@ -1,7 +1,7 @@
 # Decide a stable id for a Trigger
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: 15
 
 ## Question
@@ -34,3 +34,14 @@ What names a Trigger in a saved Game, so that an editor can add, remove, reorder
 ## Output
 
 The answer, and the parts of [the build task](03-task-build-the-stored-shape-and-trigger-ids.md) that it settles.
+
+## Answer
+
+Owner, 2026-12-16, an lplan of six proposals, all accepted. Facts it rests on (known, `2cab7b30`): a one-time Trigger is marked fired when its event Narration is written, and a repeating one is never marked (`src/domain/model/generation.rs`). The event record holds the header name and the direction with the Persona name rendered in, and a Retry or a Retrigger reuses that record without reading the Trigger again (`Generation::redo`, `JobRequest::Retrigger`). The record's Character id and position serve only the fired mark; `trigger_name` is never read.
+
+1. **The id is a key the author writes** (`gabriella_introduction`), unique within its World, like Room, Scenario, World and Character keys. The editor fills it in from the name when the Trigger is created. It cannot change after creation, because a new key would make every running Game fire the Trigger again.
+2. **An edit never resets a fired mark.** A fired one-time Trigger whose condition, direction or name changes does not fire again in that Game. One-time turned repeating can fire again. Repeating turned one-time can fire once more in each running Game, because repeating Triggers are never marked; accepted.
+3. **A removed Trigger breaks nothing.** A mark whose Trigger is gone stays in the state and is ignored. A Retry or a Retrigger of its event Narration runs from the stored record. Accepted edge: a new Trigger that reuses a removed key counts as fired in the Games that fired the old one.
+4. **The first match in the World's Trigger list fires.** One Trigger fires per Action, as today, and the editor lets the author reorder the list.
+5. **The migration keys each moved Trigger from its name,** with `_2` on a clash within the World, and lists them in today's order: Characters by id, then each Character's list order. Gabriella's Trigger becomes `gabriella_introduction`, in the seed file too.
+6. **The stored fields** (a build choice with the same result): the Swipe state holds a sorted set of fired Trigger keys; the event record names the Trigger key and its repeat flag, and drops the Character id, the position and `trigger_name`. The header name and the direction stay.
