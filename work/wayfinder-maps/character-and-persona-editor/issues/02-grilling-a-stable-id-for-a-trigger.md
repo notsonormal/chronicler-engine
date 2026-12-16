@@ -27,6 +27,7 @@ What names a Trigger in a saved Game, so that an editor can add, remove, reorder
 - What the id is: a key that the author writes, an id that the engine makes, or the Trigger name.
 - How the migration gives the existing Triggers their ids, and how it turns the positions in old rows into those ids.
 - What a fired mark or an event record does when its Trigger no longer exists.
+- A copy of a Character to another World copies its Triggers (2026-12-16, [what a copy carries](14-grilling-what-a-copy-carries.md)). An id that is unique per Character survives the copy. An id that is unique across the database needs a new id on each copy.
 
 ## Output
 
