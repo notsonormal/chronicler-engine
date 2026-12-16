@@ -2,7 +2,7 @@
 
 Type: grilling (HITL)
 Status: open
-Blocked by: —
+Blocked by: 15
 
 ## Question
 
@@ -28,6 +28,8 @@ What names a Trigger in a saved Game, so that an editor can add, remove, reorder
 - How the migration gives the existing Triggers their ids, and how it turns the positions in old rows into those ids.
 - What a fired mark or an event record does when its Trigger no longer exists.
 - A copy of a Character to another World copies its Triggers (2026-12-16, [what a copy carries](14-grilling-what-a-copy-carries.md)). An id that is unique per Character survives the copy. An id that is unique across the database needs a new id on each copy.
+
+- **Waits for [Decide where a Trigger lives](15-grilling-where-a-trigger-lives.md)** (owner, 2026-12-16). If Triggers move to the World, the id may be unique per World, and the fired marks may move off the Character encounter.
 
 ## Output
 
