@@ -63,6 +63,14 @@ The owner's notes on the open proposals:
 - **14 (a Trigger loads its Character and what its direction names).** A Trigger that loads entries is useful: a Region loads lore entries and Characters, and a Trigger could too; a Region is an automatic Trigger. A direction's words are not enough: if Katryn's event has her talk about Octal and Octal is not loaded, the event Narration makes things up. So a Trigger may load a Character and several lore entries, then write its event.
 - **15 (check after writing, and Rewrite once).** Better to avoid a Rewrite. A Rewrite needs its own prompt and its own detection, a key word can match where the entry makes no sense, and the Rewrite may change a little, everything or nothing.
 
+**Round 3 (owner, 2026-12-16, proposals 17 to 20).**
+
+- **The owner's rule for this design.** Keep the logic simple, even if it is not exactly what he wants, and change it after play. He is brainstorming: a rule that sounds right when he says it can become a jumbled mess in the code. Play may show that chaining is wanted, or not. Some needs are met by marking an entry always on, such as R.O.S.A.
+- **18 (chaining one step).** Too complex for now, by the rule above.
+- **19 (a list of entries on each Region and each Trigger).** Find the simplest way in code to load story elements. Keep the rules in the World's configuration, not in fixed levels of the engine: a Trigger can load entries based on a Region, so a Region needs no loading rule of its own.
+- **20 (no automatic Rewrite in the first build).** The fix gets its own ticket so that it is not lost: [ticket 09](09-grilling-a-narration-that-names-an-entry-not-in-its-prompt.md). He thinks a fix is almost certainly needed, and wonders whether it is a use of Jev. The first build logs each case.
+- **17 (what comes back after a history cut).** No comment.
+
 ## Output
 
 The design, written under `## Answer`, detailed enough to write the build ticket for the lorebook.
