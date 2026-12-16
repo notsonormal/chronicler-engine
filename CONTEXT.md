@@ -40,8 +40,14 @@ _Avoid_: Location, area
 ### Persona and Characters
 
 **Persona**:
-The protagonist that the player plays in a Game, chosen when the Game is made and fixed for its life. A Persona belongs to no World.
+The protagonist that the player plays in a Game, chosen when the Game is made and fixed for its life. Every Persona is a World Persona or a free Persona.
 _Avoid_: Player character, avatar, "character" (a Character is never the player's)
+
+**World Persona**:
+A Persona that belongs to one World and ships with it. A World delete removes its World Personas.
+
+**Free Persona**:
+A Persona that belongs to no World and can play in any World.
 
 **Character**:
 A person in a World whom the player does not play.

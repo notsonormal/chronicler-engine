@@ -91,14 +91,53 @@ fn prepare_data(args: &Args) -> crate::error::Result<PreparedData> {
         }
     };
 
-    // Fail on an unknown persona even on the resume path, where resolve_boot_game ignores it.
-    storage.require_persona(&args.persona)?;
-    let active_game_id =
-        resolve_boot_game(&storage, &world_with_map.world_card.key, &args.persona)?;
+    let persona_key =
+        resolve_boot_persona(&storage, &world_with_map.world_card.key, &args.persona)?;
+    let active_game_id = resolve_boot_game(&storage, &world_with_map.world_card.key, &persona_key)?;
     Ok(PreparedData {
         storage,
         active_game_id,
     })
+}
+
+pub(super) fn resolve_boot_persona(
+    storage: &Storage,
+    world_key: &str,
+    requested_key: &str,
+) -> crate::error::Result<String> {
+    let requested = storage.get_persona(requested_key)?;
+    if let Some(persona) = requested
+        .as_ref()
+        .filter(|persona| persona.fits_world(world_key))
+    {
+        return Ok(persona.card.key.clone());
+    }
+
+    let personas = storage.list_personas()?;
+    let fallback = personas
+        .iter()
+        .find(|persona| persona.belongs_to_world(world_key))
+        .or_else(|| personas.iter().find(|persona| persona.is_free()));
+    let Some(chosen) = fallback else {
+        return Err(EngineError::Config(format!(
+            "No personas available for world '{world_key}'"
+        )));
+    };
+
+    match requested
+        .as_ref()
+        .and_then(|persona| persona.world_key.as_deref())
+    {
+        Some(owner_world) => tracing::warn!(
+            "Persona '{requested_key}' belongs to world '{owner_world}' and does not fit boot world '{world_key}', falling back to '{}'",
+            chosen.card.key
+        ),
+        None => tracing::warn!(
+            "Persona '{requested_key}' was not found for boot world '{world_key}', falling back to '{}'",
+            chosen.card.key
+        ),
+    }
+    Ok(chosen.card.key.clone())
 }
 
 pub(super) fn resolve_boot_game(

@@ -55,6 +55,10 @@ pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[
         version: 45,
         apply: refresh_quantifier_default,
     },
+    MigrationStep {
+        version: 46,
+        apply: add_persona_world_id_column,
+    },
 ];
 
 const _: () = {
@@ -171,5 +175,25 @@ fn add_llm_message_call_kind_column(conn: &Connection) -> Result<(), EngineError
         conn.execute_batch("ALTER TABLE llm_messages ADD COLUMN call_kind TEXT;")
             .db_context("Migration 44 (add_llm_message_call_kind_column) failed")?;
     }
+    Ok(())
+}
+
+fn add_persona_world_id_column(conn: &Connection) -> Result<(), EngineError> {
+    let has_column: bool = conn
+        .query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('personas') WHERE name = 'world_id'",
+            [],
+            |row| row.get::<_, i64>(0),
+        )
+        .db_context("Migration 46 (add_persona_world_id_column) failed")?
+        > 0;
+    if !has_column {
+        conn.execute_batch(
+            "ALTER TABLE personas ADD COLUMN world_id INTEGER REFERENCES worlds(id) ON DELETE CASCADE;",
+        )
+        .db_context("Migration 46 (add_persona_world_id_column) failed")?;
+    }
+    conn.execute_batch("CREATE INDEX IF NOT EXISTS idx_personas_world ON personas(world_id);")
+        .db_context("Migration 46 (add_persona_world_id_column) failed")?;
     Ok(())
 }

@@ -1,7 +1,7 @@
 # Build World Personas
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -66,3 +66,13 @@ Build the two kinds of Persona: a World Persona belongs to one World, and a free
 ## Comments
 
 **The boot Game (owner, 2026-12-16, plan review Q1, option A).** When `--persona` does not fit the boot World (`src/bootstrap/run.rs:95-97`), the boot logs a warning and uses that World's first World Persona, or else the first free Persona, as it already falls back to the first World for an unknown `--world`. It stops only when the World has no Persona to offer. Rejected: stop the boot with an error (B), and skip the check at boot (C), which would make the mix the owner ruled out. Add a bootstrap test (`src/bootstrap/run_tests.rs`) for the fallback.
+
+## Answer
+
+World Personas and free Personas now work across storage, seeding, boot fallback, server create validation, and the New Game form.
+
+- **Interface choice**: `PersonaCard` stays the JSON card value without a World field, while `Persona { card, world_key }` in `src/domain/model/character.rs` carries World ownership and provides `belongs_to_world`, `fits_world`, and `is_free` across storage and application code. `GameSettingsFormKind::New` holds a built `PersonaPickerView` directly so neither `New` nor `Edit` carries unused Persona picker state.
+- **Storage and seeding**: Migration step 46 adds `world_id` on `personas` with `ON DELETE CASCADE`. `seed_world` seeds `data/personas/<world key>/` alongside Characters, while `seed_personas` seeds free Personas directly in `data/personas/`, warns on unknown World subfolders, and logs duplicate-key skips. Shipped Personas moved to `data/personas/redmist_estate/` and `data/personas/death_flag/`, and `tests/data/personas/test/test_resident.json` tests World Personas.
+- **Boot, server validation, and New Game form**: `resolve_boot_persona` warns on a missing or wrong-World `--persona` and falls back to the boot World's first World Persona, else the first free Persona, stopping only when none fits. `GameCatalogue::create_game` refuses a mismatched World Persona with HTTP 400 (`ApplicationError::invalid`), `fillWorldDefaults` dynamically filters `"World Personas"` and `"Free Personas"` `<optgroup>`s by `data-world` and toggles the empty state, and `validate_data.py` plus `case_builders.py` follow the folder rule.
+- **Specs, docs, and verification**: Added tier 1 and browser specs/tests (`20.82`–`20.84`, `25.30`, `27.31`–`27.32`), bootstrap/unit/storage tests, `CONTEXT.md` and Diataxis updates, and `coverage.toml` hashes. The full gate (`python build.py`, `logs/build_20261216_172505_51880.log`) passed: `guardrails` (262 passed), `integration` (1004 passed, 2 LLM tests skipped), `browser` (14 passed), `py-tests`, `validate-data`, `validate-docs`, `validate-work-records`, `vale`, and `duplicates`.
+- **Owner follow-up**: The owner dev-database reset takes place after merge to `main`.

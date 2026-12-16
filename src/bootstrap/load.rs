@@ -125,15 +125,28 @@ fn process_world_dir(
         characters_dir.as_str()
     };
     let chars_dir = data_dir.join("characters").join(chars_group);
-    if !chars_dir.is_dir() {
-        return Ok(());
+    if chars_dir.is_dir() {
+        seed_world_characters(storage, world_id, &chars_dir)?;
     }
+
+    let personas_dir = data_dir.join("personas").join(&world_key);
+    if personas_dir.is_dir() {
+        seed_persona_dir(storage, &personas_dir, Some((world_id, world_key.as_str())))?;
+    }
+    Ok(())
+}
+
+fn seed_world_characters(
+    storage: &Storage,
+    world_id: i64,
+    chars_dir: &Path,
+) -> crate::error::Result<()> {
     let existing_chars: std::collections::HashSet<String> = storage
         .list_characters(world_id)?
         .into_iter()
         .map(|c| c.id)
         .collect();
-    for char_entry in std::fs::read_dir(&chars_dir)? {
+    for char_entry in std::fs::read_dir(chars_dir)? {
         let char_entry = char_entry?;
         let path = char_entry.path();
         if path.extension().and_then(|s| s.to_str()) != Some("json") {
@@ -150,29 +163,73 @@ fn process_world_dir(
     Ok(())
 }
 
+fn seed_persona_dir(
+    storage: &Storage,
+    dir: &Path,
+    world: Option<(i64, &str)>,
+) -> crate::error::Result<()> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        seed_persona_file(storage, &entry.path(), world)?;
+    }
+    Ok(())
+}
+
+fn seed_persona_file(
+    storage: &Storage,
+    path: &Path,
+    world: Option<(i64, &str)>,
+) -> crate::error::Result<()> {
+    if path.extension().and_then(|e| e.to_str()) != Some("json") {
+        return Ok(());
+    }
+    let Some(key) = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .filter(|s| !s.is_empty())
+    else {
+        return Ok(());
+    };
+    if let Some(existing) = storage.get_persona(key)? {
+        let expected_world = world.map(|(_, world_key)| world_key);
+        if existing.world_key.as_deref() != expected_world {
+            tracing::warn!(
+                "Skipping persona seed {}: key '{key}' already exists",
+                path.display()
+            );
+        }
+        return Ok(());
+    }
+    let Some(persona) = read_seed_file::<PersonaCard>(path) else {
+        return Ok(());
+    };
+    storage.seed_persona(key, world.map(|(world_id, _)| world_id), &persona)?;
+    tracing::info!("Seeded persona: {key}");
+    Ok(())
+}
+
 fn seed_personas(storage: &Storage, personas_dir: &std::path::Path) -> crate::error::Result<()> {
     for entry in std::fs::read_dir(personas_dir)? {
         let entry = entry?;
         let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("json") {
+        if path.is_dir() {
+            warn_if_unknown_persona_folder(storage, &path)?;
             continue;
         }
-        let key = path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("")
-            .to_string();
-        if key.is_empty() {
-            continue;
-        }
-        if storage.get_persona(&key)?.is_some() {
-            continue;
-        }
-        let Some(persona) = read_seed_file::<PersonaCard>(&path) else {
-            continue;
-        };
-        storage.seed_persona(&key, &persona)?;
-        tracing::info!("Seeded persona: {key}");
+        seed_persona_file(storage, &path, None)?;
+    }
+    Ok(())
+}
+
+fn warn_if_unknown_persona_folder(storage: &Storage, path: &Path) -> crate::error::Result<()> {
+    let Some(folder_name) = path.file_name().and_then(|s| s.to_str()) else {
+        return Ok(());
+    };
+    if storage.get_world(folder_name)?.is_none() {
+        tracing::warn!(
+            "Skipping persona folder {}: no World with key '{folder_name}'",
+            path.display()
+        );
     }
     Ok(())
 }

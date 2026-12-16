@@ -629,3 +629,36 @@ pub fn sent_system_text(message: &LlmMessage) -> String {
 pub fn sent_user_text(message: &LlmMessage) -> String {
     joined_text_of_parts(&message.sent_parts(), |role| role != PromptRole::System)
 }
+
+#[derive(Clone)]
+struct WarnLogBuffer(Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl std::io::Write for WarnLogBuffer {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for WarnLogBuffer {
+    type Writer = WarnLogBuffer;
+
+    fn make_writer(&'a self) -> Self::Writer {
+        self.clone()
+    }
+}
+
+pub fn capture_warn_logs(run_fn: impl FnOnce()) -> String {
+    let bytes = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let subscriber = tracing_subscriber::fmt()
+        .with_max_level(tracing::Level::WARN)
+        .with_writer(WarnLogBuffer(Arc::clone(&bytes)))
+        .with_ansi(false)
+        .finish();
+    tracing::subscriber::with_default(subscriber, run_fn);
+    String::from_utf8(bytes.lock().unwrap().clone()).unwrap()
+}

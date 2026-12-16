@@ -5,7 +5,6 @@ use std::path::Path;
 use chronicler_engine::adapters::driven::storage::db::DbPool;
 use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::bootstrap::run;
-use chronicler_engine::error::EngineError;
 use chronicler_engine::utils::cli::{scan_worlds, Args, ENGINE_DATA_DIR};
 use futures_util::future::FutureExt;
 
@@ -27,8 +26,10 @@ fn args_with_own_db(world: &str, persona: &str, port: u16) -> (Args, tempfile::T
     (args, db_dir)
 }
 
-fn free_port() -> u16 {
-    get_available_port(3010, 3050).expect("port allocation failed for run_branches test")
+fn held_port() -> (std::net::TcpListener, u16) {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("should bind a real port");
+    let port = listener.local_addr().expect("local_addr").port();
+    (listener, port)
 }
 
 fn first_available_world_key() -> Option<String> {
@@ -37,41 +38,57 @@ fn first_available_world_key() -> Option<String> {
 }
 
 #[test]
-fn test_run_persona_not_found_errors_cleanly() {
+fn test_run_unknown_persona_falls_back_to_fitting_persona() {
     let world_key = match first_available_world_key() {
         Some(k) => k,
         None => {
             panic!(
-                "test_run_persona_not_found_errors_cleanly requires at least one seeded world \
+                "test_run_unknown_persona_falls_back_to_fitting_persona requires at least one seeded world \
                  in data/worlds/; run with `cargo run -- --list-worlds` to verify seed data exists"
             );
         }
     };
-    let (args, _db_dir) = args_with_own_db(&world_key, "__nonexistent_persona__", free_port());
-    let result = run(args);
-    assert!(result.is_err(), "bogus persona must error; got Ok");
-    let err = result.unwrap_err();
+    let (listener, port) = held_port();
+    let (args, _db_dir) = args_with_own_db(&world_key, "__nonexistent_persona__", port);
+    let db_path = args.database_path();
+    let err = run(args).expect_err("held listener must stop the boot after data preparation");
     assert!(
-        matches!(
-            &err,
-            EngineError::PersonaNotFound(key) if key == "__nonexistent_persona__"
-        ),
-        "expected EngineError::PersonaNotFound(\"__nonexistent_persona__\"), got: {err:?}"
+        err.to_string()
+            .contains(&format!("Failed to bind to port {port}")),
+        "unknown persona must fall back and stop only at server bind, got: {err}"
     );
-    let msg = err.to_string();
+    drop(listener);
+
+    let storage = Storage::new_sqlite(
+        DbPool::new(db_path.to_str().expect("UTF-8 path")).expect("open the boot database"),
+    );
+    let games = storage.list_games().expect("list boot games");
+    assert_eq!(games.len(), 1, "boot must create one initial Game");
+    assert_eq!(games[0].world_key, world_key);
+    assert_ne!(games[0].persona_key, "__nonexistent_persona__");
+    let persona = storage
+        .require_persona(&games[0].persona_key)
+        .expect("chosen boot persona exists");
     assert!(
-        msg.contains("Persona not found: __nonexistent_persona__"),
-        "expected canonical display, got: {msg}"
+        persona.fits_world(&world_key),
+        "fallback persona '{}' must fit world '{world_key}'",
+        persona.card.key
     );
 }
 
 #[test]
 fn test_run_names_the_database_after_the_port_in_the_db_folder() {
-    let port = free_port();
-    let (mut args, db_dir) = args_with_own_db(TEST_WORLD, "__nonexistent_persona__", port);
+    let (listener, port) = held_port();
+    let (mut args, db_dir) = args_with_own_db(TEST_WORLD, TEST_PERSONA, port);
     let folder = db_dir.path().join("not-yet-made");
     args.db = folder.clone();
-    assert!(run(args).is_err(), "a bogus persona must stop the boot");
+    let err = run(args).expect_err("held listener must stop the boot after opening the DB");
+    assert!(
+        err.to_string()
+            .contains(&format!("Failed to bind to port {port}")),
+        "expected bind error after opening DB, got: {err}"
+    );
+    drop(listener);
     let expected = folder.join(format!("chronicler_{port}.db"));
     assert!(
         expected.is_file(),
@@ -82,14 +99,17 @@ fn test_run_names_the_database_after_the_port_in_the_db_folder() {
 
 #[test]
 fn test_run_without_a_seed_dir_seeds_no_test_world_and_no_test_persona() {
-    let (mut args, _db_dir) = args_with_own_db(TEST_WORLD, TEST_PERSONA, free_port());
+    let (listener, port) = held_port();
+    let (mut args, _db_dir) = args_with_own_db(TEST_WORLD, TEST_PERSONA, port);
     args.seed_dirs.clear();
     let db_path = args.database_path();
-    let err = run(args).expect_err("the test Persona must not be seeded");
+    let err = run(args).expect_err("held listener must stop the boot after seeding");
     assert!(
-        matches!(&err, EngineError::PersonaNotFound(key) if key == TEST_PERSONA),
-        "a normal boot holds no test Persona, got: {err:?}"
+        err.to_string()
+            .contains(&format!("Failed to bind to port {port}")),
+        "boot with shipped Worlds must fall back cleanly until bind error, got: {err}"
     );
+    drop(listener);
     let storage = Storage::new_sqlite(
         DbPool::new(db_path.to_str().expect("UTF-8 path")).expect("open the boot database"),
     );
@@ -103,14 +123,35 @@ fn test_run_without_a_seed_dir_seeds_no_test_world_and_no_test_persona() {
         !worlds.is_empty() && !worlds.iter().any(|key| key == TEST_WORLD),
         "a normal boot seeds the shipped Worlds and not the test World: {worlds:?}"
     );
+    assert!(
+        storage
+            .get_persona(TEST_PERSONA)
+            .expect("query the test Persona")
+            .is_none(),
+        "a normal boot must not seed the test Persona '{TEST_PERSONA}'"
+    );
+    assert!(
+        !storage
+            .list_personas()
+            .expect("list the seeded Personas")
+            .is_empty(),
+        "a normal boot still seeds the shipped Personas"
+    );
 }
 
 #[test]
 fn test_run_opens_the_database_file_the_db_flag_names() {
-    let (mut args, db_dir) = args_with_own_db(TEST_WORLD, "__nonexistent_persona__", free_port());
+    let (listener, port) = held_port();
+    let (mut args, db_dir) = args_with_own_db(TEST_WORLD, TEST_PERSONA, port);
     let named = db_dir.path().join("probe-copy.db");
     args.db = named.clone();
-    assert!(run(args).is_err(), "a bogus persona must stop the boot");
+    let err = run(args).expect_err("held listener must stop the boot after opening the DB");
+    assert!(
+        err.to_string()
+            .contains(&format!("Failed to bind to port {port}")),
+        "expected bind error after opening DB, got: {err}"
+    );
+    drop(listener);
     assert!(named.is_file(), "the boot must open {}", named.display());
     let others: Vec<_> = std::fs::read_dir(db_dir.path())
         .expect("read the test folder")
@@ -126,8 +167,7 @@ fn test_run_opens_the_database_file_the_db_flag_names() {
 
 #[test]
 fn test_run_refuses_a_port_that_a_listener_holds() {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("should bind a real port");
-    let port = listener.local_addr().expect("local_addr").port();
+    let (listener, port) = held_port();
     let (args, _db_dir) = args_with_own_db(TEST_WORLD, TEST_PERSONA, port);
 
     let err = run(args).expect_err(&format!(

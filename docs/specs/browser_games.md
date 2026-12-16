@@ -278,3 +278,24 @@ Then the paragraph under the World select reads the description of the new World
 When the client chooses another Persona
 Then the paragraph under the Persona select reads the description of the new Persona
 ```
+
+#### Scenario 27.31: A World change in the New Game dialog filters the Personas for that World and keeps a free Persona
+
+```gherkin
+Given the New Game form is open on World A, which has a World Persona, while World B has its own World Persona and a free Persona exists
+Then the Persona select shows World A's Persona and the free Persona, and hides World B's Persona
+When the client chooses World B
+Then the Persona select stays the same element, hides World A's Persona, shows World B's Persona and the free Persona, selects World B's Persona, and updates the Persona description
+When the client chooses the free Persona and then chooses World A again
+Then the Persona select keeps the free Persona selected
+```
+
+#### Scenario 27.32: Switching to a World with no Persona shows the empty state and disables Start New Game
+
+```gherkin
+Given the New Game form is open on World A, which has a World Persona, while World B has no World Persona and no free Persona exists
+When the client chooses World B
+Then the Persona select hides, the empty Persona message shows, and Start New Game is disabled
+When the client chooses World A again
+Then the Persona select shows with World A's Persona selected, the empty Persona message hides, and Start New Game is enabled
+```

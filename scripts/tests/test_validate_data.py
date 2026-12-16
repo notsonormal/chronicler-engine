@@ -97,5 +97,38 @@ class SchemaTests(unittest.TestCase):
             self.assertNotEqual(self.errors(schema, {**self.SHEET, field: value}), [], field)
 
 
+class PersonaFolderTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.seed_dir = Path(self._tmp.name)
+        (self.seed_dir / "personas" / "known_world").mkdir(parents=True)
+        (self.seed_dir / "personas" / "free.json").write_text("{}", encoding="utf-8")
+        (self.seed_dir / "personas" / "known_world" / "native.json").write_text(
+            "{}", encoding="utf-8"
+        )
+
+    def test_persona_files_includes_free_and_world_personas(self) -> None:
+        found = [path.relative_to(self.seed_dir).as_posix() for path in vd.persona_files(self.seed_dir)]
+        self.assertEqual(found, ["personas/free.json", "personas/known_world/native.json"])
+
+    def test_known_world_persona_folder_passes(self) -> None:
+        self.assertEqual(vd.check_persona_folders(self.seed_dir, {"known_world"}), 0)
+
+    def test_unknown_world_persona_folder_fails(self) -> None:
+        (self.seed_dir / "personas" / "no_such_world").mkdir()
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_persona_folders(self.seed_dir, {"known_world"})
+        self.assertEqual(errors, 1)
+        self.assertIn("no_such_world", output.getvalue())
+
+    def test_nested_folder_inside_world_persona_folder_fails(self) -> None:
+        (self.seed_dir / "personas" / "known_world" / "nested").mkdir()
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_persona_folders(self.seed_dir, {"known_world"})
+        self.assertEqual(errors, 1)
+        self.assertIn("Nested folder", output.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -14,7 +14,7 @@ impl TestWorldFixture for Storage {
         let map = TestMap::single_room("start");
         self.seed_world(&world, &map).expect("seed world");
         let player = TestPersona::standard();
-        self.seed_persona(&player.key, &player)
+        self.seed_persona(&player.key, None, &player)
             .expect("seed persona");
     }
 
@@ -25,7 +25,7 @@ impl TestWorldFixture for Storage {
         self.seed_world(&world, &map)
             .expect("seed world with scenario");
         let player = chronicler_engine::test_support::TestPersona::standard();
-        self.seed_persona(&player.key, &player)
+        self.seed_persona(&player.key, None, &player)
             .expect("seed persona");
     }
 }

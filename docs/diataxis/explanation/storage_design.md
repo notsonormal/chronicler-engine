@@ -33,7 +33,7 @@ Each property of seeding supports a development workflow:
 - **Startup-blocking.** A partial seed has broken foreign-key edges, so the server binds only after seeding completes.
 - **Non-fatal on a corrupt file.** A typo in one Character's file stops only that Character. The rest of the world stays playable, and the warning is in the log.
 
-Worlds and maps seed before Characters, because a Character row references the numeric id that exists only after its world row is written.
+Worlds and maps seed before Characters and World Personas. Each Character or World Persona row references the numeric id of its world row.
 
 ## Transactions
 

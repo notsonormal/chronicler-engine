@@ -103,7 +103,7 @@ impl Storage {
         Ok(WorldBundle {
             world: Arc::new(world_with_map.world_card),
             map: Arc::new(world_with_map.map),
-            persona: Arc::new(persona),
+            persona: Arc::new(persona.card),
             characters,
         })
     }

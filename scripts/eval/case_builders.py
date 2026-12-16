@@ -91,9 +91,14 @@ def build_issue73_quantifier(cases_path):
 
 
 def persona_name(persona_key, personas=PERSONAS):
-    path = Path(personas) / f"{persona_key}.json"
-    if path.exists():
-        return json.loads(path.read_text(encoding="utf-8")).get("name") or persona_key
+    personas = Path(personas)
+    candidates = [
+        personas / f"{persona_key}.json",
+        *sorted(personas.glob(f"*/{persona_key}.json")),
+    ]
+    for path in candidates:
+        if path.exists():
+            return json.loads(path.read_text(encoding="utf-8")).get("name") or persona_key
     return persona_key
 
 

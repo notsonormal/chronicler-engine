@@ -283,3 +283,146 @@ fn test_seed_game_data_skips_a_world_with_a_malformed_map_and_seeds_the_personas
     assert!(storage.get_world("cast_world").unwrap().is_none());
     assert!(storage.get_persona("good").unwrap().is_some());
 }
+
+#[test]
+fn test_seed_game_data_seeds_world_personas_and_free_personas() {
+    let storage = Storage::new_in_memory();
+    let temp_data = tempfile::TempDir::new().unwrap();
+    write_world_with_characters(temp_data.path());
+    write_persona(
+        &temp_data.path().join("personas").join("cast_world"),
+        "native",
+        GOOD_PERSONA,
+    );
+    write_persona(&temp_data.path().join("personas"), "wanderer", GOOD_PERSONA);
+
+    seed_game_data(&storage, temp_data.path()).expect("seeding should succeed");
+
+    let native = storage.get_persona("native").unwrap().unwrap();
+    assert_eq!(native.world_key.as_deref(), Some("cast_world"));
+    let wanderer = storage.get_persona("wanderer").unwrap().unwrap();
+    assert_eq!(wanderer.world_key, None);
+}
+
+#[test]
+fn test_seed_game_data_seeds_world_personas_when_world_has_no_characters_dir() {
+    let storage = Storage::new_in_memory();
+    let temp_data = tempfile::TempDir::new().unwrap();
+    write_world_with_characters(temp_data.path());
+    std::fs::remove_dir_all(temp_data.path().join("characters")).unwrap();
+    write_persona(
+        &temp_data.path().join("personas").join("cast_world"),
+        "solo",
+        GOOD_PERSONA,
+    );
+
+    seed_game_data(&storage, temp_data.path()).expect("seeding should succeed");
+
+    let solo = storage.get_persona("solo").unwrap().unwrap();
+    assert_eq!(solo.world_key.as_deref(), Some("cast_world"));
+}
+
+#[test]
+fn test_seed_game_data_warns_for_unknown_persona_folder_and_skips_it() {
+    let storage = Storage::new_in_memory();
+    let temp_data = tempfile::TempDir::new().unwrap();
+    write_world_with_characters(temp_data.path());
+    write_persona(
+        &temp_data.path().join("personas").join("typo_world"),
+        "ghost",
+        GOOD_PERSONA,
+    );
+
+    let logs = crate::test_support::capture_warn_logs(|| {
+        seed_game_data(&storage, temp_data.path()).expect("unknown folder should warn, not fail");
+    });
+
+    assert!(storage.get_persona("ghost").unwrap().is_none());
+    assert!(
+        logs.contains("typo_world"),
+        "warning should name the unknown folder: {logs}"
+    );
+}
+
+#[test]
+fn test_seed_game_data_skips_duplicate_persona_key_and_logs_skipped_file() {
+    let storage = Storage::new_in_memory();
+    let temp_data = tempfile::TempDir::new().unwrap();
+    write_world_with_characters(temp_data.path());
+    write_persona(
+        &temp_data.path().join("personas").join("cast_world"),
+        "hero",
+        GOOD_PERSONA,
+    );
+    write_persona(&temp_data.path().join("personas"), "hero", GOOD_PERSONA);
+
+    let logs = crate::test_support::capture_warn_logs(|| {
+        seed_game_data(&storage, temp_data.path()).expect("duplicate key should skip cleanly");
+    });
+
+    let seeded = storage.get_persona("hero").unwrap().unwrap();
+    assert_eq!(seeded.world_key.as_deref(), Some("cast_world"));
+    let expected_skipped = temp_data
+        .path()
+        .join("personas")
+        .join("hero.json")
+        .display()
+        .to_string();
+    assert!(
+        logs.contains(&expected_skipped),
+        "warning should name the skipped file {expected_skipped}: {logs}"
+    );
+}
+
+#[test]
+fn test_shipped_data_and_test_data_seed_world_personas_and_free_personas() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let storage = Storage::new_in_memory();
+    seed_game_data(&storage, &root.join("data")).expect("seed shipped data");
+    seed_game_data(&storage, &root.join("tests/data")).expect("seed test data");
+
+    assert_eq!(
+        storage
+            .get_persona("julian")
+            .unwrap()
+            .unwrap()
+            .world_key
+            .as_deref(),
+        Some("redmist_estate")
+    );
+    assert_eq!(
+        storage
+            .get_persona("leon_blackwood")
+            .unwrap()
+            .unwrap()
+            .world_key
+            .as_deref(),
+        Some("death_flag")
+    );
+    assert_eq!(
+        storage
+            .get_persona("lenore_blackwood")
+            .unwrap()
+            .unwrap()
+            .world_key
+            .as_deref(),
+        Some("death_flag")
+    );
+    assert_eq!(
+        storage
+            .get_persona("test_resident")
+            .unwrap()
+            .unwrap()
+            .world_key
+            .as_deref(),
+        Some("test")
+    );
+    assert_eq!(
+        storage
+            .get_persona("test_player")
+            .unwrap()
+            .unwrap()
+            .world_key,
+        None
+    );
+}

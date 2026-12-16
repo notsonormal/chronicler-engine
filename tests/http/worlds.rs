@@ -806,3 +806,53 @@ async fn test_world_default_room_image_field_saves_a_path_and_drops_an_empty_val
         "a create with an empty value stores no image"
     );
 }
+
+// [docs/specs/worlds.md] SCENARIO: 25.30
+#[tokio::test]
+async fn test_world_delete_deletes_its_world_personas_and_keeps_free_personas_http() {
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .build_with_state();
+    let if_world_id = storage
+        .seed_world(&if_world(), &TestMap::single_room("start"))
+        .expect("seed IF world");
+    storage
+        .seed_persona(
+            "world_hero",
+            Some(if_world_id),
+            &crate::support::http_fixtures::persona_with_key("world_hero", "World Hero"),
+        )
+        .expect("seed World Persona");
+    storage
+        .seed_persona(
+            "free_hero",
+            None,
+            &crate::support::http_fixtures::persona_with_key("free_hero", "Free Hero"),
+        )
+        .expect("seed free Persona");
+
+    let before_html = fetch_body(&app, "/fragment/games/new").await;
+    assert!(
+        before_html.contains("World Hero") && before_html.contains("Free Hero"),
+        "both Personas appear before delete: {before_html}"
+    );
+
+    let resp = post_form(&app, "/worlds/if_world/delete", "").await;
+    assert_answers_nothing(resp).await;
+
+    let remaining = state.persona_catalogue.list_personas().unwrap();
+    assert!(
+        !remaining.iter().any(|p| p.card.key == "world_hero"),
+        "World Persona must be deleted with its World"
+    );
+    assert!(
+        remaining.iter().any(|p| p.card.key == "free_hero"),
+        "free Persona must survive World delete"
+    );
+    let after_html = fetch_body(&app, "/fragment/games/new").await;
+    assert!(
+        !after_html.contains("World Hero") && after_html.contains("Free Hero"),
+        "New Game form drops deleted World Persona and keeps free Persona: {after_html}"
+    );
+}

@@ -172,3 +172,36 @@ fn test_sqlite_seed_world_replaces_existing_key() {
         "re-seeding must replace the existing map"
     );
 }
+
+#[test]
+fn test_delete_world_cascades_world_personas_and_keeps_free_personas() {
+    use chronicler_engine::test_support::TestPersona;
+
+    let storage = create_test_storage(1);
+    let world_id = storage
+        .seed_world(
+            &make_test_world("cascade_world", "Cascade World"),
+            &make_test_map("m", "M"),
+        )
+        .unwrap();
+    let world_persona = TestPersona::named("World Resident");
+    let free_persona = TestPersona::named("Free Wanderer");
+    storage
+        .seed_persona("world_resident", Some(world_id), &world_persona)
+        .unwrap();
+    storage
+        .seed_persona("free_wanderer", None, &free_persona)
+        .unwrap();
+
+    storage.delete_world("cascade_world").unwrap();
+
+    assert!(
+        storage.get_persona("world_resident").unwrap().is_none(),
+        "deleting a World must cascade-delete its World Personas"
+    );
+    let surviving = storage
+        .get_persona("free_wanderer")
+        .unwrap()
+        .expect("deleting a World must keep free Personas");
+    assert_eq!(surviving.world_key, None);
+}

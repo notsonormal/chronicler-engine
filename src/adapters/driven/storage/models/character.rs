@@ -20,6 +20,27 @@ pub struct DbCharacterSheet {
 impl DbCharacterSheet {
     /// Equals the number of columns `from_row` reads; the callers place their next column after it.
     pub const COLUMN_COUNT: usize = 8;
+    pub(crate) const COLUMNS: &str = "name, description, personality, scenario, example_dialogue, summary, profile_image, headshot_image";
+
+    pub(crate) fn with_params<R>(
+        sheet: &CharacterSheet,
+        f: impl FnOnce(&[&dyn rusqlite::ToSql]) -> R,
+    ) -> R {
+        let summary = sheet.summary.as_deref().filter(|s| !s.is_empty());
+        let profile = sheet.profile_image.as_deref().filter(|s| !s.is_empty());
+        let headshot = sheet.headshot_image.as_deref().filter(|s| !s.is_empty());
+        let params: [&dyn rusqlite::ToSql; Self::COLUMN_COUNT] = [
+            &sheet.name,
+            &sheet.description,
+            &sheet.personality,
+            &sheet.scenario,
+            &sheet.example_dialogue,
+            &summary,
+            &profile,
+            &headshot,
+        ];
+        f(&params)
+    }
 
     pub fn from_row(row: &rusqlite::Row<'_>, first_column: usize) -> rusqlite::Result<Self> {
         Ok(DbCharacterSheet {

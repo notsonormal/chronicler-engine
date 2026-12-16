@@ -55,6 +55,27 @@ pub struct PersonaCard {
     pub inventory: Vec<String>,
 }
 
+/// A Persona record: its authored card and the key of the World it belongs to (`None` for a free Persona).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Persona {
+    pub card: PersonaCard,
+    pub world_key: Option<String>,
+}
+
+impl Persona {
+    pub fn belongs_to_world(&self, world_key: &str) -> bool {
+        self.world_key.as_deref() == Some(world_key)
+    }
+
+    pub fn fits_world(&self, world_key: &str) -> bool {
+        self.world_key.as_deref().is_none_or(|key| key == world_key)
+    }
+
+    pub fn is_free(&self) -> bool {
+        self.world_key.is_none()
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct CharacterCard {
     pub id: String,
