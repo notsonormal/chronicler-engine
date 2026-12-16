@@ -425,9 +425,9 @@ Then the response is 200 with an empty body, and it contains no text-check previ
 And the guide action is dispatched directly
 And the Game is no longer busy
 And a narration message has created scene history
-When the client POST /action/check with command="/options" (an engine command the dispatch layer handles)
-Then the response is 200 with an empty body, and it contains no text-check preview
-And the options action is dispatched directly
+When the client POST /action/check with command="/options" and again with command="/options look at the casle" (engine commands the dispatch layer handles)
+Then each response is 200 with an empty body, and contains no text-check preview
+And each options action is dispatched directly
 And the Game is no longer busy
 When the client POST /action/check with command="look at the casle" (same words, plain input)
 Then the response contains a text-check preview

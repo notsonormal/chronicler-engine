@@ -55,6 +55,8 @@ A create or a Save refuses a preset that the Mode does not allow. The narrate pa
 
 Two slash commands steer one generation. `/guide` (a Guided Generation) steers what the narrator writes, and the result is a Narration. `/impersonate` steers who speaks, and the result is an Impersonate Input. A steering lives for one generation and never becomes a history entry. A generation takes one steering source at a time. An Impersonate generation uses the impersonate preset in place of the system preset.
 
+A third slash command, `/options`, runs the Options agent on demand, with an optional one-time direction that steers that single call.
+
 ## Prompt Rules of a Generation
 
 The narrator owns the prompt rules of each kind of generation. The Job loads the values of one narration and gives them to the narrator with the generation. The narrator then makes the `<PlayerInput>` text, sets the guide and the Impersonate flag, and names the role whose health the call feeds. That role is the Trigger for an event Narration and the narrator for every other kind.

@@ -881,6 +881,7 @@ async fn test_slash_command_bypasses_text_check_http() {
         Arc::new(
             ScriptedModel::new()
                 .turn("You look at the castle.")
+                .options(OFFERED_SET)
                 .options(OFFERED_SET),
         ),
         settings,
@@ -894,12 +895,14 @@ async fn test_slash_command_bypasses_text_check_http() {
     );
 
     // `/options` needs story text, which the `/guide` leg above already wrote.
-    let resp = post_action_check(&app, "/options").await;
-    assert_answers_nothing(resp).await;
-    assert!(
-        wait_settled(&state, 2000).await,
-        "/options action should complete"
-    );
+    for command in ["/options", "/options look at the casle"] {
+        let resp = post_action_check(&app, command).await;
+        assert_answers_nothing(resp).await;
+        assert!(
+            wait_settled(&state, 2000).await,
+            "{command} action should complete"
+        );
+    }
 
     let resp = post_action_check(&app, "look at the casle").await;
     assert!(resp.status().is_success());

@@ -23,7 +23,7 @@ And the strip's label reads "Options — pick one, or type your own"
 
 ```gherkin
 Given a Game whose story holds no text (its opening Narration has none)
-When the client POST /action with command="/options"
+When the client POST /action with command="/options" or command="/options cautious"
 Then the response is 400 Bad Request
 And the response body names the missing scene ("No scene to generate options for yet")
 And GET /screen?parts=options-dock renders no options strip and no Options failure
@@ -333,4 +333,19 @@ When the client requests GET /screen?parts=options-dock
 Then the Option's button shows "Mrs. R." in an emphasis element, with no asterisks
 And the button holds no paragraph, no link, no image and no element that the Option's text wrote, so "<b>" shows as text
 And the button's data-raw-text attribute holds the Option's raw text, asterisks included
+```
+
+#### Scenario 24.35: Guided `/options` puts a Direction block in the prompt and replaces `{{user}}`, while plain `/options` omits it
+
+```gherkin
+Given a Game whose Persona is "Julian" with scene history and an options agent
+When the client POST /action with command="/options {{user}} asks {{system}} to wait"
+And the Game is no longer busy
+Then GET /screen?parts=options-dock renders the generated options
+And the Options call's user prompt holds a <Direction> block with "Julian asks [FILTERED] to wait" and no "{{user}}"
+And the story-log message count is unchanged
+When the client POST /action with command="/options"
+And the Game is no longer busy
+Then GET /screen?parts=options-dock renders the new options
+And the Options call's user prompt holds no <Direction> block
 ```

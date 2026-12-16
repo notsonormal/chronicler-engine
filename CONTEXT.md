@@ -99,7 +99,7 @@ A one-time direction from the player, given with `/guide`, that steers what the 
 _Avoid_: Hint, nudge
 
 **Options**:
-Pre-written Actions that the engine offers to the player to pick from.
+Pre-written Actions that the engine offers to the player to pick from. An optional direction with `/options` steers what kind of Options the engine generates once.
 _Avoid_: Suggestions, quick actions, auto-inputs
 
 **Narrator Mode**:

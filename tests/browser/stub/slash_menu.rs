@@ -33,6 +33,18 @@ async fn check_slash_menu_opens_on_slash(page: playwright_rs::Page, _stub: StubS
         "Menu should list the slash commands in canonical order"
     );
 
+    let descs: Vec<String> = page
+        .locator("#slash-menu .slash-suggestion .slash-desc")
+        .await
+        .all_inner_texts()
+        .await
+        .unwrap_or_default();
+    assert_eq!(
+        descs.get(2).map(String::as_str),
+        Some("Offer Options to pick from — add text to steer them"),
+        "The /options suggestion description should explain that added text steers them"
+    );
+
     let exposed: bool = page
         .evaluate::<(), bool>(
             r#"() => {

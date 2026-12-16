@@ -12,6 +12,7 @@ When the client types "/" into the command input
 Then a #slash-menu element appears in the DOM
 And #slash-menu contains three .slash-suggestion elements
 And the suggestions are /impersonate, /guide, and /options
+And the /options suggestion's description notes that added text steers the Options
 And #slash-menu exposes a listbox with one option per suggestion
 And the command input reports the menu expanded and points at the first option
 And the first option reports itself selected

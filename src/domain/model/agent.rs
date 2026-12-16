@@ -165,6 +165,8 @@ pub struct HookInput<'a> {
     pub text: Option<&'a str>,
     pub story: &'a [StoryRow],
     pub world: &'a WorldView<'a>,
+    /// A one-time direction from `/options`, for the Options Agent.
+    pub direction: Option<&'a str>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
