@@ -1,0 +1,22 @@
+# Bootstrap stdout-tee tests read the live tee file before the drain thread flushes the boot line
+
+Type: build (AFK)
+Status: open
+Blocked by: —
+
+## Question
+
+Can `test_engine_output_teed_to_file` and `test_failing_check_preserves_server_log_across_port_reuse` in `tests/bootstrap/run_branches.rs` poll briefly for `"HTMX Dashboard running"` in the live tee file instead of racing `TestServer`'s background stdout drain thread on a single read?
+
+## Context
+
+Source: `/retro` 2026-12-16 of the Issues 88/89/95 session (`577e5ddf-e8cf-4553-92a4-3d887c213138`, step 200, `logs/build_20261216_174246_113316.log`).
+
+- **Known:** `run_branches::test_failing_check_preserves_server_log_across_port_reuse` panicked at `tests/bootstrap/run_branches.rs:212:5` (`"live tee should reflect the second server"`), then passed on immediate re-run with no edits to `tests/bootstrap/` or `tests/test_utils/server.rs`. The second server's preserved stdout log showed startup had reached `Created new game (id=1)` while `"HTMX Dashboard running"` had not yet reached `tmp/test_server_logs/3022_stdout.log`.
+- **Known:** `src/adapters/driving/http/bootstrap/server.rs:39-47` binds `TcpListener` (`:39`) before logging `"HTMX Dashboard running at http://{addr}"` (`:47`). `TestServer::start` (`tests/test_utils/server.rs:666`) returns once `wait_for_server` passes, while `drain_to_buffer_and_tee` (`tests/test_utils/server.rs:314-322`) copies the child's stdout pipe to `tmp/test_server_logs/{port}_stdout.log` on a background thread.
+- **Known:** Both `test_engine_output_teed_to_file` (`tests/bootstrap/run_branches.rs:150-157`) and `test_failing_check_preserves_server_log_across_port_reuse` (`tests/bootstrap/run_branches.rs:209-219`) read the live tee file once immediately after `TestServer::new_*` returns.
+
+## Done when
+
+1. Both `test_engine_output_teed_to_file` and `test_failing_check_preserves_server_log_across_port_reuse` in `tests/bootstrap/run_branches.rs` wait with a bounded poll until the live tee file contains `"HTMX Dashboard running"` before asserting on its contents (while still asserting that the first server's marker is absent in the port-reuse test).
+2. `python build.py test-pattern "run_branches" --test-target bootstrap --repeat 10` passes without failure.

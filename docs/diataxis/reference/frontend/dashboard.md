@@ -47,26 +47,28 @@ The shell owns only client state:
 - the story-log entry in edit, its edit lock, and the scroll-follow state of the story log
 - the Unreachable health state
 - the dismissed Role failure watermarks, which `localStorage` keeps per Role
-- the slash palette
+- the slash palette and the More actions menu
 - the Message of the open Rewrite panel
 
 ## Parts of the Game Tab
 
 The page has a header, a failure banner, a tab bar, and the body of the active tab. The header shows the Display name of the active Game.
 
-The screen table below lists the parts of the Game tab. The action area holds the send control, the autoplay controls, and the status display. It also holds two controls that are no part: the Action input and the cycle budget.
+The screen table below lists the parts of the Game tab. The action area holds five parts: `more-actions-control`, `send-control`, `autoplay-start-control`, `autoplay-controls`, and `status-display`. It also holds shell controls: the Action input, the More actions menu, and the cycle budget.
 
 - **Story log**: the story window of the Game, its newest Messages in order.
 - **Visual sidebar**: the image of the current room and the portraits of the Characters in it.
 - **Rewrite panel**: the Rewrite chat of one Message, beside the story log.
 - **Options dock**: the Options that the player can pick from, or the Options failure of the Game.
-- **Action area**: the Action input, the send control, the cycle budget, the autoplay controls, the text-check preview, and the status display.
+- **Action area**: the More actions button and menu, the Action input, the send control, the cycle budget, the autoplay start and stop controls, the text-check preview, and the status display.
 
-The action area is in one of five states, chosen in this order: **Checking**, **Autoplay**, **Generating**, **Preview**, and **Idle**. The status display shows the step of the running Job, or the failure line of the last Job. The action area reads the status display and the server-rendered Send `disabled` state and writes nothing into the status display.
+The action area is in one of five states, chosen in this order: **Checking**, **Autoplay**, **Generating**, **Preview**, and **Idle**. The status display shows the step of the running Job, or the failure line of the last Job. The action area reads the status display and the server-rendered controls and writes nothing into the status display.
 
-The send control renders `Generating…` disabled while an active single Job holds the Game, and `Send` when idle or Send has freed. Stop renders beside it while any single Job holds the Game. During a single Job the Action input stays usable, and the story-changing controls of the story log stay disabled. Before Send frees (including Draft Jobs), the options dock controls render disabled. Once the Quantifier and any fired event finish cleanly, Send and the options dock open while tail work finishes.
+The More actions button sits on the left of the Action input.
 
-The autoplay controls hold Autoplay, and Stop while an Autoplay run holds the Game. The action area is then in the Autoplay state, and Stop shows in place of the Action input, Send and the Autoplay form.
+The send control sits on the right of the Action input. Before Send frees during a single Job (including Draft Jobs), Stop replaces Send in the same slot, and More actions and the options dock controls render disabled. During a single Job the Action input stays usable, and story-changing controls stay disabled. Once the Quantifier and any fired event finish cleanly, Send, More actions, and the options dock open while tail work finishes.
+
+The autoplay start control renders Start inside the More actions menu. While an Autoplay run holds the Game, the autoplay controls render Stop, and the action area is in the Autoplay state. Stop then replaces More actions, the Action input, and Send.
 
 While an Autoplay run holds the Game, the Game is view-only and the Games list marks it. Game settings Save stays disabled during Autoplay runs, Draft Jobs, and single Jobs before Send frees. Reading, scrolling and the Game switch stay open.
 
@@ -83,7 +85,7 @@ The screen is the header, the failure banner and the parts of the visible tab. E
 | Section | Parts |
 |---|---|
 | none | `header`, `failure-banner` |
-| Game | `story-log`, `visual-sidebar`, `rewrite-panel`, `options-dock`, `send-control`, `autoplay-controls`, `status-display` |
+| Game | `story-log`, `visual-sidebar`, `rewrite-panel`, `options-dock`, `more-actions-control`, `send-control`, `autoplay-start-control`, `autoplay-controls`, `status-display` |
 | Settings | `settings` |
 | Prompt Presets | `prompt-presets` |
 | Worlds | `worlds` |
@@ -141,7 +143,7 @@ The management panels are Settings, Prompt Presets, Worlds, Games, and LLM Messa
 
 ## Supported Viewports
 
-The dashboard is desktop-first. Desktop widths are fully supported, and tablet widths are best effort.
+The dashboard is desktop-first. Desktop, tablet, and phone widths are supported.
 
 ## Document References
 

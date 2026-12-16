@@ -632,15 +632,15 @@ class MachineProfileSlotTests(WaiterSpawning, unittest.TestCase):
         isolate_slots(self, Path(self.tmp.name), machine="wsl")
         self.messages: list[str] = []
 
-    def test_wsl_profile_sets_build_capacity_to_three_and_browser_to_one(self):
-        self.assertEqual(machine_slot.BUILD.capacity(), 3)
+    def test_wsl_profile_sets_build_capacity_to_two_and_browser_to_one(self):
+        self.assertEqual(machine_slot.BUILD.capacity(), 2)
         self.assertEqual(machine_slot.BROWSER.capacity(), 1)
 
         build_out: list[str] = []
         browser_out: list[str] = []
         self.assertEqual(machine_slot.slot_status(machine_slot.BUILD, build_out.append), 0)
         self.assertEqual(machine_slot.slot_status(machine_slot.BROWSER, browser_out.append), 0)
-        self.assertEqual(build_out, ["Build slot: 0 of 3 places held."])
+        self.assertEqual(build_out, ["Build slot: 0 of 2 places held."])
         self.assertEqual(browser_out, ["Browser slot: free."])
 
     def test_capacity_env_overrides_wsl_profile_and_invalid_falls_back_to_profile(self):
@@ -652,22 +652,21 @@ class MachineProfileSlotTests(WaiterSpawning, unittest.TestCase):
 
         for bad in ("", "0", "-2", "many"):
             os.environ[machine_slot.BUILD.capacity_env] = bad
-            self.assertEqual(machine_slot.BUILD.capacity(), 3, repr(bad))
+            self.assertEqual(machine_slot.BUILD.capacity(), 2, repr(bad))
 
-    def test_wsl_build_slot_allows_three_holders_and_blocks_the_fourth(self):
+    def test_wsl_build_slot_allows_two_holders_and_blocks_the_third(self):
         self._spawn_holder("first")
         self._spawn_holder("second")
-        self._spawn_holder("third")
 
         out: list[str] = []
         self.assertEqual(machine_slot.slot_status(self.slot, out.append), 1)
-        self.assertEqual(out[0], "Build slot: 3 of 3 places held.")
+        self.assertEqual(out[0], "Build slot: 2 of 2 places held.")
 
         os.environ[self.slot.wait_env] = "0.5"
         with mock.patch.object(machine_slot, "POLL_SECS", 0.05):
-            with machine_slot.hold(self.slot, "fourth", self.messages.append) as got:
+            with machine_slot.hold(self.slot, "third", self.messages.append) as got:
                 self.assertFalse(got)
-        self.assertRegex(self.messages[0], r"Held by 'first' .*; 'second' .*; 'third' ")
+        self.assertRegex(self.messages[0], r"Held by 'first' .*; 'second' ")
         self.assertEqual(self.messages[-1], "WARNING: waited 0s for the build slot; running without it.")
 
 

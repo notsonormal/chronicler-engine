@@ -249,8 +249,9 @@ REGISTRY: dict[str, StepSpec] = {
             help=(
                 "Remove linked worktrees that are clean, pushed, and have no live process"
                 " inside; every other tree is refused with a reason. Also prunes the stale"
-                " target dirs of the linked trees that survive and of the checkouts that are"
-                " gone; the main worktree's target dir is never pruned."
+                " target dirs of the linked trees that survive, and prunes orphan target dirs"
+                " whose checkouts are gone right away; the main worktree's target dir is"
+                " never pruned."
             ),
         ),
         StepSpec(

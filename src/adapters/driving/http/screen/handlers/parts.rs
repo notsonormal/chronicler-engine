@@ -2,7 +2,8 @@
 
 use crate::adapters::driving::http::games::handlers::{render_games_panel, render_header};
 use crate::adapters::driving::http::layout::handlers::{
-    autoplay_controls_answer, render_status_display, send_control_answer,
+    autoplay_controls_answer, autoplay_start_control_answer, more_actions_control_answer,
+    render_status_display, send_control_answer,
 };
 use crate::adapters::driving::http::prompt_presets::handlers::render_prompt_presets_panel;
 use crate::adapters::driving::http::rewrite::handlers::render_rewrite_panel;
@@ -27,7 +28,7 @@ pub struct ScreenView {
 
 pub type PartRenderer = fn(&AppState, &ScreenView) -> Result<String, String>;
 
-pub const SCREEN_PARTS: [(&str, PartRenderer); 14] = [
+pub const SCREEN_PARTS: [(&str, PartRenderer); 16] = [
     ("header", render_header_part as PartRenderer),
     ("failure-banner", render_failure_banner_part as PartRenderer),
     ("story-log", render_story_log_part as PartRenderer),
@@ -37,6 +38,14 @@ pub const SCREEN_PARTS: [(&str, PartRenderer); 14] = [
         render_rewrite_panel_part as PartRenderer,
     ),
     ("options-dock", render_options_dock_part as PartRenderer),
+    (
+        "more-actions-control",
+        render_more_actions_control_part as PartRenderer,
+    ),
+    (
+        "autoplay-start-control",
+        render_autoplay_start_control_part as PartRenderer,
+    ),
     ("send-control", render_send_control_part as PartRenderer),
     (
         "autoplay-controls",
@@ -105,6 +114,20 @@ fn render_options_dock_part(state: &AppState, view: &ScreenView) -> Result<Strin
                 .map_err(|e| e.to_string())
         },
     )
+}
+
+fn render_more_actions_control_part(
+    _state: &AppState,
+    view: &ScreenView,
+) -> Result<String, String> {
+    Ok(more_actions_control_answer(view.busy.of(view.game)))
+}
+
+fn render_autoplay_start_control_part(
+    _state: &AppState,
+    view: &ScreenView,
+) -> Result<String, String> {
+    Ok(autoplay_start_control_answer(view.busy.of(view.game)))
 }
 
 fn render_send_control_part(_state: &AppState, view: &ScreenView) -> Result<String, String> {

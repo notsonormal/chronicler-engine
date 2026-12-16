@@ -1,4 +1,4 @@
-use crate::application::generation::gate::NotAccepted;
+use crate::application::generation::gate::{NotAccepted, OptionsResult};
 use crate::domain::model::generation::JobRequest;
 use crate::test_support::{TestAppBuilder, active_game_of};
 
@@ -37,5 +37,55 @@ fn test_refused_accept_on_a_deleted_game_leaves_the_revision() {
         app.job_deps.storage.changes().snapshot().revision,
         before,
         "a refused accept on a deleted Game must not raise the revision"
+    );
+}
+
+#[test]
+fn test_guided_options_accepts_during_send_free_and_fences_tail_options() {
+    let app = TestAppBuilder::default_test().build_service();
+    let game = active_game_of(&app);
+    let target_at = app
+        .job_deps
+        .storage
+        .stories()
+        .tail(game)
+        .expect("tail reads")
+        .expect("opening tail exists")
+        .current_at();
+
+    let first = app
+        .game_writer
+        .accept(game, JobRequest::Action("look".to_string()))
+        .expect("first Job accepts");
+    first.writer.release_send().expect("send frees");
+
+    let second = app
+        .game_writer
+        .accept(game, JobRequest::Options(Some("stealth".to_string())))
+        .expect("guided /options accepts during send_free");
+
+    first
+        .writer
+        .save_options(target_at, OptionsResult::Offered(vec!["stale".to_string()]))
+        .expect("fenced tail save returns Ok");
+    assert!(
+        app.game_view_query
+            .dock(game)
+            .expect("dock reads")
+            .offered
+            .is_empty(),
+        "guided /options must fence out the tail Job's Options"
+    );
+
+    second
+        .writer
+        .save_options(
+            target_at,
+            OptionsResult::Offered(vec!["sneak past".to_string()]),
+        )
+        .expect("guided /options save lands");
+    assert_eq!(
+        app.game_view_query.dock(game).expect("dock reads").offered,
+        vec!["sneak past"]
     );
 }

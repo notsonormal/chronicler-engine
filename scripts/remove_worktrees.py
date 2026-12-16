@@ -34,12 +34,15 @@ any of these hold:
   worth reclaiming;
 - it is a symlink. It may point into another tree, so it is refused rather than followed;
 - this process or a live process has its cwd inside the tree, or inside the target dir;
-- it is not idle and is among the ``--keep-targets`` (default 8) most recently touched non-main
-  target dirs (including ones kept by the process or current-checkout checks). Idle counts from
-  the newest mtime of the entries directly inside the target dir, against ``--min-age-hours``.
-  This is approximate on purpose: a build in progress is caught by the process check, so the age
-  only has to be roughly right. Any non-main target dir past the newest ``--keep-targets`` is
-  pruned even while under ``--min-age-hours``, unless another rule above keeps it.
+- its recorded checkout still exists (it belongs to a live linked worktree), it is not idle, and
+  it is among the ``--keep-targets`` (default 8) most recently touched live non-main target dirs
+  (including ones kept by the process or current-checkout checks). Idle counts from the newest
+  mtime of the entries directly inside the target dir, against ``--min-age-hours``. This is
+  approximate on purpose: a build in progress is caught by the process check, so the age only has
+  to be roughly right. Any live non-main target dir past the newest ``--keep-targets`` is pruned
+  even while under ``--min-age-hours``, unless another rule above keeps it. Orphan target dirs
+  whose recorded checkout no longer exists do not count toward ``--keep-targets`` and are pruned
+  regardless of ``--min-age-hours``, unless one of the safety rules above keeps them.
 
 Tree-level vetoes do not carry over: a target dir ages on its own, so dirty, unpushed, locked and
 too-new trees still get their target pruned.
@@ -235,6 +238,7 @@ def prune_target(
     min_age_hours: float,
     apply: bool,
     keep_if_fresh: bool,
+    prune_reason: str | None = None,
 ) -> tuple[bool, int]:
     if not target.is_dir():
         return False, 0
@@ -256,14 +260,16 @@ def prune_target(
         reason = f"live process cwd inside tree ({holders[0]})"
     elif idle is None:
         reason = "cannot read target dir"
-    elif idle < min_age_hours and keep_if_fresh:
+    elif prune_reason is None and idle < min_age_hours and keep_if_fresh:
         reason = f"idle {idle:.1f}h (minimum {min_age_hours:g}h)"
     else:
         reason = None
     if reason:
         print(f"keep    {target}: {reason}")
         return False, 0
-    why = f"idle {idle:.0f}h" if idle >= min_age_hours else f"idle {idle:.1f}h, over keep limit"
+    why = prune_reason or (
+        f"idle {idle:.0f}h" if idle >= min_age_hours else f"idle {idle:.1f}h, over keep limit"
+    )
     if not apply:
         print(f"prune   {target} (dry run; {size_text(dir_size(target))}, {why})")
         return False, 0
@@ -314,7 +320,7 @@ def main(argv: list[str] | None = None) -> int:
         type=int,
         default=DEFAULT_KEEP_TARGETS,
         help=(
-            "keep at most this many most recently touched non-main target dirs under"
+            "keep at most this many most recently touched live non-main target dirs under"
             " --min-age-hours (default: %(default)d)"
         ),
     )
@@ -374,7 +380,7 @@ def main(argv: list[str] | None = None) -> int:
             target_dir.checkout_target_dir(tree.path)
             for tree in every_tree
             if not tree.is_main and tree.path.resolve() not in paths_removed_or_removable
-        ] + [folder for folder, checkout in all_orphans if checkout is not None]
+        ]
         targets_within_keep_count = newest_targets(non_main_targets, args.keep_targets)
 
         for tree, verdict in surviving:
@@ -400,7 +406,8 @@ def main(argv: list[str] | None = None) -> int:
                     live,
                     args.min_age_hours,
                     args.apply,
-                    keep_if_fresh=folder in targets_within_keep_count,
+                    keep_if_fresh=False,
+                    prune_reason="checkout missing" if checkout is not None else None,
                 )
                 pruned += done
                 freed += size

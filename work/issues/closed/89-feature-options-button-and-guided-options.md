@@ -2,7 +2,7 @@
 
 Source: owner discussion while planning [prompt-evals ticket 14](../../_closed/prompt-evals/issues/14-options-preset-and-system-deduplication.md) (2026-12-14). Decisions: owner, 2026-12-16 (lplan session).
 
-Blocked by: [issue 95, the compact action bar](../ready/95-feature-compact-action-bar.md), for part 2 only. Part 1 can ship first.
+Blocked by: [issue 95, the compact action bar](95-feature-compact-action-bar.md), for part 2 only. Part 1 can ship first.
 
 ## Problem
 
@@ -21,6 +21,10 @@ In addition, `/options` takes no argument (`src/domain/model/action.rs` only mat
 7. **The dock's refresh icon stays** (issue 95, decision 6), and stays unguided.
 8. **Button state:** the menu entry follows issue 95 (⋯ is disabled during a Job). The engine already accepts `/options` while it makes Options after a Narration (`allows_during_send_free` in `src/application/generation/gate.rs`). With no story text, the server keeps its refusal "No scene to generate options for yet".
 
+### Amendment (owner, 2026-12-16, prototype review)
+
+Decision 2 changed to **prefix-and-focus**: clicking **Options** in the More actions menu puts `/options ` at the front of `#command-input` (preserving any typed text, or replacing a leading slash command) and focuses `#command-input` without sending immediately. Pressing Enter runs unguided `/options` when nothing else is typed or guided `/options <text>` when text follows. The Options dock's refresh icon stays one-click unguided `/options`.
+
 ## Blast radius
 
 - `src/domain/model/action.rs` and its test (`/options combat` now parses as guided Options, not `FreeAction`).
@@ -35,5 +39,5 @@ In addition, `/options` takes no argument (`src/domain/model/action.rs` only mat
 ## Done when
 
 - `/options <direction>` puts a `<Direction>` block in the Options prompt, and a plain `/options` prompt is unchanged: unit tests for the parser and the prompt builder, and tier 1 scenarios in `docs/specs/options.md`.
-- The "New Options" entry of the issue 95 menu requests unguided Options and leaves typed text in the input: a browser scenario in `docs/specs/browser_options.md`.
+- The **Options** entry of the issue 95 menu prefixes `/options ` into `#command-input` (preserving typed text) and focuses it so pressing Enter populates the dock (unguided or guided): a browser scenario in `docs/specs/browser_options.md`.
 - `docs/specs/browser_slash_menu.md`, `docs/diataxis/reference/`, and the **Options** entry in `CONTEXT.md` mention the direction.

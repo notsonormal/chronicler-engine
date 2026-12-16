@@ -47,7 +47,7 @@ When the client reads, one after the other:
   GET /changes, GET /screen?parts=header, GET /screen?parts=failure-banner, GET /screen?parts=story-log, GET /screen?parts=visual-sidebar,
   GET /screen?parts=options-dock, GET /screen?parts=games, GET /screen?parts=worlds, GET /screen?parts=settings,
   GET /screen?parts=prompt-presets, GET /screen?parts=llm-messages, GET /screen?parts=status-display,
-  GET /screen?parts=send-control,autoplay-controls and GET /debug/state
+  GET /screen?parts=more-actions-control,send-control,autoplay-start-control,autoplay-controls and GET /debug/state
 Then each response status is 200
 And the `revision` of GET /changes stayed the same after each of them
 ```
