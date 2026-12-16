@@ -83,3 +83,10 @@ Round 4, owner's choice: Option A, the three things below replace the checklist.
 **Order and engine work.** World first: build and play one new World with today's engine; what hurts in play decides which engine item comes first. The engine items go to a new map, still to be charted: the lorebook, a Scenario that sets its own starting state, objectives for the story and for each Character, and a World that offers Personas, including a Persona who takes the place of one of the World's Characters.
 
 **The coordinator's mistake, recorded.** The grilling treated the research's draft as the thing to agree and trimmed it, before asking how a checklist would be used. The owner's question "what are these questions going to accomplish?" found that.
+
+## Correction (2026-12-16, after this ticket closed)
+
+- **The lorebook was already designed.** This ticket said that Chronicler has nothing like a lorebook. That was wrong. The owner decided a design on 2026-12-05 in [Decide how a Character or a lore entry enters the prompt](../../../_closed/long-term-memory-and-state/issues/12-prompt-entry-modes.md), and it is not built.
+- **Secrets were decided there too.** A Character card gets a `secrets` field, and the narrator always sees it as dramatic irony. This ticket's answer (the detail lives only in a Trigger's direction) did not know that. [Ticket 08](08-grilling-how-lore-characters-and-rooms-enter-the-prompt.md) settles how the two fit.
+- **No new engine map.** The owner chose a new map on the wrong premise. Now the lorebook is on this map, and the other items stay on the maps that own them (map Notes, "Engine work").
+- **The order changed.** The lorebook comes before The PK Girl World (map Notes, "Order").

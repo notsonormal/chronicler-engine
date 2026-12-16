@@ -15,6 +15,7 @@ Where does the engine keep a portrait that a person uploads, and what does it ac
   - A card holds `profile_image` and `headshot_image` as paths such as `data/images/carla.png` (`CharacterSheet`, `src/domain/model/character.rs`). The server serves the whole `data/` folder at `/data` (`src/adapters/driving/http/builders/router.rs`).
   - The database is the only source of truth at runtime, and runtime code reads no JSON file (`docs/diataxis/explanation/storage_design.md`). Nothing writes under `data/` at runtime today. Axum multipart is off (`Cargo.toml` enables only `ws`), and no route accepts a file upload.
   - [Choose the Portrait approach](../../character-art-from-code/issues/09-grill-choose-the-approach.md) is open. Its answer may change what a portrait is, for example an inline SVG from a text grid in place of a PNG.
+- **A copy shares image files** (owner, 2026-12-16, [what a copy carries](14-grilling-what-a-copy-carries.md), 5). So an upload writes a new file and changes the path, never overwrites a file, and deletes a file only when no card names it.
 - Read the state of the Portrait approach ticket before the grilling.
 
 ## Open questions for the grilling

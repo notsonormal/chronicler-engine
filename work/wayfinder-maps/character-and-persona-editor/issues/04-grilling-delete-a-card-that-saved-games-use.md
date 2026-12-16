@@ -24,6 +24,8 @@ What happens when a person deletes a Character or a Persona that saved Games use
   - A person deletes a free Persona that Games of two Worlds use, or a World Persona (2026-12-16: a World delete already takes its World Personas, and refuses while the World has Games).
   - A Retry of an old turn that had the deleted Character present.
 
+- **A Trigger never names a Character its World lacks** (owner, 2026-12-16, [where a Trigger lives](15-grilling-where-a-trigger-lives.md), Answer 4). A Character delete either refuses while Triggers name her, or deletes those Triggers with her. Decide which here.
+
 ## Open questions for the grilling
 
 - For a Character: refuse while the World has Games, allow it and drop the Character from every Game, or retire it (hidden from new Games and kept for saved ones).

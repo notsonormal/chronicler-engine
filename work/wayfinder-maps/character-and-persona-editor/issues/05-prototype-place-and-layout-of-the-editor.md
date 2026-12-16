@@ -2,7 +2,7 @@
 
 Type: prototype (HITL)
 Status: open
-Blocked by: —
+Blocked by: 15
 
 ## Question
 
@@ -17,6 +17,8 @@ How does a World's page lay out its Characters and its World Personas, how does 
 - **The portrait.** A person can upload a portrait or pick an image that exists (owner, charting round 2, Q2). [Where an uploaded portrait lives](06-grilling-where-an-uploaded-portrait-lives.md) decides the storage, and this prototype shows only the control.
 - **Triggers.** They are part of the first build. A Trigger has a condition and a direction. Show how a person reads and edits them, and how a Trigger names a Room.
 - Use `/impeccable`. The prototype markup is a sketch, not code to copy.
+
+- **Where Triggers show** (owner, 2026-12-16, [where a Trigger lives](15-grilling-where-a-trigger-lives.md), Answer 5). Triggers belong to the World: a Triggers section of the World page edits them, each naming one Character and maybe a Room. A Character's editor lists the Triggers that name her as links. This replaces "how the editor lays out ... the Triggers" in the Question.
 
 ## Output
 
