@@ -21,7 +21,6 @@ impl Storage {
 pub struct MessageChat {
     /// The text of the active Swipe of the Message.
     pub current_text: String,
-    pub is_last: bool,
     pub chat: RewriteChat,
 }
 
@@ -63,24 +62,20 @@ impl RewriteReads<'_> {
     ) -> Result<Option<MessageChat>, EngineError> {
         let found = conn
             .query_row(
-                "SELECT s.text, m.id = (SELECT MAX(id) FROM messages WHERE game_id = ?2) \
+                "SELECT s.text \
                  FROM messages m JOIN message_swipes s \
                  ON s.message_id = m.id AND s.swipe_index = m.active_swipe_index \
                  WHERE m.id = ?1 AND m.game_id = ?2",
                 rusqlite::params![message as i64, game.0 as i64],
-                |row| Ok((row.get::<_, String>(0)?, row.get::<_, bool>(1)?)),
+                |row| row.get::<_, String>(0),
             )
             .optional()
             .db_context("Failed to read the message of the chat")?;
-        let Some((current_text, is_last)) = found else {
+        let Some(current_text) = found else {
             return Ok(None);
         };
         let chat = Self::rows_of(conn, message)?;
-        Ok(Some(MessageChat {
-            current_text,
-            is_last,
-            chat,
-        }))
+        Ok(Some(MessageChat { current_text, chat }))
     }
 
     fn chat_of(
