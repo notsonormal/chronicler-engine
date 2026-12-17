@@ -33,7 +33,7 @@ Decision 2 changed to **prefix-and-focus**: clicking **Options** in the More act
 
 ## Not in scope
 
-- Autoplay picking an Option ([prompt-evals-2 ticket 03](../../wayfinder-maps/prompt-evals-2/issues/03-options-presets-in-a-whole-game.md)). Update that ticket's "Blocked by" note: it needs the Options trigger only, not the direction.
+- Autoplay picking an Option ([prompt-evals-2 ticket 03](../../_closed/prompt-evals-2/issues/03-options-presets-in-a-whole-game.md)). Update that ticket's "Blocked by" note: it needs the Options trigger only, not the direction.
 - Saving the direction, or reusing it on refresh.
 
 ## Done when

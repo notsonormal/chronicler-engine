@@ -12,12 +12,12 @@ Since Antigravity provides `judge-hydrogen` and `judge-neon` rather than `judge-
 
 Source: `/retro` 2026-12-16 of the `prompt-evals-2` tickets 05–06 session (`5a1fdb8a`).
 
-- **Known:** `work/wayfinder-maps/prompt-evals-2/map.md:13` names `judge-sonnet` as today's reader and requires the same reader on both sides of a comparison.
+- **Known:** `work/_closed/prompt-evals-2/map.md:13` names `judge-sonnet` as today's reader and requires the same reader on both sides of a comparison.
 - **Known:** `.pi/agents/judge-sonnet.md` exists only for `pi`, while Antigravity `.agents/agents/` defines `judge-hydrogen.md` and `judge-neon.md`. Ticket 05 ran its blind readings on `judge-hydrogen` in Antigravity and disclosed the difference under `## Not verified`.
 - **Known:** Brief review also caught a blocking `## Output` mismatch when Ticket 05 copied `pi`-style file-writing instructions instead of `judge-hydrogen`'s inline reply contract.
 
 ## Options
 
-- **A.** Update `work/wayfinder-maps/prompt-evals-2/map.md` to name `judge-hydrogen` as the Antigravity reader (with inline reply output) alongside `judge-sonnet` in `pi`, and state whether cross-ticket comparisons may pair them.
+- **A.** Update `work/_closed/prompt-evals-2/map.md` to name `judge-hydrogen` as the Antigravity reader (with inline reply output) alongside `judge-sonnet` in `pi`, and state whether cross-ticket comparisons may pair them.
 - **B.** Keep `judge-sonnet` mandatory for `prompt-evals-2` blind readings (run them from `pi` only).
 - **C.** Require a quick agreement check before switching readers between tickets.
