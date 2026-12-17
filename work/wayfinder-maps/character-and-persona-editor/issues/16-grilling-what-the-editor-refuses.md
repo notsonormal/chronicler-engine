@@ -1,7 +1,7 @@
 # Decide what the editor refuses
 
 Type: grilling (HITL)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
