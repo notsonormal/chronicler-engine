@@ -9,7 +9,7 @@ OpenAI-compatible APIs expect the system role to carry instructions and the user
 
 ## Per-call card views
 
-Narration, event Narration and story memory calls receive every World Character card whole before the history. Placing every card above the history gives the model consistent voices, relationships and secrets across scenes. Impersonate and Options hide other Characters' cards so the player voice cannot act on motives or secrets it never learned. Instead, both calls see the World rules, the story and present names. Options receives the full `<Persona>` card, while Impersonate uses the impersonate preset plus the Persona's non-empty `secrets` and `example_dialogue`.
+Narration, event Narration and story memory calls receive every World Character card whole before the history. Placing every card above the history gives the model consistent voices, relationships and secrets across scenes. Impersonate and Options hide other Characters' cards so the player voice cannot act on motives or secrets it never learned. Instead, both calls see the World rules, the story and present names. Options receives the full `<Persona>` card, while Impersonate uses the impersonate preset plus the Persona's non-empty `secrets`, `relationships`, and `example_dialogue`.
 
 ## Prompt order for the provider cache
 
@@ -33,7 +33,7 @@ The story memory stands before the history, after Layer 3 in the first `user` me
 
 The cut comes before the writer calls, and the narrator call renders with it. So the cut cannot measure the list that the narrator call shows, because the writer adds entries after the cut. The cut reserves a share of the history space instead, and the list drops its oldest entries to fit the share. A call keeps no room while its history fits its space, even when entries were written ahead. So a short story keeps its whole history.
 
-A call shows a memory entry only once the first Message of the entry has left its history. The write ahead writes entries before their cut, and the plan of that cut can be wrong. An entry shown early would change the block before the history one Job early, and that Job's call would lose the cached history. It would also repeat Messages that the history still holds. So a written-ahead entry waits until its cut, and the block still changes only at a cut.
+A call shows a memory entry only once the first Message of that entry leaves history. A writer card change likewise waits until its source Message leaves history. The write ahead writes both entries and card changes before their cut, and that plan can change. Showing either one early would shift the pre-history block one Job early and break the cached prefix. It would also repeat Messages that the history still holds. So written-ahead entries and card changes wait until their cut, leaving pre-history cards stable between cuts.
 
 ## The history as chat messages
 

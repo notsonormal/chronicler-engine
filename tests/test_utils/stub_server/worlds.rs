@@ -153,6 +153,7 @@ impl StubWorlds {
                             ..Default::default()
                         },
                         inventory: vec![],
+                        ..Default::default()
                     },
                     world_key: Some("redmist_estate".to_string()),
                 },
@@ -165,6 +166,7 @@ impl StubWorlds {
                             ..Default::default()
                         },
                         inventory: vec![],
+                        ..Default::default()
                     },
                     world_key: None,
                 },

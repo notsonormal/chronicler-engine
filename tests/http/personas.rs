@@ -500,21 +500,6 @@ async fn test_deleting_unused_persona_removes_it_and_blocks_key_reuse_http() {
     storage
         .seed_persona("wanderer", None, &persona_card("wanderer", "Wanderer"))
         .unwrap();
-    let test_world_id = storage.require_world("test").unwrap().world_id;
-    storage
-        .seed_persona(
-            "local_guide",
-            Some(test_world_id),
-            &persona_card("local_guide", "Local Guide"),
-        )
-        .unwrap();
-    storage
-        .seed_persona(
-            "gate_warden",
-            Some(test_world_id),
-            &persona_card("gate_warden", "Gate Warden"),
-        )
-        .unwrap();
 
     assert_answers_nothing(
         post_form(&app, "/worlds/redmist_estate/personas/julian/delete", "").await,
@@ -643,21 +628,6 @@ async fn test_gone_persona_or_deleted_world_answers_404_http() {
         .unwrap();
     storage
         .seed_persona("wanderer", None, &persona_card("wanderer", "Wanderer"))
-        .unwrap();
-    let test_world_id = storage.require_world("test").unwrap().world_id;
-    storage
-        .seed_persona(
-            "local_guide",
-            Some(test_world_id),
-            &persona_card("local_guide", "Local Guide"),
-        )
-        .unwrap();
-    storage
-        .seed_persona(
-            "gate_warden",
-            Some(test_world_id),
-            &persona_card("gate_warden", "Gate Warden"),
-        )
         .unwrap();
     storage
         .seed_world(

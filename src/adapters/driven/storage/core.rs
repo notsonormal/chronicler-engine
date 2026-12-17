@@ -67,10 +67,12 @@ pub enum StorageCall {
     SeedSettings,
     SeedWorld,
     StoriesActiveSwipe,
+    StoriesCardChanges,
     StoriesEntries,
     StoriesHasText,
     StoriesMessages,
     StoriesMemoryEntries,
+    StoriesSwipeCardChanges,
     StoriesSwipeMemoryEntries,
     StoriesSwipeState,
     StoriesTail,
@@ -133,10 +135,12 @@ impl StorageCall {
             | Self::NewestGameOfWorld
             | Self::NewestLlmMessageOfRole
             | Self::StoriesActiveSwipe
+            | Self::StoriesCardChanges
             | Self::StoriesEntries
             | Self::StoriesHasText
             | Self::StoriesMessages
             | Self::StoriesMemoryEntries
+            | Self::StoriesSwipeCardChanges
             | Self::StoriesSwipeMemoryEntries
             | Self::StoriesSwipeState
             | Self::StoriesTail

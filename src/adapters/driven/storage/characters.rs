@@ -108,6 +108,14 @@ impl Storage {
                 )
                 .db_context("Failed to delete the character")?;
             if deleted > 0 {
+                tx.execute(
+                    "DELETE FROM card_changes
+                     WHERE card_kind = 'character'
+                       AND card_character_id = ?1
+                       AND game_id IN (SELECT id FROM games WHERE world_key = ?2)",
+                    rusqlite::params![character_key, world_key],
+                )
+                .db_context("Failed to delete the character's card changes")?;
                 DeletedSeedKey::Character {
                     world_key,
                     character_key,

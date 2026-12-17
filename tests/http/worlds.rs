@@ -1121,6 +1121,7 @@ async fn test_worlds_preview_renders_each_tree_item_kind_http() {
                     headshot_image: None,
                 },
                 inventory: vec!["brass key".to_string()],
+                ..Default::default()
             },
         )
         .expect("seed Julian");
@@ -1141,6 +1142,7 @@ async fn test_worlds_preview_renders_each_tree_item_kind_http() {
                     headshot_image: Some("data/images/mara_headshot.png".to_string()),
                 },
                 inventory: vec!["compass".to_string()],
+                ..Default::default()
             },
         )
         .expect("seed Mara");

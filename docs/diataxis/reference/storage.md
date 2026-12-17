@@ -19,6 +19,7 @@ Every game-scoped read and write names its Game, typed `GameId`. `Storage::newes
 | Message | The place in the story, its kind (typed Input, Impersonate Input, Narration or event Narration) and the active Swipe. An event Narration also holds its event record. | `messages` |
 | Swipe | The text, the stored inputs of its generation, the maker and the **Swipe state** | `message_swipes` |
 | Memory entry | One scene of the Messages that left the history. It belongs to one Swipe. | `memory_entries` |
+| Card change | One lasting edit to a Character or Persona card in one Game. Writer changes belong to one Swipe, and person edits belong to the Game. | `card_changes` |
 | Rewrite chat | The requests of the player on one Message, and the Drafts that answer each request. | `rewrite_rows` |
 | Dock record | The offered set and at most one Options failure. A Game has one. | `game_docks` |
 
@@ -106,13 +107,16 @@ flowchart TD
     messages["messages<br/>the story"]
     swipes["message_swipes<br/>texts and Swipe states"]
     entries["memory_entries<br/>story memory of a cut"]
+    changes["card_changes<br/>writer and person card edits"]
     docks["game_docks<br/>dock record"]
     chats["rewrite_rows<br/>the Rewrite chat"]
 
     games -->|"1 → ∞, cascades"| messages
+    games -->|"1 → ∞, cascades"| changes
     games -->|"1 → 1, cascades"| docks
     messages -->|"1 → ∞, cascades, UNIQUE(message_id, swipe_index)"| swipes
     swipes -->|"1 → ∞, cascades"| entries
+    swipes -->|"1 → ∞, optional, cascades"| changes
     messages -->|"1 → ∞, cascades"| chats
 ```
 

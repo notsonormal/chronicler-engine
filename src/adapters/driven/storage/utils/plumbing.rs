@@ -83,6 +83,10 @@ pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[
         version: 51,
         apply: refresh_system_default_perspective,
     },
+    MigrationStep {
+        version: 52,
+        apply: create_card_changes_table,
+    },
 ];
 
 const _: () = {
@@ -285,4 +289,28 @@ const MIGRATION_51_REFRESH: SeedRefreshLabels = SeedRefreshLabels {
 
 fn refresh_system_default_perspective(conn: &Connection) -> Result<(), EngineError> {
     update_built_in_default_seeds(conn, SYSTEM_DEFAULT_SEEDS, MIGRATION_51_REFRESH)
+}
+
+fn create_card_changes_table(conn: &Connection) -> Result<(), EngineError> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS card_changes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+            swipe_id INTEGER REFERENCES message_swipes(id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            origin TEXT NOT NULL CHECK (origin IN ('writer', 'person')),
+            source_message INTEGER,
+            card_kind TEXT NOT NULL CHECK (card_kind IN ('character', 'persona')),
+            card_character_id TEXT,
+            field TEXT NOT NULL CHECK (field IN ('role', 'scenario', 'secrets', 'relationship')),
+            with_kind TEXT CHECK (with_kind IN ('character', 'persona')),
+            with_character_id TEXT,
+            replaces_text TEXT NOT NULL,
+            new_text TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_card_changes_game ON card_changes(game_id, id);
+        CREATE INDEX IF NOT EXISTS idx_card_changes_swipe ON card_changes(swipe_id, position);",
+    )
+    .db_context("Migration 52 (create_card_changes_table) failed")?;
+    Ok(())
 }

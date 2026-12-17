@@ -13,6 +13,7 @@ use crate::domain::model::generation_parameters::{CallSettings, GenerationParame
 use crate::domain::model::llm_message::LlmMessagesFilter;
 use crate::domain::model::prompt_part::PromptPart;
 use crate::domain::model::prompt_preset::PromptPreset;
+use crate::domain::model::card_change::CardChanges;
 use crate::domain::model::memory_entry::MemoryEntries;
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, DEFAULT_MAX_HISTORY_TOKENS};
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
@@ -69,6 +70,7 @@ impl Fixture {
                 history,
                 input,
                 memory_entries: MemoryEntries::none(),
+                card_changes: CardChanges::none(),
                 authors_note: "",
             },
         }

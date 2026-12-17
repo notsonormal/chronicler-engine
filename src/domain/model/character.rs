@@ -41,6 +41,9 @@ pub struct PersonaCard {
     pub sheet: CharacterSheet,
     #[serde(default)]
     pub inventory: Vec<String>,
+    /// Populated in-memory from one Game's card changes; never persisted on the World Persona.
+    #[serde(skip)]
+    pub relationships: Vec<Relationship>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

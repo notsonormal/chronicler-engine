@@ -29,8 +29,8 @@ The layers sit in these prompt parts, in this order:
 | Layer | Name | SillyTavern Equivalent | Prompt part | Content |
 |-------|------|----------------------|------|---------|
 | 0 | System | Main Prompt | `system` | XML-wrapped `<role>` and `<instructions>` from the Game's system preset, plus `<global_rules>` injected from `world.json` |
-| 1 | Character Cards | Character Description | first `user` | `<CharacterCards>` whole cards for every World Character, including secrets, relationships, and example dialogue. Left out on an Impersonate generation and a Draft of an Input |
-| 2 | Player | Persona Description | first `user` | `<Persona>` Persona card, including secrets and example dialogue when set. On an Impersonate generation and a Draft of an Input, `<Persona>` holds **only** non-empty `secrets` and `example_dialogue` (because the impersonate preset supplies the rest) and is omitted when both are empty |
+| 1 | Character Cards | Character Description | first `user` | `<CharacterCards>` whole cards for every World Character (after active card changes), including secrets, relationships, and example dialogue. Left out on an Impersonate generation and a Draft of an Input |
+| 2 | Player | Persona Description | first `user` | `<Persona>` Persona card (after active card changes), including `secrets`, `relationships` when non-empty, and `example_dialogue` when set. On an Impersonate generation and a Draft of an Input, `<Persona>` holds **only** non-empty `secrets`, `relationships`, and `example_dialogue` (because the impersonate preset supplies the rest) and drops out when all three are empty |
 | 3 | World Info | World Info / Lorebook | first `user` | `<WorldLore>` world name + description |
 | 4 | History | Chat History | one prompt part for each entry | The conversation history, wrapped and cut as the History section says |
 | 5 | Game State | Context | last `user` | `<GameState>` current room name and description |
@@ -65,7 +65,7 @@ When Messages exist and the cut keeps none, a marker inside `<ConversationHistor
 
 ## Story memory
 
-The `<StoryMemory>` block holds the story memory of the call. It follows Layer 3 in the first `user` part, so it stands before the first history entry. `<Opening>` holds the first Message of the story, and `<MemoryEntries>` holds the memory entries of the Messages that left the history. Once the history passes its space, a share of the history space holds the block.
+The `<StoryMemory>` block holds the story memory of the call. It follows Layer 3 in the first `user` part, so it stands before the first history entry. `<Opening>` holds the first Message of the story, and `<MemoryEntries>` holds the memory entries of the Messages that left the history. Once the history passes its space, a share of the history space holds the block. Card changes share the same hold-back gate across `<CharacterCards>`, `<Persona>`, and Persona template variables. A writer change takes effect once its source Message leaves kept history, while a person edit applies at once.
 
 ## Section Definitions
 

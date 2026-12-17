@@ -1354,6 +1354,7 @@ fn test_redmist_narration_and_impersonate_match_card_probe_irony_and_own_card_la
         guide: None,
         impersonate,
         memory_entries: MemoryEntries::none(),
+        card_changes: crate::domain::model::card_change::CardChanges::none(),
         authors_note: "",
         rewrite: None,
     };
@@ -1422,5 +1423,116 @@ fn test_redmist_narration_and_impersonate_match_card_probe_irony_and_own_card_la
     assert!(
         imp_last_user
             .contains("<CharactersPresent>Carla, Gabriella, Jezebel, Lisette</CharactersPresent>")
+    );
+}
+
+#[test]
+fn test_card_changes_obey_hold_back_rule_and_reach_impersonate_system_prompt() {
+    use crate::domain::model::card_change::{
+        CardChange, CardChangeField, CardChangeOrigin, CardChanges, CardTarget,
+    };
+
+    let mut scene = TestPromptScene::standard();
+    scene.history = vec![
+        StoryRow {
+            id: 1,
+            message_type: MessageType::Narration,
+            text: "Early corridor chat.".to_string(),
+            ..default_story_row(MessageType::Narration)
+        },
+        StoryRow {
+            id: 5,
+            message_type: MessageType::Narration,
+            text: "Current parlor talk.".to_string(),
+            ..default_story_row(MessageType::Narration)
+        },
+    ];
+    let preset = prompt_preset();
+    let changes = CardChanges::new(vec![
+        CardChange {
+            target: CardTarget::Character("character_1".to_string()),
+            field: CardChangeField::Relationship {
+                with: CardTarget::Persona,
+            },
+            replaces: String::new(),
+            text: "Test Character counts Hero as an ally.".to_string(),
+            origin: CardChangeOrigin::Writer,
+            source_message: Some(5),
+        },
+        CardChange {
+            target: CardTarget::Persona,
+            field: CardChangeField::Scenario,
+            replaces: "Test scenario.".to_string(),
+            text: "Hero holds the estate ledger.".to_string(),
+            origin: CardChangeOrigin::Writer,
+            source_message: Some(2),
+        },
+        CardChange {
+            target: CardTarget::Persona,
+            field: CardChangeField::Relationship {
+                with: CardTarget::Character("character_1".to_string()),
+            },
+            replaces: String::new(),
+            text: "Hero trusts Test Character completely.".to_string(),
+            origin: CardChangeOrigin::Person,
+            source_message: None,
+        },
+    ]);
+
+    // When #1..#5 are all kept (`first_kept = Some(1)`), write-ahead writer changes (#2, #5)
+    // stay hidden while the person edit (`source_message = None`) shows.
+    let full_ctx = scene
+        .prompt_context(&scene.history, "walk inside")
+        .with_card_changes(&changes);
+    let full_budget = TokenBudget::fallback();
+    let full_cut = PromptAssembler.reserve_cut(&full_ctx, &preset, &[], full_budget);
+    assert_eq!(full_cut.cut().kept_from(), 0);
+    let before_cut = PromptAssembler
+        .assemble(&full_ctx, &preset, &[], full_budget, &full_cut)
+        .unwrap();
+    let user_before = before_cut.parts[1].text.as_str();
+    assert!(user_before.contains("Hero trusts Test Character completely."));
+    assert!(!user_before.contains("Hero holds the estate ledger."));
+    assert!(!user_before.contains("Test Character counts Hero as an ally."));
+
+    // Keeping only #5 (`first_kept = Some(5)`) shows #2 and person edit while holding #5 back.
+    let only_m5_ctx = scene
+        .prompt_context(&scene.history[1..], "walk inside")
+        .with_card_changes(&changes);
+    let only_m5_cut = PromptAssembler.reserve_cut(&only_m5_ctx, &preset, &[], full_budget);
+    let at_cut = PromptAssembler
+        .assemble(&only_m5_ctx, &preset, &[], full_budget, &only_m5_cut)
+        .unwrap();
+    let user_at_cut = at_cut.parts[1].text.as_str();
+    assert!(user_at_cut.contains("Background: Hero holds the estate ledger."));
+    assert!(!user_at_cut.contains("Test Character counts Hero as an ally."));
+
+    // Dropping everything (`first_kept = None`) applies all changes, and Impersonate sees the
+    // updated `{{persona_background}}` in system prompt plus Persona relationships in `<Persona>`.
+    let mut impersonate_preset = preset.clone();
+    impersonate_preset.instructions = Some("Backstory: {{persona_background}}".to_string());
+    let empty_ctx = scene
+        .prompt_context(&[], "speak")
+        .with_card_changes(&changes)
+        .with_impersonate(true);
+    let empty_cut = PromptAssembler.reserve_cut(&empty_ctx, &impersonate_preset, &[], full_budget);
+    let imp_prompt = PromptAssembler
+        .assemble(
+            &empty_ctx,
+            &impersonate_preset,
+            &[],
+            full_budget,
+            &empty_cut,
+        )
+        .unwrap();
+    assert!(
+        imp_prompt
+            .system_prompt()
+            .contains("Backstory: Hero holds the estate ledger.")
+    );
+    assert!(
+        imp_prompt.parts[1]
+            .text
+            .contains("Relationships:\n- Test Character: Hero trusts Test Character completely.")
     );
 }

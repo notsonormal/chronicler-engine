@@ -2,7 +2,7 @@ use proptest::prelude::*;
 
 use super::sections::{
     render_character_card, render_character_cards_block, render_characters_present_names,
-    render_persona_block, sanitize_for_prompt,
+    render_persona_block, render_persona_extras_block, sanitize_for_prompt,
 };
 use crate::domain::model::character::{CharacterCard, CharacterSheet, PersonaCard, Relationship};
 use crate::domain::model::template::TemplateVars;
@@ -101,20 +101,31 @@ fn test_persona_block_renders_secrets_and_example_dialogue_only_when_present() {
             scenario: "Estate".to_string(),
             ..Default::default()
         },
-        inventory: vec![],
+        ..Default::default()
     };
     let bare_block = render_persona_block(&bare, &TemplateVars::from_persona(&bare));
     assert!(!bare_block.contains("Secrets"));
     assert!(!bare_block.contains("Example dialogue"));
 
     let mut rich = bare;
+    assert!(
+        !render_persona_block(&rich, &TemplateVars::from_persona(&rich)).contains("Relationships")
+    );
     rich.sheet.secrets = "Carries a burned letter.".to_string();
     rich.sheet.example_dialogue = "\"Morning.\"".to_string();
-    let rich_block = render_persona_block(&rich, &TemplateVars::from_persona(&rich));
+    rich.relationships = vec![Relationship {
+        with: "Carla".to_string(),
+        static_text: "Julian trusts Carla with his back.".to_string(),
+    }];
+    let vars = TemplateVars::from_persona(&rich);
+    let rich_block = render_persona_block(&rich, &vars);
     assert!(rich_block.contains("Secrets (dramatic irony): Carries a burned letter."));
+    assert!(rich_block.contains("Relationships:\n- Carla: Julian trusts Carla with his back."));
     assert!(rich_block.contains(
         "Example dialogue (an example of Julian's voice, not an event of the story):\n\"Morning.\""
     ));
+    let extras_block = render_persona_extras_block(&rich, &vars);
+    assert!(extras_block.contains("Relationships:\n- Carla: Julian trusts Carla with his back."));
 }
 
 #[test]
@@ -217,4 +228,57 @@ fn test_a_relationship_line_points_to_absent_or_present_characters() {
         rendered.contains("Relationships:\n- Partner: allies"),
         "every relationship renders with its static text and partner name: {rendered}"
     );
+}
+
+#[test]
+fn test_partner_card_changes_render_deleted_character_by_stored_key() {
+    use crate::domain::model::card_change::{
+        CardChange, CardChangeField, CardChangeOrigin, CardChanges, CardTarget,
+    };
+
+    let mut owner = character_card("n1", "Self", "", "d");
+    owner.relationships = vec![Relationship {
+        with: "cy".to_string(),
+        static_text: "old stance".to_string(),
+    }];
+    let persona = PersonaCard {
+        key: "bo".to_string(),
+        sheet: CharacterSheet {
+            name: "Bo".to_string(),
+            description: "Desc".to_string(),
+            personality: "Calm".to_string(),
+            scenario: "Arrival".to_string(),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let applied = CardChanges::new(vec![
+        CardChange {
+            target: CardTarget::Character("n1".to_string()),
+            field: CardChangeField::Relationship {
+                with: CardTarget::Character("cy".to_string()),
+            },
+            replaces: "old stance".to_string(),
+            text: "updated stance".to_string(),
+            origin: CardChangeOrigin::Writer,
+            source_message: Some(1),
+        },
+        CardChange {
+            target: CardTarget::Persona,
+            field: CardChangeField::Relationship {
+                with: CardTarget::Character("cy".to_string()),
+            },
+            replaces: String::new(),
+            text: "Bo remembers Cy.".to_string(),
+            origin: CardChangeOrigin::Writer,
+            source_message: Some(1),
+        },
+    ])
+    .apply(&[owner], &persona);
+
+    let vars = TemplateVars::new("Bo");
+    let char_block = render_character_card(&applied.characters[0], &applied.characters, &vars);
+    let persona_block = render_persona_block(&applied.persona, &vars);
+    assert!(char_block.contains("Relationships:\n- cy: updated stance"));
+    assert!(persona_block.contains("Relationships:\n- cy: Bo remembers Cy."));
 }

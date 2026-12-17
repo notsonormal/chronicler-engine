@@ -7,6 +7,7 @@ use chrono::Utc;
 
 use crate::error::{DatabaseContext, EngineError};
 use crate::domain::model::agent::WorldView;
+use crate::domain::model::card_change::CardChanges;
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::map::MapDef;
 use crate::domain::model::state::swipe_state::SwipeState;
@@ -39,6 +40,14 @@ impl WorldBundle {
             triggers: &self.world.triggers,
             persona_name: &self.persona.sheet.name,
         }
+    }
+
+    pub fn apply_card_changes(&mut self, card_changes: &CardChanges) {
+        if card_changes.is_empty() {
+            return;
+        }
+        let persona = Arc::make_mut(&mut self.persona);
+        card_changes.apply_to_map(&mut self.characters, persona);
     }
 
     pub fn view<'a>(&'a self, state: &'a SwipeState) -> WorldView<'a> {
