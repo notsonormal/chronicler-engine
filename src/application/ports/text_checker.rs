@@ -1,6 +1,19 @@
-//! [DOC: docs/diataxis/reference/frontend/dashboard.md]
+//! [DOC: docs/diataxis/reference/architecture_system.md]
 
 use std::ops::Range;
+
+use crate::domain::model::settings::EnabledTextCheck;
+
+/// Finds the issues of a typed Action. Whether to check at all is the rule of `ActionCheck`.
+pub trait TextChecker: Send + Sync {
+    /// `None` when the text holds no issue.
+    fn check(
+        &self,
+        text: &str,
+        check: EnabledTextCheck,
+        ignored_words: &[String],
+    ) -> Option<CheckResult>;
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CheckResult {
