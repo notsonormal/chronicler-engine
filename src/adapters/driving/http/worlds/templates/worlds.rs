@@ -109,11 +109,18 @@ pub struct CardNewButtonView {
     pub label: &'static str,
 }
 
+pub enum CardDeleteAction {
+    /// Opens a delete impact confirmation dialog before posting.
+    DialogGet(String),
+    /// Confirms in the browser and posts directly.
+    ConfirmPost { url: String, confirm: String },
+}
+
 pub struct CardEditActionsView {
     pub edit_id: String,
     pub edit_get: String,
     pub delete_id: String,
-    pub delete_get: String,
+    pub delete_action: CardDeleteAction,
 }
 
 pub struct CardListPreviewView {
@@ -390,7 +397,12 @@ pub enum WorldsPreviewView {
             {% if let Some(actions) = card.edit_actions %}
             <div class="world-pane-actions">
                 <button type="button" class="btn-cyan" id="{{ actions.edit_id }}" hx-get="{{ actions.edit_get }}" hx-target="#edit-dialog-body" hx-swap="innerHTML">Edit</button>
-                <button type="button" class="btn-danger" id="{{ actions.delete_id }}" hx-get="{{ actions.delete_get }}" hx-target="#edit-dialog-body" hx-swap="innerHTML">Delete</button>
+                {% match actions.delete_action %}
+                {% when CardDeleteAction::DialogGet with (url) %}
+                <button type="button" class="btn-danger" id="{{ actions.delete_id }}" hx-get="{{ url }}" hx-target="#edit-dialog-body" hx-swap="innerHTML">Delete</button>
+                {% when CardDeleteAction::ConfirmPost with { url, confirm } %}
+                <button type="button" class="btn-danger" id="{{ actions.delete_id }}" hx-post="{{ url }}" hx-confirm="{{ confirm }}" hx-swap="none">Delete</button>
+                {% endmatch %}
             </div>
             {% endif %}
         </header>
@@ -799,7 +811,7 @@ impl WorldsPanelTemplate {
                 .personas
                 .iter()
                 .find(|p| p.card.key == *persona_key)
-                .map(|p| Self::persona_preview(p, Some(&entry.world.name)))
+                .map(|p| Self::persona_preview(p, Some((&entry.world.key, &entry.world.name))))
                 .unwrap_or_else(|| Self::world_preview(entry, games_per_world)),
             WorldsSelection::Trigger { trigger_key, .. } => entry
                 .world
@@ -889,7 +901,11 @@ impl WorldsPanelTemplate {
                     title: format!("World Personas of {}", entry.world.name),
                     subtitle: Self::plural(count, "World Persona", "World Personas"),
                     empty_text: "No World Personas yet.",
-                    new_button: None,
+                    new_button: Some(CardNewButtonView {
+                        id: format!("world-persona-new-open-{world_key}"),
+                        hx_get: format!("/fragment/worlds/{world_key}/personas/new"),
+                        label: "New World Persona",
+                    }),
                     items,
                 })
             }
@@ -939,7 +955,11 @@ impl WorldsPanelTemplate {
                 Self::plural(count, "Persona", "Personas")
             ),
             empty_text: "No Free Personas yet.",
-            new_button: None,
+            new_button: Some(CardNewButtonView {
+                id: "free-persona-new-open".to_string(),
+                hx_get: "/fragment/personas/new".to_string(),
+                label: "New Free Persona",
+            }),
             items,
         })
     }
@@ -998,18 +1018,43 @@ impl WorldsPanelTemplate {
                     entry.world.key, card.id
                 ),
                 delete_id: format!("character-delete-open-{}-{}", entry.world.key, card.id),
-                delete_get: format!(
+                delete_action: CardDeleteAction::DialogGet(format!(
                     "/fragment/worlds/{}/characters/{}/delete",
                     entry.world.key, card.id
-                ),
+                )),
             }),
         })
     }
 
-    fn persona_preview(persona: &Persona, world_name: Option<&str>) -> WorldsPreviewView {
-        let place_line = match world_name {
-            Some(name) => format!("World Persona of {name}"),
-            None => "Free Persona (no World)".to_string(),
+    fn persona_preview(persona: &Persona, world: Option<(&str, &str)>) -> WorldsPreviewView {
+        let key = &persona.card.key;
+        let (place_line, edit_id, edit_get, delete_id, delete_url) = match world {
+            Some((world_key, world_name)) => (
+                format!("World Persona of {world_name}"),
+                format!("world-persona-edit-open-{world_key}-{key}"),
+                format!("/fragment/worlds/{world_key}/personas/{key}/edit"),
+                format!("world-persona-delete-{world_key}-{key}"),
+                format!("/worlds/{world_key}/personas/{key}/delete"),
+            ),
+            None => (
+                "Free Persona (no World)".to_string(),
+                format!("free-persona-edit-open-{key}"),
+                format!("/fragment/personas/{key}/edit"),
+                format!("free-persona-delete-{key}"),
+                format!("/personas/{key}/delete"),
+            ),
+        };
+        let edit_actions = CardEditActionsView {
+            edit_id,
+            edit_get,
+            delete_id,
+            delete_action: CardDeleteAction::ConfirmPost {
+                url: delete_url,
+                confirm: format!(
+                    "Delete Persona \"{}\"? This cannot be undone.",
+                    persona.card.sheet.name
+                ),
+            },
         };
         WorldsPreviewView::Card(CardPreviewView {
             name: persona.card.sheet.name.clone(),
@@ -1036,7 +1081,7 @@ impl WorldsPanelTemplate {
             inventory: persona.card.inventory.clone(),
             show_triggers: false,
             trigger_links: Vec::new(),
-            edit_actions: None,
+            edit_actions: Some(edit_actions),
         })
     }
 

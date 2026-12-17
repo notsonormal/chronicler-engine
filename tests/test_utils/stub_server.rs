@@ -75,10 +75,12 @@ use rewrite::{
     StubRewrite,
 };
 use worlds::{
-    create_character, delete_character, delete_character_confirm_fragment, delete_world,
-    edit_character_form_fragment, edit_world_form_fragment, new_character_form_fragment,
-    new_trigger_form_fragment, save_world, update_character, world_form_html, worlds_fragment,
-    StubWorlds,
+    create_character, create_free_persona, create_world_persona, delete_character,
+    delete_character_confirm_fragment, delete_world, edit_character_form_fragment,
+    edit_free_persona_form_fragment, edit_world_form_fragment, edit_world_persona_form_fragment,
+    new_character_form_fragment, new_free_persona_form_fragment, new_trigger_form_fragment,
+    new_world_persona_form_fragment, save_world, update_character, world_form_html,
+    worlds_fragment, StubWorlds,
 };
 
 pub use handles::*;
@@ -829,6 +831,8 @@ fn stub_router(state: Arc<StubState>) -> Router {
             "/worlds/:world_key/characters/:key/delete",
             post(delete_character),
         )
+        .route("/worlds/:world_key/personas", post(create_world_persona))
+        .route("/personas", post(create_free_persona))
         .route("/settings/text-check", post(save_text_check))
         .route("/games/:id/delete", post(delete_game))
         .route("/games/:id/settings", post(save_game_settings))
@@ -898,6 +902,22 @@ fn stub_router(state: Arc<StubState>) -> Router {
         .route(
             "/fragment/worlds/:world_key/characters/:key/delete",
             get(delete_character_confirm_fragment),
+        )
+        .route(
+            "/fragment/worlds/:world_key/personas/new",
+            get(new_world_persona_form_fragment),
+        )
+        .route(
+            "/fragment/worlds/:world_key/personas/:key/edit",
+            get(edit_world_persona_form_fragment),
+        )
+        .route(
+            "/fragment/personas/new",
+            get(new_free_persona_form_fragment),
+        )
+        .route(
+            "/fragment/personas/:key/edit",
+            get(edit_free_persona_form_fragment),
         )
         .route("/fragment/games/new", get(new_game_form_fragment))
         .route(

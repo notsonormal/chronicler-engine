@@ -2,11 +2,11 @@
 
 use chrono::Utc;
 
-use crate::error::{DatabaseContext, EngineError};
-use crate::domain::model::character::{Persona, PersonaCard};
-use crate::adapters::driven::storage::{Storage, StorageCall};
 use crate::adapters::driven::storage::models::character::DbCharacterSheet;
 use crate::adapters::driven::storage::models::persona::DbPersona;
+use crate::adapters::driven::storage::{DeletedSeedKey, Storage, StorageCall};
+use crate::domain::model::character::{Persona, PersonaCard};
+use crate::error::{DatabaseContext, EngineError};
 
 const PERSONA_SELECT: &str = "SELECT p.id, p.key, w.key, p.name, p.description, p.personality, \
      p.scenario, p.example_dialogue, p.secrets, p.profile_image, p.headshot_image, p.inventory \
@@ -56,25 +56,156 @@ impl Storage {
         card: &PersonaCard,
     ) -> Result<(), EngineError> {
         self.with_conn(StorageCall::SeedPersona, |conn| {
-            let now = Utc::now().to_rfc3339();
-            let inventory_json = serde_json::to_string(&card.inventory)
-                .map_err(|e| EngineError::Parse(format!("Failed to serialize inventory: {e}")))?;
-
-            DbCharacterSheet::with_params(&card.sheet, |sheet_params| {
-                let mut params: Vec<&dyn rusqlite::ToSql> = vec![&key, &world_id];
-                params.extend_from_slice(sheet_params);
-                params.extend([&inventory_json as &dyn rusqlite::ToSql, &now, &now]);
-                conn.execute(
-                    &format!(
-                        "INSERT OR IGNORE INTO personas (key, world_id, {}, inventory, created_at, updated_at)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                        DbCharacterSheet::COLUMNS
-                    ),
-                    params.as_slice(),
-                )
-            })
-            .db_context("Failed to seed the persona")?;
-            Ok(())
+            Self::insert_persona_row(conn, key, world_id, card, true)
         })
+    }
+
+    pub fn create_persona(
+        &self,
+        world_id: Option<i64>,
+        card: &PersonaCard,
+    ) -> Result<(), EngineError> {
+        self.with_conn(StorageCall::CreatePersona, |conn| {
+            Self::insert_persona_row(conn, &card.key, world_id, card, false)
+        })
+    }
+
+    pub fn update_persona(
+        &self,
+        world_id: Option<i64>,
+        card: &PersonaCard,
+    ) -> Result<bool, EngineError> {
+        self.with_conn(StorageCall::UpdatePersona, |conn| {
+            let now = Utc::now().to_rfc3339();
+            let inventory_json = Self::serialize_persona_inventory(card)?;
+            let updated = DbCharacterSheet::with_params(&card.sheet, |sheet_params| {
+                let mut params: Vec<&dyn rusqlite::ToSql> =
+                    Vec::with_capacity(DbCharacterSheet::COLUMN_COUNT + 4);
+                params.extend_from_slice(sheet_params);
+                params.push(&inventory_json);
+                params.push(&now);
+                params.push(&card.key);
+                let sql = match world_id {
+                    Some(ref wid) => {
+                        params.push(wid);
+                        format!(
+                            "UPDATE personas SET {}, inventory = ?, updated_at = ?
+                             WHERE key = ? AND world_id = ?",
+                            DbCharacterSheet::UPDATE_ASSIGNMENTS
+                        )
+                    }
+                    None => format!(
+                        "UPDATE personas SET {}, inventory = ?, updated_at = ?
+                         WHERE key = ? AND world_id IS NULL",
+                        DbCharacterSheet::UPDATE_ASSIGNMENTS
+                    ),
+                };
+                conn.execute(&sql, params.as_slice())
+            })
+            .db_context("Failed to update the persona")?;
+            Ok(updated > 0)
+        })
+    }
+
+    pub fn delete_persona(&self, world_id: Option<i64>, key: &str) -> Result<bool, EngineError> {
+        self.with_conn(StorageCall::DeletePersona, |conn| {
+            let exists = Self::persona_exists_in_place(conn, world_id, key)?;
+            if !exists {
+                return Ok(false);
+            }
+            let game_names = Self::game_names_using_persona_in(conn, key)?;
+            if !game_names.is_empty() {
+                return Err(EngineError::PersonaHasGames { game_names });
+            }
+            let tx = conn
+                .unchecked_transaction()
+                .db_context("Failed to begin the persona delete")?;
+            let deleted = match world_id {
+                Some(wid) => tx.execute(
+                    "DELETE FROM personas WHERE key = ?1 AND world_id = ?2",
+                    rusqlite::params![key, wid],
+                ),
+                None => tx.execute(
+                    "DELETE FROM personas WHERE key = ?1 AND world_id IS NULL",
+                    [key],
+                ),
+            }
+            .db_context("Failed to delete the persona")?;
+            if deleted > 0 {
+                DeletedSeedKey::Persona(key).record_in(&tx)?;
+            }
+            tx.commit()
+                .db_context("Failed to commit the persona delete")?;
+            Ok(deleted > 0)
+        })
+    }
+
+    fn persona_exists_in_place(
+        conn: &rusqlite::Connection,
+        world_id: Option<i64>,
+        key: &str,
+    ) -> Result<bool, EngineError> {
+        let found: i64 = match world_id {
+            Some(wid) => conn.query_row(
+                "SELECT EXISTS(SELECT 1 FROM personas WHERE key = ?1 AND world_id = ?2)",
+                rusqlite::params![key, wid],
+                |row| row.get(0),
+            ),
+            None => conn.query_row(
+                "SELECT EXISTS(SELECT 1 FROM personas WHERE key = ?1 AND world_id IS NULL)",
+                [key],
+                |row| row.get(0),
+            ),
+        }
+        .db_context("Failed to check whether the persona exists")?;
+        Ok(found != 0)
+    }
+
+    fn game_names_using_persona_in(
+        conn: &rusqlite::Connection,
+        key: &str,
+    ) -> Result<Vec<String>, EngineError> {
+        let mut stmt = conn
+            .prepare(
+                "SELECT display_name FROM games WHERE persona_key = ?1
+                 ORDER BY updated_at DESC, id DESC",
+            )
+            .db_context("Failed to prepare the persona usage query")?;
+        stmt.query_map([key], |row| row.get(0))
+            .db_context("Failed to query the games using the persona")?
+            .collect::<Result<Vec<String>, _>>()
+            .db_context("Failed to read a game name")
+    }
+
+    fn insert_persona_row(
+        conn: &rusqlite::Connection,
+        key: &str,
+        world_id: Option<i64>,
+        card: &PersonaCard,
+        ignore_existing: bool,
+    ) -> Result<(), EngineError> {
+        let inventory_json = Self::serialize_persona_inventory(card)?;
+        let context = if ignore_existing {
+            "Failed to seed the persona"
+        } else {
+            "Failed to create the persona"
+        };
+        Self::insert_card_row(
+            conn,
+            "personas",
+            key,
+            &world_id,
+            &card.sheet,
+            "inventory",
+            &[&inventory_json],
+            ignore_existing,
+            || EngineError::PersonaAlreadyExists(key.to_string()),
+            context,
+        )
+    }
+
+    fn serialize_persona_inventory(card: &PersonaCard) -> Result<String, EngineError> {
+        serde_json::to_string(&card.inventory)
+            .map_err(|e| EngineError::Parse(format!("Failed to serialize inventory: {e}")))
     }
 }

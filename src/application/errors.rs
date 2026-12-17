@@ -3,6 +3,7 @@
 use std::fmt;
 
 use crate::application::generation::gate::NotAccepted;
+use crate::domain::model::utils::card_validation::CardPrepareError;
 use crate::error::EngineError;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -15,8 +16,8 @@ pub enum MissingRecord {
     Trigger(Option<String>),
     /// A Character key with no stored Character; keeps the key when the route names it.
     Character(Option<String>),
-    /// A Persona key with no stored Persona.
-    Persona,
+    /// A Persona key with no stored Persona; keeps the key when the route names it.
+    Persona(Option<String>),
     /// A prompt preset id with no stored preset; keeps the id when several slots are checked.
     Preset(Option<String>),
     /// A Connection id with no stored Connection.
@@ -37,7 +38,8 @@ impl fmt::Display for MissingRecord {
             Self::Trigger(Some(key)) => write!(f, "Trigger '{key}' not found"),
             Self::Character(None) => write!(f, "Character not found"),
             Self::Character(Some(key)) => write!(f, "Character '{key}' not found"),
-            Self::Persona => write!(f, "Persona not found"),
+            Self::Persona(None) => write!(f, "Persona not found"),
+            Self::Persona(Some(key)) => write!(f, "Persona '{key}' not found"),
             Self::Preset(None) => write!(f, "Preset not found"),
             Self::Preset(Some(id)) => write!(f, "Preset not found: {id}"),
             Self::Connection => write!(f, "Connection not found"),
@@ -95,6 +97,10 @@ impl ApplicationError {
     pub fn invalid(msg: impl Into<String>) -> Self {
         Self::Refused(Refusal::Invalid(msg.into()))
     }
+
+    pub(crate) fn missing_world<T>(world_key: &str, found: Option<T>) -> Result<T, Self> {
+        found.ok_or_else(|| Self::not_found(MissingRecord::World(Some(world_key.to_string()))))
+    }
 }
 
 impl fmt::Display for ApplicationError {
@@ -122,14 +128,27 @@ impl std::error::Error for ApplicationError {
     }
 }
 
+impl From<CardPrepareError> for ApplicationError {
+    fn from(error: CardPrepareError) -> Self {
+        match error {
+            CardPrepareError::Invalid(message) => Self::invalid(message),
+            CardPrepareError::AlreadyExists(message) => Self::already_exists(message),
+        }
+    }
+}
+
 impl From<EngineError> for ApplicationError {
     fn from(error: EngineError) -> Self {
         match error {
             EngineError::Validation(message) => Self::Refused(Refusal::Invalid(message)),
-            EngineError::WorldAlreadyExists(_) | EngineError::CharacterAlreadyExists(_) => {
+            EngineError::WorldAlreadyExists(_)
+            | EngineError::CharacterAlreadyExists(_)
+            | EngineError::PersonaAlreadyExists(_) => {
                 Self::Refused(Refusal::AlreadyExists(error.to_string()))
             }
-            EngineError::WorldHasGames { .. } => Self::Refused(Refusal::InUse(error.to_string())),
+            EngineError::WorldHasGames { .. } | EngineError::PersonaHasGames { .. } => {
+                Self::Refused(Refusal::InUse(error.to_string()))
+            }
             other => Self::Engine(other),
         }
     }

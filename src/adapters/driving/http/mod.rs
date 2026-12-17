@@ -12,6 +12,7 @@ pub mod error;
 pub mod games;
 pub mod history;
 pub mod layout;
+pub mod personas;
 pub mod prompt_presets;
 pub mod rewrite;
 pub mod screen;

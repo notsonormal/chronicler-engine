@@ -86,6 +86,36 @@ def check_character_relationships(char_file, char_id, relationships):
     return errors
 
 
+def check_card_key_and_name(
+    card_file, card_key, raw_name, seen_keys, seen_names, kind_label, key_place, name_place
+):
+    errors = 0
+    if not isinstance(card_key, str) or not VALID_CARD_KEY.match(card_key):
+        print(f"FAIL: {card_file}\n  Invalid {kind_label} key '{card_key}'")
+        errors += 1
+    elif card_key in seen_keys:
+        print(f"FAIL: {card_file}\n  Duplicate {kind_label} key '{card_key}' in {key_place}")
+        errors += 1
+    else:
+        seen_keys.add(card_key)
+
+    trimmed_name = raw_name.strip() if isinstance(raw_name, str) else ""
+    if not trimmed_name:
+        print(f"FAIL: {card_file}\n  {kind_label} name cannot be blank")
+        errors += 1
+    else:
+        folded = trimmed_name.casefold()
+        if folded in seen_names:
+            print(
+                f"FAIL: {card_file}\n"
+                f"  Duplicate {kind_label} name '{trimmed_name}' in {name_place}"
+            )
+            errors += 1
+        else:
+            seen_names.add(folded)
+    return errors
+
+
 def check_world_characters(chars_dir):
     errors = 0
     seen_keys = set()
@@ -93,34 +123,57 @@ def check_world_characters(chars_dir):
     for char_file in sorted(chars_dir.glob("*.json")):
         char_data = load_json(char_file)
         char_id = char_data.get("id", "")
-        if not isinstance(char_id, str) or not VALID_CARD_KEY.match(char_id):
-            print(f"FAIL: {char_file}\n  Invalid Character key '{char_id}'")
-            errors += 1
-        elif char_id in seen_keys:
-            print(f"FAIL: {char_file}\n  Duplicate Character key '{char_id}' in {chars_dir}")
-            errors += 1
-        else:
-            seen_keys.add(char_id)
-
-        raw_name = char_data.get("name", "")
-        trimmed_name = raw_name.strip() if isinstance(raw_name, str) else ""
-        if not trimmed_name:
-            print(f"FAIL: {char_file}\n  Character name cannot be blank")
-            errors += 1
-        else:
-            folded = trimmed_name.casefold()
-            if folded in seen_names:
-                print(
-                    f"FAIL: {char_file}\n"
-                    f"  Duplicate Character name '{trimmed_name}' in {chars_dir}"
-                )
-                errors += 1
-            else:
-                seen_names.add(folded)
-
+        errors += check_card_key_and_name(
+            char_file,
+            char_id,
+            char_data.get("name", ""),
+            seen_keys,
+            seen_names,
+            "Character",
+            chars_dir,
+            chars_dir,
+        )
         errors += check_character_relationships(
             char_file, char_id, char_data.get("relationships") or []
         )
+    return errors
+
+
+def check_seed_personas(seed_dir):
+    personas_dir = seed_dir / "personas"
+    if not personas_dir.is_dir():
+        return 0
+    errors = 0
+    seen_keys = set()
+    free_names = set()
+    for persona_file in sorted(personas_dir.glob("*.json")):
+        persona_data = load_json(persona_file)
+        errors += check_card_key_and_name(
+            persona_file,
+            persona_file.stem,
+            persona_data.get("name", ""),
+            seen_keys,
+            free_names,
+            "Persona",
+            personas_dir,
+            f"free Personas ({personas_dir})",
+        )
+    for entry in sorted(personas_dir.iterdir()):
+        if not entry.is_dir():
+            continue
+        world_names = set()
+        for persona_file in sorted(entry.glob("*.json")):
+            persona_data = load_json(persona_file)
+            errors += check_card_key_and_name(
+                persona_file,
+                persona_file.stem,
+                persona_data.get("name", ""),
+                seen_keys,
+                world_names,
+                "Persona",
+                personas_dir,
+                entry,
+            )
     return errors
 
 
@@ -290,6 +343,7 @@ def validate_all():
     valid_world_ids = known_world_ids(seed_dirs)
     for seed_dir in seed_dirs:
         errors += check_persona_folders(seed_dir, valid_world_ids)
+        errors += check_seed_personas(seed_dir)
 
     if settings_file.exists():
         settings_data = load_json(settings_file)

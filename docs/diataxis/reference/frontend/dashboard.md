@@ -138,7 +138,7 @@ The management panels are Settings, Prompt Presets, Worlds, Games, and LLM Messa
 
 - **Settings**: the LLM connections and the Connection slots on the Connections sub-tab, and the text-check settings on the Text Check sub-tab.
 - **Prompt Presets**: the prompt presets of each type. A card shows a short preview, and the full preset opens in the edit dialog.
-- **Worlds**: a tree of the Worlds (with each World's Characters, World Personas, and Triggers) and the Free Personas beside a preview pane for the selected item. The World editor, the Trigger editor, the tabbed Character editor, and the Character delete confirmation open in the edit dialog.
+- **Worlds**: a tree of the Worlds (with each World's Characters, World Personas, and Triggers) and the Free Personas beside a preview pane for the selected item. The World editor, the Trigger editor, the tabbed Character editor, the Character delete confirmation, and the tabbed Persona editor open in the edit dialog.
 - **Games**: the active Game, the New Game control, and the saved Games of every World, in pages. A Game has a stable generated name and a Display name.
 - **LLM Messages**: the record of each LLM call that a role makes, failed calls included. A row shows the header of the call, and the full record opens in the edit dialog.
 

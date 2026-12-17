@@ -191,6 +191,14 @@ pub enum EngineError {
     #[error("A Character with key '{0}' already exists")]
     CharacterAlreadyExists(String),
 
+    /// A persona with this key already exists; the create path refuses to replace it.
+    #[error("A Persona with key '{0}' already exists")]
+    PersonaAlreadyExists(String),
+
+    /// Persona cannot be deleted because games still use it; `game_names` lists their display names.
+    #[error("{}", EngineError::persona_has_games_message(game_names))]
+    PersonaHasGames { game_names: Vec<String> },
+
     /// World cannot be deleted because games still reference it; `game_count` is the blocker count.
     #[error("Cannot delete world with {}", EngineError::count_of_games(*game_count))]
     WorldHasGames { game_count: usize },
@@ -259,6 +267,20 @@ impl From<std::io::Error> for EngineError {
 impl EngineError {
     pub fn count_of_games(count: usize) -> String {
         format!("{count} {}", if count == 1 { "game" } else { "games" })
+    }
+
+    fn persona_has_games_message(game_names: &[String]) -> String {
+        let count = game_names.len();
+        let games_word = if count == 1 { "Game" } else { "Games" };
+        let pronoun = if count == 1 {
+            "that Game"
+        } else {
+            "those Games"
+        };
+        format!(
+            "Cannot delete Persona used by {count} {games_word}: {}. Delete or reset {pronoun} first.",
+            game_names.join(", ")
+        )
     }
 
     pub fn raw_response_body(&self) -> Option<&str> {

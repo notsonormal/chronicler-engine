@@ -32,5 +32,6 @@ async fn run_full_stack_batch_4() {
     prompt_presets::run_checks(&mut runner).await;
     autoplay::run_checks(&mut runner).await;
     room::run_checks(&mut runner).await;
+    personas::run_checks(&mut runner).await;
     runner.finish().await;
 }

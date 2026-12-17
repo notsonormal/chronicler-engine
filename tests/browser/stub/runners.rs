@@ -53,6 +53,7 @@ async fn run_stub_batch_6() {
     dialog::run_checks(&mut runner).await;
     room::run_checks(&mut runner).await;
     action_controls::run_checks(&mut runner).await;
+    personas::run_checks(&mut runner).await;
     runner.finish().await;
 }
 

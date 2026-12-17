@@ -52,7 +52,7 @@ impl GameCatalogue {
             .ok_or_else(|| ApplicationError::not_found(MissingRecord::World(None)))?;
         let player = storage
             .get_persona(persona_key)?
-            .ok_or_else(|| ApplicationError::not_found(MissingRecord::Persona))?;
+            .ok_or_else(|| ApplicationError::not_found(MissingRecord::Persona(None)))?;
         if !player.fits_world(world_key) {
             return Err(ApplicationError::invalid(format!(
                 "Persona '{}' belongs to '{}' and cannot play in '{}'",
@@ -211,7 +211,7 @@ impl GameCatalogue {
             .ok_or_else(|| ApplicationError::not_found(MissingRecord::World(None)))?;
         storage
             .get_persona(&persona_key)?
-            .ok_or_else(|| ApplicationError::not_found(MissingRecord::Persona))?;
+            .ok_or_else(|| ApplicationError::not_found(MissingRecord::Persona(None)))?;
 
         // The fresh Game replaces the old one, so the old name counts as free.
         let existing_names: Vec<String> = storage

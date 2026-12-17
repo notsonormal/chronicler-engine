@@ -79,3 +79,10 @@ pub(crate) fn answer_for_editor_error(
 ) -> Response<Body> {
     answer_response(map_error_answer(error, true).with_item(item))
 }
+
+pub(crate) fn dialog_open_error(error: ApplicationError) -> Response<Body> {
+    match error {
+        ApplicationError::Refused(Refusal::NotFound(record)) => not_found_answer(record),
+        other => answer_for_error(other, None),
+    }
+}

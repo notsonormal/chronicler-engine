@@ -2,13 +2,13 @@
 
 use std::sync::Arc;
 
+use crate::adapters::driven::storage::Storage;
+use crate::adapters::driven::storage::DeletedSeedKey;
 use crate::adapters::driven::storage::worlds::WorldWithMap;
-use crate::adapters::driven::storage::{DeletedSeedKey, Storage};
 use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::utils::card_validation::{
-    ensure_unique_card_name, validate_and_clean_relationships, validate_card_key,
-    validate_card_name,
+    prepare_card_sheet, validate_and_clean_relationships, validate_card_key,
 };
 
 #[derive(Debug, Clone)]
@@ -181,39 +181,31 @@ impl CharacterCatalogue {
             ))));
         }
 
-        let name = validate_card_name(&card.sheet.name).map_err(ApplicationError::invalid)?;
-        let existing_pairs = existing
+        let same_place = existing
             .iter()
             .map(|c| (c.id.as_str(), c.sheet.name.as_str()));
-        ensure_unique_card_name(
-            existing_pairs,
-            &name,
+        let key_taken = existing.iter().any(|c| c.id == key);
+        let sheet = prepare_card_sheet(
+            &key,
             except_id,
+            card.sheet,
+            same_place,
+            key_taken,
             "Character",
             "in this World",
-        )
-        .map_err(ApplicationError::already_exists)?;
-        if except_id.is_none() && existing.iter().any(|c| c.id == key) {
-            return Err(ApplicationError::already_exists(format!(
-                "A Character with key '{key}' already exists"
-            )));
-        }
+        )?;
 
         let raw_relationships = std::mem::take(&mut card.relationships);
         let relationships = validate_and_clean_relationships(&key, raw_relationships)
             .map_err(ApplicationError::invalid)?;
         card.id = key;
-        card.sheet.name = name;
-        card.sheet.profile_image = card.sheet.profile_image.filter(|s| !s.is_empty());
-        card.sheet.headshot_image = card.sheet.headshot_image.filter(|s| !s.is_empty());
+        card.sheet = sheet;
         card.relationships = relationships;
         Ok(card)
     }
 
     fn require_world(&self, world_key: &str) -> Result<WorldWithMap, ApplicationError> {
-        self.storage.get_world(world_key)?.ok_or_else(|| {
-            ApplicationError::not_found(MissingRecord::World(Some(world_key.to_string())))
-        })
+        ApplicationError::missing_world(world_key, self.storage.get_world(world_key)?)
     }
 
     fn sorted_other_characters(

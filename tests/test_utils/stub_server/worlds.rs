@@ -6,12 +6,15 @@ use axum::extract::{Form, State};
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
 
+use chronicler_engine::adapters::driving::http::builders::forms::CardSheetForm;
 use chronicler_engine::adapters::driving::http::characters::handlers::{
     CharacterForm, DeleteCharacterForm,
 };
 use chronicler_engine::adapters::driving::http::characters::templates::characters::{
     CharacterDeleteConfirmTemplate, CharacterFormTemplate,
 };
+use chronicler_engine::adapters::driving::http::personas::handlers::PersonaForm;
+use chronicler_engine::adapters::driving::http::personas::templates::personas::PersonaFormTemplate;
 use chronicler_engine::adapters::driving::http::triggers::templates::triggers::TriggerFormTemplate;
 use chronicler_engine::adapters::driving::http::utils::answer_words::{
     answer_response, item_named, ErrorAnswer,
@@ -24,6 +27,7 @@ use chronicler_engine::adapters::driving::http::worlds::templates::worlds::{
 };
 use chronicler_engine::application::character_catalogue::{CharacterDeleteImpact, CharacterFormContext};
 use chronicler_engine::application::errors::MissingRecord;
+use chronicler_engine::application::persona_catalogue::PersonaFormContext;
 use chronicler_engine::domain::model::utils::card_validation::{
     clean_inventory, parse_relationships_json,
 };
@@ -361,20 +365,38 @@ pub(super) async fn edit_character_form_fragment(
     .into_response()
 }
 
+fn stub_sheet_and_inventory(card: CardSheetForm) -> (CharacterSheet, Vec<String>) {
+    let inventory = clean_inventory(&card.inventory);
+    let sheet = CharacterSheet {
+        name: card.name.trim().to_string(),
+        description: card.description,
+        personality: card.personality,
+        scenario: card.scenario,
+        example_dialogue: card.example_dialogue,
+        secrets: card.secrets,
+        profile_image: (!card.profile_image.is_empty()).then_some(card.profile_image),
+        headshot_image: (!card.headshot_image.is_empty()).then_some(card.headshot_image),
+    };
+    (sheet, inventory)
+}
+
 pub(super) async fn create_character(
     State(state): State<Arc<StubState>>,
     axum::extract::Path(world_key): axum::extract::Path<String>,
     Form(form): Form<CharacterForm>,
 ) -> Response<Body> {
-    if form.name.trim().is_empty() {
+    if form.card.name.trim().is_empty() {
         return answer_response(ErrorAnswer::invalid("Name cannot be empty"));
     }
     let relationships = match parse_relationships_json(&form.relationships_json) {
         Ok(r) => r,
         Err(msg) => {
-            return answer_response(ErrorAnswer::invalid(msg).with_item(item_named(&form.name)));
+            return answer_response(
+                ErrorAnswer::invalid(msg).with_item(item_named(&form.card.name)),
+            );
         }
     };
+    let (sheet, inventory) = stub_sheet_and_inventory(form.card);
     {
         let mut worlds = state.worlds.lock().expect("stub worlds lock poisoned");
         let Some(entry) = worlds.worlds.iter_mut().find(|w| w.world.key == world_key) else {
@@ -382,17 +404,8 @@ pub(super) async fn create_character(
         };
         entry.characters.push(CharacterCard {
             id: form.id,
-            sheet: CharacterSheet {
-                name: form.name.trim().to_string(),
-                description: form.description,
-                personality: form.personality,
-                scenario: form.scenario,
-                example_dialogue: form.example_dialogue,
-                secrets: form.secrets,
-                profile_image: (!form.profile_image.is_empty()).then_some(form.profile_image),
-                headshot_image: (!form.headshot_image.is_empty()).then_some(form.headshot_image),
-            },
-            inventory: clean_inventory(&form.inventory),
+            sheet,
+            inventory,
             relationships,
         });
     }
@@ -405,15 +418,19 @@ pub(super) async fn update_character(
     axum::extract::Path((world_key, key)): axum::extract::Path<(String, String)>,
     Form(form): Form<CharacterForm>,
 ) -> Response<Body> {
-    if form.name.trim().is_empty() {
+    if form.card.name.trim().is_empty() {
         return answer_response(ErrorAnswer::invalid("Name cannot be empty"));
     }
     let relationships = match parse_relationships_json(&form.relationships_json) {
         Ok(r) => r,
         Err(msg) => {
-            return answer_response(ErrorAnswer::invalid(msg).with_item(item_named(&form.name)));
+            return answer_response(
+                ErrorAnswer::invalid(msg).with_item(item_named(&form.card.name)),
+            );
         }
     };
+    let name_for_item = item_named(&form.card.name);
+    let (sheet, inventory) = stub_sheet_and_inventory(form.card);
     {
         let mut worlds = state.worlds.lock().expect("stub worlds lock poisoned");
         let Some(entry) = worlds.worlds.iter_mut().find(|w| w.world.key == world_key) else {
@@ -422,19 +439,11 @@ pub(super) async fn update_character(
         let Some(card) = entry.characters.iter_mut().find(|c| c.id == key) else {
             return answer_response(
                 ErrorAnswer::not_found(MissingRecord::Character(Some(key)))
-                    .with_item(item_named(&form.name)),
+                    .with_item(name_for_item),
             );
         };
-        card.sheet.name = form.name.trim().to_string();
-        card.sheet.description = form.description;
-        card.sheet.personality = form.personality;
-        card.sheet.scenario = form.scenario;
-        card.sheet.example_dialogue = form.example_dialogue;
-        card.sheet.secrets = form.secrets;
-        card.sheet.profile_image = (!form.profile_image.is_empty()).then_some(form.profile_image);
-        card.sheet.headshot_image =
-            (!form.headshot_image.is_empty()).then_some(form.headshot_image);
-        card.inventory = clean_inventory(&form.inventory);
+        card.sheet = sheet;
+        card.inventory = inventory;
         card.relationships = relationships;
     }
     state.bump();
@@ -502,4 +511,139 @@ pub(super) async fn delete_character(
     }
     state.bump();
     (StatusCode::OK, "").into_response()
+}
+
+pub(super) async fn new_world_persona_form_fragment(
+    State(state): State<Arc<StubState>>,
+    axum::extract::Path(world_key): axum::extract::Path<String>,
+) -> Response<Body> {
+    use askama::Template;
+    let worlds = state.worlds.lock().expect("stub worlds lock poisoned");
+    let Some(entry) = worlds.worlds.iter().find(|w| w.world.key == world_key) else {
+        return not_found_answer(MissingRecord::World(Some(world_key)));
+    };
+    let ctx = PersonaFormContext {
+        world: Some((entry.world.key.clone(), entry.world.name.clone())),
+        persona: None,
+    };
+    Html(
+        PersonaFormTemplate::from_context(ctx, stub_seed_images())
+            .render()
+            .expect("render new world persona form"),
+    )
+    .into_response()
+}
+
+pub(super) async fn new_free_persona_form_fragment() -> Response<Body> {
+    use askama::Template;
+    let ctx = PersonaFormContext {
+        world: None,
+        persona: None,
+    };
+    Html(
+        PersonaFormTemplate::from_context(ctx, stub_seed_images())
+            .render()
+            .expect("render new free persona form"),
+    )
+    .into_response()
+}
+
+pub(super) async fn edit_world_persona_form_fragment(
+    State(state): State<Arc<StubState>>,
+    axum::extract::Path((world_key, key)): axum::extract::Path<(String, String)>,
+) -> Response<Body> {
+    use askama::Template;
+    let worlds = state.worlds.lock().expect("stub worlds lock poisoned");
+    let Some(entry) = worlds.worlds.iter().find(|w| w.world.key == world_key) else {
+        return not_found_answer(MissingRecord::World(Some(world_key)));
+    };
+    let Some(persona) = worlds
+        .personas
+        .iter()
+        .find(|p| p.card.key == key && p.belongs_to_world(&world_key))
+        .cloned()
+    else {
+        return not_found_answer(MissingRecord::Persona(Some(key)));
+    };
+    let ctx = PersonaFormContext {
+        world: Some((entry.world.key.clone(), entry.world.name.clone())),
+        persona: Some(persona.card),
+    };
+    Html(
+        PersonaFormTemplate::from_context(ctx, stub_seed_images())
+            .render()
+            .expect("render edit world persona form"),
+    )
+    .into_response()
+}
+
+pub(super) async fn edit_free_persona_form_fragment(
+    State(state): State<Arc<StubState>>,
+    axum::extract::Path(key): axum::extract::Path<String>,
+) -> Response<Body> {
+    use askama::Template;
+    let worlds = state.worlds.lock().expect("stub worlds lock poisoned");
+    let Some(persona) = worlds
+        .personas
+        .iter()
+        .find(|p| p.card.key == key && p.is_free())
+        .cloned()
+    else {
+        return not_found_answer(MissingRecord::Persona(Some(key)));
+    };
+    let ctx = PersonaFormContext {
+        world: None,
+        persona: Some(persona.card),
+    };
+    Html(
+        PersonaFormTemplate::from_context(ctx, stub_seed_images())
+            .render()
+            .expect("render edit free persona form"),
+    )
+    .into_response()
+}
+
+fn stub_create_persona(
+    state: &StubState,
+    world_key: Option<String>,
+    form: PersonaForm,
+) -> Response<Body> {
+    if form.card.name.trim().is_empty() {
+        return answer_response(ErrorAnswer::invalid("Name cannot be empty"));
+    }
+    let (sheet, inventory) = stub_sheet_and_inventory(form.card);
+    {
+        let mut worlds = state.worlds.lock().expect("stub worlds lock poisoned");
+        if let Some(ref wk) = world_key
+            && !worlds.worlds.iter().any(|w| &w.world.key == wk)
+        {
+            return not_found_answer(MissingRecord::World(Some(wk.clone())));
+        }
+        worlds.personas.push(Persona {
+            card: PersonaCard {
+                key: form.key,
+                sheet,
+                inventory,
+                ..Default::default()
+            },
+            world_key,
+        });
+    }
+    state.bump();
+    (StatusCode::OK, "").into_response()
+}
+
+pub(super) async fn create_world_persona(
+    State(state): State<Arc<StubState>>,
+    axum::extract::Path(world_key): axum::extract::Path<String>,
+    Form(form): Form<PersonaForm>,
+) -> Response<Body> {
+    stub_create_persona(&state, Some(world_key), form)
+}
+
+pub(super) async fn create_free_persona(
+    State(state): State<Arc<StubState>>,
+    Form(form): Form<PersonaForm>,
+) -> Response<Body> {
+    stub_create_persona(&state, None, form)
 }

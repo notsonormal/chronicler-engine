@@ -2,8 +2,45 @@
 
 use std::collections::HashSet;
 
-use crate::domain::model::character::Relationship;
+use crate::domain::model::character::{CharacterSheet, Relationship};
 use crate::domain::model::utils::name_is_available;
+
+/// Outcome of validating and normalizing a card sheet before persistence.
+/// [TRIVIAL_ENUM]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CardPrepareError {
+    Invalid(String),
+    AlreadyExists(String),
+}
+
+pub fn prepare_card_sheet<'a>(
+    key: &str,
+    except_key: Option<&str>,
+    mut sheet: CharacterSheet,
+    same_place_names: impl IntoIterator<Item = (&'a str, &'a str)>,
+    key_taken: bool,
+    kind_label: &str,
+    scope_phrase: &str,
+) -> Result<CharacterSheet, CardPrepareError> {
+    let name = validate_card_name(&sheet.name).map_err(CardPrepareError::Invalid)?;
+    ensure_unique_card_name(
+        same_place_names,
+        &name,
+        except_key,
+        kind_label,
+        scope_phrase,
+    )
+    .map_err(CardPrepareError::AlreadyExists)?;
+    if except_key.is_none() && key_taken {
+        return Err(CardPrepareError::AlreadyExists(format!(
+            "A {kind_label} with key '{key}' already exists"
+        )));
+    }
+    sheet.name = name;
+    sheet.profile_image = sheet.profile_image.filter(|s| !s.is_empty());
+    sheet.headshot_image = sheet.headshot_image.filter(|s| !s.is_empty());
+    Ok(sheet)
+}
 
 pub const MAX_CARD_KEY_LEN: usize = 64;
 

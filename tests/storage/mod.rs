@@ -11,6 +11,7 @@ mod changes;
 mod characters;
 mod db;
 mod llm_message_storage;
+mod personas;
 mod preset_storage;
 mod story_storage;
 mod world_storage;

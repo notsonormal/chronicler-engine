@@ -2,11 +2,13 @@
 
 use askama::Template;
 
-use crate::adapters::driving::http::builders::forms::{CardPortraitSlotView, dialog_form_actions};
+use crate::adapters::driving::http::builders::forms::{
+    card_portrait_tab_html, card_sheet_fields_html, dialog_form_actions,
+};
 use crate::adapters::driving::http::utils::data_files::SeedImage;
 use crate::adapters::driving::http::view_models::SafeHtml;
 use crate::application::character_catalogue::{CharacterDeleteImpact, CharacterFormContext};
-use crate::domain::model::character::{CharacterCard, CharacterSheet};
+use crate::domain::model::character::CharacterCard;
 
 #[derive(Debug, Clone)]
 pub struct RelationshipRowView {
@@ -19,7 +21,7 @@ pub struct RelationshipRowView {
 #[template(
     source = r##"
 <div class="editor-form-container world-form-container" data-dialog-form>
-    <h2 id="edit-dialog-title">{% if is_edit %}Edit {{ sheet.name }}{% else %}New Character in {{ world_name }}{% endif %}</h2>
+    <h2 id="edit-dialog-title">{% if is_edit %}Edit {{ title_name }}{% else %}New Character in {{ world_name }}{% endif %}</h2>
     <p class="editor-dialog-sub muted">{% if is_edit %}Key: <code>{{ key }}</code> · World: {{ world_name }}{% else %}World: {{ world_name }}{% endif %}</p>
 
     <form hx-post="{{ form_action }}" hx-swap="none" enctype="application/x-www-form-urlencoded" novalidate data-card-editor-form>
@@ -31,30 +33,7 @@ pub struct RelationshipRowView {
         </div>
 
         <div class="editor-tabpanel" id="char-tab-card" role="tabpanel" aria-labelledby="char-tab-btn-card" data-dialog-tabpanel="card">
-            <div class="field-row">
-                <label for="character-name">Name
-                    <input id="character-name" type="text" name="name" value="{{ sheet.name }}" {% if !is_edit %}data-autokey-src="character-key"{% endif %} required />
-                </label>
-                <label for="character-key">Key{% if is_edit %} (read-only){% endif %}
-                    <input id="character-key" type="text" name="id" value="{{ key }}" {% if is_edit %}readonly{% else %}data-autokey{% endif %} maxlength="64" required aria-describedby="character-key-hint" />
-                </label>
-            </div>
-            <p class="form-field-hint" id="character-key-hint">Lowercase letters, digits, underscores, starting with a letter. Cannot change after create.</p>
-            <label for="character-description">Description
-                <textarea id="character-description" name="description" rows="4">{{ sheet.description }}</textarea>
-            </label>
-            <label for="character-personality">Personality
-                <textarea id="character-personality" name="personality" rows="3">{{ sheet.personality }}</textarea>
-            </label>
-            <label for="character-scenario">Scenario
-                <textarea id="character-scenario" name="scenario" rows="3">{{ sheet.scenario }}</textarea>
-            </label>
-            <label for="character-example-dialogue">Example dialogue
-                <textarea id="character-example-dialogue" name="example_dialogue" rows="3">{{ sheet.example_dialogue }}</textarea>
-            </label>
-            <label for="character-secrets">Secrets
-                <textarea id="character-secrets" name="secrets" rows="3">{{ sheet.secrets }}</textarea>
-            </label>
+            {{ sheet_fields }}
         </div>
 
         <div class="editor-tabpanel" id="char-tab-rel" role="tabpanel" aria-labelledby="char-tab-btn-rel" data-dialog-tabpanel="rel" hidden>
@@ -105,36 +84,7 @@ pub struct RelationshipRowView {
         </div>
 
         <div class="editor-tabpanel" id="char-tab-portrait" role="tabpanel" aria-labelledby="char-tab-btn-portrait" data-dialog-tabpanel="portrait" hidden>
-            <p class="form-field-hint">The play portrait strip shows the headshot if set, otherwise the profile picture.</p>
-            {% for slot in portrait_slots %}
-            <section class="slot" data-slot="{{ slot.field_name }}">
-                <input type="hidden" name="{{ slot.field_name }}" value="{{ slot.stored_path }}" data-slot-input />
-                <div class="slot-head">
-                    <strong>{{ slot.label }}</strong>
-                    <div class="slot-actions">
-                        <button type="button" class="btn-cyan" data-slot-pick aria-expanded="false">Pick existing…</button>
-                        <button type="button" class="btn-danger" data-slot-clear aria-disabled="{% if slot.stored_path.is_empty() %}true{% else %}false{% endif %}">Remove</button>
-                    </div>
-                </div>
-                <div class="slot-preview" data-slot-preview>
-                    <img src="{{ slot.preview_url }}" alt="" data-slot-img{% if slot.stored_path.is_empty() %} hidden{% endif %} />
-                    <span class="slot-empty muted" data-slot-empty{% if !slot.stored_path.is_empty() %} hidden{% endif %}>No image chosen</span>
-                    <code class="slot-path" data-slot-path>{{ slot.stored_path }}</code>
-                </div>
-                <div class="slot-picker-grid" data-slot-grid hidden>
-                    {% if seed_images.is_empty() %}
-                    <p class="muted">No seed images found.</p>
-                    {% else %}
-                    {% for img in seed_images %}
-                    <button type="button" class="pick{% if slot.stored_path == img.path %} is-picked{% endif %}" data-slot-choose data-path="{{ img.path }}" data-src="{{ img.url }}">
-                        <img src="{{ img.url }}" alt="" loading="lazy" />
-                        <span>{{ img.label }}</span>
-                    </button>
-                    {% endfor %}
-                    {% endif %}
-                </div>
-            </section>
-            {% endfor %}
+            {{ portrait_tab }}
         </div>
 
         <div class="editor-tabpanel" id="char-tab-triggers" role="tabpanel" aria-labelledby="char-tab-btn-triggers" data-dialog-tabpanel="triggers" hidden>
@@ -161,16 +111,16 @@ pub struct RelationshipRowView {
 )]
 pub struct CharacterFormTemplate {
     pub is_edit: bool,
+    pub title_name: String,
     pub world_name: String,
     pub form_action: String,
     pub key: String,
-    pub sheet: CharacterSheet,
+    pub sheet_fields: SafeHtml,
     pub inventory_text: String,
     pub relationships_json: String,
     pub relationships: Vec<RelationshipRowView>,
     pub other_characters: Vec<(String, String)>,
-    pub portrait_slots: [CardPortraitSlotView; 2],
-    pub seed_images: Vec<SeedImage>,
+    pub portrait_tab: SafeHtml,
     pub triggers: Vec<String>,
     pub form_actions: SafeHtml,
 }
@@ -199,31 +149,22 @@ impl CharacterFormTemplate {
             .collect();
         let relationships_json =
             serde_json::to_string(&card.relationships).unwrap_or_else(|_| "[]".to_string());
-        let portrait_slots = [
-            CardPortraitSlotView::new(
-                "headshot_image",
-                "Headshot",
-                card.sheet.headshot_image.as_deref(),
-            ),
-            CardPortraitSlotView::new(
-                "profile_image",
-                "Profile picture",
-                card.sheet.profile_image.as_deref(),
-            ),
-        ];
+        let sheet_fields =
+            card_sheet_fields_html("character", "id", is_edit, &card.id, &card.sheet);
+        let portrait_tab = card_portrait_tab_html(&card.sheet, &seed_images);
 
         Self {
             is_edit,
+            title_name: card.sheet.name.clone(),
             world_name: ctx.world_name,
             form_action,
             key: card.id.clone(),
-            sheet: card.sheet.clone(),
+            sheet_fields,
             inventory_text: card.inventory.join("\n"),
             relationships_json,
             relationships,
             other_characters: ctx.other_characters,
-            portrait_slots,
-            seed_images,
+            portrait_tab,
             triggers: ctx.triggers,
             form_actions,
         }

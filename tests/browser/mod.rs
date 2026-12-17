@@ -10,6 +10,7 @@ mod check_reports_tests;
 mod dashboard;
 mod games;
 mod options;
+mod personas;
 mod prompt_presets;
 mod rewrite;
 mod room;

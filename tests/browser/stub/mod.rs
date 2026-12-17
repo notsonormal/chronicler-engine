@@ -17,6 +17,7 @@ mod job_lifecycle;
 mod layout;
 mod llm_messages;
 mod options;
+mod personas;
 mod reports;
 mod rewrite;
 mod room;

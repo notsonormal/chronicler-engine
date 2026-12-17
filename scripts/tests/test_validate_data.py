@@ -378,5 +378,59 @@ class CharacterRuleTests(unittest.TestCase):
         self.assertEqual(errors, 3, output.getvalue())
 
 
+class PersonaRuleTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.seed_dir = Path(self._tmp.name)
+        (self.seed_dir / "personas" / "world_a").mkdir(parents=True)
+        (self.seed_dir / "personas" / "world_b").mkdir(parents=True)
+
+    def _write_persona(self, rel_path: str, name: str) -> None:
+        payload = {
+            "name": name,
+            "description": "Desc",
+            "personality": "Calm",
+            "scenario": "Waiting",
+        }
+        (self.seed_dir / "personas" / rel_path).write_text(
+            json.dumps(payload), encoding="utf-8"
+        )
+
+    def test_valid_personas_may_share_name_across_free_and_worlds(self) -> None:
+        self._write_persona("julian_free.json", "Julian")
+        self._write_persona("world_a/julian_a.json", "Julian")
+        self._write_persona("world_b/julian_b.json", "Julian")
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_seed_personas(self.seed_dir)
+        self.assertEqual(errors, 0, output.getvalue())
+
+    def test_duplicate_persona_key_across_free_and_world_fails(self) -> None:
+        self._write_persona("julian.json", "Free Julian")
+        self._write_persona("world_a/julian.json", "World Julian")
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_seed_personas(self.seed_dir)
+        self.assertEqual(errors, 1, output.getvalue())
+        self.assertIn("Duplicate Persona key 'julian'", output.getvalue())
+
+    def test_duplicate_persona_name_in_same_place_fails(self) -> None:
+        self._write_persona("a.json", "  Wanderer ")
+        self._write_persona("b.json", "wanderer")
+        self._write_persona("world_a/c.json", "Julian")
+        self._write_persona("world_a/d.json", "JULIAN")
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_seed_personas(self.seed_dir)
+        self.assertEqual(errors, 2, output.getvalue())
+        self.assertIn("Duplicate Persona name", output.getvalue())
+
+    def test_blank_name_and_invalid_key_fail(self) -> None:
+        self._write_persona("Bad-Key.json", "   \t ")
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_seed_personas(self.seed_dir)
+        self.assertEqual(errors, 2, output.getvalue())
+        self.assertIn("Invalid Persona key 'Bad-Key'", output.getvalue())
+        self.assertIn("Persona name cannot be blank", output.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

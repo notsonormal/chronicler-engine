@@ -18,6 +18,7 @@ use crate::adapters::driving::http::debug;
 use crate::adapters::driving::http::games;
 use crate::adapters::driving::http::history;
 use crate::adapters::driving::http::layout;
+use crate::adapters::driving::http::personas;
 use crate::adapters::driving::http::prompt_presets;
 use crate::adapters::driving::http::rewrite;
 use crate::adapters::driving::http::screen;
@@ -215,6 +216,46 @@ pub fn build_router(app_state: AppState) -> Router {
         .route(
             "/worlds/:world_key/characters/:key/delete",
             post(characters::handlers::delete_character_handler),
+        )
+        .route(
+            "/fragment/worlds/:world_key/personas/new",
+            get(personas::handlers::new_world_persona_form_handler),
+        )
+        .route(
+            "/worlds/:world_key/personas",
+            post(personas::handlers::create_world_persona_handler),
+        )
+        .route(
+            "/fragment/worlds/:world_key/personas/:key/edit",
+            get(personas::handlers::edit_world_persona_form_handler),
+        )
+        .route(
+            "/worlds/:world_key/personas/:key",
+            post(personas::handlers::update_world_persona_handler),
+        )
+        .route(
+            "/worlds/:world_key/personas/:key/delete",
+            post(personas::handlers::delete_world_persona_handler),
+        )
+        .route(
+            "/fragment/personas/new",
+            get(personas::handlers::new_free_persona_form_handler),
+        )
+        .route(
+            "/personas",
+            post(personas::handlers::create_free_persona_handler),
+        )
+        .route(
+            "/fragment/personas/:key/edit",
+            get(personas::handlers::edit_free_persona_form_handler),
+        )
+        .route(
+            "/personas/:key",
+            post(personas::handlers::update_free_persona_handler),
+        )
+        .route(
+            "/personas/:key/delete",
+            post(personas::handlers::delete_free_persona_handler),
         )
         .route(
             "/connections/add",

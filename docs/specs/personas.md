@@ -1,0 +1,118 @@
+# Feature Spec: Personas
+
+Endpoints:
+- `GET /fragment/worlds/:world_key/personas/new`
+- `POST /worlds/:world_key/personas`
+- `GET /fragment/worlds/:world_key/personas/:key/edit`
+- `POST /worlds/:world_key/personas/:key`
+- `POST /worlds/:world_key/personas/:key/delete`
+- `GET /fragment/personas/new`
+- `POST /personas`
+- `GET /fragment/personas/:key/edit`
+- `POST /personas/:key`
+- `POST /personas/:key/delete`
+
+The Persona editor opens inside `#edit-dialog-body`. Valid creates, edits, and deletes return an empty 200 and bump the revision stamp. Invalid values or conflicts return 400 naming the rule. Requests targeting a missing World or deleted Persona return 404.
+
+## Scenarios
+
+### Scenario 53.1: Creating a World Persona and a Free Persona saves all fields, trims name, drops blank inventory lines, and allows empty optional fields
+
+```gherkin
+Given a World "redmist_estate"
+When the client POST /worlds/redmist_estate/personas with key "clara_redmist", name "  Clara Redmist  ", description, personality, scenario, example_dialogue, secrets, headshot_image, profile_image, and inventory "\n  silver locket \n\n  brass key  \n"
+Then the response is 200 with an empty body
+And the stored World Persona "clara_redmist" belongs to "redmist_estate" with trimmed name "Clara Redmist", inventory ["silver locket", "brass key"], and both image paths
+When the client POST /personas with key "nomad_kai", name "  Nomad Kai  ", and empty optional fields
+Then the response is 200 with an empty body
+And the stored Free Persona "nomad_kai" has no World, trimmed name "Nomad Kai", and empty optional fields
+```
+
+### Scenario 53.2: Creating a Persona refuses blank names, bad keys, deleted seed keys, duplicate keys across Worlds and Free Personas, and duplicate names in the same place with 400
+
+```gherkin
+Given Worlds "test" and "second_world", World Persona "test_resident" ("Test Resident") in "test", Free Persona "test_player" ("Test Player"), and a deleted seed Persona key "removed_persona"
+When the client POST /worlds/test/personas or POST /personas with a blank or whitespace-only name
+Then every response is 400 and nothing is created
+When the client POST /worlds/test/personas or POST /personas with invalid keys ("BadKey", "9lives", "_lead", "bad-key", 65 letters, or empty)
+Then every response is 400 and nothing is created
+When the client POST /worlds/test/personas with duplicate key "test_player" or POST /personas with duplicate key "test_resident" or deleted seed key "removed_persona"
+Then every response is 400 and nothing is created
+When the client POST /worlds/test/personas with duplicate name "  test resident  " or POST /personas with duplicate name "  test player  "
+Then every response is 400 and nothing is created
+When the client POST /worlds/second_world/personas with key "other_resident" and name "Test Resident", and POST /personas with key "free_resident" and name "Test Resident"
+Then both responses are 200 and both Personas are stored
+```
+
+### Scenario 53.3: Editing a Persona saves updates, keeps the immutable key, refuses same-place duplicate names, and reaches the next Game call including its name
+
+```gherkin
+Given an active Game in World "test" playing Free Persona "test_player", another Free Persona "wanderer" ("Wanderer"), and World Personas "local_guide" ("Local Guide") and "gate_warden" ("Gate Warden") in World "test"
+When the client POST /personas/test_player with updated sheet fields including name "  Captain Rowan  ", altered form field key "hijack", inventory, and portraits
+Then the response is 200 with an empty body
+And the stored Free Persona remains under key "test_player" with trimmed name "Captain Rowan" and updated fields
+When the client sends an Action and an Impersonate Action
+Then the Action prompt carries the updated Persona name "Captain Rowan", description, personality, and scenario, and the Impersonate prompt carries "Captain Rowan", description, example_dialogue, and secrets
+When the client POST /personas/test_player with name "  wanderer  "
+Then the response is 400 and the stored Persona keeps name "Captain Rowan"
+When the client POST /worlds/test/personas/local_guide with name "  Senior Guide  ", altered form field key "hijack_world_key", description, inventory, and headshot
+Then the response is 200 with an empty body
+And the stored World Persona remains under key "local_guide" in World "test" with trimmed name "Senior Guide" and updated fields
+When the client POST /worlds/test/personas/local_guide with name "  gate warden  "
+Then the response is 400 and the stored World Persona keeps name "Senior Guide"
+```
+
+### Scenario 53.4: Edit and create Persona forms show Card, Inventory, and Portrait tabs without Relationships or Triggers, and list seed images recursively
+
+```gherkin
+Given an app configured with seed directory "tests/data" and a World "redmist_estate" with World Persona "julian" and Free Persona "test_player"
+When the client GET /fragment/worlds/redmist_estate/personas/julian/edit and GET /fragment/personas/test_player/edit
+Then both responses are 200
+And each form includes the Card, Inventory, and Portrait tabs, no Relationships or Triggers tabs, a readonly key input, and seed images from both "data/images/" subfolders and "tests/data/images/"
+When the client GET /fragment/worlds/redmist_estate/personas/new and GET /fragment/personas/new
+Then both responses are 200 and include an editable autokey input
+```
+
+### Scenario 53.5: Deleting an unused World Persona or Free Persona removes it and blocks key reuse
+
+```gherkin
+Given an unused World Persona "julian" in "redmist_estate" and an unused Free Persona "wanderer"
+When the client POST /worlds/redmist_estate/personas/julian/delete and POST /personas/wanderer/delete
+Then both responses are 200 with empty bodies
+And both Personas are removed
+And subsequent creates reusing keys "julian" or "wanderer" answer 400
+```
+
+### Scenario 53.6: Deleting a World Persona or Free Persona used by Games is refused with 400 naming those Games
+
+```gherkin
+Given a World Persona "julian" in "redmist_estate" used by Games "Redmist First" and "Redmist Second", and a Free Persona "test_player" used by Game "Free Play"
+When the client POST /worlds/redmist_estate/personas/julian/delete
+Then the response is 400 naming "Redmist First" and "Redmist Second"
+And "julian" remains stored
+When the client POST /personas/test_player/delete
+Then the response is 400 naming "Free Play"
+And "test_player" remains stored
+```
+
+### Scenario 53.7: Opening, saving, or deleting a gone Persona or missing World answers 404 naming the missing record and writes nothing
+
+```gherkin
+Given a World "redmist_estate" whose World Persona "julian" was deleted, and a deleted Free Persona "wanderer"
+When the client GETs the edit dialog or POSTs an update or delete for "julian" or "wanderer"
+Then every response is 404 naming "julian" or "wanderer" and writes nothing
+When a World "ephemeral" with World Persona "guest" is deleted by another tab
+And the client GETs the new or edit dialog, or POSTs create, update, or delete under World "ephemeral"
+Then every response is 404 naming "ephemeral" and writes nothing
+```
+
+### Scenario 53.8: A created World Persona appears in the New Game form of its World only, and matching World and Free Persona names are labeled by group
+
+```gherkin
+Given Worlds "test" and "second_world", a created World Persona "Lady Evelyn" in "second_world", and a created Free Persona "Lady Evelyn"
+When the client GET /fragment/games/new
+Then the Persona select holds "World Personas" followed by "Free Personas"
+And "Lady Evelyn" of "second_world" is hidden while "test" is first, and the Free Persona "Lady Evelyn" is visible under "Free Personas"
+When a Game of "second_world" becomes active and the client GET /fragment/games/new
+Then "Lady Evelyn" of "second_world" is visible under "World Personas" alongside the Free Persona "Lady Evelyn" under "Free Personas"
+```

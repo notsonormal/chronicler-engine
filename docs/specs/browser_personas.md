@@ -1,0 +1,46 @@
+# Feature Spec: Browser Personas
+
+Endpoint: browser DOM.
+
+The HTTP side is in [personas.md](personas.md).
+
+## Scenarios
+
+### Scenario 54.1: Tabbed Persona editor switches ARIA tabs cleanly across all three sections and submits hidden-tab invalid input
+
+```gherkin
+Given the Worlds tab preview shows a Persona
+When the user opens Edit to open the tabbed editor dialog
+Then only the Card tabpanel is visible with aria-selected="true"
+When the user clicks Inventory and Portrait tabs (and navigates with keyboard arrow keys)
+Then each matching tabpanel becomes visible while others are hidden
+And Cancel closes the dialog without sending a save request
+When the user clears Name, switches to a hidden tab, and submits Save
+Then novalidate allows the POST so the server 400 renders in the error slot
+```
+
+### Scenario 54.2: Persona key auto-fills from Name on create until manually edited (`data-touched`), and stays read-only on edit
+
+```gherkin
+Given the New World Persona or New Free Persona dialog is open
+When the user types "Lady Evelyn!" into Name
+Then the Key input fills with "lady_evelyn"
+When the user edits the Key input directly to "custom_evelyn" and then changes Name to "Changed Name"
+Then Key receives data-touched="1" and remains "custom_evelyn"
+When editing an existing Persona
+Then the Key input is readOnly and typing into Name does not change Key
+```
+
+### Scenario 54.3: Creating, editing, and deleting a World Persona and a Free Persona from the Worlds tab updates the tree and preview
+
+```gherkin
+Given the Worlds tab is open in a live app with an active Game using Free Persona "test_player"
+When the user tries to delete "test_player" from the Free Personas preview
+Then the delete is refused and #notice names the active Game
+When the user opens Free Personas, clicks New Free Persona, fills Card, Inventory, and picks a seed portrait, and submits
+Then the new Free Persona appears in the tree and her preview renders the chosen portrait image
+When the user edits that Free Persona's description and saves, then deletes her
+Then the preview updates after edit and the Free Persona leaves the tree after delete, falling back to Free Personas
+When the user opens World Personas of a World, clicks New World Persona, creates, edits, and deletes a World Persona
+Then the tree and preview update at each step and fall back to her World after delete
+```

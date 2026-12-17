@@ -650,6 +650,32 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
         "The Character was not deleted.",
     ),
     (
+        "/worlds/:world_key/personas",
+        "/worlds/test/personas",
+        "The Persona was not created.",
+    ),
+    (
+        "/worlds/:world_key/personas/:key",
+        "/worlds/test/personas/test_resident",
+        "The Persona was not saved.",
+    ),
+    (
+        "/worlds/:world_key/personas/:key/delete",
+        "/worlds/test/personas/test_resident/delete",
+        "The Persona was not deleted.",
+    ),
+    ("/personas", "/personas", "The Persona was not created."),
+    (
+        "/personas/:key",
+        "/personas/test_player",
+        "The Persona was not saved.",
+    ),
+    (
+        "/personas/:key/delete",
+        "/personas/test_player/delete",
+        "The Persona was not deleted.",
+    ),
+    (
         "/connections/add",
         "/connections/add",
         "The Connection was not saved.",
@@ -757,6 +783,26 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
     (
         "/fragment/worlds/:world_key/characters/:key/delete",
         "/fragment/worlds/test/characters/character_1/delete",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/worlds/:world_key/personas/new",
+        "/fragment/worlds/test/personas/new",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/worlds/:world_key/personas/:key/edit",
+        "/fragment/worlds/test/personas/test_resident/edit",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/personas/new",
+        "/fragment/personas/new",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/personas/:key/edit",
+        "/fragment/personas/test_player/edit",
         "The form was not opened.",
     ),
     (

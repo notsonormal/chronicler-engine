@@ -126,46 +126,24 @@ impl Storage {
         card: &CharacterCard,
         ignore_existing: bool,
     ) -> Result<(), EngineError> {
-        let now = Utc::now().to_rfc3339();
         let (inventory_json, relationships_json) = Self::serialize_card_lists(card)?;
-        let verb = if ignore_existing {
-            "INSERT OR IGNORE INTO"
+        let context = if ignore_existing {
+            "Failed to seed the character"
         } else {
-            "INSERT INTO"
+            "Failed to create the character"
         };
-        let result = DbCharacterSheet::with_params(&card.sheet, |sheet_params| {
-            let mut params: Vec<&dyn rusqlite::ToSql> = vec![&card.id, &world_id];
-            params.extend_from_slice(sheet_params);
-            params.extend([
-                &inventory_json as &dyn rusqlite::ToSql,
-                &relationships_json,
-                &now,
-                &now,
-            ]);
-            conn.execute(
-                &format!(
-                    "{verb} characters (key, world_id, {}, inventory, relationships, created_at, updated_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    DbCharacterSheet::COLUMNS
-                ),
-                params.as_slice(),
-            )
-        });
-        result.map_err(|e| {
-            if !ignore_existing && Self::is_unique_violation(&e) {
-                EngineError::CharacterAlreadyExists(card.id.clone())
-            } else {
-                EngineError::Database {
-                    context: if ignore_existing {
-                        "Failed to seed the character"
-                    } else {
-                        "Failed to create the character"
-                    },
-                    source: e,
-                }
-            }
-        })?;
-        Ok(())
+        Self::insert_card_row(
+            conn,
+            "characters",
+            &card.id,
+            &world_id,
+            &card.sheet,
+            "inventory, relationships",
+            &[&inventory_json, &relationships_json],
+            ignore_existing,
+            || EngineError::CharacterAlreadyExists(card.id.clone()),
+            context,
+        )
     }
 
     fn serialize_card_lists(card: &CharacterCard) -> Result<(String, String), EngineError> {

@@ -393,6 +393,25 @@ async fn rich_screen_app() -> (axum::Router, u64) {
     storage
         .seed_world(&second_world, &TestMap::single_room("start"))
         .expect("seed second world");
+    let test_world_id = storage
+        .require_world("test")
+        .expect("test world exists")
+        .world_id;
+    storage
+        .seed_persona(
+            "test_resident",
+            Some(test_world_id),
+            &chronicler_engine::domain::model::character::PersonaCard {
+                key: "test_resident".to_string(),
+                sheet: chronicler_engine::domain::model::character::CharacterSheet {
+                    name: "Test Resident".to_string(),
+                    ..Default::default()
+                },
+                inventory: vec![],
+                ..Default::default()
+            },
+        )
+        .expect("seed world persona for screen_load sweep");
     seed_game_row(
         &storage,
         &test_new_game(
@@ -511,7 +530,14 @@ async fn fetch_screen_parts(app: &axum::Router, last_message: u64) -> Vec<(Strin
 
 async fn fetch_extra_worlds_views(app: &axum::Router) -> Vec<(String, String)> {
     let mut rendered = Vec::new();
-    for selection in ["world:test:characters", "world:test:character:character_1"] {
+    for selection in [
+        "world:test:characters",
+        "world:test:character:character_1",
+        "world:test:personas",
+        "world:test:persona:test_resident",
+        "free",
+        "free:persona:test_player",
+    ] {
         let uri = format!("/screen?parts=worlds&worlds_selection={selection}");
         let body = fetch_body(app, &uri).await;
         let mut templates = templates_of(&body);
