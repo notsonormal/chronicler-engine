@@ -71,6 +71,70 @@ Generated from `src/adapters/driving/http/builders/router.rs` — re-run `python
 | GET | `/worlds/:key/edit` | `edit_world_form_handler` |
 | POST | `/worlds/:key/delete` | `delete_world_handler` |
 
+## Triggers
+
+| Method | Path | Handler |
+|--------|------|---------|
+| GET | `/fragment/worlds/:key/triggers/new` | `new_trigger_form_handler` |
+| GET | `/fragment/worlds/:key/triggers/:trigger_key/edit` | `edit_trigger_form_handler` |
+| POST | `/worlds/:key/triggers` | `create_trigger_handler` |
+| POST | `/worlds/:key/triggers/:trigger_key` | `update_trigger_handler` |
+| POST | `/worlds/:key/triggers/:trigger_key/delete` | `delete_trigger_handler` |
+| POST | `/worlds/:key/triggers/:trigger_key/move` | `move_trigger_handler` |
+
+## Characters
+
+| Method | Path | Handler |
+|--------|------|---------|
+| GET | `/fragment/worlds/:world_key/characters/new` | `new_character_form_handler` |
+| POST | `/worlds/:world_key/characters` | `create_character_handler` |
+| GET | `/fragment/worlds/:world_key/characters/:key/edit` | `edit_character_form_handler` |
+| POST | `/worlds/:world_key/characters/:key` | `update_character_handler` |
+| GET | `/fragment/worlds/:world_key/characters/:key/delete` | `delete_character_confirm_handler` |
+| POST | `/worlds/:world_key/characters/:key/delete` | `delete_character_handler` |
+| GET | `/fragment/worlds/:world_key/characters/:key/copy` | `copy_character_form_handler` |
+| POST | `/worlds/:world_key/characters/:key/copy` | `copy_character_handler` |
+
+## Personas
+
+| Method | Path | Handler |
+|--------|------|---------|
+| GET | `/fragment/worlds/:world_key/personas/new` | `new_world_persona_form_handler` |
+| POST | `/worlds/:world_key/personas` | `create_world_persona_handler` |
+| GET | `/fragment/worlds/:world_key/personas/:key/edit` | `edit_world_persona_form_handler` |
+| POST | `/worlds/:world_key/personas/:key` | `update_world_persona_handler` |
+| POST | `/worlds/:world_key/personas/:key/delete` | `delete_world_persona_handler` |
+| GET | `/fragment/personas/new` | `new_free_persona_form_handler` |
+| POST | `/personas` | `create_free_persona_handler` |
+| GET | `/fragment/worlds/:world_key/personas/:key/copy` | `copy_world_persona_form_handler` |
+| GET | `/fragment/personas/:key/copy` | `copy_free_persona_form_handler` |
+| POST | `/worlds/:world_key/personas/:key/copy` | `copy_world_persona_handler` |
+| POST | `/personas/:key/copy` | `copy_free_persona_handler` |
+| GET | `/fragment/personas/:key/edit` | `edit_free_persona_form_handler` |
+| POST | `/personas/:key` | `update_free_persona_handler` |
+| POST | `/personas/:key/delete` | `delete_free_persona_handler` |
+
+## Images
+
+| Method | Path | Handler |
+|--------|------|---------|
+| GET | `/images/:hash` | `image_handler` |
+
+## Rewrite
+
+| Method | Path | Handler |
+|--------|------|---------|
+| POST | `/rewrite` | `rewrite_handler` |
+| POST | `/rewrite/new-draft` | `new_draft_handler` |
+| POST | `/rewrite/show` | `show_draft_handler` |
+| POST | `/rewrite/use` | `use_draft_handler` |
+
+## Screen
+
+| Method | Path | Handler |
+|--------|------|---------|
+| GET | `/screen` | `screen_handler` |
+
 ## Settings & connections
 
 | Method | Path | Handler |
@@ -98,15 +162,3 @@ Generated from `src/adapters/driving/http/builders/router.rs` — re-run `python
 | POST | `/prompt-presets/:id/delete` | `delete_preset_handler` |
 | POST | `/prompt-presets/:id/duplicate` | `duplicate_preset_handler` |
 | POST | `/prompt-presets/:id/mode-default` | `set_mode_default_handler` |
-
-## Unknown areas
-
-The following routes have handler-module prefixes not listed in the script's `AREA_GROUPS`. Add a new area (or fold them into an existing one) in `scripts/extract_http_routes.py`:
-
-| Method | Path | Handler |
-|--------|------|---------|
-| POST | `/rewrite` | `rewrite_handler` |
-| POST | `/rewrite/new-draft` | `new_draft_handler` |
-| POST | `/rewrite/show` | `show_draft_handler` |
-| POST | `/rewrite/use` | `use_draft_handler` |
-| GET | `/screen` | `screen_handler` |

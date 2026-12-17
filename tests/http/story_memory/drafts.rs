@@ -6,12 +6,12 @@ use crate::support::http_requests::{
     fetch_status_label, post_form, response_body, wait_for_jobs, wait_idle,
 };
 
-const REQUEST: &str = "Shorter";
-const DRAFT: &str = "A shorter telling.";
+pub(super) const REQUEST: &str = "Shorter";
+pub(super) const DRAFT: &str = "A shorter telling.";
 
 /// A story whose history space keeps every Message but the last Narration and the next
 /// Input: its first Action writes ahead an entry that covers that Narration itself.
-const TIGHT: Shape = Shape {
+pub(super) const TIGHT: Shape = Shape {
     window: WIDE_WINDOW,
     history: Some(600),
     padding: 3,
@@ -19,7 +19,7 @@ const TIGHT: Shape = Shape {
 
 /// A Draft as long as `NEAR_A_CUT_NARRATION`, so the write ahead of its Swipe drops the
 /// Narration that it replaces.
-fn long_draft() -> String {
+pub(super) fn long_draft() -> String {
     NEAR_A_CUT_NARRATION.replace("Mara", "Ilse")
 }
 
@@ -35,7 +35,7 @@ impl StoryApp {
         self.read().message(message).swipes.len()
     }
 
-    async fn calls_of_draft(&self, message: u64, request: &str) -> Vec<ModelCall> {
+    pub(super) async fn calls_of_draft(&self, message: u64, request: &str) -> Vec<ModelCall> {
         let seen = self.model.calls().len();
         assert_accepted(self.send_request(message, request).await, "POST /rewrite").await;
         self.settle().await;
@@ -55,7 +55,7 @@ impl StoryApp {
         .await
     }
 
-    async fn calls_of_use(&self, message: u64, text: &str) -> Vec<ModelCall> {
+    pub(super) async fn calls_of_use(&self, message: u64, text: &str) -> Vec<ModelCall> {
         let draft = self
             .state
             .game_view_query

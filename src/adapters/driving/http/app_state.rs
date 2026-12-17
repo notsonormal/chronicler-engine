@@ -12,15 +12,18 @@ use crate::adapters::driving::http::view_models::{
     CharacterPortraitView, OptionsDockViewModel, VisualSidebarViewModel,
 };
 use crate::application::action_check::ActionCheck;
+use crate::application::character_catalogue::CharacterCatalogue;
 use crate::application::connection_test_service::ConnectionTestService;
 use crate::application::errors::ApplicationError;
 use crate::application::games::catalogue::GameCatalogue;
 use crate::application::games::view_query::GameViewQuery;
 use crate::application::generation::gate::{Busy, GameWriter};
+use crate::application::image_catalogue::ImageCatalogue;
 use crate::application::persona_catalogue::PersonaCatalogue;
 use crate::application::pipeline::job::JobDeps;
 use crate::application::prompt_preset_service::PromptPresetService;
 use crate::application::settings_service::SettingsService;
+use crate::application::trigger_catalogue::TriggerCatalogue;
 use crate::application::world_catalogue::WorldCatalogue;
 use crate::bootstrap::wiring::WiredApp;
 use crate::domain::model::game::GameId;
@@ -35,7 +38,10 @@ pub struct AppState {
     pub settings_service: SettingsService,
     pub prompt_preset_service: PromptPresetService,
     pub world_catalogue: WorldCatalogue,
+    pub trigger_catalogue: TriggerCatalogue,
+    pub character_catalogue: CharacterCatalogue,
     pub persona_catalogue: PersonaCatalogue,
+    pub image_catalogue: ImageCatalogue,
     pub action_check: ActionCheck,
     pub connection_test_service: ConnectionTestService,
     pub game_writer: GameWriter,
@@ -51,7 +57,10 @@ impl AppState {
             settings_service: wired.settings_service,
             prompt_preset_service: wired.prompt_preset_service,
             world_catalogue: wired.world_catalogue,
+            trigger_catalogue: wired.trigger_catalogue,
+            character_catalogue: wired.character_catalogue,
             persona_catalogue: wired.persona_catalogue,
+            image_catalogue: wired.image_catalogue,
             action_check: wired.action_check,
             connection_test_service: wired.connection_test_service,
             game_writer: wired.game_writer,

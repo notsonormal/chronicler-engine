@@ -3,6 +3,7 @@
 // the Settings part restores: the part is empty while the tab is closed.
 const ACTIVE_TAB_KEY = "chronicle.activeTab";
 const SETTINGS_SUBTAB_KEY = "chronicle.settingsSubtab";
+const WORLDS_OPEN_NODES_KEY = "chronicle.worldsOpenNodes";
 
 function activateTab(btn) {
   const leaving = document.querySelector(".tab-content.active");
@@ -17,7 +18,6 @@ function activateTab(btn) {
   btn.classList.add("active");
   if (!panel) return;
   panel.classList.add("active");
-  // The tab that closes holds no content, and the tab that opens loads.
   if (leaving && leaving !== panel) leaveSection(leaving);
   askNow();
 }
@@ -60,6 +60,72 @@ document.addEventListener("screen:loaded", function (evt) {
   }
 });
 
+function readWorldsOpenNodes() {
+  try {
+    const raw = sessionStorage.getItem(WORLDS_OPEN_NODES_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function writeWorldsOpenNodes(map) {
+  try {
+    sessionStorage.setItem(WORLDS_OPEN_NODES_KEY, JSON.stringify(map));
+  } catch (e) {
+    // Without storage the open nodes last until the Worlds tab closes.
+  }
+}
+
+document.addEventListener(
+  "toggle",
+  function (event) {
+    const details = event.target;
+    if (!details || details.tagName !== "DETAILS") return;
+    const nodeKey = details.dataset.treeNode;
+    if (!nodeKey || !details.closest('[data-part="worlds"]')) return;
+    const saved = readWorldsOpenNodes();
+    saved[nodeKey] = details.open;
+    writeWorldsOpenNodes(saved);
+  },
+  true,
+);
+
+// The selection that the last load of the Worlds part showed. The first load only
+// records it, so a node that the person folded stays folded across a reload.
+let shownWorldsSelection = null;
+
+function revealWorldsSelection(panel, saved) {
+  const selected = panel.querySelector('.world-tree [aria-current="true"]');
+  const selection = selected ? selected.dataset.worldsSel : "";
+  const changed = shownWorldsSelection !== null && selection !== shownWorldsSelection;
+  shownWorldsSelection = selection;
+  if (!changed) return;
+  let node = selected ? selected.closest("details[data-tree-node]") : null;
+  while (node) {
+    saved[node.dataset.treeNode] = true;
+    node.open = true;
+    node = node.parentElement.closest("details[data-tree-node]");
+  }
+  writeWorldsOpenNodes(saved);
+  const pane = panel.querySelector(".world-pane");
+  if (pane) pane.scrollTop = 0;
+}
+
+document.addEventListener("screen:loaded", function (evt) {
+  if (!evt.detail.parts.includes("worlds")) return;
+  const panel = document.querySelector('[data-part="worlds"]');
+  if (!panel) return;
+  const saved = readWorldsOpenNodes();
+  panel.querySelectorAll("details[data-tree-node]").forEach((details) => {
+    const key = details.dataset.treeNode;
+    if (Object.prototype.hasOwnProperty.call(saved, key)) {
+      details.open = Boolean(saved[key]);
+    }
+  });
+  revealWorldsSelection(panel, saved);
+});
+
 function rememberActiveTab(tab) {
   try {
     sessionStorage.setItem(ACTIVE_TAB_KEY, tab);
@@ -93,6 +159,35 @@ function restoreActiveTab() {
   const btn = document.querySelector('.tab[data-tab="' + saved + '"]');
   if (btn) activateTab(btn);
 }
+
+function slugKeyFromName(name) {
+  return String(name || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^[^a-z]+/, "")
+    .replace(/_+$/, "")
+    .slice(0, 64)
+    .replace(/_+$/, "");
+}
+
+document.addEventListener("input", function (event) {
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  const dialog = document.getElementById("edit-dialog");
+  if (!dialog || !dialog.contains(target)) return;
+  const form = target.closest("form");
+  if (!form) return;
+  if (target.matches("[data-autokey-src]")) {
+    const keyField = form.querySelector("[data-autokey]");
+    if (keyField && !keyField.dataset.touched) {
+      keyField.value = slugKeyFromName(target.value);
+    }
+  } else if (target.matches("[data-autokey]")) {
+    target.dataset.touched = "1";
+  }
+});
 
 document.addEventListener("DOMContentLoaded", function () {
 

@@ -1,7 +1,7 @@
 # Build the Trigger editor: create, edit, delete and reorder
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by: 16, 17
 
 ## Question
@@ -58,3 +58,16 @@ Routes for create, update, delete and move under the World (for example `/worlds
 - A test shows that an edited one-time Trigger that a Game already fired does not fire again there, and that a moved Trigger changes which one fires.
 - A new spec, `docs/specs/triggers.md`, holds the scenarios, with tests.
 - `python build.py` passes, a `/code-review` runs and its findings are fixed, and the owner approves the commit.
+
+## Answer
+
+Built the Trigger editor across domain validation, `WorldCatalogue`, HTTP handlers, Askama templates, dashboard auto-key JavaScript, seed validation, and end-to-end tests.
+
+- **Domain and application**: added Trigger key and field validation in `src/domain/model/trigger.rs` and `MissingRecord::Trigger` in `src/application/errors.rs`. Added `get_world_details`, `create_trigger`, `update_trigger`, `delete_trigger`, and `move_trigger` on `WorldCatalogue` (`src/application/world_catalogue.rs`).
+- **404 rule and shared helper**: an editor write whose path names a gone record (the World or the Trigger, create included) answers `404`. Extracted `answer_for_editor_error` in `src/adapters/driving/http/utils/error.rs` to map `Refusal::NotFound` to `404` while keeping `answer_for_error` unchanged. Documented the rule in `src/adapters/driving/http/utils/answer_words.rs` and `docs/diataxis/reference/frontend/dashboard.md`.
+- **HTTP and UI**: added `src/adapters/driving/http/triggers/` with dialog openers (`GET /fragment/worlds/:key/triggers/new`, `GET /fragment/worlds/:key/triggers/:trigger_key/edit`) and POST handlers (`create`, `update`, `delete`, `move`). Added `TriggerFormTemplate` with the inline condition sentence, Room optgroups, repeat checkbox, narration direction, and missing Character/Room warning banner. Added preview action buttons and move arrows in `src/adapters/driving/http/worlds/templates/worlds.rs`.
+- **Choices made**:
+  - Allowed `Eq 0` and `Gte 0` while refusing `Lt 0` across `Trigger::validate_fields` and `scripts/validate_data.py`.
+  - Normalized dialog auto-keys with NFKD accent stripping, leading non-letter trimming, a 64-character cap without trailing underscores, and manual-edit latch in `assets/dashboard-panels.js`.
+  - Kept the Trigger order-stable on edit without resetting fired marks, and disabled out-of-bounds move arrows while refusing out-of-bounds POST moves with `400`.
+- **Specs and tests**: added `docs/specs/triggers.md` (`55.1`–`55.8`, tested in `tests/http/triggers.rs`), `docs/specs/browser_triggers.md` (`56.1` in `tests/browser/triggers.rs`, `56.2` in `tests/browser/stub/worlds.rs`), and unit checks in `scripts/tests/test_validate_data.py`.

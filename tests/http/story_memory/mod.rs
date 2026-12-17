@@ -25,6 +25,7 @@ use crate::support::http_requests::{
     fetch_part, post_action, post_empty, post_on_last_message, wait_settled,
 };
 
+mod card_changes;
 mod drafts;
 mod write_ahead;
 

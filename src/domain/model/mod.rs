@@ -2,6 +2,7 @@
 
 pub mod action;
 pub mod agent;
+pub mod card_change;
 pub mod change;
 pub mod character;
 pub mod dock;
@@ -23,6 +24,7 @@ pub mod saved_games_page;
 pub mod scenario;
 pub mod settings;
 pub mod state;
+pub mod stored_image;
 pub mod story_window;
 pub mod tail;
 pub mod template;
@@ -34,6 +36,8 @@ pub mod world;
 mod action_tests;
 #[cfg(test)]
 mod agent_tests;
+#[cfg(test)]
+mod card_change_tests;
 #[cfg(test)]
 mod character_tests;
 #[cfg(test)]

@@ -1,5 +1,6 @@
 //! [DOC: docs/diataxis/reference/narrative/prompt_system.md]
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 
@@ -16,7 +17,8 @@ use crate::application::prompting::token_budget::{
     estimate_tokens, message_tokens, TokenBudget, MESSAGE_OVERHEAD_TOKENS,
 };
 use crate::application::prompting::types::{CharacterContext, RewriteBlock};
-use crate::domain::model::character::PersonaCard;
+use crate::domain::model::card_change::CardChanges;
+use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::history_cut::HistoryCut;
 use crate::domain::model::lorebook::{LoadedEntries, LoadedEntryKey};
 use crate::domain::model::map::Room;
@@ -52,6 +54,7 @@ pub struct PromptContext<'a> {
     /// When true, the impersonate preset supplies the Persona's profile and scene instructions.
     pub impersonate: bool,
     pub memory_entries: &'a MemoryEntries,
+    pub card_changes: &'a CardChanges,
     pub loaded_entries: &'a LoadedEntries,
     pub held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
     pub authors_note: &'a str,
@@ -109,8 +112,8 @@ impl PromptAssembler {
 
     fn renderer<'a>(
         context: &'a PromptContext<'a>,
-        preset: &PromptPreset,
-        global_rules: &[String],
+        preset: &'a PromptPreset,
+        global_rules: &'a [String],
     ) -> LayerRenderer<'a> {
         let template_vars = context
             .template_vars
@@ -131,6 +134,8 @@ impl PromptAssembler {
         let lore_scan = LoreScan::of(context);
 
         LayerRenderer {
+            preset,
+            global_rules,
             world: context.world,
             room: context.room,
             characters: context.characters,
@@ -143,6 +148,7 @@ impl PromptAssembler {
             guide: context.guide.as_deref(),
             impersonate: context.impersonate,
             memory_entries: context.memory_entries,
+            card_changes: context.card_changes,
             loaded_entries: context.loaded_entries,
             held_by_repeating_triggers: context.held_by_repeating_triggers,
             authors_note: context.authors_note,
@@ -184,6 +190,7 @@ impl<'a> PromptContext<'a> {
             guide: None,
             impersonate: false,
             memory_entries: MemoryEntries::none(),
+            card_changes: CardChanges::none(),
             loaded_entries: LoadedEntries::none(),
             held_by_repeating_triggers: Self::empty_held(),
             authors_note: "",
@@ -211,6 +218,11 @@ impl<'a> PromptContext<'a> {
         self
     }
 
+    pub fn with_card_changes(mut self, card_changes: &'a CardChanges) -> Self {
+        self.card_changes = card_changes;
+        self
+    }
+
     pub fn with_authors_note(mut self, authors_note: &'a str) -> Self {
         self.authors_note = authors_note;
         self
@@ -230,11 +242,24 @@ impl<'a> PromptContext<'a> {
     }
 }
 
+/// The cards as they read before the first kept Message: the card changes of earlier Messages
+/// are applied. With none to apply, it borrows what the renderer built once.
+struct ResolvedCards<'a> {
+    all_characters: Cow<'a, [CharacterCard]>,
+    persona: Cow<'a, PersonaCard>,
+    template_vars: Cow<'a, TemplateVars>,
+    system_prompt: Cow<'a, str>,
+    post_history_prompt: Cow<'a, str>,
+    world_knowledge: Cow<'a, WorldKnowledgeLayers>,
+}
+
 struct LayerRenderer<'a> {
+    preset: &'a PromptPreset,
+    global_rules: &'a [String],
     world: &'a WorldCard,
     room: &'a Room,
     characters: CharacterContext<'a>,
-    persona: &'a crate::domain::model::character::PersonaCard,
+    persona: &'a PersonaCard,
     user_message: &'a str,
     history: &'a [StoryRow],
     system_prompt: String,
@@ -243,6 +268,7 @@ struct LayerRenderer<'a> {
     guide: Option<&'a str>,
     impersonate: bool,
     memory_entries: &'a MemoryEntries,
+    card_changes: &'a CardChanges,
     loaded_entries: &'a LoadedEntries,
     held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
     authors_note: &'a str,
@@ -260,21 +286,55 @@ const LAST_MESSAGE_CLOSE: &str = "\n</LastMessage>";
 const FIXED_USER_PARTS: usize = 2;
 
 impl<'a> LayerRenderer<'a> {
+    fn resolve_cards(&'a self, first_kept: Option<u64>) -> ResolvedCards<'a> {
+        let shown = self.card_changes.shown_before(first_kept);
+        if shown.is_empty() {
+            return ResolvedCards {
+                all_characters: Cow::Borrowed(self.characters.all_characters),
+                persona: Cow::Borrowed(self.persona),
+                template_vars: Cow::Borrowed(&self.template_vars),
+                system_prompt: Cow::Borrowed(&self.system_prompt),
+                post_history_prompt: Cow::Borrowed(&self.post_history_prompt),
+                world_knowledge: Cow::Borrowed(&self.world_knowledge),
+            };
+        }
+        let applied = shown.apply(self.characters.all_characters, self.persona);
+        let mut vars = self.template_vars.clone();
+        vars.user = applied.persona.sheet.name.clone();
+        vars.persona_description = applied.persona.sheet.description.clone();
+        vars.persona_personality = applied.persona.sheet.personality.clone();
+        vars.persona_background = applied.persona.sheet.scenario.clone();
+        let system_prompt = build_system_prompt(self.preset, self.global_rules, &vars);
+        let post_history_prompt = build_post_history_prompt(self.preset, &vars);
+        let world_knowledge = render_world_knowledge_layers(
+            self.world,
+            &applied.characters,
+            self.loaded_entries,
+            &vars,
+        );
+        ResolvedCards {
+            all_characters: Cow::Owned(applied.characters),
+            persona: Cow::Owned(applied.persona),
+            template_vars: Cow::Owned(vars),
+            system_prompt: Cow::Owned(system_prompt),
+            post_history_prompt: Cow::Owned(post_history_prompt),
+            world_knowledge: Cow::Owned(world_knowledge),
+        }
+    }
+
     fn render_and_fit(
         &self,
         budget: TokenBudget,
         reserved: &ReservedCut,
     ) -> Result<(Vec<PromptPart>, u32, BTreeSet<LoadedEntryKey>), EngineError> {
-        let system = self.render_system_layer();
-        let system_tokens = message_tokens(&system);
         let entries = self.render_history_entries();
         let (parts, prompted_entries) = self.render_prompt_inner(
-            &system,
             &entries,
             reserved.cut.kept_from(),
             reserved.memory_space,
             false,
         );
+        let system_tokens = message_tokens(&parts[0].text);
 
         let tokens_after_system = Self::tokens_after_system(&parts);
         let max_tokens = budget.response_tokens(system_tokens, tokens_after_system)?;
@@ -282,10 +342,11 @@ impl<'a> LayerRenderer<'a> {
     }
 
     fn reserve_cut(&self, budget: TokenBudget) -> ReservedCut {
-        let system = self.render_system_layer();
-        let system_tokens = message_tokens(&system);
+        let initial_kept = self.history.first().map(|row| row.id);
+        let initial = self.resolve_cards(initial_kept);
+        let system_tokens = message_tokens(&initial.system_prompt);
         let entries = self.render_history_entries();
-        self.cut_of(&system, &entries, budget, system_tokens)
+        self.cut_of(&initial, &entries, budget, system_tokens)
     }
 
     fn render_history_entries(&self) -> Vec<PromptPart> {
@@ -297,14 +358,20 @@ impl<'a> LayerRenderer<'a> {
 
     fn cut_of(
         &self,
-        system: &str,
+        initial: &ResolvedCards<'_>,
         entries: &[PromptPart],
         budget: TokenBudget,
         system_tokens: usize,
     ) -> ReservedCut {
-        let unreserved_space = budget.history_space(system_tokens, self.fixed_tokens());
-        let unreserved =
-            self.cut_with_reserve(system, entries, budget, system_tokens, MemorySpace::NoBlock);
+        let fixed_tokens = self.fixed_tokens(initial);
+        let unreserved_space = budget.history_space(system_tokens, fixed_tokens);
+        let unreserved = self.cut_with_reserve(
+            entries,
+            budget,
+            fixed_tokens,
+            system_tokens,
+            MemorySpace::NoBlock,
+        );
         // With nothing dropped the history starts at the first Message, so the hold-back
         // keeps every entry out, even one written ahead, and a block would only repeat
         // the opening.
@@ -314,21 +381,21 @@ impl<'a> LayerRenderer<'a> {
         // Half: a large window leaves the history its full size, and a small window
         // splits the room, so the history never drops to zero.
         let reserve = MemorySpace::of(unreserved_space / 2);
-        self.cut_with_reserve(system, entries, budget, system_tokens, reserve)
+        self.cut_with_reserve(entries, budget, fixed_tokens, system_tokens, reserve)
     }
 
     /// The history keeps priority: the block gets only the room the kept history leaves,
     /// up to `reserve`.
     fn cut_with_reserve(
         &self,
-        system: &str,
         entries: &[PromptPart],
         budget: TokenBudget,
+        fixed_tokens: usize,
         system_tokens: usize,
         reserve: MemorySpace,
     ) -> ReservedCut {
         let entry_tokens: Vec<usize> = entries.iter().map(|e| message_tokens(&e.text)).collect();
-        let space = budget.history_space(system_tokens, self.fixed_tokens() + reserve.tokens());
+        let space = budget.history_space(system_tokens, fixed_tokens + reserve.tokens());
         let mut cut = HistoryCut::of(&entry_tokens, space);
 
         // A part outside the space (a long Player Input) can still pass the input limit. The
@@ -339,26 +406,25 @@ impl<'a> LayerRenderer<'a> {
             // One token is less than any entry: the block renders with the opening alone.
             MemorySpace::Block(_) => MemorySpace::Block(NonZeroUsize::MIN),
         };
-        let allowed_tokens = budget.input_limit().saturating_sub(system_tokens);
         cut.drop_until_fits(|kept_from| {
-            let parts = self.render_prompt(system, entries, kept_from, guard_memory_space);
-            Self::tokens_after_system(&parts) <= allowed_tokens
+            let parts = self.render_prompt(entries, kept_from, guard_memory_space);
+            let allowed = budget
+                .input_limit()
+                .saturating_sub(message_tokens(&parts[0].text));
+            Self::tokens_after_system(&parts) <= allowed
         });
         // Counted in the whole tokens of each part, as the input limit counts them,
         // so the rounding of a part cannot push the list over the limit.
+        let room_parts = self
+            .render_prompt_inner(
+                entries,
+                cut.kept_from(),
+                MemorySpace::NoBlock,
+                reserve != MemorySpace::NoBlock,
+            )
+            .0;
         let room_tokens = budget.input_limit().saturating_sub(
-            system_tokens
-                + Self::tokens_after_system(
-                    &self
-                        .render_prompt_inner(
-                            system,
-                            entries,
-                            cut.kept_from(),
-                            MemorySpace::NoBlock,
-                            reserve != MemorySpace::NoBlock,
-                        )
-                        .0,
-                ),
+            message_tokens(&room_parts[0].text) + Self::tokens_after_system(&room_parts),
         );
         ReservedCut {
             cut,
@@ -376,11 +442,11 @@ impl<'a> LayerRenderer<'a> {
     }
 
     /// The Player Input and the Guide stay out of it: a new Input changes them.
-    fn fixed_tokens(&self) -> usize {
+    fn fixed_tokens(&self, resolved: &ResolvedCards<'_>) -> usize {
         let tags = format!("{HISTORY_OPEN}{HISTORY_CLOSE}{LAST_MESSAGE_OPEN}{LAST_MESSAGE_CLOSE}");
-        let mut after = self.fixed_after_layers();
-        after.push(self.world_knowledge.closing_line.to_string());
-        estimate_tokens(&Self::join_layers(self.before_layers()))
+        let mut after = self.fixed_after_layers(resolved);
+        after.push(resolved.world_knowledge.closing_line.to_string());
+        estimate_tokens(&Self::join_layers(self.before_layers(resolved)))
             + estimate_tokens(&Self::join_layers(after))
             + estimate_tokens(&tags)
             + FIXED_USER_PARTS * MESSAGE_OVERHEAD_TOKENS
@@ -388,30 +454,28 @@ impl<'a> LayerRenderer<'a> {
 
     fn render_prompt(
         &self,
-        system: &str,
         entries: &[PromptPart],
         kept_from: usize,
         memory_space: MemorySpace,
     ) -> Vec<PromptPart> {
-        self.render_prompt_inner(system, entries, kept_from, memory_space, false)
+        self.render_prompt_inner(entries, kept_from, memory_space, false)
             .0
     }
 
-    fn lore_placer(&self) -> LorePlacer<'_> {
+    fn lore_placer<'r>(&'r self, resolved: &'r ResolvedCards<'_>) -> LorePlacer<'r> {
         LorePlacer {
             world: self.world,
-            all_characters: self.characters.all_characters,
+            all_characters: &resolved.all_characters,
             history: self.history,
             loaded_entries: self.loaded_entries,
             held_by_repeating_triggers: self.held_by_repeating_triggers,
-            template_vars: &self.template_vars,
+            template_vars: &resolved.template_vars,
             scan: &self.lore_scan,
         }
     }
 
     fn render_prompt_inner(
         &self,
-        system: &str,
         entries: &[PromptPart],
         kept_from: usize,
         memory_space: MemorySpace,
@@ -419,10 +483,12 @@ impl<'a> LayerRenderer<'a> {
     ) -> (Vec<PromptPart>, BTreeSet<LoadedEntryKey>) {
         let kept = entries.get(kept_from..).unwrap_or_default();
         let first_kept = self.history.get(kept_from).map(|row| row.id);
-        let placer = self.lore_placer();
+        let resolved = self.resolve_cards(first_kept);
+        let placer = self.lore_placer(&resolved);
         let (story_memory, post_cut_lore, handled_before_kept) = self
             .build_story_memory_and_post_cut(
                 &placer,
+                &resolved,
                 kept_from,
                 first_kept,
                 memory_space,
@@ -432,16 +498,16 @@ impl<'a> LayerRenderer<'a> {
             placer.resolve_lore_placements(kept_from, first_kept, &handled_before_kept);
 
         let mut visible_partners = self.always_on_ids.clone();
-        let mut before = self.before_layers();
+        let mut before = self.before_layers(&resolved);
         if !placements.at_opening.is_empty() {
             LorePlacer::extend_visible_partners(&mut visible_partners, &placements.at_opening);
             before.push(render_loaded_lore_block(
                 self.world,
-                self.characters.all_characters,
+                &resolved.all_characters,
                 &placements.at_opening,
                 &visible_partners,
                 LOADED_LORE_ADDED_HEADER,
-                &self.template_vars,
+                &resolved.template_vars,
             ));
         }
         before.push(story_memory);
@@ -466,11 +532,11 @@ impl<'a> LayerRenderer<'a> {
             .cloned()
             .collect();
         let mut parts = vec![
-            PromptPart::system(system),
+            PromptPart::system(resolved.system_prompt.as_ref()),
             PromptPart::user(Self::join_layers(before)),
         ];
         Self::append_wrapped_kept(&mut parts, Self::wrap_history(kept), per_kept_blocks);
-        let after = Self::join_layers(self.after_layers(kept.last()));
+        let after = Self::join_layers(self.after_layers(&resolved, kept.last()));
         if after.is_empty() {
             return (parts, std::mem::take(&mut prompted_entries));
         }
@@ -487,6 +553,7 @@ impl<'a> LayerRenderer<'a> {
     fn build_story_memory_and_post_cut(
         &self,
         placer: &LorePlacer<'_>,
+        resolved: &ResolvedCards<'_>,
         kept_from: usize,
         first_kept: Option<u64>,
         memory_space: MemorySpace,
@@ -532,11 +599,11 @@ impl<'a> LayerRenderer<'a> {
                 LorePlacer::extend_visible_partners(&mut partners, &keys);
                 let block = render_loaded_lore_block(
                     self.world,
-                    self.characters.all_characters,
+                    &resolved.all_characters,
                     &keys,
                     &partners,
                     LOADED_LORE_POST_CUT_HEADER,
-                    &self.template_vars,
+                    &resolved.template_vars,
                 );
                 let extra_tokens = placer.extra_partner_delta_tokens(
                     &base_placements,
@@ -576,39 +643,43 @@ impl<'a> LayerRenderer<'a> {
         }
     }
 
-    fn before_layers(&self) -> Vec<String> {
+    fn before_layers(&self, resolved: &ResolvedCards<'_>) -> Vec<String> {
         vec![
-            self.render_character_cards_layer(),
-            self.render_persona_layer(),
-            self.render_world_info_layer(),
+            self.render_character_cards_layer(resolved),
+            self.render_persona_layer(resolved),
+            self.render_world_info_layer(resolved),
         ]
     }
 
-    fn fixed_after_layers(&self) -> Vec<String> {
+    fn fixed_after_layers(&self, resolved: &ResolvedCards<'_>) -> Vec<String> {
         vec![
-            self.render_game_state_layer(),
+            self.render_game_state_layer(&resolved.template_vars),
             self.render_characters_present_layer(),
-            self.render_authors_note_layer(),
-            self.post_history_prompt.clone(),
+            self.render_authors_note_layer(&resolved.template_vars),
+            resolved.post_history_prompt.as_ref().to_string(),
         ]
     }
 
-    fn after_layers(&self, last_kept: Option<&PromptPart>) -> Vec<String> {
+    fn after_layers(
+        &self,
+        resolved: &ResolvedCards<'_>,
+        last_kept: Option<&PromptPart>,
+    ) -> Vec<String> {
         if let Some(rewrite) = &self.rewrite {
-            let mut layers = self.fixed_after_layers();
-            layers.push(self.world_knowledge.closing_line.to_string());
-            layers.push(self.render_rewrite_layer(rewrite));
+            let mut layers = self.fixed_after_layers(resolved);
+            layers.push(resolved.world_knowledge.closing_line.to_string());
+            layers.push(self.render_rewrite_layer(rewrite, &resolved.template_vars));
             return layers;
         }
         let input_in_history = last_kept.is_some_and(|entry| {
             entry.role == PromptRole::User && entry.text.trim() == self.user_message.trim()
         });
-        let mut layers = self.fixed_after_layers();
+        let mut layers = self.fixed_after_layers(resolved);
         if !input_in_history {
             layers.push(self.render_user_layer());
         }
         layers.push(self.render_guide_layer());
-        layers.push(self.world_knowledge.closing_line.to_string());
+        layers.push(resolved.world_knowledge.closing_line.to_string());
         layers
     }
 
@@ -638,56 +709,43 @@ impl<'a> LayerRenderer<'a> {
             .to_string()
     }
 
-    fn render_system_layer(&self) -> String {
-        self.system_prompt.clone()
-    }
-
-    fn render_game_state_layer(&self) -> String {
+    fn render_game_state_layer(&self, vars: &TemplateVars) -> String {
         if self.room.description.trim().is_empty() {
             return format!(
                 "<GameState>\nCurrent Room: {}\n</GameState>\n",
                 self.room.name
             );
         }
-        self.render_named_description_layer(
+        render_named_description_layer(
             "GameState",
             "Current Room",
             &self.room.name,
             &self.room.description,
+            vars,
         )
     }
 
-    fn render_named_description_layer(
-        &self,
-        tag: &'static str,
-        label: &str,
-        name: &str,
-        description: &str,
-    ) -> String {
-        render_named_description_layer(tag, label, name, description, &self.template_vars)
-    }
-
-    fn render_character_cards_layer(&self) -> String {
-        self.world_knowledge.character_cards.clone()
+    fn render_character_cards_layer(&self, resolved: &ResolvedCards<'_>) -> String {
+        resolved.world_knowledge.character_cards.clone()
     }
 
     fn render_characters_present_layer(&self) -> String {
         render_characters_present_names(self.characters.characters_present)
     }
 
-    fn render_authors_note_layer(&self) -> String {
-        render_authors_note(self.authors_note, &self.template_vars)
+    fn render_authors_note_layer(&self, vars: &TemplateVars) -> String {
+        render_authors_note(self.authors_note, vars)
     }
 
-    fn render_persona_layer(&self) -> String {
+    fn render_persona_layer(&self, resolved: &ResolvedCards<'_>) -> String {
         if !self.impersonate {
-            return render_persona_block(self.persona, &self.template_vars);
+            return render_persona_block(&resolved.persona, &resolved.template_vars);
         }
-        render_persona_extras_block(self.persona, &self.template_vars)
+        render_persona_extras_block(&resolved.persona, &resolved.template_vars)
     }
 
-    fn render_world_info_layer(&self) -> String {
-        self.world_knowledge.world_lore.clone()
+    fn render_world_info_layer(&self, resolved: &ResolvedCards<'_>) -> String {
+        resolved.world_knowledge.world_lore.clone()
     }
 
     fn render_history_entry(&self, entry: &StoryRow) -> PromptPart {
@@ -716,12 +774,12 @@ impl<'a> LayerRenderer<'a> {
         render_non_blank_layer("<PlayerInput>", "", &sanitized, "</PlayerInput>")
     }
 
-    fn render_rewrite_layer(&self, rewrite: &RewriteBlock) -> String {
+    fn render_rewrite_layer(&self, rewrite: &RewriteBlock, vars: &TemplateVars) -> String {
         let message = match rewrite.of {
             DraftOf::Narration => "a Narration",
             DraftOf::Input => "an Input of {{user}}, written as {{user}}",
         };
-        let task = self.template_vars.render(&format!(
+        let task = vars.render(&format!(
             "Write a new text of the last Message of the story. That Message is {message}. \
              Keep what happens in it. Change only what the request asks for, and keep the rest \
              word for word. A request about the whole text, such as a new tone or style, may \

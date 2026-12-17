@@ -2,6 +2,7 @@
 
 use axum::{
     Router,
+    extract::DefaultBodyLimit,
     http::{HeaderValue, header},
     middleware,
     routing::{get, post},
@@ -12,15 +13,20 @@ use tower_http::set_header::SetResponseHeader;
 use crate::adapters::driving::http::AppState;
 use crate::adapters::driving::http::action;
 use crate::adapters::driving::http::autoplay;
+use crate::adapters::driving::http::characters;
+use crate::adapters::driving::http::builders::card_submission::CARD_FORM_BODY_LIMIT_BYTES;
 use crate::adapters::driving::http::chat_window;
 use crate::adapters::driving::http::debug;
 use crate::adapters::driving::http::games;
 use crate::adapters::driving::http::history;
+use crate::adapters::driving::http::images;
 use crate::adapters::driving::http::layout;
+use crate::adapters::driving::http::personas;
 use crate::adapters::driving::http::prompt_presets;
 use crate::adapters::driving::http::rewrite;
 use crate::adapters::driving::http::screen;
 use crate::adapters::driving::http::settings;
+use crate::adapters::driving::http::triggers;
 use crate::adapters::driving::http::utils::current_game::read_active_game_once;
 use crate::adapters::driving::http::utils::request_layers::{
     refuse_cross_site_request, refuse_stale_game, stamp_request_answers,
@@ -28,6 +34,11 @@ use crate::adapters::driving::http::utils::request_layers::{
 use crate::adapters::driving::http::utils::answer_words::describe_answers;
 use crate::adapters::driving::http::utils::data_files;
 use crate::adapters::driving::http::worlds;
+
+/// axum's default of 2 MB applies to `Multipart`, and a seeded portrait is larger.
+fn card_form_body_limit() -> DefaultBodyLimit {
+    DefaultBodyLimit::max(CARD_FORM_BODY_LIMIT_BYTES)
+}
 
 fn game_bound_routes() -> Router<AppState> {
     with_game_header_check(
@@ -166,6 +177,119 @@ pub fn build_router(app_state: AppState) -> Router {
             "/worlds/:key/delete",
             post(worlds::handlers::delete_world_handler),
         )
+        .route(
+            "/fragment/worlds/:key/triggers/new",
+            get(triggers::handlers::new_trigger_form_handler),
+        )
+        .route(
+            "/fragment/worlds/:key/triggers/:trigger_key/edit",
+            get(triggers::handlers::edit_trigger_form_handler),
+        )
+        .route(
+            "/worlds/:key/triggers",
+            post(triggers::handlers::create_trigger_handler),
+        )
+        .route(
+            "/worlds/:key/triggers/:trigger_key",
+            post(triggers::handlers::update_trigger_handler),
+        )
+        .route(
+            "/worlds/:key/triggers/:trigger_key/delete",
+            post(triggers::handlers::delete_trigger_handler),
+        )
+        .route(
+            "/worlds/:key/triggers/:trigger_key/move",
+            post(triggers::handlers::move_trigger_handler),
+        )
+        .route(
+            "/fragment/worlds/:world_key/characters/new",
+            get(characters::handlers::new_character_form_handler),
+        )
+        .route(
+            "/worlds/:world_key/characters",
+            post(characters::handlers::create_character_handler).layer(card_form_body_limit()),
+        )
+        .route(
+            "/fragment/worlds/:world_key/characters/:key/edit",
+            get(characters::handlers::edit_character_form_handler),
+        )
+        .route(
+            "/worlds/:world_key/characters/:key",
+            post(characters::handlers::update_character_handler).layer(card_form_body_limit()),
+        )
+        .route(
+            "/fragment/worlds/:world_key/characters/:key/delete",
+            get(characters::handlers::delete_character_confirm_handler),
+        )
+        .route(
+            "/worlds/:world_key/characters/:key/delete",
+            post(characters::handlers::delete_character_handler),
+        )
+        .route(
+            "/fragment/worlds/:world_key/characters/:key/copy",
+            get(characters::handlers::copy_character_form_handler),
+        )
+        .route(
+            "/worlds/:world_key/characters/:key/copy",
+            post(characters::handlers::copy_character_handler),
+        )
+        .route(
+            "/fragment/worlds/:world_key/personas/new",
+            get(personas::handlers::new_world_persona_form_handler),
+        )
+        .route(
+            "/worlds/:world_key/personas",
+            post(personas::handlers::create_world_persona_handler).layer(card_form_body_limit()),
+        )
+        .route(
+            "/fragment/worlds/:world_key/personas/:key/edit",
+            get(personas::handlers::edit_world_persona_form_handler),
+        )
+        .route(
+            "/worlds/:world_key/personas/:key",
+            post(personas::handlers::update_world_persona_handler).layer(card_form_body_limit()),
+        )
+        .route(
+            "/worlds/:world_key/personas/:key/delete",
+            post(personas::handlers::delete_world_persona_handler),
+        )
+        .route(
+            "/fragment/personas/new",
+            get(personas::handlers::new_free_persona_form_handler),
+        )
+        .route(
+            "/personas",
+            post(personas::handlers::create_free_persona_handler).layer(card_form_body_limit()),
+        )
+        .route(
+            "/fragment/worlds/:world_key/personas/:key/copy",
+            get(personas::handlers::copy_world_persona_form_handler),
+        )
+        .route(
+            "/fragment/personas/:key/copy",
+            get(personas::handlers::copy_free_persona_form_handler),
+        )
+        .route(
+            "/worlds/:world_key/personas/:key/copy",
+            post(personas::handlers::copy_world_persona_handler),
+        )
+        .route(
+            "/personas/:key/copy",
+            post(personas::handlers::copy_free_persona_handler),
+        )
+        .route(
+            "/fragment/personas/:key/edit",
+            get(personas::handlers::edit_free_persona_form_handler),
+        )
+        .route(
+            "/personas/:key",
+            post(personas::handlers::update_free_persona_handler).layer(card_form_body_limit()),
+        )
+        .route(
+            "/personas/:key/delete",
+            post(personas::handlers::delete_free_persona_handler),
+        )
+        .route("/images/:hash", get(images::handlers::image_handler))
         .route(
             "/connections/add",
             post(settings::handlers::add_connection_handler),

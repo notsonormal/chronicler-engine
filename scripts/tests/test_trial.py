@@ -2109,5 +2109,170 @@ class WaitTests(unittest.TestCase):
         self.assertIn("| Wait of the cut turns, Narration (median / largest) | 20.44 s / 20.44 s | 4.10 s / 4.60 s |", text)
         self.assertIn("| Wait of the cut turns, Impersonate (median / largest) | 26.45 s / 26.45 s | - |", text)
 
+
+class CardChangeTrialTests(unittest.TestCase):
+    def make_card_db(self):
+        conn = make_db()
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS card_changes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+                swipe_id INTEGER REFERENCES message_swipes(id) ON DELETE CASCADE,
+                position INTEGER NOT NULL,
+                origin TEXT NOT NULL,
+                source_message INTEGER,
+                card_kind TEXT NOT NULL,
+                card_character_id TEXT,
+                field TEXT NOT NULL,
+                with_kind TEXT,
+                with_character_id TEXT,
+                replaces_text TEXT NOT NULL,
+                new_text TEXT NOT NULL
+            );
+            """
+        )
+        world_id = conn.execute(
+            "select id from worlds where key = 'redmist_estate'"
+        ).fetchone()[0]
+        conn.execute(
+            """insert into personas (key, name, description, scenario, secrets, created_at, updated_at)
+               values ('julian', 'Julian', 'Julian arrives.', 'Julian arrived for the estate.', '', '2026-01-01', '2026-01-01')"""
+        )
+        conn.execute(
+            """insert into characters (key, world_id, name, description, scenario, secrets, relationships, created_at, updated_at)
+               values ('carla', ?, 'Carla', 'Carla is the bodyguard of {{user}}.\nAppearance: Tall.', 'Carla protects {{user}}.', '', '[]', '2026-01-01', '2026-01-01')""",
+            (world_id,),
+        )
+        conn.execute("update games set persona_key = 'julian' where id = 1")
+        return conn
+
+    def test_only_active_swipe_card_changes_are_read_and_evolved_across_cuts(self):
+        conn = self.make_card_db()
+        self.addCleanup(conn.close)
+        insert_entry(conn, 1, "Narration")
+        insert_entry(conn, 1, "Narration")
+        inactive = conn.execute(
+            "select id from message_swipes where message_id = 2 and swipe_index = 0"
+        ).fetchone()[0]
+        active = conn.execute(
+            "insert into message_swipes (message_id, swipe_index, text, state, maker) values (2, 1, 'b', '{}', '{}')"
+        ).lastrowid
+        conn.execute("update messages set active_swipe_index = 1 where id = 2")
+        conn.execute(
+            """insert into card_changes
+               (game_id, swipe_id, position, origin, source_message, card_kind, card_character_id,
+                field, with_kind, with_character_id, replaces_text, new_text)
+               values (1, ?, 0, 'writer', 1, 'character', 'carla', 'scenario', NULL, NULL, 'protects Julian.', 'inactive text')""",
+            (inactive,),
+        )
+        conn.execute(
+            """insert into card_changes
+               (game_id, swipe_id, position, origin, source_message, card_kind, card_character_id,
+                field, with_kind, with_character_id, replaces_text, new_text)
+               values
+               (1, ?, 0, 'writer', 1, 'character', 'carla', 'scenario', NULL, NULL, 'Carla protects Julian.', 'Carla watches the gate for Julian.'),
+               (1, ?, 1, 'writer', 1, 'persona', NULL, 'relationship', 'character', 'carla', '', 'Julian respects Carla.')""",
+            (active, active),
+        )
+
+        story = trial.game_story(conn, 1)
+        self.assertEqual(len(story[1]["card_changes"]), 2)
+        self.assertEqual(story[1]["card_changes"][0]["card_name"], "Carla")
+        self.assertEqual(story[1]["card_changes"][1]["card_name"], "Julian")
+
+        starting = trial.starting_cards_of(conn, "redmist_estate", "julian")
+        evolved = trial.apply_card_changes(starting, story[1]["card_changes"])
+        self.assertEqual(evolved["carla"]["scenario"], "Carla watches the gate for Julian.")
+        self.assertEqual(
+            evolved["_persona"]["relationships"],
+            [
+                {
+                    "with_kind": "character",
+                    "with_id": "carla",
+                    "with_name": "Carla",
+                    "text": "Julian respects Carla.",
+                }
+            ],
+        )
+
+        rendered = trial.card_change_lines(story[1]["card_changes"], 2, evolved)
+        text = "\n".join(rendered)
+        self.assertIn("> Card changes written here: 2 (total after this cut: 2)", text)
+        self.assertIn("> Cards after this cut:", text)
+        self.assertIn("Scenario: Carla watches the gate for Julian.", text)
+        self.assertIn("- Carla: Julian respects Carla.", text)
+
+    def test_pack_has_one_card_changes_section_and_omits_empty_persona_relationships(self):
+        conn = self.make_card_db()
+        self.addCleanup(conn.close)
+        starting = trial.starting_cards_of(conn, "redmist_estate", "julian")
+        rendered_start = trial.render_cards_block(starting)
+        self.assertIn("--- Julian (the player character) ---", rendered_start)
+        persona_part = rendered_start.split("--- Julian (the player character) ---")[1]
+        self.assertNotIn("Relationships:", persona_part)
+
+        pack_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(pack_dir.cleanup)
+        pack_path = Path(pack_dir.name) / "pack_once"
+        pack_path.mkdir()
+        snapshot = {
+            "game_id": 1,
+            "world": "redmist_estate",
+            "persona": "julian",
+            "narrator_mode": "novel",
+            "posture": "third, past",
+            "scenario": None,
+            "authors_note": None,
+            "options_always_on": False,
+            "narration_connection": {"provider": "mock", "model": "mock"},
+            "quantifier_connection": {"provider": "mock", "model": "mock"},
+            "impersonate_connection": {"provider": "mock", "model": "mock"},
+            "impersonate_slot": False,
+            "options_connection": {"provider": "mock", "model": "mock"},
+            "options_slot": False,
+            "presets": {
+                "system": {"id": "system_default", "name": "Default"},
+                "impersonate": {"id": "impersonate_default", "name": "Default"},
+                "quantifier": {"id": "quantifier_default", "name": "Default"},
+                "options": {"id": "options_default", "name": "Default"},
+            },
+            "history_tokens": 16000,
+            "cycles": 1,
+            "token_limit": 1000,
+            "restart_limit": 0,
+            "starting_cards": starting,
+        }
+        (pack_path / "setup.json").write_text(json.dumps(snapshot), encoding="utf-8")
+        (pack_path / "story.json").write_text(json.dumps(trial.game_story(conn, 1)), encoding="utf-8")
+        (pack_path / "calls.jsonl").write_text("", encoding="utf-8")
+        (pack_path / "run.json").write_text(
+            json.dumps(
+                {
+                    "game_id": 1,
+                    "cycles_played": 0,
+                    "seconds": 1,
+                    "token_limit": 1000,
+                    "restart_limit": 0,
+                    "tokens_total": 0,
+                    "stopped_by_limit": False,
+                    "cut_entries": [],
+                    "restarts": [],
+                    "stop": {
+                        "reason": "budget",
+                        "detail": None,
+                        "failed_call": None,
+                        "finish_reason": None,
+                        "game_failure": None,
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        trial.export_pack(pack_path)
+        pack_md = (pack_path / "pack.md").read_text(encoding="utf-8")
+        self.assertEqual(pack_md.count("### Card changes"), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

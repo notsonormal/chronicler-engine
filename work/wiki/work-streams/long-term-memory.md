@@ -13,3 +13,4 @@ Goal: long play keeps the facts that left the history, the time that passed, and
 ## Key context
 
 - **Memory design boundaries (closed map):** no part of memory is text rewritten from an earlier summary version, and story memory writes happen after the response while the player reads. The 100-Cycle Destination trial was not run before the map closed on 2026-12-06.
+- **2026-12-17 — card changes built:** [ticket 11](../../wayfinder-maps/character-and-persona-editor/issues/11-task-build-card-changes.md) of the Characters and Personas map stores the card changes of one Game (migration 53) and lays them over the author's card in each call. Its 100-Cycle check trial ([report](../../wayfinder-maps/character-and-persona-editor/assets/card-changes-trial.md)) recorded 7 relationship changes, 0 refusals and 0 secret leaks. It is on `character-and-persona-editor/integration`, waiting for the owner's merge approval.

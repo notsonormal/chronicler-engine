@@ -113,6 +113,7 @@ pub(crate) const DRAMATIC_IRONY_CLOSING_LINE: &str = "Each Character speaks only
 pub(crate) const LOADED_LORE_ADDED_HEADER: &str = "Added to the story here:";
 pub(crate) const LOADED_LORE_POST_CUT_HEADER: &str = "Still active from earlier in the story:";
 
+#[derive(Clone)]
 pub(crate) struct WorldKnowledgeLayers {
     pub character_cards: String,
     pub world_lore: String,
@@ -229,7 +230,13 @@ pub(crate) fn render_character_card_with_partners(
     let visible_rels: Vec<_> = character
         .relationships
         .iter()
-        .filter(|rel| visible_partner_ids.is_none_or(|partners| partners.contains(&rel.with)))
+        .filter(|rel| {
+            // Only a line toward a World Character that the call does not show stays hidden. A
+            // line toward the Persona, which a card change can write, has no keyed mode to hide.
+            visible_partner_ids.is_none_or(|partners| {
+                partners.contains(&rel.with) || !all_characters.iter().any(|c| c.id == rel.with)
+            })
+        })
         .collect();
     if !visible_rels.is_empty() {
         let mut block = String::from("Relationships:");
@@ -338,6 +345,17 @@ fn render_persona_extras(persona: &PersonaCard, template_vars: &TemplateVars) ->
     let secrets = template_vars.render(persona.sheet.secrets.trim());
     if !secrets.is_empty() {
         extras.push(format!("Secrets (dramatic irony): {secrets}"));
+    }
+    if !persona.relationships.is_empty() {
+        let mut block = String::from("Relationships:");
+        for rel in &persona.relationships {
+            block.push_str(&format!(
+                "\n- {}: {}",
+                rel.with,
+                template_vars.render(&rel.static_text)
+            ));
+        }
+        extras.push(block);
     }
     let example_dialogue = template_vars.render(persona.sheet.example_dialogue.trim());
     if !example_dialogue.is_empty() {

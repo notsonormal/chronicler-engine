@@ -7,7 +7,9 @@ use std::sync::{Arc, Mutex};
 
 use crate::adapters::driven::storage::changes::ChangeRevision;
 use crate::adapters::driven::storage::db::DbPool;
+use crate::adapters::driven::storage::models::character::DbCharacterSheet;
 use crate::adapters::driven::storage::transaction::TxWrite;
+use crate::domain::model::character::CharacterSheet;
 use crate::domain::model::game::GameId;
 use crate::error::{DatabaseContext, EngineError};
 #[cfg(feature = "testing")]
@@ -27,11 +29,18 @@ pub struct Storage {
 pub enum StorageCall {
     CountGamesUsingPreset,
     CountSavedGames,
+    CountWorldGames,
+    CreateCharacter,
+    CreatePersona,
     CreateWorld,
+    DeleteCharacter,
+    DeletePersona,
     DeletePreset,
     DeleteWorld,
     DocksGet,
+    GetCharacter,
     GetGame,
+    GetImage,
     GetLlmMessage,
     GetPersona,
     GetPreset,
@@ -40,6 +49,7 @@ pub enum StorageCall {
     IsSeedDeleted,
     ListCharacters,
     ListGames,
+    ListImages,
     ListLatestLlmMessages,
     ListPersonas,
     ListPresets,
@@ -58,16 +68,20 @@ pub enum StorageCall {
     SeedSettings,
     SeedWorld,
     StoriesActiveSwipe,
+    StoriesCardChanges,
     StoriesEntries,
     StoriesHasText,
     StoriesMessages,
     StoriesMemoryEntries,
+    StoriesSwipeCardChanges,
     StoriesSwipeMemoryEntries,
     StoriesSwipeState,
     StoriesTail,
     StoriesWindow,
     TouchGameUpdatedAt,
     Transaction,
+    UpdateCharacter,
+    UpdatePersona,
     UpdateSettings,
     UpdateWorld,
 }
@@ -77,7 +91,11 @@ impl StorageCall {
     #[deny(clippy::wildcard_enum_match_arm)]
     const fn writes(self) -> bool {
         match self {
-            Self::CreateWorld
+            Self::CreateCharacter
+            | Self::CreatePersona
+            | Self::CreateWorld
+            | Self::DeleteCharacter
+            | Self::DeletePersona
             | Self::DeletePreset
             | Self::DeleteWorld
             | Self::RecordDeletedSeed
@@ -89,12 +107,17 @@ impl StorageCall {
             | Self::SeedSettings
             | Self::SeedWorld
             | Self::TouchGameUpdatedAt
+            | Self::UpdateCharacter
+            | Self::UpdatePersona
             | Self::UpdateSettings
             | Self::UpdateWorld => true,
             Self::CountGamesUsingPreset
             | Self::CountSavedGames
+            | Self::CountWorldGames
             | Self::DocksGet
+            | Self::GetCharacter
             | Self::GetGame
+            | Self::GetImage
             | Self::GetLlmMessage
             | Self::GetPersona
             | Self::GetPreset
@@ -103,6 +126,7 @@ impl StorageCall {
             | Self::IsSeedDeleted
             | Self::ListCharacters
             | Self::ListGames
+            | Self::ListImages
             | Self::ListLatestLlmMessages
             | Self::ListPersonas
             | Self::ListPresets
@@ -113,10 +137,12 @@ impl StorageCall {
             | Self::NewestGameOfWorld
             | Self::NewestLlmMessageOfRole
             | Self::StoriesActiveSwipe
+            | Self::StoriesCardChanges
             | Self::StoriesEntries
             | Self::StoriesHasText
             | Self::StoriesMessages
             | Self::StoriesMemoryEntries
+            | Self::StoriesSwipeCardChanges
             | Self::StoriesSwipeMemoryEntries
             | Self::StoriesSwipeState
             | Self::StoriesTail
@@ -211,6 +237,57 @@ impl Storage {
         if let Some(pause) = pause {
             pause.block();
         }
+    }
+
+    pub(super) fn is_unique_violation(error: &rusqlite::Error) -> bool {
+        matches!(
+            error,
+            rusqlite::Error::SqliteFailure(err, _)
+                if err.code == rusqlite::ErrorCode::ConstraintViolation
+                    && err.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn insert_card_row(
+        conn: &rusqlite::Connection,
+        table: &str,
+        key: &str,
+        world_id: &dyn rusqlite::ToSql,
+        sheet: &CharacterSheet,
+        extra_columns: &str,
+        extra_values: &[&dyn rusqlite::ToSql],
+        ignore_existing: bool,
+        duplicate_error: impl FnOnce() -> EngineError,
+        context: &'static str,
+    ) -> Result<(), EngineError> {
+        let now = chrono::Utc::now().to_rfc3339();
+        let verb = if ignore_existing {
+            "INSERT OR IGNORE INTO"
+        } else {
+            "INSERT INTO"
+        };
+        let placeholders = vec!["?"; extra_values.len()].join(", ");
+        let sql = format!(
+            "{verb} {table} (key, world_id, {}, {extra_columns}, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, {placeholders}, ?, ?)",
+            DbCharacterSheet::COLUMNS
+        );
+        let result = DbCharacterSheet::with_params(sheet, |sheet_params| {
+            let mut params: Vec<&dyn rusqlite::ToSql> = vec![&key, world_id];
+            params.extend_from_slice(sheet_params);
+            params.extend_from_slice(extra_values);
+            params.extend([&now as &dyn rusqlite::ToSql, &now]);
+            conn.execute(&sql, params.as_slice())
+        });
+        result.map_err(|e| {
+            if !ignore_existing && Self::is_unique_violation(&e) {
+                duplicate_error()
+            } else {
+                EngineError::Database { context, source: e }
+            }
+        })?;
+        Ok(())
     }
 
     pub(super) fn with_conn<F, T>(&self, call: StorageCall, f: F) -> Result<T, EngineError>

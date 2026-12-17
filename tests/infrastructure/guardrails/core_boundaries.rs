@@ -137,6 +137,10 @@ pub const APPLICATION_SCOPE: &str = "application/";
 /// the persistence boundary; this list makes each decision a visible edit.
 pub const APPLICATION_STORAGE_IMPORTERS: &[AllowedFile] = &[
     AllowedFile {
+        path: "application/character_catalogue.rs",
+        reason: "the character catalogue lists, reads, creates, copies, updates and deletes the stored Characters, with their uploaded portraits",
+    },
+    AllowedFile {
         path: "application/games/active.rs",
         reason: "the active-Game pointer touches the `updated_at` of the Game it switches to",
     },
@@ -162,8 +166,12 @@ pub const APPLICATION_STORAGE_IMPORTERS: &[AllowedFile] = &[
         reason: "the registry opens every game-record transaction with its `TxToken`",
     },
     AllowedFile {
+        path: "application/image_catalogue.rs",
+        reason: "the image catalogue reads the stored uploads that the image route serves and the portrait picker lists",
+    },
+    AllowedFile {
         path: "application/persona_catalogue.rs",
-        reason: "the persona catalogue lists the stored personas",
+        reason: "the persona catalogue lists, reads, creates, copies, updates and deletes the stored Personas, with their uploaded portraits",
     },
     AllowedFile {
         path: "application/pipeline/job.rs",

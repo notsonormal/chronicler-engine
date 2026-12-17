@@ -86,6 +86,21 @@ impl HistoryCut {
     pub fn blocks(&self) -> &[HistoryBlock] {
         &self.blocks
     }
+
+    pub(crate) fn items_before<T: Clone>(
+        items: &[T],
+        first_kept: Option<u64>,
+        is_before: impl Fn(&T, u64) -> bool,
+    ) -> Vec<T> {
+        match first_kept {
+            Some(cut) => items
+                .iter()
+                .filter(|item| is_before(item, cut))
+                .cloned()
+                .collect(),
+            None => items.to_vec(),
+        }
+    }
 }
 
 /// The Messages of one story memory writer call, in story order. Never empty.

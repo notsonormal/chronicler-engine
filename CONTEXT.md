@@ -246,6 +246,10 @@ _Avoid_: Live state
 The record of a fired Trigger from which an event Narration is written: which Trigger fired, its name and its direction.
 _Avoid_: Trigger context
 
+**Card change**:
+One lasting edit to a Character or Persona card in one Game, replacing a passage or adding a relationship line. A writer change belongs to one Swipe, and only the memory writer writes card changes today.
+_Avoid_: Card delta, trait edit
+
 ## Deprecated Terms
 
 **Turn**:

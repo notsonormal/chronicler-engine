@@ -1,7 +1,7 @@
 # Build the Persona editor: create, edit and delete
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by: 16, 17, 18
 
 ## Question
@@ -54,3 +54,11 @@ As in [18](18-build-the-character-editor.md): routes, a new `src/adapters/drivin
 - A delete of a Persona that a Game uses is refused and names the Game.
 - A new spec, `docs/specs/personas.md`, holds the HTTP and browser scenarios, with tests, including outside check 1.
 - `python build.py` passes, a `/code-review` runs and its findings are fixed, and the owner approves the commit.
+
+## Answer
+
+Built create, edit, and delete for World Personas and Free Personas in the Worlds tree and preview pane (`src/adapters/driving/http/personas/`, `PersonaCatalogue`, `Storage::{create_persona, update_persona, delete_persona}`):
+
+- **Design choices**: Generalized `CardEditActionsView` with `CardDeleteAction::{DialogGet, ConfirmPost}` so Persona delete uses `hx-post` + `hx-confirm` (matching World/Trigger delete) and returns `400` (`EngineError::PersonaHasGames`) listing Games using `games.persona_key` while keeping Character's impact dialog unchanged. Extracted `prepare_card_sheet` (`src/domain/model/utils/card_validation.rs`) so Personas enforce trimmed case-insensitive name uniqueness scoped to their place (same World or Free Personas) while Characters remain scoped to their World. Kept `<optgroup label="World Personas">` / `<optgroup label="Free Personas">` in the New Game form (`game_settings.rs`) and recorded updated `verify-gate` hashes on `GameCatalogue::{create_game, reset}` for the `MissingRecord::Persona(Option<String>)` payload update.
+- **Reused and generalized pieces**: `prepare_card_sheet`, `MissingRecord::Persona(Option<String>)`, `ApplicationError::missing_world`, `Storage::insert_card_row`, `CardSheetForm`, `CardSheetFieldsTemplate`, `CardPortraitTabTemplate`, `CardPortraitSlotView::pair`, `render_card_dialog_form`, `dialog_open_error`, `answer_for_editor_error`, `CardEditActionsView`/`CardDeleteAction`, `assets/dashboard-card-editor.js`, `data-autokey-src`/`data-autokey`, `WorldsSelection`, and `scripts/validate_data.py::check_card_key_and_name`.
+- **Specs and tests**: Added `docs/specs/personas.md` (Scenarios `53.1`–`53.8`, Tier 1 `tests/http/personas.rs`), `docs/specs/browser_personas.md` (Scenarios `54.1`–`54.2` Tier 2 `tests/browser/stub/personas.rs` and `54.3` Tier 3 `tests/browser/personas.rs`), `tests/storage/personas.rs` (atomic tombstone rollback), and `PersonaRuleTests` in `scripts/tests/test_validate_data.py`.

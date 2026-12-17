@@ -7,6 +7,7 @@ Create a checklist (using `TaskCreate` in `pi` or `update_steps` in Antigravity)
 
 1. Work out the review scope from git state: uncommitted changes, a commit on top of a commit, or a branch on top of `main` or another branch. Use that same scope for every step: the `comment_finder.py` mode (for example `--uncommitted`, `--branch <parent>`, or `--files …`) and the `/code-review` fixed point.
 2. In parallel, run `/document-review` (`.agents/skills/document-review/SKILL.md`) in a `reviewer` subagent, and the two `/code-review` (`.agents/skills/code-review/SKILL.md`) `strong-reviewer` subagents against the scope's fixed point. The document review covers the changed `.md` files in scope and the docs that describe the changed code.
+   When the scope changes `assets/` or a template under `src/adapters/driving/http/`, also run `/chronicler-ui-investigator` (`.agents/skills/chronicler-ui-investigator/SKILL.md`) in a `strong-reviewer` subagent. Name the screens that changed and the specs that describe them, and ask for a judgement of what each screen shows at 1280, 768 and 375 px wide. The browser tests check only the state that a spec names, so this step is the only one that sees the page.
 3. Wait for the subagents to finish. Verify each finding — findings are inputs, not conclusions. Fix each valid finding, and list each rejected finding with the reason.
 4. Run `/chronicler-comment-fixer` (`.agents/skills/chronicler-comment-fixer/SKILL.md`) in an `implementer` subagent using the `comment_finder.py` mode from step 1. Accept its comment deletions and rewrites unilaterally (restore a comment only if step 5 fails a guardrail). Verify any reshape flags before fixing them.
 5. Run the full gate once, here: `python build.py`. All tests must pass, including tests whose failure seems unrelated to the changes.
@@ -32,4 +33,4 @@ Use when the plan or the owner asks for it: one commit of a multi-slice build, d
 2. Build one bundle (`prepare_review_bundle.py --uncommitted`). One `reviewer` reads `.agents/skills/simple-after-plan/slice-review.md` and reviews the bundle against the ticket. Its brief names the bundle directory, the ticket, the log of the implementer's gate run, and a focus list if you have one.
 3. The fixes go back to the implementer's resumed session.
 4. Run the full gate once: `python build.py`. Then commit.
-5. Run `/chronicler-comment-fixer` and the retro once per effort, not once per slice.
+5. Run `/chronicler-comment-fixer`, the visual check of step 2 and the retro once per effort, not once per slice.

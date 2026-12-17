@@ -18,6 +18,7 @@ pub struct DbCharacterSheet {
 impl DbCharacterSheet {
     pub const COLUMN_COUNT: usize = 8;
     pub(crate) const COLUMNS: &str = "name, description, personality, scenario, example_dialogue, secrets, profile_image, headshot_image";
+    pub(crate) const UPDATE_ASSIGNMENTS: &str = "name = ?, description = ?, personality = ?, scenario = ?, example_dialogue = ?, secrets = ?, profile_image = ?, headshot_image = ?";
 
     pub(crate) fn with_params<R>(
         sheet: &CharacterSheet,

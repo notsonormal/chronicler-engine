@@ -1,7 +1,7 @@
 # Build the Worlds tab as a tree with a preview pane
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -57,3 +57,25 @@ Replace the flat World list of the Worlds tab with layout B of [the prototype](0
 - `dashboard_design.md` and `docs/diataxis/reference/frontend/dashboard.md` describe the tree and the preview.
 - Spec scenarios in `docs/specs/worlds.md` and `browser_worlds.md` cover the tree, the preview and the flags, with tests. The convergence check passes.
 - `python build.py` passes, a `/code-review` runs and its findings are fixed, and the owner approves the commit.
+
+## Answer
+
+The Worlds tab now renders layout B of the prototype: a tree of Worlds (with Characters, World Personas, and Triggers) and Free Personas on the left, beside a read-only preview pane on the right.
+
+- **What was built:**
+  - `WorldDetails` and `WorldCatalogue::list_world_details` fetch each World's map and Characters alongside Personas and Game counts.
+  - `WorldsSelection` (`src/adapters/driving/http/worlds/selection.rs`) owns both encoding and parsing of the `worlds_selection` screen query parameter (`world:<key>`, groups, Character, World Persona, Trigger, `free`, and `free:persona:<key>`).
+  - `WorldsPanelTemplate` (`src/adapters/driving/http/worlds/templates/worlds.rs`) renders the tree with short rows and renders only the resolved selection in full in the preview pane (World overview with `Edit World` and `Delete`, group lists, ordered Trigger sentences with `"The first matching Trigger in this order fires."`, Character/Persona cards with portraits and Trigger links, and single Trigger details), plus `"never fires"` and `"names nobody"` flags.
+  - `assets/dashboard-screen.js` and `assets/dashboard-panels.js` keep the opaque `worlds_selection` (`chronicle.worldsSelection`) and `<details data-tree-node data-keep="open">` open-node map (`chronicle.worldsOpenNodes`) in `sessionStorage` across screen loads, tab changes, and reloads, while `tests/test_utils/convergence.js` passes `&worlds_selection=` when diffing the `worlds` part.
+  - `docs/diataxis/explanation/dashboard_design.md`, `docs/diataxis/reference/frontend/dashboard.md`, `docs/specs/screen.md`, and `docs/specs/browser_screen.md` document the tree, preview, selection, and view-state rules.
+
+- **Choices made where the ticket was open:**
+  1. **Selection parameter and percent-encoding:** Named the query parameter `worlds_selection` (`chronicle.worldsSelection`, `<html data-worlds-selection>`), with `WorldsSelection` as the sole encoder/decoder in `selection.rs`. Each key segment is RFC 3986 percent-encoded when building a value and percent-decoded when parsing, so keys containing `:` or `%` round-trip cleanly without breaking `:` segment splitting; JS treats the selection value as opaque, and descendant buttons inside `.world-pane` carry `data-worlds-parent-node` so `dashboard-panels.js` opens the parent `<details>` node without parsing `worlds_selection`.
+  2. **Tree `<details>` structure:** Placed `<button data-worlds-sel>` as a sibling before `<details data-tree-node data-keep="open">` with `<summary>` positioned at the left chevron (`26px` wide), avoiding nested interactive controls inside `<summary>` while preserving native `<details>` open state across morphs.
+  3. **Sorting, counts, and portraits:** Characters and Personas inside each group sort by name ignoring case (tie-break by key), Triggers keep their list order, World preview uses `CONTEXT.md` capitalization (`1 Game` / `N Games`), and card previews display both `Profile picture` and `Headshot` figures while tree thumbnails use headshot-else-profile.
+  4. **In-scope actions:** Kept only `Create New World` at the top of the tree and `Edit World` / `Delete` on the World preview header; omitted `New`, `Edit`, `Copy…`, and `Delete` controls for Characters, Personas, and Triggers.
+  5. **Stub server split:** Extracted World stub fixtures and handlers into `tests/test_utils/stub_server/worlds.rs` to keep `tests/test_utils/stub_server.rs` below the 2000-line file-length guardrail.
+
+- **Spec scenarios:**
+  - `docs/specs/worlds.md`: updated `25.8`, `25.13`, and `25.23`; added `25.37` (every preview kind; first numbered `25.32`, renumbered when `main`'s lorebook scenario took that number), `25.33` (missing Character/Room Trigger and relationship flags), `25.34` (stale selection fallback and empty Worlds empty state), `25.35` (malformed `worlds_selection` 400), and `25.36` (keys containing `:` percent-encoded and selectable).
+  - `docs/specs/browser_worlds.md`: added `29.8` (tier-2 persistence of selection, Trigger link navigation, and open/collapsed nodes across loads, tab switches, and reloads), `29.9` (tier-2 stale-answer drop on selection click during an in-flight load), and `29.10` (tier-3 Create, Edit, and Delete World from the tree with convergence check).

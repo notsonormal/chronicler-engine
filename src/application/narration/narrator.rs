@@ -10,6 +10,7 @@ use crate::application::prompting::{
     AssembledPrompt, CharacterContext, PromptAssembler, PromptContext, ReservedCut, RewriteBlock,
 };
 use crate::domain::model::agent::{Cast, Kind, Role};
+use crate::domain::model::card_change::CardChanges;
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::generation::Generation;
 use crate::domain::model::generation_parameters::CallSettings;
@@ -45,6 +46,7 @@ pub struct NarrationValues<'a> {
     pub history: &'a [StoryRow],
     pub input: Option<&'a str>,
     pub memory_entries: &'a MemoryEntries,
+    pub card_changes: &'a CardChanges,
     pub loaded_entries: &'a LoadedEntries,
     pub held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
     pub authors_note: &'a str,
@@ -63,6 +65,7 @@ pub struct NarrationLoad {
     pub history: Vec<StoryRow>,
     pub tail: Tail,
     pub memory_entries: MemoryEntries,
+    pub card_changes: CardChanges,
     pub loaded_entries: LoadedEntries,
     pub held_by_repeating_triggers: BTreeSet<LoadedEntryKey>,
     pub authors_note: String,
@@ -89,6 +92,7 @@ impl NarrationLoad {
             history: &self.history,
             input,
             memory_entries: &self.memory_entries,
+            card_changes: &self.card_changes,
             loaded_entries: &self.loaded_entries,
             held_by_repeating_triggers: &self.held_by_repeating_triggers,
             authors_note: &self.authors_note,
@@ -325,6 +329,7 @@ impl Narrator {
             values.history,
         )
         .with_memory_entries(values.memory_entries)
+        .with_card_changes(values.card_changes)
         .with_loaded_entries(loaded_entries)
         .with_held_by_repeating_triggers(values.held_by_repeating_triggers)
         .with_authors_note(values.authors_note);

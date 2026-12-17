@@ -1,6 +1,7 @@
 const DEFAULT_POLL_MS = 1000;
 const DEFAULT_ASK_TIMEOUT_MS = 10000;
 const GAMES_PAGE_KEY = "chronicle.gamesPage";
+const WORLDS_SELECTION_KEY = "chronicle.worldsSelection";
 const GAME_HEADER = "X-Chronicler-Game";
 const screenRoot = document.documentElement;
 
@@ -79,7 +80,25 @@ function restoreGamesPage() {
   }
 }
 
+function rememberWorldsSelection(selection) {
+  try {
+    sessionStorage.setItem(WORLDS_SELECTION_KEY, selection);
+  } catch (e) {
+    // Without storage the selection lasts until the page reloads.
+  }
+}
+
+function restoreWorldsSelection() {
+  try {
+    const saved = sessionStorage.getItem(WORLDS_SELECTION_KEY);
+    if (saved) screenRoot.dataset.worldsSelection = saved;
+  } catch (e) {
+    // Without storage the Worlds tab opens on the first World.
+  }
+}
+
 restoreGamesPage();
+restoreWorldsSelection();
 
 function fireScreenEvent(name, detail) {
   document.dispatchEvent(new CustomEvent(name, { detail: detail }));
@@ -284,11 +303,12 @@ function clearScreenError() {
   if (place && place.dataset.source === "screen") clearNotice();
 }
 
-// Safe to drop stale answers here because tab, page, and Game filter changes each trigger a fresh ask.
+// Safe to drop stale answers here because tab, page, Game filter, and Worlds selection changes each trigger a fresh ask.
 async function loadScreen() {
   const section = visibleSection();
   const gamesPage = screenRoot.dataset.gamesPage;
   const llmGame = screenRoot.dataset.llmGame;
+  const worldsSelection = screenRoot.dataset.worldsSelection;
   const parts = visibleParts();
   const names = parts.map((part) => part.dataset.part);
   const number = (loadsStarted += 1);
@@ -297,6 +317,9 @@ async function loadScreen() {
     names.join(",") +
     (gamesPage ? "&games_page=" + gamesPage : "") +
     (llmGame ? "&llm_game=" + encodeURIComponent(llmGame) : "") +
+    (worldsSelection
+      ? "&worlds_selection=" + encodeURIComponent(worldsSelection)
+      : "") +
     partQuery(parts);
   const answer = await readGoodAnswer("GET /screen", (signal) =>
     fetch("/screen?" + query, { cache: "no-store", signal: signal }),
@@ -306,7 +329,8 @@ async function loadScreen() {
   if (
     visibleSection() !== section ||
     screenRoot.dataset.gamesPage !== gamesPage ||
-    screenRoot.dataset.llmGame !== llmGame
+    screenRoot.dataset.llmGame !== llmGame ||
+    screenRoot.dataset.worldsSelection !== worldsSelection
   )
     return;
   try {
@@ -427,6 +451,16 @@ document.addEventListener("click", function (event) {
   if (!control || control.getAttribute("aria-disabled") === "true") return;
   screenRoot.dataset.gamesPage = control.dataset.page;
   rememberGamesPage(control.dataset.page);
+  forgetScreenStamp();
+  askNow();
+});
+
+document.addEventListener("click", function (event) {
+  const control = event.target.closest('[data-part="worlds"] [data-worlds-sel]');
+  if (!control) return;
+  const selection = control.dataset.worldsSel;
+  screenRoot.dataset.worldsSelection = selection;
+  rememberWorldsSelection(selection);
   forgetScreenStamp();
   askNow();
 });

@@ -21,7 +21,9 @@ The before-narration hook exists for the story memory. The narrator call shows t
 
 The Narrator holds no storage, so it can neither read the earlier memory entries nor save the new ones. So the Job calls the writer and saves its entries. The writer has its own Role, so the role health shows a failed writer call as a story memory failure.
 
-The story memory writer reads every World Character card (`<CharacterCards>` unfiltered by Lorebook mode), the cast names, the Messages that leave, and the last memory entry. Having every Character card lets the writer track participants, relationships, motives, and learned secrets across scenes leaving history. It does this even before a keyed Character enters the narrator prompt. Because it skips the rest of the story, its prompt stays compact inside any context window.
+The story memory writer reads every World Character card (`<CharacterCards>` unfiltered by Lorebook mode) and the changeable `<Cards>`. It also reads the cast names, the Messages that leave, and only the last memory entry written before. Having every Character card lets the writer track participants, relationships, motives, and learned secrets across scenes leaving history. It does this even before a keyed Character enters the narrator prompt. Because it skips the rest of the story, its prompt stays compact inside any context window.
+
+Updating cards inside the same cut call avoids a second pass over the leaving transcript. It also keeps each Character's role, scenario, secrets, and relationships consistent with the memory entries. Valid memory work must not stall behind a minor edit refusal.
 
 The model names only where each scene starts. The engine sets where each scene ends, so the entries of one call cover its Messages with no gap and no overlap. A model that misjudges an end cannot leave a Message out of the story memory.
 

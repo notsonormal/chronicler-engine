@@ -1,5 +1,8 @@
 use chronicler_engine::adapters::driven::storage::db::DbPool;
 use chronicler_engine::adapters::driven::storage::Storage;
+use chronicler_engine::domain::model::card_change::{
+    CardChange, CardChangeField, CardChangeOrigin, CardChanges, CardTarget,
+};
 use chronicler_engine::domain::model::dock::{DockRecord, OptionsFailure};
 use chronicler_engine::domain::model::game::{GameId, NewGame};
 use chronicler_engine::domain::model::llm_message::LlmMessage;
@@ -339,6 +342,137 @@ fn a_dock_stored_in_the_notice_column_still_loads() {
             raw: "a raw text".to_string(),
         })
     );
+}
+
+fn writer_scenario_change(character_id: &str, text: &str, source_message: u64) -> CardChange {
+    CardChange {
+        target: CardTarget::Character(character_id.to_string()),
+        field: CardChangeField::Scenario,
+        replaces: "arrived".to_string(),
+        text: text.to_string(),
+        origin: CardChangeOrigin::Writer,
+        source_message: Some(source_message),
+    }
+}
+
+#[test]
+fn card_changes_track_active_swipe_retry_delete_and_person_edits() {
+    let pool = DbPool::new(":memory:").expect("in-memory db should open");
+    let storage = Storage::new_sqlite(pool.clone());
+    let (game_id, m1) = game_with_message(&storage, "Cards", "m1", "room1");
+    let m2 = add_message(&storage, game_id, "m2", "room1");
+    let first_change = writer_scenario_change("mara", "keeps the gate", m1);
+    let swipe0_change = writer_scenario_change("mara", "guards the cellar", m1);
+    let swipe1_change = CardChange {
+        target: CardTarget::Persona,
+        field: CardChangeField::Relationship {
+            with: CardTarget::Character("mara".to_string()),
+        },
+        replaces: String::new(),
+        text: "Julian trusts Mara.".to_string(),
+        origin: CardChangeOrigin::Writer,
+        source_message: Some(m1),
+    };
+
+    storage
+        .transaction(game_id, tx_token(), |tx| {
+            tx.insert_card_changes(
+                SwipeAt {
+                    message: m2,
+                    swipe: 0,
+                },
+                &[first_change.clone(), swipe0_change.clone()],
+            )
+        })
+        .expect("writer changes insert");
+
+    // Person edit (swipe_id IS NULL) belongs to the Game and sits in causal creation order.
+    pool.conn()
+        .execute(
+            "INSERT INTO card_changes \
+             (game_id, swipe_id, position, origin, source_message, card_kind, card_character_id, \
+              field, with_kind, with_character_id, replaces_text, new_text) \
+             VALUES (?1, NULL, 0, 'person', NULL, 'character', 'mara', 'secrets', NULL, NULL, 'key', 'coin')",
+            rusqlite::params![game_id.0 as i64],
+        )
+        .expect("person edit inserts");
+    let person_edit = CardChange {
+        target: CardTarget::Character("mara".to_string()),
+        field: CardChangeField::Secrets,
+        replaces: "key".to_string(),
+        text: "coin".to_string(),
+        origin: CardChangeOrigin::Person,
+        source_message: None,
+    };
+
+    assert_eq!(
+        storage.stories().card_changes(game_id, None).unwrap(),
+        CardChanges::new(vec![
+            first_change.clone(),
+            swipe0_change.clone(),
+            person_edit.clone(),
+        ])
+    );
+
+    // Retry filter (`before = Some(m2)`) hides `m2` writer changes while keeping the person edit.
+    assert_eq!(
+        storage.stories().card_changes(game_id, Some(m2)).unwrap(),
+        CardChanges::new(vec![person_edit.clone()])
+    );
+
+    // Adding Swipe 1 on `m2` and switching active swipe hides Swipe 0 changes; switching back restores them.
+    storage
+        .transaction(game_id, tx_token(), |tx| {
+            let s1 = SwipeAt {
+                message: m2,
+                swipe: 1,
+            };
+            tx.insert_swipe(s1, &swipe("alt"))?;
+            tx.insert_card_changes(s1, &[swipe1_change.clone()])?;
+            tx.set_active_swipe(s1)
+        })
+        .expect("swipe 1 switches");
+
+    assert_eq!(
+        storage.stories().card_changes(game_id, None).unwrap(),
+        CardChanges::new(vec![person_edit.clone(), swipe1_change.clone()])
+    );
+
+    storage
+        .transaction(game_id, tx_token(), |tx| {
+            tx.set_active_swipe(SwipeAt {
+                message: m2,
+                swipe: 0,
+            })
+        })
+        .expect("switch back to swipe 0");
+    assert_eq!(
+        storage.stories().card_changes(game_id, None).unwrap(),
+        CardChanges::new(vec![first_change, swipe0_change, person_edit.clone(),])
+    );
+
+    // Deleting Message `m2` cascades its Swipe-bound changes, leaving the Game's person edit.
+    storage
+        .transaction(game_id, tx_token(), |tx| tx.delete_message(m2))
+        .expect("m2 deletes");
+    assert_eq!(
+        storage.stories().card_changes(game_id, None).unwrap(),
+        CardChanges::new(vec![person_edit])
+    );
+
+    // Deleting the Game cascades the person edit too.
+    storage
+        .transaction(game_id, tx_token(), |tx| tx.delete_game())
+        .expect("game deletes");
+    let remaining: i64 = pool
+        .conn()
+        .query_row(
+            "SELECT COUNT(*) FROM card_changes WHERE game_id = ?1",
+            rusqlite::params![game_id.0 as i64],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(remaining, 0);
 }
 
 #[test]

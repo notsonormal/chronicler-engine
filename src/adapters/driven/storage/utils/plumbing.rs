@@ -87,6 +87,14 @@ pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[
         version: 52,
         apply: add_lorebook_and_unprompted_entries_columns,
     },
+    MigrationStep {
+        version: 53,
+        apply: create_card_changes_table,
+    },
+    MigrationStep {
+        version: 54,
+        apply: create_images_table,
+    },
 ];
 
 const _: () = {
@@ -303,5 +311,42 @@ fn add_lorebook_and_unprompted_entries_columns(conn: &Connection) -> Result<(), 
         )
         .db_context(CTX)?;
     }
+    Ok(())
+}
+
+fn create_card_changes_table(conn: &Connection) -> Result<(), EngineError> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS card_changes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+            swipe_id INTEGER REFERENCES message_swipes(id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            origin TEXT NOT NULL CHECK (origin IN ('writer', 'person')),
+            source_message INTEGER,
+            card_kind TEXT NOT NULL CHECK (card_kind IN ('character', 'persona')),
+            card_character_id TEXT,
+            field TEXT NOT NULL CHECK (field IN ('role', 'scenario', 'secrets', 'relationship')),
+            with_kind TEXT CHECK (with_kind IN ('character', 'persona')),
+            with_character_id TEXT,
+            replaces_text TEXT NOT NULL,
+            new_text TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_card_changes_game ON card_changes(game_id, id);
+        CREATE INDEX IF NOT EXISTS idx_card_changes_swipe ON card_changes(swipe_id, position);",
+    )
+    .db_context("Migration 53 (create_card_changes_table) failed")?;
+    Ok(())
+}
+
+fn create_images_table(conn: &Connection) -> Result<(), EngineError> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS images (
+            hash TEXT PRIMARY KEY,
+            content_type TEXT NOT NULL,
+            bytes BLOB NOT NULL,
+            created_at TEXT NOT NULL
+        );",
+    )
+    .db_context("Migration 54 (create_images_table) failed")?;
     Ok(())
 }

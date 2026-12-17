@@ -1,11 +1,8 @@
-// The edit dialog: the one modal that holds a form that waits for a Save, or the answer of a request. A swap into its body opens it, Cancel, Escape and an accepted save close it, and closing discards the form.
-
 const editDialog = document.getElementById("edit-dialog");
 const editDialogBody = document.getElementById("edit-dialog-body");
 
 const FOCUSABLE = "input:not([type=hidden]), select, textarea, button, a[href]";
-// A form field is the better landing spot: an Edit that opens a form should put
-// the caret in its first field, not on a control above it.
+// An Edit that opens a form puts the caret in its first field, not a control above it.
 const FOCUSABLE_FIELD = "input:not([type=hidden]), select, textarea";
 
 // `focus()` is a no-op on a hidden or detached control, so a candidate counts
@@ -32,11 +29,14 @@ document.body.addEventListener("htmx:afterSwap", function (evt) {
   if (!evt.detail || evt.detail.target !== editDialogBody) return;
   const request = evt.detail.requestConfig;
   dialogOpenerId = request && request.elt ? request.elt.id : "";
-  if (!editDialog.open) editDialog.showModal();
+  if (!editDialog.open) {
+    editDialog.showModal();
+    // A closed dialog keeps its scroll position, so the last form's scroll would hide this form's title.
+    editDialog.scrollTop = 0;
+  }
   renderDialogStatus();
   focusInto(editDialogBody);
   const field = document.activeElement;
-  // An opener such as Rename asks for the whole text of the first field, so typing replaces it.
   if (request && request.elt && request.elt.hasAttribute("data-select-text") && field
       && editDialogBody.contains(field) && typeof field.select === "function") {
     field.select();
@@ -90,26 +90,65 @@ document.addEventListener("banner:changed", function (evt) {
   renderDialogStatus();
 });
 
+// A copy answers the selection and edit URL of the copy. The dashboard selects it,
+// waits for the screen to show it, and opens its editor after the copy dialog closes.
+// The pending copy is cleared by the first screen load, even when no editor control
+// matches, and a Worlds selection change drops an unopened editor.
+let pendingCopiedEditor = null;
+let readyCopiedEditor = null;
+
+function copiedEditControl(editUrl) {
+  if (!editUrl) return null;
+  return Array.from(document.querySelectorAll(".world-pane-actions [hx-get]")).find(
+    (control) => control.getAttribute("hx-get") === editUrl,
+  ) || null;
+}
+
+function clearCopiedEditor() {
+  pendingCopiedEditor = null;
+  readyCopiedEditor = null;
+}
+
+function takePendingCopiedEditor() {
+  if (!pendingCopiedEditor) return;
+  const pending = pendingCopiedEditor;
+  pendingCopiedEditor = null;
+  if (screenRoot.dataset.worldsSelection !== pending.selection) return;
+  readyCopiedEditor = copiedEditControl(pending.editUrl);
+}
+
+function maybeOpenCopiedEditor() {
+  if (!readyCopiedEditor || editDialog.open) return;
+  const editControl = readyCopiedEditor;
+  readyCopiedEditor = null;
+  editControl.click();
+}
+
+document.addEventListener("screen:loaded", function () {
+  takePendingCopiedEditor();
+  maybeOpenCopiedEditor();
+});
+
 editDialog.addEventListener("close", function () {
   returnFocusAfterClose();
   editDialogBody.replaceChildren();
   editDialog.removeAttribute("data-saving");
   dialogSession += 1;
   renderDialogStatus();
+  maybeOpenCopiedEditor();
 });
 
 document.addEventListener("click", function (evt) {
   const target = evt.target;
   if (!(target instanceof Element)) return;
+  if (target.closest("[data-worlds-sel]")) clearCopiedEditor();
   const cancel = target.closest("[data-close-dialog]");
   if (cancel && editDialog.contains(cancel)) editDialog.close();
 });
 
-// A save closes the dialog when the engine accepts it and the screen shows the
-// save. The dialog says "Saving…" until then, and takes no second submit: the
-// form is still on screen, and a second save would repeat the write. A refused or
-// failed save keeps the dialog open with the typed values. The Test control of a form
-// is a button, so it never closes the dialog.
+// A save holds "Saving…" and takes no second submit, because the form is still on
+// screen and a second save would repeat the write. Only an accepted save whose
+// screen shows it closes the dialog; the Test control is a button and never closes it.
 document.body.addEventListener("htmx:confirm", function (evt) {
   const element = evt.detail && evt.detail.elt;
   if (!element || element.tagName !== "FORM") return;
@@ -123,6 +162,19 @@ document.body.addEventListener("htmx:afterRequest", function (evt) {
   if (!form || form.tagName !== "FORM" || !editDialog.contains(form)) return;
   const answer = requestAnswer(evt);
   if (answer.outcome !== "done") return;
+  const xhr = evt.detail && evt.detail.xhr;
+  const copySelection = xhr && xhr.getResponseHeader("X-Chronicler-Copy-Selection");
+  if (copySelection) {
+    pendingCopiedEditor = {
+      selection: copySelection,
+      editUrl: xhr.getResponseHeader("X-Chronicler-Copy-Edit") || "",
+    };
+    readyCopiedEditor = null;
+    screenRoot.dataset.worldsSelection = copySelection;
+    rememberWorldsSelection(copySelection);
+    forgetScreenStamp();
+    askNow();
+  }
   const session = dialogSession;
   editDialog.setAttribute("data-saving", "");
   renderDialogStatus();

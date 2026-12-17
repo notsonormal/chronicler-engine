@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import sys
 import tempfile
 import unittest
@@ -308,6 +309,53 @@ class WorldTriggerTests(unittest.TestCase):
         self.assertEqual(check_errors, 0)
         self.assertIn("WARN:", output.getvalue())
 
+    def test_invalid_trigger_key_fails(self) -> None:
+        for bad_key in ["BadKey", "1st_meeting", "has-hyphen", "a" * 65, "trailing\n"]:
+            triggers = [self._trigger(bad_key, "gabriella", "entrance_hall")]
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                errors = vd.check_world_triggers(
+                    Path("triggers.json"), triggers, {"gabriella"}, {"entrance_hall"}
+                )
+            self.assertEqual(errors, 1, bad_key)
+            self.assertIn("FAIL:", output.getvalue())
+
+    def test_blank_or_null_trigger_fields_fail(self) -> None:
+        blank_name = self._trigger("t1", "gabriella", "entrance_hall")
+        blank_name["narration"]["name"] = "   "
+        null_name = self._trigger("t1b", "gabriella", "entrance_hall")
+        null_name["narration"]["name"] = None
+        blank_dir = self._trigger("t2", "gabriella", "entrance_hall")
+        blank_dir["narration"]["narration_prompt"] = "\t\n"
+        blank_char = self._trigger("t3", "   ", "entrance_hall")
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_world_triggers(
+                Path("triggers.json"),
+                [blank_name, null_name, blank_dir, blank_char],
+                {"gabriella"},
+                {"entrance_hall"},
+            )
+        self.assertEqual(errors, 4)
+        self.assertIn("blank name", output.getvalue())
+        self.assertIn("blank direction", output.getvalue())
+        self.assertIn("blank character_id", output.getvalue())
+
+    def test_fewer_than_zero_trigger_fails_while_eq_and_gte_zero_pass(self) -> None:
+        lt_zero = self._trigger("t_lt", "gabriella", "entrance_hall")
+        lt_zero["requirement"] = {"operator": "Lt", "threshold": 0}
+        eq_zero = self._trigger("t_eq", "gabriella", "entrance_hall")
+        eq_zero["requirement"] = {"operator": "Eq", "threshold": 0}
+        gte_zero = self._trigger("t_gte", "gabriella", "entrance_hall")
+        gte_zero["requirement"] = {"operator": "Gte", "threshold": 0}
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_world_triggers(
+                Path("triggers.json"),
+                [lt_zero, eq_zero, gte_zero],
+                {"gabriella"},
+                {"entrance_hall"},
+            )
+        self.assertEqual(errors, 1)
+        self.assertIn("fewer than 0 times", output.getvalue())
+
     def test_missing_region_and_always_on_loads_warn_while_unknown_loads_fail(self) -> None:
         triggers = [
             {
@@ -437,6 +485,138 @@ class PersonaFolderTests(unittest.TestCase):
             errors = vd.check_persona_folders(self.seed_dir, {"known_world"})
         self.assertEqual(errors, 1)
         self.assertIn("Nested folder", output.getvalue())
+
+
+class CharacterRuleTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.chars_dir = Path(self._tmp.name)
+
+    def _write_char(
+        self,
+        filename: str,
+        char_id: str,
+        name: str,
+        relationships: list[dict] | None = None,
+    ) -> None:
+        payload = {
+            "id": char_id,
+            "name": name,
+            "description": "Desc",
+            "personality": "Calm",
+            "scenario": "Waiting",
+            "relationships": relationships or [],
+        }
+        (self.chars_dir / filename).write_text(json.dumps(payload), encoding="utf-8")
+
+    def test_valid_characters_including_missing_target_relationship_pass(self) -> None:
+        self._write_char(
+            "gabriella.json",
+            "gabriella",
+            "Gabriella",
+            [{"with": "ghost_char", "static": "Still remembers him."}],
+        )
+        self._write_char("marcus.json", "marcus", "Marcus")
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_world_characters(self.chars_dir)
+        self.assertEqual(errors, 0, output.getvalue())
+
+    def test_duplicate_character_name_ignoring_case_and_spaces_fails(self) -> None:
+        self._write_char("a.json", "alpha", "  Gabriella ")
+        self._write_char("b.json", "beta", "gabriella")
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_world_characters(self.chars_dir)
+        self.assertEqual(errors, 1)
+        self.assertIn("Duplicate Character name", output.getvalue())
+
+    def test_blank_character_name_fails(self) -> None:
+        self._write_char("a.json", "alpha", "   \t ")
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_world_characters(self.chars_dir)
+        self.assertEqual(errors, 1)
+        self.assertIn("cannot be blank", output.getvalue())
+
+    def test_invalid_character_key_fails(self) -> None:
+        for bad_key in ("Gabriella", "bad-key", "9lives", "_lead", "a" * 65):
+            with self.subTest(bad_key=bad_key):
+                for file in self.chars_dir.glob("*.json"):
+                    file.unlink()
+                self._write_char("bad.json", bad_key, "Valid Name")
+                with contextlib.redirect_stdout(io.StringIO()) as output:
+                    errors = vd.check_world_characters(self.chars_dir)
+                self.assertEqual(errors, 1, output.getvalue())
+                self.assertIn("Invalid Character key", output.getvalue())
+
+    def test_self_duplicate_and_blank_static_relationships_fail(self) -> None:
+        self._write_char(
+            "gabriella.json",
+            "gabriella",
+            "Gabriella",
+            [
+                {"with": "gabriella", "static": "Knows herself"},
+                {"with": "marcus", "static": "Cousin"},
+                {"with": "marcus", "static": "Duplicate"},
+                {"with": "carla", "static": "   "},
+            ],
+        )
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_world_characters(self.chars_dir)
+        self.assertEqual(errors, 3, output.getvalue())
+
+
+class PersonaRuleTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.seed_dir = Path(self._tmp.name)
+        (self.seed_dir / "personas" / "world_a").mkdir(parents=True)
+        (self.seed_dir / "personas" / "world_b").mkdir(parents=True)
+
+    def _write_persona(self, rel_path: str, name: str) -> None:
+        payload = {
+            "name": name,
+            "description": "Desc",
+            "personality": "Calm",
+            "scenario": "Waiting",
+        }
+        (self.seed_dir / "personas" / rel_path).write_text(
+            json.dumps(payload), encoding="utf-8"
+        )
+
+    def test_valid_personas_may_share_name_across_free_and_worlds(self) -> None:
+        self._write_persona("julian_free.json", "Julian")
+        self._write_persona("world_a/julian_a.json", "Julian")
+        self._write_persona("world_b/julian_b.json", "Julian")
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_seed_personas(self.seed_dir)
+        self.assertEqual(errors, 0, output.getvalue())
+
+    def test_duplicate_persona_key_across_free_and_world_fails(self) -> None:
+        self._write_persona("julian.json", "Free Julian")
+        self._write_persona("world_a/julian.json", "World Julian")
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_seed_personas(self.seed_dir)
+        self.assertEqual(errors, 1, output.getvalue())
+        self.assertIn("Duplicate Persona key 'julian'", output.getvalue())
+
+    def test_duplicate_persona_name_in_same_place_fails(self) -> None:
+        self._write_persona("a.json", "  Wanderer ")
+        self._write_persona("b.json", "wanderer")
+        self._write_persona("world_a/c.json", "Julian")
+        self._write_persona("world_a/d.json", "JULIAN")
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_seed_personas(self.seed_dir)
+        self.assertEqual(errors, 2, output.getvalue())
+        self.assertIn("Duplicate Persona name", output.getvalue())
+
+    def test_blank_name_and_invalid_key_fail(self) -> None:
+        self._write_persona("Bad-Key.json", "   \t ")
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_seed_personas(self.seed_dir)
+        self.assertEqual(errors, 2, output.getvalue())
+        self.assertIn("Invalid Persona key 'Bad-Key'", output.getvalue())
+        self.assertIn("Persona name cannot be blank", output.getvalue())
 
 
 if __name__ == "__main__":

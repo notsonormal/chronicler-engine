@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::time::Duration;
 
 use super::*;
 
@@ -127,8 +128,132 @@ async fn check_world_update_saves_mode_perspective_and_tense_and_cancel_discards
     );
 }
 
+// [docs/specs/browser_worlds.md] SCENARIO: 29.10
+async fn check_create_edit_and_delete_world_from_the_tree(page: playwright_rs::Page, _port: u16) {
+    page.on_dialog(|dialog| async move { dialog.accept(None).await })
+        .await
+        .unwrap();
+
+    open_worlds_tab(&page).await;
+    let initial_world = page
+        .locator(".world-pane-head h2")
+        .await
+        .inner_text()
+        .await
+        .unwrap();
+    click_and_settle(&page, "#world-new-open", "#edit-dialog-body").await;
+    page.locator(r#"#edit-dialog input[name="key"]"#)
+        .await
+        .fill("alder_keep", None)
+        .await
+        .unwrap();
+    page.locator(r#"#edit-dialog input[name="name"]"#)
+        .await
+        .fill("Alder Keep", None)
+        .await
+        .unwrap();
+    page.locator(r#"#edit-dialog textarea[name="description"]"#)
+        .await
+        .fill("A stone keep on the ridge.", None)
+        .await
+        .unwrap();
+    page.locator(r#"#edit-dialog textarea[name="map_json"]"#)
+        .await
+        .fill(
+            r#"{"overworld":{"id":"overworld","name":"Overworld","regions":[]}}"#,
+            None,
+        )
+        .await
+        .unwrap();
+    page.locator(r#"#edit-dialog textarea[name="scenarios_json"]"#)
+        .await
+        .fill(
+            r#"[{"id":"intro","name":"Intro","description":"Keep gate","starting_room_id":"start","text":"Welcome."}]"#,
+            None,
+        )
+        .await
+        .unwrap();
+    click_and_close_dialog(
+        &page,
+        r#"#edit-dialog .world-form-container button[type="submit"]"#,
+    )
+    .await;
+
+    wait_until_visible(&page, "#world-alder_keep", Duration::from_secs(5)).await;
+    page.locator(r#"[data-worlds-sel="world:alder_keep"]"#)
+        .await
+        .click(None) // settle-guard-exempt: selecting a tree node loads via screen polling.
+        .await
+        .unwrap();
+    wait_until_visible(&page, "#world-edit-open-alder_keep", Duration::from_secs(5)).await;
+    assert!(
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            page.locator(".world-pane-body")
+                .await
+                .inner_text()
+                .await
+                .unwrap_or_default()
+                .contains("A stone keep on the ridge.")
+        })
+        .await,
+        "selecting the created World must preview its description"
+    );
+
+    click_and_settle(&page, "#world-edit-open-alder_keep", "#edit-dialog-body").await;
+    page.locator(r#"#edit-dialog textarea[name="description"]"#)
+        .await
+        .fill("Updated description of Alder Keep.", None)
+        .await
+        .unwrap();
+    click_and_close_dialog(
+        &page,
+        r#"#edit-dialog .world-form-container button[type="submit"]"#,
+    )
+    .await;
+    assert!(
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            page.locator(".world-pane-body")
+                .await
+                .inner_text()
+                .await
+                .unwrap_or_default()
+                .contains("Updated description of Alder Keep.")
+        })
+        .await,
+        "editing the World must update the preview pane"
+    );
+
+    page.locator("#world-delete-alder_keep")
+        .await
+        .click(None) // settle-guard-exempt: Delete uses hx-swap="none" and waits for screen polling.
+        .await
+        .unwrap();
+    assert!(
+        wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+            page.locator("#world-alder_keep")
+                .await
+                .count()
+                .await
+                .unwrap_or(1)
+                == 0
+                && page
+                    .locator(".world-pane-head h2")
+                    .await
+                    .inner_text()
+                    .await
+                    .unwrap_or_default()
+                    == initial_world
+        })
+        .await,
+        "deleting the selected World removes it from the tree and falls back to the remaining World"
+    );
+}
+
 pub(super) async fn run_checks(runner: &mut FullStackRunner) {
     runner
         .run(check_world_update_saves_mode_perspective_and_tense_and_cancel_discards)
+        .await;
+    runner
+        .run(check_create_edit_and_delete_world_from_the_tree)
         .await;
 }

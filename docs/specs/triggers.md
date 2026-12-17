@@ -1,0 +1,128 @@
+# Feature Spec: Triggers
+
+Endpoints:
+- `GET /fragment/worlds/:key/triggers/new`
+- `GET /fragment/worlds/:key/triggers/:trigger_key/edit`
+- `POST /worlds/:key/triggers`
+- `POST /worlds/:key/triggers/:trigger_key`
+- `POST /worlds/:key/triggers/:trigger_key/delete`
+- `POST /worlds/:key/triggers/:trigger_key/move`
+
+Triggers belong to a World. Each Trigger names one Character and optionally one Room. A save answers an empty 200 on success. An invalid input or out-of-bounds move answers a 400 error fragment. A missing World or Trigger answers a 404 error fragment.
+
+## Scenarios
+
+#### Scenario 55.1: The Trigger forms render the World's Characters, Rooms, and Trigger values
+
+```gherkin
+Given a seeded World with Characters and Rooms grouped by Region, and a stored Trigger
+When the client requests GET /fragment/worlds/{key}/triggers/new
+Then the response status is "200 OK"
+And the form posts to /worlds/{key}/triggers
+And the form holds an editable key input, the World's Characters, the condition operator options, a threshold input, the Room select with "Any Room" and Region groups, the repeat checkbox, the direction textarea, and an inline error slot
+When the client requests GET /fragment/worlds/{key}/triggers/{trigger_key}/edit
+Then the response status is "200 OK"
+And the form posts to /worlds/{key}/triggers/{trigger_key}
+And the key input is read-only and holds the Trigger's key
+And the form pre-fills the stored name, Character, operator, threshold, Room, repeat state, and direction
+When the client requests either opener for a missing World or missing Trigger
+Then the response status is "404 Not Found" and renders no form
+```
+
+#### Scenario 55.2: Creating, editing, and deleting a Trigger updates the World and preview
+
+```gherkin
+Given a seeded World with a Character and a Room
+When the client POST /worlds/{key}/triggers with key "hall_welcome", name "Hall Welcome", the Character, "at least" 1, that Room, repeat enabled, and a direction
+Then the response is a 200 with an empty body
+And GET /screen?parts=worlds&worlds_selection=world:{key}:triggers shows "Hall Welcome"
+And GET /screen?parts=worlds&worlds_selection=world:{key}:trigger:hall_welcome shows the condition, direction, and key "hall_welcome"
+When the client POST /worlds/{key}/triggers/hall_welcome with a changed name, condition, direction, repeat disabled, and another key in the body
+Then the response is a 200 with an empty body
+And the Trigger keeps its key "hall_welcome" and its position in the World
+And its preview shows the updated name, condition, and direction
+When the client POST /worlds/{key}/triggers/hall_welcome/delete
+Then the response is a 200 with an empty body
+And the Trigger no longer appears in the World's Triggers list
+```
+
+#### Scenario 55.3: Moving a Trigger reorders the World's list and updates the Triggers preview
+
+```gherkin
+Given a seeded World with two Triggers, "first_trigger" then "second_trigger"
+When the client requests GET /screen?parts=worlds&worlds_selection=world:{key}:triggers
+Then "first_trigger" renders before "second_trigger"
+And the Move up control on "first_trigger" and the Move down control on "second_trigger" are disabled
+When the client POST /worlds/{key}/triggers/second_trigger/move with direction "up"
+Then the response is a 200 with an empty body
+And GET /screen?parts=worlds&worlds_selection=world:{key}:triggers shows "second_trigger" before "first_trigger"
+When the client POST /worlds/{key}/triggers/second_trigger/move with direction "down"
+Then the response is a 200 with an empty body
+And GET /screen?parts=worlds&worlds_selection=world:{key}:triggers shows "first_trigger" before "second_trigger"
+```
+
+#### Scenario 55.4: Trigger validation refuses bad keys, blank fields, duplicate keys, bad operators or thresholds, and fewer than 0 times
+
+```gherkin
+Given a seeded World with a Character and an existing Trigger "existing_trigger"
+When the client POST /worlds/{key}/triggers with an empty key, an uppercase key, a key starting with a digit, a key over 64 characters, or the duplicate key "existing_trigger"
+Then each response is a 400 naming the problem and writes nothing
+When the client POST /worlds/{key}/triggers or POST /worlds/{key}/triggers/existing_trigger with a blank name, a blank direction, an empty Character, a missing or unknown operator, a missing, non-numeric, or negative threshold, or "fewer than" 0 times
+Then each response is a 400 naming the field or condition and keeps the stored Triggers unchanged
+When the client POST /worlds/{key}/triggers with "exactly" 0 times and again with "at least" 0 times
+Then each response is a 200 with an empty body
+```
+
+#### Scenario 55.5: Editing, deleting, or moving a missing Trigger answers 404, and an invalid move answers 400
+
+```gherkin
+Given a seeded World with two Triggers, "first_trigger" then "second_trigger"
+When the client sends an edit, delete, or move request for a Trigger key the World lacks, or for a missing World
+Then each response is a 404 and writes nothing
+When the client POST /worlds/{key}/triggers/first_trigger/move with direction "up"
+And the client POST /worlds/{key}/triggers/second_trigger/move with direction "down"
+And the client POST /worlds/{key}/triggers/first_trigger/move with direction "sideways"
+Then each response is a 400 and keeps "first_trigger" before "second_trigger"
+```
+
+#### Scenario 55.6: Saving a Trigger with a missing Character or Room keeps it and flags it
+
+```gherkin
+Given a seeded World with a Trigger whose Character and Room are not in the World
+When the client requests GET /fragment/worlds/{key}/triggers/{trigger_key}/edit
+Then the form shows the missing Character and Room selected and shows a "never fires" flag banner
+When the client POST /worlds/{key}/triggers/{trigger_key} keeping that missing Character and Room with an updated direction
+Then the response is a 200 with an empty body
+And GET /screen?parts=worlds&worlds_selection=world:{key}:trigger:{trigger_key} keeps the missing Character and Room and flags them as never firing
+```
+
+#### Scenario 55.7: An edited one-time Trigger that a Game already fired does not fire again there
+
+```gherkin
+Given a Game in a World with a one-time Trigger that matches on the first Action
+When the client POST /action
+And the Game is no longer busy
+Then the story log holds an event Narration from that Trigger
+When the client POST /worlds/{key}/triggers/{trigger_key} changing its condition to "at least" 0 times, its name, and its direction while keeping repeat off
+Then the response is a 200 with an empty body
+When the client POST /action in that same Game
+And the Game is no longer busy
+Then the story log gains no second event Narration
+When a second Game starts in that World and the client POST /action
+And the Game is no longer busy
+Then the second Game fires the edited Trigger with its new event header and direction
+```
+
+#### Scenario 55.8: Moving a Trigger changes which matching Trigger fires in a running Game
+
+```gherkin
+Given a Game in a World with two repeating Triggers, "first_match" then "second_match", that both match on every Action
+When the client POST /action
+And the Game is no longer busy
+Then the event Narration uses "first_match"
+When the client POST /worlds/{key}/triggers/second_match/move with direction "up"
+Then the response is a 200 with an empty body
+When the client POST /action
+And the Game is no longer busy
+Then the new event Narration uses "second_match"
+```

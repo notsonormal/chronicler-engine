@@ -3,14 +3,21 @@ use std::sync::Arc;
 use axum::http;
 
 use chronicler_engine::adapters::driving::http::builders::router::build_router;
+use chronicler_engine::domain::model::character::{
+    CharacterCard, CharacterSheet, PersonaCard, Relationship,
+};
+use chronicler_engine::domain::model::map::{MapDef, Overworld, Region, Room};
 use chronicler_engine::domain::model::scenario::StartingScenario;
 use chronicler_engine::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
+use chronicler_engine::domain::model::trigger::{
+    ComparisonOperator, Trigger, TriggerNarration, TriggerRequirement,
+};
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::test_support::{TestAppBuilder, TestMap, empty_sqlite_storage, seed_game_data};
 
 use crate::support::http_fixtures::{world_form_body, world_with_key};
 use crate::support::http_requests::{
-    assert_answers_nothing, fetch_body, fetch_part, post_form, response_body,
+    assert_answers_nothing, fetch_answer, fetch_body, fetch_part, post_form, response_body,
 };
 use crate::support::http_assertions::assert_option_selected;
 
@@ -427,28 +434,28 @@ async fn test_worlds_fragment_pluralises_game_count_http() {
     let html = fetch_part(&app, "worlds").await;
 
     assert!(
-        html.contains(r#"<li class="world-item" id="world-test">"#),
-        "a World row carries a stable id, so a load keeps the row: {html}"
+        html.contains(r#"<li class="world-tree-world" id="world-test">"#),
+        "a World node carries a stable id, so a load keeps the node: {html}"
     );
     assert!(
         html.contains(r##"hx-get="/fragment/worlds/new" hx-target="#edit-dialog-body""##)
             && html.contains(r##"hx-get="/worlds/test/edit" hx-target="#edit-dialog-body""##),
-        "the Create and Edit controls open the dialog: {html}"
+        "the Create New World and Edit World controls open the dialog: {html}"
     );
     assert!(
         !html.contains("world-editor") && !html.contains("editor-slot"),
-        "the list renders no editor slot: {html}"
+        "the panel renders no editor slot: {html}"
     );
     assert!(
         !html.contains("worlds-panel"),
         "the shell's .worlds-panel is the part: the fragment repeats no root: {html}"
     );
     assert!(
-        html.contains("(1 game)"),
+        html.contains("1 Game"),
         "a World with one game must show a singular count: {html}"
     );
     assert!(
-        !html.contains("(1 games)"),
+        !html.contains("1 Games"),
         "the count must not pluralise a single game: {html}"
     );
 
@@ -459,7 +466,7 @@ async fn test_worlds_fragment_pluralises_game_count_http() {
 
     let html = fetch_part(&app, "worlds").await;
     assert!(
-        html.contains("(2 games)"),
+        html.contains("2 Games"),
         "a World with two games must use the plural count: {html}"
     );
 }
@@ -662,26 +669,59 @@ async fn test_world_row_shows_a_shortened_description_http() {
     let storage_world = WorldCard {
         key: "long_world".to_string(),
         name: "Long World".to_string(),
-        description: format!("Opening {} FINAL-WORD", "lantern ".repeat(60)),
+        description: format!("Opening {} WORLD-FINAL-WORD", "lantern ".repeat(60)),
         ..if_world()
     };
     let storage = Arc::new(empty_sqlite_storage());
     let (app, _state) = TestAppBuilder::default_test()
         .storage(Arc::clone(&storage))
         .build_with_state();
-    storage
+    let world_id = storage
         .seed_world(&storage_world, &TestMap::single_room("start"))
         .expect("seed the long World");
+    storage
+        .seed_character(
+            world_id,
+            &CharacterCard {
+                id: "long_char".to_string(),
+                sheet: CharacterSheet {
+                    name: "Long Character".to_string(),
+                    description: format!("Intro {} CHAR-FINAL-WORD", "velvet ".repeat(60)),
+                    ..Default::default()
+                },
+                inventory: vec![],
+                relationships: vec![],
+            },
+        )
+        .expect("seed long Character");
 
-    let html = fetch_part(&app, "worlds").await;
-
+    let world_html = fetch_part(&app, "worlds").await;
+    let rail_end = world_html
+        .find("</nav>")
+        .expect("tree rail closes before preview pane");
+    let tree_rail = &world_html[..rail_end];
     assert!(
-        html.contains("Opening lantern") && html.contains('…'),
-        "the row shows the start of the description and a cut mark: {html}"
+        !tree_rail.contains("Opening lantern"),
+        "the tree shows World names without descriptions: {tree_rail}"
     );
     assert!(
-        !html.contains("FINAL-WORD"),
-        "the row does not show the end of a long description: {html}"
+        world_html.contains("WORLD-FINAL-WORD"),
+        "the selected World preview shows the full description: {world_html}"
+    );
+
+    let (status, group_html) = fetch_answer(
+        &app,
+        "/screen?parts=worlds&worlds_selection=world:long_world:characters",
+    )
+    .await;
+    assert_eq!(status, http::StatusCode::OK);
+    assert!(
+        group_html.contains("Intro velvet") && group_html.contains('…'),
+        "the group preview row shows the start of the description and a cut mark: {group_html}"
+    );
+    assert!(
+        !group_html.contains("CHAR-FINAL-WORD"),
+        "the group preview row does not show the end of a long description: {group_html}"
     );
 }
 
@@ -948,6 +988,524 @@ async fn test_deleted_seeded_world_stays_deleted_across_restart_while_new_world_
         !new_game_html.contains("Native A") && new_game_html.contains("Free Hero"),
         "World Persona of deleted World must stay absent while free Persona stays: {new_game_html}"
     );
+}
+
+async fn fetch_worlds_with_selection(
+    app: &axum::Router,
+    selection: &str,
+) -> (http::StatusCode, String) {
+    fetch_answer(
+        app,
+        &format!(
+            "/screen?parts=worlds&worlds_selection={}",
+            urlencoding::encode(selection)
+        ),
+    )
+    .await
+}
+
+// [docs/specs/worlds.md] SCENARIO: 25.37
+#[tokio::test]
+async fn test_worlds_preview_renders_each_tree_item_kind_http() {
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, _state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .skip_seeding(true)
+        .build_with_state();
+
+    let alpha_map = MapDef {
+        overworld: Overworld {
+            id: "alpha_overworld".to_string(),
+            name: "Alpha".to_string(),
+            regions: vec![Region {
+                id: "manor".to_string(),
+                name: "Manor".to_string(),
+                rooms: vec![
+                    Room::added("entrance_hall", "Entrance Hall", "A grand hall.", None),
+                    Room::added("study", "Study", "A quiet study.", None),
+                ],
+            }],
+        },
+    };
+    let alpha_world = WorldCard {
+        key: "alpha".to_string(),
+        name: "Alpha World".to_string(),
+        description: "Full description of Alpha World.".to_string(),
+        global_rules: vec!["Keep the mood tense.".to_string()],
+        triggers: vec![
+            Trigger {
+                key: "gabriella_introduction".to_string(),
+                character_id: Some("gabriella".to_string()),
+                requirement: Some(TriggerRequirement {
+                    operator: ComparisonOperator::Eq,
+                    threshold: 0,
+                }),
+                narration: Some(TriggerNarration {
+                    name: "Gabriella Introduction".to_string(),
+                    narration_prompt: "Gabriella greets the heir.".to_string(),
+                }),
+                repeat: false,
+                room_id: Some("entrance_hall".to_string()),
+                region_id: None,
+                loads: Default::default(),
+            },
+            Trigger {
+                key: "carla_check".to_string(),
+                character_id: Some("carla".to_string()),
+                requirement: Some(TriggerRequirement {
+                    operator: ComparisonOperator::Gte,
+                    threshold: 2,
+                }),
+                narration: Some(TriggerNarration {
+                    name: "Carla Checks In".to_string(),
+                    narration_prompt: "Carla watches the hallway.".to_string(),
+                }),
+                repeat: true,
+                room_id: None,
+                region_id: None,
+                loads: Default::default(),
+            },
+        ],
+        ..Default::default()
+    };
+    let alpha_id = storage
+        .seed_world(&alpha_world, &alpha_map)
+        .expect("seed Alpha World");
+    storage
+        .seed_character(
+            alpha_id,
+            &CharacterCard {
+                id: "gabriella".to_string(),
+                sheet: CharacterSheet {
+                    name: "Gabriella".to_string(),
+                    description: "Widow of the estate.".to_string(),
+                    personality: "Cunning and poised.".to_string(),
+                    scenario: "Waiting in the foyer.".to_string(),
+                    example_dialogue: "Welcome home.".to_string(),
+                    secrets: "Plans to keep the estate.".to_string(),
+                    profile_image: Some("data/images/gabriella.png".to_string()),
+                    headshot_image: Some("data/images/gabriella_headshot.png".to_string()),
+                },
+                inventory: vec!["silver key".to_string()],
+                relationships: vec![Relationship {
+                    with: "carla".to_string(),
+                    static_text: "Distrusts Carla.".to_string(),
+                }],
+            },
+        )
+        .expect("seed Gabriella");
+    storage
+        .seed_character(
+            alpha_id,
+            &CharacterCard {
+                id: "carla".to_string(),
+                sheet: CharacterSheet {
+                    name: "Carla".to_string(),
+                    description: "Bodyguard.".to_string(),
+                    ..Default::default()
+                },
+                inventory: vec![],
+                relationships: vec![],
+            },
+        )
+        .expect("seed Carla");
+    storage
+        .seed_persona(
+            "julian",
+            Some(alpha_id),
+            &PersonaCard {
+                key: "julian".to_string(),
+                sheet: CharacterSheet {
+                    name: "Julian".to_string(),
+                    description: "The heir of Alpha.".to_string(),
+                    personality: "Observant.".to_string(),
+                    scenario: "Just arrived.".to_string(),
+                    example_dialogue: "Who is there?".to_string(),
+                    secrets: "Carries a sealed letter.".to_string(),
+                    profile_image: Some("data/images/julian.png".to_string()),
+                    headshot_image: None,
+                },
+                inventory: vec!["brass key".to_string()],
+                ..Default::default()
+            },
+        )
+        .expect("seed Julian");
+    storage
+        .seed_persona(
+            "wanderer",
+            None,
+            &PersonaCard {
+                key: "wanderer".to_string(),
+                sheet: CharacterSheet {
+                    name: "Mara Vale".to_string(),
+                    description: "A free traveler.".to_string(),
+                    personality: "Curious.".to_string(),
+                    scenario: "Arrives anywhere.".to_string(),
+                    example_dialogue: "Good evening.".to_string(),
+                    secrets: "Knows every road.".to_string(),
+                    profile_image: None,
+                    headshot_image: Some("data/images/mara_headshot.png".to_string()),
+                },
+                inventory: vec!["compass".to_string()],
+                ..Default::default()
+            },
+        )
+        .expect("seed Mara");
+
+    let zeta_id = storage
+        .seed_world(
+            &world_with_key("zeta", "Zeta World"),
+            &TestMap::single_room("z_room"),
+        )
+        .expect("seed Zeta World");
+    storage
+        .seed_character(
+            zeta_id,
+            &CharacterCard {
+                id: "zeta_spy".to_string(),
+                sheet: CharacterSheet {
+                    name: "Zeta Spy".to_string(),
+                    secrets: "ZETA_ONLY_SECRET".to_string(),
+                    ..Default::default()
+                },
+                inventory: vec![],
+                relationships: vec![],
+            },
+        )
+        .expect("seed Zeta character");
+
+    let (status, world_html) = fetch_worlds_with_selection(&app, "world:alpha").await;
+    assert_eq!(status, http::StatusCode::OK);
+    assert!(world_html.contains("Full description of Alpha World."));
+    assert!(world_html.contains("<strong>2</strong><span>Characters</span>"));
+    assert!(world_html.contains("<strong>1</strong><span>World Personas</span>"));
+    assert!(world_html.contains("<strong>2</strong><span>Triggers</span>"));
+    assert!(world_html.contains("<strong>2</strong><span>Rooms</span>"));
+    assert!(world_html.contains("0 Games"));
+    assert!(!world_html.contains("ZETA_ONLY_SECRET"));
+
+    let (_, chars_html) = fetch_worlds_with_selection(&app, "world:alpha:characters").await;
+    assert!(chars_html.contains("Characters of Alpha World"));
+    assert!(chars_html.contains("Gabriella") && chars_html.contains("Carla"));
+
+    let (_, personas_html) = fetch_worlds_with_selection(&app, "world:alpha:personas").await;
+    assert!(
+        personas_html.contains("World Personas of Alpha World") && personas_html.contains("Julian")
+    );
+
+    let (_, empty_personas) = fetch_worlds_with_selection(&app, "world:zeta:personas").await;
+    assert!(empty_personas.contains("No World Personas yet."));
+
+    let (_, empty_triggers) = fetch_worlds_with_selection(&app, "world:zeta:triggers").await;
+    assert!(empty_triggers.contains("No Triggers yet."));
+
+    let (_, triggers_html) = fetch_worlds_with_selection(&app, "world:alpha:triggers").await;
+    assert!(triggers_html.contains("The first matching Trigger in this order fires."));
+    assert!(triggers_html.contains("Entrance Hall") && triggers_html.contains("0 times"));
+    assert!(triggers_html.contains("Gabriella Introduction") && triggers_html.contains("once"));
+    assert!(triggers_html.contains("at least 2 times") && triggers_html.contains("every time"));
+
+    let (_, free_html) = fetch_worlds_with_selection(&app, "free").await;
+    assert!(free_html.contains("Free Personas") && free_html.contains("Mara Vale"));
+
+    let (_, char_html) = fetch_worlds_with_selection(&app, "world:alpha:character:gabriella").await;
+    assert!(char_html.contains("/data/images/gabriella_headshot.png"));
+    assert!(char_html.contains("/data/images/gabriella.png"));
+    assert!(char_html.contains("Widow of the estate."));
+    assert!(char_html.contains("Cunning and poised."));
+    assert!(char_html.contains("Waiting in the foyer."));
+    assert!(char_html.contains("Welcome home."));
+    assert!(char_html.contains("Plans to keep the estate."));
+    assert!(char_html.contains("Distrusts Carla."));
+    assert!(char_html.contains("silver key"));
+    assert!(char_html.contains(r#"data-worlds-sel="world:alpha:trigger:gabriella_introduction""#));
+    assert!(!char_html.contains("ZETA_ONLY_SECRET"));
+
+    let (_, wp_html) = fetch_worlds_with_selection(&app, "world:alpha:persona:julian").await;
+    assert!(wp_html.contains("World Persona of Alpha World"));
+    assert!(wp_html.contains("/data/images/julian.png"));
+    assert!(wp_html.contains("Carries a sealed letter."));
+    assert!(wp_html.contains("brass key"));
+
+    let (_, fp_html) = fetch_worlds_with_selection(&app, "free:persona:wanderer").await;
+    assert!(fp_html.contains("Free Persona (no World)"));
+    assert!(fp_html.contains("/data/images/mara_headshot.png"));
+    assert!(fp_html.contains("Knows every road."));
+    assert!(fp_html.contains("compass"));
+
+    let (_, trig_html) =
+        fetch_worlds_with_selection(&app, "world:alpha:trigger:gabriella_introduction").await;
+    assert!(trig_html.contains("Trigger of Alpha World"));
+    assert!(trig_html.contains("position 1 of 2"));
+    assert!(trig_html.contains("Gabriella greets the heir."));
+    assert!(trig_html.contains("<code>gabriella_introduction</code>"));
+}
+
+// [docs/specs/worlds.md] SCENARIO: 25.33
+#[tokio::test]
+async fn test_worlds_preview_flags_missing_character_and_room_http() {
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, _state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .skip_seeding(true)
+        .build_with_state();
+
+    let world = WorldCard {
+        key: "flag_world".to_string(),
+        name: "Flag World".to_string(),
+        triggers: vec![
+            Trigger {
+                key: "missing_char_trig".to_string(),
+                character_id: Some("ghost_char".to_string()),
+                requirement: Some(TriggerRequirement {
+                    operator: ComparisonOperator::Eq,
+                    threshold: 0,
+                }),
+                narration: Some(TriggerNarration {
+                    name: "Missing Char Trigger".to_string(),
+                    narration_prompt: "Never fires.".to_string(),
+                }),
+                repeat: false,
+                room_id: None,
+                region_id: None,
+                loads: Default::default(),
+            },
+            Trigger {
+                key: "missing_room_trig".to_string(),
+                character_id: Some("alice".to_string()),
+                requirement: Some(TriggerRequirement {
+                    operator: ComparisonOperator::Eq,
+                    threshold: 0,
+                }),
+                narration: Some(TriggerNarration {
+                    name: "Missing Room Trigger".to_string(),
+                    narration_prompt: "Also never fires.".to_string(),
+                }),
+                repeat: false,
+                room_id: Some("lost_room".to_string()),
+                region_id: None,
+                loads: Default::default(),
+            },
+        ],
+        ..Default::default()
+    };
+    let world_id = storage
+        .seed_world(&world, &TestMap::single_room("start"))
+        .expect("seed Flag World");
+    storage
+        .seed_character(
+            world_id,
+            &CharacterCard {
+                id: "alice".to_string(),
+                sheet: CharacterSheet {
+                    name: "Alice".to_string(),
+                    ..Default::default()
+                },
+                inventory: vec![],
+                relationships: vec![Relationship {
+                    with: "ghost_rel".to_string(),
+                    static_text: "Remembers someone gone.".to_string(),
+                }],
+            },
+        )
+        .expect("seed Alice");
+
+    let (_, triggers_html) = fetch_worlds_with_selection(&app, "world:flag_world:triggers").await;
+    assert_eq!(
+        triggers_html.matches(r#"class="world-tree-flag""#).count(),
+        2,
+        "both broken Trigger leaves must be flagged in the tree: {triggers_html}"
+    );
+    assert!(
+        triggers_html.contains("never fires:") && triggers_html.contains("ghost_char"),
+        "missing Character Trigger must say never fires: {triggers_html}"
+    );
+    assert!(
+        triggers_html.contains("lost_room"),
+        "missing Room Trigger must name the missing Room: {triggers_html}"
+    );
+
+    let (_, missing_char_html) =
+        fetch_worlds_with_selection(&app, "world:flag_world:trigger:missing_char_trig").await;
+    assert!(
+        missing_char_html.contains("Kept, but never fires:")
+            && missing_char_html.contains("ghost_char")
+    );
+
+    let (_, missing_room_html) =
+        fetch_worlds_with_selection(&app, "world:flag_world:trigger:missing_room_trig").await;
+    assert!(
+        missing_room_html.contains("Kept, but never fires:")
+            && missing_room_html.contains("lost_room")
+    );
+
+    let (_, alice_html) =
+        fetch_worlds_with_selection(&app, "world:flag_world:character:alice").await;
+    assert!(
+        alice_html.contains("names nobody") && alice_html.contains("ghost_rel"),
+        "missing relationship target must be flagged: {alice_html}"
+    );
+}
+
+// [docs/specs/worlds.md] SCENARIO: 25.34
+#[tokio::test]
+async fn test_worlds_stale_selection_falls_back_and_empty_worlds_shows_empty_state_http() {
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, _state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .skip_seeding(true)
+        .build_with_state();
+
+    storage
+        .seed_world(
+            &world_with_key("alpha", "Alpha World"),
+            &TestMap::single_room("a_room"),
+        )
+        .expect("seed Alpha");
+    storage
+        .seed_world(
+            &world_with_key("beta", "Beta World"),
+            &TestMap::single_room("b_room"),
+        )
+        .expect("seed Beta");
+
+    for stale in [
+        "world:beta:character:gone",
+        "world:beta:persona:gone",
+        "world:beta:trigger:gone",
+    ] {
+        let (status, html) = fetch_worlds_with_selection(&app, stale).await;
+        assert_eq!(status, http::StatusCode::OK, "stale {stale}");
+        assert!(
+            html.contains(r#"id="world-edit-open-beta""#),
+            "stale item in Beta must fall back to Beta World preview: {html}"
+        );
+    }
+
+    let (status, free_fallback) =
+        fetch_worlds_with_selection(&app, "free:persona:deleted_free").await;
+    assert_eq!(status, http::StatusCode::OK);
+    assert!(free_fallback.contains("<h2>Free Personas</h2>"));
+
+    let (status, world_fallback) = fetch_worlds_with_selection(&app, "world:deleted_world").await;
+    assert_eq!(status, http::StatusCode::OK);
+    assert!(
+        world_fallback.contains(r#"id="world-edit-open-alpha""#),
+        "stale World must fall back to the first World: {world_fallback}"
+    );
+
+    let empty_app = TestAppBuilder::default_test()
+        .storage(Arc::new(empty_sqlite_storage()))
+        .skip_seeding(true)
+        .build();
+    let empty_html = fetch_part(&empty_app, "worlds").await;
+    assert!(empty_html.contains("Create New World"));
+    assert!(empty_html.contains("Free Personas"));
+    assert!(empty_html.contains("No worlds defined."));
+}
+
+// [docs/specs/worlds.md] SCENARIO: 25.35
+#[tokio::test]
+async fn test_malformed_worlds_selection_answers_400_http() {
+    let app = TestAppBuilder::default_test().build();
+
+    for value in ["", "bogus", "world:", "world:test:unknown", "free:other"] {
+        let (status, body) = fetch_worlds_with_selection(&app, value).await;
+        assert_eq!(
+            status,
+            http::StatusCode::BAD_REQUEST,
+            "worlds_selection={value:?}"
+        );
+        assert!(
+            body.contains("worlds_selection"),
+            "worlds_selection={value:?}: body names it: {body}"
+        );
+        assert!(
+            !body.contains("<template"),
+            "worlds_selection={value:?}: no part: {body}"
+        );
+    }
+}
+
+// [docs/specs/worlds.md] SCENARIO: 25.36
+#[tokio::test]
+async fn test_world_whose_key_holds_colon_can_be_selected_http() {
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, _state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .skip_seeding(true)
+        .build_with_state();
+
+    let world = WorldCard {
+        key: "ns:colon_world".to_string(),
+        name: "Colon World".to_string(),
+        description: "A World whose key contains a colon.".to_string(),
+        triggers: vec![Trigger {
+            key: "ns:colon_trig".to_string(),
+            character_id: Some("ns:colon_char".to_string()),
+            requirement: Some(TriggerRequirement {
+                operator: ComparisonOperator::Eq,
+                threshold: 0,
+            }),
+            narration: Some(TriggerNarration {
+                name: "Colon Trigger".to_string(),
+                narration_prompt: "Fires even with a colon key.".to_string(),
+            }),
+            repeat: false,
+            room_id: None,
+            region_id: None,
+            loads: Default::default(),
+        }],
+        ..Default::default()
+    };
+    let world_id = storage
+        .seed_world(&world, &TestMap::single_room("start"))
+        .expect("seed World with colon key");
+    storage
+        .seed_character(
+            world_id,
+            &CharacterCard {
+                id: "ns:colon_char".to_string(),
+                sheet: CharacterSheet {
+                    name: "Colon Character".to_string(),
+                    description: "Character with a colon id.".to_string(),
+                    ..Default::default()
+                },
+                inventory: vec![],
+                relationships: vec![],
+            },
+        )
+        .expect("seed Character with colon id");
+
+    let initial_html = fetch_part(&app, "worlds").await;
+    assert!(
+        initial_html.contains(r#"data-worlds-sel="world:ns%3Acolon_world""#),
+        "tree must percent-encode the colon in the World key: {initial_html}"
+    );
+    assert!(
+        initial_html
+            .contains(r#"data-worlds-sel="world:ns%3Acolon_world:character:ns%3Acolon_char""#),
+        "tree must percent-encode colons in Character selection: {initial_html}"
+    );
+    assert!(
+        initial_html
+            .contains(r#"data-worlds-sel="world:ns%3Acolon_world:trigger:ns%3Acolon_trig""#),
+        "tree must percent-encode colons in Trigger selection: {initial_html}"
+    );
+
+    let (status, world_html) = fetch_worlds_with_selection(&app, "world:ns%3Acolon_world").await;
+    assert_eq!(status, http::StatusCode::OK);
+    assert!(world_html.contains("<h2>Colon World</h2>"));
+
+    let (status, char_html) =
+        fetch_worlds_with_selection(&app, "world:ns%3Acolon_world:character:ns%3Acolon_char").await;
+    assert_eq!(status, http::StatusCode::OK);
+    assert!(char_html.contains("<h2>Colon Character</h2>"));
+
+    let (status, trig_html) =
+        fetch_worlds_with_selection(&app, "world:ns%3Acolon_world:trigger:ns%3Acolon_trig").await;
+    assert_eq!(status, http::StatusCode::OK);
+    assert!(trig_html.contains("<h2>Colon Trigger</h2>"));
 }
 
 // [docs/specs/worlds.md] SCENARIO: 25.32
