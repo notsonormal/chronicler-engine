@@ -125,7 +125,7 @@ Role `strong-reviewer`.
 
 Role `reviewer`. One brief per group.
 
-> Read `<RUN>/BRIEF-COMMON.md` first. Write your report to `<RUN>/reports/spec-<GROUP NAME>.md`. You are the Spec reviewer for one group of the work that resolved in the window. Then read `.agents/skills/code-review/SKILL.md` in the NOW checkout, step 4, "Spec sub-agent prompt". Do that review yourself, and write the report that the common brief asks for in place of its word limit.
+> Read `<RUN>/BRIEF-COMMON.md` first. Write your report to `<RUN>/reports/spec-<GROUP NAME>.md`. You are the Spec reviewer for one group of the work that resolved in the window. Write the report that the common brief asks for.
 >
 > Your group: `<GROUP NAME>`.
 > Map tickets: the lines of `inputs/resolved-tickets.txt` and `inputs/deleted-tickets.txt` for the maps `<MAPS>`.
@@ -149,7 +149,7 @@ Role `reviewer`. One brief per group.
 
 Role `reviewer`. One brief per Standards area.
 
-> Read `<RUN>/BRIEF-COMMON.md` first. Write your report to `<RUN>/reports/standards-<AREA>.md`. You are the Standards reviewer for one area of the window. Then read `.agents/skills/code-review/SKILL.md` in the NOW checkout: step 3 has the smell baseline, and step 4 "Standards sub-agent prompt" is your brief. Do that review yourself, and write the report that the common brief asks for in place of its word limit. Apply its "Extra lens" (`.agents/skills/antipattern-checker/SKILL.md`) to each fix you suggest.
+> Read `<RUN>/BRIEF-COMMON.md` first. Write your report to `<RUN>/reports/standards-<AREA>.md`. You are the Standards reviewer for one area of the window. Then read the Standards section of `docs/agents/review-checklist.md` in the NOW checkout, with its smell baseline. Do that review yourself, and write the report that the common brief asks for. Apply `.agents/skills/antipattern-checker/SKILL.md` to each fix you suggest.
 >
 > Standards sources: `CODING_STANDARDS.md`, every file in `docs/diataxis/reference/coding_standards/`, `CONTEXT.md` (each name maps to a glossary word), and the smell baseline.
 >

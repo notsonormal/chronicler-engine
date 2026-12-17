@@ -1,7 +1,7 @@
 # Write The PK Girl World
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by: 10
 
 ## Question
@@ -21,3 +21,16 @@ Write the World files of The PK Girl, with the shape decided in [ticket 07](07-g
 ## Output
 
 The World on a branch, seeded and loadable, with a short note of the Trigger conditions and their weak points, ready for play.
+
+## Answer
+
+Built on the branch `new-worlds/11-pk-girl-world` and merged into `main` (2026-12-17). The design and the weak points of each Trigger are in [the World note](../assets/pk-girl-world-note.md).
+
+- **The World.** `data/worlds/the_pk_girl/` holds 39 Rooms in 10 Regions, 6 lore entries, 3 Scenarios and 13 Triggers: the owner's ten turning points (ticket 07, Q14 Option A), two Saffy scenes and `into_the_valley`, which loads the complex at the valley road. There are 12 Character cards, all adults, with Laurie, Cassie and Monika always on. Their 12 portraits come from `the_pk_girl.taf`.
+- **The Persona.** Jake Calloway, the owner's pick from three names.
+- **Mode, perspective and tense (owner, 2026-12-17).** Interactive Fiction, second person, present tense, as in the source. The openings and the World description use the source's own words.
+- **Room names (owner, 2026-12-17).** Each Room name starts with its place, for example "Grey Building: Cellar", so that the Quantifier chooses the right Room.
+- **Spoilers (owner, 2026-12-17).** The always-on text tells chapters 1 to 4 and only the shape of the rest. The facts from chapter 5 on are in keyed entries and cards, which load when the story reaches them.
+- **Checks.** `scripts/validate_data.py`, the seed tests and the full `python build.py` pass.
+- **Trials (2026-12-17).** One Novel trial and three Interactive Fiction trials of 50 Autoplay cycles each, one from each Scenario. The opening chapters and the complex play well. A story that starts on the second morning skips to the base, and the women do little to lead the player. This made the owner open [Objectives that steer a story](12-grilling-objectives-that-steer-a-story.md), which takes The PK Girl as its first case.
+

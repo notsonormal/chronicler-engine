@@ -1,0 +1,519 @@
+{
+    "overworld": {
+        "id": "the_pk_girl",
+        "name": "The PK Girl",
+        "regions": [
+            {
+                "id": "majesty_mall",
+                "name": "Majesty Mall",
+                "rooms": [
+                    {
+                        "id": "mall_front",
+                        "name": "Majesty Mall: Front",
+                        "description": "Although four-wheeled vehicles do pass through, this autonomous spot of pavement is too narrow a place for them to stall. It is just right for bicycles and motorbikes such as the motorcycle parked here. Beyond the capillaries and side streets that run off in three directions, the more major roads that make up the city of Rittersburg can be seen, buildings of all shapes mingled among them. It is the heart of the metropolis, or the equivalent for a city of this size. Majesty Mall lies north.",
+                        "exits": {
+                            "north": "mall_entrance"
+                        },
+                        "navigation_description": "You can go north to the mall entrance. By motorcycle you can ride to any other place in Rittersburg.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "mall_entrance",
+                        "name": "Majesty Mall: Entrance",
+                        "description": "The mall's canopied entrance, with retaining walls on either side leading up to an open double doorway just northward. These doors are always open: perhaps because there are no other malls in this city, this one is always open late. A steady stream of shoppers bustles in both directions, while now and then a vehicle pulls up momentarily to pick up a passenger or a party.",
+                        "exits": {
+                            "south": "mall_front",
+                            "north": "mall_center"
+                        },
+                        "navigation_description": "You can go south to the front of the mall or north into the mall center.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "mall_center",
+                        "name": "Majesty Mall: Center",
+                        "description": "The center of the mall is graced by a beautiful fountain, around which runs a bench that patrons may sit on to rest or to wait for acquaintances. It is the focal point of the building. An ice cream parlor is to the west, a women's clothing store is to the east, the game center is to the north, and the entrance is south. The lighting is dim, but not excessively so; the ceiling reaches to a good height.",
+                        "exits": {
+                            "south": "mall_entrance",
+                            "west": "ice_cream_parlor",
+                            "east": "womens_clothing",
+                            "north": "game_center"
+                        },
+                        "navigation_description": "You can go west to the ice cream parlor, east to the women's clothing store, north to the game center or south to the mall entrance.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "ice_cream_parlor",
+                        "name": "Majesty Mall: Ice Cream Parlor",
+                        "description": "Heavenly 21. The ice cream served in this shop is excellent; it more than justifies a trip to this mall, even if the route is slightly out of the way. Ordering a cone is easy but deciding on a flavor sometimes proves time-consuming, and the shopkeeper behind the glass bins is patient about it. There are wooden stools by the counter for patrons to sit on while they eat, and a couple of tables a little farther back. The exit is east.",
+                        "exits": {
+                            "east": "mall_center"
+                        },
+                        "navigation_description": "You can go east to the mall center.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "womens_clothing",
+                        "name": "Majesty Mall: Women's Clothing Store",
+                        "description": "For the female shopper, fashion here abounds. Several circular racks situated in aisles throughout the store exhibit a wealth of clothing in all the latest styles. The exit is west.",
+                        "exits": {
+                            "west": "mall_center"
+                        },
+                        "navigation_description": "You can go west to the mall center.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "game_center",
+                        "name": "Majesty Mall: Game Center",
+                        "description": "This dark room is alive with the lights and sounds of recreational machines. For some people there is little else to live for, for others the arcade holds no appeal. For others still, it is the perfect place to retreat to when stressed, bored, or lonely. As there are few people here now, 'lonely' is the operative feeling of the place. A regular is hunched over a fighting game, and there is also a UFO catcher machine for those who come for the stress. An old pinball machine stands in the corner. The exit is south, back to the mall center.",
+                        "exits": {
+                            "south": "mall_center"
+                        },
+                        "navigation_description": "You can go south to the mall center.",
+                        "items": [],
+                        "image_path": null
+                    }
+                ]
+            },
+            {
+                "id": "langston_bridge",
+                "name": "Langston Bridge",
+                "rooms": [
+                    {
+                        "id": "roadside",
+                        "name": "Langston Bridge: Roadside",
+                        "description": "The north side of a road that runs east to west on the outskirts of the city. Traffic on this road is moderate, with every now and then a vehicle zooming past and leaving the sound of its passage reverberating in the air. Langston Bridge, a magnificent suspension bridge over a still river, is to the east. The motorcycle is parked here. A dingy bar stands to the north, and beyond it a large grey office building with dark alleys around it.",
+                        "exits": {
+                            "north": "bar",
+                            "east": "alley_east"
+                        },
+                        "navigation_description": "You can go north to the bar, or east to the dark alley by the grey building.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "bar",
+                        "name": "Langston Bridge: Bar",
+                        "description": "The interior of this simple bar is dimly lit by two lights hanging from the ceiling. Shelves full of drinks line the wall behind the serving counter, where a bartender in his forties with a dull face and a big pot belly wipes glasses. There are three stools in front of the counter, and some kind of ornament on one of the walls. At the counter sit two regulars: Gene, a good-natured fellow in blue work clothes, and Samson, who keeps a continual scowl on his face. Another room is to the west; the exit is south.",
+                        "exits": {
+                            "south": "roadside"
+                        },
+                        "navigation_description": "You can go south to the roadside.",
+                        "items": [],
+                        "image_path": null
+                    }
+                ]
+            },
+            {
+                "id": "grey_building",
+                "name": "The Grey Building and its Cellar",
+                "rooms": [
+                    {
+                        "id": "alley_east",
+                        "name": "Grey Building: Alley East",
+                        "description": "The east side of the large grey building. It is especially dark here, in the shadows provided by the building's wall. The alley continues into an urban wilderness to the south, but is not worthy of exploration beyond this point. There is a large dumpster here, enclosed on three sides by a brick wall. High up on the wall there is a small window.",
+                        "exits": {
+                            "west": "roadside",
+                            "north": "street_end",
+                            "up": "security_check"
+                        },
+                        "navigation_description": "You can climb through the small window up into the building, or go west to the roadside or north to the street end.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "street_end",
+                        "name": "Grey Building: Street End",
+                        "description": "The street ends at a chain-linked fence that angles west and north, blocking further passage in those directions. The main street lies to the east. To the south is another dark alley.",
+                        "exits": {
+                            "south": "alley_east",
+                            "east": "roadside"
+                        },
+                        "navigation_description": "You can go south to the alley by the building or east to the main street.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "alley_west",
+                        "name": "Grey Building: Alley West",
+                        "description": "The west side of the large grey building. The street is to the north, but all other exits are blocked off by the chain-linked fence, or by the building's west wall. Beyond the building, protruding from another wall in the distance, is a familiar-looking helicopter. A manhole is on the ground here.",
+                        "exits": {
+                            "north": "street_end",
+                            "down": "cellar_main"
+                        },
+                        "navigation_description": "You can go down the manhole into the cellar, or north to the street end.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "security_check",
+                        "name": "Grey Building: Security Check",
+                        "description": "The foyer of the large building, now plain to be just a large office building. A long hallway is to the south, but access to it is blocked by a low metal barrier, with a gap of about three feet for personnel to pass through. There is a desk beside the barrier, where a security officer with big ears and a Hitler moustache keeps watch. On the other side of the barrier, a small window can be seen high up on the east wall.",
+                        "exits": {
+                            "south": "copy_room",
+                            "down": "alley_east"
+                        },
+                        "navigation_description": "You can go south through the barrier to the long hall and the copy room, or back out through the window.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "copy_room",
+                        "name": "Grey Building: Copy Room",
+                        "description": "There are no furnishings here other than a copy machine in one corner and stacks of papers all around. To the north is the main hallway, with offices to the east and west. To the south is a window. In one of the offices a hatchway leads down into the cellar.",
+                        "exits": {
+                            "north": "security_check",
+                            "down": "cellar_main"
+                        },
+                        "navigation_description": "You can go north to the security check or down the hatchway into the cellar.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "cellar_main",
+                        "name": "Grey Building: Cellar",
+                        "description": "The main body of the cellar is a very large room that contains a good deal of spare office furniture lying about in a less than organized fashion. Pipes hang from the ceiling with light bulbs between them at regular intervals. To the east is the opening of a passage partially blocked by some furniture, and to the north is another passage. A damp passage ends in a ladder up to the underside of a manhole, which leads out to the alley west of the building.",
+                        "exits": {
+                            "up": "alley_west",
+                            "east": "side_room"
+                        },
+                        "navigation_description": "You can go east to the side room, or up the ladder and the manhole to the alley west of the building.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "side_room",
+                        "name": "Grey Building: Side Room",
+                        "description": "From the look of the moldering walls it is clear that this room was recently added on. The only feature to speak of is a chair situated so that its back is facing the doorway. The exit is west.",
+                        "exits": {
+                            "west": "cellar_main"
+                        },
+                        "navigation_description": "You can go west to the cellar.",
+                        "items": [],
+                        "image_path": null
+                    }
+                ]
+            },
+            {
+                "id": "monikas_house",
+                "name": "Monika's House",
+                "rooms": [
+                    {
+                        "id": "monikas_front",
+                        "name": "Monika's House: Front",
+                        "description": "The house is not large, nor is it attractive in any way other than in the domestic atmosphere that permeates it, made possible by cleanliness and simple feminine decor. A mat lies at the foot of the front door, which is east. A mailbox is attached to the wall beside the door. The motorcycle is parked close by.",
+                        "exits": {
+                            "east": "living_room"
+                        },
+                        "navigation_description": "You can go east through the front door into the living room.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "living_room",
+                        "name": "Monika's House: Living Room",
+                        "description": "Monika's living room is satisfactorily filled with the amenities that any home sweet home must include, such as a couch, a coffee table, a rug, and decorations adorning the walls. All that is lacking is the hearth. The space opens up to a dining area to the south, and an area with a stairway east. The front door is west.",
+                        "exits": {
+                            "west": "monikas_front",
+                            "south": "dining_room",
+                            "east": "kitchen"
+                        },
+                        "navigation_description": "You can go west to the front door, south to the dining room, or east past the stairway to the kitchen and the spare bedroom.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "dining_room",
+                        "name": "Monika's House: Dining Room",
+                        "description": "A dining table stands before a broad window with curtains, which serves to make mealtimes pleasant when the weather is nice, and comfortable when it is not. Some chairs are pushed in around the table. A fruit bowl serves as a centerpiece, with plums in it. To the north is the living room and to the east is the kitchen.",
+                        "exits": {
+                            "north": "living_room",
+                            "east": "kitchen"
+                        },
+                        "navigation_description": "You can go north to the living room or east to the kitchen.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "kitchen",
+                        "name": "Monika's House: Kitchen",
+                        "description": "Monika's kitchen sports the usual accommodations, including a counter, a sink, and a stovetop. A toaster sits at one end of the counter like a book end. There is a drawer beneath the counter, and several cupboards above it. There is also a cabinet underneath the sink. A refrigerator that includes a freezer stands against the opposite wall. The dining room is west, and a stairway climbs to the spare bedroom.",
+                        "exits": {
+                            "west": "dining_room",
+                            "north": "bedroom"
+                        },
+                        "navigation_description": "You can go west to the dining room or up the stairs to the bedroom.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "bedroom",
+                        "name": "Monika's House: Bedroom",
+                        "description": "This small room contains only a bed and a nightstand with a mirror. All has been kept clean. Either Monika gets guests often or she simply doesn't need the spare room for herself. The door leads back to the stairs.",
+                        "exits": {
+                            "south": "kitchen"
+                        },
+                        "navigation_description": "You can go back down to the kitchen.",
+                        "items": [],
+                        "image_path": null
+                    }
+                ]
+            },
+            {
+                "id": "ethans_building",
+                "name": "Ethan's Building",
+                "rooms": [
+                    {
+                        "id": "front_of_ethans",
+                        "name": "Ethan's Building: Front",
+                        "description": "A plain concrete apartment complex. The door to the south is where, according to Laurie's directions, Ethan lives. There are also apartments to the west and east, spaced at a less than neighborly distance apart. The motorcycle is parked here.",
+                        "exits": {
+                            "south": "ethans_den"
+                        },
+                        "navigation_description": "You can go south into Ethan's apartment.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "ethans_den",
+                        "name": "Ethan's Building: Den",
+                        "description": "Ethan's apartment is hopelessly messy. Boxes of junk, appliances, furniture, and miscellaneous objects have been heaped up or left lying around slovenly. Dirty laundry spreads over everything. Smells in the air combine to produce new odors like a chemist's compound. Stairs lead down to the den, only slightly less cluttered than above and, since the room is smaller, even more crammed. Trash indiscriminately covers the floor. Standing among the trash is an open fish tank with a piranha in it. There is computer hardware lying all about, and a table on which sits a monitor. The exit from the apartment is north.",
+                        "exits": {
+                            "north": "front_of_ethans"
+                        },
+                        "navigation_description": "You can go north to the front of the building.",
+                        "items": [],
+                        "image_path": null
+                    }
+                ]
+            },
+            {
+                "id": "plaza_district",
+                "name": "Plaza District",
+                "rooms": [
+                    {
+                        "id": "intersection",
+                        "name": "Plaza District: Intersection",
+                        "description": "The midst of a spacious four-way crossing for pedestrians only. Numerous people walk past in every which direction, their destinations not deducible from reading only their faces. The patter of feet on pavement is heard continually. A subway ramp descends nearby, and a large artistic sculpture stands to the north. A cafe is just off the crossing, and the plaza begins to the east.",
+                        "exits": {
+                            "east": "center_plaza",
+                            "north": "cafe"
+                        },
+                        "navigation_description": "You can go north to the cafe or east along the plaza.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "cafe",
+                        "name": "Plaza District: Cafe",
+                        "description": "The interior of this cafe is lit primarily by a tiny window on the east wall; the place really doesn't seem to require any more lighting than that. The room is not large, yet contains a number of closely packed square tables and chairs. A menu is displayed atop a counter. The exit is south, back to the crossing.",
+                        "exits": {
+                            "south": "intersection"
+                        },
+                        "navigation_description": "You can go south to the intersection.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "center_plaza",
+                        "name": "Plaza District: Center Plaza",
+                        "description": "Colored cobblestones have been arranged on the ground so as to create a stylish image of a handsome tree, or at least that is how it appears from where one stands. The plaza continues east and west. A tomato stand is to the south, where a short, balding vendor missing many of his teeth grins perpetually. A mime painted as a statue holds a pose nearby, a guitarist plays for the hat at his feet, and an old man with a bundle of umbrellas on his back lingers at the edge of the crowd. Further west a painter named Quinn has set up with his canvases.",
+                        "exits": {
+                            "west": "intersection",
+                            "east": "east_plaza"
+                        },
+                        "navigation_description": "You can go west to the intersection or east to the east plaza.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "east_plaza",
+                        "name": "Plaza District: East Plaza",
+                        "description": "Although the cobblestone ends here, a separate paved area begins to the east. Numerous large oak trees mark the presence of a park that lies in the northern and eastern directions generally. The southern direction is blocked off by a brick wall. A blanket is spread out on the ground, with many trinkets laid out neatly upon it.",
+                        "exits": {
+                            "west": "center_plaza",
+                            "east": "picnic_area"
+                        },
+                        "navigation_description": "You can go west to the center plaza or east into the park to the picnic area.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "picnic_area",
+                        "name": "Plaza District: Picnic Area",
+                        "description": "Resting beneath a wooden shelter that is elevated slightly above the ground are some picnic tables and benches. Directly outside the shelter several trees provide scenery and shade. Steps lead down to concrete to the south, and a path winds west through oaks, with leaves and acorns covering the ground and a distinct autumn flavor.",
+                        "exits": {
+                            "west": "east_plaza"
+                        },
+                        "navigation_description": "You can go west along the park path to the east plaza.",
+                        "items": [],
+                        "image_path": null
+                    }
+                ]
+            },
+            {
+                "id": "stein_estate",
+                "name": "The Stein Estate",
+                "rooms": [
+                    {
+                        "id": "gate_entrance",
+                        "name": "Stein Estate: Gate Entrance",
+                        "description": "A prominent black gate, ornate in design, marks the entrance to a house northward so large and lustrous it might be considered a mansion. A path beyond weaves up to the front porch of the house. The path is lined on both sides by many finely trimmed bushes. The motorcycle is parked here.",
+                        "exits": {
+                            "north": "front_porch"
+                        },
+                        "navigation_description": "You can go north up the path to the front porch.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "front_porch",
+                        "name": "Stein Estate: Front Porch",
+                        "description": "This porch is elevated two feet above the ground and is wide enough to host a small party. The east end of it is blocked by a wooden trellis, covered with vines. Sunlight passing through creates bright rectangular splotches on the boards. A swinging bench occupies the middle of the porch. The front door is to the north.",
+                        "exits": {
+                            "south": "gate_entrance",
+                            "north": "reception_room"
+                        },
+                        "navigation_description": "You can go north through the front door or south to the gate.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "reception_room",
+                        "name": "Stein Estate: Reception Room",
+                        "description": "There are two large and expensive-looking sofas here, an end table, and a couple of plush armchairs. Landscapes adorn every wall. A grand piano rests by a brilliant bay window facing southward, which looks out upon the entrance to the estate and permits the residents to see any approaching visitor well before they reach the porch. There is also a distinct smell about the place. It is natural for any abode to house its own unique smell, but this one seems to linger more than it ought to, as if the activities of its residents are not frequent enough to dispel it.",
+                        "exits": {
+                            "south": "front_porch"
+                        },
+                        "navigation_description": "You can go south to the front porch.",
+                        "items": [],
+                        "image_path": null
+                    }
+                ]
+            },
+            {
+                "id": "industrial_site",
+                "name": "Industrial Site",
+                "rooms": [
+                    {
+                        "id": "outside_the_site",
+                        "name": "Industrial Site: Outside",
+                        "description": "The back entrance to an industrial site situated to the west, most of which cannot be seen past a high stone wall, save for a distant chimney-like structure or two. There is a wide door set into this wall that does not open by the use of knob or handle, as these conventions are not present. The motorcycle is parked here.",
+                        "exits": {
+                            "west": "warehouse"
+                        },
+                        "navigation_description": "You can go west through the wide door into the warehouse.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "warehouse",
+                        "name": "Industrial Site: Warehouse",
+                        "description": "This room is quite large. The greater part of it is filled with tightly packed rows of crates stacked tall and neatly. An empty aisle exists between these crates down the center of the room, and along its perimeter. Spanning the far end of the warehouse is a ledge about a man's height off the ground, with an exit at the southern end of it. The only exit at ground level is the door to the east.",
+                        "exits": {
+                            "east": "outside_the_site"
+                        },
+                        "navigation_description": "You can go east to the back entrance.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "road_at_night",
+                        "name": "Industrial Site: Road at Night",
+                        "description": "A lonesome road that runs straight for a great distance. A thick forest of dark and unsightly trees borders it on both sides. There are no man-made structures to be seen other than the road itself. There are no vehicles passing at this lifeless hour of night.",
+                        "exits": {},
+                        "navigation_description": "You can follow the road back toward the city and Monika's house.",
+                        "items": [],
+                        "image_path": null
+                    }
+                ]
+            },
+            {
+                "id": "wautomec_valley",
+                "name": "Wautomec Valley",
+                "rooms": [
+                    {
+                        "id": "valley_road",
+                        "name": "Wautomec Valley: Road",
+                        "description": "Encircled by mountains, this twisty road runs north-south. Despite it being a bright and sunny day, the road lies in shadow. The mountains can be thanked for this; though not large, they loom over the road. There is a pass between the mountains to the east that is all but hidden from view. If not for inside knowledge, nobody would ever find it. The motorcycle is parked here.",
+                        "exits": {
+                            "east": "the_silo"
+                        },
+                        "navigation_description": "You can go east through the hidden pass to the silo.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "the_silo",
+                        "name": "Wautomec Valley: Silo",
+                        "description": "The sun beats down after the shade that the west mountains provided. The building seen from afar seems out of place in these desolate environs. Close up, it is shaped more like a silo, resting at the far end of the clearing, enclosed partially by mountain cliffs. An open doorway marks the entrance to the east. Faint sounds of commotion can be heard from within.",
+                        "exits": {
+                            "west": "valley_road",
+                            "east": "facility_entrance"
+                        },
+                        "navigation_description": "You can go east through the open doorway into the complex, or west back to the valley road.",
+                        "items": [],
+                        "image_path": null
+                    }
+                ]
+            },
+            {
+                "id": "research_complex",
+                "name": "R.O.S.A. Research Complex",
+                "rooms": [
+                    {
+                        "id": "facility_entrance",
+                        "name": "R.O.S.A. Complex: Facility Entrance",
+                        "description": "A compact room with a rectangular booth filling much of the space. The booth is a security booth; it has a plexiglass window and can be entered by going around through the front. There is no personnel on duty, though white-coated people were spilling out of the building. Mounted at one of the corners where the walls and ceiling meet is a small camera. Inside the booth, six video monitors are attached to a wall. A narrow doorway empties into a circular corridor to the east, lined with doors to laboratories and other rooms.",
+                        "exits": {
+                            "west": "the_silo",
+                            "east": "detainment"
+                        },
+                        "navigation_description": "You can go east along the circular corridor to the detainment room, or west out of the silo.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "detainment",
+                        "name": "R.O.S.A. Complex: Detainment",
+                        "description": "This room of average dimensions is entirely bare. A faint shimmering is detectable here and there along an invisible plane that splits the room in half: a forcefield. The room is bare so that nothing can be moved around that should not be. The exit is east, to the corridor, and a sliding wall opens onto the corridor when the barrier is disabled.",
+                        "exits": {
+                            "west": "facility_entrance",
+                            "east": "control_room"
+                        },
+                        "navigation_description": "You can go east along the corridor to the control room, or back west to the facility entrance.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "control_room",
+                        "name": "R.O.S.A. Complex: Control Room",
+                        "description": "A tiny room with a switchboard occupying much of one of the walls, and a chair beside it. Lights from the switchboard bathe the dark room in a mix of colors; each switch has a pictorial symbol beside it. The exit is west. Elsewhere in the complex lie the laboratories, a checkpoint with machine guns, and the repository that holds Octal's map and the PK battery.",
+                        "exits": {
+                            "west": "detainment",
+                            "up": "top_of_the_silo"
+                        },
+                        "navigation_description": "You can go west to the detainment room, or climb the ladder and hatch up to the top of the silo.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "top_of_the_silo",
+                        "name": "R.O.S.A. Complex: Top of the Silo",
+                        "description": "A panoramic view of the mountains is to be had outside the silo. The sun is low on the horizon. The barren valley lies below in a shade of crimson, as if the sky and the surrounding landscape, oblivious to all else, complacently reflect the mood of the setting sun. The entire complex rests below the surface that one stands on. It is like the top of a drum, flat, circular, stretching for yards and yards without aberration, except for a lone satellite dish. A helicopter rests atop the building, its back facing the hatch.",
+                        "exits": {
+                            "down": "control_room"
+                        },
+                        "navigation_description": "You can climb down the hatch to the control room.",
+                        "items": [],
+                        "image_path": null
+                    }
+                ]
+            }
+        ]
+    }
+}

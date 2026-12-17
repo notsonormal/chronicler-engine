@@ -46,6 +46,17 @@ What does The PK Girl World hold, and how does it use the source? Decide with th
 - **12. Six lore entries; minor people go in Room descriptions.** The plot outline and R.O.S.A. are always on. PK powers, the R.O.S.A. complex, Chadwick and the umbrella seller are keyed. A Trigger loads the complex and Chadwick when the Persona reaches the valley road, and the umbrella seller in the plaza district.
 - **13. Three Scenarios:** the game start at the mall (chapter 1), the morning of day 2 at Monika's (chapter 3), and Laurie gone with Ethan hurt (chapter 6).
 - **14. Twelve Triggers:** the ten main-plot turning points of round 3's question, plus two of Saffy's scenes, because a Trigger may fire or not anyway (owner). Her introduction, tied up in the side room of the grey building, or a variation of it. Saffy and the drunks on the bridge street. The other route scenes are left to the narrator and the cards.
+  The ten main-plot turning points (from the round 3 question, owner chose Option A, 2026-12-16):
+  1. The kidnapping in the ice cream parlor.
+  2. The alarm and the shots in the grey building.
+  3. The kidnappers go for Cassie in the cellar.
+  4. Katryn's card in the plaza.
+  5. The knock at the door during dinner (at Monika's, day 2 evening).
+  6. Octal's trap in the warehouse.
+  7. Laurie gone and Ethan hurt (the empty chair in Ethan's den).
+  8. Katryn on the monitor at the entrance of the complex.
+  9. Laurie behind the forcefield in the detainment room.
+  10. Octal on the roof of the silo.
 - **15. As much source text as fits.** Keep the source's Room descriptions. Conversation lines can go into Trigger directions. Each card's voice examples come from the source's dialogue. The owner thought that `example_dialogue` does not reach the model; it does (known, `src/application/prompting/builders/sections.rs` at `ae65cd92`: the card block shows it under "Example dialogue (an example of her voice, not an event of the story)").
 
 ## Output

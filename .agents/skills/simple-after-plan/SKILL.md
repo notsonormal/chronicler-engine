@@ -30,7 +30,7 @@ Use when the branch changes only files under `work/` and `docs/`, such as a rese
 Use when the plan or the owner asks for it: one commit of a multi-slice build, done by an implementer subagent.
 
 1. The implementer runs `python build.py --no-browser` once before it reports.
-2. One `reviewer` checks spec, standards and docs in one pass, from one bundle (`prepare_review_bundle.py --uncommitted`).
+2. Build one bundle (`prepare_review_bundle.py --uncommitted`). One `reviewer` reads `.agents/skills/simple-after-plan/slice-review.md` and reviews the bundle against the ticket. Its brief names the bundle directory, the ticket, the log of the implementer's gate run, and a focus list if you have one.
 3. The fixes go back to the implementer's resumed session.
 4. Run the full gate once: `python build.py`. Then commit.
 5. Run `/chronicler-comment-fixer`, the visual check of step 2 and the retro once per effort, not once per slice.
