@@ -19,8 +19,8 @@ use crate::support::http_requests::{
     fetch_body, fetch_part, post_action, post_empty, wait_settled, post_on_last_message,
 };
 
-/// The trailing Impersonate Input has one Swipe between Jobs, so Previous swipe
-/// is always disabled there.
+/// Between two Jobs the story ends on the last Job's Narration, with one Swipe, so
+/// Previous swipe is always disabled there.
 fn between_jobs_controls(story_log: &str) -> Vec<(&'static str, Vec<String>)> {
     let mut controls = story_changing_controls(story_log);
     controls.retain(|(kind, _)| *kind != "Previous swipe");
@@ -153,6 +153,8 @@ async fn assert_controls_disabled_between_two_jobs_of_a_run() {
     assert_dock_controls(&fetch_part(&app, "options-dock").await, false, "no run");
 
     let pause = pause_between_two_jobs(&app, &state, game).await;
+    // The first Job of the run answered the offered Option, and its Narration emptied the dock.
+    seed_offered_set(&state, &["Ask the bartender"]);
     let during = fetch_part(&app, "story-log").await;
     assert_controls(
         &between_jobs_controls(&during),

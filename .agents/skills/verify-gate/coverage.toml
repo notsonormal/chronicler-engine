@@ -27,8 +27,8 @@ functions = [
   { name = "GameWriter::allows_during_send_free", hash = "6e49f523d2d8ffe4" },
   { name = "GameWriter::check_accept_slot", hash = "5e323ab7b54a6eb8" },
   { name = "GameWriter::accept", hash = "e3addceeb8215b60" },
-  { name = "GameWriter::accept_for_autoplay", hash = "28e05f69bdf65b21" },
-  { name = "GameWriter::accept_in_autoplay_hold", hash = "c6cc2e4b3c5e1a83" },
+  { name = "GameWriter::accept_for_autoplay", hash = "a430e1590f64d7c3" },
+  { name = "GameWriter::accept_in_autoplay_hold", hash = "7b78ae075a9cc3e7" },
   { name = "GameWriter::plan_and_start", hash = "4c491db7aecffa2e" },
   { name = "GameWriter::accept_in_tx", hash = "c94d26a06e5498c2" },
   { name = "GameWriter::not_accepted_with_failure", hash = "26cc50a20b375c6a" },
@@ -99,8 +99,8 @@ functions = [
 path = "src/application/autoplay/driver.rs"
 functions = [
   { name = "AutoplayRun::start", hash = "4fe50a0e3d1cdd85" },
-  { name = "AutoplayRun::run_jobs", hash = "1e7b3e44cabf1dd1" },
-  { name = "AutoplayRun::decide", hash = "8aba6e112f2ea2bc" },
+  { name = "AutoplayRun::run_jobs", hash = "b9342c2b20a44ecb" },
+  { name = "AutoplayRun::decide", hash = "be006d9f00cd592f" },
   { name = "Drop for AutoplayRun", hash = "a1a5df493900ced8" },
 ]
 

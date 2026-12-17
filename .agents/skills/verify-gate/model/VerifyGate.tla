@@ -777,15 +777,17 @@ TheJobEnds(j) ==
   /\ UNCHANGED <<failLine, optFail, last, nextJob>>
   /\ JobSide /\ GhostsSame
 
-TheRunAccepts(r, readOk) ==
+TheRunAccepts(r, readOk, pick) ==
   /\ run[r].pc = "accept"
   /\ readOk \in BOOLEAN
   /\ LET g == run[r].g
          ours == holder[g].kind = "run" /\ holder[g].run = r
          d == run[r].done + (IF run[r].after /\ last[g] = "narr" THEN 1 ELSE 0)
          j == nextJob
+         startsAJob == ours /\ holder[g].job = NoJob /\ readOk /\ d < Budget
      IN
-     CASE ~ours ->
+     /\ pick \in (IF startsAJob /\ last[g] = "narr" THEN {"impersonate", "action"} ELSE {"impersonate"})
+     /\ CASE ~ours ->
             /\ readOk
             /\ run' = [run EXCEPT ![r].pc = "end", ![r].end = "stopped"]
             /\ UNCHANGED <<holder, failLine, statusAns, job, nextJob, badAccept>>
@@ -812,7 +814,7 @@ TheRunAccepts(r, readOk) ==
             /\ holder' = [holder EXCEPT ![g] = [@ EXCEPT !.job = j, !.done = d]]
             /\ job' = [job EXCEPT ![j] =
                          [NoJobState EXCEPT !.g = g, !.run = r, !.pc = "start", !.opt = "after",
-                            !.kind = IF last[g] = "input" THEN "continue" ELSE "impersonate"]]
+                            !.kind = IF last[g] = "input" THEN "continue" ELSE pick]]
             /\ nextJob' = nextJob + 1
             /\ run' = [run EXCEPT ![r].pc = "job", ![r].done = d, ![r].job = j]
             /\ badAccept' = (badAccept \/ r \in cutRuns)
@@ -911,7 +913,7 @@ Next ==
        \/ TheFailureLineIsSaved(j)
        \/ TheJobEnds(j)
   \/ \E r \in RunIds :
-       \/ \E ok \in BOOLEAN : TheRunAccepts(r, ok)
+       \/ \E ok \in BOOLEAN, pick \in {"impersonate", "action"} : TheRunAccepts(r, ok, pick)
        \/ TheRunSeesItsJobEnd(r)
        \/ TheRunEnds(r)
   \/ Rest

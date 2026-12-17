@@ -29,6 +29,7 @@ import random
 from dataclasses import dataclass
 
 from errors import EvalError
+from files import sha256_of_file
 
 KIND = "judge-reference"
 TUNING = "tuning"
@@ -112,3 +113,36 @@ def assign_halves(entries, seed):
                 halves[(criterion, case)] = HALVES[dealt % 2]
                 dealt += 1
     return halves
+
+
+class LabelTable:
+    def __init__(self):
+        self.labels = {}
+        self.notes = {}
+
+    def add(self, case, criterion, fault, reader, group, stands_for=1.0, unchanged_copy=None):
+        if not isinstance(fault, bool):
+            raise ReferenceSetError(f"label of {case} for {criterion} is {fault!r}, not true or false")
+        label = {"fault": fault, "reader": reader, "stands_for": stands_for, "group": group}
+        if unchanged_copy:
+            label["unchanged_copy"] = unchanged_copy
+        self.labels.setdefault(case, {})[criterion] = label
+
+    def entries(self):
+        return [(criterion, case, label["group"]) for case, criterion_labels in self.labels.items() for criterion, label in criterion_labels.items()]
+
+    def rows(self, halves):
+        rows = []
+        for case in sorted(self.labels):
+            reference = {}
+            for criterion, label in sorted(self.labels[case].items()):
+                kept = {key: value for key, value in label.items() if key != "group"}
+                reference[criterion] = {**kept, "half": halves[(criterion, case)]}
+            rows.append({"case": case, "reference": reference, "note": self.notes.get(case, "")})
+        return rows
+
+
+def input_checksum(path):
+    if isinstance(path, list):
+        return {item.name: sha256_of_file(item) for item in path}
+    return sha256_of_file(path)

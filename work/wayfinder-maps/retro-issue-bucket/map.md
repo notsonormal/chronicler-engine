@@ -18,7 +18,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **Evidence is re-checked, not trusted.** A finding is a hypothesis, and the tree moves. Re-check the cited `file:line` before deciding.
 - **Concurrency.** Other efforts edit this checkout at the same time. The user decides the scope of each commit.
 - **Skills.** `/grilling` and `/domain-modeling` for every ticket. `/writing-for-agents` for any skill or `AGENTS.md` edit. `/code-review` for an implementation ticket.
-- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 220. Numbers are never reused or reordered.
+- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 221. Numbers are never reused or reordered.
 - **Audit.** [`audit.md`](./audit.md) (2026-10-25) sorts the open tickets by whether the fix changes what the next agent does. [`audit-2026-12-15.md`](./audit-2026-12-15.md) (2026-12-15) holds the ten groups the owner chose and the closes.
 
 ## Decisions so far
@@ -248,6 +248,7 @@ Each ticket names its source session in its Context. Source evidence for 23: [`a
 - [208 — `scripts/eval/versions.py` duplicates `ResponseLength::prompt_text()` without a Rust parity test](./issues/208-build-parity-check-response-length-prompt-text.md)
 - [209 — `prompt-evals-2` map requires `judge-sonnet`, which does not exist in Antigravity](./issues/209-grilling-prompt-evals-reader-role-in-antigravity.md)
 - [210 — `scripts/trial.py` `DEFAULT_TIMEOUT = 3600` cuts 100-Cycle Novel Games short at 99 Cycles](./issues/210-grilling-trial-py-wall-clock-timeout-cuts-100-cycle-games.md)
+- [221 — `scripts/trial.py` cannot continue a Game that a provider failure stopped](./issues/221-build-trial-py-continue-a-game-after-a-provider-failure.md)
 - [211 — Commits merged to `origin/main` with Vale `SentenceLength` errors, blocking downstream `python build.py`](./issues/211-grilling-upstream-main-commits-bypass-vale-lint.md)
 - [212 — `src/application/prompting/sanitize.rs` mixes prompt and output sanitization, causing false eval staleness warnings](./issues/212-grilling-split-prompt-and-output-sanitization-for-staleness.md)
 - [213 — Fix stale `sanitize_for_prompt` function name in `docs/diataxis/explanation/prompt_system_design.md:62`](./issues/213-build-fix-stale-sanitize-for-prompt-doc-name.md)

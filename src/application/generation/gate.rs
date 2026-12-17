@@ -704,7 +704,7 @@ impl GameWriter {
         &self,
         game: GameId,
         run: AutoplayRunId,
-        decide: impl FnOnce(&StoryEnd) -> Decision,
+        decide: impl FnOnce(&StoryEnd, &[String]) -> Decision,
     ) -> AutoplayAccept {
         self.hold(|holders, opener| {
             let between_jobs = holders
@@ -732,14 +732,25 @@ impl GameWriter {
         opener: &TxOpener,
         game: GameId,
         run: AutoplayRunId,
-        decide: impl FnOnce(&StoryEnd) -> Decision,
+        decide: impl FnOnce(&StoryEnd, &[String]) -> Decision,
     ) -> AutoplayAccept {
         let job_id = self.next_job_id();
         let story = match self.story_end_or_not_accepted(game, opener) {
             Ok(story) => story,
             Err(not_accepted) => return AutoplayAccept::NotAccepted(not_accepted),
         };
-        let (progress, request) = match decide(&story) {
+        let offered = match self.dock_of(game) {
+            Ok(dock) => dock.offered,
+            Err(error) => {
+                return AutoplayAccept::NotAccepted(self.unreadable(
+                    game,
+                    Record::Story,
+                    &error,
+                    opener,
+                ));
+            }
+        };
+        let (progress, request) = match decide(&story, &offered) {
             Decision::Finish(progress) => {
                 holders.remove(&game);
                 return AutoplayAccept::Finished(progress);
