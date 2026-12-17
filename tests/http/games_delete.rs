@@ -13,7 +13,7 @@ use crate::support::http_requests::{
     assert_answers_nothing, fetch_part, fetch_status_label, post_action, post_empty, wait_for_jobs,
 };
 
-// [docs/specs/games.md] SCENARIO: 19.1
+// [docs/specs/games.md] SCENARIO: 16
 #[tokio::test]
 async fn test_delete_game_handler_success() {
     let (app, _state, _storage, other_id) = two_game_app();
@@ -31,7 +31,7 @@ async fn test_delete_game_handler_success() {
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 19.2
+// [docs/specs/games.md] SCENARIO: 17
 #[tokio::test]
 async fn test_delete_game_handler_active_game() {
     let (storage, _world_key, _persona_key, _game_id) = seeded_storage_with_initial_game();
@@ -64,7 +64,7 @@ async fn test_delete_game_handler_active_game() {
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 19.3
+// [docs/specs/games.md] SCENARIO: 18
 #[tokio::test]
 async fn test_delete_game_handler_unknown_id_is_idempotent() {
     let (app, state, _storage, other_id) = two_game_app();
@@ -103,7 +103,7 @@ async fn delete_game_answering_nothing(app: &axum::Router, id: u64) {
     assert_answers_nothing(response).await;
 }
 
-// [docs/specs/games.md] SCENARIO: 19.4
+// [docs/specs/games.md] SCENARIO: 19
 #[tokio::test]
 async fn test_delete_game_answers_nothing_and_the_panel_shows_the_empty_state_after_the_last() {
     let (app, state, _storage, _other_id) = two_game_app();
@@ -143,7 +143,7 @@ async fn test_delete_game_answers_nothing_and_the_panel_shows_the_empty_state_af
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 19.5
+// [docs/specs/games.md] SCENARIO: 20
 #[tokio::test]
 async fn test_a_delete_while_a_job_holds_the_game_answers_success_and_leaves_the_active_game_idle()
 {

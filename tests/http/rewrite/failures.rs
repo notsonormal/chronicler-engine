@@ -27,7 +27,7 @@ async fn stop(rewrite: &Rewrite) {
     assert!(wait_idle(&rewrite.state, 2000).await, "the Game is idle");
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.40
+// [docs/specs/rewrite.md] SCENARIO: 27
 #[tokio::test]
 async fn test_a_failed_draft_call_writes_no_draft_keeps_the_request_and_shows_the_failure() {
     let rewrite = Rewrite::after_a_narration(|model| model.failed(Role::Narrator)).await;
@@ -41,7 +41,7 @@ async fn test_a_failed_draft_call_writes_no_draft_keeps_the_request_and_shows_th
     assert_eq!(rewrite.message(narration).swipes.len(), 1);
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.41
+// [docs/specs/rewrite.md] SCENARIO: 28
 #[tokio::test]
 async fn test_an_empty_draft_answer_writes_no_draft() {
     let rewrite =
@@ -57,7 +57,7 @@ async fn test_an_empty_draft_answer_writes_no_draft() {
     assert_no_draft(&rewrite, narration, "Shorter").await;
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.42
+// [docs/specs/rewrite.md] SCENARIO: 29
 #[tokio::test]
 async fn test_a_stop_during_a_draft_job_keeps_the_request_and_the_late_answer_writes_no_draft() {
     let rewrite = Rewrite::after_a_narration(|model| model.narration(DRAFT_ONE)).await;
@@ -79,7 +79,7 @@ async fn test_a_stop_during_a_draft_job_keeps_the_request_and_the_late_answer_wr
     assert_no_draft(&rewrite, narration, "Shorter").await;
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.43
+// [docs/specs/rewrite.md] SCENARIO: 30
 #[tokio::test]
 async fn test_a_stop_during_the_quantifier_of_a_used_draft_keeps_the_new_swipe() {
     let rewrite = Rewrite::after_a_narration(|model| {
@@ -118,7 +118,7 @@ async fn test_a_stop_during_the_quantifier_of_a_used_draft_keeps_the_new_swipe()
     );
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.44
+// [docs/specs/rewrite.md] SCENARIO: 31
 #[tokio::test]
 async fn test_a_use_that_fails_before_its_save_adds_no_swipe_and_leaves_the_draft_unused() {
     let rewrite = Rewrite::after_a_narration(|model| model.narration(DRAFT_ONE)).await;

@@ -1,0 +1,37 @@
+Spec files to convert: 36; headings: 738
+Files that change: 117
+
+RANGES AND WILDCARDS rewritten (7):
+  docs/specs/autoplay.md:291: 41.18 to 41.22 (autoplay.md) -> 20 to 24
+  .agents/skills/verify-gate/SKILL.md:17: 3.x (actions.md) -> 25-26
+  .agents/skills/verify-gate/SKILL.md:17: 41.x (autoplay.md) -> 1-32
+  .agents/skills/verify-gate/SKILL.md:17: 19.x (games.md) -> 16-20
+  .agents/skills/verify-gate/SKILL.md:17: 24.31-24.33 (options.md) -> 25-27
+  .agents/skills/verify-gate/SKILL.md:17: 46.32-46.34 (story_memory.md) -> 32-34
+  .agents/skills/verify-gate/SKILL.md:143: 41.x (autoplay.md) -> 1-32
+
+UNPLACED (0):
+
+OUTSIDE a scenario context (10):
+  tests/browser/stub/layout.rs:1030: 1.5
+    dialog_bottom - row_bottom <= padding + 1.5,
+  tests/browser/stub/layout.rs:1357: 1.5
+    if (text.getBoundingClientRect().height < lineHeight * 1.5) return 'one line: ' + text.getBoundingClientRect().height;
+  tests/http/autoplay/run.rs:575: 2.5
+    "cycles=2.5",
+  tests/test_utils/check_reports.rs:69: 7.3
+    eprintln!("  {total:>7.3}s  total (shared browser)");
+  .agents/skills/statechart/scripts/statechart:28: 22.x
+    echo "statechart needs Node 22.18 to 22.x, Node 23.6 or later, Bun 1.1.5 or later, or Deno 2.0 or later." >&2
+  .agents/skills/uncomplect/evals/benchmark.md:25: 45.8
+    | **Total** | **11/24 (45.8%)** | **24/24 (100%)** |
+  .agents/skills/uncomplect/references/resilience-and-durability.md:61: 10.6
+    | Exception masking | The layer that can recover hides details its callers do not need. | Ousterhout | *A Philosophy of Software Design*, §10.6 Mask Exceptions; §10.10 Taking It Too Far |
+  .agents/skills/uncomplect/references/resilience-and-durability.md:62: 10.7
+    | Exception aggregation | Failures with the same response policy reach one owning handler. | Ousterhout | *A Philosophy of Software Design*, §10.7 Exception Aggregation |
+  .agents/skills/uncomplect/references/resilience-and-durability.md:63: 10.7
+    | Error promotion | Reuse a larger recovery mechanism when its cost and failure frequency make that simpler. | Ousterhout | *A Philosophy of Software Design*, §10.7 Exception Aggregation |
+  .agents/skills/uncomplect/references/resilience-and-durability.md:64: 10.6
+    | Deep failure boundary | A small interface hides recovery mechanics without hiding caller-relevant failure information. | Ousterhout | *A Philosophy of Software Design*, §4.4 Deep Modules; §§10.6, 10
+
+Wrote 117 files and work/wayfinder-maps/retro-issue-bucket/assets/223-scenario-renumbering/table.md.

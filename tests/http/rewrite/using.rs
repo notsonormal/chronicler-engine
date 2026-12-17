@@ -39,7 +39,7 @@ fn assert_dock_holds(dock: &str, options: &[&str]) {
     }
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.10
+// [docs/specs/rewrite.md] SCENARIO: 10
 #[tokio::test]
 async fn test_a_used_draft_is_the_active_swipe_at_once_and_the_original_stays() {
     let rewrite =
@@ -78,7 +78,7 @@ async fn test_a_used_draft_is_the_active_swipe_at_once_and_the_original_stays() 
     );
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.11
+// [docs/specs/rewrite.md] SCENARIO: 11
 #[tokio::test]
 async fn test_the_quantifier_reads_the_used_draft_and_can_move_the_player() {
     let rewrite = Rewrite::over(
@@ -120,7 +120,7 @@ async fn test_the_quantifier_reads_the_used_draft_and_can_move_the_player() {
     );
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.12
+// [docs/specs/rewrite.md] SCENARIO: 12
 #[tokio::test]
 async fn test_a_draft_used_on_a_narration_makes_new_options_when_options_are_on() {
     let rewrite = Rewrite::after_a_narration(|model| {
@@ -147,7 +147,7 @@ async fn test_a_draft_used_on_a_narration_makes_new_options_when_options_are_on(
     assert!(!dock.contains("Search the desk"), "{dock}");
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.13
+// [docs/specs/rewrite.md] SCENARIO: 13
 #[tokio::test]
 async fn test_a_draft_used_on_a_narration_empties_the_dock_when_options_are_off() {
     let rewrite =
@@ -183,7 +183,7 @@ async fn after_a_typed_input(rewrite: &Rewrite) -> u64 {
     input.id
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.14
+// [docs/specs/rewrite.md] SCENARIO: 14
 #[tokio::test]
 async fn test_a_draft_used_on_a_typed_input_skips_the_quantifier_and_leaves_the_dock() {
     const STRIDE: &str = "I stride north, fast.";
@@ -211,7 +211,7 @@ async fn test_a_draft_used_on_a_typed_input_skips_the_quantifier_and_leaves_the_
     assert_dock_holds(&fetch_part(&rewrite.app, "options-dock").await, &SET_A);
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.15
+// [docs/specs/rewrite.md] SCENARIO: 15
 #[tokio::test]
 async fn test_a_draft_used_on_an_impersonate_input_runs_the_quantifier_and_keeps_the_direction() {
     const SLIP: &str = "I slip past the guard.";
@@ -237,7 +237,7 @@ async fn test_a_draft_used_on_an_impersonate_input_runs_the_quantifier_and_keeps
     assert_eq!(rewrite.room(), "room2");
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.16
+// [docs/specs/rewrite.md] SCENARIO: 16
 #[tokio::test]
 async fn test_a_draft_used_on_an_event_narration_keeps_its_event_header_and_moves_nobody() {
     let data = TestDataBuilder::default_test()
@@ -278,7 +278,7 @@ async fn test_a_draft_used_on_an_event_narration_keeps_its_event_header_and_move
     assert_eq!(rewrite.room(), "room2", "the player is still in room2");
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.17
+// [docs/specs/rewrite.md] SCENARIO: 17
 #[tokio::test]
 async fn test_the_swipe_made_from_a_draft_copies_the_guide_direction() {
     let rewrite = Rewrite::new(
@@ -312,7 +312,7 @@ async fn test_the_swipe_made_from_a_draft_copies_the_guide_direction() {
     assert_eq!(rewrite.message(narration).swipes.len(), 3);
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.18
+// [docs/specs/rewrite.md] SCENARIO: 18
 #[tokio::test]
 async fn test_a_trigger_after_a_used_draft_adds_an_event_narration_and_the_old_message_is_refused()
 {
@@ -360,7 +360,7 @@ async fn test_a_trigger_after_a_used_draft_adds_an_event_narration_and_the_old_m
     assert_eq!(rewrite.chat(narration).requests.len(), 1, "no new request");
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.19
+// [docs/specs/rewrite.md] SCENARIO: 19
 #[tokio::test]
 async fn test_after_a_use_a_comment_revises_from_the_used_draft() {
     let rewrite = Rewrite::after_a_narration(|model| {
@@ -389,7 +389,7 @@ async fn test_after_a_use_a_comment_revises_from_the_used_draft() {
     );
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.20
+// [docs/specs/rewrite.md] SCENARIO: 20
 #[tokio::test]
 async fn test_a_draft_that_is_already_a_swipe_is_refused() {
     let rewrite =
@@ -409,7 +409,7 @@ async fn test_a_draft_that_is_already_a_swipe_is_refused() {
     assert_eq!(rewrite.message(narration).swipes.len(), 2);
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.21
+// [docs/specs/rewrite.md] SCENARIO: 21
 #[tokio::test]
 async fn test_using_a_draft_on_the_opening_saves_and_feeds_continue_and_impersonate() {
     const NEW_OPENING: &str = "Rain hammers the brass plaque of the harbour office.";

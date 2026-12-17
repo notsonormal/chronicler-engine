@@ -28,7 +28,7 @@ use crate::support::http_requests::{
     wait_settled,
 };
 
-// [docs/specs/llm_messages.md] SCENARIO: 33.1
+// [docs/specs/llm_messages.md] SCENARIO: 1
 #[tokio::test]
 async fn test_failed_narration_attempt_records_and_renders_failure_http() {
     let (app, state, _storage) = app_with_script(ScriptedModel::new().failed(Role::Narrator));
@@ -109,7 +109,7 @@ async fn test_failed_narration_attempt_records_and_renders_failure_http() {
     );
 }
 
-// [docs/specs/llm_messages.md] SCENARIO: 33.2
+// [docs/specs/llm_messages.md] SCENARIO: 2
 #[tokio::test]
 async fn test_failed_attempt_survives_a_later_success_http() {
     let (app, state, _storage) = app_with_script(
@@ -248,7 +248,7 @@ fn seed(storage: &Storage, messages: &[LlmMessage]) {
     }
 }
 
-// [docs/specs/llm_messages.md] SCENARIO: 33.3
+// [docs/specs/llm_messages.md] SCENARIO: 3
 #[tokio::test]
 async fn test_llm_messages_list_sends_a_header_for_each_attempt_http() {
     let (app, state, storage) = app_with_script(ScriptedModel::new());
@@ -319,7 +319,7 @@ async fn test_llm_messages_list_sends_a_header_for_each_attempt_http() {
     }
 }
 
-// [docs/specs/llm_messages.md] SCENARIO: 33.4
+// [docs/specs/llm_messages.md] SCENARIO: 4
 #[tokio::test]
 async fn test_llm_message_record_answers_the_full_record_as_a_dialog_http() {
     let (app, state, storage) = app_with_script(ScriptedModel::new());
@@ -381,7 +381,7 @@ async fn test_llm_message_record_answers_the_full_record_as_a_dialog_http() {
     );
 }
 
-// [docs/specs/llm_messages.md] SCENARIO: 33.6
+// [docs/specs/llm_messages.md] SCENARIO: 5
 #[tokio::test]
 async fn test_llm_message_record_shows_the_messages_of_the_payload_http() {
     let (app, state, storage) = app_with_script(ScriptedModel::new());
@@ -441,7 +441,7 @@ fn card_of(id: i64) -> String {
     format!(r#"id="llm-msg-{id}""#)
 }
 
-// [docs/specs/llm_messages.md] SCENARIO: 33.7
+// [docs/specs/llm_messages.md] SCENARIO: 6
 #[tokio::test]
 async fn test_a_delete_of_a_game_removes_its_attempts_and_keeps_the_others_http() {
     let (app, state, storage, other_id) = two_game_app();
@@ -468,7 +468,7 @@ async fn test_a_delete_of_a_game_removes_its_attempts_and_keeps_the_others_http(
     );
 }
 
-// [docs/specs/llm_messages.md] SCENARIO: 33.8
+// [docs/specs/llm_messages.md] SCENARIO: 7
 #[tokio::test]
 async fn test_a_reset_keeps_the_attempts_of_the_old_game_and_gives_them_to_the_new_game_http() {
     let (app, state, _storage) = app_with_script(ScriptedModel::new().turn("You look around."));
@@ -493,7 +493,7 @@ async fn test_a_reset_keeps_the_attempts_of_the_old_game_and_gives_them_to_the_n
     }
 }
 
-// [docs/specs/llm_messages.md] SCENARIO: 33.9
+// [docs/specs/llm_messages.md] SCENARIO: 8
 #[tokio::test]
 async fn test_llm_messages_list_shows_only_the_50_newest_attempts_http() {
     let (app, state, storage) = app_with_script(ScriptedModel::new());
@@ -520,7 +520,7 @@ async fn test_llm_messages_list_shows_only_the_50_newest_attempts_http() {
     }
 }
 
-// [docs/specs/llm_messages.md] SCENARIO: 33.10
+// [docs/specs/llm_messages.md] SCENARIO: 9
 #[tokio::test]
 async fn test_every_call_records_its_call_kind_and_shows_it_on_its_row_http() {
     let character = TestCharacter::named("character_1", "Test Character");
@@ -642,7 +642,7 @@ async fn test_every_call_records_its_call_kind_and_shows_it_on_its_row_http() {
     );
 }
 
-// [docs/specs/llm_messages.md] SCENARIO: 33.11
+// [docs/specs/llm_messages.md] SCENARIO: 10
 #[tokio::test]
 async fn test_llm_messages_game_filter_defaults_to_active_and_switches_http() {
     let (app, state, storage, other_id) = two_game_app();
@@ -761,7 +761,7 @@ async fn test_llm_messages_game_filter_defaults_to_active_and_switches_http() {
     }
 }
 
-// [docs/specs/llm_messages.md] SCENARIO: 33.12
+// [docs/specs/llm_messages.md] SCENARIO: 11
 #[tokio::test]
 async fn test_invalid_llm_game_query_answers_400_and_renders_nothing_http() {
     let (app, _state, _storage) = app_with_script(ScriptedModel::new());
@@ -784,7 +784,7 @@ async fn test_invalid_llm_game_query_answers_400_and_renders_nothing_http() {
     }
 }
 
-// [docs/specs/llm_messages.md] SCENARIO: 33.13
+// [docs/specs/llm_messages.md] SCENARIO: 12
 #[tokio::test]
 async fn test_narration_and_event_show_non_error_unprompted_badge_and_keep_role_health_http() {
     let always_on = TestCharacter::named("character_1", "Test Character");
@@ -940,7 +940,7 @@ async fn test_narration_and_event_show_non_error_unprompted_badge_and_keep_role_
     );
 }
 
-// [docs/specs/llm_messages.md] SCENARIO: 33.14
+// [docs/specs/llm_messages.md] SCENARIO: 13
 #[tokio::test]
 async fn test_non_narration_calls_record_no_unprompted_entries_http() {
     let always_on = TestCharacter::named("character_1", "Test Character");

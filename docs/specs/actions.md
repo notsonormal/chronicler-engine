@@ -9,7 +9,7 @@ Endpoints:
 
 ### Normal flow
 
-#### Scenario 1.1: Successful action produces exactly one narration and returns to Idle
+#### Scenario 1: Successful action produces exactly one narration and returns to Idle
 
 ```gherkin
 Given a Game whose story log holds only its opening Narration
@@ -23,7 +23,7 @@ And the story log gained exactly 2 messages:
 And the generation status is Idle
 ```
 
-#### Scenario 1.2: User input is persisted in history before the narration message
+#### Scenario 2: User input is persisted in history before the narration message
 
 ```gherkin
 Given a Game whose story log holds only its opening Narration
@@ -37,7 +37,7 @@ And the Narration message's text is "It is a small wooden room."
 And the generation status is Idle
 ```
 
-#### Scenario 1.4: Action whose quantifier detects a Character fires the trigger
+#### Scenario 3: Action whose quantifier detects a Character fires the trigger
 
 ```gherkin
 Given a game state whose World holds a Trigger for Character "character_1" on the first meeting
@@ -51,7 +51,7 @@ And the story log holds at least 2 Narration messages in total (main + trigger c
 And the generation status is Idle
 ```
 
-#### Scenario 1.5: Empty input produces a continuation narration without adding a player-input message
+#### Scenario 4: Empty input produces a continuation narration without adding a player-input message
 
 ```gherkin
 Given a Game whose story log holds only its opening Narration
@@ -63,7 +63,7 @@ And that Narration message's text is "The scene continues."
 And the generation status is Idle
 ```
 
-#### Scenario 1.6: Action trigger continuation re-runs the quantifier and detects newly-present Characters
+#### Scenario 5: Action trigger continuation re-runs the quantifier and detects newly-present Characters
 
 ```gherkin
 Given a game state with a Character "gabriella" present in the current room
@@ -76,7 +76,7 @@ And the player has met "gabriella" once
 And the player is currently meeting "gabriella"
 ```
 
-#### Scenario 1.7: A World without triggers produces narration with no event header
+#### Scenario 6: A World without triggers produces narration with no event header
 
 ```gherkin
 Given a game state with a Character "bartender" in the current room
@@ -90,7 +90,7 @@ And no Narration message carries an event header (no trigger fired)
 And the generation status is Idle
 ```
 
-#### Scenario 1.8: Repeat action against a one-shot trigger does not refire
+#### Scenario 7: Repeat action against a one-shot trigger does not refire
 
 ```gherkin
 Given a game state whose World holds a Trigger for Character "shopkeeper" on the first meeting
@@ -105,7 +105,7 @@ Then at most one Narration message carries an event header (the trigger fires at
 And the generation status is Idle
 ```
 
-#### Scenario 6.12: A Region-scoped Trigger fires in any authored or added Room of its Region and not outside it
+#### Scenario 8: A Region-scoped Trigger fires in any authored or added Room of its Region and not outside it
 
 ```gherkin
 Given a Game whose World has two Regions and a Trigger scoped to the second Region
@@ -118,7 +118,7 @@ When the client POST /action with a Quantifier move back to the first Region
 Then a Trigger scoped to the second Region does not fire
 ```
 
-#### Scenario 6.13: A load-only Trigger fires without an event Narration and only the first matching event Trigger writes one
+#### Scenario 9: A load-only Trigger fires without an event Narration and only the first matching event Trigger writes one
 
 ```gherkin
 Given a Game whose World holds a one-shot load-only Trigger and two one-shot event Triggers that all match on the next Action
@@ -131,7 +131,7 @@ And the Game is no longer busy
 Then the second event Trigger writes its event Narration
 ```
 
-#### Scenario 6.14: Keyed Lorebook entries anchor at real SQLite Message ids, load into Impersonate, and roll back across Swipes
+#### Scenario 10: Keyed Lorebook entries anchor at real SQLite Message ids, load into Impersonate, and roll back across Swipes
 
 ```gherkin
 Given a Game whose World holds a keyed Character and two keyed Lore entries, and whose story had a deleted Message before an Action
@@ -145,7 +145,7 @@ And the Game is no longer busy
 Then the Impersonate call reads both loaded entries, the loaded Character secrets header, and the dramatic-irony closing line
 ```
 
-#### Scenario 6.15: Trigger loads enter the event Narration prompt and hold across Retrigger
+#### Scenario 11: Trigger loads enter the event Narration prompt and hold across Retrigger
 
 ```gherkin
 Given a Game whose World holds a Trigger that loads a keyed Lore entry and writes an event Narration
@@ -156,7 +156,7 @@ When the client sends POST /retrigger for that Action's Narration
 Then the Retrigger event Narration prompt still holds the Trigger-loaded Lore entry
 ```
 
-#### Scenario 1.14: A Narration that moves the player shows the room it arrives in
+#### Scenario 12: A Narration that moves the player shows the room it arrives in
 
 ```gherkin
 Given a game state whose player stands in "room_1"
@@ -173,7 +173,7 @@ Then the story log shows no room on the second Action's Narration message
 And the story log shows no room on that Action's player-input message
 ```
 
-#### Scenario 1.15: A Narration that names the room the player is in shows no room
+#### Scenario 13: A Narration that names the room the player is in shows no room
 
 ```gherkin
 Given a game state whose player stands in "room_1"
@@ -186,7 +186,7 @@ Then the player still stands in "room_1"
 And the story log shows no room on the Action's Narration message
 ```
 
-#### Scenario 1.17: A move between two map rooms with the same name shows no room
+#### Scenario 14: A move between two map rooms with the same name shows no room
 
 ```gherkin
 Given a game state whose player stands in "room_1"
@@ -199,7 +199,7 @@ Then the player stands in "room2"
 And the story log shows no room on the Action's Narration message
 ```
 
-#### Scenario 1.21: A destination that no Room has adds a Room with its own description
+#### Scenario 15: A destination that no Room has adds a Room with its own description
 
 ```gherkin
 Given a game state whose player stands in "room_1"
@@ -212,7 +212,7 @@ And that Room has the description "A cramped shop that smells of tar and rope."
 And the story log shows "Salt Lane Chandlery" on the Action's Narration message
 ```
 
-#### Scenario 1.22: A destination that spells the name of an added Room moves the player into it
+#### Scenario 16: A destination that spells the name of an added Room moves the player into it
 
 ```gherkin
 Given a game state whose player stands in "room_1"
@@ -226,7 +226,7 @@ And the Game still has one added Room
 And the story log shows "Misty Glade" on the Action's Narration message
 ```
 
-#### Scenario 1.23: The Narrator's next request shows the added Room the player stands in
+#### Scenario 17: The Narrator's next request shows the added Room the player stands in
 
 ```gherkin
 Given a game state whose player stands in "room_1"
@@ -240,7 +240,7 @@ Then the Narrator's request for the second Action shows the current Room "Salt L
 And it shows the description "A cramped shop that smells of tar and rope."
 ```
 
-#### Scenario 6.5: A free-text Action replaces `{{user}}` with the Persona's name on entry and leaves other template variables unexpanded
+#### Scenario 18: A free-text Action replaces `{{user}}` with the Persona's name on entry and leaves other template variables unexpanded
 
 ```gherkin
 Given a Game whose Persona is "Julian" with a non-empty background
@@ -255,7 +255,7 @@ And neither the saved typed Input nor the prompt expands {{persona_background}}
 
 ### Error recovery
 
-#### Scenario 2.1: Action in a non-existent room reports an error
+#### Scenario 19: Action in a non-existent room reports an error
 
 ```gherkin
 Given a game state where the player stands in a room that does not exist
@@ -266,7 +266,7 @@ Then the generation status is an error whose text indicates the room is invalid
 And the story log gained no Narration message
 ```
 
-#### Scenario 2.2: LLM transport failure reports an error
+#### Scenario 20: LLM transport failure reports an error
 
 ```gherkin
 Given a Game whose story log holds only its opening Narration
@@ -276,7 +276,7 @@ And the Game is no longer busy
 Then the generation status is an error whose text is non-empty
 ```
 
-#### Scenario 2.4: Trigger narration failure preserves the main narration and reports an error
+#### Scenario 21: Trigger narration failure preserves the main narration and reports an error
 
 ```gherkin
 Given a game state whose World holds a Trigger for Character "character_1" on the first meeting
@@ -290,7 +290,7 @@ And the story log gained no entry for the failure and still ends in the main Nar
 And the story-log fragment still offers the `.retrigger-btn` control on that Narration
 ```
 
-#### Scenario 2.5: A failed, cut, or unparseable quantifier answer still completes the action with the prior Character set
+#### Scenario 22: A failed, cut, or unparseable quantifier answer still completes the action with the prior Character set
 
 ```gherkin
 Given a game state with a Character "character_1" in the current room
@@ -303,7 +303,7 @@ And the Characters present still include "character_1"
 And the failure banner names the Quantifier
 ```
 
-#### Scenario 2.6: An Action whose needed data is missing answers 500 with the missing-data line
+#### Scenario 23: An Action whose needed data is missing answers 500 with the missing-data line
 
 ```gherkin
 Given a Game whose Persona record cannot be read
@@ -316,7 +316,7 @@ Then the status response carries the same line
 And the raw error text is reachable only inside that response's disclosure
 ```
 
-#### Scenario 2.7: An Action with no Quantifier Agent completes with the prior Character set
+#### Scenario 24: An Action with no Quantifier Agent completes with the prior Character set
 
 ```gherkin
 Given a game state with a Character "character_1" in the current room
@@ -330,7 +330,7 @@ And the Characters present still include "character_1"
 
 ### Concurrency
 
-#### Scenario 3.3: A delayed LLM response does not leave the Game busy
+#### Scenario 25: A delayed LLM response does not leave the Game busy
 
 ```gherkin
 Given a fresh game state
@@ -340,7 +340,7 @@ Then the response is not 500 INTERNAL_SERVER_ERROR
 And within 2 s, the generation status is no longer Generating
 ```
 
-#### Scenario 3.5: Two clients POST the same Action at the same moment and one Action is accepted
+#### Scenario 26: Two clients POST the same Action at the same moment and one Action is accepted
 
 ```gherkin
 Given a Game that is idle
@@ -352,7 +352,7 @@ And the story log holds the opening Narration and exactly one Narration of that 
 
 ### Sequencing
 
-#### Scenario 6.1: Three actions in sequence produce three player-input and three Narration messages
+#### Scenario 27: Three actions in sequence produce three player-input and three Narration messages
 
 ```gherkin
 Given a Game whose story log holds only its opening Narration
@@ -368,7 +368,7 @@ And the story log holds at least 3 Narration messages (one per action)
 And each player-input message's text matches its submitted command, in order
 ```
 
-#### Scenario 6.2: Execute → retry → execute produces two inputs and at least two narrations
+#### Scenario 28: Execute → retry → execute produces two inputs and at least two narrations
 
 ```gherkin
 Given a Game whose story log holds only its opening Narration
@@ -383,7 +383,7 @@ Then the story log gained exactly 2 player-input messages
 And the story log holds at least 2 Narration messages
 ```
 
-#### Scenario 6.3: Async action sequence then retry completes with two inputs persisted
+#### Scenario 29: Async action sequence then retry completes with two inputs persisted
 
 ```gherkin
 Given a Game whose story log holds only its opening Narration
@@ -397,7 +397,7 @@ And the Game is no longer busy
 Then the story log gained exactly 2 player-input messages
 ```
 
-#### Scenario 6.8: A Save of the Game settings is refused before Send frees, and accepted once Send is released
+#### Scenario 30: A Save of the Game settings is refused before Send frees, and accepted once Send is released
 
 ```gherkin
 Given a Game whose analysis fires a Trigger, so the Job narrates an event after its Narration
@@ -415,7 +415,7 @@ And the LLM call record of the event Narration shows the system prompt of the pr
 
 ### Slash commands
 
-#### Scenario 1.9: `/impersonate` dispatches as impersonate and produces a player-input message
+#### Scenario 31: `/impersonate` dispatches as impersonate and produces a player-input message
 
 ```gherkin
 Given a Game whose story log holds only its opening Narration
@@ -427,7 +427,7 @@ And no player-input message's text is "/impersonate hello"
 And the generation status is Idle
 ```
 
-#### Scenario 1.18: A bare `/impersonate` writes an Impersonate Input
+#### Scenario 32: A bare `/impersonate` writes an Impersonate Input
 
 ```gherkin
 Given a Game whose story log holds only its opening Narration
@@ -439,7 +439,7 @@ And that message is an impersonation with no impersonate direction
 And the generation status is Idle
 ```
 
-#### Scenario 1.10: `/guide` dispatches as guided generation and does not persist a player-input message
+#### Scenario 33: `/guide` dispatches as guided generation and does not persist a player-input message
 
 ```gherkin
 Given a Game whose story log holds only its opening Narration
@@ -451,7 +451,7 @@ And the story log gained no player-input message
 And the generation status is Idle
 ```
 
-#### Scenario 1.24: A blank `/guide` answers 400 and starts no generation
+#### Scenario 34: A blank `/guide` answers 400 and starts no generation
 
 ```gherkin
 Given a Game whose story log holds only its opening Narration
@@ -460,7 +460,7 @@ Then every response is 400 Bad Request carrying "Enter a direction after /guide"
 And the Game starts no Job, makes no model call, and the story log gains no Message
 ```
 
-#### Scenario 6.7: `/guide` and `/impersonate` replace `{{user}}` with the Persona's name, and `/impersonate` filters other template variables
+#### Scenario 35: `/guide` and `/impersonate` replace `{{user}}` with the Persona's name, and `/impersonate` filters other template variables
 
 ```gherkin
 Given a Game whose Persona is "Julian"
@@ -474,7 +474,7 @@ Then the saved Impersonate Input stores the impersonate direction "Julian asks {
 And the narrator prompt holds a <PlayerInput> block with "Julian asks [FILTERED] to open." and no "{{user}}"
 ```
 
-#### Scenario 1.12: Recognized engine commands bypass the player-input text check
+#### Scenario 36: Recognized engine commands bypass the player-input text check
 
 ```gherkin
 Given a Game whose story log holds only its opening Narration
@@ -497,7 +497,7 @@ Engine commands are the slash commands that the dispatch layer itself handles:
 `/guide`, `/impersonate` and `/options`. An unknown slash command stays free
 text and is checked like ordinary player input.
 
-#### Scenario 1.19: The text-check preview lists each issue with its kind
+#### Scenario 37: The text-check preview lists each issue with its kind
 
 ```gherkin
 Given a Game
@@ -507,7 +507,7 @@ Then the response contains a text-check preview
 And the preview lists the spelling issue as an issue tag of the kind "spell", with its message
 ```
 
-#### Scenario 1.20: The text check ignores the names of the active Game's World, Persona, Characters and Rooms
+#### Scenario 38: The text check ignores the names of the active Game's World, Persona, Characters and Rooms
 
 ```gherkin
 Given a Game whose World is "Vexmoor Reach" and whose Persona is "Thrandil"
@@ -525,7 +525,7 @@ The text check ignores each word of the World, Persona, Character, and Room name
 
 ### Text check
 
-#### Scenario 6.6: The text check replaces `{{user}}` with the Persona's name before checking
+#### Scenario 39: The text check replaces `{{user}}` with the Persona's name before checking
 
 ```gherkin
 Given a Game whose Persona is "Thrandil"
@@ -538,7 +538,7 @@ Then the response is 200 with an empty body and dispatches the Action
 And once the Game is no longer busy, the saved typed Input's text is "Thrandil looks around."
 ```
 
-#### Scenario 6.9: A checked Action is sent as typed, so a Persona name cannot turn it into an engine command
+#### Scenario 40: A checked Action is sent as typed, so a Persona name cannot turn it into an engine command
 
 ```gherkin
 Given a Game whose Persona is "/guide"
@@ -551,7 +551,7 @@ And once the Game is no longer busy, the saved typed Input's text is "/guide wav
 
 The text check reads the copy with the Persona's name. The engine sends the text as the player typed it, so the dispatch layer reads it as free text.
 
-#### Scenario 6.10: With text check mode Disabled, `POST /action/check` sends the Action at once and shows no check result
+#### Scenario 41: With text check mode Disabled, `POST /action/check` sends the Action at once and shows no check result
 
 ```gherkin
 Given a Game
@@ -562,7 +562,7 @@ Then the response is 200 with an empty body, and it contains no text-check previ
 And once the Game is no longer busy, the saved typed Input's text is "look at the casle"
 ```
 
-#### Scenario 6.11: When the settings read fails, `POST /action/check` sends the Action without a check
+#### Scenario 42: When the settings read fails, `POST /action/check` sends the Action without a check
 
 ```gherkin
 Given a Game
@@ -578,7 +578,7 @@ The check only advises, so a failed read does not hold the Action back. The Job 
 
 ### Confirm
 
-#### Scenario 1.13: Confirming a preview dispatches the command and answers nothing
+#### Scenario 43: Confirming a preview dispatches the command and answers nothing
 
 ```gherkin
 Given a game state with a command held in the text-check preview

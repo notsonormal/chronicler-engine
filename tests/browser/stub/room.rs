@@ -45,7 +45,7 @@ const EXERCISE_ROOM_DIALOG: &str = concat!(
 }"#
 );
 
-// [docs/specs/browser_room.md] SCENARIO: 50.1
+// [docs/specs/browser_room.md] SCENARIO: 1
 async fn check_room_dialog_previews_descriptions_and_toggles_new_room_fields(
     page: playwright_rs::Page,
     _stub: StubServer,

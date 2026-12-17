@@ -14,7 +14,7 @@ The Games panel marks a held Game with `data-run-held` during Autoplay and `data
 
 ## Scenarios
 
-#### Scenario 42.3: An Autoplay run starts with the default budget, locks story and Game controls, marks the Games list, and ends on Stop
+#### Scenario 1: An Autoplay run starts with the default budget, locks story and Game controls, marks the Games list, and ends on Stop
 
 ```gherkin
 Given the Games panel has loaded without `.run-badge` and the story log holds an Input and a Narration
@@ -36,7 +36,7 @@ When the client opens the Games tab and its Settings control again
 Then no item carries a `.run-badge`, the Save control is enabled, and the dialog shows no reason line
 ```
 
-#### Scenario 42.2: The status display shows the progress of the run and the action area offers only Stop
+#### Scenario 2: The status display shows the progress of the run and the action area offers only Stop
 
 ```gherkin
 Given the status display loads the label "Autoplay: cycle 2/10 Generating narration…"
@@ -55,7 +55,7 @@ And #more-actions-btn, the command input and the Send button are visible and ena
 And opening Autoplay inside the More actions menu shows #autoplay-btn visible and enabled
 ```
 
-#### Scenario 42.5: A save that the busy Game refuses keeps the editor open with the client's text and shows the busy message
+#### Scenario 3: A save that the busy Game refuses keeps the editor open with the client's text and shows the busy message
 
 ```gherkin
 Given a Job or a run holds the Game, so each story write answers 409 "Still thinking..."
@@ -67,7 +67,7 @@ And the entry stays in edit (`data-editing`) and #story-log keeps `data-editing-
 And the slot of the entry in edit holds no report
 ```
 
-#### Scenario 42.6: A start that the busy Game refuses reports in the notice
+#### Scenario 4: A start that the busy Game refuses reports in the notice
 
 ```gherkin
 Given a Job or a run holds the Game, so POST /autoplay answers 409 "Still thinking..."
@@ -78,7 +78,7 @@ And the command input and #autoplay-btn are enabled
 And #action-status is empty
 ```
 
-#### Scenario 42.8: An open Game settings dialog enables its Save when the run ends
+#### Scenario 5: An open Game settings dialog enables its Save when the run ends
 
 ```gherkin
 Given a run holds the Game, so #game-row-1 carries `data-run-held`
@@ -91,7 +91,7 @@ And the Save control of the dialog is enabled
 And the dialog shows no reason line
 ```
 
-#### Scenario 42.9: An open Game settings dialog disables its Save when a run starts
+#### Scenario 6: An open Game settings dialog disables its Save when a run starts
 
 ```gherkin
 Given no run holds the Game, so no row carries `data-run-held`
@@ -109,7 +109,7 @@ And the Save control of the dialog is enabled
 And the dialog shows no reason line
 ```
 
-#### Scenario 42.11: Autoplay takes clicks while the action area is Checking
+#### Scenario 7: Autoplay takes clicks while the action area is Checking
 
 ```gherkin
 Given the dashboard is loaded and idle, and the engine holds the request that checks a command
@@ -119,7 +119,7 @@ When the client opens Autoplay in the More actions menu
 Then #autoplay-btn is enabled and takes clicks
 ```
 
-#### Scenario 42.14: Autoplay takes clicks while the action area shows a preview
+#### Scenario 8: Autoplay takes clicks while the action area shows a preview
 
 ```gherkin
 Given the text check returns a preview for a command

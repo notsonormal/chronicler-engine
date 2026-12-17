@@ -4,7 +4,7 @@ Endpoint: browser DOM.
 
 ## Scenarios
 
-#### Scenario 31.1: Typing slash opens the command suggestion menu
+#### Scenario 1: Typing slash opens the command suggestion menu
 
 ```gherkin
 Given the dashboard is loaded and the command input #command-form input[name="command"] is rendered
@@ -18,7 +18,7 @@ And the command input reports the menu expanded and points at the first option
 And the first option reports itself selected
 ```
 
-#### Scenario 31.2: Typing a prefix filters the suggestions
+#### Scenario 2: Typing a prefix filters the suggestions
 
 ```gherkin
 Given the command suggestion menu is open (#slash-menu visible)
@@ -27,7 +27,7 @@ Then #slash-menu contains exactly one .slash-suggestion element
 And that suggestion is /guide
 ```
 
-#### Scenario 31.3: Arrow keys move the active suggestion
+#### Scenario 3: Arrow keys move the active suggestion
 
 ```gherkin
 Given the command suggestion menu is open with multiple .slash-suggestion elements
@@ -42,7 +42,7 @@ Then the first .slash-suggestion regains the .active class
 And the command input points at the first option
 ```
 
-#### Scenario 31.4: Enter populates the input with the highlighted command
+#### Scenario 4: Enter populates the input with the highlighted command
 
 ```gherkin
 Given the command suggestion menu is open with a .slash-suggestion highlighted (.active)
@@ -52,7 +52,7 @@ And #slash-menu is removed from the DOM
 And the form is not submitted (no generation starts)
 ```
 
-#### Scenario 31.5: Escape closes the suggestion menu
+#### Scenario 5: Escape closes the suggestion menu
 
 ```gherkin
 Given the command suggestion menu is open (#slash-menu visible)
@@ -61,7 +61,7 @@ Then #slash-menu is removed from the DOM
 And the command input value is unchanged
 ```
 
-#### Scenario 31.6: Clicking a suggestion populates the input
+#### Scenario 6: Clicking a suggestion populates the input
 
 ```gherkin
 Given the command suggestion menu is open (#slash-menu visible)
@@ -70,7 +70,7 @@ Then the command input value becomes that suggestion's command followed by a spa
 And #slash-menu is removed from the DOM
 ```
 
-#### Scenario 31.7: The slash menu and More actions menu never stay open together
+#### Scenario 7: The slash menu and More actions menu never stay open together
 
 ```gherkin
 Given the More actions menu is open

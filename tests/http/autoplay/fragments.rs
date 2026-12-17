@@ -38,7 +38,7 @@ fn assert_dock_controls(dock: &str, disabled: bool, label: &str) {
     }
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.18
+// [docs/specs/autoplay.md] SCENARIO: 20
 #[tokio::test]
 async fn test_while_a_run_holds_the_game_the_story_log_and_the_dock_render_their_controls_disabled()
 {
@@ -188,7 +188,7 @@ fn swipe_button(story_log: &str, label: &str) -> String {
         .unwrap_or_else(|| panic!("the story log offers {label}: {story_log}"))
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.22
+// [docs/specs/autoplay.md] SCENARIO: 24
 #[tokio::test]
 async fn test_while_a_run_holds_the_game_retrigger_and_next_swipe_render_disabled() {
     assert_retrigger_disabled_while_a_run_holds_the_game().await;
@@ -273,7 +273,7 @@ fn item_of_game<'a>(games_panel: &'a str, game_name: &str) -> &'a str {
     &games_panel[start..end]
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.19
+// [docs/specs/autoplay.md] SCENARIO: 21
 #[tokio::test]
 async fn test_the_games_fragment_marks_a_game_that_a_run_holds() {
     let model = Arc::new(ScriptedModel::new());
@@ -375,7 +375,7 @@ fn assert_settings_form(form: &str, held: bool, label: &str) {
     }
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.20
+// [docs/specs/autoplay.md] SCENARIO: 22
 #[tokio::test]
 async fn test_while_a_run_holds_the_game_its_game_settings_form_renders_save_disabled_with_the_reason()
  {
@@ -393,7 +393,7 @@ async fn test_while_a_run_holds_the_game_its_game_settings_form_renders_save_dis
     assert_settings_form(&after, false, "after the stop");
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.25
+// [docs/specs/autoplay.md] SCENARIO: 27
 #[tokio::test]
 async fn test_while_a_run_holds_the_game_the_action_controls_render_send_and_autoplay_disabled_and_stop_present()
  {

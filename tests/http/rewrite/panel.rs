@@ -22,7 +22,7 @@ fn assert_try_again(panel: &str, message: u64) {
     );
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.60
+// [docs/specs/rewrite.md] SCENARIO: 39
 #[tokio::test]
 async fn test_the_panel_part_renders_the_chat_of_the_last_message() {
     let rewrite = Rewrite::after_a_narration(|model| model.narration(DRAFT_ONE)).await;
@@ -61,7 +61,7 @@ async fn test_the_panel_part_renders_the_chat_of_the_last_message() {
     );
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.61
+// [docs/specs/rewrite.md] SCENARIO: 40
 #[tokio::test]
 async fn test_a_panel_part_with_no_rewrite_message_answers_400() {
     let rewrite = Rewrite::after_a_narration(|model| model).await;
@@ -80,7 +80,7 @@ async fn test_a_panel_part_with_no_rewrite_message_answers_400() {
     }
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.62
+// [docs/specs/rewrite.md] SCENARIO: 41
 #[tokio::test]
 async fn test_with_no_active_game_the_panel_part_renders_empty() {
     let app = TestAppBuilder::default_test()
@@ -97,7 +97,7 @@ async fn test_with_no_active_game_the_panel_part_renders_empty() {
     );
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.63
+// [docs/specs/rewrite.md] SCENARIO: 42
 #[tokio::test]
 async fn test_while_a_draft_job_runs_the_panel_shows_a_pending_line_and_no_control() {
     let rewrite =
@@ -153,7 +153,7 @@ async fn test_while_a_draft_job_runs_the_panel_shows_a_pending_line_and_no_contr
     assert!(!panel.contains(" disabled"), "{panel}");
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.64
+// [docs/specs/rewrite.md] SCENARIO: 43
 #[tokio::test]
 async fn test_after_a_failed_or_stopped_draft_job_the_panel_offers_to_try_again() {
     let failed = Rewrite::after_a_narration(|model| model.failed(Role::Narrator)).await;

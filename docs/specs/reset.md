@@ -6,7 +6,7 @@ Endpoints:
 
 ## Scenarios
 
-#### Scenario 7.1: Reset clears the previous game's story-log history
+#### Scenario 1: Reset clears the previous game's story-log history
 
 ```gherkin
 Given a Game whose story log holds an Input and its Narration
@@ -15,7 +15,7 @@ Then the active Game's story log holds no Input
 And it holds only its opening Narration
 ```
 
-#### Scenario 7.2: Action after reset produces a fresh input
+#### Scenario 2: Action after reset produces a fresh input
 
 ```gherkin
 Given a Game whose story log holds only its opening Narration
@@ -29,7 +29,7 @@ Then the story log holds exactly 1 Input entry
 And the Input entry's text is "look around"
 ```
 
-#### Scenario 7.3: A reset while a Job runs leaves the new Game with its opening Narration only
+#### Scenario 3: A reset while a Job runs leaves the new Game with its opening Narration only
 
 ```gherkin
 Given a Game whose Job is held at its narrator call
@@ -39,7 +39,7 @@ Then the new Game's story log holds its opening Narration
 And the new Game's story log holds no Input and no Narration of the Job the reset ended
 ```
 
-#### Scenario 7.5: A reset answers nothing and makes the new Game active
+#### Scenario 4: A reset answers nothing and makes the new Game active
 
 ```gherkin
 Given an active Game
@@ -50,7 +50,7 @@ And the response has no "HX-Refresh" header
 And the active Game is a new Game
 ```
 
-#### Scenario 7.6: A reset keeps the Display name and the Game settings
+#### Scenario 5: A reset keeps the Display name and the Game settings
 
 ```gherkin
 Given a Game with a Display name, a Narrator Mode, a Perspective, a Tense, four presets, "Generate options after each narration" and an Author's Note that all differ from the values a create from its World would give
@@ -62,7 +62,7 @@ And its "Generate options after each narration" setting is that of the Game it r
 And its Author's Note is that of the Game it replaced
 ```
 
-#### Scenario 7.7: A reset keeps a preset that is not in storage
+#### Scenario 6: A reset keeps a preset that is not in storage
 
 ```gherkin
 Given a Game whose System preset no longer exists
@@ -72,7 +72,7 @@ And the active Game is a new Game
 And its System preset is the System preset of the Game it replaced
 ```
 
-#### Scenario 7.8: The Reset confirm says what a reset keeps and what it removes
+#### Scenario 7: The Reset confirm says what a reset keeps and what it removes
 
 ```gherkin
 Given an active Game

@@ -14,7 +14,7 @@ The gate lets one active Job or Autoplay run hold a Game, plus any earlier Jobs 
 ## When to use it
 
 - A change touches a function that `coverage.toml` lists, or adds a function that reads or writes the busy state of a Game (`BusyRegistry`, `Holder`, `JobEntry`, `TailEntry`).
-- A change alters a gate scenario in `docs/specs/` (`actions.md` 3.x and 6.8, `autoplay.md` 41.x, `browser_dashboard.md` 16.56, 16.57, 16.81 and 16.82, `dashboard.md` 39.4, 39.5, 39.8, 39.17, 39.21, 39.25 and 39.26, `games.md` 18.4, 19.x and 20.81, `options.md` 24.5 and 24.31-24.33, `reset.md` 7.3, `rewrite.md` 47.42 and 47.43, `screen.md` 45.3, `story_memory.md` 46.5, 46.18, 46.22, 46.24 and 46.32-46.34, `swipe_switch.md` 36.7).
+- A change alters a gate scenario in `docs/specs/` (`actions.md` 25-26 and 30, `autoplay.md` (every scenario), `browser_dashboard.md` 30, 31, 49 and 50, `dashboard.md` 4, 5, 8, 16, 20, 24 and 25, `games.md` 14, 16-20 and 49, `options.md` 6 and 25-27, `reset.md` 3, `rewrite.md` 29 and 30, `screen.md` 3, `story_memory.md` 11, 19, 23, 25 and 32-34, `swipe_switch.md` 5).
 - The end of a `build.py` run shows `WARNING verify-gate: the TLA+ model may not match the code`. It names each listed function that differs from its hash in `coverage.toml`, has no hash, or is missing. The warning reads the files on disk, so uncommitted work counts. `python scripts/verify_coverage.py check` prints it alone. The hash ignores comments and the amount of whitespace outside literals, so a comment-only edit gives no warning. The agent that changed a listed function runs this skill, or `/maintain-formal-verification-skill`, before it ends its task. *A change the model does not describe* gives a shorter path.
 - The end of a `build.py` run shows `WARNING verify-gate: N of M diagrams are older than their inputs`, or `the skill has no generated diagram`. Run `check.py`: it checks every config, then writes the diagrams (*The diagrams*). The warning `diagrams.toml cannot be read` names the error in the manifest: fix the manifest first.
 
@@ -125,33 +125,33 @@ Pre-Quantifier writes go through `OwnActive(j)` (`JobWriter::hold_active`), and 
 
 | Rule | Spec scenarios | Checks | Mutant that breaks it |
 |---|---|---|---|
-| `OneJob` | actions.md 3.5 | At most one active non-tail Job holds a Game at any time | `accept-without-busy-check` |
-| `NoConcurrentNarration` | actions.md 6.8 and options.md 24.31 | Two Jobs never run active narration steps at once, and `send_free` never opens during an active narration pc | `release-send-too-early` |
-| `SendFreeNoFailure` | options.md 24.33 | A plain Job never enters `send_free` while holding a failure line (such as a failed Trigger event Narration) | `release-send-after-event-failure` |
-| `BusyRefusesStory` | actions.md 6.8, screen.md 45.3 and 45.17, rewrite.md I.5, and story_memory.md 46.18 | Story mutations requiring idle (`edit`, `show_draft`, `switch_swipe`, `delete_last`) and idle-only Job kinds are refused while busy (including `send_free` and tail) | `edit-without-busy-check`, `swipe-switch-without-busy-check`, `show-draft-without-busy-check` |
-| `StopLeavesIdle` | dashboard.md 39.4, 39.17; options.md 24.5 | Pressing Stop always leaves the Game idle with no failure line and no Options failure | `stop-keeps-the-run`, `idle-stop-keeps-failure-line` |
-| `StopNoFailureLine` | dashboard.md 39.4 | No failure line of a stopped Job survives Stop on an existing Game | `stop-keeps-failure-line` |
-| `StopClearsOptionsFailure` | options.md 24.5 | No Options failure of a stopped Job survives Stop on an existing Game | `stop-keeps-options-failure` |
-| `ActionSavedWhole` | dashboard.md 39.5, 39.21 | The first generation of an Action saves its Input and Narration in one atomic step | `action-saved-at-the-start` |
-| `SwipeClearsFailures` | swipe_switch.md 36.7 | Switching or deleting a Swipe clears both the failure line and the Options failure | `swipe-switch-keeps-failure-line`, `swipe-switch-keeps-options-failure` |
-| `StoppedJobWritesNothing` | dashboard.md 39.4, 39.5; reset.md 7.3; rewrite.md 47.42, 47.43; story_memory.md 46.32 | A stopped, reset, or deleted Job lands no later write | `job-writer-without-id-check`, `reset-keeps-the-holder`, `write-ahead-save-without-id-check`, `draft-save-without-id-check`, `draft-memory-save-without-id-check`, `used-draft-save-without-id-check` |
-| `NextJobKeepsHolder` | dashboard.md 39.5; story_memory.md 46.33, 46.34 | Dropping a live or cut Job never evicts a newer active Job or a live tail Job still in flight | `job-drop-without-id-check`, `write-ahead-dropped-when-send-accepts` |
-| `RunHoldsItsGame` | autoplay.md 41.17, 41.27 | An unstopped Autoplay run keeps its holder on its Game between Jobs until it ends | `job-drop-removes-the-run`, `run-end-without-run-check` |
-| `StoppedRunStartsNoJob` | autoplay.md 41.6, 41.26 | A cut Autoplay run never starts another Job | `accept-without-run-check` |
-| `RunRefusesGameSettings` | autoplay.md 41.12 | Saving Game settings never lands while Autoplay holds the Game | `settings-write-during-a-run` |
-| `ActiveJobRefusesGameSettings` | actions.md 6.8 and autoplay.md 41.12 | Saving Game settings never lands while a plain Job runs before Send frees (`!sendFree`), and succeeds once Send is free | `settings-write-during-active-job` |
-| `RunEndReasons` | autoplay.md 41.x; story_memory.md 46.5, 46.22 | Autoplay ends with `"stopped"` only if cut, and `"jobFailed"` only when a narrator call failed | `moved-job-ends-as-failure`, `memory-writer-failure-fails-the-job`, `write-ahead-call-failure-fails-the-job`, `write-ahead-save-failure-fails-the-job`, `write-ahead-read-failure-fails-the-job` |
-| `BudgetBound` | autoplay.md 41.1 | An Autoplay run never exceeds its cycle budget | `budget-checked-too-late` |
-| `RunFailureLineStays` | autoplay.md 41.4, 41.23 | A failed Autoplay run leaves its failure line visible until reset or cleared | `not-accepted-without-failure-line` |
-| `RunEndsIdle` | autoplay.md 41.1 | When an unstopped Autoplay run reaches over, its Game is idle | `run-end-keeps-the-holder` |
-| `WriteAheadAfterNoFailure` | story_memory.md 46.24 | A Job with a failure line never enters the write-ahead steps | `write-ahead-after-a-failure-line` |
-| `DeleteNotActive` | games.md 19.2 | Deleting the active Game is refused | `delete-without-the-pointer-lock`, `switch-without-the-pointer-lock` |
-| `DraftJobKeepsRequest` | rewrite.md 47.40, 47.42 | An accepted Draft Job keeps its rewrite request on the Game until deleted | `accept-saves-no-draft-request` |
-| `ActiveExists` | games.md 18.2, 19.2 | Outside an in-flight reset pointer swap, the active Game pointer always points to an existing Game | `reset-without-the-pointer-lock`, `create-without-the-pointer-lock`, `switch-without-the-pointer-lock` |
-| `StatusReadConsistent` | dashboard.md 39.17, 39.25, 39.26; actions.md 3.5 | A status read never answers Idle across a Failed-to-Busy transition and never masks a failure line behind a tail-only holder | `two-step-status-read`, `status-masks-failed-behind-tail` |
-| `ConfigCheckMatchesWrite` | games.md 20.81; autoplay.md 41.30 | Game settings writes check Narrator Mode and presets against the same Game state committed under the hold | `preset-check-outside-hold` |
-| `NamedGameMatchesActive` | browser_dashboard.md 16.56, 16.57, 16.81, 16.82 | Requests bound to a Game header are refused when they name a non-active Game and never execute against an unnamed Game | `request-without-active-game-check` |
-| `DockMatchesCurrentSwipe` | options.md 24.31, 24.32 | Late Options from an earlier tail Job are dropped once a newer Swipe or on-demand Options request supersedes them | `options-without-tail-fence`, `options-without-canopt-check` |
+| `OneJob` | actions.md 26 | At most one active non-tail Job holds a Game at any time | `accept-without-busy-check` |
+| `NoConcurrentNarration` | actions.md 30 and options.md 25 | Two Jobs never run active narration steps at once, and `send_free` never opens during an active narration pc | `release-send-too-early` |
+| `SendFreeNoFailure` | options.md 27 | A plain Job never enters `send_free` while holding a failure line (such as a failed Trigger event Narration) | `release-send-after-event-failure` |
+| `BusyRefusesStory` | actions.md 30, screen.md 3 and 17, rewrite.md I.5, and story_memory.md 19 | Story mutations requiring idle (`edit`, `show_draft`, `switch_swipe`, `delete_last`) and idle-only Job kinds are refused while busy (including `send_free` and tail) | `edit-without-busy-check`, `swipe-switch-without-busy-check`, `show-draft-without-busy-check` |
+| `StopLeavesIdle` | dashboard.md 4, 16; options.md 6 | Pressing Stop always leaves the Game idle with no failure line and no Options failure | `stop-keeps-the-run`, `idle-stop-keeps-failure-line` |
+| `StopNoFailureLine` | dashboard.md 4 | No failure line of a stopped Job survives Stop on an existing Game | `stop-keeps-failure-line` |
+| `StopClearsOptionsFailure` | options.md 6 | No Options failure of a stopped Job survives Stop on an existing Game | `stop-keeps-options-failure` |
+| `ActionSavedWhole` | dashboard.md 5, 20 | The first generation of an Action saves its Input and Narration in one atomic step | `action-saved-at-the-start` |
+| `SwipeClearsFailures` | swipe_switch.md 5 | Switching or deleting a Swipe clears both the failure line and the Options failure | `swipe-switch-keeps-failure-line`, `swipe-switch-keeps-options-failure` |
+| `StoppedJobWritesNothing` | dashboard.md 4, 5; reset.md 3; rewrite.md 29, 30; story_memory.md 32 | A stopped, reset, or deleted Job lands no later write | `job-writer-without-id-check`, `reset-keeps-the-holder`, `write-ahead-save-without-id-check`, `draft-save-without-id-check`, `draft-memory-save-without-id-check`, `used-draft-save-without-id-check` |
+| `NextJobKeepsHolder` | dashboard.md 5; story_memory.md 33, 34 | Dropping a live or cut Job never evicts a newer active Job or a live tail Job still in flight | `job-drop-without-id-check`, `write-ahead-dropped-when-send-accepts` |
+| `RunHoldsItsGame` | autoplay.md 19, 29 | An unstopped Autoplay run keeps its holder on its Game between Jobs until it ends | `job-drop-removes-the-run`, `run-end-without-run-check` |
+| `StoppedRunStartsNoJob` | autoplay.md 8, 28 | A cut Autoplay run never starts another Job | `accept-without-run-check` |
+| `RunRefusesGameSettings` | autoplay.md 14 | Saving Game settings never lands while Autoplay holds the Game | `settings-write-during-a-run` |
+| `ActiveJobRefusesGameSettings` | actions.md 30 and autoplay.md 14 | Saving Game settings never lands while a plain Job runs before Send frees (`!sendFree`), and succeeds once Send is free | `settings-write-during-active-job` |
+| `RunEndReasons` | autoplay.md (every scenario); story_memory.md 11, 23 | Autoplay ends with `"stopped"` only if cut, and `"jobFailed"` only when a narrator call failed | `moved-job-ends-as-failure`, `memory-writer-failure-fails-the-job`, `write-ahead-call-failure-fails-the-job`, `write-ahead-save-failure-fails-the-job`, `write-ahead-read-failure-fails-the-job` |
+| `BudgetBound` | autoplay.md 1 | An Autoplay run never exceeds its cycle budget | `budget-checked-too-late` |
+| `RunFailureLineStays` | autoplay.md 4, 25 | A failed Autoplay run leaves its failure line visible until reset or cleared | `not-accepted-without-failure-line` |
+| `RunEndsIdle` | autoplay.md 1 | When an unstopped Autoplay run reaches over, its Game is idle | `run-end-keeps-the-holder` |
+| `WriteAheadAfterNoFailure` | story_memory.md 25 | A Job with a failure line never enters the write-ahead steps | `write-ahead-after-a-failure-line` |
+| `DeleteNotActive` | games.md 17 | Deleting the active Game is refused | `delete-without-the-pointer-lock`, `switch-without-the-pointer-lock` |
+| `DraftJobKeepsRequest` | rewrite.md 27, 29 | An accepted Draft Job keeps its rewrite request on the Game until deleted | `accept-saves-no-draft-request` |
+| `ActiveExists` | games.md 13, 17 | Outside an in-flight reset pointer swap, the active Game pointer always points to an existing Game | `reset-without-the-pointer-lock`, `create-without-the-pointer-lock`, `switch-without-the-pointer-lock` |
+| `StatusReadConsistent` | dashboard.md 16, 24, 25; actions.md 26 | A status read never answers Idle across a Failed-to-Busy transition and never masks a failure line behind a tail-only holder | `two-step-status-read`, `status-masks-failed-behind-tail` |
+| `ConfigCheckMatchesWrite` | games.md 49; autoplay.md 32 | Game settings writes check Narrator Mode and presets against the same Game state committed under the hold | `preset-check-outside-hold` |
+| `NamedGameMatchesActive` | browser_dashboard.md 30, 31, 49, 50 | Requests bound to a Game header are refused when they name a non-active Game and never execute against an unnamed Game | `request-without-active-game-check` |
+| `DockMatchesCurrentSwipe` | options.md 25, 26 | Late Options from an earlier tail Job are dropped once a newer Swipe or on-demand Options request supersedes them | `options-without-tail-fence`, `options-without-canopt-check` |
 
 TLC stops at the first break, so each mutant names the rules that can break first. A rule that breaks only behind another rule uses `without` in `mutants.toml`.
 
@@ -170,9 +170,9 @@ TLC stops at the first break, so each mutant names the rules that can break firs
 
 The model leaves out:
 
-- Storage faults. The `Err(refused)` arm of `Job::end`, where `JobWriter::save_failure` fails with an error other than `EntryMoved`, is out of the model. That is a storage fault, not a gate order. `TheFailureLineIsSaved` always saves the line of an owning Job. Adding this branch would break `RunFailureLineStays` (`failure_display.md` 38.19 pins the branch). The write ahead is the one exception: `Job::write_ahead` turns a failed save of its memory entries into no failure, so `TheWriteAheadSaveFails` is in the model. A failed `JobWriter::save_memory_entries` of a Draft Job ends it with a failure line, and the model leaves that out too.
-- The stop whose dock read fails (`dashboard.md` 39.8). `GameWriter::stop` reads the dock before it removes the holder, so the failed branch changes nothing. No rule checks that order.
-- That a Job writes only to its own Game (`games.md` 18.4). Each Job keeps its Game id from its accept, so the model holds this by construction.
+- Storage faults. The `Err(refused)` arm of `Job::end`, where `JobWriter::save_failure` fails with an error other than `EntryMoved`, is out of the model. That is a storage fault, not a gate order. `TheFailureLineIsSaved` always saves the line of an owning Job. Adding this branch would break `RunFailureLineStays` (`failure_display.md` 18 pins the branch). The write ahead is the one exception: `Job::write_ahead` turns a failed save of its memory entries into no failure, so `TheWriteAheadSaveFails` is in the model. A failed `JobWriter::save_memory_entries` of a Draft Job ends it with a failure line, and the model leaves that out too.
+- The stop whose dock read fails (`dashboard.md` 8). `GameWriter::stop` reads the dock before it removes the holder, so the failed branch changes nothing. No rule checks that order.
+- That a Job writes only to its own Game (`games.md` 14). Each Job keeps its Game id from its accept, so the model holds this by construction.
 - That a reset acts on the Game of its request only while that Game is active (`reset.md` I.1). `YouResetTheGame` reads `active` under the outer lock (`LET g == active`), so it holds by construction.
 - That a stopped Job makes no further model call. `TheNextMemoryCallStarts`, `TheNarrationStepReturns` and `TheNextWriteAheadCallStarts` end a Job that a stop cut during a story-memory writer call before its next model call, and every later write checks the Job id.
 - That a Job always ends (`actions.md` I.1). TLC checks that no state is stuck, though no liveness rule checks termination.
@@ -180,11 +180,11 @@ The model leaves out:
 - Individual preset ids, Perspective, Tense, and Author's Note inside Game settings: `gameMode` (`"if"` or `"novel"`) models the Narrator Mode check for `ConfigCheckMatchesWrite`, while `SettingsLocked` models the active-Job and Autoplay settings lock (`ActiveJobRefusesGameSettings`, `RunRefusesGameSettings`).
 - Game settings route `/games/:id/settings` stale-Game checks: that route takes the Game id in the URL path rather than `refuse_stale_game` middleware, so `YouSaveTheGameSettings` acts directly on `g \in exists`.
 - The Draft Job of `POST /rewrite/new-draft`. It saves no request and is otherwise identical to the Draft Job of `POST /rewrite`.
-- That a stop keeps the memory entries that a Draft Job saved before it (`story_memory.md` 46.32): `TheDraftMemoryIsSaved` writes them inside one hold before the stop, and no stop/reset/delete deletes memory entries.
+- That a stop keeps the memory entries that a Draft Job saved before it (`story_memory.md` 32): `TheDraftMemoryIsSaved` writes them inside one hold before the stop, and no stop/reset/delete deletes memory entries.
 - That a Draft Job writes no Message, no Swipe and no dock record (`rewrite.md` I.2).
 - The skipped Quantifier of a used Draft of a typed Input (`GenerationOrder::is_analysed`).
 - A restart of the server. The busy registry lives in memory only, so a restart loses every holder (`Status::Idle` when idle and no failure line).
-- Job panic recovery. A panic before a text save unwinds into `Job::run`, which writes `GenerationFailureKind::Other` through `TheFailureLineIsSaved -> TheJobEnds` (`failure_display.md` 38.22); a panic in post-narration tail work (`options_step` or `write_ahead`) logs and lets the Job end cleanly without writing `games.failure` so `SendFreeNoFailure` holds.
+- Job panic recovery. A panic before a text save unwinds into `Job::run`, which writes `GenerationFailureKind::Other` through `TheFailureLineIsSaved -> TheJobEnds` (`failure_display.md` 19); a panic in post-narration tail work (`options_step` or `write_ahead`) logs and lets the Job end cleanly without writing `games.failure` so `SendFreeNoFailure` holds.
 - Recording `llm_messages` for Role health. `LlmCallRecorder` checks `GameWriter::is_job_live` and saves via `GameWriter::record_if_job_live`, reusing `Holder::has_job` to drop late `llm_messages` rows for stopped, reset, or deleted Jobs while live tail Jobs keep recording.
 
 The model keeps the branch of `accept_for_autoplay` that answers `NotAccepted::StillThinking`, where the run's own Job is in flight. TLC never reaches it because `AutoplayRun::run_jobs` waits for its Job to finish before calling `accept_for_autoplay`.

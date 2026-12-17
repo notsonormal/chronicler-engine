@@ -6,7 +6,7 @@ Endpoint: `POST /message/:id/swipe/:index`
 
 ### Restoring a swipe
 
-#### Scenario 36.1: Switching to another swipe leaves the game ready
+#### Scenario 1: Switching to another swipe leaves the game ready
 
 ```gherkin
 Given a game whose last Message has two Swipes
@@ -15,7 +15,7 @@ Then the response is 200 with an empty body
 And the generation status is idle
 ```
 
-#### Scenario 36.2: Switching to another swipe drops the offered options
+#### Scenario 2: Switching to another swipe drops the offered options
 
 ```gherkin
 Given the dock shows a generated option set
@@ -24,7 +24,7 @@ When the client switches to the other Swipe
 Then the dock renders no options strip
 ```
 
-#### Scenario 36.4: Switching to another swipe gives back the state of that Swipe
+#### Scenario 3: Switching to another swipe gives back the state of that Swipe
 
 ```gherkin
 Given a Game whose Action moved the player into "room2"
@@ -38,7 +38,7 @@ Then the player stands in "room_1"
 And the story log shows no room on that Narration
 ```
 
-#### Scenario 36.5: A swipe index past the last Swipe answers 400
+#### Scenario 4: A swipe index past the last Swipe answers 400
 
 ```gherkin
 Given a Game whose last Message has two Swipes
@@ -48,7 +48,7 @@ And the last Message keeps the active Swipe it had
 And the last Message keeps its two Swipes
 ```
 
-#### Scenario 36.7: A swipe switch clears the failure line and the Options failure
+#### Scenario 5: A swipe switch clears the failure line and the Options failure
 
 ```gherkin
 Given a Game whose last Message has two Swipes
@@ -59,7 +59,7 @@ Then the status display answers Ready
 And the dock renders no Options failure
 ```
 
-#### Scenario 36.9: Switching the opening Narration to another Scenario's Swipe changes the opening text, the Room and the Characters present
+#### Scenario 6: Switching the opening Narration to another Scenario's Swipe changes the opening text, the Room and the Characters present
 
 ```gherkin
 Given a seeded World with two Scenarios in different Rooms, each with its own Character, that names the first as its default Scenario

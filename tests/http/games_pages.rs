@@ -78,7 +78,7 @@ async fn games_page(app: &axum::Router, query: &str) -> String {
     games_part(&screen).to_string()
 }
 
-// [docs/specs/games.md] SCENARIO: 20.41
+// [docs/specs/games.md] SCENARIO: 44
 #[tokio::test]
 async fn test_the_first_page_lists_50_saved_games_and_offers_the_next_page() {
     let (app, _ids) = app_with_saved_games(PAGE_SIZE + 1);
@@ -116,7 +116,7 @@ async fn test_the_first_page_lists_50_saved_games_and_offers_the_next_page() {
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.42
+// [docs/specs/games.md] SCENARIO: 45
 #[tokio::test]
 async fn test_the_last_page_lists_the_games_that_remain_and_offers_the_previous_page() {
     let (app, _ids) = app_with_saved_games(PAGE_SIZE + 1);
@@ -141,7 +141,7 @@ async fn test_the_last_page_lists_the_games_that_remain_and_offers_the_previous_
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.43
+// [docs/specs/games.md] SCENARIO: 46
 #[tokio::test]
 async fn test_a_game_moves_to_the_first_page_when_a_write_updates_it() {
     let (state, ids) = state_with_saved_games(PAGE_SIZE + 1);
@@ -171,7 +171,7 @@ async fn test_a_game_moves_to_the_first_page_when_a_write_updates_it() {
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.44
+// [docs/specs/games.md] SCENARIO: 47
 #[tokio::test]
 async fn test_a_page_past_the_end_shows_the_last_page() {
     let (app, _ids) = app_with_saved_games(PAGE_SIZE + 1);
@@ -182,7 +182,7 @@ async fn test_a_page_past_the_end_shows_the_last_page() {
     assert_eq!(saved_names(&part).len(), 1);
 }
 
-// [docs/specs/games.md] SCENARIO: 20.45
+// [docs/specs/games.md] SCENARIO: 48
 #[tokio::test]
 async fn test_a_list_of_50_saved_games_is_one_page_with_no_pager() {
     let (app, _ids) = app_with_saved_games(PAGE_SIZE);
@@ -196,7 +196,7 @@ async fn test_a_list_of_50_saved_games_is_one_page_with_no_pager() {
     );
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.15
+// [docs/specs/screen.md] SCENARIO: 14
 #[tokio::test]
 async fn test_a_games_page_that_is_not_a_page_number_answers_400_and_renders_nothing() {
     let (app, _ids) = app_with_saved_games(1);

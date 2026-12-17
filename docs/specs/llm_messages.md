@@ -21,7 +21,7 @@ read-only. Its root (`data-dialog-form`) carries the dialog title (which include
 
 ### Recording every attempt
 
-#### Scenario 33.1: A failed narration attempt is recorded with its failure text and shown in the LLM Messages panel
+#### Scenario 1: A failed narration attempt is recorded with its failure text and shown in the LLM Messages panel
 
 ```gherkin
 Given an active Game whose narrator backend fails every narration request
@@ -32,7 +32,7 @@ And that entry carries the backend's failure text
 And the record of that entry carries the failure text and the Raw Request JSON, and no response
 ```
 
-#### Scenario 33.2: A later successful attempt does not overwrite an earlier failed attempt
+#### Scenario 2: A later successful attempt does not overwrite an earlier failed attempt
 
 ```gherkin
 Given an active Game whose narrator backend fails the first narration request and succeeds the second
@@ -45,7 +45,7 @@ And the first entry carries the backend's failure text
 And the record of the second entry carries the second narration
 ```
 
-#### Scenario 33.3: The LLM Messages list sends a header for each attempt
+#### Scenario 3: The LLM Messages list sends a header for each attempt
 
 ```gherkin
 Given an active Game with a recorded LLM attempt that holds every field
@@ -61,7 +61,7 @@ And the failed attempt's header carries the error mark
 And the body holds no sent messages, no response, no Raw JSON and no `details` element
 ```
 
-#### Scenario 33.4: The record route answers the full record as a read-only dialog
+#### Scenario 4: The record route answers the full record as a read-only dialog
 
 ```gherkin
 Given an active Game with a recorded LLM attempt that holds every field
@@ -77,7 +77,7 @@ When the client GET /fragment/llm-messages/{id} of the failed attempt
 Then the body carries the failure text and no response
 ```
 
-#### Scenario 33.6: The record route shows the messages of the request payload, each with its role
+#### Scenario 5: The record route shows the messages of the request payload, each with its role
 
 ```gherkin
 Given an active Game with a recorded LLM attempt whose request payload holds a system message, a user message, an assistant message and a user message
@@ -88,7 +88,7 @@ And the body carries the Raw Request JSON
 
 ### The Game of an attempt
 
-#### Scenario 33.7: A delete of a Game removes its attempts and keeps the attempts of the other Games
+#### Scenario 6: A delete of a Game removes its attempts and keeps the attempts of the other Games
 
 ```gherkin
 Given an active Game and a second saved Game
@@ -98,7 +98,7 @@ Then GET /screen?parts=llm-messages&llm_game=all shows the attempt of the active
 And it does not show the attempt of the deleted Game
 ```
 
-#### Scenario 33.8: A reset keeps the attempts of the old Game and gives them to the new Game
+#### Scenario 7: A reset keeps the attempts of the old Game and gives them to the new Game
 
 ```gherkin
 Given an active Game whose narrator backend answers every request
@@ -108,7 +108,7 @@ And the client POST /reset
 Then GET /screen?parts=llm-messages shows the same attempts
 ```
 
-#### Scenario 33.9: The LLM Messages list shows only the 50 newest attempts
+#### Scenario 8: The LLM Messages list shows only the 50 newest attempts
 
 ```gherkin
 Given an active Game with 60 recorded LLM attempts
@@ -117,7 +117,7 @@ Then the body holds a header for each of the 50 newest attempts
 And it holds no header for the 10 oldest attempts
 ```
 
-#### Scenario 33.10: Every model call records its call kind and shows it on its row
+#### Scenario 9: Every model call records its call kind and shows it on its row
 
 ```gherkin
 Given an active Game whose World holds a Trigger that fires for a Character after a Narration, Options enabled, and a short history window that triggers a story memory write
@@ -126,7 +126,7 @@ Then each recorded attempt carries its call kind: Narration, Impersonate, Event,
 And GET /screen?parts=llm-messages shows the call kind on each attempt's row
 ```
 
-#### Scenario 33.11: The LLM Messages list defaults to the active Game and filters by Game or "All Games"
+#### Scenario 10: The LLM Messages list defaults to the active Game and filters by Game or "All Games"
 
 ```gherkin
 Given an active Game, a second saved Game, and an attempt whose Game was deleted
@@ -150,7 +150,7 @@ Then the Game filter selects "All Games"
 And the list shows the attempt whose Game was deleted
 ```
 
-#### Scenario 33.12: An invalid llm_game query answers 400 and renders nothing
+#### Scenario 11: An invalid llm_game query answers 400 and renders nothing
 
 ```gherkin
 Given an engine with an active Game
@@ -162,7 +162,7 @@ And no body holds a template
 
 ### Unprompted keyed entries
 
-#### Scenario 33.13: A Narration or event Narration that names unprompted keyed entries records them and shows a non-error badge with the entry list
+#### Scenario 12: A Narration or event Narration that names unprompted keyed entries records them and shows a non-error badge with the entry list
 
 ```gherkin
 Given an active Game whose World holds an always-on Character, a keyed Character loaded by the Action, an unloaded keyed Character, a Trigger that loads a keyed Lore entry, and an unloaded keyed Lore entry
@@ -174,7 +174,7 @@ And GET /fragment/llm-messages/{id} for each row shows the non-error unprompted 
 And GET /screen?parts=failure-banner and GET /screen?parts=settings keep Narrator and Trigger Role health healthy
 ```
 
-#### Scenario 33.14: Non-narration calls record no unprompted entries
+#### Scenario 13: Non-narration calls record no unprompted entries
 
 ```gherkin
 Given an active Game whose World holds an unloaded keyed Character and an unloaded keyed Lore entry, and a short history window that triggers a story memory write

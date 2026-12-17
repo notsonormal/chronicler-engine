@@ -6,7 +6,7 @@ Endpoint: `POST /swipe/new`, with the form field `message`: the id of the Messag
 
 ### Main retry
 
-#### Scenario 9.1: Main retry replaces the narration with a new swipe
+#### Scenario 1: Main retry replaces the narration with a new swipe
 
 ```gherkin
 Given a Game whose story log holds only its opening Narration
@@ -22,7 +22,7 @@ And the active swipe's text is "Second."
 And the generation status is Idle
 ```
 
-#### Scenario 9.2: Main retry re-runs the quantifier and can move the player
+#### Scenario 2: Main retry re-runs the quantifier and can move the player
 
 ```gherkin
 Given a fresh game state whose player stands in "room_1"
@@ -37,7 +37,7 @@ When the client switches to its first swipe
 Then the story log shows no room on the Narration entry (that generation did not move)
 ```
 
-#### Scenario 9.3: Main retry preserves the input message
+#### Scenario 3: Main retry preserves the input message
 
 ```gherkin
 Given a fresh game state with an Input message whose text is "walk around"
@@ -47,7 +47,7 @@ And the Game is no longer busy
 Then the story log contains an Input entry whose text is still "walk around" (unchanged by retry)
 ```
 
-#### Scenario 9.4: Main retry uses the edited input text
+#### Scenario 4: Main retry uses the edited input text
 
 ```gherkin
 Given a fresh game state with an Input message whose active swipe has been edited to "sprint forward"
@@ -57,7 +57,7 @@ And the Game is no longer busy
 Then the story log contains a Narration entry whose text reflects "sprint forward", not the original input text
 ```
 
-#### Scenario 9.5: Main retry re-evaluates triggers
+#### Scenario 5: Main retry re-evaluates triggers
 
 ```gherkin
 Given a game state whose World holds a trigger that fires when the player is in "room2"
@@ -69,7 +69,7 @@ And the Game is no longer busy
 Then the story log contains at least one Narration entry that carries an event header (the trigger fired after the retry moved the player)
 ```
 
-#### Scenario 9.6: Main retry completes when the quantifier returns no movement
+#### Scenario 6: Main retry completes when the quantifier returns no movement
 
 ```gherkin
 Given a fresh game state
@@ -81,7 +81,7 @@ And the Game is no longer busy
 Then the generation status is Idle (retry completes even with no movement)
 ```
 
-#### Scenario 9.8: A main retry whose redo stays put shows no room
+#### Scenario 7: A main retry whose redo stays put shows no room
 
 ```gherkin
 Given a game state whose first Action moved the player into "room2"
@@ -95,9 +95,9 @@ When the client switches to its first swipe
 Then the story log shows the room "Room room2" on the Narration entry
 ```
 
-A switch to another Swipe gives back the state of that Swipe. `swipe_switch.md` 36.4 covers it.
+A switch to another Swipe gives back the state of that Swipe. `swipe_switch.md` 3 covers it.
 
-#### Scenario 9.10: A main retry whose redo stays put starts from the state before the move, with no added Room
+#### Scenario 8: A main retry whose redo stays put starts from the state before the move, with no added Room
 
 ```gherkin
 Given a game state whose first Action moved the player into a new added Room named "Salt Lane Chandlery"
@@ -111,7 +111,7 @@ Then the player stands in the added Room "Salt Lane Chandlery"
 And the Game has one added Room
 ```
 
-#### Scenario 9.9: A Retry of the opening Narration starts from the Scenario the player switched to
+#### Scenario 9: A Retry of the opening Narration starts from the Scenario the player switched to
 
 ```gherkin
 Given a Game whose World holds two Scenarios in different Rooms, each with its own Character, and names the first as its default Scenario
@@ -123,7 +123,7 @@ Then the narrator call of the Retry shows the Room and the Characters present of
 
 ### Event retry
 
-#### Scenario 10.1: Event retry replaces the event narration with a new swipe
+#### Scenario 10: Event retry replaces the event narration with a new swipe
 
 ```gherkin
 Given a game state where the last message is an event Narration (it carries an event header)
@@ -135,7 +135,7 @@ And the event narration message has its new swipe as the active swipe
 And the generation status is Idle
 ```
 
-#### Scenario 10.2: Event retry does not move the player
+#### Scenario 11: Event retry does not move the player
 
 ```gherkin
 Given a game state where the last message is an event Narration
@@ -145,7 +145,7 @@ And the Game is no longer busy
 Then the player is still in "room2" (an event retry applies no movement)
 ```
 
-#### Scenario 10.4: An event retry after a Retrigger adds a swipe to the retriggered event
+#### Scenario 12: An event retry after a Retrigger adds a swipe to the retriggered event
 
 ```gherkin
 Given a game state whose last message is a non-event Narration
@@ -159,7 +159,7 @@ And its new swipe is the active swipe
 And the generation status is Idle
 ```
 
-#### Scenario 10.5: An event retry starts from the state of the Swipe it retries
+#### Scenario 13: An event retry starts from the state of the Swipe it retries
 
 ```gherkin
 Given a game state whose event Narration meets Character Gabriella in its first Swipe
@@ -171,7 +171,7 @@ And no Character is present
 And the event Narration has 2 swipes
 ```
 
-#### Scenario 10.6: An event retry after the later Action's Messages are deleted reuses its own event record
+#### Scenario 14: An event retry after the later Action's Messages are deleted reuses its own event record
 
 ```gherkin
 Given a game state whose event Narration carries the event record of the Trigger that fired it
@@ -184,7 +184,7 @@ And its new swipe's event header names the first event's own Trigger
 And the generation status is Idle
 ```
 
-#### Scenario 10.7: A prior swipe switch does not change what an event retry starts from
+#### Scenario 15: A prior swipe switch does not change what an event retry starts from
 
 ```gherkin
 Given a game state whose event Narration meets Character Gabriella in its first Swipe
@@ -195,7 +195,7 @@ And the Game is no longer busy
 Then Gabriella's encounter count is 0, as it is without the switch
 ```
 
-#### Scenario 10.8: An event retry keeps the room name off the event Swipe
+#### Scenario 16: An event retry keeps the room name off the event Swipe
 
 ```gherkin
 Given a game state whose event Narration follows the movement into "room2"
@@ -209,7 +209,7 @@ When the client switches to its first swipe
 Then the story log shows no room on the event Narration
 ```
 
-#### Scenario 10.9: An event retry runs from the stored event record after the Trigger is removed
+#### Scenario 17: An event retry runs from the stored event record after the Trigger is removed
 
 ```gherkin
 Given a Game whose last Message is an event Narration from an event record
@@ -223,7 +223,7 @@ And the generation status is Idle
 
 ### Retry error cases
 
-#### Scenario 11.5: Retry LLM failure sets Failed
+#### Scenario 18: Retry LLM failure sets Failed
 
 ```gherkin
 Given a game state where the last message is a non-event Narration
@@ -234,7 +234,7 @@ Then the generation status is Failed
 And the original narration's swipes are unchanged (no new swipe appended)
 ```
 
-#### Scenario 11.6: Retry empty narration sets Failed
+#### Scenario 19: Retry empty narration sets Failed
 
 ```gherkin
 Given a game state where the last message is a non-event Narration
@@ -245,7 +245,7 @@ Then the generation status is Failed, with a failure that contains "empty"
 And the original narration's swipes are unchanged (no new swipe appended)
 ```
 
-#### Scenario 11.7: Retry room not found sets Failed
+#### Scenario 20: Retry room not found sets Failed
 
 ```gherkin
 Given a Game whose state before its last Narration names a room that is not on the map
@@ -256,7 +256,7 @@ Then the generation status is Failed, with a failure that names the invalid room
 And the original narration's swipes are unchanged (no new swipe appended)
 ```
 
-#### Scenario 11.8: Event retry trigger narration failure sets Failed and preserves main narration
+#### Scenario 21: Event retry trigger narration failure sets Failed and preserves main narration
 
 ```gherkin
 Given a game state where the last message is an event Narration
@@ -271,7 +271,7 @@ And the player is still in "room2"
 And the event's trigger is still marked as fired
 ```
 
-#### Scenario 11.9: A failed retry does not roll the movement back
+#### Scenario 22: A failed retry does not roll the movement back
 
 ```gherkin
 Given a game state whose last Action moved the player into "room2"
@@ -283,7 +283,7 @@ Then the generation status is an error
 And the player is still in "room2"
 ```
 
-#### Scenario 11.10: A failed retry that wrote its narration keeps the state its analysis saved
+#### Scenario 23: A failed retry that wrote its narration keeps the state its analysis saved
 
 ```gherkin
 Given a game state whose last Action left the player in "room_1"
@@ -298,7 +298,7 @@ And the player is in "room2" (the state that the retry's analysis saved)
 
 ### Three-way retry
 
-#### Scenario 22.1: Re-impersonate retry runs the analysis over a new Input swipe
+#### Scenario 24: Re-impersonate retry runs the analysis over a new Input swipe
 
 ```gherkin
 Given a game state whose last message is an Input whose active swipe is an impersonation with the impersonate direction "I look around."
@@ -313,7 +313,7 @@ And the generation status is Idle
 And the player is in "room2" (a re-impersonate runs the analysis)
 ```
 
-#### Scenario 22.2: A typed Input has no Retry
+#### Scenario 25: A typed Input has no Retry
 
 Only a Message that the model wrote has a Retry: a Narration, an event Narration or an Impersonate Input. The player edits a typed Input instead.
 
@@ -328,7 +328,7 @@ And the story log is unchanged
 And the generation status is Idle
 ```
 
-#### Scenario 22.7: An older typed Input with two Swipes keeps its Swipe controls and has no Retry
+#### Scenario 26: An older typed Input with two Swipes keeps its Swipe controls and has no Retry
 
 A Retry of a typed Input added a Swipe before typed Inputs lost their Retry, so an older story can hold such an Input.
 
@@ -341,7 +341,7 @@ And Next renders disabled
 And the entry shows no Retry button
 ```
 
-#### Scenario 22.3: Re-impersonate retry preserves the stored inputs
+#### Scenario 27: Re-impersonate retry preserves the stored inputs
 
 ```gherkin
 Given a game state whose last message is an Input whose active swipe is an impersonation
@@ -352,7 +352,7 @@ Then the story log contains an Input entry whose active swipe is an impersonatio
 And the active swipe's impersonate direction is "Sneak past the guard."
 ```
 
-#### Scenario 22.4: Re-impersonate redo uses the impersonate preset's current content
+#### Scenario 28: Re-impersonate redo uses the impersonate preset's current content
 
 ```gherkin
 Given a game whose impersonate preset's instructions changed after the original generation
@@ -364,7 +364,7 @@ Then a new swipe is appended and its stored inputs re-apply (impersonated with t
 And the narrator generation's recorded prompt contains the preset's current instructions
 ```
 
-#### Scenario 22.5: A guided retry shows the room its redo arrives in
+#### Scenario 29: A guided retry shows the room its redo arrives in
 
 ```gherkin
 Given a game state whose Action before a guided Narration moved the player into "room2"
@@ -380,7 +380,7 @@ When the client switches to its first swipe
 Then the story log shows no room on the guided Narration
 ```
 
-#### Scenario 22.6: Retry of a bare Impersonate Input runs
+#### Scenario 30: Retry of a bare Impersonate Input runs
 
 ```gherkin
 Given a game state whose last message is an Input whose active swipe is an impersonation with no impersonate direction

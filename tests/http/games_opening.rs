@@ -6,7 +6,7 @@ use crate::support::app_wiring::app_with_data_and_script;
 use crate::support::http_fixtures::{create_game_in, story_of, two_scenario_data};
 use crate::support::http_requests::fetch_part;
 
-// [docs/specs/games.md] SCENARIO: 20.76
+// [docs/specs/games.md] SCENARIO: 9
 #[tokio::test]
 async fn test_a_world_with_several_scenarios_opens_on_one_swipe_for_each_http() {
     let (app, state, _storage) = app_with_data_and_script(
@@ -35,7 +35,7 @@ async fn test_a_world_with_several_scenarios_opens_on_one_swipe_for_each_http() 
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.77
+// [docs/specs/games.md] SCENARIO: 10
 #[tokio::test]
 async fn test_a_world_whose_scenarios_name_no_default_opens_on_the_first_scenario_http() {
     let (app, state, _storage) =

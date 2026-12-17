@@ -27,7 +27,7 @@ const EDIT_IS_INTACT: &str = r#"() => {
     return '';
 }"#;
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.9
+// [docs/specs/browser_screen.md] SCENARIO: 9
 async fn check_a_load_skips_the_entry_in_edit_and_shows_the_rest_of_the_log(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -73,7 +73,7 @@ async fn check_a_load_skips_the_entry_in_edit_and_shows_the_rest_of_the_log(
     );
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.10
+// [docs/specs/browser_screen.md] SCENARIO: 10
 async fn check_a_load_in_flight_when_an_edit_began_skips_the_entry_in_edit(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -108,7 +108,7 @@ async fn check_a_load_in_flight_when_an_edit_began_skips_the_entry_in_edit(
     );
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.12
+// [docs/specs/browser_screen.md] SCENARIO: 11
 async fn check_focus_moves_to_a_surviving_row_when_a_load_removes_the_focused_node(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -323,7 +323,7 @@ const SUBTAB_ENGAGED: Engaged = Engaged {
     end: None,
 };
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.13
+// [docs/specs/browser_screen.md] SCENARIO: 12
 async fn check_a_load_keeps_the_engaged_state_of_each_part(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -383,7 +383,7 @@ const STORED_QUANTIFIER: &str = r#"() => {
     return option ? option.value : '';
 }"#;
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.18
+// [docs/specs/browser_screen.md] SCENARIO: 17
 async fn check_a_control_that_saves_on_change_goes_back_to_its_rendered_value_when_the_save_fails(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -406,7 +406,7 @@ async fn check_a_control_that_saves_on_change_goes_back_to_its_rendered_value_wh
     ask_once(&page).await;
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.19
+// [docs/specs/browser_screen.md] SCENARIO: 18
 async fn check_a_load_keeps_the_notice_of_a_request(page: playwright_rs::Page, stub: StubServer) {
     let changes = stub.changes_handle();
     start_current(&page).await;

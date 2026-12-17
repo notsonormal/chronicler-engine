@@ -22,7 +22,7 @@ use crate::support::http_requests::{
     wait_settled, post_on_last_message, fetch_part,
 };
 
-// [docs/specs/story_log.md] SCENARIO: 8.1
+// [docs/specs/story_log.md] SCENARIO: 1
 #[tokio::test]
 async fn test_delete_last_between_actions_http() {
     let (app, state) = TestAppBuilder::default_test()
@@ -71,7 +71,7 @@ async fn test_delete_last_between_actions_http() {
     );
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.2
+// [docs/specs/story_log.md] SCENARIO: 2
 #[tokio::test]
 async fn test_delete_mid_sequence_http() {
     let (app, state) = TestAppBuilder::default_test()
@@ -117,7 +117,7 @@ async fn test_delete_mid_sequence_http() {
     );
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.9
+// [docs/specs/story_log.md] SCENARIO: 8
 #[tokio::test]
 async fn test_edit_of_an_unknown_message_is_refused_http() {
     let (app, state) = TestAppBuilder::default_test().build_with_state();
@@ -141,7 +141,7 @@ async fn test_edit_of_an_unknown_message_is_refused_http() {
     assert_eq!(after, before, "the refused edit changes no Message");
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.10
+// [docs/specs/story_log.md] SCENARIO: 9
 #[tokio::test]
 async fn test_delete_of_the_only_message_is_refused_http() {
     let (app, state) = TestAppBuilder::default_test().build_with_state();
@@ -169,7 +169,7 @@ async fn test_delete_of_the_only_message_is_refused_http() {
     );
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.3
+// [docs/specs/story_log.md] SCENARIO: 3
 #[tokio::test]
 async fn test_delete_input_then_retry_fails_gracefully_http() {
     let (app, state) = TestAppBuilder::default_test()
@@ -194,7 +194,7 @@ async fn test_delete_input_then_retry_fails_gracefully_http() {
     );
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.4
+// [docs/specs/story_log.md] SCENARIO: 4
 #[tokio::test]
 async fn test_delete_removes_entry_from_fragment_http() {
     let (app, state) = TestAppBuilder::default_test()
@@ -238,7 +238,7 @@ fn log_entries(body: &str) -> Vec<(u64, &str)> {
         .collect()
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.11
+// [docs/specs/story_log.md] SCENARIO: 10
 #[tokio::test]
 async fn test_the_story_log_of_a_long_story_ends_at_the_last_message() {
     let (app, state) = story_of_53_messages_app();
@@ -273,7 +273,7 @@ async fn test_the_story_log_of_a_long_story_ends_at_the_last_message() {
     }
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.27
+// [docs/specs/story_log.md] SCENARIO: 24
 #[tokio::test]
 async fn test_the_story_log_renders_the_rewrite_control_on_the_last_message_only() {
     let (app, state, _storage) = app_with_script(ScriptedModel::new().turn("You look around."));
@@ -322,7 +322,7 @@ async fn test_the_story_log_renders_the_rewrite_control_on_the_last_message_only
     }
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.12
+// [docs/specs/story_log.md] SCENARIO: 11
 #[tokio::test]
 async fn test_delete_last_in_a_long_story_removes_the_entry_the_player_sees() {
     let (app, state) = story_of_53_messages_app();
@@ -353,7 +353,7 @@ async fn test_delete_last_in_a_long_story_removes_the_entry_the_player_sees() {
     );
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.5
+// [docs/specs/story_log.md] SCENARIO: 5
 #[tokio::test]
 async fn test_story_log_fragment_declares_no_log_container() {
     let app = TestAppBuilder::default_app();
@@ -374,7 +374,7 @@ async fn test_story_log_fragment_declares_no_log_container() {
     );
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.6
+// [docs/specs/story_log.md] SCENARIO: 6
 #[tokio::test]
 async fn test_story_log_icon_buttons_have_accessible_names() {
     let data = TestDataBuilder::default_test()
@@ -421,7 +421,7 @@ async fn test_story_log_icon_buttons_have_accessible_names() {
     );
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.8
+// [docs/specs/story_log.md] SCENARIO: 7
 #[tokio::test]
 async fn test_story_log_shows_the_text_while_the_analysis_holds_the_job() {
     let model = Arc::new(
@@ -458,7 +458,7 @@ async fn test_story_log_shows_the_text_while_the_analysis_holds_the_job() {
     );
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.13
+// [docs/specs/story_log.md] SCENARIO: 12
 #[tokio::test]
 async fn test_in_a_long_story_the_oldest_entry_shows_its_room() {
     let (app, _state) = story_of_53_messages_app();
@@ -480,7 +480,7 @@ async fn test_in_a_long_story_the_oldest_entry_shows_its_room() {
     }
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.14
+// [docs/specs/story_log.md] SCENARIO: 13
 #[tokio::test]
 async fn test_the_story_log_offers_retrigger_on_an_impersonate_input() {
     let (app, state) = app_after_an_impersonate_with_a_failed_event().await;
@@ -508,7 +508,7 @@ async fn test_the_story_log_offers_retrigger_on_an_impersonate_input() {
     );
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.15
+// [docs/specs/story_log.md] SCENARIO: 14
 #[tokio::test]
 async fn test_edit_answers_nothing_and_the_log_shows_the_new_text_http() {
     let (app, state) = TestAppBuilder::default_test()
@@ -545,7 +545,7 @@ fn tag_holding<'a>(markup: &'a str, marker: &str) -> &'a str {
     &markup[start..=end]
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.16
+// [docs/specs/story_log.md] SCENARIO: 15
 #[tokio::test]
 async fn test_the_story_log_sends_its_requests_through_htmx_and_renders_the_edit_controls() {
     assert_the_log_renders_the_edit_controls_and_sends_through_htmx().await;
@@ -676,7 +676,7 @@ async fn assert_the_swipe_controls_send_through_htmx() {
     assert_buttons_send_through_htmx(&first_swipe);
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.26
+// [docs/specs/story_log.md] SCENARIO: 16
 #[tokio::test]
 async fn test_edit_replaces_user_placeholder_http() {
     let data = TestDataBuilder::default_test()

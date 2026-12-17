@@ -84,7 +84,7 @@ fn connection_form(name: &str, model: &str) -> String {
     format!("conn_name={name}&conn_provider=mock&conn_model={model}&conn_api_key=&conn_base_url=")
 }
 
-// [docs/specs/changes.md] SCENARIO: 43.1
+// [docs/specs/changes.md] SCENARIO: 1
 #[tokio::test]
 async fn test_changes_answer_holds_the_server_id_and_the_revision() {
     let app = TestAppBuilder::default_test().build();
@@ -110,7 +110,7 @@ async fn test_changes_answer_holds_the_server_id_and_the_revision() {
     );
 }
 
-// [docs/specs/changes.md] SCENARIO: 43.2
+// [docs/specs/changes.md] SCENARIO: 2
 #[tokio::test]
 async fn test_the_server_id_is_the_same_in_one_server_and_differs_between_two() {
     let (app, state) = TestAppBuilder::default_test().build_with_state();
@@ -136,7 +136,7 @@ async fn test_the_server_id_is_the_same_in_one_server_and_differs_between_two() 
     );
 }
 
-// [docs/specs/changes.md] SCENARIO: 43.3
+// [docs/specs/changes.md] SCENARIO: 3
 #[tokio::test]
 async fn test_a_read_leaves_the_revision() {
     let model = Arc::new(ScriptedModel::new().turn("You look around."));
@@ -168,7 +168,7 @@ async fn test_a_read_leaves_the_revision() {
     }
 }
 
-// [docs/specs/changes.md] SCENARIO: 43.4
+// [docs/specs/changes.md] SCENARIO: 4
 #[tokio::test]
 async fn test_a_committed_save_raises_the_revision() {
     let map = TestMap::single_room("start");
@@ -256,7 +256,7 @@ enum FailingWrite {
     Tx(TxWrite),
 }
 
-// [docs/specs/changes.md] SCENARIO: 43.5
+// [docs/specs/changes.md] SCENARIO: 5
 #[tokio::test]
 async fn test_a_save_that_fails_leaves_the_revision() {
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
@@ -348,7 +348,7 @@ async fn pause_before_first_job(
     pause
 }
 
-// [docs/specs/changes.md] SCENARIO: 43.6
+// [docs/specs/changes.md] SCENARIO: 6
 #[tokio::test]
 async fn test_a_change_of_the_busy_state_raises_the_revision() {
     let (app, state, _storage) = app_with_script(Arc::new(ScriptedModel::new()));
@@ -374,7 +374,7 @@ fn held_action() -> (
     (model, hold)
 }
 
-// [docs/specs/changes.md] SCENARIO: 43.7
+// [docs/specs/changes.md] SCENARIO: 7
 #[tokio::test]
 async fn test_a_job_raises_the_revision_when_it_starts_and_when_it_ends() {
     let (model, hold) = held_action();
@@ -390,7 +390,7 @@ async fn test_a_job_raises_the_revision_when_it_starts_and_when_it_ends() {
     assert_revision_went_up_since(&app, running, "a Job that ended").await;
 }
 
-// [docs/specs/changes.md] SCENARIO: 43.8
+// [docs/specs/changes.md] SCENARIO: 8
 #[tokio::test]
 async fn test_a_job_in_a_game_that_is_not_active_raises_the_revision() {
     let (model, hold) = held_action();
@@ -417,7 +417,7 @@ async fn test_a_job_in_a_game_that_is_not_active_raises_the_revision() {
     .await;
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.70
+// [docs/specs/rewrite.md] SCENARIO: 44
 #[tokio::test]
 async fn test_a_rewrite_chat_write_raises_the_revision() {
     for row in ["request", "new-draft", "show", "use"] {

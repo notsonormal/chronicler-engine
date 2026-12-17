@@ -24,7 +24,7 @@ fn capitalized(words: &str) -> String {
         .unwrap_or_default()
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.30
+// [docs/specs/rewrite.md] SCENARIO: 22
 #[tokio::test]
 async fn test_an_empty_request_is_refused_and_nothing_is_written() {
     let rewrite = Rewrite::after_a_narration(|model| model).await;
@@ -42,7 +42,7 @@ async fn test_an_empty_request_is_refused_and_nothing_is_written() {
     assert!(turns(&rewrite.panel(narration).await).is_empty());
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.34
+// [docs/specs/rewrite.md] SCENARIO: 23
 #[tokio::test]
 async fn test_another_draft_with_no_request_in_the_chat_is_refused() {
     let rewrite = Rewrite::after_a_narration(|model| model).await;
@@ -58,7 +58,7 @@ async fn test_another_draft_with_no_request_in_the_chat_is_refused() {
     assert_eq!(fetch_status_label(&rewrite.app).await, "Ready");
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.35
+// [docs/specs/rewrite.md] SCENARIO: 24
 #[tokio::test]
 async fn test_a_show_or_a_use_of_a_draft_that_the_chat_does_not_hold_is_refused() {
     let rewrite = Rewrite::after_a_narration(|model| model.narration(DRAFT_ONE)).await;
@@ -90,7 +90,7 @@ async fn test_a_show_or_a_use_of_a_draft_that_the_chat_does_not_hold_is_refused(
     }
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.36
+// [docs/specs/rewrite.md] SCENARIO: 25
 #[tokio::test]
 async fn test_a_show_of_a_draft_of_an_earlier_request_is_refused() {
     let rewrite = Rewrite::after_a_narration(|model| {
@@ -121,7 +121,7 @@ async fn test_a_show_of_a_draft_of_an_earlier_request_is_refused() {
     );
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.38
+// [docs/specs/rewrite.md] SCENARIO: 26
 #[tokio::test]
 async fn test_a_request_whose_start_state_is_missing_answers_500_and_shows_the_failure_line() {
     let (storage, failures) = empty_sqlite_storage().with_test_failures();

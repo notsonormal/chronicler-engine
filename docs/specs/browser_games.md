@@ -4,7 +4,7 @@ Endpoint: browser DOM.
 
 ## Scenarios
 
-#### Scenario 27.5: Rename selects the Display name, and a Save shows the new name in the Games panel
+#### Scenario 1: Rename selects the Display name, and a Save shows the new name in the Games panel
 
 ```gherkin
 Given the Games tab is open
@@ -17,7 +17,7 @@ And the Games panel loads exactly once
 And the Game's row shows the new name
 ```
 
-#### Scenario 27.7: Cancelling the New Game dialog discards the choice
+#### Scenario 2: Cancelling the New Game dialog discards the choice
 
 ```gherkin
 Given the Games tab is open
@@ -30,7 +30,7 @@ Then the Display name field is empty
 And the World select and the Persona select show their first options
 ```
 
-#### Scenario 27.8: Next and Previous move between the pages of saved Games
+#### Scenario 3: Next and Previous move between the pages of saved Games
 
 ```gherkin
 Given the engine holds 51 saved Games
@@ -46,7 +46,7 @@ When the client presses Previous
 Then the Saved Games list shows 50 Games and the pager shows "Page 1 of 2"
 ```
 
-#### Scenario 27.9: The page of saved Games survives a tab change and a reload
+#### Scenario 4: The page of saved Games survives a tab change and a reload
 
 ```gherkin
 Given the engine holds 51 saved Games
@@ -58,7 +58,7 @@ When the client reloads the page
 Then the Saved Games list shows 1 Game and the pager shows "Page 2 of 2"
 ```
 
-#### Scenario 27.10: A click on Next during a load drops the old answer
+#### Scenario 5: A click on Next during a load drops the old answer
 
 ```gherkin
 Given the engine holds 51 saved Games
@@ -69,7 +69,7 @@ Then the old answer is dropped
 And the `games` part shows page 2
 ```
 
-#### Scenario 27.11: Next on the last page keeps keyboard focus and does nothing
+#### Scenario 6: Next on the last page keeps keyboard focus and does nothing
 
 ```gherkin
 Given the engine holds 51 saved Games
@@ -83,7 +83,7 @@ And the pager shows "Page 2 of 2"
 And keyboard focus stays on the Next control
 ```
 
-#### Scenario 27.12: The Game settings dialog of the active Game shows its Game settings, and a Save writes each changed value
+#### Scenario 7: The Game settings dialog of the active Game shows its Game settings, and a Save writes each changed value
 
 ```gherkin
 Given an active Game whose Display name, Narrator Mode, Perspective, Tense, presets, "Generate options after each narration" and Author's Note each differ from the defaults of its World
@@ -101,7 +101,7 @@ When the client presses the Settings control of the active Game again
 Then it shows the new Display name, Narrator Mode, Perspective, Tense, "Generate options after each narration", Author's Note and the four chosen presets
 ```
 
-#### Scenario 27.13: Start New Game makes the active Game with the typed name and the chosen Game settings
+#### Scenario 8: Start New Game makes the active Game with the typed name and the chosen Game settings
 
 ```gherkin
 Given a System, a Quantifier, an Impersonate and an Options preset that are not the presets of either Narrator Mode, each allowing both Narrator Modes
@@ -117,7 +117,7 @@ Then it shows the World and the Persona that the client chose
 And it shows the chosen Narrator Mode, Perspective, Tense, "Generate options after each narration" and the four chosen presets
 ```
 
-#### Scenario 27.14: A World change in the New Game dialog sets the defaults of the new World and keeps the typed Author's Note
+#### Scenario 9: A World change in the New Game dialog sets the defaults of the new World and keeps the typed Author's Note
 
 ```gherkin
 Given the New Game form is open, and the first World and a second World differ in Narrator Mode, Perspective, Tense, "Generate options after each narration" and the presets of their Narrator Mode
@@ -133,7 +133,7 @@ Then each Game settings field shows the defaults of the first World
 And the Author's Note field keeps the typed note
 ```
 
-#### Scenario 27.15: A Narrator Mode change in the Game settings dialog switches the Mode presets, limits their lists and sets the default Perspective
+#### Scenario 10: A Narrator Mode change in the Game settings dialog switches the Mode presets, limits their lists and sets the default Perspective
 
 ```gherkin
 Given the Game settings form of a Game in Novel mode is open, with perspective "third", the default Perspective of Novel
@@ -151,7 +151,7 @@ And the Perspective select shows "third"
 And the paragraph under the Narrator Mode select reads the Novel sentence
 ```
 
-#### Scenario 27.16: The Game settings dialog sends no Save with an empty Display name
+#### Scenario 11: The Game settings dialog sends no Save with an empty Display name
 
 ```gherkin
 Given the Game settings form of a saved Game is open
@@ -160,7 +160,7 @@ Then the client sends no request
 And the dialog is open with the Game settings form
 ```
 
-#### Scenario 27.23: Switch, Reset, and Start New Game show the Game tab after the engine answers 200
+#### Scenario 12: Switch, Reset, and Start New Game show the Game tab after the engine answers 200
 
 ```gherkin
 Given the Games tab is open
@@ -170,7 +170,7 @@ And a New Game save closes the edit dialog
 And the Game tab is active in each case
 ```
 
-#### Scenario 27.26: A refused switch or an invalid New Game from the Games tab keeps the open tab
+#### Scenario 13: A refused switch or an invalid New Game from the Games tab keeps the open tab
 
 ```gherkin
 Given the Games tab is open
@@ -181,7 +181,7 @@ Then the edit dialog is open with the New Game form, and its error slot reports 
 And the Games tab is still active
 ```
 
-#### Scenario 27.28: A Save of the Game settings says "Saved" on the row of that Game, and a refused Save does not
+#### Scenario 14: A Save of the Game settings says "Saved" on the row of that Game, and a refused Save does not
 
 ```gherkin
 Given the Games tab is open, and the client opened the Game settings form of a saved Game with its Rename control
@@ -194,7 +194,7 @@ Then the dialog is open with the Game settings form
 And the row of that Game shows no "Saved"
 ```
 
-#### Scenario 27.29: The Narrator Mode select says what the narrator does in the chosen Mode
+#### Scenario 15: The Narrator Mode select says what the narrator does in the chosen Mode
 
 ```gherkin
 Given the New Game form is open, and its Narrator Mode select shows Novel
@@ -205,7 +205,7 @@ When the client chooses Novel again, and then chooses a World whose Narrator Mod
 Then that paragraph reads the Interactive Fiction sentence, because the new World moves the Narrator Mode with it
 ```
 
-#### Scenario 27.30: The description under the World and the Persona selects follows each select
+#### Scenario 16: The description under the World and the Persona selects follows each select
 
 ```gherkin
 Given the New Game form is open, and its World and Persona selects show their first options
@@ -217,7 +217,7 @@ When the client chooses another Persona
 Then the paragraph under the Persona select reads the description of the new Persona
 ```
 
-#### Scenario 27.31: A World change in the New Game dialog filters the Personas for that World and keeps a free Persona
+#### Scenario 17: A World change in the New Game dialog filters the Personas for that World and keeps a free Persona
 
 ```gherkin
 Given the New Game form is open on World A, which has a World Persona, while World B has its own World Persona and a free Persona exists
@@ -228,7 +228,7 @@ When the client chooses the free Persona and then chooses World A again
 Then the Persona select keeps the free Persona selected
 ```
 
-#### Scenario 27.32: Switching to a World with no Persona shows the empty state and disables Start New Game
+#### Scenario 18: Switching to a World with no Persona shows the empty state and disables Start New Game
 
 ```gherkin
 Given the New Game form is open on World A, which has a World Persona, while World B has no World Persona and no free Persona exists

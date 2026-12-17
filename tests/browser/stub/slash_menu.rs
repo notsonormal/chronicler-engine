@@ -11,7 +11,7 @@ async fn type_into_command(page: &playwright_rs::Page, text: &str) {
     input.press_sequentially(text, None).await.unwrap();
 }
 
-// [docs/specs/browser_slash_menu.md] SCENARIO: 31.1
+// [docs/specs/browser_slash_menu.md] SCENARIO: 1
 async fn check_slash_menu_opens_on_slash(page: playwright_rs::Page, _stub: StubServer) {
     type_into_command(&page, "/").await;
 
@@ -68,7 +68,7 @@ async fn check_slash_menu_opens_on_slash(page: playwright_rs::Page, _stub: StubS
     );
 }
 
-// [docs/specs/browser_slash_menu.md] SCENARIO: 31.2
+// [docs/specs/browser_slash_menu.md] SCENARIO: 2
 async fn check_slash_menu_filters_by_prefix(page: playwright_rs::Page, _stub: StubServer) {
     type_into_command(&page, "/g").await;
 
@@ -92,7 +92,7 @@ async fn check_slash_menu_filters_by_prefix(page: playwright_rs::Page, _stub: St
     );
 }
 
-// [docs/specs/browser_slash_menu.md] SCENARIO: 31.3
+// [docs/specs/browser_slash_menu.md] SCENARIO: 3
 async fn check_slash_menu_arrow_keys_move_active(page: playwright_rs::Page, _stub: StubServer) {
     type_into_command(&page, "/").await;
     wait_until_visible(&page, "#slash-menu", Duration::from_millis(1000)).await;
@@ -162,7 +162,7 @@ async fn check_slash_menu_arrow_keys_move_active(page: playwright_rs::Page, _stu
     );
 }
 
-// [docs/specs/browser_slash_menu.md] SCENARIO: 31.4
+// [docs/specs/browser_slash_menu.md] SCENARIO: 4
 async fn check_slash_menu_enter_populates_input(page: playwright_rs::Page, _stub: StubServer) {
     type_into_command(&page, "/").await;
     wait_until_visible(&page, "#slash-menu", Duration::from_millis(1000)).await;
@@ -181,7 +181,7 @@ async fn check_slash_menu_enter_populates_input(page: playwright_rs::Page, _stub
     );
 }
 
-// [docs/specs/browser_slash_menu.md] SCENARIO: 31.5
+// [docs/specs/browser_slash_menu.md] SCENARIO: 5
 async fn check_slash_menu_escape_closes(page: playwright_rs::Page, _stub: StubServer) {
     type_into_command(&page, "/g").await;
     wait_until_visible(&page, "#slash-menu", Duration::from_millis(1000)).await;
@@ -197,7 +197,7 @@ async fn check_slash_menu_escape_closes(page: playwright_rs::Page, _stub: StubSe
     assert_eq!(value, "/g", "Escape should leave the input value unchanged");
 }
 
-// [docs/specs/browser_slash_menu.md] SCENARIO: 31.6
+// [docs/specs/browser_slash_menu.md] SCENARIO: 6
 async fn check_slash_menu_click_populates_input(page: playwright_rs::Page, _stub: StubServer) {
     type_into_command(&page, "/").await;
     wait_until_visible(&page, "#slash-menu", Duration::from_millis(1000)).await;
@@ -222,7 +222,7 @@ async fn check_slash_menu_click_populates_input(page: playwright_rs::Page, _stub
     );
 }
 
-// [docs/specs/browser_slash_menu.md] SCENARIO: 31.7
+// [docs/specs/browser_slash_menu.md] SCENARIO: 7
 async fn check_slash_menu_and_more_actions_menu_do_not_clash(
     page: playwright_rs::Page,
     _stub: StubServer,

@@ -88,7 +88,7 @@ fn assert_no_image_line(text: &str, place: &str) {
     assert!(!text.contains("!["), "{place} holds no image line: {text}");
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.19
+// [docs/specs/story_log.md] SCENARIO: 17
 #[tokio::test]
 async fn test_a_new_game_shows_the_world_description_above_the_opening() {
     let model = Arc::new(ScriptedModel::new().turn("You look around."));
@@ -129,7 +129,7 @@ async fn test_a_new_game_shows_the_world_description_above_the_opening() {
     assert!(lore.contains(DESCRIPTION_SENTENCE), "{lore}");
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.20
+// [docs/specs/story_log.md] SCENARIO: 18
 #[tokio::test]
 async fn test_a_world_with_an_empty_description_shows_no_description_block() {
     let (app, _state, _storage) =
@@ -144,7 +144,7 @@ async fn test_a_world_with_an_empty_description_shows_no_description_block() {
     );
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.21
+// [docs/specs/story_log.md] SCENARIO: 19
 #[tokio::test]
 async fn test_the_world_description_leaves_the_story_log_with_the_opening() {
     let (app, _state) = story_of_53_messages_app();
@@ -158,7 +158,7 @@ async fn test_the_world_description_leaves_the_story_log_with_the_opening() {
     );
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.22
+// [docs/specs/story_log.md] SCENARIO: 20
 #[tokio::test]
 async fn test_the_opening_and_the_description_show_every_image_local_or_remote() {
     let (app, _state, _storage) =
@@ -186,7 +186,7 @@ async fn test_the_opening_and_the_description_show_every_image_local_or_remote()
     );
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.23
+// [docs/specs/story_log.md] SCENARIO: 21
 #[tokio::test]
 async fn test_a_narration_an_input_and_a_retry_of_the_opening_show_no_image() {
     let model = Arc::new(
@@ -237,7 +237,7 @@ async fn test_a_narration_an_input_and_a_retry_of_the_opening_show_no_image() {
     );
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.24
+// [docs/specs/story_log.md] SCENARIO: 22
 #[tokio::test]
 async fn test_no_image_line_of_the_author_reaches_a_prompt() {
     let model = Arc::new(
@@ -280,7 +280,7 @@ async fn test_no_image_line_of_the_author_reaches_a_prompt() {
     }
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.25
+// [docs/specs/story_log.md] SCENARIO: 23
 #[tokio::test]
 async fn test_a_narration_shows_a_link_only_to_a_web_address() {
     let model = Arc::new(ScriptedModel::new().turn(
@@ -309,7 +309,7 @@ fn last_shown_narration_text(story_log: &str) -> String {
     element_text(*texts.last().expect("the story log shows a message text"))
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.28
+// [docs/specs/story_log.md] SCENARIO: 25
 #[tokio::test]
 async fn test_a_shown_narration_carries_no_markers_and_no_thought_text() {
     let cases = [
@@ -354,7 +354,7 @@ async fn test_a_shown_narration_carries_no_markers_and_no_thought_text() {
     }
 }
 
-// [docs/specs/story_log.md] SCENARIO: 8.29
+// [docs/specs/story_log.md] SCENARIO: 26
 #[tokio::test]
 async fn test_a_narration_paragraph_that_starts_with_spaces_shows_as_plain_story_text() {
     let model = Arc::new(ScriptedModel::new().turn("The first line.\n\n    The second line."));

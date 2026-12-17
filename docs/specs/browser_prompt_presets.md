@@ -4,7 +4,7 @@ Endpoint: browser DOM.
 
 ## Scenarios
 
-#### Scenario 28.1: Duplicating, editing and saving a preset through its buttons
+#### Scenario 1: Duplicating, editing and saving a preset through its buttons
 
 ```gherkin
 Given a custom system preset exists that allows only Novel
@@ -21,7 +21,7 @@ Then the re-opened panel's copy card offers both "Make Novel default" and "Make 
 And reopening Edit on the copy shows "short" selected in Response Length
 ```
 
-#### Scenario 28.7: The panel marks the presets the active Game uses, and reloads when Game settings or the active Game changes
+#### Scenario 2: The panel marks the presets the active Game uses, and reloads when Game settings or the active Game changes
 
 ```gherkin
 Given an active Game using the Novel default System preset and a copy of that preset

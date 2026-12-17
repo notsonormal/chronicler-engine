@@ -37,7 +37,7 @@ use crate::support::http_requests::{
     post_on_last_message, fetch_part,
 };
 
-// [docs/specs/autoplay.md] SCENARIO: 41.1
+// [docs/specs/autoplay.md] SCENARIO: 1
 #[tokio::test]
 async fn test_a_run_on_a_fresh_game_plays_its_cycles_and_the_game_is_then_idle() {
     let model = Arc::new(
@@ -91,7 +91,7 @@ async fn test_a_run_on_a_fresh_game_plays_its_cycles_and_the_game_is_then_idle()
     }
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.2
+// [docs/specs/autoplay.md] SCENARIO: 2
 #[tokio::test]
 async fn test_a_run_whose_last_message_is_an_unanswered_input_starts_with_a_continue() {
     let model = Arc::new(ScriptedModel::new().turn(FIRST_INPUT).turn(FIRST_NARRATION));
@@ -130,7 +130,7 @@ async fn test_a_run_whose_last_message_is_an_unanswered_input_starts_with_a_cont
     );
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.3
+// [docs/specs/autoplay.md] SCENARIO: 3
 #[tokio::test]
 async fn test_a_trigger_in_a_continue_job_adds_its_event_narration_to_the_cycle() {
     const EVENT_NARRATION: &str = "The Character greets you warmly.";
@@ -190,7 +190,7 @@ async fn test_a_trigger_in_a_continue_job_adds_its_event_narration_to_the_cycle(
     );
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.21
+// [docs/specs/autoplay.md] SCENARIO: 23
 #[tokio::test]
 async fn test_a_trigger_in_an_impersonate_job_answers_the_input_and_ends_the_cycle() {
     const EVENT_NARRATION: &str = "The Character greets you warmly.";
@@ -237,7 +237,7 @@ async fn test_a_trigger_in_an_impersonate_job_answers_the_input_and_ends_the_cyc
     assert_status(&app, "Ready", "the Game is idle after the run").await;
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.4
+// [docs/specs/autoplay.md] SCENARIO: 4
 #[tokio::test]
 async fn test_a_failed_narrator_call_ends_the_run_and_its_failure_line_stays() {
     let model = Arc::new(
@@ -269,7 +269,7 @@ async fn test_a_failed_narrator_call_ends_the_run_and_its_failure_line_stays() {
     );
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.29
+// [docs/specs/autoplay.md] SCENARIO: 31
 #[tokio::test]
 async fn test_a_failed_impersonate_job_ends_the_run_and_stores_nothing_of_its_cycle() {
     let model = Arc::new(ScriptedModel::new().failed(Role::Narrator));
@@ -297,7 +297,7 @@ async fn test_a_failed_impersonate_job_ends_the_run_and_stores_nothing_of_its_cy
     );
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.5
+// [docs/specs/autoplay.md] SCENARIO: 5
 #[tokio::test]
 async fn test_a_failed_options_run_writes_its_options_failure_and_the_run_goes_on() {
     const UNPARSEABLE: &str = "no parseable options in this response";
@@ -358,7 +358,7 @@ async fn always_on_game(
     active_game_of(state)
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.32
+// [docs/specs/autoplay.md] SCENARIO: 6
 #[tokio::test]
 async fn test_a_narration_that_offers_options_is_answered_with_the_first_option_as_an_action() {
     let model = Arc::new(
@@ -400,7 +400,7 @@ async fn test_a_narration_that_offers_options_is_answered_with_the_first_option_
     assert_status(&app, "Ready", "the Game is idle after the run").await;
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.33
+// [docs/specs/autoplay.md] SCENARIO: 7
 #[tokio::test]
 async fn test_a_run_whose_last_message_offers_options_starts_with_the_first_option() {
     let model = Arc::new(
@@ -455,7 +455,7 @@ fn always_on_world() -> WorldCard {
     }
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.6
+// [docs/specs/autoplay.md] SCENARIO: 8
 #[tokio::test]
 async fn test_a_stop_during_a_job_of_a_run_ends_the_run() {
     let model = Arc::new(
@@ -507,7 +507,7 @@ async fn test_a_stop_during_a_job_of_a_run_ends_the_run() {
     );
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.7
+// [docs/specs/autoplay.md] SCENARIO: 9
 #[tokio::test]
 async fn test_a_stop_between_two_jobs_of_a_run_ends_the_run() {
     let model = Arc::new(ScriptedModel::new().turn(FIRST_INPUT).turn(FIRST_NARRATION));
@@ -549,14 +549,14 @@ async fn test_a_stop_between_two_jobs_of_a_run_ends_the_run() {
     assert!(wait_settled(&state, 2000).await, "that Job settles");
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.9
+// [docs/specs/autoplay.md] SCENARIO: 10
 #[tokio::test]
 async fn test_a_bad_budget_answers_400() {
     assert_a_bad_budget_answers_400().await;
     assert_a_bad_budget_answers_400_before_the_busy_check().await;
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.31
+// [docs/specs/autoplay.md] SCENARIO: 11
 #[tokio::test]
 async fn test_a_budget_of_the_maximum_starts_a_run() {
     assert_a_budget_of_the_maximum_starts_a_run().await;
@@ -645,7 +645,7 @@ async fn assert_a_budget_of_the_maximum_starts_a_run() {
     wait_for_run(&state, game).await;
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.10
+// [docs/specs/autoplay.md] SCENARIO: 12
 #[tokio::test]
 async fn test_a_start_with_no_cycles_field_runs_with_a_budget_of_ten() {
     let model = Arc::new(ScriptedModel::new().narration(LATE_ANSWER));
@@ -670,7 +670,7 @@ async fn test_a_start_with_no_cycles_field_runs_with_a_budget_of_ten() {
     wait_for_run(&state, game).await;
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.11
+// [docs/specs/autoplay.md] SCENARIO: 13
 #[tokio::test]
 async fn test_while_a_run_holds_the_game_every_story_write_is_refused_between_two_jobs() {
     let model = Arc::new(
@@ -739,7 +739,7 @@ async fn test_while_a_run_holds_the_game_every_story_write_is_refused_between_tw
     end_paused_run(&app, &state, game, &pause).await;
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.12
+// [docs/specs/autoplay.md] SCENARIO: 14
 #[tokio::test]
 async fn test_while_a_run_holds_the_game_the_game_settings_writes_are_refused_and_the_game_settings_stay()
  {
@@ -921,7 +921,7 @@ async fn test_while_a_run_holds_the_game_the_game_settings_writes_are_refused_an
     );
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.13
+// [docs/specs/autoplay.md] SCENARIO: 15
 #[tokio::test]
 async fn test_the_status_load_answers_with_the_progress_while_a_run_holds_the_game() {
     assert_the_status_names_the_step_of_each_job_of_a_run().await;
@@ -1015,7 +1015,7 @@ async fn assert_the_status_names_no_step_between_two_jobs_of_a_run() {
     end_paused_run(&app, &state, game, &pause).await;
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.14
+// [docs/specs/autoplay.md] SCENARIO: 16
 #[tokio::test]
 async fn test_a_run_goes_on_when_the_client_switches_the_active_game() {
     let model = Arc::new(ScriptedModel::new().turn(FIRST_INPUT).turn(FIRST_NARRATION));
@@ -1048,7 +1048,7 @@ async fn test_a_run_goes_on_when_the_client_switches_the_active_game() {
     );
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.15
+// [docs/specs/autoplay.md] SCENARIO: 17
 #[tokio::test]
 async fn test_a_reset_of_the_game_ends_its_run() {
     let model = Arc::new(ScriptedModel::new().narration(LATE_ANSWER));
@@ -1082,7 +1082,7 @@ async fn test_a_reset_of_the_game_ends_its_run() {
     );
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.16
+// [docs/specs/autoplay.md] SCENARIO: 18
 #[tokio::test]
 async fn test_a_delete_of_the_game_ends_its_run() {
     let model = Arc::new(ScriptedModel::new().narration(LATE_ANSWER));
@@ -1120,7 +1120,7 @@ async fn test_a_delete_of_the_game_ends_its_run() {
     );
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.17
+// [docs/specs/autoplay.md] SCENARIO: 19
 #[tokio::test]
 async fn test_the_end_of_a_stopped_run_does_not_release_the_run_that_started_after_it() {
     let model = Arc::new(
@@ -1180,7 +1180,7 @@ async fn test_the_end_of_a_stopped_run_does_not_release_the_run_that_started_aft
     );
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.23
+// [docs/specs/autoplay.md] SCENARIO: 25
 #[tokio::test]
 async fn test_a_run_whose_accept_cannot_read_a_record_ends_with_the_failure_line_of_that_record() {
     assert_an_unreadable_story_ends_the_run_with_its_failure_line().await;
@@ -1213,7 +1213,7 @@ async fn assert_an_unreadable_story_ends_the_run_with_its_failure_line() {
     assert!(model.calls().is_empty(), "no model call is made");
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.24
+// [docs/specs/autoplay.md] SCENARIO: 26
 #[tokio::test]
 async fn test_a_run_whose_quantifier_fails_at_each_attempt_plays_its_whole_budget() {
     // Each analysis makes two attempts, and four Jobs of two cycles analyse.
@@ -1277,7 +1277,7 @@ async fn assert_an_unreadable_start_state_ends_the_run_with_its_failure_line() {
     assert!(model.calls().is_empty(), "no model call is made");
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.26
+// [docs/specs/autoplay.md] SCENARIO: 28
 #[tokio::test]
 async fn test_the_run_that_a_stop_ended_starts_no_job_on_the_game_of_the_run_that_started_after_it()
 {
@@ -1333,7 +1333,7 @@ async fn test_the_run_that_a_stop_ended_starts_no_job_on_the_game_of_the_run_tha
     assert_status(&app, "Ready", "the Game is idle after run B").await;
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.27
+// [docs/specs/autoplay.md] SCENARIO: 29
 #[tokio::test]
 async fn test_an_action_after_a_stop_between_two_jobs_keeps_the_game_when_the_stopped_run_comes_to_its_next_job()
  {
@@ -1381,7 +1381,7 @@ async fn test_an_action_after_a_stop_between_two_jobs_keeps_the_game_when_the_st
     );
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.28
+// [docs/specs/autoplay.md] SCENARIO: 30
 #[tokio::test]
 async fn test_a_run_on_a_game_with_an_old_failure_line_plays_its_whole_budget_and_clears_the_line()
 {

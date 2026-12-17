@@ -30,13 +30,13 @@ The writer before the narrator call then writes only what is still uncovered.
 
 A scenario sees the memory entries of the active Swipes through the next Action. "The next Action shows X" means that the narrator's `<MemoryEntries>` of that Action holds X. A scenario that names the writer's previous entry means the entry in the `<PreviousEntry>` of the writer's prompt.
 
-A stop at a story memory writer call of a Narration Job is a row of Scenario 39.4 in `dashboard.md`. Scenario 46.32 covers a Draft Job's writer call.
+A stop at a story memory writer call of a Narration Job is a row of Scenario 4 in `dashboard.md`. Scenario 32 of `docs/specs/story_memory.md` covers a Draft Job's writer call.
 
 ## Scenarios
 
 ### The cut writes memory entries
 
-#### Scenario 46.1: A cut writes a memory entry before the narrator call, and the narrator call shows it before the history
+#### Scenario 1: A cut writes a memory entry before the narrator call, and the narrator call shows it before the history
 
 ```gherkin
 Given a Game whose story is longer than the history space of its Connection
@@ -56,7 +56,7 @@ And the previous entry covers the first Message to the last Message that the fir
 And the first Message in the writer's prompt is the first Message after the ones that the first writer call held
 ```
 
-#### Scenario 46.2: An Action whose history space leaves out no uncovered Message shows the memory entries again with no writer call
+#### Scenario 2: An Action whose history space leaves out no uncovered Message shows the memory entries again with no writer call
 
 ```gherkin
 Given a Game whose last Narration keeps a memory entry from a cut
@@ -68,7 +68,7 @@ When the client sends POST /action with command="listen"
 Then the narrator's prompt holds the same <StoryMemory> block again
 ```
 
-#### Scenario 46.3: A later cut gives the writer the last memory entry and only the Messages it does not cover
+#### Scenario 3: A later cut gives the writer the last memory entry and only the Messages it does not cover
 
 ```gherkin
 Given a Game whose last Narration keeps a memory entry from a cut
@@ -79,7 +79,7 @@ And it holds only Messages newer than the ones that the memory entries cover
 And the narrator's prompt holds the old memory entry and the new one in <MemoryEntries>, oldest first
 ```
 
-#### Scenario 46.11: The story memory writer call asks for no more than the ceiling of the Connection
+#### Scenario 4: The story memory writer call asks for no more than the ceiling of the Connection
 
 ```gherkin
 Given a Game whose story is longer than the history space of its Connection
@@ -89,7 +89,7 @@ Then the story memory writer call carries an output token limit of 700 tokens
 And the call names the Game
 ```
 
-#### Scenario 46.27: A writer call under no ceiling asks for the whole output token limit of a writer call
+#### Scenario 5: A writer call under no ceiling asks for the whole output token limit of a writer call
 
 ```gherkin
 Given a Game whose story is longer than the history space of its Connection
@@ -98,7 +98,7 @@ When the client sends POST /action with command="look"
 Then the story memory writer call carries the whole output token limit of a writer call
 ```
 
-#### Scenario 46.13: One cut writes at most one history space of the Messages that left
+#### Scenario 6: One cut writes at most one history space of the Messages that left
 
 ```gherkin
 Given a Game saved before the story memory existed, whose story passes the history space of its Connection many times over
@@ -113,7 +113,7 @@ Then the first Message in the writer's prompt is the first Message after the one
 
 ### A cut of several writer calls
 
-#### Scenario 46.14: A cut over the size of one writer call makes several writer calls, one after the other, before the narrator call
+#### Scenario 7: A cut over the size of one writer call makes several writer calls, one after the other, before the narrator call
 
 ```gherkin
 Given a Game whose cut leaves more than 4,000 tokens of Messages
@@ -126,7 +126,7 @@ And each later writer call holds the last memory entry of the call before it as 
 And the narrator's prompt holds the memory entries of every call, oldest first
 ```
 
-#### Scenario 46.15: A failed call in a split keeps the entries of the earlier calls, and its Messages go to the next cut
+#### Scenario 8: A failed call in a split keeps the entries of the earlier calls, and its Messages go to the next cut
 
 ```gherkin
 Given a Game whose cut makes two writer calls
@@ -142,7 +142,7 @@ And the first Message in the writer's prompt is the first Message of the failed 
 
 ### A history that fits
 
-#### Scenario 46.4: A history inside its space makes no writer call and shows no story memory
+#### Scenario 9: A history inside its space makes no writer call and shows no story memory
 
 ```gherkin
 Given a Game whose story fits the history space of its Connection
@@ -154,7 +154,7 @@ And the next Action shows no memory entry
 
 ### Failure and the second try
 
-#### Scenario 46.16: A writer call that fails once is tried again with the same prompt
+#### Scenario 10: A writer call that fails once is tried again with the same prompt
 
 ```gherkin
 Given a Game whose story is longer than the history space of its Connection
@@ -165,7 +165,7 @@ And the narrator's prompt holds the memory entry of the second try
 And the failure banner does not name the story memory
 ```
 
-#### Scenario 46.5: A writer call that fails twice keeps the earlier memory entries, and its Messages go to the next cut
+#### Scenario 11: A writer call that fails twice keeps the earlier memory entries, and its Messages go to the next cut
 
 ```gherkin
 Given a Game whose last Narration keeps a memory entry from a cut
@@ -180,7 +180,7 @@ Then the writer's prompt holds the earlier memory entry as the previous entry
 And it holds the Messages that the failed call missed
 ```
 
-#### Scenario 46.6: A writer answer that the output token limit cut off, on both tries, keeps the earlier memory entries
+#### Scenario 12: A writer answer that the output token limit cut off, on both tries, keeps the earlier memory entries
 
 ```gherkin
 Given a Game whose last Narration keeps a memory entry from a cut
@@ -195,7 +195,7 @@ And the next Action shows the earlier memory entry
 
 ### The calls and the story moves that read the story memory
 
-#### Scenario 46.7: The Impersonate call shows the story memory
+#### Scenario 13: The Impersonate call shows the story memory
 
 ```gherkin
 Given a Game whose last Narration keeps a memory entry from a cut
@@ -203,7 +203,7 @@ When the client sends POST /action with command="/impersonate I wave"
 Then the Impersonate call's prompt holds the memory entry in a <StoryMemory> block
 ```
 
-#### Scenario 46.8: A Retry shows the memory entries of the Messages before the last Message
+#### Scenario 14: A Retry shows the memory entries of the Messages before the last Message
 
 ```gherkin
 Given a Game whose last Narration keeps a memory entry from a cut
@@ -214,7 +214,7 @@ And the narrator's prompt holds the memory entry of the first cut and the writer
 And the narrator's prompt does not hold the newer memory entry of the second Action
 ```
 
-#### Scenario 46.9: A swipe switch gives the memory entries of the chosen Swipe back
+#### Scenario 15: A swipe switch gives the memory entries of the chosen Swipe back
 
 ```gherkin
 Given a Game whose last Narration has two Swipes, each with its own memory entry
@@ -223,7 +223,7 @@ Then the next Action shows the memory entry of the first Swipe
 And the next Action does not show the memory entry of the second Swipe
 ```
 
-#### Scenario 46.10: A delete of the last Message gives the older memory entries back
+#### Scenario 16: A delete of the last Message gives the older memory entries back
 
 ```gherkin
 Given a Game whose last Narration keeps a newer memory entry than the Message before it
@@ -232,7 +232,7 @@ Then the next Action shows the older memory entry
 And the next Action does not show the newer memory entry
 ```
 
-#### Scenario 46.12: The event Narration call shows the story memory
+#### Scenario 17: The event Narration call shows the story memory
 
 ```gherkin
 Given a Game whose story is longer than the history space of its Connection
@@ -244,7 +244,7 @@ And the event Narration call's prompt holds that memory entry in a <StoryMemory>
 
 ### The write ahead
 
-#### Scenario 46.17: A Narration before a cut writes the memory entries after its save, and the next Action narrates with no writer call
+#### Scenario 18: A Narration before a cut writes the memory entries after its save, and the next Action narrates with no writer call
 
 ```gherkin
 Given a Game whose story fits the history space of its Connection
@@ -257,12 +257,12 @@ Then the model receives no story memory writer call before the narrator call
 And the narrator's prompt holds the memory entry in <MemoryEntries> and none of the Messages it covers
 ```
 
-#### Scenario 46.18: During the write ahead, the story log names the write and Send is enabled while edits wait
+#### Scenario 19: During the write ahead, the story log names the write and Send is enabled while edits wait
 
 The player waits for nothing during the write ahead, so Send renders enabled. The story log renders its story-changing controls disabled, so it offers no control that the busy Game refuses.
 
 ```gherkin
-Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`
+Given the Game of Scenario 18 of `docs/specs/story_memory.md`
 And a model held at the story memory writer call after the Narration
 When the client sends POST /action with command="look"
 Then the story log shows the Narration
@@ -278,10 +278,10 @@ And no Edit, Delete or Retry control carries the `disabled` attribute
 And Send renders enabled without #stop-btn
 ```
 
-#### Scenario 46.19: An Input longer than the stand-in leaves the rest of the cut to the writer before the narrator call
+#### Scenario 20: An Input longer than the stand-in leaves the rest of the cut to the writer before the narrator call
 
 ```gherkin
-Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`
+Given the Game of Scenario 18 of `docs/specs/story_memory.md`
 And its last Job wrote a memory entry ahead
 When the client sends POST /action with an Input longer than the stand-in
 Then the story memory writer is called before the narrator
@@ -289,10 +289,10 @@ And its prompt holds only the Messages that leave the history and that no memory
 And its previous entry is the memory entry written ahead
 ```
 
-#### Scenario 46.20: A memory entry whose Messages are all still in the history stays out of the narrator's prompt
+#### Scenario 21: A memory entry whose Messages are all still in the history stays out of the narrator's prompt
 
 ```gherkin
-Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`
+Given the Game of Scenario 18 of `docs/specs/story_memory.md`
 And its last Job wrote a memory entry ahead
 And a history space widened with POST /connections/:id/edit so that the next Action keeps every Message
 When the client sends POST /action with command="wait"
@@ -303,10 +303,10 @@ And the client sends POST /action with an Input shorter than the stand-in
 Then the narrator's prompt holds the memory entry
 ```
 
-#### Scenario 46.21: A Retry hides the memory entries that the Job of the retried Narration wrote ahead, and its own Job writes ahead again
+#### Scenario 22: A Retry hides the memory entries that the Job of the retried Narration wrote ahead, and its own Job writes ahead again
 
 ```gherkin
-Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`
+Given the Game of Scenario 18 of `docs/specs/story_memory.md`
 And its last Job wrote a memory entry ahead
 When the client retries the last Narration with POST /swipe/new
 Then the narrator's prompt does not hold that memory entry
@@ -317,10 +317,10 @@ Then the narrator's prompt holds the memory entry of the first Swipe
 And it does not hold the memory entry of the second Swipe
 ```
 
-#### Scenario 46.22: A writer call after the Narration that fails on both tries keeps the Narration, and its Messages go to the next Action
+#### Scenario 23: A writer call after the Narration that fails on both tries keeps the Narration, and its Messages go to the next Action
 
 ```gherkin
-Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`
+Given the Game of Scenario 18 of `docs/specs/story_memory.md`
 And a model whose story memory writer call after the Narration fails on both tries
 When the client sends POST /action with command="look"
 Then the Narration is saved
@@ -331,10 +331,10 @@ Then the story memory writer is called before the narrator
 And its prompt starts at the first Message of the failed call
 ```
 
-#### Scenario 46.23: The Job of an Impersonate writes ahead for the Narration that answers its Input
+#### Scenario 24: The Job of an Impersonate writes ahead for the Narration that answers its Input
 
 ```gherkin
-Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`
+Given the Game of Scenario 18 of `docs/specs/story_memory.md`
 And a model whose Persona Input passes the history space once it is in the history
 When the client sends POST /action with command="/impersonate"
 Then the calls of the Job are the narrator, the Quantifier, then the story memory writer
@@ -343,20 +343,20 @@ Then the model receives no story memory writer call before the narrator call
 And the narrator's prompt holds the memory entry in <MemoryEntries>
 ```
 
-#### Scenario 46.24: A Job that ends with a failure line writes nothing ahead
+#### Scenario 25: A Job that ends with a failure line writes nothing ahead
 
 ```gherkin
-Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`, with a Trigger on its World for a Character that the Narration fires
+Given the Game of Scenario 18 of `docs/specs/story_memory.md`, with a Trigger on its World for a Character that the Narration fires
 And a model whose event Narration call fails
 When the client sends POST /action with command="look"
 Then the status display answers with the failure line of the event Narration
 And the model receives no story memory writer call after the narrator call
 ```
 
-#### Scenario 46.25: A failed save of the entries written ahead keeps the Narration and shows no failure line
+#### Scenario 26: A failed save of the entries written ahead keeps the Narration and shows no failure line
 
 ```gherkin
-Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`
+Given the Game of Scenario 18 of `docs/specs/story_memory.md`
 And a store whose save of memory entries fails
 When the client sends POST /action with command="look"
 Then the model receives a story memory writer call after the narrator call
@@ -370,7 +370,7 @@ And its prompt starts at the first Message of the call whose entries failed to s
 
 ### The images of the opening Narration
 
-#### Scenario 46.26: The story memory writer and the `<Opening>` read the opening Narration without its image lines
+#### Scenario 27: The story memory writer and the `<Opening>` read the opening Narration without its image lines
 
 ```gherkin
 Given a cut story whose opening Narration holds an image line between two paragraphs
@@ -381,7 +381,7 @@ And the narrator's <Opening> holds both paragraphs and no image line
 
 ### Drafts and the use of a Draft
 
-#### Scenario 46.28: A Draft call shows the memory entries that a Retry shows, and the entries of the Message's own Swipe
+#### Scenario 28: A Draft call shows the memory entries that a Retry shows, and the entries of the Message's own Swipe
 
 ```gherkin
 Given a Game whose last Narration keeps a memory entry from a cut
@@ -392,7 +392,7 @@ And the block holds the older memory entry and the memory entry of the last Narr
 And the model receives no story memory writer call
 ```
 
-#### Scenario 46.29: A Draft Job whose cut drops uncovered Messages writes their entries first, and the next Action shows them
+#### Scenario 29: A Draft Job whose cut drops uncovered Messages writes their entries first, and the next Action shows them
 
 ```gherkin
 Given a Game whose last Narration keeps no memory entry
@@ -406,7 +406,7 @@ Then the narrator's prompt holds that memory entry
 And the model receives no story memory writer call for those Messages
 ```
 
-#### Scenario 46.30: A Swipe made from a Draft shows the entries of the Swipe it came from, with no writer call
+#### Scenario 30: A Swipe made from a Draft shows the entries of the Swipe it came from, with no writer call
 
 ```gherkin
 Given a Game whose last Narration keeps a memory entry from a cut, which covers Messages before it
@@ -419,7 +419,7 @@ Then the narrator's prompt holds the memory entry of the first Swipe in <MemoryE
 And the model receives no story memory writer call before the narrator call
 ```
 
-#### Scenario 46.31: A Swipe made from a Draft leaves out an entry that covers the Message itself, and its write ahead writes it again
+#### Scenario 31: A Swipe made from a Draft leaves out an entry that covers the Message itself, and its write ahead writes it again
 
 ```gherkin
 Given a Game whose last Narration keeps a memory entry, written ahead, that covers the Narration itself
@@ -432,7 +432,7 @@ And the client sends POST /action with an Input shorter than the stand-in
 Then the narrator's prompt holds the memory entry of the first Swipe
 ```
 
-#### Scenario 46.32: A Stop during the writer of a Draft Job keeps the entries of the calls before it
+#### Scenario 32: A Stop during the writer of a Draft Job keeps the entries of the calls before it
 
 ```gherkin
 Given a Game whose Draft prompt cut makes two writer calls
@@ -445,10 +445,10 @@ And the next Action shows the memory entry of the first writer call
 And the panel shows the request with no Draft under it
 ```
 
-#### Scenario 46.33: A second Action accepted during the write ahead lets the in-flight memory entry land on its saved Swipe
+#### Scenario 33: A second Action accepted during the write ahead lets the in-flight memory entry land on its saved Swipe
 
 ```gherkin
-Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`
+Given the Game of Scenario 18 of `docs/specs/story_memory.md`
 And a model held at the story memory writer call after the first Action's Narration
 When the client sends a second POST /action with command="listen" whose narrator call is held
 Then the second POST /action answers 200
@@ -457,17 +457,17 @@ And the second Job finishes
 Then the next Action shows the write-ahead memory entry written on the first Action's saved Swipe
 ```
 
-#### Scenario 46.34: An overlapping delayed write ahead skips memory entries that a second Job already saved
+#### Scenario 34: An overlapping delayed write ahead skips memory entries that a second Job already saved
 
 ```gherkin
-Given the Game of Scenario 46.17 of `docs/specs/story_memory.md`
+Given the Game of Scenario 18 of `docs/specs/story_memory.md`
 And a model held at the first Action's write-ahead story memory writer call
 When the client sends a second Action that saves its before-narration memory entries covering the same cut
 And the delayed write-ahead writer call of the first Action answers after the second Job saved them
 Then the third Action's narrator prompt holds the memory entry once with no duplicate entry
 ```
 
-#### Scenario 46.35: A history cut rebuilds post-cut `<LoadedLore>` while Story memory writer reads all World Characters
+#### Scenario 35: A history cut rebuilds post-cut `<LoadedLore>` while Story memory writer reads all World Characters
 
 ```gherkin
 Given a cut story whose World has an always-on Character, an Opening-matched keyed Character, a memory-unlocked keyed Lore entry, and an unloaded keyed Character

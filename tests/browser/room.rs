@@ -12,7 +12,7 @@ where
     );
 }
 
-// [docs/specs/browser_room.md] SCENARIO: 50.2
+// [docs/specs/browser_room.md] SCENARIO: 2
 async fn check_creating_an_added_room_works_with_rewrite_open_and_persists(
     page: playwright_rs::Page,
     _port: u16,

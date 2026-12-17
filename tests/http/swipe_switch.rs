@@ -55,7 +55,7 @@ async fn last_message_with_two_swipes(app: &axum::Router, state: &AppState) -> (
     first_switch_target(&log)
 }
 
-// [docs/specs/swipe_switch.md] SCENARIO: 36.1
+// [docs/specs/swipe_switch.md] SCENARIO: 1
 #[tokio::test]
 async fn test_switch_swipe_leaves_the_game_idle_http() {
     let (app, state, _storage) = app_with_script(
@@ -76,7 +76,7 @@ async fn test_switch_swipe_leaves_the_game_idle_http() {
     );
 }
 
-// [docs/specs/swipe_switch.md] SCENARIO: 36.2
+// [docs/specs/swipe_switch.md] SCENARIO: 2
 #[tokio::test]
 async fn test_switch_swipe_drops_the_offered_option_set_http() {
     let (app, state, _storage) = app_with_script(
@@ -113,7 +113,7 @@ async fn test_switch_swipe_drops_the_offered_option_set_http() {
     );
 }
 
-// [docs/specs/swipe_switch.md] SCENARIO: 36.5
+// [docs/specs/swipe_switch.md] SCENARIO: 4
 #[tokio::test]
 async fn test_switch_swipe_past_the_last_swipe_is_refused_http() {
     let (app, state, _storage) = app_with_script(
@@ -152,7 +152,7 @@ async fn test_switch_swipe_past_the_last_swipe_is_refused_http() {
     );
 }
 
-// [docs/specs/swipe_switch.md] SCENARIO: 36.4
+// [docs/specs/swipe_switch.md] SCENARIO: 3
 #[tokio::test]
 async fn test_switch_swipe_gives_back_the_state_of_that_swipe_http() {
     let data = TestDataBuilder::default_test()
@@ -208,7 +208,7 @@ async fn test_switch_swipe_gives_back_the_state_of_that_swipe_http() {
     assert_eq!(room_header_of(&state, message_id), None);
 }
 
-// [docs/specs/swipe_switch.md] SCENARIO: 36.7
+// [docs/specs/swipe_switch.md] SCENARIO: 5
 #[tokio::test]
 async fn test_switch_swipe_clears_the_failure_line_and_the_options_failure_http() {
     let (app, state, _storage) = app_with_script(
@@ -276,7 +276,7 @@ fn characters_present_of(state: &AppState) -> Vec<String> {
     present
 }
 
-// [docs/specs/swipe_switch.md] SCENARIO: 36.9
+// [docs/specs/swipe_switch.md] SCENARIO: 6
 #[tokio::test]
 async fn test_switching_the_opening_to_another_scenario_changes_its_text_room_and_characters_http()
 {

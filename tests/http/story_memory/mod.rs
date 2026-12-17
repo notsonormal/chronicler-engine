@@ -311,7 +311,7 @@ async fn story_after_two_cuts(later: impl FnOnce(ScriptedModel) -> ScriptedModel
     story
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.1
+// [docs/specs/story_memory.md] SCENARIO: 1
 #[tokio::test]
 async fn test_a_cut_writes_a_memory_entry_before_the_narration() {
     let story = StoryApp::new(
@@ -394,7 +394,7 @@ async fn test_a_cut_writes_a_memory_entry_before_the_narration() {
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.2
+// [docs/specs/story_memory.md] SCENARIO: 2
 #[tokio::test]
 async fn test_an_action_that_drops_no_new_message_shows_the_memory_entries_again() {
     let story = StoryApp::new(
@@ -435,7 +435,7 @@ async fn test_an_action_that_drops_no_new_message_shows_the_memory_entries_again
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.3
+// [docs/specs/story_memory.md] SCENARIO: 3
 #[tokio::test]
 async fn test_a_later_cut_gives_the_writer_the_last_entry_and_only_the_uncovered_messages() {
     let (story, covered) = story_after_one_cut(|model| {
@@ -462,7 +462,7 @@ async fn test_a_later_cut_gives_the_writer_the_last_entry_and_only_the_uncovered
     assert_in_order(&block, &[FIRST_ENTRY, SECOND_ENTRY]);
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.11
+// [docs/specs/story_memory.md] SCENARIO: 4
 #[tokio::test]
 async fn test_the_writer_call_asks_for_no_more_than_the_connection_ceiling_and_names_the_game() {
     const CEILING: u32 = 700;
@@ -499,7 +499,7 @@ async fn test_the_writer_call_asks_for_no_more_than_the_connection_ceiling_and_n
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.27
+// [docs/specs/story_memory.md] SCENARIO: 5
 #[tokio::test]
 async fn test_a_writer_call_under_no_ceiling_asks_for_the_whole_response_length_of_a_writer_call() {
     let model = Arc::new(
@@ -528,7 +528,7 @@ async fn test_a_writer_call_under_no_ceiling_asks_for_the_whole_response_length_
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.13
+// [docs/specs/story_memory.md] SCENARIO: 6
 #[tokio::test]
 async fn test_one_cut_writes_at_most_one_history_space() {
     let story = StoryApp::new(
@@ -597,7 +597,7 @@ async fn test_one_cut_writes_at_most_one_history_space() {
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.14
+// [docs/specs/story_memory.md] SCENARIO: 7
 #[tokio::test]
 async fn test_a_cut_over_one_call_makes_several_writer_calls_before_the_narration() {
     let story = StoryApp::new(
@@ -667,7 +667,7 @@ async fn assert_banner_names_the_story_memory(story: &StoryApp) {
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.15
+// [docs/specs/story_memory.md] SCENARIO: 8
 #[tokio::test]
 async fn test_a_failed_call_in_a_split_keeps_the_entries_of_the_calls_before_it() {
     let story = StoryApp::new(
@@ -729,7 +729,7 @@ async fn test_a_failed_call_in_a_split_keeps_the_entries_of_the_calls_before_it(
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.4
+// [docs/specs/story_memory.md] SCENARIO: 9
 #[tokio::test]
 async fn test_a_history_inside_its_space_shows_no_story_memory() {
     let story = StoryApp::new(
@@ -755,7 +755,7 @@ async fn test_a_history_inside_its_space_shows_no_story_memory() {
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.16
+// [docs/specs/story_memory.md] SCENARIO: 10
 #[tokio::test]
 async fn test_a_writer_call_that_fails_once_is_tried_again() {
     let story = StoryApp::new(
@@ -820,7 +820,7 @@ fn assert_the_job_goes_on(story: &StoryApp, calls: &[ModelCall], narration: &str
     story.transcribed_ids(&of_role(calls, Role::StoryMemory))
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.5
+// [docs/specs/story_memory.md] SCENARIO: 11
 #[tokio::test]
 async fn test_a_failed_writer_keeps_the_earlier_memory_entries() {
     let (story, _) = story_after_one_cut(|model| {
@@ -854,7 +854,7 @@ async fn test_a_failed_writer_keeps_the_earlier_memory_entries() {
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.6
+// [docs/specs/story_memory.md] SCENARIO: 12
 #[tokio::test]
 async fn test_a_memory_entry_cut_off_at_the_limit_on_both_tries_keeps_the_earlier_one() {
     const CUT_OFF: &str = r#"{"entries": [{"from": 1, "to": 1, "time": "Day 2, mor"#;
@@ -885,7 +885,7 @@ async fn test_a_memory_entry_cut_off_at_the_limit_on_both_tries_keeps_the_earlie
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.7
+// [docs/specs/story_memory.md] SCENARIO: 13
 #[tokio::test]
 async fn test_the_impersonate_call_shows_the_story_memory() {
     let (story, _) = story_after_one_cut(|model| {
@@ -910,7 +910,7 @@ async fn test_the_impersonate_call_shows_the_story_memory() {
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.8
+// [docs/specs/story_memory.md] SCENARIO: 14
 #[tokio::test]
 async fn test_a_retry_shows_the_entries_of_the_messages_before_the_last_message() {
     let story = story_after_two_cuts(|model| {
@@ -957,7 +957,7 @@ fn switch_target(story_log: &str) -> (u64, usize) {
     )
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.9
+// [docs/specs/story_memory.md] SCENARIO: 15
 #[tokio::test]
 async fn test_a_swipe_switch_gives_the_entries_of_that_swipe_back() {
     let story = story_after_two_cuts(|model| {
@@ -989,7 +989,7 @@ async fn test_a_swipe_switch_gives_the_entries_of_that_swipe_back() {
     assert_block_lacks(&shown, THIRD_ENTRY);
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.10
+// [docs/specs/story_memory.md] SCENARIO: 16
 #[tokio::test]
 async fn test_a_delete_of_the_last_message_gives_the_older_entries_back() {
     let story =
@@ -1014,7 +1014,7 @@ async fn test_a_delete_of_the_last_message_gives_the_older_entries_back() {
     assert_block_lacks(&shown, SECOND_ENTRY);
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.12
+// [docs/specs/story_memory.md] SCENARIO: 17
 #[tokio::test]
 async fn test_the_event_narration_call_shows_the_story_memory() {
     let character = TestCharacter::named("character_1", "Test Character");
@@ -1054,7 +1054,7 @@ async fn test_the_event_narration_call_shows_the_story_memory() {
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.26
+// [docs/specs/story_memory.md] SCENARIO: 27
 #[tokio::test]
 async fn test_the_writer_and_the_opening_block_read_the_opening_without_its_images() {
     let base = TestDataBuilder::default_test().build();
@@ -1098,7 +1098,7 @@ async fn test_the_writer_and_the_opening_block_read_the_opening_without_its_imag
     }
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.35
+// [docs/specs/story_memory.md] SCENARIO: 35
 #[tokio::test]
 async fn test_history_cut_post_cut_loaded_lore_and_unfiltered_story_memory_writer_http() {
     let base = TestDataBuilder::default_test().build();

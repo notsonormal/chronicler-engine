@@ -27,7 +27,7 @@ fn story_log_holds_event_narration(state: &AppState) -> bool {
         .any(|message| message.event_header().is_some())
 }
 
-// [docs/specs/retrigger.md] SCENARIO: 13.1
+// [docs/specs/retrigger.md] SCENARIO: 1
 #[tokio::test]
 async fn test_retrigger_creates_new_event_narration_no_rollback_http() {
     let character = TestCharacter::named("character_1", "Test Character");
@@ -75,7 +75,7 @@ async fn test_retrigger_creates_new_event_narration_no_rollback_http() {
     );
 }
 
-// [docs/specs/retrigger.md] SCENARIO: 13.2
+// [docs/specs/retrigger.md] SCENARIO: 2
 #[tokio::test]
 async fn test_retrigger_does_not_move_the_player_http() {
     // The event's analysis names "room_1" as a tripwire because a retrigger applies no movement.
@@ -125,7 +125,7 @@ async fn test_retrigger_does_not_move_the_player_http() {
     );
 }
 
-// [docs/specs/retrigger.md] SCENARIO: 13.3
+// [docs/specs/retrigger.md] SCENARIO: 3
 #[tokio::test]
 async fn test_retrigger_sends_the_rendered_direction_to_the_model_http() {
     use chronicler_engine::domain::model::trigger::TriggerNarration;
@@ -193,7 +193,7 @@ async fn test_retrigger_sends_the_rendered_direction_to_the_model_http() {
     );
 }
 
-// [docs/specs/retrigger.md] SCENARIO: 13.4
+// [docs/specs/retrigger.md] SCENARIO: 4
 #[tokio::test]
 async fn test_retrigger_on_an_impersonate_input_runs_http() {
     let (app, state) = app_ready_to_retrigger_after_a_failed_event().await;
@@ -221,7 +221,7 @@ async fn test_retrigger_on_an_impersonate_input_runs_http() {
     assert_eq!(fetch_status_label(&app).await, "Ready");
 }
 
-// [docs/specs/retrigger.md] SCENARIO: 14.1
+// [docs/specs/retrigger.md] SCENARIO: 6
 #[tokio::test]
 async fn test_retrigger_no_event_record_returns_400_http() {
     let (app, state) = TestAppBuilder::default_test().build_with_state();
@@ -245,7 +245,7 @@ async fn test_retrigger_no_event_record_returns_400_http() {
     );
 }
 
-// [docs/specs/retrigger.md] SCENARIO: 14.3
+// [docs/specs/retrigger.md] SCENARIO: 7
 #[tokio::test]
 async fn test_retrigger_last_message_is_a_typed_input_returns_400_http() {
     // A typed Input copies the state of the Narration before it.
@@ -303,7 +303,7 @@ async fn test_retrigger_last_message_is_a_typed_input_returns_400_http() {
     assert_eq!(story_of(&state).len(), before, "no generation started");
 }
 
-// [docs/specs/retrigger.md] SCENARIO: 14.4
+// [docs/specs/retrigger.md] SCENARIO: 8
 #[tokio::test]
 async fn test_retrigger_last_message_is_event_continuation_returns_400_http() {
     let character = TestCharacter::named("character_1", "Test Character");
@@ -341,7 +341,7 @@ async fn test_retrigger_last_message_is_event_continuation_returns_400_http() {
     );
 }
 
-// [docs/specs/retrigger.md] SCENARIO: 14.5
+// [docs/specs/retrigger.md] SCENARIO: 9
 #[tokio::test]
 async fn test_retrigger_trigger_narration_failure_sets_failed_http() {
     let character = TestCharacter::named("character_1", "Test Character");
@@ -410,7 +410,7 @@ async fn test_retrigger_trigger_narration_failure_sets_failed_http() {
     );
 }
 
-// [docs/specs/retrigger.md] SCENARIO: 13.5
+// [docs/specs/retrigger.md] SCENARIO: 5
 #[tokio::test]
 async fn test_retrigger_runs_from_stored_event_record_after_trigger_is_removed_http() {
     use chronicler_engine::test_support::empty_sqlite_storage;

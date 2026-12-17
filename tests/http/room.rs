@@ -64,7 +64,7 @@ fn seed_legacy_rooms(start: &mut SwipeState, rooms: &[(&str, &str)], stand_in: O
     *start = serde_json::from_value(stored).expect("legacy SwipeState deserializes");
 }
 
-// [docs/specs/room.md] SCENARIO: 49.1
+// [docs/specs/room.md] SCENARIO: 1
 #[tokio::test]
 async fn test_selecting_a_world_map_room_updates_state_without_firing_triggers() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -142,7 +142,7 @@ async fn test_selecting_a_world_map_room_updates_state_without_firing_triggers()
     );
 }
 
-// [docs/specs/room.md] SCENARIO: 49.2
+// [docs/specs/room.md] SCENARIO: 2
 #[tokio::test]
 async fn test_creating_a_new_added_room_with_description_stores_both_and_selects_it() {
     let model = Arc::new(ScriptedModel::new().turn("Rain taps the café window."));
@@ -190,7 +190,7 @@ async fn test_creating_a_new_added_room_with_description_stores_both_and_selects
     );
 }
 
-// [docs/specs/room.md] SCENARIO: 49.3
+// [docs/specs/room.md] SCENARIO: 3
 #[tokio::test]
 async fn test_player_chosen_room_on_opening_carries_into_retries_and_rewrites() {
     let model = Arc::new(
@@ -295,7 +295,7 @@ async fn test_player_chosen_room_on_opening_carries_into_retries_and_rewrites() 
     }
 }
 
-// [docs/specs/room.md] SCENARIO: 49.4
+// [docs/specs/room.md] SCENARIO: 4
 #[tokio::test]
 async fn test_switching_swipes_restores_the_earlier_swipes_room() {
     let model = Arc::new(
@@ -340,7 +340,7 @@ async fn test_switching_swipes_restores_the_earlier_swipes_room() {
     assert_eq!(debug_state(&app).await["current_room_id"], json!("room_1"));
 }
 
-// [docs/specs/room.md] SCENARIO: 49.5
+// [docs/specs/room.md] SCENARIO: 5
 #[tokio::test]
 async fn test_invalid_room_choices_and_stale_message_ids_are_refused() {
     let model = Arc::new(ScriptedModel::new().turn("You step forward."));
@@ -403,7 +403,7 @@ async fn test_invalid_room_choices_and_stale_message_ids_are_refused() {
     );
 }
 
-// [docs/specs/room.md] SCENARIO: 49.6
+// [docs/specs/room.md] SCENARIO: 6
 #[tokio::test]
 async fn test_quick_walks_to_unknown_places_keep_every_added_room_under_distinct_ids() {
     let places = ["Far Hill", "Old Well", "Dark Wood", "Stone Bridge"];
@@ -465,7 +465,7 @@ async fn test_quick_walks_to_unknown_places_keep_every_added_room_under_distinct
     );
 }
 
-// [docs/specs/room.md] SCENARIO: 49.7
+// [docs/specs/room.md] SCENARIO: 7
 #[tokio::test]
 async fn test_creating_an_added_room_with_blank_description_omits_filler_text() {
     let model = Arc::new(ScriptedModel::new().turn("Shadows stretch down the alley."));
@@ -504,7 +504,7 @@ async fn test_creating_an_added_room_with_blank_description_omits_filler_text() 
     );
 }
 
-// [docs/specs/room.md] SCENARIO: 49.8
+// [docs/specs/room.md] SCENARIO: 8
 #[tokio::test]
 async fn test_player_chosen_room_on_later_message_carries_into_retry_without_double_counting() {
     let model = Arc::new(
@@ -561,7 +561,7 @@ async fn test_player_chosen_room_on_later_message_carries_into_retry_without_dou
     );
 }
 
-// [docs/specs/room.md] SCENARIO: 49.9
+// [docs/specs/room.md] SCENARIO: 9
 #[tokio::test]
 async fn test_deleting_the_last_message_restores_the_previous_messages_room() {
     let model = Arc::new(ScriptedModel::new().turn("First narration."));
@@ -594,7 +594,7 @@ async fn test_deleting_the_last_message_restores_the_previous_messages_room() {
     assert_eq!(debug_state(&app).await["current_room_id"], json!("room_1"));
 }
 
-// [docs/specs/room.md] SCENARIO: 49.10
+// [docs/specs/room.md] SCENARIO: 10
 #[tokio::test]
 async fn test_stored_legacy_added_room_ids_survive_new_rooms_and_remain_walkable() {
     let legacy_id = "dynamic_1700000000";

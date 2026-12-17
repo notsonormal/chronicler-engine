@@ -134,7 +134,7 @@ const NEW_GAME_IS_RENDERED: &str = r#"() => {
     return '';
 }"#;
 
-// [docs/specs/browser_games.md] SCENARIO: 27.5
+// [docs/specs/browser_games.md] SCENARIO: 1
 async fn check_rename_opens_the_game_settings_dialog_with_the_name_selected_and_a_save_shows_the_name(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -221,7 +221,7 @@ async fn wait_until_the_row_says_saved(page: &playwright_rs::Page, game: u64) {
     );
 }
 
-// [docs/specs/browser_games.md] SCENARIO: 27.28
+// [docs/specs/browser_games.md] SCENARIO: 14
 async fn check_an_accepted_save_of_the_game_settings_says_saved_on_the_row_and_a_refused_save_does_not(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -272,7 +272,7 @@ async fn check_an_accepted_save_of_the_game_settings_says_saved_on_the_row_and_a
     );
 }
 
-// [docs/specs/browser_games.md] SCENARIO: 27.7
+// [docs/specs/browser_games.md] SCENARIO: 2
 async fn check_cancelling_the_new_game_dialog_discards_the_choice(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -309,7 +309,7 @@ const OPEN_NEW_GAME_WITHOUT_CHOOSING: &str = concat!(
 }"#
 );
 
-// [docs/specs/browser_games.md] SCENARIO: 27.29
+// [docs/specs/browser_games.md] SCENARIO: 15
 async fn check_the_narrator_mode_select_says_what_the_chosen_mode_does_and_follows_a_change(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -351,7 +351,7 @@ async fn check_the_narrator_mode_select_says_what_the_chosen_mode_does_and_follo
     );
 }
 
-// [docs/specs/browser_games.md] SCENARIO: 27.30
+// [docs/specs/browser_games.md] SCENARIO: 16
 async fn check_the_description_under_the_world_and_the_persona_selects_follows_each_select(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -419,7 +419,7 @@ async fn persona_filter_state(page: &playwright_rs::Page) -> serde_json::Value {
     serde_json::from_str(&text).unwrap_or_else(|_| panic!("persona state reads: {text}"))
 }
 
-// [docs/specs/browser_games.md] SCENARIO: 27.31
+// [docs/specs/browser_games.md] SCENARIO: 17
 async fn check_a_world_change_filters_personas_and_keeps_a_free_persona(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -472,7 +472,7 @@ async fn check_a_world_change_filters_personas_and_keeps_a_free_persona(
     );
 }
 
-// [docs/specs/browser_games.md] SCENARIO: 27.32
+// [docs/specs/browser_games.md] SCENARIO: 18
 async fn check_switching_to_a_world_with_no_personas_shows_empty_state_and_disables_submit(
     page: playwright_rs::Page,
     stub: StubServer,

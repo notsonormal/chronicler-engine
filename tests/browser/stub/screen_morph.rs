@@ -53,7 +53,7 @@ async fn set_probe_header(page: &playwright_rs::Page, html: &str) {
     load_screen_now(page).await;
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.30
+// [docs/specs/browser_screen.md] SCENARIO: 26
 async fn check_a_load_makes_a_new_rows_post_work_and_a_changed_post_use_its_new_value(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -122,7 +122,7 @@ async fn probe_text(page: &playwright_rs::Page, id: &str) -> String {
     .unwrap()
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.31
+// [docs/specs/browser_screen.md] SCENARIO: 27
 async fn check_a_direct_morph_applies_the_keep_rules(page: playwright_rs::Page, _stub: StubServer) {
     add_probe_host(&page).await;
     let answer = page
@@ -161,7 +161,7 @@ async fn check_a_direct_morph_applies_the_keep_rules(page: playwright_rs::Page, 
     assert_eq!(report["entryText"], "Draft", "its draft stays: {answer}");
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.32
+// [docs/specs/browser_screen.md] SCENARIO: 28
 async fn check_a_direct_morph_skips_a_control_in_flight(
     page: playwright_rs::Page,
     _stub: StubServer,

@@ -97,7 +97,7 @@ async fn accept_confirmations(page: &playwright_rs::Page) {
         .unwrap();
 }
 
-// [docs/specs/browser_rewrite.md] SCENARIO: 48.12
+// [docs/specs/browser_rewrite.md] SCENARIO: 5
 async fn check_only_the_last_draft_has_the_arrows_and_the_right_arrow_of_the_newest_writes_another(
     page: playwright_rs::Page,
     port: u16,
@@ -155,7 +155,7 @@ async fn check_only_the_last_draft_has_the_arrows_and_the_right_arrow_of_the_new
     .await;
 }
 
-// [docs/specs/browser_rewrite.md] SCENARIO: 48.13
+// [docs/specs/browser_rewrite.md] SCENARIO: 6
 async fn check_a_stop_during_a_draft_job_ends_it_and_the_panel_says_no_draft_was_written(
     page: playwright_rs::Page,
     port: u16,
@@ -183,7 +183,7 @@ async fn check_a_stop_during_a_draft_job_ends_it_and_the_panel_says_no_draft_was
     .await;
 }
 
-// [docs/specs/browser_rewrite.md] SCENARIO: 48.14
+// [docs/specs/browser_rewrite.md] SCENARIO: 7
 async fn check_a_failed_draft_job_shows_its_failure_and_try_again_writes_a_draft(
     page: playwright_rs::Page,
     port: u16,
@@ -228,7 +228,7 @@ async fn check_a_failed_draft_job_shows_its_failure_and_try_again_writes_a_draft
     wait_for_status(&page, "Ready").await;
 }
 
-// [docs/specs/browser_rewrite.md] SCENARIO: 48.20
+// [docs/specs/browser_rewrite.md] SCENARIO: 10
 async fn check_use_this_makes_the_draft_the_active_swipe_and_the_panel_marks_it(
     page: playwright_rs::Page,
     port: u16,
@@ -270,7 +270,7 @@ enum StoryChange {
     Edit,
 }
 
-// [docs/specs/browser_rewrite.md] SCENARIO: 48.30
+// [docs/specs/browser_rewrite.md] SCENARIO: 11
 async fn check_a_retry_a_swipe_switch_or_an_edit_keeps_the_panel_and_the_next_draft_starts_from_the_new_text(
     page: playwright_rs::Page,
     port: u16,
@@ -341,7 +341,7 @@ async fn check_a_retry_a_swipe_switch_or_an_edit_keeps_the_panel_and_the_next_dr
     }
 }
 
-// [docs/specs/browser_rewrite.md] SCENARIO: 48.31
+// [docs/specs/browser_rewrite.md] SCENARIO: 12
 async fn check_an_action_leaves_the_panel_open_on_the_old_message_and_its_next_request_is_refused(
     page: playwright_rs::Page,
     port: u16,
@@ -379,7 +379,7 @@ async fn check_an_action_leaves_the_panel_open_on_the_old_message_and_its_next_r
     assert_eq!(panel(&page).await.entries, before.entries, "the same chat");
 }
 
-// [docs/specs/browser_rewrite.md] SCENARIO: 48.32
+// [docs/specs/browser_rewrite.md] SCENARIO: 13
 async fn check_after_a_delete_the_panel_says_the_message_is_gone(
     page: playwright_rs::Page,
     port: u16,
@@ -408,7 +408,7 @@ async fn check_after_a_delete_the_panel_says_the_message_is_gone(
     .await;
 }
 
-// [docs/specs/browser_rewrite.md] SCENARIO: 48.34
+// [docs/specs/browser_rewrite.md] SCENARIO: 14
 async fn check_a_reload_closes_the_panel_and_the_rewrite_control_shows_the_stored_chat(
     page: playwright_rs::Page,
     port: u16,

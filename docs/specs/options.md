@@ -9,7 +9,7 @@ Endpoints:
 
 ### On-demand generation
 
-#### Scenario 24.1: The /options command renders the generated set in the dock
+#### Scenario 1: The /options command renders the generated set in the dock
 
 ```gherkin
 Given a game with scene history and an options agent
@@ -19,7 +19,7 @@ Then GET /screen?parts=options-dock renders the options strip with one button pe
 And the strip's label reads "Options — pick one, or type your own"
 ```
 
-#### Scenario 24.2: /options on a Game with no story text answers 400
+#### Scenario 2: /options on a Game with no story text answers 400
 
 ```gherkin
 Given a Game whose story holds no text (its opening Narration has none)
@@ -29,7 +29,7 @@ And the response body names the missing scene ("No scene to generate options for
 And GET /screen?parts=options-dock renders no options strip and no Options failure
 ```
 
-#### Scenario 24.18: /options with no options agent reports the agent is unavailable and keeps the set
+#### Scenario 3: /options with no options agent reports the agent is unavailable and keeps the set
 
 ```gherkin
 Given a game with scene history, an offered set of set A, and no options agent
@@ -41,7 +41,7 @@ When the client POST /status/reset-busy
 Then the dock renders set A
 ```
 
-#### Scenario 24.25: The Options preset sets how many Options the dock offers
+#### Scenario 4: The Options preset sets how many Options the dock offers
 
 ```gherkin
 Given a game with scene history and an Options preset that offers 2 Options
@@ -54,7 +54,7 @@ And the dock renders those 2 options
 
 ### Using the offered set
 
-#### Scenario 24.4: New Options replace the set and add no history entries
+#### Scenario 5: New Options replace the set and add no history entries
 
 ```gherkin
 Given a game with scene history and an options agent whose first response yields set A and whose second yields set B
@@ -63,7 +63,7 @@ Then the dock renders set B after the second call and no longer renders set A
 And the story-log message count is unchanged by the two /options calls
 ```
 
-#### Scenario 24.5: A failed Options run keeps the previous set and shows the Options failure in its place
+#### Scenario 6: A failed Options run keeps the previous set and shows the Options failure in its place
 
 ```gherkin
 Given the dock shows set A
@@ -77,7 +77,7 @@ When the client POST /status/reset-busy
 Then the dock renders set A
 ```
 
-#### Scenario 24.13: Using an offered option submits it as the player's input and narrates
+#### Scenario 7: Using an offered option submits it as the player's input and narrates
 
 ```gherkin
 Given a game with scene history and an options agent whose response yields set A
@@ -92,7 +92,7 @@ And a Narration message was added after it
 
 ### Always-on generation
 
-#### Scenario 24.6: The always-on toggle generates options after a narration message
+#### Scenario 8: The always-on toggle generates options after a narration message
 
 ```gherkin
 Given a world with the always-on toggle enabled
@@ -102,7 +102,7 @@ And the Game is no longer busy
 Then the dock renders a fresh option set without any /options command
 ```
 
-#### Scenario 24.29: Turning on "Generate options after each narration" in the Game settings generates options after the next narration
+#### Scenario 9: Turning on "Generate options after each narration" in the Game settings generates options after the next narration
 
 ```gherkin
 Given a Game whose "Generate options after each narration" is off
@@ -112,7 +112,7 @@ And the Game is no longer busy
 Then the dock renders a fresh option set without any /options command
 ```
 
-#### Scenario 24.30: Turning off "Generate options after each narration" in the Game settings stops the Options call after a narration
+#### Scenario 10: Turning off "Generate options after each narration" in the Game settings stops the Options call after a narration
 
 ```gherkin
 Given a Game created from a World with the always-on toggle on
@@ -123,7 +123,7 @@ Then the model received no Options call
 And the dock renders no options strip
 ```
 
-#### Scenario 24.15: An impersonate message leaves the offered set unchanged
+#### Scenario 11: An impersonate message leaves the offered set unchanged
 
 ```gherkin
 Given a game with the always-on toggle on
@@ -134,7 +134,7 @@ Then the offered set still holds set A
 And the dock still renders set A
 ```
 
-#### Scenario 24.16: A narration message with the toggle off clears the offered set
+#### Scenario 12: A narration message with the toggle off clears the offered set
 
 ```gherkin
 Given a game whose always-on toggle is off
@@ -145,22 +145,22 @@ Then the offered set is empty
 And the dock renders no options strip
 ```
 
-#### Scenario 24.27: A narration message with the toggle off clears the Options failure
+#### Scenario 13: A narration message with the toggle off clears the Options failure
 
 ```gherkin
 Given a game whose always-on toggle is off
-And the dock shows the Options failure of Scenario 24.5 of `docs/specs/options.md`
+And the dock shows the Options failure of Scenario 6 of `docs/specs/options.md`
 When the client POST /action with command="look"
 And the Game is no longer busy
 Then the dock renders no Options failure
 And the dock renders no options strip
 ```
 
-#### Scenario 24.28: A Job that fails before its Narration keeps the Options failure
+#### Scenario 14: A Job that fails before its Narration keeps the Options failure
 
 ```gherkin
 Given a game whose always-on toggle is off
-And the dock shows the Options failure of Scenario 24.5 of `docs/specs/options.md`
+And the dock shows the Options failure of Scenario 6 of `docs/specs/options.md`
 When the client POST /action with command="look"
 And the narrator call of that Job fails
 And the Game is no longer busy
@@ -169,7 +169,7 @@ And the status carries the failure line of the new Job
 And the story log holds no Narration of that Action
 ```
 
-#### Scenario 24.17: A failed always-on Options run empties the offered set and reports the failure
+#### Scenario 15: A failed always-on Options run empties the offered set and reports the failure
 
 ```gherkin
 Given a world with the always-on toggle on and an options agent whose first response yields set A and whose later responses fail to parse
@@ -184,7 +184,7 @@ And the dock renders no options strip
 And the dock shows the Options failure naming the failed Options run
 ```
 
-#### Scenario 24.20: With no options agent, an always-on narration message empties the offered set and reports the agent unavailable
+#### Scenario 16: With no options agent, an always-on narration message empties the offered set and reports the agent unavailable
 
 ```gherkin
 Given a world with the always-on toggle on, no options agent, and an offered set of set A
@@ -195,7 +195,7 @@ And the dock renders no options strip
 And the dock shows the Options failure saying the options agent is not available
 ```
 
-#### Scenario 24.22: An Options run follows a Narration whose event narration fails
+#### Scenario 17: An Options run follows a Narration whose event narration fails
 
 ```gherkin
 Given a world with the always-on toggle on and an options agent
@@ -208,7 +208,7 @@ And the dock shows no Options failure
 And the status names the event narration failure
 ```
 
-#### Scenario 24.23: An Options run follows a Narration whose state update fails
+#### Scenario 18: An Options run follows a Narration whose state update fails
 
 ```gherkin
 Given a world with the always-on toggle on and an options agent
@@ -221,7 +221,7 @@ And the dock shows no Options failure
 And the status carries the contradiction line
 ```
 
-#### Scenario 24.24: An Options run follows a Narration whose event text save fails
+#### Scenario 19: An Options run follows a Narration whose event text save fails
 
 ```gherkin
 Given a world with the always-on toggle on and an options agent
@@ -238,7 +238,7 @@ And the raw text in the status disclosure holds the save-failed line
 
 ### Response shapes
 
-#### Scenario 24.10: A numbered-list response renders parsed options
+#### Scenario 20: A numbered-list response renders parsed options
 
 ```gherkin
 Given an options agent whose response is a numbered list ("1. Search the desk" per line)
@@ -249,7 +249,7 @@ Then the dock renders the option texts without their list numbering
 
 ### Mode neutrality
 
-#### Scenario 24.11: /options works in an Interactive Fiction game
+#### Scenario 21: /options works in an Interactive Fiction game
 
 ```gherkin
 Given an active game in Interactive Fiction mode with scene history and an options agent
@@ -258,7 +258,7 @@ And the Game is no longer busy
 Then the dock renders the generated option set
 ```
 
-#### Scenario 24.19: A Save of the Game settings that switches the Narrator Mode leaves the offered set alone
+#### Scenario 22: A Save of the Game settings that switches the Narrator Mode leaves the offered set alone
 
 ```gherkin
 Given an active game in Novel mode whose offered set is set A
@@ -269,7 +269,7 @@ Then the offered set still holds set A
 
 ### Concurrency
 
-#### Scenario 24.26: A dangling Options slot ends the /options Job with the Settings failure
+#### Scenario 23: A dangling Options slot ends the /options Job with the Settings failure
 
 ```gherkin
 Given a game with scene history and an options agent
@@ -282,7 +282,7 @@ And the raw error text inside the status disclosure names the missing Connection
 
 ### Dock controls
 
-#### Scenario 24.14: The populated dock's controls reference icons the shell defines
+#### Scenario 24: The populated dock's controls reference icons the shell defines
 
 ```gherkin
 Given a game with scene history and an options agent
@@ -292,7 +292,7 @@ Then GET /screen?parts=options-dock shows at least one icon
 And every icon it references is one GET / defines
 ```
 
-#### Scenario 24.31: An Action accepted during end-of-Job Options drops late Options behind a newer Narration
+#### Scenario 25: An Action accepted during end-of-Job Options drops late Options behind a newer Narration
 
 ```gherkin
 Given a World with the always-on toggle on and an options agent
@@ -303,7 +303,7 @@ When the held Options call of the first Job answers with set A after the second 
 Then the dock keeps set B and never shows set A
 ```
 
-#### Scenario 24.32: Late Options that answer with failure after a newer Narration saved leave the newer dock untouched
+#### Scenario 26: Late Options that answer with failure after a newer Narration saved leave the newer dock untouched
 
 ```gherkin
 Given a World with the always-on toggle on and an options agent
@@ -314,7 +314,7 @@ When the held Options call of the first Job fails after the second Narration sav
 Then the dock keeps set B and shows no Options failure
 ```
 
-#### Scenario 24.33: A failed Trigger event Narration keeps Send locked during Options and saves its failure line
+#### Scenario 27: A failed Trigger event Narration keeps Send locked during Options and saves its failure line
 
 ```gherkin
 Given a World with the always-on toggle on, an options agent, and a Trigger for a Character that fires
@@ -325,7 +325,7 @@ When the held Options call answers with set A
 Then the dock renders set A and the status display carries the failure line of the event Narration
 ```
 
-#### Scenario 24.34: The dock shows an Option's text like story text and keeps its raw text
+#### Scenario 28: The dock shows an Option's text like story text and keeps its raw text
 
 ```gherkin
 Given a Game whose offered set holds the Option "Ask *Mrs. R.* about the <b>ledger</b> [here](https://example.com/a) ![map](map.png)"
@@ -335,7 +335,7 @@ And the button holds no paragraph, no link, no image and no element that the Opt
 And the button's data-raw-text attribute holds the Option's raw text, asterisks included
 ```
 
-#### Scenario 24.35: Guided `/options` puts a Direction block in the prompt and replaces `{{user}}`, while plain `/options` omits it
+#### Scenario 29: Guided `/options` puts a Direction block in the prompt and replaces `{{user}}`, while plain `/options` omits it
 
 ```gherkin
 Given a Game whose Persona is "Julian" with scene history and an options agent
@@ -350,7 +350,7 @@ Then GET /screen?parts=options-dock renders the new options
 And the Options call's user prompt holds no <Direction> block
 ```
 
-#### Scenario 24.36: `/options` reads always-on and loaded keyed entries with relationship filtering
+#### Scenario 30: `/options` reads always-on and loaded keyed entries with relationship filtering
 
 ```gherkin
 Given a Game whose World holds an always-on Character with a relationship to a keyed Character, a loaded keyed Character, a loaded keyed Lore entry, and an unloaded keyed entry

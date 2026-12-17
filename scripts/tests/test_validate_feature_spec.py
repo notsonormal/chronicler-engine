@@ -22,7 +22,7 @@ import validate_feature_spec as vfs  # noqa: E402
 STUB_REL = Path("tests/browser/stub/story_log.rs")
 HTTP_REL = Path("tests/http/story_log.rs")
 
-CHECK_TEXT = """// [docs/specs/browser_story_log.md] SCENARIO: 30.11
+CHECK_TEXT = """// [docs/specs/browser_story_log.md] SCENARIO: 11
 async fn check_text_selection_survives_the_poll(page: playwright_rs::Page, _stub: StubServer) {
     let _ = page;
 }
@@ -57,7 +57,7 @@ class CheckTagAnchorTests(unittest.TestCase):
         _path, scan = scan_text(CHECK_TEXT, STUB_REL.name)
         self.assertEqual(
             scan.annotations,
-            [(1, 2, "docs/specs/browser_story_log.md", "30.11")],
+            [(1, 2, "docs/specs/browser_story_log.md", "11")],
             "the tag must anchor on the check function's line",
         )
         self.assertEqual(
@@ -71,7 +71,7 @@ class CheckTagAnchorTests(unittest.TestCase):
 
     def test_untagged_check_is_reported(self) -> None:
         text = CHECK_TEXT.replace(
-            "// [docs/specs/browser_story_log.md] SCENARIO: 30.11\n", ""
+            "// [docs/specs/browser_story_log.md] SCENARIO: 11\n", ""
         )
         violations = untagged(text, STUB_REL)
         self.assertEqual(
@@ -84,7 +84,7 @@ class CheckTagAnchorTests(unittest.TestCase):
 class RunnerExemptionTests(unittest.TestCase):
     def test_untagged_runner_is_exempt(self) -> None:
         text = CHECK_TEXT.replace(
-            "// [docs/specs/browser_story_log.md] SCENARIO: 30.11\n", ""
+            "// [docs/specs/browser_story_log.md] SCENARIO: 11\n", ""
         )
         names = [name for _path, _line, name in untagged(text, STUB_REL)]
         self.assertNotIn("run_story_log_checks", names)
@@ -149,7 +149,7 @@ class CheckWiringTests(unittest.TestCase):
 
 class TestAttributeAnchorTests(unittest.TestCase):
     def test_tag_anchors_on_the_test_attribute(self) -> None:
-        text = """// [docs/specs/story_log.md] SCENARIO: 8.1
+        text = """// [docs/specs/story_log.md] SCENARIO: 1
 #[tokio::test]
 async fn test_delete_last_between_actions_http() {
     let _ = 1;
@@ -157,7 +157,7 @@ async fn test_delete_last_between_actions_http() {
 """
         _path, scan = scan_text(text, HTTP_REL.name)
         self.assertEqual(
-            scan.annotations, [(1, 2, "docs/specs/story_log.md", "8.1")]
+            scan.annotations, [(1, 2, "docs/specs/story_log.md", "1")]
         )
         self.assertEqual(scan.checks, [])
         self.assertEqual(untagged(text, HTTP_REL), [])
@@ -165,7 +165,7 @@ async fn test_delete_last_between_actions_http() {
 
 class IgnoredTestAnchorTests(unittest.TestCase):
     def test_tag_above_an_ignored_test_still_covers_its_scenario(self) -> None:
-        text = """// [docs/specs/dashboard.md] SCENARIO: 39.4
+        text = """// [docs/specs/dashboard.md] SCENARIO: 4
 #[ignore = "red until the core step: a stop at each model call"]
 #[tokio::test]
 async fn test_a_stop_at_each_model_call_keeps_the_records_of_that_step() {
@@ -174,7 +174,7 @@ async fn test_a_stop_at_each_model_call_keeps_the_records_of_that_step() {
 """
         _path, scan = scan_text(text, HTTP_REL.name)
         self.assertEqual(
-            scan.annotations, [(1, 3, "docs/specs/dashboard.md", "39.4")]
+            scan.annotations, [(1, 3, "docs/specs/dashboard.md", "4")]
         )
         self.assertEqual(untagged(text, HTTP_REL), [])
 
@@ -187,7 +187,7 @@ def annotated_scans(*files: tuple[Path, str]) -> list[tuple[Path, Path, vfs.Test
     return scans
 
 
-TAGGED_TEST = """// [docs/specs/story_log.md] SCENARIO: 8.1
+TAGGED_TEST = """// [docs/specs/story_log.md] SCENARIO: 1
 #[tokio::test]
 async fn test_one() {
     let _ = 1;
@@ -201,7 +201,7 @@ class OneTestPerScenarioTests(unittest.TestCase):
         violations = vfs.find_scenarios_with_several_tests(annotated_scans((HTTP_REL, text)))
         self.assertEqual(
             [(spec, sid, len(tests)) for spec, sid, tests in violations],
-            [("docs/specs/story_log.md", "8.1", 2)],
+            [("docs/specs/story_log.md", "1", 2)],
         )
 
     def test_a_scenario_with_two_tagged_tests_in_two_files_is_reported(self) -> None:
@@ -227,8 +227,8 @@ class OneTestPerScenarioTests(unittest.TestCase):
 
 class OneTagPerTestTests(unittest.TestCase):
     def test_a_test_with_two_tags_is_reported(self) -> None:
-        text = """// [docs/specs/story_log.md] SCENARIO: 8.1
-// [docs/specs/story_log.md] SCENARIO: 8.2
+        text = """// [docs/specs/story_log.md] SCENARIO: 1
+// [docs/specs/story_log.md] SCENARIO: 2
 #[tokio::test]
 async fn test_two_rules() {
     let _ = 1;
@@ -241,8 +241,8 @@ async fn test_two_rules() {
                 (
                     3,
                     [
-                        ("docs/specs/story_log.md", "8.1"),
-                        ("docs/specs/story_log.md", "8.2"),
+                        ("docs/specs/story_log.md", "1"),
+                        ("docs/specs/story_log.md", "2"),
                     ],
                 )
             ],
@@ -250,15 +250,15 @@ async fn test_two_rules() {
 
     def test_a_check_with_two_tags_is_reported(self) -> None:
         text = CHECK_TEXT.replace(
-            "// [docs/specs/browser_story_log.md] SCENARIO: 30.11\n",
-            "// [docs/specs/browser_story_log.md] SCENARIO: 30.11\n"
-            "// [docs/specs/browser_story_log.md] SCENARIO: 30.12\n",
+            "// [docs/specs/browser_story_log.md] SCENARIO: 11\n",
+            "// [docs/specs/browser_story_log.md] SCENARIO: 11\n"
+            "// [docs/specs/browser_story_log.md] SCENARIO: 12\n",
         )
         violations = vfs.find_multi_tag_tests(annotated_scans((STUB_REL, text)))
         self.assertEqual(len(violations), 1)
 
     def test_tests_with_one_tag_each_pass(self) -> None:
-        text = TAGGED_TEST + TAGGED_TEST.replace("8.1", "8.2").replace(
+        text = TAGGED_TEST + TAGGED_TEST.replace("SCENARIO: 1", "SCENARIO: 2").replace(
             "test_one", "test_two"
         )
         self.assertEqual(
@@ -276,15 +276,15 @@ def declarations_of(text: str) -> list[tuple[int, str]]:
 class DuplicateDeclarationTests(unittest.TestCase):
     def test_a_number_declared_twice_in_one_file_is_reported(self) -> None:
         declarations = declarations_of(
-            "#### Scenario 20.74: First\n\ntext\n\n#### Scenario 20.74: Second\n"
+            "#### Scenario 74: First\n\ntext\n\n#### Scenario 74: Second\n"
         )
         self.assertEqual(
-            vfs.find_duplicate_declarations(declarations), [("20.74", [1, 5])]
+            vfs.find_duplicate_declarations(declarations), [("74", [1, 5])]
         )
 
     def test_distinct_numbers_pass(self) -> None:
         declarations = declarations_of(
-            "#### Scenario 20.74: First\n\n#### Scenario 20.78: Second\n"
+            "#### Scenario 74: First\n\n#### Scenario 78: Second\n"
         )
         self.assertEqual(vfs.find_duplicate_declarations(declarations), [])
 
@@ -300,7 +300,7 @@ def bare_references(text: str) -> list[tuple[Path, int, str]]:
 
 class BareScenarioReferenceTests(unittest.TestCase):
     def test_a_mention_with_no_spec_file_name_is_reported(self) -> None:
-        for mention in ("covered by SCENARIO 21.27", "see Scenario 21.27", "scenario 21.27"):
+        for mention in ("covered by SCENARIO 27", "see Scenario 27", "scenario 27"):
             with self.subTest(mention=mention):
                 self.assertEqual(
                     [(line, text) for _path, line, text in bare_references(mention)],
@@ -309,35 +309,35 @@ class BareScenarioReferenceTests(unittest.TestCase):
 
     def test_a_mention_that_names_its_spec_file_passes(self) -> None:
         self.assertEqual(
-            bare_references("see Scenario 21.27 of `docs/specs/prompt_presets.md`"), []
+            bare_references("see Scenario 27 of `docs/specs/prompt_presets.md`"), []
         )
         self.assertEqual(
-            bare_references("`prompt_presets.md` SCENARIO 21.27 covers it"), []
+            bare_references("`prompt_presets.md` SCENARIO 27 covers it"), []
         )
 
     def test_a_plural_mention_with_no_spec_file_name_is_reported(self) -> None:
         self.assertEqual(
-            len(bare_references("covers Scenarios 41.18 to 41.22")), 1
+            len(bare_references("covers Scenarios 18 to 22")), 1
         )
 
     def test_a_file_name_that_is_no_spec_does_not_pass(self) -> None:
         self.assertEqual(
-            len(bare_references("see Scenario 21.27 in `STRATEGY.md`")), 1
+            len(bare_references("see Scenario 27 in `STRATEGY.md`")), 1
         )
 
     def test_a_spec_heading_is_exempt(self) -> None:
-        self.assertEqual(bare_references("#### Scenario 21.27: A heading"), [])
+        self.assertEqual(bare_references("#### Scenario 27: A heading"), [])
 
     def test_a_scenario_tag_is_not_a_mention(self) -> None:
         self.assertEqual(
-            bare_references("// [docs/specs/story_log.md] SCENARIO: 8.1"), []
+            bare_references("// [docs/specs/story_log.md] SCENARIO: 1"), []
         )
 
     def test_a_bare_number_without_the_word_is_not_checked(self) -> None:
-        self.assertEqual(bare_references("the rule of 21.27 holds"), [])
+        self.assertEqual(bare_references("the rule of 27 holds"), [])
 
     def test_only_the_line_with_the_mention_must_name_the_file(self) -> None:
-        text = "`prompt_presets.md` is the spec\nSCENARIO 21.27 covers it"
+        text = "`prompt_presets.md` is the spec\nSCENARIO 27 covers it"
         self.assertEqual(
             [line for _path, line, _text in bare_references(text)], [2]
         )

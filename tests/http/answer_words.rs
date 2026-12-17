@@ -133,7 +133,7 @@ fn error_text_of(label: &str, body: &str) -> String {
     text.to_string()
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.18
+// [docs/specs/screen.md] SCENARIO: 16
 #[tokio::test]
 async fn test_each_kind_of_failed_request_answers_its_status_and_one_body() {
     let (app, state, _storage, second) = two_game_app();
@@ -247,7 +247,7 @@ pub(crate) fn words_of(route: &str) -> String {
     format!("the {} {}", row.noun, row.predicate)
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.17
+// [docs/specs/screen.md] SCENARIO: 17
 #[tokio::test]
 async fn test_a_refusal_names_what_was_not_done() {
     assert_a_stale_game_refusal_names_what_was_not_done_on_each_game_bound_route().await;
@@ -333,7 +333,7 @@ async fn assert_a_busy_refusal_names_what_was_not_done_during_an_autoplay_run() 
     .await;
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.19
+// [docs/specs/screen.md] SCENARIO: 18
 #[tokio::test]
 async fn test_the_first_line_of_a_failed_answer_says_what_was_not_done() {
     let (app, state, _storage, _second) = two_game_app();
@@ -533,7 +533,7 @@ async fn test_the_first_line_of_a_failed_answer_says_what_was_not_done() {
     );
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.20
+// [docs/specs/screen.md] SCENARIO: 19
 #[tokio::test]
 async fn test_a_request_that_names_no_last_message_is_invalid_on_each_route_that_needs_one() {
     let model = Arc::new(ScriptedModel::new().turn("You look around."));
@@ -745,7 +745,7 @@ fn takes_get(route: &str) -> bool {
     is_dialog_get_route(route) || route == "/debug/is_busy"
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.21
+// [docs/specs/screen.md] SCENARIO: 20
 #[tokio::test]
 async fn test_each_row_of_the_words_table_words_its_route() {
     assert_eq!(
@@ -811,7 +811,7 @@ fn world_form(name: &str) -> String {
     world_form_with_key("test", name)
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.22
+// [docs/specs/screen.md] SCENARIO: 21
 #[tokio::test]
 async fn test_the_second_line_of_a_failed_answer_holds_only_the_engine_text() {
     let world_create = world_form_with_key("fresh_world", "Typed");
@@ -1005,7 +1005,7 @@ async fn test_the_second_line_of_a_failed_answer_holds_only_the_engine_text() {
     );
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.23
+// [docs/specs/screen.md] SCENARIO: 22
 #[tokio::test]
 async fn test_a_message_that_is_not_a_number_answers_422_with_the_words_of_its_route() {
     let (app, state, _storage, _second) = two_game_app();
@@ -1033,7 +1033,7 @@ async fn test_a_message_that_is_not_a_number_answers_422_with_the_words_of_its_r
     assert_eq!(story_of(&state).len(), before, "the answers wrote nothing");
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.24
+// [docs/specs/screen.md] SCENARIO: 23
 #[tokio::test]
 async fn test_a_form_post_with_no_content_type_answers_415_with_the_words_of_its_route() {
     let (app, state, _storage, _second) = two_game_app();
@@ -1071,7 +1071,7 @@ async fn test_a_form_post_with_no_content_type_answers_415_with_the_words_of_its
     assert_eq!(story_of(&state).len(), before, "the answers wrote nothing");
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.25
+// [docs/specs/screen.md] SCENARIO: 24
 #[tokio::test]
 async fn test_a_long_rejection_reaches_the_second_line_whole() {
     let (app, _state, _storage, _second) = two_game_app();
@@ -1091,7 +1091,7 @@ async fn test_a_long_rejection_reaches_the_second_line_whole() {
     );
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.28
+// [docs/specs/screen.md] SCENARIO: 26
 #[tokio::test]
 async fn test_a_stale_or_deleted_message_is_refused_on_each_last_message_route() {
     let model = Arc::new(

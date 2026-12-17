@@ -5,7 +5,7 @@ use super::support::StubRunner;
 
 const SUBMIT_SETTLE: Duration = Duration::from_millis(500);
 
-// [docs/specs/browser_options.md] SCENARIO: 26.5
+// [docs/specs/browser_options.md] SCENARIO: 3
 async fn check_option_click_during_generation_does_not_submit(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -61,7 +61,7 @@ async fn check_option_click_during_generation_does_not_submit(
     );
 }
 
-// [docs/specs/browser_options.md] SCENARIO: 26.3
+// [docs/specs/browser_options.md] SCENARIO: 1
 async fn check_options_dock_edit_fills_without_submitting(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -136,7 +136,7 @@ async fn check_options_dock_edit_fills_without_submitting(
     );
 }
 
-// [docs/specs/browser_options.md] SCENARIO: 26.7
+// [docs/specs/browser_options.md] SCENARIO: 4
 async fn check_options_use_click_sends_the_raw_option_text(
     page: playwright_rs::Page,
     stub: StubServer,

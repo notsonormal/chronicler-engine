@@ -26,7 +26,7 @@ fn failing_storage() -> Arc<Storage> {
     Arc::new(storage)
 }
 
-// [docs/specs/games.md] SCENARIO: 20.62
+// [docs/specs/games.md] SCENARIO: 21
 #[tokio::test]
 async fn test_a_save_of_the_game_settings_writes_the_name_and_every_setting_http() {
     let (app, state, storage) = app_with_script(ScriptedModel::new());
@@ -75,7 +75,7 @@ async fn test_a_save_of_the_game_settings_writes_the_name_and_every_setting_http
     assert!(header.contains("Night Watch"), "{header}");
 }
 
-// [docs/specs/games.md] SCENARIO: 20.63
+// [docs/specs/games.md] SCENARIO: 22
 #[tokio::test]
 async fn test_a_save_of_the_game_settings_with_an_empty_name_is_refused_http() {
     let (app, state, _storage) = app_with_script(ScriptedModel::new());
@@ -97,7 +97,7 @@ async fn test_a_save_of_the_game_settings_with_an_empty_name_is_refused_http() {
     assert_eq!(after.settings.narrator_mode, before.settings.narrator_mode);
 }
 
-// [docs/specs/games.md] SCENARIO: 20.64
+// [docs/specs/games.md] SCENARIO: 23
 #[tokio::test]
 async fn test_a_save_with_a_preset_the_new_mode_does_not_allow_is_refused_with_its_name_http() {
     let (app, state, _storage) = app_with_script(ScriptedModel::new());
@@ -124,7 +124,7 @@ async fn test_a_save_with_a_preset_the_new_mode_does_not_allow_is_refused_with_i
     assert_eq!(after.settings.presets.system_id, "system_default");
 }
 
-// [docs/specs/games.md] SCENARIO: 20.65
+// [docs/specs/games.md] SCENARIO: 24
 #[tokio::test]
 async fn test_a_save_keeps_a_deleted_preset_of_the_game_only_while_the_mode_stays_http() {
     let (app, state, storage) = app_with_script(ScriptedModel::new());
@@ -163,7 +163,7 @@ async fn test_a_save_keeps_a_deleted_preset_of_the_game_only_while_the_mode_stay
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.68
+// [docs/specs/games.md] SCENARIO: 27
 #[tokio::test]
 async fn test_a_save_stores_exactly_what_the_form_sends_http() {
     let (app, state, storage) = app_with_script(ScriptedModel::new());
@@ -230,7 +230,7 @@ async fn test_a_save_stores_exactly_what_the_form_sends_http() {
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.66
+// [docs/specs/games.md] SCENARIO: 25
 #[tokio::test]
 async fn test_a_save_of_the_game_settings_with_a_rejected_value_answers_400_http() {
     let (app, state, _storage) = app_with_script(ScriptedModel::new());
@@ -298,7 +298,7 @@ async fn test_a_save_of_the_game_settings_with_a_rejected_value_answers_400_http
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.67
+// [docs/specs/games.md] SCENARIO: 26
 #[tokio::test]
 async fn test_a_save_of_the_game_settings_that_fails_storage_answers_500_http() {
     let storage = failing_storage();

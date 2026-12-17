@@ -12,7 +12,7 @@ use chronicler_engine::TestAppBuilder;
 use crate::support::app_wiring::two_game_app;
 use crate::support::http_requests::assert_answers_nothing;
 
-// [docs/specs/games.md] SCENARIO: 18.1
+// [docs/specs/games.md] SCENARIO: 12
 #[tokio::test]
 async fn test_switch_game_handler_success() {
     let (app, state, _storage, other_id) = two_game_app();
@@ -26,7 +26,7 @@ async fn test_switch_game_handler_success() {
     assert_eq!(active_game_of(&state).0, other_id);
 }
 
-// [docs/specs/games.md] SCENARIO: 18.2
+// [docs/specs/games.md] SCENARIO: 13
 #[tokio::test]
 async fn test_switch_game_handler_not_found() {
     let app = TestAppBuilder::default_app();
@@ -49,7 +49,7 @@ async fn test_switch_game_handler_not_found() {
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 18.5
+// [docs/specs/games.md] SCENARIO: 15
 #[tokio::test]
 async fn test_switch_the_storage_rejects_keeps_the_active_game_http() {
     let (storage, failures) = empty_sqlite_storage().with_test_failures();

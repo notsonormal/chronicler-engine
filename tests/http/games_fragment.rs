@@ -20,7 +20,7 @@ use crate::support::http_fixtures::{active_game, if_world, persona_with_key, wor
 use crate::support::http_requests::{fetch_answer, fetch_body, fetch_part};
 use crate::test_utils::panel_section_html_slice;
 
-// [docs/specs/games.md] SCENARIO: 20.9
+// [docs/specs/games.md] SCENARIO: 30
 #[tokio::test]
 async fn test_games_fragment_lists_only_other_saved_games_http() {
     let (app, state) = TestAppBuilder::default_test().build_with_state();
@@ -44,7 +44,7 @@ async fn test_games_fragment_lists_only_other_saved_games_http() {
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.10
+// [docs/specs/games.md] SCENARIO: 31
 #[tokio::test]
 async fn test_games_fragment_lists_other_saved_games_http() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
@@ -77,7 +77,7 @@ async fn test_games_fragment_lists_other_saved_games_http() {
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.13
+// [docs/specs/games.md] SCENARIO: 32
 #[tokio::test]
 async fn test_games_fragment_is_the_panel_content_with_stable_row_ids_http() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
@@ -135,7 +135,7 @@ async fn test_games_fragment_is_the_panel_content_with_stable_row_ids_http() {
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.79
+// [docs/specs/games.md] SCENARIO: 33
 #[tokio::test]
 async fn test_a_game_display_name_with_html_characters_renders_as_escaped_text_http() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
@@ -163,7 +163,7 @@ async fn test_a_game_display_name_with_html_characters_renders_as_escaped_text_h
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.80
+// [docs/specs/games.md] SCENARIO: 34
 #[tokio::test]
 async fn test_each_game_row_shows_the_name_of_its_world_http() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
@@ -256,7 +256,7 @@ fn save_presets(
     }
 }
 
-// [docs/specs/games.md] SCENARIO: 20.37
+// [docs/specs/games.md] SCENARIO: 35
 #[tokio::test]
 async fn test_the_game_settings_form_shows_the_display_name_world_persona_and_game_settings_http() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
@@ -453,7 +453,7 @@ fn save_novel_mode_presets(state: &chronicler_engine::adapters::driving::http::A
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.39
+// [docs/specs/games.md] SCENARIO: 36
 #[tokio::test]
 async fn test_the_new_game_form_lists_the_worlds_and_personas_and_starts_from_the_first_world_http()
 {
@@ -563,7 +563,7 @@ async fn test_the_new_game_form_lists_the_worlds_and_personas_and_starts_from_th
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.40
+// [docs/specs/games.md] SCENARIO: 37
 #[tokio::test]
 async fn test_new_game_form_has_no_form_when_no_world_exists() {
     let app = TestAppBuilder::default_test().skip_seeding(true).build();
@@ -577,7 +577,7 @@ async fn test_new_game_form_has_no_form_when_no_world_exists() {
     assert!(!html.contains("<form"), "the body has no form: {html}");
 }
 
-// [docs/specs/games.md] SCENARIO: 20.61
+// [docs/specs/games.md] SCENARIO: 38
 #[tokio::test]
 async fn test_the_preset_selects_name_the_modes_hide_the_others_and_keep_the_games_preset_http() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
@@ -678,7 +678,7 @@ fn form_tag(html: &str) -> String {
     html[start..start + html[start..].find('>').unwrap() + 1].to_string()
 }
 
-// [docs/specs/games.md] SCENARIO: 20.69
+// [docs/specs/games.md] SCENARIO: 39
 #[tokio::test]
 async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() {
     let mut settings = AppSettings::default();
@@ -834,7 +834,7 @@ fn labels_of(html: &str, select_id: &str) -> Vec<String> {
         .collect()
 }
 
-// [docs/specs/games.md] SCENARIO: 20.71
+// [docs/specs/games.md] SCENARIO: 40
 #[tokio::test]
 async fn test_the_new_game_form_lists_the_active_games_world_first_then_the_others_by_name_http() {
     let storage = std::sync::Arc::new(empty_sqlite_storage());
@@ -873,7 +873,7 @@ async fn test_the_new_game_form_lists_the_active_games_world_first_then_the_othe
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.72
+// [docs/specs/games.md] SCENARIO: 41
 #[tokio::test]
 async fn test_the_new_game_form_lists_the_worlds_by_name_when_no_game_is_active_http() {
     let (state, storage) = TestAppBuilder::default_test()
@@ -898,7 +898,7 @@ async fn test_the_new_game_form_lists_the_worlds_by_name_when_no_game_is_active_
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.73
+// [docs/specs/games.md] SCENARIO: 42
 #[tokio::test]
 async fn test_the_new_game_form_lists_the_personas_by_name_http() {
     let (state, storage) = TestAppBuilder::with_data(
@@ -922,7 +922,7 @@ async fn test_the_new_game_form_lists_the_personas_by_name_http() {
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.78
+// [docs/specs/games.md] SCENARIO: 43
 #[tokio::test]
 async fn test_a_world_option_of_the_new_game_form_shows_the_worlds_name_alone_http() {
     let description = "The house stands three hundred years above the tide, and every window \
@@ -962,7 +962,7 @@ async fn test_a_world_option_of_the_new_game_form_shows_the_worlds_name_alone_ht
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.83
+// [docs/specs/games.md] SCENARIO: 51
 #[tokio::test]
 async fn test_the_new_game_form_groups_chosen_world_personas_first_and_hides_other_worlds_http() {
     let (state, storage) = TestAppBuilder::with_data(
@@ -1047,7 +1047,7 @@ async fn test_the_new_game_form_groups_chosen_world_personas_first_and_hides_oth
     assert_eq!(selected_value(&html, "game-settings-persona"), "ada");
 }
 
-// [docs/specs/games.md] SCENARIO: 20.84
+// [docs/specs/games.md] SCENARIO: 52
 #[tokio::test]
 async fn test_new_game_form_shows_empty_state_when_chosen_world_has_no_personas_http() {
     let (state, storage) = TestAppBuilder::default_test()
@@ -1122,7 +1122,7 @@ async fn test_new_game_form_shows_empty_state_when_chosen_world_has_no_personas_
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.86
+// [docs/specs/games.md] SCENARIO: 53
 #[tokio::test]
 async fn test_new_game_form_does_not_open_when_the_personas_cannot_be_read_http() {
     let (storage, failures) = empty_sqlite_storage().with_test_failures();

@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use super::*;
 
-// [docs/specs/browser_prompt_presets.md] SCENARIO: 28.1
+// [docs/specs/browser_prompt_presets.md] SCENARIO: 1
 async fn check_preset_duplicate_edit_save_click_chain(page: playwright_rs::Page, port: u16) {
     let seed_name = "Wiring Guard Preset";
     seed_system_preset(port, seed_name, "Seed instructions for the preset guard.").await;
@@ -107,7 +107,7 @@ async fn submit_game_settings_and_await_dialog_close(page: &playwright_rs::Page,
     assert!(closed, "{label} must close the dialog");
 }
 
-// [docs/specs/browser_prompt_presets.md] SCENARIO: 28.7
+// [docs/specs/browser_prompt_presets.md] SCENARIO: 2
 async fn check_used_by_this_game_badges_and_reload_on_game_changes(
     page: playwright_rs::Page,
     _port: u16,

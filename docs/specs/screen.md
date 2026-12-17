@@ -14,7 +14,7 @@ A request that a control sends is a `POST` request, or a `GET` that opens a dial
 
 ## Scenarios
 
-#### Scenario 45.1: Every POST route answers with the revision stamp
+#### Scenario 1: Every POST route answers with the revision stamp
 
 ```gherkin
 Given an engine with an active Game and a second saved Game
@@ -28,7 +28,7 @@ Then the first answer, the accepted Action, carries X-Revision
 And each later answer, a refusal with 409, carries X-Revision
 ```
 
-#### Scenario 45.2: The stamp of an answer is the stamp after its write
+#### Scenario 2: The stamp of an answer is the stamp after its write
 
 ```gherkin
 Given an active Game and a second saved Game
@@ -44,7 +44,7 @@ Then the response is a 400
 And the X-Revision of the answer equals the `server:revision` that GET /changes answers right after
 ```
 
-#### Scenario 45.3: A busy refusal answers 409 with the wait line and writes nothing
+#### Scenario 3: A busy refusal answers 409 with the wait line and writes nothing
 
 ```gherkin
 Given a Game whose opening holds no scene text
@@ -68,7 +68,7 @@ And the second line of each body is "Still thinking..."
 And each writes nothing and holds no status markup
 ```
 
-#### Scenario 45.4: A stale Game header is refused on each Game-bound route
+#### Scenario 4: A stale Game header is refused on each Game-bound route
 
 ```gherkin
 Given an active Game and a second saved Game
@@ -81,7 +81,7 @@ And the `server:revision` of GET /changes is the same before and after each requ
 And the story log holds the Messages it held before
 ```
 
-#### Scenario 45.5: A stale Stop does not stop the Job of the active Game
+#### Scenario 5: A stale Stop does not stop the Job of the active Game
 
 ```gherkin
 Given a Game whose Job is running, held inside its narrator call
@@ -92,7 +92,7 @@ Then the Job ends with its Narration
 And the story log holds the opening Narration and the Narration of the Action
 ```
 
-#### Scenario 45.6: A request without the header, or with the active Game, acts on the active Game
+#### Scenario 6: A request without the header, or with the active Game, acts on the active Game
 
 ```gherkin
 Given an active Game and a second saved Game
@@ -104,7 +104,7 @@ Then the response status is 200
 And the Message holds the other new text
 ```
 
-#### Scenario 45.7: A header that names no Game is refused, and a read ignores the header
+#### Scenario 7: A header that names no Game is refused, and a read ignores the header
 
 ```gherkin
 Given an active Game
@@ -120,7 +120,7 @@ When the client POST /history/delete with the header X-Chronicler-Game set to "1
 Then the response status is 409
 ```
 
-#### Scenario 45.8: A screen load answers one template for each named part, in the order asked
+#### Scenario 8: A screen load answers one template for each named part, in the order asked
 
 ```gherkin
 Given an engine with an active Game
@@ -131,7 +131,7 @@ And the header X-Revision has the form `<server>:<revision>`
 And the header X-Game is the id of the active Game
 ```
 
-#### Scenario 45.10: A missing, unknown or repeated part name answers 400 and renders nothing
+#### Scenario 9: A missing, unknown or repeated part name answers 400 and renders nothing
 
 ```gherkin
 Given an engine with an active Game
@@ -141,7 +141,7 @@ And each body holds no template
 And the `server:revision` of GET /changes is the same before and after each request
 ```
 
-#### Scenario 45.11: One part that fails to render fails the whole screen
+#### Scenario 10: One part that fails to render fails the whole screen
 
 ```gherkin
 Given an engine with an active Game
@@ -157,7 +157,7 @@ And each response carries no HX-Reswap
 And each body is an error fragment naming the failure and rendering no panel markup
 ```
 
-#### Scenario 45.12: A screen carries the revision of the changes route, and a write moves it
+#### Scenario 11: A screen carries the revision of the changes route, and a write moves it
 
 ```gherkin
 Given an active Game
@@ -169,7 +169,7 @@ Then the revision of the new X-Revision is higher than the earlier one
 And the template of the header shows the new name as a plain line, with no control
 ```
 
-#### Scenario 45.13: With no active Game the Game parts render empty and the other parts render
+#### Scenario 12: With no active Game the Game parts render empty and the other parts render
 
 ```gherkin
 Given an engine with no active Game
@@ -182,7 +182,7 @@ And the template of status-display shows Ready
 And the template of games holds the New Game control
 ```
 
-#### Scenario 45.14: The Worlds part fails when the Games that it counts cannot be read
+#### Scenario 13: The Worlds part fails when the Games that it counts cannot be read
 
 ```gherkin
 Given an engine with an active Game
@@ -203,7 +203,7 @@ These properties hold across every `POST` route and are observable through HTTP.
 Drift indicates a regression even if all scenarios pass.
 
 - **I.1** The answer carries `X-Revision: <server>:<revision>`. `<server>` and `<revision>` are the `server` and the `revision` of `GET /changes` (`docs/specs/changes.md`), read after the handler has ended. A success, a refusal and a failure all carry it. A request that wrote nothing carries the current stamp.
-- **I.2** A write that the busy state of a Game refuses answers `409`. Story-changing writes (`/swipe/new`, `/retrigger`, `/history/:id`, `/history/delete`, `/message/:id/swipe/:index`, `/message/:id/room`, `/rewrite`, `/rewrite/new-draft`, `/rewrite/show`, `/rewrite/use`) and `/autoplay` refuse while any Job or Autoplay run holds the Game. `POST /action` and `POST /action/check` refuse while an Autoplay run, a Draft Job, or a Job before Send frees holds the Game. `POST /games/:id/settings` refuses while an Autoplay run, a Draft Job, or a Job before Send frees holds the Game. All other `POST` routes do not check busy. Once the form parses, the busy refusal runs before the handler's own checks, with four exceptions. `POST /action/check` runs Text Check first when the command is not an engine command (`/guide`, `/impersonate`, or `/options`) and returns a `200` preview when Text Check finds an issue. `POST /swipe/new`, `POST /retrigger`, `POST /history/delete`, `POST /rewrite`, `POST /rewrite/new-draft`, `POST /rewrite/show`, and `POST /rewrite/use` check that the form names `message` (and `draft` on `/rewrite/show` and `/rewrite/use`) before checking busy. `POST /autoplay` validates the cycle count before checking busy (Scenario 41.9, `docs/specs/autoplay.md`). `POST /games/:id/settings` parses settings and validates the Display name before the busy check. It checks that the Game exists and validates presets inside the write hold after the busy check (Scenario 41.30 of `docs/specs/autoplay.md` and Scenario 20.81 of `docs/specs/games.md`). Line 1 of the body is "The Game is busy, so <the words of the route>." and line 2 is "Still thinking...". The refusal writes nothing and holds no status markup.
+- **I.2** A write that the busy state of a Game refuses answers `409`. Story-changing writes (`/swipe/new`, `/retrigger`, `/history/:id`, `/history/delete`, `/message/:id/swipe/:index`, `/message/:id/room`, `/rewrite`, `/rewrite/new-draft`, `/rewrite/show`, `/rewrite/use`) and `/autoplay` refuse while any Job or Autoplay run holds the Game. `POST /action` and `POST /action/check` refuse while an Autoplay run, a Draft Job, or a Job before Send frees holds the Game. `POST /games/:id/settings` refuses while an Autoplay run, a Draft Job, or a Job before Send frees holds the Game. All other `POST` routes do not check busy. Once the form parses, the busy refusal runs before the handler's own checks, with four exceptions. `POST /action/check` runs Text Check first when the command is not an engine command (`/guide`, `/impersonate`, or `/options`) and returns a `200` preview when Text Check finds an issue. `POST /swipe/new`, `POST /retrigger`, `POST /history/delete`, `POST /rewrite`, `POST /rewrite/new-draft`, `POST /rewrite/show`, and `POST /rewrite/use` check that the form names `message` (and `draft` on `/rewrite/show` and `/rewrite/use`) before checking busy. `POST /autoplay` validates the cycle count before checking busy (Scenario 10, `docs/specs/autoplay.md`). `POST /games/:id/settings` parses settings and validates the Display name before the busy check. It checks that the Game exists and validates presets inside the write hold after the busy check (Scenario 32 of `docs/specs/autoplay.md` and Scenario 49 of `docs/specs/games.md`). Line 1 of the body is "The Game is busy, so <the words of the route>." and line 2 is "Still thinking...". The refusal writes nothing and holds no status markup.
 - **I.7** A `POST` is refused with `403` before any other check when its `Origin` header is not `http://` or `https://` followed by its `Host` header. It is also refused when `Sec-Fetch-Site` is not `same-origin` or `none`. A request with neither header passes. The refusal reads and writes nothing.
 
 These properties hold across every Game-bound route (the endpoints above) and are observable through HTTP.
@@ -220,7 +220,7 @@ These properties hold across every route that acts on the last Message (`/histor
 
 ## Scenarios of the properties
 
-#### Scenario 45.15: A games_page that is not a whole number of at least 1 answers 400 and renders nothing
+#### Scenario 14: A games_page that is not a whole number of at least 1 answers 400 and renders nothing
 
 ```gherkin
 Given an engine with an active Game
@@ -230,7 +230,7 @@ And each body is an error fragment that names games_page
 And no body holds a template
 ```
 
-#### Scenario 45.16: A part whose read fails answers the failure of that read, not a configuration error
+#### Scenario 15: A part whose read fails answers the failure of that read, not a configuration error
 
 ```gherkin
 Given an engine with an active Game
@@ -241,7 +241,7 @@ And each body names the failure of the read
 And no body calls the failure a configuration error
 ```
 
-#### Scenario 45.18: Each kind of failed request answers its status and one body
+#### Scenario 16: Each kind of failed request answers its status and one body
 
 ```gherkin
 Given an engine with an active Game and a second saved Game
@@ -269,7 +269,7 @@ And each body is one `error-message` element
 And no body starts with "Error: "
 ```
 
-#### Scenario 45.17: A refusal names what was not done
+#### Scenario 17: A refusal names what was not done
 
 ```gherkin
 Given an engine with an active Game and a second saved Game
@@ -291,7 +291,7 @@ And the first line of each body is "The Game is busy, so <the words of the route
 And the second line of each body is "Still thinking..."
 ```
 
-#### Scenario 45.19: The first line of a failed answer says what was not done
+#### Scenario 18: The first line of a failed answer says what was not done
 
 ```gherkin
 Given an engine with an active Game and a second saved Game
@@ -323,7 +323,7 @@ And the first line of the body is "The Game settings were not saved."
 And the second line of the body holds the text of the rejection
 ```
 
-#### Scenario 45.20: A request that names no last Message is invalid on each route that needs one
+#### Scenario 19: A request that names no last Message is invalid on each route that needs one
 
 ```gherkin
 Given an engine with an active Game whose story holds an Input and its Narration
@@ -333,7 +333,7 @@ And each body is one line ending in ": The request names no Message." with the w
 And the story log still holds every Message
 ```
 
-#### Scenario 45.21: Each row of the words table words its route
+#### Scenario 20: Each row of the words table words its route
 
 ```gherkin
 Given an engine with an active Game
@@ -342,7 +342,7 @@ Then each response is a 405
 And the body is one line, the sentence of that route: for example "The Game settings were not saved." for /games/{id}/settings, "The Action was not sent." for /action and "The form was not opened." for /fragment/games/new
 ```
 
-#### Scenario 45.22: The second line of a failed answer holds only the engine's text
+#### Scenario 21: The second line of a failed answer holds only the engine's text
 
 ```gherkin
 Given an engine whose storage fails one call at a time
@@ -353,7 +353,7 @@ And the second line of each body is the text of the engine error and nothing mor
 And a failed preset edit, preset delete or text-check save keeps the stored record and renders no swapped card
 ```
 
-#### Scenario 45.23: A message that is not a number answers 422 with the words of its route
+#### Scenario 22: A message that is not a number answers 422 with the words of its route
 
 ```gherkin
 Given an engine with an active Game
@@ -364,7 +364,7 @@ And the second line holds the text of the form rejection
 And the story log still holds every Message
 ```
 
-#### Scenario 45.24: A form POST with no Content-Type answers 415 with the words of its route
+#### Scenario 23: A form POST with no Content-Type answers 415 with the words of its route
 
 ```gherkin
 Given an engine with an active Game
@@ -375,7 +375,7 @@ And the second line holds the text of the rejection, which names Content-Type
 And the story log still holds every Message
 ```
 
-#### Scenario 45.25: The second line holds the whole text of a long rejection
+#### Scenario 24: The second line holds the whole text of a long rejection
 
 ```gherkin
 Given an engine with an active Game
@@ -385,7 +385,7 @@ And the first line of the body is the sentence of its route
 And the second line holds the text of the rejection, which names the 2000 letters whole
 ```
 
-#### Scenario 45.26: A form test from another site is refused and calls no provider
+#### Scenario 25: A form test from another site is refused and calls no provider
 
 ```gherkin
 Given a saved mock connection
@@ -400,7 +400,7 @@ Then the response is 200
 And a provider runs each of the three tests
 ```
 
-#### Scenario 45.28: A request that names an older or deleted Message is refused on each last-Message route
+#### Scenario 26: A request that names an older or deleted Message is refused on each last-Message route
 
 ```gherkin
 Given a Game whose story has an earlier Narration with a Draft, a later Action and Narration, and a deleted newest Message
@@ -411,7 +411,7 @@ And the second line of each body is "The page showed a Message that is no longer
 And no story Message, Swipe or Rewrite request changes
 ```
 
-#### Scenario 45.29: With no active Game, every Game-bound route answers 400 naming No active game
+#### Scenario 27: With no active Game, every Game-bound route answers 400 naming No active game
 
 ```gherkin
 Given an engine whose storage holds no active Game
@@ -420,7 +420,7 @@ Then each response status is 400
 And each body holds "No active game"
 ```
 
-#### Scenario 45.30: Each form with its own slot or report-slot panel renders one slot, and no other element holds a slot
+#### Scenario 28: Each form with its own slot or report-slot panel renders one slot, and no other element holds a slot
 
 ```gherkin
 Given an engine with an active Game, story entries, saved Connections, built-in and custom presets, Worlds, saved Games and an LLM message
@@ -432,7 +432,7 @@ And every .edit-actions group of a story-log entry holds one error slot as a dir
 And no other element holds an error slot
 ```
 
-#### Scenario 45.31: Each control that opens the dialog renders a unique id
+#### Scenario 29: Each control that opens the dialog renders a unique id
 
 ```gherkin
 Given an engine with saved Connections, built-in and custom presets, Worlds, saved Games and LLM messages

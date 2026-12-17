@@ -66,9 +66,9 @@ class ScenarioTagTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "a.rs"
             path.write_text(
-                "// [docs/specs/story_log.md] SCENARIO: 8.1\n"
+                "// [docs/specs/story_log.md] SCENARIO: 8\n"
                 "// real comment\n"
-                "// [docs/specs/browser_story_log.md] SCENARIO: 30.11\n",
+                "// [docs/specs/browser_story_log.md] SCENARIO: 30\n",
                 encoding="utf-8",
             )
             old_root = cf.WORKSPACE_ROOT

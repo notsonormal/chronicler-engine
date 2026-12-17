@@ -44,7 +44,7 @@ Rules (only enforced on STANDARD docs):
                               This one check also runs on the hand-written
                               root docs (see ROOT_DOCS), which name paths too.
 
-  SPEC_SCENARIO_CITATION   — prose that cites a spec scenario number ("Scenario 3.2").
+  SPEC_SCENARIO_CITATION   — prose that cites a spec scenario number ("Scenario 3").
                               Fenced code blocks are exempt.
   DIAGRAM_KIND             — a ```mermaid block whose first keyword (after an optional
                               `---` config block) is not flowchart, graph,
@@ -137,7 +137,7 @@ FRONTMATTER_DELIMITER = re.compile(r"^---\s*$")
 
 FENCE_OPEN = re.compile(r"^\s*(```|~~~)\s*([\w+-]*)")
 
-SPEC_SCENARIO_CITATION = re.compile(r"(?i)\bscenario\s+\d+\.\d+")
+SPEC_SCENARIO_CITATION = re.compile(r"(?i)\bscenario\s+\d+\b")
 
 DEFENSIVE_HEADING = re.compile(r"^#{1,6}\s+Why\b")
 HEADING_LINE = re.compile(r"^#{1,6}\s+\S")

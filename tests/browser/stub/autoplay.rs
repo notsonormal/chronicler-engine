@@ -57,7 +57,7 @@ const HIDDEN_DURING_AUTOPLAY: [&str; 4] = [
     "#autoplay-btn",
 ];
 
-// [docs/specs/browser_autoplay.md] SCENARIO: 42.2
+// [docs/specs/browser_autoplay.md] SCENARIO: 2
 async fn check_status_shows_the_run_progress_and_the_action_area_offers_only_stop(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -122,7 +122,7 @@ async fn check_status_shows_the_run_progress_and_the_action_area_offers_only_sto
     );
 }
 
-// [docs/specs/browser_autoplay.md] SCENARIO: 42.5
+// [docs/specs/browser_autoplay.md] SCENARIO: 3
 async fn check_a_save_refused_for_a_held_game_keeps_the_editor_open(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -176,7 +176,7 @@ async fn check_a_save_refused_for_a_held_game_keeps_the_editor_open(
     );
 }
 
-// [docs/specs/browser_autoplay.md] SCENARIO: 42.6
+// [docs/specs/browser_autoplay.md] SCENARIO: 4
 async fn check_a_start_refused_for_a_busy_game_reports_in_the_notice(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -211,7 +211,7 @@ async fn own_state_text(page: &playwright_rs::Page) -> String {
     .unwrap()
 }
 
-// [docs/specs/browser_autoplay.md] SCENARIO: 42.8
+// [docs/specs/browser_autoplay.md] SCENARIO: 5
 async fn check_an_open_game_settings_dialog_enables_save_when_the_run_ends(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -248,7 +248,7 @@ async fn check_an_open_game_settings_dialog_enables_save_when_the_run_ends(
     assert_eq!(eval_string(&page, THE_TYPED_NAME_IS_KEPT).await, "");
 }
 
-// [docs/specs/browser_autoplay.md] SCENARIO: 42.9
+// [docs/specs/browser_autoplay.md] SCENARIO: 6
 async fn check_an_open_game_settings_dialog_disables_save_when_a_run_starts(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -307,7 +307,7 @@ async fn action_area_state(page: &playwright_rs::Page) -> String {
     .await
 }
 
-// [docs/specs/browser_autoplay.md] SCENARIO: 42.11
+// [docs/specs/browser_autoplay.md] SCENARIO: 7
 async fn check_autoplay_takes_clicks_while_checking(page: playwright_rs::Page, _stub: StubServer) {
     wait_for_screen_current(&page).await;
     hold_requests_ending_with(&page, "/action/check").await;
@@ -351,7 +351,7 @@ async fn check_autoplay_takes_clicks_while_checking(page: playwright_rs::Page, _
     release_held_requests_and_wait_for_answers(&page).await;
 }
 
-// [docs/specs/browser_autoplay.md] SCENARIO: 42.14
+// [docs/specs/browser_autoplay.md] SCENARIO: 8
 async fn check_autoplay_takes_clicks_while_preview(page: playwright_rs::Page, _stub: StubServer) {
     wait_for_screen_current(&page).await;
 

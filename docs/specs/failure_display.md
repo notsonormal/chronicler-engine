@@ -15,7 +15,7 @@ Endpoints:
 
 ### Header health
 
-#### Scenario 38.1: A degraded role raises the failure banner and clears on recovery
+#### Scenario 1: A degraded role raises the failure banner and clears on recovery
 
 ```gherkin
 Given an active Game whose newest Quantifier attempt carries an error message
@@ -31,7 +31,7 @@ When a later Quantifier attempt succeeds and the client GET /screen?parts=failur
 Then the response carries no failure banner
 ```
 
-#### Scenario 38.8: A degraded Trigger role raises the banner and leaves the Connections marker empty
+#### Scenario 2: A degraded Trigger role raises the banner and leaves the Connections marker empty
 
 ```gherkin
 Given an active Game whose newest Trigger attempt carries an error message
@@ -42,7 +42,7 @@ When the client GET /screen?parts=settings
 Then the Connections sub-tab's warning marker stays empty
 ```
 
-#### Scenario 38.20: The failure banner marks only a failed role as degraded
+#### Scenario 3: The failure banner marks only a failed role as degraded
 
 ```gherkin
 Given an active Game whose newest Quantifier attempt carries an error message
@@ -53,7 +53,7 @@ And the Details disclosure marks the Quantifier row as degraded
 And it marks no other row as degraded
 ```
 
-#### Scenario 38.6: The header carries the game name only, and the Settings panel renders its own role health
+#### Scenario 4: The header carries the game name only, and the Settings panel renders its own role health
 
 ```gherkin
 Given a client showing the dashboard, with a role whose newest attempt failed
@@ -73,7 +73,7 @@ And the marker is empty
 
 ### Generation errors
 
-#### Scenario 38.3: A generation error clamps to one line with the raw text in the disclosure
+#### Scenario 5: A generation error clamps to one line with the raw text in the disclosure
 
 ```gherkin
 Given a Game whose last generation failed with a raw transport message
@@ -82,7 +82,7 @@ Then the response carries data-status "failed" and one short user-facing line
 And the raw transport message is reachable only inside the response's disclosure
 ```
 
-#### Scenario 38.5: A failure kind picks its own clamped line
+#### Scenario 6: A failure kind picks its own clamped line
 
 ```gherkin
 Given a Game whose last generation failed because its prompt preset is missing
@@ -91,7 +91,7 @@ Then the response carries the missing-data line that names the preset, not the l
 And the raw text naming the missing preset is reachable only inside the response's disclosure
 ```
 
-#### Scenario 38.7: A spent token budget clamps to its own line with the counts in the disclosure
+#### Scenario 7: A spent token budget clamps to its own line with the counts in the disclosure
 
 ```gherkin
 Given a Game whose last generation failed because the model spent its whole token budget before writing an answer
@@ -101,7 +101,7 @@ And that line names the model's reasoning and only a remedy the dashboard offers
 And the raw text naming the completion and reasoning token counts is reachable only inside the response's disclosure
 ```
 
-#### Scenario 38.9: An empty answer keeps its own line and saves no text
+#### Scenario 8: An empty answer keeps its own line and saves no text
 
 ```gherkin
 Given a Game whose narrator call answers with empty text
@@ -116,7 +116,7 @@ Then the Narrator role row reports Degraded with the recorded empty-answer error
 And the failure banner names the Narrator
 ```
 
-#### Scenario 38.10: A contradiction after the text keeps the text and names its own line
+#### Scenario 9: A contradiction after the text keeps the text and names its own line
 
 ```gherkin
 Given a Game whose current state names a Character that the World does not hold
@@ -129,7 +129,7 @@ And the story log holds that Action's Narration text
 And the raw internal message appears once, inside that response's disclosure
 ```
 
-#### Scenario 38.11: A failed save keeps its own line and saves nothing of the Action
+#### Scenario 10: A failed save keeps its own line and saves nothing of the Action
 
 ```gherkin
 Given a running Job whose Narration call is held
@@ -141,7 +141,7 @@ And the raw storage error is reachable only inside the response's disclosure
 And the story log holds neither that Action's Input nor a Narration of that Action, since the Input and its Narration share one transaction
 ```
 
-#### Scenario 38.12: A prompt too long for the connection keeps its own line
+#### Scenario 11: A prompt too long for the connection keeps its own line
 
 ```gherkin
 Given a Game whose narration connection holds a context window too small for the system prompt and the fixed input budget
@@ -153,7 +153,7 @@ And the raw context-overflow message is reachable only inside the response's dis
 And the story log holds no Narration of that Action
 ```
 
-#### Scenario 38.21: A Narration Connection with no API key shows the missing-key line
+#### Scenario 12: A Narration Connection with no API key shows the missing-key line
 
 ```gherkin
 Given a Game whose Narration Connection needs an API key, has none, and uses another address than its provider's default
@@ -171,7 +171,7 @@ Then the status response carries the missing-key line naming the Connection and 
 And the full raw text is reachable only inside the response's disclosure
 ```
 
-#### Scenario 38.13: An unreadable Game while the Job chooses a hook preset ends the Job with a failure line
+#### Scenario 13: An unreadable Game while the Job chooses a hook preset ends the Job with a failure line
 
 ```gherkin
 Given a running Job whose Narration call is held
@@ -184,7 +184,7 @@ And the Quantifier is not asked
 And the story log holds the Narration of that Action beside the opening
 ```
 
-#### Scenario 38.14: A read that fails in a Job shows the missing-data line with the name of its record
+#### Scenario 14: A read that fails in a Job shows the missing-data line with the name of its record
 
 ```gherkin
 Given a Game whose Job reads the record of one row of the Examples table below
@@ -205,7 +205,7 @@ Examples:
 | the World, at the first step | the world | the opening only |
 ```
 
-#### Scenario 38.15: A start state that cannot be read fails the request with the missing-data line
+#### Scenario 15: A start state that cannot be read fails the request with the missing-data line
 
 ```gherkin
 Given a Game whose start state cannot be read
@@ -219,7 +219,7 @@ And the raw storage error is reachable only inside the response's disclosure
 And the story log is unchanged
 ```
 
-#### Scenario 38.16: A missing preset of the Narrator or of a hook shows the missing-data line that names the preset
+#### Scenario 16: A missing preset of the Narrator or of a hook shows the missing-data line that names the preset
 
 ```gherkin
 Given a Game whose preset for the kind of one row of the Examples table below is not in the library
@@ -237,7 +237,7 @@ Examples:
 | the Quantifier's | the opening and the Narration of the Action |
 ```
 
-#### Scenario 38.17: A failed state update shows the contradiction line and keeps the text
+#### Scenario 17: A failed state update shows the contradiction line and keeps the text
 
 ```gherkin
 Given a Game whose storage fails the write of a state update
@@ -250,7 +250,7 @@ And the raw storage error is reachable only inside the response's disclosure
 And the story log holds that Action's Narration text
 ```
 
-#### Scenario 38.19: A failure line that cannot be saved leaves the Game idle with no failure line
+#### Scenario 18: A failure line that cannot be saved leaves the Game idle with no failure line
 
 ```gherkin
 Given a running Job whose Narration call is held
@@ -262,7 +262,7 @@ Then the status display answers Ready with no failure line
 And the story log holds neither that Action's Input nor a Narration of that Action
 ```
 
-#### Scenario 38.22: A Job panic saves the internal-error failure line, frees the Game, and stores nothing of the Job
+#### Scenario 19: A Job panic saves the internal-error failure line, frees the Game, and stores nothing of the Job
 
 ```gherkin
 Given a Game whose narrator call panics with an error message
@@ -285,7 +285,7 @@ And the Game is idle
 And the story log holds no Message of that panicked Job
 ```
 
-#### Scenario 38.23: HTTP 401, 402, 403, and 429 answers from the provider show cause-specific failure lines
+#### Scenario 20: HTTP 401, 402, 403, and 429 answers from the provider show cause-specific failure lines
 
 ```gherkin
 Given a Game whose narrator call receives the HTTP status of one row of the Examples table below
@@ -305,7 +305,7 @@ Examples:
 | 429 | Too many requests. Wait a moment and try again. |
 ```
 
-#### Scenario 38.24: Unusable or cut Quantifier answers mark the Quantifier Degraded until a usable reading succeeds
+#### Scenario 21: Unusable or cut Quantifier answers mark the Quantifier Degraded until a usable reading succeeds
 
 ```gherkin
 Given a Game with a Character present in the current Room
@@ -324,7 +324,7 @@ When a later Action runs whose Quantifier returns a valid JSON empty Character l
 Then the Room and the Characters present update to the usable reading and the Quantifier role row returns to Healthy with no failure banner
 ```
 
-#### Scenario 38.25: A stopped Job's late answer does not move Role health, while a live tail Job's call does
+#### Scenario 22: A stopped Job's late answer does not move Role health, while a live tail Job's call does
 
 ```gherkin
 Given an active Game with a Healthy Narrator and a running Job whose Narrator call is held
@@ -336,7 +336,7 @@ When the tail Job's held call finishes with an error
 Then that Role's newest recorded call records the failure
 ```
 
-#### Scenario 38.26: Pruning keeps each Role's newest call row so a rare Role stays visible
+#### Scenario 23: Pruning keeps each Role's newest call row so a rare Role stays visible
 
 ```gherkin
 Given an app state with a recorded failed call for a rare Role
@@ -345,7 +345,7 @@ Then the rare Role's newest call row remains in storage
 And the failure banner and settings continue to report that rare Role as Degraded until that Role records a succeeding call
 ```
 
-#### Scenario 38.27: A failed call record write logs a warning and preserves the Job's original failure line
+#### Scenario 24: A failed call record write logs a warning and preserves the Job's original failure line
 
 ```gherkin
 Given a running Job whose Narrator call fails or returns empty text

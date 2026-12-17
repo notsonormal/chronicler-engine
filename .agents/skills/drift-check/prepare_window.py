@@ -58,7 +58,7 @@ PATCH_AREAS = {
     "t-browser-guardrails.patch": ["tests/browser", "tests/infrastructure", "tests/test_utils", "tests/helpers", "scripts/tests"],
 }
 FUNCTION = (re.compile(r"\s*(?:pub(?:\([a-z]+\))?\s+)?(?:const\s+)?(?:async\s+)?(?:unsafe\s+)?fn\s+(\w+)"), r"fn [A-Za-z0-9_]+")
-SCENARIO = (re.compile(r"#+ Scenario ([0-9]+\.[0-9]+)"), r"^#+ Scenario [0-9]+\.[0-9]+")
+SCENARIO = (re.compile(r"#+ Scenario ([0-9]+):"), r"^#+ Scenario [0-9]+:")
 
 
 def git(*args: str) -> str:

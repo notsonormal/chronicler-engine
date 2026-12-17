@@ -38,7 +38,7 @@ async fn read_world_mode_perspective_tense(page: &playwright_rs::Page) -> (Strin
     .unwrap()
 }
 
-// [docs/specs/browser_worlds.md] SCENARIO: 29.7
+// [docs/specs/browser_worlds.md] SCENARIO: 1
 async fn check_world_update_saves_mode_perspective_and_tense_and_cancel_discards(
     page: playwright_rs::Page,
     _port: u16,

@@ -10,7 +10,7 @@ The route words (`docs/specs/screen.md`) are "the Room was not changed" on `POST
 
 ## Scenarios
 
-#### Scenario 49.1: Selecting a World map Room updates the last Message without firing Triggers or clearing Characters or the dock
+#### Scenario 1: Selecting a World map Room updates the last Message without firing Triggers or clearing Characters or the dock
 
 ```gherkin
 Given a Game whose World has two Rooms ("room_1" and "room2"), a room-scoped Trigger for a Character on "room2", a Character present in "room_1", and offered Options in the dock
@@ -27,7 +27,7 @@ When the client sends an Action
 Then the narrator call's prompt holds "Current Room: Room room2"
 ```
 
-#### Scenario 49.2: Creating a new added Room with a description stores both and selects it in the Room dialog
+#### Scenario 2: Creating a new added Room with a description stores both and selects it in the Room dialog
 
 ```gherkin
 Given a Game whose story holds only its opening Narration in "room_1"
@@ -39,7 +39,7 @@ When the client sends an Action
 Then the narrator call's prompt holds "Current Room: Downtown Café" and "Warm espresso and rain on the glass."
 ```
 
-#### Scenario 49.3: A player-chosen Room on the opening Narration carries into Retries and Rewrites
+#### Scenario 3: A player-chosen Room on the opening Narration carries into Retries and Rewrites
 
 ```gherkin
 Given a Game whose World has two Rooms ("room_1" and "room2") and whose opening Narration has 1 Swipe in "room_1"
@@ -52,7 +52,7 @@ Then each narrator call holds "Current Room: Downtown Café"
 And GET /screen?parts=story-log still shows "Downtown Café"
 ```
 
-#### Scenario 49.4: Switching Swipes restores the earlier Swipe's Room
+#### Scenario 4: Switching Swipes restores the earlier Swipe's Room
 
 ```gherkin
 Given a Game whose World has two Rooms ("room_1" and "room2") and whose last Narration has 2 Swipes in "room_1" with Swipe 2 active
@@ -62,7 +62,7 @@ Then GET /screen?parts=story-log shows the Room button labelled "Room room_1"
 And GET /debug/state reports current Room "room_1"
 ```
 
-#### Scenario 49.5: Invalid Room choices and stale Message ids are refused with the route's words
+#### Scenario 5: Invalid Room choices and stale Message ids are refused with the route's words
 
 ```gherkin
 Given a Game whose story holds an opening Narration and a second Narration
@@ -79,7 +79,7 @@ When the client GET /fragment/message/<opening id>/room
 Then the response is 409 whose first line is "The last Message changed, so the form was not opened."
 ```
 
-#### Scenario 49.6: Quick walks to unknown places keep every added Room under distinct ids
+#### Scenario 6: Quick walks to unknown places keep every added Room under distinct ids
 
 ```gherkin
 Given a Game at its opening Narration
@@ -89,7 +89,7 @@ And GET /debug/state reports 4 added Rooms and stands in the fourth Room
 And GET /screen?parts=story-log shows the fourth Room's name on the Room button
 ```
 
-#### Scenario 49.7: Creating a new added Room with a blank description previews No description and omits filler text
+#### Scenario 7: Creating a new added Room with a blank description previews No description and omits filler text
 
 ```gherkin
 Given a Game whose story holds only its opening Narration in "room_1"
@@ -100,7 +100,7 @@ When the client sends an Action
 Then the narrator call's prompt holds "<GameState>\nCurrent Room: Side Alley\n</GameState>"
 ```
 
-#### Scenario 49.8: A player-chosen Room on a later Message carries into Retry without double-counting encounters
+#### Scenario 8: A player-chosen Room on a later Message carries into Retry without double-counting encounters
 
 ```gherkin
 Given a Game whose story holds an opening Narration in "room_1" and a second Narration in "room_1" with a Character present
@@ -111,7 +111,7 @@ And GET /debug/state reports current Room "room2"
 And GET /debug/state reports the same Character encounter count as before the Retry
 ```
 
-#### Scenario 49.9: Deleting the last Message restores the previous Message's Room
+#### Scenario 9: Deleting the last Message restores the previous Message's Room
 
 ```gherkin
 Given a Game whose story holds an opening Narration in "room_1" and a second Narration whose Room was changed to "room2"
@@ -120,7 +120,7 @@ Then GET /screen?parts=story-log shows the Room button labelled "Room room_1"
 And GET /debug/state reports current Room "room_1"
 ```
 
-#### Scenario 49.10: Stored legacy added-Room ids survive a new added Room and remain walkable
+#### Scenario 10: Stored legacy added-Room ids survive a new added Room and remain walkable
 
 ```gherkin
 Given a Game whose active Swipe holds a stored legacy added Room id "dynamic_1700000000" alongside existing added-Room ids

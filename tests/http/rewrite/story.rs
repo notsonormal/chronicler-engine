@@ -42,7 +42,7 @@ async fn switch_to(rewrite: &Rewrite, game: u64) {
     rewrite.settle().await;
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.50
+// [docs/specs/rewrite.md] SCENARIO: 32
 #[tokio::test]
 async fn test_the_chat_is_stored_so_a_new_server_shows_it_again() {
     let rewrite = Rewrite::after_a_narration(|model| {
@@ -70,7 +70,7 @@ async fn test_the_chat_is_stored_so_a_new_server_shows_it_again() {
     assert_turn(&after, 1, "Shorter", Some("Draft three."));
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.51
+// [docs/specs/rewrite.md] SCENARIO: 33
 #[tokio::test]
 async fn test_a_delete_of_the_message_deletes_its_chat_and_the_one_before_gives_its_chat_back() {
     let rewrite = Rewrite::after_a_narration(|model| {
@@ -111,7 +111,7 @@ async fn test_a_delete_of_the_message_deletes_its_chat_and_the_one_before_gives_
     assert!(gone.is_none(), "the chat of N2 went with it");
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.52
+// [docs/specs/rewrite.md] SCENARIO: 34
 #[tokio::test]
 async fn test_a_retry_a_switch_or_an_edit_keeps_the_message_last_and_the_next_draft_starts_from_it()
 {
@@ -172,7 +172,7 @@ async fn test_a_retry_a_switch_or_an_edit_keeps_the_message_last_and_the_next_dr
     }
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.53
+// [docs/specs/rewrite.md] SCENARIO: 35
 #[tokio::test]
 async fn test_after_an_action_the_panel_still_shows_the_old_chat_and_its_routes_are_refused() {
     let rewrite =
@@ -201,7 +201,7 @@ async fn test_after_an_action_the_panel_still_shows_the_old_chat_and_its_routes_
     );
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.54
+// [docs/specs/rewrite.md] SCENARIO: 36
 #[tokio::test]
 async fn test_a_reset_deletes_the_chats_of_the_old_game() {
     let rewrite = Rewrite::after_a_narration(|model| model.narration(DRAFT_ONE)).await;
@@ -218,7 +218,7 @@ async fn test_a_reset_deletes_the_chats_of_the_old_game() {
     assert!(turns(&rewrite.panel(opening.id).await).is_empty());
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.55
+// [docs/specs/rewrite.md] SCENARIO: 37
 #[tokio::test]
 async fn test_a_game_switch_shows_the_chat_of_each_game_only_while_it_is_active() {
     let rewrite = Rewrite::after_a_narration(|model| model.narration(DRAFT_ONE)).await;
@@ -239,7 +239,7 @@ async fn test_a_game_switch_shows_the_chat_of_each_game_only_while_it_is_active(
     );
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.56
+// [docs/specs/rewrite.md] SCENARIO: 38
 #[tokio::test]
 async fn test_a_delete_of_a_saved_game_leaves_the_chat_of_the_active_game() {
     let rewrite =

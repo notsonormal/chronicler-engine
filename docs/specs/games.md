@@ -13,7 +13,7 @@ Endpoints:
 
 ### Create
 
-#### Scenario 17.1: Creating a game with valid world and persona answers nothing and makes the new Game active
+#### Scenario 1: Creating a game with valid world and persona answers nothing and makes the new Game active
 
 ```gherkin
 Given a seeded world with key "test" and a persona with key "test_player"
@@ -25,7 +25,7 @@ And the new Game is the active Game
 And the new Game's story log holds its opening Narration
 ```
 
-#### Scenario 17.2: Creating a game with an unknown world key returns 400
+#### Scenario 2: Creating a game with an unknown world key returns 400
 
 ```gherkin
 Given a seeded persona with key "test_player"
@@ -34,7 +34,7 @@ Then the response status is "400 BAD_REQUEST"
 And the response body mentions "World not found"
 ```
 
-#### Scenario 17.3: Creating a game with an unknown persona key returns 400
+#### Scenario 3: Creating a game with an unknown persona key returns 400
 
 ```gherkin
 Given a seeded world with key "test"
@@ -43,7 +43,7 @@ Then the response status is "400 BAD_REQUEST"
 And the response body mentions "Persona not found"
 ```
 
-#### Scenario 17.6: A create with a Display name and Game settings makes a Game with those values
+#### Scenario 4: A create with a Display name and Game settings makes a Game with those values
 
 ```gherkin
 Given a seeded World in Novel mode with perspective "second", tense "past" and "Generate options after each narration" off
@@ -59,7 +59,7 @@ And its "Generate options after each narration" setting is on
 And its Author's Note is "Nobody in this world can lie."
 ```
 
-#### Scenario 17.7: A create with an empty Display name gets the name generated from its stable name
+#### Scenario 5: A create with an empty Display name gets the name generated from its stable name
 
 ```gherkin
 Given a seeded world with key "test" and a persona with key "test_player"
@@ -69,7 +69,7 @@ And the new Game is the active Game
 And its Display name is the name generated from its stable name
 ```
 
-#### Scenario 17.8: A create with a preset that the chosen Narrator Mode does not allow is refused with the preset's name
+#### Scenario 6: A create with a preset that the chosen Narrator Mode does not allow is refused with the preset's name
 
 ```gherkin
 Given a seeded world with key "test" and an active game
@@ -81,7 +81,7 @@ And the active Game is the Game that was active before
 And no Game was made
 ```
 
-#### Scenario 17.9: A create with incomplete Game settings or a value the engine rejects answers 400 and makes no Game
+#### Scenario 7: A create with incomplete Game settings or a value the engine rejects answers 400 and makes no Game
 
 ```gherkin
 Given a seeded world with key "test" and an active game
@@ -104,7 +104,7 @@ And the active Game is the Game that was active before
 And no Game was made
 ```
 
-#### Scenario 17.10: An empty create form answers 400 and makes no Game
+#### Scenario 8: An empty create form answers 400 and makes no Game
 
 ```gherkin
 Given an active game
@@ -117,7 +117,7 @@ And no Game was made
 
 ### The opening Narration
 
-#### Scenario 20.76: A new Game in a World with several Scenarios opens on one Swipe for each
+#### Scenario 9: A new Game in a World with several Scenarios opens on one Swipe for each
 
 ```gherkin
 Given a seeded World with two Scenarios that names the second as its default Scenario, and a Persona
@@ -129,7 +129,7 @@ And the text of the active Swipe is the opening text of the second Scenario
 And the Persona's name stands in place of the template variable of that text
 ```
 
-#### Scenario 20.77: A new Game opens on the first Scenario when the World names no default
+#### Scenario 10: A new Game opens on the first Scenario when the World names no default
 
 ```gherkin
 Given a seeded World with two Scenarios that names no default Scenario, and a Persona
@@ -140,7 +140,7 @@ And the text of the active Swipe is the opening text of the first Scenario
 And the Persona's name stands in place of the template variable of that text
 ```
 
-#### Scenario 20.85: A new Game from a Scenario with fired Triggers starts with those Triggers marked fired
+#### Scenario 11: A new Game from a Scenario with fired Triggers starts with those Triggers marked fired
 
 ```gherkin
 Given a seeded World whose default Scenario lists a one-shot Trigger as already fired, and a Persona
@@ -153,7 +153,7 @@ Then the story log gains no event Narration for that Trigger
 
 ### Switch
 
-#### Scenario 18.1: Switching to an existing game answers nothing and makes that Game active
+#### Scenario 12: Switching to an existing game answers nothing and makes that Game active
 
 ```gherkin
 Given two created games with ids "id1" and "id2", where "id2" is the active game
@@ -164,7 +164,7 @@ And the response has no "HX-Refresh" header
 And the active game is "id1"
 ```
 
-#### Scenario 18.2: Switching to an unknown game id returns 400
+#### Scenario 13: Switching to an unknown game id returns 400
 
 ```gherkin
 When the client POST /games/99999999/switch
@@ -172,7 +172,7 @@ Then the response status is "400 BAD_REQUEST"
 And the response body mentions "Game not found"
 ```
 
-#### Scenario 18.4: A Job goes on for its own Game while another Game is active
+#### Scenario 14: A Job goes on for its own Game while another Game is active
 
 ```gherkin
 Given a Game A whose Job is held at its narrator call
@@ -183,7 +183,7 @@ Then Game A's story log holds its own Narration and no Narration of Game B
 And Game B's story log holds its own Narration and no Narration of Game A
 ```
 
-#### Scenario 18.5: A switch that the storage rejects answers 500 and the active Game stays
+#### Scenario 15: A switch that the storage rejects answers 500 and the active Game stays
 
 ```gherkin
 Given two created games with ids "id1" and "id2", where "id2" is the active game
@@ -196,7 +196,7 @@ And the active game is still "id2"
 
 ### Delete
 
-#### Scenario 19.1: Deleting a non-active game returns success
+#### Scenario 16: Deleting a non-active game returns success
 
 ```gherkin
 Given two created games with ids "id1" (active) and "id2"
@@ -204,7 +204,7 @@ When the client POST /games/{id2}/delete
 Then the response status is "200 OK"
 ```
 
-#### Scenario 19.2: Deleting the active game returns 400
+#### Scenario 17: Deleting the active game returns 400
 
 ```gherkin
 Given one created game that is the active game
@@ -213,7 +213,7 @@ Then the response status is "400 BAD_REQUEST"
 And the response body mentions "Cannot delete the active game"
 ```
 
-#### Scenario 19.3: Deleting an unknown game id returns success (idempotent)
+#### Scenario 18: Deleting an unknown game id returns success (idempotent)
 
 ```gherkin
 Given two created games, one of them active
@@ -223,7 +223,7 @@ And a GET /screen?parts=games still lists the game that is not active
 And the active game is unchanged
 ```
 
-#### Scenario 19.4: A delete answers nothing, and the Games list shows the empty state once the last saved game is gone
+#### Scenario 19: A delete answers nothing, and the Games list shows the empty state once the last saved game is gone
 
 ```gherkin
 Given three created games, one of them active, and two saved games "id2" and "id3"
@@ -238,7 +238,7 @@ And the response body is empty
 And a GET /screen?parts=games renders the Saved Games empty state
 ```
 
-#### Scenario 19.5: Deleting a saved game while a Job holds it answers success, and the end of the Job leaves the active Game idle
+#### Scenario 20: Deleting a saved game while a Job holds it answers success, and the end of the Job leaves the active Game idle
 
 ```gherkin
 Given two created games, the second one active
@@ -254,7 +254,7 @@ Then the status display answers Ready
 
 ### Game settings
 
-#### Scenario 20.62: A Save of the Game settings writes the Display name and every Game setting and answers nothing
+#### Scenario 21: A Save of the Game settings writes the Display name and every Game setting and answers nothing
 
 ```gherkin
 Given an active Game in Novel mode with perspective "third", which is the perspective of its World, tense "past", the presets of the Novel mode, "Generate options after each narration" off and no Author's Note
@@ -271,7 +271,7 @@ And its Author's Note is "Harry Potter with guns."
 And a GET /screen?parts=header renders "Night Watch" as the game name
 ```
 
-#### Scenario 20.63: A Save of the Game settings with an empty Display name is refused and writes nothing
+#### Scenario 22: A Save of the Game settings with an empty Display name is refused and writes nothing
 
 ```gherkin
 Given an active Game in Novel mode
@@ -281,7 +281,7 @@ And the response body mentions "The Display name cannot be empty"
 And the Game's Display name and Narrator Mode are unchanged
 ```
 
-#### Scenario 20.64: A Save with a preset that the new Narrator Mode does not allow is refused with the preset's name
+#### Scenario 23: A Save with a preset that the new Narrator Mode does not allow is refused with the preset's name
 
 ```gherkin
 Given an active Game in Novel mode whose System preset is "Default Test System", which allows only Novel
@@ -295,7 +295,7 @@ And the response body mentions "Default Test System"
 And the Game's Display name, Narrator Mode and System preset are unchanged
 ```
 
-#### Scenario 20.65: A Save of the Game settings keeps a deleted preset of the Game only while the Narrator Mode stays
+#### Scenario 24: A Save of the Game settings keeps a deleted preset of the Game only while the Narrator Mode stays
 
 ```gherkin
 Given an active Game whose System preset no longer exists
@@ -309,7 +309,7 @@ And the response body mentions "Preset not found"
 And the Game's Narrator Mode is unchanged
 ```
 
-#### Scenario 20.66: A Save of the Game settings with a value the engine rejects answers 400 with the reason
+#### Scenario 25: A Save of the Game settings with a value the engine rejects answers 400 with the reason
 
 ```gherkin
 Given an active Game
@@ -331,7 +331,7 @@ And the response body mentions "Game not found"
 And the Game's Display name, Narrator Mode and System preset are unchanged
 ```
 
-#### Scenario 20.67: A Save of the Game settings that fails storage answers 500 and names the failure
+#### Scenario 26: A Save of the Game settings that fails storage answers 500 and names the failure
 
 ```gherkin
 Given an active Game
@@ -342,7 +342,7 @@ And the response body is an error fragment naming the storage failure
 And the Game's Display name and every Game setting are unchanged
 ```
 
-#### Scenario 20.68: A Save of the Game settings stores exactly what the form sends
+#### Scenario 27: A Save of the Game settings stores exactly what the form sends
 
 ```gherkin
 Given an active Game in Novel mode with perspective "third" and the Author's Note "An old note."
@@ -360,7 +360,7 @@ And the Game has no Author's Note
 
 ### The Author's Note at a model call
 
-#### Scenario 20.74: The Author's Note shows near the end of every narrator call and of the Options call
+#### Scenario 28: The Author's Note shows near the end of every narrator call and of the Options call
 
 ```gherkin
 Given an active Game whose Author's Note is "Nobody in this world can lie, not even {{user}}. Narrate in the {{narrative_tense}} tense.", whose Tense is present, and whose "Generate options after each narration" is off
@@ -374,7 +374,7 @@ And the user prompt of the Options call holds the same <AuthorsNote> block after
 And the prompt of the Quantifier call holds no <AuthorsNote> block
 ```
 
-#### Scenario 20.75: A blank Author's Note shows no block
+#### Scenario 29: A blank Author's Note shows no block
 
 ```gherkin
 Given an active Game whose Author's Note holds only spaces and line breaks, and whose "Generate options after each narration" is on
@@ -385,7 +385,7 @@ And the prompt of the Options call holds no <AuthorsNote> block
 
 ### Games fragment and Game forms
 
-#### Scenario 20.9: The games fragment lists only the games other than the active one
+#### Scenario 30: The games fragment lists only the games other than the active one
 
 ```gherkin
 Given a seeded world with key "test" and an active game in Novel mode
@@ -395,7 +395,7 @@ And the Saved Games section says there are no other saved games (the active game
 And the active game card carries no status badge repeating the section heading
 ```
 
-#### Scenario 20.10: The games fragment lists the other saved games and excludes the active one
+#### Scenario 31: The games fragment lists the other saved games and excludes the active one
 
 ```gherkin
 Given a seeded world with key "test", an active game, and a second saved game
@@ -405,7 +405,7 @@ And the Saved Games section lists the second game
 And the Saved Games section does not list the active game
 ```
 
-#### Scenario 20.13: The games fragment is the content of the Games panel, with a stable id on every Game row
+#### Scenario 32: The games fragment is the content of the Games panel, with a stable id on every Game row
 
 ```gherkin
 Given a seeded world with key "test", an active game, and a second saved game
@@ -419,7 +419,7 @@ And the Delete control of the second game asks "Delete this Game? This cannot be
 And the fragment holds no form that waits for a Save, no disclosure and no Narrator Mode, Perspective, Tense or preset select
 ```
 
-#### Scenario 20.79: A Game Display name with HTML-significant characters renders as escaped text
+#### Scenario 33: A Game Display name with HTML-significant characters renders as escaped text
 
 ```gherkin
 Given a seeded World and a saved Game whose Display name holds "<script>alert('xss')</script>"
@@ -428,7 +428,7 @@ Then the response body holds the Display name as escaped text, not markup
 And the response body contains no raw "<script>" tag
 ```
 
-#### Scenario 20.80: Each Game row of the games fragment shows the name of its World
+#### Scenario 34: Each Game row of the games fragment shows the name of its World
 
 ```gherkin
 Given a seeded World "Test World" with an active Game
@@ -438,7 +438,7 @@ Then the response status is "200 OK"
 And the row of each Game shows the name of its World
 ```
 
-#### Scenario 20.37: The Game settings form of a Game shows its Display name, its World and Persona as text, and its Game settings
+#### Scenario 35: The Game settings form of a Game shows its Display name, its World and Persona as text, and its Game settings
 
 ```gherkin
 Given a seeded World in Novel mode with perspective "second", tense "past" and "Generate options after each narration" off
@@ -458,7 +458,7 @@ And a closed details element (`game-settings-advanced`) holds the four preset se
 And the form has an error slot, a Save control and a Cancel control that closes the dialog
 ```
 
-#### Scenario 20.39: The New Game form lists the Worlds and the Personas and starts from the Game settings of the first World
+#### Scenario 36: The New Game form lists the Worlds and the Personas and starts from the Game settings of the first World
 
 ```gherkin
 Given a seeded world with key "test" in Novel mode with perspective "second", tense "present" and "Generate options after each narration" on, and a persona with key "test_player"
@@ -476,7 +476,7 @@ And the System, Quantifier, Impersonate and Options selects have the presets of 
 And the form has an error slot, a Start New Game control and a Cancel control that closes the dialog
 ```
 
-#### Scenario 20.40: The New Game form has no form when no World exists
+#### Scenario 37: The New Game form has no form when no World exists
 
 ```gherkin
 Given a fresh app state with no World
@@ -486,7 +486,7 @@ And the body says that no World is available
 And the body has no form
 ```
 
-#### Scenario 20.61: The preset selects tag each preset with its Narrator Modes and hide the presets that the Game's mode does not allow
+#### Scenario 38: The preset selects tag each preset with its Narrator Modes and hide the presets that the Game's mode does not allow
 
 ```gherkin
 Given an active Game in Novel mode
@@ -502,7 +502,7 @@ When the Game selects a preset id that no stored preset has and the client GET /
 Then the first option of the select reads "(missing) {id}", is selected and names only Novel
 ```
 
-#### Scenario 20.69: The Game settings form carries the defaults that a World change and a Narrator Mode change set
+#### Scenario 39: The Game settings form carries the defaults that a World change and a Narrator Mode change set
 
 ```gherkin
 Given a seeded world with key "test" in Novel mode with perspective "second", tense "past" and "Generate options after each narration" off
@@ -516,7 +516,7 @@ When the client GET /fragment/games/{game_id}/settings
 Then the form carries the same defaults of each Narrator Mode
 ```
 
-#### Scenario 20.71: The New Game form lists the World of the active Game first and the other Worlds by name
+#### Scenario 40: The New Game form lists the World of the active Game first and the other Worlds by name
 
 ```gherkin
 Given a seeded World "Zulu World" in Novel mode, then a World "alpha World" in Novel mode, then a World "Mid World" in Interactive Fiction mode, and the active Game is a Game of that World
@@ -526,7 +526,7 @@ And the World select has "Mid World" selected
 And the narrator_mode select has "interactive_fiction" selected, the Narrator Mode of "Mid World"
 ```
 
-#### Scenario 20.72: The New Game form lists the Worlds by name when no Game is active
+#### Scenario 41: The New Game form lists the Worlds by name when no Game is active
 
 ```gherkin
 Given a seeded World "Zulu World", then a World "Mid World", then a World "alpha World", and no Game
@@ -534,7 +534,7 @@ When the client GET /fragment/games/new
 Then the World select lists the Worlds by name, ignoring letter case: "alpha World", "Mid World", "Zulu World"
 ```
 
-#### Scenario 20.73: The New Game form lists the Personas by name
+#### Scenario 42: The New Game form lists the Personas by name
 
 ```gherkin
 Given a seeded Persona "Mid Persona", then a Persona "Zulu Persona", then a Persona "alpha Persona"
@@ -542,7 +542,7 @@ When the client GET /fragment/games/new
 Then the Persona select lists the Personas by name, ignoring letter case: "alpha Persona", "Mid Persona", "Zulu Persona"
 ```
 
-#### Scenario 20.78: A World option of the New Game form shows the World's name alone
+#### Scenario 43: A World option of the New Game form shows the World's name alone
 
 ```gherkin
 Given a seeded World "Long World" whose description is several sentences long
@@ -555,7 +555,7 @@ And no tooltip over the dialog holds the World's description
 
 The Saved Games section lists 50 Games for each page, newest `updated_at` first. A Game with the same `updated_at` as another lists after the Game with the greater id. The active Game is not in the list: it shows in the Active Game section above. The page is asked for with `games_page` on `GET /screen`. A request without it asks for page 1. A section with more than one page shows the pager with Previous, Next and the page position.
 
-#### Scenario 20.41: The first page lists 50 saved Games and offers the next page
+#### Scenario 44: The first page lists 50 saved Games and offers the next page
 
 ```gherkin
 Given an active Game and 51 saved Games
@@ -568,7 +568,7 @@ And the Previous control is inert (`aria-disabled="true"`)
 And the Next control is enabled and goes to page 2
 ```
 
-#### Scenario 20.42: The last page lists the Games that remain and offers the previous page
+#### Scenario 45: The last page lists the Games that remain and offers the previous page
 
 ```gherkin
 Given an active Game and 51 saved Games
@@ -580,7 +580,7 @@ And the Next control is inert (`aria-disabled="true"`)
 And the Previous control is enabled and goes to page 1
 ```
 
-#### Scenario 20.43: A Game moves to the first page when a write updates it
+#### Scenario 46: A Game moves to the first page when a write updates it
 
 ```gherkin
 Given an active Game and 51 saved Games, where the oldest is on page 2
@@ -591,7 +591,7 @@ When the client GET /screen?parts=games&games_page=2
 Then the Saved Games section lists the second-oldest Game
 ```
 
-#### Scenario 20.44: A page past the end shows the last page
+#### Scenario 47: A page past the end shows the last page
 
 ```gherkin
 Given an active Game and 51 saved Games
@@ -601,7 +601,7 @@ And the pager shows "Page 2 of 2"
 And the Saved Games section lists one Game
 ```
 
-#### Scenario 20.45: A list of 50 saved Games is one page with no pager
+#### Scenario 48: A list of 50 saved Games is one page with no pager
 
 ```gherkin
 Given an active Game and 50 saved Games
@@ -610,7 +610,7 @@ Then the Saved Games section lists 50 Games
 And the body has no pager (`games-pager`)
 ```
 
-#### Scenario 20.81: A Save of the Game settings validates presets inside the write hold across a concurrent mode switch
+#### Scenario 49: A Save of the Game settings validates presets inside the write hold across a concurrent mode switch
 
 ```gherkin
 Given a Game in Novel Narrator Mode using a Novel-only system preset
@@ -618,7 +618,7 @@ When one Save keeps Novel Mode while another Save switches to Interactive Fictio
 Then the Game never stores a deleted preset across the concurrent mode switch
 ```
 
-#### Scenario 20.82: A create with another World's World Persona answers 400 and makes no Game, while a free Persona plays in any World
+#### Scenario 50: A create with another World's World Persona answers 400 and makes no Game, while a free Persona plays in any World
 
 ```gherkin
 Given a seeded World A with a World Persona, a seeded World B with a World Persona, and a seeded free Persona
@@ -632,7 +632,7 @@ Then the response status is "200 OK"
 And a new Game of World B with that free Persona is the active Game
 ```
 
-#### Scenario 20.83: The New Game form lists the chosen World's Personas first, hides other Worlds' Personas, and lists free Personas second
+#### Scenario 51: The New Game form lists the chosen World's Personas first, hides other Worlds' Personas, and lists free Personas second
 
 ```gherkin
 Given an active Game in World A
@@ -646,7 +646,7 @@ And "Free Personas" lists "Adam" and "Quinn" as visible with an empty World mark
 And "Ada" is selected, and the Persona description matches "Ada"
 ```
 
-#### Scenario 20.84: The New Game form shows the empty state and disables Start New Game when the chosen World offers no Persona
+#### Scenario 52: The New Game form shows the empty state and disables Start New Game when the chosen World offers no Persona
 
 ```gherkin
 Given an active Game in World A, where World A has no World Persona and no free Persona exists
@@ -656,7 +656,7 @@ Then the form shows the empty Persona state and disables the Start New Game cont
 And the Persona select stays in the form as hidden so switching to World B can offer its Persona
 ```
 
-#### Scenario 20.86: The New Game form does not open when the Personas cannot be read
+#### Scenario 53: The New Game form does not open when the Personas cannot be read
 
 ```gherkin
 Given a seeded World and a Persona

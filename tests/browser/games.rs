@@ -239,7 +239,7 @@ fn assert_differs_from_the_world_defaults(
     }
 }
 
-// [docs/specs/browser_games.md] SCENARIO: 27.12
+// [docs/specs/browser_games.md] SCENARIO: 7
 async fn check_the_game_settings_dialog_shows_the_game_settings_and_a_save_writes_each_changed_value(
     page: playwright_rs::Page,
     _port: u16,
@@ -337,7 +337,7 @@ async fn check_the_game_settings_dialog_shows_the_game_settings_and_a_save_write
     cancel_dialog(&page).await;
 }
 
-// [docs/specs/browser_games.md] SCENARIO: 27.13
+// [docs/specs/browser_games.md] SCENARIO: 8
 async fn check_start_new_game_makes_the_active_game_with_the_typed_name_and_the_chosen_game_settings(
     page: playwright_rs::Page,
     _port: u16,

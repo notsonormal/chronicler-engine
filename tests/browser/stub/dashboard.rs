@@ -84,7 +84,7 @@ async fn read_send_controls(page: &playwright_rs::Page) -> (bool, bool, bool, St
     .unwrap()
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.9
+// [docs/specs/browser_dashboard.md] SCENARIO: 2
 async fn check_primary_button_locks_and_unlocks_after_confirm(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -131,7 +131,7 @@ async fn check_primary_button_locks_and_unlocks_after_confirm(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.10
+// [docs/specs/browser_dashboard.md] SCENARIO: 3
 async fn check_status_error_shows_in_the_status_display_after_confirm(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -192,7 +192,7 @@ async fn check_status_error_shows_in_the_status_display_after_confirm(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.13
+// [docs/specs/browser_dashboard.md] SCENARIO: 5
 async fn check_preview_opens_beside_status_display(page: playwright_rs::Page, stub: StubServer) {
     let status = stub.status_handle();
     status.set(StubStatus::Step(Step::Narrating));
@@ -235,7 +235,7 @@ async fn check_preview_opens_beside_status_display(page: playwright_rs::Page, st
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.15
+// [docs/specs/browser_dashboard.md] SCENARIO: 6
 async fn check_preview_focus_moves_to_correction_and_back(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -266,7 +266,7 @@ async fn check_preview_focus_moves_to_correction_and_back(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.16
+// [docs/specs/browser_dashboard.md] SCENARIO: 7
 async fn check_tab_bar_exposes_a_tablist_and_panels(page: playwright_rs::Page, _stub: StubServer) {
     let list_role: String = page
         .evaluate::<(), String>(
@@ -326,7 +326,7 @@ async fn check_tab_bar_exposes_a_tablist_and_panels(page: playwright_rs::Page, _
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.39
+// [docs/specs/browser_dashboard.md] SCENARIO: 19
 async fn check_active_tab_survives_a_reload(page: playwright_rs::Page, _stub: StubServer) {
     page.locator(r#"[data-tab="worlds"]"#)
         .await
@@ -354,7 +354,7 @@ async fn check_active_tab_survives_a_reload(page: playwright_rs::Page, _stub: St
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.28
+// [docs/specs/browser_dashboard.md] SCENARIO: 14
 async fn check_status_load_leaves_generating_and_enter_submits(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -407,7 +407,7 @@ async fn check_status_load_leaves_generating_and_enter_submits(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.36
+// [docs/specs/browser_dashboard.md] SCENARIO: 17
 async fn check_confirmed_preview_consumes_the_command_text(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -462,7 +462,7 @@ async fn check_confirmed_preview_consumes_the_command_text(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.42
+// [docs/specs/browser_dashboard.md] SCENARIO: 21
 async fn check_refused_concurrent_send_keeps_the_command_and_reports_in_the_notice(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -503,7 +503,7 @@ async fn check_refused_concurrent_send_keeps_the_command_and_reports_in_the_noti
     assert_eq!(preview_children, 0.0, "a refusal opens no preview");
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.45
+// [docs/specs/browser_dashboard.md] SCENARIO: 22
 async fn check_the_action_area_shows_its_own_state_until_the_status_display_shows_the_send(
     page: playwright_rs::Page,
     stub: StubServer,

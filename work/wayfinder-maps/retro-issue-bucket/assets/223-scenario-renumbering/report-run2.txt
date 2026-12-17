@@ -1,0 +1,1 @@
+No spec file has an N.M heading: nothing to convert.

@@ -25,7 +25,7 @@ use crate::support::http_requests::{
     post_empty, response_body, wait_for_jobs, wait_settled,
 };
 
-// [docs/specs/dashboard.md] SCENARIO: 39.1
+// [docs/specs/dashboard.md] SCENARIO: 1
 #[tokio::test]
 async fn test_busy_status_answers_from_live_registry() {
     assert_eq!(
@@ -137,7 +137,7 @@ async fn test_busy_status_answers_from_live_registry() {
     );
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.2
+// [docs/specs/dashboard.md] SCENARIO: 2
 #[tokio::test]
 async fn test_every_referenced_icon_is_defined_once_by_the_shell() {
     let (app, state) = TestAppBuilder::default_test()
@@ -183,7 +183,7 @@ async fn test_every_referenced_icon_is_defined_once_by_the_shell() {
     }
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.3
+// [docs/specs/dashboard.md] SCENARIO: 3
 #[tokio::test]
 async fn test_the_dock_and_the_debug_endpoint_answer_from_the_live_registry() {
     let model = Arc::new(ScriptedModel::new().turn("You look around."));
@@ -234,7 +234,7 @@ async fn debug_state_json(app: &axum::Router) -> serde_json::Value {
     serde_json::from_str(&fetch_body(app, "/debug/state").await).expect("/debug/state answers JSON")
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.6
+// [docs/specs/dashboard.md] SCENARIO: 6
 #[tokio::test]
 async fn test_the_debug_state_names_a_step_only_while_a_job_runs() {
     let model = Arc::new(ScriptedModel::new().turn("You look around."));
@@ -282,7 +282,7 @@ async fn test_the_debug_state_names_a_step_only_while_a_job_runs() {
     assert!(json["step"].is_null(), "an idle Game names no step: {json}");
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.7
+// [docs/specs/dashboard.md] SCENARIO: 7
 #[tokio::test]
 async fn test_the_debug_state_answers_500_on_a_storage_failure() {
     let storage = Arc::new(empty_sqlite_storage().with_failure(
@@ -301,7 +301,7 @@ async fn test_the_debug_state_answers_500_on_a_storage_failure() {
     assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.8
+// [docs/specs/dashboard.md] SCENARIO: 8
 #[tokio::test]
 async fn stop_dock_read_fails() {
     let model = Arc::new(ScriptedModel::new().turn("You look around."));
@@ -353,7 +353,7 @@ async fn stop_dock_read_fails() {
     );
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.9
+// [docs/specs/dashboard.md] SCENARIO: 9
 #[tokio::test]
 async fn status_read_fails() {
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
@@ -377,7 +377,7 @@ async fn status_read_fails() {
     );
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.11
+// [docs/specs/dashboard.md] SCENARIO: 10
 #[tokio::test]
 async fn status_with_no_active_game() {
     let app = TestAppBuilder::default_test()
@@ -392,7 +392,7 @@ async fn status_with_no_active_game() {
     );
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.12
+// [docs/specs/dashboard.md] SCENARIO: 11
 #[tokio::test]
 async fn test_the_action_controls_render_send_and_autoplay_enabled_while_the_game_is_idle() {
     let app = TestAppBuilder::default_app();
@@ -414,7 +414,7 @@ async fn test_the_action_controls_render_send_and_autoplay_enabled_while_the_gam
     );
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.13
+// [docs/specs/dashboard.md] SCENARIO: 12
 #[tokio::test]
 async fn test_while_a_job_runs_send_renders_as_a_generating_indicator_and_autoplay_renders_disabled()
  {
@@ -473,7 +473,7 @@ async fn test_while_a_job_runs_send_renders_as_a_generating_indicator_and_autopl
     );
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.14
+// [docs/specs/dashboard.md] SCENARIO: 13
 #[tokio::test]
 async fn test_a_game_with_a_failure_line_is_not_busy_so_its_action_controls_render_enabled() {
     let (app, state) = TestAppBuilder::default_test()
@@ -501,7 +501,7 @@ async fn test_a_game_with_a_failure_line_is_not_busy_so_its_action_controls_rend
     );
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.15
+// [docs/specs/dashboard.md] SCENARIO: 14
 #[tokio::test]
 async fn test_with_no_active_game_the_action_controls_render_as_for_an_idle_game() {
     let app = TestAppBuilder::default_test()
@@ -519,7 +519,7 @@ async fn test_with_no_active_game_the_action_controls_render_as_for_an_idle_game
     );
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.16
+// [docs/specs/dashboard.md] SCENARIO: 15
 #[tokio::test]
 async fn test_a_status_that_cannot_be_read_does_not_fail_the_action_controls() {
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
@@ -541,7 +541,7 @@ async fn test_a_status_that_cannot_be_read_does_not_fail_the_action_controls() {
     );
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.17
+// [docs/specs/dashboard.md] SCENARIO: 16
 #[tokio::test]
 async fn test_a_stop_of_an_idle_game_clears_its_failure_line() {
     let (app, state) = TestAppBuilder::default_test()
@@ -609,7 +609,7 @@ impl HeldAtTheStoryMemoryWriter {
 
 const STORY_MEMORY_LINE: &str = "Writing the story memory…";
 
-// [docs/specs/dashboard.md] SCENARIO: 39.18
+// [docs/specs/dashboard.md] SCENARIO: 17
 #[tokio::test]
 async fn test_while_the_writer_before_the_narrator_call_runs_send_renders_generating() {
     let held = HeldAtTheStoryMemoryWriter::start().await;
@@ -637,7 +637,7 @@ async fn test_while_the_writer_before_the_narrator_call_runs_send_renders_genera
     );
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.19
+// [docs/specs/dashboard.md] SCENARIO: 18
 #[tokio::test]
 async fn test_while_a_story_memory_writer_call_runs_the_story_log_ends_with_the_line() {
     let held = HeldAtTheStoryMemoryWriter::start().await;
@@ -689,7 +689,7 @@ async fn test_while_a_story_memory_writer_call_runs_the_story_log_ends_with_the_
     );
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.20
+// [docs/specs/dashboard.md] SCENARIO: 19
 #[tokio::test]
 async fn test_while_a_job_has_not_saved_its_text_the_story_log_ends_with_its_pending_row() {
     assert_a_pending_row_ends_the_story_log_until_the_text_is_saved().await;
@@ -824,7 +824,7 @@ async fn assert_a_stopped_action_job_drops_its_pending_input_row() {
     assert!(wait_for_jobs(&state, 2000).await, "the stopped Job ends");
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.21
+// [docs/specs/dashboard.md] SCENARIO: 20
 #[tokio::test]
 async fn test_a_failed_narrator_call_of_an_action_stores_nothing_of_the_action() {
     let model = Arc::new(ScriptedModel::new().failed(Role::Narrator));
@@ -856,7 +856,7 @@ async fn test_a_failed_narrator_call_of_an_action_stores_nothing_of_the_action()
     );
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.22
+// [docs/specs/dashboard.md] SCENARIO: 21
 #[tokio::test]
 async fn test_the_narrator_prompt_of_an_action_is_the_prompt_of_the_same_action_saved() {
     let pending_model = Arc::new(ScriptedModel::new().turn("You look around."));
@@ -913,7 +913,7 @@ async fn test_the_narrator_prompt_of_an_action_is_the_prompt_of_the_same_action_
     );
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.23
+// [docs/specs/dashboard.md] SCENARIO: 22
 #[tokio::test]
 async fn test_while_a_draft_job_runs_send_renders_disabled_beside_stop() {
     let model = Arc::new(
@@ -974,7 +974,7 @@ async fn test_while_a_draft_job_runs_send_renders_disabled_beside_stop() {
     );
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.24
+// [docs/specs/dashboard.md] SCENARIO: 23
 #[tokio::test]
 async fn test_send_is_enabled_beside_stop_during_end_of_job_options_and_stop_clears_it() {
     use chronicler_engine::domain::model::game::GameSettings;
@@ -1046,7 +1046,7 @@ async fn test_send_is_enabled_beside_stop_during_end_of_job_options_and_stop_cle
     );
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.27
+// [docs/specs/dashboard.md] SCENARIO: 26
 #[tokio::test]
 async fn test_the_shell_exposes_a_main_landmark_and_a_labelled_command_input() {
     let app = TestAppBuilder::default_app();
@@ -1100,7 +1100,7 @@ fn assert_asset_asks_the_browser_to_revalidate(
     );
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.28
+// [docs/specs/dashboard.md] SCENARIO: 27
 #[tokio::test]
 async fn test_each_asset_answer_asks_the_browser_to_revalidate_and_an_unchanged_asset_answers_304()
 {

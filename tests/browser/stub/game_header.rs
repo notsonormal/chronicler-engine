@@ -19,7 +19,7 @@ async fn wait_until_page_shows_game(page: &playwright_rs::Page, game: &str) {
     assert!(shown, "the page records the Game it shows: {game}");
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.53
+// [docs/specs/browser_dashboard.md] SCENARIO: 29
 async fn check_each_request_carries_the_game_the_page_shows(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -67,7 +67,7 @@ async fn check_each_request_carries_the_game_the_page_shows(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.56
+// [docs/specs/browser_dashboard.md] SCENARIO: 30
 async fn check_the_page_names_a_game_only_when_the_screen_shows_it(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -92,7 +92,7 @@ async fn check_the_page_names_a_game_only_when_the_screen_shows_it(
     wait_until_page_shows_game(&page, "2").await;
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.57
+// [docs/specs/browser_dashboard.md] SCENARIO: 31
 async fn check_a_send_after_a_switch_from_this_page_gets_the_game_refusal_and_keeps_the_text(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -159,7 +159,7 @@ async fn check_a_send_after_a_switch_from_this_page_gets_the_game_refusal_and_ke
     wait_until_page_shows_game(&page, "2").await;
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.61
+// [docs/specs/browser_dashboard.md] SCENARIO: 32
 async fn check_a_preview_send_clears_the_input_only_if_it_still_holds_the_text_the_preview_sent(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -183,7 +183,7 @@ async fn check_a_preview_send_clears_the_input_only_if_it_still_holds_the_text_t
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.81
+// [docs/specs/browser_dashboard.md] SCENARIO: 49
 async fn check_a_command_typed_for_a_game_names_that_game_after_a_switch(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -248,7 +248,7 @@ async fn check_a_command_typed_for_a_game_names_that_game_after_a_switch(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.96
+// [docs/specs/browser_dashboard.md] SCENARIO: 63
 async fn check_a_preview_send_keeps_its_draft_game_when_the_action_input_was_emptied(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -299,7 +299,7 @@ async fn check_a_preview_send_keeps_its_draft_game_when_the_action_input_was_emp
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.85
+// [docs/specs/browser_dashboard.md] SCENARIO: 52
 async fn check_an_option_click_after_a_game_change_names_the_new_game(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -337,7 +337,7 @@ async fn check_an_option_click_after_a_game_change_names_the_new_game(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.86
+// [docs/specs/browser_dashboard.md] SCENARIO: 53
 async fn check_an_option_edited_after_a_game_change_names_the_new_game(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -380,7 +380,7 @@ async fn check_an_option_edited_after_a_game_change_names_the_new_game(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.82
+// [docs/specs/browser_dashboard.md] SCENARIO: 50
 async fn check_an_edit_opened_for_a_game_saves_to_that_game_after_a_switch(
     page: playwright_rs::Page,
     stub: StubServer,

@@ -34,7 +34,7 @@ fragment, and a failure a 500 error fragment. The page shows the report of a sav
 the notice place, or in the form that holds the typed input. The change reaches the
 screen when the panel loads.
 
-#### Scenario 20.1: Settings panel renders the Connections and Text Check sub-tabs
+#### Scenario 1: Settings panel renders the Connections and Text Check sub-tabs
 
 ```gherkin
 Given a fresh app state with the default connections
@@ -52,7 +52,7 @@ And the body contains no "Set as Narrator" or "Set as Quantifier" control
 And the body contains no always-open Add Connection form
 ```
 
-#### Scenario 20.34: A role row, a connection row and the text-check card hold no error slot
+#### Scenario 2: A role row, a connection row and the text-check card hold no error slot
 
 ```gherkin
 Given a fresh app state with the default connections
@@ -61,7 +61,7 @@ Then the Narrator and Quantifier role rows and each connection row hold no error
 And the text-check card holds no error slot
 ```
 
-#### Scenario 20.35: The controls of the panel swap nothing into the panel
+#### Scenario 3: The controls of the panel swap nothing into the panel
 
 ```gherkin
 Given a fresh app state with the default connections
@@ -71,7 +71,7 @@ And the Add Connection, Edit and Test controls target the edit dialog
 And no control targets the panel
 ```
 
-#### Scenario 20.16: The role rows report each role's health
+#### Scenario 4: The role rows report each role's health
 
 ```gherkin
 Given a fresh app state with no recorded LLM calls
@@ -86,7 +86,7 @@ And the client GET /screen?parts=settings
 Then that role row reports Healthy and the degraded marker is gone
 ```
 
-#### Scenario 20.78: The panel warns about a Connection that a slot names and that has no API key
+#### Scenario 5: The panel warns about a Connection that a slot names and that has no API key
 
 ```gherkin
 Given an app state whose Narration slot names an OpenCode Go Connection "Keyless Go" with no API key, at another address than the default of its provider
@@ -100,7 +100,7 @@ And the client GET /screen?parts=settings
 Then the panel holds no API key warning and no "No API key" badge
 ```
 
-#### Scenario 20.79: The Connections list places the Narration and Quantifier Connections first
+#### Scenario 6: The Connections list places the Narration and Quantifier Connections first
 
 ```gherkin
 Given an app state with four Connections in stored order Alpha, Beta, Gamma, Delta
@@ -112,7 +112,7 @@ And the client GET /screen?parts=settings
 Then the Connection rows appear in order Delta, Alpha, Beta, Gamma
 ```
 
-#### Scenario 20.80: The Settings panel disables a Connection's Delete control that cannot succeed and names why in its title
+#### Scenario 7: The Settings panel disables a Connection's Delete control that cannot succeed and names why in its title
 
 ```gherkin
 Given an app state whose Narrator role uses a first Connection and whose Quantifier role uses a second Connection, and a third Connection that no role uses
@@ -133,7 +133,7 @@ Then the Delete control of the only Connection is disabled and its title is "Can
 
 Text Check is instant: the mode applies on change, with no Save button.
 
-#### Scenario 20.12: The text-check auto-save stores the mode
+#### Scenario 8: The text-check auto-save stores the mode
 
 ```gherkin
 Given a fresh app state
@@ -144,7 +144,7 @@ And a following GET /screen?parts=settings renders "spell" selected
 
 ### Role rows
 
-#### Scenario 20.8: Setting the Narrator from its role row takes effect on the next request
+#### Scenario 9: Setting the Narrator from its role row takes effect on the next request
 
 ```gherkin
 Given an app state whose Narrator role uses the mock connection with model mock-model-a
@@ -155,7 +155,7 @@ And a following GET /screen?parts=settings renders the second connection selecte
 And a following GET /debug/backend reports mock-model-b (settings resolve per request, so the switch needs no restart)
 ```
 
-#### Scenario 20.14: Setting the Quantifier from its role row takes effect at once
+#### Scenario 10: Setting the Quantifier from its role row takes effect at once
 
 ```gherkin
 Given an app state whose Quantifier role uses the mock connection with model mock-model-a
@@ -168,7 +168,7 @@ And the Quantifier role now uses the second connection
 
 ### POST /connections/{id}/delete — delete
 
-#### Scenario 20.15: Deleting a connection a role uses answers 400
+#### Scenario 11: Deleting a connection a role uses answers 400
 
 ```gherkin
 Given an app state whose Narrator role uses a connection and whose Quantifier role uses another
@@ -184,7 +184,7 @@ Then the response is a 200 with an empty body
 And the connection list no longer holds it
 ```
 
-#### Scenario 20.53: A refused delete keeps the optional Connection slots, and an accepted delete empties the slot that names the Connection
+#### Scenario 12: A refused delete keeps the optional Connection slots, and an accepted delete empties the slot that names the Connection
 
 ```gherkin
 Given an app state whose Narrator and Quantifier roles use a first connection
@@ -198,7 +198,7 @@ Then the response is a 200 with an empty body
 And the Impersonate slot is empty, so Impersonate uses the Narration Connection
 ```
 
-#### Scenario 20.54: The Options slot decides the model of the Options call
+#### Scenario 13: The Options slot decides the model of the Options call
 
 ```gherkin
 Given an app state whose Narrator and Quantifier slots name a first mock Connection with model mock-model-a
@@ -212,7 +212,7 @@ And the Game is no longer busy
 Then the LLM message of the Options call names the model slot-model
 ```
 
-#### Scenario 20.55: The Impersonate slot decides the model of the Impersonate call
+#### Scenario 14: The Impersonate slot decides the model of the Impersonate call
 
 ```gherkin
 Given an app state whose Narrator and Quantifier slots name a first mock Connection with model mock-model-a
@@ -226,7 +226,7 @@ Then the LLM message of the Narrator call names the model slot-model
 
 ### POST /connections/add — create
 
-#### Scenario 20.9: Adding a Connection whose name already exists answers 400
+#### Scenario 15: Adding a Connection whose name already exists answers 400
 
 ```gherkin
 Given a fresh app state with a Connection named "Duplicate Probe"
@@ -236,7 +236,7 @@ And each body names the duplicate and says a Connection with that name already e
 And the Connection list still holds exactly one Connection named "Duplicate Probe"
 ```
 
-#### Scenario 20.17: A failed connection add answers non-2xx and carries the failure
+#### Scenario 16: A failed connection add answers non-2xx and carries the failure
 
 ```gherkin
 Given a fresh app state with the default connections
@@ -252,7 +252,7 @@ A connection form is a dialog fragment: its root carries `data-dialog-form`, and
 its heading has the id `edit-dialog-title`. The client puts it in the edit
 dialog. Cancel closes the dialog in the browser and sends no request.
 
-#### Scenario 20.36: The connection forms answer dialog fragments
+#### Scenario 17: The connection forms answer dialog fragments
 
 ```gherkin
 Given a fresh app state with the default connections
@@ -265,7 +265,7 @@ And the body is a dialog fragment titled with the connection's name, with a form
 And each form has a Cancel control, a Test control for the typed values, and its own error slot
 ```
 
-#### Scenario 20.59: The connection forms list the providers and mark the stored one
+#### Scenario 18: The connection forms list the providers and mark the stored one
 
 ```gherkin
 Given a saved Connection whose provider is Ollama
@@ -279,7 +279,7 @@ And only the Ollama option is selected
 
 ### POST /connections/{id}/edit — update
 
-#### Scenario 20.11: Editing a Connection keeps its own name
+#### Scenario 19: Editing a Connection keeps its own name
 
 ```gherkin
 Given a fresh app state with a Connection named "Alpha"
@@ -288,7 +288,7 @@ Then the response is a 200 with an empty body
 And a following GET /screen?parts=settings contains a Connection row named "Alpha" and the changed model
 ```
 
-#### Scenario 20.60: Editing a Connection keeps its ceiling
+#### Scenario 20: Editing a Connection keeps its ceiling
 
 ```gherkin
 Given a saved Connection whose ceiling is 8000 tokens
@@ -298,7 +298,7 @@ And the stored Connection has the changed model
 And the stored Connection still has the ceiling of 8000 tokens
 ```
 
-#### Scenario 20.18: A failed connection edit answers non-2xx and carries the failure
+#### Scenario 21: A failed connection edit answers non-2xx and carries the failure
 
 ```gherkin
 Given a fresh app state with a Connection named "Alpha"
@@ -308,7 +308,7 @@ And the body carries the unknown-backend failure text
 And a following GET /screen?parts=settings still renders the Connection named "Alpha"
 ```
 
-#### Scenario 20.46: A failed connection edit names the name typed in the form
+#### Scenario 22: A failed connection edit names the name typed in the form
 
 ```gherkin
 Given a fresh app state with a Connection named "Alpha" and a Connection named "Beta"
@@ -318,7 +318,7 @@ And the first line of the body is `The Connection "Alpha" was not saved`, with t
 And the body does not name "Beta"
 ```
 
-#### Scenario 20.47: Deleting the last Connection answers 400
+#### Scenario 23: Deleting the last Connection answers 400
 
 ```gherkin
 Given an app state with one Connection
@@ -327,7 +327,7 @@ Then the response is a 400
 And the body says that the last Connection cannot be deleted
 ```
 
-#### Scenario 20.25: The context window field sets the window the next narration uses
+#### Scenario 24: The context window field sets the window the next narration uses
 
 ```gherkin
 Given a Game with a long story log, whose Narrator role uses a mock Connection with an empty context window field
@@ -337,7 +337,7 @@ And the player submits a second Action, and its narration settles
 Then the recorded prompt of the second narration holds more of the story log than the first
 ```
 
-#### Scenario 20.26: An empty context window field uses the provider default
+#### Scenario 25: An empty context window field uses the provider default
 
 ```gherkin
 Given a Game with a long story log, whose Narrator role uses a mock Connection whose context window field holds a large value
@@ -347,7 +347,7 @@ And the player submits a second Action, and its narration settles
 Then the recorded prompt of the second narration holds less of the story log than the first
 ```
 
-#### Scenario 20.27: An edit that changes the provider keeps an explicit context window
+#### Scenario 26: An edit that changes the provider keeps an explicit context window
 
 ```gherkin
 Given a Connection whose provider has a small default context window and whose context window field holds a larger explicit value
@@ -357,7 +357,7 @@ And the stored Connection still holds the explicit value
 And a following GET /fragment/connections/{id}/edit renders the explicit value in the context window field
 ```
 
-#### Scenario 20.28: A context window that is not a positive whole number answers 400
+#### Scenario 27: A context window that is not a positive whole number answers 400
 
 ```gherkin
 Given a fresh app state with a Connection named "Alpha"
@@ -371,7 +371,7 @@ Then the response is 400
 And the connection list still holds the connections it held before
 ```
 
-#### Scenario 20.56: The history field sets the history the next narration holds
+#### Scenario 28: The history field sets the history the next narration holds
 
 ```gherkin
 Given a Game with a long story log, whose Narrator role uses a mock Connection with a wide context window and an empty history field
@@ -384,7 +384,7 @@ When the player submits a second Action, and its narration settles
 Then the recorded prompt of the first narration holds the whole story log, and the second holds far less of it
 ```
 
-#### Scenario 20.57: An empty history field stores no history size
+#### Scenario 29: An empty history field stores no history size
 
 ```gherkin
 Given a fresh app state with a Connection whose history field holds a value
@@ -394,7 +394,7 @@ And the stored Connection holds no history size
 And a following GET /fragment/connections/{id}/edit renders an empty history field
 ```
 
-#### Scenario 20.58: A history size that is not a positive whole number answers 400
+#### Scenario 30: A history size that is not a positive whole number answers 400
 
 ```gherkin
 Given a fresh app state with a Connection named "Alpha"
@@ -407,7 +407,7 @@ And the connection list still holds the connections it held before
 And the stored Connection "Alpha" still holds no history size
 ```
 
-#### Scenario 20.29: The reasoning effort field stores the chosen effort
+#### Scenario 31: The reasoning effort field stores the chosen effort
 
 ```gherkin
 Given a fresh app state with a Connection that has no reasoning effort
@@ -417,7 +417,7 @@ And the stored Connection holds the reasoning effort "high"
 And a following GET /fragment/connections/{id}/edit renders "high" as the selected reasoning effort option
 ```
 
-#### Scenario 20.30: An empty reasoning effort field stores no effort
+#### Scenario 32: An empty reasoning effort field stores no effort
 
 ```gherkin
 Given a fresh app state with a Connection whose reasoning effort is "high"
@@ -427,7 +427,7 @@ And the stored Connection holds no reasoning effort
 And a following GET /fragment/connections/{id}/edit renders "Provider default" as the selected reasoning effort option
 ```
 
-#### Scenario 20.31: An unknown reasoning effort answers 400
+#### Scenario 33: An unknown reasoning effort answers 400
 
 ```gherkin
 Given a fresh app state with a Connection whose reasoning effort is "high"
@@ -441,7 +441,7 @@ And the body says the reasoning effort must be one of the listed values, or empt
 And the connection list still holds the connections it held before
 ```
 
-#### Scenario 20.32: Adding a connection stores the chosen reasoning effort
+#### Scenario 34: Adding a connection stores the chosen reasoning effort
 
 ```gherkin
 Given a fresh app state
@@ -450,7 +450,7 @@ Then the response is 200
 And the stored new Connection holds the reasoning effort "low"
 ```
 
-#### Scenario 20.50: The provider order field stores the typed order
+#### Scenario 35: The provider order field stores the typed order
 
 ```gherkin
 Given a fresh app state with a Connection that has no provider order
@@ -460,7 +460,7 @@ And the stored Connection holds the provider order ["deepinfra", "novita"] and u
 And a following GET /fragment/connections/{id}/edit renders "deepinfra, novita" in the provider order field and "Use only these providers" checked
 ```
 
-#### Scenario 20.51: An empty provider order field stores no order
+#### Scenario 36: An empty provider order field stores no order
 
 ```gherkin
 Given a fresh app state with a Connection whose provider order is ["deepinfra"] and that uses only those providers
@@ -475,7 +475,7 @@ The test sends one short fixed prompt to a connection and reports the result
 inline. It runs only on a click and writes no LLM Messages row, so it never
 moves role health or the failure banner.
 
-#### Scenario 20.19: A passing connection test reports the reply time and records nothing
+#### Scenario 37: A passing connection test reports the reply time and records nothing
 
 ```gherkin
 Given a saved mock connection
@@ -486,7 +486,7 @@ And the LLM Messages list is still empty
 And no role's health has a backend or a failure
 ```
 
-#### Scenario 20.20: A failed connection test renders the error disclosure
+#### Scenario 38: A failed connection test renders the error disclosure
 
 ```gherkin
 Given a saved connection whose provider fails the test call
@@ -498,7 +498,7 @@ And the LLM Messages list is still empty
 
 ### POST /connections/test — test the form's values
 
-#### Scenario 20.21: The Add/Edit form tests the typed values before Save
+#### Scenario 39: The Add/Edit form tests the typed values before Save
 
 ```gherkin
 Given a saved mock connection
@@ -508,7 +508,7 @@ And the body reports a successful reply naming the typed model
 And the saved connections are unchanged
 ```
 
-#### Scenario 20.33: The form test hands the typed reasoning effort to the provider
+#### Scenario 40: The form test hands the typed reasoning effort to the provider
 
 ```gherkin
 Given a saved mock connection
@@ -518,7 +518,7 @@ And the provider that runs the test is built from a connection that holds the re
 And the saved connections are unchanged
 ```
 
-#### Scenario 20.52: The form test hands the typed provider order to the provider
+#### Scenario 41: The form test hands the typed provider order to the provider
 
 ```gherkin
 Given a saved mock connection
@@ -528,7 +528,7 @@ And the provider that runs the test is built from a connection that holds the pr
 And the saved connections are unchanged
 ```
 
-#### Scenario 20.61: A Connection at another address than the default of its provider gets no key of the environment
+#### Scenario 42: A Connection at another address than the default of its provider gets no key of the environment
 
 A Connection gets the API key of the environment only when its address is the default address of its provider.
 

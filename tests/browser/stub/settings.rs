@@ -11,7 +11,7 @@ use super::support::{
 };
 use super::*;
 
-// [docs/specs/browser_settings.md] SCENARIO: 40.1
+// [docs/specs/browser_settings.md] SCENARIO: 1
 async fn check_settings_sub_tabs_keep_their_place_across_a_top_level_tab_change(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -75,7 +75,7 @@ async fn check_settings_sub_tabs_keep_their_place_across_a_top_level_tab_change(
     );
 }
 
-// [docs/specs/browser_settings.md] SCENARIO: 40.2
+// [docs/specs/browser_settings.md] SCENARIO: 2
 async fn check_add_and_edit_open_the_connection_form_in_the_dialog(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -141,7 +141,7 @@ async fn check_add_and_edit_open_the_connection_form_in_the_dialog(
     wait_until_dialog_closed(&page, "Cancel closes the dialog").await;
 }
 
-// [docs/specs/browser_settings.md] SCENARIO: 40.4
+// [docs/specs/browser_settings.md] SCENARIO: 3
 async fn check_a_saved_text_check_change_shows_the_saved_line(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -202,7 +202,7 @@ async fn saved_flag_content(page: &playwright_rs::Page, flag_id: &str) -> String
     eval_string(page, &script).await
 }
 
-// [docs/specs/browser_settings.md] SCENARIO: 40.7
+// [docs/specs/browser_settings.md] SCENARIO: 4
 async fn check_degraded_settings_role_row_shows_time_backend_model_without_story_words_or_clear_button(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -269,7 +269,7 @@ async fn check_degraded_settings_role_row_shows_time_backend_model_without_story
     );
 }
 
-// [docs/specs/browser_settings.md] SCENARIO: 40.8
+// [docs/specs/browser_settings.md] SCENARIO: 5
 async fn check_a_saved_role_change_shows_the_saved_sign_on_its_row(
     page: playwright_rs::Page,
     _stub: StubServer,

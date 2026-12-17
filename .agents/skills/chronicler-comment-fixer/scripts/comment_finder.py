@@ -60,7 +60,7 @@ WORKSPACE_ROOT = SCRIPT_DIR.parent.parent.parent.parent
 JS_EXTENSIONS = {".js", ".mjs", ".ts"}
 UNCOMMITTED_EXTENSIONS = {".rs", ".py", *JS_EXTENSIONS, ".html", ".css"}
 SCENARIO_TAG_PATTERN = re.compile(
-    r"^//\s*\[docs/specs/[^\]\s]+\.md\]\s*SCENARIO:\s*\d+\.\d+$"
+    r"^//\s*\[docs/specs/[^\]\s]+\.md\]\s*SCENARIO:\s*\d+$"
 )
 
 

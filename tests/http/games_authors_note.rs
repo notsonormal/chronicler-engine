@@ -66,7 +66,7 @@ fn assert_note_between(text: &str, block: &str, before: &str, after: &str) {
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.74
+// [docs/specs/games.md] SCENARIO: 28
 #[tokio::test]
 async fn test_the_authors_note_shows_near_the_end_of_every_narrator_call_and_of_the_options_call_http()
  {
@@ -142,7 +142,7 @@ async fn test_the_authors_note_shows_near_the_end_of_every_narrator_call_and_of_
     }
 }
 
-// [docs/specs/games.md] SCENARIO: 20.75
+// [docs/specs/games.md] SCENARIO: 29
 #[tokio::test]
 async fn test_a_blank_authors_note_shows_no_block_http() {
     let model = Arc::new(ScriptedModel::new().turn("You look around.").options(SET_A));

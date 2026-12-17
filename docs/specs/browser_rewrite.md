@@ -12,7 +12,7 @@ The panel never closes by itself: only `.rewrite-close` closes it. Requests sit 
 
 ### Open and close
 
-#### Scenario 48.2: The Rewrite control opens the panel in the place of the visual sidebar
+#### Scenario 1: The Rewrite control opens the panel in the place of the visual sidebar
 
 ```gherkin
 Given the Game tab shows .visual-sidebar with the Room picture and the Character portraits
@@ -23,7 +23,7 @@ And .rewrite-current shows the text of the active Swipe of that Message
 And #rewrite-request has focus
 ```
 
-#### Scenario 48.4: The close control brings the visual sidebar back
+#### Scenario 2: The close control brings the visual sidebar back
 
 ```gherkin
 Given #rewrite-panel is open, and its chat holds a request and its Draft
@@ -36,7 +36,7 @@ Then #rewrite-panel shows the same request and Draft
 
 ### Writing a Draft
 
-#### Scenario 48.10: The panel locks its controls while writing and keeps the new request and Draft in view
+#### Scenario 3: The panel locks its controls while writing and keeps the new request and Draft in view
 
 ```gherkin
 Given #rewrite-panel is open and its scroll box overflows
@@ -59,7 +59,7 @@ When the client clicks .rewrite-try-again on a failed request
 Then the panel scrolls .rewrite-pending and then the new Draft into view
 ```
 
-#### Scenario 48.11: A blank request cannot be sent
+#### Scenario 4: A blank request cannot be sent
 
 ```gherkin
 Given #rewrite-panel is open, and #rewrite-request holds only spaces
@@ -68,7 +68,7 @@ When the client presses Enter in #rewrite-request
 Then the client sends no request
 ```
 
-#### Scenario 48.12: Only the last Draft has the Draft arrows, and the right arrow of the newest Draft writes another
+#### Scenario 5: Only the last Draft has the Draft arrows, and the right arrow of the newest Draft writes another
 
 ```gherkin
 Given #rewrite-panel shows two requests, each with one Draft
@@ -80,7 +80,7 @@ When the client clicks the left arrow of .rewrite-arrows
 Then the counter reads "1 / 2", and the panel shows the first Draft of that request
 ```
 
-#### Scenario 48.13: A Stop during a Draft Job ends it, and the panel says that no Draft was written
+#### Scenario 6: A Stop during a Draft Job ends it, and the panel says that no Draft was written
 
 ```gherkin
 Given #rewrite-panel shows the request "Shorter" with .rewrite-pending under it
@@ -90,7 +90,7 @@ And .rewrite-failed under the request says "No Draft was written."
 And #rewrite-request is enabled
 ```
 
-#### Scenario 48.14: A failed Draft Job shows its failure line, and Try again writes a Draft for the same request
+#### Scenario 7: A failed Draft Job shows its failure line, and Try again writes a Draft for the same request
 
 ```gherkin
 Given #rewrite-panel is open, and the model fails the next Draft call
@@ -102,7 +102,7 @@ Then the panel shows a Draft under the request "Shorter"
 And the panel holds no .rewrite-failed
 ```
 
-#### Scenario 48.15: Each control of the panel shows its refusal in the panel, and the chat stays
+#### Scenario 8: Each control of the panel shows its refusal in the panel, and the chat stays
 
 ```gherkin
 Given #rewrite-panel is open on the last Narration, and its last request has two Drafts
@@ -122,7 +122,7 @@ Examples:
 | clicks a .rewrite-use | The last Message changed, so the Draft was not used. |
 ```
 
-#### Scenario 48.16: Each Draft shows plain text by default, and Show changes highlights what changed
+#### Scenario 9: Each Draft shows plain text by default, and Show changes highlights what changed
 
 ```gherkin
 Given #rewrite-panel shows a first Draft and a second Draft after a follow-up request
@@ -138,7 +138,7 @@ Then the first Draft shows plain text again
 
 ### Using a Draft
 
-#### Scenario 48.20: Use this makes the Draft the active Swipe, and the panel stays open and marks it
+#### Scenario 10: Use this makes the Draft the active Swipe, and the panel stays open and marks it
 
 ```gherkin
 Given #rewrite-panel is open on the last Narration, which has 1 Swipe
@@ -153,7 +153,7 @@ And .rewrite-current shows the text of the Draft
 
 ### The story changes under the panel
 
-#### Scenario 48.30: A Retry, a Swipe switch or an edit keeps the panel, and the next Draft starts from the new text
+#### Scenario 11: A Retry, a Swipe switch or an edit keeps the panel, and the next Draft starts from the new text
 
 ```gherkin
 Given #rewrite-panel is open on the last Narration, and its chat holds a request and its Draft
@@ -165,7 +165,7 @@ Then the panel shows a Draft under the request "Darker"
 And the panel holds no .rewrite-refusal
 ```
 
-#### Scenario 48.31: An Action leaves the panel open on the old Message, and its next request is refused
+#### Scenario 12: An Action leaves the panel open on the old Message, and its next request is refused
 
 ```gherkin
 Given #rewrite-panel is open on the last Narration, and its chat holds a request and its Draft
@@ -177,7 +177,7 @@ Then .rewrite-refusal shows "The last Message changed, so the Draft was not star
 And #rewrite-panel still shows the same chat
 ```
 
-#### Scenario 48.32: After a delete of the Message, the panel says the Message is gone and stays open
+#### Scenario 13: After a delete of the Message, the panel says the Message is gone and stays open
 
 ```gherkin
 Given #rewrite-panel is open on the last Narration, and its chat holds a request
@@ -189,7 +189,7 @@ When the client clicks .rewrite-close
 Then #rewrite-panel is hidden, and .visual-sidebar shows again
 ```
 
-#### Scenario 48.34: A reload closes the panel, and the Rewrite control shows the stored chat
+#### Scenario 14: A reload closes the panel, and the Rewrite control shows the stored chat
 
 ```gherkin
 Given #rewrite-panel is open on the last Narration, and its chat holds a request and its Draft

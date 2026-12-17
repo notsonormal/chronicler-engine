@@ -8,7 +8,7 @@ lies outside the panel, so a load of the panel never changes an open record.
 
 ## Scenarios
 
-#### Scenario 35.4: A new LLM message appears after any number of opens and closes
+#### Scenario 1: A new LLM message appears after any number of opens and closes
 
 ```gherkin
 Given the LLM Messages panel shows an LLM attempt
@@ -17,7 +17,7 @@ And a new LLM message is recorded
 Then the panel shows the new LLM message without a reload of the page
 ```
 
-#### Scenario 35.7: The Game filter switches between Games and "All Games", and rows show their call kind
+#### Scenario 2: The Game filter switches between Games and "All Games", and rows show their call kind
 
 ```gherkin
 Given the LLM Messages panel has attempts for the active Game, a second saved Game and an attempt whose Game was deleted, each with a call kind

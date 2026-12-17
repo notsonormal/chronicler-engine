@@ -83,7 +83,7 @@ fn game_bound_routes_of_router() -> BTreeSet<&'static str> {
         .collect()
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.1
+// [docs/specs/screen.md] SCENARIO: 1
 #[tokio::test]
 async fn test_every_post_route_answers_with_the_revision_stamp() {
     let (app, state, _storage, second) = two_game_app();
@@ -281,7 +281,7 @@ async fn test_every_post_route_answers_with_the_revision_stamp() {
     );
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.2
+// [docs/specs/screen.md] SCENARIO: 2
 #[tokio::test]
 async fn test_the_revision_stamp_of_an_answer_is_the_stamp_after_its_write() {
     let (app, state, _storage, second) = two_game_app();
@@ -512,7 +512,7 @@ fn minimal_world_data() -> chronicler_engine::test_support::TestData {
         .build()
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.3
+// [docs/specs/screen.md] SCENARIO: 3
 #[tokio::test]
 async fn test_a_busy_refusal_answers_409_with_the_wait_line_and_writes_nothing() {
     assert_busy_routes_match_router();
@@ -675,7 +675,7 @@ pub(crate) fn game_bound_rows(message: u64) -> Vec<(&'static str, String, String
     ]
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.4
+// [docs/specs/screen.md] SCENARIO: 4
 #[tokio::test]
 async fn test_a_stale_game_header_is_refused_on_each_game_bound_route() {
     let (app, state, _storage, second) = two_game_app();
@@ -737,7 +737,7 @@ async fn test_a_stale_game_header_is_refused_on_each_game_bound_route() {
     );
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.5
+// [docs/specs/screen.md] SCENARIO: 5
 #[tokio::test]
 async fn test_a_stale_stop_does_not_stop_the_job_of_the_active_game() {
     let model = Arc::new(ScriptedModel::new().turn("You look around."));
@@ -768,7 +768,7 @@ async fn test_a_stale_stop_does_not_stop_the_job_of_the_active_game() {
     );
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.6
+// [docs/specs/screen.md] SCENARIO: 6
 #[tokio::test]
 async fn test_a_request_without_the_header_or_with_the_active_game_acts_on_the_active_game() {
     let (app, state, _storage, _second) = two_game_app();
@@ -801,7 +801,7 @@ async fn test_a_request_without_the_header_or_with_the_active_game_acts_on_the_a
     assert_eq!(text, "Second");
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.7
+// [docs/specs/screen.md] SCENARIO: 7
 #[tokio::test]
 async fn test_a_header_that_names_no_game_is_refused_and_a_read_ignores_the_header() {
     let (app, state, _storage, _second) = two_game_app();
@@ -845,7 +845,7 @@ async fn test_a_header_that_names_no_game_is_refused_and_a_read_ignores_the_head
     );
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.29
+// [docs/specs/screen.md] SCENARIO: 27
 #[tokio::test]
 async fn test_every_game_bound_route_answers_400_with_no_active_game() {
     let app = TestAppBuilder::default_test()

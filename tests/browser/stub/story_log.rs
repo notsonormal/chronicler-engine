@@ -11,7 +11,7 @@ async fn load_story_log_twice(page: &playwright_rs::Page) {
     load_screen_now(page).await;
 }
 
-// [docs/specs/browser_story_log.md] SCENARIO: 30.11
+// [docs/specs/browser_story_log.md] SCENARIO: 9
 async fn check_text_selection_survives_the_load(page: playwright_rs::Page, _stub: StubServer) {
     install_story_load_counter(&page).await;
 
@@ -63,7 +63,7 @@ async fn check_text_selection_survives_the_load(page: playwright_rs::Page, _stub
     );
 }
 
-// [docs/specs/browser_story_log.md] SCENARIO: 30.12
+// [docs/specs/browser_story_log.md] SCENARIO: 10
 async fn check_entry_focus_survives_the_load(page: playwright_rs::Page, _stub: StubServer) {
     install_story_load_counter(&page).await;
 
@@ -102,7 +102,7 @@ async fn check_entry_focus_survives_the_load(page: playwright_rs::Page, _stub: S
     );
 }
 
-// [docs/specs/browser_story_log.md] SCENARIO: 30.13
+// [docs/specs/browser_story_log.md] SCENARIO: 11
 async fn check_story_log_is_keyboard_scrollable(page: playwright_rs::Page, _stub: StubServer) {
     let (focusable, label, overflows) = page
         .evaluate::<(), (bool, String, bool)>(
@@ -132,7 +132,7 @@ async fn check_story_log_is_keyboard_scrollable(page: playwright_rs::Page, _stub
         .unwrap();
     assert!(focused, "focusing #story-log must put the keyboard on it");
 
-    // The load swap leaves the log at its bottom (30.23), where ArrowDown cannot scroll further.
+    // The load swap leaves the log at its bottom (Scenario 18 of `docs/specs/browser_story_log.md`), where ArrowDown cannot scroll further.
     scroll_story_log_to_top(&page).await;
     let before = page
         .evaluate::<(), f64>(
@@ -157,7 +157,7 @@ async fn check_story_log_is_keyboard_scrollable(page: playwright_rs::Page, _stub
     assert!(scrolled, "ArrowDown must scroll the focused log");
 }
 
-// [docs/specs/browser_story_log.md] SCENARIO: 30.14
+// [docs/specs/browser_story_log.md] SCENARIO: 12
 async fn check_load_removal_keeps_the_surviving_entries(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -290,7 +290,7 @@ async fn wait_for_story_log_entries(page: &playwright_rs::Page, expected: f64) {
     assert!(rendered, "the load must render {expected} entries");
 }
 
-// [docs/specs/browser_story_log.md] SCENARIO: 30.20
+// [docs/specs/browser_story_log.md] SCENARIO: 15
 async fn check_load_that_appends_an_entry_follows_the_bottom(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -324,7 +324,7 @@ async fn check_load_that_appends_an_entry_follows_the_bottom(
     );
 }
 
-// [docs/specs/browser_story_log.md] SCENARIO: 30.21
+// [docs/specs/browser_story_log.md] SCENARIO: 16
 async fn check_load_that_appends_an_entry_leaves_a_scrolled_up_log_alone(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -358,7 +358,7 @@ async fn check_load_that_appends_an_entry_leaves_a_scrolled_up_log_alone(
     );
 }
 
-// [docs/specs/browser_story_log.md] SCENARIO: 30.23
+// [docs/specs/browser_story_log.md] SCENARIO: 18
 async fn check_first_load_swap_lands_at_the_logs_bottom(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -424,7 +424,7 @@ async fn read_end_row(page: &playwright_rs::Page, selector: &str) -> EndRow {
 async fn read_story_memory_line(page: &playwright_rs::Page) -> EndRow {
     read_end_row(page, ".story-memory-line").await
 }
-// [docs/specs/browser_story_log.md] SCENARIO: 30.27
+// [docs/specs/browser_story_log.md] SCENARIO: 20
 async fn check_load_that_adds_the_story_memory_line_follows_the_bottom(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -477,7 +477,7 @@ async fn check_load_that_adds_the_story_memory_line_follows_the_bottom(
     );
 }
 
-// [docs/specs/browser_story_log.md] SCENARIO: 30.35
+// [docs/specs/browser_story_log.md] SCENARIO: 23
 async fn check_load_that_adds_the_pending_row_follows_the_bottom(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -741,7 +741,7 @@ async fn assert_unpinned_after_slow_image(
     );
 }
 
-// [docs/specs/browser_story_log.md] SCENARIO: 30.29
+// [docs/specs/browser_story_log.md] SCENARIO: 21
 async fn check_the_first_load_picture_pins_and_follows_the_bottom(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -822,7 +822,7 @@ async fn check_the_first_load_picture_pins_and_follows_the_bottom(
     );
 }
 
-// [docs/specs/browser_story_log.md] SCENARIO: 30.30
+// [docs/specs/browser_story_log.md] SCENARIO: 22
 async fn check_the_first_load_picture_leaves_an_unpinned_log_alone(
     page: playwright_rs::Page,
     stub: StubServer,

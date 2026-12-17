@@ -19,7 +19,7 @@ use crate::support::http_requests::{fetch_part, fetch_status_label, post_form, w
 
 const LONGER: &str = "The old door opens with a long, slow creak.";
 
-// [docs/specs/rewrite.md] SCENARIO: 47.1
+// [docs/specs/rewrite.md] SCENARIO: 1
 #[tokio::test]
 async fn test_a_request_writes_a_draft_and_the_story_stays_as_it_was() {
     let rewrite = Rewrite::after_a_narration(|model| model.narration(LONGER)).await;
@@ -45,7 +45,7 @@ async fn test_a_request_writes_a_draft_and_the_story_stays_as_it_was() {
     );
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.2
+// [docs/specs/rewrite.md] SCENARIO: 2
 #[tokio::test]
 async fn test_the_draft_prompt_shows_the_story_as_a_retry_and_ends_with_the_closing_block() {
     let rewrite = Rewrite::new(ScriptedModel::new().turn(NARRATION).narration(DRAFT_ONE));
@@ -101,7 +101,7 @@ async fn test_the_draft_prompt_shows_the_story_as_a_retry_and_ends_with_the_clos
     );
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.3
+// [docs/specs/rewrite.md] SCENARIO: 3
 #[tokio::test]
 async fn test_a_comment_writes_a_draft_that_revises_the_shown_draft() {
     let rewrite =
@@ -121,7 +121,7 @@ async fn test_a_comment_writes_a_draft_that_revises_the_shown_draft() {
     assert_eq!(rewrite.message(narration).swipes.len(), 1);
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.4
+// [docs/specs/rewrite.md] SCENARIO: 4
 #[tokio::test]
 async fn test_another_draft_from_the_same_point_leaves_the_drafts_of_the_last_request_out() {
     let rewrite =
@@ -143,7 +143,7 @@ async fn test_another_draft_from_the_same_point_leaves_the_drafts_of_the_last_re
     );
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.5
+// [docs/specs/rewrite.md] SCENARIO: 5
 #[tokio::test]
 async fn test_a_show_makes_another_draft_shown_and_the_next_comment_revises_it() {
     let rewrite = Rewrite::after_a_narration(|model| {
@@ -175,7 +175,7 @@ async fn test_a_show_makes_another_draft_shown_and_the_next_comment_revises_it()
     assert!(!chat.contains(DRAFT_TWO));
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.6
+// [docs/specs/rewrite.md] SCENARIO: 6
 #[tokio::test]
 async fn test_only_the_last_request_offers_the_draft_arrows_and_every_draft_its_use() {
     let rewrite = Rewrite::after_a_narration(|model| {
@@ -283,7 +283,7 @@ async fn draft_record_of(app: &axum::Router, state: &AppState, request: &str) ->
 const SYSTEM_MARK: &str = "You are a test";
 const IMPERSONATE_MARK: &str = "You are writing as";
 
-// [docs/specs/rewrite.md] SCENARIO: 47.7
+// [docs/specs/rewrite.md] SCENARIO: 7
 #[tokio::test]
 async fn test_a_draft_of_a_narration_uses_the_system_preset_and_of_an_input_the_impersonate_slot() {
     let (app, state) = production_game().await;
@@ -354,7 +354,7 @@ async fn test_a_draft_of_a_narration_uses_the_system_preset_and_of_an_input_the_
     }
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.8
+// [docs/specs/rewrite.md] SCENARIO: 8
 #[tokio::test]
 async fn test_a_draft_of_the_opening_reads_the_new_authors_note_and_shows_the_opening_once() {
     let rewrite = Rewrite::new(ScriptedModel::new().narration(DRAFT_ONE));
@@ -388,7 +388,7 @@ async fn test_a_draft_of_the_opening_reads_the_new_authors_note_and_shows_the_op
     assert_eq!(after.text(), opening_text);
 }
 
-// [docs/specs/rewrite.md] SCENARIO: 47.71
+// [docs/specs/rewrite.md] SCENARIO: 9
 #[tokio::test]
 async fn test_a_rewrite_request_replaces_user_placeholder_while_filtering_other_macros() {
     let data = TestDataBuilder::default_test()

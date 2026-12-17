@@ -4,7 +4,7 @@ Endpoint: browser DOM.
 
 ## Scenarios
 
-#### Scenario 29.7: Updating a World saves Narrator Mode, Perspective and Tense together, and Cancel discards changes
+#### Scenario 1: Updating a World saves Narrator Mode, Perspective and Tense together, and Cancel discards changes
 
 ```gherkin
 Given the World edit form is open in the edit dialog for "test" in Novel mode (Third person, Past)

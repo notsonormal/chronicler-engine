@@ -77,7 +77,7 @@ async fn press_send(page: &playwright_rs::Page, command: &str) {
     page.locator("#submit-btn").await.click(None).await.unwrap();
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.62
+// [docs/specs/browser_dashboard.md] SCENARIO: 33
 async fn check_a_check_request_shows_send_as_busy_and_leaves_the_input_enabled_until_it_ends(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -129,7 +129,7 @@ async fn held_requests_seen(page: &playwright_rs::Page) -> f64 {
         .unwrap()
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.84
+// [docs/specs/browser_dashboard.md] SCENARIO: 51
 async fn check_the_action_input_keeps_focus_through_a_send(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -164,7 +164,7 @@ async fn check_the_action_input_keeps_focus_through_a_send(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.63
+// [docs/specs/browser_dashboard.md] SCENARIO: 34
 async fn check_a_send_while_a_check_request_runs_is_not_sent_twice(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -212,7 +212,7 @@ async fn check_a_send_while_a_check_request_runs_is_not_sent_twice(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.64
+// [docs/specs/browser_dashboard.md] SCENARIO: 35
 async fn check_a_load_during_a_check_request_renders_send_as_the_server_does(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -246,7 +246,7 @@ async fn check_a_load_during_a_check_request_renders_send_as_the_server_does(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.65
+// [docs/specs/browser_dashboard.md] SCENARIO: 36
 async fn check_a_check_request_never_writes_disabled_on_send(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -307,7 +307,7 @@ async fn check_a_check_request_never_writes_disabled_on_send(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.66
+// [docs/specs/browser_dashboard.md] SCENARIO: 37
 async fn check_the_action_area_is_in_the_preview_state_while_the_preview_is_open(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -367,7 +367,7 @@ async fn visual_order_of_the_controls(page: &playwright_rs::Page) -> Vec<String>
     .unwrap()
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.67
+// [docs/specs/browser_dashboard.md] SCENARIO: 38
 async fn check_tab_follows_the_visual_order_of_the_action_controls(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -398,7 +398,7 @@ async fn check_tab_follows_the_visual_order_of_the_action_controls(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.68
+// [docs/specs/browser_dashboard.md] SCENARIO: 39
 async fn check_a_swap_that_throws_leaves_the_command_form_dead_and_the_screen_loading(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -564,7 +564,7 @@ async fn wait_for_action_status(page: &playwright_rs::Page, starter: PendingStar
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.69
+// [docs/specs/browser_dashboard.md] SCENARIO: 40
 async fn check_a_pending_state_ends_when_the_screen_shows_the_answer_of_its_request(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -597,7 +597,7 @@ async fn check_a_pending_state_ends_when_the_screen_shows_the_answer_of_its_requ
     }
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.70
+// [docs/specs/browser_dashboard.md] SCENARIO: 41
 async fn check_a_pending_state_ends_at_once_when_the_engine_does_not_take_its_request(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -632,7 +632,7 @@ async fn check_a_pending_state_ends_at_once_when_the_engine_does_not_take_its_re
     }
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.95
+// [docs/specs/browser_dashboard.md] SCENARIO: 62
 async fn check_a_refused_second_send_keeps_the_pending_state_of_the_first(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -717,7 +717,7 @@ async fn select_more_menu_item(page: &playwright_rs::Page, item_selector: &str) 
     wait_until_hidden(page, "#more-actions-menu", Duration::from_secs(2)).await;
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.103
+// [docs/specs/browser_dashboard.md] SCENARIO: 67
 async fn check_more_actions_menu_entries_and_prefix_actions(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -853,7 +853,7 @@ async fn check_more_actions_menu_entries_and_prefix_actions(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.104
+// [docs/specs/browser_dashboard.md] SCENARIO: 68
 async fn check_more_actions_menu_keyboard_and_dismiss(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -969,7 +969,7 @@ async fn is_menu_open(page: &playwright_rs::Page) -> bool {
     .unwrap()
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.105
+// [docs/specs/browser_dashboard.md] SCENARIO: 69
 async fn check_job_replaces_send_with_stop_and_disables_more_actions(
     page: playwright_rs::Page,
     stub: StubServer,
