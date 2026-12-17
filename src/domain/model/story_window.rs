@@ -1,12 +1,13 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
 
 use crate::domain::model::state::message_types::StoryRow;
+use crate::domain::model::tail::LastMessageControls;
 
 /// The entries are oldest first, and the last one is the last Message of the story.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StoryWindow {
     pub entries: Vec<StoryWindowEntry>,
-    pub retrigger_allowed: bool,
+    pub last_controls: Option<LastMessageControls>,
     /// The World description that the window shows above the opening Narration,
     /// with its template variables filled. It is absent when the opening has left
     /// the window, and when the description is empty.
