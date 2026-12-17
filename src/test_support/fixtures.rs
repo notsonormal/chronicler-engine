@@ -73,6 +73,7 @@ impl TestPersona {
                 headshot_image: None,
             },
             inventory: vec![],
+            relationships: vec![],
         }
     }
 

@@ -4,6 +4,9 @@ use crate::adapters::driven::storage::models::message::DbMessage;
 use crate::adapters::driven::storage::models::swipe::DbSwipe;
 use crate::adapters::driven::storage::utils::{parse_datetime, require_message_of_game};
 use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
+use crate::domain::model::card_change::{
+    CardChange, CardChangeField, CardChangeOrigin, CardChanges, CardTarget,
+};
 use crate::domain::model::game::GameId;
 use crate::domain::model::message::{Maker, Message, SwipeAt};
 use crate::domain::model::memory_entry::{MemoryEntries, MemoryEntry};
@@ -22,6 +25,8 @@ const ENTRY_COLUMNS: &str = "m.id, m.message_type, m.kind, m.timestamp, COALESCE
 const ENTRY_COLUMN_COUNT: usize = 9;
 const MEMORY_ENTRY_COLUMNS: &str = "e.from_message, e.to_message, e.story_time, e.place, \
      e.took_part, e.others, e.what_happened";
+const CARD_CHANGE_COLUMNS: &str = "c.card_kind, c.card_character_id, c.field, \
+     c.with_kind, c.with_character_id, c.replaces_text, c.new_text, c.origin, c.source_message";
 const ENTRY_FROM: &str = "FROM messages m \
      LEFT JOIN message_swipes s ON s.message_id = m.id AND s.swipe_index = m.active_swipe_index";
 
@@ -293,6 +298,143 @@ impl StoryReads<'_> {
             });
         }
         Ok(entries)
+    }
+
+    /// Reads active-Swipe writer changes before `before` plus all person edits in write order.
+    pub fn card_changes(
+        &self,
+        game: GameId,
+        before: Option<u64>,
+    ) -> Result<CardChanges, EngineError> {
+        self.storage
+            .with_backend_mut(StorageCall::StoriesCardChanges, |backend| match backend {
+                Backend::Sqlite { pool } => Self::card_changes_of(&pool.conn(), game, before),
+            })
+    }
+
+    /// Mirrors `memory_entries_of_swipe` for Draft/UseDraft so a change inside a rewritten
+    /// Message's own scene is not copied beside an entry that excludes that scene.
+    pub fn card_changes_of_swipe(
+        &self,
+        game: GameId,
+        at: SwipeAt,
+        before: u64,
+    ) -> Result<Vec<CardChange>, EngineError> {
+        self.storage.with_backend_mut(
+            StorageCall::StoriesSwipeCardChanges,
+            |backend| match backend {
+                Backend::Sqlite { pool } => {
+                    let conn = pool.conn();
+                    require_message_of_game(&conn, at.message, game)?;
+                    Self::swipe_card_changes_of(&conn, at, before)
+                }
+            },
+        )
+    }
+
+    pub(super) fn swipe_card_changes_of(
+        conn: &rusqlite::Connection,
+        at: SwipeAt,
+        before: u64,
+    ) -> Result<Vec<CardChange>, EngineError> {
+        Self::read_card_changes(
+            conn,
+            &format!(
+                "SELECT {CARD_CHANGE_COLUMNS} FROM card_changes c \
+                 JOIN message_swipes s ON s.id = c.swipe_id \
+                 WHERE s.message_id = ?1 AND s.swipe_index = ?2 \
+                   AND c.source_message IS NOT NULL AND c.source_message < ?3 \
+                   AND (NOT EXISTS (SELECT 1 FROM memory_entries e WHERE e.swipe_id = s.id) \
+                        OR EXISTS (SELECT 1 FROM memory_entries e \
+                                   WHERE e.swipe_id = s.id \
+                                     AND e.to_message < ?3 \
+                                     AND e.from_message <= c.source_message \
+                                     AND c.source_message <= e.to_message)) \
+                 ORDER BY c.position ASC, c.id ASC"
+            ),
+            rusqlite::params![at.message as i64, at.swipe as i64, before as i64],
+        )
+    }
+
+    fn card_changes_of(
+        conn: &rusqlite::Connection,
+        game: GameId,
+        before: Option<u64>,
+    ) -> Result<CardChanges, EngineError> {
+        Self::read_card_changes(
+            conn,
+            &format!(
+                "SELECT {CARD_CHANGE_COLUMNS} FROM card_changes c \
+                 LEFT JOIN message_swipes s ON s.id = c.swipe_id \
+                 LEFT JOIN messages m ON m.id = s.message_id AND s.swipe_index = m.active_swipe_index \
+                 WHERE c.game_id = ?1 \
+                   AND (c.swipe_id IS NULL OR (m.id IS NOT NULL AND m.id < ?2)) \
+                 ORDER BY c.id ASC"
+            ),
+            rusqlite::params![game.0 as i64, Self::before_bound(before)],
+        )
+        .map(CardChanges::new)
+    }
+
+    fn read_card_changes(
+        conn: &rusqlite::Connection,
+        sql: &str,
+        params: impl rusqlite::Params,
+    ) -> Result<Vec<CardChange>, EngineError> {
+        let mut stmt = conn
+            .prepare(sql)
+            .db_context("Failed to prepare the card changes")?;
+        let rows = stmt
+            .query_map(params, |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, Option<String>>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, Option<String>>(3)?,
+                    row.get::<_, Option<String>>(4)?,
+                    row.get::<_, String>(5)?,
+                    row.get::<_, String>(6)?,
+                    row.get::<_, String>(7)?,
+                    row.get::<_, Option<i64>>(8)?,
+                ))
+            })
+            .db_context("Failed to read the card changes")?;
+
+        let mut changes = Vec::new();
+        for row in rows {
+            let (
+                card_kind,
+                card_character_id,
+                field_name,
+                with_kind,
+                with_character_id,
+                replaces,
+                text,
+                origin_name,
+                source_message,
+            ) = row.db_context("Failed to read a card change")?;
+            let target = CardTarget::from_storage(&card_kind, card_character_id)
+                .map_err(EngineError::Parse)?;
+            let with = match with_kind {
+                Some(kind) => Some(
+                    CardTarget::from_storage(&kind, with_character_id)
+                        .map_err(EngineError::Parse)?,
+                ),
+                None => None,
+            };
+            let field =
+                CardChangeField::from_parts(&field_name, with).map_err(EngineError::Parse)?;
+            let origin = CardChangeOrigin::parse(&origin_name).map_err(EngineError::Parse)?;
+            changes.push(CardChange {
+                target,
+                field,
+                replaces,
+                text,
+                origin,
+                source_message: source_message.map(|id| id as u64),
+            });
+        }
+        Ok(changes)
     }
 
     fn entries_of(

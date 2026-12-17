@@ -34,6 +34,7 @@ impl DbPersona {
                 key: self.key.clone(),
                 sheet: self.sheet.to_sheet(),
                 inventory,
+                relationships: Vec::new(),
             },
             world_key: self.world_key.clone(),
         })

@@ -2,7 +2,7 @@ use proptest::prelude::*;
 
 use super::sections::{
     render_character_card, render_character_cards_block, render_characters_present_names,
-    render_persona_block, sanitize_for_prompt,
+    render_persona_block, render_persona_extras_block, sanitize_for_prompt,
 };
 use crate::domain::model::character::{CharacterCard, CharacterSheet, PersonaCard, Relationship};
 use crate::domain::model::template::TemplateVars;
@@ -101,20 +101,31 @@ fn test_persona_block_renders_secrets_and_example_dialogue_only_when_present() {
             scenario: "Estate".to_string(),
             ..Default::default()
         },
-        inventory: vec![],
+        ..Default::default()
     };
     let bare_block = render_persona_block(&bare, &TemplateVars::from_persona(&bare));
     assert!(!bare_block.contains("Secrets"));
     assert!(!bare_block.contains("Example dialogue"));
 
     let mut rich = bare;
+    assert!(
+        !render_persona_block(&rich, &TemplateVars::from_persona(&rich)).contains("Relationships")
+    );
     rich.sheet.secrets = "Carries a burned letter.".to_string();
     rich.sheet.example_dialogue = "\"Morning.\"".to_string();
-    let rich_block = render_persona_block(&rich, &TemplateVars::from_persona(&rich));
+    rich.relationships = vec![Relationship {
+        with: "Carla".to_string(),
+        static_text: "Julian trusts Carla with his back.".to_string(),
+    }];
+    let vars = TemplateVars::from_persona(&rich);
+    let rich_block = render_persona_block(&rich, &vars);
     assert!(rich_block.contains("Secrets (dramatic irony): Carries a burned letter."));
+    assert!(rich_block.contains("Relationships:\n- Carla: Julian trusts Carla with his back."));
     assert!(rich_block.contains(
         "Example dialogue (an example of Julian's voice, not an event of the story):\n\"Morning.\""
     ));
+    let extras_block = render_persona_extras_block(&rich, &vars);
+    assert!(extras_block.contains("Relationships:\n- Carla: Julian trusts Carla with his back."));
 }
 
 #[test]

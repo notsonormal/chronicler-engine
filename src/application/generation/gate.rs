@@ -6,10 +6,11 @@ use std::sync::{Arc, Mutex};
 
 use crate::adapters::driven::storage::{Storage, Tx, TxToken};
 use crate::application::errors::{ApplicationError, MissingRecord};
+use crate::domain::model::agent::Kind;
+use crate::domain::model::card_change::CardChange;
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::dock::{DockRecord, OptionsFailure};
 use crate::domain::model::game::{Game, GameId, GameSettings, GameSettingsSave, NewGame};
-use crate::domain::model::agent::Kind;
 pub use crate::domain::model::generation::PendingRow;
 use crate::domain::model::generation::{
     DraftOrder, GenerationOrder, JobPlan, JobRequest, NewSwipe, PendingInput, PlanError, Place,
@@ -92,11 +93,14 @@ pub enum OptionsResult {
 
 #[derive(Debug, Clone, Copy)]
 enum SwipeMemory<'a> {
-    /// The entries that the writer before the narrator call wrote.
-    Written(&'a [MemoryEntry]),
-    /// The text is a used Draft. The Swipe takes the entries of the Swipe `from` that
-    /// cover only the Messages before its own, as a Retry would have read them, and the
-    /// Draft is marked used.
+    /// The entries and card changes that the writer before the narrator call wrote.
+    Written {
+        entries: &'a [MemoryEntry],
+        card_changes: &'a [CardChange],
+    },
+    /// The text is a used Draft. The Swipe takes the entries and card changes of the Swipe
+    /// `from` that cover only the Messages before its own, as a Retry would have read them,
+    /// and the Draft is marked used.
     OfUsedDraft { draft: u64, from: SwipeAt },
 }
 
@@ -1351,7 +1355,10 @@ impl JobWriter {
             narrated.input.as_ref(),
             start,
             tail,
-            SwipeMemory::Written(&narrated.memory_entries),
+            SwipeMemory::Written {
+                entries: &narrated.memory_entries,
+                card_changes: &narrated.card_changes,
+            },
         )
     }
 
@@ -1410,11 +1417,12 @@ impl JobWriter {
     }
 
     /// Each writer call saves on its own, so a stop during a later call keeps the entries
-    /// of the calls before it, with no gap.
+    /// and card changes of the calls before it, with no gap.
     pub fn save_memory_entries(
         &self,
         at: SwipeAt,
         entries: &[MemoryEntry],
+        card_changes: &[CardChange],
     ) -> Result<(), JobFailure> {
         self.hold_any(|_slot, opener| {
             let covered = self
@@ -1436,10 +1444,32 @@ impl JobWriter {
             if uncovered.is_empty() {
                 return Ok(());
             }
+            let uncovered_changes = Self::uncovered_card_changes(card_changes, &uncovered);
             Self::in_tx(opener, self.game, |tx| {
-                tx.insert_memory_entries(at, &uncovered)
+                tx.insert_memory_entries(at, &uncovered)?;
+                if !uncovered_changes.is_empty() {
+                    tx.insert_card_changes(at, &uncovered_changes)?;
+                }
+                Ok(())
             })
         })
+    }
+
+    fn uncovered_card_changes(
+        card_changes: &[CardChange],
+        uncovered: &[MemoryEntry],
+    ) -> Vec<CardChange> {
+        card_changes
+            .iter()
+            .filter(|change| {
+                change.source_message.is_some_and(|msg| {
+                    uncovered
+                        .iter()
+                        .any(|entry| entry.from <= msg && msg <= entry.to)
+                })
+            })
+            .cloned()
+            .collect()
     }
 
     pub fn save_draft(&self, message: u64, text: &str) -> Result<(), JobFailure> {
@@ -1564,10 +1594,20 @@ impl JobWriter {
     fn write_swipe(tx: &mut Tx<'_>, at: SwipeAt, new: &NewText<'_>) -> Result<(), EngineError> {
         tx.insert_swipe(at, new.swipe)?;
         match new.memory {
-            SwipeMemory::Written([]) => {}
-            SwipeMemory::Written(entries) => tx.insert_memory_entries(at, entries)?,
+            SwipeMemory::Written {
+                entries,
+                card_changes,
+            } => {
+                if !entries.is_empty() {
+                    tx.insert_memory_entries(at, entries)?;
+                }
+                if !card_changes.is_empty() {
+                    tx.insert_card_changes(at, card_changes)?;
+                }
+            }
             SwipeMemory::OfUsedDraft { draft, from } => {
                 tx.copy_memory_entries(from, at, at.message)?;
+                tx.copy_card_changes(from, at, at.message)?;
                 tx.mark_draft_used(draft)?;
             }
         }
@@ -1582,6 +1622,7 @@ pub struct NarratedText {
     pub text: String,
     pub input: Option<PendingInput>,
     pub memory_entries: Vec<MemoryEntry>,
+    pub card_changes: Vec<CardChange>,
 }
 
 struct NewText<'a> {

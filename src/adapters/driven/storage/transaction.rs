@@ -8,6 +8,7 @@ use crate::adapters::driven::storage::stories::StoryReads;
 use crate::adapters::driven::storage::utils::{require_draft_of_game, require_message_of_game};
 use crate::adapters::driven::storage::write_guard::WriteGuard;
 use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
+use crate::domain::model::card_change::{CardChange, CardTarget};
 use crate::domain::model::dock::{DockRecord, OptionsFailure};
 use crate::domain::model::game::{GameSettingsSave, GameId, NewGame};
 use crate::domain::model::message::{Message, Swipe, SwipeAt};
@@ -29,6 +30,8 @@ pub enum TxWrite {
     SetSwipeState,
     InsertMemoryEntries,
     CopyMemoryEntries,
+    InsertCardChanges,
+    CopyCardChanges,
     AddRewriteRequest,
     AddDraft,
     ShowDraft,
@@ -300,6 +303,94 @@ impl<'a> Tx<'a> {
                 .db_context("Failed to insert the memory entry")?;
         }
         Ok(())
+    }
+
+    /// Appends rather than replacing so write-ahead calls persist card changes incrementally in order.
+    pub fn insert_card_changes(
+        &mut self,
+        at: SwipeAt,
+        changes: &[CardChange],
+    ) -> Result<(), EngineError> {
+        self.write(TxWrite::InsertCardChanges, |conn, game| {
+            require_message_of_game(conn, at.message, game)?;
+            Self::append_card_changes(conn, game, at, changes)
+        })
+    }
+
+    pub fn copy_card_changes(
+        &mut self,
+        from: SwipeAt,
+        to: SwipeAt,
+        before_message: u64,
+    ) -> Result<(), EngineError> {
+        self.write(TxWrite::CopyCardChanges, |conn, game| {
+            require_message_of_game(conn, from.message, game)?;
+            require_message_of_game(conn, to.message, game)?;
+            let changes = StoryReads::swipe_card_changes_of(conn, from, before_message)?;
+            Self::append_card_changes(conn, game, to, &changes)
+        })
+    }
+
+    fn append_card_changes(
+        conn: &rusqlite::Connection,
+        game: GameId,
+        at: SwipeAt,
+        changes: &[CardChange],
+    ) -> Result<(), EngineError> {
+        if changes.is_empty() {
+            return Ok(());
+        }
+        let swipe_id: i64 = conn
+            .query_row(
+                "SELECT id FROM message_swipes WHERE message_id = ?1 AND swipe_index = ?2",
+                rusqlite::params![at.message as i64, at.swipe as i64],
+                |row| row.get(0),
+            )
+            .db_context("Failed to locate the swipe for card changes")?;
+        let next_position: i64 = conn
+            .query_row(
+                "SELECT COALESCE(MAX(position) + 1, 0) FROM card_changes WHERE swipe_id = ?1",
+                rusqlite::params![swipe_id],
+                |row| row.get(0),
+            )
+            .db_context("Failed to read the next card change position")?;
+        let mut insert = conn
+            .prepare(
+                "INSERT INTO card_changes \
+                 (game_id, swipe_id, position, origin, source_message, card_kind, card_character_id, \
+                  field, with_kind, with_character_id, replaces_text, new_text) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+            )
+            .db_context("Failed to prepare the card change")?;
+        for (offset, change) in changes.iter().enumerate() {
+            let (card_kind, card_char_id) = Self::card_target_columns(&change.target);
+            let (with_kind, with_char_id) =
+                change.field.with_target().map_or((None, None), |target| {
+                    let (kind, id) = Self::card_target_columns(target);
+                    (Some(kind), id)
+                });
+            insert
+                .execute(rusqlite::params![
+                    game.0 as i64,
+                    swipe_id,
+                    next_position + offset as i64,
+                    change.origin.as_str(),
+                    change.source_message.map(|id| id as i64),
+                    card_kind,
+                    card_char_id,
+                    change.field.as_str(),
+                    with_kind,
+                    with_char_id,
+                    &change.replaces,
+                    &change.text,
+                ])
+                .db_context("Failed to insert the card change")?;
+        }
+        Ok(())
+    }
+
+    fn card_target_columns(target: &CardTarget) -> (&'static str, Option<&str>) {
+        (target.card_kind(), target.character_id())
     }
 
     pub fn add_rewrite_request(&mut self, message: u64, text: &str) -> Result<u64, EngineError> {

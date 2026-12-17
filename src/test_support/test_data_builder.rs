@@ -70,6 +70,7 @@ impl TestDataBuilder {
                 headshot_image: None,
             },
             inventory: vec![],
+            relationships: vec![],
         };
 
         let characters = vec![CharacterCard {

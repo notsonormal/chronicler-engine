@@ -49,6 +49,7 @@ fn test_a_fresh_database_gets_the_base_schema_and_migrations() {
     assert_eq!(
         table_names(&conn),
         [
+            "card_changes",
             "characters",
             "deleted_seeds",
             "game_docks",
@@ -741,4 +742,21 @@ fn test_migration_51_leaves_player_edited_system_copies_untouched() {
         stored_preset(&conn, "system_player_copy"),
         Some(copy_before)
     );
+}
+
+fn prepare_v51_database(conn: &Connection) {
+    migrate_up_to(conn, MIGRATION_STEPS, 51).unwrap();
+}
+
+#[test]
+fn test_migration_52_creates_card_changes_table_matching_fresh_schema() {
+    assert_same_schema_as_fresh(prepare_v51_database);
+    let conn = Connection::open_in_memory().unwrap();
+    migrate_up_to(&conn, MIGRATION_STEPS, 51).unwrap();
+    assert!(!table_names(&conn).contains(&"card_changes".to_string()));
+
+    run_migrations(&conn).unwrap();
+
+    assert_eq!(user_version(&conn), LATEST_VERSION);
+    assert!(table_names(&conn).contains(&"card_changes".to_string()));
 }

@@ -177,6 +177,17 @@ fn render_persona_extras(persona: &PersonaCard, template_vars: &TemplateVars) ->
     if !secrets.is_empty() {
         extras.push(format!("Secrets (dramatic irony): {secrets}"));
     }
+    if !persona.relationships.is_empty() {
+        let mut block = String::from("Relationships:");
+        for rel in &persona.relationships {
+            block.push_str(&format!(
+                "\n- {}: {}",
+                rel.with,
+                template_vars.render(&rel.static_text)
+            ));
+        }
+        extras.push(block);
+    }
     let example_dialogue = template_vars.render(persona.sheet.example_dialogue.trim());
     if !example_dialogue.is_empty() {
         extras.push(format!(

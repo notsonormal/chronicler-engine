@@ -1,4 +1,5 @@
 use crate::adapters::driven::storage::{Storage, Tx};
+use crate::domain::model::card_change::{CardChange, CardChangeField, CardChangeOrigin, CardTarget};
 use crate::domain::model::game::GameId;
 use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::message::{Maker, Swipe, SwipeAt};
@@ -166,4 +167,63 @@ fn the_copy_keeps_only_the_entries_before_the_message_in_their_order() {
         .memory_entries_of_swipe(game, from, last + 1)
         .expect("the entries read");
     assert_eq!(kept.len(), 4, "the copy leaves the source Swipe as it was");
+}
+
+#[test]
+fn the_card_change_copy_keeps_only_changes_whose_scene_ends_before_the_message() {
+    let storage = empty_sqlite_storage();
+    let game = game_of(&storage, "CopyCardChanges");
+    let [m1, m2, m3, last] = story_of(&storage, game, 4)[..] else {
+        unreachable!()
+    };
+    let from = SwipeAt {
+        message: last,
+        swipe: 0,
+    };
+    let to = SwipeAt {
+        message: last,
+        swipe: 1,
+    };
+    let change_at = |source_message, text: &str| CardChange {
+        target: CardTarget::Character("ann".to_string()),
+        field: CardChangeField::Scenario,
+        replaces: "old".to_string(),
+        text: text.to_string(),
+        origin: CardChangeOrigin::Writer,
+        source_message: Some(source_message),
+    };
+    let kept_early = change_at(m1, "kept early");
+    let kept_end = change_at(m2, "kept end");
+    // Inside write-ahead scene m3..last whose end reaches `last`: excluded on Draft/UseDraft.
+    let excluded_in_last_scene = change_at(m3, "inside rewritten scene");
+    let excluded_last = change_at(last, "at rewritten message");
+
+    in_tx(&storage, game, |tx| {
+        tx.insert_memory_entries(from, &[entry(m1, m2), entry(m3, last)])?;
+        tx.insert_card_changes(
+            from,
+            &[
+                kept_early.clone(),
+                kept_end.clone(),
+                excluded_in_last_scene,
+                excluded_last,
+            ],
+        )
+    });
+
+    in_tx(&storage, game, |tx| {
+        tx.insert_swipe(to, &swipe("used Draft"))?;
+        tx.copy_card_changes(from, to, last)
+    });
+
+    let copied = storage
+        .stories()
+        .card_changes_of_swipe(game, to, last)
+        .expect("the copied card changes read");
+    assert_eq!(copied, vec![kept_early, kept_end]);
+    let original = storage
+        .stories()
+        .card_changes_of_swipe(game, from, last + 1)
+        .expect("the original swipe card changes stay intact");
+    assert_eq!(original.len(), 4);
 }

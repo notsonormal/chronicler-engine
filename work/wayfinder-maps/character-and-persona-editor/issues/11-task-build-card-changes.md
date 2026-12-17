@@ -22,3 +22,10 @@ Build the card changes of one Game: the writer inside the memory writer's call a
 ## Output
 
 The build, test first, with its check trial that reads the cards after each cut.
+
+## Build notes
+
+- **Prompt layout (parent approval, 2026-12-17): Option A.** Keep `<CharacterCards>` at the top of the memory writer's prompt (preserving the [card structure spec](10-task-build-card-structure.md) and the `story_memory` contract), and keep the `<Cards>` block (changeable fields only for Characters plus the Persona) above the card-change rules at the bottom, as in `card_changes_joint_v2.json`. Reason: keeps ticket 10's contract and keeps the writer on the measured prompt shape from ticket 24; cost is small and the check trial tests it.
+- **Try-2 refusal in the joint call (parent approval, 2026-12-17).** When a card change fails validation on try 1, retry the joint call once. If try 2 still fails only on card changes while the memory `entries` are valid, keep the valid `entries`, drop `card_changes` (leaving cards unchanged), and record the refusal `error_message` on the try-2 `llm_messages` row.
+- **Persona relationships (parent approval, 2026-12-17).** Render `Relationships:` on `<Persona>` blocks only when non-empty, leaving prompts byte-identical when empty.
+- **Check trial (owner approval, 2026-12-17).** Ran the `100`-Cycle `redmist_julian` check trial against OpenCode Go (`deepseek-v4.1-flash`): see [the card changes trial report](../assets/card-changes-trial.md).
