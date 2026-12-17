@@ -4,4 +4,4 @@ pub mod dto;
 #[cfg(test)]
 mod dto_tests;
 
-pub use dto::DebugStateView;
+pub use dto::{DebugStateView, DebugStatus};

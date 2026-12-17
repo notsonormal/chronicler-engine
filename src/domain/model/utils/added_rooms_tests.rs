@@ -9,7 +9,7 @@ fn state_with_added(rooms: &[(&str, &str)]) -> SwipeState {
         state
             .movement
             .added_rooms
-            .insert(id.to_string(), Room::added(id.to_string(), name, "d"));
+            .insert(id.to_string(), Room::added(id.to_string(), name, "d", None));
     }
     state
 }
@@ -132,7 +132,7 @@ fn a_name_with_punctuation_between_words_gets_an_id_of_separate_words() {
     let mut state = state_with_added(&[]);
 
     assert_eq!(
-        add_room(&mut state, &map, "Salt-Lane/Chandlery", "d"),
+        add_room(&mut state, &map, "Salt-Lane/Chandlery", "d", None),
         "added_salt_lane_chandlery"
     );
 }
@@ -142,8 +142,8 @@ fn a_name_without_words_gets_the_id_added_room() {
     let map = TestMap::two_rooms("room1", "room2");
     let mut state = state_with_added(&[]);
 
-    assert_eq!(add_room(&mut state, &map, "***", "d"), "added_room");
-    assert_eq!(add_room(&mut state, &map, "???", "d"), "added_room_2");
+    assert_eq!(add_room(&mut state, &map, "***", "d", None), "added_room");
+    assert_eq!(add_room(&mut state, &map, "???", "d", None), "added_room_2");
 }
 
 #[test]
@@ -151,7 +151,7 @@ fn the_name_of_an_added_room_keeps_its_spelling() {
     let map = TestMap::two_rooms("room1", "room2");
     let mut state = state_with_added(&[]);
 
-    let id = add_room(&mut state, &map, "  The Widow's Counter ", "d");
+    let id = add_room(&mut state, &map, "  The Widow's Counter ", "d", None);
 
     assert_eq!(id, "added_widows_counter");
     assert_eq!(state.movement.added_rooms[&id].name, "The Widow's Counter");
@@ -185,4 +185,23 @@ fn the_engine_keys_each_fixture_name_as_the_fixture_says() {
 
     assert!(rows.len() >= 15, "the fixture holds {} rows", rows.len());
     assert_eq!(mismatches, Vec::<String>::new());
+}
+
+#[test]
+fn added_room_stores_its_inherited_region_id() {
+    let map = TestMap::two_rooms("room1", "room2");
+    let mut state = state_with_added(&[]);
+
+    let id = add_room(
+        &mut state,
+        &map,
+        "Old Shed",
+        "A damp shed.",
+        Some("test_region".to_string()),
+    );
+
+    assert_eq!(
+        state.movement.added_rooms[&id].region_id.as_deref(),
+        Some("test_region")
+    );
 }

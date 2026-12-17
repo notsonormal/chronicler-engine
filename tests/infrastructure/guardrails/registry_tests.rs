@@ -1,6 +1,4 @@
-// The walker rows are not `check_*` functions, so `walker_tests.rs` runs one
-// case table per kind and the tests below keep each table registered and the
-// rule numbers unique.
+// The walker rows are not `check_*` functions, so `walker_tests.rs` runs one case table per kind.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -156,8 +154,6 @@ impl GuardrailFile {
     }
 }
 
-/// Rules reachable from `mod.rs`: directly referenced, or referenced by a rule
-/// that is already reachable (composites such as `check_draft_control_exceptions_are_used`).
 fn reachable_rules(
     mod_rs: &GuardrailFile,
     rule_files: &[&GuardrailFile],
@@ -191,7 +187,6 @@ const WALKER_TABLES: &[(&str, &str)] = &[
     ("CALL_SITE_ROWS", "CALL_SITE_CASES"),
 ];
 
-/// One parse of each guardrail file serves the three registry checks.
 #[test]
 fn every_guardrail_rule_is_reachable_detected_and_every_walker_table_runs() {
     let files: Vec<(PathBuf, GuardrailFile)> = rs_files()
@@ -349,7 +344,11 @@ fn every_walker_row_has_a_detection_case() {
 
 #[test]
 fn every_walker_rule_number_is_used_once() {
-    let mut rules: Vec<u8> = vec![crate::JOB_RECORD_RULE, crate::WRITER_HOLD_RULE];
+    let mut rules: Vec<u8> = vec![
+        crate::JOB_RECORD_RULE,
+        crate::JOB_ROLE_RULE,
+        crate::WRITER_HOLD_RULE,
+    ];
     rules.extend(crate::BANNED_NAME_ROWS.iter().map(|row| row.rule));
     rules.extend(crate::CALL_SITE_ROWS.iter().map(|row| row.rule));
 

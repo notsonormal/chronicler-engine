@@ -467,9 +467,20 @@ And the delayed write-ahead writer call of the first Action answers after the se
 Then the third Action's narrator prompt holds the memory entry once with no duplicate entry
 ```
 
+#### Scenario 46.35: A history cut rebuilds post-cut `<LoadedLore>` while Story memory writer reads all World Characters
+
+```gherkin
+Given a cut story whose World has an always-on Character, an Opening-matched keyed Character, a memory-unlocked keyed Lore entry, and an unloaded keyed Character
+When the client sends POST /action with command="look"
+And the Game is no longer busy
+Then the Story memory writer prompt holds every World Character card unfiltered
+And the narrator prompt holds a post-cut <LoadedLore> block after <StoryMemory> with the Opening and memory-unlocked entries
+And the narrator prompt omits keyed entries neither matched in the cut prefix nor named in kept Messages
+```
+
 ### Card changes
 
-#### Scenario 46.35: A history cut writes card changes in the joint call and overlays them onto the author's card
+#### Scenario 46.36: A history cut writes card changes in the joint call and overlays them onto the author's card
 
 ```gherkin
 Given a Game whose World has a Character and a Persona
@@ -478,7 +489,7 @@ Then the narrator's prompt renders the Character's updated field in <CharacterCa
 And the stored World Character and Persona remain unchanged
 ```
 
-#### Scenario 46.36: A card change written ahead of a cut waits until its source Message leaves history
+#### Scenario 46.37: A card change written ahead of a cut waits until its source Message leaves history
 
 ```gherkin
 Given a Game near a history cut
@@ -488,7 +499,7 @@ When a longer Action drops that Message from history
 Then the narrator's prompt and Impersonate show the updated Persona scenario
 ```
 
-#### Scenario 46.37: A Persona relationship change reaches Narration, Impersonate, and Options
+#### Scenario 46.38: A Persona relationship change reaches Narration, Impersonate, and Options
 
 ```gherkin
 Given a Game whose cut wrote a relationship line on the Persona toward a Character
@@ -497,7 +508,7 @@ Then each call's prompt renders that relationship line inside <Persona>
 And the shared Persona card in storage still holds no relationships
 ```
 
-#### Scenario 46.38: A Retry, Swipe switch, and Message delete follow the Swipe that wrote each card change
+#### Scenario 46.39: A Retry, Swipe switch, and Message delete follow the Swipe that wrote each card change
 
 ```gherkin
 Given a Game after two cuts whose second cut wrote a card change on the last Message's first Swipe
@@ -509,7 +520,7 @@ When the client deletes the last Message
 Then its card changes vanish while the first cut's changes remain
 ```
 
-#### Scenario 46.39: A Swipe made from a Draft preserves card changes before the rewritten Message and drops changes from the rewritten Message's scene
+#### Scenario 46.40: A Swipe made from a Draft preserves card changes before the rewritten Message and drops changes from the rewritten Message's scene
 
 ```gherkin
 Given a Game whose last Narration holds write-ahead card changes in both an earlier scene and the scene covering the Narration itself
@@ -518,7 +529,7 @@ Then the new Swipe keeps only the earlier scene's card change
 And its write-ahead re-runs the writer with the Draft text for the last scene
 ```
 
-#### Scenario 46.40: A split cut chains first-call card changes into the second writer call
+#### Scenario 46.41: A split cut chains first-call card changes into the second writer call
 
 ```gherkin
 Given a story whose cut drops more Messages than one writer call holds
@@ -526,7 +537,7 @@ When the first writer call returns a scenario change on a Character
 Then the second writer call's <CharacterCards> and <Cards> blocks already show the text written by the first call
 ```
 
-#### Scenario 46.41: A try-2 card-change refusal keeps valid memory entries, and an absent Character's change drops cleanly
+#### Scenario 46.42: A try-2 card-change refusal keeps valid memory entries, and an absent Character's change drops cleanly
 
 ```gherkin
 Given a Game at a history cut where the writer answers valid memory entries and an absent Character card change
@@ -537,7 +548,7 @@ When an Action runs that cut
 Then the writer tries twice, records the refusal on the second try, keeps the memory entries, and leaves the cards unchanged
 ```
 
-#### Scenario 46.42: A delayed write ahead skips card changes beside saved entries, and an author card edit stays safe
+#### Scenario 46.43: A delayed write ahead skips card changes beside saved entries, and an author card edit stays safe
 
 ```gherkin
 Given a Game with a held write-ahead writer call whose cut is already saved by a second Action

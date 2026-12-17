@@ -36,6 +36,7 @@ use crate::domain::model::generation::{
     PendingRow, Place, StoryPlan,
 };
 use crate::domain::model::history_cut::LeavingMessages;
+use crate::domain::model::lorebook::{LoreCharacter, LoreScanner, Lorebook};
 use crate::domain::model::message::SwipeAt;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::quantifier::QuantifierResult;
@@ -72,17 +73,30 @@ pub enum JobEnd {
     EntryMoved,
 }
 
+/// What one model call needs from one reading of the Connection: the prompt budget and the
+/// call settings, which carry that same Connection to the sender.
 struct CallPlan {
     settings: CallSettings,
     budget: TokenBudget,
 }
 
-#[derive(Clone, Copy)]
-struct NarratorCall<'a> {
+/// Loaded when its Step starts: the story memory Step and the narrator Step each load their
+/// own, so neither holds a copy that the other left behind.
+struct NarrationStepLoad<'a> {
     writing: Writing<'a>,
     settings: &'a AppSettings,
     preset: &'a PromptPreset,
     call: &'a CallPlan,
+    planned: NarrationValues<'a>,
+    saved_messages: usize,
+    tail_last_id: u64,
+    land: EntriesLand,
+    pending: Option<PendingInput>,
+}
+
+struct WrittenMemory {
+    cut: ReservedCut,
+    unsaved: MemoryWrite,
 }
 
 struct WriterCutInput<'a> {
@@ -105,7 +119,6 @@ enum EntriesLand {
 }
 
 impl EntriesLand {
-    /// Only write-ahead saves into a Swipe the Job already saved.
     fn step(&self) -> Step {
         match self {
             Self::WithTheText | Self::InRewrittenSwipe(_) => Step::WritingStoryMemory,
@@ -132,6 +145,58 @@ enum TextSource {
 struct SavedTexts {
     narration: bool,
     last: Option<SwipeAt>,
+}
+
+#[derive(Clone, Copy)]
+enum CutFloor {
+    /// No history cut ran (`kept_from == 0`), so even Scenario openings at `0` stay active.
+    NoCut,
+    /// Kept history starts at this stored Message id (or after `load.tail.last.id` for a kept Input).
+    Message(i64),
+    /// Even the newest history (including any pending Input) was cut; only the saved Message stays.
+    CurrentMessage,
+}
+
+impl CutFloor {
+    fn from_step(kept_from: usize, inputs: &NarrationStepLoad) -> Self {
+        let first_kept_id = inputs.planned.history[..inputs.saved_messages]
+            .get(kept_from)
+            .map(|row| row.id);
+        Self::from_cut(
+            kept_from,
+            first_kept_id,
+            inputs.saved_messages,
+            inputs.tail_last_id,
+            inputs.pending.is_some(),
+        )
+    }
+
+    fn from_cut(
+        kept_from: usize,
+        first_kept_id: Option<u64>,
+        history_len: usize,
+        tail_last_id: u64,
+        has_pending_input: bool,
+    ) -> Self {
+        if kept_from == 0 {
+            return Self::NoCut;
+        }
+        if let Some(id) = first_kept_id {
+            return Self::Message(id as i64);
+        }
+        if has_pending_input && kept_from == history_len {
+            return Self::Message((tail_last_id + 1) as i64);
+        }
+        Self::CurrentMessage
+    }
+
+    fn resolve(self, current_message: u64) -> i64 {
+        match self {
+            Self::NoCut => 0,
+            Self::Message(id) => id,
+            Self::CurrentMessage => current_message as i64,
+        }
+    }
 }
 
 pub struct Job {
@@ -324,19 +389,20 @@ impl Job {
         }
         self.run_step(step.clone(), Some(kind), || self.room_check(order))?;
 
-        let (saved, text) = match source {
+        let (saved, text, cut_floor) = match source {
             TextSource::Narrator { input } => {
-                let narrated = self.run_step(step.clone(), Some(kind), || {
-                    self.narrate(order, input.as_ref())
+                let memory = self.write_story_memory(order, input.as_ref())?;
+                let (narrated, cut_floor) = self.run_step(step.clone(), Some(kind), || {
+                    self.narrate(order, input.as_ref(), memory)
                 })?;
                 let text = narrated.text.clone();
                 let saved = self.run_step(step, Some(kind), || self.save_text(order, narrated))?;
-                (saved, text)
+                (saved, text, Some(cut_floor))
             }
             TextSource::UsedDraft(draft) => {
                 let saved =
                     self.run_step(step, Some(kind), || self.save_used_draft(order, &draft))?;
-                (saved, draft.text)
+                (saved, draft.text, None)
             }
         };
         let at = saved.at();
@@ -350,7 +416,7 @@ impl Job {
             self.analyse(order, at, &text)
         })?;
         self.run_step(Step::Quantifying, Some(kind), || {
-            self.update_state(order, saved, &quantified)
+            self.update_state(order, saved, &quantified, cut_floor)
         })
     }
 
@@ -377,11 +443,77 @@ impl Job {
             .ok_or_else(|| Self::invalid_room(&start.movement.current_room_id))
     }
 
+    fn lore_scanner<'a>(
+        lorebook: &Lorebook,
+        characters: impl Iterator<Item = &'a CharacterCard>,
+    ) -> LoreScanner {
+        LoreScanner::new(
+            lorebook.clone(),
+            characters
+                .map(|c| LoreCharacter {
+                    id: c.id.clone(),
+                    name: c.sheet.name.clone(),
+                })
+                .collect(),
+        )
+    }
+
+    fn cut_floor_for(&self, order: &GenerationOrder) -> Result<CutFloor, JobFailure> {
+        self.with_generation_load(order, None, |inputs| {
+            let reserved = self.narrator.reserve_cut(
+                inputs.writing,
+                &inputs.planned,
+                inputs.preset,
+                inputs.call.budget,
+            );
+            Ok(CutFloor::from_step(reserved.cut().kept_from(), &inputs))
+        })
+    }
+
+    /// Not wrapped in `run_step`: each writer call is a Step of its own, so a generation with
+    /// nothing to write never shows the story memory line.
+    fn write_story_memory(
+        &self,
+        order: &GenerationOrder,
+        input: Option<&PendingRow>,
+    ) -> Result<WrittenMemory, JobFailure> {
+        self.with_generation_load(order, input, |inputs| {
+            self.reserve_cut_and_write_memory(&inputs)
+        })
+    }
+
     fn narrate(
         &self,
         order: &GenerationOrder,
         input: Option<&PendingRow>,
-    ) -> Result<NarratedText, JobFailure> {
+        memory: WrittenMemory,
+    ) -> Result<(NarratedText, CutFloor), JobFailure> {
+        self.with_generation_load(order, input, |inputs| {
+            let narrated = self.call_narrator(&inputs, &memory)?;
+            let cut_floor = CutFloor::from_step(memory.cut.cut().kept_from(), &inputs);
+            let scanner = Self::lore_scanner(
+                &inputs.planned.world.lorebook,
+                inputs.planned.characters.all_characters.iter(),
+            );
+            Ok((
+                NarratedText {
+                    text: narrated.text,
+                    memory_entries: memory.unsaved.entries,
+                    card_changes: memory.unsaved.card_changes,
+                    input: inputs.pending,
+                    scanner,
+                },
+                cut_floor,
+            ))
+        })
+    }
+
+    fn with_generation_load<T>(
+        &self,
+        order: &GenerationOrder,
+        input: Option<&PendingRow>,
+        run: impl FnOnce(NarrationStepLoad) -> Result<T, JobFailure>,
+    ) -> Result<T, JobFailure> {
         let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
         let writing = Writing::Generation(&order.generation);
@@ -400,23 +532,16 @@ impl Job {
             history: &history,
             ..load.values(input.map(|row| row.text.as_str()))
         };
-        let narrator_call = NarratorCall {
+        run(NarrationStepLoad {
             writing,
             settings: &settings,
             preset: &preset,
             call: &call,
-        };
-        let (narrated, written) = self.narrate_over_one_cut(
-            &narrator_call,
             planned,
-            load.history.len(),
-            EntriesLand::WithTheText,
-        )?;
-        Ok(NarratedText {
-            text: narrated.text,
-            memory_entries: written.entries,
-            card_changes: written.card_changes,
-            input: pending,
+            saved_messages: load.history.len(),
+            tail_last_id: load.tail.last.id,
+            land: EntriesLand::WithTheText,
+            pending,
         })
     }
 
@@ -425,15 +550,31 @@ impl Job {
         self.run_step(step.clone(), Some(Kind::Draft), || {
             self.room_check(&order.order)
         })?;
+        let memory =
+            self.with_draft_load(order, |inputs| self.reserve_cut_and_write_memory(&inputs))?;
         let text = self.run_step(step.clone(), Some(Kind::Draft), || {
-            self.narrate_draft(order)
+            self.narrate_draft(order, memory)
         })?;
         self.run_step(step, Some(Kind::Draft), || {
             self.writer.save_draft(order.message, &text)
         })
     }
 
-    fn narrate_draft(&self, order: &DraftOrder) -> Result<String, JobFailure> {
+    fn narrate_draft(
+        &self,
+        order: &DraftOrder,
+        memory: WrittenMemory,
+    ) -> Result<String, JobFailure> {
+        self.with_draft_load(order, |inputs| {
+            Ok(self.call_narrator(&inputs, &memory)?.text)
+        })
+    }
+
+    fn with_draft_load<T>(
+        &self,
+        order: &DraftOrder,
+        run: impl FnOnce(NarrationStepLoad) -> Result<T, JobFailure>,
+    ) -> Result<T, JobFailure> {
         let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
         let mut load = self.load_narration(&order.order, &game.settings)?;
@@ -456,39 +597,30 @@ impl Job {
         });
         let (preset, call) =
             self.preset_and_plan(&settings, &game.settings.presets, writing.preset_type())?;
-        let narrator_call = NarratorCall {
+        run(NarrationStepLoad {
             writing,
             settings: &settings,
             preset: &preset,
             call: &call,
-        };
-        let (drafted, _) = self.narrate_over_one_cut(
-            &narrator_call,
-            load.values(None),
-            load.history.len(),
-            EntriesLand::InRewrittenSwipe(rewritten),
-        )?;
-        Ok(drafted.text)
+            planned: load.values(None),
+            saved_messages: load.history.len(),
+            tail_last_id: load.tail.last.id,
+            land: EntriesLand::InRewrittenSwipe(rewritten),
+            pending: None,
+        })
     }
 
-    /// Reserve the cut once before the memory writer runs so added entries do not shift the cut before narration.
-    fn narrate_over_one_cut(
+    /// Reserve the cut before the writer runs, so the entries that it adds do not shift the
+    /// cut that the narrator reads.
+    fn reserve_cut_and_write_memory(
         &self,
-        narrator_call: &NarratorCall,
-        planned: NarrationValues,
-        saved_messages: usize,
-        land: EntriesLand,
-    ) -> Result<(Narrated, MemoryWrite), JobFailure> {
-        let NarratorCall {
-            writing,
-            settings,
-            preset,
-            call,
-        } = *narrator_call;
-        let reserved = self
-            .narrator
-            .reserve_cut(writing, &planned, preset, call.budget);
-        let saved = saved_messages.min(reserved.entry_tokens().len());
+        inputs: &NarrationStepLoad,
+    ) -> Result<WrittenMemory, JobFailure> {
+        let planned = &inputs.planned;
+        let reserved =
+            self.narrator
+                .reserve_cut(inputs.writing, planned, inputs.preset, inputs.call.budget);
+        let saved = inputs.saved_messages.min(reserved.entry_tokens().len());
         let leaving_calls = LeavingMessages::writer_calls(
             &planned.history[..saved],
             &reserved.entry_tokens()[..saved],
@@ -506,26 +638,44 @@ impl Job {
             card_changes: &initial_changes,
             characters: planned.characters.all_characters,
             persona: planned.persona,
-            land,
+            land: inputs.land,
         };
-        let written = self.write_entries(settings, &leaving_calls, &cut_input)?;
-        self.writer.step(writing.kind().step())?;
+        let written = self.write_entries(inputs.settings, &leaving_calls, &cut_input)?;
+        let unsaved = match inputs.land.saves_at_once() {
+            None => written,
+            Some(_) => MemoryWrite::default(),
+        };
+        Ok(WrittenMemory {
+            cut: reserved,
+            unsaved,
+        })
+    }
 
-        let shown = planned.memory_entries.with_written(&written.entries);
-        let shown_changes = planned.card_changes.with_written(&written.card_changes);
-        let narrated = self.narrator.narrate(
-            writing,
+    fn call_narrator(
+        &self,
+        inputs: &NarrationStepLoad,
+        memory: &WrittenMemory,
+    ) -> Result<Narrated, JobFailure> {
+        let shown = inputs
+            .planned
+            .memory_entries
+            .with_written(&memory.unsaved.entries);
+        let shown_changes = inputs
+            .planned
+            .card_changes
+            .with_written(&memory.unsaved.card_changes);
+        Ok(self.narrator.narrate(
+            inputs.writing,
             &NarrationValues {
                 memory_entries: &shown,
                 card_changes: &shown_changes,
-                ..planned
+                ..inputs.planned
             },
-            preset,
-            &call.settings,
-            call.budget,
-            &reserved,
-        )?;
-        Ok((narrated, written))
+            inputs.preset,
+            &inputs.call.settings,
+            inputs.call.budget,
+            &memory.cut,
+        )?)
     }
 
     fn load_narration(
@@ -561,6 +711,8 @@ impl Job {
             tail,
             memory_entries,
             card_changes,
+            loaded_entries: start.loaded_entries,
+            held_by_repeating_triggers: start.held_by_repeating_triggers,
             authors_note: game_settings.authors_note.clone(),
         })
     }
@@ -595,7 +747,6 @@ impl Job {
     ) -> Result<MemoryWrite, JobFailure> {
         let mut written = MemoryWrite::default();
         for leaving in leaving_calls {
-            self.writer.step(cut_input.land.step())?;
             let current_changes = cut_input.card_changes.with_written(&written.card_changes);
             let current_cards = current_changes.apply(cut_input.characters, cut_input.persona);
             let cast = Cast::new(&current_cards.persona.sheet.name, &current_cards.characters);
@@ -606,28 +757,42 @@ impl Job {
                 &current_cards.persona,
                 *leaving,
             );
-            match self
-                .story_memory_writer
-                .run(&hook_input, &call.settings, call.budget)
-            {
-                Ok(outcome) => {
-                    if let Some(at) = cut_input.land.saves_at_once() {
-                        self.writer.save_memory_entries(
-                            at,
-                            &outcome.entries,
-                            &outcome.card_changes,
-                        )?;
-                    }
+            let answered = self.run_step(cut_input.land.step(), None, || {
+                self.run_writer_call(&hook_input, call, cut_input.land)
+            })?;
+            match answered {
+                Some(outcome) => {
                     written.entries.extend(outcome.entries);
                     written.card_changes.extend(outcome.card_changes);
                 }
-                Err(error) => {
-                    tracing::warn!("Agent {} failed: {error}", self.story_memory_writer.name());
-                    break;
-                }
+                None => break,
             }
         }
         Ok(written)
+    }
+
+    fn run_writer_call(
+        &self,
+        hook_input: &StoryMemoryHookInput,
+        call: &CallPlan,
+        land: EntriesLand,
+    ) -> Result<Option<MemoryWrite>, JobFailure> {
+        match self
+            .story_memory_writer
+            .run(hook_input, &call.settings, call.budget)
+        {
+            Ok(outcome) => {
+                if let Some(at) = land.saves_at_once() {
+                    self.writer
+                        .save_memory_entries(at, &outcome.entries, &outcome.card_changes)?;
+                }
+                Ok(Some(outcome))
+            }
+            Err(error) => {
+                tracing::warn!("Agent {} failed: {error}", self.story_memory_writer.name());
+                Ok(None)
+            }
+        }
     }
 
     /// What the write ahead leaves uncovered, the writer before the next narrator call writes.
@@ -710,22 +875,22 @@ impl Job {
             .map(|_| ())
     }
 
-    /// Story memory has no Connection slot of its own, so it uses the Narration slot (`PresetType::System`).
+    /// Story memory has no Connection slot: it uses the Narration slot (`PresetType::System`).
     fn story_memory_call(&self, settings: &AppSettings) -> Result<CallPlan, EngineError> {
         let connection = settings.connection_for(PresetType::System)?;
         let max_tokens = connection.max_tokens_for(MEMORY_WRITER_MAX_TOKENS);
+        let budget = TokenBudget {
+            max_context_tokens: connection.resolve_max_context_tokens(),
+            max_history_tokens: connection.resolve_max_history_tokens(),
+            max_tokens,
+        };
         Ok(CallPlan {
             settings: CallSettings {
-                max_tokens,
                 game: Some(self.writer.game()),
                 job: Some(self.writer.job_id()),
-                ..CallSettings::default()
+                ..CallSettings::new(connection, max_tokens)
             },
-            budget: TokenBudget {
-                max_context_tokens: connection.resolve_max_context_tokens(),
-                max_history_tokens: connection.resolve_max_history_tokens(),
-                max_tokens,
-            },
+            budget,
         })
     }
 
@@ -744,12 +909,15 @@ impl Job {
         order: &GenerationOrder,
         draft: &UsedDraft,
     ) -> Result<SavedText, JobFailure> {
+        let bundle = self.world_bundle()?;
+        let scanner = Self::lore_scanner(&bundle.world.lorebook, bundle.characters.values());
         let start = self.start_state(order)?;
         let tail = self.tail()?;
-        self.writer.save_used_draft(order, draft, &start, &tail)
+        self.writer
+            .save_used_draft(order, draft, &scanner, &start, &tail)
     }
 
-    /// Exclude the newly saved Message from `story` (the Quantifier reads it via `HookInput::text`).
+    /// Exclude the newly saved Message from `story`: the Quantifier reads it via `HookInput::text`.
     fn analyse(
         &self,
         order: &GenerationOrder,
@@ -776,12 +944,24 @@ impl Job {
         order: &GenerationOrder,
         saved: SavedText,
         quantified: &QuantifierResult,
+        cut_floor: Option<CutFloor>,
     ) -> Result<Option<GenerationOrder>, JobFailure> {
         let at = saved.at();
+        let cut_floor = match cut_floor {
+            Some(floor) => floor,
+            None => self.cut_floor_for(order)?,
+        };
         let bundle = self.world_bundle()?;
         let state = self.swipe_state_of(at, Record::SavedState)?;
-        let outcome = game_rules::apply(state, quantified, &bundle.game_world(), order.kind())
-            .map_err(|error| GenerationFailure::contradiction(error.to_string()))?;
+        let outcome = game_rules::apply(
+            state,
+            quantified,
+            &bundle.game_world(),
+            order.kind(),
+            at.message as i64,
+            cut_floor.resolve(at.message),
+        )
+        .map_err(|error| GenerationFailure::contradiction(error.to_string()))?;
         self.writer.save_state_update(saved, outcome.state)?;
         Ok(outcome
             .fired
@@ -990,16 +1170,19 @@ impl Job {
                 .max_tokens
                 .unwrap_or_else(|| connection.default_max_tokens_for(preset_type)),
         );
-        let mut settings = CallSettings::of(&preset.parameters, max_tokens, self.writer.game());
+        let budget = TokenBudget {
+            max_context_tokens: connection.resolve_max_context_tokens(),
+            max_history_tokens: connection.resolve_max_history_tokens(),
+            max_tokens,
+        };
+        let mut settings = CallSettings::of(
+            connection,
+            &preset.parameters,
+            max_tokens,
+            self.writer.game(),
+        );
         settings.job = Some(self.writer.job_id());
-        Ok(CallPlan {
-            settings,
-            budget: TokenBudget {
-                max_context_tokens: connection.resolve_max_context_tokens(),
-                max_history_tokens: connection.resolve_max_history_tokens(),
-                max_tokens,
-            },
-        })
+        Ok(CallPlan { settings, budget })
     }
 
     fn options_enabled(&self) -> Result<bool, JobFailure> {

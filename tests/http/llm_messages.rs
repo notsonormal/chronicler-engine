@@ -9,10 +9,13 @@ use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::game::GameId;
 use chronicler_engine::domain::model::llm_message::{CallKind, LlmMessage, LlmMessagesFilter};
+use chronicler_engine::domain::model::lorebook::{
+    CharacterMode, EntryMode, LoreEntry, Lorebook, UnpromptedEntry, UnpromptedEntryKind,
+};
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
-    active_game_of, analysis_report, empty_sqlite_storage, ScriptedModel, TestAppBuilder,
-    TestCharacter, TestMap, TestTrigger,
+    active_game_of, analysis_report, analysis_report_of_new_place, empty_sqlite_storage,
+    ScriptedModel, TestAppBuilder, TestCharacter, TestDataBuilder, TestMap, TestTrigger,
 };
 
 use crate::support::app_wiring::{
@@ -193,6 +196,7 @@ fn full_attempt(offset_secs: i64) -> LlmMessage {
         created_at: Utc::now() + Duration::seconds(offset_secs),
         game: None,
         call_kind: None,
+        unprompted_entries: Vec::new(),
     }
 }
 
@@ -453,7 +457,7 @@ async fn test_a_delete_of_a_game_removes_its_attempts_and_keeps_the_others_http(
     let response = post_empty(&app, &format!("/games/{other_id}/delete")).await;
     assert_eq!(response.status(), StatusCode::OK);
 
-    let panel = fetch_part(&app, "llm-messages").await;
+    let panel = fetch_body(&app, "/screen?parts=llm-messages&llm_game=all").await;
     assert!(
         panel.contains(&card_of(kept_attempt)),
         "the attempt of the active Game stays: {panel}"
@@ -776,6 +780,313 @@ async fn test_invalid_llm_game_query_answers_400_and_renders_nothing_http() {
         assert!(
             !body.contains("<template"),
             "llm_game={value:?}: no part: {body}"
+        );
+    }
+}
+
+// [docs/specs/llm_messages.md] SCENARIO: 33.13
+#[tokio::test]
+async fn test_narration_and_event_show_non_error_unprompted_badge_and_keep_role_health_http() {
+    let always_on = TestCharacter::named("character_1", "Test Character");
+    let loaded_keyed = TestCharacter::named("katryn", "Katryn");
+    let unloaded_keyed = TestCharacter::named("octal", "Octal <script>alert(1)</script>");
+    let mut trigger =
+        TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);
+    trigger.loads.lore = vec!["seal".to_string()];
+    let lorebook = Lorebook {
+        character_modes: vec![
+            CharacterMode {
+                character_id: "character_1".to_string(),
+                mode: EntryMode::AlwaysOn,
+                keys: vec![],
+            },
+            CharacterMode {
+                character_id: "katryn".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["Katryn".to_string()],
+            },
+            CharacterMode {
+                character_id: "octal".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["Octal".to_string()],
+            },
+        ],
+        entries: vec![
+            LoreEntry {
+                key: "seal".to_string(),
+                name: "Broken Seal".to_string(),
+                text: "Loaded by the trigger.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["seal".to_string()],
+            },
+            LoreEntry {
+                key: "vault".to_string(),
+                name: "Obsidian Vault".to_string(),
+                text: "Unloaded vault lore.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["vault".to_string()],
+            },
+        ],
+    };
+    let data = TestDataBuilder::default_test()
+        .map(TestMap::single_room("room_1"))
+        .characters(vec![always_on, loaded_keyed, unloaded_keyed])
+        .trigger(trigger)
+        .lorebook(lorebook)
+        .build();
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("Test Character and Katryn whisper about Octal.")
+            .after_narration(analysis_report(&["character_1"], None))
+            .event_narration("The seal cracks inside the vault.")
+            .after_narration(analysis_report(&["character_1"], None)),
+    );
+    let (app, state, _) = crate::support::app_wiring::app_with_data_and_script(data, model);
+
+    let resp = post_action(&app, "Ask Katryn what happened.").await;
+    assert!(resp.status().is_success());
+    assert!(wait_settled(&state, 2000).await);
+
+    let recorded = state
+        .game_view_query
+        .list_latest_llm_messages(LlmMessagesFilter::All, 50)
+        .expect("list_latest_llm_messages should succeed");
+    let narration_row = recorded
+        .iter()
+        .find(|m| m.call_kind == Some(CallKind::Narration))
+        .expect("Narration row recorded");
+    assert_eq!(
+        narration_row.unprompted_entries,
+        vec![UnpromptedEntry {
+            kind: UnpromptedEntryKind::Character,
+            key: "octal".to_string(),
+            name: "Octal <script>alert(1)</script>".to_string(),
+        }]
+    );
+    assert_eq!(narration_row.error_message, None);
+
+    let event_row = recorded
+        .iter()
+        .find(|m| m.call_kind == Some(CallKind::Event))
+        .expect("Event row recorded");
+    assert_eq!(
+        event_row.unprompted_entries,
+        vec![UnpromptedEntry {
+            kind: UnpromptedEntryKind::Lore,
+            key: "vault".to_string(),
+            name: "Obsidian Vault".to_string(),
+        }]
+    );
+    assert_eq!(event_row.error_message, None);
+
+    let panel = fetch_part(&app, "llm-messages").await;
+    assert!(
+        panel.contains(r#"<span class="llm-message-unprompted">UNPROMPTED: 1</span>"#),
+        "panel shows non-error unprompted badge: {panel}"
+    );
+    assert!(
+        panel.contains("Octal &#60;script&#62;alert(1)&#60;/script&#62;")
+            && panel.contains("Obsidian Vault"),
+        "panel lists unprompted entries and escapes HTML: {panel}"
+    );
+    assert!(
+        !panel.contains("<script>alert(1)</script>"),
+        "XSS script tag must be escaped: {panel}"
+    );
+    assert!(
+        !panel.contains("Katryn") && !panel.contains("Broken Seal"),
+        "prompt-loaded entries must not show as unprompted: {panel}"
+    );
+    assert!(
+        !panel.contains("llm-message-error") && !panel.contains(">ERROR<"),
+        "unprompted badge must not mark rows as errors: {panel}"
+    );
+
+    let narration_record = fetch_body(
+        &app,
+        &format!("/fragment/llm-messages/{}", narration_row.id),
+    )
+    .await;
+    assert!(
+        narration_record.contains("UNPROMPTED: 1")
+            && narration_record.contains("Octal &#60;script&#62;alert(1)&#60;/script&#62;")
+            && narration_record.contains("(octal)"),
+        "record dialog shows unprompted badge and escaped entry list: {narration_record}"
+    );
+    assert!(
+        !narration_record.contains("<script>alert(1)</script>")
+            && !narration_record.contains("llm-message-failure"),
+        "record escapes HTML and holds no failure block: {narration_record}"
+    );
+
+    let event_record = fetch_body(&app, &format!("/fragment/llm-messages/{}", event_row.id)).await;
+    assert!(
+        event_record.contains("UNPROMPTED: 1")
+            && event_record.contains("Obsidian Vault")
+            && event_record.contains("(vault)")
+            && !event_record.contains("llm-message-failure"),
+        "event record dialog shows unprompted badge and entry list with no failure: {event_record}"
+    );
+
+    let banner = fetch_part(&app, "failure-banner").await;
+    assert!(
+        banner.trim().is_empty(),
+        "Role health stays healthy with no failure banner: {banner}"
+    );
+    let settings = fetch_part(&app, "settings").await;
+    assert!(
+        settings.contains("role-health healthy") && !settings.contains("role-health degraded"),
+        "Narrator Role health remains Healthy: {settings}"
+    );
+}
+
+// [docs/specs/llm_messages.md] SCENARIO: 33.14
+#[tokio::test]
+async fn test_non_narration_calls_record_no_unprompted_entries_http() {
+    let always_on = TestCharacter::named("character_1", "Test Character");
+    let unloaded_keyed = TestCharacter::named("katryn", "Katryn");
+    let lorebook = Lorebook {
+        character_modes: vec![
+            CharacterMode {
+                character_id: "character_1".to_string(),
+                mode: EntryMode::AlwaysOn,
+                keys: vec![],
+            },
+            CharacterMode {
+                character_id: "katryn".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["Katryn".to_string()],
+            },
+        ],
+        entries: vec![LoreEntry {
+            key: "vault".to_string(),
+            name: "Obsidian Vault".to_string(),
+            text: "Beneath the chapel.".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec!["vault".to_string()],
+        }],
+    };
+    let data = TestDataBuilder::default_test()
+        .map(TestMap::single_room("room_1"))
+        .characters(vec![always_on, unloaded_keyed])
+        .lorebook(lorebook)
+        .build();
+    let model = Arc::new(
+        ScriptedModel::new()
+            .options("<suggestion>Ask Katryn about the vault</suggestion>")
+            .narration("I glance at Katryn beside the vault.")
+            .after_narration(analysis_report_of_new_place(
+                "vault",
+                "Katryn guards the vault.",
+            ))
+            .narration("Draft naming Katryn and the vault."),
+    );
+    let (app, state, _) = crate::support::app_wiring::app_with_data_and_script(data, model);
+
+    assert!(post_action(&app, "/options").await.status().is_success());
+    assert!(wait_settled(&state, 2000).await);
+    assert!(
+        post_action(&app, "/impersonate hello")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(wait_settled(&state, 2000).await);
+
+    let last_id = state
+        .game_view_query
+        .story_messages(active_game_of(&state))
+        .expect("story_messages should succeed")
+        .last()
+        .expect("story has messages")
+        .id;
+    assert!(
+        post_form(&app, "/rewrite", &format!("message={last_id}&request=Edit"))
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(wait_settled(&state, 2000).await);
+
+    let mem_data = TestDataBuilder::default_test()
+        .map(TestMap::single_room("room_1"))
+        .characters(vec![
+            TestCharacter::named("character_1", "Test Character"),
+            TestCharacter::named("katryn", "Katryn"),
+        ])
+        .lorebook(Lorebook {
+            character_modes: vec![CharacterMode {
+                character_id: "katryn".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["Katryn".to_string()],
+            }],
+            entries: vec![LoreEntry {
+                key: "vault".to_string(),
+                name: "Obsidian Vault".to_string(),
+                text: "Beneath the chapel.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["vault".to_string()],
+            }],
+        })
+        .build();
+    let mem_model = Arc::new(
+        ScriptedModel::new()
+            .story_memory(r#"{"entries": [{"from": 1, "to": 1, "time": "Day 1", "place": "Inn", "took_part": [], "others": [], "what_happened": "Katryn saw the vault."}]}"#)
+            .turn("The room stays quiet.")
+            .story_memory(r#"{"entries": [{"from": 1, "to": 1, "time": "Day 1", "place": "Inn", "took_part": [], "others": [], "what_happened": "Katryn saw the vault."}]}"#),
+    );
+    let (mem_app, mem_state, _mem_storage, _mem_game) =
+        crate::support::app_wiring::padded_story_app_over(
+            mem_model,
+            crate::support::app_wiring::story_connection(Some(
+                crate::support::app_wiring::CUTTING_WINDOW,
+            )),
+            mem_data,
+            empty_sqlite_storage(),
+            crate::support::app_wiring::CUTTING_PADDING,
+        );
+    assert!(post_action(&mem_app, "wait").await.status().is_success());
+    assert!(wait_settled(&mem_state, 2000).await);
+
+    let mut seen_kinds = Vec::new();
+    for (router, app_state) in [(&app, &state), (&mem_app, &mem_state)] {
+        let recorded = app_state
+            .game_view_query
+            .list_latest_llm_messages(LlmMessagesFilter::All, 50)
+            .expect("list_latest_llm_messages should succeed");
+        for row in &recorded {
+            if let Some(kind) = row.call_kind {
+                seen_kinds.push(kind);
+            }
+            assert!(
+                row.unprompted_entries.is_empty(),
+                "call {:?} must record no unprompted entries: {:?}",
+                row.call_kind,
+                row.unprompted_entries
+            );
+            let detail = fetch_body(router, &format!("/fragment/llm-messages/{}", row.id)).await;
+            assert!(
+                !detail.contains("UNPROMPTED:"),
+                "non-narration record {:?} must show no unprompted badge: {detail}",
+                row.call_kind
+            );
+        }
+        let panel = fetch_part(router, "llm-messages").await;
+        assert!(
+            !panel.contains("UNPROMPTED:") && !panel.contains("llm-message-unprompted"),
+            "panel must show no unprompted badge for non-narration calls: {panel}"
+        );
+    }
+    for expected in [
+        CallKind::Options,
+        CallKind::Impersonate,
+        CallKind::Quantifier,
+        CallKind::Rewrite,
+        CallKind::StoryMemory,
+    ] {
+        assert!(
+            seen_kinds.contains(&expected),
+            "expected non-narration call {expected:?} in {seen_kinds:?}"
         );
     }
 }

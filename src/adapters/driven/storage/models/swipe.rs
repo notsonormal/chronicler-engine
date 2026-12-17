@@ -1,5 +1,9 @@
 //! [DOC: docs/diataxis/reference/storage.md]
 
+use crate::domain::model::message::Maker;
+use crate::domain::model::state::swipe_state::SwipeState;
+use crate::adapters::driven::storage::utils::json_column::Json;
+
 pub struct DbSwipe {
     pub id: i64,
     pub message_id: i64,
@@ -9,8 +13,8 @@ pub struct DbSwipe {
     pub impersonated: i64,
     pub guide_text: Option<String>,
     pub impersonate_direction: Option<String>,
-    pub state_json: String,
-    pub maker_json: String,
+    pub state: Json<SwipeState>,
+    pub maker: Json<Maker>,
 }
 
 impl DbSwipe {
@@ -24,8 +28,8 @@ impl DbSwipe {
             impersonated: row.get(5)?,
             guide_text: row.get(6)?,
             impersonate_direction: row.get(7)?,
-            state_json: row.get(8)?,
-            maker_json: row.get(9)?,
+            state: row.get(8)?,
+            maker: row.get(9)?,
         })
     }
 }

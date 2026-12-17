@@ -4,6 +4,7 @@ use std::{fs, path::Path};
 
 use crate::error::EngineError;
 use crate::domain::model::character::{CharacterCard, PersonaCard};
+use crate::domain::model::lorebook::Lorebook;
 use crate::domain::model::map::MapDef;
 use crate::domain::model::trigger::Trigger;
 use crate::domain::model::world::{WorldCard, WorldManifest};
@@ -119,6 +120,12 @@ fn process_world_dir(
             if triggers_path.exists() {
                 if let Some(triggers) = read_seed_file::<Vec<Trigger>>(&triggers_path) {
                     world_card.triggers = triggers;
+                }
+            }
+            let lorebook_path = world_dir.join("lorebook.json");
+            if lorebook_path.exists() {
+                if let Some(lorebook) = read_seed_file::<Lorebook>(&lorebook_path) {
+                    world_card.lorebook = lorebook;
                 }
             }
             let map_path = world_dir.join(&map_file);

@@ -118,12 +118,18 @@ from = "application"
 to = ["server"]
 message = "Application layer must not depend on server layer."
 
-# The application reaches the LLM through its port trait only. The text check is an HTTP
-# concern: the HTTP adapter calls `HarperTextChecker` directly.
+# The application reaches the LLM and the text check through their port traits only.
 [[deny-scope-dep]]
 from = "application"
 to = ["driven-llm", "driven-text-check"]
-message = "Application layer must not import an LLM or text-check adapter. Take the `LlmProvider` port trait from `application/ports/` and let `bootstrap/` pass in the adapter. The HTTP adapter calls the text check."
+message = "Application layer must not import an LLM or text-check adapter. Take the `LlmProvider` or `TextChecker` port trait from `application/ports/` and let `bootstrap/` pass in the adapter."
+
+# The HTTP handlers hold no part of the rule "check the typed Action, or send it at once".
+# `ActionCheck` owns it, so a handler that imports the checker could decide it again.
+[[deny-scope-dep]]
+from = "server"
+to = ["driven-text-check"]
+message = "HTTP adapter must not import the text-check adapter. Call `ActionCheck::before_send` from `application/action_check.rs`: it owns the rule \"check the typed Action, or send it at once\"."
 
 [[deny-scope-dep]]
 from = "agent-edge"

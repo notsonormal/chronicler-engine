@@ -314,7 +314,7 @@ new = '''                              [] OTHER -> "jobFailed"]'''
 
 [[mutant]]
 name = "memory-writer-failure-fails-the-job"
-code = "Job::narrate_over_one_cut turns a failed writer call into a failure of the Job"
+code = "Job::run_writer_call in a Narration turns a failed writer call into a failure of the Job"
 config = "runs"
 breaks = ["RunEndReasons"]
 old = '''
@@ -401,7 +401,7 @@ new = '''
 
 [[mutant]]
 name = "write-ahead-call-failure-fails-the-job"
-code = "Job::run_writer_calls in the write ahead turns a failed writer call into a failure of the Job"
+code = "Job::run_writer_call in the write ahead turns a failed writer call into a failure of the Job"
 config = "runs"
 breaks = ["RunEndReasons"]
 old = '''

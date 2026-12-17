@@ -2,6 +2,7 @@
 
 pub(crate) mod built_in_default_seeds;
 pub(crate) mod interactive_fiction_impersonate_migration;
+pub(crate) mod json_column;
 pub(crate) mod options_mode_split_migration;
 pub(crate) mod plumbing;
 pub(crate) mod records;

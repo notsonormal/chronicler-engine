@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use super::*;
 
-// [docs/specs/browser_triggers.md] SCENARIO: 52.1
+// [docs/specs/browser_triggers.md] SCENARIO: 56.1
 async fn check_create_edit_reorder_and_delete_trigger_in_worlds_tab(
     page: playwright_rs::Page,
     _port: u16,

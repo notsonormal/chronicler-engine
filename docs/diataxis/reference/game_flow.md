@@ -26,7 +26,7 @@ A free-text Action, `/guide`, `/impersonate`, `/options`, Retry, Retrigger, a Re
 
 ## The Gate
 
-`GameWriter` in `application/generation/gate.rs` owns the busy-state registry. The registry maps each busy Game to its **holder**: a plain Job holder (an optional active **job entry** plus any superseded tail Jobs) or an Autoplay run. A Game has at most one holder. The holder lives in memory only, so every Game is idle after a start.
+`GameWriter` in `application/generation/gate/` owns the busy-state registry. The registry maps each busy Game to its **holder**: a plain Job holder (an optional active **job entry** plus any superseded tail Jobs) or an Autoplay run. A Game has at most one holder. The holder lives in memory only, so every Game is idle after a start.
 
 The **writer rule** makes `GameWriter` the only code that opens a transaction. `GameWriter::save_game_settings` validates preset selections under the hold alongside Narrator Mode. It refuses while an Autoplay run, a Draft Job, or a Job before Send frees holds the Game. `JobWriter` enforces the **id check** against active-only slots for pre-Quantifier and failure writes, and active-or-tail slots for memory entries and fenced Options. A stop, reset, or delete removes the whole holder, so later saves of both active and tail Jobs fail. `LlmCallRecorder` also drops late LLM message rows for stopped, reset, or deleted Jobs, while live tail Jobs keep recording Role health. Each hold covers one check and its transactions, and ends before an LLM call starts.
 
@@ -64,17 +64,17 @@ flowchart TD
 
 Each part loads by id the records it uses and returns its result. Between parts only ids, texts and part results move.
 
-The engine stores a typed Action only at the text save. Until then, the narration part reads the Action as the last history row. So the narrator prompt is the same as the prompt of that Action once saved.
+The engine stores a typed Action only at the text save. Until then, the narration part reads the Action as the last history row and scans it for keyed Lorebook entries in memory. At the text save, `JobWriter` anchors the saved Input and saved reply to their stored Messages. It anchors any Guided Generation or Impersonate direction at the start Message. So the narrator prompt matches the prompt of that Action once saved without persisting temporary ids.
 
 ## The State of a Game
 
 Each Swipe holds one **Swipe state**. The **current state** is the Swipe state of the active Swipe of the last Message, and no separate record holds it.
 
 - The **start state** of a Message is the Swipe state of the active Swipe of the Message before it. `Tail` derives the start state and the current state.
-- The World writes the first Swipes of the **opening Narration**: one for each Scenario, or one empty Swipe when the World has none. Each holds its opening text and starting Swipe state. The opening Narration has no Message before it, so its start state comes from a Swipe the World wrote.
-- A Swipe state stores the ids of the Characters present, encounters, and fired Trigger keys. The engine resolves those ids against the World in id order and skips any missing id with a warning.
+- The World writes the first Swipes of the **opening Narration**: one for each Scenario, or one empty Swipe when the World has none. Each holds its opening text and starting Swipe state. Each Scenario seeds its fired Triggers, pre-loads any keyed Character in its starting cast at the opening, and scans its opening text for keyed Lorebook matches at the opening. The opening Narration has no Message before it, so its start state comes from a Swipe the World wrote.
+- A Swipe state stores the ids of the Characters present, encounters, fired Trigger keys, loaded keyed entries (with their anchor Message id), and entries held by matching repeating Triggers. The engine resolves those ids against the World in id order and skips any missing id with a warning.
 - A Job or a Game create writes each Swipe's state. While the Game is idle, the player can also change the Room on the active Swipe of the last Message. A player-chosen Room carries onto the start state of a Retry or Rewrite of that Message. A new Message starts in that Room and clears the player-chosen mark. A Quantifier move sets the new Room and clears that mark. A Job writes the **pre-analysis state** at the text save, then the **analysed state** at the state update.
-- A Retry adds a Swipe to the last Message, from the start state of that Message. Only a Message that the model wrote has a Retry.
+- A Retry adds a Swipe to the last Message, from the start state of that Message. Only a Message that the model wrote has a Retry. Retry, Swipe switch, or Message delete rolls back loaded entries with the Swipe state.
 - The **memory entries** and **card changes** that a Job writes belong to the Swipe that the Job saves, beside its Swipe state. A Draft Job saves its entries and card changes on the active Swipe of the last Message. A Swipe made from a Draft starts with a copy of the entries of the Swipe it came from and any card changes inside scenes ending before that Message. A call reads the memory entries and writer card changes of the active Swipes before its place, plus any person edits held directly on the Game rather than on a Swipe, so a swipe switch or delete changes writer entries and card changes with the Swipe while leaving person edits untouched.
 
 The story log shows the **story window**, the newest Messages of the Game. The entries of the window and the end-of-story facts always come from the same moment of the story.
@@ -85,11 +85,15 @@ One transaction creates a Game with its dock record and its opening Narration. A
 
 `game_rules::apply` holds the game rules: movement, the Characters present and the Triggers. The Job calls it once per generation. `game_rules::apply` returns the new Swipe state and the event record of a fired Trigger. A destination names a Room by its id, else by a loose spelling of a Room's name or id (`name_key` in `added_rooms.rs`). Map Rooms come before added Rooms. A destination that names no Room becomes an added Room. The Quantifier gives the added Room its name, and its description when the answer gives one. A later destination that names an added Room moves the player there again.
 
-`add_room` in `added_rooms.rs` makes every added Room, for the Quantifier and for the player. The id is `added_` and the words of the name joined by `_`, with `_2`, `_3` and so on on a clash. The player's Room form always makes a new Room, even when the name matches one. The player chose "new" and wrote a description for it. Stored Games keep the ids they have, such as `dynamic_1700000000`, and the Swipe state keeps its rooms under the stored key `dynamic_rooms`.
+`add_room` in `added_rooms.rs` makes every added Room, for the Quantifier and for the player. Each new added Room inherits the Region id of the Room the Persona moved from. The id is `added_` and the words of the name joined by `_`, with `_2`, `_3` and so on on a clash. The player's Room form always makes a new Room, even when the name matches one. The player chose "new" and wrote a description for it. Stored Games keep the ids they have, such as `dynamic_1700000000`, and the Swipe state keeps its rooms under the stored key `dynamic_rooms`.
 
 ### Trigger Evaluation
 
-The game rules check the World's Triggers in list order, skipping, with a warning, any Trigger whose Character or Room is missing from the World. The first matching Trigger fires. Its event record starts one event generation. The event generation runs with no movement and no Trigger check. The game rules apply the Quantifier result in this order:
+World Triggers carry an optional encounter condition on one Character, and an optional place condition on one Room or Region (never both). They also carry a list of keyed Characters and lore entries to load, and an optional event Narration direction. The game rules check every Trigger in World order. They skip, with a warning, any Trigger that names a missing Character, Room, or Region, or whose conditions pair invalidly.
+
+Every matching Trigger loads its keyed entries into the Swipe state at the current Message. Any anchor still inside the kept history stays unchanged. When an existing anchor lies outside the kept history, a firing one-shot Trigger re-anchors it at the current Message. A repeating Trigger entering a hold does the same. Matching repeating Triggers hold their entries until a later evaluation no longer matches them. Entries already held across a history cut keep their existing anchor.
+
+Non-repeating load-only Triggers mark themselves fired at once. Only the first matching Trigger with an event direction produces an event record for one event generation. That Trigger marks itself fired when its event Narration commits. The event generation runs with no movement and no Trigger check. The game rules apply the Quantifier result in this order:
 
 1. Movement resolves.
 2. The game rules set the Characters present from the Quantifier result.

@@ -43,15 +43,31 @@ impl MemorySpace {
 }
 
 /// The opening is the first Message of the story, word for word. The entries that fit
-/// `space` follow, oldest first: the oldest entries leave the prompt first and stay
-/// stored. An opening larger than the space stays whole, with no entries.
-pub(crate) fn render_story_memory_layer(
+/// `space` alongside the post-cut `<LoadedLore>` block follow, oldest first: the oldest
+/// entries leave the prompt first and stay stored. An opening larger than the space stays
+/// whole, with no entries.
+#[cfg(test)]
+pub(crate) fn render_story_memory_and_post_cut(
     history: &[StoryRow],
     memory_entries: &MemoryEntries,
     space: MemorySpace,
-) -> String {
+    post_cut_for: impl Fn(usize) -> String,
+) -> (String, String) {
+    let (story_memory, post_cut, _) =
+        render_story_memory_fit(history, memory_entries, space, |dropped| {
+            (post_cut_for(dropped), 0)
+        });
+    (story_memory, post_cut)
+}
+
+pub(crate) fn render_story_memory_fit(
+    history: &[StoryRow],
+    memory_entries: &MemoryEntries,
+    space: MemorySpace,
+    post_cut_for: impl Fn(usize) -> (String, usize),
+) -> (String, String, usize) {
     let MemorySpace::Block(space) = space else {
-        return String::new();
+        return (String::new(), String::new(), memory_entries.entries().len());
     };
     let opening = opening_text(history);
     let rendered: Vec<String> = memory_entries
@@ -60,9 +76,35 @@ pub(crate) fn render_story_memory_layer(
         .map(render_memory_entry)
         .collect();
     (0..=rendered.len())
-        .map(|dropped| story_memory_block(&opening, &rendered[dropped..]))
-        .find(|block| layer_tokens(block) <= space.get())
-        .unwrap_or_else(|| story_memory_block(&opening, &[]))
+        .map(|dropped| {
+            let (post_cut, extra_tokens) = post_cut_for(dropped);
+            (
+                story_memory_block(&opening, &rendered[dropped..]),
+                post_cut,
+                extra_tokens,
+                dropped,
+            )
+        })
+        .find(|(story_memory, post_cut, extra_tokens, _)| {
+            combined_layer_tokens(story_memory, post_cut) + extra_tokens <= space.get()
+        })
+        .map(|(story_memory, post_cut, _, dropped)| (story_memory, post_cut, dropped))
+        .unwrap_or_else(|| {
+            (
+                story_memory_block(&opening, &[]),
+                post_cut_for(rendered.len()).0,
+                rendered.len(),
+            )
+        })
+}
+
+#[cfg(test)]
+pub(crate) fn render_story_memory_layer(
+    history: &[StoryRow],
+    memory_entries: &MemoryEntries,
+    space: MemorySpace,
+) -> String {
+    render_story_memory_and_post_cut(history, memory_entries, space, |_| String::new()).0
 }
 
 fn opening_text(history: &[StoryRow]) -> String {
@@ -90,6 +132,12 @@ fn story_memory_block(opening: &str, rendered_entries: &[String]) -> String {
     block
 }
 
-fn layer_tokens(layer: &str) -> usize {
-    (layer.chars().count() + LAYER_SEPARATOR.len()).div_ceil(CHARS_PER_TOKEN)
+fn combined_layer_tokens(first: &str, second: &str) -> usize {
+    let mut chars = 0usize;
+    for layer in [first, second] {
+        if !layer.is_empty() {
+            chars += LAYER_SEPARATOR.len() + layer.chars().count();
+        }
+    }
+    chars.div_ceil(CHARS_PER_TOKEN)
 }

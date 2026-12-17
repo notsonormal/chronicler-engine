@@ -26,3 +26,5 @@ The candidate mechanism, from the reports: boot checks that return their error, 
 - The six end conditions of the map Notes apply.
 
 ## Answer
+
+- 2026-12-17: llm-09 taken over by [uncomplect ticket 05](../../uncomplect-audit/issues/05-task-one-call-plan-for-each-model-call.md) (U23): the recorder and the port take a `CallPurpose` (a `Role`, or the connection test) in place of an agent name. No open owner decision. This ticket no longer covers llm-09.

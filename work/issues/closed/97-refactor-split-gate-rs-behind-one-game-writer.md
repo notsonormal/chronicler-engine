@@ -118,3 +118,21 @@ The reviewers also proposed one `Holder { run, jobs }` type in place of the four
 - The guardrails in `walker_rows.rs` and `core_boundaries.rs` name the new place, and they still fail on a Game write outside it and on a planted violation inside it.
 - `docs/diataxis/reference/architecture_system.md`, `docs/diataxis/reference/game_flow.md` and `.agents/skills/verify-gate/SKILL.md` name the new paths. `/verify-gate` passes.
 - No behaviour changes: the full gate passes with no test edits, except paths in guardrail tests and the move of `gate_tests.rs`. The verify-gate hashes are unchanged.
+
+## Answer
+
+Built on branch `issue-97/split-gate`. The split is a pure move: `tmp/pure_move_check.py` finds the same 28 items and 108 impl functions before and after, with no body changed.
+
+- **Verify-gate hashes.** 7 hashes changed, and only because `pub(super)` now sits on the hashed `fn` line (`BusyRegistry::hold`, `Holder::has_active_job`, `Holder::has_job`, `Holder::busy`, `JobHolder::remove_job`, `JobEntry::of_plan`, `JobEntry::into_tail`). The bodies are identical. They are re-recorded in `3a0136ea`.
+- **Layout deviations from the proposed shape:**
+  - The `impl GameWriter` blocks are in `gate/game_writer/` (`accept.rs`, `status.rs`, `story_edits.rs`). `check_inherent_impl_locality` allows an inherent impl only in the file of its type or in a folder named after the type, so a sibling `gate/story_edits.rs` fails it.
+  - `screen_snapshot` is in `game_writer/status.rs`, with the other status reads.
+  - The refusal rules (`require_idle`, `check_accept_slot`) stay as associated functions of `GameWriter`. Moving them would edit bodies.
+  - `refusal.rs` is `accept_outcome.rs` (`NotAccepted`, `Decision`, `AutoplayAccept`, `AcceptedJob`). `JobFailure` and `OptionsResult` are in `job_writer.rs`, because they are the failure and the input of `JobWriter` calls.
+  - `gate_tests.rs` is `gate/game_writer_tests.rs`, beside the file whose type it tests.
+- **Guardrails.** `WRITER_FILE` and the rule 6 scope are the folder prefix. The `TxToken::new` row allows `gate/registry.rs` only. `walker_tests.rs` has a case that runs the real `WRITER_FILE` scope through the sweep on a nested file (`gate/game_writer/accept.rs`).
+
+### Follow-ups for the later `Holder { run, jobs }` branch
+
+- **Feature Envy.** `JobWriter::release_send` and `Drop for JobWriter` in `job_writer.rs` match on the inner shape of `Holder` and `JobHolder`. That knowledge belongs in `holder.rs`.
+- **A duplicated read.** The block `match self.storage.get_game(...)` with the `Ok(Some)`, missing and unreadable arms appears in `story_edits.rs` (`edit`, `set_room`) and in `accept.rs` (`require_game_and_persona`). One helper on `GameWriter` can replace the three copies.

@@ -2,10 +2,17 @@ use proptest::prelude::*;
 
 use super::sections::{
     render_character_card, render_character_cards_block, render_characters_present_names,
-    render_persona_block, render_persona_extras_block, sanitize_for_prompt,
+    render_loaded_lore_block, render_persona_block, render_persona_extras_block,
+    render_world_knowledge_layers, sanitize_for_prompt, DRAMATIC_IRONY_CLOSING_LINE,
+    LOADED_LORE_ADDED_HEADER,
 };
 use crate::domain::model::character::{CharacterCard, CharacterSheet, PersonaCard, Relationship};
+use crate::domain::model::lorebook::{
+    CharacterMode, EntryMode, LoadedEntries, LoadedEntryKey, LoreEntry, Lorebook,
+};
 use crate::domain::model::template::TemplateVars;
+use crate::test_support::fixtures::create_test_world;
+use std::collections::BTreeSet;
 
 fn character_card(id: &str, name: &str, secrets: &str, description: &str) -> CharacterCard {
     CharacterCard {
@@ -80,7 +87,7 @@ fn test_character_cards_block_renders_sorted_cards_and_omits_blank_optional_sect
     let a = character_card("b", "Bea", "", "Second.");
     let mut b = character_card("a", "Ada", "", "First.");
     b.sheet.scenario = "   ".to_string();
-    let block = render_character_cards_block(&[a, b], &TemplateVars::new("Julian"));
+    let block = render_character_cards_block(&[a, b], None, &TemplateVars::new("Julian"));
     assert_eq!(
         block,
         "<CharacterCards>\n\
@@ -281,4 +288,163 @@ fn test_partner_card_changes_render_deleted_character_by_stored_key() {
     let persona_block = render_persona_block(&applied.persona, &vars);
     assert!(char_block.contains("Relationships:\n- cy: updated stance"));
     assert!(persona_block.contains("Relationships:\n- cy: Bo remembers Cy."));
+}
+
+#[test]
+fn test_relationship_filtering_omits_unloaded_partners_and_empty_header() {
+    let mut laurie = character_card("laurie", "Laurie", "", "Always on.");
+    laurie.relationships = vec![
+        Relationship {
+            with: "katryn".to_string(),
+            static_text: "Keyed ally.".to_string(),
+        },
+        Relationship {
+            with: "octal".to_string(),
+            static_text: "Always-on friend.".to_string(),
+        },
+        Relationship {
+            with: "Julian".to_string(),
+            static_text: "Trusts the player.".to_string(),
+        },
+    ];
+    let mut katryn = character_card("katryn", "Katryn", "Keyed secret.", "Keyed card.");
+    katryn.relationships = vec![Relationship {
+        with: "laurie".to_string(),
+        static_text: "Knows Laurie.".to_string(),
+    }];
+    let mut solo_always = character_card("solo", "Solo", "", "Only keyed ties.");
+    solo_always.relationships = vec![Relationship {
+        with: "katryn".to_string(),
+        static_text: "Only knows Katryn.".to_string(),
+    }];
+    let octal = character_card("octal", "Octal", "", "Also always on.");
+
+    let mut world = create_test_world();
+    world.lorebook = Lorebook {
+        character_modes: vec![CharacterMode {
+            character_id: "katryn".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec!["Katryn".to_string()],
+        }],
+        entries: vec![],
+    };
+    let chars = vec![laurie, octal, solo_always, katryn];
+    let layers = render_world_knowledge_layers(
+        &world,
+        &chars,
+        LoadedEntries::none(),
+        &TemplateVars::new("Julian"),
+    );
+
+    assert!(layers.character_cards.contains("Octal"));
+    assert!(
+        layers
+            .character_cards
+            .contains("- Octal: Always-on friend.")
+    );
+    assert!(
+        layers
+            .character_cards
+            .contains("- Julian: Trusts the player."),
+        "a line toward the Persona is no keyed Character and stays: {}",
+        layers.character_cards
+    );
+    assert!(!layers.character_cards.contains("Katryn"));
+    assert!(!layers.character_cards.contains("Keyed ally."));
+    assert!(
+        !layers.character_cards.contains("Only knows Katryn.")
+            && !layers
+                .character_cards
+                .contains("--- Solo ---\nDescription: Only keyed ties.\nPersonality: Steady.\nScenario: At the inn.\nRelationships:"),
+        "empty Relationships header omitted when all partners are filtered out: {}",
+        layers.character_cards
+    );
+    assert_eq!(layers.closing_line, DRAMATIC_IRONY_CLOSING_LINE);
+}
+
+#[test]
+fn test_all_keyed_characters_omit_character_cards_and_loaded_lore_sorts_entries() {
+    let mut world = create_test_world();
+    world.name = "Hollow".to_string();
+    world.description = "World desc for {{user}}.".to_string();
+    let c_b = character_card("c2", "Bea", "", "Second.");
+    let mut c_a = character_card("c1", "Ada", "A secret.", "First.");
+    c_a.relationships = vec![Relationship {
+        with: "c2".to_string(),
+        static_text: "Works with {{user}} and Bea.".to_string(),
+    }];
+    world.lorebook = Lorebook {
+        character_modes: vec![
+            CharacterMode {
+                character_id: "c1".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["Ada".to_string()],
+            },
+            CharacterMode {
+                character_id: "c2".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["Bea".to_string()],
+            },
+        ],
+        entries: vec![
+            LoreEntry {
+                key: "always_entry".to_string(),
+                name: "City Charter".to_string(),
+                text: "Always active for {{user}}.".to_string(),
+                mode: EntryMode::AlwaysOn,
+                keys: vec![],
+            },
+            LoreEntry {
+                key: "b_lore".to_string(),
+                name: "Vault".to_string(),
+                text: "Locked door.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["vault".to_string()],
+            },
+            LoreEntry {
+                key: "a_lore".to_string(),
+                name: "Archive".to_string(),
+                text: "Dusty shelves.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["archive".to_string()],
+            },
+        ],
+    };
+    let chars = vec![c_b, c_a];
+    let vars = TemplateVars::new("Julian");
+
+    let empty_layers = render_world_knowledge_layers(&world, &chars, LoadedEntries::none(), &vars);
+    assert!(empty_layers.character_cards.is_empty());
+    assert!(
+        empty_layers
+            .world_lore
+            .contains("--- City Charter ---\nAlways active for Julian.")
+    );
+    assert!(!empty_layers.world_lore.contains("Vault"));
+    assert!(empty_layers.all_loaded_lore.is_empty());
+
+    let keys = vec![
+        LoadedEntryKey::Lore("b_lore".to_string()),
+        LoadedEntryKey::Character("c2".to_string()),
+        LoadedEntryKey::Lore("a_lore".to_string()),
+        LoadedEntryKey::Character("c1".to_string()),
+    ];
+    let partners: BTreeSet<String> = ["c1".to_string(), "c2".to_string()].into_iter().collect();
+    let block = render_loaded_lore_block(
+        &world,
+        &chars,
+        &keys,
+        &partners,
+        LOADED_LORE_ADDED_HEADER,
+        &vars,
+    );
+    let ada = block.find("--- Ada ---").expect("Ada renders");
+    let bea = block.find("--- Bea ---").expect("Bea renders");
+    let archive = block.find("--- Archive ---").expect("Archive renders");
+    let vault = block.find("--- Vault ---").expect("Vault renders");
+    assert!(ada < bea && bea < archive && archive < vault, "{block}");
+    assert!(
+        block.contains("- Bea: Works with Julian and Bea."),
+        "{block}"
+    );
 }

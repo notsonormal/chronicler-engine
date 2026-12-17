@@ -31,6 +31,7 @@ Two deliberate prunes deleted tests that were the only check of a behaviour. The
 
 1. The output cleaner: one tier-1 scenario that loops over the edge inputs (option A).
 2. `parse_chat_response`: one adapter test for each surviving mutant, with no new exception (option A).
+   - **Changed (owner, 2026-12-17):** the mutation run found no surviving mutant before any test was written, because cargo-mutants makes only coarse mutants and never changes a JSON shape. So `parse_chat_response` joins the unit-test exception table in `tests/STRATEGY.md`, with the agent parsers' reason, and its adapter tests stay.
 3. The cascade: fix the Scenario 33.7 test to read `llm_game=all`, and add one storage test that counts the rows left in each child table.
 4. The "Saved" line: a new step in Scenario 40.4. Scenario 40.6 stays deleted.
 5. `implementer` builds this issue, in parallel with issue 97.
@@ -39,7 +40,7 @@ Two deliberate prunes deleted tests that were the only check of a behaviour. The
 
 - **Ticket 06 (open, blocked by 01 and 05):** an answer that is empty after the markers are removed must fail before its record is saved. Keep each scenario input non-empty after cleaning, so that the cleaner scenario does not depend on how ticket 06 judges an empty answer.
 - **Ticket 05 (open):** reshapes `LlmRecorder`, where the cleaner is called. The tier-1 scenario does not name the call site, so it survives that change.
-- **Ticket 15 (claimed):** removes the storage `Backend` enum in `core.rs`. The storage test uses only `Storage::new_in_memory`, which stays.
+- **Ticket 15 (merged first):** removed the storage `Backend` enum. `test_row_count` reads through the `#[cfg(feature = "testing")]` `Storage::with_connection` accessor, which reads the pool directly. The storage test uses only `Storage::new_in_memory`.
 
 ## Questions for the owner (answered above)
 
@@ -100,3 +101,12 @@ Break each behaviour once and see its new test fail, then undo:
 ## Related
 
 - Issue 94 (`work/issues/pending/94-bug-rewrite-delete-other-game-browser-check-flakes-under-load.md`) still cites Scenario 48.33 and `tests/browser/rewrite.rs:1357-1390`, which `c3d0e7a9` deleted. That is a separate problem: issue 94 needs its references brought up to date.
+
+## Answer
+
+Built on branch `issue-98/restore-untested-behaviour`. Each restored behaviour has a test that fails when the behaviour breaks.
+
+- **Output cleaner:** Scenario 8.28 (no thought blocks, channel markers or turn markers in a shown Narration) and Scenario 8.29 (a paragraph that starts with spaces shows as story text, not a code block). Removing the turn-marker regex fails 8.28. Removing the line `trim_start` fails 8.29 with a `<pre><code>` entry.
+- **`parse_chat_response`:** adapter tests in `chat_completions_tests.rs` for an error in a 200 body, missing choices or message, malformed JSON, a reasoning-only answer and `stopped_at_limit`. The mutation run on `response.rs` and `sanitize.rs` had 0 missed mutants before and after, so the owner moved the function into the unit-test exception table (Decision 2).
+- **Delete cascade:** the Scenario 33.7 test reads `llm_game=all`, and a storage test counts the child rows of a deleted Game. Setting `foreign_keys` to false fails both. Commenting out the pragma does not: bundled SQLite turns foreign keys on by default.
+- **Saved line:** Scenario 40.4 now also checks that the line clears when the next save starts. Removing `flagSaved(…, false)` on `htmx:beforeRequest` fails it.

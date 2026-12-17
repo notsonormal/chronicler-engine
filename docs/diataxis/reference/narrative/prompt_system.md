@@ -15,24 +15,24 @@ No prompt part holds a Markdown image. The LLM call recorder takes every image o
 
 The prompt is a sequence of ten layers mapped from SillyTavern's Prompt Manager.
 
-A post-history splice of `<writing_style>` and `<output_format>` sits between Layer 7 and Layer 8. It joins the last `user` message too. On non-Impersonate calls (Narration, event Narration, and Draft of a Narration), a closing sentence on dramatic irony follows `<output_format>`, after `<PlayerInput>` and `<Guide>` or right before `<Rewrite>`.
+A post-history splice of `<writing_style>` and `<output_format>` sits between Layer 7 and Layer 8. It joins the last `user` message too. Every call that `PromptAssembler` builds, including Impersonate and a Draft of an Input, carries a closing sentence on dramatic irony. That sentence ends the prompt after `<PlayerInput>` and `<Guide>`, or stands right before `<Rewrite>` on a Draft call.
 
 Every card list renders in Character id order.
 
 The layers sit in these prompt parts, in this order:
 
 1. The system part holds Layer 0.
-2. The first user part holds Layers 1 to 3, then the story memory block.
-3. One prompt part for each history entry holds Layer 4.
+2. The first user part holds Layers 1 to 3. Before any history cut, it also holds keyed entries anchored before the first kept Message. After a history cut, it holds `<StoryMemory>` and any post-cut `<LoadedLore>` block.
+3. One prompt part for each history entry holds Layer 4, with any keyed `<LoadedLore>` block anchored at that Message placed right after it.
 4. Layers 5 to 9 and the post-history splice join the last prompt part of the list when it is a `user` part. That part is the last history entry, or the first `user` part when no entry is kept. Otherwise they make one new final `user` part. So the end of the list never has two `user` parts in a row that the blocks made. The assembler does not merge entries of one role. A cut can leave an Input as the first history entry, next to the first `user` part.
 
 | Layer | Name | SillyTavern Equivalent | Prompt part | Content |
 |-------|------|----------------------|------|---------|
 | 0 | System | Main Prompt | `system` | XML-wrapped `<role>` and `<instructions>` from the Game's system preset, plus `<global_rules>` injected from `world.json` |
-| 1 | Character Cards | Character Description | first `user` | `<CharacterCards>` whole cards for every World Character (after active card changes), including secrets, relationships, and example dialogue. Left out on an Impersonate generation and a Draft of an Input |
-| 2 | Player | Persona Description | first `user` | `<Persona>` Persona card (after active card changes), including `secrets`, `relationships` when non-empty, and `example_dialogue` when set. On an Impersonate generation and a Draft of an Input, `<Persona>` holds **only** non-empty `secrets`, `relationships`, and `example_dialogue` (because the impersonate preset supplies the rest) and drops out when all three are empty |
-| 3 | World Info | World Info / Lorebook | first `user` | `<WorldLore>` world name + description |
-| 4 | History | Chat History | one prompt part for each entry | The conversation history, wrapped and cut as the History section says |
+| 1 | Character Cards | Character Description | first `user` | `<CharacterCards>` cards for every always-on Character (after active card changes), including secrets, relationships to always-on Characters, and example dialogue |
+| 2 | Player | Persona Description | first `user` | `<Persona>` Persona card (after active card changes), including `secrets`, `relationships` when non-empty, and `example_dialogue` when set. On an Impersonate generation and a Draft of an Input, `<Persona>` holds **only** non-empty `secrets`, `relationships`, and `example_dialogue` (because the impersonate preset supplies the rest) and is omitted when all three are empty |
+| 3 | World Info | World Info / Lorebook | first `user` | `<WorldLore>` world name, world description, and every always-on lore entry |
+| 4 | History | Chat History | one prompt part for each entry | The conversation history, wrapped and cut as the History section says, with `<LoadedLore>` blocks anchored after matching Messages |
 | 5 | Game State | Context | last `user` | `<GameState>` current room name and description |
 | 6 | Characters Present | Character Description | last `user` | `<CharactersPresent>` comma-separated names of the Characters in the current Room, in id order, or `nobody` |
 | 7 | Author's Note | Author's Note | last `user` | `<AuthorsNote>` the Author's Note of the Game. Left out when it is blank |
@@ -40,6 +40,27 @@ The layers sit in these prompt parts, in this order:
 | 9 | Guide | — | last `user` | Transient guide text on a Guided Generation. Left out otherwise, or when it is blank |
 
 The narrator makes the `<PlayerInput>` layer from the kind of the generation (see Narration System). On a Draft call, a `<Rewrite>` layer takes the place of Layers 8 and 9.
+
+## Lorebook and Loaded Entries
+
+A World's Lorebook assigns each Character and each lore entry one loading mode: always on or keyed. A Character omitted from the Lorebook defaults to always on. A keyed Character with empty key words defaults to her first name and full name, or her full name alone when it is one word.
+
+Key words match case-insensitively as whole words, collapsing whitespace runs in multi-word keys and requiring non-alphanumeric characters at both ends.
+
+Keyed entries enter a Game's Swipe state from four sources:
+
+- At Game start, any keyed Character in a Scenario's starting cast and any keyed entry named in its opening text load at opening.
+- Before a call, the narrator scans a typed Input, a Guided Generation direction, or an Impersonate direction at the last history Message (or opening when empty). When saving, typed Input matches anchor at their new Message, whereas Guided Generation and Impersonate direction matches anchor at the preceding Message.
+- When saving a generated Message or Swipe, `JobWriter` scans the saved reply text and anchors its matches at that reply's Message.
+- When game rules evaluate Triggers after the Quantifier, every matching Trigger loads its keyed entries into the Swipe state at the analysed Message. Repeating Triggers hold their loaded entries until a later evaluation no longer matches them.
+
+Key-word scans keep any existing anchor unchanged. A Trigger load keeps an anchor that lies inside the kept history. It also keeps an anchor already held by a repeating Trigger across a history cut. When an entry's existing anchor lies outside the kept history, a firing one-shot Trigger re-anchors it at the analysed Message. A repeating Trigger entering a hold does the same.
+
+Loaded keyed entries render inside `<LoadedLore>` blocks with a short lead-in line. Within each block, keyed Character cards precede lore entries in id or key order. Always-on Character cards list relationships only to always-on Characters. A line toward the Persona, which a card change can add, stays on the card because the Persona has no keyed mode. Loaded keyed Character cards list relationships only to always-on Characters and keyed Characters loaded before or in the same block.
+
+Before any history cut, entries anchored before the first kept Message appear in a `<LoadedLore>` block after `<WorldLore>`, with no `<StoryMemory>` block. Entries anchored at or after the first kept Message appear in a `<LoadedLore>` block after their anchor Message.
+
+After a history cut, pre-cut entries appear in a post-cut `<LoadedLore>` block right after `<StoryMemory>`. They appear there when `<Opening>`, a visible memory entry, or a matching repeating Trigger names or holds them. Another pre-cut entry can match a kept Message or active steering text. That entry renders in a `<LoadedLore>` block after the first matching kept Message or the last kept Message. Pre-cut entries that match none of these stay out of that prompt.
 
 ## History
 
@@ -65,7 +86,7 @@ When Messages exist and the cut keeps none, a marker inside `<ConversationHistor
 
 ## Story memory
 
-The `<StoryMemory>` block holds the story memory of the call. It follows Layer 3 in the first `user` part, so it stands before the first history entry. `<Opening>` holds the first Message of the story, and `<MemoryEntries>` holds the memory entries of the Messages that left the history. Once the history passes its space, a share of the history space holds the block. Card changes share the same hold-back gate across `<CharacterCards>`, `<Persona>`, and Persona template variables. A writer change takes effect once its source Message leaves kept history, while a person edit applies at once.
+The `<StoryMemory>` block holds the story memory of the call. It follows Layer 3 in the first `user` part, so it stands before the first history entry and before any post-cut `<LoadedLore>` block. `<Opening>` holds the first Message of the story, and `<MemoryEntries>` holds the memory entries of the Messages that left the history. Once the history passes its space, a share of the history space holds `<StoryMemory>` and any post-cut `<LoadedLore>` block. That share also covers extra relationship lines added by memory-unlocked keyed Characters on later in-history cards. Oldest memory entries drop first until the combined layers fit that share, while `<Opening>` stays whole. Card changes share the same hold-back gate across `<CharacterCards>`, `<Persona>`, and Persona template variables. A writer change takes effect once its source Message leaves kept history, while a person edit applies at once.
 
 ## Section Definitions
 
@@ -91,7 +112,7 @@ For `<PlayerInput>`, `<Request>`, and `<Direction>`, prompt sanitization replace
 
 The template engine substitutes template variables into author-controlled text at render time. They hold the player persona's fields and the Game's Perspective and Tense. Narrator calls also fill the System preset's narration length rule, and Options calls fill the option count.
 
-In the Narrator call, the text is the preset fields, the Author's Note and the World, Room, Persona, Character and rule text. In the Quantifier call, it is the preset text and the present Characters' descriptions. That call always uses third person and past tense. In the Options call, it is the preset text, the Persona card, the World description, the global rules and the Author's Note.
+In the Narrator call, the text is the preset fields, the Author's Note and the World, lore entry, Room, Persona, Character and rule text. In the Quantifier call, it is the preset text and the present Characters' descriptions. That call always uses third person and past tense. In the Options call, it covers the preset text, Persona card, World description, global rules, Author's Note, and always-on or loaded cards and lore entries.
 
 ## Prompt Presets
 

@@ -1,5 +1,6 @@
 use chronicler_engine::domain::model::game::GameId;
 use chronicler_engine::domain::model::llm_message::{CallKind, LlmMessage, LlmMessagesFilter};
+use chronicler_engine::domain::model::lorebook::{UnpromptedEntry, UnpromptedEntryKind};
 use chronicler_engine::test_support::fixtures::llm_message;
 use chronicler_engine::test_support::{empty_sqlite_storage, seed_game_row, test_new_game, tx_token};
 
@@ -111,4 +112,40 @@ fn filtered_listing_returns_only_one_game_or_all_including_deleted_game_rows() {
         .expect("all read succeeds");
     let models: Vec<&str> = all.iter().map(|m| m.model_name.as_str()).collect();
     assert_eq!(models, vec!["m-first", "m-second", "m-deleted"]);
+}
+
+#[test]
+fn unprompted_entries_roundtrip_through_storage() {
+    let storage = empty_sqlite_storage();
+    let entries = vec![
+        UnpromptedEntry {
+            kind: UnpromptedEntryKind::Character,
+            key: "katryn".to_string(),
+            name: "Katryn Vance".to_string(),
+        },
+        UnpromptedEntry {
+            kind: UnpromptedEntryKind::Lore,
+            key: "vault".to_string(),
+            name: "Obsidian Vault".to_string(),
+        },
+    ];
+    storage
+        .save_llm_message(&LlmMessage {
+            call_kind: Some(CallKind::Narration),
+            unprompted_entries: entries.clone(),
+            ..llm_message("narrator", "m-unprompted", None, 0)
+        })
+        .expect("save with unprompted entries succeeds");
+
+    let latest = storage
+        .list_latest_llm_messages(LlmMessagesFilter::All, 1)
+        .expect("list reads");
+    assert_eq!(latest.len(), 1);
+    assert_eq!(latest[0].unprompted_entries, entries);
+
+    let single = storage
+        .get_llm_message(latest[0].id)
+        .expect("get reads")
+        .expect("row exists");
+    assert_eq!(single.unprompted_entries, entries);
 }

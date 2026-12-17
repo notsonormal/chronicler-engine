@@ -5,7 +5,8 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use crate::adapters::driven::utils::mock::{extract_player_input, first_user_line, request_json};
 use crate::error::{EngineError, NarrationFailure};
 
-use crate::application::ports::llm_provider::{LlmCallFailure, LlmCallResult, LlmProvider};
+use crate::application::ports::llm_provider::{CallPurpose, LlmCallFailure, LlmCallResult, LlmProvider};
+use crate::domain::model::agent::Role;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::prompt_part::PromptPart;
 
@@ -42,7 +43,7 @@ impl MockBackend {
 
     fn make_result(
         &self,
-        agent_name: &str,
+        purpose: CallPurpose,
         prompt: &[PromptPart],
         text: impl Into<String>,
     ) -> LlmCallResult {
@@ -54,7 +55,7 @@ impl MockBackend {
             raw_response_json: format!("{{\"content\":\"{text}\"}}"),
             backend_name: self.name().to_string(),
             model_name: self.model().to_string(),
-            agent_name: agent_name.to_string(),
+            purpose,
         }
     }
 
@@ -84,17 +85,14 @@ impl LlmProvider for MockBackend {
 
     fn complete(
         &self,
-        agent_name: &str,
+        purpose: CallPurpose,
         prompt: &[PromptPart],
         _settings: &CallSettings,
     ) -> Result<LlmCallResult, LlmCallFailure> {
-        let is_narration = agent_name == crate::application::ports::llm_provider::AGENT_NARRATOR
-            || agent_name == crate::application::ports::llm_provider::AGENT_DIALOGUE;
-
-        if is_narration {
+        if purpose == CallPurpose::Role(Role::Narrator) {
             self.guard().map_err(LlmCallFailure::from)?;
             let input = extract_player_input(prompt).unwrap_or_else(|| first_user_line(prompt));
-            Ok(self.make_result(agent_name, prompt, format!("[MockNarration] {input}")))
+            Ok(self.make_result(purpose, prompt, format!("[MockNarration] {input}")))
         } else {
             if self.should_fail.load(Ordering::SeqCst) {
                 return Err(EngineError::Narration(NarrationFailure::Generation {
@@ -106,19 +104,19 @@ impl LlmProvider for MockBackend {
             if !self.per_call_prompt_responses.is_empty() {
                 let idx = self.call_index.fetch_add(1, Ordering::SeqCst);
                 return Ok(self.make_result(
-                    agent_name,
+                    purpose,
                     prompt,
                     self.per_call_prompt_responses[idx % self.per_call_prompt_responses.len()]
                         .clone(),
                 ));
             }
-            if agent_name == "options" {
+            if purpose == CallPurpose::Role(Role::Options) {
                 // The options agent needs parseable output in the default
                 // seed shape (<suggestion> tags) so browser/E2E runs
                 // exercise the real generation path. Seeded responses keep
                 // priority for pipeline-level tests.
                 return Ok(self.make_result(
-                    agent_name,
+                    purpose,
                     prompt,
                     "<suggestion>Option one from the mock.</suggestion>\n\
                      <suggestion>Option two from the mock.</suggestion>\n\
@@ -126,7 +124,7 @@ impl LlmProvider for MockBackend {
                 ));
             }
             Ok(self.make_result(
-                agent_name,
+                purpose,
                 prompt,
                 format!("[Continuation: {}]", first_user_line(prompt)),
             ))

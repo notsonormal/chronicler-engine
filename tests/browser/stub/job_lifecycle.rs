@@ -4,7 +4,7 @@ use chronicler_engine::domain::model::state::generation_status::GenerationFailur
 
 use super::support::{
     eval_string, hold_requests_ending_with, read_command_input,
-    release_held_requests_and_wait_for_answers, StubRunner,
+    release_held_requests_and_wait_for_answers, wait_for_held_requests, StubRunner,
 };
 use super::*;
 
@@ -280,10 +280,7 @@ async fn check_a_screen_load_before_the_stop_answers_keeps_the_action(
     hold_requests_ending_with(&page, "/status/reset-busy").await;
 
     page.locator("#stop-btn").await.click(None).await.unwrap();
-    let held = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
-        eval_string(&page, "() => String(window.heldRequestsSeen)").await == "1"
-    })
-    .await;
+    let held = wait_for_held_requests(&page, 1).await;
     assert!(held, "the page holds the Stop request");
     stub.status_handle().set(StubStatus::Idle);
     load_screen_now(&page).await;

@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use rusqlite::Connection;
 use serde::Deserialize;
 
-use crate::domain::model::trigger::{Trigger, TriggerNarration, TriggerRequirement};
+use crate::domain::model::trigger::{Trigger, TriggerLoads, TriggerNarration, TriggerRequirement};
 use crate::error::{DatabaseContext, EngineError};
 
 #[derive(Deserialize)]
@@ -111,11 +111,13 @@ fn move_character_triggers_to_worlds(conn: &Connection) -> Result<(), EngineErro
                 let key = unique_trigger_key(&legacy.narration.name, &mut used_keys);
                 world_triggers.push(Trigger {
                     key,
-                    character_id: character_key.clone(),
-                    requirement: legacy.requirement,
-                    narration: legacy.narration,
+                    character_id: Some(character_key.clone()),
+                    requirement: Some(legacy.requirement),
+                    narration: Some(legacy.narration),
                     repeat: legacy.repeat,
                     room_id: legacy.room_id,
+                    region_id: None,
+                    loads: TriggerLoads::default(),
                 });
             }
         }

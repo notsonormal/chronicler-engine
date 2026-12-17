@@ -1,35 +1,31 @@
-function escapeHtml(value) {
-  const entities = {
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#x27;",
-  };
-  return String(value).replace(/[&<>"']/g, (ch) => entities[ch]);
-}
-
-// The markup mirrors the server's disclosure shape, which the status column's line
-// clamp and the Details popover both key off.
-function errorDisclosureHtml(popoverId, message, rawText) {
-  const details = rawText
-    ? '<button type="button" class="error-details-toggle" aria-expanded="false" aria-controls="' +
-      escapeHtml(popoverId) + '" data-keep="aria-expanded">Details</button>' +
-      '<div class="error-detail-popover" id="' + escapeHtml(popoverId) + '" hidden data-keep="hidden style">' +
-      '<pre class="error-detail-raw">' + escapeHtml(rawText) + "</pre></div>"
-    : "";
-  return (
-    '<div class="error-disclosure' + (rawText ? "" : " error-disclosure-plain") + '">' +
-    '<span class="error-disclosure-message">' +
-    '<span class="error-disclosure-text">' + escapeHtml(message) + "</span></span>" +
-    details + "</div>"
-  );
+// The shell template holds the markup of one disclosure, the one the server writes,
+// which the status column's line clamp and the Details popover both key off.
+function errorDisclosureNode(message, details) {
+  const template = document.getElementById("error-disclosure");
+  const node = template.content.firstElementChild.cloneNode(true);
+  node.querySelector(".error-disclosure-text").textContent = message;
+  const toggle = node.querySelector(".error-details-toggle");
+  const popover = node.querySelector(".error-detail-popover");
+  if (details) {
+    toggle.setAttribute("aria-controls", details.popoverId);
+    popover.id = details.popoverId;
+    popover.querySelector(".error-detail-raw").textContent = details.rawText;
+  } else {
+    toggle.remove();
+    popover.remove();
+  }
+  return node;
 }
 
 function renderInlineError(slot, message, rawText) {
   if (!slot) return;
   const id = slot.dataset.errorSlot || "inline-error";
-  slot.innerHTML = errorDisclosureHtml(id + "-popover", message, rawText);
+  const node = errorDisclosureNode(
+    message,
+    rawText ? { popoverId: id + "-popover", rawText: rawText } : null,
+  );
+  if (!rawText) node.classList.add("error-disclosure-plain");
+  slot.replaceChildren(node);
   slot.hidden = false;
 }
 
@@ -164,12 +160,9 @@ function markUnreachable() {
   const unreachable = document.getElementById("failure-banner-unreachable");
   if (!unreachable) return;
   if (unreachable.innerHTML.trim() === "") {
-    unreachable.innerHTML =
-      '<div class="error-disclosure">' +
-      '<span class="error-disclosure-message"><span class="error-disclosure-text">' +
-      "The engine is unreachable. Nothing you do is being saved." +
-      "</span></span>" +
-      "</div>";
+    unreachable.replaceChildren(
+      errorDisclosureNode("The engine is unreachable. Nothing you do is being saved.", null),
+    );
   }
   refreshFailureBanner();
 }
@@ -211,8 +204,7 @@ function noticeElement() {
   return document.getElementById("notice");
 }
 
-// The place holds one report, and its `data-source` decides which clear applies:
-// a screen load never clears the report of a request.
+// A screen load never clears the report of a request.
 function noticeShows(place, summary, detail, source) {
   if (place.hidden || place.dataset.source !== source) return false;
   const shownSummary = place.querySelector(".error-disclosure-text");

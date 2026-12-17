@@ -85,8 +85,8 @@ fn two_trigger_world_app() -> (axum::Router, AppState) {
                 id: "wing".to_string(),
                 name: "East Wing".to_string(),
                 rooms: vec![
-                    Room::added("foyer", "Foyer", "A marble hall."),
-                    Room::added("library", "Library", "Tall shelves."),
+                    Room::added("foyer", "Foyer", "A marble hall.", None),
+                    Room::added("library", "Library", "Tall shelves.", None),
                 ],
             }],
         },
@@ -97,31 +97,35 @@ fn two_trigger_world_app() -> (axum::Router, AppState) {
         triggers: vec![
             Trigger {
                 key: "first_trigger".to_string(),
-                character_id: "elena".to_string(),
-                requirement: TriggerRequirement {
+                character_id: Some("elena".to_string()),
+                requirement: Some(TriggerRequirement {
                     operator: ComparisonOperator::Eq,
                     threshold: 0,
-                },
-                narration: TriggerNarration {
+                }),
+                narration: Some(TriggerNarration {
                     name: "First Trigger".to_string(),
                     narration_prompt: "Elena greets you at the door.".to_string(),
-                },
+                }),
                 repeat: false,
                 room_id: Some("foyer".to_string()),
+                region_id: None,
+                loads: Default::default(),
             },
             Trigger {
                 key: "second_trigger".to_string(),
-                character_id: "marcus".to_string(),
-                requirement: TriggerRequirement {
+                character_id: Some("marcus".to_string()),
+                requirement: Some(TriggerRequirement {
                     operator: ComparisonOperator::Gte,
                     threshold: 2,
-                },
-                narration: TriggerNarration {
+                }),
+                narration: Some(TriggerNarration {
                     name: "Second Trigger".to_string(),
                     narration_prompt: "Marcus steps from the shelves.".to_string(),
-                },
+                }),
                 repeat: true,
                 room_id: None,
+                region_id: None,
+                loads: Default::default(),
             },
         ],
         ..Default::default()
@@ -145,7 +149,7 @@ fn two_trigger_world_app() -> (axum::Router, AppState) {
     (app, state)
 }
 
-// [docs/specs/triggers.md] SCENARIO: 51.1
+// [docs/specs/triggers.md] SCENARIO: 55.1
 #[tokio::test]
 async fn test_trigger_forms_render_world_options_and_stored_values_http() {
     let (app, _state) = two_trigger_world_app();
@@ -205,7 +209,7 @@ async fn test_trigger_forms_render_world_options_and_stored_values_http() {
     }
 }
 
-// [docs/specs/triggers.md] SCENARIO: 51.2
+// [docs/specs/triggers.md] SCENARIO: 55.2
 #[tokio::test]
 async fn test_create_edit_and_delete_trigger_updates_world_and_preview_http() {
     let (app, state) = two_trigger_world_app();
@@ -256,10 +260,13 @@ async fn test_create_edit_and_delete_trigger_updates_world_and_preview_http() {
         list[2].key, "hall_welcome",
         "key stays fixed and position stays"
     );
-    assert_eq!(list[2].narration.name, "Hall Warning");
-    assert_eq!(list[2].character_id, "marcus");
-    assert_eq!(list[2].requirement.operator, ComparisonOperator::Eq);
-    assert_eq!(list[2].requirement.threshold, 3);
+    assert_eq!(list[2].display_name(), "Hall Warning");
+    assert_eq!(list[2].character_id.as_deref(), Some("marcus"));
+    assert_eq!(
+        list[2].requirement.as_ref().unwrap().operator,
+        ComparisonOperator::Eq
+    );
+    assert_eq!(list[2].requirement.as_ref().unwrap().threshold, 3);
     assert_eq!(list[2].room_id, None);
     assert!(!list[2].repeat);
 
@@ -282,7 +289,7 @@ async fn test_create_edit_and_delete_trigger_updates_world_and_preview_http() {
     assert!(!triggers_after_delete.contains("Hall Warning"));
 }
 
-// [docs/specs/triggers.md] SCENARIO: 51.3
+// [docs/specs/triggers.md] SCENARIO: 55.3
 #[tokio::test]
 async fn test_move_trigger_reorders_list_and_updates_preview_http() {
     let (app, _state) = two_trigger_world_app();
@@ -325,7 +332,7 @@ async fn test_move_trigger_reorders_list_and_updates_preview_http() {
     assert!(first_pos < second_pos, "first restored ahead of second");
 }
 
-// [docs/specs/triggers.md] SCENARIO: 51.4
+// [docs/specs/triggers.md] SCENARIO: 55.4
 #[tokio::test]
 async fn test_trigger_validation_refuses_bad_keys_blanks_duplicates_and_lt_zero_http() {
     let (app, state) = two_trigger_world_app();
@@ -435,7 +442,7 @@ async fn test_trigger_validation_refuses_bad_keys_blanks_duplicates_and_lt_zero_
 
     assert_eq!(world_triggers(&state, "manor").len(), 2);
     assert_eq!(
-        world_triggers(&state, "manor")[0].narration.name,
+        world_triggers(&state, "manor")[0].display_name(),
         "First Trigger"
     );
 
@@ -464,7 +471,7 @@ async fn test_trigger_validation_refuses_bad_keys_blanks_duplicates_and_lt_zero_
     assert_answers_nothing(post_form(&app, "/worlds/manor/triggers", &gte_zero).await).await;
 }
 
-// [docs/specs/triggers.md] SCENARIO: 51.5
+// [docs/specs/triggers.md] SCENARIO: 55.5
 #[tokio::test]
 async fn test_missing_trigger_returns_404_and_invalid_move_returns_400_http() {
     let (app, state) = two_trigger_world_app();
@@ -517,7 +524,7 @@ async fn test_missing_trigger_returns_404_and_invalid_move_returns_400_http() {
     assert_eq!(list[1].key, "second_trigger");
 }
 
-// [docs/specs/triggers.md] SCENARIO: 51.6
+// [docs/specs/triggers.md] SCENARIO: 55.6
 #[tokio::test]
 async fn test_saving_trigger_with_missing_character_or_room_keeps_and_flags_it_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -531,17 +538,19 @@ async fn test_saving_trigger_with_missing_character_or_room_keeps_and_flags_it_h
         name: "Haunted".to_string(),
         triggers: vec![Trigger {
             key: "ghost_watch".to_string(),
-            character_id: "ghost_char".to_string(),
-            requirement: TriggerRequirement {
+            character_id: Some("ghost_char".to_string()),
+            requirement: Some(TriggerRequirement {
                 operator: ComparisonOperator::Eq,
                 threshold: 0,
-            },
-            narration: TriggerNarration {
+            }),
+            narration: Some(TriggerNarration {
                 name: "Ghost Watch".to_string(),
                 narration_prompt: "Old direction.".to_string(),
-            },
+            }),
             repeat: false,
             room_id: Some("vanished_room".to_string()),
+            region_id: None,
+            loads: Default::default(),
         }],
         ..Default::default()
     };
@@ -572,9 +581,12 @@ async fn test_saving_trigger_with_missing_character_or_room_keeps_and_flags_it_h
     .await;
 
     let saved = &world_triggers(&state, "haunted")[0];
-    assert_eq!(saved.character_id, "ghost_char");
+    assert_eq!(saved.character_id.as_deref(), Some("ghost_char"));
     assert_eq!(saved.room_id.as_deref(), Some("vanished_room"));
-    assert_eq!(saved.narration.narration_prompt, "Updated direction.");
+    assert_eq!(
+        saved.narration.as_ref().unwrap().narration_prompt,
+        "Updated direction."
+    );
 
     let (_, preview_html) = fetch_worlds_selection(&app, "world:haunted:trigger:ghost_watch").await;
     assert!(
@@ -585,7 +597,7 @@ async fn test_saving_trigger_with_missing_character_or_room_keeps_and_flags_it_h
     );
 }
 
-// [docs/specs/triggers.md] SCENARIO: 51.7
+// [docs/specs/triggers.md] SCENARIO: 55.7
 #[tokio::test]
 async fn test_edited_one_time_trigger_that_already_fired_does_not_fire_again_http() {
     let character = CharacterCard {
@@ -596,17 +608,19 @@ async fn test_edited_one_time_trigger_that_already_fired_does_not_fire_again_htt
     };
     let trigger = Trigger {
         key: "one_shot".to_string(),
-        character_id: "character_1".to_string(),
-        requirement: TriggerRequirement {
+        character_id: Some("character_1".to_string()),
+        requirement: Some(TriggerRequirement {
             operator: ComparisonOperator::Eq,
             threshold: 0,
-        },
-        narration: TriggerNarration {
+        }),
+        narration: Some(TriggerNarration {
             name: "Initial Event".to_string(),
             narration_prompt: "Initial trigger prompt.".to_string(),
-        },
+        }),
         repeat: false,
         room_id: None,
+        region_id: None,
+        loads: Default::default(),
     };
     let data = TestDataBuilder::default_test()
         .characters(vec![character])
@@ -681,7 +695,7 @@ async fn test_edited_one_time_trigger_that_already_fired_does_not_fire_again_htt
     assert_eq!(second_game_events[0].event_header(), Some("Edited Event"));
 }
 
-// [docs/specs/triggers.md] SCENARIO: 51.8
+// [docs/specs/triggers.md] SCENARIO: 55.8
 #[tokio::test]
 async fn test_moving_trigger_changes_which_trigger_fires_http() {
     let character = CharacterCard {
@@ -692,31 +706,35 @@ async fn test_moving_trigger_changes_which_trigger_fires_http() {
     };
     let first_match = Trigger {
         key: "first_match".to_string(),
-        character_id: "character_1".to_string(),
-        requirement: TriggerRequirement {
+        character_id: Some("character_1".to_string()),
+        requirement: Some(TriggerRequirement {
             operator: ComparisonOperator::Gte,
             threshold: 0,
-        },
-        narration: TriggerNarration {
+        }),
+        narration: Some(TriggerNarration {
             name: "First Match".to_string(),
             narration_prompt: "FIRST_MATCH_DIRECTION".to_string(),
-        },
+        }),
         repeat: true,
         room_id: None,
+        region_id: None,
+        loads: Default::default(),
     };
     let second_match = Trigger {
         key: "second_match".to_string(),
-        character_id: "character_1".to_string(),
-        requirement: TriggerRequirement {
+        character_id: Some("character_1".to_string()),
+        requirement: Some(TriggerRequirement {
             operator: ComparisonOperator::Gte,
             threshold: 0,
-        },
-        narration: TriggerNarration {
+        }),
+        narration: Some(TriggerNarration {
             name: "Second Match".to_string(),
             narration_prompt: "SECOND_MATCH_DIRECTION".to_string(),
-        },
+        }),
         repeat: true,
         room_id: None,
+        region_id: None,
+        loads: Default::default(),
     };
     let data = TestDataBuilder::default_test()
         .characters(vec![character])

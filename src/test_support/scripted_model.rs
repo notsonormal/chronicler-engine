@@ -6,10 +6,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 use crate::adapters::driven::utils::mock::request_json;
-use crate::application::ports::llm_provider::{
-    LlmCallFailure, LlmCallResult, LlmProvider, AGENT_DIALOGUE, AGENT_NARRATOR, AGENT_OPTIONS,
-    AGENT_STORY_MEMORY, AGENT_QUANTIFIER, AGENT_TRIGGER,
-};
+use crate::application::ports::llm_provider::{CallPurpose, LlmCallFailure, LlmCallResult, LlmProvider};
 use crate::domain::model::agent::Role;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
@@ -17,17 +14,6 @@ use crate::error::{EngineError, LlmFailure, NarrationFailure};
 
 /// Lets a support helper holding only the app spot a stray call without reaching the fake.
 pub const STRAY_CALL_MARKER: &str = "did not script";
-
-fn role_of_agent_name(agent_name: &str) -> Option<Role> {
-    match agent_name {
-        AGENT_NARRATOR | AGENT_DIALOGUE => Some(Role::Narrator),
-        AGENT_TRIGGER => Some(Role::Trigger),
-        AGENT_QUANTIFIER => Some(Role::Quantifier),
-        AGENT_OPTIONS => Some(Role::Options),
-        AGENT_STORY_MEMORY => Some(Role::StoryMemory),
-        _ => None,
-    }
-}
 
 pub fn joined_text_of_parts(parts: &[PromptPart], wanted: impl Fn(PromptRole) -> bool) -> String {
     parts
@@ -338,14 +324,18 @@ impl LlmProvider for ScriptedModel {
         "Scripted"
     }
 
+    // jscpd:ignore-start the signature of the port method, which each provider repeats
     fn complete(
         &self,
-        agent_name: &str,
+        purpose: CallPurpose,
         prompt: &[PromptPart],
         settings: &CallSettings,
     ) -> Result<LlmCallResult, LlmCallFailure> {
-        let role = role_of_agent_name(agent_name)
-            .expect("ScriptedModel: a call names one of the four model roles");
+        // jscpd:ignore-end
+        #[allow(clippy::panic)]
+        let CallPurpose::Role(role) = purpose else {
+            panic!("ScriptedModel: only a Role calls the model, not {purpose:?}");
+        };
         let call = ModelCall {
             role,
             parts: prompt.to_vec(),
@@ -384,7 +374,7 @@ impl LlmProvider for ScriptedModel {
             raw_response_json: format!("{{\"content\":\"{text}\"}}"),
             backend_name: self.name().to_string(),
             model_name: self.model().to_string(),
-            agent_name: agent_name.to_string(),
+            purpose,
         })
     }
 }

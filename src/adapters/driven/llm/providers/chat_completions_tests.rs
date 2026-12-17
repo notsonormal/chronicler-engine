@@ -1,6 +1,7 @@
 use crate::domain::model::prompt_part::PromptPart;
 use crate::adapters::driven::llm::providers::chat_completions::ChatCompletionsBackend;
-use crate::application::ports::llm_provider::LlmProvider;
+use crate::application::ports::llm_provider::{CallPurpose, LlmCallResult, LlmProvider};
+use crate::domain::model::agent::Role;
 use crate::domain::model::game::GameId;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::llm_backend::LlmBackendType;
@@ -33,7 +34,7 @@ fn chat_completions_complete_answers_with_the_completion_and_its_names() {
 
     let result = backend
         .complete(
-            "narrator",
+            CallPurpose::Role(Role::Narrator),
             &PromptPart::system_and_user("system", "user"),
             &CallSettings::default(),
         )
@@ -43,7 +44,7 @@ fn chat_completions_complete_answers_with_the_completion_and_its_names() {
     assert!(!result.stopped_at_limit);
     assert_eq!(result.backend_name, "OpenRouter");
     assert_eq!(result.model_name, "gpt-4o");
-    assert_eq!(result.agent_name, "narrator");
+    assert_eq!(result.purpose, CallPurpose::Role(Role::Narrator));
     assert_eq!(endpoint.received_body()["model"], "gpt-4o");
 }
 
@@ -58,7 +59,7 @@ fn chat_completions_openrouter_sends_the_key_and_the_app_title() {
 
     backend
         .complete(
-            "narrator",
+            CallPurpose::Role(Role::Narrator),
             &PromptPart::system_and_user("system", "user"),
             &CallSettings::default(),
         )
@@ -86,7 +87,7 @@ fn chat_completions_single_user_message_sends_no_system_message() {
 
         backend
             .complete(
-                "narrator",
+                CallPurpose::Role(Role::Narrator),
                 &PromptPart::system_and_user("system rules", "user text"),
                 &CallSettings::default(),
             )
@@ -103,7 +104,7 @@ fn chat_completions_single_user_message_sends_no_system_message() {
     }
 }
 
-fn opencode_session_sent(agent_name: &str, game: Option<u64>) -> Option<String> {
+fn opencode_session_sent(purpose: CallPurpose, game: Option<u64>) -> Option<String> {
     let endpoint = ChatCompletionsMock::start();
     let backend = ChatCompletionsBackend::from_config(&LlmConnection {
         id: "conn-1793000000000-a1b2c3d4".into(),
@@ -112,7 +113,7 @@ fn opencode_session_sent(agent_name: &str, game: Option<u64>) -> Option<String> 
 
     backend
         .complete(
-            agent_name,
+            purpose,
             &PromptPart::system_and_user("system", "user"),
             &settings_of_game(game),
         )
@@ -127,30 +128,36 @@ fn opencode_session_sent(agent_name: &str, game: Option<u64>) -> Option<String> 
 #[test]
 fn chat_completions_opencode_go_sends_the_game_session_with_the_agent_name() {
     assert_eq!(
-        opencode_session_sent("quantifier", Some(7)).as_deref(),
+        opencode_session_sent(CallPurpose::Role(Role::Quantifier), Some(7)).as_deref(),
         Some("7d30fc87-b5d6-50d4-a2a9-4e5d581dfeaf:quantifier")
     );
 }
 
-#[test]
-fn chat_completions_empty_answer_names_its_finish_reason() {
-    let endpoint = ChatCompletionsMock::answering(
-        r#"{"choices":[{"message":{"content":""},"finish_reason":"content_filter"}]}"#,
-    );
+fn answer_to(body: &str) -> Result<LlmCallResult, EngineError> {
+    let endpoint = ChatCompletionsMock::answering(body);
     let backend = ChatCompletionsBackend::from_config(&connection_to(
         &endpoint,
         LlmBackendType::OpenCodeGo,
         "deepseek-v4.1-flash",
     ));
-
-    let failure = backend
+    backend
         .complete(
-            "narrator",
+            CallPurpose::Role(Role::Narrator),
             &PromptPart::system_and_user("system", "user"),
             &CallSettings::default(),
         )
-        .expect_err("an empty content is a failure, never an answer")
-        .error;
+        .map_err(|failure| failure.error)
+}
+
+fn failure_of_answer(body: &str) -> EngineError {
+    answer_to(body).expect_err("the body is not a usable answer")
+}
+
+#[test]
+fn chat_completions_empty_answer_names_its_finish_reason() {
+    let failure =
+        answer_to(r#"{"choices":[{"message":{"content":""},"finish_reason":"content_filter"}]}"#)
+            .expect_err("an empty content is a failure, never an answer");
 
     assert!(
         matches!(
@@ -166,6 +173,111 @@ fn chat_completions_empty_answer_names_its_finish_reason() {
         failure.to_string(),
         "LLM error: LLM returned an empty response (finish_reason: content_filter)"
     );
+}
+
+#[test]
+fn chat_completions_reasoning_text_is_never_the_answer() {
+    let reasoning = "Open the gate.";
+    for field in ["reasoning", "reasoning_content"] {
+        let body = format!(
+            r#"{{"choices":[{{"message":{{"content":null,"{field}":"{reasoning}"}},"finish_reason":"stop"}}]}}"#
+        );
+        let failure = failure_of_answer(&body);
+        let rendered = failure.to_string();
+        assert!(
+            !rendered.contains(reasoning),
+            "{field}: the reasoning text must not show in the failure: {rendered}"
+        );
+        match failure {
+            EngineError::Llm(LlmFailure::EmptyResponse {
+                raw_response,
+                finish_reason,
+            }) => {
+                assert_eq!(raw_response, body, "{field}");
+                assert_eq!(finish_reason.as_deref(), Some("stop"), "{field}");
+            }
+            other => panic!("expected EmptyResponse for {field}: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn chat_completions_an_error_object_in_a_200_body_is_an_http_failure() {
+    for (body, expected_message) in [
+        (r#"{"error":{"message":"rate limited"}}"#, "rate limited"),
+        (r#"{"error":{}}"#, "Unknown API error"),
+    ] {
+        let failure = failure_of_answer(body);
+        match failure {
+            EngineError::Llm(LlmFailure::Http {
+                status,
+                body: message,
+            }) => {
+                assert_eq!(status, 200, "{body}");
+                assert_eq!(message, expected_message, "{body}");
+            }
+            other => panic!("expected Http for {body}: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn chat_completions_a_malformed_or_incomplete_body_is_a_parse_error() {
+    for (body, expected_format) in [
+        (r#"{"id":"gen-1"}"#, "choices[0].message.content"),
+        (r#"{}"#, "choices[0].message.content"),
+        (r#"{"choices":[]}"#, "choices[0].message.content"),
+        (
+            r#"{"choices":[{"finish_reason":"stop"}]}"#,
+            "choices[0].message.content",
+        ),
+        (
+            r#"{"choices":[{"message":null}]}"#,
+            "choices[0].message.content",
+        ),
+        ("not json", "valid JSON"),
+        ("   \n\t  ", "valid JSON"),
+    ] {
+        let failure = failure_of_answer(body);
+        match failure {
+            EngineError::Llm(LlmFailure::ParseError {
+                raw_response,
+                expected_format: actual_format,
+                ..
+            }) => {
+                assert_eq!(raw_response, body, "{body}");
+                assert_eq!(actual_format, expected_format, "{body}");
+            }
+            other => panic!("expected ParseError for {body:?}: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn chat_completions_a_length_finish_reason_with_content_is_stopped_at_the_limit() {
+    let result = answer_to(
+        r#"{"choices":[{"message":{"content":"the door creaks"},"finish_reason":"length"}]}"#,
+    )
+    .expect("a cut answer is still returned");
+
+    assert_eq!(result.text, "the door creaks");
+    assert!(result.stopped_at_limit);
+}
+
+#[test]
+fn chat_completions_a_length_finish_reason_with_empty_content_spends_the_token_budget() {
+    for body in [
+        r#"{"choices":[{"message":{"content":null},"finish_reason":"length"}]}"#,
+        r#"{"choices":[{"message":{"content":""},"finish_reason":"length"}]}"#,
+    ] {
+        let failure = failure_of_answer(body);
+        match failure {
+            EngineError::Llm(LlmFailure::TokenBudgetSpent { raw_response, .. }) => {
+                assert_eq!(raw_response, body);
+            }
+            other => panic!("expected TokenBudgetSpent for {body}: {other:?}"),
+        }
+    }
 }
 
 fn routed(
@@ -193,7 +305,7 @@ fn chat_completions_openrouter_sends_the_provider_order() {
 
     backend
         .complete(
-            "narrator",
+            CallPurpose::Role(Role::Narrator),
             &PromptPart::system_and_user("system", "user"),
             &CallSettings::default(),
         )
@@ -217,7 +329,7 @@ fn chat_completions_pinned_provider_order_allows_no_fallbacks() {
 
     backend
         .complete(
-            "narrator",
+            CallPurpose::Role(Role::Narrator),
             &PromptPart::system_and_user("system", "user"),
             &CallSettings::default(),
         )
@@ -245,13 +357,12 @@ fn chat_completions_complete_sends_the_call_settings() {
             .as_object()
             .unwrap()
             .clone(),
-        game: None,
-        job: None,
+        ..CallSettings::default()
     };
 
     backend
         .complete(
-            "narrator",
+            CallPurpose::Role(Role::Narrator),
             &PromptPart::system_and_user("system", "user"),
             &settings,
         )
@@ -290,7 +401,11 @@ fn chat_completions_gemma4_close_goes_on_the_last_message() {
     ));
 
     backend
-        .complete("narrator", &story_prompt(), &CallSettings::default())
+        .complete(
+            CallPurpose::Role(Role::Narrator),
+            &story_prompt(),
+            &CallSettings::default(),
+        )
         .unwrap();
 
     let body = endpoint.received_body();
@@ -312,7 +427,11 @@ fn chat_completions_a_refused_call_returns_the_payload_it_sent() {
     ));
 
     let failure = backend
-        .complete("narrator", &story_prompt(), &CallSettings::default())
+        .complete(
+            CallPurpose::Role(Role::Narrator),
+            &story_prompt(),
+            &CallSettings::default(),
+        )
         .unwrap_err();
 
     assert!(
@@ -341,7 +460,11 @@ fn chat_completions_a_long_refusal_is_cut_before_a_split_character() {
     ));
 
     let failure = backend
-        .complete("narrator", &story_prompt(), &CallSettings::default())
+        .complete(
+            CallPurpose::Role(Role::Narrator),
+            &story_prompt(),
+            &CallSettings::default(),
+        )
         .unwrap_err();
 
     match failure.error {

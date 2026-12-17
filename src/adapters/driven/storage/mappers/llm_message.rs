@@ -6,6 +6,7 @@ use crate::error::EngineError;
 use crate::domain::model::game::GameId;
 use crate::domain::model::llm_message::{CallKind, LlmMessage};
 use crate::adapters::driven::storage::models::llm_message::DbLlmMessage;
+use crate::adapters::driven::storage::utils::json_column::Json;
 
 impl TryFrom<&DbLlmMessage> for LlmMessage {
     type Error = EngineError;
@@ -30,6 +31,7 @@ impl TryFrom<&DbLlmMessage> for LlmMessage {
             created_at,
             game: db.game_id.map(|id| GameId(id as u64)),
             call_kind,
+            unprompted_entries: db.unprompted_entries.0.clone(),
         })
     }
 }
@@ -48,6 +50,7 @@ impl From<&LlmMessage> for DbLlmMessage {
             created_at: msg.created_at.to_rfc3339(),
             game_id: msg.game.map(|game| game.0 as i64),
             call_kind: msg.call_kind.map(|kind| kind.as_str().to_string()),
+            unprompted_entries: Json(msg.unprompted_entries.clone()),
         }
     }
 }
