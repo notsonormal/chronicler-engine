@@ -513,6 +513,46 @@ class RunRefusalTests(unittest.TestCase):
                 trial.cmd_run(arguments, transport=server, connect=lambda path: conn)
             self.assertEqual(server.requests, [])
 
+    def test_an_existing_trial_folder_is_refused_and_points_at_resume(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "pack"
+            existing = out / "trial-1"
+            existing.mkdir(parents=True)
+            marker = existing / "keep.txt"
+            marker.write_text("keep", encoding="utf-8")
+            db_path = Path(directory) / "probe.db"
+            db_path.write_bytes(b"")
+            arguments = self.run_arguments(directory, db_path)
+            arguments.setup = str(write_setup(directory, out=str(out)))
+            server = RecordingServer(make_db())
+
+            with self.assertRaises(trial.TrialError) as refused:
+                trial.cmd_run(arguments, transport=server, connect=lambda path: make_db())
+
+            message = str(refused.exception)
+            self.assertIn(str(existing), message)
+            self.assertIn("resume", message)
+            self.assertEqual(server.requests, [])
+            self.assertEqual(marker.read_text(encoding="utf-8"), "keep")
+
+    def test_an_existing_later_repeat_folder_is_refused_before_a_new_one_is_written(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "pack"
+            existing = out / "trial-2"
+            existing.mkdir(parents=True)
+            db_path = Path(directory) / "probe.db"
+            db_path.write_bytes(b"")
+            arguments = self.run_arguments(directory, db_path)
+            arguments.setup = str(write_setup(directory, out=str(out), repeats=2))
+            server = RecordingServer(make_db())
+
+            with self.assertRaisesRegex(trial.TrialError, "already exists"):
+                trial.cmd_run(arguments, transport=server, connect=lambda path: make_db())
+
+            self.assertEqual(server.requests, [])
+            self.assertFalse((out / "trial-1").exists())
+            self.assertEqual(sorted(p.name for p in existing.iterdir()), [])
+
 
 class CyclesPlayedTests(unittest.TestCase):
     def cycles_for(self, message_types):
@@ -1096,6 +1136,148 @@ class PlayTrialTests(unittest.TestCase):
             "calls_of_game", built.run, "no pack writes the field any more"
         )
         self.assertEqual(built.run["cycles_played"], 5)
+
+
+class OpenConnection:
+    """One in-memory DB that several `cmd_resume` calls each close."""
+
+    def __init__(self, conn):
+        self.conn = conn
+
+    def close(self):
+        pass
+
+    def __getattr__(self, name):
+        return getattr(self.conn, name)
+
+
+class ResumeTests(unittest.TestCase):
+    def stopped_pack(self):
+        conn = make_db()
+        self.addCleanup(conn.close)
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+
+        def stop_after_two_cycles(conn):
+            play_cycles(conn, 2)
+            add_call(
+                conn, "narrator", "stop", "OpenCode Go HTTP 503", completion=0
+            )
+
+        server = ProbeServer(conn, [stop_after_two_cycles])
+        setup = trial.load_setup(write_setup(directory.name, cycles=5))
+        pack = Path(directory.name) / "trial-1"
+        with contextlib.redirect_stdout(io.StringIO()):
+            first = trial.play_trial(
+                probe_client(server), conn, setup, pack, 3600, FakeClock().clock()
+            )
+        db_path = Path(directory.name) / "probe.db"
+        db_path.write_bytes(b"")
+        return conn, pack, first, db_path
+
+    def test_resume_switches_to_the_pack_game_and_plays_the_remaining_cycles(self):
+        conn, pack, first, db_path = self.stopped_pack()
+        previous_calls = trial.read_calls(pack)
+        server = ProbeServer(conn, [lambda c: play_cycles(c, 3)])
+        arguments = argparse.Namespace(
+            pack=str(pack), base="http://probe", db=str(db_path), timeout=3600
+        )
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            run = trial.cmd_resume(
+                arguments,
+                transport=server,
+                connect=lambda path: conn,
+                clock=FakeClock().clock(),
+            )
+
+        self.assertEqual(first["cycles_played"], 2)
+        self.assertEqual(server.requests[0][:3], ("POST", "/games/2/switch", {}))
+        self.assertNotIn("/games", server.paths(), "resume skips the setup")
+        self.assertNotIn("/connections/set-narration", server.paths())
+        self.assertEqual(server.autoplay_cycles(), ["3"])
+        self.assertEqual(run["cycles_played"], 5)
+        self.assertEqual(run["stop"]["reason"], "budget")
+        resumed = json.loads((pack / "run.json").read_text(encoding="utf-8"))
+        self.assertEqual(
+            resumed["resumed_after"],
+            [
+                {
+                    "cycles_played": first["cycles_played"],
+                    "tokens_total": first["tokens_total"],
+                    "seconds": first["seconds"],
+                    "restarts": first["restarts"],
+                    **first["stop"],
+                }
+            ],
+        )
+        calls = trial.read_calls(pack)
+        self.assertEqual(len(calls), len(previous_calls) + 6)
+        self.assertEqual([call["id"] for call in calls], list(range(1, len(calls) + 1)))
+
+    def resume_arguments(self, pack, db_path):
+        return argparse.Namespace(
+            pack=str(pack), base="http://probe", db=str(db_path), timeout=3600
+        )
+
+    def resume(self, conn, pack, db_path, runs):
+        server = ProbeServer(conn, runs)
+        with contextlib.redirect_stdout(io.StringIO()):
+            return trial.cmd_resume(
+                self.resume_arguments(pack, db_path),
+                transport=server,
+                connect=lambda path: OpenConnection(conn),
+                clock=FakeClock().clock(),
+            )
+
+    def test_a_second_resume_keeps_the_stop_of_every_earlier_pass(self):
+        conn, pack, first, db_path = self.stopped_pack()
+
+        def stop_again(conn):
+            play_cycles(conn, 1)
+            add_call(conn, "narrator", "stop", "OpenCode Go HTTP 500", completion=0)
+
+        second = self.resume(conn, pack, db_path, [stop_again])
+        third = self.resume(conn, pack, db_path, [lambda c: play_cycles(c, 2)])
+
+        history = third["resumed_after"]
+        self.assertEqual([entry["cycles_played"] for entry in history], [2, 3])
+        self.assertEqual(history[0]["reason"], first["stop"]["reason"])
+        self.assertEqual(history[1]["reason"], second["stop"]["reason"])
+        self.assertEqual(third["cycles_played"], 5)
+
+    def test_a_pack_that_played_its_budget_is_refused_before_the_server_is_asked(self):
+        conn, pack, _, db_path = self.stopped_pack()
+        run_path = pack / "run.json"
+        run = json.loads(run_path.read_text(encoding="utf-8"))
+        run["cycles_played"] = 5
+        run_path.write_text(json.dumps(run), encoding="utf-8")
+        server = ProbeServer(conn, [])
+
+        with self.assertRaisesRegex(trial.TrialError, "already played its Budget"):
+            trial.cmd_resume(
+                self.resume_arguments(pack, db_path),
+                transport=server,
+                connect=lambda path: conn,
+                clock=FakeClock().clock(),
+            )
+
+        self.assertEqual(server.requests, [])
+        self.assertEqual(json.loads(run_path.read_text(encoding="utf-8")), run)
+
+    def test_a_pack_without_run_json_is_refused_and_points_at_rebuild(self):
+        conn, pack, _, db_path = self.stopped_pack()
+        (pack / "run.json").unlink()
+
+        with self.assertRaisesRegex(trial.TrialError, "trial.py rebuild"):
+            self.resume(conn, pack, db_path, [])
+
+    def test_a_pack_without_setup_json_is_refused(self):
+        conn, pack, _, db_path = self.stopped_pack()
+        (pack / "setup.json").unlink()
+
+        with self.assertRaisesRegex(trial.TrialError, "names no Game"):
+            self.resume(conn, pack, db_path, [])
 
 
 class RebuildTests(unittest.TestCase):

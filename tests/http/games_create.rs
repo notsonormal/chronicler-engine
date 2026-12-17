@@ -34,6 +34,7 @@ async fn test_create_game_handler() {
             starting_room_id: "start".to_string(),
             text: "Welcome to the test world!".to_string(),
             characters_present: vec![],
+            fired_triggers: vec![],
         },
     ];
     let mut map = TestMap::single_room("start");
@@ -314,4 +315,78 @@ async fn test_a_create_with_a_persona_of_another_world_answers_400_while_a_free_
     let created = active_game(&state);
     assert_eq!(created.world_key, "world_b");
     assert_eq!(created.persona_key, "free_hero");
+}
+
+// [docs/specs/games.md] SCENARIO: 20.85
+#[tokio::test]
+async fn test_create_game_seeds_scenario_fired_triggers_http() {
+    use chronicler_engine::domain::model::scenario::StartingScenario;
+    use chronicler_engine::domain::model::trigger::{Trigger, TriggerLoads, TriggerNarration};
+    use chronicler_engine::test_support::analysis_report;
+    use crate::support::http_requests::{post_action, wait_settled};
+
+    let storage = Arc::new(empty_sqlite_storage());
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("Morning breaks quietly.")
+            .after_narration(analysis_report(&[], None)),
+    );
+    let (app, state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .model(Arc::clone(&model))
+        .build_with_state();
+
+    let world = WorldCard {
+        key: "chapter_three".to_string(),
+        name: "Chapter Three".to_string(),
+        scenarios: vec![StartingScenario {
+            id: "ch3".to_string(),
+            name: "Day 2".to_string(),
+            description: "Later chapter.".to_string(),
+            starting_room_id: "start".to_string(),
+            text: "You wake up.".to_string(),
+            characters_present: vec![],
+            fired_triggers: vec!["ch1_intro".to_string()],
+        }],
+        triggers: vec![Trigger {
+            key: "ch1_intro".to_string(),
+            character_id: None,
+            requirement: None,
+            narration: Some(TriggerNarration {
+                name: "Chapter 1 Intro".to_string(),
+                narration_prompt: "Should not fire again.".to_string(),
+            }),
+            repeat: false,
+            room_id: None,
+            region_id: None,
+            loads: TriggerLoads::default(),
+        }],
+        ..TestWorld::minimal()
+    };
+    storage
+        .seed_world(&world, &TestMap::single_room("start"))
+        .expect("seed world");
+    let persona = TestPersona::standard();
+    storage
+        .seed_persona(&persona.key, None, &persona)
+        .expect("seed persona");
+
+    let created = post_create_game(&app, &state, "chapter_three", &persona.key).await;
+    assert_answers_nothing(created).await;
+
+    let debug = state
+        .game_view_query
+        .get_debug_state(active_game_of(&state))
+        .expect("debug state reads");
+    assert!(debug.fired_triggers.contains("ch1_intro"));
+
+    let resp = post_action(&app, "look around").await;
+    assert_answers_nothing(resp).await;
+    assert!(wait_settled(&state, 2000).await, "action completes");
+
+    let messages = story_of(&state);
+    assert!(
+        messages.iter().all(|m| m.event_header().is_none()),
+        "already-fired Trigger from Scenario must not fire on Action"
+    );
 }

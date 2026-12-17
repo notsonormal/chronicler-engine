@@ -1,5 +1,6 @@
 //! [DOC: docs/diataxis/reference/architecture_system.md]
 
+pub mod action_check;
 pub mod agents;
 pub mod autoplay;
 pub mod character_catalogue;

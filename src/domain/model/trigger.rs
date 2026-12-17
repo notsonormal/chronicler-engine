@@ -24,15 +24,36 @@ pub struct TriggerNarration {
     pub narration_prompt: String,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TriggerLoads {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub characters: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lore: Vec<String>,
+}
+
+impl TriggerLoads {
+    pub fn is_empty(&self) -> bool {
+        self.characters.is_empty() && self.lore.is_empty()
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Trigger {
     pub key: String,
-    pub character_id: String,
-    pub requirement: TriggerRequirement,
-    pub narration: TriggerNarration,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub character_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requirement: Option<TriggerRequirement>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub narration: Option<TriggerNarration>,
     pub repeat: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub room_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region_id: Option<String>,
+    #[serde(default, skip_serializing_if = "TriggerLoads::is_empty")]
+    pub loads: TriggerLoads,
 }
 
 impl Trigger {
@@ -68,17 +89,33 @@ impl Trigger {
         Ok(())
     }
 
+    /// The name of the narration, or the key of a Trigger that narrates nothing.
+    pub fn display_name(&self) -> &str {
+        self.narration
+            .as_ref()
+            .map_or(self.key.as_str(), |narration| narration.name.as_str())
+    }
+
     pub fn validate_fields(&self) -> Result<(), String> {
-        if self.narration.name.trim().is_empty() {
-            return Err("Trigger name cannot be empty.".to_string());
+        if let Some(narration) = &self.narration {
+            if narration.name.trim().is_empty() {
+                return Err("Trigger name cannot be empty.".to_string());
+            }
+            if narration.narration_prompt.trim().is_empty() {
+                return Err("Trigger direction cannot be empty.".to_string());
+            }
         }
-        if self.narration.narration_prompt.trim().is_empty() {
-            return Err("Trigger direction cannot be empty.".to_string());
-        }
-        if self.character_id.trim().is_empty() {
+        if self
+            .character_id
+            .as_ref()
+            .is_some_and(|id| id.trim().is_empty())
+        {
             return Err("Trigger Character cannot be empty.".to_string());
         }
-        if self.requirement.operator == ComparisonOperator::Lt && self.requirement.threshold == 0 {
+        if let Some(requirement) = &self.requirement
+            && requirement.operator == ComparisonOperator::Lt
+            && requirement.threshold == 0
+        {
             return Err("Trigger condition 'fewer than 0 times' can never be true.".to_string());
         }
         Ok(())

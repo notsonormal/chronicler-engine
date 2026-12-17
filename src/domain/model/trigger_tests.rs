@@ -51,20 +51,24 @@ fn test_trigger_serde_without_room_id() {
     }"#;
     let trigger: Trigger = serde_json::from_str(json).unwrap();
     assert_eq!(trigger.key, "guard_recognition");
-    assert_eq!(trigger.character_id, "guard");
+    assert_eq!(trigger.character_id.as_deref(), Some("guard"));
     assert_eq!(
         trigger.requirement,
-        TriggerRequirement {
+        Some(TriggerRequirement {
             operator: ComparisonOperator::Gte,
             threshold: 2
-        }
+        })
     );
     assert_eq!(
-        trigger.narration.narration_prompt,
-        "The guard recognizes you."
+        trigger
+            .narration
+            .as_ref()
+            .map(|n| n.narration_prompt.as_str()),
+        Some("The guard recognizes you.")
     );
     assert!(!trigger.repeat);
     assert_eq!(trigger.room_id, None);
+    assert_eq!(trigger.region_id, None);
 }
 
 #[test]
@@ -79,13 +83,13 @@ fn test_trigger_serde_with_room_id() {
     }"#;
     let trigger: Trigger = serde_json::from_str(json).unwrap();
     assert_eq!(trigger.key, "gabriella_introduction");
-    assert_eq!(trigger.character_id, "gabriella");
+    assert_eq!(trigger.character_id.as_deref(), Some("gabriella"));
     assert_eq!(
         trigger.requirement,
-        TriggerRequirement {
+        Some(TriggerRequirement {
             operator: ComparisonOperator::Eq,
             threshold: 0
-        }
+        })
     );
     assert_eq!(trigger.room_id, Some("entrance_hall".to_string()));
 }
@@ -124,4 +128,30 @@ proptest! {
         };
         prop_assert_eq!(met, expected, "times_met {} against {}", times_met, threshold);
     }
+}
+
+#[test]
+fn test_load_only_trigger_with_region_and_loads_roundtrips() {
+    let json = r#"{
+        "key": "enter_valley",
+        "repeat": true,
+        "region_id": "valley_road",
+        "loads": {
+            "characters": ["katryn"],
+            "lore": ["rosa_complex", "chadwick"]
+        }
+    }"#;
+    let trigger: Trigger = serde_json::from_str(json).unwrap();
+    assert_eq!(trigger.key, "enter_valley");
+    assert_eq!(trigger.character_id, None);
+    assert_eq!(trigger.requirement, None);
+    assert_eq!(trigger.narration, None);
+    assert_eq!(trigger.room_id, None);
+    assert_eq!(trigger.region_id.as_deref(), Some("valley_road"));
+    assert_eq!(trigger.loads.characters, vec!["katryn"]);
+    assert_eq!(trigger.loads.lore, vec!["rosa_complex", "chadwick"]);
+
+    let roundtrip: Trigger =
+        serde_json::from_str(&serde_json::to_string(&trigger).unwrap()).unwrap();
+    assert_eq!(roundtrip, trigger);
 }

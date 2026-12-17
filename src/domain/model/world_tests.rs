@@ -75,6 +75,7 @@ fn test_starting_scenario_serde_roundtrip() {
         starting_room_id: "front_gates".to_string(),
         text: "".to_string(),
         characters_present: vec![],
+        fired_triggers: vec![],
     };
 
     let json = serde_json::to_string(&scenario).unwrap();

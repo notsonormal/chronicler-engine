@@ -228,8 +228,8 @@ impl CharacterCatalogue {
             .world_card
             .triggers
             .iter()
-            .filter(|t| t.character_id == character_key)
-            .map(|t| t.narration.name.clone())
+            .filter(|t| t.character_id.as_deref() == Some(character_key))
+            .filter_map(|t| t.narration.as_ref().map(|narration| narration.name.clone()))
             .collect()
     }
 }

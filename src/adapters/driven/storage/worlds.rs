@@ -38,6 +38,7 @@ impl WorldBundle {
             map: &self.map,
             characters: &self.characters,
             triggers: &self.world.triggers,
+            lorebook: &self.world.lorebook,
             persona_name: &self.persona.sheet.name,
         }
     }
@@ -79,6 +80,7 @@ impl WorldBundle {
             persona: &self.persona,
             characters: &self.characters,
             present,
+            loaded_entries: &state.loaded_entries,
         }
     }
 }
@@ -100,7 +102,7 @@ impl Storage {
             let rows = stmt
                 .query_map([], DbWorld::from_row)
                 .db_context("Failed to query the worlds")?;
-            rows.map(|r| r.db_context("Failed to read a world row")?.to_card())
+            rows.map(|r| Ok(r.db_context("Failed to read a world row")?.into_card()))
                 .collect()
         })
     }
@@ -295,6 +297,7 @@ impl Storage {
             world_card.narrative_tense.as_str().to_string().into(),
             (world_card.options_always_on as i64).into(),
             serde_json::to_string(&world_card.triggers)?.into(),
+            serde_json::to_string(&world_card.lorebook)?.into(),
         ])
     }
 
@@ -323,14 +326,12 @@ impl Storage {
             .query_row([db_world.id], DbMap::from_row)
             .db_context("Failed to read the map")?;
 
-        let world_card = db_world.to_card()?;
-        let map: MapDef = serde_json::from_str(&db_map.map_data)
-            .map_err(|e| EngineError::Parse(format!("Failed to deserialize map: {e}")))?;
-
+        let world_id = db_world.id;
+        let world_card = db_world.into_card();
         Ok(Some(WorldWithMap {
-            world_id: db_world.id,
+            world_id,
             world_card,
-            map,
+            map: db_map.map_data.0,
         }))
     }
 
@@ -390,6 +391,7 @@ const WORLD_COLUMNS: &[&str] = &[
     "narrative_tense",
     "options_always_on",
     "triggers",
+    "lorebook",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

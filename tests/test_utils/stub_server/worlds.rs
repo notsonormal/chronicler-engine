@@ -89,6 +89,7 @@ impl StubWorlds {
                         "entrance_hall",
                         "Entrance Hall",
                         "A grand foyer.",
+                        None,
                     )],
                 }],
             },
@@ -100,23 +101,25 @@ impl StubWorlds {
                 regions: vec![Region {
                     id: "village".to_string(),
                     name: "Village".to_string(),
-                    rooms: vec![Room::added("tavern", "Test Tavern", "A warm tavern.")],
+                    rooms: vec![Room::added("tavern", "Test Tavern", "A warm tavern.", None)],
                 }],
             },
         };
         let redmist_trigger = Trigger {
             key: "gabriella_introduction".to_string(),
-            character_id: "gabriella".to_string(),
-            requirement: TriggerRequirement {
+            character_id: Some("gabriella".to_string()),
+            requirement: Some(TriggerRequirement {
                 operator: ComparisonOperator::Eq,
                 threshold: 0,
-            },
-            narration: TriggerNarration {
+            }),
+            narration: Some(TriggerNarration {
                 name: "Gabriella Introduction".to_string(),
                 narration_prompt: "Gabriella greets the player.".to_string(),
-            },
+            }),
             repeat: false,
             room_id: Some("entrance_hall".to_string()),
+            region_id: None,
+            loads: Default::default(),
         };
 
         Self {
@@ -349,8 +352,8 @@ pub(super) async fn edit_character_form_fragment(
         .world
         .triggers
         .iter()
-        .filter(|t| t.character_id == key)
-        .map(|t| t.narration.name.clone())
+        .filter(|t| t.character_id.as_deref() == Some(key.as_str()))
+        .map(|t| t.display_name().to_string())
         .collect();
     let ctx = CharacterFormContext {
         world_key: entry.world.key.clone(),
@@ -474,8 +477,8 @@ pub(super) async fn delete_character_confirm_fragment(
             .world
             .triggers
             .iter()
-            .filter(|t| t.character_id == key)
-            .map(|t| t.narration.name.clone())
+            .filter(|t| t.character_id.as_deref() == Some(key.as_str()))
+            .map(|t| t.display_name().to_string())
             .collect(),
         relationship_owners: entry
             .characters

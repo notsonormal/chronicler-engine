@@ -1,7 +1,7 @@
 # Build the portrait upload
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: 18, 19
 
 ## Question

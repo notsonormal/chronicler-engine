@@ -1,7 +1,7 @@
 # Build the copy of a Character and a Persona
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: 16, 18, 19
 
 ## Question

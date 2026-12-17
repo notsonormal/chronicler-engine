@@ -5,7 +5,7 @@ use std::sync::Arc;
 use chrono::{DateTime, Utc};
 
 use crate::adapters::driven::storage::Storage;
-use crate::application::debug::DebugStateView;
+use crate::application::debug::{DebugStateView, DebugStatus};
 use crate::application::errors::ApplicationError;
 pub use crate::application::generation::gate::{ScreenSnapshot, Status};
 use crate::application::generation::gate::{Busy, GameWriter};
@@ -16,7 +16,6 @@ use crate::domain::model::game::GameId;
 use crate::domain::model::llm_message::{LlmMessage, LlmMessagesFilter};
 use crate::domain::model::message::Message;
 use crate::domain::model::rewrite::RewriteChat;
-use crate::domain::model::state::generation_status::GenerationStatus;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::story_window::{StoryWindow, StoryWindowEntry};
 use crate::domain::model::tail::Tail;
@@ -167,13 +166,13 @@ impl GameViewQuery {
         let history_tail = self.storage.stories().entries(game_id, None, 5)?;
         let status = self.status(game_id)?;
         let (generation_status, step, last_error) = match status {
-            Status::Busy(busy) => (GenerationStatus::Busy, busy.step().cloned(), None),
+            Status::Busy(busy) => (DebugStatus::Busy, busy.step().cloned(), None),
             Status::Failed(failure) => (
-                GenerationStatus::Failed(failure.clone()),
+                DebugStatus::Failed(failure.clone()),
                 None,
                 Some(failure.raw),
             ),
-            Status::Idle => (GenerationStatus::Idle, None, None),
+            Status::Idle => (DebugStatus::Idle, None, None),
         };
 
         Ok(DebugStateView {
@@ -183,6 +182,8 @@ impl GameViewQuery {
             step,
             encounters: state.encounters.characters.clone(),
             fired_triggers: state.fired_triggers.clone(),
+            loaded_entries: state.loaded_entries.clone(),
+            held_by_repeating_triggers: state.held_by_repeating_triggers.clone(),
             narration_history_tail: history_tail,
             narration_history_length: count,
             added_rooms: state.movement.added_rooms.keys().cloned().collect(),

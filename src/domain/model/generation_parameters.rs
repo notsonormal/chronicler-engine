@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::domain::model::game::GameId;
-use crate::domain::model::settings::DEFAULT_MAX_TOKENS;
+use crate::domain::model::settings::LlmConnection;
 
 /// The keys the engine writes into every request body.
 pub const ENGINE_KEYS: [&str; 4] = ["model", "messages", "stream", "max_tokens"];
@@ -33,8 +33,12 @@ impl GenerationParameters {
 }
 
 /// Resolved per-call parameters; unlike `GenerationParameters::max_tokens`, `max_tokens` is the value sent.
+///
+/// `connection` is the Connection whose limits sized the prompt, and the one the call is sent to:
+/// the sender takes it from here and reads no configuration of its own.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CallSettings {
+    pub connection: LlmConnection,
     pub max_tokens: u32,
     pub temperature: Option<f64>,
     pub top_p: Option<f64>,
@@ -43,10 +47,27 @@ pub struct CallSettings {
     pub job: Option<u64>,
 }
 
+/// Production code names the Connection of each call. The default exists for tests, whose
+/// providers ignore the Connection.
+#[cfg(any(test, feature = "testing"))]
 impl Default for CallSettings {
     fn default() -> Self {
+        Self::new(
+            LlmConnection::new(
+                "test-connection",
+                "Test connection",
+                crate::domain::model::llm_backend::LlmBackendType::Mock,
+            ),
+            crate::domain::model::settings::DEFAULT_MAX_TOKENS,
+        )
+    }
+}
+
+impl CallSettings {
+    pub fn new(connection: LlmConnection, max_tokens: u32) -> Self {
         Self {
-            max_tokens: DEFAULT_MAX_TOKENS,
+            connection,
+            max_tokens,
             temperature: None,
             top_p: None,
             custom: Map::new(),
@@ -54,17 +75,19 @@ impl Default for CallSettings {
             job: None,
         }
     }
-}
 
-impl CallSettings {
-    pub fn of(parameters: &GenerationParameters, max_tokens: u32, game: GameId) -> Self {
+    pub fn of(
+        connection: LlmConnection,
+        parameters: &GenerationParameters,
+        max_tokens: u32,
+        game: GameId,
+    ) -> Self {
         Self {
-            max_tokens,
             temperature: parameters.temperature,
             top_p: parameters.top_p,
             custom: parameters.custom.clone(),
             game: Some(game),
-            job: None,
+            ..Self::new(connection, max_tokens)
         }
     }
 }

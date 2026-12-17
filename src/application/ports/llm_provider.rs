@@ -1,18 +1,34 @@
 //! [DOC: docs/diataxis/reference/narrative/narration_system.md]
 
+use std::sync::Arc;
+
 use crate::domain::model::agent::Role;
 use crate::domain::model::game::GameId;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::llm_message::{CallKind, LlmMessage};
 use crate::domain::model::prompt_part::PromptPart;
+use crate::domain::model::settings::LlmConnection;
 use crate::error::{EngineError, LlmFailure};
 
-pub const AGENT_NARRATOR: &str = Role::Narrator.agent_name();
-pub const AGENT_QUANTIFIER: &str = Role::Quantifier.agent_name();
-pub const AGENT_TRIGGER: &str = Role::Trigger.agent_name();
-pub const AGENT_DIALOGUE: &str = "dialogue";
-pub const AGENT_OPTIONS: &str = Role::Options.agent_name();
-pub const AGENT_STORY_MEMORY: &str = Role::StoryMemory.agent_name();
+/// What a model call is for. The connection probe is no Role: it has no health, and its label
+/// keeps its session cache apart from every Role's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CallPurpose {
+    /// A call of the engine that Role health counts.
+    Role(Role),
+    /// The probe of `ConnectionTestService`, which no row of `llm_messages` records.
+    ConnectionTest,
+}
+
+impl CallPurpose {
+    /// The string that a provider sends as a session label and that `llm_messages.agent_name` stores.
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Role(role) => role.agent_name(),
+            Self::ConnectionTest => "connection_test",
+        }
+    }
+}
 
 #[derive(Debug)]
 pub struct LlmCallResult {
@@ -22,7 +38,7 @@ pub struct LlmCallResult {
     pub raw_response_json: String,
     pub backend_name: String,
     pub model_name: String,
-    pub agent_name: String,
+    pub purpose: CallPurpose,
 }
 
 #[derive(Debug)]
@@ -59,7 +75,7 @@ impl LlmCallResult {
     pub fn to_message(&self, game: Option<GameId>, call_kind: CallKind) -> LlmMessage {
         LlmMessage {
             id: 0,
-            agent_name: self.agent_name.clone(),
+            agent_name: self.purpose.label().to_string(),
             backend_name: self.backend_name.clone(),
             model_name: self.model_name.clone(),
             raw_request_json: self.raw_request_json.clone(),
@@ -69,9 +85,15 @@ impl LlmCallResult {
             created_at: chrono::Utc::now(),
             game,
             call_kind: Some(call_kind),
+            unprompted_entries: Vec::new(),
         }
     }
 }
+
+/// Builds a provider for the Connection that one call names. Nothing keeps a provider, so a
+/// Connection edit needs no restart.
+pub type ProviderFactory =
+    Arc<dyn Fn(&LlmConnection) -> Result<Arc<dyn LlmProvider>, EngineError> + Send + Sync>;
 
 pub trait LlmProvider: Send + Sync {
     fn model(&self) -> &str;
@@ -79,7 +101,7 @@ pub trait LlmProvider: Send + Sync {
 
     fn complete(
         &self,
-        agent_name: &str,
+        purpose: CallPurpose,
         prompt: &[PromptPart],
         settings: &CallSettings,
     ) -> Result<LlmCallResult, LlmCallFailure>;

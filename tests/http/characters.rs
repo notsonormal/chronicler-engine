@@ -68,17 +68,19 @@ fn redmist_app_with_games(
 
     let trigger = Trigger {
         key: "gabriella_introduction".to_string(),
-        character_id: "gabriella".to_string(),
-        requirement: TriggerRequirement {
+        character_id: Some("gabriella".to_string()),
+        requirement: Some(TriggerRequirement {
             operator: ComparisonOperator::Eq,
             threshold: 0,
-        },
-        narration: TriggerNarration {
+        }),
+        narration: Some(TriggerNarration {
             name: "Gabriella Introduction".to_string(),
             narration_prompt: "Gabriella greets you.".to_string(),
-        },
+        }),
         repeat: false,
         room_id: None,
+        region_id: None,
+        loads: Default::default(),
     };
 
     let data = TestDataBuilder::default_test()
@@ -424,7 +426,10 @@ async fn test_deleting_character_keeps_games_triggers_relationships_and_blocks_r
     assert_eq!(storage.list_games().unwrap().len(), 1);
     let world = storage.get_world("redmist_estate").unwrap().unwrap();
     assert_eq!(world.world_card.triggers.len(), 1);
-    assert_eq!(world.world_card.triggers[0].character_id, "gabriella");
+    assert_eq!(
+        world.world_card.triggers[0].character_id.as_deref(),
+        Some("gabriella")
+    );
 
     let reuse_body = form_encode(&[("id", "gabriella"), ("name", "Gabriella Reborn")]);
     let reuse_resp = post_form(&app, "/worlds/redmist_estate/characters", &reuse_body).await;

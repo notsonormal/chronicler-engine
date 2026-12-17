@@ -18,7 +18,9 @@ use crate::adapters::driving::http::utils::fragment::render_response;
 use crate::adapters::driving::http::utils::response::ok;
 use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::application::world_catalogue::{TriggerEdit, TriggerMoveDirection};
-use crate::domain::model::trigger::{ComparisonOperator, Trigger, TriggerNarration, TriggerRequirement};
+use crate::domain::model::trigger::{
+    ComparisonOperator, Trigger, TriggerLoads, TriggerNarration, TriggerRequirement,
+};
 
 #[derive(Debug, Default, Deserialize)]
 pub struct TriggerForm {
@@ -72,17 +74,19 @@ impl TriggerForm {
         let room_id = self.optional_room_id();
         Ok(Trigger {
             key: self.key,
-            character_id: self.character_id,
-            requirement: TriggerRequirement {
+            character_id: Some(self.character_id),
+            requirement: Some(TriggerRequirement {
                 operator,
                 threshold,
-            },
-            narration: TriggerNarration {
+            }),
+            narration: Some(TriggerNarration {
                 name: self.name,
                 narration_prompt: self.narration_prompt,
-            },
+            }),
             repeat: self.repeat,
             room_id,
+            region_id: None,
+            loads: TriggerLoads::default(),
         })
     }
 
@@ -128,7 +132,7 @@ fn stored_trigger_name(state: &AppState, world_key: &str, trigger_key: &str) -> 
             card.triggers
                 .into_iter()
                 .find(|t| t.key == trigger_key)
-                .and_then(|t| item_named(&t.narration.name))
+                .and_then(|t| t.narration.and_then(|n| item_named(&n.name)))
         })
 }
 

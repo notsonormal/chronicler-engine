@@ -122,6 +122,7 @@ fn test_world_data() -> (WorldCard, MapDef) {
                     items: Vec::new(),
                     image_path: None,
                     navigation_description: None,
+                    region_id: None,
                 }],
             }],
         },

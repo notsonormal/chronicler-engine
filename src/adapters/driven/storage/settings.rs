@@ -22,7 +22,7 @@ impl Storage {
         ).db_context("Failed to prepare the settings read")?;
         let result = stmt.query_row([], DbSettings::from_row);
         match result {
-            Ok(db_settings) => db_settings.to_settings(),
+            Ok(db_settings) => Ok(db_settings.into_settings()),
             Err(rusqlite::Error::QueryReturnedNoRows) => Ok(AppSettings::default()),
             Err(e) => Err(e).db_context("Failed to read the settings"),
         }

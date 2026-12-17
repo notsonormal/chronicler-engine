@@ -2,6 +2,7 @@
 
 use crate::adapters::driven::storage::models::message::DbMessage;
 use crate::adapters::driven::storage::models::swipe::DbSwipe;
+use crate::adapters::driven::storage::utils::json_column::Json;
 use crate::adapters::driven::storage::utils::{parse_datetime, require_message_of_game};
 use crate::adapters::driven::storage::{Storage, StorageCall};
 use crate::domain::model::card_change::{
@@ -240,8 +241,8 @@ impl StoryReads<'_> {
                     row.get::<_, i64>(1)? as u64,
                     row.get::<_, String>(2)?,
                     row.get::<_, String>(3)?,
-                    row.get::<_, String>(4)?,
-                    row.get::<_, String>(5)?,
+                    row.get::<_, Json<_>>(4)?,
+                    row.get::<_, Json<_>>(5)?,
                     row.get::<_, String>(6)?,
                 ))
             })
@@ -256,8 +257,8 @@ impl StoryReads<'_> {
                 to,
                 time,
                 place,
-                took_part: serde_json::from_str(&took_part)?,
-                others: serde_json::from_str(&others)?,
+                took_part: took_part.0,
+                others: others.0,
                 what_happened,
             });
         }
@@ -437,7 +438,7 @@ impl StoryReads<'_> {
             .query_map(rusqlite::params![game.0 as i64, limit as i64], |row| {
                 Ok((
                     Self::story_row(row)?,
-                    row.get::<_, Option<String>>(ENTRY_COLUMN_COUNT)?,
+                    row.get::<_, Option<Json<SwipeState>>>(ENTRY_COLUMN_COUNT)?,
                 ))
             })
             .db_context("Failed to read the story window")?;
@@ -451,7 +452,7 @@ impl StoryReads<'_> {
                     entry.id
                 )))
             })?;
-            entries.push((entry, serde_json::from_str(&state_json)?));
+            entries.push((entry, state_json.0));
         }
         entries.reverse();
         Ok(entries)
@@ -464,8 +465,8 @@ impl StoryReads<'_> {
     fn story_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<StoryRow> {
         Ok(StoryRow {
             id: row.get::<_, i64>(0)? as u64,
-            message_type: row.get(1)?,
-            kind: row.get(2)?,
+            message_type: row.get::<_, Json<_>>(1)?.0,
+            kind: row.get::<_, Json<_>>(2)?.0,
             timestamp: parse_datetime(&row.get::<_, String>(3)?, "message timestamp").map_err(
                 |e| {
                     rusqlite::Error::FromSqlConversionFailure(
@@ -479,19 +480,8 @@ impl StoryReads<'_> {
             event_header: row.get(5)?,
             swipe_count: row.get::<_, i64>(6)? as usize,
             active_swipe_index: row.get::<_, i64>(7)? as usize,
-            maker: Self::maker_of(row, 8)?,
-        })
-    }
-
-    /// A Message with no Swipe has no maker either: that broken record fails here.
-    fn maker_of(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Maker> {
-        let maker_json: String = row.get(column)?;
-        serde_json::from_str(&maker_json).map_err(|e| {
-            rusqlite::Error::FromSqlConversionFailure(
-                column,
-                rusqlite::types::Type::Text,
-                Box::new(e),
-            )
+            // A Message with no Swipe has no maker either: that broken record fails here.
+            maker: row.get::<_, Json<Maker>>(8)?.0,
         })
     }
 
@@ -534,7 +524,7 @@ impl StoryReads<'_> {
             )
             .db_context("Failed to read the message")?;
         let swipes = Self::load_swipe_rows(conn, id)?;
-        Message::try_from((&db_message, &swipes[..]))
+        Message::try_from((db_message, swipes))
     }
 
     fn load_swipe_rows(
@@ -558,18 +548,18 @@ impl StoryReads<'_> {
         conn: &rusqlite::Connection,
         at: SwipeAt,
     ) -> Result<Option<SwipeState>, EngineError> {
-        let state_json = match conn.query_row(
+        let state = match conn.query_row(
             "SELECT state FROM message_swipes WHERE message_id = ?1 AND swipe_index = ?2",
             rusqlite::params![at.message as i64, at.swipe as i64],
-            |row| row.get::<_, String>(0),
+            |row| row.get::<_, Json<SwipeState>>(0),
         ) {
-            Ok(json) => json,
+            Ok(state) => state.0,
             Err(rusqlite::Error::QueryReturnedNoRows) => return Ok(None),
             Err(other) => {
                 return Err(other).db_context("Failed to read the swipe state");
             }
         };
-        Ok(Some(serde_json::from_str(&state_json)?))
+        Ok(Some(state))
     }
 
     fn active_swipe_index(conn: &rusqlite::Connection, message: i64) -> Result<usize, EngineError> {

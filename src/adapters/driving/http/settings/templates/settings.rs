@@ -4,7 +4,7 @@ use askama::Template;
 
 use crate::application::games::view_query::RoleHealth;
 use crate::domain::model::agent::Role;
-use crate::domain::model::settings::{AppSettings, LlmConnection, RemoveConnectionError, TextCheckMode};
+use crate::domain::model::settings::{AppSettings, LlmConnection, RemoveConnectionError};
 use crate::adapters::driving::http::builders::headers::{
     connections_degraded, connections_degraded_marker, role_health_cell, role_health_cell_id,
     role_label,
@@ -415,10 +415,7 @@ pub struct ConnectionTestResultTemplate {
         <div class="form-group">
             <label for="check_mode">Check Mode</label>
             <select name="check_mode" id="check_mode">
-                <option value="disabled" {% if text_check_mode == "disabled" %}selected{% endif %}>Disabled</option>
-                <option value="spell" {% if text_check_mode == "spell" %}selected{% endif %}>Spell Check Only</option>
-                <option value="grammar" {% if text_check_mode == "grammar" %}selected{% endif %}>Grammar Check Only</option>
-                <option value="spell_grammar" {% if text_check_mode == "spell_grammar" %}selected{% endif %}>Spell + Grammar</option>
+                {{ check_mode_options }}
             </select>
         </div>
     </form>
@@ -427,19 +424,15 @@ pub struct ConnectionTestResultTemplate {
     ext = "html"
 )]
 pub struct TextCheckCardTemplate {
-    pub text_check_mode: String,
+    pub check_mode_options: SafeHtml,
 }
 
 impl TextCheckCardTemplate {
     pub(crate) fn from_settings(settings: &AppSettings) -> Self {
         Self {
-            text_check_mode: match settings.text_check.mode {
-                TextCheckMode::Disabled => "disabled",
-                TextCheckMode::Spell => "spell",
-                TextCheckMode::Grammar => "grammar",
-                TextCheckMode::SpellGrammar => "spell_grammar",
-            }
-            .to_string(),
+            check_mode_options: select_options_html(SelectOptionView::text_check_modes(
+                &settings.text_check.mode,
+            )),
         }
     }
 }

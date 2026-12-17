@@ -105,6 +105,57 @@ Then at most one Narration message carries an event header (the trigger fires at
 And the generation status is Idle
 ```
 
+#### Scenario 6.12: A Region-scoped Trigger fires in any authored or added Room of its Region and not outside it
+
+```gherkin
+Given a Game whose World has two Regions and a Trigger scoped to the second Region
+And the Persona starts in the first Region
+When the client POST /action with a Quantifier move to a Room in the second Region
+Then the Trigger fires and adds its event Narration
+When the client POST /action with a Quantifier move to a new unknown place while in the second Region
+Then the new added Room inherits the second Region and a second Trigger scoped to that Region fires
+When the client POST /action with a Quantifier move back to the first Region
+Then a Trigger scoped to the second Region does not fire
+```
+
+#### Scenario 6.13: A load-only Trigger fires without an event Narration and only the first matching event Trigger writes one
+
+```gherkin
+Given a Game whose World holds a one-shot load-only Trigger and two one-shot event Triggers that all match on the next Action
+When the client POST /action with command="look"
+And the Game is no longer busy
+Then the story log holds only one event Narration, for the first event Trigger
+And the fired Triggers hold the load-only Trigger and the first event Trigger, and not the second event Trigger
+When the client POST /action with command="look again"
+And the Game is no longer busy
+Then the second event Trigger writes its event Narration
+```
+
+#### Scenario 6.14: Keyed Lorebook entries anchor at real SQLite Message ids, load into Impersonate, and roll back across Swipes
+
+```gherkin
+Given a Game whose World holds a keyed Character and two keyed Lore entries, and whose story had a deleted Message before an Action
+When the client sends POST /action naming the keyed Character while the Narration names the first Lore entry
+And the Game is no longer busy
+Then GET /debug/state anchors the keyed Character at the saved Input Message id above the gap, and the Lore entry at the Narration Message id
+When the client retries that Narration without naming the first Lore entry and switches Swipes back and forth
+Then the active Swipe's Narration determines whether that Lore entry stays loaded in GET /debug/state
+When the client sends POST /action with command="/impersonate"
+And the Game is no longer busy
+Then the Impersonate call reads both loaded entries, the loaded Character secrets header, and the dramatic-irony closing line
+```
+
+#### Scenario 6.15: Trigger loads enter the event Narration prompt and hold across Retrigger
+
+```gherkin
+Given a Game whose World holds a Trigger that loads a keyed Lore entry and writes an event Narration
+When the client sends POST /action that fires that Trigger
+And the Game is no longer busy
+Then the event Narration prompt holds the Trigger-loaded Lore entry inside <LoadedLore>
+When the client sends POST /retrigger for that Action's Narration
+Then the Retrigger event Narration prompt still holds the Trigger-loaded Lore entry
+```
+
 #### Scenario 1.14: A Narration that moves the player shows the room it arrives in
 
 ```gherkin
@@ -486,6 +537,44 @@ When the client POST /action/check with command="{{user}} looks around."
 Then the response is 200 with an empty body and dispatches the Action
 And once the Game is no longer busy, the saved typed Input's text is "Thrandil looks around."
 ```
+
+#### Scenario 6.9: A checked Action is sent as typed, so a Persona name cannot turn it into an engine command
+
+```gherkin
+Given a Game whose Persona is "/guide"
+And text check mode is Spell
+And a narrator backend that returns a non-empty narration for any prompt
+When the client POST /action/check with command="{{user}} waves."
+Then the response is 200 with an empty body and dispatches the Action
+And once the Game is no longer busy, the saved typed Input's text is "/guide waves."
+```
+
+The text check reads the copy with the Persona's name. The engine sends the text as the player typed it, so the dispatch layer reads it as free text.
+
+#### Scenario 6.10: With text check mode Disabled, `POST /action/check` sends the Action at once and shows no check result
+
+```gherkin
+Given a Game
+And text check mode is Disabled
+And a narrator backend that returns a non-empty narration for any prompt
+When the client POST /action/check with command="look at the casle"
+Then the response is 200 with an empty body, and it contains no text-check preview
+And once the Game is no longer busy, the saved typed Input's text is "look at the casle"
+```
+
+#### Scenario 6.11: When the settings read fails, `POST /action/check` sends the Action without a check
+
+```gherkin
+Given a Game
+And text check mode is Spell
+And POST /action/check with command="look at the casle" answers a text-check preview
+When the settings read fails
+And the client POST /action/check with command="look at the casle"
+Then the response is 200 with an empty body, and it contains no text-check preview
+And once the Game is no longer busy, the status display shows a failed Job whose detail names the settings read failure
+```
+
+The check only advises, so a failed read does not hold the Action back. The Job reads the settings too, so here it fails on the same read. Its failure in the status display shows that the engine sent the Action.
 
 ### Confirm
 

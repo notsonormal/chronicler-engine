@@ -85,6 +85,10 @@ pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[
     },
     MigrationStep {
         version: 52,
+        apply: add_lorebook_and_unprompted_entries_columns,
+    },
+    MigrationStep {
+        version: 53,
         apply: create_card_changes_table,
     },
 ];
@@ -291,6 +295,21 @@ fn refresh_system_default_perspective(conn: &Connection) -> Result<(), EngineErr
     update_built_in_default_seeds(conn, SYSTEM_DEFAULT_SEEDS, MIGRATION_51_REFRESH)
 }
 
+fn add_lorebook_and_unprompted_entries_columns(conn: &Connection) -> Result<(), EngineError> {
+    const CTX: &str = "Migration 52 (add_lorebook_and_unprompted_entries_columns) failed";
+    if !has_column(conn, "worlds", "lorebook", CTX)? {
+        conn.execute_batch("ALTER TABLE worlds ADD COLUMN lorebook TEXT NOT NULL DEFAULT '{}';")
+            .db_context(CTX)?;
+    }
+    if !has_column(conn, "llm_messages", "unprompted_entries", CTX)? {
+        conn.execute_batch(
+            "ALTER TABLE llm_messages ADD COLUMN unprompted_entries TEXT NOT NULL DEFAULT '[]';",
+        )
+        .db_context(CTX)?;
+    }
+    Ok(())
+}
+
 fn create_card_changes_table(conn: &Connection) -> Result<(), EngineError> {
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS card_changes (
@@ -311,6 +330,6 @@ fn create_card_changes_table(conn: &Connection) -> Result<(), EngineError> {
         CREATE INDEX IF NOT EXISTS idx_card_changes_game ON card_changes(game_id, id);
         CREATE INDEX IF NOT EXISTS idx_card_changes_swipe ON card_changes(swipe_id, position);",
     )
-    .db_context("Migration 52 (create_card_changes_table) failed")?;
+    .db_context("Migration 53 (create_card_changes_table) failed")?;
     Ok(())
 }

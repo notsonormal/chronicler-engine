@@ -184,7 +184,7 @@ When the client GET /screen?parts=worlds
 Then the World tree lists the Worlds by name, ignoring letter case: "apple Orchard", "Mist Harbour", "Test World"
 ```
 
-#### Scenario 25.32: The preview pane renders each tree item kind
+#### Scenario 25.37: The preview pane renders each tree item kind
 
 ```gherkin
 Given a seeded World with Rooms, Characters (with headshot and profile pictures, card text, relationships, inventory, and a Trigger naming one), a World Persona, ordered Triggers, and a Free Persona, plus a second World with a Character
@@ -323,4 +323,13 @@ And the new stored World holds the default room image "/x.png"
 When the client POST /worlds with another new key and an empty default room image field
 Then the response is a 200 with an empty body
 And that stored World holds no default room image
+```
+
+#### Scenario 25.32: A World update preserves its stored Triggers and Lorebook
+
+```gherkin
+Given a seeded World whose Triggers and Lorebook hold entries
+When the client POST /worlds/{key} with the full World form
+Then the response is a 200 with an empty body
+And the stored World keeps its Triggers and its Lorebook
 ```

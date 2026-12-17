@@ -131,12 +131,17 @@ pub struct CardListPreviewView {
     pub items: Vec<CardListItemView>,
 }
 
-pub struct TriggerSentenceView {
-    pub room_label: Option<String>,
-    pub room_missing: bool,
+/// The meeting condition of a Trigger that names a Character and a count.
+pub struct TriggerConditionView {
     pub character_label: String,
     pub character_missing: bool,
     pub comparison_text: String,
+}
+
+pub struct TriggerSentenceView {
+    pub room_label: Option<String>,
+    pub room_missing: bool,
+    pub condition: Option<TriggerConditionView>,
     pub trigger_name: String,
     pub repeat: bool,
 }
@@ -225,7 +230,7 @@ pub enum WorldsPreviewView {
 #[template(
     source = r##"
 {% macro leaf_thumb(thumb) %}{% if let Some(src) = thumb.src %}<span class="world-thumb world-thumb-s"><img src="{{ src }}" alt="" loading="lazy" /></span>{% else %}<span class="world-thumb world-thumb-s world-thumb-none" aria-hidden="true">{{ thumb.initials }}</span>{% endif %}{% endmacro %}
-{% macro trigger_sentence(s) %}When the player {% if let Some(room) = s.room_label %}is in {% if s.room_missing %}<code>{{ room }}</code>{% else %}<b>{{ room }}</b>{% endif %} and {% endif %}has met {% if s.character_missing %}<code>{{ s.character_label }}</code>{% else %}<b>{{ s.character_label }}</b>{% endif %} {{ s.comparison_text }} → <b>{{ s.trigger_name }}</b>, {% if s.repeat %}every time{% else %}once{% endif %}{% endmacro %}
+{% macro trigger_sentence(s) %}When {% if s.room_label.is_none() && s.condition.is_none() %}the Trigger matches{% else %}the player {% if let Some(room) = s.room_label %}is in {% if s.room_missing %}<code>{{ room }}</code>{% else %}<b>{{ room }}</b>{% endif %}{% if s.condition.is_some() %} and {% endif %}{% endif %}{% if let Some(c) = s.condition %}has met {% if c.character_missing %}<code>{{ c.character_label }}</code>{% else %}<b>{{ c.character_label }}</b>{% endif %} {{ c.comparison_text }}{% endif %}{% endif %} → <b>{{ s.trigger_name }}</b>, {% if s.repeat %}every time{% else %}once{% endif %}{% endmacro %}
 {% macro text_block(label, text, hint) %}<section class="world-block"><h4>{{ label }}{% if !hint.is_empty() %} <span class="muted">{{ hint }}</span>{% endif %}</h4>{% if text.is_empty() %}<p class="muted">Empty.</p>{% else %}<p>{{ text }}</p>{% endif %}</section>{% endmacro %}
 <div class="worlds-layout">
     <nav class="worlds-rail" aria-label="Worlds, Characters, Personas and Triggers">
@@ -700,7 +705,7 @@ impl WorldsPanelTemplate {
             .iter()
             .map(|t| TriggerLeafView {
                 key: t.key.clone(),
-                name: t.narration.name.clone(),
+                name: t.display_name().to_string(),
                 selection: Self::trigger_selection(world_key, &t.key),
                 selected: matches!(
                     resolved,
@@ -918,7 +923,7 @@ impl WorldsPanelTemplate {
                     .enumerate()
                     .map(|(index, t)| TriggerListItemView {
                         key: t.key.clone(),
-                        name: t.narration.name.clone(),
+                        name: t.display_name().to_string(),
                         selection: Self::trigger_selection(world_key, &t.key),
                         parent_node: parent_node.clone(),
                         sentence: Self::trigger_sentence(entry, t),
@@ -984,9 +989,9 @@ impl WorldsPanelTemplate {
             .world
             .triggers
             .iter()
-            .filter(|t| t.character_id == card.id)
+            .filter(|t| t.character_id.as_deref() == Some(card.id.as_str()))
             .map(|t| TriggerLinkView {
-                name: t.narration.name.clone(),
+                name: t.display_name().to_string(),
                 selection: WorldsSelection::Trigger {
                     world_key: entry.world.key.clone(),
                     trigger_key: t.key.clone(),
@@ -1092,12 +1097,16 @@ impl WorldsPanelTemplate {
     ) -> WorldsPreviewView {
         WorldsPreviewView::Trigger(TriggerPreviewView {
             world_key: entry.world.key.clone(),
-            name: trigger.narration.name.clone(),
+            name: trigger.display_name().to_string(),
             world_name: entry.world.name.clone(),
             position: index + 1,
             total: entry.world.triggers.len(),
             key: trigger.key.clone(),
-            direction: trigger.narration.narration_prompt.clone(),
+            direction: trigger
+                .narration
+                .as_ref()
+                .map(|narration| narration.narration_prompt.clone())
+                .unwrap_or_default(),
             sentence: Self::trigger_sentence(entry, trigger),
             flags: Self::trigger_flags(entry, trigger),
         })
@@ -1105,14 +1114,12 @@ impl WorldsPanelTemplate {
 
     fn trigger_flags(entry: &PreparedWorld<'_>, trigger: &Trigger) -> Vec<TriggerFlagView> {
         let mut flags = Vec::new();
-        if !entry
-            .characters
-            .iter()
-            .any(|c| c.id == trigger.character_id)
+        if let Some(character_id) = trigger.character_id.as_deref()
+            && !entry.characters.iter().any(|c| c.id == character_id)
         {
             flags.push(TriggerFlagView {
                 kind_label: "Character",
-                missing_key: trigger.character_id.clone(),
+                missing_key: character_id.to_string(),
                 place_label: "is not in this World",
             });
         }
@@ -1136,28 +1143,35 @@ impl WorldsPanelTemplate {
             },
             None => (None, false),
         };
-        let (character_label, character_missing) = match entry
-            .characters
-            .iter()
-            .find(|c| c.id == trigger.character_id)
-        {
-            Some(character) => (character.sheet.name.clone(), false),
-            None => (trigger.character_id.clone(), true),
-        };
-        let n = trigger.requirement.threshold;
-        let times = Self::plural(n as usize, "time", "times");
-        let comparison_text = match trigger.requirement.operator {
-            ComparisonOperator::Eq => times,
-            ComparisonOperator::Lt => format!("fewer than {times}"),
-            ComparisonOperator::Gte => format!("at least {times}"),
+        let condition = match (
+            trigger.character_id.as_deref(),
+            trigger.requirement.as_ref(),
+        ) {
+            (Some(character_id), Some(requirement)) => {
+                let (character_label, character_missing) =
+                    match entry.characters.iter().find(|c| c.id == character_id) {
+                        Some(character) => (character.sheet.name.clone(), false),
+                        None => (character_id.to_string(), true),
+                    };
+                let times = Self::plural(requirement.threshold as usize, "time", "times");
+                let comparison_text = match requirement.operator {
+                    ComparisonOperator::Eq => times,
+                    ComparisonOperator::Lt => format!("fewer than {times}"),
+                    ComparisonOperator::Gte => format!("at least {times}"),
+                };
+                Some(TriggerConditionView {
+                    character_label,
+                    character_missing,
+                    comparison_text,
+                })
+            }
+            _ => None,
         };
         TriggerSentenceView {
             room_label,
             room_missing,
-            character_label,
-            character_missing,
-            comparison_text,
-            trigger_name: trigger.narration.name.clone(),
+            condition,
+            trigger_name: trigger.display_name().to_string(),
             repeat: trigger.repeat,
         }
     }

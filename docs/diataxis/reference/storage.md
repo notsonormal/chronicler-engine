@@ -86,7 +86,7 @@ The tables form three logical clusters:
 
 ### World catalogue cluster
 
-- **`worlds`** — world definitions, identified by a unique `key`, and their ordered Triggers. Root of the world catalogue: `maps`, `characters` and World Personas belong to a world.
+- **`worlds`** — world definitions, identified by a unique `key`, their ordered Triggers, and their Lorebook. Root of the world catalogue: `maps`, `characters` and World Personas belong to a world.
 - **`maps`** — map data per world.
 - **`characters`** — Character definitions per world. Each Character has a unique `key` within its world. Deleting a Character works while Games of that World exist and keeps Triggers and other Characters' relationships in place.
 - **`personas`** — the Personas, identified by a unique `key`. A World Persona carries a foreign key to its World that cascades on delete, and a free Persona has none. Deleting a Persona is refused while any Game uses it, naming those Games.
@@ -94,7 +94,7 @@ The tables form three logical clusters:
 
 ### Engine-wide tables
 
-- **`llm_messages`** — the LLM messages. Each row holds the kind of call when known. A row can name one Game, through a foreign key that cascades. A delete of a Game deletes its LLM messages. A reset moves the LLM messages of the old Game to the new Game. Storage keeps a fixed number of the newest rows over all Games, always retaining the newest row of each Role.
+- **`llm_messages`** — the LLM messages. Each row holds the kind of call when known, and any unprompted keyed entries named by a completed Narration or event Narration call. A row can name one Game, through a foreign key that cascades. A delete of a Game deletes its LLM messages. A reset moves the LLM messages of the old Game to the new Game. Storage keeps a fixed number of the newest rows over all Games, always retaining the newest row of each Role.
 - **`prompt_presets`** — the prompt presets of every type. `id` is a text key.
 
 ## Relationships

@@ -114,13 +114,17 @@ impl TriggerFormTemplate {
 
         let is_edit = trigger.is_some();
         let selected_character = trigger
-            .map(|t| t.character_id.as_str())
+            .and_then(|t| t.character_id.as_deref())
             .or_else(|| characters.first().map(|c| c.id.as_str()))
             .unwrap_or("");
         let selected_operator = trigger
-            .map(|t| t.requirement.operator)
+            .and_then(|t| t.requirement.as_ref())
+            .map(|requirement| requirement.operator)
             .unwrap_or(ComparisonOperator::Eq);
-        let threshold = trigger.map(|t| t.requirement.threshold).unwrap_or(0);
+        let threshold = trigger
+            .and_then(|t| t.requirement.as_ref())
+            .map(|requirement| requirement.threshold)
+            .unwrap_or(0);
         let selected_room = trigger.and_then(|t| t.room_id.as_deref());
 
         let mut flags = Vec::new();
@@ -212,10 +216,12 @@ impl TriggerFormTemplate {
             form_action,
             key: trigger.map(|t| t.key.clone()).unwrap_or_default(),
             name: trigger
-                .map(|t| t.narration.name.clone())
+                .and_then(|t| t.narration.as_ref())
+                .map(|narration| narration.name.clone())
                 .unwrap_or_default(),
             narration_prompt: trigger
-                .map(|t| t.narration.narration_prompt.clone())
+                .and_then(|t| t.narration.as_ref())
+                .map(|narration| narration.narration_prompt.clone())
                 .unwrap_or_default(),
             no_characters_option: !is_edit && characters.is_empty(),
             character_options: select_options_html(char_opts),

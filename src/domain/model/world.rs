@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::domain::model::character::CharacterCard;
+use crate::domain::model::lorebook::Lorebook;
 use crate::domain::model::map::MapDef;
 use crate::domain::model::scenario::StartingScenario;
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
@@ -27,6 +28,8 @@ pub struct WorldCard {
     pub scenarios: Vec<StartingScenario>,
     #[serde(default)]
     pub triggers: Vec<Trigger>,
+    #[serde(default)]
+    pub lorebook: Lorebook,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_scenario_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -91,6 +94,7 @@ impl From<WorldManifest> for WorldCard {
             global_rules: manifest.global_rules,
             scenarios: manifest.scenarios,
             triggers: Vec::new(),
+            lorebook: Lorebook::default(),
             default_scenario_id: manifest.default_scenario_id,
             default_room_image: manifest.default_room_image,
             narrator_mode: manifest.narrator_mode,

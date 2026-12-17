@@ -32,7 +32,7 @@ The build, test first, with its check trial that reads the cards after each cut.
 
 ## Answer
 
-Built and verified per-Game card changes across domain, storage, memory writer, prompt assembly, job pipeline, trial tooling, and specs (`docs/specs/story_memory.md` Scenarios `46.35`–`46.42`).
+Built and verified per-Game card changes across domain, storage, memory writer, prompt assembly, job pipeline, trial tooling, and specs (`docs/specs/story_memory.md` Scenarios `46.36`–`46.43`; first numbered `46.35`–`46.42`, renumbered when `main`'s lorebook scenario took `46.35`).
 
 ### Design
 

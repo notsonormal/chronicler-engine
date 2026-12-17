@@ -15,15 +15,40 @@ sync_commit = "ceecb69d9cf24d73dbdcb847297b3c79ec97f389"
 sync_date = "2026-12-13"
 
 [[files]]
-path = "src/application/generation/gate.rs"
+path = "src/application/generation/gate/registry.rs"
 functions = [
-  { name = "BusyRegistry::hold", hash = "f1d1ffd34c6fbde4" },
+  { name = "BusyRegistry::hold", hash = "c0f0822c8955a26f" },
+]
+
+[[files]]
+path = "src/application/generation/gate/holder.rs"
+functions = [
   { name = "NonEmptyTail::contains", hash = "ee25ccb2d67dbaf5" },
-  { name = "Holder::has_active_job", hash = "88a235fa14124178" },
-  { name = "Holder::has_job", hash = "50c1c7e2ca173eea" },
-  { name = "Holder::busy", hash = "7a38e01bb20792b0" },
-  { name = "JobHolder::remove_job", hash = "df2e8b541eb1bcae" },
+  { name = "Holder::has_active_job", hash = "95e588858c377e86" },
+  { name = "Holder::has_job", hash = "fb1702663a382ad8" },
+  { name = "Holder::busy", hash = "9e7c4dd184e7ae2d" },
+  { name = "JobHolder::remove_job", hash = "bcb5c73361413346" },
+  { name = "JobEntry::of_plan", hash = "1edd80316e180da3" },
+  { name = "JobEntry::into_tail", hash = "4e68098a9c59e606" },
+]
+
+[[files]]
+path = "src/application/generation/gate/game_writer.rs"
+functions = [
   { name = "GameWriter::require_idle", hash = "30bd7bb0ced120cc" },
+  { name = "GameWriter::not_accepted_with_failure", hash = "26cc50a20b375c6a" },
+  { name = "GameWriter::save_game_settings", hash = "dcfecf4016b54fb4" },
+  { name = "GameWriter::stop", hash = "6be24e979b12425d" },
+  { name = "GameWriter::clear_failure_and_put_dock", hash = "1cad955381b73843" },
+  { name = "GameWriter::replace", hash = "74751aef3c07a1f5" },
+  { name = "GameWriter::delete", hash = "d2f56067e382e4d1" },
+  { name = "GameWriter::is_job_live", hash = "017bf554dfe15846" },
+  { name = "GameWriter::record_if_job_live", hash = "fde2c61458bde176" },
+]
+
+[[files]]
+path = "src/application/generation/gate/game_writer/accept.rs"
+functions = [
   { name = "GameWriter::allows_during_send_free", hash = "6e49f523d2d8ffe4" },
   { name = "GameWriter::check_accept_slot", hash = "5e323ab7b54a6eb8" },
   { name = "GameWriter::accept", hash = "e3addceeb8215b60" },
@@ -31,34 +56,39 @@ functions = [
   { name = "GameWriter::accept_in_autoplay_hold", hash = "7b78ae075a9cc3e7" },
   { name = "GameWriter::plan_and_start", hash = "4c491db7aecffa2e" },
   { name = "GameWriter::accept_in_tx", hash = "c94d26a06e5498c2" },
-  { name = "GameWriter::not_accepted_with_failure", hash = "26cc50a20b375c6a" },
   { name = "GameWriter::reserve_for_autoplay", hash = "08a978aab0d623d2" },
   { name = "GameWriter::end_autoplay", hash = "340f7a4474ace720" },
+]
+
+[[files]]
+path = "src/application/generation/gate/game_writer/status.rs"
+functions = [
   { name = "GameWriter::status_from_loaded", hash = "aaba406d0e027c68" },
   { name = "GameWriter::status_from_result", hash = "26b3064f16014fda" },
   { name = "GameWriter::status", hash = "bdd79d966ad898a3" },
   { name = "GameWriter::screen_snapshot", hash = "cf7e788062f4f500" },
+]
+
+[[files]]
+path = "src/application/generation/gate/game_writer/story_edits.rs"
+functions = [
   { name = "GameWriter::check_presets", hash = "0ae47b7425f41f89" },
-  { name = "GameWriter::save_game_settings", hash = "dcfecf4016b54fb4" },
-  { name = "GameWriter::stop", hash = "6be24e979b12425d" },
   { name = "GameWriter::show_draft", hash = "e7af279a2cb88b46" },
   { name = "GameWriter::switch_swipe", hash = "f4270e795abd338c" },
   { name = "GameWriter::edit", hash = "edc8d2c733bbdce0" },
   { name = "GameWriter::set_room", hash = "e1e33aa304848699" },
   { name = "GameWriter::delete_last", hash = "1275af395311b811" },
-  { name = "GameWriter::clear_failure_and_put_dock", hash = "1cad955381b73843" },
-  { name = "GameWriter::replace", hash = "74751aef3c07a1f5" },
-  { name = "GameWriter::delete", hash = "d2f56067e382e4d1" },
-  { name = "GameWriter::is_job_live", hash = "017bf554dfe15846" },
-  { name = "GameWriter::record_if_job_live", hash = "fde2c61458bde176" },
-  { name = "JobEntry::of_plan", hash = "a2a581aff0f46fae" },
-  { name = "JobEntry::into_tail", hash = "db8e3d6db340064f" },
+]
+
+[[files]]
+path = "src/application/generation/gate/job_writer.rs"
+functions = [
   { name = "JobWriter::hold_active", hash = "cf1439990c4418e8" },
   { name = "JobWriter::hold_any", hash = "2ca46ff7d8fc7a6e" },
   { name = "JobWriter::release_send", hash = "7b425263640d786c" },
-  { name = "JobWriter::save_text", hash = "7b770036299a7884" },
-  { name = "JobWriter::save_used_draft", hash = "2f6ac6f6df489a59" },
-  { name = "JobWriter::save", hash = "60dca70b4a0f87ba" },
+  { name = "JobWriter::save_text", hash = "27ce5762fa303a90" },
+  { name = "JobWriter::save_used_draft", hash = "bbb65b7d1356ec78" },
+  { name = "JobWriter::save", hash = "706cb5c897c4d576" },
   { name = "JobWriter::save_draft", hash = "e0c7efa0bb00bb4f" },
   { name = "JobWriter::save_state_update", hash = "a92549a8bec127ac" },
   { name = "JobWriter::save_failure", hash = "6ba3f07c6a6c83f5" },
@@ -66,8 +96,8 @@ functions = [
   { name = "JobWriter::save_options", hash = "6762e01759da6728" },
   { name = "JobWriter::step", hash = "ff3f5d058c7e8e81" },
   { name = "JobWriter::start_generation", hash = "02f580c7764c6f9d" },
-  { name = "JobWriter::write_new_message", hash = "0170a67190bc5199" },
-  { name = "JobWriter::write_new_swipe", hash = "49763e09a56664b4" },
+  { name = "JobWriter::write_new_message", hash = "7c7d71c06a91c570" },
+  { name = "JobWriter::write_new_swipe", hash = "24f0cc12b17d8084" },
   { name = "Drop for JobWriter", hash = "98781e595cae36dc" },
 ]
 
@@ -78,19 +108,21 @@ functions = [
   { name = "Job::run_accepted", hash = "147f26c0e794a772" },
   { name = "Job::run_story", hash = "b82d987ff04674d4" },
   { name = "Job::run", hash = "51f58158d07289c4" },
-  { name = "Job::generate", hash = "6fa322ba4e0a7acc" },
-  { name = "Job::narrate", hash = "512589f2cde8456e" },
-  { name = "Job::write_draft", hash = "443785c2c9bee834" },
-  { name = "Job::narrate_draft", hash = "cea9a2cbb7099009" },
-  { name = "Job::narrate_over_one_cut", hash = "9b99190d588d3978" },
+  { name = "Job::generate", hash = "13658ea95348c51a" },
+  { name = "Job::narrate", hash = "32a96ecbebb254c2" },
+  { name = "Job::write_draft", hash = "79032330f9018b35" },
+  { name = "Job::narrate_draft", hash = "c877e7492732a112" },
+  { name = "Job::reserve_cut_and_write_memory", hash = "735be65106f22704" },
   { name = "Job::write_entries", hash = "15d7b5d89a2216f6" },
-  { name = "Job::run_writer_calls", hash = "e22c1f89ee930c55" },
+  { name = "Job::call_narrator", hash = "db4b0066e016b1cf" },
+  { name = "Job::run_writer_calls", hash = "ae5657243790c14b" },
+  { name = "Job::run_writer_call", hash = "8cfeac881c1ec369" },
   { name = "Job::write_ahead", hash = "e986799b889ca68d" },
   { name = "Job::write_ahead_of_the_next_cut", hash = "c6c207c2734c4b47" },
-  { name = "Job::save_used_draft", hash = "279ab84da6849bf1" },
+  { name = "Job::save_used_draft", hash = "767ea61c1c091d5e" },
   { name = "EntriesLand::saves_at_once", hash = "0f7da5b494a3d813" },
   { name = "Job::run_step", hash = "5d0007e6590fa2c6" },
-  { name = "Job::update_state", hash = "91adc9deebabb351" },
+  { name = "Job::update_state", hash = "fcbd93d8d1c54d8b" },
   { name = "Job::options_step", hash = "debb970f588476c2" },
   { name = "Job::end", hash = "646f1d2649cd15c2" },
 ]

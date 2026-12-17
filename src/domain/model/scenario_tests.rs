@@ -49,4 +49,23 @@ fn test_starting_scenario_serializes_its_characters_under_the_characters_key() {
 
     assert_eq!(value["characters"], serde_json::json!(["carla"]));
     assert!(value.get("characters_present").is_none());
+    assert!(value.get("fired_triggers").is_none());
+}
+
+#[test]
+fn test_starting_scenario_fired_triggers_roundtrip() {
+    let json = r#"{
+        "id": "ch3",
+        "name": "Chapter 3",
+        "description": "Morning",
+        "starting_room_id": "hall",
+        "text": "You wake up.",
+        "fired_triggers": ["mall_attack", "bus_escape"]
+    }"#;
+    let scenario: StartingScenario = serde_json::from_str(json).unwrap();
+    assert_eq!(scenario.fired_triggers, vec!["mall_attack", "bus_escape"]);
+
+    let roundtrip: StartingScenario =
+        serde_json::from_str(&serde_json::to_string(&scenario).unwrap()).unwrap();
+    assert_eq!(roundtrip, scenario);
 }

@@ -177,6 +177,7 @@ fn canned_llm_messages(count: usize) -> Vec<LlmMessage> {
             created_at: Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, id as u32).unwrap(),
             game: Some(GameId(1)),
             call_kind: Some(CallKind::Narration),
+            unprompted_entries: Vec::new(),
         })
         .collect()
 }

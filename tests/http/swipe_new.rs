@@ -632,15 +632,17 @@ async fn test_event_retry_does_not_move_the_player_http() {
 // [docs/specs/swipe_new.md] SCENARIO: 10.9
 #[tokio::test]
 async fn test_event_retry_runs_from_stored_event_record_after_trigger_is_removed_http() {
-    use chronicler_engine::domain::model::trigger::ComparisonOperator;
+    use chronicler_engine::domain::model::trigger::{ComparisonOperator, TriggerNarration};
     use chronicler_engine::test_support::{TestCharacter, TestTrigger};
 
     let storage = Arc::new(empty_sqlite_storage());
     let character = TestCharacter::named("gabriella", "Gabriella");
     let mut trigger =
         TestTrigger::room_scoped("gabriella", "Gabriella", ComparisonOperator::Eq, 0, "room2");
-    trigger.narration.name = "Distant Chime".to_string();
-    trigger.narration.narration_prompt = "{{user}} notices the silver chime.".to_string();
+    trigger.narration = Some(TriggerNarration {
+        name: "Distant Chime".to_string(),
+        narration_prompt: "{{user}} notices the silver chime.".to_string(),
+    });
     let data = TestDataBuilder::default_test()
         .map(TestMap::two_rooms("room_1", "room2"))
         .characters(vec![character])
