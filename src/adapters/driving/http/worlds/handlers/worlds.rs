@@ -20,6 +20,7 @@ use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::error::EngineError;
 use crate::adapters::driving::http::utils::response::ok;
 use crate::adapters::driving::http::utils::view_mappers::games_per_world;
+use crate::adapters::driving::http::worlds::selection::WorldsSelection;
 use crate::adapters::driving::http::worlds::templates::worlds::{
     WorldFormTemplate, WorldsPanelTemplate,
 };
@@ -99,13 +100,16 @@ impl WorldForm {
     }
 }
 
-pub fn render_worlds_panel(state: &AppState) -> Result<String, ApplicationError> {
-    let worlds = state.world_catalogue.list_worlds()?;
-
+pub fn render_worlds_panel(
+    state: &AppState,
+    selection: Option<&WorldsSelection>,
+) -> Result<String, ApplicationError> {
+    let details = state.world_catalogue.list_world_details()?;
+    let personas = state.persona_catalogue.list_personas()?;
     let games = state.game_catalogue.list_games()?;
     let games_per_world = games_per_world(&games);
 
-    WorldsPanelTemplate::from_worlds(&worlds, &games_per_world)
+    WorldsPanelTemplate::from_details(&details, &personas, &games_per_world, selection)
         .render()
         .map_err(|e| EngineError::Template(e.to_string()).into())
 }

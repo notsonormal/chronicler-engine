@@ -26,7 +26,7 @@ tier model.
 | `tests/infrastructure/guardrails/` | guardrails | — | source tree | source and test structure rules |
 | `tests/helpers/` | support for driven-adapter | — | — | storage fixtures shared by the `storage` binary |
 | `tests/test_utils/` | support for the `http`, `browser`, `storage`, `bootstrap` and `llm` binaries | — | — | server, browser, htmx-settle, convergence and wait helpers, and the stub server |
-| `tests/test_utils/stub_server/` | support for tier 2 | — | — | the handles that a test reads and moves on a running stub server |
+| `tests/test_utils/stub_server/` | support for tier 2 | — | — | the handles, fixtures, and route handlers of the stub server |
 | `tests/test_utils/stub_fixtures/` | support for tier 2 | — | — | canned fragments the stub server serves |
 
 The directory sets the tier, not the test attribute. A `#[tokio::test]` in

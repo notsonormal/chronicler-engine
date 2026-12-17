@@ -3,6 +3,7 @@
 // the Settings part restores: the part is empty while the tab is closed.
 const ACTIVE_TAB_KEY = "chronicle.activeTab";
 const SETTINGS_SUBTAB_KEY = "chronicle.settingsSubtab";
+const WORLDS_OPEN_NODES_KEY = "chronicle.worldsOpenNodes";
 
 function activateTab(btn) {
   const leaving = document.querySelector(".tab-content.active");
@@ -58,6 +59,66 @@ document.addEventListener("screen:loaded", function (evt) {
   if (subtab && subtab.getAttribute("aria-selected") !== "true") {
     selectSettingsSubtab(panel, subtab);
   }
+});
+
+function readWorldsOpenNodes() {
+  try {
+    const raw = sessionStorage.getItem(WORLDS_OPEN_NODES_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function writeWorldsOpenNodes(map) {
+  try {
+    sessionStorage.setItem(WORLDS_OPEN_NODES_KEY, JSON.stringify(map));
+  } catch (e) {
+    // Without storage the open nodes last until the Worlds tab closes.
+  }
+}
+
+document.addEventListener(
+  "toggle",
+  function (event) {
+    const details = event.target;
+    if (!details || details.tagName !== "DETAILS") return;
+    const nodeKey = details.dataset.treeNode;
+    if (!nodeKey || !details.closest('[data-part="worlds"]')) return;
+    const saved = readWorldsOpenNodes();
+    saved[nodeKey] = details.open;
+    writeWorldsOpenNodes(saved);
+  },
+  true,
+);
+
+document.addEventListener("screen:loaded", function (evt) {
+  if (!evt.detail.parts.includes("worlds")) return;
+  const panel = document.querySelector('[data-part="worlds"]');
+  if (!panel) return;
+  const saved = readWorldsOpenNodes();
+  panel.querySelectorAll("details[data-tree-node]").forEach((details) => {
+    const key = details.dataset.treeNode;
+    if (Object.prototype.hasOwnProperty.call(saved, key)) {
+      details.open = Boolean(saved[key]);
+    }
+  });
+});
+
+document.addEventListener("click", function (event) {
+  const control = event.target.closest(".world-pane [data-worlds-parent-node]");
+  if (!control) return;
+  const parentKey = control.dataset.worldsParentNode;
+  if (!parentKey) return;
+  const saved = readWorldsOpenNodes();
+  saved[parentKey] = true;
+  writeWorldsOpenNodes(saved);
+  const panel = document.querySelector('[data-part="worlds"]');
+  if (!panel) return;
+  const details = Array.from(panel.querySelectorAll("details[data-tree-node]")).find(
+    (el) => el.dataset.treeNode === parentKey,
+  );
+  if (details) details.open = true;
 });
 
 function rememberActiveTab(tab) {

@@ -34,7 +34,7 @@ A request names what its control showed. Delete, Retry, Retrigger, a swipe switc
 
 The shell owns only client state:
 
-- the active tab, the active Settings sub-tab and the page of the saved Games, which `sessionStorage` keeps for a reload
+- the active tab, the active Settings sub-tab, the page of the saved Games, and the open nodes and selected item of the Worlds tree, which `sessionStorage` keeps for a reload
 - the Game filter of the LLM Messages panel
 - the open state of an error popover, a Details disclosure or a Draft's Show changes toggle, which a load keeps
 - the stamp and the Game of the screen that the page shows
@@ -94,11 +94,12 @@ The screen is the header, the failure banner and the parts of the visible tab. E
 
 The page asks `GET /changes` for the revision. When the revision moves, one load fetches the screen of the visible tab. One load is in flight at a time. A tab's parts exist only while the tab is open.
 
-The page records the stamp (`data-revision`) of each load. Seven events clear that stamp until the next load:
+The page records the stamp (`data-revision`) of each load. Eight events clear that stamp until the next load:
 
 - a non-read request ends
 - a tab closes
 - the Games pager moves
+- the Worlds tree selection changes
 - a story-log edit ends
 - the Rewrite panel opens on a Message
 - the LLM Messages Game filter changes
@@ -137,7 +138,7 @@ The management panels are Settings, Prompt Presets, Worlds, Games, and LLM Messa
 
 - **Settings**: the LLM connections and the Connection slots on the Connections sub-tab, and the text-check settings on the Text Check sub-tab.
 - **Prompt Presets**: the prompt presets of each type. A card shows a short preview, and the full preset opens in the edit dialog.
-- **Worlds**: the Worlds with a shortened description. The full World opens in the edit dialog.
+- **Worlds**: a tree of the Worlds (with each World's Characters, World Personas, and Triggers) and the Free Personas beside a read-only preview pane for the selected item. The World editor opens in the edit dialog.
 - **Games**: the active Game, the New Game control, and the saved Games of every World, in pages. A Game has a stable generated name and a Display name.
 - **LLM Messages**: the record of each LLM call that a role makes, failed calls included. A row shows the header of the call, and the full record opens in the edit dialog.
 

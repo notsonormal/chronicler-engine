@@ -257,7 +257,7 @@ pub async fn active_tab(page: &playwright_rs::Page) -> String {
 
 pub async fn open_worlds_tab(page: &playwright_rs::Page) {
     open_tab(page, "worlds", ".worlds-panel").await;
-    wait_for_element_children(page, "#worlds-tab .world-item", 1).await;
+    wait_for_element_children(page, "#worlds-tab .world-tree", 1).await;
 }
 
 pub async fn open_games_tab(page: &playwright_rs::Page) {
@@ -274,12 +274,17 @@ pub async fn open_settings_tab(page: &playwright_rs::Page) {
     wait_until_visible(page, "#subtab-connections", Duration::from_secs(5)).await;
 }
 
-/// The engine seeds two worlds, so an unscoped Edit selector hits Playwright
-/// strict mode; scoping by the world name also stays order-independent.
+/// Select the World in the tree first so its preview pane offers `Edit World`.
 pub async fn open_world_edit(page: &playwright_rs::Page) {
     open_worlds_tab(page).await;
-    let edit_selector = r#".world-item:has(strong:text-is("Test Realm")) button:has-text('Edit')"#;
-    click_and_settle(page, edit_selector, "#edit-dialog-body").await;
+    let world_label = r#"#worlds-tab .world-tree-label:text-is("Test Realm")"#;
+    page.locator(world_label)
+        .await
+        .click(None) // settle-guard-exempt: selecting a tree item refreshes via screen polling.
+        .await
+        .unwrap();
+    wait_until_visible(page, "#world-edit-open-test", Duration::from_millis(5000)).await;
+    click_and_settle(page, "#world-edit-open-test", "#edit-dialog-body").await;
     wait_until_visible(
         page,
         r#"#edit-dialog select[name="narrator_mode"]"#,
