@@ -152,12 +152,7 @@ pub async fn save_text_check_handler(
     State(app_state): State<AppState>,
     Form(form): Form<TextCheckForm>,
 ) -> Response<Body> {
-    let mode = match form.check_mode.as_str() {
-        "spell" => TextCheckMode::Spell,
-        "grammar" => TextCheckMode::Grammar,
-        "spell_grammar" => TextCheckMode::SpellGrammar,
-        _ => TextCheckMode::Disabled,
-    };
+    let mode = form.check_mode.parse::<TextCheckMode>().unwrap_or_default();
 
     let outcome = app_state.settings_service.update_settings(|settings| {
         settings.text_check.mode = mode;

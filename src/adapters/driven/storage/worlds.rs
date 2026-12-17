@@ -91,7 +91,7 @@ impl Storage {
             let rows = stmt
                 .query_map([], DbWorld::from_row)
                 .db_context("Failed to query the worlds")?;
-            rows.map(|r| r.db_context("Failed to read a world row")?.to_card())
+            rows.map(|r| Ok(r.db_context("Failed to read a world row")?.into_card()))
                 .collect()
         })
     }
@@ -323,14 +323,12 @@ impl Storage {
             .query_row([db_world.id], DbMap::from_row)
             .db_context("Failed to read the map")?;
 
-        let world_card = db_world.to_card()?;
-        let map: MapDef = serde_json::from_str(&db_map.map_data)
-            .map_err(|e| EngineError::Parse(format!("Failed to deserialize map: {e}")))?;
-
+        let world_id = db_world.id;
+        let world_card = db_world.into_card();
         Ok(Some(WorldWithMap {
-            world_id: db_world.id,
+            world_id,
             world_card,
-            map,
+            map: db_map.map_data.0,
         }))
     }
 

@@ -1,5 +1,6 @@
 //! [DOC: docs/diataxis/reference/storage.md]
 
+use crate::adapters::driven::storage::utils::json_column::Json;
 use crate::adapters::driven::storage::{Storage, StorageCall};
 use crate::domain::model::dock::DockRecord;
 use crate::domain::model::game::GameId;
@@ -21,7 +22,7 @@ impl DockReads<'_> {
             let row = match conn.query_row(
                 "SELECT offered, notice FROM game_docks WHERE game_id = ?1",
                 rusqlite::params![game.0 as i64],
-                |row| Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?)),
+                |row| Ok((row.get::<_, Json<_>>(0)?, row.get::<_, Option<Json<_>>>(1)?)),
             ) {
                 Ok(row) => row,
                 Err(rusqlite::Error::QueryReturnedNoRows) => return Ok(None),
@@ -31,8 +32,8 @@ impl DockReads<'_> {
             };
 
             Ok(Some(DockRecord {
-                offered: serde_json::from_str(&row.0)?,
-                failure: row.1.as_deref().map(serde_json::from_str).transpose()?,
+                offered: row.0.0,
+                failure: row.1.map(|failure| failure.0),
             }))
         })
     }

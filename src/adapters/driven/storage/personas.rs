@@ -26,7 +26,7 @@ impl Storage {
                 .db_context("Failed to query the personas")?
                 .collect::<Result<Vec<_>, _>>()
                 .db_context("Failed to read a persona row")?;
-            rows.iter().map(DbPersona::to_persona).collect()
+            Ok(rows.into_iter().map(DbPersona::into_persona).collect())
         })
     }
 
@@ -37,7 +37,7 @@ impl Storage {
                 .db_context("Failed to prepare the persona read")?;
             let result = stmt.query_row([key], DbPersona::from_row);
             match result {
-                Ok(db_persona) => Ok(Some(db_persona.to_persona()?)),
+                Ok(db_persona) => Ok(Some(db_persona.into_persona())),
                 Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
                 Err(e) => Err(e).db_context("Failed to read the persona"),
             }

@@ -20,6 +20,44 @@ pub enum TextCheckMode {
     SpellGrammar,
 }
 
+impl TextCheckMode {
+    pub const ALL: [Self; 4] = [
+        Self::Disabled,
+        Self::Spell,
+        Self::Grammar,
+        Self::SpellGrammar,
+    ];
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Disabled => "disabled",
+            Self::Spell => "spell",
+            Self::Grammar => "grammar",
+            Self::SpellGrammar => "spell_grammar",
+        }
+    }
+
+    pub fn display_label(&self) -> &'static str {
+        match self {
+            Self::Disabled => "Disabled",
+            Self::Spell => "Spell Check Only",
+            Self::Grammar => "Grammar Check Only",
+            Self::SpellGrammar => "Spell + Grammar",
+        }
+    }
+}
+
+impl FromStr for TextCheckMode {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::ALL
+            .into_iter()
+            .find(|mode| mode.as_str() == s)
+            .ok_or_else(|| format!("Unknown text check mode: {s}"))
+    }
+}
+
 /// [TRIVIAL_ENUM]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
