@@ -23,3 +23,9 @@ Build the lorebook that [ticket 08](08-grilling-how-lore-characters-and-rooms-en
 ## Output
 
 The change on a branch, with tests, seam cases and docs, ready for the owner's approval to merge.
+
+## Progress (handoff note, 2026-12-17)
+
+- The build is on branch `new-worlds/integration` (worktree `../worktrees/chronicler-engine/new-worlds-integration`): Slice 1 `9f44c156`, Slice 2 `1f4275f3`, Slice 3 `8eb6d2b1`, merge of `main` `685584c2`. Each slice was reviewed and passed the full gate.
+- The final review ran (Standards, Spec, Documents). Its fixes are being applied on that branch. Main item: a Trigger that loads an entry anchored before the history cut must re-anchor it. Also: lore placement moves to `builders/lore_placement.rs`, dead code is deleted, and 14 doc fixes are made.
+- Left: run the comment cleanup (`/chronicler-comment-fixer`, `--branch origin/main`), then the full gate. Resolve this ticket on the branch (Answer, map Decisions so far, wiki). Then ask the owner for approval to merge into `main`.
