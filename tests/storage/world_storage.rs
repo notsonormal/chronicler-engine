@@ -21,10 +21,9 @@ use chronicler_engine::adapters::driven::storage::db::DbPool;
 use chronicler_engine::adapters::driven::storage::{DeletedSeedKey, Storage};
 use chronicler_engine::error::EngineError;
 use chronicler_engine::test_support::{
-    capture_warn_logs, seed_game_row, test_new_game, TestCharacter, TestPersona,
+    capture_warn_logs, empty_sqlite_storage, seed_game_row, test_new_game, TestCharacter,
+    TestPersona,
 };
-
-use crate::fixtures::create_test_storage;
 
 fn make_test_world(key: &str, name: &str) -> WorldCard {
     WorldCard {
@@ -229,7 +228,7 @@ fn test_create_world_failing_for_another_reason_is_a_database_error_not_a_duplic
 
 #[test]
 fn test_sqlite_seed_world_replaces_existing_key() {
-    let storage = create_test_storage(1);
+    let storage = Storage::new_in_memory();
 
     storage
         .seed_world(
@@ -259,7 +258,7 @@ fn test_sqlite_seed_world_replaces_existing_key() {
 fn test_delete_world_cascades_world_personas_and_keeps_free_personas() {
     use chronicler_engine::test_support::TestPersona;
 
-    let storage = create_test_storage(1);
+    let storage = Storage::new_in_memory();
     let world_id = storage
         .seed_world(
             &make_test_world("cascade_world", "Cascade World"),
@@ -332,7 +331,11 @@ fn test_deleted_seed_keys_round_trip_for_world_character_and_persona() {
 
 #[test]
 fn test_delete_world_records_deleted_key_only_when_deletion_succeeds() {
-    let storage = create_test_storage(1);
+    let storage = empty_sqlite_storage();
+    seed_game_row(
+        &storage,
+        &test_new_game("Test World", "test", "test_player", "Test Game"),
+    );
     storage
         .seed_world(
             &make_test_world("test", "Test World"),
