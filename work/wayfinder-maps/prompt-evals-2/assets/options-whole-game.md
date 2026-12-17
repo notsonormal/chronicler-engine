@@ -4,11 +4,12 @@ Ticket: [03](../issues/03-options-presets-in-a-whole-game.md). Date: 2026-12-16.
 
 ## Answer
 
-The shipped Options presets hold up in a whole Game in both Modes. A blind reader found 2 faults in 60 Option sets, and the script checkers find 0–1 %. The Narrations that answer a clicked Option have about as many faults as ticket 11's whole-Game reading. No cheap judge passes the check for the Options' semantic faults, so they stay on a blind reading. The one judge that passes, `options_wrong_count`, adds nothing, because the `options_format` script already counts the Options.
+The shipped Options presets hold up in a whole Game in both Narrator Modes. A blind reader found 2 faults in 60 Options answers, and the script checkers find 0–1 %. The Narrations that answer a clicked Option have about as many faults as ticket 11's whole-Game reading. No cheap judge passes the check for the Options' semantic faults, so they stay on a blind reading. An LLM judge for the Option count was dropped, because the `options_format` script already counts the Options exactly.
 
 ## Words
 
 - **Post-click Narration**: the Narration that answers an Input whose text is the first Option offered after the Narration before it.
+- **Options answer**: one answer of the Options Agent: the Options offered after one Narration.
 - **Reference reader**: one blind `judge-sonnet` reading (`anthropic/claude-sonnet-5-5`). It read every item of every chunk on all six criteria of its kind, without knowing the Mode of a chunk's source.
 
 ## The two Games
@@ -20,16 +21,16 @@ The shipped Options presets hold up in a whole Game in both Modes. A blind reade
 | Options preset | `options_default` | `options_if_default` |
 | Cycles | 100 | 100 |
 | Options calls (failed) | 100 (0) | 101 (2) |
-| Inputs: from an Option / Impersonate | 99 / 1 | 97 / 2 |
+| Inputs: from an Option / Impersonate | 99 / 1 | 98 / 2 |
 
 Every other setting is the shipped default, with `options_always_on` set and `deepseek-v4.1-flash` at reasoning low on every Connection.
 
-- **Known.** Autoplay sent the first offered Option on every Cycle after the first, as [ticket 07](../issues/07-autoplay-picks-an-offered-option.md) built it. The extra Impersonate Input in Interactive Fiction follows a Cycle whose Options call failed.
-- **Known.** An OpenCode Go outage (HTTP 503, "Inference admission is unavailable") stopped both runs within 3 seconds of each other, at Cycle 66 (Novel) and Cycle 98 (Interactive Fiction). A script continued each run on the same Game to 100 Cycles. Each pack's `run.json` records the first stop under `resumed_after`.
+- **Known.** Each Autoplay run sent the first offered Option on every Cycle after the first, as [ticket 07](../issues/07-autoplay-picks-an-offered-option.md) built it. The extra Impersonate Input in Interactive Fiction follows a Cycle whose Options call failed.
+- **Known.** An OpenCode Go outage (HTTP 503, "Inference admission is unavailable") stopped both Autoplay runs within 3 seconds of each other, at Cycle 66 (Novel) and Cycle 98 (Interactive Fiction). A script started a new Autoplay run on the same Game, which took it to 100 Cycles. Each pack's `run.json` records the first stop under `resumed_after`.
 
-## Script and Jev checkers
+## Checkers that passed their check
 
-Scored with `loop.py score-pack --passing-only`.
+Scored with `loop.py score-pack --passing-only`, with `--kinds options` for the Options rows.
 
 | Criterion | Novel | Interactive Fiction |
 |---|---|---|
@@ -40,11 +41,11 @@ Scored with `loop.py score-pack --passing-only`.
 | Narration `ai_prose` (mean) | 0.82 | 0.70 |
 
 - **Known.** `options_short_action` first read 9.1 % in Interactive Fiction. All 9 flags were false alarms: the checker took the period of "Mrs." or of an initial such as "E." as the end of a sentence. The checker now ignores those periods, and a unit test covers them.
-- **Inferred.** The Interactive Fiction `wrong_person` flags are the known Jev false positive on scenes with male side Characters. None of the 23 flagged Narrations names Julian outside quotation marks or slips into first person. In the two strongest flags, "Julian" appears only inside Carla's speech. The other 21 were not read by hand.
+- **Inferred.** The Interactive Fiction `wrong_person` flags are the known Jev false positive on scenes with male side Characters. A script found that none of the 23 flagged Narrations names Julian outside quotation marks or slips into first person; the three that name him do so in speech. Only the two strongest flags were read by hand.
 
 ## Blind reading
 
-The reader read 30 Option sets and 30 post-click Narrations from each Game, spread evenly over the story. The Options used the six faults of ticket 14's reading, and the Narrations used the six report-only criteria of ticket 11.
+The reader read 30 Options answers and 30 post-click Narrations from each Game, spread evenly over the story. The Options used the six faults of ticket 14's reading, and the Narrations used the six report-only criteria of ticket 11.
 
 | Fault | Novel | Interactive Fiction |
 |---|---|---|
@@ -64,29 +65,28 @@ Items with any Narration fault: 4/30 in Novel, 5/30 in Interactive Fiction.
 
 ## Cheap judges
 
-Six LLM-judge checkers, `options_<fault>.py` with rubrics in `scripts/eval/rubrics/`, render the scene that the Options writer saw and the numbered Options. A reviewer document-reviewed the judge prompt before it was measured. The rubrics were fixed from its findings; the fixed text was not reviewed again.
+Five LLM-judge checkers, `options_<fault>.py` with rubrics in `scripts/eval/rubrics/`, render the scene that the Options writer saw and the numbered Options. A reviewer document-reviewed the judge prompt before it was measured, and a second review at the end of the ticket checked the fixed rubrics. Both reviews' findings were applied before the measurement below. No judge for `wrong_count` was kept: the `options_format` script already checks the count exactly.
 
-Measured with `loop.py agreement` on the frozen set `judge-reference-ticket03-options`: 60 real Option sets labelled by the reference reader, 72 planted faults (12 per criterion) and their 12 unchanged copies. Both halves were measured, 3 repeats, means shown.
+Measured with `loop.py agreement` on the frozen set `judge-reference-ticket03-options`: 60 real Options answers labelled by the reference reader, 60 planted faults (12 per criterion) and their 12 unchanged copies. The rows are the held-out half, mean of 3 repeats, as in ticket 13.
 
 | Criterion | Judge | Planted caught | False alarms | Precision | Missed | Result |
 |---|---|---|---|---|---|---|
-| `options_wrong_count` | glm-5.3-flash | 100 % | 0 % | 100 % | 0 % | passes |
-| `options_wrong_count` | hy4-flash | 100 % | 0 % | 100 % | 0 % | passes |
-| `options_not_distinct` | glm-5.3-flash | 100 % | 0 % | not shown | not shown | not shown |
-| `options_not_distinct` | hy4-flash | 100 % | 0 % | 0 % | not shown | fails |
-| `options_off_genre` | glm-5.3-flash | 100 % | 0 % | not shown | not shown | not shown |
-| `options_off_genre` | hy4-flash | 89 % | 0 % | not shown | not shown | not shown |
-| `options_wrong_voice` | glm-5.3-flash | 94 % | 0 % | 0 % | not shown | fails |
-| `options_wrong_voice` | hy4-flash | 100 % | 0 % | 0 % | not shown | fails |
-| `options_writes_outcome` | glm-5.3-flash | 100 % | 3 % | 17 % | 67 % | fails |
-| `options_writes_outcome` | hy4-flash | 100 % | 3 % | 50 % | 33 % | fails |
-| `options_false_reference` | glm-5.3-flash | 100 % | 28 % | 0 % | not shown | fails |
-| `options_false_reference` | hy4-flash | 97 % | 6 % | 0 % | not shown | fails |
+| `options_writes_outcome` | glm-5.3-flash | 100 % | 0 % | 25 % | 67 % | fails |
+| `options_writes_outcome` | hy4-flash | 100 % | 0 % | 100 % (1/1 each repeat) | 0 % (0/1) | report only: fails the tuning half (precision 0 %) |
+| `options_wrong_voice` | glm-5.3-flash | 100 % | 0 % | no flag | no labelled fault | not shown |
+| `options_wrong_voice` | hy4-flash | 100 % | 0 % | 0 % (0/1 in one repeat) | no labelled fault | fails |
+| `options_off_genre` | glm-5.3-flash | 100 % | 0 % | no flag | no labelled fault | not shown |
+| `options_off_genre` | hy4-flash | 100 % | 0 % | no flag | no labelled fault | not shown |
+| `options_false_reference` | glm-5.3-flash | 100 % | 17 % | 0 % | no labelled fault | fails |
+| `options_false_reference` | hy4-flash | 100 % | 6 % | 0 % | no labelled fault | fails |
+| `options_not_distinct` | glm-5.3-flash | 100 % | 6 % | 0 % | no labelled fault | fails |
+| `options_not_distinct` | hy4-flash | 100 % | 0 % | 0 % | no labelled fault | fails |
 
 - **Known.** Both judges catch nearly every planted fault. They fail on real answers, where the reference reader found only 2 faults in 60. So almost every flag on a real answer counts against precision.
-- **Known.** "Not shown" means the half holds no labelled real fault and the judge flagged no real answer, so the check cannot show the judge wrong. It is not a pass.
+- **Known.** "No flag" means precision cannot be computed, and "no labelled fault" means misses cannot be. "Not shown" means the check cannot show the judge wrong in either way. It is not a pass.
+- **Known.** `hy4-flash` on `writes_outcome` passes the held-out half on a single real fault and fails the tuning half. Ticket 13 kept `tells_the_whole_mystery` report-only for the same pattern, so this one stays report-only too.
 - **Inferred.** Many of the judges' real flags are borderline staging details that the rubric's exemptions allow, but a few are arguable either way. For example, one Option ends "as Carla fell in beside him", a small action of another Character. A second reader would be needed to settle them. That would not change the answer, because the real faults are too rare to measure precision on.
-- **Known.** `options_wrong_count` passes but rests on 1 real fault, and the `options_format` script already counts the Options exactly. It stays report-only like the other five.
+- **Known.** An earlier measurement showed the planted scenes with the Options writer's closing line, which the real scenes lack. With the line removed, the planted catch rates stayed at 100 % on the held-out half (83 % for `hy4-flash` on `off_genre` in the tuning half). That earlier run is kept under `agreement-v1/`.
 
 ## Evidence
 
@@ -94,7 +94,8 @@ Under `~/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-03/`:
 
 - `runs/novel/game-3/`, `runs/if/game-2/`: the two packs. `runs/*/overwritten-stray-trial-1/` holds a short run started by mistake, kept but not used.
 - `scores/{novel,if,novel-options,if-options}/`: score-pack results. `scores/if-options-before-abbreviation-fix/` is the 9.1 % run.
-- `blind-reader/`: the reader's brief, chunks, scenes, texts and labels. `blind-key.json` maps each item to its pack and call.
+- `blind-reader/`: the reader's brief, chunks, scenes, texts and labels.
+- `blind-key.json`: maps each item of the blind reading to its pack and call.
 - `planted/`: the planted set and `build_planted.py`.
-- `agreement/<judge>-<criterion>/`: the agreement runs. Two first runs are under `~/.local/share/chronicler-evidence/prompt-evals/t03-glm-5.3-flash` (`options_wrong_count`) and `t03-hy4-flash` (`options_off_genre`).
+- `agreement/<judge>-<criterion>/`: the agreement runs above. `agreement-v1/` holds the earlier runs, made on planted scenes that kept the closing line and with the `wrong_count` judge. Two of the earliest runs are under `~/.local/share/chronicler-evidence/prompt-evals/t03-glm-5.3-flash` and `t03-hy4-flash`.
 - `scripts/resume_game.py`, `scripts/build_blind_reader.py`: the scripts that continued the Games and built the reading.

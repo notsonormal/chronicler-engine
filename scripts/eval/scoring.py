@@ -242,7 +242,6 @@ def invalid_reason(case, row):
     return row.get("invalid") or scoring_of(case).answer_problem(case, row["text"])
 
 
-# What only an Options case holds: how many Options were asked for, and the scene the Options writer saw.
 OPTIONS_ITEM_FIELDS = ("option_count", "scene")
 
 

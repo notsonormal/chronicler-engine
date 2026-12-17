@@ -8,14 +8,13 @@ import re
 
 from scoring import Judge, SCRIPT, verdict
 
-from ._options_parser import parse_options
+from ._options_parser import option_count_of, parse_options
 
 CRITERION = "options_format"
 KINDS = {"options"}
 SCOPE = "answer"
 JUDGE = Judge(SCRIPT, passed_check=True)
 
-DEFAULT_OPTION_COUNT = 3
 LEFTOVER_PREVIEW = 80
 
 
@@ -24,7 +23,7 @@ def _normalize(text: str) -> str:
 
 
 def check(item: dict, ctx) -> dict:
-    expected = int(item.get("option_count") or DEFAULT_OPTION_COUNT)
+    expected = option_count_of(item)
     shape, items, leftover = parse_options(item["answer"])
     if not items:
         return verdict(fault=True, detail="script: no parseable options")

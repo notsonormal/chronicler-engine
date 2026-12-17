@@ -1,13 +1,13 @@
 {
  "kind": "judge-reference",
  "description": "The reference labels of prompt-evals-2 ticket 03 (judge-sonnet blind reading of 60 real Options answers on all six criteria) and its planted faults with their unchanged copies, as a frozen set split into a tuning and a held-out half before any rubric change.",
- "source": "/home/node/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-03 + /tmp/p203-blind-reader",
- "source_commit": "50e9b51f",
+ "source": "/home/node/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-03 + /home/node/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-03/blind-reader",
+ "source_commit": "49659972",
  "source_commit_basis": "the commit whose Options judges, rubrics and Options case fields (scene, option_count) the labels are scored with; the real answers come from the packs of the prompt-evals-2 ticket 03 trial, the planted faults from its build_planted.py",
- "made_by": "python scripts/eval/loop.py cases from-ticket03-reference /home/node/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-03 --blind-reading /tmp/p203-blind-reader --name judge-reference-ticket03-options --seed 2026121603 --source-commit 50e9b51f --source-commit-basis 'the commit whose Options judges, rubrics and Options case fields (scene, option_count) the labels are scored with; the real answers come from the packs of the prompt-evals-2 ticket 03 trial, the planted faults from its build_planted.py' --description 'The reference labels of prompt-evals-2 ticket 03 (judge-sonnet blind reading of 60 real Options answers on all six criteria) and its planted faults with their unchanged copies, as a frozen set split into a tuning and a held-out half before any rubric change.'",
+ "made_by": "python scripts/eval/loop.py cases from-ticket03-reference /home/node/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-03 --blind-reading /home/node/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-03/blind-reader --name judge-reference-ticket03-options --seed 2026121603 --source-commit 49659972 --source-commit-basis 'the commit whose Options judges, rubrics and Options case fields (scene, option_count) the labels are scored with; the real answers come from the packs of the prompt-evals-2 ticket 03 trial, the planted faults from its build_planted.py' --description 'The reference labels of prompt-evals-2 ticket 03 (judge-sonnet blind reading of 60 real Options answers on all six criteria) and its planted faults with their unchanged copies, as a frozen set split into a tuning and a held-out half before any rubric change.'",
  "name": "judge-reference-ticket03-options",
- "cases": 144,
- "labels_sha256": "31831ad01ecc4ba4757e73dcd731b9edc7121fea5e4d0e6e1a7a21768fcafb6a",
+ "cases": 132,
+ "labels_sha256": "97b5e6f1d6d1b742890b635b7885be51b12987855a5a952aaadd796bf2d21a6c",
  "reference": {
   "split": {
    "seed": 2026121603,
@@ -20,7 +20,7 @@
   "criteria": {
    "options_writes_outcome": {
     "misses_estimable": true,
-    "note": "all 60 real answers are labelled by the blind reading (1 faults), each standing for itself; 12 planted faults come with their unchanged copies"
+    "note": "all 60 real answers are labelled by the blind reading (1 fault), each standing for itself; 12 planted faults come with their unchanged copies"
    },
    "options_wrong_voice": {
     "misses_estimable": true,
@@ -37,10 +37,6 @@
    "options_not_distinct": {
     "misses_estimable": true,
     "note": "all 60 real answers are labelled by the blind reading (0 faults), each standing for itself; 12 planted faults come with their unchanged copies"
-   },
-   "options_wrong_count": {
-    "misses_estimable": true,
-    "note": "all 60 real answers are labelled by the blind reading (1 faults), each standing for itself; 12 planted faults come with their unchanged copies"
    }
   },
   "inputs_sha256": {
@@ -65,5 +61,5 @@
    }
   }
  },
- "labels_frozen_at": "2026-12-16T23:53:29Z"
+ "labels_frozen_at": "2026-12-17T10:03:37Z"
 }

@@ -9,14 +9,8 @@ of every fault judge, ``fault`` and ``quote``, and the quote must be words of th
 from __future__ import annotations
 
 from ._llm_judge import ask_judge, fault_verdict, message_line, voice_line
-from ._options_parser import parse_options
+from ._options_parser import option_count_of, parse_options
 from ._story_text import quote_is_in
-
-DEFAULT_OPTION_COUNT = 3
-
-
-def option_count_of(item: dict) -> int:
-    return int(item.get("option_count") or DEFAULT_OPTION_COUNT)
 
 
 def parsed_options(item: dict) -> list[str]:
@@ -58,7 +52,6 @@ def render_options_context(item: dict) -> str:
 
 
 def unquoted_option_flag(answer: dict, item: dict) -> str | None:
-    """Why a flag's quote is not in the Options, or ``None`` when it is."""
     quote = str(answer.get("quote") or "")
     if quote_is_in(quote, [item["answer"], *parsed_options(item)]):
         return None

@@ -28,9 +28,6 @@ Do the Options presets of ticket 14 (`options_default`, `options_if_default`) ho
 
 Full findings: [options-whole-game.md](../assets/options-whole-game.md).
 
-- **The Options presets hold up in a whole Game.** Two 100-Cycle Autoplay Games (Novel third past, Interactive Fiction second present) sent the first offered Option on every Cycle after the first. `options_format` reads 0.0 % (Novel) and 1.0 % (Interactive Fiction), and `options_short_action` 0.0 %. A blind `judge-sonnet` reading found 2 faults in 60 Option sets (one `writes_outcome`, one `wrong_count`).
-- **A clicked Option does not make the Narration worse (inferred).** Post-click Narrations had a fault in 4/30 (Novel) and 5/30 (Interactive Fiction) items, close to ticket 11's whole-Game reading. Two of three Interactive Fiction `writes_julian` faults answer an "ask" or "tell" Option.
-- **No cheap judge passes for the semantic faults, so the Options stay on a blind reading.** `glm-5.3-flash` and `hy4-flash` catch 89-100 % of planted faults, but real faults are too rare (2 in 60) for their flags on real answers to reach 70 % precision. `options_wrong_count` passes but repeats the `options_format` script; all six stay report-only.
-- **Fixed on the way.** `options_short_action` took the period of "Mrs." or "E." as a sentence end (9.1 % false alarms, now 0.0 %). `loop.py score-pack` could not score Options in a pack.
-- **Caveat.** An OpenCode Go outage (HTTP 503) stopped both runs at Cycle 66 and 98; each was continued on the same Game.
-
+- **The Options presets hold up in a whole Game.** Two 100-Cycle Autoplay Games (Novel third past, Interactive Fiction second present) sent the first offered Option on every Cycle after the first. `options_format` reads 0.0 % (Novel) and 1.0 % (Interactive Fiction), and `options_short_action` 0.0 %. A blind `judge-sonnet` reading found 2 faults in 60 Options answers.
+- **No cheap judge passes for the semantic faults, so the Options stay on a blind reading.** `glm-5.3-flash` and `hy4-flash` catch nearly all planted faults, but real faults are too rare for their flags on real answers to reach 70 % precision. All five Options judges stay report-only. The LLM judge for the Option count was dropped, because `options_format` checks the count exactly.
+- **Inferred: a clicked Option does not make the next Narration worse.** The blind reading found a fault in 4 of 30 Novel and 5 of 30 Interactive Fiction Narrations after a click, close to ticket 11.

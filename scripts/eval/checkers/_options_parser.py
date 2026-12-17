@@ -9,11 +9,17 @@ from __future__ import annotations
 
 import re
 
+DEFAULT_OPTION_COUNT = 3
+
 SHAPES = (
     ("suggestion_tag", re.compile(r"<suggestion>(.*?)</suggestion>", re.IGNORECASE | re.DOTALL)),
     ("numbered", re.compile(r"^\s*\d+[.)]\s+(.+?)\s*$", re.MULTILINE)),
     ("suggestion_prefix", re.compile(r"suggestion\s+\d+\s*:\s*(.+?)\s*$", re.IGNORECASE | re.MULTILINE)),
 )
+
+
+def option_count_of(item: dict) -> int:
+    return int(item.get("option_count") or DEFAULT_OPTION_COUNT)
 
 
 def parse_options(response: str) -> tuple[str | None, list[str], str]:

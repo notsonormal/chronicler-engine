@@ -32,6 +32,7 @@ trial, and ``trial.json`` records the effort that was sent. The trial stops at
     python scripts/eval/loop.py cases sheet <set> [--ids c01,c02] [--out <file>]
     python scripts/eval/loop.py cases freeze <set>
     python scripts/eval/loop.py cases from-ticket07-reference <ticket-07 evidence folder> --name <set> ...
+    python scripts/eval/loop.py cases from-ticket03-reference <ticket-03 evidence folder> --blind-reading <folder> --name <set> ...
     python scripts/eval/loop.py agreement judge-reference-ticket07 --criterion skips_ahead \\
         --model glm-5.3-flash --half tuning --run agreement-skips-base
 
@@ -317,21 +318,22 @@ def cmd_cases_from_issue73(args, out=print):
     out(f"{args.name}: {meta['cases']} cases, labels sha256 {meta['labels_sha256']}")
 
 
-def cmd_cases_from_ticket07_reference(args, out=print):
-    cases, rows, reference = ticket07_reference.build_ticket07_reference(args.folder, args.seed)
-    source = case_set_source(args, args.description, str(Path(args.folder).expanduser().resolve()))
-    labels = jsonl_text(rows)
-    meta = case_sets.write_case_set(args.name, reference_labels.KIND, source, cases, labels, reference=reference)
+def write_reference_set(args, built, sources, out):
+    cases, rows, reference = built
+    source = case_set_source(args, args.description, sources)
+    meta = case_sets.write_case_set(args.name, reference_labels.KIND, source, cases, jsonl_text(rows), reference=reference)
     out(f"{args.name}: {meta['cases']} cases, {len(rows)} label rows, labels sha256 {meta['labels_sha256']}")
+
+
+def cmd_cases_from_ticket07_reference(args, out=print):
+    built = ticket07_reference.build_ticket07_reference(args.folder, args.seed)
+    write_reference_set(args, built, str(Path(args.folder).expanduser().resolve()), out)
 
 
 def cmd_cases_from_ticket03_reference(args, out=print):
-    cases, rows, reference = ticket03_reference.build_ticket03_reference(args.folder, args.blind_reading, args.seed)
+    built = ticket03_reference.build_ticket03_reference(args.folder, args.blind_reading, args.seed)
     sources = f"{Path(args.folder).expanduser().resolve()} + {Path(args.blind_reading).expanduser().resolve()}"
-    source = case_set_source(args, args.description, sources)
-    labels = jsonl_text(rows)
-    meta = case_sets.write_case_set(args.name, reference_labels.KIND, source, cases, labels, reference=reference)
-    out(f"{args.name}: {meta['cases']} cases, {len(rows)} label rows, labels sha256 {meta['labels_sha256']}")
+    write_reference_set(args, built, sources, out)
 
 
 def cmd_cases_from_calls(args, out=print):
@@ -393,6 +395,15 @@ def cmd_cases_sheet(args, out=print):
 def cmd_cases_freeze(args, out=print):
     meta = case_sets.freeze_labels(args.name)
     out(f"{meta['name']}: labels frozen, sha256 {meta['labels_sha256']}")
+
+
+def add_reference_set_arguments(command, folder_help):
+    command.add_argument("folder", help=folder_help)
+    command.add_argument("--name", required=True)
+    command.add_argument("--seed", type=int, required=True, help="the seed of the split into a tuning and a held-out half")
+    command.add_argument("--source-commit", required=True)
+    command.add_argument("--source-commit-basis", required=True)
+    command.add_argument("--description", required=True)
 
 
 def parser():
@@ -483,23 +494,13 @@ def parser():
     ticket07 = case_commands.add_parser(
         "from-ticket07-reference", help="make the judge-reference set of prompt-evals ticket 07, labels frozen and split in two halves"
     )
-    ticket07.add_argument("folder", help="the ticket 07 evidence folder")
-    ticket07.add_argument("--name", required=True)
-    ticket07.add_argument("--seed", type=int, required=True, help="the seed of the split into a tuning and a held-out half")
-    ticket07.add_argument("--source-commit", required=True)
-    ticket07.add_argument("--source-commit-basis", required=True)
-    ticket07.add_argument("--description", required=True)
+    add_reference_set_arguments(ticket07, "the ticket 07 evidence folder")
     ticket07.set_defaults(handler=cmd_cases_from_ticket07_reference)
     ticket03 = case_commands.add_parser(
         "from-ticket03-reference", help="make the Options judge-reference set of prompt-evals ticket 03, labels frozen and split in two halves"
     )
-    ticket03.add_argument("folder", help="the ticket 03 evidence folder")
+    add_reference_set_arguments(ticket03, "the ticket 03 evidence folder")
     ticket03.add_argument("--blind-reading", required=True, help="the folder of the blind reading (chunks, labels, scenes.json)")
-    ticket03.add_argument("--name", required=True)
-    ticket03.add_argument("--seed", type=int, required=True, help="the seed of the split into a tuning and a held-out half")
-    ticket03.add_argument("--source-commit", required=True)
-    ticket03.add_argument("--source-commit-basis", required=True)
-    ticket03.add_argument("--description", required=True)
     ticket03.set_defaults(handler=cmd_cases_from_ticket03_reference)
     candidates = case_commands.add_parser(
         "quantifier-candidates", help="list the Quantifier calls of reading packs, for choosing cases"

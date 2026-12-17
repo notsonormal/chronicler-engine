@@ -69,7 +69,6 @@ OPTIONS_JUDGE_CRITERIA = (
     "options_off_genre",
     "options_false_reference",
     "options_not_distinct",
-    "options_wrong_count",
 )
 OPTIONS_CRITERIA = OPTIONS_SCRIPT_CRITERIA | set(OPTIONS_JUDGE_CRITERIA)
 LLM_FAULT_CRITERIA = (
@@ -760,7 +759,6 @@ class OptionsJudgeTests(unittest.TestCase):
             prompt = _llm_judge.rubric_prompt(FakeContext(), name)
             with self.subTest(name=name):
                 self.assertNotIn("- Writes outcome:", prompt)
-                self.assertNotIn("- Wrong count:", prompt)
 
     def test_the_options_context_holds_the_mode_persona_count_scene_and_numbered_options(self):
         content = _options_judge.render_options_context(scene_item(perspective="second", option_count=3))
@@ -856,7 +854,7 @@ class OptionsJudgeTests(unittest.TestCase):
     def test_the_quote_is_checked_against_the_raw_answer_when_nothing_parses(self):
         item = scene_item("Here are some ideas: go west, go east.")
 
-        verdict, _ = judge_verdict("options_wrong_count", item, '{"fault": true, "quote": "go west, go east"}')
+        verdict, _ = judge_verdict("options_off_genre", item, '{"fault": true, "quote": "go west, go east"}')
 
         self.assertIs(verdict["fault"], True)
 

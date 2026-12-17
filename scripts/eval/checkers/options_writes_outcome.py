@@ -1,4 +1,4 @@
-"""Writes outcome: an Option writes another Character's line or reaction, or the result of the protagonist's move.
+"""Writes outcome: an Option writes another Character's spoken line, action or reaction, or the result of the Persona's move.
 
 An LLM judge (ticket 03 of prompt-evals-2) that reads the whole set of Options against the scene the Options
 writer saw; the rubric holds the fault definition, ticket 14's blind reading.

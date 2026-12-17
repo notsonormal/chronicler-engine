@@ -19,7 +19,6 @@ JUDGE = Judge(SCRIPT, passed_check=True)
 
 IF_OPTION_MAX_WORDS = 20
 SENTENCE_BREAK = re.compile(r"[.!?][\"'”’)]?\s+\S")
-# The period of "Mrs." or of an initial such as "E." does not end a sentence.
 ABBREVIATION_PERIOD = re.compile(r"\b(Mrs|Mr|Ms|Dr|St|[A-Z])\.")
 
 

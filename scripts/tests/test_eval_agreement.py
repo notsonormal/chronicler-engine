@@ -321,7 +321,7 @@ class Ticket07ReferenceTests(unittest.TestCase):
         verdicts = {(CRITERION, case): {"hy4-flash": False, "glm-5.3-flash": False} for case in pool}
         verdicts[(CRITERION, "o0")]["glm-5.3-flash"] = True
         first_run = {"o0": {CRITERION: True}, "o1": {CRITERION: False}, "o2": {CRITERION: True}}
-        table = ticket07_reference.LabelTable()
+        table = reference_labels.LabelTable()
         meta = ticket07_reference.add_real_labels(table, CRITERION, pool, first_run, {}, verdicts)
         self.assertTrue(meta["misses_estimable"])
         self.assertEqual(table.labels["o0"][CRITERION]["stands_for"], 1.0)
@@ -331,13 +331,13 @@ class Ticket07ReferenceTests(unittest.TestCase):
     def test_a_flagged_output_without_a_label_is_refused(self):
         verdicts = {(CRITERION, "o0"): {"hy4-flash": True, "glm-5.3-flash": False}}
         with self.assertRaises(ticket07_reference.Ticket07Error):
-            ticket07_reference.add_real_labels(ticket07_reference.LabelTable(), CRITERION, ["o0"], {}, {}, verdicts)
+            ticket07_reference.add_real_labels(reference_labels.LabelTable(), CRITERION, ["o0"], {}, {}, verdicts)
 
     def test_logic_error_keeps_only_the_whole_story_labels_and_its_misses_are_unknown(self):
         criterion = "logic_or_continuity_error"
         first_run = {"o0": {criterion: True}}
         step_2 = {"o1": {criterion: True}}
-        table = ticket07_reference.LabelTable()
+        table = reference_labels.LabelTable()
         meta = ticket07_reference.add_real_labels(table, criterion, ["o0", "o1"], first_run, step_2, {})
         self.assertFalse(meta["misses_estimable"])
         self.assertEqual(list(table.labels), ["o1"])

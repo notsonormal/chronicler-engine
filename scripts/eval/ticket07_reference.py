@@ -30,7 +30,7 @@ from pathlib import Path
 
 import reference_labels
 from errors import EvalError
-from files import read_jsonl, sha256_of_file
+from files import read_jsonl
 
 NARRATION_CRITERIA = (
     "skips_ahead",
@@ -106,33 +106,6 @@ def story_of_ticket01(case_id):
     return "-".join(parts[:2]) if case_id.startswith("pt") else parts[0]
 
 
-class LabelTable:
-    def __init__(self):
-        self.labels = {}
-        self.notes = {}
-
-    def add(self, case, criterion, fault, reader, group, stands_for=1.0, unchanged_copy=None):
-        if not isinstance(fault, bool):
-            raise Ticket07Error(f"label of {case} for {criterion} is {fault!r}, not true or false")
-        label = {"fault": fault, "reader": reader, "stands_for": stands_for, "group": group}
-        if unchanged_copy:
-            label["unchanged_copy"] = unchanged_copy
-        self.labels.setdefault(case, {})[criterion] = label
-
-    def entries(self):
-        return [(criterion, case, label["group"]) for case, criterion_labels in self.labels.items() for criterion, label in criterion_labels.items()]
-
-    def rows(self, halves):
-        rows = []
-        for case in sorted(self.labels):
-            reference = {}
-            for criterion, label in sorted(self.labels[case].items()):
-                kept = {key: value for key, value in label.items() if key != "group"}
-                reference[criterion] = {**kept, "half": halves[(criterion, case)]}
-            rows.append({"case": case, "reference": reference, "note": self.notes.get(case, "")})
-        return rows
-
-
 def cheap_verdicts(path):
     verdicts = {}
     for row in read_jsonl(path):
@@ -166,7 +139,7 @@ def build_ticket07_reference(folder, seed):
     trial_labels = {row["id"]: row for row in read_jsonl(paths["parroting_trial"])}
     verdicts = cheap_verdicts(paths["cheap_verdicts"])
 
-    table = LabelTable()
+    table = reference_labels.LabelTable()
     criteria_meta = {}
     for kind, criteria in CRITERIA_OF_KIND.items():
         pool = sorted(case_id for case_id, item in ticket01_items.items() if item["kind"] == kind)
@@ -209,7 +182,7 @@ def build_ticket07_reference(folder, seed):
         },
         "readers": READERS,
         "criteria": criteria_meta,
-        "inputs_sha256": {name: input_checksum(path) for name, path in paths.items()},
+        "inputs_sha256": {name: reference_labels.input_checksum(path) for name, path in paths.items()},
     }
     return cases, rows, meta
 
@@ -221,12 +194,6 @@ def story_for(case_id):
     if base.startswith(("P-", "T-")) or "-" not in base:
         return "ticket-02"
     return story_of_ticket01(base)
-
-
-def input_checksum(path):
-    if isinstance(path, list):
-        return {item.name: sha256_of_file(item) for item in path}
-    return sha256_of_file(path)
 
 
 def add_real_labels(table, criterion, pool, first_run, step_2, verdicts):

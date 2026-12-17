@@ -21,11 +21,11 @@ import json
 from pathlib import Path
 
 import reference_labels
+from case_builders import scene_without_options_closing
 from errors import EvalError
 from files import read_jsonl
-from ticket07_reference import LabelTable, input_checksum
 
-FAULT_NAMES = ("writes_outcome", "wrong_voice", "off_genre", "false_reference", "not_distinct", "wrong_count")
+FAULT_NAMES = ("writes_outcome", "wrong_voice", "off_genre", "false_reference", "not_distinct")
 CRITERIA = tuple(f"options_{name}" for name in FAULT_NAMES)
 BLIND_READER = "judge-sonnet"
 READERS = {
@@ -71,7 +71,6 @@ def case_of(case_id, story, item):
 
 
 def real_cases_and_labels(table, paths):
-    """Adds the blind reading's labels to ``table`` and returns the real answers as cases."""
     scenes = json.loads(paths["scenes"].read_text(encoding="utf-8"))
     key = json.loads(paths["blind_key"].read_text(encoding="utf-8"))
     labels = {row["id"]: row["faults"] for path in paths["labels"] for row in read_jsonl(path)}
@@ -100,9 +99,13 @@ def real_cases_and_labels(table, paths):
     return cases
 
 
+def scene_of_planted(item):
+    scene = scene_without_options_closing(item["scene"])
+    return item["scene"] if scene is None else scene
+
+
 def planted_cases_and_labels(table, planted_path):
-    """Adds each planted fault as a label and returns the planted answers and their unchanged copies as cases."""
-    records = list(read_jsonl(planted_path))
+    records = [record for record in read_jsonl(planted_path) if not record["planted_for"] or record["planted_for"] in CRITERIA]
     copies = {record["base"] for record in records if record["planted_for"]}
     kept = [record for record in records if record["planted_for"] or record["case_id"] in copies]
     for record in kept:
@@ -116,13 +119,15 @@ def planted_cases_and_labels(table, planted_path):
                 unchanged_copy=record["base"],
             )
             table.notes[record["case_id"]] = record["note"]
-    return [case_of(record["case_id"], f"{STORY_OF_PLANTED}-{record['mode']}", record["item"]) for record in kept]
+    return [
+        case_of(record["case_id"], f"{STORY_OF_PLANTED}-{record['mode']}", {**record["item"], "scene": scene_of_planted(record["item"])})
+        for record in kept
+    ]
 
 
 def build_ticket03_reference(folder, blind_reading, seed):
-    """Returns ``(cases, label rows, reference meta)`` for ``case_sets.write_case_set``."""
     paths = _input_files(Path(folder).expanduser(), blind_reading)
-    table = LabelTable()
+    table = reference_labels.LabelTable()
     cases = real_cases_and_labels(table, paths) + planted_cases_and_labels(table, paths["planted"])
     halves = reference_labels.assign_halves(table.entries(), seed)
     meta = {
@@ -132,7 +137,7 @@ def build_ticket03_reference(folder, blind_reading, seed):
         },
         "readers": READERS,
         "criteria": {criterion: criterion_meta(table, criterion) for criterion in CRITERIA},
-        "inputs_sha256": {name: input_checksum(path) for name, path in paths.items()},
+        "inputs_sha256": {name: reference_labels.input_checksum(path) for name, path in paths.items()},
     }
     return cases, table.rows(halves), meta
 
@@ -143,6 +148,6 @@ def criterion_meta(table, criterion):
     faults = sum(label["fault"] for label in real)
     return {
         "misses_estimable": True,
-        "note": f"all {len(real)} real answers are labelled by the blind reading ({faults} faults), each standing for itself; "
+        "note": f"all {len(real)} real answers are labelled by the blind reading ({faults} {'fault' if faults == 1 else 'faults'}), each standing for itself; "
         f"{len(labels) - len(real)} planted faults come with their unchanged copies",
     }

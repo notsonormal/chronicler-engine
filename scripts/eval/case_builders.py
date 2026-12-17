@@ -34,6 +34,7 @@ from pathlib import Path
 
 import replay
 from case_sets import CaseSetError
+from checkers._options_parser import DEFAULT_OPTION_COUNT
 from files import read_jsonl
 from quantifier import map_of_request
 
@@ -47,7 +48,6 @@ DEFAULT_PACK_CASE_KINDS = ("narration", "impersonate")
 PACK_CASE_KINDS = ("narration", "impersonate", "options")
 CALL_CASE_KINDS = tuple(trial.CALL_KINDS)
 DEFAULT_SKIP = 5
-DEFAULT_OPTION_COUNT = 3
 PACK_VERSION = "pack"
 
 
@@ -119,16 +119,19 @@ def option_count_of_pack(pack):
 OPTIONS_CLOSING = "\nBased on the scene above, respond with options"
 
 
+def scene_without_options_closing(user_text):
+    at = user_text.rfind(OPTIONS_CLOSING)
+    return None if at < 0 else user_text[:at].rstrip()
+
+
 def scene_of_options_call(call):
-    """The scene text the Options writer saw: the last user message of its request, without the closing line."""
     users = [message["text"] for message in call["messages"] if message["role"] == "user"]
     if not users:
         raise CaseSetError(f"call {call['id']}: its Options request holds no user message")
-    scene = users[-1]
-    at = scene.rfind(OPTIONS_CLOSING)
-    if at < 0:
+    scene = scene_without_options_closing(users[-1])
+    if scene is None:
         raise CaseSetError(f"call {call['id']}: its Options user message holds no closing line")
-    return scene[:at].rstrip()
+    return scene
 
 
 def story_case(pack, call, persona, story_name):

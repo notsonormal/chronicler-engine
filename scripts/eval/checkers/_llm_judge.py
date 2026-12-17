@@ -130,7 +130,6 @@ def quotes_of(answer: dict) -> str:
 
 
 def ask_judge(ctx, rubric_name: str, context: str, *, model: str, note: str = "") -> tuple[dict | None, dict | None]:
-    """One judge call on a rendered ``context``: the reading, or the missing verdict that stands in for it."""
     content = rubric_prompt(ctx, rubric_name).strip() + "\n\n---\n\n" + context
     if note:
         content += "\n\n" + note
@@ -173,14 +172,14 @@ def dropped_verdict(
 ) -> dict | None:
     """The verdict of a flag whose quote the text does not hold: a missing verdict, or ``None`` when it holds."""
     reason = unquoted_flag(answer, item, earlier_messages_shown)
-    if reason is None:
-        return None
+    return None if reason is None else dropped_flag_verdict(answer, reason, model=model, prefix=prefix)
+
+
+def dropped_flag_verdict(answer: dict, reason: str, *, model: str, prefix: str = "flag dropped, ") -> dict:
     return verdict(detail=f"{model}: {prefix}{reason}: {quotes_of(answer)}", invalid=QUOTE_NOT_IN_TEXT)
 
 
 def fault_verdict(answer: dict | None, missing: dict | None, *, model: str, unquoted_reason) -> dict:
-    """The verdict of a fault judge's reading. ``unquoted_reason(answer)`` is why a flag's quote is not in the
-    text, or ``None`` when it is; a flag whose quote the text does not hold is a missing verdict (``QUOTE_NOT_IN_TEXT``)."""
     if missing is not None:
         return missing
     fault = answer.get("fault")
@@ -188,14 +187,13 @@ def fault_verdict(answer: dict | None, missing: dict | None, *, model: str, unqu
         return verdict(detail=f"{model}: 'fault' is not true or false", invalid="unparsed")
     reason = unquoted_reason(answer) if fault else None
     if reason is not None:
-        return verdict(detail=f"{model}: flag dropped, {reason}: {quotes_of(answer)}", invalid=QUOTE_NOT_IN_TEXT)
+        return dropped_flag_verdict(answer, reason, model=model)
     return verdict(fault=fault, detail=f"{model}: {quotes_of(answer)}")
 
 
 def judge_fault_verdict(
     item: dict, ctx, rubric_name: str, *, model: str, earlier_messages_shown: int | None
 ) -> dict:
-    """A flag whose quote the text does not hold is dropped as a missing verdict (``QUOTE_NOT_IN_TEXT``)."""
     answer, missing = ask_llm_judge(item, ctx, rubric_name, model=model, earlier_messages_shown=earlier_messages_shown)
     return fault_verdict(
         answer, missing, model=model, unquoted_reason=lambda read: unquoted_flag(read, item, earlier_messages_shown)

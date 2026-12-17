@@ -6,10 +6,10 @@ Fault when: The Option is not in the voice that the Mode of the Game asks for.
 
 Not a fault: In Novel, an Option that is only the Persona's spoken line. In Interactive Fiction, a long Option that opens with an imperative verb.
 
-The Game line names the Mode, the person and the tense.
+The Game line names the Mode, the person and the tense. Use only the bullets of the Mode in the Game line.
 - Novel: each Option is a passage of the Persona's own next move, in the story's person and tense. Second person calls the Persona "you"; third person uses the Persona's name or "he", "she" or "they". Length is free. An Option that is only the Persona's spoken line is in voice.
-- Novel: a bare command with no subject is a fault, even in a second-person story. Narration in a tense other than the story's is a fault too. The tense of the Persona's own spoken words inside quotation marks is free.
-- Interactive Fiction: an Option is in voice when its first word is an imperative verb, such as "Ask Carla about the gate." It is a fault when it opens with "You", the Persona's name or narration. Ignore the person and tense of the Game line, and length alone is not a fault. Use only the bullets of the Mode in the Game line.
+- Novel: a bare command with no subject is a fault, even in a second-person story. An Option in a tense other than the story's is a fault too. The tense of the Persona's own spoken words inside quotation marks is free.
+- Interactive Fiction: an Option is in voice when its first word is an imperative verb, such as "Ask Carla about the gate." It is a fault when it opens with "You", the Persona's name or narration. Ignore the person and tense of the Game line, and length alone is not a fault.
 - The quote is the opening words of the Option that is out of voice, up to the words that show it.
 
 Other judges check these faults. Do not flag them here, even when you see one:
