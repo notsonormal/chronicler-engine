@@ -89,3 +89,52 @@ fn test_guided_options_accepts_during_send_free_and_fences_tail_options() {
         vec!["sneak past"]
     );
 }
+
+#[test]
+fn test_game_stays_held_until_the_last_of_the_active_and_tail_jobs_ends() {
+    let app = TestAppBuilder::default_test().build_service();
+    let game = active_game_of(&app);
+    let first = app
+        .game_writer
+        .accept(game, JobRequest::Action("look".to_string()))
+        .expect("first Job accepts");
+    first.writer.release_send().expect("send frees");
+    let second = app
+        .game_writer
+        .accept(game, JobRequest::Options(None))
+        .expect("second Job accepts during send_free");
+
+    drop(second);
+    assert!(
+        app.game_writer.busy(game).is_some(),
+        "the first Job still finishes in the tail"
+    );
+    assert!(app.game_writer.is_job_live(game, first.writer.job_id()));
+
+    drop(first);
+    assert!(
+        app.game_writer.busy(game).is_none(),
+        "the Game is free once the tail is empty"
+    );
+}
+
+#[test]
+fn test_ending_the_tail_job_first_keeps_the_game_held_by_the_active_job() {
+    let app = TestAppBuilder::default_test().build_service();
+    let game = active_game_of(&app);
+    let first = app
+        .game_writer
+        .accept(game, JobRequest::Action("look".to_string()))
+        .expect("first Job accepts");
+    first.writer.release_send().expect("send frees");
+    let second = app
+        .game_writer
+        .accept(game, JobRequest::Options(None))
+        .expect("second Job accepts during send_free");
+
+    drop(first);
+
+    assert!(app.game_writer.is_job_live(game, second.writer.job_id()));
+    drop(second);
+    assert!(app.game_writer.busy(game).is_none());
+}

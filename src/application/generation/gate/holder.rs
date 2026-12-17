@@ -69,167 +69,178 @@ impl AutoplayProgress {
     }
 }
 
-pub(super) struct NonEmptyTail {
-    older: Vec<TailEntry>,
-    newest: TailEntry,
+struct RunHold {
+    id: AutoplayRunId,
+    progress: AutoplayProgress,
 }
 
-impl NonEmptyTail {
-    fn from_vec(mut entries: Vec<TailEntry>) -> Option<Self> {
-        let newest = entries.pop()?;
-        Some(Self {
-            older: entries,
-            newest,
-        })
-    }
-
-    pub(super) fn into_vec(mut self) -> Vec<TailEntry> {
-        self.older.push(self.newest);
-        self.older
-    }
-
-    fn find_mut(&mut self, id: u64) -> Option<&mut TailEntry> {
-        if self.newest.id == id {
-            Some(&mut self.newest)
-        } else {
-            self.older.iter_mut().find(|entry| entry.id == id)
-        }
-    }
-
-    fn contains(&self, id: u64) -> bool {
-        self.newest.id == id || self.older.iter().any(|entry| entry.id == id)
-    }
-
-    fn retain_excluding(&mut self, id: u64) -> bool {
-        if self.newest.id == id {
-            let Some(previous) = self.older.pop() else {
-                return false;
-            };
-            self.newest = previous;
-        } else {
-            self.older.retain(|entry| entry.id != id);
-        }
-        true
-    }
-}
-
-pub(super) enum JobHolder {
-    /// An active Job owns the Game, possibly with older Jobs finishing in the tail.
-    Active {
-        entry: JobEntry,
-        tail: Vec<TailEntry>,
-    },
-    /// No active Job remains, while at least one earlier Job still finishes in the tail.
-    TailOnly(NonEmptyTail),
-}
-
-impl JobHolder {
-    pub(super) fn remove_job(&mut self, id: u64) -> bool {
-        match self {
-            Self::Active { entry, tail } if entry.id == id => {
-                let Some(non_empty) = NonEmptyTail::from_vec(std::mem::take(tail)) else {
-                    return true;
-                };
-                *self = Self::TailOnly(non_empty);
-                false
-            }
-            Self::Active { tail, .. } => {
-                tail.retain(|entry| entry.id != id);
-                false
-            }
-            Self::TailOnly(tail) => !tail.retain_excluding(id),
-        }
-    }
-}
-
-pub(super) enum Holder {
-    /// Holds the Game for a plain Job, plus any earlier Jobs finishing post-Quantifier work.
-    Job(JobHolder),
-    /// An Autoplay run holds the Game from its start to its end, also between two
-    /// of its Jobs. `job` is the Job entry of the run's running Job.
-    Autoplay {
-        run: AutoplayRunId,
-        progress: AutoplayProgress,
-        job: Option<JobEntry>,
-    },
-}
-
-/// [TRIVIAL_ENUM]
-pub(super) enum JobSlotMut<'a> {
-    Active(&'a mut JobEntry),
-    Tail(&'a mut TailEntry),
-}
-
-impl Holder {
-    pub(super) fn active_job(&self) -> Option<&JobEntry> {
-        match self {
-            Self::Job(JobHolder::Active { entry, .. }) => Some(entry),
-            Self::Job(JobHolder::TailOnly(_)) => None,
-            Self::Autoplay { job, .. } => job.as_ref(),
-        }
-    }
-
-    pub(super) fn active_job_mut(&mut self) -> Option<&mut JobEntry> {
-        match self {
-            Self::Job(JobHolder::Active { entry, .. }) => Some(entry),
-            Self::Job(JobHolder::TailOnly(_)) => None,
-            Self::Autoplay { job, .. } => job.as_mut(),
-        }
-    }
-
-    pub(super) fn slot_mut(&mut self, id: u64) -> Option<JobSlotMut<'_>> {
-        match self {
-            Self::Job(JobHolder::Active { entry, tail }) => {
-                if entry.id == id {
-                    return Some(JobSlotMut::Active(entry));
-                }
-                tail.iter_mut()
-                    .find(|entry| entry.id == id)
-                    .map(JobSlotMut::Tail)
-            }
-            Self::Job(JobHolder::TailOnly(tail)) => tail.find_mut(id).map(JobSlotMut::Tail),
-            Self::Autoplay { job, .. } => job
-                .as_mut()
-                .filter(|entry| entry.id == id)
-                .map(JobSlotMut::Active),
-        }
-    }
-
-    pub(super) fn has_active_job(&self) -> bool {
-        matches!(
-            self,
-            Self::Autoplay { .. } | Self::Job(JobHolder::Active { .. })
-        )
-    }
-
-    pub(super) fn is_autoplay_run(&self, id: AutoplayRunId) -> bool {
-        matches!(self, Self::Autoplay { run, .. } if *run == id)
-    }
-
-    pub(super) fn has_job(&self, id: u64) -> bool {
-        match self {
-            Self::Job(JobHolder::Active { entry, tail }) => {
-                entry.id == id || tail.iter().any(|entry| entry.id == id)
-            }
-            Self::Job(JobHolder::TailOnly(tail)) => tail.contains(id),
-            Self::Autoplay { job, .. } => job.as_ref().is_some_and(|entry| entry.id == id),
-        }
-    }
-
-    pub(super) fn locks_game_settings(&self) -> bool {
-        self.busy().locks_game_settings()
-    }
-
-    pub(super) fn busy(&self) -> Busy {
-        match self {
-            Self::Job(JobHolder::Active { entry, .. }) => entry.busy(),
-            Self::Job(JobHolder::TailOnly(tail)) => tail.newest.busy(),
-            Self::Autoplay { progress, job, .. } => Busy::Autoplay {
-                progress: *progress,
-                job: job.as_ref().map(|entry| entry.progress.clone()),
-            },
-        }
-    }
+/// What holds one Game: an Autoplay run (which holds the Game from its start to its end, also
+/// between two of its Jobs), the active Job, and the earlier Jobs that finish post-Quantifier
+/// work in the tail, oldest first.
+///
+/// Two states are never built, and every transition keeps them out:
+/// - a run with a tail: a run starts on an idle Game and its Jobs never move into a tail;
+/// - an empty holder: the transition that empties it takes it out of the registry in the same
+///   hold (`Holder::end_job`).
+pub(super) struct Holder {
+    run: Option<RunHold>,
+    active: Option<JobEntry>,
+    tail: Vec<TailEntry>,
 }
 
 pub(super) type Holders = HashMap<GameId, Holder>;
+
+impl Holder {
+    pub(super) fn of_run(
+        run: AutoplayRunId,
+        progress: AutoplayProgress,
+        job: Option<JobEntry>,
+    ) -> Self {
+        Self {
+            run: Some(RunHold { id: run, progress }),
+            active: job,
+            tail: Vec::new(),
+        }
+    }
+
+    /// The new Job becomes the active one. A Job that was active moves into the tail, and an
+    /// incoming Options Job stops every tail Job from writing Options. The caller has checked
+    /// `send_is_free`, so no run holds the Game.
+    pub(super) fn accept_job(
+        holders: &mut Holders,
+        game: GameId,
+        entry: JobEntry,
+        is_options: bool,
+    ) {
+        let mut tail = match holders.remove(&game) {
+            Some(previous) => {
+                debug_assert!(previous.run.is_none());
+                let mut tail = previous.tail;
+                tail.extend(previous.active.map(JobEntry::into_tail));
+                tail
+            }
+            None => Vec::new(),
+        };
+        if is_options {
+            for earlier in &mut tail {
+                earlier.can_write_options = false;
+            }
+        }
+        holders.insert(
+            game,
+            Self {
+                run: None,
+                active: Some(entry),
+                tail,
+            },
+        );
+    }
+
+    /// Removes the Job `id` and, when that leaves nothing holding the Game, the holder. A run
+    /// keeps the holder between its Jobs.
+    pub(super) fn end_job(holders: &mut Holders, game: GameId, id: u64) {
+        let Some(holder) = holders.get_mut(&game) else {
+            return;
+        };
+        if holder.active.as_ref().is_some_and(|entry| entry.id == id) {
+            holder.active = None;
+        } else {
+            holder.tail.retain(|entry| entry.id != id);
+        }
+        if holder.is_free() {
+            holders.remove(&game);
+        }
+    }
+
+    fn is_free(&self) -> bool {
+        self.run.is_none() && self.active.is_none() && self.tail.is_empty()
+    }
+
+    pub(super) fn has_running_job(&self) -> bool {
+        self.active.is_some()
+    }
+
+    pub(super) fn is_autoplay_run(&self, id: AutoplayRunId) -> bool {
+        self.run.as_ref().is_some_and(|run| run.id == id)
+    }
+
+    pub(super) fn has_job(&self, id: u64) -> bool {
+        self.active.as_ref().is_some_and(|entry| entry.id == id)
+            || self.tail.iter().any(|entry| entry.id == id)
+    }
+
+    /// Whether a new Job of a kind that Send's release allows can take over the Game.
+    pub(super) fn send_is_free(&self) -> bool {
+        self.run.is_none()
+            && self
+                .active
+                .as_ref()
+                .is_none_or(|entry| entry.progress.send_free)
+    }
+
+    pub(super) fn active_job_mut(&mut self, id: u64) -> Option<&mut JobEntry> {
+        self.active.as_mut().filter(|entry| entry.id == id)
+    }
+
+    /// Frees Send for the active Job `id`. A Job of a run never frees it: the run holds the
+    /// Game. Returns whether `id` is the active Job.
+    pub(super) fn release_send(&mut self, id: u64) -> bool {
+        let is_active = self.active.as_ref().is_some_and(|entry| entry.id == id);
+        if is_active && self.run.is_none() {
+            if let Some(entry) = self.active.as_mut() {
+                entry.progress.send_free = true;
+            }
+        }
+        is_active
+    }
+
+    /// Sets the step of the Job `id`, active or in the tail. Returns whether `id` holds the Game.
+    pub(super) fn set_step(&mut self, id: u64, step: Step) -> bool {
+        if let Some(entry) = self.active_job_mut(id) {
+            entry.progress.step = step;
+            return true;
+        }
+        match self.tail.iter_mut().find(|entry| entry.id == id) {
+            Some(entry) => {
+                entry.step = step;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// A Job that is not in the tail may write Options.
+    pub(super) fn job_may_write_options(&self, id: u64) -> bool {
+        self.tail
+            .iter()
+            .find(|entry| entry.id == id)
+            .is_none_or(|entry| entry.can_write_options)
+    }
+
+    pub(super) fn locks_game_settings(&self) -> bool {
+        self.busy().is_some_and(|busy| busy.locks_game_settings())
+    }
+
+    /// The busy state while a run or an active Job holds the Game, and `None` while only
+    /// tail Jobs finish.
+    pub(super) fn active_busy(&self) -> Option<Busy> {
+        match (&self.run, &self.active) {
+            (None, None) => None,
+            _ => self.busy(),
+        }
+    }
+
+    /// `None` only for a holder with nothing in it, which the registry never keeps.
+    pub(super) fn busy(&self) -> Option<Busy> {
+        if let Some(run) = &self.run {
+            return Some(Busy::Autoplay {
+                progress: run.progress,
+                job: self.active.as_ref().map(|entry| entry.progress.clone()),
+            });
+        }
+        match &self.active {
+            Some(entry) => Some(entry.busy()),
+            None => self.tail.last().map(TailEntry::busy),
+        }
+    }
+}

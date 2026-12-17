@@ -3,7 +3,7 @@
 use crate::adapters::driven::storage::Tx;
 use crate::application::generation::gate::busy::JobProgress;
 use crate::application::generation::gate::game_writer::GameWriter;
-use crate::application::generation::gate::holder::{Holder, JobEntry, JobHolder, JobSlotMut};
+use crate::application::generation::gate::holder::{Holder, JobEntry};
 use crate::application::generation::gate::registry::TxOpener;
 use crate::domain::model::agent::Kind;
 use crate::domain::model::dock::{DockRecord, OptionsFailure};
@@ -94,24 +94,24 @@ impl JobWriter {
     ) -> Result<T, JobFailure> {
         let (game, id) = (self.game, self.id);
         self.writer.hold(|holders, opener| {
-            match holders.get_mut(&game).and_then(Holder::active_job_mut) {
-                Some(entry) if entry.id == id => f(entry, opener),
-                _ => Err(JobFailure::EntryMoved),
+            match holders
+                .get_mut(&game)
+                .and_then(|holder| holder.active_job_mut(id))
+            {
+                Some(entry) => f(entry, opener),
+                None => Err(JobFailure::EntryMoved),
             }
         })
     }
 
     fn hold_any<T>(
         &self,
-        f: impl FnOnce(JobSlotMut<'_>, &TxOpener) -> Result<T, JobFailure>,
+        f: impl FnOnce(&Holder, &TxOpener) -> Result<T, JobFailure>,
     ) -> Result<T, JobFailure> {
         let (game, id) = (self.game, self.id);
         self.writer.hold(|holders, opener| {
-            match holders
-                .get_mut(&game)
-                .and_then(|holder| holder.slot_mut(id))
-            {
-                Some(slot) => f(slot, opener),
+            match holders.get(&game).filter(|holder| holder.has_job(id)) {
+                Some(holder) => f(holder, opener),
                 None => Err(JobFailure::EntryMoved),
             }
         })
@@ -119,17 +119,15 @@ impl JobWriter {
 
     pub fn release_send(&self) -> Result<(), JobFailure> {
         let (game, id) = (self.game, self.id);
-        self.writer
-            .hold(|holders, _opener| match holders.get_mut(&game) {
-                Some(Holder::Job(JobHolder::Active { entry, .. })) if entry.id == id => {
-                    entry.progress.send_free = true;
-                    Ok(())
-                }
-                Some(Holder::Autoplay {
-                    job: Some(entry), ..
-                }) if entry.id == id => Ok(()),
-                _ => Err(JobFailure::EntryMoved),
-            })
+        self.writer.hold(|holders, _opener| {
+            match holders
+                .get_mut(&game)
+                .is_some_and(|holder| holder.release_send(id))
+            {
+                true => Ok(()),
+                false => Err(JobFailure::EntryMoved),
+            }
+        })
     }
 
     fn in_tx<T>(
@@ -220,7 +218,7 @@ impl JobWriter {
         at: SwipeAt,
         entries: &[MemoryEntry],
     ) -> Result<(), JobFailure> {
-        self.hold_any(|_slot, opener| {
+        self.hold_any(|_holder, opener| {
             let covered = self
                 .writer
                 .storage
@@ -273,8 +271,8 @@ impl JobWriter {
         target_at: SwipeAt,
         result: OptionsResult,
     ) -> Result<(), JobFailure> {
-        self.hold_any(|slot, opener| {
-            if matches!(slot, JobSlotMut::Tail(tail) if !tail.can_write_options) {
+        self.hold_any(|holder, opener| {
+            if !holder.job_may_write_options(self.id) {
                 return Ok(());
             }
             let current_at = self
@@ -304,12 +302,15 @@ impl JobWriter {
     }
 
     pub fn step(&self, step: Step) -> Result<(), JobFailure> {
-        self.hold_any(|slot, _opener| {
-            match slot {
-                JobSlotMut::Active(entry) => entry.progress.step = step,
-                JobSlotMut::Tail(tail) => tail.step = step,
+        let (game, id) = (self.game, self.id);
+        self.writer.hold(|holders, _opener| {
+            match holders
+                .get_mut(&game)
+                .is_some_and(|holder| holder.set_step(id, step))
+            {
+                true => Ok(()),
+                false => Err(JobFailure::EntryMoved),
             }
-            Ok(())
         })
     }
 
@@ -398,18 +399,6 @@ impl Drop for JobWriter {
     fn drop(&mut self) {
         let (game, id) = (self.game, self.id);
         self.writer
-            .hold(|holders, _opener| match holders.get_mut(&game) {
-                Some(Holder::Autoplay { job, .. }) => {
-                    if job.as_ref().is_some_and(|entry| entry.id == id) {
-                        *job = None;
-                    }
-                }
-                Some(Holder::Job(job_holder)) => {
-                    if job_holder.remove_job(id) {
-                        holders.remove(&game);
-                    }
-                }
-                None => {}
-            });
+            .hold(|holders, _opener| Holder::end_job(holders, game, id));
     }
 }
