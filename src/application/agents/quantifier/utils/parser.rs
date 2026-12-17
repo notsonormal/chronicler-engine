@@ -6,9 +6,9 @@ use crate::application::agents::quantifier::types::{
     MovementParseResult, MovementType, QuantifierConfidence, QuantifierParseResult,
     QuantifierReading,
 };
-use crate::application::ports::llm_provider::LlmCallResult;
+use crate::application::ports::llm_provider::LlmAnswer;
 use crate::application::prompting::sanitize::json_object_in;
-use crate::error::{EngineError, LlmFailure};
+use crate::error::EngineError;
 
 const ROOM_REPORT_FORMAT: &str = "a room report";
 
@@ -83,15 +83,10 @@ pub(crate) fn try_parse_json_full(
 }
 
 pub(crate) fn read_room_report(
-    answer: &LlmCallResult,
+    answer: &LlmAnswer,
     known_character_ids: &[String],
 ) -> Result<QuantifierReading, EngineError> {
-    if answer.stopped_at_limit {
-        return Err(LlmFailure::AnswerTooLong {
-            raw_response: answer.raw_response_json.clone(),
-        }
-        .into());
-    }
+    answer.refuse_if_cut_off()?;
     let (reading, json_error) = read_answer(&answer.text, known_character_ids);
     if !reading.characters.confidence.is_low() {
         return Ok(reading);

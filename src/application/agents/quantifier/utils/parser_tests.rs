@@ -2,8 +2,7 @@ use crate::application::agents::quantifier::parser::read_answer;
 use crate::application::agents::quantifier::types::{
     MovementType, QuantifierConfidence, QuantifierParseResult, QuantifierReading,
 };
-use crate::application::ports::llm_provider::{CallPurpose, LlmCallResult};
-use crate::domain::model::agent::Role;
+use crate::application::ports::llm_provider::{LlmAnswer, NonEmptyText};
 use crate::error::{EngineError, LlmFailure};
 
 use super::parser::read_room_report;
@@ -328,14 +327,13 @@ fn the_engine_reads_each_fixture_answer_as_the_fixture_says() {
 
 #[test]
 fn test_read_room_report_refuses_stopped_at_limit_before_parsing() {
-    let answer = LlmCallResult {
-        text: r#"{"characters_present": ["carla"]}"#.to_string(),
+    let answer = LlmAnswer {
+        text: NonEmptyText::new(r#"{"characters_present": ["carla"]}"#.to_string())
+            .expect("the text is not blank"),
         stopped_at_limit: true,
-        raw_request_json: "{}".to_string(),
         raw_response_json: r#"{"finish_reason":"length"}"#.to_string(),
         backend_name: "Mock".to_string(),
         model_name: "mock".to_string(),
-        purpose: CallPurpose::Role(Role::Quantifier),
     };
 
     let err = read_room_report(&answer, &["carla".to_string()])
