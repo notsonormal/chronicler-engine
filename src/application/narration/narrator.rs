@@ -18,7 +18,7 @@ use crate::domain::model::map::Room;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::rewrite::DraftOf;
 use crate::domain::model::memory_entry::MemoryEntries;
-use crate::domain::model::settings::{NarrativePerspective, NarrativeTense};
+use crate::domain::model::settings::{LlmConnection, NarrativePerspective, NarrativeTense};
 use crate::domain::model::state::generation_status::{GenerationFailure, GenerationFailureKind};
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::domain::model::tail::Tail;
@@ -152,27 +152,19 @@ impl Writing<'_> {
 pub struct Narrator {
     assembler: PromptAssembler,
     recorder: Arc<LlmCallRecorder>,
-    impersonate_recorder: Arc<LlmCallRecorder>,
 }
 
 impl std::fmt::Debug for Narrator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Narrator")
-            .field("provider", &self.recorder.provider_label())
-            .finish_non_exhaustive()
+        f.debug_struct("Narrator").finish_non_exhaustive()
     }
 }
 
 impl Narrator {
-    pub fn new(
-        assembler: PromptAssembler,
-        recorder: Arc<LlmCallRecorder>,
-        impersonate_recorder: Arc<LlmCallRecorder>,
-    ) -> Self {
+    pub fn new(assembler: PromptAssembler, recorder: Arc<LlmCallRecorder>) -> Self {
         Self {
             assembler,
             recorder,
-            impersonate_recorder,
         }
     }
 
@@ -181,15 +173,8 @@ impl Narrator {
         &self.recorder
     }
 
-    fn recorder_for(&self, preset_type: PresetType) -> &Arc<LlmCallRecorder> {
-        match preset_type {
-            PresetType::Impersonate => &self.impersonate_recorder,
-            _ => &self.recorder,
-        }
-    }
-
-    pub fn backend_info(&self) -> (String, String) {
-        match self.recorder.provider() {
+    pub fn backend_info(&self, connection: &LlmConnection) -> (String, String) {
+        match self.recorder.provider_for(connection) {
             Ok(p) => (p.name().to_string(), p.model().to_string()),
             Err(e) => (format!("<unresolved: {e}>"), "<unresolved>".to_string()),
         }
@@ -244,9 +229,9 @@ impl Narrator {
 
         tracing::info!("Narration LLM call (agent={})", role.agent_name());
         let (narration_result, ()) = self
-            .recorder_for(writing.preset_type())
+            .recorder
             .complete_judged(
-                role.agent_name(),
+                role,
                 CallKind::from(writing.kind()),
                 &assembled.parts,
                 &CallSettings {

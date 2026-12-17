@@ -1,6 +1,7 @@
 use crate::domain::model::prompt_part::PromptPart;
 use crate::adapters::driven::llm::providers::chat_completions::ChatCompletionsBackend;
-use crate::application::ports::llm_provider::LlmProvider;
+use crate::application::ports::llm_provider::{CallPurpose, LlmProvider};
+use crate::domain::model::agent::Role;
 use crate::domain::model::game::GameId;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::llm_backend::LlmBackendType;
@@ -33,7 +34,7 @@ fn chat_completions_complete_answers_with_the_completion_and_its_names() {
 
     let result = backend
         .complete(
-            "narrator",
+            CallPurpose::Role(Role::Narrator),
             &PromptPart::system_and_user("system", "user"),
             &CallSettings::default(),
         )
@@ -43,7 +44,7 @@ fn chat_completions_complete_answers_with_the_completion_and_its_names() {
     assert!(!result.stopped_at_limit);
     assert_eq!(result.backend_name, "OpenRouter");
     assert_eq!(result.model_name, "gpt-4o");
-    assert_eq!(result.agent_name, "narrator");
+    assert_eq!(result.purpose, CallPurpose::Role(Role::Narrator));
     assert_eq!(endpoint.received_body()["model"], "gpt-4o");
 }
 
@@ -58,7 +59,7 @@ fn chat_completions_openrouter_sends_the_key_and_the_app_title() {
 
     backend
         .complete(
-            "narrator",
+            CallPurpose::Role(Role::Narrator),
             &PromptPart::system_and_user("system", "user"),
             &CallSettings::default(),
         )
@@ -86,7 +87,7 @@ fn chat_completions_single_user_message_sends_no_system_message() {
 
         backend
             .complete(
-                "narrator",
+                CallPurpose::Role(Role::Narrator),
                 &PromptPart::system_and_user("system rules", "user text"),
                 &CallSettings::default(),
             )
@@ -103,7 +104,7 @@ fn chat_completions_single_user_message_sends_no_system_message() {
     }
 }
 
-fn opencode_session_sent(agent_name: &str, game: Option<u64>) -> Option<String> {
+fn opencode_session_sent(purpose: CallPurpose, game: Option<u64>) -> Option<String> {
     let endpoint = ChatCompletionsMock::start();
     let backend = ChatCompletionsBackend::from_config(&LlmConnection {
         id: "conn-1793000000000-a1b2c3d4".into(),
@@ -112,7 +113,7 @@ fn opencode_session_sent(agent_name: &str, game: Option<u64>) -> Option<String> 
 
     backend
         .complete(
-            agent_name,
+            purpose,
             &PromptPart::system_and_user("system", "user"),
             &settings_of_game(game),
         )
@@ -127,7 +128,7 @@ fn opencode_session_sent(agent_name: &str, game: Option<u64>) -> Option<String> 
 #[test]
 fn chat_completions_opencode_go_sends_the_game_session_with_the_agent_name() {
     assert_eq!(
-        opencode_session_sent("quantifier", Some(7)).as_deref(),
+        opencode_session_sent(CallPurpose::Role(Role::Quantifier), Some(7)).as_deref(),
         Some("7d30fc87-b5d6-50d4-a2a9-4e5d581dfeaf:quantifier")
     );
 }
@@ -145,7 +146,7 @@ fn chat_completions_empty_answer_names_its_finish_reason() {
 
     let failure = backend
         .complete(
-            "narrator",
+            CallPurpose::Role(Role::Narrator),
             &PromptPart::system_and_user("system", "user"),
             &CallSettings::default(),
         )
@@ -193,7 +194,7 @@ fn chat_completions_openrouter_sends_the_provider_order() {
 
     backend
         .complete(
-            "narrator",
+            CallPurpose::Role(Role::Narrator),
             &PromptPart::system_and_user("system", "user"),
             &CallSettings::default(),
         )
@@ -217,7 +218,7 @@ fn chat_completions_pinned_provider_order_allows_no_fallbacks() {
 
     backend
         .complete(
-            "narrator",
+            CallPurpose::Role(Role::Narrator),
             &PromptPart::system_and_user("system", "user"),
             &CallSettings::default(),
         )
@@ -245,13 +246,12 @@ fn chat_completions_complete_sends_the_call_settings() {
             .as_object()
             .unwrap()
             .clone(),
-        game: None,
-        job: None,
+        ..CallSettings::default()
     };
 
     backend
         .complete(
-            "narrator",
+            CallPurpose::Role(Role::Narrator),
             &PromptPart::system_and_user("system", "user"),
             &settings,
         )
@@ -290,7 +290,11 @@ fn chat_completions_gemma4_close_goes_on_the_last_message() {
     ));
 
     backend
-        .complete("narrator", &story_prompt(), &CallSettings::default())
+        .complete(
+            CallPurpose::Role(Role::Narrator),
+            &story_prompt(),
+            &CallSettings::default(),
+        )
         .unwrap();
 
     let body = endpoint.received_body();
@@ -312,7 +316,11 @@ fn chat_completions_a_refused_call_returns_the_payload_it_sent() {
     ));
 
     let failure = backend
-        .complete("narrator", &story_prompt(), &CallSettings::default())
+        .complete(
+            CallPurpose::Role(Role::Narrator),
+            &story_prompt(),
+            &CallSettings::default(),
+        )
         .unwrap_err();
 
     assert!(
@@ -341,7 +349,11 @@ fn chat_completions_a_long_refusal_is_cut_before_a_split_character() {
     ));
 
     let failure = backend
-        .complete("narrator", &story_prompt(), &CallSettings::default())
+        .complete(
+            CallPurpose::Role(Role::Narrator),
+            &story_prompt(),
+            &CallSettings::default(),
+        )
         .unwrap_err();
 
     match failure.error {

@@ -3,12 +3,11 @@
 use std::sync::Arc;
 
 use crate::error::EngineError;
-use crate::domain::model::agent::{AgentSettings, HookInput};
+use crate::domain::model::agent::{AgentSettings, HookInput, Role};
 use crate::domain::model::quantifier::QuantifierResult;
 
 use crate::application::agents::trait_def::AfterNarrationAgent;
 use crate::application::llm_recorder::LlmCallRecorder;
-use crate::application::ports::llm_provider::AGENT_QUANTIFIER;
 
 use super::types::QuantifierReading;
 use super::utils::orchestration::determine_characters_present;
@@ -26,7 +25,7 @@ impl QuantifierAgent {
 
 impl AfterNarrationAgent for QuantifierAgent {
     fn name(&self) -> &str {
-        AGENT_QUANTIFIER
+        Role::Quantifier.agent_name()
     }
 
     fn run(

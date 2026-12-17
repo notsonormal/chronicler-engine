@@ -71,7 +71,7 @@ impl AppState {
     #[cfg(feature = "testing")]
     pub fn with_connection_test_provider(
         mut self,
-        provider_factory: crate::application::connection_test_service::ProviderFactory,
+        provider_factory: crate::application::ports::llm_provider::ProviderFactory,
     ) -> Self {
         self.connection_test_service = self
             .connection_test_service

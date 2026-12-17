@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
 use crate::adapters::driven::storage::Storage;
-use crate::application::connection_test_service::{
-    ConnectionTestService, ConnectionTestResult, ProviderFactory,
-};
+use crate::application::connection_test_service::{ConnectionTestService, ConnectionTestResult};
 use crate::application::errors::ApplicationError;
-use crate::application::ports::llm_provider::{LlmCallFailure, LlmCallResult, LlmProvider};
+use crate::application::ports::llm_provider::{
+    CallPurpose, LlmCallFailure, LlmCallResult, LlmProvider, ProviderFactory,
+};
 use crate::application::settings_service::SettingsService;
 use crate::domain::model::llm_backend::LlmBackendType;
 use crate::domain::model::settings::{AppSettings, LlmConnection};
@@ -56,7 +56,7 @@ impl LlmProvider for RecordingProvider {
 
     fn complete(
         &self,
-        agent_name: &str,
+        purpose: CallPurpose,
         _prompt: &[PromptPart],
         settings: &CallSettings,
     ) -> Result<LlmCallResult, LlmCallFailure> {
@@ -71,7 +71,7 @@ impl LlmProvider for RecordingProvider {
             raw_response_json: String::new(),
             backend_name: self.name().to_string(),
             model_name: self.model().to_string(),
-            agent_name: agent_name.to_string(),
+            purpose,
         })
     }
 }

@@ -17,11 +17,7 @@ pub struct AgentRunner {
 }
 
 impl AgentRunner {
-    pub fn from_configs(
-        configs: &[AgentConfig],
-        quantifier_recorder: Arc<LlmCallRecorder>,
-        options_recorder: Arc<LlmCallRecorder>,
-    ) -> Self {
+    pub fn from_configs(configs: &[AgentConfig], recorder: Arc<LlmCallRecorder>) -> Self {
         let default_configs = AgentConfig::defaults();
         let effective_configs = if configs.is_empty() {
             &default_configs[..]
@@ -36,7 +32,7 @@ impl AgentRunner {
             }
             match config.agent_type.as_str() {
                 "quantifier" => {
-                    let agent = QuantifierAgent::new(Arc::clone(&quantifier_recorder));
+                    let agent = QuantifierAgent::new(Arc::clone(&recorder));
                     if runner.after_narration.replace(Box::new(agent)).is_some() {
                         tracing::warn!(
                             "A second after-narration Agent config replaces the first: {}",
@@ -45,7 +41,7 @@ impl AgentRunner {
                     }
                 }
                 "options" => {
-                    let agent = OptionsGeneratorAgent::new(Arc::clone(&options_recorder));
+                    let agent = OptionsGeneratorAgent::new(Arc::clone(&recorder));
                     if runner.end_of_job.replace(Box::new(agent)).is_some() {
                         tracing::warn!(
                             "A second end-of-Job Agent config replaces the first: {}",
