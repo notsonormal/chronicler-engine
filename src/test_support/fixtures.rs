@@ -17,6 +17,7 @@ use crate::domain::model::utils::settings_defaults;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::state::message_types::{MessageKind, MessageType, StoryRow};
 use crate::domain::model::story_window::StoryWindowEntry;
+use crate::domain::model::tail::{LastMessageControls, Tail};
 use crate::adapters::driven::storage::TxToken;
 use crate::domain::model::trigger::{ComparisonOperator, Trigger, TriggerNarration, TriggerRequirement};
 use crate::domain::model::scenario::StartingScenario;
@@ -560,6 +561,27 @@ pub fn window_entries(rows: &[StoryRow]) -> Vec<StoryWindowEntry> {
             room_header: None,
         })
         .collect()
+}
+
+/// Offers a Retrigger whatever the last row's kind.
+pub fn last_controls_of(rows: &[StoryRow]) -> Option<LastMessageControls> {
+    let last = rows.last()?;
+    let tail = Tail {
+        last: Message {
+            id: last.id,
+            message_type: last.message_type.clone(),
+            kind: last.kind.clone(),
+            timestamp: last.timestamp,
+            active_swipe_index: last.active_swipe_index,
+            swipes: (0..last.swipe_count).map(|_| dummy_swipe("")).collect(),
+        },
+        state_before_last: None,
+        count: rows.len(),
+    };
+    Some(LastMessageControls {
+        can_retrigger: true,
+        ..tail.controls()
+    })
 }
 
 pub fn llm_message(

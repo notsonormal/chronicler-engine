@@ -8,7 +8,7 @@ use crate::adapters::driven::storage::Storage;
 use crate::application::debug::DebugStateView;
 use crate::application::errors::ApplicationError;
 pub use crate::application::generation::gate::{ScreenSnapshot, Status};
-use crate::application::generation::gate::{Busy, GameWriter, NotAccepted};
+use crate::application::generation::gate::{Busy, GameWriter};
 use crate::domain::model::agent::Role;
 use crate::domain::model::change::RevisionSnapshot;
 use crate::domain::model::dock::DockRecord;
@@ -19,6 +19,7 @@ use crate::domain::model::rewrite::RewriteChat;
 use crate::domain::model::state::generation_status::GenerationStatus;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::story_window::{StoryWindow, StoryWindowEntry};
+use crate::domain::model::tail::Tail;
 use crate::domain::model::utils::opening::shown_world_description;
 use crate::error::EngineError;
 
@@ -198,7 +199,7 @@ impl GameViewQuery {
         if read.entries.is_empty() {
             return Ok(StoryWindow {
                 entries: Vec::new(),
-                retrigger_allowed: read.retrigger_allowed,
+                last_controls: None,
                 world_description: None,
                 current_room_name: None,
             });
@@ -223,7 +224,7 @@ impl GameViewQuery {
             .collect();
         Ok(StoryWindow {
             entries,
-            retrigger_allowed: read.retrigger_allowed,
+            last_controls: read.last_controls,
             world_description,
             current_room_name,
         })
@@ -234,16 +235,9 @@ impl GameViewQuery {
         game_id: GameId,
         message: u64,
     ) -> Result<RoomPicker, ApplicationError> {
-        let Some(tail) = self.storage.stories().tail(game_id)? else {
-            return Err(ApplicationError::NotAccepted(
-                NotAccepted::LastMessageChanged,
-            ));
-        };
-        if tail.last.id != message {
-            return Err(ApplicationError::NotAccepted(
-                NotAccepted::LastMessageChanged,
-            ));
-        }
+        let tail = self.storage.stories().tail(game_id)?;
+        let tail = Tail::of_last_named(tail.as_ref(), message)
+            .map_err(|refusal| ApplicationError::NotAccepted(refusal.into()))?;
         let state = tail.current_state().ok_or_else(|| {
             ApplicationError::from(EngineError::Internal(crate::error::InternalError::new(
                 "stories_tail: the current state is missing",
@@ -281,10 +275,16 @@ impl GameViewQuery {
         let Some(read) = self.storage.rewrite().message_chat(game_id, message)? else {
             return Ok(None);
         };
+        let writing = if matches!(busy, Some(Busy::Draft(_))) {
+            let tail = self.storage.stories().tail(game_id)?;
+            Tail::of_last_named(tail.as_ref(), message).is_ok()
+        } else {
+            false
+        };
         Ok(Some(RewritePanel {
             current_text: read.current_text,
             chat: read.chat,
-            writing: read.is_last && matches!(busy, Some(Busy::Draft(_))),
+            writing,
             busy: busy.is_some(),
         }))
     }

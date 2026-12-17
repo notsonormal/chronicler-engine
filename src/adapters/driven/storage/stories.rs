@@ -9,11 +9,11 @@ use crate::domain::model::message::{Maker, Message, SwipeAt};
 use crate::domain::model::memory_entry::{MemoryEntries, MemoryEntry};
 use crate::domain::model::state::message_types::StoryRow;
 use crate::domain::model::state::swipe_state::SwipeState;
-use crate::domain::model::tail::Tail;
+use crate::domain::model::tail::{LastMessageControls, Tail};
 use crate::error::{DatabaseContext, EngineError, InternalError};
 
-/// The biggest story read there is: the callers that take the whole story pass it,
-/// and the assembler drops the oldest Messages to fit the connection's budget.
+/// The callers that take the whole story pass this; the assembler drops the oldest Messages to
+/// fit the connection's budget.
 pub const STORY_LIMIT: usize = i32::MAX as usize;
 
 const ENTRY_COLUMNS: &str = "m.id, m.message_type, m.kind, m.timestamp, COALESCE(s.text, ''), s.event_header, \
@@ -27,7 +27,7 @@ const ENTRY_FROM: &str = "FROM messages m \
 
 pub struct StoryWindowRead {
     pub entries: Vec<(StoryRow, SwipeState)>,
-    pub retrigger_allowed: bool,
+    pub last_controls: Option<LastMessageControls>,
     pub holds_the_first_message: bool,
 }
 
@@ -42,7 +42,6 @@ impl Storage {
 }
 
 impl StoryReads<'_> {
-    /// Reads the last two Messages and their Swipe states, and nothing else.
     pub fn tail(&self, game: GameId) -> Result<Option<Tail>, EngineError> {
         self.storage
             .with_backend_mut(StorageCall::StoriesTail, |backend| match backend {
@@ -50,9 +49,7 @@ impl StoryReads<'_> {
             })
     }
 
-    /// The newest `limit` entries, oldest first, each with its active Swipe state, and
-    /// whether the end of the story allows a Retrigger. One connection holds every
-    /// read, so no write lands between them.
+    /// One connection holds every read, so no write lands between the entries and the controls.
     pub fn window(&self, game: GameId, limit: usize) -> Result<StoryWindowRead, EngineError> {
         self.storage
             .with_backend_mut(StorageCall::StoriesWindow, |backend| match backend {
@@ -60,12 +57,12 @@ impl StoryReads<'_> {
                     let conn = pool.conn();
                     let entries = Self::window_entries_of(&conn, game, limit)?;
                     let tail = Self::read_tail(&conn, game)?;
-                    let retrigger_allowed = tail.as_ref().is_some_and(Tail::retrigger_allowed);
+                    let last_controls = tail.as_ref().map(Tail::controls);
                     let holds_the_first_message =
                         tail.is_some_and(|tail| tail.count == entries.len());
                     Ok(StoryWindowRead {
                         entries,
-                        retrigger_allowed,
+                        last_controls,
                         holds_the_first_message,
                     })
                 }
@@ -116,8 +113,6 @@ impl StoryReads<'_> {
             })
     }
 
-    /// Every Message of the story with all its Swipes, oldest first, and no Swipe
-    /// state beyond the one each Swipe holds.
     #[cfg(feature = "testing")]
     pub fn messages(&self, game: GameId) -> Result<Vec<Message>, EngineError> {
         self.storage
@@ -172,8 +167,6 @@ impl StoryReads<'_> {
             })
     }
 
-    /// The `limit` newest Messages before `before` (exclusive), oldest first, and no
-    /// Swipe state.
     pub fn entries(
         &self,
         game: GameId,
@@ -186,8 +179,6 @@ impl StoryReads<'_> {
             })
     }
 
-    /// The memory entries of the active Swipes of the Messages before `before` (exclusive),
-    /// oldest first.
     pub fn memory_entries(
         &self,
         game: GameId,
@@ -199,8 +190,7 @@ impl StoryReads<'_> {
             })
     }
 
-    /// The memory entries of the Swipe at `at` whose Messages all come before `before`,
-    /// oldest first. An entry that covers the Message `before` itself tells its old text.
+    /// An entry that covers the Message `before` itself tells its old text.
     pub fn memory_entries_of_swipe(
         &self,
         game: GameId,
