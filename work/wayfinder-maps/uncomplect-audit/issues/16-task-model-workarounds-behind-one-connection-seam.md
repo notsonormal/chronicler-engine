@@ -1,7 +1,7 @@
 # Move the model workarounds behind one seam for each Connection
 
 Type: task (AFK)
-Status: open
+Status: claimed
 Blocked by: 05
 
 ## Question
