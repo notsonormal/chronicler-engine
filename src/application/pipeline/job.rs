@@ -70,6 +70,8 @@ pub enum JobEnd {
     EntryMoved,
 }
 
+/// What one model call needs from one reading of the Connection: the prompt budget and the
+/// call settings, which carry that same Connection to the sender.
 struct CallPlan {
     settings: CallSettings,
     budget: TokenBudget,
@@ -750,18 +752,18 @@ impl Job {
     fn story_memory_call(&self, settings: &AppSettings) -> Result<CallPlan, EngineError> {
         let connection = settings.connection_for(PresetType::System)?;
         let max_tokens = connection.max_tokens_for(MEMORY_WRITER_MAX_TOKENS);
+        let budget = TokenBudget {
+            max_context_tokens: connection.resolve_max_context_tokens(),
+            max_history_tokens: connection.resolve_max_history_tokens(),
+            max_tokens,
+        };
         Ok(CallPlan {
             settings: CallSettings {
-                max_tokens,
                 game: Some(self.writer.game()),
                 job: Some(self.writer.job_id()),
-                ..CallSettings::default()
+                ..CallSettings::new(connection, max_tokens)
             },
-            budget: TokenBudget {
-                max_context_tokens: connection.resolve_max_context_tokens(),
-                max_history_tokens: connection.resolve_max_history_tokens(),
-                max_tokens,
-            },
+            budget,
         })
     }
 
@@ -1002,16 +1004,19 @@ impl Job {
                 .max_tokens
                 .unwrap_or_else(|| connection.default_max_tokens_for(preset_type)),
         );
-        let mut settings = CallSettings::of(&preset.parameters, max_tokens, self.writer.game());
+        let budget = TokenBudget {
+            max_context_tokens: connection.resolve_max_context_tokens(),
+            max_history_tokens: connection.resolve_max_history_tokens(),
+            max_tokens,
+        };
+        let mut settings = CallSettings::of(
+            connection,
+            &preset.parameters,
+            max_tokens,
+            self.writer.game(),
+        );
         settings.job = Some(self.writer.job_id());
-        Ok(CallPlan {
-            settings,
-            budget: TokenBudget {
-                max_context_tokens: connection.resolve_max_context_tokens(),
-                max_history_tokens: connection.resolve_max_history_tokens(),
-                max_tokens,
-            },
-        })
+        Ok(CallPlan { settings, budget })
     }
 
     fn options_enabled(&self) -> Result<bool, JobFailure> {

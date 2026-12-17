@@ -488,6 +488,10 @@ impl LlmConnection {
         }
     }
 
+    pub fn provider_and_model(&self) -> String {
+        format!("{} {}", self.provider.display_label(), self.model)
+    }
+
     pub fn resolve_api_key(&self) -> Option<String> {
         let non_blank = |key: String| (!key.trim().is_empty()).then_some(key);
         self.api_key.clone().and_then(non_blank).or_else(|| {
@@ -702,13 +706,6 @@ impl AppSettings {
             .find(|slot| slot.preset_type == preset_type)
             .and_then(|slot| (slot.id)(self).map(|id| (slot.field, id)))
             .unwrap_or((NARRATION_SLOT_FIELD, &self.narration_connection_id))
-    }
-
-    pub(crate) fn slot_field(preset_type: PresetType) -> &'static str {
-        CONNECTION_SLOTS
-            .iter()
-            .find(|slot| slot.preset_type == preset_type)
-            .map_or(NARRATION_SLOT_FIELD, |slot| slot.field)
     }
 
     pub fn check_connection_slots(&self) -> crate::error::Result<()> {

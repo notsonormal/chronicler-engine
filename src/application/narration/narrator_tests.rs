@@ -91,7 +91,7 @@ impl NarrationCase<'_> {
 
 fn narrator(model: Arc<ScriptedModel>) -> Narrator {
     let recorder = make_test_recorder(model);
-    Narrator::new(PromptAssembler, Arc::clone(&recorder), recorder)
+    Narrator::new(PromptAssembler, recorder)
 }
 
 fn narrate_with(
@@ -109,7 +109,12 @@ fn narrate_on(
     preset: &PromptPreset,
     budget: TokenBudget,
 ) -> Result<Narrated, GenerationFailure> {
-    let call = CallSettings::of(&preset.parameters, budget.max_tokens, GameId(7));
+    let call = CallSettings::of(
+        CallSettings::default().connection,
+        &preset.parameters,
+        budget.max_tokens,
+        GameId(7),
+    );
     let writing = Writing::Generation(&case.generation);
     let reserved = narrator.reserve_cut(writing, &case.values, preset, budget);
     narrator.narrate(writing, &case.values, preset, &call, budget, &reserved)
@@ -363,7 +368,7 @@ fn test_empty_narration_records_failed_call_and_returns_empty_text() {
     let scripted = ScriptedModel::new().narration("<thought>hidden only</thought>   ");
     let storage = Arc::new(Storage::new_in_memory());
     let recorder = make_test_recorder_with_storage(Arc::new(scripted), Arc::clone(&storage));
-    let narrator = Narrator::new(PromptAssembler, Arc::clone(&recorder), recorder);
+    let narrator = Narrator::new(PromptAssembler, recorder);
 
     let failure = narrate_on(&narrator, &case, &prompt_preset(), budget)
         .expect_err("empty post-sanitized Narration must fail");
