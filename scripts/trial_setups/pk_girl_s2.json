@@ -1,0 +1,24 @@
+{
+  "world": "the_pk_girl",
+  "persona": "nate_brennan",
+  "mode": "interactive_fiction",
+  "perspective": "second",
+  "tense": "present",
+  "scenario": "the_second_morning",
+  "presets": {
+    "system": "system_if_default",
+    "impersonate": "impersonate_if_default",
+    "quantifier": "quantifier_default",
+    "options": "options_if_default"
+  },
+  "connections": {
+    "narration": "opencode-go-deepseek-v4.1-flash",
+    "quantifier": "opencode-go-deepseek-v4.1-flash"
+  },
+  "history_tokens": 16000,
+  "cycles": 50,
+  "token_limit": 3000000,
+  "restart_limit": 5,
+  "repeats": 1,
+  "out": "/home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-trials-2/scenario-2"
+}
