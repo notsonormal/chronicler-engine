@@ -1,7 +1,7 @@
 # Write The PK Girl World
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: 10
 
 ## Question
