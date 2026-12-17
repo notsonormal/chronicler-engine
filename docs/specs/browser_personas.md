@@ -2,11 +2,9 @@
 
 Endpoint: browser DOM.
 
-The HTTP side is in [personas.md](personas.md).
-
 ## Scenarios
 
-### Scenario 54.1: Tabbed Persona editor switches ARIA tabs cleanly across all three sections and submits hidden-tab invalid input
+#### Scenario 54.1: Tabbed Persona editor switches ARIA tabs cleanly across all three sections and submits hidden-tab invalid input
 
 ```gherkin
 Given the Worlds tab preview shows a Persona
@@ -19,7 +17,7 @@ When the user clears Name, switches to a hidden tab, and submits Save
 Then novalidate allows the POST so the server 400 renders in the error slot
 ```
 
-### Scenario 54.2: Persona key auto-fills from Name on create until manually edited (`data-touched`), and stays read-only on edit
+#### Scenario 54.2: Persona key auto-fills from Name on create until manually edited (`data-touched`), and stays read-only on edit
 
 ```gherkin
 Given the New World Persona or New Free Persona dialog is open
@@ -31,7 +29,7 @@ When editing an existing Persona
 Then the Key input is readOnly and typing into Name does not change Key
 ```
 
-### Scenario 54.3: Creating, editing, and deleting a World Persona and a Free Persona from the Worlds tab updates the tree and preview
+#### Scenario 54.3: Creating, editing, and deleting a World Persona and a Free Persona from the Worlds tab updates the tree and preview
 
 ```gherkin
 Given the Worlds tab is open in a live app with an active Game using Free Persona "test_player"
@@ -45,7 +43,7 @@ When the user opens World Personas of a World, clicks New World Persona, creates
 Then the tree and preview update at each step and fall back to her World after delete
 ```
 
-### Scenario 54.4: Copying a Persona selects the copy and opens its editor
+#### Scenario 54.4: Copying a Persona selects the copy and opens its editor
 
 ```gherkin
 Given the Worlds tab is open in a live app with World Persona "test_resident"

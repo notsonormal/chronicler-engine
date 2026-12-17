@@ -87,7 +87,7 @@ The inline Message edit is the one draft inside a part. The edit stays in the st
 
 ### View state and tabs
 
-The player owns view state, such as an open Details, so a load keeps it. In `sessionStorage`, the browser also keeps the active tab, the Settings sub-tab, and the Games page over a tab change or a reload. It keeps the Worlds tree's open nodes and selected item the same way. The cost is that each browser tab holds its own view state.
+The player owns view state, such as an open Details, so a load keeps it. The active tab, the Settings sub-tab and the Games page also survive a tab change and a reload, in `sessionStorage`. The Worlds tree's open nodes and selected item also survive a tab change and a reload, in `sessionStorage`. The cost is that each browser tab holds its own view state.
 
 Play happens on the Game tab. So the page opens the Game tab when a create, a switch or a Reset makes a Game active.
 
@@ -97,7 +97,7 @@ A tab's parts hold content only while the tab is open. A closed tab cannot be st
 
 Lists such as Prompt Presets and LLM Messages send short rows, and the full item opens in the dialog. The full texts of the LLM messages are the largest data of the dashboard, and they never change after the engine records them. The cost is one more request when the player opens an item.
 
-The Worlds tab keeps short rows in its tree and renders the selected item in full inside its preview pane. The tree holds only short names and counts for every World, Character, Persona, and Trigger. The server includes only the selected preview in the `worlds` part during a screen load. Changing the selection costs a screen load, so the preview stays current after every edit while only a screen load writes a part.
+The Worlds tab keeps short rows in its tree and renders the selected item in full inside its preview pane. The server includes only the selected preview in the `worlds` part during a screen load. Changing the selection costs a screen load. One render path keeps the preview current after every edit, because every part updates only through a screen load.
 
 ### The convergence check
 

@@ -184,20 +184,6 @@ When the client GET /screen?parts=worlds
 Then the World tree lists the Worlds by name, ignoring letter case: "apple Orchard", "Mist Harbour", "Test World"
 ```
 
-#### Scenario 25.37: The preview pane renders each tree item kind
-
-```gherkin
-Given a seeded World with Rooms, Characters (with headshot and profile pictures, card text, relationships, inventory, and a Trigger naming one), a World Persona, ordered Triggers, and a Free Persona, plus a second World with a Character
-When the client requests GET /screen?parts=worlds with worlds_selection naming the World, each group (Characters, World Personas, Triggers, and Free Personas), the Character, the World Persona, the Free Persona, and a Trigger
-Then the World preview shows the full description, counts of Characters, World Personas, Triggers, and Rooms, and the Games count
-And each group preview shows its item list (or empty-state line when empty)
-And the Triggers group lists the Triggers in order as condition-to-narration sentences with the note that the first match fires
-And the Character preview shows the portraits, card text, relationships, inventory, and Trigger links targeting each Trigger in the tree
-And each Persona preview shows its portraits, card text, and inventory
-And the Trigger preview shows the condition sentence, direction, and key
-And the card text of the second World's Character does not appear when another item is selected
-```
-
 #### Scenario 25.33: The preview flags Triggers and relationships that name a missing Character or Room
 
 ```gherkin
@@ -245,6 +231,20 @@ And each preview pane renders the matching World, Character, or Trigger
 ```
 
 ### World delete
+
+#### Scenario 25.37: The preview pane renders each tree item kind
+
+```gherkin
+Given a seeded World with Rooms, Characters (with headshot and profile pictures, card text, relationships, inventory, and a Trigger naming one), a World Persona, ordered Triggers, and a Free Persona, plus a second World with a Character
+When the client requests GET /screen?parts=worlds with worlds_selection naming the World, each group (Characters, World Personas, Triggers, and Free Personas), the Character, the World Persona, the Free Persona, and a Trigger
+Then the World preview shows the full description, counts of Characters, World Personas, Triggers, and Rooms, and the Games count
+And each group preview shows its item list (or empty-state line when empty)
+And the Triggers group lists the Triggers in order as condition-to-narration sentences with the note that the first match fires
+And the Character preview shows the portraits, card text, relationships, inventory, and Trigger links targeting each Trigger in the tree
+And each Persona preview shows its portraits, card text, and inventory
+And the Trigger preview shows the condition sentence, direction, and key
+And the card text of the second World's Character does not appear when another item is selected
+```
 
 #### Scenario 25.10: The 400 of a World delete pluralises the game count
 

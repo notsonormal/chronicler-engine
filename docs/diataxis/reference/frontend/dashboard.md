@@ -24,7 +24,7 @@ Every request ends in one of five outcomes. The status chooses the outcome:
 
 - **Done**: a `2xx`.
 - **Refused**: a `409`. It means a busy Game. It also means a request that names a Game that is no longer active, or a Message that is no longer the last one.
-- **Invalid**: any other `4xx`, such as a `400` for a bad value and a `413` for a card form over its size limit. A dialog opener, or an editor write whose path names a gone record (create included), answers `404`.
+- **Invalid**: any other `4xx`, such as a `400` for a bad value and a `413` for a card form over its size limit. A dialog opener, or an editor write whose path names a gone record, including a create under a missing World, answers `404`.
 - **Failed**: a `5xx`.
 - **No answer**: a network error, or an ask or a load that stays silent for its time limit.
 
@@ -107,8 +107,6 @@ The page records the stamp (`data-revision`) of each load. Eight events clear th
 
 The edit dialog is one modal dialog of the shell, outside every part. It holds every form that waits for a Save.
 
-A copy form answers the copy's selection and editor URL in `X-Chronicler-Copy-Selection` and `X-Chronicler-Copy-Edit`. The shell selects the copy, waits for the Worlds part to show it, and opens its editor after the copy dialog closes.
-
 ## Failures and Health
 
 A failure shows where its scope is. An invalid answer to a form with typed input shows in the slot of that form. A failed answer to a control of the Rewrite panel shows in `.rewrite-refusal`. Every other report shows in the notice place `#notice` under the header, on every tab.
@@ -140,7 +138,7 @@ The management panels are Settings, Prompt Presets, Worlds, Games, and LLM Messa
 
 - **Settings**: the LLM connections and the Connection slots on the Connections sub-tab, and the text-check settings on the Text Check sub-tab.
 - **Prompt Presets**: the prompt presets of each type. A card shows a short preview, and the full preset opens in the edit dialog.
-- **Worlds**: a tree of the Worlds (with each World's Characters, World Personas, and Triggers) and the Free Personas beside a preview pane for the selected item. The World editor and Trigger editor open in the edit dialog. The tabbed Character editor, Character copy dialog, Character delete confirmation, tabbed Persona editor, and Persona copy dialog also open there. The Character and Persona editors save as `multipart/form-data`. Each portrait slot takes a PNG, JPEG or WebP file of up to 10 MB. The editor previews the file until Save, and a slot can also pick a seed image or an earlier upload. The type comes from the bytes. `GET /images/<hash>` serves an upload.
+- **Worlds**: a tree of the Worlds (with each World's Characters, World Personas, and Triggers) and the Free Personas beside a preview pane for the selected item. The World editor, Trigger editor, Character copy dialog, and Persona copy dialog open in the edit dialog. Each portrait slot takes a PNG, JPEG or WebP file. The type comes from the bytes.
 - **Games**: the active Game, the New Game control, and the saved Games of every World, in pages. A Game has a stable generated name and a Display name.
 - **LLM Messages**: the record of each LLM call that a role makes, failed calls included. A row shows the header of the call. A Narration or event Narration can name keyed entries that its prompt did not hold. Its row then also shows a non-error unprompted badge and the list of those entries. The full record opens in the edit dialog.
 

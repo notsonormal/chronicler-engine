@@ -13,7 +13,7 @@ Three Agents exist. The Quantifier (`QuantifierAgent`) finds the Characters pres
 
 Each Agent gives one kind of result, and each kind of result has one landing:
 
-- **Before narration**: the story memory writer runs here. Its new memory entries and card changes show in the narrator call and save with the new Swipe in one transaction. The write ahead also runs the writer. In a split cut, card changes from earlier calls overlay onto the cards before the next call runs.
+- **Before narration**: the story memory writer runs here. Its new memory entries and card changes show in the narrator call and save with the new Swipe in one transaction. The write ahead also runs the writer.
 - **After narration**: the Quantifier runs here, after the text save and before the state update. It answers with a `QuantifierResult`, and the game rules apply it. The Quantifier sees all map Rooms and added Rooms (without Regions) beside all World Character ids. A runner with no after-narration Agent keeps the Room and the Characters present of the previous state.
 - **End of the Job**: the Options agent runs here and answers with an `OfferedSet`. The hook holds at most one Agent. It runs at the two gated Options sites: after a Narration and on demand.
 
@@ -33,7 +33,7 @@ The system prompt of an Options call carries the Options preset and `<global_rul
 
 ## The second try
 
-The three Agents call the model through `LlmCallRecorder::complete_and_read`, which gives each call one second try. It sends the same prompt once more when the call fails or when the parser of the Agent refuses the answer. Each try is stored as its own LLM message. When the parser refuses an answer, the LLM message of that try stores the parser's error. A refused answer counts as a failed call, so role health reports the Role as Degraded. Suppose the story memory writer's second try fails only on card changes while memory entries remain valid. The writer keeps those memory entries, leaves the cards unchanged, and stores the refusal on that second LLM message row.
+The three Agents call the model through `LlmCallRecorder::complete_and_read`, which gives each call one second try. It sends the same prompt once more when the call fails or when the parser of the Agent refuses the answer. Each try is stored as its own LLM message. When the parser refuses an answer, the LLM message of that try stores the parser's error. A refused answer counts as a failed call, so role health reports the Role as Degraded.
 
 ## Document References
 
