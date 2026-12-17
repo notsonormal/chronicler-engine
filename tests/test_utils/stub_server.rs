@@ -75,8 +75,8 @@ use rewrite::{
     StubRewrite,
 };
 use worlds::{
-    delete_world, edit_world_form_fragment, save_world, world_form_html, worlds_fragment,
-    StubWorlds,
+    delete_world, edit_world_form_fragment, new_trigger_form_fragment, save_world, world_form_html,
+    worlds_fragment, StubWorlds,
 };
 
 pub use handles::*;
@@ -875,6 +875,10 @@ fn stub_router(state: Arc<StubState>) -> Router {
             get(|| async { Html(world_form_html(None)) }),
         )
         .route("/worlds/:key/edit", get(edit_world_form_fragment))
+        .route(
+            "/fragment/worlds/:key/triggers/new",
+            get(new_trigger_form_fragment),
+        )
         .route("/fragment/games/new", get(new_game_form_fragment))
         .route(
             "/fragment/games/:id/settings",

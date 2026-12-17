@@ -615,6 +615,26 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
         "The World was not deleted.",
     ),
     (
+        "/worlds/:key/triggers",
+        "/worlds/test/triggers",
+        "The Trigger was not created.",
+    ),
+    (
+        "/worlds/:key/triggers/:trigger_key",
+        "/worlds/test/triggers/shopkeeper_greeting",
+        "The Trigger was not saved.",
+    ),
+    (
+        "/worlds/:key/triggers/:trigger_key/delete",
+        "/worlds/test/triggers/shopkeeper_greeting/delete",
+        "The Trigger was not deleted.",
+    ),
+    (
+        "/worlds/:key/triggers/:trigger_key/move",
+        "/worlds/test/triggers/shopkeeper_greeting/move",
+        "The Trigger was not moved.",
+    ),
+    (
         "/connections/add",
         "/connections/add",
         "The Connection was not saved.",
@@ -697,6 +717,16 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
     (
         "/worlds/:key/edit",
         "/worlds/test/edit",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/worlds/:key/triggers/new",
+        "/fragment/worlds/test/triggers/new",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/worlds/:key/triggers/:trigger_key/edit",
+        "/fragment/worlds/test/triggers/shopkeeper_greeting/edit",
         "The form was not opened.",
     ),
     (

@@ -127,14 +127,18 @@ pub struct TriggerFlagView {
 }
 
 pub struct TriggerListItemView {
+    pub key: String,
     pub name: String,
     pub selection: String,
     pub parent_node: String,
     pub sentence: TriggerSentenceView,
     pub flags: Vec<TriggerFlagView>,
+    pub can_move_up: bool,
+    pub can_move_down: bool,
 }
 
 pub struct TriggersGroupPreviewView {
+    pub world_key: String,
     pub world_name: String,
     pub triggers: Vec<TriggerListItemView>,
 }
@@ -169,6 +173,7 @@ pub struct CardPreviewView {
 }
 
 pub struct TriggerPreviewView {
+    pub world_key: String,
     pub name: String,
     pub world_name: String,
     pub position: usize,
@@ -323,6 +328,9 @@ pub enum WorldsPreviewView {
                 <h2>Triggers of {{ tg.world_name }}</h2>
                 <div class="world-pane-sub">{{ tg.triggers.len() }} {% if tg.triggers.len() == 1 %}Trigger{% else %}Triggers{% endif %} in order</div>
             </div>
+            <div class="world-pane-actions">
+                <button type="button" class="btn-primary" id="trigger-new-open-{{ tg.world_key }}" hx-get="/fragment/worlds/{{ tg.world_key }}/triggers/new" hx-target="#edit-dialog-body" hx-swap="innerHTML">New Trigger</button>
+            </div>
         </header>
         <div class="world-pane-body">
             <p class="muted world-hint">The first matching Trigger in this order fires.</p>
@@ -331,7 +339,11 @@ pub enum WorldsPreviewView {
             {% else %}
             <ol class="world-triggers-list">
                 {% for t in tg.triggers %}
-                <li class="{% if !t.flags.is_empty() %}is-flagged{% endif %}">
+                <li id="world-trigger-row-{{ tg.world_key }}-{{ t.key }}" class="{% if !t.flags.is_empty() %}is-flagged{% endif %}">
+                    <span class="world-trigger-order">
+                        <button type="button" class="icon-btn" hx-post="/worlds/{{ tg.world_key }}/triggers/{{ t.key }}/move" hx-vals='{"direction":"up"}' hx-swap="none" aria-label="Move up" title="Move up"{% if !t.can_move_up %} disabled{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-chevron-up"/></svg></button>
+                        <button type="button" class="icon-btn" hx-post="/worlds/{{ tg.world_key }}/triggers/{{ t.key }}/move" hx-vals='{"direction":"down"}' hx-swap="none" aria-label="Move down" title="Move down"{% if !t.can_move_down %} disabled{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+                    </span>
                     <span class="world-trigger-num">{{ loop.index }}</span>
                     <div class="world-trigger-main">
                         <strong>{{ t.name }}</strong>
@@ -342,6 +354,7 @@ pub enum WorldsPreviewView {
                     </div>
                     <div class="world-pane-actions">
                         <button type="button" class="btn-cyan" data-worlds-sel="{{ t.selection }}" data-worlds-parent-node="{{ t.parent_node }}">Preview</button>
+                        <button type="button" class="btn-cyan" id="trigger-row-edit-open-{{ tg.world_key }}-{{ t.key }}" hx-get="/fragment/worlds/{{ tg.world_key }}/triggers/{{ t.key }}/edit" hx-target="#edit-dialog-body" hx-swap="innerHTML">Edit</button>
                     </div>
                 </li>
                 {% endfor %}
@@ -432,6 +445,10 @@ pub enum WorldsPreviewView {
             <div>
                 <h2>{{ t.name }}</h2>
                 <div class="world-pane-sub">Trigger of {{ t.world_name }} · position {{ t.position }} of {{ t.total }}</div>
+            </div>
+            <div class="world-pane-actions">
+                <button type="button" class="btn-cyan" id="trigger-edit-open-{{ t.world_key }}-{{ t.key }}" hx-get="/fragment/worlds/{{ t.world_key }}/triggers/{{ t.key }}/edit" hx-target="#edit-dialog-body" hx-swap="innerHTML">Edit</button>
+                <button type="button" class="btn-danger" id="trigger-delete-{{ t.world_key }}-{{ t.key }}" hx-post="/worlds/{{ t.world_key }}/triggers/{{ t.key }}/delete" hx-confirm="Delete Trigger &quot;{{ t.name }}&quot;? Games keep the story it already told. Its fired marks are ignored from now on." hx-swap="none">Delete</button>
             </div>
         </header>
         <div class="world-pane-body world-card">
@@ -646,11 +663,7 @@ impl WorldsPanelTemplate {
             .map(|t| TriggerLeafView {
                 key: t.key.clone(),
                 name: t.narration.name.clone(),
-                selection: WorldsSelection::Trigger {
-                    world_key: world_key.clone(),
-                    trigger_key: t.key.clone(),
-                }
-                .encode(),
+                selection: Self::trigger_selection(world_key, &t.key),
                 selected: matches!(
                     resolved,
                     Some(WorldsSelection::Trigger { world_key: wk, trigger_key })
@@ -849,23 +862,25 @@ impl WorldsPanelTemplate {
                 })
             }
             WorldGroupKind::Triggers => {
+                let total = entry.world.triggers.len();
                 let triggers = entry
                     .world
                     .triggers
                     .iter()
-                    .map(|t| TriggerListItemView {
+                    .enumerate()
+                    .map(|(index, t)| TriggerListItemView {
+                        key: t.key.clone(),
                         name: t.narration.name.clone(),
-                        selection: WorldsSelection::Trigger {
-                            world_key: world_key.clone(),
-                            trigger_key: t.key.clone(),
-                        }
-                        .encode(),
+                        selection: Self::trigger_selection(world_key, &t.key),
                         parent_node: parent_node.clone(),
                         sentence: Self::trigger_sentence(entry, t),
                         flags: Self::trigger_flags(entry, t),
+                        can_move_up: index > 0,
+                        can_move_down: index + 1 < total,
                     })
                     .collect();
                 WorldsPreviewView::TriggersGroup(TriggersGroupPreviewView {
+                    world_key: world_key.clone(),
                     world_name: entry.world.name.clone(),
                     triggers,
                 })
@@ -985,6 +1000,7 @@ impl WorldsPanelTemplate {
         trigger: &Trigger,
     ) -> WorldsPreviewView {
         WorldsPreviewView::Trigger(TriggerPreviewView {
+            world_key: entry.world.key.clone(),
             name: trigger.narration.name.clone(),
             world_name: entry.world.name.clone(),
             position: index + 1,
@@ -1053,6 +1069,14 @@ impl WorldsPanelTemplate {
             trigger_name: trigger.narration.name.clone(),
             repeat: trigger.repeat,
         }
+    }
+
+    fn trigger_selection(world_key: &str, trigger_key: &str) -> String {
+        WorldsSelection::Trigger {
+            world_key: world_key.to_string(),
+            trigger_key: trigger_key.to_string(),
+        }
+        .encode()
     }
 
     fn thumb(sheet: &CharacterSheet) -> TreeThumbView {

@@ -35,5 +35,6 @@ mod story_text;
 mod support;
 mod swipe_new;
 mod swipe_switch;
+mod triggers;
 mod visual_sidebar;
 mod worlds;

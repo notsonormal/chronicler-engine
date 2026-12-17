@@ -549,6 +549,23 @@ button.world-tile:hover {
     color: var(--color-accent-ok);
 }
 
+.world-trigger-order {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: none;
+}
+
+.world-trigger-order .icon-btn {
+    width: 26px;
+    height: 20px;
+}
+
+.world-trigger-order .icon-btn .icon {
+    width: 14px;
+    height: 14px;
+}
+
 .world-trigger-main {
     flex: 1;
     min-width: 0;
@@ -756,4 +773,51 @@ button.world-tile:hover {
     display: flex;
     gap: var(--spacing-sm);
     margin-top: var(--spacing-sm);
+}
+
+#edit-dialog .place-line {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    margin-top: -8px;
+}
+
+.trigger-editor fieldset {
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    padding: var(--spacing-md);
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+    min-width: 0;
+}
+
+.trigger-editor legend {
+    padding: 0 6px;
+    font-size: var(--font-size-small);
+    font-weight: 600;
+    color: var(--color-accent-cyan);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.trigger-cond .cond-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    color: var(--color-text-primary);
+    font-size: var(--font-size-base);
+}
+
+.trigger-cond .cond-line input[type="number"] {
+    width: 72px;
+}
+
+#edit-dialog .trigger-cond .cond-line select {
+    max-width: 280px;
+}
+
+.trigger-editor .inline-error-slot:not([hidden]) {
+    color: var(--color-accent-red);
+    font-size: var(--font-size-small);
 }

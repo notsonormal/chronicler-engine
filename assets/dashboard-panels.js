@@ -155,6 +155,35 @@ function restoreActiveTab() {
   if (btn) activateTab(btn);
 }
 
+function slugKeyFromName(name) {
+  return String(name || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^[^a-z]+/, "")
+    .replace(/_+$/, "")
+    .slice(0, 64)
+    .replace(/_+$/, "");
+}
+
+document.addEventListener("input", function (event) {
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  const dialog = document.getElementById("edit-dialog");
+  if (!dialog || !dialog.contains(target)) return;
+  const form = target.closest("form");
+  if (!form) return;
+  if (target.matches("[data-autokey-src]")) {
+    const keyField = form.querySelector("[data-autokey]");
+    if (keyField && !keyField.dataset.touched) {
+      keyField.value = slugKeyFromName(target.value);
+    }
+  } else if (target.matches("[data-autokey]")) {
+    target.dataset.touched = "1";
+  }
+});
+
 document.addEventListener("DOMContentLoaded", function () {
 
   restoreActiveTab();

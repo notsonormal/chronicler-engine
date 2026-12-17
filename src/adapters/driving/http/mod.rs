@@ -16,6 +16,7 @@ pub mod rewrite;
 pub mod screen;
 pub mod settings;
 pub mod templates;
+pub mod triggers;
 pub mod utils;
 pub mod view_models;
 pub mod worlds;

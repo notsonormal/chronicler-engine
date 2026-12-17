@@ -21,6 +21,7 @@ use crate::adapters::driving::http::prompt_presets;
 use crate::adapters::driving::http::rewrite;
 use crate::adapters::driving::http::screen;
 use crate::adapters::driving::http::settings;
+use crate::adapters::driving::http::triggers;
 use crate::adapters::driving::http::utils::current_game::read_active_game_once;
 use crate::adapters::driving::http::utils::request_layers::{
     refuse_cross_site_request, refuse_stale_game, stamp_request_answers,
@@ -165,6 +166,30 @@ pub fn build_router(app_state: AppState) -> Router {
         .route(
             "/worlds/:key/delete",
             post(worlds::handlers::delete_world_handler),
+        )
+        .route(
+            "/fragment/worlds/:key/triggers/new",
+            get(triggers::handlers::new_trigger_form_handler),
+        )
+        .route(
+            "/fragment/worlds/:key/triggers/:trigger_key/edit",
+            get(triggers::handlers::edit_trigger_form_handler),
+        )
+        .route(
+            "/worlds/:key/triggers",
+            post(triggers::handlers::create_trigger_handler),
+        )
+        .route(
+            "/worlds/:key/triggers/:trigger_key",
+            post(triggers::handlers::update_trigger_handler),
+        )
+        .route(
+            "/worlds/:key/triggers/:trigger_key/delete",
+            post(triggers::handlers::delete_trigger_handler),
+        )
+        .route(
+            "/worlds/:key/triggers/:trigger_key/move",
+            post(triggers::handlers::move_trigger_handler),
         )
         .route(
             "/connections/add",
