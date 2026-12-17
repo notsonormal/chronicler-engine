@@ -1,7 +1,7 @@
 # Reveal a new selection in the tree and start its preview at the top
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -27,6 +27,12 @@ Found by the visual check of the integration branch at `0bb2f439` (2026-12-17, `
 
 - 54.4 also checks that the copy's tree item is visible and the pane is at its top.
 - 29.8 stays as it is and passes.
+
+## Answer
+
+- `revealWorldsSelection` in `assets/dashboard-panels.js` runs on each load of the Worlds part, after the saved open nodes are restored. When the selection differs from the one the last load showed, it opens and remembers every `details[data-tree-node]` above the selected item, and scrolls `.world-pane` to its top. The first load after a page load only records the selection, so Scenario 29.8 holds.
+- The `data-worlds-parent-node` click handler, the attribute on six pane controls, and the `parent_node` and `node_key` view fields that fed it are gone. The HTTP assertion on the attribute (`tests/http/worlds.rs`) went with them.
+- Scenario 54.4 now folds Free Personas and scrolls the pane down in a 420 px-high window before the copy, then checks that the copy's tree item is visible and the pane is at its top. It failed on the old script and passes now. `dashboard.md` says what a selection change does.
 
 ## Done when
 

@@ -87,7 +87,6 @@ pub struct FreePersonasNodeView {
 
 pub struct WorldPreviewView {
     pub key: String,
-    pub node_key: String,
     pub group_selections: WorldGroupSelections,
     pub name: String,
     pub description: String,
@@ -103,7 +102,6 @@ pub struct CardListItemView {
     pub name: String,
     pub short_description: String,
     pub selection: String,
-    pub parent_node: String,
     pub thumb: TreeThumbView,
 }
 
@@ -155,7 +153,6 @@ pub struct TriggerListItemView {
     pub key: String,
     pub name: String,
     pub selection: String,
-    pub parent_node: String,
     pub sentence: TriggerSentenceView,
     pub flags: Vec<TriggerFlagView>,
     pub can_move_up: bool,
@@ -177,7 +174,6 @@ pub struct RelationshipPreviewView {
 pub struct TriggerLinkView {
     pub name: String,
     pub selection: String,
-    pub parent_node: String,
 }
 
 pub struct CardPreviewView {
@@ -313,9 +309,9 @@ pub enum WorldsPreviewView {
         <div class="world-pane-body world-card">
             {{ text_block("Description", w.description, "") }}
             <div class="world-tiles">
-                <button type="button" class="world-tile" data-worlds-sel="{{ w.group_selections.characters }}" data-worlds-parent-node="{{ w.node_key }}"><strong>{{ w.character_count }}</strong><span>Characters</span></button>
-                <button type="button" class="world-tile" data-worlds-sel="{{ w.group_selections.personas }}" data-worlds-parent-node="{{ w.node_key }}"><strong>{{ w.persona_count }}</strong><span>World Personas</span></button>
-                <button type="button" class="world-tile" data-worlds-sel="{{ w.group_selections.triggers }}" data-worlds-parent-node="{{ w.node_key }}"><strong>{{ w.trigger_count }}</strong><span>Triggers</span></button>
+                <button type="button" class="world-tile" data-worlds-sel="{{ w.group_selections.characters }}"><strong>{{ w.character_count }}</strong><span>Characters</span></button>
+                <button type="button" class="world-tile" data-worlds-sel="{{ w.group_selections.personas }}"><strong>{{ w.persona_count }}</strong><span>World Personas</span></button>
+                <button type="button" class="world-tile" data-worlds-sel="{{ w.group_selections.triggers }}"><strong>{{ w.trigger_count }}</strong><span>Triggers</span></button>
                 <div class="world-tile world-tile-static"><strong>{{ w.room_count }}</strong><span>Rooms</span></div>
             </div>
             <section class="world-block">
@@ -347,7 +343,7 @@ pub enum WorldsPreviewView {
                         <strong>{{ item.name }}</strong>
                         <div class="world-cardlist-line">{{ item.short_description }}</div>
                     </div>
-                    <button type="button" class="btn-cyan" data-worlds-sel="{{ item.selection }}" data-worlds-parent-node="{{ item.parent_node }}">Preview</button>
+                    <button type="button" class="btn-cyan" data-worlds-sel="{{ item.selection }}">Preview</button>
                 </li>
                 {% endfor %}
             </ul>
@@ -384,7 +380,7 @@ pub enum WorldsPreviewView {
                         <div class="muted">{{ trigger_sentence(t.sentence) }}</div>
                     </div>
                     <div class="world-pane-actions">
-                        <button type="button" class="btn-cyan" data-worlds-sel="{{ t.selection }}" data-worlds-parent-node="{{ t.parent_node }}">Preview</button>
+                        <button type="button" class="btn-cyan" data-worlds-sel="{{ t.selection }}">Preview</button>
                         <button type="button" class="btn-cyan" id="trigger-row-edit-open-{{ tg.world_key }}-{{ t.key }}" hx-get="/fragment/worlds/{{ tg.world_key }}/triggers/{{ t.key }}/edit" hx-target="#edit-dialog-body" hx-swap="innerHTML">Edit</button>
                     </div>
                 </li>
@@ -475,7 +471,7 @@ pub enum WorldsPreviewView {
                     {% else %}
                     <ul class="world-links">
                         {% for link in card.trigger_links %}
-                        <li><button type="button" class="link-btn" data-worlds-sel="{{ link.selection }}" data-worlds-parent-node="{{ link.parent_node }}">{{ link.name }}</button></li>
+                        <li><button type="button" class="link-btn" data-worlds-sel="{{ link.selection }}">{{ link.name }}</button></li>
                         {% endfor %}
                     </ul>
                     {% endif %}
@@ -836,7 +832,6 @@ impl WorldsPanelTemplate {
         let world_key = &entry.world.key;
         WorldsPreviewView::World(WorldPreviewView {
             key: world_key.clone(),
-            node_key: WorldsSelection::world_node_key(world_key),
             group_selections: WorldGroupSelections::for_world(world_key),
             name: entry.world.name.clone(),
             description: entry.world.description.clone(),
@@ -851,7 +846,6 @@ impl WorldsPanelTemplate {
 
     fn group_preview(entry: &PreparedWorld<'_>, group: WorldGroupKind) -> WorldsPreviewView {
         let world_key = &entry.world.key;
-        let parent_node = WorldsSelection::world_node_key(world_key);
         match group {
             WorldGroupKind::Characters => {
                 let count = entry.characters.len();
@@ -866,7 +860,6 @@ impl WorldsPanelTemplate {
                             character_id: c.id.clone(),
                         }
                         .encode(),
-                        parent_node: parent_node.clone(),
                         thumb: Self::thumb(&c.sheet),
                     })
                     .collect();
@@ -895,7 +888,6 @@ impl WorldsPanelTemplate {
                             persona_key: p.card.key.clone(),
                         }
                         .encode(),
-                        parent_node: parent_node.clone(),
                         thumb: Self::thumb(&p.card.sheet),
                     })
                     .collect();
@@ -922,7 +914,6 @@ impl WorldsPanelTemplate {
                         key: t.key.clone(),
                         name: t.display_name().to_string(),
                         selection: Self::trigger_selection(world_key, &t.key),
-                        parent_node: parent_node.clone(),
                         sentence: Self::trigger_sentence(entry, t),
                         flags: Self::trigger_flags(entry, t),
                         can_move_up: index > 0,
@@ -946,7 +937,6 @@ impl WorldsPanelTemplate {
                 name: p.card.sheet.name.clone(),
                 short_description: truncated_preview(&p.card.sheet.description),
                 selection: WorldsSelection::FreePersona(p.card.key.clone()).encode(),
-                parent_node: WorldsSelection::FREE_NODE_KEY.to_string(),
                 thumb: Self::thumb(&p.card.sheet),
             })
             .collect();
@@ -981,7 +971,6 @@ impl WorldsPanelTemplate {
                 }
             })
             .collect();
-        let parent_node = WorldsSelection::world_node_key(&entry.world.key);
         let trigger_links = entry
             .world
             .triggers
@@ -994,7 +983,6 @@ impl WorldsPanelTemplate {
                     trigger_key: t.key.clone(),
                 }
                 .encode(),
-                parent_node: parent_node.clone(),
             })
             .collect();
 

@@ -1501,7 +1501,6 @@ async fn test_world_whose_key_holds_colon_can_be_selected_http() {
         fetch_worlds_with_selection(&app, "world:ns%3Acolon_world:character:ns%3Acolon_char").await;
     assert_eq!(status, http::StatusCode::OK);
     assert!(char_html.contains("<h2>Colon Character</h2>"));
-    assert!(char_html.contains(r#"data-worlds-parent-node="world:ns%3Acolon_world""#));
 
     let (status, trig_html) =
         fetch_worlds_with_selection(&app, "world:ns%3Acolon_world:trigger:ns%3Acolon_trig").await;

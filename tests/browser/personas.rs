@@ -265,6 +265,26 @@ async fn check_copying_a_persona_selects_the_copy_and_opens_its_editor(
         Duration::from_secs(5),
     )
     .await;
+    // A short viewport makes the preview pane scroll, so its reset to the top shows.
+    page.set_viewport_size(playwright_rs::Viewport {
+        width: 1280,
+        height: 420,
+    })
+    .await
+    .unwrap();
+    let scrolled: bool = page
+        .evaluate::<(), bool>(
+            r#"() => {
+                document.querySelector('details[data-tree-node="free"]').open = false;
+                const pane = document.querySelector('.world-pane');
+                pane.scrollTop = pane.scrollHeight;
+                return pane.scrollTop > 0;
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(scrolled, "the preview pane scrolls down before the copy");
     click_and_settle(
         &page,
         "#world-persona-copy-open-test-test_resident",
@@ -317,8 +337,10 @@ async fn check_copying_a_persona_selects_the_copy_and_opens_its_editor(
                     const leaf = document.querySelector(
                         '.worlds-rail [data-worlds-sel="free:persona:test_resident_2"]',
                     );
+                    const pane = document.querySelector('.world-pane');
                     return Boolean(
-                        dialog && dialog.open && key && key.value === 'test_resident_2'
+                        leaf && leaf.checkVisibility() && pane && pane.scrollTop === 0
+                        && dialog && dialog.open && key && key.value === 'test_resident_2'
                         && key.readOnly && desc
                         && desc.value === 'A resident of the Test Realm testing World Personas'
                         && title && title.textContent.includes('Edit Test Resident')
@@ -333,9 +355,15 @@ async fn check_copying_a_persona_selects_the_copy_and_opens_its_editor(
             .unwrap_or(false)
         })
         .await,
-        "copying the Persona must select the copy and open its editor"
+        "copying the Persona must select the copy, reveal it in the tree, start its preview at the top and open its editor"
     );
     click_and_close_dialog(&page, r#"#edit-dialog button:has-text("Cancel")"#).await;
+    page.set_viewport_size(playwright_rs::Viewport {
+        width: 1280,
+        height: 720,
+    })
+    .await
+    .unwrap();
 }
 
 pub(super) async fn run_checks(runner: &mut FullStackRunner) {

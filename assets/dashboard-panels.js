@@ -91,6 +91,27 @@ document.addEventListener(
   true,
 );
 
+// The selection that the last load of the Worlds part showed. The first load only
+// records it, so a node that the person folded stays folded across a reload.
+let shownWorldsSelection = null;
+
+function revealWorldsSelection(panel, saved) {
+  const selected = panel.querySelector('.world-tree [aria-current="true"]');
+  const selection = selected ? selected.dataset.worldsSel : "";
+  const changed = shownWorldsSelection !== null && selection !== shownWorldsSelection;
+  shownWorldsSelection = selection;
+  if (!changed) return;
+  let node = selected ? selected.closest("details[data-tree-node]") : null;
+  while (node) {
+    saved[node.dataset.treeNode] = true;
+    node.open = true;
+    node = node.parentElement.closest("details[data-tree-node]");
+  }
+  writeWorldsOpenNodes(saved);
+  const pane = panel.querySelector(".world-pane");
+  if (pane) pane.scrollTop = 0;
+}
+
 document.addEventListener("screen:loaded", function (evt) {
   if (!evt.detail.parts.includes("worlds")) return;
   const panel = document.querySelector('[data-part="worlds"]');
@@ -102,22 +123,7 @@ document.addEventListener("screen:loaded", function (evt) {
       details.open = Boolean(saved[key]);
     }
   });
-});
-
-document.addEventListener("click", function (event) {
-  const control = event.target.closest(".world-pane [data-worlds-parent-node]");
-  if (!control) return;
-  const parentKey = control.dataset.worldsParentNode;
-  if (!parentKey) return;
-  const saved = readWorldsOpenNodes();
-  saved[parentKey] = true;
-  writeWorldsOpenNodes(saved);
-  const panel = document.querySelector('[data-part="worlds"]');
-  if (!panel) return;
-  const details = Array.from(panel.querySelectorAll("details[data-tree-node]")).find(
-    (el) => el.dataset.treeNode === parentKey,
-  );
-  if (details) details.open = true;
+  revealWorldsSelection(panel, saved);
 });
 
 function rememberActiveTab(tab) {

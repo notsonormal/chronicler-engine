@@ -1,7 +1,7 @@
 # Look at the rendered page in the after-plan pass
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -20,6 +20,14 @@ Found by the visual check of the integration branch at `0bb2f439` (2026-12-17, `
 
 - In `.agents/skills/simple-after-plan/SKILL.md`, a review step: when the scope changes `assets/` or HTML templates, run `/chronicler-ui-investigator` over the changed screens, with the review's other subagents. Its findings are verified and fixed like theirs.
 - Once per effort, not once per slice: Slice mode leaves it to the effort's last pass.
+
+## Answer
+
+- Step 2 of `.agents/skills/simple-after-plan/SKILL.md` runs `/chronicler-ui-investigator` in a `strong-reviewer` subagent when the scope changes `assets/` or a template under `src/adapters/driving/http/`. The brief names the changed screens, their specs and the three widths. Slice mode leaves it to the effort's last pass.
+- The visual check ran again on a probe server with 23 to 25 built. The Headshot grid shows only after "Pick existing…". A Character copy into the folded Death Flag World opened that World, the copy's item was visible, and the pane and the dialog opened at their top. Of the four small faults from the first check, one is fixed and three stay, each with a reason:
+  - Fixed: at 375 px the Remove button of a portrait slot went 4 px past the slot's edge. The slot's title row and its buttons now wrap (`assets/worlds.css`). At 1280 px they stay on one row.
+  - The read-only Key field looks like the editable Name field, and the Name hint about the key shows on edit. This is a style choice of the shared card form, not a defect of this map. I don't know which look the owner wants.
+  - A portrait slot shows the raw `/images/<hash>` path of an upload, and the picker cuts long file names. Both show what is stored. A readable name for an upload would need a new stored field.
 
 ## Done when
 

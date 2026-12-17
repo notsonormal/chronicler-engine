@@ -47,7 +47,10 @@ Then the tree and preview update at each step and fall back to her World after d
 
 ```gherkin
 Given the Worlds tab is open in a live app with World Persona "test_resident"
-When the user opens Copy…, sees only the allowed targets, chooses Free Personas, and submits
+When the user folds the Free Personas node and scrolls the preview pane down
+And the user opens Copy…, sees only the allowed targets, chooses Free Personas, and submits
 Then the copy "test_resident_2" appears under Free Personas as the selected item
+And the folded Free Personas node opens, so the copy is visible in the tree
+And the preview pane is scrolled to its top
 And the copy's editor opens with its copied fields and the screen converges without another reload
 ```

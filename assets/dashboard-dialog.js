@@ -29,7 +29,11 @@ document.body.addEventListener("htmx:afterSwap", function (evt) {
   if (!evt.detail || evt.detail.target !== editDialogBody) return;
   const request = evt.detail.requestConfig;
   dialogOpenerId = request && request.elt ? request.elt.id : "";
-  if (!editDialog.open) editDialog.showModal();
+  if (!editDialog.open) {
+    editDialog.showModal();
+    // A closed dialog keeps its scroll position, so the last form's scroll would hide this form's title.
+    editDialog.scrollTop = 0;
+  }
   renderDialogStatus();
   focusInto(editDialogBody);
   const field = document.activeElement;

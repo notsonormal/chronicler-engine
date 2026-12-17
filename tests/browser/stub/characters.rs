@@ -104,11 +104,37 @@ async fn check_character_editor_switches_aria_tabs_and_cancel_discards(
         "true:false"
     );
 
+    page.locator("#char-tab-btn-card")
+        .await
+        .click(None) // settle-guard-exempt: local dialog tab switch, zero requests.
+        .await
+        .unwrap();
+    assert_ne!(
+        eval_string(
+            &page,
+            r#"() => { const dialog = document.getElementById('edit-dialog'); dialog.scrollTop = 60; return String(dialog.scrollTop); }"#,
+        )
+        .await,
+        "0",
+        "the editor scrolls down before Cancel"
+    );
     start_counting_requests(&page).await;
     click_and_close_dialog(&page, r#"#edit-dialog button:has-text("Cancel")"#).await;
     assert_eq!(requests_counted(&page).await, 0);
 
     open_redmist_new_character(&page).await;
+    assert_eq!(
+        eval_string(
+            &page,
+            r#"() => {
+                const dialog = document.getElementById('edit-dialog');
+                return [String(dialog.scrollHeight > dialog.clientHeight), String(dialog.scrollTop)].join(',');
+            }"#,
+        )
+        .await,
+        "true,0",
+        "the next editor opens at its top, not where the last one closed"
+    );
     assert_eq!(
         eval_string(
             &page,
@@ -337,18 +363,21 @@ async fn check_portrait_slot_picks_seed_image_and_remove_clears(
         "true"
     );
 
+    let grid = page
+        .locator(r#"[data-slot="headshot_image"] [data-slot-grid]"#)
+        .await;
+    assert!(
+        !grid.is_visible().await.unwrap(),
+        "the picker grid is hidden until Pick existing…"
+    );
     page.locator(r#"[data-slot="headshot_image"] [data-slot-pick]"#)
         .await
         .click(None) // settle-guard-exempt: toggles seed picker grid inside dialog.
         .await
         .unwrap();
-    assert_eq!(
-        eval_string(
-            &page,
-            r#"() => String(document.querySelector('[data-slot="headshot_image"] [data-slot-grid]').hidden)"#,
-        )
-        .await,
-        "false"
+    assert!(
+        grid.is_visible().await.unwrap(),
+        "Pick existing… shows the picker grid"
     );
 
     page.locator(r#"[data-slot="headshot_image"] [data-slot-choose][data-path="tests/data/images/test_headshot_1.png"]"#)

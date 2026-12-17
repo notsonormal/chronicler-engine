@@ -66,6 +66,11 @@
     --transition-fast: 0.2s;
 }
 
+/* `!important`: a class's own `display` must never show an element a script hid. */
+[hidden] {
+    display: none !important;
+}
+
 .btn-primary {
     background: linear-gradient(180deg, var(--color-button-primary-start) 0%, var(--color-button-primary-end) 100%);
     border: 1px solid var(--color-accent-ok);
@@ -764,10 +769,6 @@ body {
     outline: none;
 }
 
-.more-actions-menu[hidden] {
-    display: none;
-}
-
 .more-menu-item {
     width: 100%;
     background: transparent;
@@ -830,10 +831,6 @@ body {
     flex-direction: column;
     gap: 6px;
     padding: 6px 12px 8px 38px;
-}
-
-.more-autoplay-panel[hidden] {
-    display: none;
 }
 
 .more-autoplay-panel .cycles {
@@ -1236,10 +1233,6 @@ body {
     gap: var(--spacing-md);
 }
 
-.settings-subtab-panel[hidden] {
-    display: none;
-}
-
 .saved-flag[data-saved]::before {
     content: "Saved";
 }
@@ -1492,10 +1485,6 @@ body {
     font-size: var(--font-size-small);
 }
 
-.failure-banner[hidden] {
-    display: none;
-}
-
 .failure-banner > div:empty {
     display: none;
 }
@@ -1506,11 +1495,6 @@ body {
     gap: var(--spacing-sm);
     padding: 6px var(--spacing-md);
     min-height: 30px;
-}
-
-.failure-banner .error-disclosure[hidden],
-.failure-banner-role[hidden] {
-    display: none;
 }
 
 .failure-banner .error-disclosure-message {
@@ -1607,10 +1591,6 @@ body {
     text-align: left;
 }
 
-.error-detail-popover[hidden] {
-    display: none;
-}
-
 .error-detail-raw {
     white-space: pre-wrap;
     word-break: break-word;
@@ -1651,10 +1631,6 @@ body {
     min-width: 0;
 }
 
-.inline-error-slot[hidden] {
-    display: none;
-}
-
 #command-form .inline-error-slot,
 #command-form .inline-error-slot .error-disclosure-message {
     font-size: var(--font-size-small);
@@ -1666,10 +1642,6 @@ body {
     gap: var(--spacing-sm);
     padding: var(--spacing-xs) var(--spacing-md);
     font-size: var(--font-size-small);
-}
-
-.notice[hidden] {
-    display: none;
 }
 
 .notice-report {
@@ -2165,10 +2137,6 @@ input[type="checkbox"]:focus {
     overflow: hidden;
 }
 
-.rewrite-panel[hidden] {
-    display: none;
-}
-
 .rewrite-header {
     display: flex;
     align-items: center;
@@ -2496,11 +2464,6 @@ input[type="checkbox"]:focus {
     color: var(--color-text-secondary);
     font-size: var(--font-size-small);
     line-height: 1.45;
-}
-
-.room-dialog-form .room-new-fields[hidden],
-.room-dialog-form .room-description[hidden] {
-    display: none;
 }
 
 @media (max-width: 768px) {

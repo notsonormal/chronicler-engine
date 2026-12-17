@@ -1,7 +1,7 @@
 # Hide each `hidden` element with one CSS rule
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -20,6 +20,12 @@ Found by the visual check of the integration branch at `0bb2f439` (2026-12-17, `
 
 - One rule in `assets/styles.css`: `[hidden] { display: none !important; }`. Delete the 16 per-class rules that only set `display: none` on `[hidden]`. Keep the `:not([hidden])` selectors: they style the shown state.
 - The test of Scenario 52.4 checks that the grid is visible or not, not its `hidden` property, so it fails on the old stylesheet.
+
+## Answer
+
+- `assets/styles.css` has one rule, `[hidden] { display: none !important; }`. The 12 rules that hid one class each (16 selectors in `styles.css`, `games.css` and `worlds.css`) are gone. The `:not([hidden])` selectors stay.
+- No script shows a hidden element through an inline `display` style, so `!important` blocks nothing. A probe of all six tabs found no element with `hidden` that shows, under the old stylesheets and the new ones.
+- The test of Scenario 52.4 checks that the Headshot grid is not visible, then visible after "Pick existing…". It failed on the old stylesheets ("the picker grid is hidden until Pick existing…") and passes now. The spec says the same.
 
 ## Done when
 

@@ -12,7 +12,10 @@ When the user opens Edit to open the tabbed editor dialog
 Then only the Card tabpanel is visible with aria-selected="true"
 When the user clicks Relationships & Inventory, Portrait, and Triggers tabs (and navigates with keyboard arrow keys)
 Then each matching tabpanel becomes visible while others are hidden, and Triggers shows plain text without links
-And Cancel closes the dialog without sending a save request
+When the user goes back to the Card tab and scrolls the editor down past its title, with Name still in view
+Then Cancel closes the dialog without sending a save request
+When the user opens New Character, a dialog taller than the screen
+Then the dialog opens scrolled to its top
 When the user clears Name, switches to a hidden tab, and submits Save
 Then novalidate allows the POST so the server 400 renders in the error slot
 ```
@@ -43,7 +46,9 @@ Then POST /worlds/{world_key}/characters or POST /worlds/{world_key}/characters/
 
 ```gherkin
 Given the Character editor is open with seed images from "data/images/" and "tests/data/images/"
-When the user switches to the Portrait tab and clicks Pick existing… in Headshot
+When the user switches to the Portrait tab
+Then the image picker grid of Headshot is not visible
+When the user clicks Pick existing… in Headshot
 Then the image picker grid becomes visible
 When the user chooses an existing seed image
 Then the preview image and path update, the hidden input holds the chosen path, and aria-disabled on Remove becomes "false"
