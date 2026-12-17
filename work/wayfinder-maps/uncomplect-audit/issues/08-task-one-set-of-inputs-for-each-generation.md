@@ -1,7 +1,7 @@
-# Load the configuration of a generation as the owner decided
+# Give the story memory writer its own Step (rule 8)
 
 Type: task (AFK)
-Status: open
+Status: claimed
 Blocked by: 02
 
 ## Question
