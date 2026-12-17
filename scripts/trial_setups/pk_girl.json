@@ -1,15 +1,15 @@
 {
   "world": "the_pk_girl",
   "persona": "nate_brennan",
-  "mode": "novel",
-  "perspective": "third",
-  "tense": "past",
+  "mode": "interactive_fiction",
+  "perspective": "second",
+  "tense": "present",
   "scenario": "an_evening_at_the_mall",
   "presets": {
-    "system": "system_default",
-    "impersonate": "impersonate_default",
+    "system": "system_if_default",
+    "impersonate": "impersonate_if_default",
     "quantifier": "quantifier_default",
-    "options": "options_default"
+    "options": "options_if_default"
   },
   "connections": {
     "narration": "opencode-go-deepseek-v4.1-flash",
