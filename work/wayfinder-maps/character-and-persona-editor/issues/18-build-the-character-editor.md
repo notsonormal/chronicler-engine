@@ -14,7 +14,7 @@ Let a person create, edit and delete a Character of a World from the Worlds tab,
   - **Card:** name, key, `description`, `personality`, `scenario`, `example_dialogue`, `secrets`.
   - **Relationships & Inventory:** relationship rows (a Character select and a text, add and remove) and inventory rows. A relationship with a missing Character is kept and flagged.
   - **Portrait:** two optional slots, headshot and profile picture, each with "Pick existing" from the seed images. These are the files under the `images/` folder of each seed directory, subfolders included (`data/images/death_flag/`). They are the same files that `mount_seed_image_routes` serves (`src/adapters/driving/http/utils/data_files.rs`), so a test run with `--seed-dir tests/data` lists `tests/data/images/`. The upload comes in [21](21-build-the-portrait-upload.md). The hint says that the portrait strip shows the headshot, else the profile picture.
-  - **Triggers:** the Triggers of the World that name her. See "Open decision" below.
+  - **Triggers:** the Triggers of the World that name her, as plain text. See "Decided: no Trigger links in the editor" below.
 - **The refusals:** [what the editor refuses](16-grilling-what-the-editor-refuses.md).
 - **An edit reaches every Game at its next call** (map Notes, "One truth for a card"). After [the stored shape](03-task-build-the-stored-shape-and-trigger-ids.md), a Swipe state holds Character ids and `WorldBundle::view` reads the card from the World. No Busy check, as for a World edit (map Notes, "An edit during a Job").
 - **The delete** ([the delete rule](04-grilling-delete-a-card-that-saved-games-use.md)):
@@ -26,9 +26,9 @@ Let a person create, edit and delete a Character of a World from the Worlds tab,
 - **The form shape.** Today's forms post `application/x-www-form-urlencoded` through axum's `Form`, which takes no repeated keys. The inventory is one item per line in a textarea, as the World's rules are (`global_rules_list`, `src/adapters/driving/http/worlds/handlers/worlds.rs`). The relationship rows need two fields each: choose their shape with `/codebase-design` (for example indexed field names, or one JSON field written by the page). Each field that a request can leave out gets `#[serde(default)]` (`CODING_STANDARDS.md`).
 - **The dialog tabs** reuse the ARIA tab pattern of the Settings sub-tabs (`assets/dashboard-panels.js`), inside the dialog fragment.
 
-## Open decision: the Trigger links in the editor
+## Decided: no Trigger links in the editor
 
-[The prototype](05-prototype-place-and-layout-of-the-editor.md), Answer 4, chose links that are disabled while the form has unsaved changes. The plan review (2026-12-16) found its cost: the page has no check of unsaved changes today, and `dashboard_design.md` ("A draft lives outside the screen") says that the page needs none. So the links add the first such check. The preview pane of [17](17-build-the-worlds-tab-tree.md) already lists the Triggers that name a Character. Asked of the owner. The answer goes here.
+Owner, 2026-12-16, after the plan review. This replaces [the prototype](05-prototype-place-and-layout-of-the-editor.md), Answer 4. The Triggers tab lists the Triggers that name her as plain text, with the line "Edit them in the World's Triggers group". It has no links. So the page needs no check of unsaved changes ("A draft lives outside the screen", `dashboard_design.md`), and the dialog never switches to another editor. The preview pane of [17](17-build-the-worlds-tab-tree.md) keeps the Triggers that name her as links into the tree.
 
 ## What already exists
 
