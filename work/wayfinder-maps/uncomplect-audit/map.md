@@ -58,6 +58,8 @@ Each of the 29 findings of [the uncomplect audit](assets/REPORT.md) has a verdic
 
 - [Remove the storage Backend enum](issues/15-task-remove-the-backend-enum.md) (U26) — merged as `8e6cbad4`: `Storage` holds the `DbPool`; test failure injection is a `cfg(testing)` field.
 
+- [Settle the batch of small findings](issues/12-task-small-findings-batch.md) (U24, U27, U28, U29) — merged as `8941dd13`: `GenerationStatus` leaves the domain; one error-disclosure template and text-check options from `TextCheckMode::ALL`, with guardrails; one `Json<T>` decoder for stored JSON columns.
+
 ## Not yet specified
 
 - **The tasks of the findings that another effort may own.** On 2026-12-16 the refresh found U1 (the fix), U2 and U3 already fixed by other efforts (`901f93cf`, `7df08fec`, `17f9194c`), so they leave this list. These findings have no ticket here yet: a failed read that renders as a success (U8), the edit rules in the HTTP handlers (U11), the rules of a Message left to the callers of `Tx` (U12), and the kind of a Message stored three times (U13). Also the check-or-send rule of an Input (U19). Each one graduates when its ownership is decided (see Notes). Some may leave this map.
