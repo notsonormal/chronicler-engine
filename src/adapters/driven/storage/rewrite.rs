@@ -1,6 +1,6 @@
 //! [DOC: docs/diataxis/reference/storage.md]
 
-use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
+use crate::adapters::driven::storage::{Storage, StorageCall};
 use crate::domain::model::game::GameId;
 use crate::domain::model::rewrite::{ChatRequest, Draft, RewriteChat};
 use crate::error::{DatabaseContext, EngineError};
@@ -33,10 +33,9 @@ struct RewriteRow {
 impl RewriteReads<'_> {
     /// `None` only when the story lacks `message`; a Message with no chat yields an empty chat.
     pub fn chat(&self, game: GameId, message: u64) -> Result<Option<RewriteChat>, EngineError> {
-        self.storage
-            .with_backend_mut(StorageCall::RewriteChat, |backend| match backend {
-                Backend::Sqlite { pool } => Self::chat_of(&pool.conn(), game, message),
-            })
+        self.storage.with_conn(StorageCall::RewriteChat, |conn| {
+            Self::chat_of(conn, game, message)
+        })
     }
 
     /// `None` when the story of `game` lacks `message`. One connection holds both reads, so no
@@ -47,8 +46,8 @@ impl RewriteReads<'_> {
         message: u64,
     ) -> Result<Option<MessageChat>, EngineError> {
         self.storage
-            .with_backend_mut(StorageCall::RewriteMessageChat, |backend| match backend {
-                Backend::Sqlite { pool } => Self::message_chat_of(&pool.conn(), game, message),
+            .with_conn(StorageCall::RewriteMessageChat, |conn| {
+                Self::message_chat_of(conn, game, message)
             })
     }
 

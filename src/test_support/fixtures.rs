@@ -22,7 +22,7 @@ use crate::adapters::driven::storage::TxToken;
 use crate::domain::model::trigger::{ComparisonOperator, Trigger, TriggerNarration, TriggerRequirement};
 use crate::domain::model::scenario::StartingScenario;
 use crate::domain::model::world::{WorldCard, WorldManifest};
-use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
+use crate::adapters::driven::storage::{Storage, StorageCall};
 use crate::adapters::driven::storage::db::DbPool;
 use crate::adapters::driven::storage::transaction::Tx;
 use crate::application::llm_recorder::SaveLlmMessageFn;
@@ -491,11 +491,8 @@ pub fn test_new_game(
 
 pub fn seed_game_row(storage: &Storage, request: &crate::domain::model::game::NewGame) -> GameId {
     storage
-        .with_backend_mut(StorageCall::SeedGameRow, |backend| match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                Ok(Tx::write_game_row(&conn, request)?)
-            }
+        .with_conn(StorageCall::SeedGameRow, |conn| {
+            Tx::write_game_row(conn, request)
         })
         .expect("test setup: the Game row must land")
 }

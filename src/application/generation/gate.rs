@@ -1233,7 +1233,7 @@ impl GameWriter {
     }
 
     /// These reads run before the transaction opens, because the transaction holds the
-    /// backend mutex.
+    /// connection mutex.
     fn opening_message(&self, new: &NewGame) -> Result<Message, EngineError> {
         let world_with_map = self.storage.require_world(&new.world_key)?;
         let persona = self.storage.require_persona(&new.persona_key)?;
