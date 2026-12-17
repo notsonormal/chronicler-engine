@@ -14,6 +14,20 @@
         "room_id": "ice_cream_parlor"
     },
     {
+        "key": "alarm_and_the_shots",
+        "character_id": "laurie",
+        "requirement": {
+            "operator": "Gte",
+            "threshold": 1
+        },
+        "narration": {
+            "name": "The Alarm",
+            "narration_prompt": "{{user}} and Laurie crawl through the small window and drop to the floor inside the foyer. Laurie lands next to him a moment later. The security officer whirls around in a flash: \"You weasels, how did you get in here!\" Then several things happen in quick succession. The officer begins rushing at them; a banging sound from behind makes him turn his neck (was that the front door slamming shut?), and at that moment he trips over his own chair and stumbles to the ground. While {{user}} is registering all this, Laurie grabs his arm and pulls him toward the hallway: \"Hurry!\" As they dash toward the hall, a loud alarm goes off, ringing throughout the whole building, and gunshots soon accompany it. Further on, bullets ricochet off the ground near their feet; whether they are warning shots is a hypothesis that cannot afford to be tested. Far behind them an officer shouts for them to halt. The two run for their lives."
+        },
+        "repeat": false,
+        "room_id": "security_check"
+    },
+    {
         "key": "cellar_rescue",
         "narration": {
             "name": "The Cellar",
@@ -42,15 +56,6 @@
         }
     },
     {
-        "key": "monika_at_the_door",
-        "narration": {
-            "name": "Monika at the Door",
-            "narration_prompt": "Night. The ride ends at a small house. Laurie, with Cassie behind her, goes up to the front door and knocks; a moment later the door opens, and Monika stands there very surprised. It is the same friend who was with Laurie and Cassie in the ice cream parlor. \"Laurie!\" she cries. \"And Cassie! You're both okay! I can't believe it!\" \"Monika,\" Laurie answers. An exchange of hugging ensues. \"Come in!\" insists Monika. Noticing {{user}} with a cordial smile, she adds, \"You too, of course.\" Inside, in the living room, Laurie gives her friend an account of the rescue, saying that they found Cassie in the cellar of a suspicious-looking office building by Langston Bridge, and resting the credit for it chiefly on {{user}}. She mentions the use of PK, for Monika already knows her secret. Monika offers the sofa, a mattress, food, and anything else the house has: \"My food is {{user}}'s food.\" Then the night passes, and the day begins with the sounds and smells of breakfast."
-        },
-        "repeat": false,
-        "room_id": "monikas_front"
-    },
-    {
         "key": "saffy_and_the_drunks",
         "character_id": "saffy",
         "requirement": {
@@ -66,25 +71,6 @@
         "loads": {
             "characters": [
                 "saffy"
-            ]
-        }
-    },
-    {
-        "key": "ethan_finds_rosa",
-        "character_id": "ethan",
-        "requirement": {
-            "operator": "Eq",
-            "threshold": 0
-        },
-        "narration": {
-            "name": "Ethan Digs",
-            "narration_prompt": "Ethan, who has known Laurie since middle school and is hopelessly in love with her, takes {{user}}'s request and goes to work at once, hands flying over the keyboard of his monitor in the cluttered den. Fifteen minutes pass in the smells and trash of the room. \"Okay!\" he announces at last. \"I got something. 'ROSA central port'. That's probably what we're after. If it's their main server like I think it is, it'll have all the data we're after. There's some security, of course, password protection, nothing I can't handle. It may take me some time. Cracking a password is like cracking an old walnut. You never know if it will take ten seconds or a whole day. That wasn't the greatest analogy, was it now. Anyways, you may want to come back later.\" He wants a dictionary program to speed things up. Keep him funny and sweet, and worried about the smell."
-        },
-        "repeat": false,
-        "room_id": "ethans_den",
-        "loads": {
-            "characters": [
-                "ethan"
             ]
         }
     },
@@ -111,19 +97,18 @@
         }
     },
     {
-        "key": "cafe_meeting",
+        "key": "dinner_knock",
+        "character_id": "katryn",
+        "requirement": {
+            "operator": "Gte",
+            "threshold": 1
+        },
         "narration": {
-            "name": "The Cafe",
-            "narration_prompt": "The cafe is dim, lit by a tiny east window. Katryn is already sitting at one of the closely packed tables, as if she had been waiting, in her black leather jacket and white dress. She introduces herself with long formal sentences, without contractions, and calls {{user}} 'darling': she has been looking forward to meeting him ever since she heard of his escapade the night before, 'quite the rescue'. She is not patronizing him. Under the table she touches his hand, and says she has arranged a place for them to talk in private tonight, with all the privacy that they desire: the industrial site, at night. At a nearby table sits Dustin, the tall man from the bar, who warns {{user}} afterward, \"She can't be trusted, Chief. No woman ever could.\" Katryn does not hide that she means to use him, and he can find out why."
+            "name": "A Knock at the Door",
+            "narration_prompt": "It is dinner at Monika's table on the evening of the second day, and the house is warm and loud with the meal. Cassie takes another bite of her food and says, \"As long as {{user}} stays with us nobody will put their hands on me agai--\" She is interrupted by a knock at the door that startles everyone. \"{{user}}, do you--\" begins Monika. \"Monika, that could be them!\" cautions Laurie. The knock is heard again, slower and more pronounced, and nobody says a word. The girls, frozen in apprehension, look blankly at one another and at {{user}}. Even Cassie ceases to shift in her seat. Who is at the door, and whether it is danger, is for {{user}} to find out. End the narration on the knock."
         },
         "repeat": false,
-        "room_id": "cafe",
-        "loads": {
-            "characters": [
-                "katryn",
-                "dustin"
-            ]
-        }
+        "room_id": "dining_room"
     },
     {
         "key": "octal_at_the_warehouse",
@@ -147,17 +132,47 @@
         }
     },
     {
-        "key": "into_the_valley",
-        "narration": {
-            "name": "The Hidden Pass",
-            "narration_prompt": "{{user}} rides out to Wautomec Valley. The road twists between mountains and lies in shadow although the day is bright. A pass between the mountains to the east is all but hidden; no one would find it without inside knowledge, and the old umbrella seller gave it. Beyond it, in a clearing enclosed by cliffs, a building shaped like a silo stands out of place in the desolate valley, its doorway open. The sounds of commotion come faintly from inside. This is the base of R.O.S.A. If {{user}} goes in, a voice behind him warns, \"That would be a mistake.\""
+        "key": "laurie_gone_ethan_hurt",
+        "character_id": "octal",
+        "requirement": {
+            "operator": "Gte",
+            "threshold": 1
         },
+        "narration": {
+            "name": "The Empty Chair",
+            "narration_prompt": "Yes, things are not right. Coming down the stairs into Ethan's den, {{user}} sees the chair by the monitor vacant and knows immediately that something has happened. Ethan lies hurt, a blood-streaked gash on his forehead and another on one shoulder, not fatally serious, but not minor either; at first he does not respond to words, and the fellow cannot be dead, can he? Then he stirs: \"Laurie...oh, Laurie......it's my fault.....\" \"...a man....man with PK powers...just like Laurie...\" \"...don't know.....find her, please!\" Later, bandaged, he is clearer: \"Keep looking for her. Please. That man made off with her. Forced some odd visor thingie onto her head. Make him regret it!\" Laurie is gone, and Cassie and Monika wait afraid at Monika's house."
+        },
+        "repeat": false,
+        "room_id": "ethans_den",
+        "loads": {
+            "characters": [
+                "ethan"
+            ]
+        }
+    },
+    {
+        "key": "into_the_valley",
+        "narration": null,
         "repeat": false,
         "room_id": "valley_road",
         "loads": {
             "lore": [
                 "rosa_complex",
                 "chadwick"
+            ]
+        }
+    },
+    {
+        "key": "katryn_on_the_monitor",
+        "narration": {
+            "name": "Katryn on the Monitor",
+            "narration_prompt": "In the security booth of the facility entrance, six monitors are attached to the wall; one that has displayed only static suddenly shows the face of Katryn. She speaks, and a speaker is revealed below the monitor. \"Ah, my darling. You finally made it. And as you can see, there is nobody left in the building to deal with, one person only who might possibly give you any problems. But he, too, you will defeat. The girl is here as well. The R.O.S.A. research complex was not designed to be infiltrated so simply! You see how easy I make it for you?\" The white-coated scientists have scattered. It is very plain that this is a lure, and also that Katryn wants something of her own."
+        },
+        "repeat": false,
+        "room_id": "facility_entrance",
+        "loads": {
+            "characters": [
+                "katryn"
             ]
         }
     },

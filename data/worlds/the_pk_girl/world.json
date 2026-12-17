@@ -35,9 +35,9 @@
             ],
             "fired_triggers": [
                 "cassie_taken",
+                "alarm_and_the_shots",
                 "cellar_rescue",
-                "saffy_in_the_side_room",
-                "monika_at_the_door"
+                "saffy_in_the_side_room"
             ]
         },
         {
@@ -45,20 +45,20 @@
             "name": "Missing (Chapter 6)",
             "description": "Laurie has been taken, and Ethan lies hurt in his apartment: the hunt for the base of R.O.S.A. begins.",
             "starting_room_id": "ethans_den",
-            "text": "Early morning. When {{user}} came down into Ethan's den he saw the chair by the monitor vacant and knew immediately that something had happened. Now, in the clutter of Ethan's den, the hacker sits with a bandage over a blood-streaked gash on his forehead and another on his shoulder, not fatally serious, but not minor either. Last night a man with PK powers came for Laurie. He beat Ethan, took her, forced some strange visor-like band onto her head. Laurie is gone. Cassie and Monika wait at Monika's house, afraid. {{user}} has a motorcycle, a name, R.O.S.A., and no idea where to go.\n\n\"Keep looking for her,\" says Ethan. \"Please. That man made off with her. Make him regret it!\"",
+            "text": "Early morning. When {{user}} came down into Ethan's den he saw the chair by the monitor vacant and knew immediately that something had happened. Now, in the clutter of Ethan's den, the hacker sits with a bandage over a blood-streaked gash on his forehead and another on his shoulder, not fatally serious, but not minor either. Last night a man with PK powers beat Ethan and made off with Laurie, forcing some odd visor-like band onto her head. Laurie is gone. Cassie and Monika wait at Monika's house, afraid. {{user}} has a motorcycle, a name, R.O.S.A., and no idea where to go.\n\n\"Keep looking for her,\" says Ethan. \"Please. That man made off with her. Make him regret it!\"",
             "characters": [
                 "ethan"
             ],
             "fired_triggers": [
                 "cassie_taken",
+                "alarm_and_the_shots",
                 "cellar_rescue",
                 "saffy_in_the_side_room",
-                "monika_at_the_door",
                 "saffy_and_the_drunks",
-                "ethan_finds_rosa",
                 "card_in_the_crowd",
-                "cafe_meeting",
-                "octal_at_the_warehouse"
+                "dinner_knock",
+                "octal_at_the_warehouse",
+                "laurie_gone_ethan_hurt"
             ]
         }
     ],
