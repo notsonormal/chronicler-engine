@@ -9,7 +9,9 @@ OpenAI-compatible APIs expect the system role to carry instructions and the user
 
 ## Per-call card views
 
-Narration, event Narration and story memory calls receive every World Character card whole before the history. Placing every card above the history gives the model consistent voices, relationships and secrets across scenes. Impersonate and Options hide other Characters' cards so the player voice cannot act on motives or secrets it never learned. Instead, both calls see the World rules, the story and present names. Options receives the full `<Persona>` card, while Impersonate uses the impersonate preset plus the Persona's non-empty `secrets` and `example_dialogue`.
+Narration, event Narration, Impersonate, Draft, and Options calls all receive always-on Character cards, always-on lore entries, and loaded keyed entries. Unloaded keyed entries stay out of the prompt. Placing active cards and lore across these calls keeps voices, relationships, and secrets consistent across protagonist replies and offered Actions. It also keeps late-story keyed entries hidden until they appear.
+
+Options receives the full `<Persona>` card, while Impersonate uses the impersonate preset plus the Persona's non-empty `secrets` and `example_dialogue`. Story memory writer calls keep reading every World Character card whole. That lets scenes leaving history track every participant across the World regardless of lorebook loading state.
 
 ## Prompt order for the provider cache
 
@@ -17,7 +19,11 @@ The history is the largest part of the prompt, and it grows with each Cycle. A p
 
 Every card list renders in Character id order. A random order breaks the cache at the first card. It also makes two runs of one setup differ in a part that no author chose. The Character id is unique and stable in a World, so it gives one order for every call.
 
-The blocks that stay the same during a story come before the history, including `<CharacterCards>`, `<Persona>` and `<WorldLore>`. The blocks that follow the Room, `<GameState>` and the names in `<CharactersPresent>`, come after it. A Room change or a Character that enters or leaves then ends the cache after the history, without re-sending or moving the Character cards.
+The blocks that stay fixed during a story come before the history, including always-on `<CharacterCards>`, `<Persona>` and `<WorldLore>`. The blocks that follow the Room, `<GameState>` and the names in `<CharactersPresent>`, come after it. A Room change or a Character that enters or leaves then ends the cache after the history, without re-sending or moving the Character cards.
+
+Keyed entries load inline at the introducing Message instead of Layer 1. Adding a mid-story card or lore entry to Layer 1 would break the entire prefix cache. Always-on Character cards list relationships only to always-on Characters. Loaded keyed Character cards list relationships only to always-on Characters and keyed Characters loaded earlier or in the same block. That keeps a late Character load from changing an earlier card block.
+
+After a history cut, `<LoadedLore>` brings back entries named in `<Opening>`, visible memory entries, or active repeating Triggers right after `<StoryMemory>`. A cut already shifts the history start, so rebuilding this block costs no extra cache. Entries matched inside kept Messages anchor at the kept Message instead of before the cut. Entries re-triggered after leaving kept history anchor at the current Message. Both rules keep the prefix before that Message cached.
 
 The history cut drops Messages in blocks. A cut that moved on every call would end the cache at the history. A cut in blocks holds the history start still between two cuts while the history space stays the same.
 
@@ -31,7 +37,9 @@ Reasoning counts against the output token limit, so every preset type uses a def
 
 The story memory stands before the history, after Layer 3 in the first `user` message. The memory entries only grow at a cut, and a cut already moves the history start. So between two cuts the cache still reaches the history.
 
-The cut comes before the writer calls, and the narrator call renders with it. So the cut cannot measure the list that the narrator call shows, because the writer adds entries after the cut. The cut reserves a share of the history space instead, and the list drops its oldest entries to fit the share. A call keeps no room while its history fits its space, even when entries were written ahead. So a short story keeps its whole history.
+The cut comes before the writer calls, and the narrator call renders with it. So the cut cannot measure the list that the narrator call shows, because the writer adds entries after the cut. The cut reserves a share of the history space instead.
+
+The renderer drops the oldest memory entries until `<StoryMemory>` and any post-cut `<LoadedLore>` fit that share together. That budget also counts extra relationship lines unlocked on later kept cards, so memory-unlocked lore stays within the input limit. A call keeps no room while its history fits its space, even when entries were written ahead. So a short story keeps its whole history.
 
 A call shows a memory entry only once the first Message of the entry has left its history. The write ahead writes entries before their cut, and the plan of that cut can be wrong. An entry shown early would change the block before the history one Job early, and that Job's call would lose the cached history. It would also repeat Messages that the history still holds. So a written-ahead entry waits until its cut, and the block still changes only at a cut.
 

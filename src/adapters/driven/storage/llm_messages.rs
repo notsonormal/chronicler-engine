@@ -10,20 +10,23 @@ use crate::domain::model::llm_message::{LlmMessage, LlmMessagesFilter};
 pub const LLM_MESSAGE_RETENTION_LIMIT: usize = 1_000;
 
 const LLM_MESSAGE_COLUMNS: &str = "id, agent_name, backend_name, model_name, raw_request_json, \
-     raw_response_json, parsed_response, error_message, created_at, game_id, call_kind";
+     raw_response_json, parsed_response, error_message, created_at, game_id, call_kind, \
+     unprompted_entries";
 
 impl Storage {
     pub fn save_llm_message(&self, message: &LlmMessage) -> Result<(), EngineError> {
         self.with_conn(StorageCall::SaveLlmMessage, |conn| {
             let db_msg = DbLlmMessage::from(message);
+            let unprompted_entries = serde_json::to_string(&db_msg.unprompted_entries.0)?;
             // A call can end after a delete or a reset removed its Game. The row
             // then keeps no Game instead of failing the foreign key.
             conn.execute(
                 "INSERT INTO llm_messages
                  (agent_name, backend_name, model_name, raw_request_json, raw_response_json,
-                  parsed_response, error_message, created_at, game_id, call_kind)
+                  parsed_response, error_message, created_at, game_id, call_kind,
+                  unprompted_entries)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
-                         (SELECT id FROM games WHERE id = ?9), ?10)",
+                         (SELECT id FROM games WHERE id = ?9), ?10, ?11)",
                 rusqlite::params![
                     db_msg.agent_name,
                     db_msg.backend_name,
@@ -35,6 +38,7 @@ impl Storage {
                     db_msg.created_at,
                     db_msg.game_id,
                     db_msg.call_kind,
+                    unprompted_entries,
                 ],
             )
             .db_context("Failed to save LLM message")?;

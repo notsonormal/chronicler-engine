@@ -120,6 +120,7 @@ When the client POST /rewrite for that Input with request="Say it with more fear
 Then the Draft call goes to Connection "B"
 And its prompt holds the Impersonate preset and not the System preset
 And the <Rewrite> block names the Message as an Input of the Persona, written as the Persona
+And the Draft call holds the loaded Character cards and the dramatic-irony closing line
 
 Examples:
 | Input |

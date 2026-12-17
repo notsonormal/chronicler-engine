@@ -7,34 +7,110 @@
     "type": "object",
     "properties": {
       "key": { "type": "string", "minLength": 1 },
-      "character_id": { "type": "string", "minLength": 1 },
-      "requirement": {
-        "type": "object",
-        "properties": {
-          "operator": { "type": "string", "enum": ["Eq", "Lt", "Gte"] },
-          "threshold": { "type": "integer", "minimum": 0 }
-        },
-        "required": ["operator", "threshold"],
-        "additionalProperties": false
-      },
-      "narration": {
-        "type": "object",
-        "properties": {
-          "name": { "type": "string" },
-          "narration_prompt": { "type": "string" }
-        },
-        "required": ["name", "narration_prompt"],
-        "additionalProperties": false
-      },
-      "repeat": { "type": "boolean" },
-      "room_id": {
+      "character_id": {
         "oneOf": [
           { "type": "string", "minLength": 1 },
           { "type": "null" }
         ]
+      },
+      "requirement": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "operator": { "type": "string", "enum": ["Eq", "Lt", "Gte"] },
+              "threshold": { "type": "integer", "minimum": 0 }
+            },
+            "required": ["operator", "threshold"],
+            "additionalProperties": false
+          },
+          { "type": "null" }
+        ]
+      },
+      "narration": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "narration_prompt": { "type": "string" }
+            },
+            "required": ["name", "narration_prompt"],
+            "additionalProperties": false
+          },
+          { "type": "null" }
+        ]
+      },
+      "repeat": { "type": "boolean" },
+      "room_id": {
+        "description": "Optional Room id where this Trigger can match. Mutually exclusive with region_id.",
+        "oneOf": [
+          { "type": "string", "minLength": 1 },
+          { "type": "null" }
+        ]
+      },
+      "region_id": {
+        "description": "Optional Region id where this Trigger can match (including added Rooms that inherited that Region). Mutually exclusive with room_id.",
+        "oneOf": [
+          { "type": "string", "minLength": 1 },
+          { "type": "null" }
+        ]
+      },
+      "loads": {
+        "description": "Keyed Characters and lore entries to load when this Trigger matches.",
+        "type": "object",
+        "properties": {
+          "characters": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 },
+            "default": []
+          },
+          "lore": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 },
+            "default": []
+          }
+        },
+        "additionalProperties": false
       }
     },
-    "required": ["key", "character_id", "requirement", "narration", "repeat"],
+    "required": ["key", "repeat"],
+    "allOf": [
+      {
+        "oneOf": [
+          {
+            "properties": {
+              "character_id": { "type": "string" },
+              "requirement": { "type": "object" }
+            },
+            "required": ["character_id", "requirement"]
+          },
+          {
+            "not": {
+              "anyOf": [
+                {
+                  "properties": { "character_id": { "type": "string" } },
+                  "required": ["character_id"]
+                },
+                {
+                  "properties": { "requirement": { "type": "object" } },
+                  "required": ["requirement"]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "not": {
+          "properties": {
+            "room_id": { "type": "string" },
+            "region_id": { "type": "string" }
+          },
+          "required": ["room_id", "region_id"]
+        }
+      }
+    ],
     "additionalProperties": false
   }
 }

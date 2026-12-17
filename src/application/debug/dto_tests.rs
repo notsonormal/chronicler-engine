@@ -3,6 +3,7 @@ use std::collections::{BTreeSet, HashMap};
 use serde_json::Value;
 
 use super::dto::{DebugStateView, DebugStatus};
+use crate::domain::model::lorebook::LoadedEntries;
 
 // The debug state is the inspection surface of the engine, and no spec scenario
 // states its field names. Serialization is the shape that a reader of the
@@ -16,6 +17,8 @@ fn the_debug_state_answers_every_field() {
         step: None,
         encounters: HashMap::new(),
         fired_triggers: BTreeSet::new(),
+        loaded_entries: LoadedEntries::new(),
+        held_by_repeating_triggers: BTreeSet::new(),
         narration_history_tail: vec![],
         narration_history_length: 0,
         added_rooms: vec![],
@@ -43,7 +46,9 @@ fn the_debug_state_answers_every_field() {
             "encounters",
             "fired_triggers",
             "generation_status",
+            "held_by_repeating_triggers",
             "last_error",
+            "loaded_entries",
             "model_name",
             "narration_history_length",
             "narration_history_tail",

@@ -21,6 +21,8 @@ The wiring builds one `LlmCallRecorder`. Each Step of a Job that calls the model
 
 The LLM message of a call shows the call as the model got it, also when the call fails.
 
+After a Narration or event Narration completes, `Narrator` scans the sanitized reply text with the Lorebook whole-word matcher. It collects any keyed entries absent from that call's assembled prompt. `LlmCallRecorder` stores those unprompted entries on the LLM message and emits a structured `tracing` event. Only completed Narration and event Narration calls record unprompted entries. Failed calls and other call kinds record none. Unprompted entries leave the error state and Role health untouched.
+
 ## Game Master Role
 
 The narrator is an LLM acting as a Game Master for a text adventure.

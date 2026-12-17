@@ -334,12 +334,12 @@ async fn test_a_draft_of_a_narration_uses_the_system_preset_and_of_an_input_the_
         assert!(record.contains(IMPERSONATE_MARK), "{label}: {record}");
         assert!(!record.contains(SYSTEM_MARK), "{label}: {record}");
         assert!(
-            !record.contains("<CharacterCards>"),
-            "{label}: Input Draft omits <CharacterCards>: {record}"
+            record.contains("<CharacterCards>"),
+            "{label}: Input Draft reads loaded <CharacterCards> per Decision 4: {record}"
         );
         assert!(
-            !record.contains("Secrets work as dramatic irony:"),
-            "{label}: Input Draft omits dramatic-irony closing line: {record}"
+            record.contains("Secrets work as dramatic irony:"),
+            "{label}: Input Draft keeps dramatic-irony closing line per Decision 4: {record}"
         );
         assert!(
             record.contains("<CharactersPresent>"),

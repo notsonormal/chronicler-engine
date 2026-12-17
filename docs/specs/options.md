@@ -349,3 +349,14 @@ And the Game is no longer busy
 Then GET /screen?parts=options-dock renders the new options
 And the Options call's user prompt holds no <Direction> block
 ```
+
+#### Scenario 24.36: `/options` reads always-on and loaded keyed entries with relationship filtering
+
+```gherkin
+Given a Game whose World holds an always-on Character with a relationship to a keyed Character, a loaded keyed Character, a loaded keyed Lore entry, and an unloaded keyed entry
+When the client sends POST /action with command="/options"
+And the Game is no longer busy
+Then the Options prompt holds the always-on Character card without the unloaded relationship line
+And the Options prompt holds the loaded keyed entries inside <LoadedLore>, the secrets header, and the dramatic-irony closing line
+And the Options prompt hides the unloaded keyed entries
+```

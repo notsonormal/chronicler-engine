@@ -37,6 +37,7 @@ impl WorldBundle {
             map: &self.map,
             characters: &self.characters,
             triggers: &self.world.triggers,
+            lorebook: &self.world.lorebook,
             persona_name: &self.persona.sheet.name,
         }
     }
@@ -70,6 +71,7 @@ impl WorldBundle {
             persona: &self.persona,
             characters: &self.characters,
             present,
+            loaded_entries: &state.loaded_entries,
         }
     }
 }
@@ -295,6 +297,7 @@ impl Storage {
             world_card.narrative_tense.as_str().to_string().into(),
             (world_card.options_always_on as i64).into(),
             serde_json::to_string(&world_card.triggers)?.into(),
+            serde_json::to_string(&world_card.lorebook)?.into(),
         ])
     }
 
@@ -376,6 +379,7 @@ const WORLD_COLUMNS: &[&str] = &[
     "narrative_tense",
     "options_always_on",
     "triggers",
+    "lorebook",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

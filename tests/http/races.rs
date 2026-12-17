@@ -722,6 +722,7 @@ fn always_on_world_card() -> WorldCard {
             starting_room_id: STARTING_ROOM.to_string(),
             text: WORLD_OPENING_TEXT.to_string(),
             characters_present: vec![],
+            fired_triggers: vec![],
         }],
         ..Default::default()
     }
@@ -1029,22 +1030,24 @@ fn triggered_character() -> chronicler_engine::domain::model::character::Charact
 
 fn event_trigger() -> chronicler_engine::domain::model::trigger::Trigger {
     use chronicler_engine::domain::model::trigger::{
-        ComparisonOperator, Trigger, TriggerNarration, TriggerRequirement,
+        ComparisonOperator, Trigger, TriggerLoads, TriggerNarration, TriggerRequirement,
     };
 
     Trigger {
         key: "greeting".to_string(),
-        character_id: "character_1".to_string(),
-        requirement: TriggerRequirement {
+        character_id: Some("character_1".to_string()),
+        requirement: Some(TriggerRequirement {
             operator: ComparisonOperator::Eq,
             threshold: 0,
-        },
-        narration: TriggerNarration {
+        }),
+        narration: Some(TriggerNarration {
             name: "Greeting".to_string(),
             narration_prompt: EVENT_NARRATION.to_string(),
-        },
+        }),
         repeat: false,
         room_id: None,
+        region_id: None,
+        loads: TriggerLoads::default(),
     }
 }
 

@@ -33,7 +33,9 @@ use crate::domain::model::generation::{
     DraftOrder, GenerationOrder, JobPlan, JobRequest, NextCall, OptionsRun, PendingInput,
     PendingRow, Place, StoryPlan,
 };
+use crate::domain::model::character::CharacterCard;
 use crate::domain::model::history_cut::LeavingMessages;
+use crate::domain::model::lorebook::{LoreCharacter, LoreScanner, Lorebook};
 use crate::domain::model::message::SwipeAt;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::quantifier::QuantifierResult;
@@ -86,6 +88,7 @@ struct NarrationStepLoad<'a> {
     call: &'a CallPlan,
     planned: NarrationValues<'a>,
     saved_messages: usize,
+    tail_last_id: u64,
     land: EntriesLand,
     pending: Option<PendingInput>,
 }
@@ -133,6 +136,58 @@ enum TextSource {
 struct SavedTexts {
     narration: bool,
     last: Option<SwipeAt>,
+}
+
+#[derive(Clone, Copy)]
+enum CutFloor {
+    /// No history cut ran (`kept_from == 0`), so even Scenario openings at `0` stay active.
+    NoCut,
+    /// Kept history starts at this stored Message id (or after `load.tail.last.id` for a kept Input).
+    Message(i64),
+    /// Even the newest history (including any pending Input) was cut; only the saved Message stays.
+    CurrentMessage,
+}
+
+impl CutFloor {
+    fn from_step(kept_from: usize, inputs: &NarrationStepLoad) -> Self {
+        let first_kept_id = inputs.planned.history[..inputs.saved_messages]
+            .get(kept_from)
+            .map(|row| row.id);
+        Self::from_cut(
+            kept_from,
+            first_kept_id,
+            inputs.saved_messages,
+            inputs.tail_last_id,
+            inputs.pending.is_some(),
+        )
+    }
+
+    fn from_cut(
+        kept_from: usize,
+        first_kept_id: Option<u64>,
+        history_len: usize,
+        tail_last_id: u64,
+        has_pending_input: bool,
+    ) -> Self {
+        if kept_from == 0 {
+            return Self::NoCut;
+        }
+        if let Some(id) = first_kept_id {
+            return Self::Message(id as i64);
+        }
+        if has_pending_input && kept_from == history_len {
+            return Self::Message((tail_last_id + 1) as i64);
+        }
+        Self::CurrentMessage
+    }
+
+    fn resolve(self, current_message: u64) -> i64 {
+        match self {
+            Self::NoCut => 0,
+            Self::Message(id) => id,
+            Self::CurrentMessage => current_message as i64,
+        }
+    }
 }
 
 pub struct Job {
@@ -325,20 +380,20 @@ impl Job {
         }
         self.run_step(step.clone(), Some(kind), || self.room_check(order))?;
 
-        let (saved, text) = match source {
+        let (saved, text, cut_floor) = match source {
             TextSource::Narrator { input } => {
                 let memory = self.write_story_memory(order, input.as_ref())?;
-                let narrated = self.run_step(step.clone(), Some(kind), || {
+                let (narrated, cut_floor) = self.run_step(step.clone(), Some(kind), || {
                     self.narrate(order, input.as_ref(), memory)
                 })?;
                 let text = narrated.text.clone();
                 let saved = self.run_step(step, Some(kind), || self.save_text(order, narrated))?;
-                (saved, text)
+                (saved, text, Some(cut_floor))
             }
             TextSource::UsedDraft(draft) => {
                 let saved =
                     self.run_step(step, Some(kind), || self.save_used_draft(order, &draft))?;
-                (saved, draft.text)
+                (saved, draft.text, None)
             }
         };
         let at = saved.at();
@@ -352,7 +407,7 @@ impl Job {
             self.analyse(order, at, &text)
         })?;
         self.run_step(Step::Quantifying, Some(kind), || {
-            self.update_state(order, saved, &quantified)
+            self.update_state(order, saved, &quantified, cut_floor)
         })
     }
 
@@ -379,6 +434,33 @@ impl Job {
             .ok_or_else(|| Self::invalid_room(&start.movement.current_room_id))
     }
 
+    fn lore_scanner<'a>(
+        lorebook: &Lorebook,
+        characters: impl Iterator<Item = &'a CharacterCard>,
+    ) -> LoreScanner {
+        LoreScanner::new(
+            lorebook.clone(),
+            characters
+                .map(|c| LoreCharacter {
+                    id: c.id.clone(),
+                    name: c.sheet.name.clone(),
+                })
+                .collect(),
+        )
+    }
+
+    fn cut_floor_for(&self, order: &GenerationOrder) -> Result<CutFloor, JobFailure> {
+        self.with_generation_load(order, None, |inputs| {
+            let reserved = self.narrator.reserve_cut(
+                inputs.writing,
+                &inputs.planned,
+                inputs.preset,
+                inputs.call.budget,
+            );
+            Ok(CutFloor::from_step(reserved.cut().kept_from(), &inputs))
+        })
+    }
+
     /// Not wrapped in `run_step`: each writer call is a Step of its own, so a generation with
     /// nothing to write never shows the story memory line.
     fn write_story_memory(
@@ -396,14 +478,23 @@ impl Job {
         order: &GenerationOrder,
         input: Option<&PendingRow>,
         memory: WrittenMemory,
-    ) -> Result<NarratedText, JobFailure> {
+    ) -> Result<(NarratedText, CutFloor), JobFailure> {
         self.with_generation_load(order, input, |inputs| {
             let narrated = self.call_narrator(&inputs, &memory)?;
-            Ok(NarratedText {
-                text: narrated.text,
-                memory_entries: memory.unsaved,
-                input: inputs.pending,
-            })
+            let cut_floor = CutFloor::from_step(memory.cut.cut().kept_from(), &inputs);
+            let scanner = Self::lore_scanner(
+                &inputs.planned.world.lorebook,
+                inputs.planned.characters.all_characters.iter(),
+            );
+            Ok((
+                NarratedText {
+                    text: narrated.text,
+                    memory_entries: memory.unsaved,
+                    input: inputs.pending,
+                    scanner,
+                },
+                cut_floor,
+            ))
         })
     }
 
@@ -438,6 +529,7 @@ impl Job {
             call: &call,
             planned,
             saved_messages: load.history.len(),
+            tail_last_id: load.tail.last.id,
             land: EntriesLand::WithTheText,
             pending,
         })
@@ -500,6 +592,7 @@ impl Job {
             call: &call,
             planned: load.values(None),
             saved_messages: load.history.len(),
+            tail_last_id: load.tail.last.id,
             land: EntriesLand::InRewrittenSwipe(rewritten),
             pending: None,
         })
@@ -591,6 +684,8 @@ impl Job {
             history,
             tail,
             memory_entries,
+            loaded_entries: start.loaded_entries,
+            held_by_repeating_triggers: start.held_by_repeating_triggers,
             authors_note: game_settings.authors_note.clone(),
         })
     }
@@ -782,9 +877,12 @@ impl Job {
         order: &GenerationOrder,
         draft: &UsedDraft,
     ) -> Result<SavedText, JobFailure> {
+        let bundle = self.world_bundle()?;
+        let scanner = Self::lore_scanner(&bundle.world.lorebook, bundle.characters.values());
         let start = self.start_state(order)?;
         let tail = self.tail()?;
-        self.writer.save_used_draft(order, draft, &start, &tail)
+        self.writer
+            .save_used_draft(order, draft, &scanner, &start, &tail)
     }
 
     /// Exclude the newly saved Message from `story`: the Quantifier reads it via `HookInput::text`.
@@ -813,12 +911,24 @@ impl Job {
         order: &GenerationOrder,
         saved: SavedText,
         quantified: &QuantifierResult,
+        cut_floor: Option<CutFloor>,
     ) -> Result<Option<GenerationOrder>, JobFailure> {
         let at = saved.at();
+        let cut_floor = match cut_floor {
+            Some(floor) => floor,
+            None => self.cut_floor_for(order)?,
+        };
         let bundle = self.world_bundle()?;
         let state = self.swipe_state_of(at, Record::SavedState)?;
-        let outcome = game_rules::apply(state, quantified, &bundle.game_world(), order.kind())
-            .map_err(|error| GenerationFailure::contradiction(error.to_string()))?;
+        let outcome = game_rules::apply(
+            state,
+            quantified,
+            &bundle.game_world(),
+            order.kind(),
+            at.message as i64,
+            cut_floor.resolve(at.message),
+        )
+        .map_err(|error| GenerationFailure::contradiction(error.to_string()))?;
         self.writer.save_state_update(saved, outcome.state)?;
         Ok(outcome
             .fired

@@ -200,6 +200,7 @@ async fn test_a_world_update_keeps_the_default_scenario_only_while_the_form_hold
         starting_room_id: "start".to_string(),
         text: "You arrive.".to_string(),
         characters_present: vec![],
+        fired_triggers: vec![],
     };
     let world = WorldCard {
         key: "scenario_world".to_string(),
@@ -947,4 +948,68 @@ async fn test_deleted_seeded_world_stays_deleted_across_restart_while_new_world_
         !new_game_html.contains("Native A") && new_game_html.contains("Free Hero"),
         "World Persona of deleted World must stay absent while free Persona stays: {new_game_html}"
     );
+}
+
+// [docs/specs/worlds.md] SCENARIO: 25.32
+#[tokio::test]
+async fn test_world_update_preserves_lorebook_and_triggers_http() {
+    use chronicler_engine::domain::model::lorebook::{CharacterMode, EntryMode, LoreEntry, Lorebook};
+    use chronicler_engine::domain::model::trigger::{Trigger, TriggerLoads};
+
+    let lorebook = Lorebook {
+        character_modes: vec![CharacterMode {
+            character_id: "katryn".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec!["Katryn".to_string()],
+        }],
+        entries: vec![LoreEntry {
+            key: "rosa_complex".to_string(),
+            name: "R.O.S.A. Complex".to_string(),
+            text: "A hidden base.".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec!["R.O.S.A. complex".to_string()],
+        }],
+    };
+    let triggers = vec![Trigger {
+        key: "enter_valley".to_string(),
+        character_id: None,
+        requirement: None,
+        narration: None,
+        repeat: false,
+        room_id: None,
+        region_id: Some("valley".to_string()),
+        loads: TriggerLoads {
+            characters: vec!["katryn".to_string()],
+            lore: vec!["rosa_complex".to_string()],
+        },
+    }];
+    let world = WorldCard {
+        key: "lore_world".to_string(),
+        name: "Lore World".to_string(),
+        description: "Before edit.".to_string(),
+        triggers: triggers.clone(),
+        lorebook: lorebook.clone(),
+        ..Default::default()
+    };
+    let map = TestMap::single_room("start");
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .build_with_state();
+    storage.seed_world(&world, &map).expect("seed lore world");
+
+    let mut edited = world.clone();
+    edited.name = "Edited Lore World".to_string();
+    edited.description = "After edit.".to_string();
+    let resp = post_form(&app, "/worlds/lore_world", &world_form_body(&edited, &map)).await;
+    assert_answers_nothing(resp).await;
+
+    let (_, stored, _) = state
+        .world_catalogue
+        .get_world("lore_world")
+        .expect("get_world should succeed")
+        .expect("lore_world exists");
+    assert_eq!(stored.name, "Edited Lore World");
+    assert_eq!(stored.triggers, triggers);
+    assert_eq!(stored.lorebook, lorebook);
 }

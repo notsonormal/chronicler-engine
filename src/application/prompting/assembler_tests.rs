@@ -4,11 +4,12 @@ use crate::application::narration::narrator::NarrationLoad;
 use crate::application::prompting::builders::sections::DRAMATIC_IRONY_CLOSING_LINE;
 use crate::application::prompting::token_budget::{
     estimate_tokens, TokenBudget, CHARS_PER_TOKEN, MAX_CONTEXT_TOKENS, MESSAGE_OVERHEAD_TOKENS,
-    STAND_IN_INPUT_TOKENS, SAFETY_MARGIN_TOKENS,
+    SAFETY_MARGIN_TOKENS, STAND_IN_INPUT_TOKENS,
 };
 use crate::application::prompting::{AssembledPrompt, PromptAssembler, PromptContext, RewriteBlock};
 use crate::domain::model::character::{CharacterCard, CharacterSheet, Relationship};
 use crate::domain::model::history_cut::HistoryCut;
+use crate::domain::model::lorebook::LoadedEntries;
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
 use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::rewrite::{ChatLine, DraftOf};
@@ -1144,7 +1145,7 @@ fn test_a_draft_prompt_ends_with_the_closing_block_in_place_of_the_input_and_the
 }
 
 #[test]
-fn test_impersonate_hides_character_cards_and_dramatic_irony_line() {
+fn test_impersonate_includes_character_cards_and_dramatic_irony_line() {
     let mut ada = character_card("a", "Ada", "Secret plan.", "Innkeeper.", vec![]);
     ada.sheet.example_dialogue = "\"Welcome.\"".to_string();
     let scene = TestPromptScene::standard().with_characters(vec![ada.clone()], vec![ada]);
@@ -1167,16 +1168,16 @@ fn test_impersonate_hides_character_cards_and_dramatic_irony_line() {
         "Persona stays in system role: {system}"
     );
     assert!(
-        !user.contains("<CharacterCards>"),
-        "other Character cards stay out of impersonate: {user}"
+        user.contains("<CharacterCards>"),
+        "impersonate sees loaded Character cards: {user}"
     );
     assert!(
         !user.contains("<Persona>"),
         "Persona omits duplicate block when secrets/example empty: {user}"
     );
     assert!(
-        !user.contains("Secret plan."),
-        "other Characters' secrets stay hidden: {user}"
+        user.contains("Secrets (dramatic irony): Secret plan."),
+        "impersonate sees Character dramatic-irony secrets: {user}"
     );
     assert!(user.contains("<WorldLore>"), "World lore stays: {user}");
     assert_eq!(
@@ -1184,13 +1185,13 @@ fn test_impersonate_hides_character_cards_and_dramatic_irony_line() {
         "<CharactersPresent>Ada</CharactersPresent>"
     );
     assert!(
-        !user.contains(DRAMATIC_IRONY_CLOSING_LINE),
-        "dramatic irony line is omitted on impersonate: {user}"
+        user.contains(DRAMATIC_IRONY_CLOSING_LINE),
+        "dramatic irony line is included on impersonate: {user}"
     );
 }
 
 #[test]
-fn test_impersonate_surfaces_persona_secrets_and_example_dialogue_without_other_cards() {
+fn test_impersonate_surfaces_persona_extras_with_character_cards_and_irony_line() {
     let mut ada = character_card("a", "Ada", "Ada secret.", "Innkeeper.", vec![]);
     ada.sheet.example_dialogue = "\"Welcome.\"".to_string();
     let mut scene = TestPromptScene::standard().with_characters(vec![ada.clone()], vec![ada]);
@@ -1210,9 +1211,9 @@ fn test_impersonate_surfaces_persona_secrets_and_example_dialogue_without_other_
     assert!(persona_block.contains(
         "Example dialogue (an example of Hero's voice, not an event of the story):\n\"Keep your voice down.\""
     ));
-    assert!(!user.contains("<CharacterCards>"));
-    assert!(!user.contains("Ada secret."));
-    assert!(!user.contains(DRAMATIC_IRONY_CLOSING_LINE));
+    assert!(user.contains("<CharacterCards>"));
+    assert!(user.contains("Secrets (dramatic irony): Ada secret."));
+    assert!(user.contains(DRAMATIC_IRONY_CLOSING_LINE));
 }
 
 #[test]
@@ -1234,7 +1235,7 @@ fn test_a_draft_of_an_input_names_the_persona_and_filters_the_request() {
 }
 
 #[test]
-fn test_draft_narration_places_irony_line_before_rewrite_and_draft_input_omits_cards() {
+fn test_draft_narration_and_draft_input_both_include_cards_and_irony_line() {
     let chat = [ChatLine::Request("Make it tense.")];
     let scene = TestPromptScene::standard();
     let history = history_ending_with_the_door_input(&scene);
@@ -1273,11 +1274,12 @@ fn test_draft_narration_places_irony_line_before_rewrite_and_draft_input_omits_c
         &prompt_preset(),
     )
     .user_prompt();
-    assert!(!input_draft.contains("<CharacterCards>"), "{input_draft}");
-    assert!(
-        !input_draft.contains(DRAMATIC_IRONY_CLOSING_LINE),
-        "{input_draft}"
-    );
+    let irony_pos_input = input_draft
+        .find(DRAMATIC_IRONY_CLOSING_LINE)
+        .expect("Input draft includes dramatic-irony closing line");
+    let rewrite_pos_input = input_draft.find("<Rewrite>").expect("<Rewrite> opens");
+    assert!(input_draft.contains("<CharacterCards>"), "{input_draft}");
+    assert!(irony_pos_input < rewrite_pos_input, "{input_draft}");
     assert!(
         input_draft.trim_end().ends_with("</Rewrite>"),
         "{input_draft}"
@@ -1354,6 +1356,8 @@ fn test_redmist_narration_and_impersonate_match_card_probe_irony_and_own_card_la
         guide: None,
         impersonate,
         memory_entries: MemoryEntries::none(),
+        loaded_entries: LoadedEntries::none(),
+        held_by_repeating_triggers: PromptContext::empty_held(),
         authors_note: "",
         rewrite: None,
     };
@@ -1410,15 +1414,15 @@ fn test_redmist_narration_and_impersonate_match_card_probe_irony_and_own_card_la
     let imp_last_user = impersonate.parts.last().unwrap().text.as_str();
     assert!(imp_system.contains("Julian Redmist is a relatively attractive man"));
     assert!(imp_system.contains("<global_rules>"));
+    assert!(imp_first_user.starts_with("<CharacterCards>\n--- Carla ---"));
     assert!(
-        imp_first_user.starts_with(
+        imp_first_user.contains(
             "<Persona>\nExample dialogue (an example of Julian's voice, not an event of the story):"
         ),
         "impersonate surfaces non-empty persona example_dialogue in <Persona>: {imp_first_user}"
     );
     assert!(imp_first_user.contains("<WorldLore>"));
-    assert!(!imp_first_user.contains("<CharacterCards>"));
-    assert!(!imp_last_user.contains(DRAMATIC_IRONY_CLOSING_LINE));
+    assert!(imp_last_user.contains(DRAMATIC_IRONY_CLOSING_LINE));
     assert!(
         imp_last_user
             .contains("<CharactersPresent>Carla, Gabriella, Jezebel, Lisette</CharactersPresent>")

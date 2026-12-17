@@ -43,6 +43,7 @@ impl<'a> StoryMemoryPrompt<'a> {
         let last = self.input.newest();
         let character_cards = render_character_cards_block(
             self.input.characters,
+            None,
             &TemplateVars::new(self.persona_label()),
         );
         let entries = self

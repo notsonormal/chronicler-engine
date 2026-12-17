@@ -6,18 +6,26 @@ use crate::application::prompting::builders::sections::DRAMATIC_IRONY_CLOSING_LI
 use crate::application::prompting::token_budget::{
     estimate_tokens, TokenBudget, MAX_CONTEXT_TOKENS, MESSAGE_OVERHEAD_TOKENS,
 };
-use crate::application::prompting::{CharacterContext, PromptAssembler};
+use crate::application::prompting::{CharacterContext, PromptAssembler, PromptContext};
 use crate::domain::model::game::GameId;
 use crate::domain::model::generation::{Generation, PendingInput, PendingRow};
 use crate::domain::model::generation_parameters::{CallSettings, GenerationParameters};
 use crate::domain::model::llm_message::LlmMessagesFilter;
+use crate::domain::model::lorebook::{
+    CharacterMode, EntryMode, LoadedEntries, LoadedEntryKey, LoreEntry, Lorebook, UnpromptedEntry,
+    UnpromptedEntryKind,
+};
 use crate::domain::model::prompt_part::PromptPart;
 use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::memory_entry::MemoryEntries;
+use crate::domain::model::rewrite::DraftOf;
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, DEFAULT_MAX_HISTORY_TOKENS};
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::domain::model::state::event_record::EventRecord;
-use crate::test_support::fixtures::{default_story_row, prompt_block, TestSwipeState};
+use crate::application::prompting::RewriteBlock;
+use crate::test_support::fixtures::{
+    capture_info_logs, default_story_row, prompt_block, TestSwipeState,
+};
 use crate::test_support::prompt_scene::{prompt_preset, TestPromptScene};
 use crate::test_support::{
     make_test_recorder, make_test_recorder_with_storage, ModelCall, ScriptedModel,
@@ -69,6 +77,8 @@ impl Fixture {
                 history,
                 input,
                 memory_entries: MemoryEntries::none(),
+                loaded_entries: LoadedEntries::none(),
+                held_by_repeating_triggers: PromptContext::empty_held(),
                 authors_note: "",
             },
         }
@@ -194,15 +204,13 @@ fn test_each_generation_makes_its_user_message_and_flags() {
             player_layer,
             "{label}: the player layer: {user}"
         );
-        assert_eq!(
+        assert!(
             user.contains("<CharacterCards>"),
-            player_layer,
-            "{label}: the Character cards block: {user}"
+            "{label}: all modes receive <CharacterCards>: {user}"
         );
-        assert_eq!(
+        assert!(
             user.contains(DRAMATIC_IRONY_CLOSING_LINE),
-            player_layer,
-            "{label}: the dramatic-irony closing line: {user}"
+            "{label}: all modes receive the dramatic-irony closing line: {user}"
         );
         assert_eq!(
             prompt_block(&user, "<CharactersPresent>", "</CharactersPresent>"),
@@ -382,5 +390,391 @@ fn test_empty_narration_records_failed_call_and_returns_empty_text() {
     assert!(
         saved.error_message.is_some(),
         "empty Narration must be recorded as failed so Narrator degrades: {saved:?}"
+    );
+}
+
+#[test]
+fn test_narrator_scans_input_continue_guide_and_impersonate_direction_for_keyed_lore() {
+    let mut fixture = Fixture::new();
+    let mut katryn = crate::test_support::TestCharacter::named("katryn", "Katryn");
+    katryn.sheet.description = "Hidden courier from the north.".to_string();
+    katryn.sheet.secrets = "Carries a forged seal.".to_string();
+    fixture.scene.characters.push(katryn);
+    fixture.scene.world.lorebook = Lorebook {
+        character_modes: vec![CharacterMode {
+            character_id: "katryn".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec!["Katryn".to_string()],
+        }],
+        entries: vec![LoreEntry {
+            key: "vault".to_string(),
+            name: "Obsidian Vault".to_string(),
+            text: "Beneath the chapel.".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec!["vault".to_string()],
+        }],
+    };
+    fixture.scene.history = vec![StoryRow {
+        id: 1,
+        text: "You enter the inn.".to_string(),
+        ..default_story_row(MessageType::Narration)
+    }];
+
+    let mut action_history = fixture.scene.history.clone();
+    action_history.push(StoryRow::typed_input(2, "Ask about Katryn.".to_string()));
+    let action_case = fixture.case_for(
+        Generation::Narration { guide: None },
+        &action_history,
+        Some("Ask about Katryn."),
+    );
+    let action_prompt = sent_prompt(&action_case, &prompt_preset()).user_prompt();
+    assert!(action_prompt.contains("<LoadedLore>\nAdded to the story here:\n--- Katryn ---"));
+    assert!(!action_prompt.contains("Obsidian Vault"));
+
+    let continue_case = fixture.case_for(
+        Generation::Narration {
+            guide: Some("Reveal the vault door.".to_string()),
+        },
+        &fixture.scene.history,
+        None,
+    );
+    let continue_prompt = sent_prompt(&continue_case, &prompt_preset()).user_prompt();
+    assert!(continue_prompt.contains("--- Obsidian Vault ---\nBeneath the chapel."));
+    assert!(!continue_prompt.contains("Hidden courier from the north."));
+
+    let imp_case = fixture.case_for(
+        Generation::Impersonate {
+            direction: Some("Mention the vault.".to_string()),
+        },
+        &fixture.scene.history,
+        None,
+    );
+    let imp_prompt = sent_prompt(&imp_case, &prompt_preset()).user_prompt();
+    assert!(imp_prompt.contains("<CharacterCards>"));
+    assert!(imp_prompt.contains("--- Obsidian Vault ---\nBeneath the chapel."));
+    assert!(imp_prompt.contains(DRAMATIC_IRONY_CLOSING_LINE));
+}
+
+#[test]
+fn test_narrator_resurfaces_pre_cut_entry_via_guide_and_impersonate_after_history_cut() {
+    let mut fixture = Fixture::new();
+    let mut katryn = crate::test_support::TestCharacter::named("katryn", "Katryn");
+    katryn.sheet.description = "Courier loaded before the cut.".to_string();
+    fixture.scene.characters.push(katryn);
+    fixture.scene.world.lorebook = Lorebook {
+        character_modes: vec![CharacterMode {
+            character_id: "katryn".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec!["Katryn".to_string()],
+        }],
+        entries: vec![],
+    };
+    let filler = "The quiet corridor stretches onward step after step. ".repeat(6);
+    let mut history = vec![StoryRow {
+        id: 1,
+        text: "You enter the gate.".to_string(),
+        ..default_story_row(MessageType::Narration)
+    }];
+    for id in 2..=36 {
+        let msg_type = if id % 2 == 0 {
+            MessageType::Input
+        } else {
+            MessageType::Narration
+        };
+        history.push(StoryRow {
+            id,
+            text: format!("Turn {id}: {filler}"),
+            ..default_story_row(msg_type)
+        });
+    }
+    let mut loaded = LoadedEntries::new();
+    loaded.record_if_absent(
+        crate::domain::model::lorebook::LoadedEntryKey::Character("katryn".to_string()),
+        2,
+    );
+
+    let budget = TokenBudget {
+        max_context_tokens: 1800,
+        max_history_tokens: 700,
+        max_tokens: 200,
+    };
+
+    for writing in [
+        Generation::Narration {
+            guide: Some("Bring Katryn back into the room.".to_string()),
+        },
+        Generation::Impersonate {
+            direction: Some("Ask where Katryn went.".to_string()),
+        },
+    ] {
+        let mut case = fixture.case_for(writing, &history, None);
+        case.values.loaded_entries = &loaded;
+        let model = Arc::new(ScriptedModel::new().narration("Ok."));
+        let narr = narrator(Arc::clone(&model));
+        let reserved = narr.reserve_cut(
+            Writing::Generation(&case.generation),
+            &case.values,
+            &prompt_preset(),
+            budget,
+        );
+        assert!(!reserved.cut().blocks().is_empty());
+        narr.narrate(
+            Writing::Generation(&case.generation),
+            &case.values,
+            &prompt_preset(),
+            &CallSettings::default(),
+            budget,
+            &reserved,
+        )
+        .expect("narrate succeeds");
+        let sent = prompt_of(&model).user_prompt();
+        assert!(
+            sent.contains("--- Katryn ---\nDescription: Courier loaded before the cut."),
+            "steering text resurfaces pre-cut Katryn: {sent}"
+        );
+    }
+}
+
+#[test]
+fn test_narration_and_event_record_unprompted_entries_while_impersonate_and_draft_record_none() {
+    let mut fixture = Fixture::new();
+    let mut katryn = crate::test_support::TestCharacter::named("katryn", "Katryn");
+    katryn.sheet.description = "Courier from the north.".to_string();
+    let mut bren = crate::test_support::TestCharacter::named("bren", "Bren");
+    bren.sheet.description = "Loaded via Input.".to_string();
+    fixture.scene.characters.push(katryn);
+    fixture.scene.characters.push(bren);
+    fixture.scene.world.lorebook = Lorebook {
+        character_modes: vec![
+            CharacterMode {
+                character_id: "katryn".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["Katryn".to_string()],
+            },
+            CharacterMode {
+                character_id: "bren".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["Bren".to_string()],
+            },
+        ],
+        entries: vec![
+            LoreEntry {
+                key: "rosa_org".to_string(),
+                name: "R.O.S.A.".to_string(),
+                text: "Always present.".to_string(),
+                mode: EntryMode::AlwaysOn,
+                keys: vec!["R.O.S.A.".to_string()],
+            },
+            LoreEntry {
+                key: "vault".to_string(),
+                name: "Obsidian Vault".to_string(),
+                text: "Beneath the chapel.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["vault".to_string()],
+            },
+        ],
+    };
+    fixture.scene.history = vec![
+        StoryRow {
+            id: 1,
+            text: "You enter the inn.".to_string(),
+            ..default_story_row(MessageType::Narration)
+        },
+        StoryRow::typed_input(2, "Ask Bren about the chapel.".to_string()),
+    ];
+
+    let storage = Arc::new(Storage::new_in_memory());
+    let scripted = Arc::new(
+        ScriptedModel::new()
+            .narration("Test Character and Bren speak of R.O.S.A., Katryn, and the vault.")
+            .event_narration("A bell tolls for Katryn inside the vault.")
+            .narration("I ask Katryn about the vault.")
+            .narration("Draft naming Katryn and the vault."),
+    );
+    let recorder = make_test_recorder_with_storage(scripted, Arc::clone(&storage));
+    let narr = Narrator::new(PromptAssembler, recorder);
+
+    let narration_case = fixture.narration(&fixture.scene.history, "Ask Bren about the chapel.");
+    let narration_logs = capture_info_logs(|| {
+        narrate_on(
+            &narr,
+            &narration_case,
+            &prompt_preset(),
+            TokenBudget::fallback(),
+        )
+        .expect("narration succeeds");
+    });
+
+    let event_case = fixture.case_for(
+        Generation::Event(Box::new(event_record())),
+        &fixture.scene.history,
+        None,
+    );
+    let event_logs = capture_info_logs(|| {
+        narrate_on(
+            &narr,
+            &event_case,
+            &prompt_preset(),
+            TokenBudget::fallback(),
+        )
+        .expect("event narration succeeds");
+    });
+
+    let impersonate_case = fixture
+        .narration(&fixture.scene.history, "")
+        .impersonating(Some("Say something.".to_string()));
+    let impersonate_logs = capture_info_logs(|| {
+        narrate_on(
+            &narr,
+            &impersonate_case,
+            &prompt_preset(),
+            TokenBudget::fallback(),
+        )
+        .expect("impersonate succeeds");
+    });
+
+    let draft_logs = capture_info_logs(|| {
+        let draft_writing = Writing::Draft(RewriteBlock {
+            of: DraftOf::Narration,
+            current_text: "Original text.",
+            chat: &[],
+        });
+        let draft_values = fixture.narration(&fixture.scene.history, "").values;
+        let call = CallSettings::of(
+            CallSettings::default().connection,
+            &prompt_preset().parameters,
+            500,
+            GameId(7),
+        );
+        let reserved = narr.reserve_cut(
+            draft_writing,
+            &draft_values,
+            &prompt_preset(),
+            TokenBudget::fallback(),
+        );
+        narr.narrate(
+            draft_writing,
+            &draft_values,
+            &prompt_preset(),
+            &call,
+            TokenBudget::fallback(),
+            &reserved,
+        )
+        .expect("draft succeeds");
+    });
+
+    let saved = storage
+        .list_latest_llm_messages(LlmMessagesFilter::All, 10)
+        .expect("list reads");
+    assert_eq!(saved.len(), 4);
+
+    let expected_unprompted = vec![
+        UnpromptedEntry {
+            kind: UnpromptedEntryKind::Character,
+            key: "katryn".to_string(),
+            name: "Katryn".to_string(),
+        },
+        UnpromptedEntry {
+            kind: UnpromptedEntryKind::Lore,
+            key: "vault".to_string(),
+            name: "Obsidian Vault".to_string(),
+        },
+    ];
+    assert_eq!(saved[0].unprompted_entries, expected_unprompted);
+    assert_eq!(saved[0].error_message, None);
+    assert_eq!(saved[1].unprompted_entries, expected_unprompted);
+    assert_eq!(saved[1].error_message, None);
+    assert!(
+        saved[2].unprompted_entries.is_empty(),
+        "Impersonate must record no unprompted entries"
+    );
+    assert!(
+        saved[3].unprompted_entries.is_empty(),
+        "Draft must record no unprompted entries"
+    );
+    assert!(narration_logs.contains("Narration named unprompted keyed entries"));
+    assert!(event_logs.contains("Narration named unprompted keyed entries"));
+    assert!(!impersonate_logs.contains("Narration named unprompted keyed entries"));
+    assert!(!draft_logs.contains("Narration named unprompted keyed entries"));
+}
+
+#[test]
+fn test_narration_records_pre_cut_dropped_keyed_entry_as_unprompted_when_named() {
+    let mut fixture = Fixture::new();
+    let mut katryn = crate::test_support::TestCharacter::named("katryn", "Katryn");
+    katryn.sheet.description = "Courier loaded before the cut.".to_string();
+    fixture.scene.characters.push(katryn);
+    fixture.scene.world.lorebook = Lorebook {
+        character_modes: vec![CharacterMode {
+            character_id: "katryn".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec!["Katryn".to_string()],
+        }],
+        entries: vec![],
+    };
+    let filler = "The quiet corridor stretches onward step after step. ".repeat(6);
+    let mut history = vec![StoryRow {
+        id: 1,
+        text: "You enter the gate.".to_string(),
+        ..default_story_row(MessageType::Narration)
+    }];
+    for id in 2..=36 {
+        let msg_type = if id % 2 == 0 {
+            MessageType::Input
+        } else {
+            MessageType::Narration
+        };
+        history.push(StoryRow {
+            id,
+            text: format!("Turn {id}: {filler}"),
+            ..default_story_row(msg_type)
+        });
+    }
+    let mut loaded = LoadedEntries::new();
+    loaded.record_if_absent(LoadedEntryKey::Character("katryn".to_string()), 2);
+
+    let budget = TokenBudget {
+        max_context_tokens: 1800,
+        max_history_tokens: 700,
+        max_tokens: 200,
+    };
+    let mut case = fixture.case_for(Generation::Narration { guide: None }, &history, None);
+    case.values.loaded_entries = &loaded;
+
+    let storage = Arc::new(Storage::new_in_memory());
+    let scripted = Arc::new(ScriptedModel::new().narration("Katryn waits ahead."));
+    let recorder = make_test_recorder_with_storage(scripted, Arc::clone(&storage));
+    let narr = Narrator::new(PromptAssembler, recorder);
+
+    let reserved = narr.reserve_cut(
+        Writing::Generation(&case.generation),
+        &case.values,
+        &prompt_preset(),
+        budget,
+    );
+    assert!(!reserved.cut().blocks().is_empty());
+    narr.narrate(
+        Writing::Generation(&case.generation),
+        &case.values,
+        &prompt_preset(),
+        &CallSettings::default(),
+        budget,
+        &reserved,
+    )
+    .expect("narrate succeeds");
+
+    let saved = storage
+        .list_latest_llm_messages(LlmMessagesFilter::All, 5)
+        .expect("list reads")
+        .pop()
+        .expect("saved");
+    assert_eq!(
+        saved.unprompted_entries,
+        vec![UnpromptedEntry {
+            kind: UnpromptedEntryKind::Character,
+            key: "katryn".to_string(),
+            name: "Katryn".to_string(),
+        }],
+        "a keyed entry dropped by a history cut was not in the prompt, so naming it records it"
     );
 }

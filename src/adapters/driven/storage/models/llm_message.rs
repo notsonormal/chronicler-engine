@@ -1,5 +1,8 @@
 //! [DOC: docs/diataxis/reference/storage.md]
 
+use crate::adapters::driven::storage::utils::json_column::Json;
+use crate::domain::model::lorebook::UnpromptedEntry;
+
 pub struct DbLlmMessage {
     pub id: i64,
     pub agent_name: String,
@@ -12,6 +15,7 @@ pub struct DbLlmMessage {
     pub created_at: String,
     pub game_id: Option<i64>,
     pub call_kind: Option<String>,
+    pub unprompted_entries: Json<Vec<UnpromptedEntry>>,
 }
 
 impl DbLlmMessage {
@@ -28,6 +32,7 @@ impl DbLlmMessage {
             created_at: row.get(8)?,
             game_id: row.get(9)?,
             call_kind: row.get(10)?,
+            unprompted_entries: row.get(11)?,
         })
     }
 }
