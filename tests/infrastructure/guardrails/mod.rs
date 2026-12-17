@@ -344,6 +344,14 @@ fn guardrails_sweep_src() {
             check: SweepCheck::Tree(check_job_passes_ids_not_records),
         },
         SweepRule {
+            name: "design rule 8: a Job Step reaches at most one model Role",
+            scope: Scope {
+                under: &[JOB_FILE],
+                ..Scope::TREE
+            },
+            check: SweepCheck::Tree(check_each_job_step_reaches_one_role),
+        },
+        SweepRule {
             name: "design rule 18: the writer holds the guard once",
             scope: Scope {
                 under: &[WRITER_FILE],

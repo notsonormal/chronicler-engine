@@ -1,17 +1,18 @@
 use syn::spanned::Spanned;
 use syn::visit::Visit;
 
-use crate::walker_rows::{JOB_RECORD_RULE, JOB_RECORD_TYPES, WRITER_HOLD_RULE};
+use std::collections::BTreeSet;
+
+use crate::walker_rows::{
+    GENERATION_CALLEES, JOB_RECORD_RULE, JOB_RECORD_TYPES, JOB_ROLE_RULE, JOB_STEP_RUNNER,
+    WRITER_HOLD_RULE,
+};
 use crate::{guards_nothing, ParsedFile, Violation};
 
 pub enum BannedName {
     /// A `static` item declaration; a `&'static str` lifetime is not an item.
     StaticItem,
-    /// A name that starts with this prefix, in a type, a `use` tree, or an
-    /// expression path.
     NamePrefix(&'static str),
-    /// A name that holds this part, which covers a family of names that share one
-    /// word (an `AfterNarrationAgent`, an `EndOfJobAgent`, an `AgentRunner`).
     NameContains(&'static str),
 }
 
@@ -28,19 +29,11 @@ pub struct CallSiteRow {
     pub reason: &'static str,
     /// A path prefix relative to `src/`.
     pub scope: &'static str,
-    /// The associated callees (`Type::method`) or bare method or free-function
-    /// names (`hold`) this row guards: a rule about one type may name several
-    /// of its methods.
-    ///
-    /// `Type::method` matches a path call (`Type::method(..)`) and a method
-    /// call whose receiver ends in an identifier or field named the
-    /// snake_case of `Type` (`active_game.get()`, `self.active_game.set(..)`).
-    /// The method-call half needs no type information, so it relies on that
-    /// naming: a receiver stored under another name is not matched.
+    /// Callees this row guards: `Type::method` or a bare method or free-function
+    /// name. `Type::method` also matches a method call whose receiver ends in the
+    /// snake_case of `Type`; the method half has no type information, so a receiver
+    /// stored under another name is not matched.
     pub callees: &'static [&'static str],
-    /// What may call it, relative to `src/`: an entry ending in `/` allows
-    /// every file under that folder, any other entry allows one exact file.
-    /// Empty allows no file.
     pub allowed: &'static [&'static str],
 }
 
@@ -288,26 +281,42 @@ impl<'a> CallCollector<'a> {
     }
 }
 
+fn path_call_hits<'a>(node: &syn::ExprCall, callees: &[&'a str]) -> Vec<&'a str> {
+    let syn::Expr::Path(callee) = node.func.as_ref() else {
+        return Vec::new();
+    };
+    callees
+        .iter()
+        .copied()
+        .filter(|wanted| path_matches_callee(&callee.path, wanted))
+        .collect()
+}
+
+fn method_call_hits<'a>(node: &syn::ExprMethodCall, callees: &[&'a str]) -> Vec<&'a str> {
+    callees
+        .iter()
+        .copied()
+        .filter(|wanted| {
+            node.method == callee_name(wanted)
+                && associated_type(wanted)
+                    .is_none_or(|type_name| receiver_names_type(&node.receiver, type_name))
+        })
+        .collect()
+}
+
 impl<'ast> Visit<'ast> for CallCollector<'_> {
     fn visit_expr_call(&mut self, node: &'ast syn::ExprCall) {
-        if let syn::Expr::Path(callee) = node.func.as_ref() {
-            for &wanted in self.callees {
-                if path_matches_callee(&callee.path, wanted) {
-                    self.hits.push((node.func.span().start().line, wanted));
-                }
-            }
+        let line = node.func.span().start().line;
+        for wanted in path_call_hits(node, self.callees) {
+            self.hits.push((line, wanted));
         }
         syn::visit::visit_expr_call(self, node);
     }
 
     fn visit_expr_method_call(&mut self, node: &'ast syn::ExprMethodCall) {
-        for &wanted in self.callees {
-            let matches = node.method == callee_name(wanted)
-                && associated_type(wanted)
-                    .is_none_or(|type_name| receiver_names_type(&node.receiver, type_name));
-            if matches {
-                self.hits.push((node.method.span().start().line, wanted));
-            }
+        let line = node.method.span().start().line;
+        for wanted in method_call_hits(node, self.callees) {
+            self.hits.push((line, wanted));
         }
         syn::visit::visit_expr_method_call(self, node);
     }
@@ -414,10 +423,176 @@ impl<'ast> Visit<'ast> for BannedTypeFinder<'_> {
     }
 }
 
+/// Design rule 8: a Step loads late. A function that loads once and then reaches two model
+/// Roles hands the second Role a stale copy, so each Step of a Job reaches at most one Role
+/// (`GENERATION_CALLEES`).
+///
+/// A closure that goes to `run_step` is a Step of its own, so a function that only orders Steps
+/// reaches no Role itself. Functions are matched by name, so keep the function names of
+/// `job.rs` distinct.
+pub fn check_each_job_step_reaches_one_role(file: &ParsedFile) -> Vec<Violation> {
+    let functions = file_functions(&file.ast);
+    let mut violations = Vec::new();
+    for function in &functions {
+        let name = function.ident.to_string();
+        let line = function.ident.span().start().line;
+        let mut scopes = vec![(
+            line,
+            scan_scope(&functions, |scan| scan.visit_block(function.block)),
+        )];
+        while let Some((scope_line, scope)) = scopes.pop() {
+            for closure in &scope.step_closures {
+                scopes.push((
+                    closure.span().start().line,
+                    scan_scope(&functions, |scan| scan.visit_expr(&closure.body)),
+                ));
+            }
+            let reached = scope_reach(&scope, &functions, &mut vec![name.clone()]);
+            if reached > 1 {
+                violations.push(Violation::new(
+                    &file.path,
+                    scope_line,
+                    format!(
+                        "function `{name}` reaches {reached} model Role calls in one Step, and \
+                         design rule {JOB_ROLE_RULE} allows one: a Step that loads once and \
+                         then calls two Roles gives the second a stale copy. Give each Role \
+                         call its own Step, which loads when it starts"
+                    ),
+                ));
+            }
+        }
+    }
+    violations
+}
+
+struct FileFunction<'ast> {
+    ident: &'ast syn::Ident,
+    block: &'ast syn::Block,
+    free: bool,
+}
+
+fn file_functions(ast: &syn::File) -> Vec<FileFunction<'_>> {
+    let mut functions = Vec::new();
+    for item in &ast.items {
+        match item {
+            syn::Item::Fn(function) => functions.push(FileFunction {
+                ident: &function.sig.ident,
+                block: &function.block,
+                free: true,
+            }),
+            syn::Item::Impl(impl_block) => {
+                for impl_item in &impl_block.items {
+                    if let syn::ImplItem::Fn(function) = impl_item {
+                        functions.push(FileFunction {
+                            ident: &function.sig.ident,
+                            block: &function.block,
+                            free: false,
+                        });
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    functions
+}
+
+#[derive(Default)]
+struct StepScope<'ast> {
+    role_calls: usize,
+    helper_calls: BTreeSet<String>,
+    step_closures: Vec<&'ast syn::ExprClosure>,
+}
+
+fn scan_scope<'ast>(
+    functions: &[FileFunction],
+    visit: impl FnOnce(&mut StepScopeScan<'_, 'ast>),
+) -> StepScope<'ast> {
+    let mut scan = StepScopeScan {
+        functions,
+        scope: StepScope::default(),
+    };
+    visit(&mut scan);
+    scan.scope
+}
+
+struct StepScopeScan<'a, 'ast> {
+    functions: &'a [FileFunction<'a>],
+    scope: StepScope<'ast>,
+}
+
+impl StepScopeScan<'_, '_> {
+    /// A free function is called by its bare name, a method through `self` or `Self`; so a
+    /// closure parameter that shares a method's name is no call of it.
+    fn note_helper(&mut self, name: String, free: bool) {
+        if self
+            .functions
+            .iter()
+            .any(|function| function.ident == &name && function.free == free)
+        {
+            self.scope.helper_calls.insert(name);
+        }
+    }
+}
+
+impl<'ast> Visit<'ast> for StepScopeScan<'_, 'ast> {
+    fn visit_expr_call(&mut self, node: &'ast syn::ExprCall) {
+        self.scope.role_calls += path_call_hits(node, GENERATION_CALLEES).len();
+        if let syn::Expr::Path(callee) = node.func.as_ref() {
+            let segments: Vec<String> = callee
+                .path
+                .segments
+                .iter()
+                .map(|segment| segment.ident.to_string())
+                .collect();
+            match segments.as_slice() {
+                [name] => self.note_helper(name.clone(), true),
+                [owner, name] if owner == "Self" => self.note_helper(name.clone(), false),
+                _ => {}
+            }
+        }
+        syn::visit::visit_expr_call(self, node);
+    }
+
+    fn visit_expr_method_call(&mut self, node: &'ast syn::ExprMethodCall) {
+        if node.method == JOB_STEP_RUNNER {
+            self.visit_expr(&node.receiver);
+            for argument in &node.args {
+                match argument {
+                    syn::Expr::Closure(closure) => self.scope.step_closures.push(closure),
+                    other => self.visit_expr(other),
+                }
+            }
+            return;
+        }
+        self.scope.role_calls += method_call_hits(node, GENERATION_CALLEES).len();
+        if matches!(node.receiver.as_ref(), syn::Expr::Path(path) if path.path.is_ident("self")) {
+            self.note_helper(node.method.to_string(), false);
+        }
+        syn::visit::visit_expr_method_call(self, node);
+    }
+}
+
+fn scope_reach(scope: &StepScope, functions: &[FileFunction], calling: &mut Vec<String>) -> usize {
+    let mut reach = scope.role_calls;
+    for helper in &scope.helper_calls {
+        if calling.contains(helper) {
+            continue;
+        }
+        if let Some(function) = functions.iter().find(|function| function.ident == helper) {
+            calling.push(helper.clone());
+            let body = scan_scope(functions, |scan| scan.visit_block(function.block));
+            reach += scope_reach(&body, functions, calling);
+            calling.pop();
+        }
+    }
+    reach
+}
+
 /// Design rule 18: each writer takes the guard once, so a check and its writes are
-/// one critical section. No function of `gate.rs` calls `hold` twice. A second lock, a
-/// weak-ordering atomic in the write path, or a background Agent save that checks
-/// "this Swipe is still active" outside `hold` earns a `loom` model test.
+/// one critical section. A second lock, a weak-ordering atomic in the write path, or a
+/// background Agent save that checks "this Swipe is still active" outside `hold` earns a
+/// `loom` model test.
 pub fn check_writer_holds_the_guard_once(file: &ParsedFile) -> Vec<Violation> {
     function_hold_counts(&file.ast)
         .into_iter()
@@ -437,28 +612,14 @@ pub fn check_writer_holds_the_guard_once(file: &ParsedFile) -> Vec<Violation> {
 }
 
 fn function_hold_counts(ast: &syn::File) -> Vec<(String, usize, usize)> {
-    let mut functions: Vec<(&syn::Ident, &syn::Block)> = Vec::new();
-    for item in &ast.items {
-        match item {
-            syn::Item::Fn(function) => functions.push((&function.sig.ident, &function.block)),
-            syn::Item::Impl(impl_block) => {
-                for impl_item in &impl_block.items {
-                    if let syn::ImplItem::Fn(function) = impl_item {
-                        functions.push((&function.sig.ident, &function.block));
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-    functions
+    file_functions(ast)
         .into_iter()
-        .map(|(ident, block)| {
+        .map(|function| {
             let mut collector = CallCollector::new(&["hold"]);
-            collector.visit_block(block);
+            collector.visit_block(function.block);
             (
-                ident.to_string(),
-                ident.span().start().line,
+                function.ident.to_string(),
+                function.ident.span().start().line,
                 collector.hits.len(),
             )
         })
