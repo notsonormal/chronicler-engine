@@ -18,17 +18,69 @@ Two deliberate prunes deleted tests that were the only check of a behaviour. The
 - **Known:** the owner chose to delete Scenario 40.6 in test-suite-lean ticket 11 ("repeats 40.4 + 40.8"). That reason is false: 40.4 and 40.8 do not check that the line clears.
 - **Inferred:** `parse_chat_response` and `sanitize_llm_output` meet the reason the exception table gives for the agent parsers: "A real model answers in untidy shapes. `ScriptedModel` in the spec tests sends only clean answers."
 
+## Plan review corrections (2026-12-17)
+
+- **Known:** `sanitize_llm_output` is reachable from tier 1. `LlmRecorder::complete` (`src/application/llm_recorder.rs:136`) runs it on every answer, and the recorder wraps `ScriptedModel` (see `narrator_tests.rs:363`). A Narration that shows a model's thought block or a turn marker is a behaviour a player sees. So rule 1 of `tests/STRATEGY.md` asks for a spec scenario, not an exception.
+- **Known:** the leading `<channel|>` comes from the engine itself. For Gemma 4, `chat_completions.rs:122-127` ends the prompt with `<|turn>model\n<|channel>thought\n<channel|>`.
+- **Known:** `parse_chat_response` is not reachable from tier 1, but it is not untested. `chat_completions_tests.rs` drives it through `ChatCompletionsMock::answering` for a clean answer and for an empty answer. The gaps are an error in an HTTP-200 body, a missing `choices` or `message`, malformed JSON, and `stopped_at_limit = true`.
+- **Known:** rule 2 of `tests/STRATEGY.md` already allows a unit test for "a mutant that no spec test catches". No spec test reaches `parse_chat_response`, so its tests need no new exception when each one kills a mutant.
+- **Known:** Scenario 33.7 (`tests/http/llm_messages.rs:442`) claims that a delete of a Game removes its attempts. Its test reads the panel with the default filter, which selects the active Game. So it passes even when the cascade fails. With `llm_game=all` it would check the cascade, and the `foreign_keys` pragma with it.
+- **Known:** the deleted Scenario 40.6 test was already a stub-browser test (`tests/browser/stub/settings.rs`, deleted by `c3d0e7a9`). Its helper `hold_requests_ending_with` still exists in `tests/browser/stub/support.rs:274`. Scenario 27.28 checks that a refused save clears a "Saved" line. That is `settleSave`, not the clear at the start of a save.
+
 ## Questions for the owner
 
-1. **Add `parse_chat_response` and `sanitize_llm_output` to the unit-test exception table, and restore their edge tests?** *Recommended: yes.* Both read raw model output, which is the case the table already gives for the agent parsers.
-2. **Restore the Game-delete cascade test as a storage test in `tests/storage/`?** *Recommended: yes.* It is a storage fact that no spec test checks, which `tests/STRATEGY.md` already gives as a reason for a storage test. It needs no new exception.
-3. **Restore Scenario 40.6?** *Recommended: yes, as a stub-browser (tier 2) test.* It checks only client JavaScript, so it does not need a full-stack browser test. Ticket 11's reason for the delete was based on a mistake.
-4. **Run a mutation check on `response.rs` and `sanitize.rs` before writing the tests, to list the exact gaps?** *Recommended: yes, `--file` on those two files only.* First check that no other machine is running a mutation run.
+1. **How should the sanitizer be tested?**
+   - (A) One tier-1 scenario: "A Narration shows none of the model's thought blocks, channel markers or turn markers". One test loops over the edge inputs. *Recommended:* it is a behaviour a player sees, so rule 1 places it, and no exception is needed.
+   - (B) Add `sanitize_llm_output` to the exception table and restore the unit tests from `d259b339^:src/application/narration/narrator_tests.rs`.
+2. **How should `parse_chat_response` be tested?**
+   - (A) Under rule 2: one adapter test in `chat_completions_tests.rs` for each surviving mutant, through `ChatCompletionsMock::answering`. *Recommended:* no new exception, and the test goes through the adapter's public interface.
+   - (B) Add it to the exception table, with the reason the agent parsers have, and restore the edge tests from `d259b339^:.../response_tests.rs`.
+3. **How should the delete cascade be tested?** *Recommended: both parts.*
+   - Fix the Scenario 33.7 test to read `llm_game=all`. Then a spec test catches a cascade failure.
+   - Add one storage test in `tests/storage/` that deletes a Game and counts the rows left in `messages`, `message_swipes`, `rewrite_rows`, `game_docks` and `llm_messages`. No spec test sees those rows.
+4. **The "Saved" line that clears when the next save starts:**
+   - (A) Restore Scenario 40.6 and its stub-browser test from `c3d0e7a9^`.
+   - (B) Add the step to Scenario 40.4: "When the next save request is held, Then #text-check-status shows no text". *Recommended:* one page load fewer, and the granularity rule allows it. Ticket 11 wanted fewer scenarios, and its only mistake was the reason.
+
+## Steps
+
+1. Check that no mutation run is live (`python build.py mutants status`).
+2. Run `python build.py mutants start --file src/adapters/driven/llm/transport/utils/response.rs --file src/application/prompting/sanitize.rs` to list the gaps before any test is written.
+3. Write the tests that the answers to questions 1 to 4 choose.
+4. Run the same mutation run again.
+
+## Not in scope
+
+- Other tests that `d259b339` and `c3d0e7a9` deleted. This issue covers only the four behaviours that the review found with no test.
+- Issue 94's stale references.
+
+## What already exists
+
+- `ChatCompletionsMock::answering` (`src/test_support/chat_completions_mock.rs`) serves any raw body to the real adapter.
+- `hold_requests_ending_with` and `window.heldRequestsSeen` (`tests/browser/stub/support.rs:274`) hold a save in flight.
+- `two_game_app`, `seed` and `attempt_of` in `tests/http/llm_messages.rs` seed attempts for Scenario 33.7.
+- The deleted tests in `d259b339^` and `c3d0e7a9^`, to copy from.
+
+## Failure modes
+
+- **A test passes for the wrong reason,** as the Scenario 33.7 test does today. The outside check below catches it.
+- **A storage test without the pragma.** `DbPool::new` sets the pragma, and `Storage::new_in_memory` goes through it. A test that opens SQLite another way has no cascade. Use `Storage::new_in_memory`.
+- **The mutation run competes for the machine.** Step 1 checks it.
+
+## Outside check
+
+Break each behaviour once and see its new test fail, then undo:
+
+- Turn the `foreign_keys` pragma off in `db.rs:33`.
+- Remove one regex in `sanitize_llm_output`.
+- Return `stopped_at_limit: false` in `parse_chat_response`.
+- Remove the `flagSaved(element, false)` call in the `htmx:beforeRequest` handler of `assets/dashboard-saves.js`.
 
 ## Done when
 
 - Each behaviour in the table has a test that fails when the behaviour breaks.
-- `tests/STRATEGY.md` lists any new exception with its reason.
+- `tests/STRATEGY.md` lists any new exception with its reason. With the recommended answers, there is none.
+- Each check in the outside check fails its test.
 - A mutation run on `response.rs` and `sanitize.rs` has no missed mutant in the restored behaviours.
 
 ## Related

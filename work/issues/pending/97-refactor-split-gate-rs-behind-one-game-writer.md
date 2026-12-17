@@ -23,35 +23,83 @@ Source: the 14-day code review of 2026-12-17 (`tmp/reports/14day-code-change-rep
 - **Known:** the uncomplect audit (2026-11-28, `work/wayfinder-maps/uncomplect-audit/`) does not cover this split. It judged the busy state explicit and well guarded. The tail Jobs and most of the growth came after it. Only the story-edit checks are in the audit, as U14 (ticket 10).
 - **Known:** the size guardrail allows 2,000 lines, so nothing stops the growth before then.
 
-## Proposed shape (from the reviewers)
+## Proposed shape (from the reviewers, corrected by the plan review)
 
 One public `GameWriter` stays the only door. Its parts move into a folder:
 
 ```
 src/application/generation/gate/
-├── mod.rs          GameWriter, the registry lock, the guard (private)
+├── mod.rs          module declarations and `pub use` only (the mod.rs purity guardrail)
+├── registry.rs     BusyRegistry with its private lock field, `hold`, TxOpener: the only `TxToken::new`
+├── holder.rs       the Job holder state machine (JobEntry, TailEntry, NonEmptyTail, JobHolder, Holder)
 ├── busy.rs         the busy read model and "Send free"
-├── game_writer.rs  the Game writes
-├── story_edits.rs  delete, swipe switch, Room and preset edits (meets uncomplect U14)
+├── game_writer.rs  GameWriter and the Game writes
+├── story_edits.rs  delete, swipe switch, Room and preset edits
 ├── job_writer.rs   JobWriter
-└── refusal.rs      refusal rules
+└── refusal.rs      NotAccepted and the refusal rules
 ```
+
+The reviewers put `GameWriter` and the lock in `mod.rs`. That shape fails two checks:
+
+- **Known:** `tests/infrastructure/guardrails/structure.rs:132` (mod.rs purity) refuses any type or function in a `mod.rs`.
+- **Known:** Rust privacy does not fence a parent from its children. A child module sees every private item of its parent. So a lock in `gate/mod.rs` is open to every file in `gate/`, and the fence is gone. A private field in `gate/registry.rs` is hidden from the parent and the siblings, so only that shape keeps a compile-time fence.
 
 The reviewers also proposed one `Holder { run, jobs }` type in place of the four tail types, which they estimated would remove about 150 lines. That change also fixes `remove_job` and `retain_excluding`, which return opposite bool meanings today.
 
+## Order
+
+- **Known:** uncomplect ticket 10 (U14) is already built on branch `uncomplect-audit/10-last-message-rules` (worktree `uncomplect-10`, 3 commits, reviewed, not merged). It changes `gate.rs` by 47 lines and moves the last-Message rules into `Tail`.
+- So ticket 10 merges first, and this split starts from the main that holds it. The earlier question "split first or ticket 10 first" no longer applies.
+
 ## Questions for the owner
 
-1. **How should the registry lock stay private when `gate.rs` has child modules?** Rust privacy no longer keeps the lock in one file.
-   - (A) Keep the lock and the guard in `gate/mod.rs`. Child modules get only narrow functions, which `mod.rs` passes the guard to. The guardrails then name the `gate/` folder in place of the file. *Recommended: the smallest change that keeps a compile-time fence.*
-   - (B) Move the lock into its own `gate/registry.rs` with a private field, and add a guardrail that no other file names the field.
-   - (C) Keep one file, and move only the code that needs no lock (the busy read model, the refusal rules) to sibling modules outside `gate.rs`.
-2. **What comes first: this split or uncomplect ticket 10 (U14, story-edit rules)?** Both change the same code. *Recommended:* the split first, as a pure move with no behaviour change. Then ticket 10 works on `story_edits.rs` alone.
-3. **Should the `Holder` type change be in the same branch, or in a branch after it?** *Recommended:* after it, so that the move commit stays a pure move that a reviewer can check.
-4. **Where does this go?** It can stay a one-off issue, or it can become a ticket on the `uncomplect-audit` map next to ticket 10.
+1. **How should the registry lock stay private when `gate.rs` has child modules?**
+   - (A) The lock in `gate/mod.rs`. *Not possible:* the mod.rs purity guardrail refuses it, and children see a parent's private items.
+   - (B) The lock in `gate/registry.rs` with a private field. Only `registry.rs` calls `TxToken::new`. *Recommended: the only shape that keeps a compile-time fence.*
+   - (C) Keep one file, and move only the code that needs no lock (the busy read model, the refusal rules, the holder types) to sibling modules outside `gate.rs`.
+2. **Should the `Holder` type change be in the same branch, or in a branch after it?** *Recommended:* after it, so that the move commit stays a pure move that a reviewer can check.
+3. **Where does this go?** It can stay a one-off issue, or it can become a ticket on the `uncomplect-audit` map next to ticket 10.
+
+## Steps
+
+1. Merge uncomplect ticket 10. Start the branch from that main.
+2. Move the code into `gate/`, one commit, with no edit inside a function body.
+3. Point the checks at the folder:
+   - `walker_rows.rs`: the rule 6 banned-name row scope, the `TxToken::new` allowed list (`gate/registry.rs` only), `WRITER_FILE` (becomes the folder prefix `application/generation/gate/`).
+   - `core_boundaries.rs:153`: the allowed file.
+   - `walker_tests.rs`: the 13 path strings.
+   - The comments in `walkers.rs:418` and `src/adapters/driven/storage/transaction.rs`.
+4. Move `gate_tests.rs` (91 lines) beside the module it tests, as `test-structure` requires.
+5. Split the one `[[files]]` entry of `.agents/skills/verify-gate/coverage.toml` into one entry for each new file. Keep each hash.
+6. Update `architecture_system.md` (3 places, line 84 says the opposite of the new fence), `game_flow.md` and the verify-gate `SKILL.md`.
+
+## Not in scope
+
+- The `Holder { run, jobs }` change (question 2).
+- `src/application/pipeline/job.rs` (984 lines). It grew too, but no reviewer asked to split it.
+- Any change of behaviour, of a public signature, or of the TLA+ model.
+
+## What already exists
+
+- `BusyRegistry` and `TxOpener` (`gate.rs:343-406`) already hold the whole fence. They move as one unit into `registry.rs`.
+- `Scope.under` and the banned-name scope match a path prefix (`walkers.rs:78`), so a folder prefix needs no new guardrail code.
+- `scripts/verify_coverage.py` hashes each function by its text. A moved function keeps its hash.
+
+## Failure modes
+
+- **A sibling reaches the lock.** With (B), the compiler refuses it. The `TxToken::new` call-site row still fails a second opener.
+- **Rule 18 stops seeing a writer.** `check_writer_holds_the_guard_once` runs on each file under its scope. If `WRITER_FILE` keeps the old file path, the rule checks nothing and passes. Step 3 makes it the folder prefix. A planted second `hold` in `game_writer.rs` must fail it.
+- **The rule 6 banned names miss a file.** The same cause and the same fix as the rule above.
+- **A move edits a body by mistake.** The outside check below catches it.
+
+## Outside check
+
+- `python scripts/verify_coverage.py` reports no changed hash after step 5. A changed hash means a function body changed in the move.
+- Plant one violation for each guardrail in a new `gate/` file (a second `hold`, an `Agent` name, a `TxToken::new` outside `registry.rs`), see each fail, then remove them.
 
 ## Done when
 
 - `gate.rs` is a folder. No file in it is over about 500 lines. `GameWriter` is the only public door.
-- The guardrails in `walker_rows.rs` and `core_boundaries.rs` name the new place, and they still fail on a Game write outside it.
+- The guardrails in `walker_rows.rs` and `core_boundaries.rs` name the new place, and they still fail on a Game write outside it and on a planted violation inside it.
 - `docs/diataxis/reference/architecture_system.md`, `docs/diataxis/reference/game_flow.md` and `.agents/skills/verify-gate/SKILL.md` name the new paths. `/verify-gate` passes.
-- No behaviour changes: the full gate passes with no test edits, except paths in guardrail tests.
+- No behaviour changes: the full gate passes with no test edits, except paths in guardrail tests and the move of `gate_tests.rs`. The verify-gate hashes are unchanged.
