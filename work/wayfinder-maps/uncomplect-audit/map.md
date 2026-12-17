@@ -62,6 +62,8 @@ Each of the 29 findings of [the uncomplect audit](assets/REPORT.md) has a verdic
 
 - [Give the story memory writer its own Step (rule 8)](issues/08-task-one-set-of-inputs-for-each-generation.md) (U28 rule 8) — merged as `240f0539`: each Job Step reaches one model Role, with a guardrail row.
 
+- [One call plan for each model call](issues/05-task-one-call-plan-for-each-model-call.md) (U4, U23) — merged as `1c90fc58`: each call carries its Connection; a typed Role across the recorder and the port.
+
 ## Not yet specified
 
 - On 2026-12-17 the owner settled the findings that had no ticket: U8, U19 and the rest of F5 became tickets 17, 18 and 19 here; U11 went to fable-audit ticket 02 and issue 84; U12 and U13 went to invariant-audit ticket 11. Nothing else is in the fog.
