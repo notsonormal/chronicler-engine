@@ -11,7 +11,7 @@
 # last confirmed. The pass reads `git diff <sync_commit>` to see the old code. The warning never
 # reads it. Move it forward only to a commit that holds the change.
 
-sync_commit = "f8c0e433082aa7de4bd7e3c5913e4feec61d6097"
+sync_commit = "209fffce72f1afdb30c5c8b658da25ee9613e4c5"
 sync_date = "2026-12-17"
 
 [[files]]
