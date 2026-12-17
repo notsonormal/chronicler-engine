@@ -369,7 +369,7 @@ Then the response is a 200 with an empty body
 And a following GET /screen?parts=prompt-presets lists a preset card named "Alpha" and no error
 ```
 
-#### Scenario 21.33: Duplicating the same preset twice yields two distinct copies
+#### Scenario 21.33: Duplicating the same preset three times yields three distinct copies
 
 ```gherkin
 Given a fresh app state with a System preset named "Original"
@@ -380,6 +380,10 @@ When the client POST /prompt-presets/{id}/duplicate for the same preset again
 Then the response is a 200 with an empty body
 And a following GET /screen?parts=prompt-presets contains the copy name "Original (Copy 2)"
 And it still contains the first copy name "Original (Copy)"
+When the client POST /prompt-presets/{id}/duplicate for the same preset a third time
+Then the response is a 200 with an empty body
+And a following GET /screen?parts=prompt-presets contains the copy name "Original (Copy 3)"
+And it still contains the copy name "Original (Copy 2)"
 ```
 
 #### Scenario 21.34: Renaming a preset onto a same-category sibling's name answers 400
