@@ -37,6 +37,22 @@ The ten turning points are the owner's list (ticket 07, note 14, round 3 questio
 
 Known limits not covered by any Trigger: the epilogue, the death-trap rescue variants, the Chadwick fight, the cafe meeting with Dustin, Ethan's password and the peddler's directions. They are left to the plot outline, the lore and the cards. The order of the story is likely, not certain.
 
+## Perspective and tense
+
+The World sets third person, past tense. A trial showed the narrator copying the present tense and "you" from the Scenario openings and the World description, so every text that reaches the narrator was checked.
+
+| Text | Change |
+|---|---|
+| `world.json` `description` | Third person: "{{user}} is a young man with a motorcycle ...", "drags him", "cross his". No "you". |
+| `world.json` Scenario `text`, all three | Third person, past tense, `{{user}}` and he/him. The source's wording is kept; only verb tenses and pronouns changed. Scenario 2 also lost the vague "a name". |
+| Card `example_dialogue`, five cards (Cassie, Ethan, Laurie, Monika, Saffy) | Stage directions in asterisks moved to past tense ("*She laughed.*"); the one non-narration tag "*(friends)*" became "(asked about friends)". The spoken lines are unchanged: "you" inside a quotation is a Character speaking, which is right. |
+| `triggers.json` `dinner_knock`, `katryn_on_the_monitor` | "The girls" became "The women" and "The girl is here as well" became "Laurie is here as well" (all adults). |
+
+Checked and left as they are:
+- **Trigger directions:** they are instructions in the present tense and already name {{user}}. Every "you" in them sits inside a Character's quoted line.
+- **Room descriptions:** no "you" in any Room description (the "your motorcycle" lines were rewritten when the map was built). They stay in the present tense because they describe a place, not an event. The `navigation_description` lines keep "You can go north ...", as an instruction-like line.
+- **Lore entries and card fields** (`description`, `personality`, `scenario`, `secrets`): no "you" addressed to the Persona; they are background in the present tense, not story text.
+
 ## Portraits: source file to stored path
 
 Reuse of the portraits: the owner knows of no licensing issue (2026-12-17).

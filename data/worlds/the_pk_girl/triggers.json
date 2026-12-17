@@ -105,7 +105,7 @@
         },
         "narration": {
             "name": "A Knock at the Door",
-            "narration_prompt": "It is dinner at Monika's table on the evening of the second day, and the house is warm and loud with the meal. Cassie takes another bite of her food and says, \"As long as {{user}} stays with us nobody will put their hands on me agai--\" She is interrupted by a knock at the door that startles everyone. \"{{user}}, do you--\" begins Monika. \"Monika, that could be them!\" cautions Laurie. The knock is heard again, slower and more pronounced, and nobody says a word. The girls, frozen in apprehension, look blankly at one another and at {{user}}. Even Cassie ceases to shift in her seat. Who is at the door, and whether it is danger, is for {{user}} to find out. End the narration on the knock."
+            "narration_prompt": "It is dinner at Monika's table on the evening of the second day, and the house is warm and loud with the meal. Cassie takes another bite of her food and says, \"As long as {{user}} stays with us nobody will put their hands on me agai--\" She is interrupted by a knock at the door that startles everyone. \"{{user}}, do you--\" begins Monika. \"Monika, that could be them!\" cautions Laurie. The knock is heard again, slower and more pronounced, and nobody says a word. The women, frozen in apprehension, look blankly at one another and at {{user}}. Even Cassie ceases to shift in her seat. Who is at the door, and whether it is danger, is for {{user}} to find out. End the narration on the knock."
         },
         "repeat": false,
         "room_id": "dining_room"
@@ -166,7 +166,7 @@
         "key": "katryn_on_the_monitor",
         "narration": {
             "name": "Katryn on the Monitor",
-            "narration_prompt": "In the security booth of the facility entrance, six monitors are attached to the wall; one that has displayed only static suddenly shows the face of Katryn. She speaks, and a speaker is revealed below the monitor. \"Ah, my darling. You finally made it. And as you can see, there is nobody left in the building to deal with, one person only who might possibly give you any problems. But he, too, you will defeat. The girl is here as well. The R.O.S.A. research complex was not designed to be infiltrated so simply! You see how easy I make it for you?\" The white-coated scientists have scattered. It is very plain that this is a lure, and also that Katryn wants something of her own."
+            "narration_prompt": "In the security booth of the facility entrance, six monitors are attached to the wall; one that has displayed only static suddenly shows the face of Katryn. She speaks, and a speaker is revealed below the monitor. \"Ah, my darling. You finally made it. And as you can see, there is nobody left in the building to deal with, one person only who might possibly give you any problems. But he, too, you will defeat. Laurie is here as well. The R.O.S.A. research complex was not designed to be infiltrated so simply! You see how easy I make it for you?\" The white-coated scientists have scattered. It is very plain that this is a lure, and also that Katryn wants something of her own."
         },
         "repeat": false,
         "room_id": "facility_entrance",
