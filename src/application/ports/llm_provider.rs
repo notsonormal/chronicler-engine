@@ -69,6 +69,7 @@ impl LlmCallResult {
             created_at: chrono::Utc::now(),
             game,
             call_kind: Some(call_kind),
+            unprompted_entries: Vec::new(),
         }
     }
 }

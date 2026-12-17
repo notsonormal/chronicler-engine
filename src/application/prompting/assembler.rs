@@ -34,6 +34,7 @@ use crate::domain::model::rewrite::{ChatLine, DraftOf};
 pub struct AssembledPrompt {
     pub parts: Vec<PromptPart>,
     pub max_tokens: u32,
+    pub prompted_entries: BTreeSet<LoadedEntryKey>,
 }
 
 #[derive(Debug, Clone)]
@@ -87,9 +88,13 @@ impl PromptAssembler {
         budget: TokenBudget,
         reserved: &ReservedCut,
     ) -> Result<AssembledPrompt, EngineError> {
-        let (parts, max_tokens) =
+        let (parts, max_tokens, prompted_entries) =
             Self::renderer(context, preset, global_rules).render_and_fit(budget, reserved)?;
-        Ok(AssembledPrompt { parts, max_tokens })
+        Ok(AssembledPrompt {
+            parts,
+            max_tokens,
+            prompted_entries,
+        })
     }
 
     pub fn reserve_cut(
@@ -296,20 +301,21 @@ impl<'a> LayerRenderer<'a> {
         &self,
         budget: TokenBudget,
         reserved: &ReservedCut,
-    ) -> Result<(Vec<PromptPart>, u32), EngineError> {
+    ) -> Result<(Vec<PromptPart>, u32, BTreeSet<LoadedEntryKey>), EngineError> {
         let system = self.render_system_layer();
         let system_tokens = message_tokens(&system);
         let entries = self.render_history_entries();
-        let parts = self.render_prompt(
+        let (parts, prompted_entries) = self.render_prompt_inner(
             &system,
             &entries,
             reserved.cut.kept_from(),
             reserved.memory_space,
+            false,
         );
 
         let tokens_after_system = Self::tokens_after_system(&parts);
         let max_tokens = budget.response_tokens(system_tokens, tokens_after_system)?;
-        Ok((parts, max_tokens))
+        Ok((parts, max_tokens, prompted_entries))
     }
 
     fn reserve_cut(&self, budget: TokenBudget) -> ReservedCut {
@@ -379,13 +385,17 @@ impl<'a> LayerRenderer<'a> {
         // so the rounding of a part cannot push the list over the limit.
         let room_tokens = budget.input_limit().saturating_sub(
             system_tokens
-                + Self::tokens_after_system(&self.render_prompt_inner(
-                    system,
-                    entries,
-                    cut.kept_from(),
-                    MemorySpace::NoBlock,
-                    reserve != MemorySpace::NoBlock,
-                )),
+                + Self::tokens_after_system(
+                    &self
+                        .render_prompt_inner(
+                            system,
+                            entries,
+                            cut.kept_from(),
+                            MemorySpace::NoBlock,
+                            reserve != MemorySpace::NoBlock,
+                        )
+                        .0,
+                ),
         );
         ReservedCut {
             cut,
@@ -421,6 +431,7 @@ impl<'a> LayerRenderer<'a> {
         memory_space: MemorySpace,
     ) -> Vec<PromptPart> {
         self.render_prompt_inner(system, entries, kept_from, memory_space, false)
+            .0
     }
 
     fn render_prompt_inner(
@@ -430,7 +441,7 @@ impl<'a> LayerRenderer<'a> {
         kept_from: usize,
         memory_space: MemorySpace,
         exclude_persistent_post_cut_from_kept: bool,
-    ) -> Vec<PromptPart> {
+    ) -> (Vec<PromptPart>, BTreeSet<LoadedEntryKey>) {
         let kept = entries.get(kept_from..).unwrap_or_default();
         let first_kept = self.history.get(kept_from).map(|row| row.id);
         let (story_memory, post_cut_lore, handled_before_kept) = self
@@ -468,6 +479,14 @@ impl<'a> LayerRenderer<'a> {
 
         let per_kept_blocks =
             self.render_per_kept_blocks(&placements.per_kept, &mut visible_partners);
+        let mut prompted_entries: BTreeSet<LoadedEntryKey> = placements
+            .before_zero
+            .iter()
+            .chain(handled_before_kept.iter())
+            .chain(placements.per_kept.iter().flat_map(|keys| keys.iter()))
+            .filter(|key| self.renders_keyed_entry(key))
+            .cloned()
+            .collect();
         let mut parts = vec![
             PromptPart::system(system),
             PromptPart::user(Self::join_layers(before)),
@@ -475,7 +494,7 @@ impl<'a> LayerRenderer<'a> {
         Self::append_wrapped_kept(&mut parts, Self::wrap_history(kept), per_kept_blocks);
         let after = Self::join_layers(self.after_layers(kept.last()));
         if after.is_empty() {
-            return parts;
+            return (parts, std::mem::take(&mut prompted_entries));
         }
         // Avoids two consecutive user messages.
         match parts.last_mut() {
@@ -484,7 +503,17 @@ impl<'a> LayerRenderer<'a> {
             }
             _ => parts.push(PromptPart::user(after)),
         }
-        parts
+        (parts, prompted_entries)
+    }
+
+    fn renders_keyed_entry(&self, key: &LoadedEntryKey) -> bool {
+        match key {
+            LoadedEntryKey::Character(id) => {
+                self.is_keyed_entry(key)
+                    && self.characters.all_characters.iter().any(|c| c.id == *id)
+            }
+            LoadedEntryKey::Lore(_) => self.is_keyed_entry(key),
+        }
     }
 
     fn build_story_memory_and_post_cut(

@@ -188,6 +188,36 @@ impl Lorebook {
         }
     }
 
+    pub fn unprompted_entries<'a>(
+        &self,
+        characters: impl IntoIterator<Item = (&'a str, &'a str)>,
+        text: &str,
+        prompted: &BTreeSet<LoadedEntryKey>,
+    ) -> Vec<UnpromptedEntry> {
+        let char_pairs: Vec<(&str, &str)> = characters.into_iter().collect();
+        self.matching_keyed_entries(char_pairs.iter().copied(), text)
+            .into_iter()
+            .filter(|key| !prompted.contains(key))
+            .filter_map(|key| match key {
+                LoadedEntryKey::Character(id) => char_pairs
+                    .iter()
+                    .find(|(char_id, _)| *char_id == id)
+                    .map(|(_, name)| UnpromptedEntry {
+                        kind: UnpromptedEntryKind::Character,
+                        key: id,
+                        name: (*name).to_string(),
+                    }),
+                LoadedEntryKey::Lore(lore_key) => {
+                    self.entry(&lore_key).map(|entry| UnpromptedEntry {
+                        kind: UnpromptedEntryKind::Lore,
+                        key: lore_key,
+                        name: entry.name.clone(),
+                    })
+                }
+            })
+            .collect()
+    }
+
     fn normalize_for_match(input: &str) -> String {
         let mut normalized = String::with_capacity(input.len());
         let mut pending_space = false;
@@ -337,6 +367,37 @@ pub struct LoreCharacter {
     pub name: String,
 }
 
+/// [TRIVIAL_ENUM]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UnpromptedEntryKind {
+    Character,
+    Lore,
+}
+
+impl UnpromptedEntryKind {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Character => "character",
+            Self::Lore => "lore",
+        }
+    }
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Character => "Character",
+            Self::Lore => "Lore",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct UnpromptedEntry {
+    pub kind: UnpromptedEntryKind,
+    pub key: String,
+    pub name: String,
+}
+
 /// Keyed-matching inputs resolved from the active World before a save starts.
 #[derive(Debug, Clone, Default)]
 pub struct LoreScanner {
@@ -353,14 +414,13 @@ impl LoreScanner {
     }
 
     pub fn record_matches_at(&self, text: &str, at_message: i64, loaded: &mut LoadedEntries) {
-        if text.trim().is_empty() {
-            return;
+        if !text.trim().is_empty() {
+            let pairs = self
+                .characters
+                .iter()
+                .map(|character| (character.id.as_str(), character.name.as_str()));
+            self.lorebook
+                .record_matches_at(pairs, text, at_message, loaded);
         }
-        let pairs = self
-            .characters
-            .iter()
-            .map(|character| (character.id.as_str(), character.name.as_str()));
-        self.lorebook
-            .record_matches_at(pairs, text, at_message, loaded);
     }
 }

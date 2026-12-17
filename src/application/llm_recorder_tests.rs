@@ -7,10 +7,11 @@ use crate::application::llm_recorder::LlmCallRecorder;
 use crate::application::ports::llm_provider::{LlmCallFailure, LlmCallResult, LlmProvider};
 use crate::domain::model::agent::Role;
 use crate::error::{EngineError, LlmFailure, NarrationFailure};
-use crate::test_support::fixtures::{seed_game_row, test_new_game};
+use crate::test_support::fixtures::{capture_info_logs, seed_game_row, test_new_game};
 use crate::test_support::{make_test_recorder_with_storage, ScriptedModel};
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::llm_message::{CallKind, LlmMessage, LlmMessagesFilter};
+use crate::domain::model::lorebook::{UnpromptedEntry, UnpromptedEntryKind};
 use crate::domain::model::prompt_part::PromptPart;
 
 struct BodyFailureProvider {
@@ -226,4 +227,110 @@ fn complete_and_read_skips_save_and_retry_when_job_is_not_live() {
             .is_empty(),
         "a non-live Job must not record Role health or LLM messages"
     );
+}
+
+#[test]
+fn complete_judged_with_records_unprompted_entries_and_emits_tracing_only_when_saved_and_valid() {
+    let storage = Arc::new(Storage::new_in_memory());
+    let game = seed_game_row(&storage, &test_new_game("W", "w", "p", "Log"));
+    let recorder =
+        make_test_recorder_with_storage(Arc::new(MockBackend::new()), Arc::clone(&storage));
+
+    let logs = capture_info_logs(|| {
+        recorder
+            .complete_judged_with(
+                "narrator",
+                CallKind::Narration,
+                &PromptPart::system_and_user("system", "user"),
+                &CallSettings {
+                    game: Some(game),
+                    ..CallSettings::default()
+                },
+                |_| Ok(()),
+                |_, message| {
+                    message.unprompted_entries.push(UnpromptedEntry {
+                        kind: UnpromptedEntryKind::Lore,
+                        key: "vault".to_string(),
+                        name: "Obsidian Vault".to_string(),
+                    });
+                },
+            )
+            .expect("annotated narration succeeds");
+    });
+
+    let saved = newest_saved(&storage);
+    assert_eq!(
+        saved.unprompted_entries,
+        vec![UnpromptedEntry {
+            kind: UnpromptedEntryKind::Lore,
+            key: "vault".to_string(),
+            name: "Obsidian Vault".to_string(),
+        }]
+    );
+    assert_eq!(saved.error_message, None);
+    assert!(
+        logs.contains("Narration named unprompted keyed entries") && logs.contains("vault"),
+        "expected structured tracing event: {logs}"
+    );
+
+    let failed_logs = capture_info_logs(|| {
+        let _ = recorder.complete_judged_with(
+            "narrator",
+            CallKind::Narration,
+            &PromptPart::system_and_user("system", "user"),
+            &CallSettings {
+                game: Some(game),
+                ..CallSettings::default()
+            },
+            |_| Err::<(), EngineError>(EngineError::Parse("empty".to_string())),
+            |_, message| {
+                message.unprompted_entries.push(UnpromptedEntry {
+                    kind: UnpromptedEntryKind::Lore,
+                    key: "vault".to_string(),
+                    name: "Obsidian Vault".to_string(),
+                });
+            },
+        );
+    });
+    let failed = newest_saved(&storage);
+    assert!(failed.unprompted_entries.is_empty());
+    assert!(failed.error_message.is_some());
+    assert!(!failed_logs.contains("Narration named unprompted keyed entries"));
+
+    let stopped_storage = Arc::new(Storage::new_in_memory());
+    let stopped_game = seed_game_row(&stopped_storage, &test_new_game("W", "w", "p", "Stopped"));
+    let game_writer = GameWriter::new(Arc::clone(&stopped_storage));
+    let save_storage = Arc::clone(&stopped_storage);
+    let save_fn = Arc::new(move |msg: &LlmMessage| save_storage.save_llm_message(msg));
+    let gated_recorder =
+        LlmCallRecorder::new(Arc::new(MockBackend::new()), save_fn).with_game_writer(game_writer);
+    let dropped_logs = capture_info_logs(|| {
+        gated_recorder
+            .complete_judged_with(
+                "narrator",
+                CallKind::Narration,
+                &PromptPart::system_and_user("system", "user"),
+                &CallSettings {
+                    game: Some(stopped_game),
+                    job: Some(999),
+                    ..CallSettings::default()
+                },
+                |_| Ok(()),
+                |_, message| {
+                    message.unprompted_entries.push(UnpromptedEntry {
+                        kind: UnpromptedEntryKind::Character,
+                        key: "katryn".to_string(),
+                        name: "Katryn".to_string(),
+                    });
+                },
+            )
+            .expect("call itself succeeded before gated save skipped");
+    });
+    assert!(
+        stopped_storage
+            .list_latest_llm_messages(LlmMessagesFilter::All, 10)
+            .expect("list reads")
+            .is_empty()
+    );
+    assert!(!dropped_logs.contains("Narration named unprompted keyed entries"));
 }

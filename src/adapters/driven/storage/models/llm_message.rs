@@ -12,6 +12,7 @@ pub struct DbLlmMessage {
     pub created_at: String,
     pub game_id: Option<i64>,
     pub call_kind: Option<String>,
+    pub unprompted_entries: String,
 }
 
 impl DbLlmMessage {
@@ -28,6 +29,7 @@ impl DbLlmMessage {
             created_at: row.get(8)?,
             game_id: row.get(9)?,
             call_kind: row.get(10)?,
+            unprompted_entries: row.get(11)?,
         })
     }
 }

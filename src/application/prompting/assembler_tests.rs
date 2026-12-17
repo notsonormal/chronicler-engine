@@ -2079,3 +2079,76 @@ fn test_cut_accounts_for_post_cut_relationship_delta_in_kept_history() {
         mem_prompt.user_prompt()
     );
 }
+
+#[test]
+fn test_assembled_prompt_tracks_prompted_keyed_entries_across_cuts() {
+    let mara = character_card("c_open", "Mara", "", "In opening.", vec![]);
+    let orin = character_card("c_mem", "Orin", "", "In memory.", vec![]);
+    let dorian = character_card("c_kept", "Dorian", "", "In kept history.", vec![]);
+    let bram = character_card("c_drop", "Bram", "", "Cut out.", vec![]);
+    let mut scene = TestPromptScene::standard()
+        .with_characters(vec![mara.clone(), orin, dorian, bram], vec![mara]);
+    scene.world.lorebook = keyed_lorebook(&[
+        ("c_open", "Mara"),
+        ("c_mem", "Orin"),
+        ("c_kept", "Dorian"),
+        ("c_drop", "Bram"),
+    ]);
+    scene.world.lorebook.entries.push(LoreEntry {
+        key: "vault".to_string(),
+        name: "Obsidian Vault".to_string(),
+        text: "Beneath the chapel.".to_string(),
+        mode: EntryMode::Keyed,
+        keys: vec!["vault".to_string()],
+    });
+    let mut history = cut_history_with_filler(
+        "You arrive with Mara.",
+        "The corridor stretches onward step after step. ",
+        5,
+        40,
+        &[
+            (2, "Meet Orin and Bram."),
+            (38, "You see Dorian by the stairs."),
+        ],
+    );
+    history.push(StoryRow::typed_input(41, "Keep walking.".to_string()));
+    let memory = MemoryEntries::new(vec![MemoryEntry {
+        from: 1,
+        to: 4,
+        time: "Day 1".to_string(),
+        place: "Gate".to_string(),
+        took_part: vec!["Mara".to_string(), "Orin".to_string()],
+        others: vec![],
+        what_happened: "Orin met you at the gate.".to_string(),
+    }]);
+    let mut loaded = LoadedEntries::new();
+    for (id, msg) in [("c_open", 0), ("c_mem", 2), ("c_drop", 2), ("c_kept", 3)] {
+        loaded.record_if_absent(LoadedEntryKey::Character(id.to_string()), msg);
+    }
+    let budget = TokenBudget {
+        max_context_tokens: 1800,
+        max_history_tokens: 800,
+        max_tokens: 200,
+    };
+    let ctx = scene
+        .prompt_context(&history, "Keep walking.")
+        .with_memory_entries(&memory)
+        .with_loaded_entries(&loaded);
+    let reserved =
+        PromptAssembler.reserve_cut(&ctx, &prompt_preset(), &scene.world.global_rules, budget);
+    assert!(!reserved.cut().blocks().is_empty());
+    let prompt = PromptAssembler
+        .assemble(
+            &ctx,
+            &prompt_preset(),
+            &scene.world.global_rules,
+            budget,
+            &reserved,
+        )
+        .expect("cut prompt fits budget");
+    let expected: BTreeSet<_> = ["c_open", "c_mem", "c_kept"]
+        .into_iter()
+        .map(|id| LoadedEntryKey::Character(id.to_string()))
+        .collect();
+    assert_eq!(prompt.prompted_entries, expected);
+}

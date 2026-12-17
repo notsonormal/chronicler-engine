@@ -106,6 +106,18 @@ impl LlmCallRecorder {
         settings: &CallSettings,
         judge: impl FnOnce(&LlmCallResult) -> Result<T, EngineError>,
     ) -> Result<(LlmCallResult, T), EngineError> {
+        self.complete_judged_with(agent_name, call_kind, prompt, settings, judge, |_, _| {})
+    }
+
+    pub fn complete_judged_with<T>(
+        &self,
+        agent_name: &str,
+        call_kind: CallKind,
+        prompt: &[PromptPart],
+        settings: &CallSettings,
+        judge: impl FnOnce(&LlmCallResult) -> Result<T, EngineError>,
+        annotate: impl FnOnce(&LlmCallResult, &mut LlmMessage),
+    ) -> Result<(LlmCallResult, T), EngineError> {
         let provider = self.provider()?;
         let prompt = sanitize_prompt(prompt);
         let mut result = match provider.complete(agent_name, &prompt, settings) {
@@ -138,7 +150,14 @@ impl LlmCallRecorder {
 
         let mut message = result.to_message(settings.game, call_kind);
         message.error_message = verdict.as_ref().err().map(Self::recorded_error_message);
-        if let Err(save_error) = self.record_message(settings, || (*self.save_fn)(&message)) {
+        if verdict.is_ok() {
+            annotate(&result, &mut message);
+        }
+        let mut saved = false;
+        if let Err(save_error) = self.record_message(settings, || {
+            saved = true;
+            (*self.save_fn)(&message)
+        }) {
             if let Err(verdict_error) = verdict {
                 tracing::warn!(
                     "[LLM] failed to record the failed attempt for agent '{agent_name}': {save_error}"
@@ -146,6 +165,20 @@ impl LlmCallRecorder {
                 return Err(verdict_error);
             }
             return Err(save_error);
+        }
+        if saved && verdict.is_ok() && !message.unprompted_entries.is_empty() {
+            let entries: Vec<&str> = message
+                .unprompted_entries
+                .iter()
+                .map(|entry| entry.key.as_str())
+                .collect();
+            tracing::info!(
+                game = ?settings.game,
+                call_kind = call_kind.as_str(),
+                count = message.unprompted_entries.len(),
+                entries = ?entries,
+                "Narration named unprompted keyed entries"
+            );
         }
 
         verdict.map(|value| (result, value))
@@ -193,6 +226,7 @@ impl LlmCallRecorder {
             created_at: chrono::Utc::now(),
             game,
             call_kind: Some(call_kind),
+            unprompted_entries: Vec::new(),
         }
     }
 

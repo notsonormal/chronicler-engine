@@ -596,6 +596,7 @@ pub fn llm_message(
         created_at: chrono::Utc::now() + chrono::Duration::seconds(created_offset_secs),
         game: None,
         call_kind: None,
+        unprompted_entries: Vec::new(),
     }
 }
 
@@ -680,9 +681,17 @@ impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for WarnLogBuffer {
 }
 
 pub fn capture_warn_logs(run_fn: impl FnOnce()) -> String {
+    capture_logs_at(tracing::Level::WARN, run_fn)
+}
+
+pub fn capture_info_logs(run_fn: impl FnOnce()) -> String {
+    capture_logs_at(tracing::Level::INFO, run_fn)
+}
+
+fn capture_logs_at(level: tracing::Level, run_fn: impl FnOnce()) -> String {
     let bytes = Arc::new(std::sync::Mutex::new(Vec::new()));
     let subscriber = tracing_subscriber::fmt()
-        .with_max_level(tracing::Level::WARN)
+        .with_max_level(level)
         .with_writer(WarnLogBuffer(Arc::clone(&bytes)))
         .with_ansi(false)
         .finish();

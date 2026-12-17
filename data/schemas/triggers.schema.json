@@ -43,18 +43,21 @@
       },
       "repeat": { "type": "boolean" },
       "room_id": {
+        "description": "Optional Room id where this Trigger can match. Mutually exclusive with region_id.",
         "oneOf": [
           { "type": "string", "minLength": 1 },
           { "type": "null" }
         ]
       },
       "region_id": {
+        "description": "Optional Region id where this Trigger can match (including added Rooms that inherited that Region). Mutually exclusive with room_id.",
         "oneOf": [
           { "type": "string", "minLength": 1 },
           { "type": "null" }
         ]
       },
       "loads": {
+        "description": "Keyed Characters and lore entries to load when this Trigger matches.",
         "type": "object",
         "properties": {
           "characters": {

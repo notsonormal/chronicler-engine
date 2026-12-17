@@ -5,16 +5,22 @@
   "type": "object",
   "properties": {
     "character_modes": {
+      "description": "Loading modes and optional key words for Characters. Characters omitted here default to always_on.",
       "type": "array",
       "items": {
         "type": "object",
         "properties": {
           "character_id": { "type": "string", "minLength": 1 },
-          "mode": { "type": "string", "enum": ["always_on", "keyed"] },
+          "mode": {
+            "type": "string",
+            "enum": ["always_on", "keyed"],
+            "description": "Whether the Character card enters every prompt (always_on) or loads by key word, Scenario presence, or Trigger (keyed)."
+          },
           "keys": {
             "type": "array",
             "items": { "type": "string", "minLength": 1 },
-            "default": []
+            "default": [],
+            "description": "Whole-word keys that load a keyed Character. Defaults to her first name and full name when omitted or empty."
           }
         },
         "required": ["character_id", "mode"],
@@ -23,6 +29,7 @@
       "default": []
     },
     "entries": {
+      "description": "Named lore entries belonging to this World.",
       "type": "array",
       "items": {
         "type": "object",
@@ -30,11 +37,16 @@
           "key": { "type": "string", "minLength": 1 },
           "name": { "type": "string", "minLength": 1 },
           "text": { "type": "string" },
-          "mode": { "type": "string", "enum": ["always_on", "keyed"] },
+          "mode": {
+            "type": "string",
+            "enum": ["always_on", "keyed"],
+            "description": "Whether the lore entry enters every prompt inside WorldLore (always_on) or loads by key word or Trigger into LoadedLore (keyed)."
+          },
           "keys": {
             "type": "array",
             "items": { "type": "string", "minLength": 1 },
-            "default": []
+            "default": [],
+            "description": "Whole-word keys that load a keyed lore entry."
           }
         },
         "required": ["key", "name", "text", "mode"],

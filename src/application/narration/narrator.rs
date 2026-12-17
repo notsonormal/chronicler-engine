@@ -252,10 +252,13 @@ impl Narrator {
             .assemble(&context, preset, budget, reserved)
             .map_err(|e| GenerationFailure::from_engine_error(&e))?;
 
+        let track_unprompted = matches!(writing.kind(), Kind::Narration | Kind::Event);
+        let prompted_entries = assembled.prompted_entries;
+
         tracing::info!("Narration LLM call (agent={})", role.agent_name());
         let (narration_result, ()) = self
             .recorder_for(writing.preset_type())
-            .complete_judged(
+            .complete_judged_with(
                 role.agent_name(),
                 CallKind::from(writing.kind()),
                 &assembled.parts,
@@ -271,6 +274,15 @@ impl Narrator {
                         }))
                     } else {
                         Ok(())
+                    }
+                },
+                |result, message| {
+                    if track_unprompted {
+                        message.unprompted_entries = values.world.lorebook.unprompted_entries(
+                            Self::character_pairs(values),
+                            &result.text,
+                            &prompted_entries,
+                        );
                     }
                 },
             )
@@ -292,6 +304,16 @@ impl Narrator {
         })
     }
 
+    fn character_pairs<'a>(
+        values: &'a NarrationValues<'a>,
+    ) -> impl Iterator<Item = (&'a str, &'a str)> {
+        values
+            .characters
+            .all_characters
+            .iter()
+            .map(|c| (c.id.as_str(), c.sheet.name.as_str()))
+    }
+
     fn loaded_for_call<'a>(
         writing: Writing<'a>,
         values: &'a NarrationValues<'a>,
@@ -309,15 +331,12 @@ impl Narrator {
         };
         let mut loaded = values.loaded_entries.clone();
         let anchor = values.history.last().map_or(0, |row| row.id as i64);
-        let pairs = values
-            .characters
-            .all_characters
-            .iter()
-            .map(|c| (c.id.as_str(), c.sheet.name.as_str()));
-        values
-            .world
-            .lorebook
-            .record_matches_at(pairs, text, anchor, &mut loaded);
+        values.world.lorebook.record_matches_at(
+            Self::character_pairs(values),
+            text,
+            anchor,
+            &mut loaded,
+        );
         Cow::Owned(loaded)
     }
 

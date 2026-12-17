@@ -1,4 +1,9 @@
-use super::lorebook::{CharacterMode, EntryMode, LoadedEntries, LoadedEntryKey, LoreEntry, Lorebook};
+use std::collections::BTreeSet;
+
+use super::lorebook::{
+    CharacterMode, EntryMode, LoadedEntries, LoadedEntryKey, LoreEntry, Lorebook, UnpromptedEntry,
+    UnpromptedEntryKind,
+};
 
 #[test]
 fn boundary_scan_matches_keys_ending_in_punctuation_and_apostrophes() {
@@ -218,5 +223,86 @@ fn record_matches_at_captures_only_keyed_entries_and_keeps_earlier_anchor() {
     assert_eq!(
         loaded.get(&LoadedEntryKey::Character("octal".to_string())),
         Some(5)
+    );
+}
+
+#[test]
+fn unprompted_entries_finds_only_keyed_entries_not_in_prompted() {
+    let lorebook = Lorebook {
+        character_modes: vec![
+            CharacterMode {
+                character_id: "laurie".to_string(),
+                mode: EntryMode::AlwaysOn,
+                keys: vec![],
+            },
+            CharacterMode {
+                character_id: "katryn".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec![],
+            },
+            CharacterMode {
+                character_id: "octal".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["the boss".to_string()],
+            },
+        ],
+        entries: vec![
+            LoreEntry {
+                key: "plot".to_string(),
+                name: "Plot Outline".to_string(),
+                text: "Outline".to_string(),
+                mode: EntryMode::AlwaysOn,
+                keys: vec!["outline".to_string()],
+            },
+            LoreEntry {
+                key: "rosa_complex".to_string(),
+                name: "R.O.S.A. Complex".to_string(),
+                text: "Base".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["R.O.S.A. complex".to_string()],
+            },
+            LoreEntry {
+                key: "vault".to_string(),
+                name: "Obsidian Vault".to_string(),
+                text: "Beneath the chapel.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["arc".to_string()],
+            },
+        ],
+    };
+    let characters = [
+        ("laurie", "Laurie Hayes"),
+        ("katryn", "Katryn Vance"),
+        ("octal", "Octal"),
+    ];
+    let mut prompted = BTreeSet::new();
+    prompted.insert(LoadedEntryKey::Character("katryn".to_string()));
+
+    let found = lorebook.unprompted_entries(
+        characters.iter().copied(),
+        "Laurie reads the outline near the arcade, Katryn mentions the boss inside R.O.S.A. complex, and the boss leaves.",
+        &prompted,
+    );
+
+    assert_eq!(
+        found,
+        vec![
+            UnpromptedEntry {
+                kind: UnpromptedEntryKind::Character,
+                key: "octal".to_string(),
+                name: "Octal".to_string(),
+            },
+            UnpromptedEntry {
+                kind: UnpromptedEntryKind::Lore,
+                key: "rosa_complex".to_string(),
+                name: "R.O.S.A. Complex".to_string(),
+            },
+        ],
+        "must exclude always-on entries, prompted entries, and substring matches (arc in arcade)"
+    );
+    assert!(
+        lorebook
+            .unprompted_entries(characters.iter().copied(), "   ", &prompted)
+            .is_empty()
     );
 }

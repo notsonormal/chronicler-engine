@@ -14,12 +14,12 @@
     },
     "description": {
       "type": "string",
-      "description": "Lore or description of the world, in Markdown. The narrator reads it in full on every call, and a new Game shows it above the opening Narration. A line that holds only `![alt](<path or https address>)` shows that image to the player and never reaches a prompt."
+      "description": "Lore or description of the world, in Markdown. Narrator, Impersonate, Draft, and Options calls read it on every call, and a new Game shows it above the opening Narration. Prompt sanitization strips every ![alt](<path or https address>) image before reaching any model, while standalone image lines show in the story log."
     },
     "global_rules": {
       "type": "array",
       "items": { "type": "string" },
-      "description": "Global prompt rules applied to all LLM requests"
+      "description": "Global prompt rules applied to Narrator, Impersonate, Draft, and Options calls."
     },
     "map_file": {
       "type": "string",
@@ -43,10 +43,10 @@
           "starting_room_id": { "type": "string", "default": "start" },
           "text": {
             "type": "string",
-            "description": "The opening Narration of a Game, in Markdown. A line that holds only `![alt](<path or https address>)` shows that image to the player and never reaches a prompt."
+            "description": "The opening Narration of a Game, in Markdown. Prompt sanitization strips every ![alt](<path or https address>) image before reaching any model, while standalone image lines show in the story log."
           },
           "characters": {
-            "description": "The ids of the Characters present at the start.",
+            "description": "The ids of the Characters present at the start. Keyed Characters in this list also load at the Opening.",
             "type": "array",
             "items": { "type": "string" }
           },

@@ -148,11 +148,15 @@ impl TextCheckPreviewTemplate {
         {% if let Some(call_kind) = msg.call_kind %}<span class="llm-message-kind">{{ call_kind }}</span>{% endif %}
         <span class="llm-message-model">{{ msg.backend_name }} / {{ msg.model_name }}</span>
         <span class="llm-message-time">{{ msg.timestamp }}</span>
+        {% if !msg.unprompted_entries.is_empty() %}<span class="llm-message-unprompted">UNPROMPTED: {{ msg.unprompted_entries.len() }}</span>{% endif %}
         {% if msg.error_summary.is_some() %}<span class="llm-message-error">ERROR</span>{% endif %}
         <button type="button" class="btn-cyan llm-message-open" id="llm-msg-open-{{ msg.id }}" hx-get="/fragment/llm-messages/{{ msg.id }}" hx-target="#edit-dialog-body" hx-swap="innerHTML" aria-label="Open the record of {{ msg.role_name }} at {{ msg.timestamp }}">Open</button>
     </div>
     {% if let Some(summary) = msg.error_summary %}
     <div class="llm-message-error-summary">{{ summary }}</div>
+    {% endif %}
+    {% if !msg.unprompted_entries.is_empty() %}
+    <div class="llm-message-unprompted-list">Unprompted: {% for entry in msg.unprompted_entries %}{% if !loop.first %}, {% endif %}<span class="llm-message-unprompted-entry" data-entry-kind="{{ entry.kind }}" data-entry-key="{{ entry.key }}">{{ entry.name }}</span>{% endfor %}</div>
     {% endif %}
 </div>
 {% endfor %}
@@ -190,6 +194,16 @@ impl LlmMessagesTemplate {
     <div class="llm-message-failure">
         <span class="llm-message-failure-label">Failure</span>
         <pre class="llm-message-failure-text">{{ record.error_message.as_deref().unwrap_or_default() }}</pre>
+    </div>
+    {% endif %}
+    {% if !record.unprompted_entries.is_empty() %}
+    <div class="llm-message-unprompted-detail">
+        <span class="llm-message-unprompted">UNPROMPTED: {{ record.unprompted_entries.len() }}</span>
+        <ul class="llm-message-unprompted-entries">
+            {% for entry in record.unprompted_entries %}
+            <li><span class="llm-message-unprompted-kind">{{ entry.kind_label }}</span>: {{ entry.name }} <span class="llm-message-unprompted-key">({{ entry.key }})</span></li>
+            {% endfor %}
+        </ul>
     </div>
     {% endif %}
     {% if !record.sent_parts.is_empty() || !record.parsed_response.is_empty() %}
