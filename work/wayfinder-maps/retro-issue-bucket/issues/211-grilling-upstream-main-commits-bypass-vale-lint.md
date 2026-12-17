@@ -14,6 +14,7 @@ Source: `/retro` 2026-12-16 of the `prompt-evals-2` tickets 05–06 session (`5a
 
 - **Known:** `10496d9c`, `420bd768`, and `3e8f467d` merged to `origin/main` on 2026-12-16 with >25-word sentences flagged by `scripts/vale_lint.py`.
 - **Known:** There is no `.github/` CI workflow in the repo, so a branch merged without running `vale` on that machine passes silently until another branch runs `python build.py` on `minipc`.
+- **Known (2026-12-17):** a second set reached `main` by `56fd01dd` (`docs/specs/games.md:610`, `docs/diataxis/reference/frontend/dashboard.md:20`, `tests/STRATEGY.md:128`); the retro 216 branch fixed it in `aee8d2bd`. The breakage recurs.
 
 ## Options
 
