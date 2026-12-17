@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use crate::adapters::driven::storage::{DeletedSeedKey, Storage, worlds::WorldWithMap};
 use crate::application::errors::{ApplicationError, MissingRecord};
+use crate::application::portrait_upload::PortraitUploads;
 use crate::domain::model::{
     character::{Persona, PersonaCard},
     utils::card_validation::{prepare_card_sheet, validate_card_key},
@@ -83,6 +84,7 @@ impl PersonaCatalogue {
         &self,
         world_key: Option<&str>,
         card: PersonaCard,
+        uploads: PortraitUploads,
     ) -> Result<Persona, ApplicationError> {
         let world = world_key.map(|wk| self.require_world(wk)).transpose()?;
         let world_id = world.as_ref().map(|w| w.world_id);
@@ -96,8 +98,9 @@ impl PersonaCatalogue {
             )));
         }
 
-        let card = self.prepare_card(world_key, key, None, card)?;
-        self.storage.create_persona(world_id, &card)?;
+        let mut card = self.prepare_card(world_key, key, None, card)?;
+        let images = uploads.attach_to(&mut card.sheet)?;
+        self.storage.create_persona(world_id, &card, &images)?;
         Ok(Persona {
             card,
             world_key: world.map(|w| w.world_card.key),
@@ -109,11 +112,13 @@ impl PersonaCatalogue {
         world_key: Option<&str>,
         key: &str,
         card: PersonaCard,
+        uploads: PortraitUploads,
     ) -> Result<Persona, ApplicationError> {
         let world = world_key.map(|wk| self.require_world(wk)).transpose()?;
         let world_id = world.as_ref().map(|w| w.world_id);
-        let card = self.prepare_card(world_key, key.to_string(), Some(key), card)?;
-        let updated = self.storage.update_persona(world_id, &card)?;
+        let mut card = self.prepare_card(world_key, key.to_string(), Some(key), card)?;
+        let images = uploads.attach_to(&mut card.sheet)?;
+        let updated = self.storage.update_persona(world_id, &card, &images)?;
         if !updated {
             return Err(ApplicationError::not_found(MissingRecord::Persona(Some(
                 key.to_string(),

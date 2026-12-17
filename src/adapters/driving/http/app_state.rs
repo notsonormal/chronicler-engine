@@ -20,6 +20,7 @@ use crate::application::errors::ApplicationError;
 use crate::application::games::catalogue::GameCatalogue;
 use crate::application::games::view_query::GameViewQuery;
 use crate::application::generation::gate::{Busy, GameWriter};
+use crate::application::image_catalogue::ImageCatalogue;
 use crate::application::persona_catalogue::PersonaCatalogue;
 use crate::application::pipeline::job::JobDeps;
 use crate::application::prompt_preset_service::PromptPresetService;
@@ -40,6 +41,7 @@ pub struct AppState {
     pub world_catalogue: WorldCatalogue,
     pub character_catalogue: CharacterCatalogue,
     pub persona_catalogue: PersonaCatalogue,
+    pub image_catalogue: ImageCatalogue,
     pub text_checker: Arc<HarperTextChecker>,
     pub connection_test_service: ConnectionTestService,
     pub game_writer: GameWriter,
@@ -57,6 +59,7 @@ impl AppState {
             world_catalogue: wired.world_catalogue,
             character_catalogue: wired.character_catalogue,
             persona_catalogue: wired.persona_catalogue,
+            image_catalogue: wired.image_catalogue,
             text_checker: wired.text_checker,
             connection_test_service: wired.connection_test_service,
             game_writer: wired.game_writer,

@@ -54,6 +54,7 @@ fn test_a_fresh_database_gets_the_base_schema_and_migrations() {
             "deleted_seeds",
             "game_docks",
             "games",
+            "images",
             "llm_messages",
             "maps",
             "memory_entries",
@@ -759,4 +760,22 @@ fn test_migration_52_creates_card_changes_table_matching_fresh_schema() {
 
     assert_eq!(user_version(&conn), LATEST_VERSION);
     assert!(table_names(&conn).contains(&"card_changes".to_string()));
+}
+
+const IMAGES_STEP: i32 = 53;
+
+fn prepare_database_before_images(conn: &Connection) {
+    migrate_up_to(conn, MIGRATION_STEPS, IMAGES_STEP - 1).unwrap();
+}
+
+#[test]
+fn test_migration_53_creates_images_table_matching_fresh_schema() {
+    assert_same_schema_as_fresh(prepare_database_before_images);
+    let conn = Connection::open_in_memory().unwrap();
+    prepare_database_before_images(&conn);
+    assert!(!table_names(&conn).contains(&"images".to_string()));
+
+    run_migrations(&conn).unwrap();
+
+    assert!(table_names(&conn).contains(&"images".to_string()));
 }

@@ -14,8 +14,8 @@ use chronicler_engine::test_support::{
 
 use crate::support::html_select::options_of_select;
 use crate::support::http_requests::{
-    assert_answers_nothing, fetch_answer, fetch_body, post_action, post_form, response_body,
-    wait_settled,
+    assert_answers_nothing, fetch_answer, fetch_body, post_action, post_card_form, post_form,
+    response_body, wait_settled,
 };
 
 fn url_encode(raw: &str) -> String {
@@ -88,11 +88,11 @@ async fn test_creating_world_and_free_persona_saves_fields_trims_and_drops_blank
         ("profile_image", "tests/data/images/test_headshot_1.png"),
         ("inventory", "\n  silver locket \n\n  brass key  \n"),
     ]);
-    let world_resp = post_form(&app, "/worlds/redmist_estate/personas", &world_body).await;
+    let world_resp = post_card_form(&app, "/worlds/redmist_estate/personas", &world_body).await;
     assert_answers_nothing(world_resp).await;
 
     let free_body = form_encode(&[("key", "nomad_kai"), ("name", "  Nomad Kai  ")]);
-    let free_resp = post_form(&app, "/personas", &free_body).await;
+    let free_resp = post_card_form(&app, "/personas", &free_body).await;
     assert_answers_nothing(free_resp).await;
 
     let all = personas_via_app(&state);
@@ -163,7 +163,7 @@ async fn test_creating_persona_enforces_key_name_and_place_uniqueness_rules_http
     for endpoint in ["/worlds/test/personas", "/personas"] {
         for bad_name in ["", "   \n\t  "] {
             let body = form_encode(&[("key", "valid_persona"), ("name", bad_name)]);
-            let resp = post_form(&app, endpoint, &body).await;
+            let resp = post_card_form(&app, endpoint, &body).await;
             assert_eq!(resp.status(), StatusCode::BAD_REQUEST, "{endpoint}");
         }
 
@@ -178,7 +178,7 @@ async fn test_creating_persona_enforces_key_name_and_place_uniqueness_rules_http
             long_key.as_str(),
         ] {
             let body = form_encode(&[("key", bad_key), ("name", "Unique Persona")]);
-            let resp = post_form(&app, endpoint, &body).await;
+            let resp = post_card_form(&app, endpoint, &body).await;
             assert_eq!(
                 resp.status(),
                 StatusCode::BAD_REQUEST,
@@ -187,7 +187,7 @@ async fn test_creating_persona_enforces_key_name_and_place_uniqueness_rules_http
         }
     }
 
-    let dup_free_key = post_form(
+    let dup_free_key = post_card_form(
         &app,
         "/worlds/test/personas",
         &form_encode(&[("key", "test_player"), ("name", "Fresh World Persona")]),
@@ -195,7 +195,7 @@ async fn test_creating_persona_enforces_key_name_and_place_uniqueness_rules_http
     .await;
     assert_eq!(dup_free_key.status(), StatusCode::BAD_REQUEST);
 
-    let dup_world_key = post_form(
+    let dup_world_key = post_card_form(
         &app,
         "/personas",
         &form_encode(&[("key", "test_resident"), ("name", "Fresh Free Persona")]),
@@ -203,7 +203,7 @@ async fn test_creating_persona_enforces_key_name_and_place_uniqueness_rules_http
     .await;
     assert_eq!(dup_world_key.status(), StatusCode::BAD_REQUEST);
 
-    let deleted_key_resp = post_form(
+    let deleted_key_resp = post_card_form(
         &app,
         "/personas",
         &form_encode(&[("key", "removed_persona"), ("name", "Reborn Persona")]),
@@ -216,7 +216,7 @@ async fn test_creating_persona_enforces_key_name_and_place_uniqueness_rules_http
             .contains("Persona key &#x27;removed_persona&#x27; was deleted and cannot be reused")
     );
 
-    let dup_world_name = post_form(
+    let dup_world_name = post_card_form(
         &app,
         "/worlds/test/personas",
         &form_encode(&[("key", "other_key"), ("name", "  test resident  ")]),
@@ -224,7 +224,7 @@ async fn test_creating_persona_enforces_key_name_and_place_uniqueness_rules_http
     .await;
     assert_eq!(dup_world_name.status(), StatusCode::BAD_REQUEST);
 
-    let dup_free_name = post_form(
+    let dup_free_name = post_card_form(
         &app,
         "/personas",
         &form_encode(&[("key", "other_free_key"), ("name", "  TEST PLAYER  ")]),
@@ -234,7 +234,7 @@ async fn test_creating_persona_enforces_key_name_and_place_uniqueness_rules_http
 
     assert_eq!(personas_via_app(&state).len(), count_before);
 
-    let shared_in_other_world = post_form(
+    let shared_in_other_world = post_card_form(
         &app,
         "/worlds/second_world/personas",
         &form_encode(&[("key", "other_resident"), ("name", "Test Resident")]),
@@ -242,7 +242,7 @@ async fn test_creating_persona_enforces_key_name_and_place_uniqueness_rules_http
     .await;
     assert_answers_nothing(shared_in_other_world).await;
 
-    let shared_in_free = post_form(
+    let shared_in_free = post_card_form(
         &app,
         "/personas",
         &form_encode(&[("key", "free_resident"), ("name", "Test Resident")]),
@@ -296,7 +296,7 @@ async fn test_editing_persona_keeps_key_enforces_uniqueness_and_reaches_game_cal
         ("inventory", "compass\n\nsignal flare"),
         ("headshot_image", "tests/data/images/test_headshot_1.png"),
     ]);
-    let edit_resp = post_form(&app, "/personas/test_player", &edit_body).await;
+    let edit_resp = post_card_form(&app, "/personas/test_player", &edit_body).await;
     assert_answers_nothing(edit_resp).await;
 
     let all = personas_via_app(&state);
@@ -361,7 +361,7 @@ async fn test_editing_persona_keeps_key_enforces_uniqueness_and_reaches_game_cal
         );
     }
 
-    let dup_resp = post_form(
+    let dup_resp = post_card_form(
         &app,
         "/personas/test_player",
         &form_encode(&[("name", "  wanderer  ")]),
@@ -382,7 +382,7 @@ async fn test_editing_persona_keeps_key_enforces_uniqueness_and_reaches_game_cal
         ("headshot_image", "tests/data/images/test_headshot_1.png"),
     ]);
     let world_edit_resp =
-        post_form(&app, "/worlds/test/personas/local_guide", &world_edit_body).await;
+        post_card_form(&app, "/worlds/test/personas/local_guide", &world_edit_body).await;
     assert_answers_nothing(world_edit_resp).await;
 
     let all_after_world = personas_via_app(&state);
@@ -404,7 +404,7 @@ async fn test_editing_persona_keeps_key_enforces_uniqueness_and_reaches_game_cal
         Some("tests/data/images/test_headshot_1.png")
     );
 
-    let world_dup_resp = post_form(
+    let world_dup_resp = post_card_form(
         &app,
         "/worlds/test/personas/local_guide",
         &form_encode(&[("name", "  gate warden  ")]),
@@ -508,7 +508,7 @@ async fn test_deleting_unused_persona_removes_it_and_blocks_key_reuse_http() {
     assert_answers_nothing(post_form(&app, "/personas/wanderer/delete", "").await).await;
     assert!(personas_via_app(&state).is_empty());
 
-    let reuse_world = post_form(
+    let reuse_world = post_card_form(
         &app,
         "/worlds/redmist_estate/personas",
         &form_encode(&[("key", "julian"), ("name", "Julian Again")]),
@@ -521,7 +521,7 @@ async fn test_deleting_unused_persona_removes_it_and_blocks_key_reuse_http() {
             .contains("Persona key &#x27;julian&#x27; was deleted and cannot be reused")
     );
 
-    let reuse_free = post_form(
+    let reuse_free = post_card_form(
         &app,
         "/personas",
         &form_encode(&[("key", "wanderer"), ("name", "Wanderer Again")]),
@@ -701,7 +701,11 @@ async fn test_gone_persona_or_deleted_world_answers_404_http() {
             "ephemeral",
         ),
     ] {
-        let resp = post_form(&app, uri, &body_str).await;
+        let resp = if uri.ends_with("/delete") {
+            post_form(&app, uri, &body_str).await
+        } else {
+            post_card_form(&app, uri, &body_str).await
+        };
         assert_eq!(resp.status(), StatusCode::NOT_FOUND, "{uri}");
         let text = response_body(resp).await;
         assert!(text.contains(expected), "{uri}: {text}");
@@ -727,7 +731,7 @@ async fn test_created_world_persona_appears_in_new_game_form_of_its_world_only_h
         .unwrap();
 
     assert_answers_nothing(
-        post_form(
+        post_card_form(
             &app,
             "/worlds/second_world/personas",
             &form_encode(&[("key", "lady_evelyn_world"), ("name", "Lady Evelyn")]),
@@ -736,7 +740,7 @@ async fn test_created_world_persona_appears_in_new_game_form_of_its_world_only_h
     )
     .await;
     assert_answers_nothing(
-        post_form(
+        post_card_form(
             &app,
             "/personas",
             &form_encode(&[("key", "lady_evelyn_free"), ("name", "Lady Evelyn")]),

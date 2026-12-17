@@ -19,6 +19,7 @@ use crate::application::generation::job_tasks::JobTasks;
 use crate::application::llm_recorder::SaveLlmMessageFn;
 use crate::application::llm_recorder::{LlmCallRecorder, ProviderResolver};
 use crate::application::narration::Narrator;
+use crate::application::image_catalogue::ImageCatalogue;
 use crate::application::persona_catalogue::PersonaCatalogue;
 use crate::application::pipeline::job::JobDeps;
 use crate::application::prompting::PromptAssembler;
@@ -82,6 +83,7 @@ pub struct WiredApp {
     pub world_catalogue: WorldCatalogue,
     pub character_catalogue: CharacterCatalogue,
     pub persona_catalogue: PersonaCatalogue,
+    pub image_catalogue: ImageCatalogue,
     pub job_deps: JobDeps,
     pub text_checker: Arc<HarperTextChecker>,
     pub connection_test_service: ConnectionTestService,
@@ -106,6 +108,7 @@ fn build_wired_app(
     let world_catalogue = WorldCatalogue::new(Arc::clone(&storage));
     let character_catalogue = CharacterCatalogue::new(Arc::clone(&storage));
     let persona_catalogue = PersonaCatalogue::new(Arc::clone(&storage));
+    let image_catalogue = ImageCatalogue::new(Arc::clone(&storage));
     let game_catalogue = GameCatalogue::new(
         Arc::clone(&storage),
         game_writer.clone(),
@@ -136,6 +139,7 @@ fn build_wired_app(
         world_catalogue,
         character_catalogue,
         persona_catalogue,
+        image_catalogue,
         job_deps,
         text_checker: Arc::new(HarperTextChecker::new()),
         connection_test_service,

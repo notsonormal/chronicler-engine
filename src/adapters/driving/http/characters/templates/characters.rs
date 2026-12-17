@@ -5,7 +5,7 @@ use askama::Template;
 use crate::adapters::driving::http::builders::forms::{
     card_portrait_tab_html, card_sheet_fields_html, dialog_form_actions,
 };
-use crate::adapters::driving::http::utils::data_files::SeedImage;
+use crate::adapters::driving::http::utils::data_files::PickableImage;
 use crate::adapters::driving::http::view_models::SafeHtml;
 use crate::application::character_catalogue::{CharacterDeleteImpact, CharacterFormContext};
 use crate::domain::model::character::CharacterCard;
@@ -24,7 +24,7 @@ pub struct RelationshipRowView {
     <h2 id="edit-dialog-title">{% if is_edit %}Edit {{ title_name }}{% else %}New Character in {{ world_name }}{% endif %}</h2>
     <p class="editor-dialog-sub muted">{% if is_edit %}Key: <code>{{ key }}</code> · World: {{ world_name }}{% else %}World: {{ world_name }}{% endif %}</p>
 
-    <form hx-post="{{ form_action }}" hx-swap="none" enctype="application/x-www-form-urlencoded" novalidate data-card-editor-form>
+    <form hx-post="{{ form_action }}" hx-swap="none" enctype="multipart/form-data" novalidate data-card-editor-form>
         <div class="editor-tabs" role="tablist" aria-label="Character sections">
             <button type="button" class="editor-subtab" id="char-tab-btn-card" role="tab" aria-selected="true" aria-controls="char-tab-card" data-dialog-tab="card">Card</button>
             <button type="button" class="editor-subtab" id="char-tab-btn-rel" role="tab" aria-selected="false" aria-controls="char-tab-rel" data-dialog-tab="rel">Relationships &amp; Inventory</button>
@@ -126,7 +126,7 @@ pub struct CharacterFormTemplate {
 }
 
 impl CharacterFormTemplate {
-    pub fn from_context(ctx: CharacterFormContext, seed_images: Vec<SeedImage>) -> Self {
+    pub fn from_context(ctx: CharacterFormContext, pickable_images: Vec<PickableImage>) -> Self {
         let is_edit = ctx.character.is_some();
         let form_actions = dialog_form_actions(
             "btn-primary",
@@ -151,7 +151,7 @@ impl CharacterFormTemplate {
             serde_json::to_string(&card.relationships).unwrap_or_else(|_| "[]".to_string());
         let sheet_fields =
             card_sheet_fields_html("character", "id", is_edit, &card.id, &card.sheet);
-        let portrait_tab = card_portrait_tab_html(&card.sheet, &seed_images);
+        let portrait_tab = card_portrait_tab_html(&card.sheet, &pickable_images);
 
         Self {
             is_edit,

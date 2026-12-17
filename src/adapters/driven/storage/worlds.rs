@@ -368,6 +368,7 @@ impl Storage {
                 .db_context("Failed to delete the world")?;
             if deleted > 0 {
                 DeletedSeedKey::World(key).record_in(&tx)?;
+                Self::delete_unused_images_in(&tx)?;
             }
             tx.commit()
                 .db_context("Failed to commit the world delete")?;

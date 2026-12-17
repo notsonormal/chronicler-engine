@@ -11,6 +11,7 @@ pub mod debug;
 pub mod error;
 pub mod games;
 pub mod history;
+pub mod images;
 pub mod layout;
 pub mod personas;
 pub mod prompt_presets;

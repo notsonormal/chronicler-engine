@@ -6,6 +6,7 @@ use rusqlite::OptionalExtension;
 use crate::adapters::driven::storage::models::character::{DbCharacter, DbCharacterSheet};
 use crate::adapters::driven::storage::{DeletedSeedKey, Storage, StorageCall};
 use crate::domain::model::character::CharacterCard;
+use crate::domain::model::stored_image::StoredImage;
 use crate::error::{DatabaseContext, EngineError};
 
 const SELECT_COLUMNS: &str = "id, key, world_id, name, description, personality, scenario, example_dialogue, secrets, profile_image, headshot_image, inventory, relationships";
@@ -52,9 +53,22 @@ impl Storage {
         })
     }
 
-    pub fn create_character(&self, world_id: i64, card: &CharacterCard) -> Result<(), EngineError> {
+    /// The new images and the card are one transaction, so a refused create stores no image.
+    pub fn create_character(
+        &self,
+        world_id: i64,
+        card: &CharacterCard,
+        images: &[StoredImage],
+    ) -> Result<(), EngineError> {
         self.with_conn(StorageCall::CreateCharacter, |conn| {
-            Self::insert_character_row(conn, world_id, card, false)
+            let tx = conn
+                .unchecked_transaction()
+                .db_context("Failed to begin the character create")?;
+            Self::insert_images_in(&tx, images)?;
+            Self::require_named_uploads_in(&tx, &card.sheet)?;
+            Self::insert_character_row(&tx, world_id, card, false)?;
+            tx.commit()
+                .db_context("Failed to commit the character create")
         })
     }
 
@@ -62,8 +76,14 @@ impl Storage {
         &self,
         world_id: i64,
         card: &CharacterCard,
+        images: &[StoredImage],
     ) -> Result<bool, EngineError> {
         self.with_conn(StorageCall::UpdateCharacter, |conn| {
+            let tx = conn
+                .unchecked_transaction()
+                .db_context("Failed to begin the character update")?;
+            Self::insert_images_in(&tx, images)?;
+            Self::require_named_uploads_in(&tx, &card.sheet)?;
             let now = Utc::now().to_rfc3339();
             let (inventory_json, relationships_json) = Self::serialize_card_lists(card)?;
             let updated = DbCharacterSheet::with_params(&card.sheet, |sheet_params| {
@@ -77,7 +97,7 @@ impl Storage {
                     &world_id,
                     &card.id,
                 ]);
-                conn.execute(
+                tx.execute(
                     &format!(
                         "UPDATE characters SET {}, inventory = ?, relationships = ?, updated_at = ?
                          WHERE world_id = ? AND key = ?",
@@ -87,7 +107,13 @@ impl Storage {
                 )
             })
             .db_context("Failed to update the character")?;
-            Ok(updated > 0)
+            if updated == 0 {
+                return Ok(false);
+            }
+            Self::delete_unused_images_in(&tx)?;
+            tx.commit()
+                .db_context("Failed to commit the character update")?;
+            Ok(true)
         })
     }
 
@@ -121,6 +147,7 @@ impl Storage {
                     character_key,
                 }
                 .record_in(&tx)?;
+                Self::delete_unused_images_in(&tx)?;
             }
             tx.commit()
                 .db_context("Failed to commit the character delete")?;

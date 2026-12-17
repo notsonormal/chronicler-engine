@@ -11,8 +11,9 @@ Endpoints:
 - `GET /fragment/personas/:key/edit`
 - `POST /personas/:key`
 - `POST /personas/:key/delete`
+- `GET /images/:hash`
 
-The Persona editor opens inside `#edit-dialog-body`. Valid creates, edits, and deletes return an empty 200 and bump the revision stamp. Invalid values or conflicts return 400 naming the rule. Requests targeting a missing World or deleted Persona return 404.
+The Persona editor opens inside `#edit-dialog-body`. A create or an edit is a `multipart/form-data` request: its text fields are the card, and its optional files `headshot_upload` and `profile_upload` are the portrait uploads. Valid creates, edits, and deletes return an empty 200 and bump the revision stamp. Invalid values or conflicts return 400 naming the rule. Requests targeting a missing World or deleted Persona return 404.
 
 ## Scenarios
 
@@ -115,4 +116,45 @@ Then the Persona select holds "World Personas" followed by "Free Personas"
 And "Lady Evelyn" of "second_world" is hidden while "test" is first, and the Free Persona "Lady Evelyn" is visible under "Free Personas"
 When a Game of "second_world" becomes active and the client GET /fragment/games/new
 Then "Lady Evelyn" of "second_world" is visible under "World Personas" alongside the Free Persona "Lady Evelyn" under "Free Personas"
+```
+
+### Scenario 53.9: Uploading a portrait into a slot of a World Persona or a Free Persona stores the image, names it on the Persona, and serves it at /images/<hash>
+
+```gherkin
+Given a World "test"
+When the client POST /worlds/test/personas with a PNG file in headshot_upload and a WebP file in profile_upload
+And the client POST /personas with a JPEG file in headshot_upload
+Then both responses are 200 with an empty body
+And the edit form of each Persona names "/images/<hash>" in the slot of its file
+And GET /images/<hash> answers 200 with the bytes and a content type taken from the bytes
+And the picker of the edit form of the Free Persona lists the uploads
+```
+
+### Scenario 53.10: A Persona file of a refused type or size answers 400 or 413, and a save that fails after the file is read stores nothing
+
+The form of a card save has a size limit of 21 MB: two images of 10 MB and 1 MB for the text fields.
+
+```gherkin
+Given a World "test"
+When the client POST /worlds/test/personas or /personas with an SVG file in profile_upload
+Then the response is 400 naming "profile picture"
+When the client POST the same routes with a body larger than 21 MB
+Then the response is 413 naming "21 MB"
+When the client POST the same routes with a valid PNG file and a bad key
+Then the response is 400
+When the client POST the same routes with profile_image "/images/<hash>" that no upload holds
+Then the response is 400 naming "no longer stored"
+When the client POST /personas/gone with a valid PNG file for a missing Persona
+Then the response is 404
+And after all these requests GET /images/<hash> of the valid PNG answers 404, and the edit form of each refused Persona answers 404
+```
+
+### Scenario 53.11: A Persona upload is deleted with the last card that names it
+
+```gherkin
+Given World Persona "resident" and Free Persona "nomad" who both name the same upload in the profile picture
+When the client deletes "resident"
+Then GET /images/<hash> still answers 200
+When the client deletes "nomad"
+Then GET /images/<hash> answers 404 and no image is stored
 ```

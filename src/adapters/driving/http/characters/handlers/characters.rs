@@ -2,14 +2,17 @@
 
 use axum::{
     body::Body,
-    extract::{Form, Path, State},
+    extract::{Form, Multipart, Path, State},
     response::Response,
 };
 use serde::Deserialize;
 
 use crate::adapters::driving::http::{
     AppState,
-    builders::forms::{CardSheetForm, render_card_dialog_form},
+    builders::{
+        card_submission::{CardSubmission, read_card_submission},
+        forms::{CardSheetForm, render_card_dialog_form},
+    },
     characters::templates::characters::{CharacterDeleteConfirmTemplate, CharacterFormTemplate},
     utils::{
         answer_words::item_named,
@@ -18,7 +21,10 @@ use crate::adapters::driving::http::{
         response::ok,
     },
 };
-use crate::application::{character_catalogue::CharacterFormContext, errors::ApplicationError};
+use crate::application::{
+    character_catalogue::CharacterFormContext, errors::ApplicationError,
+    portrait_upload::PortraitUploads,
+};
 use crate::domain::model::{character::CharacterCard, utils::card_validation::parse_relationships_json};
 
 #[derive(Debug, Default, Deserialize)]
@@ -55,18 +61,21 @@ pub async fn new_character_form_handler(
 ) -> Response<Body> {
     render_character_form(
         state.character_catalogue.new_character_context(&world_key),
-        &state.seed_dirs,
+        &state,
     )
 }
 
 pub async fn create_character_handler(
     State(state): State<AppState>,
     Path(world_key): Path<String>,
-    Form(form): Form<CharacterForm>,
+    multipart: Multipart,
 ) -> Response<Body> {
-    save_character_form(form, |card| {
-        state.character_catalogue.create_character(&world_key, card)
+    save_character_form(multipart, |card, uploads| {
+        state
+            .character_catalogue
+            .create_character(&world_key, card, uploads)
     })
+    .await
 }
 
 pub async fn edit_character_form_handler(
@@ -77,20 +86,21 @@ pub async fn edit_character_form_handler(
         state
             .character_catalogue
             .edit_character_context(&world_key, &key),
-        &state.seed_dirs,
+        &state,
     )
 }
 
 pub async fn update_character_handler(
     State(state): State<AppState>,
     Path((world_key, key)): Path<(String, String)>,
-    Form(form): Form<CharacterForm>,
+    multipart: Multipart,
 ) -> Response<Body> {
-    save_character_form(form, |card| {
+    save_character_form(multipart, |card, uploads| {
         state
             .character_catalogue
-            .update_character(&world_key, &key, card)
+            .update_character(&world_key, &key, card, uploads)
     })
+    .await
 }
 
 pub async fn delete_character_confirm_handler(
@@ -119,21 +129,26 @@ pub async fn delete_character_handler(
 
 fn render_character_form(
     result: Result<CharacterFormContext, ApplicationError>,
-    seed_dirs: &[std::path::PathBuf],
+    state: &AppState,
 ) -> Response<Body> {
-    render_card_dialog_form(result, seed_dirs, CharacterFormTemplate::from_context)
+    render_card_dialog_form(result, state, CharacterFormTemplate::from_context)
 }
 
-fn save_character_form(
-    form: CharacterForm,
-    save: impl FnOnce(CharacterCard) -> Result<CharacterCard, ApplicationError>,
+async fn save_character_form(
+    multipart: Multipart,
+    save: impl FnOnce(CharacterCard, PortraitUploads) -> Result<CharacterCard, ApplicationError>,
 ) -> Response<Body> {
+    let CardSubmission { form, uploads } =
+        match read_card_submission::<CharacterForm>(multipart).await {
+            Ok(submission) => submission,
+            Err(answer) => return answer,
+        };
     let name = item_named(&form.card.name);
     let card = match form.into_card() {
         Ok(card) => card,
         Err(msg) => return answer_for_error(ApplicationError::invalid(msg), name),
     };
-    match save(card) {
+    match save(card, uploads) {
         Ok(_) => ok(""),
         Err(err) => answer_for_editor_error(err, name),
     }

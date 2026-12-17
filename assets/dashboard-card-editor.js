@@ -30,9 +30,44 @@
     if (emptyHint) emptyHint.hidden = rows.length > 0;
   }
 
+  function releaseUploadPreview(img) {
+    if (img && img.dataset.objectUrl) {
+      URL.revokeObjectURL(img.dataset.objectUrl);
+      delete img.dataset.objectUrl;
+    }
+  }
+
+  // A chosen file takes the slot's place until Save, so the slot then shows the file and
+  // leaves the stored path alone. Choosing a seed image or Remove drops the file again.
+  function previewUploadedFile(slot, file) {
+    const img = slot.querySelector("[data-slot-img]");
+    const empty = slot.querySelector("[data-slot-empty]");
+    const pathEl = slot.querySelector("[data-slot-path]");
+    const clearBtn = slot.querySelector("[data-slot-clear]");
+    const grid = slot.querySelector("[data-slot-grid]");
+    const pickBtn = slot.querySelector("[data-slot-pick]");
+    releaseUploadPreview(img);
+    if (img) {
+      img.dataset.objectUrl = URL.createObjectURL(file);
+      img.src = img.dataset.objectUrl;
+      img.hidden = false;
+    }
+    if (empty) empty.hidden = true;
+    if (pathEl) pathEl.textContent = file.name;
+    if (clearBtn) clearBtn.setAttribute("aria-disabled", "false");
+    for (const option of slot.querySelectorAll("[data-slot-choose]")) {
+      option.classList.remove("is-picked");
+    }
+    if (grid) grid.hidden = true;
+    if (pickBtn) pickBtn.setAttribute("aria-expanded", "false");
+  }
+
   function setPortraitSlot(slot, storedPath, previewUrl) {
     const input = slot.querySelector("[data-slot-input]");
+    const fileInput = slot.querySelector("[data-slot-file]");
     const img = slot.querySelector("[data-slot-img]");
+    if (fileInput) fileInput.value = "";
+    releaseUploadPreview(img);
     const empty = slot.querySelector("[data-slot-empty]");
     const pathEl = slot.querySelector("[data-slot-path]");
     const clearBtn = slot.querySelector("[data-slot-clear]");
@@ -85,6 +120,13 @@
       const editor = removeRel.closest("[data-rel-editor]");
       if (row) row.remove();
       if (editor) syncRelationships(editor);
+      return;
+    }
+
+    const uploadBtn = target.closest("[data-slot-upload]");
+    if (uploadBtn) {
+      const fileInput = uploadBtn.closest("[data-slot]")?.querySelector("[data-slot-file]");
+      if (fileInput) fileInput.click();
       return;
     }
 
@@ -150,6 +192,12 @@
   document.addEventListener("change", function (evt) {
     const target = evt.target;
     if (!(target instanceof Element)) return;
+    if (target.matches("[data-slot-file]")) {
+      const slot = target.closest("[data-slot]");
+      const file = target.files && target.files[0];
+      if (slot && file) previewUploadedFile(slot, file);
+      return;
+    }
     const relEditor = target.closest("[data-rel-editor]");
     if (relEditor) syncRelationships(relEditor);
   });

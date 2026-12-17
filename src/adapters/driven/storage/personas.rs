@@ -6,6 +6,7 @@ use crate::adapters::driven::storage::models::character::DbCharacterSheet;
 use crate::adapters::driven::storage::models::persona::DbPersona;
 use crate::adapters::driven::storage::{DeletedSeedKey, Storage, StorageCall};
 use crate::domain::model::character::{Persona, PersonaCard};
+use crate::domain::model::stored_image::StoredImage;
 use crate::error::{DatabaseContext, EngineError};
 
 const PERSONA_SELECT: &str = "SELECT p.id, p.key, w.key, p.name, p.description, p.personality, \
@@ -60,13 +61,22 @@ impl Storage {
         })
     }
 
+    /// The new images and the card are one transaction, so a refused create stores no image.
     pub fn create_persona(
         &self,
         world_id: Option<i64>,
         card: &PersonaCard,
+        images: &[StoredImage],
     ) -> Result<(), EngineError> {
         self.with_conn(StorageCall::CreatePersona, |conn| {
-            Self::insert_persona_row(conn, &card.key, world_id, card, false)
+            let tx = conn
+                .unchecked_transaction()
+                .db_context("Failed to begin the persona create")?;
+            Self::insert_images_in(&tx, images)?;
+            Self::require_named_uploads_in(&tx, &card.sheet)?;
+            Self::insert_persona_row(&tx, &card.key, world_id, card, false)?;
+            tx.commit()
+                .db_context("Failed to commit the persona create")
         })
     }
 
@@ -74,8 +84,14 @@ impl Storage {
         &self,
         world_id: Option<i64>,
         card: &PersonaCard,
+        images: &[StoredImage],
     ) -> Result<bool, EngineError> {
         self.with_conn(StorageCall::UpdatePersona, |conn| {
+            let tx = conn
+                .unchecked_transaction()
+                .db_context("Failed to begin the persona update")?;
+            Self::insert_images_in(&tx, images)?;
+            Self::require_named_uploads_in(&tx, &card.sheet)?;
             let now = Utc::now().to_rfc3339();
             let inventory_json = Self::serialize_persona_inventory(card)?;
             let updated = DbCharacterSheet::with_params(&card.sheet, |sheet_params| {
@@ -100,10 +116,16 @@ impl Storage {
                         DbCharacterSheet::UPDATE_ASSIGNMENTS
                     ),
                 };
-                conn.execute(&sql, params.as_slice())
+                tx.execute(&sql, params.as_slice())
             })
             .db_context("Failed to update the persona")?;
-            Ok(updated > 0)
+            if updated == 0 {
+                return Ok(false);
+            }
+            Self::delete_unused_images_in(&tx)?;
+            tx.commit()
+                .db_context("Failed to commit the persona update")?;
+            Ok(true)
         })
     }
 
@@ -133,6 +155,7 @@ impl Storage {
             .db_context("Failed to delete the persona")?;
             if deleted > 0 {
                 DeletedSeedKey::Persona(key).record_in(&tx)?;
+                Self::delete_unused_images_in(&tx)?;
             }
             tx.commit()
                 .db_context("Failed to commit the persona delete")?;
