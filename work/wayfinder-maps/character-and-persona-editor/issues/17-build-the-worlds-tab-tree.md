@@ -1,7 +1,7 @@
 # Build the Worlds tab as a tree with a preview pane
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question

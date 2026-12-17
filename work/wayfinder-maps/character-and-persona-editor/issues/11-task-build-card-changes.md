@@ -1,7 +1,7 @@
 # Build the card changes
 
 Type: task (AFK)
-Status: open
+Status: claimed
 Blocked by: 03, 10
 
 ## Question
