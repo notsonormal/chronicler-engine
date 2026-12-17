@@ -41,7 +41,6 @@ impl JobEntry {
         self.progress.pending = None;
     }
 
-    /// Send stays free or held as it was.
     pub(super) fn start_generation(&mut self, step: Step, pending: Option<PendingRow>) {
         self.progress = JobProgress {
             step,
@@ -227,7 +226,6 @@ impl Holder {
         self.busy().is_some_and(|busy| busy.locks_game_settings())
     }
 
-    /// `None` while only tail Jobs finish. A run between two Jobs still gives `Some`.
     pub(super) fn busy_unless_tail_only(&self) -> Option<Busy> {
         match (&self.run, &self.active) {
             (None, None) => None,
