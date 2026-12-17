@@ -11,8 +11,8 @@
 # last confirmed. The pass reads `git diff <sync_commit>` to see the old code. The warning never
 # reads it. Move it forward only to a commit that holds the change.
 
-sync_commit = "ceecb69d9cf24d73dbdcb847297b3c79ec97f389"
-sync_date = "2026-12-13"
+sync_commit = "f8c0e433082aa7de4bd7e3c5913e4feec61d6097"
+sync_date = "2026-12-17"
 
 [[files]]
 path = "src/application/generation/gate/registry.rs"
@@ -23,11 +23,17 @@ functions = [
 [[files]]
 path = "src/application/generation/gate/holder.rs"
 functions = [
-  { name = "NonEmptyTail::contains", hash = "ee25ccb2d67dbaf5" },
-  { name = "Holder::has_active_job", hash = "95e588858c377e86" },
-  { name = "Holder::has_job", hash = "fb1702663a382ad8" },
-  { name = "Holder::busy", hash = "9e7c4dd184e7ae2d" },
-  { name = "JobHolder::remove_job", hash = "bcb5c73361413346" },
+  { name = "Holder::accept_job", hash = "f3080149f789b20f" },
+  { name = "Holder::end_job", hash = "8d5d0ea2177320fe" },
+  { name = "Holder::is_free", hash = "fb94118bf9ccc463" },
+  { name = "Holder::has_running_job", hash = "410b78969e765ffe" },
+  { name = "Holder::has_job", hash = "cdbbeb4cd96f43e7" },
+  { name = "Holder::send_is_free", hash = "cb5f33cccc97abbb" },
+  { name = "Holder::release_send", hash = "394ab36fa3096b71" },
+  { name = "Holder::set_step", hash = "ea43f6e2cdfcc18e" },
+  { name = "Holder::job_may_write_options", hash = "e37beee7bc522292" },
+  { name = "Holder::active_busy", hash = "a1f1aaf829ad9761" },
+  { name = "Holder::busy", hash = "cf0906bd6ca3b820" },
   { name = "JobEntry::of_plan", hash = "1edd80316e180da3" },
   { name = "JobEntry::into_tail", hash = "4e68098a9c59e606" },
 ]
@@ -37,6 +43,7 @@ path = "src/application/generation/gate/game_writer.rs"
 functions = [
   { name = "GameWriter::require_idle", hash = "30bd7bb0ced120cc" },
   { name = "GameWriter::not_accepted_with_failure", hash = "26cc50a20b375c6a" },
+  { name = "GameWriter::game_or_not_accepted", hash = "7705c49f82933e58" },
   { name = "GameWriter::save_game_settings", hash = "dcfecf4016b54fb4" },
   { name = "GameWriter::stop", hash = "6be24e979b12425d" },
   { name = "GameWriter::clear_failure_and_put_dock", hash = "1cad955381b73843" },
@@ -50,22 +57,22 @@ functions = [
 path = "src/application/generation/gate/game_writer/accept.rs"
 functions = [
   { name = "GameWriter::allows_during_send_free", hash = "6e49f523d2d8ffe4" },
-  { name = "GameWriter::check_accept_slot", hash = "5e323ab7b54a6eb8" },
-  { name = "GameWriter::accept", hash = "e3addceeb8215b60" },
-  { name = "GameWriter::accept_for_autoplay", hash = "a430e1590f64d7c3" },
-  { name = "GameWriter::accept_in_autoplay_hold", hash = "7b78ae075a9cc3e7" },
+  { name = "GameWriter::check_accept_slot", hash = "f911c949949a29d7" },
+  { name = "GameWriter::accept", hash = "5711964c2be06b81" },
+  { name = "GameWriter::accept_for_autoplay", hash = "ff2362f5aeea5625" },
+  { name = "GameWriter::accept_in_autoplay_hold", hash = "fa0c4366a50db984" },
   { name = "GameWriter::plan_and_start", hash = "4c491db7aecffa2e" },
   { name = "GameWriter::accept_in_tx", hash = "c94d26a06e5498c2" },
-  { name = "GameWriter::reserve_for_autoplay", hash = "08a978aab0d623d2" },
+  { name = "GameWriter::reserve_for_autoplay", hash = "d03ea86be845f699" },
   { name = "GameWriter::end_autoplay", hash = "340f7a4474ace720" },
 ]
 
 [[files]]
 path = "src/application/generation/gate/game_writer/status.rs"
 functions = [
-  { name = "GameWriter::status_from_loaded", hash = "aaba406d0e027c68" },
-  { name = "GameWriter::status_from_result", hash = "26b3064f16014fda" },
-  { name = "GameWriter::status", hash = "bdd79d966ad898a3" },
+  { name = "GameWriter::status_from_loaded", hash = "4a9c4b06bd867755" },
+  { name = "GameWriter::status_from_result", hash = "bbe99e3882b215d7" },
+  { name = "GameWriter::status", hash = "b337ae3998b990bf" },
   { name = "GameWriter::screen_snapshot", hash = "cf7e788062f4f500" },
 ]
 
@@ -75,30 +82,30 @@ functions = [
   { name = "GameWriter::check_presets", hash = "0ae47b7425f41f89" },
   { name = "GameWriter::show_draft", hash = "e7af279a2cb88b46" },
   { name = "GameWriter::switch_swipe", hash = "f4270e795abd338c" },
-  { name = "GameWriter::edit", hash = "edc8d2c733bbdce0" },
-  { name = "GameWriter::set_room", hash = "e1e33aa304848699" },
+  { name = "GameWriter::edit", hash = "a9a64258c65f488d" },
+  { name = "GameWriter::set_room", hash = "9c6782a890c19ea4" },
   { name = "GameWriter::delete_last", hash = "1275af395311b811" },
 ]
 
 [[files]]
 path = "src/application/generation/gate/job_writer.rs"
 functions = [
-  { name = "JobWriter::hold_active", hash = "cf1439990c4418e8" },
-  { name = "JobWriter::hold_any", hash = "2ca46ff7d8fc7a6e" },
-  { name = "JobWriter::release_send", hash = "7b425263640d786c" },
+  { name = "JobWriter::hold_active", hash = "39a40cfd91bb6e6d" },
+  { name = "JobWriter::hold_any", hash = "d7f8e77cf5fdab36" },
+  { name = "JobWriter::release_send", hash = "82dc68e617a70484" },
   { name = "JobWriter::save_text", hash = "219158e976022ce7" },
   { name = "JobWriter::save_used_draft", hash = "2f6ac6f6df489a59" },
   { name = "JobWriter::save", hash = "60dca70b4a0f87ba" },
   { name = "JobWriter::save_draft", hash = "e0c7efa0bb00bb4f" },
   { name = "JobWriter::save_state_update", hash = "a92549a8bec127ac" },
   { name = "JobWriter::save_failure", hash = "6ba3f07c6a6c83f5" },
-  { name = "JobWriter::save_memory_entries", hash = "45e76e911dfb7383" },
-  { name = "JobWriter::save_options", hash = "6762e01759da6728" },
-  { name = "JobWriter::step", hash = "ff3f5d058c7e8e81" },
+  { name = "JobWriter::save_memory_entries", hash = "5c0baa2e98336981" },
+  { name = "JobWriter::save_options", hash = "128d05e5cdfdb0b7" },
+  { name = "JobWriter::step", hash = "182e51abcdb343f6" },
   { name = "JobWriter::start_generation", hash = "02f580c7764c6f9d" },
   { name = "JobWriter::write_new_message", hash = "0170a67190bc5199" },
   { name = "JobWriter::write_new_swipe", hash = "49763e09a56664b4" },
-  { name = "Drop for JobWriter", hash = "98781e595cae36dc" },
+  { name = "Drop for JobWriter", hash = "34c87ee5eed59630" },
 ]
 
 [[files]]

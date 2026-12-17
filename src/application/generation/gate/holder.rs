@@ -74,14 +74,10 @@ struct RunHold {
     progress: AutoplayProgress,
 }
 
-/// What holds one Game: an Autoplay run (which holds the Game from its start to its end, also
-/// between two of its Jobs), the active Job, and the earlier Jobs that finish post-Quantifier
-/// work in the tail, oldest first.
-///
-/// Two states are never built, and every transition keeps them out:
+/// `tail` runs oldest first, so its last entry is the newest. Two states are never built, and
+/// every transition keeps them out:
 /// - a run with a tail: a run starts on an idle Game and its Jobs never move into a tail;
-/// - an empty holder: the transition that empties it takes it out of the registry in the same
-///   hold (`Holder::end_job`).
+/// - an empty holder: `end_job` removes the holder in the same hold that empties it.
 pub(super) struct Holder {
     run: Option<RunHold>,
     active: Option<JobEntry>,
@@ -103,9 +99,7 @@ impl Holder {
         }
     }
 
-    /// The new Job becomes the active one. A Job that was active moves into the tail, and an
-    /// incoming Options Job stops every tail Job from writing Options. The caller has checked
-    /// `send_is_free`, so no run holds the Game.
+    /// The caller has checked `send_is_free`, so no run holds the Game.
     pub(super) fn accept_job(
         holders: &mut Holders,
         game: GameId,
@@ -136,8 +130,7 @@ impl Holder {
         );
     }
 
-    /// Removes the Job `id` and, when that leaves nothing holding the Game, the holder. A run
-    /// keeps the holder between its Jobs.
+    /// A run keeps the holder between its Jobs.
     pub(super) fn end_job(holders: &mut Holders, game: GameId, id: u64) {
         let Some(holder) = holders.get_mut(&game) else {
             return;
@@ -169,7 +162,6 @@ impl Holder {
             || self.tail.iter().any(|entry| entry.id == id)
     }
 
-    /// Whether a new Job of a kind that Send's release allows can take over the Game.
     pub(super) fn send_is_free(&self) -> bool {
         self.run.is_none()
             && self
@@ -182,8 +174,8 @@ impl Holder {
         self.active.as_mut().filter(|entry| entry.id == id)
     }
 
-    /// Frees Send for the active Job `id`. A Job of a run never frees it: the run holds the
-    /// Game. Returns whether `id` is the active Job.
+    /// A Job of a run never frees Send: the run holds the Game. Returns whether `id` is the
+    /// active Job.
     pub(super) fn release_send(&mut self, id: u64) -> bool {
         let is_active = self.active.as_ref().is_some_and(|entry| entry.id == id);
         if is_active && self.run.is_none() {
@@ -194,7 +186,7 @@ impl Holder {
         is_active
     }
 
-    /// Sets the step of the Job `id`, active or in the tail. Returns whether `id` holds the Game.
+    /// Returns whether `id` is the active Job or in the tail.
     pub(super) fn set_step(&mut self, id: u64, step: Step) -> bool {
         if let Some(entry) = self.active_job_mut(id) {
             entry.progress.step = step;
@@ -209,7 +201,6 @@ impl Holder {
         }
     }
 
-    /// A Job that is not in the tail may write Options.
     pub(super) fn job_may_write_options(&self, id: u64) -> bool {
         self.tail
             .iter()
@@ -221,8 +212,7 @@ impl Holder {
         self.busy().is_some_and(|busy| busy.locks_game_settings())
     }
 
-    /// The busy state while a run or an active Job holds the Game, and `None` while only
-    /// tail Jobs finish.
+    /// `None` while only tail Jobs finish.
     pub(super) fn active_busy(&self) -> Option<Busy> {
         match (&self.run, &self.active) {
             (None, None) => None,
