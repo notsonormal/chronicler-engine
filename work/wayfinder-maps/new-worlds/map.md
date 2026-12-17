@@ -53,6 +53,8 @@ A written way to choose and build Worlds that are fun to play in Chronicler. It 
 - [Grilling: how lore, Characters and Rooms enter the prompt](issues/08-grilling-how-lore-characters-and-rooms-enter-the-prompt.md) — the design of 2026-12-05, made simpler: a keyed entry loads by key word or by a Trigger that lists it, with no chaining; it goes into the story where it loads and stays, and comes back after a history cut if the kept story names it; the Swipe state holds the loads; a Trigger can only load, can name a Region (a group of Rooms) and needs a Character only to count meetings; story points are story, not lore; a Scenario lists the Triggers already fired; the fix for a Narration that names an entry not in its prompt is ticket 09.
 - [Grilling: the shape of The PK Girl World](issues/07-grilling-the-shape-of-the-pk-girl-world.md) — the whole story with free play between 12 Triggers, one World Persona, every Character an adult with all eight romance routes in text, the 12 Characters with a portrait (three always on), six lore entries, 10 Regions and about 38 Rooms, three Scenarios, as much source text as fits, the portraits as images; a test case for relationship meters.
 
+- [Build the lorebook](issues/10-build-the-lorebook.md) — merged to `main` as `55c841b2`: optional `lorebook.json`, keyed/always-on loading by key word or Trigger, `<LoadedLore>` placement and post-cut recovery, Regions and Trigger loads, `Scenario.fired_triggers`, Impersonate/Options reading loaded entries, and unprompted-entry logging for ticket 09.
+
 ## Not yet specified
 
 - **Where sources come from and how to pick one.** Ticket 04 described 14 candidates in facts; the owner picked The PK Girl. Still open: what makes one source easier to adapt than another.

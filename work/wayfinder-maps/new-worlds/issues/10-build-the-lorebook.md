@@ -1,7 +1,7 @@
 # Build the lorebook
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by: 08
 
 ## Question
@@ -24,12 +24,10 @@ Build the lorebook that [ticket 08](08-grilling-how-lore-characters-and-rooms-en
 
 The change on a branch, with tests, seam cases and docs, ready for the owner's approval to merge.
 
-## Progress (handoff note, 2026-12-17)
+## Answer
 
-- The build is complete on branch `new-worlds/integration` (pushed to `origin`). It holds Slice 1 `9f44c156`, Slice 2 `1f4275f3`, Slice 3 `8eb6d2b1`, the final-review fixes `0725372a`, and the comment cleanup `896fdb50`. The full gate passed at `896fdb50`.
-- `main` moved again, with the gate split of issue 97 among other changes, so a second merge of `main` into the branch is in progress. When it is done and green, ask the owner for approval to merge into `main`. After the merge: set `Status: resolved`, rename the heading below to `## Answer`, add the map's Decisions-so-far line, and update the wiki page `work/wiki/work-streams/new-worlds.md`.
+Merged to `main` as `55c841b2` (also includes `1943b843`, fixing the pre-existing `1c90fc58` API-key check in `ProviderFactory` so scripted tests run without `OPENROUTER_API_KEY`).
 
-## Answer (draft, final once merged into main)
 
 Built on `new-worlds/integration`, in three slices plus a final review pass, with the owner's plan-review decisions of 2026-12-17 ([the plan](../assets/lorebook-build-plan.md), Section 6).
 
