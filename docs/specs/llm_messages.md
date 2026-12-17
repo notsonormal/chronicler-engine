@@ -94,7 +94,7 @@ And the body carries the Raw Request JSON
 Given an active Game and a second saved Game
 And a recorded LLM attempt of each Game
 When the client POST /games/{id}/delete for the second Game
-Then GET /screen?parts=llm-messages shows the attempt of the active Game
+Then GET /screen?parts=llm-messages&llm_game=all shows the attempt of the active Game
 And it does not show the attempt of the deleted Game
 ```
 

@@ -1,6 +1,6 @@
 use crate::domain::model::prompt_part::PromptPart;
 use crate::adapters::driven::llm::providers::chat_completions::ChatCompletionsBackend;
-use crate::application::ports::llm_provider::{CallPurpose, LlmProvider};
+use crate::application::ports::llm_provider::{CallPurpose, LlmCallResult, LlmProvider};
 use crate::domain::model::agent::Role;
 use crate::domain::model::game::GameId;
 use crate::domain::model::generation_parameters::CallSettings;
@@ -133,25 +133,31 @@ fn chat_completions_opencode_go_sends_the_game_session_with_the_agent_name() {
     );
 }
 
-#[test]
-fn chat_completions_empty_answer_names_its_finish_reason() {
-    let endpoint = ChatCompletionsMock::answering(
-        r#"{"choices":[{"message":{"content":""},"finish_reason":"content_filter"}]}"#,
-    );
+fn answer_to(body: &str) -> Result<LlmCallResult, EngineError> {
+    let endpoint = ChatCompletionsMock::answering(body);
     let backend = ChatCompletionsBackend::from_config(&connection_to(
         &endpoint,
         LlmBackendType::OpenCodeGo,
         "deepseek-v4.1-flash",
     ));
-
-    let failure = backend
+    backend
         .complete(
             CallPurpose::Role(Role::Narrator),
             &PromptPart::system_and_user("system", "user"),
             &CallSettings::default(),
         )
-        .expect_err("an empty content is a failure, never an answer")
-        .error;
+        .map_err(|failure| failure.error)
+}
+
+fn failure_of_answer(body: &str) -> EngineError {
+    answer_to(body).expect_err("the body is not a usable answer")
+}
+
+#[test]
+fn chat_completions_empty_answer_names_its_finish_reason() {
+    let failure =
+        answer_to(r#"{"choices":[{"message":{"content":""},"finish_reason":"content_filter"}]}"#)
+            .expect_err("an empty content is a failure, never an answer");
 
     assert!(
         matches!(
@@ -167,6 +173,111 @@ fn chat_completions_empty_answer_names_its_finish_reason() {
         failure.to_string(),
         "LLM error: LLM returned an empty response (finish_reason: content_filter)"
     );
+}
+
+#[test]
+fn chat_completions_reasoning_text_is_never_the_answer() {
+    let reasoning = "Open the gate.";
+    for field in ["reasoning", "reasoning_content"] {
+        let body = format!(
+            r#"{{"choices":[{{"message":{{"content":null,"{field}":"{reasoning}"}},"finish_reason":"stop"}}]}}"#
+        );
+        let failure = failure_of_answer(&body);
+        let rendered = failure.to_string();
+        assert!(
+            !rendered.contains(reasoning),
+            "{field}: the reasoning text must not show in the failure: {rendered}"
+        );
+        match failure {
+            EngineError::Llm(LlmFailure::EmptyResponse {
+                raw_response,
+                finish_reason,
+            }) => {
+                assert_eq!(raw_response, body, "{field}");
+                assert_eq!(finish_reason.as_deref(), Some("stop"), "{field}");
+            }
+            other => panic!("expected EmptyResponse for {field}: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn chat_completions_an_error_object_in_a_200_body_is_an_http_failure() {
+    for (body, expected_message) in [
+        (r#"{"error":{"message":"rate limited"}}"#, "rate limited"),
+        (r#"{"error":{}}"#, "Unknown API error"),
+    ] {
+        let failure = failure_of_answer(body);
+        match failure {
+            EngineError::Llm(LlmFailure::Http {
+                status,
+                body: message,
+            }) => {
+                assert_eq!(status, 200, "{body}");
+                assert_eq!(message, expected_message, "{body}");
+            }
+            other => panic!("expected Http for {body}: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn chat_completions_a_malformed_or_incomplete_body_is_a_parse_error() {
+    for (body, expected_format) in [
+        (r#"{"id":"gen-1"}"#, "choices[0].message.content"),
+        (r#"{}"#, "choices[0].message.content"),
+        (r#"{"choices":[]}"#, "choices[0].message.content"),
+        (
+            r#"{"choices":[{"finish_reason":"stop"}]}"#,
+            "choices[0].message.content",
+        ),
+        (
+            r#"{"choices":[{"message":null}]}"#,
+            "choices[0].message.content",
+        ),
+        ("not json", "valid JSON"),
+        ("   \n\t  ", "valid JSON"),
+    ] {
+        let failure = failure_of_answer(body);
+        match failure {
+            EngineError::Llm(LlmFailure::ParseError {
+                raw_response,
+                expected_format: actual_format,
+                ..
+            }) => {
+                assert_eq!(raw_response, body, "{body}");
+                assert_eq!(actual_format, expected_format, "{body}");
+            }
+            other => panic!("expected ParseError for {body:?}: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn chat_completions_a_length_finish_reason_with_content_is_stopped_at_the_limit() {
+    let result = answer_to(
+        r#"{"choices":[{"message":{"content":"the door creaks"},"finish_reason":"length"}]}"#,
+    )
+    .expect("a cut answer is still returned");
+
+    assert_eq!(result.text, "the door creaks");
+    assert!(result.stopped_at_limit);
+}
+
+#[test]
+fn chat_completions_a_length_finish_reason_with_empty_content_spends_the_token_budget() {
+    for body in [
+        r#"{"choices":[{"message":{"content":null},"finish_reason":"length"}]}"#,
+        r#"{"choices":[{"message":{"content":""},"finish_reason":"length"}]}"#,
+    ] {
+        let failure = failure_of_answer(body);
+        match failure {
+            EngineError::Llm(LlmFailure::TokenBudgetSpent { raw_response, .. }) => {
+                assert_eq!(raw_response, body);
+            }
+            other => panic!("expected TokenBudgetSpent for {body}: {other:?}"),
+        }
+    }
 }
 
 fn routed(

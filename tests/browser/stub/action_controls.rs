@@ -5,7 +5,7 @@ use chronicler_engine::domain::model::state::generation_status::Step;
 use super::support::{
     NOTICE, active_element_is, eval_string, hold_requests_ending_with, hold_screen_loads,
     read_command_input, release_held_requests_and_wait_for_answers, release_screen_loads,
-    wait_for_held_screen_load, StubRunner,
+    wait_for_held_requests, wait_for_held_screen_load, StubRunner,
 };
 use super::*;
 
@@ -146,10 +146,7 @@ async fn check_the_action_input_keeps_focus_through_a_send(
         .press("Enter", None)
         .await
         .unwrap();
-    let held = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
-        held_requests_seen(&page).await >= 1.0
-    })
-    .await;
+    let held = wait_for_held_requests(&page, 1).await;
     assert!(held, "the send leaves the page and is held");
     // A disabled input loses focus within 50 ms of the send, and no event marks the
     // absence of that loss, so the check gives it time to show.
@@ -176,10 +173,7 @@ async fn check_a_send_while_a_check_request_runs_is_not_sent_twice(
     hold_requests_ending_with(&page, "/action/check").await;
 
     press_send(&page, "look around").await;
-    let first_held = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
-        held_requests_seen(&page).await >= 1.0
-    })
-    .await;
+    let first_held = wait_for_held_requests(&page, 1).await;
     assert!(first_held, "the first send leaves the page and is held");
 
     page.evaluate::<(), ()>(
