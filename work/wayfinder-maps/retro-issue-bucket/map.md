@@ -18,7 +18,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **Evidence is re-checked, not trusted.** A finding is a hypothesis, and the tree moves. Re-check the cited `file:line` before deciding.
 - **Concurrency.** Other efforts edit this checkout at the same time. The user decides the scope of each commit.
 - **Skills.** `/grilling` and `/domain-modeling` for every ticket. `/writing-for-agents` for any skill or `AGENTS.md` edit. `/code-review` for an implementation ticket.
-- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 222. Numbers are never reused or reordered.
+- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 226. Numbers are never reused or reordered.
 - **Audit.** [`audit.md`](./audit.md) (2026-10-25) sorts the open tickets by whether the fix changes what the next agent does. [`audit-2026-12-15.md`](./audit-2026-12-15.md) (2026-12-15) holds the ten groups the owner chose and the closes.
 
 ## Decisions so far
@@ -256,3 +256,7 @@ Each ticket names its source session in its Context. Source evidence for 23: [`a
 - [218 — Decide how `plumbing_tests` prevents `schema.sql` vs `MIGRATION_STEPS` column-order drift](./issues/218-grilling-schema-sql-vs-migration-steps-column-order-parity.md)
 - [219 — Allow `/// [TRIVIAL_ENUM]` enums to carry variant docs on non-obvious variants only](./issues/219-grilling-trivial-enum-variant-docs-on-mixed-enums.md)
 - [222 — `.ruff.toml` sets Python lint rules, but no gate runs ruff](./issues/222-grilling-ruff-config-is-not-wired-into-the-gate.md)
+- [223 — the spec check misses a Feature number that two spec files share](./issues/223-build-spec-feature-numbers-unique-across-files.md)
+- [224 — `http_routes.md` puts new routes under Unknown areas, and nothing fails](./issues/224-build-http-routes-unknown-areas-fails.md)
+- [225 — a fixed route path can shadow a route with a key parameter](./issues/225-build-static-route-shadows-key-route.md)
+- [226 — reviewer, strong-reviewer and scout sub-agents start without their session tools](./issues/226-build-reviewer-sub-agents-lack-session-tools.md)
