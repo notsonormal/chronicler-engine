@@ -103,7 +103,6 @@ def test_counts(ref: str) -> collections.Counter:
 
 
 def names_at(ref: str, pathspecs: list[str], kind: tuple[re.Pattern, str]) -> dict[str, set[str]]:
-    """Name -> the paths that hold it at ref."""
     pattern, ere = kind
     found: dict[str, set[str]] = collections.defaultdict(set)
     for line in git_grep("-E", ere, ref, "--", *pathspecs).splitlines():
@@ -114,7 +113,6 @@ def names_at(ref: str, pathspecs: list[str], kind: tuple[re.Pattern, str]) -> di
 
 
 def removed_in_window(base: str, head: str, pathspecs: list[str], kind: tuple[re.Pattern, str]) -> list[str]:
-    """Each name a commit of the window removed from a file and that is not back in that file at head."""
     pattern, _ = kind
     last_removal: dict[tuple[str, str], str] = {}
     commit = path = ""
@@ -141,7 +139,6 @@ def removed_in_window(base: str, head: str, pathspecs: list[str], kind: tuple[re
 
 
 def deleted_tickets(base: str, head: str, at_head: dict) -> list[str]:
-    """Each map ticket file that a commit of the window deleted and that no map holds at head."""
     entries = []
     commit = ""
     log = git("log", "--reverse", "--diff-filter=D", "--no-renames", "--name-only", "--format=@@commit %h", f"{base}..{head}", "--", "work")

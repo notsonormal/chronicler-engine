@@ -1,7 +1,6 @@
-// The named orders of the gate, for the sequence diagrams of `/statechart --scenarios`.
 // TLC takes exactly these steps, and checks every INVARIANT of `scenarios.cfg` on the way,
-// so a diagram shows only an order that the TLA+ model allows. `rule` names the rule that
-// the order shows, `says` states it for the page, and `spec` names its scenario in `docs/specs/`.
+// so a diagram shows only an order that the TLA+ model allows. `rule` names the rule the
+// order shows, `says` states it for the page, and `spec` names its scenario in `docs/specs/`.
 export const scenarios = {
   "stop-during-the-narrator-call": {
     title: "A stop during the narrator call",

@@ -46,7 +46,6 @@ fn imaged_world() -> TestData {
     )
 }
 
-/// Strip `data-raw-text` so assertions inspect only what the player sees.
 async fn shown_story_log(app: &axum::Router) -> String {
     let story_log = fetch_part(app, "story-log").await;
     let mut shown = String::new();

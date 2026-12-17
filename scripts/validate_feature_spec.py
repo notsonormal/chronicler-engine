@@ -45,8 +45,7 @@ TEST_DIRS = [
 
 SCENARIO_RE = re.compile(r"^#{1,6}\s+Scenario\s+(\d+):")
 
-# A mention of a scenario in prose: the tag has a colon after the word, so it
-# does not match.
+# The tag has a colon after the word, so this mention regex skips tags.
 SCENARIO_MENTION_RE = re.compile(r"Scenarios?\s+\d+", re.IGNORECASE)
 
 SCENARIO_COMMENT_RE = re.compile(
@@ -107,8 +106,7 @@ def find_duplicate_declarations(
 
 
 class TestFileScan(NamedTuple):
-    """The facts the tag-rule consumers (coverage, untagged, surface, unwired,
-    one-test) derive from, so each test file is parsed once."""
+    """Facts every tag-rule check shares, so each test file is parsed once."""
 
     # (comment line, anchor line, spec path, scenario id), 1-based lines. The
     # anchor is a test attribute, or a `check_*` function in the browser tiers.

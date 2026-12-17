@@ -291,7 +291,7 @@ class _AnchorFixture:
 
 
 class TestDocAnchors(unittest.TestCase):
-    """BROKEN_DOC_ANCHOR: an anchor names a file that exists. `structure.rs` owns the path form."""
+    """`structure.rs` owns the path form of DOC anchors."""
 
     def test_a_valid_anchor_passes(self) -> None:
         fix = _AnchorFixture()
@@ -349,7 +349,7 @@ class TestDocAnchors(unittest.TestCase):
 
 
 class TestRouteScan(unittest.TestCase):
-    """UNKNOWN_ROUTE wiring in this module; `extract_http_routes` owns the matching."""
+    """`extract_http_routes` owns route matching; this covers the wiring."""
 
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()

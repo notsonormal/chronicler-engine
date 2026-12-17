@@ -239,7 +239,6 @@ def relative_to(path: Path, root: Path) -> Path | None:
 
 
 def classify_file(path: Path, docs_root: Path) -> str:
-    """An unrecognised top-level doc is EXCLUDED: this validator errs permissive."""
     rel = relative_to(path, docs_root)
     if rel is None:
         return "EXCLUDED"
@@ -509,9 +508,7 @@ class Fence(NamedTuple):
 
 
 def split_fences(text: str) -> tuple[list[tuple[int, str]], list[Fence]]:
-    """Split `text` into its prose lines, as (lineno, line), and its fenced blocks.
-
-    A fence closes only on a bare marker of the same kind, so a ```` ```rust ```` line
+    """A fence closes only on a bare marker of the same kind, so a ```` ```rust ```` line
     inside a ```` ``` ```` block stays body. Every prose/code decision reads this split,
     so a line is prose for all checks or for none.
     """
@@ -536,7 +533,7 @@ def split_fences(text: str) -> tuple[list[tuple[int, str]], list[Fence]]:
 
 
 def check_spec_scenario_citations(report: FileReport) -> None:
-    """A Diátaxis doc cites no spec scenario number: the spec renumbers, the doc goes stale."""
+    """The spec renumbers, so a cited scenario number goes stale."""
     text = read_text(report)
     if text is None:
         return

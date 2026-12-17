@@ -182,8 +182,6 @@ class FileSelectionTests(unittest.TestCase):
 
 
 class BranchFilesTests(unittest.TestCase):
-    """`--branch BASE` lists what the branch changed since it left BASE, not what BASE gained later."""
-
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
