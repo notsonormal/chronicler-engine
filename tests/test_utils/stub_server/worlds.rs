@@ -6,16 +6,27 @@ use axum::extract::{Form, State};
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
 
+use chronicler_engine::adapters::driving::http::characters::handlers::{
+    CharacterForm, DeleteCharacterForm,
+};
+use chronicler_engine::adapters::driving::http::characters::templates::characters::{
+    CharacterDeleteConfirmTemplate, CharacterFormTemplate,
+};
 use chronicler_engine::adapters::driving::http::triggers::templates::triggers::TriggerFormTemplate;
 use chronicler_engine::adapters::driving::http::utils::answer_words::{
     answer_response, item_named, ErrorAnswer,
 };
+use chronicler_engine::adapters::driving::http::utils::data_files::list_seed_images;
 use chronicler_engine::adapters::driving::http::utils::error::not_found_answer;
 use chronicler_engine::adapters::driving::http::worlds::selection::WorldsSelection;
 use chronicler_engine::adapters::driving::http::worlds::templates::worlds::{
     WorldFormTemplate, WorldsPanelTemplate,
 };
+use chronicler_engine::application::character_catalogue::{CharacterDeleteImpact, CharacterFormContext};
 use chronicler_engine::application::errors::MissingRecord;
+use chronicler_engine::domain::model::utils::card_validation::{
+    clean_inventory, parse_relationships_json,
+};
 use chronicler_engine::domain::model::character::{CharacterCard, CharacterSheet, Persona, PersonaCard};
 use chronicler_engine::domain::model::map::{MapDef, Overworld, Region, Room};
 use chronicler_engine::domain::model::trigger::{
@@ -274,4 +285,221 @@ pub(super) async fn delete_world(
     } else {
         answer_response(ErrorAnswer::failed("Stub world delete failure").with_item(name))
     }
+}
+
+fn stub_other_characters(entry: &WorldDetails, except: Option<&str>) -> Vec<(String, String)> {
+    let mut others: Vec<(String, String)> = entry
+        .characters
+        .iter()
+        .filter(|c| except != Some(c.id.as_str()))
+        .map(|c| (c.id.clone(), c.sheet.name.clone()))
+        .collect();
+    others.sort_by(|l, r| (l.1.to_lowercase(), &l.0).cmp(&(r.1.to_lowercase(), &r.0)));
+    others
+}
+
+fn stub_seed_images()
+-> Vec<chronicler_engine::adapters::driving::http::utils::data_files::SeedImage> {
+    list_seed_images(&[std::path::PathBuf::from("tests/data")])
+}
+
+pub(super) async fn new_character_form_fragment(
+    State(state): State<Arc<StubState>>,
+    axum::extract::Path(world_key): axum::extract::Path<String>,
+) -> Response<Body> {
+    use askama::Template;
+    let worlds = state.worlds.lock().expect("stub worlds lock poisoned");
+    let Some(entry) = worlds.worlds.iter().find(|w| w.world.key == world_key) else {
+        return not_found_answer(MissingRecord::World(Some(world_key)));
+    };
+    let ctx = CharacterFormContext {
+        world_key: entry.world.key.clone(),
+        world_name: entry.world.name.clone(),
+        other_characters: stub_other_characters(entry, None),
+        triggers: Vec::new(),
+        character: None,
+    };
+    Html(
+        CharacterFormTemplate::from_context(ctx, stub_seed_images())
+            .render()
+            .expect("render new character form"),
+    )
+    .into_response()
+}
+
+pub(super) async fn edit_character_form_fragment(
+    State(state): State<Arc<StubState>>,
+    axum::extract::Path((world_key, key)): axum::extract::Path<(String, String)>,
+) -> Response<Body> {
+    use askama::Template;
+    let worlds = state.worlds.lock().expect("stub worlds lock poisoned");
+    let Some(entry) = worlds.worlds.iter().find(|w| w.world.key == world_key) else {
+        return not_found_answer(MissingRecord::World(Some(world_key)));
+    };
+    let Some(character) = entry.characters.iter().find(|c| c.id == key).cloned() else {
+        return not_found_answer(MissingRecord::Character(Some(key)));
+    };
+    let triggers = entry
+        .world
+        .triggers
+        .iter()
+        .filter(|t| t.character_id == key)
+        .map(|t| t.narration.name.clone())
+        .collect();
+    let ctx = CharacterFormContext {
+        world_key: entry.world.key.clone(),
+        world_name: entry.world.name.clone(),
+        other_characters: stub_other_characters(entry, Some(&key)),
+        triggers,
+        character: Some(character),
+    };
+    Html(
+        CharacterFormTemplate::from_context(ctx, stub_seed_images())
+            .render()
+            .expect("render edit character form"),
+    )
+    .into_response()
+}
+
+pub(super) async fn create_character(
+    State(state): State<Arc<StubState>>,
+    axum::extract::Path(world_key): axum::extract::Path<String>,
+    Form(form): Form<CharacterForm>,
+) -> Response<Body> {
+    if form.name.trim().is_empty() {
+        return answer_response(ErrorAnswer::invalid("Name cannot be empty"));
+    }
+    let relationships = match parse_relationships_json(&form.relationships_json) {
+        Ok(r) => r,
+        Err(msg) => {
+            return answer_response(ErrorAnswer::invalid(msg).with_item(item_named(&form.name)));
+        }
+    };
+    {
+        let mut worlds = state.worlds.lock().expect("stub worlds lock poisoned");
+        let Some(entry) = worlds.worlds.iter_mut().find(|w| w.world.key == world_key) else {
+            return not_found_answer(MissingRecord::World(Some(world_key)));
+        };
+        entry.characters.push(CharacterCard {
+            id: form.id,
+            sheet: CharacterSheet {
+                name: form.name.trim().to_string(),
+                description: form.description,
+                personality: form.personality,
+                scenario: form.scenario,
+                example_dialogue: form.example_dialogue,
+                secrets: form.secrets,
+                profile_image: (!form.profile_image.is_empty()).then_some(form.profile_image),
+                headshot_image: (!form.headshot_image.is_empty()).then_some(form.headshot_image),
+            },
+            inventory: clean_inventory(&form.inventory),
+            relationships,
+        });
+    }
+    state.bump();
+    (StatusCode::OK, "").into_response()
+}
+
+pub(super) async fn update_character(
+    State(state): State<Arc<StubState>>,
+    axum::extract::Path((world_key, key)): axum::extract::Path<(String, String)>,
+    Form(form): Form<CharacterForm>,
+) -> Response<Body> {
+    if form.name.trim().is_empty() {
+        return answer_response(ErrorAnswer::invalid("Name cannot be empty"));
+    }
+    let relationships = match parse_relationships_json(&form.relationships_json) {
+        Ok(r) => r,
+        Err(msg) => {
+            return answer_response(ErrorAnswer::invalid(msg).with_item(item_named(&form.name)));
+        }
+    };
+    {
+        let mut worlds = state.worlds.lock().expect("stub worlds lock poisoned");
+        let Some(entry) = worlds.worlds.iter_mut().find(|w| w.world.key == world_key) else {
+            return not_found_answer(MissingRecord::World(Some(world_key)));
+        };
+        let Some(card) = entry.characters.iter_mut().find(|c| c.id == key) else {
+            return answer_response(
+                ErrorAnswer::not_found(MissingRecord::Character(Some(key)))
+                    .with_item(item_named(&form.name)),
+            );
+        };
+        card.sheet.name = form.name.trim().to_string();
+        card.sheet.description = form.description;
+        card.sheet.personality = form.personality;
+        card.sheet.scenario = form.scenario;
+        card.sheet.example_dialogue = form.example_dialogue;
+        card.sheet.secrets = form.secrets;
+        card.sheet.profile_image = (!form.profile_image.is_empty()).then_some(form.profile_image);
+        card.sheet.headshot_image =
+            (!form.headshot_image.is_empty()).then_some(form.headshot_image);
+        card.inventory = clean_inventory(&form.inventory);
+        card.relationships = relationships;
+    }
+    state.bump();
+    (StatusCode::OK, "").into_response()
+}
+
+pub(super) async fn delete_character_confirm_fragment(
+    State(state): State<Arc<StubState>>,
+    axum::extract::Path((world_key, key)): axum::extract::Path<(String, String)>,
+) -> Response<Body> {
+    use askama::Template;
+    let worlds = state.worlds.lock().expect("stub worlds lock poisoned");
+    let Some(entry) = worlds.worlds.iter().find(|w| w.world.key == world_key) else {
+        return not_found_answer(MissingRecord::World(Some(world_key)));
+    };
+    let Some(card) = entry.characters.iter().find(|c| c.id == key) else {
+        return not_found_answer(MissingRecord::Character(Some(key)));
+    };
+    let impact = CharacterDeleteImpact {
+        world_key: entry.world.key.clone(),
+        world_name: entry.world.name.clone(),
+        character_key: card.id.clone(),
+        character_name: card.sheet.name.clone(),
+        game_count: 0,
+        trigger_names: entry
+            .world
+            .triggers
+            .iter()
+            .filter(|t| t.character_id == key)
+            .map(|t| t.narration.name.clone())
+            .collect(),
+        relationship_owners: entry
+            .characters
+            .iter()
+            .filter(|c| c.id != key && c.relationships.iter().any(|r| r.with == key))
+            .map(|c| c.sheet.name.clone())
+            .collect(),
+    };
+    Html(
+        CharacterDeleteConfirmTemplate::from_impact(impact)
+            .render()
+            .expect("render delete character confirm"),
+    )
+    .into_response()
+}
+
+pub(super) async fn delete_character(
+    State(state): State<Arc<StubState>>,
+    axum::extract::Path((world_key, key)): axum::extract::Path<(String, String)>,
+    Form(form): Form<DeleteCharacterForm>,
+) -> Response<Body> {
+    {
+        let mut worlds = state.worlds.lock().expect("stub worlds lock poisoned");
+        let Some(entry) = worlds.worlds.iter_mut().find(|w| w.world.key == world_key) else {
+            return not_found_answer(MissingRecord::World(Some(world_key)));
+        };
+        let before = entry.characters.len();
+        entry.characters.retain(|c| c.id != key);
+        if entry.characters.len() == before {
+            return answer_response(
+                ErrorAnswer::not_found(MissingRecord::Character(Some(key)))
+                    .with_item(item_named(&form.name)),
+            );
+        }
+    }
+    state.bump();
+    (StatusCode::OK, "").into_response()
 }

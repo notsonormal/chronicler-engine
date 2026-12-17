@@ -222,15 +222,6 @@ impl Storage {
         }
     }
 
-    fn is_unique_violation(error: &rusqlite::Error) -> bool {
-        matches!(
-            error,
-            rusqlite::Error::SqliteFailure(err, _)
-                if err.code == rusqlite::ErrorCode::ConstraintViolation
-                    && err.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE
-        )
-    }
-
     fn write_map_row(
         conn: &rusqlite::Connection,
         world_id: i64,
@@ -347,21 +338,36 @@ impl Storage {
         }))
     }
 
+    pub fn count_world_games(&self, key: &str) -> Result<usize, EngineError> {
+        self.with_backend_mut(StorageCall::CountWorldGames, |backend| match backend {
+            Backend::Sqlite { pool } => {
+                let conn = pool.conn();
+                Self::count_world_games_in(&conn, key)
+            }
+        })
+    }
+
+    pub(super) fn count_world_games_in(
+        conn: &rusqlite::Connection,
+        key: &str,
+    ) -> Result<usize, EngineError> {
+        let count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM games WHERE world_key = ?",
+                [key],
+                |row| row.get(0),
+            )
+            .db_context("Failed to count the games of the world")?;
+        Ok(count as usize)
+    }
+
     pub fn delete_world(&self, key: &str) -> Result<(), EngineError> {
         self.with_backend_mut(StorageCall::DeleteWorld, |backend| match backend {
             Backend::Sqlite { pool } => {
                 let conn = pool.conn();
-                let count: i64 = conn
-                    .query_row(
-                        "SELECT COUNT(*) FROM games WHERE world_key = ?",
-                        [key],
-                        |row| row.get(0),
-                    )
-                    .db_context("Failed to count the games of the world")?;
+                let count = Self::count_world_games_in(&conn, key)?;
                 if count > 0 {
-                    return Err(EngineError::WorldHasGames {
-                        game_count: count as usize,
-                    });
+                    return Err(EngineError::WorldHasGames { game_count: count });
                 }
                 let tx = conn
                     .unchecked_transaction()

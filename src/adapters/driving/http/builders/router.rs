@@ -12,6 +12,7 @@ use tower_http::set_header::SetResponseHeader;
 use crate::adapters::driving::http::AppState;
 use crate::adapters::driving::http::action;
 use crate::adapters::driving::http::autoplay;
+use crate::adapters::driving::http::characters;
 use crate::adapters::driving::http::chat_window;
 use crate::adapters::driving::http::debug;
 use crate::adapters::driving::http::games;
@@ -190,6 +191,30 @@ pub fn build_router(app_state: AppState) -> Router {
         .route(
             "/worlds/:key/triggers/:trigger_key/move",
             post(triggers::handlers::move_trigger_handler),
+        )
+        .route(
+            "/fragment/worlds/:world_key/characters/new",
+            get(characters::handlers::new_character_form_handler),
+        )
+        .route(
+            "/worlds/:world_key/characters",
+            post(characters::handlers::create_character_handler),
+        )
+        .route(
+            "/fragment/worlds/:world_key/characters/:key/edit",
+            get(characters::handlers::edit_character_form_handler),
+        )
+        .route(
+            "/worlds/:world_key/characters/:key",
+            post(characters::handlers::update_character_handler),
+        )
+        .route(
+            "/fragment/worlds/:world_key/characters/:key/delete",
+            get(characters::handlers::delete_character_confirm_handler),
+        )
+        .route(
+            "/worlds/:world_key/characters/:key/delete",
+            post(characters::handlers::delete_character_handler),
         )
         .route(
             "/connections/add",

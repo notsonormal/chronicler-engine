@@ -103,10 +103,24 @@ pub struct CardListItemView {
     pub thumb: TreeThumbView,
 }
 
+pub struct CardNewButtonView {
+    pub id: String,
+    pub hx_get: String,
+    pub label: &'static str,
+}
+
+pub struct CardEditActionsView {
+    pub edit_id: String,
+    pub edit_get: String,
+    pub delete_id: String,
+    pub delete_get: String,
+}
+
 pub struct CardListPreviewView {
     pub title: String,
     pub subtitle: String,
     pub empty_text: &'static str,
+    pub new_button: Option<CardNewButtonView>,
     pub items: Vec<CardListItemView>,
 }
 
@@ -170,6 +184,7 @@ pub struct CardPreviewView {
     pub inventory: Vec<String>,
     pub show_triggers: bool,
     pub trigger_links: Vec<TriggerLinkView>,
+    pub edit_actions: Option<CardEditActionsView>,
 }
 
 pub struct TriggerPreviewView {
@@ -303,6 +318,11 @@ pub enum WorldsPreviewView {
                 <h2>{{ list.title }}</h2>
                 <div class="world-pane-sub">{{ list.subtitle }}</div>
             </div>
+            {% if let Some(btn) = list.new_button %}
+            <div class="world-pane-actions">
+                <button type="button" class="btn-primary" id="{{ btn.id }}" hx-get="{{ btn.hx_get }}" hx-target="#edit-dialog-body" hx-swap="innerHTML">{{ btn.label }}</button>
+            </div>
+            {% endif %}
         </header>
         <div class="world-pane-body">
             {% if list.items.is_empty() %}
@@ -367,6 +387,12 @@ pub enum WorldsPreviewView {
                 <h2>{{ card.name }}</h2>
                 <div class="world-pane-sub">{{ card.place_line }}</div>
             </div>
+            {% if let Some(actions) = card.edit_actions %}
+            <div class="world-pane-actions">
+                <button type="button" class="btn-cyan" id="{{ actions.edit_id }}" hx-get="{{ actions.edit_get }}" hx-target="#edit-dialog-body" hx-swap="innerHTML">Edit</button>
+                <button type="button" class="btn-danger" id="{{ actions.delete_id }}" hx-get="{{ actions.delete_get }}" hx-target="#edit-dialog-body" hx-swap="innerHTML">Delete</button>
+            </div>
+            {% endif %}
         </header>
         <div class="world-pane-body world-preview">
             <aside class="world-portraits">
@@ -834,6 +860,11 @@ impl WorldsPanelTemplate {
                     title: format!("Characters of {}", entry.world.name),
                     subtitle: Self::plural(count, "Character", "Characters"),
                     empty_text: "No Characters yet.",
+                    new_button: Some(CardNewButtonView {
+                        id: format!("character-new-open-{world_key}"),
+                        hx_get: format!("/fragment/worlds/{world_key}/characters/new"),
+                        label: "New Character",
+                    }),
                     items,
                 })
             }
@@ -858,6 +889,7 @@ impl WorldsPanelTemplate {
                     title: format!("World Personas of {}", entry.world.name),
                     subtitle: Self::plural(count, "World Persona", "World Personas"),
                     empty_text: "No World Personas yet.",
+                    new_button: None,
                     items,
                 })
             }
@@ -907,6 +939,7 @@ impl WorldsPanelTemplate {
                 Self::plural(count, "Persona", "Personas")
             ),
             empty_text: "No Free Personas yet.",
+            new_button: None,
             items,
         })
     }
@@ -958,6 +991,18 @@ impl WorldsPanelTemplate {
             inventory: card.inventory.clone(),
             show_triggers: true,
             trigger_links,
+            edit_actions: Some(CardEditActionsView {
+                edit_id: format!("character-edit-open-{}-{}", entry.world.key, card.id),
+                edit_get: format!(
+                    "/fragment/worlds/{}/characters/{}/edit",
+                    entry.world.key, card.id
+                ),
+                delete_id: format!("character-delete-open-{}-{}", entry.world.key, card.id),
+                delete_get: format!(
+                    "/fragment/worlds/{}/characters/{}/delete",
+                    entry.world.key, card.id
+                ),
+            }),
         })
     }
 
@@ -991,6 +1036,7 @@ impl WorldsPanelTemplate {
             inventory: persona.card.inventory.clone(),
             show_triggers: false,
             trigger_links: Vec::new(),
+            edit_actions: None,
         })
     }
 

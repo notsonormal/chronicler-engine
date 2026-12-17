@@ -74,5 +74,6 @@ async fn run_stub_batch_8() {
     slash_menu::run_checks(&mut runner).await;
     settings::run_checks(&mut runner).await;
     worlds::run_checks(&mut runner).await;
+    characters::run_checks(&mut runner).await;
     runner.finish().await;
 }

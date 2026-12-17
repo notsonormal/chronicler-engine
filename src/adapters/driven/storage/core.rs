@@ -31,10 +31,14 @@ pub enum Backend {
 pub enum StorageCall {
     CountGamesUsingPreset,
     CountSavedGames,
+    CountWorldGames,
+    CreateCharacter,
     CreateWorld,
+    DeleteCharacter,
     DeletePreset,
     DeleteWorld,
     DocksGet,
+    GetCharacter,
     GetGame,
     GetLlmMessage,
     GetPersona,
@@ -73,6 +77,7 @@ pub enum StorageCall {
     StoriesWindow,
     TouchGameUpdatedAt,
     Transaction,
+    UpdateCharacter,
     UpdateSettings,
     UpdateWorld,
 }
@@ -82,7 +87,9 @@ impl StorageCall {
     #[deny(clippy::wildcard_enum_match_arm)]
     const fn writes(self) -> bool {
         match self {
-            Self::CreateWorld
+            Self::CreateCharacter
+            | Self::CreateWorld
+            | Self::DeleteCharacter
             | Self::DeletePreset
             | Self::DeleteWorld
             | Self::RecordDeletedSeed
@@ -95,11 +102,14 @@ impl StorageCall {
             | Self::SeedSettings
             | Self::SeedWorld
             | Self::TouchGameUpdatedAt
+            | Self::UpdateCharacter
             | Self::UpdateSettings
             | Self::UpdateWorld => true,
             Self::CountGamesUsingPreset
             | Self::CountSavedGames
+            | Self::CountWorldGames
             | Self::DocksGet
+            | Self::GetCharacter
             | Self::GetGame
             | Self::GetLlmMessage
             | Self::GetPersona
@@ -278,6 +288,15 @@ impl Storage {
         if let Some(pause) = pause {
             pause.block();
         }
+    }
+
+    pub(super) fn is_unique_violation(error: &rusqlite::Error) -> bool {
+        matches!(
+            error,
+            rusqlite::Error::SqliteFailure(err, _)
+                if err.code == rusqlite::ErrorCode::ConstraintViolation
+                    && err.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE
+        )
     }
 
     pub(crate) fn with_backend_mut<F, T>(&self, call: StorageCall, f: F) -> Result<T, EngineError>

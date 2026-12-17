@@ -75,8 +75,10 @@ use rewrite::{
     StubRewrite,
 };
 use worlds::{
-    delete_world, edit_world_form_fragment, new_trigger_form_fragment, save_world, world_form_html,
-    worlds_fragment, StubWorlds,
+    create_character, delete_character, delete_character_confirm_fragment, delete_world,
+    edit_character_form_fragment, edit_world_form_fragment, new_character_form_fragment,
+    new_trigger_form_fragment, save_world, update_character, world_form_html, worlds_fragment,
+    StubWorlds,
 };
 
 pub use handles::*;
@@ -821,6 +823,12 @@ fn stub_router(state: Arc<StubState>) -> Router {
         .route("/prompt-presets/:id/duplicate", post(duplicate_preset))
         .route("/worlds", post(save_world))
         .route("/worlds/:key", post(save_world))
+        .route("/worlds/:world_key/characters", post(create_character))
+        .route("/worlds/:world_key/characters/:key", post(update_character))
+        .route(
+            "/worlds/:world_key/characters/:key/delete",
+            post(delete_character),
+        )
         .route("/settings/text-check", post(save_text_check))
         .route("/games/:id/delete", post(delete_game))
         .route("/games/:id/settings", post(save_game_settings))
@@ -878,6 +886,18 @@ fn stub_router(state: Arc<StubState>) -> Router {
         .route(
             "/fragment/worlds/:key/triggers/new",
             get(new_trigger_form_fragment),
+        )
+        .route(
+            "/fragment/worlds/:world_key/characters/new",
+            get(new_character_form_fragment),
+        )
+        .route(
+            "/fragment/worlds/:world_key/characters/:key/edit",
+            get(edit_character_form_fragment),
+        )
+        .route(
+            "/fragment/worlds/:world_key/characters/:key/delete",
+            get(delete_character_confirm_fragment),
         )
         .route("/fragment/games/new", get(new_game_form_fragment))
         .route(

@@ -14,6 +14,7 @@ use crate::adapters::driving::http::templates::{
 use crate::adapters::driving::http::view_models::{
     CharacterPortraitView, OptionsDockViewModel, VisualSidebarViewModel,
 };
+use crate::application::character_catalogue::CharacterCatalogue;
 use crate::application::connection_test_service::ConnectionTestService;
 use crate::application::errors::ApplicationError;
 use crate::application::games::catalogue::GameCatalogue;
@@ -37,6 +38,7 @@ pub struct AppState {
     pub settings_service: SettingsService,
     pub prompt_preset_service: PromptPresetService,
     pub world_catalogue: WorldCatalogue,
+    pub character_catalogue: CharacterCatalogue,
     pub persona_catalogue: PersonaCatalogue,
     pub text_checker: Arc<HarperTextChecker>,
     pub connection_test_service: ConnectionTestService,
@@ -53,6 +55,7 @@ impl AppState {
             settings_service: wired.settings_service,
             prompt_preset_service: wired.prompt_preset_service,
             world_catalogue: wired.world_catalogue,
+            character_catalogue: wired.character_catalogue,
             persona_catalogue: wired.persona_catalogue,
             text_checker: wired.text_checker,
             connection_test_service: wired.connection_test_service,

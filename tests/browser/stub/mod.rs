@@ -4,6 +4,7 @@ pub use super::*;
 mod action_controls;
 mod announcements;
 mod autoplay;
+mod characters;
 mod dashboard;
 mod dialog;
 mod drafts;
