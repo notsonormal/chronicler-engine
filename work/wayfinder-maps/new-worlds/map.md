@@ -55,6 +55,7 @@ A written way to choose and build Worlds that are fun to play in Chronicler. It 
 - [Grilling: the shape of The PK Girl World](issues/07-grilling-the-shape-of-the-pk-girl-world.md) — the whole story with free play between 12 Triggers, one World Persona, every Character an adult with all eight romance routes in text, the 12 Characters with a portrait (three always on), six lore entries, 10 Regions and about 38 Rooms, three Scenarios, as much source text as fits, the portraits as images; a test case for relationship meters.
 
 - [Build the lorebook](issues/10-build-the-lorebook.md) — merged to `main` as `55c841b2`: optional `lorebook.json`, keyed/always-on loading by key word or Trigger, `<LoadedLore>` placement and post-cut recovery, Regions and Trigger loads, `Scenario.fired_triggers`, Impersonate/Options reading loaded entries, and unprompted-entry logging for ticket 09.
+- [Write The PK Girl World](issues/11-build-write-the-pk-girl-world.md) — merged to `main` (2026-12-17): 39 Rooms, 12 adult Characters, 6 lore entries, 3 Scenarios and 13 Triggers, the Persona Jake Calloway, Interactive Fiction in second person present tense, Room names with their place, and no late spoilers in always-on text; the trials led to [ticket 12](issues/12-grilling-objectives-that-steer-a-story.md)
 
 ## Not yet specified
 
