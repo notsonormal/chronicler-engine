@@ -40,7 +40,7 @@ Two deliberate prunes deleted tests that were the only check of a behaviour. The
 
 - **Ticket 06 (open, blocked by 01 and 05):** an answer that is empty after the markers are removed must fail before its record is saved. Keep each scenario input non-empty after cleaning, so that the cleaner scenario does not depend on how ticket 06 judges an empty answer.
 - **Ticket 05 (open):** reshapes `LlmRecorder`, where the cleaner is called. The tier-1 scenario does not name the call site, so it survives that change.
-- **Ticket 15 (claimed):** removes the storage `Backend` enum in `core.rs`. `test_row_count` reads through the `#[cfg(feature = "testing")]` `Storage::with_connection` accessor in `core.rs`, which matches `Backend::Sqlite`; ticket 15 must rewrite that accessor. The storage test uses only `Storage::new_in_memory`, which stays.
+- **Ticket 15 (merged first):** removed the storage `Backend` enum. `test_row_count` reads through the `#[cfg(feature = "testing")]` `Storage::with_connection` accessor, which reads the pool directly. The storage test uses only `Storage::new_in_memory`.
 
 ## Questions for the owner (answered above)
 
