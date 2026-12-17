@@ -46,8 +46,8 @@ pub struct NarrationValues<'a> {
     pub authors_note: &'a str,
 }
 
-/// The reserved cut, the story memory writer calls and the narrator call of one step must
-/// read the same load.
+/// The reserved cut and the story memory writer calls of one Step must read the same load.
+/// The narrator Step loads its own and takes the cut from the Step before it.
 pub struct NarrationLoad {
     pub world: Arc<WorldCard>,
     pub narrative_perspective: NarrativePerspective,
@@ -98,7 +98,7 @@ impl NarrationLoad {
         }
     }
 
-    /// Exclude any in-memory pending Input at the end of `reserved.entry_tokens()` from the memory writer.
+    /// Exclude pending in-memory Input at end of `reserved.entry_tokens()` from the memory writer.
     pub fn saved_leaving_calls(
         &self,
         reserved: &ReservedCut,
@@ -120,8 +120,7 @@ impl NarrationLoad {
     }
 }
 
-/// What one narrator call writes. A Draft call reads the view of a Retry of the Message,
-/// so both go through one path.
+/// A Draft call reads the view of a Retry of the Message, so both go through one path.
 #[derive(Clone, Copy)]
 pub enum Writing<'a> {
     /// A text of the story.
@@ -212,7 +211,8 @@ impl Narrator {
         )
     }
 
-    /// Must receive the same `writing`, `values`, `preset`, and `budget` as `narrate` (before memory-writer additions).
+    /// `narrate` takes the cut that this reserves, with its own load of `values`, `preset`
+    /// and `budget`: a Settings, preset or World edit between them reaches `narrate`, not this cut.
     pub fn reserve_cut(
         &self,
         writing: Writing,
