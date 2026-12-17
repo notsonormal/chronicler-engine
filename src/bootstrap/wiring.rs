@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use crate::adapters::driven::llm::model_workarounds::ProviderWithWorkarounds;
 use crate::adapters::driven::llm::providers::{ChatCompletionsBackend, MockBackend};
 use crate::adapters::driven::storage::Storage;
 use crate::adapters::driven::text_check::HarperTextChecker;
@@ -37,12 +38,13 @@ use crate::error::Result;
 
 fn provider_from_config(config: &LlmConnection) -> Result<Arc<dyn LlmProvider>> {
     config.check_api_key_available()?;
-    Ok(match config.provider {
+    let transport: Arc<dyn LlmProvider> = match config.provider {
         LlmBackendType::Mock => Arc::new(MockBackend::new().with_model(config.model.as_str())),
         LlmBackendType::OpenRouter | LlmBackendType::Ollama | LlmBackendType::OpenCodeGo => {
             Arc::new(ChatCompletionsBackend::from_config(config))
         }
-    })
+    };
+    Ok(Arc::new(ProviderWithWorkarounds::new(transport, config)))
 }
 
 fn recorder_with_storage(storage: Arc<Storage>, game_writer: GameWriter) -> Arc<LlmCallRecorder> {

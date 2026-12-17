@@ -19,11 +19,13 @@ The wiring builds one `LlmCallRecorder`. Each Step of a Job that calls the model
 
 `LlmProvider::complete` takes a `CallPurpose` (a Role, or the connection test), a list of prompt parts and the call settings. A prompt part is a role (`system`, `user` or `assistant`) and a text. The Quantifier, the Options agent, the story memory writer and the connection test send two parts: a system part and a user part. The narrator sends one part for each message of its prompt (see Prompt System).
 
+The wiring puts `ProviderWithWorkarounds` around the transport of each Connection. It holds every workaround that the model of that Connection needs (`ModelWorkarounds` in `src/adapters/driven/llm/model_workarounds.rs`). It shapes the prompt before the call, and it cleans the answer after the call. The application sends a plain prompt, and it reads `LlmCallResult::text` as clean text. The raw response stays as the wire sent it. A guardrail refuses a chat-template marker in production code outside `src/adapters/driven/llm/`.
+
 The LLM message of a call shows the call as the model got it, also when the call fails.
 
 An answer with no text is a failed call (`LlmFailure::EmptyResponse`). That holds when it is empty on the wire, and when it is empty only once the chat-template markers are taken out. `LlmCallRecorder` judges it before it saves the LLM message, so the message stores the failure and the Role reads Degraded. A Job that such an answer fails shows the one empty-answer line. A parser receives an `LlmAnswer`, whose text always holds more than white space.
 
-After a Narration or event Narration completes, `Narrator` scans the sanitized reply text with the Lorebook whole-word matcher. It collects any keyed entries absent from that call's assembled prompt. `LlmCallRecorder` stores those unprompted entries on the LLM message and emits a structured `tracing` event. Only completed Narration and event Narration calls record unprompted entries. Failed calls and other call kinds record none. Unprompted entries leave the error state and Role health untouched.
+After a Narration or event Narration completes, `Narrator` scans the clean reply text with the Lorebook whole-word matcher. It collects any keyed entries absent from that call's assembled prompt. `LlmCallRecorder` stores those unprompted entries on the LLM message and emits a structured `tracing` event. Only completed Narration and event Narration calls record unprompted entries. Failed calls and other call kinds record none. Unprompted entries leave the error state and Role health untouched.
 
 ## Game Master Role
 

@@ -17,7 +17,6 @@ const PATH_EXEMPT_FILES: &[&str] = &["main.rs"];
 
 /// Grandfathered files: do not add to this list. The plan is to keep only `main.rs`.
 pub const PATH_EXEMPT_PATHS: &[&str] = &[
-    "application/prompting/prompt_merge.rs",
     "application/prompting/sanitize.rs",
     "application/prompting/token_budget.rs",
 ];
