@@ -1,7 +1,7 @@
 # Grilling: the shape of The PK Girl World
 
 Type: grilling
-Status: claimed
+Status: resolved
 Blocked by: 06
 
 ## Question
@@ -51,3 +51,25 @@ What does The PK Girl World hold, and how does it use the source? Decide with th
 ## Output
 
 The decisions, written under `## Answer`, detailed enough to write the World files from.
+
+## Answer
+
+Owner, 2026-12-16, three rounds of five questions; the owner confirmed the whole shape. The numbers are the questions of the Grilling notes, which hold the detail. [Write The PK Girl World](11-build-write-the-pk-girl-world.md) builds it.
+
+| Part | Decision |
+|---|---|
+| Story (1) | All seven chapters and the epilogue |
+| Plot (2) | Play is free between the Triggers. The narrator knows the plot outline from an always-on lore entry. The order of the turning points is likely, not certain |
+| Persona (3) | One World Persona: the young man with the motorcycle. The build proposes three names, and the owner picks one |
+| Ages (6) | All adults. Cassie 18, Laurie 21, Ethan 21, Monika 22, Josie 18, Aileen 18; Saffy 18, Bengte 22, Katryn 25 to 30 |
+| Romance (4) | The eight routes stay, Cassie's, Josie's and Aileen's included |
+| Characters (7, 11) | The 12 with a portrait: Laurie, Cassie and Monika always on; Saffy, Aileen, Katryn, Bengte, Josie, Ethan, Octal, Dustin and Jerrick keyed |
+| Lore entries (7, 12) | The plot outline and R.O.S.A. always on; PK powers, the R.O.S.A. complex, Chadwick and the umbrella seller keyed. Minor people go in Room descriptions |
+| Places (8) | 10 Regions and about 38 Rooms, one for each place where a scene happens |
+| Scenarios (13) | The mall (chapter 1), the morning of day 2 at Monika's (chapter 3), Laurie gone with Ethan hurt (chapter 6) |
+| Triggers (14) | The 10 main-plot turning points, Saffy's introduction (or a variation) and Saffy with the drunks. Triggers load the complex and Chadwick on the valley road, and the umbrella seller in the plaza district |
+| Relationships (9) | Text in each woman's card, from the author's hints. No score, no ending. A test case for [the optional game rules map](../../game-rules/map.md) |
+| Source text (15) | As much as fits: the Room descriptions, voice examples from the dialogue, conversation lines in Trigger directions, cutscene text in Scenario openings |
+| Left out (5) | The jokes about the game itself |
+| Images (10) | The 12 portraits. Check the terms for reuse before the World is published |
+
