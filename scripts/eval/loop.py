@@ -79,6 +79,7 @@ import scoring  # noqa: E402
 import token_use  # noqa: E402
 from errors import EvalError  # noqa: E402
 from files import jsonl_text, write_jsonl, read_jsonl_if_present, sha256_of_text  # noqa: E402
+import ticket03_reference  # noqa: E402
 import ticket07_reference  # noqa: E402
 from provider import OpenCodeGo, read_key  # noqa: E402
 from trial_context import TrialContext  # noqa: E402
@@ -324,6 +325,15 @@ def cmd_cases_from_ticket07_reference(args, out=print):
     out(f"{args.name}: {meta['cases']} cases, {len(rows)} label rows, labels sha256 {meta['labels_sha256']}")
 
 
+def cmd_cases_from_ticket03_reference(args, out=print):
+    cases, rows, reference = ticket03_reference.build_ticket03_reference(args.folder, args.blind_reading, args.seed)
+    sources = f"{Path(args.folder).expanduser().resolve()} + {Path(args.blind_reading).expanduser().resolve()}"
+    source = case_set_source(args, args.description, sources)
+    labels = jsonl_text(rows)
+    meta = case_sets.write_case_set(args.name, reference_labels.KIND, source, cases, labels, reference=reference)
+    out(f"{args.name}: {meta['cases']} cases, {len(rows)} label rows, labels sha256 {meta['labels_sha256']}")
+
+
 def cmd_cases_from_calls(args, out=print):
     cases = case_builders.build_from_calls(args.sources, split_names(args.kinds))
     source = case_set_source(
@@ -480,6 +490,17 @@ def parser():
     ticket07.add_argument("--source-commit-basis", required=True)
     ticket07.add_argument("--description", required=True)
     ticket07.set_defaults(handler=cmd_cases_from_ticket07_reference)
+    ticket03 = case_commands.add_parser(
+        "from-ticket03-reference", help="make the Options judge-reference set of prompt-evals ticket 03, labels frozen and split in two halves"
+    )
+    ticket03.add_argument("folder", help="the ticket 03 evidence folder")
+    ticket03.add_argument("--blind-reading", required=True, help="the folder of the blind reading (chunks, labels, scenes.json)")
+    ticket03.add_argument("--name", required=True)
+    ticket03.add_argument("--seed", type=int, required=True, help="the seed of the split into a tuning and a held-out half")
+    ticket03.add_argument("--source-commit", required=True)
+    ticket03.add_argument("--source-commit-basis", required=True)
+    ticket03.add_argument("--description", required=True)
+    ticket03.set_defaults(handler=cmd_cases_from_ticket03_reference)
     candidates = case_commands.add_parser(
         "quantifier-candidates", help="list the Quantifier calls of reading packs, for choosing cases"
     )

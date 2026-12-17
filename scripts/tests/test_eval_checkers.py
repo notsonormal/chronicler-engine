@@ -680,7 +680,7 @@ class OptionsCheckerTests(unittest.TestCase):
         novel = options_short_action.check(options_item("1. Julian handed over the phone and smiled.", narrator_mode="novel"), FakeContext())
         self.assertEqual(novel["invalid"], scoring.NOT_APPLICABLE)
 
-        clean_if = "1. Hand over the phone and ask what the tracker logs.\n2. Refuse the tracker.\n3. Walk past Carla into the courtyard."
+        clean_if = "1. Hand over the phone and ask what the tracker logs.\n2. Ask Mrs. Coleman about the keys.\n3. Call E. Hartwell and ask what they mean."
         verdict = options_short_action.check(options_item(clean_if, narrator_mode="interactive_fiction"), FakeContext())
         self.assertIs(verdict["fault"], False, verdict)
 

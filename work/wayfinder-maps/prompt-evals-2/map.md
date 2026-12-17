@@ -22,7 +22,7 @@ The loose ends that [Prompt evals](../../_closed/prompt-evals/map.md) left are m
 - **Builds.** A ticket that adds to `scripts/eval/` works in a linked worktree under `/workspace/worktrees/chronicler-engine/<name>/` and merges to `main` with the owner's approval.
 - **Related maps and issues.** [Jev in the Quantifier](../jev-quantifier/map.md) is on hold (owner, 2026-12-15); the Quantifier case sets of this map's last ticket are the ones it would need. Open issue: [93](../../issues/pending/93-bug-narration-writes-xml-speaker-tags.md) (XML speaker tags). Closed: [88](../../issues/closed/88-feature-per-game-response-length-option.md) (response length, merged 2026-12-16) and [89](../../issues/closed/89-feature-options-button-and-guided-options.md) (guided `/options` and Options menu entry, merged 2026-12-16).
 - **Skills.** `/simple-after-plan` for a ticket that changes `scripts/eval/`.
-- **Tickets.** [Check the Options presets in a whole Game and calibrate a judge for them](issues/03-options-presets-in-a-whole-game.md), [Build the Perspective rule in the Narrator presets](issues/05-build-the-perspective-rule-in-the-narrator-presets.md) and [Warn when a case set predates its request code](issues/06-warn-when-a-case-set-predates-its-request-code.md) can start now (ticket 07 resolved; issue 89 shipped 2026-12-16).
+- **Tickets.** [Build the Perspective rule in the Narrator presets](issues/05-build-the-perspective-rule-in-the-narrator-presets.md) and [Warn when a case set predates its request code](issues/06-warn-when-a-case-set-predates-its-request-code.md) can start now.
 
 ## Decisions so far
 
@@ -30,6 +30,7 @@ The loose ends that [Prompt evals](../../_closed/prompt-evals/map.md) left are m
 
 - [01](issues/01-novel-second-person-drift-in-a-whole-game.md): Novel second person really slips in 36-43 % of Narrations of a whole Game; about three in four checker flags are real. One added sentence gave 0 slips in one Game (n = 1, in-sample), so [05](issues/05-build-the-perspective-rule-in-the-narrator-presets.md) tests a placeholder sentence out of sample. [Report](assets/second-person-drift.md).
 - [02](issues/02-impersonate-false-reference-after-the-rewrite.md): no rise in Impersonate false references in replays (9/180 old preset, 3/180 new); the ticket 11 rise is not explained, and its two readers disagree. No change. [Report](assets/impersonate-false-references.md).
+- [03](issues/03-options-presets-in-a-whole-game.md): the Options presets hold up in a whole Game in both Modes (2 faults in 60 Option sets, blind reading). No cheap judge passes for their semantic faults, so those stay on a blind reading. [Report](assets/options-whole-game.md).
 - [04](issues/04-quantifier-prompt-builder-and-fresh-cases.md): a preset version in `scripts/eval/versions.py` checks every built prompt; Quantifier cases are built in `scripts/eval/`; `quantifier-fresh-main` (93 cases) gives 99.3 % stays and 90.9 % off-map moves for the shipped preset. [Report](assets/fresh-quantifier-cases.md).
 - [07](issues/07-autoplay-picks-an-offered-option.md): an Autoplay run sends the first offered Option as an Action, and impersonates only when no Options are offered; the full gate passes.
 
