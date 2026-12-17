@@ -101,3 +101,12 @@ Break each behaviour once and see its new test fail, then undo:
 ## Related
 
 - Issue 94 (`work/issues/pending/94-bug-rewrite-delete-other-game-browser-check-flakes-under-load.md`) still cites Scenario 48.33 and `tests/browser/rewrite.rs:1357-1390`, which `c3d0e7a9` deleted. That is a separate problem: issue 94 needs its references brought up to date.
+
+## Answer
+
+Built on branch `issue-98/restore-untested-behaviour`. Each restored behaviour has a test that fails when the behaviour breaks.
+
+- **Output cleaner:** Scenario 8.28 (no thought blocks, channel markers or turn markers in a shown Narration) and Scenario 8.29 (a paragraph that starts with spaces shows as story text, not a code block). Removing the turn-marker regex fails 8.28. Removing the line `trim_start` fails 8.29 with a `<pre><code>` entry.
+- **`parse_chat_response`:** adapter tests in `chat_completions_tests.rs` for an error in a 200 body, missing choices or message, malformed JSON, a reasoning-only answer and `stopped_at_limit`. The mutation run on `response.rs` and `sanitize.rs` had 0 missed mutants before and after, so the owner moved the function into the unit-test exception table (Decision 2).
+- **Delete cascade:** the Scenario 33.7 test reads `llm_game=all`, and a storage test counts the child rows of a deleted Game. Setting `foreign_keys` to false fails both. Commenting out the pragma does not: bundled SQLite turns foreign keys on by default.
+- **Saved line:** Scenario 40.4 now also checks that the line clears when the next save starts. Removing `flagSaved(…, false)` on `htmx:beforeRequest` fails it.
