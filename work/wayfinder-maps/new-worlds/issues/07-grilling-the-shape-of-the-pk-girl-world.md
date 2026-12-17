@@ -34,6 +34,13 @@ What does The PK Girl World hold, and how does it use the source? Decide with th
 - **4. Cassie, Josie and Aileen become adults (18 or older), and their romance routes stay.** The recommendation was to keep their ages with no romance. Their new ages are a question of round 2.
 - **5. No jokes about the game itself.** The film, the director, the IF Competition, ADRIFT and a sequel are left out.
 
+**Round 2 (owner, 2026-12-16, five questions).**
+- **6. The age gaps stay, and every Character is an adult.** Cassie 18, Laurie 21, Ethan 21, Monika 22, Josie 18, Aileen 18. Saffy (18), Bengte (22) and Katryn (25 to 30) keep their ages.
+- **7. Twelve Characters: the twelve with a portrait.** The eight women, Ethan, Octal, Dustin and Jerrick. Chadwick and the umbrella seller become lore entries: they have no portrait, and an entry with less text does the same job as a thin card (owner). The other minor people are lore too.
+- **8. Ten Regions and about 38 Rooms,** one Room for each place where a scene happens. Corridors and empty shops are dropped, and the cellar joins the grey building. The list is in round 2's question; the World build may adjust it.
+- **9. The relationship routes are text now.** Each woman's card says what she values and what wins or loses her, from the author's in-game hints. No score and no ending. The PK Girl is recorded as a test case for the relationship meters and endings of [the optional game rules map](../../game-rules/map.md).
+- **10. The 12 portraits become Character images.** The terms for reusing them are not known; check them before the World is published.
+
 ## Output
 
 The decisions, written under `## Answer`, detailed enough to write the World files from.
