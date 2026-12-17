@@ -4,6 +4,8 @@ use std::collections::HashMap;
 
 use askama::Template;
 
+use crate::adapters::driving::http::builders::trigger_view::{TriggerFlagView, comparison_text};
+use crate::adapters::driving::http::builders::forms::CardPortraitSlotView;
 use crate::adapters::driving::http::utils::template_helpers::{select_options_html, truncated_preview};
 use crate::adapters::driving::http::view_models::{SafeHtml, SelectOptionView};
 use crate::adapters::driving::http::worlds::selection::{WorldGroupKind, WorldsSelection};
@@ -11,7 +13,8 @@ use crate::application::utils::card_copy::persona_place_label;
 use crate::domain::model::character::{CharacterCard, CharacterSheet, Persona};
 use crate::domain::model::map::MapDef;
 use crate::domain::model::scenario::StartingScenario;
-use crate::domain::model::trigger::{ComparisonOperator, Trigger};
+use crate::domain::model::trigger::Trigger;
+use crate::domain::model::utils::sort_by_name_then_key;
 use crate::domain::model::world::{WorldCard, WorldDetails};
 
 pub struct TreeThumbView {
@@ -147,12 +150,6 @@ pub struct TriggerSentenceView {
     pub condition: Option<TriggerConditionView>,
     pub trigger_name: String,
     pub repeat: bool,
-}
-
-pub struct TriggerFlagView {
-    pub kind_label: &'static str,
-    pub missing_key: String,
-    pub place_label: &'static str,
 }
 
 pub struct TriggerListItemView {
@@ -546,9 +543,8 @@ impl WorldsPanelTemplate {
             .iter()
             .filter(|persona| persona.is_free())
             .collect();
-        free_personas.sort_by(|left, right| {
-            (left.card.sheet.name.to_lowercase(), &left.card.key)
-                .cmp(&(right.card.sheet.name.to_lowercase(), &right.card.key))
+        sort_by_name_then_key(&mut free_personas, |persona| {
+            (&persona.card.sheet.name, &persona.card.key)
         });
 
         let resolved = Self::resolve_selection(&prepared, &free_personas, requested_selection);
@@ -573,17 +569,15 @@ impl WorldsPanelTemplate {
 
     fn prepare_world<'a>(entry: &'a WorldDetails, personas: &'a [Persona]) -> PreparedWorld<'a> {
         let mut characters: Vec<&CharacterCard> = entry.characters.iter().collect();
-        characters.sort_by(|left, right| {
-            (left.sheet.name.to_lowercase(), &left.id)
-                .cmp(&(right.sheet.name.to_lowercase(), &right.id))
+        sort_by_name_then_key(&mut characters, |character| {
+            (&character.sheet.name, &character.id)
         });
         let mut world_personas: Vec<&Persona> = personas
             .iter()
             .filter(|persona| persona.belongs_to_world(&entry.world.key))
             .collect();
-        world_personas.sort_by(|left, right| {
-            (left.card.sheet.name.to_lowercase(), &left.card.key)
-                .cmp(&(right.card.sheet.name.to_lowercase(), &right.card.key))
+        sort_by_name_then_key(&mut world_personas, |persona| {
+            (&persona.card.sheet.name, &persona.card.key)
         });
         PreparedWorld {
             world: &entry.world,
@@ -1008,8 +1002,16 @@ impl WorldsPanelTemplate {
         WorldsPreviewView::Card(CardPreviewView {
             name: card.sheet.name.clone(),
             place_line: format!("Character of {}", entry.world.name),
-            profile_image: card.sheet.profile_image.as_deref().map(Self::image_url),
-            headshot_image: card.sheet.headshot_image.as_deref().map(Self::image_url),
+            profile_image: card
+                .sheet
+                .profile_image
+                .as_deref()
+                .map(CardPortraitSlotView::preview_url_for),
+            headshot_image: card
+                .sheet
+                .headshot_image
+                .as_deref()
+                .map(CardPortraitSlotView::preview_url_for),
             description: card.sheet.description.clone(),
             personality: card.sheet.personality.clone(),
             scenario: card.sheet.scenario.clone(),
@@ -1080,13 +1082,13 @@ impl WorldsPanelTemplate {
                 .sheet
                 .profile_image
                 .as_deref()
-                .map(Self::image_url),
+                .map(CardPortraitSlotView::preview_url_for),
             headshot_image: persona
                 .card
                 .sheet
                 .headshot_image
                 .as_deref()
-                .map(Self::image_url),
+                .map(CardPortraitSlotView::preview_url_for),
             description: persona.card.sheet.description.clone(),
             personality: persona.card.sheet.personality.clone(),
             scenario: persona.card.sheet.scenario.clone(),
@@ -1124,26 +1126,11 @@ impl WorldsPanelTemplate {
     }
 
     fn trigger_flags(entry: &PreparedWorld<'_>, trigger: &Trigger) -> Vec<TriggerFlagView> {
-        let mut flags = Vec::new();
-        if let Some(character_id) = trigger.character_id.as_deref()
-            && !entry.characters.iter().any(|c| c.id == character_id)
-        {
-            flags.push(TriggerFlagView {
-                kind_label: "Character",
-                missing_key: character_id.to_string(),
-                place_label: "is not in this World",
-            });
-        }
-        if let Some(room_id) = trigger.room_id.as_deref()
-            && entry.map.get_room_by_id(room_id).is_none()
-        {
-            flags.push(TriggerFlagView {
-                kind_label: "Room",
-                missing_key: room_id.to_string(),
-                place_label: "is not on this World’s map",
-            });
-        }
-        flags
+        TriggerFlagView::for_trigger(
+            trigger,
+            |character_id| entry.characters.iter().any(|c| c.id == character_id),
+            |room_id| entry.map.get_room_by_id(room_id).is_some(),
+        )
     }
 
     fn trigger_sentence(entry: &PreparedWorld<'_>, trigger: &Trigger) -> TriggerSentenceView {
@@ -1165,11 +1152,7 @@ impl WorldsPanelTemplate {
                         None => (character_id.to_string(), true),
                     };
                 let times = Self::plural(requirement.threshold as usize, "time", "times");
-                let comparison_text = match requirement.operator {
-                    ComparisonOperator::Eq => times,
-                    ComparisonOperator::Lt => format!("fewer than {times}"),
-                    ComparisonOperator::Gte => format!("at least {times}"),
-                };
+                let comparison_text = comparison_text(requirement.operator, &times);
                 Some(TriggerConditionView {
                     character_label,
                     character_missing,
@@ -1196,17 +1179,11 @@ impl WorldsPanelTemplate {
     }
 
     fn thumb(sheet: &CharacterSheet) -> TreeThumbView {
-        let src = sheet.preferred_image().map(Self::image_url);
+        let src = sheet
+            .preferred_image()
+            .map(CardPortraitSlotView::preview_url_for);
         let initials = Self::initials(&sheet.name);
         TreeThumbView { src, initials }
-    }
-
-    fn image_url(path: &str) -> String {
-        if path.starts_with('/') || path.starts_with("http://") || path.starts_with("https://") {
-            path.to_string()
-        } else {
-            format!("/{path}")
-        }
     }
 
     fn initials(name: &str) -> String {

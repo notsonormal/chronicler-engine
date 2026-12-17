@@ -21,6 +21,7 @@ pub mod ports;
 pub mod prompt_preset_service;
 pub mod prompting;
 pub mod settings_service;
+pub mod trigger_catalogue;
 pub mod utils;
 pub mod world_catalogue;
 

@@ -29,6 +29,7 @@ use chronicler_engine::adapters::driving::http::worlds::templates::worlds::{
 use chronicler_engine::application::character_catalogue::{CharacterDeleteImpact, CharacterFormContext};
 use chronicler_engine::application::errors::MissingRecord;
 use chronicler_engine::application::persona_catalogue::PersonaFormContext;
+use chronicler_engine::application::utils::world_ref::WorldRef;
 use chronicler_engine::domain::model::utils::card_validation::{
     clean_inventory, parse_relationships_json,
 };
@@ -537,7 +538,10 @@ pub(super) async fn new_world_persona_form_fragment(
         return not_found_answer(MissingRecord::World(Some(world_key)));
     };
     let ctx = PersonaFormContext {
-        world: Some((entry.world.key.clone(), entry.world.name.clone())),
+        world: Some(WorldRef {
+            key: entry.world.key.clone(),
+            name: entry.world.name.clone(),
+        }),
         persona: None,
     };
     Html(
@@ -580,7 +584,10 @@ pub(super) async fn edit_world_persona_form_fragment(
         return not_found_answer(MissingRecord::Persona(Some(key)));
     };
     let ctx = PersonaFormContext {
-        world: Some((entry.world.key.clone(), entry.world.name.clone())),
+        world: Some(WorldRef {
+            key: entry.world.key.clone(),
+            name: entry.world.name.clone(),
+        }),
         persona: Some(persona.card),
     };
     Html(

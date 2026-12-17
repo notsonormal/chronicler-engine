@@ -53,7 +53,6 @@ impl Storage {
         })
     }
 
-    /// The new images and the card are one transaction, so a refused create stores no image.
     pub fn create_character(
         &self,
         world_id: i64,
@@ -61,14 +60,11 @@ impl Storage {
         images: &[StoredImage],
     ) -> Result<(), EngineError> {
         self.with_conn(StorageCall::CreateCharacter, |conn| {
-            let tx = conn
-                .unchecked_transaction()
-                .db_context("Failed to begin the character create")?;
-            Self::insert_images_in(&tx, images)?;
-            Self::require_named_uploads_in(&tx, &card.sheet)?;
-            Self::insert_character_row(&tx, world_id, card, false)?;
-            tx.commit()
-                .db_context("Failed to commit the character create")
+            Self::write_card_with_images(conn, &card.sheet, images, |tx| {
+                Self::insert_character_row(tx, world_id, card, false)?;
+                Ok(true)
+            })
+            .map(|_| ())
         })
     }
 
@@ -79,41 +75,32 @@ impl Storage {
         images: &[StoredImage],
     ) -> Result<bool, EngineError> {
         self.with_conn(StorageCall::UpdateCharacter, |conn| {
-            let tx = conn
-                .unchecked_transaction()
-                .db_context("Failed to begin the character update")?;
-            Self::insert_images_in(&tx, images)?;
-            Self::require_named_uploads_in(&tx, &card.sheet)?;
             let now = Utc::now().to_rfc3339();
             let (inventory_json, relationships_json) = Self::serialize_card_lists(card)?;
-            let updated = DbCharacterSheet::with_params(&card.sheet, |sheet_params| {
-                let mut params: Vec<&dyn rusqlite::ToSql> =
-                    Vec::with_capacity(DbCharacterSheet::COLUMN_COUNT + 5);
-                params.extend_from_slice(sheet_params);
-                params.extend([
-                    &inventory_json as &dyn rusqlite::ToSql,
-                    &relationships_json,
-                    &now,
-                    &world_id,
-                    &card.id,
-                ]);
-                tx.execute(
-                    &format!(
+            Self::write_card_with_images(conn, &card.sheet, images, |tx| {
+                let updated = DbCharacterSheet::with_params(&card.sheet, |sheet_params| {
+                    let mut params: Vec<&dyn rusqlite::ToSql> =
+                        Vec::with_capacity(DbCharacterSheet::COLUMN_COUNT + 5);
+                    params.extend_from_slice(sheet_params);
+                    params.extend([
+                        &inventory_json as &dyn rusqlite::ToSql,
+                        &relationships_json,
+                        &now,
+                        &world_id,
+                        &card.id,
+                    ]);
+                    tx.execute(
+                        &format!(
                         "UPDATE characters SET {}, inventory = ?, relationships = ?, updated_at = ?
                          WHERE world_id = ? AND key = ?",
                         DbCharacterSheet::UPDATE_ASSIGNMENTS
                     ),
-                    params.as_slice(),
-                )
+                        params.as_slice(),
+                    )
+                })
+                .db_context("Failed to update the character")?;
+                Ok(updated > 0)
             })
-            .db_context("Failed to update the character")?;
-            if updated == 0 {
-                return Ok(false);
-            }
-            Self::delete_unused_images_in(&tx)?;
-            tx.commit()
-                .db_context("Failed to commit the character update")?;
-            Ok(true)
         })
     }
 

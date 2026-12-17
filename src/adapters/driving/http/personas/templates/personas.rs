@@ -67,7 +67,7 @@ impl PersonaFormTemplate {
         let default_card = PersonaCard::default();
         let card = ctx.persona.as_ref().unwrap_or(&default_card);
         let (world_key, world_name) = match ctx.world {
-            Some((key, name)) => (Some(key), Some(name)),
+            Some(world) => (Some(world.key), Some(world.name)),
             None => (None, None),
         };
         let submit_label = match (is_edit, world_key.is_some()) {

@@ -7,7 +7,9 @@ use serde::Deserialize;
 
 use crate::adapters::driving::http::AppState;
 use crate::adapters::driving::http::builders::card_submission::{CardSubmission, read_card_submission};
-use crate::adapters::driving::http::builders::copy_dialog::CopyDialogTemplate;
+use crate::adapters::driving::http::builders::copy_dialog::{
+    CopyDialogTemplate, CopyForm, CopyTargetChoice,
+};
 use crate::adapters::driving::http::builders::forms::{CardSheetForm, render_card_dialog_form};
 use crate::adapters::driving::http::personas::templates::personas::PersonaFormTemplate;
 use crate::adapters::driving::http::utils::answer_words::item_named;
@@ -15,7 +17,6 @@ use crate::adapters::driving::http::utils::error::{answer_for_editor_error, dial
 use crate::adapters::driving::http::utils::fragment::render_response;
 use crate::adapters::driving::http::utils::response::{ok, ok_with_copy};
 use crate::adapters::driving::http::worlds::selection::WorldsSelection;
-use crate::application::utils::card_copy::FREE_TARGET_VALUE;
 use crate::application::errors::ApplicationError;
 use crate::application::persona_catalogue::PersonaFormContext;
 use crate::application::portrait_upload::PortraitUploads;
@@ -27,28 +28,6 @@ pub struct PersonaForm {
     pub key: String,
     #[serde(flatten)]
     pub card: CardSheetForm,
-}
-
-#[derive(Debug, Default, Deserialize)]
-#[serde(default)]
-pub struct PersonaCopyForm {
-    pub source_world_key: Option<String>,
-    pub source_key: String,
-    pub target_world_key: Option<String>,
-}
-
-impl PersonaCopyForm {
-    fn source_world_key(&self) -> Option<&str> {
-        self.source_world_key
-            .as_deref()
-            .filter(|key| !key.is_empty())
-    }
-
-    fn target_world_key(&self) -> Option<&str> {
-        self.target_world_key
-            .as_deref()
-            .filter(|key| !key.is_empty() && *key != FREE_TARGET_VALUE)
-    }
 }
 
 impl PersonaForm {
@@ -100,15 +79,38 @@ pub async fn copy_free_persona_form_handler(
     render_copy_persona_form(state.persona_catalogue.persona_copy_context(None, &key))
 }
 
-pub async fn copy_persona_handler(
+pub async fn copy_world_persona_handler(
     State(state): State<AppState>,
-    Form(form): Form<PersonaCopyForm>,
+    Path((world_key, key)): Path<(String, String)>,
+    Form(form): Form<CopyForm>,
 ) -> Response<Body> {
-    match state.persona_catalogue.copy_persona(
-        form.source_world_key(),
-        &form.source_key,
-        form.target_world_key(),
-    ) {
+    copy_persona_action(&state, Some(&world_key), &key, &form)
+}
+
+pub async fn copy_free_persona_handler(
+    State(state): State<AppState>,
+    Path(key): Path<String>,
+    Form(form): Form<CopyForm>,
+) -> Response<Body> {
+    copy_persona_action(&state, None, &key, &form)
+}
+
+fn copy_persona_action(
+    state: &AppState,
+    source_world_key: Option<&str>,
+    key: &str,
+    form: &CopyForm,
+) -> Response<Body> {
+    let copied = form.target_choice().and_then(|choice| {
+        let target_world_key = match &choice {
+            CopyTargetChoice::World(world_key) => Some(world_key.as_str()),
+            CopyTargetChoice::Free => None,
+        };
+        state
+            .persona_catalogue
+            .copy_persona(source_world_key, key, target_world_key)
+    });
+    match copied {
         Ok(persona) => {
             let selection = match persona.world_key.as_deref() {
                 Some(world_key) => WorldsSelection::WorldPersona {

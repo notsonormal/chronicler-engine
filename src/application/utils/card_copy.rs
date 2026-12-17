@@ -1,10 +1,8 @@
 //! [DOC: docs/diataxis/reference/storage.md]
 
 use crate::application::errors::ApplicationError;
+use crate::application::utils::world_ref::WorldRef;
 use crate::domain::model::utils::card_validation::MAX_CARD_KEY_LEN;
-
-/// The HTML form value that names Free Personas as a copy target.
-pub const FREE_TARGET_VALUE: &str = "free";
 
 /// A place a Character or Persona copy can go. `world_key` is `None` for Free Personas.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,7 +15,7 @@ pub struct CopyTarget {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CopyPlace {
     /// A World Persona or Character in the named World.
-    World { key: String, name: String },
+    World(WorldRef),
     /// A Free Persona that belongs to no World.
     Free,
 }
@@ -25,14 +23,14 @@ pub enum CopyPlace {
 impl CopyPlace {
     pub fn world_key(&self) -> Option<&str> {
         match self {
-            Self::World { key, .. } => Some(key),
+            Self::World(world) => Some(&world.key),
             Self::Free => None,
         }
     }
 
     pub fn world_name(&self) -> Option<&str> {
         match self {
-            Self::World { name, .. } => Some(name),
+            Self::World(world) => Some(&world.name),
             Self::Free => None,
         }
     }

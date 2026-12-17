@@ -57,38 +57,6 @@ pub struct Trigger {
 }
 
 impl Trigger {
-    pub const MAX_KEY_CHARS: usize = 64;
-
-    pub fn is_valid_key(key: &str) -> bool {
-        let mut chars = key.chars();
-        let Some(first) = chars.next() else {
-            return false;
-        };
-        if !first.is_ascii_lowercase() {
-            return false;
-        }
-        key.len() <= Self::MAX_KEY_CHARS
-            && chars.all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_')
-    }
-
-    pub fn validate_key(key: &str) -> Result<(), String> {
-        if key.is_empty() {
-            return Err("Trigger key cannot be empty.".to_string());
-        }
-        if key.len() > Self::MAX_KEY_CHARS {
-            return Err(format!(
-                "Trigger key must be at most {} characters.",
-                Self::MAX_KEY_CHARS
-            ));
-        }
-        if !Self::is_valid_key(key) {
-            return Err(
-                "Trigger key must start with a lowercase letter (a-z) and contain only lowercase letters, digits, and '_'.".to_string(),
-            );
-        }
-        Ok(())
-    }
-
     /// The name of the narration, or the key of a Trigger that narrates nothing.
     pub fn display_name(&self) -> &str {
         self.narration

@@ -61,7 +61,6 @@ impl Storage {
         })
     }
 
-    /// The new images and the card are one transaction, so a refused create stores no image.
     pub fn create_persona(
         &self,
         world_id: Option<i64>,
@@ -69,14 +68,11 @@ impl Storage {
         images: &[StoredImage],
     ) -> Result<(), EngineError> {
         self.with_conn(StorageCall::CreatePersona, |conn| {
-            let tx = conn
-                .unchecked_transaction()
-                .db_context("Failed to begin the persona create")?;
-            Self::insert_images_in(&tx, images)?;
-            Self::require_named_uploads_in(&tx, &card.sheet)?;
-            Self::insert_persona_row(&tx, &card.key, world_id, card, false)?;
-            tx.commit()
-                .db_context("Failed to commit the persona create")
+            Self::write_card_with_images(conn, &card.sheet, images, |tx| {
+                Self::insert_persona_row(tx, &card.key, world_id, card, false)?;
+                Ok(true)
+            })
+            .map(|_| ())
         })
     }
 
@@ -87,45 +83,36 @@ impl Storage {
         images: &[StoredImage],
     ) -> Result<bool, EngineError> {
         self.with_conn(StorageCall::UpdatePersona, |conn| {
-            let tx = conn
-                .unchecked_transaction()
-                .db_context("Failed to begin the persona update")?;
-            Self::insert_images_in(&tx, images)?;
-            Self::require_named_uploads_in(&tx, &card.sheet)?;
             let now = Utc::now().to_rfc3339();
             let inventory_json = Self::serialize_persona_inventory(card)?;
-            let updated = DbCharacterSheet::with_params(&card.sheet, |sheet_params| {
-                let mut params: Vec<&dyn rusqlite::ToSql> =
-                    Vec::with_capacity(DbCharacterSheet::COLUMN_COUNT + 4);
-                params.extend_from_slice(sheet_params);
-                params.push(&inventory_json);
-                params.push(&now);
-                params.push(&card.key);
-                let sql = match world_id {
-                    Some(ref wid) => {
-                        params.push(wid);
-                        format!(
-                            "UPDATE personas SET {}, inventory = ?, updated_at = ?
+            Self::write_card_with_images(conn, &card.sheet, images, |tx| {
+                let updated = DbCharacterSheet::with_params(&card.sheet, |sheet_params| {
+                    let mut params: Vec<&dyn rusqlite::ToSql> =
+                        Vec::with_capacity(DbCharacterSheet::COLUMN_COUNT + 4);
+                    params.extend_from_slice(sheet_params);
+                    params.push(&inventory_json);
+                    params.push(&now);
+                    params.push(&card.key);
+                    let sql = match world_id {
+                        Some(ref wid) => {
+                            params.push(wid);
+                            format!(
+                                "UPDATE personas SET {}, inventory = ?, updated_at = ?
                              WHERE key = ? AND world_id = ?",
-                            DbCharacterSheet::UPDATE_ASSIGNMENTS
-                        )
-                    }
-                    None => format!(
-                        "UPDATE personas SET {}, inventory = ?, updated_at = ?
+                                DbCharacterSheet::UPDATE_ASSIGNMENTS
+                            )
+                        }
+                        None => format!(
+                            "UPDATE personas SET {}, inventory = ?, updated_at = ?
                          WHERE key = ? AND world_id IS NULL",
-                        DbCharacterSheet::UPDATE_ASSIGNMENTS
-                    ),
-                };
-                tx.execute(&sql, params.as_slice())
+                            DbCharacterSheet::UPDATE_ASSIGNMENTS
+                        ),
+                    };
+                    tx.execute(&sql, params.as_slice())
+                })
+                .db_context("Failed to update the persona")?;
+                Ok(updated > 0)
             })
-            .db_context("Failed to update the persona")?;
-            if updated == 0 {
-                return Ok(false);
-            }
-            Self::delete_unused_images_in(&tx)?;
-            tx.commit()
-                .db_context("Failed to commit the persona update")?;
-            Ok(true)
         })
     }
 

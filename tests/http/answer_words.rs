@@ -650,8 +650,8 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
         "The Character was not deleted.",
     ),
     (
-        "/characters/copy",
-        "/characters/copy",
+        "/worlds/:world_key/characters/:key/copy",
+        "/worlds/test/characters/character_1/copy",
         "The Character was not copied.",
     ),
     (
@@ -681,8 +681,13 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
         "The Persona was not deleted.",
     ),
     (
-        "/personas/copy",
-        "/personas/copy",
+        "/worlds/:world_key/personas/:key/copy",
+        "/worlds/test/personas/test_resident/copy",
+        "The Persona was not copied.",
+    ),
+    (
+        "/personas/:key/copy",
+        "/personas/test_player/copy",
         "The Persona was not copied.",
     ),
     (

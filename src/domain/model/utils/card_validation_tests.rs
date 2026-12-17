@@ -10,13 +10,13 @@ fn test_key_validation_accepts_lowercase_underscore_and_refuses_bad_keys() {
     assert!(is_valid_card_key("elara_vance_2"));
     assert!(is_valid_card_key(&"a".repeat(64)));
 
-    assert!(validate_card_key("").is_err());
-    assert!(validate_card_key("9lives").is_err());
-    assert!(validate_card_key("_private").is_err());
-    assert!(validate_card_key("Gabriella").is_err());
-    assert!(validate_card_key("bad-key").is_err());
-    assert!(validate_card_key("with space").is_err());
-    assert!(validate_card_key(&"a".repeat(65)).is_err());
+    assert!(validate_card_key("", "Character").is_err());
+    assert!(validate_card_key("9lives", "Character").is_err());
+    assert!(validate_card_key("_private", "Character").is_err());
+    assert!(validate_card_key("Gabriella", "Character").is_err());
+    assert!(validate_card_key("bad-key", "Character").is_err());
+    assert!(validate_card_key("with space", "Character").is_err());
+    assert!(validate_card_key(&"a".repeat(65), "Character").is_err());
 }
 
 #[test]

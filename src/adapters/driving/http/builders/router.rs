@@ -230,7 +230,7 @@ pub fn build_router(app_state: AppState) -> Router {
             get(characters::handlers::copy_character_form_handler),
         )
         .route(
-            "/characters/copy",
+            "/worlds/:world_key/characters/:key/copy",
             post(characters::handlers::copy_character_handler),
         )
         .route(
@@ -270,8 +270,12 @@ pub fn build_router(app_state: AppState) -> Router {
             get(personas::handlers::copy_free_persona_form_handler),
         )
         .route(
-            "/personas/copy",
-            post(personas::handlers::copy_persona_handler),
+            "/worlds/:world_key/personas/:key/copy",
+            post(personas::handlers::copy_world_persona_handler),
+        )
+        .route(
+            "/personas/:key/copy",
+            post(personas::handlers::copy_free_persona_handler),
         )
         .route(
             "/fragment/personas/:key/edit",

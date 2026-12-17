@@ -6,6 +6,7 @@ pub mod forms;
 pub mod headers;
 pub mod presets;
 pub mod router;
+pub mod trigger_view;
 
 #[cfg(test)]
 mod presets_tests;

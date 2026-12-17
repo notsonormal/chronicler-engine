@@ -19,24 +19,37 @@ use chronicler_engine::test_support::{
 use crate::support::html_select::options_of_select;
 use crate::support::http_fixtures::story_of_game;
 use crate::support::http_requests::{
-    assert_answers_nothing, fetch_answer, fetch_body, post_action, post_card_form, post_form,
-    post_multipart, post_on_last_message, response_body, wait_settled, Part,
+    assert_answers_nothing, fetch_answer, fetch_body, post_action, post_card_form, form_encode,
+    post_form, post_multipart, post_on_last_message, response_body, wait_settled, Part,
 };
 
-fn url_encode(raw: &str) -> String {
-    serde_urlencoded::to_string([("v", raw)])
-        .unwrap()
-        .strip_prefix("v=")
-        .unwrap()
-        .to_string()
+async fn post_character_copy(
+    app: &axum::Router,
+    source_world_key: &str,
+    source_key: &str,
+    target_world_key: &str,
+) -> axum::response::Response<axum::body::Body> {
+    post_character_copy_to(
+        app,
+        source_world_key,
+        source_key,
+        &format!("world:{target_world_key}"),
+    )
+    .await
 }
 
-fn form_encode(fields: &[(&str, &str)]) -> String {
-    fields
-        .iter()
-        .map(|(k, v)| format!("{}={}", url_encode(k), url_encode(v)))
-        .collect::<Vec<_>>()
-        .join("&")
+async fn post_character_copy_to(
+    app: &axum::Router,
+    source_world_key: &str,
+    source_key: &str,
+    target_value: &str,
+) -> axum::response::Response<axum::body::Body> {
+    post_form(
+        app,
+        &format!("/worlds/{source_world_key}/characters/{source_key}/copy"),
+        &form_encode(&[("target", target_value)]),
+    )
+    .await
 }
 
 fn world_characters(
@@ -86,11 +99,18 @@ fn redmist_app_with_games(
         loads: Default::default(),
     };
 
+    // A Trigger that narrates nothing is listed by its key.
+    let silent_trigger = Trigger {
+        key: "gabriella_silent_flag".to_string(),
+        narration: None,
+        ..trigger.clone()
+    };
+
     let data = TestDataBuilder::default_test()
         .world(WorldCard {
             key: "redmist_estate".to_string(),
             name: "Redmist Estate".to_string(),
-            triggers: vec![trigger],
+            triggers: vec![trigger, silent_trigger],
             ..Default::default()
         })
         .map(TestMap::single_room("room_1"))
@@ -225,6 +245,11 @@ async fn test_creating_character_refuses_blank_names_bad_keys_duplicates_and_del
             resp.status(),
             StatusCode::BAD_REQUEST,
             "duplicate name {dup_name:?} must be refused"
+        );
+        let refusal = response_body(resp).await;
+        assert!(
+            refusal.contains("already exists in Test World"),
+            "the clash names the World: {refusal}"
         );
     }
 
@@ -364,6 +389,10 @@ async fn test_character_forms_show_plain_text_triggers_and_seed_images_http() {
         "missing-Character relationship is flagged in the form"
     );
     assert!(edit_html.contains("Gabriella Introduction"));
+    assert!(
+        edit_html.contains("gabriella_silent_flag"),
+        "a Trigger without narration is listed by its key: {edit_html}"
+    );
     assert!(edit_html.contains("Edit them in the World's Triggers group."));
     assert!(
         !edit_html.contains(r#"data-worlds-sel="world:redmist_estate:trigger"#),
@@ -395,6 +424,10 @@ async fn test_delete_confirmation_states_games_triggers_and_relationships_http()
     .await;
     assert!(gabriella_confirm.contains("2 Games"));
     assert!(gabriella_confirm.contains("Gabriella Introduction"));
+    assert!(
+        gabriella_confirm.contains("gabriella_silent_flag"),
+        "a Trigger without narration is named by its key: {gabriella_confirm}"
+    );
     assert!(gabriella_confirm.contains("Carla"));
 
     let louise_confirm = fetch_body(
@@ -428,7 +461,7 @@ async fn test_deleting_character_keeps_games_triggers_relationships_and_blocks_r
 
     assert_eq!(storage.list_games().unwrap().len(), 1);
     let world = storage.get_world("redmist_estate").unwrap().unwrap();
-    assert_eq!(world.world_card.triggers.len(), 1);
+    assert_eq!(world.world_card.triggers.len(), 2);
     assert_eq!(
         world.world_card.triggers[0].character_id.as_deref(),
         Some("gabriella")
@@ -747,7 +780,7 @@ async fn test_character_copy_allowed_targets_key_rules_and_running_game_http() {
     )
     .await;
     assert_eq!(dialog_status, StatusCode::OK);
-    assert!(dialog.contains(r#"hx-post="/characters/copy""#));
+    assert!(dialog.contains(r#"hx-post="/worlds/source_keep/characters/gabriella/copy""#));
     let target_options = options_of_select(&dialog, "copy-target");
     let target_values: Vec<&str> = target_options
         .iter()
@@ -755,7 +788,11 @@ async fn test_character_copy_allowed_targets_key_rules_and_running_game_http() {
         .collect();
     assert_eq!(
         target_values,
-        vec!["crowded_world", "empty_world", "tombstone_world"]
+        vec![
+            "world:crowded_world",
+            "world:empty_world",
+            "world:tombstone_world"
+        ]
     );
     assert!(
         target_options
@@ -769,16 +806,7 @@ async fn test_character_copy_allowed_targets_key_rules_and_running_game_http() {
         ("tombstone_world", "gabriella_2"),
         ("crowded_world", "gabriella_3"),
     ] {
-        let resp = post_form(
-            &app,
-            "/characters/copy",
-            &form_encode(&[
-                ("source_world_key", "source_keep"),
-                ("source_key", "gabriella"),
-                ("target_world_key", target_world_key),
-            ]),
-        )
-        .await;
+        let resp = post_character_copy(&app, "source_keep", "gabriella", target_world_key).await;
         assert_eq!(resp.status(), StatusCode::OK, "{target_world_key}");
         let expected_selection = format!("world:{target_world_key}:character:{expected_key}");
         assert_eq!(
@@ -929,16 +957,7 @@ async fn test_character_copy_refuses_own_world_content_clashes_missing_records_a
         .map(|key| world_characters(&storage, key))
         .collect();
 
-    let own = post_form(
-        &app,
-        "/characters/copy",
-        &form_encode(&[
-            ("source_world_key", "source_world"),
-            ("source_key", "gabriella"),
-            ("target_world_key", "source_world"),
-        ]),
-    )
-    .await;
+    let own = post_character_copy(&app, "source_world", "gabriella", "source_world").await;
     assert_eq!(own.status(), StatusCode::BAD_REQUEST);
     assert!(
         response_body(own)
@@ -946,16 +965,7 @@ async fn test_character_copy_refuses_own_world_content_clashes_missing_records_a
             .contains("A Character cannot be copied into her own World")
     );
 
-    let clash = post_form(
-        &app,
-        "/characters/copy",
-        &form_encode(&[
-            ("source_world_key", "source_world"),
-            ("source_key", "gabriella"),
-            ("target_world_key", "clash_world"),
-        ]),
-    )
-    .await;
+    let clash = post_character_copy(&app, "source_world", "gabriella", "clash_world").await;
     assert_eq!(clash.status(), StatusCode::BAD_REQUEST);
     let clash_body = response_body(clash).await;
     assert!(
@@ -963,16 +973,7 @@ async fn test_character_copy_refuses_own_world_content_clashes_missing_records_a
         "name clash must name the target World: {clash_body}"
     );
 
-    let invalid = post_form(
-        &app,
-        "/characters/copy",
-        &form_encode(&[
-            ("source_world_key", "source_world"),
-            ("source_key", "broken_char"),
-            ("target_world_key", "other_world"),
-        ]),
-    )
-    .await;
+    let invalid = post_character_copy(&app, "source_world", "broken_char", "other_world").await;
     assert_eq!(invalid.status(), StatusCode::BAD_REQUEST);
     let invalid_body = response_body(invalid).await;
     assert!(
@@ -1002,16 +1003,7 @@ async fn test_character_copy_refuses_own_world_content_clashes_missing_records_a
         ),
         ("source_world", "gabriella", "gone_world", "gone_world"),
     ] {
-        let resp = post_form(
-            &app,
-            "/characters/copy",
-            &form_encode(&[
-                ("source_world_key", source_world),
-                ("source_key", source_key),
-                ("target_world_key", target_world),
-            ]),
-        )
-        .await;
+        let resp = post_character_copy(&app, source_world, source_key, target_world).await;
         assert_eq!(
             resp.status(),
             StatusCode::NOT_FOUND,
@@ -1116,16 +1108,7 @@ async fn test_character_copy_suffix_fits_key_limit_and_skips_relationship_target
         ("gabriella", "gabriella_3".to_string()),
     ];
     for (source_key, expected_key) in expectations {
-        let resp = post_form(
-            &app,
-            "/characters/copy",
-            &form_encode(&[
-                ("source_world_key", "source_world"),
-                ("source_key", source_key),
-                ("target_world_key", "target_world"),
-            ]),
-        )
-        .await;
+        let resp = post_character_copy(&app, "source_world", source_key, "target_world").await;
         assert_eq!(resp.status(), StatusCode::OK, "{source_key}");
         assert!(
             chronicler_engine::domain::model::utils::card_validation::is_valid_card_key(
@@ -1203,16 +1186,7 @@ async fn test_copying_a_character_shares_its_uploaded_portrait_until_both_are_de
     let (status, _) = fetch_answer(&app, &image_path).await;
     assert_eq!(status, StatusCode::OK);
 
-    let copy = post_form(
-        &app,
-        "/characters/copy",
-        &form_encode(&[
-            ("source_world_key", "source_world"),
-            ("source_key", "uploader"),
-            ("target_world_key", "target_world"),
-        ]),
-    )
-    .await;
+    let copy = post_character_copy(&app, "source_world", "uploader", "target_world").await;
     assert_eq!(copy.status(), StatusCode::OK);
     assert_eq!(
         copy.headers()

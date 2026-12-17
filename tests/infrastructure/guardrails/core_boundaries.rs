@@ -138,7 +138,7 @@ pub const APPLICATION_SCOPE: &str = "application/";
 pub const APPLICATION_STORAGE_IMPORTERS: &[AllowedFile] = &[
     AllowedFile {
         path: "application/character_catalogue.rs",
-        reason: "the character catalogue lists, reads, creates, updates and deletes stored characters",
+        reason: "the character catalogue lists, reads, creates, copies, updates and deletes the stored Characters, with their uploaded portraits",
     },
     AllowedFile {
         path: "application/games/active.rs",
@@ -171,7 +171,7 @@ pub const APPLICATION_STORAGE_IMPORTERS: &[AllowedFile] = &[
     },
     AllowedFile {
         path: "application/persona_catalogue.rs",
-        reason: "the persona catalogue lists the stored personas",
+        reason: "the persona catalogue lists, reads, creates, copies, updates and deletes the stored Personas, with their uploaded portraits",
     },
     AllowedFile {
         path: "application/pipeline/job.rs",

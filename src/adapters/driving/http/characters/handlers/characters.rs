@@ -11,7 +11,7 @@ use crate::adapters::driving::http::{
     AppState,
     builders::{
         card_submission::{CardSubmission, read_card_submission},
-        copy_dialog::CopyDialogTemplate,
+        copy_dialog::{CopyDialogTemplate, CopyForm},
         forms::{CardSheetForm, render_card_dialog_form},
     },
     characters::templates::characters::{CharacterDeleteConfirmTemplate, CharacterFormTemplate},
@@ -49,14 +49,6 @@ impl CharacterForm {
             relationships,
         })
     }
-}
-
-#[derive(Debug, Default, Deserialize)]
-#[serde(default)]
-pub struct CharacterCopyForm {
-    pub source_world_key: String,
-    pub source_key: String,
-    pub target_world_key: String,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -103,20 +95,23 @@ pub async fn copy_character_form_handler(
 
 pub async fn copy_character_handler(
     State(state): State<AppState>,
-    Form(form): Form<CharacterCopyForm>,
+    Path((world_key, key)): Path<(String, String)>,
+    Form(form): Form<CopyForm>,
 ) -> Response<Body> {
-    match state.character_catalogue.copy_character(
-        &form.source_world_key,
-        &form.source_key,
-        &form.target_world_key,
-    ) {
-        Ok(card) => {
+    let copied = form.target_world_key().and_then(|target_world_key| {
+        let card = state
+            .character_catalogue
+            .copy_character(&world_key, &key, &target_world_key)?;
+        Ok((target_world_key, card))
+    });
+    match copied {
+        Ok((target_world_key, card)) => {
             let selection = WorldsSelection::Character {
-                world_key: form.target_world_key.clone(),
+                world_key: target_world_key.clone(),
                 character_id: card.id.clone(),
             }
             .encode();
-            let edit = WorldsSelection::character_edit_url(&form.target_world_key, &card.id);
+            let edit = WorldsSelection::character_edit_url(&target_world_key, &card.id);
             ok_with_copy(&selection, &edit)
         }
         Err(err) => answer_for_editor_error(err, None),

@@ -13,12 +13,11 @@ pub enum CardPrepareError {
     AlreadyExists(String),
 }
 
+/// `except_key` is the card that a save replaces. It is `None` for a create.
 pub fn prepare_card_sheet<'a>(
-    key: &str,
     except_key: Option<&str>,
     mut sheet: CharacterSheet,
     same_place_names: impl IntoIterator<Item = (&'a str, &'a str)>,
-    key_taken: bool,
     kind_label: &str,
     scope_phrase: &str,
 ) -> Result<CharacterSheet, CardPrepareError> {
@@ -31,11 +30,6 @@ pub fn prepare_card_sheet<'a>(
         scope_phrase,
     )
     .map_err(CardPrepareError::AlreadyExists)?;
-    if except_key.is_none() && key_taken {
-        return Err(CardPrepareError::AlreadyExists(format!(
-            "A {kind_label} with key '{key}' already exists"
-        )));
-    }
     sheet.name = name;
     sheet.profile_image = sheet.profile_image.filter(|s| !s.is_empty());
     sheet.headshot_image = sheet.headshot_image.filter(|s| !s.is_empty());
@@ -58,17 +52,25 @@ pub fn is_valid_card_key(key: &str) -> bool {
         .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'_')
 }
 
-pub fn validate_card_key(key: &str) -> Result<String, String> {
+/// The one key rule of Characters, Personas and Triggers.
+pub fn validate_card_key(key: &str, kind_label: &str) -> Result<String, String> {
     if key.is_empty() {
-        return Err("Key cannot be empty".to_string());
+        return Err(format!("{kind_label} key cannot be empty."));
     }
     if !is_valid_card_key(key) {
-        return Err(
-            "Key must start with a lowercase letter and use only lowercase letters, digits, and underscores (max 64 characters)"
-                .to_string(),
-        );
+        return Err(format!(
+            "{kind_label} key must start with a lowercase letter and use only lowercase letters, digits, and underscores (max {MAX_CARD_KEY_LEN} characters)."
+        ));
     }
     Ok(key.to_string())
+}
+
+/// Where a name must be unique: in the World, or among the Free Personas.
+pub fn card_scope_phrase(world_name: Option<&str>) -> String {
+    match world_name {
+        Some(name) => format!("in {name}"),
+        None => "among Free Personas".to_string(),
+    }
 }
 
 pub fn validate_card_name(name: &str) -> Result<String, String> {

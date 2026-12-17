@@ -11,7 +11,7 @@ pub mod settings_defaults;
 pub mod world_defaults;
 pub mod xml;
 
-pub(crate) use name_uniqueness::name_is_available;
+pub(crate) use name_uniqueness::{name_is_available, sort_by_name_then_key};
 
 #[cfg(test)]
 mod added_rooms_tests;

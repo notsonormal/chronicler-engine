@@ -15,24 +15,31 @@ use chronicler_engine::test_support::{
 use crate::support::html_select::options_of_select;
 use crate::support::http_fixtures::story_of_game;
 use crate::support::http_requests::{
-    assert_answers_nothing, fetch_answer, fetch_body, post_action, post_card_form, post_form,
-    response_body, wait_settled,
+    assert_answers_nothing, fetch_answer, fetch_body, post_action, post_card_form, form_encode,
+    post_form, response_body, wait_settled,
 };
 
-fn url_encode(raw: &str) -> String {
-    serde_urlencoded::to_string([("v", raw)])
-        .unwrap()
-        .strip_prefix("v=")
-        .unwrap()
-        .to_string()
+/// The copy request of the dialog: an empty `source_world_key` names a Free Persona.
+async fn post_persona_copy(
+    app: &axum::Router,
+    source_world_key: &str,
+    source_key: &str,
+    target_value: &str,
+) -> axum::response::Response<axum::body::Body> {
+    let uri = if source_world_key.is_empty() {
+        format!("/personas/{source_key}/copy")
+    } else {
+        format!("/worlds/{source_world_key}/personas/{source_key}/copy")
+    };
+    post_form(app, &uri, &form_encode(&[("target", target_value)])).await
 }
 
-fn form_encode(fields: &[(&str, &str)]) -> String {
-    fields
-        .iter()
-        .map(|(k, v)| format!("{}={}", url_encode(k), url_encode(v)))
-        .collect::<Vec<_>>()
-        .join("&")
+/// The dialog value of a target: a World key, or `free` for the Free Personas.
+fn copy_target_value(target_world_key: &str) -> String {
+    match target_world_key {
+        "free" => "free".to_string(),
+        world_key => format!("world:{world_key}"),
+    }
 }
 
 fn personas_via_app(state: &chronicler_engine::adapters::driving::http::AppState) -> Vec<Persona> {
@@ -369,6 +376,11 @@ async fn test_editing_persona_keeps_key_enforces_uniqueness_and_reaches_game_cal
     )
     .await;
     assert_eq!(dup_resp.status(), StatusCode::BAD_REQUEST);
+    let dup_body = response_body(dup_resp).await;
+    assert!(
+        dup_body.contains("already exists among Free Personas"),
+        "the clash names the place: {dup_body}"
+    );
     let after_dup = personas_via_app(&state)
         .into_iter()
         .find(|p| p.card.key == "test_player")
@@ -412,11 +424,34 @@ async fn test_editing_persona_keeps_key_enforces_uniqueness_and_reaches_game_cal
     )
     .await;
     assert_eq!(world_dup_resp.status(), StatusCode::BAD_REQUEST);
+    let world_dup_body = response_body(world_dup_resp).await;
+    assert!(
+        world_dup_body.contains("already exists in Test World"),
+        "the clash names the World: {world_dup_body}"
+    );
     let world_after_dup = personas_via_app(&state)
         .into_iter()
         .find(|p| p.card.key == "local_guide")
         .unwrap();
     assert_eq!(world_after_dup.card.sheet.name, "Senior Guide");
+
+    // A Free Persona keyed `copy` is edited at /personas/copy, beside the copy routes
+    // /personas/:key/copy.
+    storage
+        .seed_persona("copy", None, &persona_card("copy", "Copycat"))
+        .unwrap();
+    let copy_key_resp = post_card_form(
+        &app,
+        "/personas/copy",
+        &form_encode(&[("name", "  Copycat Prime  ")]),
+    )
+    .await;
+    assert_answers_nothing(copy_key_resp).await;
+    let copy_keyed = personas_via_app(&state)
+        .into_iter()
+        .find(|p| p.card.key == "copy")
+        .unwrap();
+    assert_eq!(copy_keyed.card.sheet.name, "Copycat Prime");
 }
 
 // [docs/specs/personas.md] SCENARIO: 53.4
@@ -890,13 +925,16 @@ async fn test_persona_copy_allowed_targets_key_rules_and_running_game_http() {
     let (world_dialog_status, world_dialog) =
         fetch_answer(&app, "/fragment/worlds/source_world/personas/julian/copy").await;
     assert_eq!(world_dialog_status, StatusCode::OK);
-    assert!(world_dialog.contains(r#"hx-post="/personas/copy""#));
+    assert!(world_dialog.contains(r#"hx-post="/worlds/source_world/personas/julian/copy""#));
     let world_targets = options_of_select(&world_dialog, "copy-target");
     let world_values: Vec<&str> = world_targets
         .iter()
         .map(|option| option.value.as_str())
         .collect();
-    assert_eq!(world_values, vec!["target_world", "third_world", "free"]);
+    assert_eq!(
+        world_values,
+        vec!["world:target_world", "world:third_world", "free"]
+    );
     let world_labels: Vec<&str> = world_targets
         .iter()
         .map(|option| option.label.as_str())
@@ -908,6 +946,7 @@ async fn test_persona_copy_allowed_targets_key_rules_and_running_game_http() {
 
     let (free_dialog_status, free_dialog) =
         fetch_answer(&app, "/fragment/personas/wanderer/copy").await;
+    assert!(free_dialog.contains(r#"hx-post="/personas/wanderer/copy""#));
     assert_eq!(free_dialog_status, StatusCode::OK);
     let free_targets = options_of_select(&free_dialog, "copy-target");
     let free_values: Vec<&str> = free_targets
@@ -916,7 +955,11 @@ async fn test_persona_copy_allowed_targets_key_rules_and_running_game_http() {
         .collect();
     assert_eq!(
         free_values,
-        vec!["source_world", "target_world", "third_world"]
+        vec![
+            "world:source_world",
+            "world:target_world",
+            "world:third_world"
+        ]
     );
     assert!(
         free_targets
@@ -979,14 +1022,11 @@ async fn test_persona_copy_allowed_targets_key_rules_and_running_game_http() {
         source_card,
     ) in cases
     {
-        let resp = post_form(
+        let resp = post_persona_copy(
             &app,
-            "/personas/copy",
-            &form_encode(&[
-                ("source_world_key", source_world_key),
-                ("source_key", source_key),
-                ("target_world_key", target_world_key),
-            ]),
+            source_world_key,
+            source_key,
+            &copy_target_value(target_world_key),
         )
         .await;
         assert_eq!(
@@ -1145,14 +1185,6 @@ async fn test_persona_copy_refuses_own_place_clashes_missing_records_and_invalid
         assert!(body.contains(expected), "{uri}: {body}");
     }
 
-    let copy = |source_world_key: &str, source_key: &str, target_world_key: &str| {
-        form_encode(&[
-            ("source_world_key", source_world_key),
-            ("source_key", source_key),
-            ("target_world_key", target_world_key),
-        ])
-    };
-
     for (source_world_key, source_key, target_world_key, expected_status, expected_text) in [
         (
             "source_world",
@@ -1240,10 +1272,11 @@ async fn test_persona_copy_refuses_own_place_clashes_missing_records_and_invalid
             "gone_world",
         ),
     ] {
-        let resp = post_form(
+        let resp = post_persona_copy(
             &app,
-            "/personas/copy",
-            &copy(source_world_key, source_key, target_world_key),
+            source_world_key,
+            source_key,
+            &copy_target_value(target_world_key),
         )
         .await;
         assert_eq!(
@@ -1322,16 +1355,7 @@ async fn test_persona_copy_dialog_in_one_world_offers_non_empty_free_target_http
         "the only option of the required select must be submittable: {dialog}"
     );
 
-    let resp = post_form(
-        &app,
-        "/personas/copy",
-        &form_encode(&[
-            ("source_world_key", "lone_world"),
-            ("source_key", "julian"),
-            ("target_world_key", &targets[0].value),
-        ]),
-    )
-    .await;
+    let resp = post_persona_copy(&app, "lone_world", "julian", &targets[0].value).await;
     assert_eq!(resp.status(), StatusCode::OK);
     assert_eq!(
         resp.headers()

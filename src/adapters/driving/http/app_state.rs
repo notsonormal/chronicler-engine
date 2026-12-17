@@ -23,6 +23,7 @@ use crate::application::persona_catalogue::PersonaCatalogue;
 use crate::application::pipeline::job::JobDeps;
 use crate::application::prompt_preset_service::PromptPresetService;
 use crate::application::settings_service::SettingsService;
+use crate::application::trigger_catalogue::TriggerCatalogue;
 use crate::application::world_catalogue::WorldCatalogue;
 use crate::bootstrap::wiring::WiredApp;
 use crate::domain::model::game::GameId;
@@ -37,6 +38,7 @@ pub struct AppState {
     pub settings_service: SettingsService,
     pub prompt_preset_service: PromptPresetService,
     pub world_catalogue: WorldCatalogue,
+    pub trigger_catalogue: TriggerCatalogue,
     pub character_catalogue: CharacterCatalogue,
     pub persona_catalogue: PersonaCatalogue,
     pub image_catalogue: ImageCatalogue,
@@ -55,6 +57,7 @@ impl AppState {
             settings_service: wired.settings_service,
             prompt_preset_service: wired.prompt_preset_service,
             world_catalogue: wired.world_catalogue,
+            trigger_catalogue: wired.trigger_catalogue,
             character_catalogue: wired.character_catalogue,
             persona_catalogue: wired.persona_catalogue,
             image_catalogue: wired.image_catalogue,

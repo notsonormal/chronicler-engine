@@ -2,17 +2,13 @@
 
 use askama::Template;
 
+use crate::adapters::driving::http::builders::trigger_view::{OPERATOR_WORDS, TriggerFlagView};
 use crate::adapters::driving::http::utils::template_helpers::select_options_html;
 use crate::adapters::driving::http::view_models::{SafeHtml, SelectOptionView};
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::trigger::{ComparisonOperator, Trigger};
+use crate::domain::model::utils::sort_by_name_then_key;
 use crate::domain::model::world::WorldDetails;
-
-pub struct TriggerFormFlagView {
-    pub kind_label: &'static str,
-    pub missing_key: String,
-    pub place_label: &'static str,
-}
 
 struct RoomOptionGroupView {
     region_name: String,
@@ -100,7 +96,7 @@ pub struct TriggerFormTemplate {
     pub threshold: u32,
     pub room_options: SafeHtml,
     pub repeat: bool,
-    pub flags: Vec<TriggerFormFlagView>,
+    pub flags: Vec<TriggerFlagView>,
 }
 
 impl TriggerFormTemplate {
@@ -109,9 +105,8 @@ impl TriggerFormTemplate {
         trigger: Option<&Trigger>,
     ) -> Result<Self, askama::Error> {
         let mut characters: Vec<&CharacterCard> = details.characters.iter().collect();
-        characters.sort_by(|left, right| {
-            (left.sheet.name.to_lowercase(), &left.id)
-                .cmp(&(right.sheet.name.to_lowercase(), &right.id))
+        sort_by_name_then_key(&mut characters, |character| {
+            (&character.sheet.name, &character.id)
         });
 
         let is_edit = trigger.is_some();
@@ -129,7 +124,15 @@ impl TriggerFormTemplate {
             .unwrap_or(0);
         let selected_room = trigger.and_then(|t| t.room_id.as_deref());
 
-        let mut flags = Vec::new();
+        let flags = trigger
+            .map(|t| {
+                TriggerFlagView::for_trigger(
+                    t,
+                    |character_id| characters.iter().any(|c| c.id == character_id),
+                    |room_id| details.map.get_room_by_id(room_id).is_some(),
+                )
+            })
+            .unwrap_or_default();
         let mut char_opts = Vec::new();
         let character_missing = !selected_character.is_empty()
             && !characters.iter().any(|c| c.id == selected_character);
@@ -139,11 +142,6 @@ impl TriggerFormTemplate {
                 label: format!("{selected_character} — not in this World"),
                 selected: true,
                 description: None,
-            });
-            flags.push(TriggerFormFlagView {
-                kind_label: "Character",
-                missing_key: selected_character.to_string(),
-                place_label: "is not in this World",
             });
         }
         for c in &characters {
@@ -155,30 +153,19 @@ impl TriggerFormTemplate {
             });
         }
 
-        let operator_opts = [
-            (ComparisonOperator::Eq, "Eq", "exactly"),
-            (ComparisonOperator::Lt, "Lt", "fewer than"),
-            (ComparisonOperator::Gte, "Gte", "at least"),
-        ]
-        .into_iter()
-        .map(|(op, value, label)| SelectOptionView {
-            value: value.to_string(),
-            label: label.to_string(),
-            selected: op == selected_operator,
-            description: None,
-        })
-        .collect();
+        let operator_opts = OPERATOR_WORDS
+            .iter()
+            .map(|words| SelectOptionView {
+                value: words.form_value.to_string(),
+                label: words.phrase.to_string(),
+                selected: words.operator == selected_operator,
+                description: None,
+            })
+            .collect();
 
         let missing_room = selected_room
             .filter(|room_id| details.map.get_room_by_id(room_id).is_none())
-            .map(|room_id| {
-                flags.push(TriggerFormFlagView {
-                    kind_label: "Room",
-                    missing_key: room_id.to_string(),
-                    place_label: "is not on this World’s map",
-                });
-                room_id.to_string()
-            });
+            .map(str::to_string);
 
         let groups = details
             .map

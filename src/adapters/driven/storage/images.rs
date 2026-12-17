@@ -39,11 +39,31 @@ impl Storage {
         })
     }
 
-    /// The same bytes hash to the same row, so a second upload of a file stores nothing new.
-    pub(super) fn insert_images_in(
+    /// One transaction for the save of a card: it stores the new images, refuses a sheet that
+    /// names a missing upload, runs `write`, and drops the images that no card names. `write`
+    /// answers whether it changed a row. When it did not, the transaction rolls back, so a
+    /// refused save stores no image.
+    pub(super) fn write_card_with_images(
         conn: &Connection,
+        sheet: &CharacterSheet,
         images: &[StoredImage],
-    ) -> Result<(), EngineError> {
+        write: impl FnOnce(&rusqlite::Transaction<'_>) -> Result<bool, EngineError>,
+    ) -> Result<bool, EngineError> {
+        let tx = conn
+            .unchecked_transaction()
+            .db_context("Failed to begin the card save")?;
+        Self::insert_images_in(&tx, images)?;
+        Self::require_named_uploads_in(&tx, sheet)?;
+        if !write(&tx)? {
+            return Ok(false);
+        }
+        Self::delete_unused_images_in(&tx)?;
+        tx.commit().db_context("Failed to commit the card save")?;
+        Ok(true)
+    }
+
+    /// The same bytes hash to the same row, so a second upload of a file stores nothing new.
+    fn insert_images_in(conn: &Connection, images: &[StoredImage]) -> Result<(), EngineError> {
         let now = Utc::now().to_rfc3339();
         for image in images {
             conn.execute(
@@ -59,7 +79,7 @@ impl Storage {
     /// Refuses a sheet whose image field names an upload that no row holds, such as a made-up
     /// path or an upload that a delete removed while the editor was open. It runs after the
     /// save's own uploads are inserted, so those count as stored.
-    pub(super) fn require_named_uploads_in(
+    fn require_named_uploads_in(
         conn: &Connection,
         sheet: &CharacterSheet,
     ) -> Result<(), EngineError> {

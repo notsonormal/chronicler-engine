@@ -10,15 +10,14 @@ use axum::{
 use serde::Deserialize;
 
 use crate::adapters::driving::http::AppState;
+use crate::adapters::driving::http::builders::trigger_view::operator_from_form_value;
 use crate::adapters::driving::http::triggers::templates::triggers::TriggerFormTemplate;
 use crate::adapters::driving::http::utils::answer_words::item_named;
-use crate::adapters::driving::http::utils::error::{
-    answer_for_editor_error, answer_for_error, not_found_answer,
-};
+use crate::adapters::driving::http::utils::error::{answer_for_editor_error, dialog_open_error};
 use crate::adapters::driving::http::utils::fragment::rendered_response;
 use crate::adapters::driving::http::utils::response::ok;
-use crate::application::errors::{ApplicationError, MissingRecord};
-use crate::application::world_catalogue::{TriggerEdit, TriggerMoveDirection};
+use crate::application::errors::ApplicationError;
+use crate::application::trigger_catalogue::{TriggerEdit, TriggerFormContext, TriggerMoveDirection};
 use crate::domain::model::trigger::{
     ComparisonOperator, Trigger, TriggerLoads, TriggerNarration, TriggerRequirement,
 };
@@ -45,13 +44,11 @@ pub struct TriggerForm {
 
 impl TriggerForm {
     fn parse_operator(&self) -> Result<ComparisonOperator, String> {
-        match self.operator.as_str() {
-            "Eq" => Ok(ComparisonOperator::Eq),
-            "Lt" => Ok(ComparisonOperator::Lt),
-            "Gte" => Ok(ComparisonOperator::Gte),
-            "" => Err("Trigger comparison operator is required.".to_string()),
-            other => Err(format!("Unknown Trigger comparison operator '{other}'.")),
+        if self.operator.is_empty() {
+            return Err("Trigger comparison operator is required.".to_string());
         }
+        operator_from_form_value(&self.operator)
+            .ok_or_else(|| format!("Unknown Trigger comparison operator '{}'.", self.operator))
     }
 
     fn parse_threshold(&self) -> Result<u32, String> {
@@ -123,53 +120,31 @@ impl MoveTriggerForm {
     }
 }
 
-fn stored_trigger_name(state: &AppState, world_key: &str, trigger_key: &str) -> Option<String> {
-    state
-        .world_catalogue
-        .get_world(world_key)
-        .ok()
-        .flatten()
-        .and_then(|(_, card, _)| {
-            card.triggers
-                .into_iter()
-                .find(|t| t.key == trigger_key)
-                .and_then(|t| t.narration.and_then(|n| item_named(&n.name)))
-        })
+fn render_trigger_form(result: Result<TriggerFormContext, ApplicationError>) -> Response<Body> {
+    match result {
+        Ok(context) => rendered_response(
+            TriggerFormTemplate::from_world_details(&context.details, context.trigger.as_ref())
+                .and_then(|template| template.render()),
+        ),
+        Err(err) => dialog_open_error(err),
+    }
 }
 
 pub async fn new_trigger_form_handler(
     State(state): State<AppState>,
     Path(world_key): Path<String>,
 ) -> Response<Body> {
-    let details = match state.world_catalogue.get_world_details(&world_key) {
-        Ok(Some(details)) => details,
-        Ok(None) => return not_found_answer(MissingRecord::World(Some(world_key))),
-        Err(e) => return answer_for_error(e, None),
-    };
-
-    rendered_response(
-        TriggerFormTemplate::from_world_details(&details, None)
-            .and_then(|template| template.render()),
-    )
+    render_trigger_form(state.trigger_catalogue.new_trigger_context(&world_key))
 }
 
 pub async fn edit_trigger_form_handler(
     State(state): State<AppState>,
     Path((world_key, trigger_key)): Path<(String, String)>,
 ) -> Response<Body> {
-    let details = match state.world_catalogue.get_world_details(&world_key) {
-        Ok(Some(details)) => details,
-        Ok(None) => return not_found_answer(MissingRecord::World(Some(world_key))),
-        Err(e) => return answer_for_error(e, None),
-    };
-
-    let Some(trigger) = details.world.triggers.iter().find(|t| t.key == trigger_key) else {
-        return not_found_answer(MissingRecord::Trigger(Some(trigger_key)));
-    };
-
-    rendered_response(
-        TriggerFormTemplate::from_world_details(&details, Some(trigger))
-            .and_then(|template| template.render()),
+    render_trigger_form(
+        state
+            .trigger_catalogue
+            .edit_trigger_context(&world_key, &trigger_key),
     )
 }
 
@@ -184,7 +159,7 @@ pub async fn create_trigger_handler(
         Err(message) => return answer_for_editor_error(ApplicationError::invalid(message), name),
     };
 
-    match state.world_catalogue.create_trigger(&world_key, trigger) {
+    match state.trigger_catalogue.create_trigger(&world_key, trigger) {
         Ok(()) => ok(""),
         Err(e) => answer_for_editor_error(e, name),
     }
@@ -202,7 +177,7 @@ pub async fn update_trigger_handler(
     };
 
     match state
-        .world_catalogue
+        .trigger_catalogue
         .update_trigger(&world_key, &trigger_key, edit)
     {
         Ok(()) => ok(""),
@@ -219,7 +194,10 @@ fn respond_trigger_action(
     match result {
         Ok(()) => ok(""),
         Err(e) => {
-            let name = stored_trigger_name(state, world_key, trigger_key);
+            let name = state
+                .trigger_catalogue
+                .stored_trigger_name(world_key, trigger_key)
+                .and_then(|name| item_named(&name));
             answer_for_editor_error(e, name)
         }
     }
@@ -230,7 +208,7 @@ pub async fn delete_trigger_handler(
     Path((world_key, trigger_key)): Path<(String, String)>,
 ) -> Response<Body> {
     let result = state
-        .world_catalogue
+        .trigger_catalogue
         .delete_trigger(&world_key, &trigger_key);
     respond_trigger_action(&state, &world_key, &trigger_key, result)
 }
@@ -245,7 +223,7 @@ pub async fn move_trigger_handler(
         .map_err(ApplicationError::invalid)
         .and_then(|direction| {
             state
-                .world_catalogue
+                .trigger_catalogue
                 .move_trigger(&world_key, &trigger_key, direction)
         });
     respond_trigger_action(&state, &world_key, &trigger_key, result)

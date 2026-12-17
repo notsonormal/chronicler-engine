@@ -244,7 +244,11 @@ pub const ANSWER_WORDS: &[RouteWords] = &[
         "Character",
         "was not deleted",
     ),
-    RouteWords::new("/characters/copy", "Character", "was not copied"),
+    RouteWords::new(
+        "/worlds/:world_key/characters/:key/copy",
+        "Character",
+        "was not copied",
+    ),
     RouteWords::new("/worlds/:world_key/personas", "Persona", "was not created"),
     RouteWords::new(
         "/worlds/:world_key/personas/:key",
@@ -259,7 +263,12 @@ pub const ANSWER_WORDS: &[RouteWords] = &[
     RouteWords::new("/personas", "Persona", "was not created"),
     RouteWords::new("/personas/:key", "Persona", "was not saved"),
     RouteWords::new("/personas/:key/delete", "Persona", "was not deleted"),
-    RouteWords::new("/personas/copy", "Persona", "was not copied"),
+    RouteWords::new(
+        "/worlds/:world_key/personas/:key/copy",
+        "Persona",
+        "was not copied",
+    ),
+    RouteWords::new("/personas/:key/copy", "Persona", "was not copied"),
     RouteWords::new("/connections/add", "Connection", "was not saved"),
     RouteWords::new("/connections/:id/edit", "Connection", "was not saved"),
     RouteWords::new("/connections/test", "Connection", "was not tested"),

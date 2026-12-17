@@ -27,6 +27,7 @@ use crate::application::prompting::PromptAssembler;
 use crate::application::ports::llm_provider::LlmProvider;
 use crate::application::prompt_preset_service::PromptPresetService;
 use crate::application::settings_service::SettingsService;
+use crate::application::trigger_catalogue::TriggerCatalogue;
 use crate::application::world_catalogue::WorldCatalogue;
 use crate::domain::model::game::GameId;
 use crate::domain::model::llm_backend::LlmBackendType;
@@ -61,6 +62,7 @@ pub struct WiredApp {
     pub game_catalogue: GameCatalogue,
     pub game_view_query: GameViewQuery,
     pub world_catalogue: WorldCatalogue,
+    pub trigger_catalogue: TriggerCatalogue,
     pub character_catalogue: CharacterCatalogue,
     pub persona_catalogue: PersonaCatalogue,
     pub image_catalogue: ImageCatalogue,
@@ -85,6 +87,7 @@ fn build_wired_app(
     let connection_test_service =
         ConnectionTestService::new(settings_service.clone(), Arc::new(provider_from_config));
     let world_catalogue = WorldCatalogue::new(Arc::clone(&storage));
+    let trigger_catalogue = TriggerCatalogue::new(world_catalogue.clone());
     let character_catalogue = CharacterCatalogue::new(Arc::clone(&storage));
     let persona_catalogue = PersonaCatalogue::new(Arc::clone(&storage));
     let image_catalogue = ImageCatalogue::new(Arc::clone(&storage));
@@ -116,6 +119,7 @@ fn build_wired_app(
         game_catalogue,
         game_view_query,
         world_catalogue,
+        trigger_catalogue,
         character_catalogue,
         persona_catalogue,
         image_catalogue,
