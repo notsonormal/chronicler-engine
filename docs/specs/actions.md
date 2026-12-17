@@ -105,6 +105,32 @@ Then at most one Narration message carries an event header (the trigger fires at
 And the generation status is Idle
 ```
 
+#### Scenario 6.9: A Region-scoped Trigger fires in any authored or added Room of its Region and not outside it
+
+```gherkin
+Given a Game whose World has two Regions and a Trigger scoped to the second Region
+And the Persona starts in the first Region
+When the client POST /action with a Quantifier move to a Room in the second Region
+Then the Trigger fires and adds its event Narration
+When the client POST /action with a Quantifier move to a new unknown place while in the second Region
+Then the new added Room inherits the second Region and a second Trigger scoped to that Region fires
+When the client POST /action with a Quantifier move back to the first Region
+Then a Trigger scoped to the second Region does not fire
+```
+
+#### Scenario 6.10: A load-only Trigger fires without an event Narration and only the first matching event Trigger writes one
+
+```gherkin
+Given a Game whose World holds a one-shot load-only Trigger and two one-shot event Triggers that all match on the next Action
+When the client POST /action with command="look"
+And the Game is no longer busy
+Then the story log holds only one event Narration, for the first event Trigger
+And the fired Triggers hold the load-only Trigger and the first event Trigger, and not the second event Trigger
+When the client POST /action with command="look again"
+And the Game is no longer busy
+Then the second event Trigger writes its event Narration
+```
+
 #### Scenario 1.14: A Narration that moves the player shows the room it arrives in
 
 ```gherkin

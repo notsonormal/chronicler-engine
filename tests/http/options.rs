@@ -766,24 +766,26 @@ fn seed_world_with_a_firing_trigger(
 ) {
     use chronicler_engine::domain::model::character::CharacterCard;
     use chronicler_engine::domain::model::trigger::{
-        ComparisonOperator, Trigger, TriggerNarration, TriggerRequirement,
+        ComparisonOperator, Trigger, TriggerLoads, TriggerNarration, TriggerRequirement,
     };
     use chronicler_engine::test_support::TestPersona;
 
     let mut world = always_on_world();
     world.triggers = vec![Trigger {
         key: "greeting".to_string(),
-        character_id: "character_1".to_string(),
-        requirement: TriggerRequirement {
+        character_id: Some("character_1".to_string()),
+        requirement: Some(TriggerRequirement {
             operator: ComparisonOperator::Eq,
             threshold: 0,
-        },
-        narration: TriggerNarration {
+        }),
+        narration: Some(TriggerNarration {
             name: "Greeting".to_string(),
             narration_prompt: "The guard greets you.".to_string(),
-        },
+        }),
         repeat: false,
         room_id: None,
+        region_id: None,
+        loads: TriggerLoads::default(),
     }];
     let world_id = storage
         .seed_world(&world, &TestMap::single_room("start"))

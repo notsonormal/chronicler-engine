@@ -297,7 +297,10 @@ fn test_the_request_lists_the_added_rooms_after_the_map_rooms_in_id_order() {
         .into_iter()
         .map(|id| {
             let name = id.trim_start_matches("added_").replace('_', " ");
-            (id.to_string(), Room::added(id.to_string(), &name, "d"))
+            (
+                id.to_string(),
+                Room::added(id.to_string(), &name, "d", None),
+            )
         })
         .collect();
     let world_card = create_test_world();

@@ -8,6 +8,7 @@ use crate::application::generation::gate::GameWriter;
 use crate::domain::model::agent::Role;
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::generation::JobRequest;
+use crate::domain::model::lorebook::LoadedEntries;
 use crate::domain::model::message::{Maker, Message, Swipe};
 use crate::domain::model::settings::AppSettings;
 use crate::domain::model::state::message_types::{MessageKind, MessageType};
@@ -45,6 +46,8 @@ fn narrator_prompt_reads_present_character_card_from_world_not_swipe_state() {
         encounters: Encounters::default(),
         fired_triggers: BTreeSet::new(),
         event_record: None,
+        loaded_entries: LoadedEntries::new(),
+        held_by_repeating_triggers: BTreeSet::new(),
     };
     let opening = Message::new(
         MessageType::Narration,

@@ -49,6 +49,12 @@
             "description": "The ids of the Characters present at the start.",
             "type": "array",
             "items": { "type": "string" }
+          },
+          "fired_triggers": {
+            "description": "Keys of one-time Triggers already fired at the start of this Scenario.",
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 },
+            "default": []
           }
         },
         "required": ["id", "name", "description", "starting_room_id", "text"],

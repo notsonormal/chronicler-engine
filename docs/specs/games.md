@@ -140,6 +140,17 @@ And the text of the active Swipe is the opening text of the first Scenario
 And the Persona's name stands in place of the template variable of that text
 ```
 
+#### Scenario 20.85: A new Game from a Scenario with fired Triggers starts with those Triggers marked fired
+
+```gherkin
+Given a seeded World whose default Scenario lists a one-shot Trigger as already fired, and a Persona
+When the client POST /games with that World and that Persona
+Then the response status is "200 OK"
+And the starting Swipe state holds that Trigger in its fired Triggers
+When the client sends an Action that would otherwise meet that Trigger
+Then the story log gains no event Narration for that Trigger
+```
+
 ### Switch
 
 #### Scenario 18.1: Switching to an existing game answers nothing and makes that Game active

@@ -128,10 +128,14 @@ async fn test_retrigger_does_not_move_the_player_http() {
 // [docs/specs/retrigger.md] SCENARIO: 13.3
 #[tokio::test]
 async fn test_retrigger_sends_the_rendered_direction_to_the_model_http() {
+    use chronicler_engine::domain::model::trigger::TriggerNarration;
     let character = TestCharacter::named("character_1", "Test Character");
     let mut trigger =
         TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);
-    trigger.narration.narration_prompt = "{{user}} notices the lamp.".to_string();
+    trigger.narration = Some(TriggerNarration {
+        name: trigger.narration.map_or_else(String::new, |n| n.name),
+        narration_prompt: "{{user}} notices the lamp.".to_string(),
+    });
     let model = Arc::new(
         ScriptedModel::new()
             .narration("Main narration")
@@ -412,11 +416,14 @@ async fn test_retrigger_runs_from_stored_event_record_after_trigger_is_removed_h
     use chronicler_engine::test_support::empty_sqlite_storage;
 
     let storage = Arc::new(empty_sqlite_storage());
+    use chronicler_engine::domain::model::trigger::TriggerNarration;
     let character = TestCharacter::named("character_1", "Test Character");
     let mut trigger =
         TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);
-    trigger.narration.name = "Secret Bell".to_string();
-    trigger.narration.narration_prompt = "{{user}} hears a distant bell.".to_string();
+    trigger.narration = Some(TriggerNarration {
+        name: "Secret Bell".to_string(),
+        narration_prompt: "{{user}} hears a distant bell.".to_string(),
+    });
     let data = TestDataBuilder::default_test()
         .map(TestMap::single_room("room_1"))
         .characters(vec![character])

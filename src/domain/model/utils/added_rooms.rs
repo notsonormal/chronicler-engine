@@ -62,6 +62,7 @@ pub(crate) fn add_room(
     map: &MapDef,
     name: &str,
     description: &str,
+    region_id: Option<String>,
 ) -> String {
     let key = name_key(name);
     let slug = if key.is_empty() {
@@ -78,7 +79,7 @@ pub(crate) fn add_room(
     }
     state.movement.added_rooms.insert(
         id.clone(),
-        Room::added(id.clone(), name.trim(), description),
+        Room::added(id.clone(), name.trim(), description, region_id),
     );
     id
 }

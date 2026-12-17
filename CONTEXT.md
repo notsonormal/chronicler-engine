@@ -25,12 +25,21 @@ A lasting direction that the player writes for one Game, outside the story. It i
 _Avoid_: Narrator Action, World alteration
 
 **World**:
-A static, authored template: its map of Rooms, its Characters, its Triggers and its Scenarios. Many Games can share one World.
+A static, authored template: its map of Rooms, its Characters, its Triggers, its Lorebook and its Scenarios. Many Games can share one World.
 _Avoid_: Setting, environment
 
 **Scenario**:
-A part of a World: the starting state of a new Game. It has its starting Room, its opening text and the Characters present at the start. A scenario of `docs/specs/` is a spec scenario, not this term.
+A part of a World: the starting state of a new Game. It has its starting Room, its opening text, the Characters present and the Triggers already fired at the start. A scenario of `docs/specs/` is a spec scenario, not this term.
 _Avoid_: Campaign, module
+
+**Region**:
+A named area of a World's map that groups Rooms. An added Room inherits the Region of the Room the Persona moved from.
+
+**Lorebook**:
+The World data that holds its lore entries and each Character's loading mode and key words.
+
+**Lore entry**:
+A named piece of World lore in a Lorebook that enters the prompt always on or when loaded by key word or Trigger.
 
 **Room**:
 A place on the map of a World.
@@ -139,7 +148,7 @@ _Avoid_: Busy flag, lock, generating state
 ### Triggers and model calls
 
 **Trigger**:
-A condition in a World that, when a Game's state meets it, causes an event Narration. A Trigger fires once unless it repeats.
+A condition in a World that, when a Game's state meets it, loads entries and can cause an event Narration. A Trigger fires once unless it repeats.
 _Avoid_: Trigger event, hook, callback
 
 **Quantifier**:
@@ -226,7 +235,7 @@ _Avoid_: History cap, history limit, history budget
 ### State
 
 **Swipe state**:
-The part of a Game's state that one Swipe holds. It has the Room, the added Rooms, the Characters present, the encounters with Characters and the fired Triggers. It can also have an event record. Every Swipe has one.
+The part of a Game's state that one Swipe holds. It has the Room, added Rooms, Characters present, encounters, fired Triggers, loaded entries and any event record. Every Swipe has one.
 _Avoid_: Snapshot, save, checkpoint
 
 **Current state**:

@@ -7,24 +7,39 @@
     "type": "object",
     "properties": {
       "key": { "type": "string", "minLength": 1 },
-      "character_id": { "type": "string", "minLength": 1 },
+      "character_id": {
+        "oneOf": [
+          { "type": "string", "minLength": 1 },
+          { "type": "null" }
+        ]
+      },
       "requirement": {
-        "type": "object",
-        "properties": {
-          "operator": { "type": "string", "enum": ["Eq", "Lt", "Gte"] },
-          "threshold": { "type": "integer", "minimum": 0 }
-        },
-        "required": ["operator", "threshold"],
-        "additionalProperties": false
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "operator": { "type": "string", "enum": ["Eq", "Lt", "Gte"] },
+              "threshold": { "type": "integer", "minimum": 0 }
+            },
+            "required": ["operator", "threshold"],
+            "additionalProperties": false
+          },
+          { "type": "null" }
+        ]
       },
       "narration": {
-        "type": "object",
-        "properties": {
-          "name": { "type": "string" },
-          "narration_prompt": { "type": "string" }
-        },
-        "required": ["name", "narration_prompt"],
-        "additionalProperties": false
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "narration_prompt": { "type": "string" }
+            },
+            "required": ["name", "narration_prompt"],
+            "additionalProperties": false
+          },
+          { "type": "null" }
+        ]
       },
       "repeat": { "type": "boolean" },
       "room_id": {
@@ -32,9 +47,67 @@
           { "type": "string", "minLength": 1 },
           { "type": "null" }
         ]
+      },
+      "region_id": {
+        "oneOf": [
+          { "type": "string", "minLength": 1 },
+          { "type": "null" }
+        ]
+      },
+      "loads": {
+        "type": "object",
+        "properties": {
+          "characters": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 },
+            "default": []
+          },
+          "lore": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 },
+            "default": []
+          }
+        },
+        "additionalProperties": false
       }
     },
-    "required": ["key", "character_id", "requirement", "narration", "repeat"],
+    "required": ["key", "repeat"],
+    "allOf": [
+      {
+        "oneOf": [
+          {
+            "properties": {
+              "character_id": { "type": "string" },
+              "requirement": { "type": "object" }
+            },
+            "required": ["character_id", "requirement"]
+          },
+          {
+            "not": {
+              "anyOf": [
+                {
+                  "properties": { "character_id": { "type": "string" } },
+                  "required": ["character_id"]
+                },
+                {
+                  "properties": { "requirement": { "type": "object" } },
+                  "required": ["requirement"]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "not": {
+          "properties": {
+            "room_id": { "type": "string" },
+            "region_id": { "type": "string" }
+          },
+          "required": ["room_id", "region_id"]
+        }
+      }
+    ],
     "additionalProperties": false
   }
 }

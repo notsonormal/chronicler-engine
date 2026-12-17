@@ -1,0 +1,47 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "World Lorebook",
+  "description": "Character loading modes and lore entries for a World in Chronicler Engine.",
+  "type": "object",
+  "properties": {
+    "character_modes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "character_id": { "type": "string", "minLength": 1 },
+          "mode": { "type": "string", "enum": ["always_on", "keyed"] },
+          "keys": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 },
+            "default": []
+          }
+        },
+        "required": ["character_id", "mode"],
+        "additionalProperties": false
+      },
+      "default": []
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": { "type": "string", "minLength": 1 },
+          "name": { "type": "string", "minLength": 1 },
+          "text": { "type": "string" },
+          "mode": { "type": "string", "enum": ["always_on", "keyed"] },
+          "keys": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 },
+            "default": []
+          }
+        },
+        "required": ["key", "name", "text", "mode"],
+        "additionalProperties": false
+      },
+      "default": []
+    }
+  },
+  "additionalProperties": false
+}

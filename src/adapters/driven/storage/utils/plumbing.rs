@@ -83,6 +83,10 @@ pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[
         version: 51,
         apply: refresh_system_default_perspective,
     },
+    MigrationStep {
+        version: 52,
+        apply: add_lorebook_and_unprompted_entries_columns,
+    },
 ];
 
 const _: () = {
@@ -285,4 +289,19 @@ const MIGRATION_51_REFRESH: SeedRefreshLabels = SeedRefreshLabels {
 
 fn refresh_system_default_perspective(conn: &Connection) -> Result<(), EngineError> {
     update_built_in_default_seeds(conn, SYSTEM_DEFAULT_SEEDS, MIGRATION_51_REFRESH)
+}
+
+fn add_lorebook_and_unprompted_entries_columns(conn: &Connection) -> Result<(), EngineError> {
+    const CTX: &str = "Migration 52 (add_lorebook_and_unprompted_entries_columns) failed";
+    if !has_column(conn, "worlds", "lorebook", CTX)? {
+        conn.execute_batch("ALTER TABLE worlds ADD COLUMN lorebook TEXT NOT NULL DEFAULT '{}';")
+            .db_context(CTX)?;
+    }
+    if !has_column(conn, "llm_messages", "unprompted_entries", CTX)? {
+        conn.execute_batch(
+            "ALTER TABLE llm_messages ADD COLUMN unprompted_entries TEXT NOT NULL DEFAULT '[]';",
+        )
+        .db_context(CTX)?;
+    }
+    Ok(())
 }

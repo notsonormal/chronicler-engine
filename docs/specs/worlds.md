@@ -259,3 +259,12 @@ When the client POST /worlds with another new key and an empty default room imag
 Then the response is a 200 with an empty body
 And that stored World holds no default room image
 ```
+
+#### Scenario 25.32: A World update preserves its stored Triggers and Lorebook
+
+```gherkin
+Given a seeded World whose Triggers and Lorebook hold entries
+When the client POST /worlds/{key} with the full World form
+Then the response is a 200 with an empty body
+And the stored World keeps its Triggers and its Lorebook
+```

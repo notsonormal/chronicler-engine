@@ -1,12 +1,19 @@
 use std::collections::HashSet;
 
+use crate::domain::model::lorebook::Lorebook;
 use crate::domain::model::message::{Maker, Message, Swipe};
 use crate::domain::model::state::message_types::{MessageKind, MessageType};
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::tail::Tail;
 
 fn state() -> SwipeState {
-    SwipeState::starting(None, &HashSet::new(), "hall")
+    SwipeState::starting(
+        None,
+        &HashSet::new(),
+        &HashSet::new(),
+        &Lorebook::default(),
+        "hall",
+    )
 }
 
 fn opening_of(makers: &[Maker], active_swipe_index: usize) -> Tail {

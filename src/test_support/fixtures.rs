@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::domain::model::character::{CharacterSheet, CharacterCard, PersonaCard};
+use crate::domain::model::lorebook::Lorebook;
 use crate::domain::model::map::{Direction, MapDef, Overworld, Region, Room};
 use crate::domain::model::game::GameId;
 use crate::domain::model::message::{Maker, Message, Swipe};
@@ -18,7 +19,9 @@ use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::state::message_types::{MessageKind, MessageType, StoryRow};
 use crate::domain::model::story_window::StoryWindowEntry;
 use crate::adapters::driven::storage::TxToken;
-use crate::domain::model::trigger::{ComparisonOperator, Trigger, TriggerNarration, TriggerRequirement};
+use crate::domain::model::trigger::{
+    ComparisonOperator, Trigger, TriggerLoads, TriggerNarration, TriggerRequirement,
+};
 use crate::domain::model::scenario::StartingScenario;
 use crate::domain::model::world::{WorldCard, WorldManifest};
 use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
@@ -167,17 +170,19 @@ impl TestTrigger {
     ) -> Trigger {
         Trigger {
             key,
-            character_id: character_id.to_string(),
-            requirement: TriggerRequirement {
+            character_id: Some(character_id.to_string()),
+            requirement: Some(TriggerRequirement {
                 operator: op,
                 threshold: n,
-            },
-            narration: TriggerNarration {
+            }),
+            narration: Some(TriggerNarration {
                 name: header_name,
                 narration_prompt,
-            },
+            }),
             repeat: false,
             room_id,
+            region_id: None,
+            loads: TriggerLoads::default(),
         }
     }
 }
@@ -194,6 +199,7 @@ impl TestMap {
             items: vec![],
             image_path: None,
             navigation_description: None,
+            region_id: None,
         }
     }
 
@@ -235,7 +241,13 @@ pub struct TestSwipeState;
 
 impl TestSwipeState {
     pub fn in_room(room_id: &str) -> SwipeState {
-        SwipeState::starting(None, &std::collections::HashSet::new(), room_id)
+        SwipeState::starting(
+            None,
+            &std::collections::HashSet::new(),
+            &std::collections::HashSet::new(),
+            &Lorebook::default(),
+            room_id,
+        )
     }
 }
 
@@ -368,6 +380,7 @@ pub fn create_test_map() -> MapDef {
         items: vec![],
         image_path: None,
         navigation_description: None,
+        region_id: None,
     };
 
     let room2 = Room {
@@ -378,6 +391,7 @@ pub fn create_test_map() -> MapDef {
         items: vec![],
         image_path: None,
         navigation_description: None,
+        region_id: None,
     };
 
     let room3 = Room {
@@ -388,6 +402,7 @@ pub fn create_test_map() -> MapDef {
         items: vec![],
         image_path: None,
         navigation_description: None,
+        region_id: None,
     };
 
     let region = Region {
@@ -417,6 +432,7 @@ pub fn create_test_world_with_scenario() -> WorldCard {
             starting_room_id: "room1".to_string(),
             text: "You wake up in a cozy room.".to_string(),
             characters_present: vec![],
+            fired_triggers: vec![],
         }],
         ..Default::default()
     }

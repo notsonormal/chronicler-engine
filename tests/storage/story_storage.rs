@@ -1,17 +1,12 @@
-use std::collections::BTreeSet;
-
 use chronicler_engine::adapters::driven::storage::db::DbPool;
 use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::domain::model::dock::OptionsFailure;
 use chronicler_engine::domain::model::game::{GameId, NewGame};
 use chronicler_engine::domain::model::message::{Maker, Message, Swipe, SwipeAt};
 use chronicler_engine::domain::model::state::message_types::{MessageKind, MessageType};
-use chronicler_engine::domain::model::state::movement::MovementState;
-use chronicler_engine::domain::model::state::scene_state::SceneState;
 use chronicler_engine::domain::model::state::swipe_state::SwipeState;
-use chronicler_engine::domain::model::trigger::Encounters;
 use chronicler_engine::error::EngineError;
-use chronicler_engine::test_support::{test_new_game, tx_token};
+use chronicler_engine::test_support::{test_new_game, tx_token, TestSwipeState};
 
 const WORLD_KEY: &str = "record_world";
 
@@ -20,13 +15,7 @@ fn new_game(name: &str) -> NewGame {
 }
 
 fn state_in(room: &str) -> SwipeState {
-    SwipeState {
-        movement: MovementState::at(room),
-        scene: SceneState::default(),
-        encounters: Encounters::default(),
-        fired_triggers: BTreeSet::new(),
-        event_record: None,
-    }
+    TestSwipeState::in_room(room)
 }
 
 fn swipe(text: &str) -> Swipe {

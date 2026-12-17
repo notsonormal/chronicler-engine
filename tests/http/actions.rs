@@ -107,7 +107,7 @@ async fn test_input_persisted_before_narration_http() {
 async fn test_quantifier_character_fires_trigger_http() {
     use chronicler_engine::domain::model::character::CharacterCard;
     use chronicler_engine::domain::model::trigger::{
-        ComparisonOperator, Trigger, TriggerNarration, TriggerRequirement,
+        ComparisonOperator, Trigger, TriggerLoads, TriggerNarration, TriggerRequirement,
     };
 
     let character = CharacterCard {
@@ -118,17 +118,19 @@ async fn test_quantifier_character_fires_trigger_http() {
     };
     let trigger = Trigger {
         key: "greeting".to_string(),
-        character_id: "character_1".to_string(),
-        requirement: TriggerRequirement {
+        character_id: Some("character_1".to_string()),
+        requirement: Some(TriggerRequirement {
             operator: ComparisonOperator::Eq,
             threshold: 0,
-        },
-        narration: TriggerNarration {
+        }),
+        narration: Some(TriggerNarration {
             name: "Greeting".to_string(),
             narration_prompt: "The Character greets you warmly.".to_string(),
-        },
+        }),
         repeat: false,
         room_id: None,
+        region_id: None,
+        loads: TriggerLoads::default(),
     };
     let data = TestDataBuilder::default_test()
         .characters(vec![character])
@@ -408,7 +410,7 @@ async fn test_failing_narrator_sets_failed_status_http() {
 async fn test_trigger_narration_failure_preserves_main_sets_failed_http() {
     use chronicler_engine::domain::model::character::CharacterCard;
     use chronicler_engine::domain::model::trigger::{
-        ComparisonOperator, Trigger, TriggerNarration, TriggerRequirement,
+        ComparisonOperator, Trigger, TriggerLoads, TriggerNarration, TriggerRequirement,
     };
 
     let character = CharacterCard {
@@ -419,17 +421,19 @@ async fn test_trigger_narration_failure_preserves_main_sets_failed_http() {
     };
     let trigger = Trigger {
         key: "greeting".to_string(),
-        character_id: "character_1".to_string(),
-        requirement: TriggerRequirement {
+        character_id: Some("character_1".to_string()),
+        requirement: Some(TriggerRequirement {
             operator: ComparisonOperator::Eq,
             threshold: 0,
-        },
-        narration: TriggerNarration {
+        }),
+        narration: Some(TriggerNarration {
             name: "Greeting".to_string(),
             narration_prompt: "The Character greets you.".to_string(),
-        },
+        }),
         repeat: false,
         room_id: None,
+        region_id: None,
+        loads: TriggerLoads::default(),
     };
     let data = TestDataBuilder::default_test()
         .characters(vec![character])
@@ -1189,6 +1193,7 @@ async fn test_a_destination_that_spells_an_added_room_moves_the_player_into_it_h
         "added_misty_glade".to_string(),
         "Misty Glade",
         "A glade the player visited before.",
+        None,
     );
     corrupt_start_state(&storage, active_game_of(&state), |start| {
         start
@@ -1618,4 +1623,176 @@ async fn test_guide_and_impersonate_replace_user_placeholder_while_filtering_oth
         !impersonate_prompt.contains("{{user}}"),
         "impersonate prompt must not hold raw {{user}}: {impersonate_prompt}"
     );
+}
+
+// [docs/specs/actions.md] SCENARIO: 6.9
+#[tokio::test]
+async fn test_region_scoped_trigger_fires_in_authored_and_added_rooms_http() {
+    use chronicler_engine::domain::model::map::{MapDef, Overworld, Region};
+    use chronicler_engine::domain::model::trigger::{Trigger, TriggerLoads, TriggerNarration};
+
+    let map = MapDef {
+        overworld: Overworld {
+            id: "ow".to_string(),
+            name: "World".to_string(),
+            regions: vec![
+                Region {
+                    id: "mall".to_string(),
+                    name: "Mall".to_string(),
+                    rooms: vec![TestMap::room("fountain")],
+                },
+                Region {
+                    id: "valley".to_string(),
+                    name: "Valley".to_string(),
+                    rooms: vec![TestMap::room("valley_road")],
+                },
+            ],
+        },
+    };
+    let triggers = vec![
+        Trigger {
+            key: "valley_arrival".to_string(),
+            character_id: None,
+            requirement: None,
+            narration: Some(TriggerNarration {
+                name: "Valley Arrival".to_string(),
+                narration_prompt: "Cold wind sweeps the valley.".to_string(),
+            }),
+            repeat: false,
+            room_id: None,
+            region_id: Some("valley".to_string()),
+            loads: TriggerLoads::default(),
+        },
+        Trigger {
+            key: "valley_echo".to_string(),
+            character_id: None,
+            requirement: None,
+            narration: Some(TriggerNarration {
+                name: "Valley Echo".to_string(),
+                narration_prompt: "Distant hum in the valley.".to_string(),
+            }),
+            repeat: true,
+            room_id: None,
+            region_id: Some("valley".to_string()),
+            loads: TriggerLoads::default(),
+        },
+    ];
+    let data = TestDataBuilder::default_test()
+        .map(map)
+        .triggers(triggers)
+        .build();
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("You reach the valley road.")
+            .after_narration(analysis_report(&[], Some("valley_road")))
+            .event_narration("A cold wind greets you.")
+            .after_narration(analysis_report(&[], None))
+            .narration("You slip into an old shed.")
+            .after_narration(analysis_report_of_new_place("Old Shed", "A rusted shed."))
+            .event_narration("The hum reaches even inside the shed.")
+            .after_narration(analysis_report(&[], None))
+            .narration("You head back to the mall.")
+            .after_narration(analysis_report(&[], Some("fountain"))),
+    );
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .model(model)
+        .build_with_state();
+
+    assert_answers_nothing(post_action(&app, "walk to valley").await).await;
+    assert!(wait_settled(&state, 2000).await);
+    assert_answers_nothing(post_action(&app, "enter old shed").await).await;
+    assert!(wait_settled(&state, 2000).await);
+    assert_answers_nothing(post_action(&app, "return to mall").await).await;
+    assert!(wait_settled(&state, 2000).await);
+
+    let messages = story_of(&state);
+    let events: Vec<&str> = messages.iter().filter_map(|m| m.event_header()).collect();
+    assert_eq!(events, vec!["Valley Arrival", "Valley Echo"]);
+}
+
+// [docs/specs/actions.md] SCENARIO: 6.10
+#[tokio::test]
+async fn test_load_only_and_multi_match_triggers_http() {
+    use chronicler_engine::domain::model::trigger::{Trigger, TriggerLoads, TriggerNarration};
+
+    let triggers = vec![
+        Trigger {
+            key: "silent_load".to_string(),
+            character_id: None,
+            requirement: None,
+            narration: None,
+            repeat: false,
+            room_id: None,
+            region_id: None,
+            loads: TriggerLoads::default(),
+        },
+        Trigger {
+            key: "first_event".to_string(),
+            character_id: None,
+            requirement: None,
+            narration: Some(TriggerNarration {
+                name: "First Event".to_string(),
+                narration_prompt: "First event happens.".to_string(),
+            }),
+            repeat: false,
+            room_id: None,
+            region_id: None,
+            loads: TriggerLoads::default(),
+        },
+        Trigger {
+            key: "second_event".to_string(),
+            character_id: None,
+            requirement: None,
+            narration: Some(TriggerNarration {
+                name: "Second Event".to_string(),
+                narration_prompt: "Second event happens.".to_string(),
+            }),
+            repeat: false,
+            room_id: None,
+            region_id: None,
+            loads: TriggerLoads::default(),
+        },
+    ];
+    let data = TestDataBuilder::default_test().triggers(triggers).build();
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("You look around.")
+            .after_narration(analysis_report(&[], None))
+            .event_narration("First event strikes.")
+            .after_narration(analysis_report(&[], None))
+            .narration("You look again.")
+            .after_narration(analysis_report(&[], None))
+            .event_narration("Second event strikes.")
+            .after_narration(analysis_report(&[], None)),
+    );
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .model(model)
+        .build_with_state();
+
+    assert_answers_nothing(post_action(&app, "look").await).await;
+    assert!(wait_settled(&state, 2000).await);
+
+    let debug_after_first = state
+        .game_view_query
+        .get_debug_state(active_game_of(&state))
+        .expect("debug state");
+    assert!(debug_after_first.fired_triggers.contains("silent_load"));
+    assert!(debug_after_first.fired_triggers.contains("first_event"));
+    assert!(!debug_after_first.fired_triggers.contains("second_event"));
+    let events_after_first: Vec<String> = story_of(&state)
+        .iter()
+        .filter_map(|m| m.event_header().map(str::to_string))
+        .collect();
+    assert_eq!(events_after_first, vec!["First Event"]);
+
+    assert_answers_nothing(post_action(&app, "look again").await).await;
+    assert!(wait_settled(&state, 2000).await);
+
+    let events_after_second: Vec<String> = story_of(&state)
+        .iter()
+        .filter_map(|m| m.event_header().map(str::to_string))
+        .collect();
+    assert_eq!(events_after_second, vec!["First Event", "Second Event"]);
 }

@@ -27,6 +27,20 @@ impl MapDef {
     pub fn get_room_by_id(&self, room_id: &str) -> Option<&Room> {
         self.rooms().find(|room| room.id == room_id)
     }
+
+    pub fn region_of_room(&self, room_id: &str) -> Option<&Region> {
+        self.overworld
+            .regions
+            .iter()
+            .find(|region| region.rooms.iter().any(|room| room.id == room_id))
+    }
+
+    pub fn region_by_id(&self, region_id: &str) -> Option<&Region> {
+        self.overworld
+            .regions
+            .iter()
+            .find(|region| region.id == region_id)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -48,10 +62,17 @@ pub struct Room {
     pub image_path: Option<String>,
     #[serde(default)]
     pub navigation_description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region_id: Option<String>,
 }
 
 impl Room {
-    pub fn added(id: impl Into<String>, name: &str, description: &str) -> Self {
+    pub fn added(
+        id: impl Into<String>,
+        name: &str,
+        description: &str,
+        region_id: Option<String>,
+    ) -> Self {
         Self {
             id: id.into(),
             name: name.to_string(),
@@ -60,6 +81,7 @@ impl Room {
             items: vec![],
             image_path: None,
             navigation_description: None,
+            region_id,
         }
     }
 }
