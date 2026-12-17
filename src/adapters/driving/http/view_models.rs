@@ -182,7 +182,6 @@ pub struct StoryRowView {
     pub event_header: Option<String>,
     pub swipe_count: usize,
     pub active_swipe_index: usize,
-    /// `Some` on the last Message only: the rest of the story log has no controls.
     pub controls: Option<LastMessageControls>,
 }
 

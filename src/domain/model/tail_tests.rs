@@ -165,27 +165,32 @@ fn a_control_that_shows_is_a_request_that_the_story_accepts() {
     for count in [1, 2] {
         for swipes in [1, 3] {
             for active in 0..swipes {
-                let mut tail =
-                    story_ending_in(MessageKind::Narration, MessageType::Narration, swipes, count);
+                let mut tail = story_ending_in(
+                    MessageKind::Narration,
+                    MessageType::Narration,
+                    swipes,
+                    count,
+                );
                 tail.last.active_swipe_index = active;
                 let controls = tail.controls();
 
                 assert_eq!(controls.can_delete, tail.accept_delete(9).is_ok());
-                for shown in [controls.previous_swipe, controls.next_swipe]
-                    .into_iter()
-                    .flatten()
-                {
-                    assert_eq!(
-                        tail.accept_switch(9, shown),
-                        Ok(SwipeAt {
-                            message: 9,
-                            swipe: shown
-                        })
-                    );
-                }
+                assert_shown_swipes_are_accepted(
+                    &tail,
+                    [controls.previous_swipe, controls.next_swipe],
+                );
                 assert_eq!(controls.previous_swipe.is_some(), active > 0);
                 assert_eq!(controls.next_swipe.is_some(), active + 1 < swipes);
             }
         }
+    }
+}
+
+fn assert_shown_swipes_are_accepted(tail: &Tail, shown: [Option<usize>; 2]) {
+    for swipe in shown.into_iter().flatten() {
+        assert_eq!(
+            tail.accept_switch(9, swipe),
+            Ok(SwipeAt { message: 9, swipe })
+        );
     }
 }

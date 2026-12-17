@@ -16,10 +16,8 @@ impl Storage {
     }
 }
 
-/// A Message with its chat, as the Rewrite panel shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MessageChat {
-    /// The text of the active Swipe of the Message.
     pub current_text: String,
     pub chat: RewriteChat,
 }
@@ -33,8 +31,7 @@ struct RewriteRow {
 }
 
 impl RewriteReads<'_> {
-    /// The chat of `message`, which is empty when the Message has none. `None` when the
-    /// story of `game` does not hold the Message: it is gone, with its chat.
+    /// `None` only when the story lacks `message`; a Message with no chat yields an empty chat.
     pub fn chat(&self, game: GameId, message: u64) -> Result<Option<RewriteChat>, EngineError> {
         self.storage
             .with_backend_mut(StorageCall::RewriteChat, |backend| match backend {
@@ -42,8 +39,8 @@ impl RewriteReads<'_> {
             })
     }
 
-    /// The Message with its chat. `None` when the story of `game` does not hold the
-    /// Message. One connection holds every read, so no write lands between them.
+    /// `None` when the story of `game` lacks `message`. One connection holds both reads, so no
+    /// write lands between them.
     pub fn message_chat(
         &self,
         game: GameId,

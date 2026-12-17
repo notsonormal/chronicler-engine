@@ -83,8 +83,7 @@ impl Tail {
         self.last.message_type == MessageType::Input
     }
 
-    /// The Message that a request names must be the last one. A story with no Message holds
-    /// none that the request names, as a deleted Message does not.
+    /// A story with no Message holds none that the request names, as a deleted Message does not.
     pub fn of_last_named(tail: Option<&Tail>, named: u64) -> Result<&Tail, LastMessageRefusal> {
         let tail = tail.ok_or(LastMessageRefusal::Changed)?;
         tail.require_named(named)?;
@@ -123,8 +122,7 @@ impl Tail {
         self.count > 1
     }
 
-    /// What the controls of the last Message offer. The refusals above are the same rules,
-    /// so a control that shows is a request that the story accepts.
+    /// The refusals above are the same rules, so a control that shows is a request that the story accepts.
     pub fn controls(&self) -> LastMessageControls {
         let swipe_count = self.last.swipes.len();
         let active = self.last.active_swipe_index;
@@ -142,8 +140,6 @@ impl Tail {
     }
 }
 
-/// The controls that only the last Message of a story carries. The story log shows them
-/// and nothing else decides them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LastMessageControls {
     pub can_delete: bool,

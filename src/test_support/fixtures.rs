@@ -563,7 +563,7 @@ pub fn window_entries(rows: &[StoryRow]) -> Vec<StoryWindowEntry> {
         .collect()
 }
 
-/// The controls of the last row of a story that holds `rows`, with a Retrigger on offer.
+/// Offers a Retrigger whatever the last row's kind.
 pub fn last_controls_of(rows: &[StoryRow]) -> Option<LastMessageControls> {
     let last = rows.last()?;
     let tail = Tail {

@@ -7,7 +7,6 @@ use crate::domain::model::tail::LastMessageControls;
 #[derive(Debug, Clone, PartialEq)]
 pub struct StoryWindow {
     pub entries: Vec<StoryWindowEntry>,
-    /// What the last entry's controls offer. It is absent when the window has no entry.
     pub last_controls: Option<LastMessageControls>,
     /// The World description that the window shows above the opening Narration,
     /// with its template variables filled. It is absent when the opening has left
