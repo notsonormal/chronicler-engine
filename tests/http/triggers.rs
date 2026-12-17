@@ -149,7 +149,7 @@ fn two_trigger_world_app() -> (axum::Router, AppState) {
     (app, state)
 }
 
-// [docs/specs/triggers.md] SCENARIO: 51.1
+// [docs/specs/triggers.md] SCENARIO: 55.1
 #[tokio::test]
 async fn test_trigger_forms_render_world_options_and_stored_values_http() {
     let (app, _state) = two_trigger_world_app();
@@ -209,7 +209,7 @@ async fn test_trigger_forms_render_world_options_and_stored_values_http() {
     }
 }
 
-// [docs/specs/triggers.md] SCENARIO: 51.2
+// [docs/specs/triggers.md] SCENARIO: 55.2
 #[tokio::test]
 async fn test_create_edit_and_delete_trigger_updates_world_and_preview_http() {
     let (app, state) = two_trigger_world_app();
@@ -289,7 +289,7 @@ async fn test_create_edit_and_delete_trigger_updates_world_and_preview_http() {
     assert!(!triggers_after_delete.contains("Hall Warning"));
 }
 
-// [docs/specs/triggers.md] SCENARIO: 51.3
+// [docs/specs/triggers.md] SCENARIO: 55.3
 #[tokio::test]
 async fn test_move_trigger_reorders_list_and_updates_preview_http() {
     let (app, _state) = two_trigger_world_app();
@@ -332,7 +332,7 @@ async fn test_move_trigger_reorders_list_and_updates_preview_http() {
     assert!(first_pos < second_pos, "first restored ahead of second");
 }
 
-// [docs/specs/triggers.md] SCENARIO: 51.4
+// [docs/specs/triggers.md] SCENARIO: 55.4
 #[tokio::test]
 async fn test_trigger_validation_refuses_bad_keys_blanks_duplicates_and_lt_zero_http() {
     let (app, state) = two_trigger_world_app();
@@ -471,7 +471,7 @@ async fn test_trigger_validation_refuses_bad_keys_blanks_duplicates_and_lt_zero_
     assert_answers_nothing(post_form(&app, "/worlds/manor/triggers", &gte_zero).await).await;
 }
 
-// [docs/specs/triggers.md] SCENARIO: 51.5
+// [docs/specs/triggers.md] SCENARIO: 55.5
 #[tokio::test]
 async fn test_missing_trigger_returns_404_and_invalid_move_returns_400_http() {
     let (app, state) = two_trigger_world_app();
@@ -524,7 +524,7 @@ async fn test_missing_trigger_returns_404_and_invalid_move_returns_400_http() {
     assert_eq!(list[1].key, "second_trigger");
 }
 
-// [docs/specs/triggers.md] SCENARIO: 51.6
+// [docs/specs/triggers.md] SCENARIO: 55.6
 #[tokio::test]
 async fn test_saving_trigger_with_missing_character_or_room_keeps_and_flags_it_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -597,7 +597,7 @@ async fn test_saving_trigger_with_missing_character_or_room_keeps_and_flags_it_h
     );
 }
 
-// [docs/specs/triggers.md] SCENARIO: 51.7
+// [docs/specs/triggers.md] SCENARIO: 55.7
 #[tokio::test]
 async fn test_edited_one_time_trigger_that_already_fired_does_not_fire_again_http() {
     let character = CharacterCard {
@@ -695,7 +695,7 @@ async fn test_edited_one_time_trigger_that_already_fired_does_not_fire_again_htt
     assert_eq!(second_game_events[0].event_header(), Some("Edited Event"));
 }
 
-// [docs/specs/triggers.md] SCENARIO: 51.8
+// [docs/specs/triggers.md] SCENARIO: 55.8
 #[tokio::test]
 async fn test_moving_trigger_changes_which_trigger_fires_http() {
     let character = CharacterCard {

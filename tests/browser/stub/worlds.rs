@@ -159,7 +159,7 @@ async fn check_a_selection_click_during_a_load_drops_the_stale_answer(
     wait_for_pane_heading(&page, "Free Personas").await;
 }
 
-// [docs/specs/browser_triggers.md] SCENARIO: 52.2
+// [docs/specs/browser_triggers.md] SCENARIO: 56.2
 async fn check_trigger_autokey_normalizes_and_stops_after_manual_edit(
     page: playwright_rs::Page,
     _stub: StubServer,
