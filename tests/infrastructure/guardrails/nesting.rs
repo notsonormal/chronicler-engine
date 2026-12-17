@@ -400,9 +400,9 @@ fn f() {
     #[test]
     fn check_nesting_depth_map_err_in_for_loop_no_violation() {
         let src = r#"
-fn f(backend: &mut Backend) -> Result<(), ()> {
-    let closure = |b: &mut Backend| match b {
-        Backend::Sqlite => {
+fn f(backend: &mut Database) -> Result<(), ()> {
+    let closure = |b: &mut Database| match b {
+        Database::Sqlite => {
             for row in rows() {
                 let _ = row.map_err(|e| format!("err: {e:?}"))?;
             }

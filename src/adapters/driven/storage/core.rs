@@ -1,9 +1,9 @@
 //! [DOC: docs/diataxis/reference/storage.md]
 
-use std::collections::HashMap;
-use std::sync::Mutex;
 #[cfg(feature = "testing")]
-use std::sync::Arc;
+use std::collections::HashMap;
+#[cfg(feature = "testing")]
+use std::sync::{Arc, Mutex};
 
 use crate::adapters::driven::storage::changes::ChangeRevision;
 use crate::adapters::driven::storage::db::DbPool;
@@ -14,16 +14,12 @@ use crate::error::{DatabaseContext, EngineError};
 use super::test_support::{CallPause, CallPauseState, TestFailureHandle, TestOverride};
 
 pub struct Storage {
-    backend: Mutex<BackendKind>,
+    pool: DbPool,
     changes: ChangeRevision,
     #[cfg(feature = "testing")]
+    failures: TestFailureHandle,
+    #[cfg(feature = "testing")]
     pauses: Mutex<HashMap<StorageCall, Arc<CallPauseState>>>,
-}
-
-/// [TRIVIAL_ENUM]
-#[derive(Clone)]
-pub enum Backend {
-    Sqlite { pool: DbPool },
 }
 
 /// [TRIVIAL_ENUM]
@@ -142,45 +138,29 @@ impl StorageCall {
     }
 }
 
-/// [TRIVIAL_ENUM]
-pub enum BackendKind {
-    Direct(Backend),
+pub(crate) struct WriteOverrides {
     #[cfg(feature = "testing")]
-    Test {
-        base: Box<Backend>,
-        overrides: Arc<Mutex<HashMap<StorageCall, TestOverride>>>,
-        writes: Arc<Mutex<HashMap<TxWrite, TestOverride>>>,
-    },
-}
-
-/// [TRIVIAL_ENUM]
-pub(crate) enum WriteOverrides {
-    Direct,
-    #[cfg(feature = "testing")]
-    Test(Arc<Mutex<HashMap<TxWrite, TestOverride>>>),
+    failures: TestFailureHandle,
 }
 
 impl WriteOverrides {
     #[cfg_attr(not(feature = "testing"), allow(unused_variables))]
     pub(crate) fn fail_if_injected(&self, write: TxWrite) -> Result<(), EngineError> {
-        match self {
-            Self::Direct => Ok(()),
-            #[cfg(feature = "testing")]
-            Self::Test(writes) => {
-                match writes.lock().unwrap_or_else(|e| e.into_inner()).get(&write) {
-                    Some(override_) => Err(override_.to_error()),
-                    None => Ok(()),
-                }
-            }
+        #[cfg(feature = "testing")]
+        if let Some(error) = self.failures.write_failure_of(write) {
+            return Err(error);
         }
+        Ok(())
     }
 }
 
 impl Storage {
     pub fn new_sqlite(pool: DbPool) -> Self {
         Self {
-            backend: Mutex::new(BackendKind::Direct(Backend::Sqlite { pool })),
+            pool,
             changes: ChangeRevision::new(),
+            #[cfg(feature = "testing")]
+            failures: TestFailureHandle::new(),
             #[cfg(feature = "testing")]
             pauses: Mutex::new(HashMap::new()),
         }
@@ -205,67 +185,13 @@ impl Storage {
 
     #[cfg(feature = "testing")]
     pub fn with_test_failures(self) -> (Self, TestFailureHandle) {
-        let overrides = Arc::new(Mutex::new(HashMap::new()));
-        let writes = Arc::new(Mutex::new(HashMap::new()));
-        let storage = self.with_overrides(Arc::clone(&overrides), Arc::clone(&writes));
-        (storage, TestFailureHandle { overrides, writes })
+        let handle = self.failures.clone();
+        (self, handle)
     }
 
     #[cfg(feature = "testing")]
     pub fn add_failure(&self, call: StorageCall, override_: TestOverride) {
-        let mut backend = match self.backend.lock() {
-            Ok(guard) => guard,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        let direct = match &*backend {
-            BackendKind::Test { overrides, .. } => {
-                overrides
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .insert(call, override_);
-                return;
-            }
-            BackendKind::Direct(direct) => direct.clone(),
-        };
-        let mut overrides = HashMap::new();
-        overrides.insert(call, override_);
-        *backend = BackendKind::Test {
-            base: Box::new(direct),
-            overrides: Arc::new(Mutex::new(overrides)),
-            writes: Arc::new(Mutex::new(HashMap::new())),
-        };
-    }
-
-    #[cfg(feature = "testing")]
-    fn with_overrides(
-        self,
-        overrides: Arc<Mutex<HashMap<StorageCall, TestOverride>>>,
-        writes: Arc<Mutex<HashMap<TxWrite, TestOverride>>>,
-    ) -> Self {
-        let changes = self.changes;
-        let backend = match self.backend.into_inner() {
-            Ok(b) => b,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        let base = match backend {
-            BackendKind::Direct(other) => Box::new(other),
-            BackendKind::Test { base, .. } => {
-                debug_assert!(
-                    false,
-                    "with_overrides called on Storage already in Test mode; existing overrides silently dropped"
-                );
-                base
-            }
-        };
-        Self {
-            backend: Mutex::new(BackendKind::Test {
-                base,
-                overrides,
-                writes,
-            }),
-            changes,
-            pauses: self.pauses,
-        }
+        self.failures.set(call, override_);
     }
 
     #[cfg(feature = "testing")]
@@ -299,48 +225,44 @@ impl Storage {
         )
     }
 
-    pub(crate) fn with_backend_mut<F, T>(&self, call: StorageCall, f: F) -> Result<T, EngineError>
+    pub(crate) fn with_conn<F, T>(&self, call: StorageCall, f: F) -> Result<T, EngineError>
     where
-        F: FnOnce(&mut Backend) -> Result<T, EngineError>,
+        F: FnOnce(&rusqlite::Connection) -> Result<T, EngineError>,
     {
-        self.with_backend_writes(call, |backend, _writes| f(backend))
+        self.with_conn_and_writes(call, |conn, _writes| f(conn))
     }
 
-    #[allow(unused_variables)]
-    pub(crate) fn with_backend_writes<F, T>(
+    #[cfg(feature = "testing")]
+    fn write_overrides(&self) -> WriteOverrides {
+        WriteOverrides {
+            failures: self.failures.clone(),
+        }
+    }
+
+    #[cfg(not(feature = "testing"))]
+    fn write_overrides(&self) -> WriteOverrides {
+        WriteOverrides {}
+    }
+
+    pub(crate) fn with_conn_and_writes<F, T>(
         &self,
         call: StorageCall,
         f: F,
     ) -> Result<T, EngineError>
     where
-        F: FnOnce(&mut Backend, WriteOverrides) -> Result<T, EngineError>,
+        F: FnOnce(&rusqlite::Connection, WriteOverrides) -> Result<T, EngineError>,
     {
         #[cfg(feature = "testing")]
         self.wait_if_paused(call);
 
-        let mut backend = match self.backend.lock() {
-            Ok(guard) => guard,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        let result = match &mut *backend {
-            BackendKind::Direct(inner) => f(inner, WriteOverrides::Direct),
-            #[cfg(feature = "testing")]
-            BackendKind::Test {
-                overrides,
-                base,
-                writes,
-            } => {
-                if let Some(override_) = overrides
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .get(&call)
-                {
-                    return Err(override_.to_error());
-                }
-                f(base.as_mut(), WriteOverrides::Test(Arc::clone(writes)))
-            }
-        };
-        // Bumped while the backend lock is held: a load that reads the committed data
+        #[cfg(feature = "testing")]
+        if let Some(error) = self.failures.failure_of(call) {
+            return Err(error);
+        }
+
+        let conn = self.pool.conn();
+        let result = f(&conn, self.write_overrides());
+        // Bumped while the connection lock is held: a load that reads the committed data
         // waits for the lock, so it never sees a new revision with the old data.
         if result.is_ok() && call.writes() {
             self.changes.bump();
@@ -351,17 +273,14 @@ impl Storage {
 
 impl Storage {
     pub fn touch_game_updated_at(&self, game_id: GameId) -> Result<(), EngineError> {
-        self.with_backend_mut(StorageCall::TouchGameUpdatedAt, |backend| match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                let now = chrono::Utc::now().to_rfc3339();
-                conn.execute(
-                    "UPDATE games SET updated_at = ?1 WHERE id = ?2",
-                    rusqlite::params![&now, game_id.0 as i64],
-                )
-                .db_context("Failed to touch the game")?;
-                Ok(())
-            }
+        self.with_conn(StorageCall::TouchGameUpdatedAt, |conn| {
+            let now = chrono::Utc::now().to_rfc3339();
+            conn.execute(
+                "UPDATE games SET updated_at = ?1 WHERE id = ?2",
+                rusqlite::params![&now, game_id.0 as i64],
+            )
+            .db_context("Failed to touch the game")?;
+            Ok(())
         })
     }
 }

@@ -36,11 +36,11 @@ A file copy of the `.db` alone is complete only when the server is stopped. `sql
 
 ## Transactions
 
-One `Storage::transaction` call runs one **transaction**: a group of record writes that lands whole. A request can run several transactions. A Job opens one transaction for each save it makes. A transaction holds the backend mutex for its whole run, so the closure of a transaction makes no `Storage` call. That call would wait on the mutex.
+One `Storage::transaction` call runs one **transaction**: a group of record writes that lands whole. A request can run several transactions. A Job opens one transaction for each save it makes. A transaction holds the connection mutex for its whole run, so the closure of a transaction makes no `Storage` call. That call would wait on the mutex.
 
-- **`Tx`** holds the record writes of one transaction, and every record write exists only on `Tx`. It exists on SQLite only. A `Tx` serves one Game, so no write reaches another Game.
+- **`Tx`** holds the record writes of one transaction, and every record write exists only on `Tx`. A `Tx` serves one Game, so no write reaches another Game.
 - **`TxToken`** is the capability that opens a transaction. Its constructor is crate-private, and guardrail Rule 3 (call site) limits its callers to `GameWriter`'s registry and `test_support/`.
-- **`StorageCall`** is the typed key of one `Storage` method. The test layer fails a method by its `StorageCall`, so a test can fail one `Storage` method.
+- **`StorageCall`** is the typed key of one `Storage` method. A test fails a method by its `StorageCall`, so one `Storage` method can fail alone.
 - **`TxWrite`** is the typed key of one record write. A write checks its key before it writes, so a test can fail one write in the middle of a transaction.
 - **`Storage::transaction_new_game`** opens a transaction that creates a Game. It writes the Game row first. So the writes that follow it in the same transaction know the new Game.
 
@@ -50,7 +50,7 @@ A transaction lands **whole, or not at all**. A closure that fails and a closure
 
 `Storage` owns the change revision: a server id, made when `Storage` is built, and one engine-wide number, the **revision**. The stamp of a snapshot is `<server>:<revision>`.
 
-- **The revision rises only after a write is committed.** `Storage` raises it after a `StorageCall` that writes returns `Ok`, while the backend mutex is still held. A transaction raises it once, after a commit that wrote. A read, a failed call and a rolled-back transaction leave it as it was.
+- **The revision rises only after a write is committed.** `Storage` raises it after a `StorageCall` that writes returns `Ok`, while the connection mutex is still held. A transaction raises it once, after a commit that wrote. A read, a failed call and a rolled-back transaction leave it as it was.
 - **One exhaustive map says which `StorageCall` writes.** It has no wildcard arm, so a new call does not compile until it says whether it writes.
 - **The busy-state registry raises the revision through `Storage`.** It raises it when the busy value of any Game changes.
 

@@ -12,7 +12,7 @@ use crate::domain::model::map::MapDef;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::utils::game_rules::GameWorld;
 use crate::domain::model::world::WorldCard;
-use crate::adapters::driven::storage::{Backend, DeletedSeedKey, Storage, StorageCall};
+use crate::adapters::driven::storage::{DeletedSeedKey, Storage, StorageCall};
 use crate::adapters::driven::storage::models::map::DbMap;
 use crate::adapters::driven::storage::models::world::DbWorld;
 
@@ -84,26 +84,21 @@ impl Storage {
 
     /// NOCASE folds A–Z only. The key breaks a tie, because World names are not unique.
     pub fn list_worlds(&self) -> Result<Vec<WorldCard>, EngineError> {
-        self.with_backend_mut(StorageCall::ListWorlds, |backend| match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                let mut stmt = conn
-                    .prepare(&Self::world_select_sql("ORDER BY name COLLATE NOCASE, key"))
-                    .db_context("Failed to prepare the worlds query")?;
-                let rows = stmt
-                    .query_map([], DbWorld::from_row)
-                    .db_context("Failed to query the worlds")?;
-                rows.map(|r| r.db_context("Failed to read a world row")?.to_card())
-                    .collect()
-            }
+        self.with_conn(StorageCall::ListWorlds, |conn| {
+            let mut stmt = conn
+                .prepare(&Self::world_select_sql("ORDER BY name COLLATE NOCASE, key"))
+                .db_context("Failed to prepare the worlds query")?;
+            let rows = stmt
+                .query_map([], DbWorld::from_row)
+                .db_context("Failed to query the worlds")?;
+            rows.map(|r| r.db_context("Failed to read a world row")?.to_card())
+                .collect()
         })
     }
 
     pub fn get_world(&self, key: &str) -> Result<Option<WorldWithMap>, EngineError> {
-        self.with_backend_mut(StorageCall::GetWorld, |backend| match backend {
-            Backend::Sqlite { pool } => {
-                Self::read_world_with_map(&pool.conn(), "WHERE key = ?", key)
-            }
+        self.with_conn(StorageCall::GetWorld, |conn| {
+            Self::read_world_with_map(conn, "WHERE key = ?", key)
         })
     }
 
@@ -131,39 +126,34 @@ impl Storage {
 
     /// The world row is updated in place, so its id and dependent characters survive.
     pub fn seed_world(&self, world_card: &WorldCard, map: &MapDef) -> Result<i64, EngineError> {
-        self.with_backend_mut(StorageCall::SeedWorld, |backend| {
-            Self::write_world(backend, world_card, map, WorldWriteMode::Upsert)
+        self.with_conn(StorageCall::SeedWorld, |conn| {
+            Self::write_world(conn, world_card, map, WorldWriteMode::Upsert)
         })
     }
 
     /// Leaves any `deleted_seeds` tombstone intact: seed files stay on disk, so clearing it
     /// would re-seed the deleted World's Characters and World Personas on the next boot.
     pub fn create_world(&self, world_card: &WorldCard, map: &MapDef) -> Result<i64, EngineError> {
-        self.with_backend_mut(StorageCall::CreateWorld, |backend| {
-            Self::write_world(backend, world_card, map, WorldWriteMode::Insert)
+        self.with_conn(StorageCall::CreateWorld, |conn| {
+            Self::write_world(conn, world_card, map, WorldWriteMode::Insert)
         })
     }
 
     fn write_world(
-        backend: &mut Backend,
+        conn: &rusqlite::Connection,
         world_card: &WorldCard,
         map: &MapDef,
         mode: WorldWriteMode,
     ) -> Result<i64, EngineError> {
-        match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                let now = Utc::now().to_rfc3339();
+        let now = Utc::now().to_rfc3339();
 
-                let tx = conn
-                    .unchecked_transaction()
-                    .db_context("Failed to begin the world write")?;
-                let world_id = Self::write_world_row(&tx, world_card, &now, mode)?;
-                Self::write_map_row(&tx, world_id, map, &now)?;
-                tx.commit().db_context("Failed to commit the world write")?;
-                Ok(world_id)
-            }
-        }
+        let tx = conn
+            .unchecked_transaction()
+            .db_context("Failed to begin the world write")?;
+        let world_id = Self::write_world_row(&tx, world_card, &now, mode)?;
+        Self::write_map_row(&tx, world_id, map, &now)?;
+        tx.commit().db_context("Failed to commit the world write")?;
+        Ok(world_id)
     }
 
     fn write_world_row(
@@ -252,26 +242,23 @@ impl Storage {
         world_card: &WorldCard,
         map: &MapDef,
     ) -> Result<(), EngineError> {
-        self.with_backend_mut(StorageCall::UpdateWorld, |backend| match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                let now = chrono::Utc::now().to_rfc3339();
-                let assignments = WORLD_COLUMNS
-                    .iter()
-                    .map(|column| format!("{column}=?"))
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                let mut params = Self::world_column_values(world_card)?;
-                params.push(now.clone().into());
-                params.push(id.into());
-                conn.execute(
-                    &format!("UPDATE worlds SET {assignments}, updated_at=? WHERE id=?"),
-                    rusqlite::params_from_iter(params),
-                )
-                .db_context("Failed to update the world")?;
-                Self::write_map_row(&conn, id, map, &now)?;
-                Ok(())
-            }
+        self.with_conn(StorageCall::UpdateWorld, |conn| {
+            let now = chrono::Utc::now().to_rfc3339();
+            let assignments = WORLD_COLUMNS
+                .iter()
+                .map(|column| format!("{column}=?"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let mut params = Self::world_column_values(world_card)?;
+            params.push(now.clone().into());
+            params.push(id.into());
+            conn.execute(
+                &format!("UPDATE worlds SET {assignments}, updated_at=? WHERE id=?"),
+                rusqlite::params_from_iter(params),
+            )
+            .db_context("Failed to update the world")?;
+            Self::write_map_row(conn, id, map, &now)?;
+            Ok(())
         })
     }
 
@@ -339,11 +326,8 @@ impl Storage {
     }
 
     pub fn count_world_games(&self, key: &str) -> Result<usize, EngineError> {
-        self.with_backend_mut(StorageCall::CountWorldGames, |backend| match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                Self::count_world_games_in(&conn, key)
-            }
+        self.with_conn(StorageCall::CountWorldGames, |conn| {
+            Self::count_world_games_in(conn, key)
         })
     }
 
@@ -362,26 +346,23 @@ impl Storage {
     }
 
     pub fn delete_world(&self, key: &str) -> Result<(), EngineError> {
-        self.with_backend_mut(StorageCall::DeleteWorld, |backend| match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                let count = Self::count_world_games_in(&conn, key)?;
-                if count > 0 {
-                    return Err(EngineError::WorldHasGames { game_count: count });
-                }
-                let tx = conn
-                    .unchecked_transaction()
-                    .db_context("Failed to begin the world delete")?;
-                let deleted = tx
-                    .execute("DELETE FROM worlds WHERE key = ?", [key])
-                    .db_context("Failed to delete the world")?;
-                if deleted > 0 {
-                    DeletedSeedKey::World(key).record_in(&tx)?;
-                }
-                tx.commit()
-                    .db_context("Failed to commit the world delete")?;
-                Ok(())
+        self.with_conn(StorageCall::DeleteWorld, |conn| {
+            let count = Self::count_world_games_in(conn, key)?;
+            if count > 0 {
+                return Err(EngineError::WorldHasGames { game_count: count });
             }
+            let tx = conn
+                .unchecked_transaction()
+                .db_context("Failed to begin the world delete")?;
+            let deleted = tx
+                .execute("DELETE FROM worlds WHERE key = ?", [key])
+                .db_context("Failed to delete the world")?;
+            if deleted > 0 {
+                DeletedSeedKey::World(key).record_in(&tx)?;
+            }
+            tx.commit()
+                .db_context("Failed to commit the world delete")?;
+            Ok(())
         })
     }
 }

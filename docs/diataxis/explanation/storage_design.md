@@ -3,9 +3,9 @@ diataxis: explanation
 title: Storage and Bootstrap Design
 ---
 
-## The storage struct and its test decorator
+## The storage struct and its test failures
 
-`Storage` is one concrete struct, and every public method dispatches through one wrapper that resolves the backend. The `Test` decorator wraps the real backend and short-circuits only the methods that a test names. Every other call runs the production code path. Tests get deterministic failure injection with no per-trait mock struct.
+`Storage` is one concrete struct. A test names the methods that must fail, and only those short-circuit. Every other call runs the production code path. Tests get deterministic failure injection with no per-trait mock struct.
 
 A `Storage` holds no Game, so each caller names the Game it reads or writes. A Job therefore cannot write to a Game that a switch made active while the Job ran.
 
@@ -17,7 +17,7 @@ The cost is the `-wal` and `-shm` sidecar files and a copy rule for a live datab
 
 ## The change revision in the storage layer
 
-Every save of data passes the one wrapper that dispatches a `Storage` method, or the commit of a transaction. The revision rises at those two points. So the LLM message recorder, Settings, prompt presets and Worlds raise it with no code of their own. One exhaustive map says which `StorageCall` writes. So the build stops a new call that does not say whether it writes, before the screen can go stale.
+Every save of data passes the one wrapper that runs a `Storage` method, or the commit of a transaction. The revision rises at those two points. So the LLM message recorder, Settings, prompt presets and Worlds raise it with no code of their own. One exhaustive map says which `StorageCall` writes. So the build stops a new call that does not say whether it writes, before the screen can go stale.
 
 The revision is a counter, not a date, so it does not depend on the system clock. The revision lives in the storage adapter, because the storage adapter may not depend on the application layer.
 
@@ -50,7 +50,7 @@ The dock record is a table of its own, so a Game settings Save writes only the `
 
 `GameWriter` decides what a transaction holds, because it knows the request and checks the job id in the same hold. `Storage` supplies the mechanism and knows nothing of Jobs. A reader of a `Tx` method sees one record write, and a reader of `GameWriter` sees which records change together.
 
-Every test that uses `Storage` runs on SQLite. A rollback and a failure in the middle of a transaction are properties of the real backend, and a fake would only mimic them.
+Every test that uses `Storage` runs on SQLite. A rollback and a failure in the middle of a transaction are properties of the real SQLite database, and a fake would only mimic them.
 
 The seed flow writes outside `GameWriter`. It runs at startup, not on a user request, and no concurrent reader exists then.
 
