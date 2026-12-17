@@ -13,7 +13,7 @@ state. It holds worked examples and the browser-tier patterns.
 
 **Purpose.** Test an application collaborator through the production wiring.
 `TestAppBuilder` (`src/test_support/test_app_builder.rs`) opens the production
-SQLite backend on `:memory:`, so records persist through transactions as they do
+SQLite database on `:memory:`, so records persist through transactions as they do
 in production.
 
 - Read state through `state.game_view_query`. Take the Game through
@@ -47,7 +47,7 @@ end-to-end process shape.
 
 ## Pattern 3 — Storage-direct round-trip
 
-**Purpose.** Exercise a `Storage` method against a real SQLite backend, with no
+**Purpose.** Exercise a `Storage` method against a real SQLite database, with no
 `Job` and no application collaborator. `create_test_storage(game_id)`
 (`tests/helpers/fixtures.rs`) pre-seeds the games row so FK-bearing tables
 accept inserts. A case that needs no seeded row uses

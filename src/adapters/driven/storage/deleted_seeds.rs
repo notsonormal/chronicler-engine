@@ -3,7 +3,7 @@
 use chrono::Utc;
 use rusqlite::Connection;
 
-use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
+use crate::adapters::driven::storage::{Storage, StorageCall};
 use crate::error::{DatabaseContext, EngineError};
 
 /// `Persona` omits `world_key` because Persona keys are unique across World and free Personas.
@@ -60,20 +60,10 @@ impl<'a> DeletedSeedKey<'a> {
 
 impl Storage {
     pub fn record_deleted_seed(&self, key: DeletedSeedKey<'_>) -> Result<(), EngineError> {
-        self.with_backend_mut(StorageCall::RecordDeletedSeed, |backend| match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                key.record_in(&conn)
-            }
-        })
+        self.with_conn(StorageCall::RecordDeletedSeed, |conn| key.record_in(conn))
     }
 
     pub fn is_seed_deleted(&self, key: DeletedSeedKey<'_>) -> Result<bool, EngineError> {
-        self.with_backend_mut(StorageCall::IsSeedDeleted, |backend| match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                key.is_recorded_in(&conn)
-            }
-        })
+        self.with_conn(StorageCall::IsSeedDeleted, |conn| key.is_recorded_in(conn))
     }
 }
