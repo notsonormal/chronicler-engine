@@ -26,7 +26,7 @@ impl DbPool {
         if !journal_mode.eq_ignore_ascii_case("wal") && !journal_mode.eq_ignore_ascii_case("memory")
         {
             return Err(EngineError::Config(format!(
-                "the database {path} opened in {journal_mode} journal mode instead of WAL"
+                "database path {path}: SQLite reports {journal_mode} journal mode; the folder must support WAL"
             )));
         }
         run_migrations(&conn)?;

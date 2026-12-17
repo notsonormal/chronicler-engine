@@ -24,11 +24,11 @@ Every game-scoped read and write names its Game, typed `GameId`. `Storage::newes
 
 ## Concurrency
 
-A file-backed database opens in WAL journal mode with an explicit busy timeout. An in-memory database keeps `memory` journal mode.
+A file-backed database opens in WAL journal mode with an explicit busy timeout. An in-memory database keeps `memory` journal mode. The server does not open a file-backed database that SQLite cannot put in WAL mode.
 
-WAL mode keeps the recent writes of a live database in a `-wal` file and a `-shm` shared-memory file beside the `.db` file. A reader sees the last committed state while a writer holds an open transaction. The last connection to close folds the `-wal` file into the `.db` file.
+WAL mode keeps the recent writes of a live database in a `-wal` file and a `-shm` shared-memory file beside the `.db` file.
 
-A copy of a live `.db` file needs the server stopped or a checkpoint first. `PRAGMA wal_checkpoint(TRUNCATE)` folds the `-wal` file into the `.db` file, so the copy holds the complete database.
+A file copy of the `.db` alone is complete only when the server is stopped. `sqlite3 <db> ".backup <copy>"` makes a consistent copy of a live database.
 
 ## Reads of the Story
 
