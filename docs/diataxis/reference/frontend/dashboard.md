@@ -139,7 +139,7 @@ The management panels are Settings, Prompt Presets, Worlds, Games, and LLM Messa
 - **Prompt Presets**: the prompt presets of each type. A card shows a short preview, and the full preset opens in the edit dialog.
 - **Worlds**: the Worlds with a shortened description. The full World opens in the edit dialog.
 - **Games**: the active Game, the New Game control, and the saved Games of every World, in pages. A Game has a stable generated name and a Display name.
-- **LLM Messages**: the record of each LLM call that a role makes, failed calls included. A row shows the header of the call, plus a non-error unprompted badge and entry list when a Narration or event Narration named keyed entries absent from its prompt. The full record opens in the edit dialog.
+- **LLM Messages**: the record of each LLM call that a role makes, failed calls included. A row shows the header of the call. A Narration or event Narration can name keyed entries that its prompt did not hold. Its row then also shows a non-error unprompted badge and the list of those entries. The full record opens in the edit dialog.
 
 ## Supported Viewports
 

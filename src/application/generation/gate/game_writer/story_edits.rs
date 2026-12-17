@@ -83,11 +83,7 @@ impl GameWriter {
                 Ok(None) => return Err(NotAccepted::NotFound(MissingRecord::Message)),
                 Err(error) => return Err(self.unreadable(game, Record::Message, &error, opener)),
             };
-            let row = match self.storage.get_game(game.0) {
-                Ok(Some(row)) => row,
-                Ok(None) => return Err(self.missing(game, Record::Game, opener)),
-                Err(error) => return Err(self.unreadable(game, Record::Game, &error, opener)),
-            };
+            let row = self.game_or_not_accepted(game, opener)?;
             let text = TemplateVars::replace_user_placeholder(text, &row.persona_name);
             opener
                 .open(game, |tx| tx.set_swipe_text(at, &text))
@@ -108,11 +104,7 @@ impl GameWriter {
                 NotAccepted::BadRequest("No message to change the Room on".to_string())
             })?;
             last.require_named(message)?;
-            let row = match self.storage.get_game(game.0) {
-                Ok(Some(row)) => row,
-                Ok(None) => return Err(self.missing(game, Record::Game, opener)),
-                Err(error) => return Err(self.unreadable(game, Record::Game, &error, opener)),
-            };
+            let row = self.game_or_not_accepted(game, opener)?;
             let world = match self.storage.require_world(&row.world_key) {
                 Ok(world) => world,
                 Err(error) => return Err(self.unreadable(game, Record::World, &error, opener)),

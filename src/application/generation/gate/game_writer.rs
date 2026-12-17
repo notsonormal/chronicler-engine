@@ -15,7 +15,7 @@ use crate::application::generation::gate::accept_outcome::NotAccepted;
 use crate::application::generation::gate::registry::{BusyRegistry, TxOpener};
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::dock::DockRecord;
-use crate::domain::model::game::{GameId, GameSettingsSave, NewGame};
+use crate::domain::model::game::{Game, GameId, GameSettingsSave, NewGame};
 use crate::domain::model::generation::{PlanError, StoryEnd};
 use crate::domain::model::message::Message;
 use crate::domain::model::rewrite::RewriteChat;
@@ -184,6 +184,14 @@ impl GameWriter {
             .stories()
             .tail(game)
             .map_err(|error| self.unreadable(game, Record::Story, &error, opener))
+    }
+
+    fn game_or_not_accepted(&self, game: GameId, opener: &TxOpener) -> Result<Game, NotAccepted> {
+        match self.storage.get_game(game.0) {
+            Ok(Some(row)) => Ok(row),
+            Ok(None) => Err(self.missing(game, Record::Game, opener)),
+            Err(error) => Err(self.unreadable(game, Record::Game, &error, opener)),
+        }
     }
 
     fn missing(&self, game: GameId, record: Record, opener: &TxOpener) -> NotAccepted {

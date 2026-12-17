@@ -2,7 +2,7 @@
 
 use crate::application::generation::gate::game_writer::GameWriter;
 use crate::application::generation::gate::holder::{
-    AutoplayProgress, AutoplayRunId, Holder, Holders, JobEntry, JobHolder,
+    AutoplayProgress, AutoplayRunId, Holder, Holders, JobEntry,
 };
 use crate::application::generation::gate::job_writer::JobWriter;
 use crate::application::generation::gate::accept_outcome::{
@@ -31,13 +31,7 @@ impl GameWriter {
     ) -> Result<(), NotAccepted> {
         match holders.get(&game) {
             None => Ok(()),
-            Some(Holder::Job(job_holder))
-                if Self::allows_during_send_free(request)
-                    && match job_holder {
-                        JobHolder::Active { entry, .. } => entry.progress.send_free,
-                        JobHolder::TailOnly(_) => true,
-                    } =>
-            {
+            Some(holder) if Self::allows_during_send_free(request) && holder.send_is_free() => {
                 Ok(())
             }
             Some(_) => Err(NotAccepted::StillThinking),
@@ -49,27 +43,13 @@ impl GameWriter {
             Self::check_accept_slot(holders, game, &request)?;
             let job_id = self.next_job_id();
             let story = self.story_end_or_not_accepted(game, opener)?;
-            let is_options = matches!(request, JobRequest::Options(_));
+            let fences_tail_options = matches!(request, JobRequest::Options(_));
             let plan = self.plan_and_start(opener, game, story, request)?;
-            let mut tail = match holders.remove(&game) {
-                Some(Holder::Job(JobHolder::Active { entry, mut tail })) => {
-                    tail.push(entry.into_tail());
-                    tail
-                }
-                Some(Holder::Job(JobHolder::TailOnly(tail))) => tail.into_vec(),
-                _ => Vec::new(),
-            };
-            if is_options {
-                for entry in &mut tail {
-                    entry.can_write_options = false;
-                }
-            }
-            holders.insert(
+            Holder::accept_job(
+                holders,
                 game,
-                Holder::Job(JobHolder::Active {
-                    entry: JobEntry::of_plan(job_id, &plan),
-                    tail,
-                }),
+                JobEntry::of_plan(job_id, &plan),
+                fences_tail_options,
             );
             Ok(self.accepted(game, job_id, plan))
         })
@@ -86,7 +66,7 @@ impl GameWriter {
             let between_jobs = holders
                 .get(&game)
                 .filter(|holder| holder.is_autoplay_run(run))
-                .map(|holder| holder.active_job().is_none());
+                .map(|holder| !holder.has_active_job());
             match between_jobs {
                 None => return AutoplayAccept::Ended,
                 // The loop asks for its next Job only after its last Job ended, so this is a
@@ -139,11 +119,7 @@ impl GameWriter {
         };
         holders.insert(
             game,
-            Holder::Autoplay {
-                run,
-                progress,
-                job: Some(JobEntry::of_plan(job_id, &plan)),
-            },
+            Holder::of_run(run, progress, Some(JobEntry::of_plan(job_id, &plan))),
         );
         AutoplayAccept::Accepted(Box::new(self.accepted(game, job_id, plan)), progress)
     }
@@ -183,14 +159,7 @@ impl GameWriter {
         let run = self.next_autoplay_run_id();
         self.hold(|holders, _opener| {
             Self::require_idle(holders, game)?;
-            holders.insert(
-                game,
-                Holder::Autoplay {
-                    run,
-                    progress,
-                    job: None,
-                },
-            );
+            holders.insert(game, Holder::of_run(run, progress, None));
             Ok(run)
         })
     }
@@ -211,11 +180,7 @@ impl GameWriter {
         game: GameId,
         opener: &TxOpener,
     ) -> Result<Game, NotAccepted> {
-        let row = match self.storage.get_game(game.0) {
-            Ok(Some(row)) => row,
-            Ok(None) => return Err(self.missing(game, Record::Game, opener)),
-            Err(error) => return Err(self.unreadable(game, Record::Game, &error, opener)),
-        };
+        let row = self.game_or_not_accepted(game, opener)?;
         if let Err(error) = self.storage.require_persona(&row.persona_key) {
             return Err(self.unreadable(game, Record::Persona, &error, opener));
         }
