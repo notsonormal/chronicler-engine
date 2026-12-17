@@ -2,7 +2,7 @@
 
 Endpoints:
 - `GET /` (the dashboard shell)
-- `GET /screen?parts=<names>`, `GET /screen?parts=<names>&games_page=<n>`, `GET /screen?parts=<names>&llm_game=<id|all>` and `GET /screen?parts=rewrite-panel&rewrite_message=<id>`
+- `GET /screen?parts=<names>`, `GET /screen?parts=<names>&games_page=<n>`, `GET /screen?parts=<names>&llm_game=<id|all>`, `GET /screen?parts=<names>&worlds_selection=<selection>`, and `GET /screen?parts=rewrite-panel&rewrite_message=<id>`
 - every `POST` route
 - the `GET` routes that open a dialog: `GET /fragment/games/new`, `GET /fragment/games/:id/settings`, `GET /fragment/worlds/new`, `GET /worlds/:key/edit`, `GET /fragment/connections/new`, `GET /fragment/connections/:id/edit`, `GET /fragment/prompt-presets/new`, `GET /fragment/prompt-presets/:id/edit`, `GET /fragment/prompt-presets/:id/view`, `GET /fragment/llm-messages/:id` and `GET /fragment/message/:id/room`
 - the Game-bound `POST` routes: `POST /action`, `POST /action/check`, `POST /autoplay`, `POST /swipe/new`, `POST /retrigger`, `POST /reset`, `POST /message/:id/swipe/:index`, `POST /message/:id/room`, `POST /history/:id`, `POST /history/delete`, `POST /rewrite`, `POST /rewrite/new-draft`, `POST /rewrite/show`, `POST /rewrite/use` and `POST /status/reset-busy`

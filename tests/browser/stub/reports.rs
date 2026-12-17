@@ -79,7 +79,7 @@ async fn assert_reported_in_the_notice(
 }
 
 async fn click_first_world_delete(page: &playwright_rs::Page) {
-    page.locator(".worlds-list .world-item:first-child .btn-danger")
+    page.locator(".world-pane-head .btn-danger")
         .await
         .click(None)
         .await
@@ -89,12 +89,7 @@ async fn click_first_world_delete(page: &playwright_rs::Page) {
 async fn open_worlds_and_games_ready(page: &playwright_rs::Page) {
     accept_delete_confirmation(page).await;
     open_section(page, "worlds", ".worlds-panel").await;
-    wait_until_visible(
-        page,
-        ".worlds-list .world-item:first-child .btn-danger",
-        WAIT,
-    )
-    .await;
+    wait_until_visible(page, ".world-pane-head .btn-danger", WAIT).await;
 }
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 16.72
@@ -408,12 +403,7 @@ async fn check_a_notice_stays_until_the_next_request_a_failing_load_works_again_
         "a tab change keeps the notice"
     );
     open_section(&page, "worlds", ".worlds-panel").await;
-    wait_until_visible(
-        &page,
-        ".worlds-list .world-item:first-child .btn-danger",
-        WAIT,
-    )
-    .await;
+    wait_until_visible(&page, ".world-pane-head .btn-danger", WAIT).await;
     assert!(notice_is_shown(&page).await);
 
     page.locator(r#"button[hx-get="/fragment/worlds/new"]"#)

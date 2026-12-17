@@ -73,5 +73,6 @@ async fn run_stub_batch_8() {
     autoplay::run_checks(&mut runner).await;
     slash_menu::run_checks(&mut runner).await;
     settings::run_checks(&mut runner).await;
+    worlds::run_checks(&mut runner).await;
     runner.finish().await;
 }
