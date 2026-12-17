@@ -14,7 +14,7 @@ Replace the flat World list of the Worlds tab with layout B of [the prototype](0
 - **The look:** [the prototype](../assets/editor-prototype/README.md), `?variant=B`. Its markup is a sketch, not code to copy. Its invented data is tagged "prototype data".
 - **The preview content:**
   - A World: description, counts of Characters, World Personas, Triggers and Rooms, and its Games count.
-  - A Character: portrait (the headshot, else the profile picture), card text, relationships, inventory, and the Triggers that name her.
+  - A Character: portrait (the headshot, else the profile picture), card text, relationships, inventory, and the Triggers that name her, each a link that selects the Trigger in the tree. These links are the only way from a Character to her Triggers, because the editor lists them as text ([18](18-build-the-character-editor.md)).
   - A Persona: portrait, card text, inventory.
   - The Triggers group: the ordered list, each Trigger as a sentence ("When the player is in Entrance Hall and has met Gabriella 0 times → Gabriella Introduction, once"), with the note that the first match fires.
   - Flags: a Trigger whose Character or Room the World lacks shows "never fires", and a relationship with a missing Character is flagged ([the delete rule](04-grilling-delete-a-card-that-saved-games-use.md), Answers 3 and 5).
