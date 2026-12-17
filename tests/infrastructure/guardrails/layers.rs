@@ -225,6 +225,119 @@ pub fn check_http_storage_leak(file_path: &str, content: &str) -> Vec<Violation>
     violations
 }
 
+/// The `AppState` fields whose methods read stored data for a screen part or a dialog.
+const READ_SERVICE_FIELDS: &[&str] = &[
+    "settings_service",
+    "prompt_preset_service",
+    "world_catalogue",
+    "persona_catalogue",
+    "game_catalogue",
+    "game_view_query",
+];
+
+const READ_SWALLOWERS: &[&str] = &["unwrap_or_default", "unwrap_or", "unwrap_or_else"];
+
+/// The constructors of an empty value that an `Err` arm can turn a failed read into.
+const EMPTY_VALUES: &[&str] = &["new", "default"];
+
+/// A failed read inside a part or a dialog answers as a failure, never as an empty success.
+/// A service read whose error becomes a default renders the part with nothing in it, and the
+/// player cannot tell a storage fault from missing data. The row refuses the two shapes that
+/// do this: `.unwrap_or_default()`, `.unwrap_or(..)` or `.unwrap_or_else(..)` on the read, and
+/// a `match` on the read whose `Err` arm gives an empty value. Propagate the error with `?`.
+/// The row leaves `.ok()` and `if let Ok` alone: the delete answers use `.ok()` to look up
+/// a name for an answer that already failed.
+pub fn check_http_reads_are_not_swallowed(file: &ParsedFile) -> Vec<Violation> {
+    let mut visitor = SwallowedReads::default();
+    visitor.visit_file(&file.ast);
+    visitor
+        .lines
+        .into_iter()
+        .map(|(line, swallower)| {
+            Violation::new(
+                file.path.as_str(),
+                line,
+                format!(
+                    "{swallower} on the result of a service read: a failed read would render as an empty success. Propagate the error with `?` so the part or the dialog answers as a failure."
+                ),
+            )
+        })
+        .collect()
+}
+
+#[derive(Default)]
+struct SwallowedReads {
+    lines: Vec<(usize, String)>,
+}
+
+impl<'ast> Visit<'ast> for SwallowedReads {
+    fn visit_expr_method_call(&mut self, node: &'ast syn::ExprMethodCall) {
+        let method = node.method.to_string();
+        if READ_SWALLOWERS.contains(&method.as_str()) && reads_a_service(&node.receiver) {
+            self.lines
+                .push((node.method.span().start().line, format!("`.{method}()`")));
+        }
+        syn::visit::visit_expr_method_call(self, node);
+    }
+
+    fn visit_expr_match(&mut self, node: &'ast syn::ExprMatch) {
+        if reads_a_service(&node.expr) {
+            for arm in &node.arms {
+                if is_err_pattern(&arm.pat) && gives_an_empty_value(&arm.body) {
+                    self.lines.push((
+                        arm.pat.span().start().line,
+                        "An `Err` arm that gives an empty value".to_string(),
+                    ));
+                }
+            }
+        }
+        syn::visit::visit_expr_match(self, node);
+    }
+}
+
+fn is_err_pattern(pat: &syn::Pat) -> bool {
+    matches!(pat, syn::Pat::TupleStruct(tuple) if tuple.path.is_ident("Err"))
+}
+
+fn gives_an_empty_value(body: &syn::Expr) -> bool {
+    match body {
+        syn::Expr::Block(block) => match block.block.stmts.last() {
+            Some(syn::Stmt::Expr(tail, None)) => gives_an_empty_value(tail),
+            _ => false,
+        },
+        syn::Expr::Call(call) => matches!(
+            &*call.func,
+            syn::Expr::Path(path) if call.args.is_empty()
+                && path.path.segments.last().is_some_and(|segment| {
+                    EMPTY_VALUES.iter().any(|empty| segment.ident == empty)
+                })
+        ),
+        syn::Expr::Path(path) => path.path.is_ident("None"),
+        syn::Expr::Macro(mac) => mac.mac.path.is_ident("vec") && mac.mac.tokens.is_empty(),
+        _ => false,
+    }
+}
+
+fn reads_a_service(expr: &syn::Expr) -> bool {
+    match expr {
+        syn::Expr::MethodCall(call) => {
+            let on_app_state = call.method == "settings"
+                && matches!(
+                    &*call.receiver,
+                    syn::Expr::Path(path) if path.path.is_ident("app_state") || path.path.is_ident("state")
+                );
+            on_app_state || reads_a_service(&call.receiver)
+        }
+        syn::Expr::Field(field) => {
+            matches!(&field.member, syn::Member::Named(name) if READ_SERVICE_FIELDS.iter().any(|service| name == service))
+                || reads_a_service(&field.base)
+        }
+        syn::Expr::Paren(inner) => reads_a_service(&inner.expr),
+        syn::Expr::Reference(inner) => reads_a_service(&inner.expr),
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -451,5 +564,53 @@ mod tests {
             "#[derive(serde::Serialize)]\nstruct CardView {\n    pub editing: bool,\n}\n",
         ));
         assert_eq!(violations.len(), 0);
+    }
+
+    #[test]
+    fn test_check_http_reads_are_not_swallowed_catches_a_defaulted_service_read() {
+        let violations = check_http_reads_are_not_swallowed(&crate::parsed(
+            "adapters/driving/http/prompt_presets/handlers/prompt_presets.rs",
+            "fn f(app_state: &AppState) {\n    let presets = app_state\n        .prompt_preset_service\n        .list_presets(PresetType::System)\n        .unwrap_or_default();\n}\n",
+        ));
+        assert_eq!(violations.len(), 1, "{violations:?}");
+        assert_eq!(violations[0].line, 5);
+        assert!(violations[0].message.contains("unwrap_or_default"));
+    }
+
+    #[test]
+    fn test_check_http_reads_are_not_swallowed_catches_a_defaulted_settings_read() {
+        let violations = check_http_reads_are_not_swallowed(&crate::parsed(
+            "adapters/driving/http/settings/handlers/settings.rs",
+            "fn f(app_state: &AppState) {\n    let s = app_state.settings().unwrap_or_default();\n}\n",
+        ));
+        assert_eq!(violations.len(), 1, "{violations:?}");
+    }
+
+    #[test]
+    fn test_check_http_reads_are_not_swallowed_catches_an_err_arm_that_gives_an_empty_value() {
+        let violations = check_http_reads_are_not_swallowed(&crate::parsed(
+            "adapters/driving/http/games/handlers/games.rs",
+            "fn f(state: &AppState) -> Vec<Persona> {\n    match state.persona_catalogue.list_personas() {\n        Ok(personas) => personas,\n        Err(e) => {\n            tracing::warn!(\"{e}\");\n            Vec::new()\n        }\n    }\n}\n",
+        ));
+        assert_eq!(violations.len(), 1, "{violations:?}");
+        assert_eq!(violations[0].line, 4);
+    }
+
+    #[test]
+    fn test_check_http_reads_are_not_swallowed_leaves_an_err_arm_that_answers() {
+        let violations = check_http_reads_are_not_swallowed(&crate::parsed(
+            "adapters/driving/http/games/handlers/games.rs",
+            "fn f(state: &AppState) -> Response {\n    match state.game_catalogue.list_games() {\n        Ok(games) => ok(games),\n        Err(e) => answer_for_error(e, None),\n    }\n}\n",
+        ));
+        assert!(violations.is_empty(), "{violations:?}");
+    }
+
+    #[test]
+    fn test_check_http_reads_are_not_swallowed_leaves_other_defaults_and_propagated_reads() {
+        let violations = check_http_reads_are_not_swallowed(&crate::parsed(
+            "adapters/driving/http/x.rs",
+            "fn f(app_state: &AppState, form: Form) -> Result<(), E> {\n    let mode = form.mode.parse::<Mode>().unwrap_or_default();\n    let presets = app_state.prompt_preset_service.list_presets(PresetType::System)?;\n    Ok(())\n}\n",
+        ));
+        assert!(violations.is_empty(), "{violations:?}");
     }
 }

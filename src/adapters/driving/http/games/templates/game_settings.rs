@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use askama::Template;
 
 use crate::adapters::driving::http::games::forms::{GameSettingsFields, ModeDefaultFields};
-use crate::adapters::driving::http::view_models::SelectOptionView;
+use crate::adapters::driving::http::view_models::{PresetLibraries, SelectOptionView};
 use crate::domain::model::game::{GameSettings, GameSettingsDefaults};
 use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::settings::NarratorMode;
@@ -69,14 +69,6 @@ impl PresetOptionView {
             .collect::<Vec<_>>()
             .join(" ")
     }
-}
-
-#[derive(Debug, Clone)]
-pub struct PresetLibraries {
-    pub system: Vec<PromptPreset>,
-    pub quantifier: Vec<PromptPreset>,
-    pub impersonate: Vec<PromptPreset>,
-    pub options: Vec<PromptPreset>,
 }
 
 struct GameSettingsFieldsView {

@@ -28,7 +28,8 @@ fn test_preset_card_html_preview_drops_punctuation_before_the_ellipsis() {
         )),
         ..Default::default()
     };
-    let html = preset_card_html(&preset, &no_mode_default_system_slots(), None);
+    let html =
+        preset_card_html(&preset, &no_mode_default_system_slots(), None).expect("the card renders");
     assert!(
         html.contains(&format!("{} intelligence…", "filler".repeat(17))),
         "a cut preview must not end on punctuation before its ellipsis: {html}"

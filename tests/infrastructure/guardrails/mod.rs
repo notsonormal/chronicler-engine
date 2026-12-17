@@ -278,6 +278,11 @@ fn guardrails_sweep_src() {
             check: SweepCheck::Text(check_stored_json_is_read_by_json_column),
         },
         SweepRule {
+            name: "HTTP reads are not swallowed",
+            scope: HTTP_ADAPTER_PRODUCTION,
+            check: SweepCheck::Tree(check_http_reads_are_not_swallowed),
+        },
+        SweepRule {
             name: "option values come from a view",
             scope: HTTP_ADAPTER_PRODUCTION,
             check: SweepCheck::Text(check_option_values_come_from_a_view),
