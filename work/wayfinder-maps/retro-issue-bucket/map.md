@@ -256,7 +256,7 @@ Each ticket names its source session in its Context. Source evidence for 23: [`a
 - [218 — Decide how `plumbing_tests` prevents `schema.sql` vs `MIGRATION_STEPS` column-order drift](./issues/218-grilling-schema-sql-vs-migration-steps-column-order-parity.md)
 - [219 — Allow `/// [TRIVIAL_ENUM]` enums to carry variant docs on non-obvious variants only](./issues/219-grilling-trivial-enum-variant-docs-on-mixed-enums.md)
 - [222 — `.ruff.toml` sets Python lint rules, but no gate runs ruff](./issues/222-grilling-ruff-config-is-not-wired-into-the-gate.md)
-- [223 — the spec check misses a Feature number that two spec files share](./issues/223-build-spec-feature-numbers-unique-across-files.md)
+- [223 — renumber the scenarios of each spec file as plain whole numbers](./issues/223-build-renumber-scenarios-per-spec-file.md)
 - [224 — `http_routes.md` puts new routes under Unknown areas, and nothing fails](./issues/224-build-http-routes-unknown-areas-fails.md)
 - [225 — a fixed route path can shadow a route with a key parameter](./issues/225-build-static-route-shadows-key-route.md)
 - [226 — reviewer, strong-reviewer and scout sub-agents start without their session tools](./issues/226-build-reviewer-sub-agents-lack-session-tools.md)
