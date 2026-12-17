@@ -48,19 +48,122 @@ def persona_schema(char_schema):
     return schema
 
 
+VALID_CARD_KEY = re.compile(r"\A[a-z][a-z0-9_]{0,63}\Z")
+
+
+def check_character_relationships(char_file, char_id, relationships):
+    errors = 0
+    seen_targets = set()
+    for idx, rel in enumerate(relationships):
+        rel_with = (rel.get("with") or "").strip()
+        rel_static = (rel.get("static") or "").strip()
+        if not rel_with and not rel_static:
+            continue
+        if not rel_with:
+            print(f"FAIL: {char_file}\n  Relationship[{idx}] is missing target 'with'")
+            errors += 1
+            continue
+        if not rel_static:
+            print(
+                f"FAIL: {char_file}\n"
+                f"  Relationship[{idx}] with '{rel_with}' has blank 'static' text"
+            )
+            errors += 1
+        if char_id and rel_with == char_id:
+            print(
+                f"FAIL: {char_file}\n"
+                f"  Relationship[{idx}] references the Character itself ('{char_id}')"
+            )
+            errors += 1
+        if rel_with in seen_targets:
+            print(
+                f"FAIL: {char_file}\n"
+                f"  Relationship[{idx}] duplicates target '{rel_with}'"
+            )
+            errors += 1
+        else:
+            seen_targets.add(rel_with)
+    return errors
+
+
+def check_world_characters(chars_dir):
+    errors = 0
+    seen_keys = set()
+    seen_names = set()
+    for char_file in sorted(chars_dir.glob("*.json")):
+        char_data = load_json(char_file)
+        char_id = char_data.get("id", "")
+        if not isinstance(char_id, str) or not VALID_CARD_KEY.match(char_id):
+            print(f"FAIL: {char_file}\n  Invalid Character key '{char_id}'")
+            errors += 1
+        elif char_id in seen_keys:
+            print(f"FAIL: {char_file}\n  Duplicate Character key '{char_id}' in {chars_dir}")
+            errors += 1
+        else:
+            seen_keys.add(char_id)
+
+        raw_name = char_data.get("name", "")
+        trimmed_name = raw_name.strip() if isinstance(raw_name, str) else ""
+        if not trimmed_name:
+            print(f"FAIL: {char_file}\n  Character name cannot be blank")
+            errors += 1
+        else:
+            folded = trimmed_name.casefold()
+            if folded in seen_names:
+                print(
+                    f"FAIL: {char_file}\n"
+                    f"  Duplicate Character name '{trimmed_name}' in {chars_dir}"
+                )
+                errors += 1
+            else:
+                seen_names.add(folded)
+
+        errors += check_character_relationships(
+            char_file, char_id, char_data.get("relationships") or []
+        )
+    return errors
+
+
 def check_world_triggers(triggers_file, triggers, valid_char_ids, valid_room_ids):
     errors = 0
     seen_keys = set()
     for idx, trigger in enumerate(triggers):
         key = trigger.get("key")
+        if not isinstance(key, str) or not VALID_CARD_KEY.match(key):
+            print(
+                f"FAIL: {triggers_file}\n"
+                f"  Trigger[{idx}] has invalid key '{key}' "
+                "(must start with a-z, hold only a-z, 0-9, '_', at most 64 chars)"
+            )
+            errors += 1
         if key in seen_keys:
             print(f"FAIL: {triggers_file}\n  Trigger[{idx}] reuses key '{key}' within world")
             errors += 1
         elif key is not None:
             seen_keys.add(key)
 
+        narration = trigger.get("narration") or {}
+        if not str(narration.get("name") or "").strip():
+            print(f"FAIL: {triggers_file}\n  Trigger[{idx}] ('{key}') has a blank name")
+            errors += 1
+        if not str(narration.get("narration_prompt") or "").strip():
+            print(f"FAIL: {triggers_file}\n  Trigger[{idx}] ('{key}') has a blank direction")
+            errors += 1
+
+        requirement = trigger.get("requirement") or {}
+        if requirement.get("operator") == "Lt" and requirement.get("threshold") == 0:
+            print(
+                f"FAIL: {triggers_file}\n"
+                f"  Trigger[{idx}] ('{key}') uses 'fewer than 0 times', which can never be true"
+            )
+            errors += 1
+
         character_id = trigger.get("character_id")
-        if character_id and character_id not in valid_char_ids:
+        char_text = str(character_id or "")
+        if not char_text.strip():
+            print(f"FAIL: {triggers_file}\n  Trigger[{idx}] ('{key}') has a blank character_id")
+            errors += 1
+        elif char_text not in valid_char_ids:
             print(
                 f"WARN: {triggers_file}\n"
                 f"  Trigger[{idx}] ('{key}') references missing Character '{character_id}'"
@@ -263,6 +366,7 @@ def validate_all():
 
             valid_char_ids = set()
             if chars_dir.exists():
+                errors += check_world_characters(chars_dir)
                 for char_file in chars_dir.glob("*.json"):
                     char_data = load_json(char_file)
                     if char_data.get("id"):

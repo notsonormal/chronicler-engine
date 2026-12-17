@@ -12,6 +12,7 @@ use tower_http::set_header::SetResponseHeader;
 use crate::adapters::driving::http::AppState;
 use crate::adapters::driving::http::action;
 use crate::adapters::driving::http::autoplay;
+use crate::adapters::driving::http::characters;
 use crate::adapters::driving::http::chat_window;
 use crate::adapters::driving::http::debug;
 use crate::adapters::driving::http::games;
@@ -21,6 +22,7 @@ use crate::adapters::driving::http::prompt_presets;
 use crate::adapters::driving::http::rewrite;
 use crate::adapters::driving::http::screen;
 use crate::adapters::driving::http::settings;
+use crate::adapters::driving::http::triggers;
 use crate::adapters::driving::http::utils::current_game::read_active_game_once;
 use crate::adapters::driving::http::utils::request_layers::{
     refuse_cross_site_request, refuse_stale_game, stamp_request_answers,
@@ -165,6 +167,54 @@ pub fn build_router(app_state: AppState) -> Router {
         .route(
             "/worlds/:key/delete",
             post(worlds::handlers::delete_world_handler),
+        )
+        .route(
+            "/fragment/worlds/:key/triggers/new",
+            get(triggers::handlers::new_trigger_form_handler),
+        )
+        .route(
+            "/fragment/worlds/:key/triggers/:trigger_key/edit",
+            get(triggers::handlers::edit_trigger_form_handler),
+        )
+        .route(
+            "/worlds/:key/triggers",
+            post(triggers::handlers::create_trigger_handler),
+        )
+        .route(
+            "/worlds/:key/triggers/:trigger_key",
+            post(triggers::handlers::update_trigger_handler),
+        )
+        .route(
+            "/worlds/:key/triggers/:trigger_key/delete",
+            post(triggers::handlers::delete_trigger_handler),
+        )
+        .route(
+            "/worlds/:key/triggers/:trigger_key/move",
+            post(triggers::handlers::move_trigger_handler),
+        )
+        .route(
+            "/fragment/worlds/:world_key/characters/new",
+            get(characters::handlers::new_character_form_handler),
+        )
+        .route(
+            "/worlds/:world_key/characters",
+            post(characters::handlers::create_character_handler),
+        )
+        .route(
+            "/fragment/worlds/:world_key/characters/:key/edit",
+            get(characters::handlers::edit_character_form_handler),
+        )
+        .route(
+            "/worlds/:world_key/characters/:key",
+            post(characters::handlers::update_character_handler),
+        )
+        .route(
+            "/fragment/worlds/:world_key/characters/:key/delete",
+            get(characters::handlers::delete_character_confirm_handler),
+        )
+        .route(
+            "/worlds/:world_key/characters/:key/delete",
+            post(characters::handlers::delete_character_handler),
         )
         .route(
             "/connections/add",

@@ -2,6 +2,7 @@
 
 pub mod agents;
 pub mod autoplay;
+pub mod character_catalogue;
 pub mod connection_test_service;
 #[cfg(test)]
 mod connection_test_service_tests;

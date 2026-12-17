@@ -35,6 +35,56 @@ pub struct Trigger {
     pub room_id: Option<String>,
 }
 
+impl Trigger {
+    pub const MAX_KEY_CHARS: usize = 64;
+
+    pub fn is_valid_key(key: &str) -> bool {
+        let mut chars = key.chars();
+        let Some(first) = chars.next() else {
+            return false;
+        };
+        if !first.is_ascii_lowercase() {
+            return false;
+        }
+        key.len() <= Self::MAX_KEY_CHARS
+            && chars.all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_')
+    }
+
+    pub fn validate_key(key: &str) -> Result<(), String> {
+        if key.is_empty() {
+            return Err("Trigger key cannot be empty.".to_string());
+        }
+        if key.len() > Self::MAX_KEY_CHARS {
+            return Err(format!(
+                "Trigger key must be at most {} characters.",
+                Self::MAX_KEY_CHARS
+            ));
+        }
+        if !Self::is_valid_key(key) {
+            return Err(
+                "Trigger key must start with a lowercase letter (a-z) and contain only lowercase letters, digits, and '_'.".to_string(),
+            );
+        }
+        Ok(())
+    }
+
+    pub fn validate_fields(&self) -> Result<(), String> {
+        if self.narration.name.trim().is_empty() {
+            return Err("Trigger name cannot be empty.".to_string());
+        }
+        if self.narration.narration_prompt.trim().is_empty() {
+            return Err("Trigger direction cannot be empty.".to_string());
+        }
+        if self.character_id.trim().is_empty() {
+            return Err("Trigger Character cannot be empty.".to_string());
+        }
+        if self.requirement.operator == ComparisonOperator::Lt && self.requirement.threshold == 0 {
+            return Err("Trigger condition 'fewer than 0 times' can never be true.".to_string());
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct Encounter {
     /// The visits of the Character. A visit starts when the Character joins the Characters

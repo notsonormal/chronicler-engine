@@ -5,8 +5,10 @@ use super::drafts::{long_draft, REQUEST, TIGHT};
 use super::write_ahead::{edit_history_space, INPUT_LONGER_THAN_THE_STAND_IN};
 use super::*;
 use crate::support::app_wiring::{INPUT_SHORTER_THAN_THE_STAND_IN, NEAR_A_CUT_NARRATION};
+use crate::support::http_fixtures::post_create_game;
 use crate::support::http_requests::{
-    fetch_answer, fetch_part, post_action, post_empty, post_on_last_message,
+    assert_answers_nothing, fetch_answer, fetch_body, fetch_part, post_action, post_empty,
+    post_on_last_message,
 };
 
 const CHARACTER_NAME: &str = "Test Character";
@@ -104,15 +106,27 @@ async fn test_history_cut_overlays_card_change_onto_narrator_and_keeps_world_unt
         narrator.user_prompt()
     );
 
-    let bundle = story
-        .storage
-        .world_bundle_for(story.game.0)
-        .expect("world bundle reads");
-    assert_eq!(
-        bundle.characters["character_1"].sheet.scenario,
-        "Test scenario."
+    let char_editor = fetch_body(
+        &story.app,
+        "/fragment/worlds/test/characters/character_1/edit",
+    )
+    .await;
+    assert!(
+        char_editor.contains("Test scenario.")
+            && !char_editor.contains("Test Character guards the east vault."),
+        "Character editor reads unchanged World Character: {char_editor}"
     );
-    assert!(bundle.persona.relationships.is_empty());
+    let persona_preview = fetch_body(
+        &story.app,
+        "/screen?parts=worlds&worlds_selection=free%3Apersona%3Atest_player",
+    )
+    .await;
+    assert!(
+        persona_preview.contains("Test Player")
+            && persona_preview.contains("Test scenario.")
+            && !persona_preview.contains("Test Character guards the east vault."),
+        "Worlds preview reads unchanged Persona: {persona_preview}"
+    );
 }
 
 // [docs/specs/story_memory.md] SCENARIO: 46.36
@@ -209,7 +223,8 @@ async fn test_persona_relationship_reaches_narration_impersonate_and_options() {
         .turn("You look around.")
         .turn("You check the ledger.")
         .turn("I glance at Test Character.")
-        .options("<suggestion>Ask carefully</suggestion><suggestion>Wait</suggestion><suggestion>Leave</suggestion>");
+        .options("<suggestion>Ask carefully</suggestion><suggestion>Wait</suggestion><suggestion>Leave</suggestion>")
+        .turn("A fresh game opens.");
 
     let story = StoryApp::new(model, ONE_CUT);
     let _ = story.calls_of_action("look").await;
@@ -241,12 +256,28 @@ async fn test_persona_relationship_reaches_narration_impersonate_and_options() {
         "options renders Persona relationship"
     );
 
-    let shared_persona = story
-        .storage
-        .world_bundle_for(story.game.0)
-        .expect("bundle loads")
-        .persona;
-    assert!(shared_persona.relationships.is_empty());
+    let persona_preview = fetch_body(
+        &story.app,
+        "/screen?parts=worlds&worlds_selection=free%3Apersona%3Atest_player",
+    )
+    .await;
+    assert!(
+        persona_preview.contains("Test Player")
+            && !persona_preview.contains("Test Player trusts Test Character with the key."),
+        "Worlds preview shows shared Persona with no Game relationship: {persona_preview}"
+    );
+
+    let created = post_create_game(&story.app, &story.state, "test", "test_player").await;
+    assert_answers_nothing(created).await;
+    let new_game_calls = story.calls_of_action("look").await;
+    let new_game_prompt = of_role(&new_game_calls, Role::Narrator).user_prompt();
+    let new_persona_block = between(&new_game_prompt, "<Persona>\n", "\n</Persona>")
+        .expect("new Game narration includes <Persona>");
+    assert!(
+        !new_persona_block.contains("Relationships:")
+            && !new_persona_block.contains("Test Player trusts Test Character with the key."),
+        "new Game starts from shared Persona without Game 1's relationships: {new_persona_block}"
+    );
 }
 
 // [docs/specs/story_memory.md] SCENARIO: 46.38

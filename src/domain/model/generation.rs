@@ -11,7 +11,7 @@ use crate::domain::model::state::message_types::{MessageKind, MessageType, Story
 use crate::domain::model::state::movement::ChosenRoom;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::state::event_record::EventRecord;
-use crate::domain::model::tail::Tail;
+use crate::domain::model::tail::{LastMessageRefusal, Tail};
 use crate::domain::model::template::TemplateVars;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -363,8 +363,14 @@ pub enum PlanError {
     BadRequest(String),
     /// A record the request needs is missing; the failure line names it.
     Missing(Record),
-    /// The Message that the request names is no longer the last one.
-    LastMessageChanged,
+    /// The last Message does not accept the request.
+    LastMessage(LastMessageRefusal),
+}
+
+impl From<LastMessageRefusal> for PlanError {
+    fn from(refusal: LastMessageRefusal) -> Self {
+        Self::LastMessage(refusal)
+    }
 }
 
 impl From<ChatRefusal> for PlanError {
@@ -393,13 +399,13 @@ impl JobPlan {
             JobRequest::Retry(named) => {
                 let tail =
                     tail.ok_or_else(|| PlanError::BadRequest("No input to retry".to_string()))?;
-                Self::require_last(&tail, *named)?;
+                tail.require_named(*named)?;
                 Ok(Self::Story(Self::of_one(Self::redo(&tail)?, None)))
             }
             JobRequest::Retrigger(named) => {
                 let bad_request = || PlanError::BadRequest("No event record available".to_string());
                 let tail = tail.ok_or_else(bad_request)?;
-                Self::require_last(&tail, *named)?;
+                tail.require_named(*named)?;
                 let record = tail.retrigger_record().ok_or_else(bad_request)?.clone();
                 Ok(Self::Story(Self::of_one(
                     GenerationOrder::event_after(tail.current_at(), record),
@@ -428,7 +434,7 @@ impl JobPlan {
                 None,
             ),
             JobRequest::Rewrite { message, request } => {
-                let tail = Self::last_named(tail, *message)?;
+                let tail = Tail::of_last_named(tail.as_ref(), *message)?;
                 let request = match request {
                     Some(text) => Some(RewriteChat::check_request(text)?.to_string()),
                     None => {
@@ -438,38 +444,22 @@ impl JobPlan {
                 };
                 Ok(Self::Draft(DraftOrder {
                     message: tail.last.id,
-                    order: Self::rewrite_order(&tail),
+                    order: Self::rewrite_order(tail),
                     of: DraftOf::of(&tail.last.kind),
                     request,
                 }))
             }
             JobRequest::UseDraft { message, draft } => {
-                let tail = Self::last_named(tail, *message)?;
+                let tail = Tail::of_last_named(tail.as_ref(), *message)?;
                 let used = chat.check_use(*draft)?;
                 Ok(Self::Story(StoryPlan {
                     draft: Some(UsedDraft {
                         id: used.id,
                         text: used.text.clone(),
                     }),
-                    ..Self::of_one(Self::rewrite_order(&tail), None)
+                    ..Self::of_one(Self::rewrite_order(tail), None)
                 }))
             }
-        }
-    }
-
-    /// A story with no Message holds no Message that the request names, as a deleted
-    /// Message does not.
-    fn last_named(tail: Option<Tail>, named: u64) -> Result<Tail, PlanError> {
-        let tail = tail.ok_or(PlanError::LastMessageChanged)?;
-        Self::require_last(&tail, named)?;
-        Ok(tail)
-    }
-
-    fn require_last(tail: &Tail, named: u64) -> Result<(), PlanError> {
-        if tail.last.id == named {
-            Ok(())
-        } else {
-            Err(PlanError::LastMessageChanged)
         }
     }
 

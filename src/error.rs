@@ -187,6 +187,10 @@ pub enum EngineError {
     #[error("A world with key '{0}' already exists")]
     WorldAlreadyExists(String),
 
+    /// A character with this key already exists in the world; the create path refuses to replace it.
+    #[error("A Character with key '{0}' already exists")]
+    CharacterAlreadyExists(String),
+
     /// World cannot be deleted because games still reference it; `game_count` is the blocker count.
     #[error("Cannot delete world with {}", EngineError::count_of_games(*game_count))]
     WorldHasGames { game_count: usize },

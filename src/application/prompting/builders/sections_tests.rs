@@ -229,3 +229,56 @@ fn test_a_relationship_line_points_to_absent_or_present_characters() {
         "every relationship renders with its static text and partner name: {rendered}"
     );
 }
+
+#[test]
+fn test_partner_card_changes_render_deleted_character_by_stored_key() {
+    use crate::domain::model::card_change::{
+        CardChange, CardChangeField, CardChangeOrigin, CardChanges, CardTarget,
+    };
+
+    let mut owner = character_card("n1", "Self", "", "d");
+    owner.relationships = vec![Relationship {
+        with: "cy".to_string(),
+        static_text: "old stance".to_string(),
+    }];
+    let persona = PersonaCard {
+        key: "bo".to_string(),
+        sheet: CharacterSheet {
+            name: "Bo".to_string(),
+            description: "Desc".to_string(),
+            personality: "Calm".to_string(),
+            scenario: "Arrival".to_string(),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let applied = CardChanges::new(vec![
+        CardChange {
+            target: CardTarget::Character("n1".to_string()),
+            field: CardChangeField::Relationship {
+                with: CardTarget::Character("cy".to_string()),
+            },
+            replaces: "old stance".to_string(),
+            text: "updated stance".to_string(),
+            origin: CardChangeOrigin::Writer,
+            source_message: Some(1),
+        },
+        CardChange {
+            target: CardTarget::Persona,
+            field: CardChangeField::Relationship {
+                with: CardTarget::Character("cy".to_string()),
+            },
+            replaces: String::new(),
+            text: "Bo remembers Cy.".to_string(),
+            origin: CardChangeOrigin::Writer,
+            source_message: Some(1),
+        },
+    ])
+    .apply(&[owner], &persona);
+
+    let vars = TemplateVars::new("Bo");
+    let char_block = render_character_card(&applied.characters[0], &applied.characters, &vars);
+    let persona_block = render_persona_block(&applied.persona, &vars);
+    assert!(char_block.contains("Relationships:\n- cy: updated stance"));
+    assert!(persona_block.contains("Relationships:\n- cy: Bo remembers Cy."));
+}

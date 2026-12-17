@@ -9,6 +9,7 @@ use crate::adapters::driving::http::prompt_presets::handlers::render_prompt_pres
 use crate::adapters::driving::http::rewrite::handlers::render_rewrite_panel;
 use crate::adapters::driving::http::settings::handlers::render_settings_panel;
 use crate::adapters::driving::http::worlds::handlers::render_worlds_panel;
+use crate::adapters::driving::http::worlds::selection::WorldsSelection;
 use crate::adapters::driving::http::AppState;
 use crate::application::errors::ApplicationError;
 use crate::application::generation::gate::{BusySnapshot, Status};
@@ -24,6 +25,7 @@ pub struct ScreenView {
     pub games_page: u64,
     pub rewrite_message: Option<u64>,
     pub llm_messages_filter: Option<LlmMessagesFilter>,
+    pub worlds_selection: Option<WorldsSelection>,
 }
 
 pub type PartRenderer = fn(&AppState, &ScreenView) -> Result<String, String>;
@@ -150,8 +152,8 @@ fn render_prompt_presets_part(state: &AppState, view: &ScreenView) -> Result<Str
     render_prompt_presets_panel(state, view.active_game.as_ref())
 }
 
-fn render_worlds_part(state: &AppState, _view: &ScreenView) -> Result<String, String> {
-    render_worlds_panel(state).map_err(|e| e.to_string())
+fn render_worlds_part(state: &AppState, view: &ScreenView) -> Result<String, String> {
+    render_worlds_panel(state, view.worlds_selection.as_ref()).map_err(|e| e.to_string())
 }
 
 fn render_games_part(state: &AppState, view: &ScreenView) -> Result<String, String> {

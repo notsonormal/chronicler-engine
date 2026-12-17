@@ -10,6 +10,115 @@ use axum::routing::get;
 
 const DATA_ROOT: &str = "data";
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SeedImage {
+    pub path: String,
+    pub url: String,
+    pub label: String,
+}
+
+pub fn list_seed_images(seed_dirs: &[PathBuf]) -> Vec<SeedImage> {
+    let mut seen = std::collections::HashSet::new();
+    let mut results = Vec::new();
+    collect_images_under(
+        &PathBuf::from(DATA_ROOT).join("images"),
+        "data/images",
+        &mut seen,
+        &mut results,
+    );
+    for seed_dir in seed_dirs {
+        let prefix = match relative_images_mount_path(seed_dir) {
+            Some(mount) => mount.trim_start_matches('/').to_string(),
+            None if is_default_data_dir(seed_dir) => continue,
+            None => "data/images".to_string(),
+        };
+        collect_images_under(&seed_dir.join("images"), &prefix, &mut seen, &mut results);
+    }
+    results.sort_by(|left, right| left.path.cmp(&right.path));
+    results
+}
+
+fn is_default_data_dir(dir: &Path) -> bool {
+    let mut segments = dir.components().filter_map(|c| match c {
+        Component::Normal(part) => part.to_str(),
+        _ => None,
+    });
+    matches!((segments.next(), segments.next()), (Some(DATA_ROOT), None))
+}
+
+fn collect_images_under(
+    images_root: &Path,
+    stored_prefix: &str,
+    seen: &mut std::collections::HashSet<String>,
+    results: &mut Vec<SeedImage>,
+) {
+    let mut stack = vec![(images_root.to_path_buf(), String::new())];
+    while let Some((dir, rel_dir)) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let file_name = entry.file_name();
+            let Some(name) = file_name.to_str() else {
+                continue;
+            };
+            if name.starts_with('.') {
+                continue;
+            }
+            let rel = if rel_dir.is_empty() {
+                name.to_string()
+            } else {
+                format!("{rel_dir}/{name}")
+            };
+            push_image_entry(
+                &entry.path(),
+                &rel,
+                stored_prefix,
+                &mut stack,
+                seen,
+                results,
+            );
+        }
+    }
+}
+
+fn push_image_entry(
+    full_path: &Path,
+    rel: &str,
+    stored_prefix: &str,
+    stack: &mut Vec<(PathBuf, String)>,
+    seen: &mut std::collections::HashSet<String>,
+    results: &mut Vec<SeedImage>,
+) {
+    let Ok(meta) = std::fs::metadata(full_path) else {
+        return;
+    };
+    if meta.is_dir() {
+        stack.push((full_path.to_path_buf(), rel.to_string()));
+        return;
+    }
+    if meta.is_file() && is_image_file(full_path) {
+        let stored_path = format!("{stored_prefix}/{rel}");
+        if seen.insert(stored_path.clone()) {
+            results.push(SeedImage {
+                url: format!("/{stored_path}"),
+                path: stored_path,
+                label: rel.to_string(),
+            });
+        }
+    }
+}
+
+fn is_image_file(path: &Path) -> bool {
+    matches!(
+        path.extension()
+            .and_then(|ext| ext.to_str())
+            .map(|ext| ext.to_ascii_lowercase())
+            .as_deref(),
+        Some("png" | "jpg" | "jpeg" | "webp" | "gif" | "svg")
+    )
+}
+
 pub(crate) fn data_service(seed_dirs: Vec<PathBuf>) -> Router {
     Router::new()
         .route("/*path", get(serve_data_handler))

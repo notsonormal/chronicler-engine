@@ -615,6 +615,41 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
         "The World was not deleted.",
     ),
     (
+        "/worlds/:key/triggers",
+        "/worlds/test/triggers",
+        "The Trigger was not created.",
+    ),
+    (
+        "/worlds/:key/triggers/:trigger_key",
+        "/worlds/test/triggers/shopkeeper_greeting",
+        "The Trigger was not saved.",
+    ),
+    (
+        "/worlds/:key/triggers/:trigger_key/delete",
+        "/worlds/test/triggers/shopkeeper_greeting/delete",
+        "The Trigger was not deleted.",
+    ),
+    (
+        "/worlds/:key/triggers/:trigger_key/move",
+        "/worlds/test/triggers/shopkeeper_greeting/move",
+        "The Trigger was not moved.",
+    ),
+    (
+        "/worlds/:world_key/characters",
+        "/worlds/test/characters",
+        "The Character was not created.",
+    ),
+    (
+        "/worlds/:world_key/characters/:key",
+        "/worlds/test/characters/character_1",
+        "The Character was not saved.",
+    ),
+    (
+        "/worlds/:world_key/characters/:key/delete",
+        "/worlds/test/characters/character_1/delete",
+        "The Character was not deleted.",
+    ),
+    (
         "/connections/add",
         "/connections/add",
         "The Connection was not saved.",
@@ -697,6 +732,31 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
     (
         "/worlds/:key/edit",
         "/worlds/test/edit",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/worlds/:key/triggers/new",
+        "/fragment/worlds/test/triggers/new",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/worlds/:key/triggers/:trigger_key/edit",
+        "/fragment/worlds/test/triggers/shopkeeper_greeting/edit",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/worlds/:world_key/characters/new",
+        "/fragment/worlds/test/characters/new",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/worlds/:world_key/characters/:key/edit",
+        "/fragment/worlds/test/characters/character_1/edit",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/worlds/:world_key/characters/:key/delete",
+        "/fragment/worlds/test/characters/character_1/delete",
         "The form was not opened.",
     ),
     (

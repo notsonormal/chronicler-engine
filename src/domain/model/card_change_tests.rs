@@ -354,3 +354,60 @@ fn test_nameless_persona_uses_default_label_in_apply_and_apply_to_map() {
         static_text: "Ann trusts Player.".to_string(),
     }));
 }
+
+#[test]
+fn test_partner_relationship_change_toward_deleted_character_stays_without_dropping() {
+    let char_update = writer_change(
+        CardTarget::Character("ann".to_string()),
+        CardChangeField::Relationship {
+            with: CardTarget::Character("cy".to_string()),
+        },
+        "Ann fears Cy.",
+        "Ann misses Cy.",
+        1,
+    );
+    let persona_add = writer_change(
+        CardTarget::Persona,
+        CardChangeField::Relationship {
+            with: CardTarget::Character("cy".to_string()),
+        },
+        "",
+        "Bo owes Cy a debt.",
+        2,
+    );
+    let persona_update = writer_change(
+        CardTarget::Persona,
+        CardChangeField::Relationship {
+            with: CardTarget::Character("cy".to_string()),
+        },
+        "Bo owes Cy a debt.",
+        "Bo settled his debt to Cy.",
+        3,
+    );
+    let changes = CardChanges::new(vec![char_update, persona_add, persona_update]);
+
+    // `cy` was deleted from the World so `characters` holds only `ann`.
+    let applied = changes.apply(&[ann()], &bo());
+    assert_eq!(
+        applied.characters[0].relationships,
+        vec![Relationship {
+            with: "cy".to_string(),
+            static_text: "Ann misses Cy.".to_string(),
+        }]
+    );
+    assert_eq!(
+        applied.persona.relationships,
+        vec![Relationship {
+            with: "cy".to_string(),
+            static_text: "Bo settled his debt to Cy.".to_string(),
+        }]
+    );
+
+    let changeable = CardChanges::render_changeable_cards(
+        &applied.characters,
+        &applied.persona,
+        &applied.persona.sheet.name,
+    );
+    assert!(changeable.contains("- cy: Ann misses Cy."));
+    assert!(changeable.contains("- cy: Bo settled his debt to Cy."));
+}

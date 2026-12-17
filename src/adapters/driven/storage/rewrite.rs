@@ -1,6 +1,6 @@
 //! [DOC: docs/diataxis/reference/storage.md]
 
-use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
+use crate::adapters::driven::storage::{Storage, StorageCall};
 use crate::domain::model::game::GameId;
 use crate::domain::model::rewrite::{ChatRequest, Draft, RewriteChat};
 use crate::error::{DatabaseContext, EngineError};
@@ -16,12 +16,9 @@ impl Storage {
     }
 }
 
-/// A Message with its chat, as the Rewrite panel shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MessageChat {
-    /// The text of the active Swipe of the Message.
     pub current_text: String,
-    pub is_last: bool,
     pub chat: RewriteChat,
 }
 
@@ -34,25 +31,23 @@ struct RewriteRow {
 }
 
 impl RewriteReads<'_> {
-    /// The chat of `message`, which is empty when the Message has none. `None` when the
-    /// story of `game` does not hold the Message: it is gone, with its chat.
+    /// `None` only when the story lacks `message`; a Message with no chat yields an empty chat.
     pub fn chat(&self, game: GameId, message: u64) -> Result<Option<RewriteChat>, EngineError> {
-        self.storage
-            .with_backend_mut(StorageCall::RewriteChat, |backend| match backend {
-                Backend::Sqlite { pool } => Self::chat_of(&pool.conn(), game, message),
-            })
+        self.storage.with_conn(StorageCall::RewriteChat, |conn| {
+            Self::chat_of(conn, game, message)
+        })
     }
 
-    /// The Message with its chat. `None` when the story of `game` does not hold the
-    /// Message. One connection holds every read, so no write lands between them.
+    /// `None` when the story of `game` lacks `message`. One connection holds both reads, so no
+    /// write lands between them.
     pub fn message_chat(
         &self,
         game: GameId,
         message: u64,
     ) -> Result<Option<MessageChat>, EngineError> {
         self.storage
-            .with_backend_mut(StorageCall::RewriteMessageChat, |backend| match backend {
-                Backend::Sqlite { pool } => Self::message_chat_of(&pool.conn(), game, message),
+            .with_conn(StorageCall::RewriteMessageChat, |conn| {
+                Self::message_chat_of(conn, game, message)
             })
     }
 
@@ -63,24 +58,20 @@ impl RewriteReads<'_> {
     ) -> Result<Option<MessageChat>, EngineError> {
         let found = conn
             .query_row(
-                "SELECT s.text, m.id = (SELECT MAX(id) FROM messages WHERE game_id = ?2) \
+                "SELECT s.text \
                  FROM messages m JOIN message_swipes s \
                  ON s.message_id = m.id AND s.swipe_index = m.active_swipe_index \
                  WHERE m.id = ?1 AND m.game_id = ?2",
                 rusqlite::params![message as i64, game.0 as i64],
-                |row| Ok((row.get::<_, String>(0)?, row.get::<_, bool>(1)?)),
+                |row| row.get::<_, String>(0),
             )
             .optional()
             .db_context("Failed to read the message of the chat")?;
-        let Some((current_text, is_last)) = found else {
+        let Some(current_text) = found else {
             return Ok(None);
         };
         let chat = Self::rows_of(conn, message)?;
-        Ok(Some(MessageChat {
-            current_text,
-            is_last,
-            chat,
-        }))
+        Ok(Some(MessageChat { current_text, chat }))
     }
 
     fn chat_of(

@@ -7,7 +7,7 @@ use crate::adapters::driven::storage::models::game::DbGame;
 use crate::adapters::driven::storage::stories::StoryReads;
 use crate::adapters::driven::storage::utils::{require_draft_of_game, require_message_of_game};
 use crate::adapters::driven::storage::write_guard::WriteGuard;
-use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
+use crate::adapters::driven::storage::{Storage, StorageCall};
 use crate::domain::model::card_change::{CardChange, CardTarget};
 use crate::domain::model::dock::{DockRecord, OptionsFailure};
 use crate::domain::model::game::{GameSettingsSave, GameId, NewGame};
@@ -53,7 +53,7 @@ impl TxToken {
     }
 }
 
-/// Calling `Storage` inside a transaction closure deadlocks on the backend mutex held by `Tx`.
+/// Calling `Storage` inside a transaction closure deadlocks on the connection mutex held by `Tx`.
 pub struct Tx<'a> {
     conn: rusqlite::Transaction<'a>,
     guard: WriteGuard,
@@ -144,7 +144,7 @@ impl<'a> Tx<'a> {
         })
     }
 
-    /// The move shares the transaction of the delete, because a transaction holds the backend
+    /// The move shares the transaction of the delete, because a transaction holds the connection
     /// mutex: a model call of this Game's Job writes `llm_messages` through that mutex, so its
     /// save cannot land between the move and the cascade of the delete.
     pub fn give_llm_messages_to(&mut self, new_game: GameId) -> Result<(), EngineError> {
@@ -621,23 +621,20 @@ impl Storage {
     where
         F: FnOnce(GameId, &mut Tx<'_>) -> Result<T, EngineError>,
     {
-        self.with_backend_writes(StorageCall::Transaction, |backend, writes| match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                let unit = conn
-                    .unchecked_transaction()
-                    .db_context("Failed to begin transaction")?;
-                let mut tx = match unit_game {
-                    UnitGame::Existing(game) => Tx::new(unit, writes, game),
-                    UnitGame::New(request) => Tx::create(unit, writes, request)?,
-                };
-                let game = tx.game;
-                let value = f(game, &mut tx)?;
-                if tx.commit()? {
-                    self.changes().bump();
-                }
-                Ok(value)
+        self.with_conn_and_writes(StorageCall::Transaction, |conn, writes| {
+            let unit = conn
+                .unchecked_transaction()
+                .db_context("Failed to begin transaction")?;
+            let mut tx = match unit_game {
+                UnitGame::Existing(game) => Tx::new(unit, writes, game),
+                UnitGame::New(request) => Tx::create(unit, writes, request)?,
+            };
+            let game = tx.game;
+            let value = f(game, &mut tx)?;
+            if tx.commit()? {
+                self.changes().bump();
             }
+            Ok(value)
         })
     }
 }

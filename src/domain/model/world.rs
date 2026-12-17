@@ -2,10 +2,19 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::domain::model::character::CharacterCard;
+use crate::domain::model::map::MapDef;
 use crate::domain::model::scenario::StartingScenario;
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
 use crate::domain::model::trigger::Trigger;
 use crate::domain::model::utils::world_defaults;
+
+#[derive(Debug, Clone)]
+pub struct WorldDetails {
+    pub world: WorldCard,
+    pub map: MapDef,
+    pub characters: Vec<CharacterCard>,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct WorldCard {

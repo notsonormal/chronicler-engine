@@ -527,8 +527,11 @@ impl<'a> EditableDeck<'a> {
             change.field.clone()
         };
 
+        let allow_missing_partner = !allow_placed;
         if let CardChangeField::Relationship { with } = &resolved_field {
-            if with == &change.target || !self.partner_names.contains_key(with) {
+            if with == &change.target
+                || (!allow_missing_partner && !self.partner_names.contains_key(with))
+            {
                 return Err(format!(
                     "{} cannot have a relationship line toward `{:?}`",
                     self.card_display_name(&change.target),
@@ -538,7 +541,14 @@ impl<'a> EditableDeck<'a> {
         }
 
         let rel_info = resolved_field.with_target().map(|with| {
-            let partner_label = self.partner_names[with].clone();
+            let partner_label =
+                self.partner_names
+                    .get(with)
+                    .cloned()
+                    .unwrap_or_else(|| match with {
+                        CardTarget::Character(id) => id.clone(),
+                        CardTarget::Persona => self.persona_name.clone(),
+                    });
             let stored_with = self
                 .partner_relationship_with(&change.target, with)
                 .unwrap_or_else(|| partner_label.clone());

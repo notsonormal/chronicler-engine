@@ -24,7 +24,7 @@ flowchart LR
     end
 
     subgraph driven["adapters/driven"]
-        storage["Storage<br/>(Backend enum)"]
+        storage["Storage<br/>(SQLite pool)"]
         chat["ChatCompletionsBackend<br/>(OpenRouter, OpenCode Go, Ollama)"]
         harper["HarperTextChecker"]
     end
@@ -75,7 +75,7 @@ Each part owns one thing and writes only what its row names.
 | `GameCatalogue` | The lifecycle of Games, and `ActiveGame` | `ActiveGame`. Create, the Save of the Game settings (the Display name with the Game settings), reset and delete go through `GameWriter`. |
 | `GameViewQuery` | The read-side views and the read of the change revision for `GET /changes` | Nothing |
 | `PromptPresetService` | The preset a Game uses for the Narrator and for each hook, and the rules of a preset save, edit and delete. | Preset rows, through `Storage` |
-| `Storage` | The records on disk, the backend mutex, the change revision, and the read handles `stories()` and `docks()` | Its own tables. It writes a Game's story records only inside a `Tx`. It raises the revision after a `StorageCall` that writes succeeds, and after a commit that wrote. |
+| `Storage` | The records on disk, the connection mutex, the change revision, and the read handles `stories()` and `docks()` | Its own tables. It writes a Game's story records only inside a `Tx`. It raises the revision after a `StorageCall` that writes succeeds, and after a commit that wrote. |
 | `LlmCallRecorder` | The LLM message of each LLM call | `llm_messages` rows, through `SaveLlmMessageFn` |
 | HTTP handlers | Request parsing and response rendering | Nothing. |
 

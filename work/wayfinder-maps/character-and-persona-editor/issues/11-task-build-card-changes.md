@@ -1,7 +1,7 @@
 # Build the card changes
 
 Type: task (AFK)
-Status: claimed
+Status: resolved
 Blocked by: 03, 10
 
 ## Question
@@ -29,3 +29,24 @@ The build, test first, with its check trial that reads the cards after each cut.
 - **Try-2 refusal in the joint call (parent approval, 2026-12-17).** When a card change fails validation on try 1, retry the joint call once. If try 2 still fails only on card changes while the memory `entries` are valid, keep the valid `entries`, drop `card_changes` (leaving cards unchanged), and record the refusal `error_message` on the try-2 `llm_messages` row.
 - **Persona relationships (parent approval, 2026-12-17).** Render `Relationships:` on `<Persona>` blocks only when non-empty, leaving prompts byte-identical when empty.
 - **Check trial (owner approval, 2026-12-17).** Ran the `100`-Cycle `redmist_julian` check trial against OpenCode Go (`deepseek-v4.1-flash`): see [the card changes trial report](../assets/card-changes-trial.md).
+
+## Answer
+
+Built and verified per-Game card changes across domain, storage, memory writer, prompt assembly, job pipeline, trial tooling, and specs (`docs/specs/story_memory.md` Scenarios `46.35`–`46.42`).
+
+### Design
+
+- **Domain (`src/domain/model/card_change.rs`, `character.rs`, `agent.rs`, `history_cut.rs`, `memory_entry.rs`)**: Added `CardChange`, `CardChanges`, `MemoryWrite`, `PersonaCard.relationships`, and `Cast::label_for` (`"Player"` when a Persona has no name). `CardChanges::shown_before(first_kept)` shares `HistoryCut::items_before` with `MemoryEntries::shown_before` so written-ahead changes wait until their source Message leaves history, while person edits (`source_message` absent) apply immediately. `EditableDeck` applies `role`, `scenario`, `secrets`, and `relationship` changes in order against a working deck; stored partner-role relationship changes whose `with` Character was deleted stay applied with the deleted Character's key and emit no per-call warning.
+- **Storage (migration `52` in `src/adapters/driven/storage/`)**: Added `card_changes` (`game_id`, nullable `swipe_id`, `position`, `origin`, `source_message`, `card_kind`, `card_character_id`, `field`, `with_kind`, `with_character_id`, `replaces_text`, `new_text`). `Stories::card_changes`, `Stories::card_changes_of_swipe`, `TxWrite::InsertCardChanges`, and `TxWrite::CopyCardChanges` persist and branch changes beside `memory_entries` using `with_conn`. `WorldBundle::apply_card_changes` overlays stored changes onto author cards per call, and `Storage::delete_character` atomically deletes changes owned by the deleted Character in the Games of her World while keeping partner-role relationship changes on other cards.
+- **Memory writer, prompting, and pipeline (`src/application/`)**: Integrated card-change generation into `StoryMemoryWriter` with measured 5-cut replay coverage (`measured_card_changes.json`), split-cut chaining across chunks, unified overlay in `Job::load_narration`, `Job::analyse`, and `Job::options_step`, and `OfUsedDraft` swipe copying before the rewritten Message's scene.
+
+### Decisions
+
+- **Option A prompt layout (parent-approved, 2026-12-17)**: Kept `<CharacterCards>` at the top of `StoryMemoryPrompt` and added `<Cards>` (changeable fields for Characters plus the Persona) above `Rules:`.
+- **Try-2 refusal fallback (parent-approved, 2026-12-17)**: Retried invalid card changes once; when try 2 fails only on `card_changes` while memory entries are valid, kept the valid memory entries, left cards unchanged, and recorded the refusal `error_message` on the try-2 `llm_messages` row.
+- **Persona relationships (parent-approved, 2026-12-17)**: Rendered `Relationships:` on `<Persona>` blocks only when non-empty, keeping prompts byte-identical when empty.
+- **Deleted Character partner-role overlay**: Treated stored relationship changes toward a deleted Character like an author relationship naming a missing Character, keeping them without warning and rendering `- <character_key>: <text>`.
+
+### Check trial
+
+See [the card changes check trial report](../assets/card-changes-trial.md) (owner-approved `2026-12-17`, `100` Cycles on `redmist_julian` with `opencode-go-deepseek-v4.1-flash`, `424` LLM calls, `$0.241066` OpenCode Go `list_cost`, `$0.144639` `allowance`, `2,615 s`, `0` restarts). The run recorded `7` relationship changes (`5` added, `2` full-line replacements, `26`–`35` words each, `0` Persona edits) across `8` cuts, `0` card-change refusals or try-2 drops, `0` Ticket 24 fault patterns, `0` Character-card secret leaks, `0` entry faults, and `0` Impersonate perspective slips.

@@ -44,7 +44,7 @@ impl RefusalKind {
 pub(crate) enum AnswerOutcome {
     /// `409`: the engine did nothing for the request.
     Refused(RefusalKind),
-    /// `404`: a dialog opener named a record that does not exist.
+    /// `404`: a dialog opener or an editor write named a record that is gone (create included when the parent is gone).
     NotFound,
     /// `400`: the request named a value or a state that the engine cannot use.
     Invalid,
@@ -201,6 +201,37 @@ pub const ANSWER_WORDS: &[RouteWords] = &[
     RouteWords::new("/worlds", "World", "was not created"),
     RouteWords::new("/worlds/:key", "World", "was not saved"),
     RouteWords::new("/worlds/:key/delete", "World", "was not deleted"),
+    RouteWords::new("/worlds/:key/triggers", "Trigger", "was not created"),
+    RouteWords::new(
+        "/worlds/:key/triggers/:trigger_key",
+        "Trigger",
+        "was not saved",
+    ),
+    RouteWords::new(
+        "/worlds/:key/triggers/:trigger_key/delete",
+        "Trigger",
+        "was not deleted",
+    ),
+    RouteWords::new(
+        "/worlds/:key/triggers/:trigger_key/move",
+        "Trigger",
+        "was not moved",
+    ),
+    RouteWords::new(
+        "/worlds/:world_key/characters",
+        "Character",
+        "was not created",
+    ),
+    RouteWords::new(
+        "/worlds/:world_key/characters/:key",
+        "Character",
+        "was not saved",
+    ),
+    RouteWords::new(
+        "/worlds/:world_key/characters/:key/delete",
+        "Character",
+        "was not deleted",
+    ),
     RouteWords::new("/connections/add", "Connection", "was not saved"),
     RouteWords::new("/connections/:id/edit", "Connection", "was not saved"),
     RouteWords::new("/connections/test", "Connection", "was not tested"),
@@ -234,6 +265,31 @@ pub const ANSWER_WORDS: &[RouteWords] = &[
     RouteWords::new("/fragment/games/:id/settings", "form", "was not opened"),
     RouteWords::new("/fragment/worlds/new", "form", "was not opened"),
     RouteWords::new("/worlds/:key/edit", "form", "was not opened"),
+    RouteWords::new(
+        "/fragment/worlds/:key/triggers/new",
+        "form",
+        "was not opened",
+    ),
+    RouteWords::new(
+        "/fragment/worlds/:key/triggers/:trigger_key/edit",
+        "form",
+        "was not opened",
+    ),
+    RouteWords::new(
+        "/fragment/worlds/:world_key/characters/new",
+        "form",
+        "was not opened",
+    ),
+    RouteWords::new(
+        "/fragment/worlds/:world_key/characters/:key/edit",
+        "form",
+        "was not opened",
+    ),
+    RouteWords::new(
+        "/fragment/worlds/:world_key/characters/:key/delete",
+        "form",
+        "was not opened",
+    ),
     RouteWords::new("/fragment/connections/new", "form", "was not opened"),
     RouteWords::new("/fragment/connections/:id/edit", "form", "was not opened"),
     RouteWords::new("/fragment/prompt-presets/new", "form", "was not opened"),

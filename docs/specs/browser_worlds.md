@@ -21,3 +21,39 @@ And the edit dialog is closed
 When the page reloads and the client opens the World edit form for "test"
 Then the Narrator Mode, Perspective and Tense selects show "interactive_fiction", "second", and "present"
 ```
+
+#### Scenario 29.8: The tree selection and open nodes survive a screen load, a tab change and a reload
+
+```gherkin
+Given the Worlds tab is open with two Worlds and Free Personas
+When the client collapses the first World, expands the second World, and selects a Character in the second World
+And the client clicks a Trigger link in that Character's preview
+And the revision moves and the screen loads
+And the client switches to the Games tab and back to the Worlds tab
+And the client reloads the page
+Then the selected Trigger stays selected in the tree and preview pane
+And the collapsed first World stays collapsed while the expanded second World stays open
+```
+
+#### Scenario 29.9: A selection click during a screen load drops the stale answer
+
+```gherkin
+Given the Worlds tab is open and quiet
+And a load of the Worlds part is held in flight for the initial selection
+When the client clicks Free Personas in the tree while the load is in flight
+And the held load answer arrives
+Then the preview pane shows Free Personas and not the stale selection
+```
+
+#### Scenario 29.10: Creating, editing and deleting a World from the tree updates the tree and preview
+
+```gherkin
+Given the Worlds tab is open
+When the client activates Create New World and submits a new World
+Then the new World appears in the tree
+When the client selects the new World and activates Edit World in the preview pane header
+And the client saves a changed description
+Then the preview pane shows the updated description
+When the client deletes the new World from the preview pane header and confirms
+Then the deleted World leaves the tree and the preview falls back to the remaining World
+```

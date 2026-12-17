@@ -1,7 +1,7 @@
 # Build the Character editor: create, edit and delete
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: 16, 17
 
 ## Question
@@ -66,8 +66,17 @@ The routes in `src/adapters/driving/http/builders/router.rs` call handlers in a 
 
 ## Done when
 
+- The refusals of [what the editor refuses](16-grilling-what-the-editor-refuses.md), rules 1 to 4 and 7, hold for a Character, each with a Tier 1 test. `scripts/validate_data.py` checks rules 1 to 4 on the seed Characters (rule 6).
 - A person creates, edits and deletes a Character from the tree, and each change shows in the preview after the screen load.
 - The delete confirmation states the three effects, and a deleted key cannot be used again in its World.
 - A new spec, `docs/specs/characters.md`, holds the HTTP and browser scenarios, with tests, including outside checks 1 and 2.
 - `docs/diataxis/reference/storage.md` and `docs/diataxis/reference/frontend/dashboard.md` describe the change.
 - `python build.py` passes, a `/code-review` runs and its findings are fixed, and the owner approves the commit.
+
+## Answer
+
+Built Character create, edit, and delete from the Worlds tab tree and preview pane.
+
+- **Service and storage (`CharacterCatalogue`, `Storage`):** Added `CharacterCatalogue` (`src/application/character_catalogue.rs`) beside `WorldCatalogue` and `PersonaCatalogue`, keeping Triggers (`WorldCatalogue`) and Characters decoupled and providing a shared pattern for Persona editing. Shared card validation helpers (`is_valid_card_key`, `validate_card_key`, `validate_card_name`, `ensure_unique_card_name`, `clean_inventory`, `parse_relationships_json`, `validate_and_clean_relationships`) sit in `src/domain/model/utils/card_validation.rs`. Added `get_character`, `create_character`, `update_character`, transactional `delete_character` (recording `DeletedSeedKey::Character` atomically), and shared `count_world_games_in` / `count_world_games` in storage.
+- **HTTP and dialog UI:** Added `src/adapters/driving/http/characters/` with GET and POST routes for create, edit, and delete confirmation. Forms post scalar fields with `#[serde(default)]`, a newline-separated inventory textarea, hidden portrait inputs, and a `relationships_json` field maintained by `assets/dashboard-card-editor.js`. Forms use `novalidate` so hidden-tab invalid inputs reach the server and render 400 errors in `.inline-error-slot`. Refused writes use `answer_for_editor_error` so a missing World or deleted Character answers 404. Extracted reusable `CardPortraitSlotView` and `dialog_form_actions` in `src/adapters/driving/http/builders/forms.rs`. Reuses shared auto-key (`data-autokey-src` and `data-autokey`) in `assets/dashboard-panels.js`. The Triggers tab renders Trigger names as plain text with `"Edit them in the World's Triggers group."` and no links.
+- **Data validator and specs:** Extended `scripts/validate_data.py` with `check_world_characters` and `check_character_relationships` for rules 1 to 4 plus tests in `scripts/tests/test_validate_data.py`. Added Scenarios 51.1 to 51.9 in `docs/specs/characters.md` (including Outside Check 2 proving both Action and subsequent Retry prompts pick up live edits), Scenarios 52.1 to 52.5 in `docs/specs/browser_characters.md` (including Outside Check 1 end-to-end tree create, portrait pick, edit, and delete), and an atomic delete rollback test in `tests/storage/characters.rs`.

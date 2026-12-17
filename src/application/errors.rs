@@ -11,6 +11,10 @@ pub enum MissingRecord {
     Game,
     /// A World key with no stored World; keeps the key when the route names it.
     World(Option<String>),
+    /// A Trigger key with no stored Trigger; keeps the key when the route names it.
+    Trigger(Option<String>),
+    /// A Character key with no stored Character; keeps the key when the route names it.
+    Character(Option<String>),
     /// A Persona key with no stored Persona.
     Persona,
     /// A prompt preset id with no stored preset; keeps the id when several slots are checked.
@@ -29,6 +33,10 @@ impl fmt::Display for MissingRecord {
             Self::Game => write!(f, "Game not found"),
             Self::World(None) => write!(f, "World not found"),
             Self::World(Some(key)) => write!(f, "World '{key}' not found"),
+            Self::Trigger(None) => write!(f, "Trigger not found"),
+            Self::Trigger(Some(key)) => write!(f, "Trigger '{key}' not found"),
+            Self::Character(None) => write!(f, "Character not found"),
+            Self::Character(Some(key)) => write!(f, "Character '{key}' not found"),
             Self::Persona => write!(f, "Persona not found"),
             Self::Preset(None) => write!(f, "Preset not found"),
             Self::Preset(Some(id)) => write!(f, "Preset not found: {id}"),
@@ -118,7 +126,7 @@ impl From<EngineError> for ApplicationError {
     fn from(error: EngineError) -> Self {
         match error {
             EngineError::Validation(message) => Self::Refused(Refusal::Invalid(message)),
-            EngineError::WorldAlreadyExists(_) => {
+            EngineError::WorldAlreadyExists(_) | EngineError::CharacterAlreadyExists(_) => {
                 Self::Refused(Refusal::AlreadyExists(error.to_string()))
             }
             EngineError::WorldHasGames { .. } => Self::Refused(Refusal::InUse(error.to_string())),

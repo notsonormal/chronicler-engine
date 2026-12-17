@@ -66,7 +66,7 @@ impl Persona {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct CharacterCard {
     pub id: String,
     #[serde(flatten)]

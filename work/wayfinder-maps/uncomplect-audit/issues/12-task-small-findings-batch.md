@@ -1,7 +1,7 @@
 # Settle the batch of small findings
 
 Type: task (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question

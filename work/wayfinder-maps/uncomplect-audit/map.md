@@ -9,8 +9,9 @@ Each of the 29 findings of [the uncomplect audit](assets/REPORT.md) has a verdic
 
 ## Notes
 
-- **Charted 2026-11-28** (owner, two grilling rounds). Tickets 01 to 14. New tickets number from 15.
+- **Charted 2026-11-28** (owner, two grilling rounds). Tickets 01 to 14. New tickets number from 15 (ticket 15 added 2026-12-16; next is 16).
 - **Origin.** The `uncomplect` skill (`.agents/skills/uncomplect/SKILL.md`) audited the code at commit `e42069cf`, plus the uncommitted work in the model call path. The lead read the core. Four reviewers read one area each: [domain and config](assets/areas/domain-config.md), [storage](assets/areas/storage.md), [model calls](assets/areas/llm.md) and [HTTP](assets/areas/http.md). [The report](assets/REPORT.md) merges them into 29 findings, U1 to U29, in three groups. [The overlap check](assets/overlap.md) lists the open tickets in other efforts that touch each finding, and the earlier decisions that answer some of them.
+- **Refresh** (2026-12-16). [The refresh](assets/refresh-2026-12-16.md) read each open finding again at HEAD (`d2813c07`) and gave the state of each overlapping ticket. Read it before you claim a ticket: the audit is from `e42069cf`.
 - **Names.** A finding has an id `Uxx`. In text for the owner, give its name with its id, for example "the Connection read twice for one call (U4)". Use the terms of `CONTEXT.md`.
 - **The tasks make things** (owner, round 1, Q1 Option B). Each task changes `src/`, `tests/`, `docs/specs/` or `docs/diataxis/` as its finding needs. If a fix is not local, the task stops and says so (root `AGENTS.md`: do not bolt on).
 - **Scope** (owner, round 1, Q2 Option B). Group A (U1 to U10) and group B (U11 to U20) get one verdict for each finding. Group C (U21 to U29) gets one verdict for each batch: U22 and U23 go with the model call ticket, U25 has its own ticket, and U24, U27, U28 and U29 form one batch.
@@ -40,11 +41,28 @@ Each of the 29 findings of [the uncomplect audit](assets/REPORT.md) has a verdic
 - [Give the stored Swipe state its own shape](issues/13-task-a-storage-shape-for-the-swipe-state.md) (U20) — moved on 2026-12-05 (owner) to [Characters and Personas in the dashboard](../character-and-persona-editor/map.md), which decides the stored shape before it builds an editor of Characters.
 - [Read the busy state once for each screen load](issues/11-task-one-busy-read-for-each-screen-load.md) (U25) and the class and words of a failure answer (U10) — resolved on 2026-12-13 via [simplify ticket 14](../../_closed/simplify/issues/14-task-single-screen-busy-read-and-error-answers.md) (`be062578`).
 
+- [Commit or drop the uncommitted model-call work](issues/04-task-the-uncommitted-model-call-work-lands.md) — committed on 2026-11-28 as `1fa05a1c` by long-term-memory-and-state ticket 20; nothing is left uncommitted.
+
+- [Plan the history cut once](issues/09-task-plan-the-history-cut-once.md) (U15) — fixed elsewhere: issue 28 plans the cut once per Job (`c6de5ec8`).
+- Three findings fixed by other efforts before they got a ticket here (checked 2026-12-16): the change numbers (U16, `92e4d77c`), the default scenario (U9, `f97e39a3`), and Role health and the log size (U5, `0d038a66`). Their notes are in tickets [01](issues/01-grilling-three-product-choices.md) and [03](issues/03-grilling-reopen-three-earlier-decisions.md).
+
+- [Decide three product choices](issues/01-grilling-three-product-choices.md) — one line for every empty answer, "The language model gave an empty answer." (U6); U16 and U9 were already fixed elsewhere.
+
+- [Decide which configuration one generation uses](issues/02-grilling-configuration-inside-one-generation.md) (U17) — each Step reads the newest configuration, as today: the owner's "load late" rule stands, so U17 is accepted. Ticket 08 keeps only the rule 8 part; ticket 05 keeps U4 as a cleanup.
+
+- [Narrow the second try](issues/07-task-narrow-the-second-try.md) (U7) — not needed: the owner kept "any error gets one second try" (ticket 03, question 2); U7 is accepted.
+
+- [Confirm or reopen three earlier decisions](issues/03-grilling-reopen-three-earlier-decisions.md) — U5 fixed elsewhere; U7 kept (any error gets one second try); U26 reopened: remove the `Backend` enum, because the in-memory adapter that justified it was deleted on 2026-10-21 ([ticket 15](issues/15-task-remove-the-backend-enum.md)).
+
+- [Take the rules of the last Message from the Tail](issues/10-task-last-message-rules-from-the-tail.md) (U14) — merged as `8db07fc8`: the domain `Tail` decides every last-Message rule; the template reads flags only.
+
+- [Remove the storage Backend enum](issues/15-task-remove-the-backend-enum.md) (U26) — merged as `8e6cbad4`: `Storage` holds the `DbPool`; test failure injection is a `cfg(testing)` field.
+
 ## Not yet specified
 
-- **The tasks of the findings that another effort may own.** These findings have no ticket here yet: the Game rules that read the clock and the hash order (U1, the fix), the Agents that disappear at boot (U2), the seed loop that stops on one bad file (U3), a failed read that renders as a success (U8), the edit rules in the HTTP handlers (U11), the rules of a Message left to the callers of `Tx` (U12), and the kind of a Message stored three times (U13). Also the check-or-send rule of an Input (U19). Each one graduates when its ownership is decided (see Notes). Some may leave this map.
-- **The tasks that the grilling tickets graduate.** Ticket 01 graduates the tasks of U16 and U9 (its U6 answer feeds [ticket 06](issues/06-task-judge-an-empty-answer-once.md)). Ticket 03 graduates a task for each decision that it reopens (U5, U7, U26).
-- **How far the model call ticket goes.** The answer of ticket 02 decides whether [ticket 05](issues/05-task-one-call-plan-for-each-model-call.md) stops at one plan for each call, or hands its provider to one set of inputs for each generation.
+- **The tasks of the findings that another effort may own.** On 2026-12-16 the refresh found U1 (the fix), U2 and U3 already fixed by other efforts (`901f93cf`, `7df08fec`, `17f9194c`), so they leave this list. These findings have no ticket here yet: a failed read that renders as a success (U8), the edit rules in the HTTP handlers (U11), the rules of a Message left to the callers of `Tx` (U12), and the kind of a Message stored three times (U13). Also the check-or-send rule of an Input (U19). Each one graduates when its ownership is decided (see Notes). Some may leave this map.
+
+- **The rest of the storage finding F5 (U26).** A test fixture writes a Game row outside `Tx` through `StorageCall::SeedGameRow`, and `with_conn` and `Tx::write_game_row` are wider than they need to be. Not yet a ticket: see [ticket 15](issues/15-task-remove-the-backend-enum.md).
 
 ## Out of scope
 

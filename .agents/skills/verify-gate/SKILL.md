@@ -119,7 +119,7 @@ Write the update from the code, before you run the check. Do not shape it by wha
 | `TheRunSeesItsJobEnd` | The `JobEnd` that `Job::run_accepted` gives to `AutoplayRun::run_jobs` |
 | `TheRunEnds` | `Drop for AutoplayRun` and `GameWriter::end_autoplay` |
 
-The mutex of `ActiveGame` is the outer lock of a switch, a delete, a create and a reset (`pointerBy`, `TakePointer`, `DropPointer`). Each of these requests is two actions, so that a mutant can take the lock away and show the order of steps that the lock prevents. The lock order of the code is the `ActiveGame` mutex, then the guard, then the backend mutex, then the connection mutex.
+The mutex of `ActiveGame` is the outer lock of a switch, a delete, a create and a reset (`pointerBy`, `TakePointer`, `DropPointer`). Each of these requests is two actions, so that a mutant can take the lock away and show the order of steps that the lock prevents.
 
 Pre-Quantifier writes go through `OwnActive(j)` (`JobWriter::hold_active`), and post-Quantifier `options` and `write_ahead` writes go through `OwnAny(j)` (`JobWriter::hold_any`). The ghost variables (`cut`, `cutRuns`, `late`, `storyBusy`, `settingsRun`, `settingsActive`, `badAccept`, `deletedActive`, `badStatus`, `badConfig`, `wrongGame`, `staleOpt`) exist solely for invariants and properties.
 

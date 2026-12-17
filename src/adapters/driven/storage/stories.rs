@@ -3,7 +3,7 @@
 use crate::adapters::driven::storage::models::message::DbMessage;
 use crate::adapters::driven::storage::models::swipe::DbSwipe;
 use crate::adapters::driven::storage::utils::{parse_datetime, require_message_of_game};
-use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
+use crate::adapters::driven::storage::{Storage, StorageCall};
 use crate::domain::model::card_change::{
     CardChange, CardChangeField, CardChangeOrigin, CardChanges, CardTarget,
 };
@@ -12,16 +12,16 @@ use crate::domain::model::message::{Maker, Message, SwipeAt};
 use crate::domain::model::memory_entry::{MemoryEntries, MemoryEntry};
 use crate::domain::model::state::message_types::StoryRow;
 use crate::domain::model::state::swipe_state::SwipeState;
-use crate::domain::model::tail::Tail;
+use crate::domain::model::tail::{LastMessageControls, Tail};
 use crate::error::{DatabaseContext, EngineError, InternalError};
 
-/// The biggest story read there is: the callers that take the whole story pass it,
-/// and the assembler drops the oldest Messages to fit the connection's budget.
+/// The callers that take the whole story pass this; the assembler drops the oldest Messages to
+/// fit the connection's budget.
 pub const STORY_LIMIT: usize = i32::MAX as usize;
 
 const ENTRY_COLUMNS: &str = "m.id, m.message_type, m.kind, m.timestamp, COALESCE(s.text, ''), s.event_header, \
      (SELECT COUNT(*) FROM message_swipes WHERE message_id = m.id), m.active_swipe_index, s.maker";
-// The index of the column after `ENTRY_COLUMNS`: keep it equal to the columns that `story_row` reads.
+// Must equal the number of columns `story_row` reads.
 const ENTRY_COLUMN_COUNT: usize = 9;
 const MEMORY_ENTRY_COLUMNS: &str = "e.from_message, e.to_message, e.story_time, e.place, \
      e.took_part, e.others, e.what_happened";
@@ -32,7 +32,7 @@ const ENTRY_FROM: &str = "FROM messages m \
 
 pub struct StoryWindowRead {
     pub entries: Vec<(StoryRow, SwipeState)>,
-    pub retrigger_allowed: bool,
+    pub last_controls: Option<LastMessageControls>,
     pub holds_the_first_message: bool,
 }
 
@@ -47,34 +47,24 @@ impl Storage {
 }
 
 impl StoryReads<'_> {
-    /// Reads the last two Messages and their Swipe states, and nothing else.
     pub fn tail(&self, game: GameId) -> Result<Option<Tail>, EngineError> {
         self.storage
-            .with_backend_mut(StorageCall::StoriesTail, |backend| match backend {
-                Backend::Sqlite { pool } => Self::read_tail(&pool.conn(), game),
-            })
+            .with_conn(StorageCall::StoriesTail, |conn| Self::read_tail(conn, game))
     }
 
-    /// The newest `limit` entries, oldest first, each with its active Swipe state, and
-    /// whether the end of the story allows a Retrigger. One connection holds every
-    /// read, so no write lands between them.
+    /// One connection holds every read, so no write lands between the entries and the controls.
     pub fn window(&self, game: GameId, limit: usize) -> Result<StoryWindowRead, EngineError> {
-        self.storage
-            .with_backend_mut(StorageCall::StoriesWindow, |backend| match backend {
-                Backend::Sqlite { pool } => {
-                    let conn = pool.conn();
-                    let entries = Self::window_entries_of(&conn, game, limit)?;
-                    let tail = Self::read_tail(&conn, game)?;
-                    let retrigger_allowed = tail.as_ref().is_some_and(Tail::retrigger_allowed);
-                    let holds_the_first_message =
-                        tail.is_some_and(|tail| tail.count == entries.len());
-                    Ok(StoryWindowRead {
-                        entries,
-                        retrigger_allowed,
-                        holds_the_first_message,
-                    })
-                }
+        self.storage.with_conn(StorageCall::StoriesWindow, |conn| {
+            let entries = Self::window_entries_of(conn, game, limit)?;
+            let tail = Self::read_tail(conn, game)?;
+            let last_controls = tail.as_ref().map(Tail::controls);
+            let holds_the_first_message = tail.is_some_and(|tail| tail.count == entries.len());
+            Ok(StoryWindowRead {
+                entries,
+                last_controls,
+                holds_the_first_message,
             })
+        })
     }
 
     fn read_tail(conn: &rusqlite::Connection, game: GameId) -> Result<Option<Tail>, EngineError> {
@@ -112,100 +102,80 @@ impl StoryReads<'_> {
         at: SwipeAt,
     ) -> Result<Option<SwipeState>, EngineError> {
         self.storage
-            .with_backend_mut(StorageCall::StoriesSwipeState, |backend| match backend {
-                Backend::Sqlite { pool } => {
-                    let conn = pool.conn();
-                    require_message_of_game(&conn, at.message, game)?;
-                    Self::load_swipe_state(&conn, at)
-                }
+            .with_conn(StorageCall::StoriesSwipeState, |conn| {
+                require_message_of_game(conn, at.message, game)?;
+                Self::load_swipe_state(conn, at)
             })
     }
 
-    /// Every Message of the story with all its Swipes, oldest first, and no Swipe
-    /// state beyond the one each Swipe holds.
     #[cfg(feature = "testing")]
     pub fn messages(&self, game: GameId) -> Result<Vec<Message>, EngineError> {
         self.storage
-            .with_backend_mut(StorageCall::StoriesMessages, |backend| match backend {
-                Backend::Sqlite { pool } => {
-                    let conn = pool.conn();
-                    let ids = Self::last_message_ids(&conn, game, STORY_LIMIT)?;
-                    ids.into_iter()
-                        .map(|id| Self::load_message(&conn, id))
-                        .collect()
-                }
+            .with_conn(StorageCall::StoriesMessages, |conn| {
+                let ids = Self::last_message_ids(conn, game, STORY_LIMIT)?;
+                ids.into_iter()
+                    .map(|id| Self::load_message(conn, id))
+                    .collect()
             })
     }
 
     pub fn active_swipe(&self, game: GameId, message: u64) -> Result<Option<SwipeAt>, EngineError> {
         self.storage
-            .with_backend_mut(StorageCall::StoriesActiveSwipe, |backend| match backend {
-                Backend::Sqlite { pool } => {
-                    let conn = pool.conn();
-                    match conn.query_row(
-                        "SELECT active_swipe_index FROM messages WHERE id = ?1 AND game_id = ?2",
-                        rusqlite::params![message as i64, game.0 as i64],
-                        |row| row.get::<_, i64>(0),
-                    ) {
-                        Ok(swipe) => Ok(Some(SwipeAt {
-                            message,
-                            swipe: swipe as usize,
-                        })),
-                        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
-                        Err(e) => Err(e).db_context("Failed to read the active swipe"),
-                    }
+            .with_conn(StorageCall::StoriesActiveSwipe, |conn| {
+                match conn.query_row(
+                    "SELECT active_swipe_index FROM messages WHERE id = ?1 AND game_id = ?2",
+                    rusqlite::params![message as i64, game.0 as i64],
+                    |row| row.get::<_, i64>(0),
+                ) {
+                    Ok(swipe) => Ok(Some(SwipeAt {
+                        message,
+                        swipe: swipe as usize,
+                    })),
+                    Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+                    Err(e) => Err(e).db_context("Failed to read the active swipe"),
                 }
             })
     }
 
     pub fn has_text(&self, game: GameId) -> Result<bool, EngineError> {
         self.storage
-            .with_backend_mut(StorageCall::StoriesHasText, |backend| match backend {
-                Backend::Sqlite { pool } => {
-                    let conn = pool.conn();
-                    let found: i64 = conn
-                        .query_row(
-                            "SELECT EXISTS(SELECT 1 FROM messages m \
-                             JOIN message_swipes s ON s.message_id = m.id AND s.swipe_index = m.active_swipe_index \
-                             WHERE m.game_id = ?1 AND TRIM(COALESCE(s.text, '')) <> '')",
-                            rusqlite::params![game.0 as i64],
-                            |row| row.get(0),
-                        )
-                        .db_context("Failed to read the story text")?;
-                    Ok(found != 0)
-                }
+            .with_conn(StorageCall::StoriesHasText, |conn| {
+                let found: i64 = conn
+                    .query_row(
+                        "SELECT EXISTS(SELECT 1 FROM messages m \
+                         JOIN message_swipes s ON s.message_id = m.id AND s.swipe_index = m.active_swipe_index \
+                         WHERE m.game_id = ?1 AND TRIM(COALESCE(s.text, '')) <> '')",
+                        rusqlite::params![game.0 as i64],
+                        |row| row.get(0),
+                    )
+                    .db_context("Failed to read the story text")?;
+                Ok(found != 0)
             })
     }
 
-    /// The `limit` newest Messages before `before` (exclusive), oldest first, and no
-    /// Swipe state.
     pub fn entries(
         &self,
         game: GameId,
         before: Option<u64>,
         limit: usize,
     ) -> Result<Vec<StoryRow>, EngineError> {
-        self.storage
-            .with_backend_mut(StorageCall::StoriesEntries, |backend| match backend {
-                Backend::Sqlite { pool } => Self::entries_of(&pool.conn(), game, before, limit),
-            })
+        self.storage.with_conn(StorageCall::StoriesEntries, |conn| {
+            Self::entries_of(conn, game, before, limit)
+        })
     }
 
-    /// The memory entries of the active Swipes of the Messages before `before` (exclusive),
-    /// oldest first.
     pub fn memory_entries(
         &self,
         game: GameId,
         before: Option<u64>,
     ) -> Result<MemoryEntries, EngineError> {
         self.storage
-            .with_backend_mut(StorageCall::StoriesMemoryEntries, |backend| match backend {
-                Backend::Sqlite { pool } => Self::memory_entries_of(&pool.conn(), game, before),
+            .with_conn(StorageCall::StoriesMemoryEntries, |conn| {
+                Self::memory_entries_of(conn, game, before)
             })
     }
 
-    /// The memory entries of the Swipe at `at` whose Messages all come before `before`,
-    /// oldest first. An entry that covers the Message `before` itself tells its old text.
+    /// An entry that covers the Message `before` itself tells its old text.
     pub fn memory_entries_of_swipe(
         &self,
         game: GameId,
@@ -213,16 +183,10 @@ impl StoryReads<'_> {
         before: u64,
     ) -> Result<Vec<MemoryEntry>, EngineError> {
         self.storage
-            .with_backend_mut(
-                StorageCall::StoriesSwipeMemoryEntries,
-                |backend| match backend {
-                    Backend::Sqlite { pool } => {
-                        let conn = pool.conn();
-                        require_message_of_game(&conn, at.message, game)?;
-                        Self::swipe_memory_entries_of(&conn, at, before)
-                    }
-                },
-            )
+            .with_conn(StorageCall::StoriesSwipeMemoryEntries, |conn| {
+                require_message_of_game(conn, at.message, game)?;
+                Self::swipe_memory_entries_of(conn, at, before)
+            })
     }
 
     pub(super) fn swipe_memory_entries_of(
@@ -307,8 +271,8 @@ impl StoryReads<'_> {
         before: Option<u64>,
     ) -> Result<CardChanges, EngineError> {
         self.storage
-            .with_backend_mut(StorageCall::StoriesCardChanges, |backend| match backend {
-                Backend::Sqlite { pool } => Self::card_changes_of(&pool.conn(), game, before),
+            .with_conn(StorageCall::StoriesCardChanges, |conn| {
+                Self::card_changes_of(conn, game, before)
             })
     }
 
@@ -320,16 +284,11 @@ impl StoryReads<'_> {
         at: SwipeAt,
         before: u64,
     ) -> Result<Vec<CardChange>, EngineError> {
-        self.storage.with_backend_mut(
-            StorageCall::StoriesSwipeCardChanges,
-            |backend| match backend {
-                Backend::Sqlite { pool } => {
-                    let conn = pool.conn();
-                    require_message_of_game(&conn, at.message, game)?;
-                    Self::swipe_card_changes_of(&conn, at, before)
-                }
-            },
-        )
+        self.storage
+            .with_conn(StorageCall::StoriesSwipeCardChanges, |conn| {
+                require_message_of_game(conn, at.message, game)?;
+                Self::swipe_card_changes_of(conn, at, before)
+            })
     }
 
     pub(super) fn swipe_card_changes_of(
