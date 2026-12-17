@@ -1,7 +1,7 @@
 # Build the lorebook
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: 08
 
 ## Question
