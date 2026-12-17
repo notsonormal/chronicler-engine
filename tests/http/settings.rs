@@ -868,7 +868,7 @@ fn single_mock_settings(id: &str, model: &str) -> AppSettings {
 
 fn failing_connection_test_factory() -> ProviderFactory {
     Arc::new(|_config: &LlmConnection| {
-        Arc::new(MockBackend::new().with_fail()) as Arc<dyn LlmProvider>
+        Ok(Arc::new(MockBackend::new().with_fail()) as Arc<dyn LlmProvider>)
     })
 }
 

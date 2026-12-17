@@ -92,7 +92,8 @@ impl LlmCallResult {
 
 /// Builds a provider for the Connection that one call names. Nothing keeps a provider, so a
 /// Connection edit needs no restart.
-pub type ProviderFactory = Arc<dyn Fn(&LlmConnection) -> Arc<dyn LlmProvider> + Send + Sync>;
+pub type ProviderFactory =
+    Arc<dyn Fn(&LlmConnection) -> Result<Arc<dyn LlmProvider>, EngineError> + Send + Sync>;
 
 pub trait LlmProvider: Send + Sync {
     fn model(&self) -> &str;

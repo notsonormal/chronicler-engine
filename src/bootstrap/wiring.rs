@@ -32,13 +32,14 @@ use crate::domain::model::llm_message::LlmMessage;
 use crate::domain::model::settings::LlmConnection;
 use crate::error::Result;
 
-fn provider_from_config(config: &LlmConnection) -> Arc<dyn LlmProvider> {
-    match config.provider {
+fn provider_from_config(config: &LlmConnection) -> Result<Arc<dyn LlmProvider>> {
+    config.check_api_key_available()?;
+    Ok(match config.provider {
         LlmBackendType::Mock => Arc::new(MockBackend::new().with_model(config.model.as_str())),
         LlmBackendType::OpenRouter | LlmBackendType::Ollama | LlmBackendType::OpenCodeGo => {
             Arc::new(ChatCompletionsBackend::from_config(config))
         }
-    }
+    })
 }
 
 fn recorder_with_storage(storage: Arc<Storage>, game_writer: GameWriter) -> Arc<LlmCallRecorder> {

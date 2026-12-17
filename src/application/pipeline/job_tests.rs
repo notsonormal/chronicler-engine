@@ -643,7 +643,7 @@ fn a_model_call_is_sent_to_the_connection_that_sized_its_prompt() {
                 .lock()
                 .expect("the connection list lock")
                 .push(connection.id.clone());
-            Arc::clone(&model) as Arc<dyn LlmProvider>
+            Ok(Arc::clone(&model) as Arc<dyn LlmProvider>)
         })
     };
     let writer = GameWriter::new(Arc::clone(&storage));

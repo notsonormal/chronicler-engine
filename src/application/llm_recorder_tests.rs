@@ -4,11 +4,19 @@ use crate::adapters::driven::llm::providers::MockBackend;
 use crate::adapters::driven::storage::Storage;
 use crate::application::generation::gate::GameWriter;
 use crate::application::llm_recorder::LlmCallRecorder;
-use crate::application::ports::llm_provider::{CallPurpose, LlmCallFailure, LlmCallResult, LlmProvider};
+use crate::application::ports::llm_provider::{
+    CallPurpose, LlmCallFailure, LlmCallResult, LlmProvider, ProviderFactory,
+};
 use crate::domain::model::agent::Role;
+use crate::domain::model::llm_backend::LlmBackendType;
+use crate::domain::model::settings::LlmConnection;
 use crate::error::{EngineError, LlmFailure, NarrationFailure};
-use crate::test_support::fixtures::{capture_info_logs, fixed_provider, seed_game_row, test_new_game};
-use crate::test_support::{make_test_recorder_with_storage, ScriptedModel};
+use crate::test_support::env_guard::ApiKeyEnvGuard;
+use crate::test_support::fixtures::{
+    capture_info_logs, fixed_provider, make_noop_save_fn, seed_game_row, test_connection,
+    test_new_game,
+};
+use crate::test_support::{make_test_recorder, make_test_recorder_with_storage, ScriptedModel};
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::llm_message::{CallKind, LlmMessage, LlmMessagesFilter};
 use crate::domain::model::lorebook::{UnpromptedEntry, UnpromptedEntryKind};
@@ -369,5 +377,64 @@ fn the_connection_probe_label_is_no_role_name() {
         Role::from_agent_name(CallPurpose::ConnectionTest.label()),
         None,
         "a probe under a Role's label would share that Role's provider session cache"
+    );
+}
+
+#[test]
+fn fixed_provider_succeeds_for_keyless_openrouter_connection_without_env_var() {
+    let mut env_guard = ApiKeyEnvGuard::new();
+    env_guard.remove("OPENROUTER_API_KEY");
+    let connection = LlmConnection {
+        api_key: None,
+        ..test_connection("openrouter-keyless", LlmBackendType::OpenRouter)
+    };
+    let recorder = make_test_recorder(Arc::new(MockBackend::new()));
+
+    let result = recorder
+        .complete(
+            Role::Narrator,
+            CallKind::Narration,
+            &PromptPart::system_and_user("system", "user"),
+            &CallSettings::new(connection, 64),
+        )
+        .expect("fixed_provider must succeed without OPENROUTER_API_KEY");
+
+    assert!(!result.text.is_empty());
+}
+
+#[test]
+fn provider_for_propagates_missing_api_key_from_factory() {
+    let mut env_guard = ApiKeyEnvGuard::new();
+    env_guard.remove("OPENROUTER_API_KEY");
+    let connection = LlmConnection {
+        name: "Keyless OpenRouter".to_string(),
+        api_key: None,
+        ..test_connection("openrouter-keyless", LlmBackendType::OpenRouter)
+    };
+    let factory: ProviderFactory = Arc::new(|conn: &LlmConnection| {
+        conn.check_api_key_available()?;
+        Ok(Arc::new(MockBackend::new()) as Arc<dyn LlmProvider>)
+    });
+    let recorder = LlmCallRecorder::new(factory, make_noop_save_fn());
+
+    let error = recorder
+        .complete(
+            Role::Narrator,
+            CallKind::Narration,
+            &PromptPart::system_and_user("system", "user"),
+            &CallSettings::new(connection, 64),
+        )
+        .expect_err("a factory checking the API key must propagate MissingApiKey");
+
+    assert!(
+        matches!(
+            error,
+            EngineError::MissingApiKey {
+                ref connection,
+                env_var: Some(ref env_var),
+                ..
+            } if connection == "Keyless OpenRouter" && env_var == "OPENROUTER_API_KEY"
+        ),
+        "expected MissingApiKey for Keyless OpenRouter, got: {error:?}"
     );
 }

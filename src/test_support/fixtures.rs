@@ -630,7 +630,7 @@ pub fn make_noop_save_fn() -> SaveLlmMessageFn {
 
 /// The recorder sends every call to `provider`, whatever Connection the call names.
 pub fn fixed_provider(provider: Arc<dyn LlmProvider>) -> ProviderFactory {
-    Arc::new(move |_connection: &LlmConnection| Arc::clone(&provider))
+    Arc::new(move |_connection: &LlmConnection| Ok(Arc::clone(&provider)))
 }
 
 pub fn make_test_recorder(provider: Arc<dyn LlmProvider>) -> Arc<LlmCallRecorder> {

@@ -51,7 +51,7 @@ impl LlmCallRecorder {
         &self,
         connection: &LlmConnection,
     ) -> Result<Arc<dyn LlmProvider>, EngineError> {
-        connection.check_api_key_available()?;
+        let provider = (self.provider_factory)(connection)?;
         tracing::info!(
             "LLM provider for Connection '{}': {}, api_key={}",
             connection.id,
@@ -62,7 +62,7 @@ impl LlmCallRecorder {
                 "absent"
             }
         );
-        Ok((self.provider_factory)(connection))
+        Ok(provider)
     }
 
     pub fn complete(
