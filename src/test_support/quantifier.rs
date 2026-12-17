@@ -14,6 +14,7 @@ pub fn make_room() -> Room {
         items: vec![],
         image_path: None,
         navigation_description: None,
+        region_id: None,
     }
 }
 

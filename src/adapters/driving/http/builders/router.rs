@@ -2,6 +2,7 @@
 
 use axum::{
     Router,
+    extract::DefaultBodyLimit,
     http::{HeaderValue, header},
     middleware,
     routing::{get, post},
@@ -13,10 +14,12 @@ use crate::adapters::driving::http::AppState;
 use crate::adapters::driving::http::action;
 use crate::adapters::driving::http::autoplay;
 use crate::adapters::driving::http::characters;
+use crate::adapters::driving::http::builders::card_submission::CARD_FORM_BODY_LIMIT_BYTES;
 use crate::adapters::driving::http::chat_window;
 use crate::adapters::driving::http::debug;
 use crate::adapters::driving::http::games;
 use crate::adapters::driving::http::history;
+use crate::adapters::driving::http::images;
 use crate::adapters::driving::http::layout;
 use crate::adapters::driving::http::personas;
 use crate::adapters::driving::http::prompt_presets;
@@ -31,6 +34,11 @@ use crate::adapters::driving::http::utils::request_layers::{
 use crate::adapters::driving::http::utils::answer_words::describe_answers;
 use crate::adapters::driving::http::utils::data_files;
 use crate::adapters::driving::http::worlds;
+
+/// axum's default of 2 MB applies to `Multipart`, and a seeded portrait is larger.
+fn card_form_body_limit() -> DefaultBodyLimit {
+    DefaultBodyLimit::max(CARD_FORM_BODY_LIMIT_BYTES)
+}
 
 fn game_bound_routes() -> Router<AppState> {
     with_game_header_check(
@@ -199,7 +207,7 @@ pub fn build_router(app_state: AppState) -> Router {
         )
         .route(
             "/worlds/:world_key/characters",
-            post(characters::handlers::create_character_handler),
+            post(characters::handlers::create_character_handler).layer(card_form_body_limit()),
         )
         .route(
             "/fragment/worlds/:world_key/characters/:key/edit",
@@ -207,7 +215,7 @@ pub fn build_router(app_state: AppState) -> Router {
         )
         .route(
             "/worlds/:world_key/characters/:key",
-            post(characters::handlers::update_character_handler),
+            post(characters::handlers::update_character_handler).layer(card_form_body_limit()),
         )
         .route(
             "/fragment/worlds/:world_key/characters/:key/delete",
@@ -231,7 +239,7 @@ pub fn build_router(app_state: AppState) -> Router {
         )
         .route(
             "/worlds/:world_key/personas",
-            post(personas::handlers::create_world_persona_handler),
+            post(personas::handlers::create_world_persona_handler).layer(card_form_body_limit()),
         )
         .route(
             "/fragment/worlds/:world_key/personas/:key/edit",
@@ -239,7 +247,7 @@ pub fn build_router(app_state: AppState) -> Router {
         )
         .route(
             "/worlds/:world_key/personas/:key",
-            post(personas::handlers::update_world_persona_handler),
+            post(personas::handlers::update_world_persona_handler).layer(card_form_body_limit()),
         )
         .route(
             "/worlds/:world_key/personas/:key/delete",
@@ -251,7 +259,7 @@ pub fn build_router(app_state: AppState) -> Router {
         )
         .route(
             "/personas",
-            post(personas::handlers::create_free_persona_handler),
+            post(personas::handlers::create_free_persona_handler).layer(card_form_body_limit()),
         )
         .route(
             "/fragment/worlds/:world_key/personas/:key/copy",
@@ -271,12 +279,13 @@ pub fn build_router(app_state: AppState) -> Router {
         )
         .route(
             "/personas/:key",
-            post(personas::handlers::update_free_persona_handler),
+            post(personas::handlers::update_free_persona_handler).layer(card_form_body_limit()),
         )
         .route(
             "/personas/:key/delete",
             post(personas::handlers::delete_free_persona_handler),
         )
+        .route("/images/:hash", get(images::handlers::image_handler))
         .route(
             "/connections/add",
             post(settings::handlers::add_connection_handler),

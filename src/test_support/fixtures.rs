@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::domain::model::character::{CharacterSheet, CharacterCard, PersonaCard};
+use crate::domain::model::lorebook::Lorebook;
 use crate::domain::model::map::{Direction, MapDef, Overworld, Region, Room};
 use crate::domain::model::game::GameId;
 use crate::domain::model::message::{Maker, Message, Swipe};
@@ -19,13 +20,16 @@ use crate::domain::model::state::message_types::{MessageKind, MessageType, Story
 use crate::domain::model::story_window::StoryWindowEntry;
 use crate::domain::model::tail::{LastMessageControls, Tail};
 use crate::adapters::driven::storage::TxToken;
-use crate::domain::model::trigger::{ComparisonOperator, Trigger, TriggerNarration, TriggerRequirement};
+use crate::domain::model::trigger::{
+    ComparisonOperator, Trigger, TriggerLoads, TriggerNarration, TriggerRequirement,
+};
 use crate::domain::model::scenario::StartingScenario;
 use crate::domain::model::world::{WorldCard, WorldManifest};
 use crate::adapters::driven::storage::{Storage, StorageCall};
 use crate::adapters::driven::storage::db::DbPool;
 use crate::adapters::driven::storage::transaction::Tx;
 use crate::application::llm_recorder::SaveLlmMessageFn;
+use crate::application::ports::llm_provider::ProviderFactory;
 use crate::domain::model::llm_message::LlmMessage;
 use crate::test_support::scripted_model::joined_text_of_parts;
 use crate::domain::model::prompt_part::PromptRole;
@@ -169,17 +173,19 @@ impl TestTrigger {
     ) -> Trigger {
         Trigger {
             key,
-            character_id: character_id.to_string(),
-            requirement: TriggerRequirement {
+            character_id: Some(character_id.to_string()),
+            requirement: Some(TriggerRequirement {
                 operator: op,
                 threshold: n,
-            },
-            narration: TriggerNarration {
+            }),
+            narration: Some(TriggerNarration {
                 name: header_name,
                 narration_prompt,
-            },
+            }),
             repeat: false,
             room_id,
+            region_id: None,
+            loads: TriggerLoads::default(),
         }
     }
 }
@@ -196,6 +202,7 @@ impl TestMap {
             items: vec![],
             image_path: None,
             navigation_description: None,
+            region_id: None,
         }
     }
 
@@ -237,7 +244,13 @@ pub struct TestSwipeState;
 
 impl TestSwipeState {
     pub fn in_room(room_id: &str) -> SwipeState {
-        SwipeState::starting(None, &std::collections::HashSet::new(), room_id)
+        SwipeState::starting(
+            None,
+            &std::collections::HashSet::new(),
+            &std::collections::HashSet::new(),
+            &Lorebook::default(),
+            room_id,
+        )
     }
 }
 
@@ -370,6 +383,7 @@ pub fn create_test_map() -> MapDef {
         items: vec![],
         image_path: None,
         navigation_description: None,
+        region_id: None,
     };
 
     let room2 = Room {
@@ -380,6 +394,7 @@ pub fn create_test_map() -> MapDef {
         items: vec![],
         image_path: None,
         navigation_description: None,
+        region_id: None,
     };
 
     let room3 = Room {
@@ -390,6 +405,7 @@ pub fn create_test_map() -> MapDef {
         items: vec![],
         image_path: None,
         navigation_description: None,
+        region_id: None,
     };
 
     let region = Region {
@@ -419,6 +435,7 @@ pub fn create_test_world_with_scenario() -> WorldCard {
             starting_room_id: "room1".to_string(),
             text: "You wake up in a cozy room.".to_string(),
             characters_present: vec![],
+            fired_triggers: vec![],
         }],
         ..Default::default()
     }
@@ -600,6 +617,7 @@ pub fn llm_message(
         created_at: chrono::Utc::now() + chrono::Duration::seconds(created_offset_secs),
         game: None,
         call_kind: None,
+        unprompted_entries: Vec::new(),
     }
 }
 
@@ -611,8 +629,16 @@ pub fn make_noop_save_fn() -> SaveLlmMessageFn {
     Arc::new(|_message: &LlmMessage| Ok(()))
 }
 
+/// The recorder sends every call to `provider`, whatever Connection the call names.
+pub fn fixed_provider(provider: Arc<dyn LlmProvider>) -> ProviderFactory {
+    Arc::new(move |_connection: &LlmConnection| Ok(Arc::clone(&provider)))
+}
+
 pub fn make_test_recorder(provider: Arc<dyn LlmProvider>) -> Arc<LlmCallRecorder> {
-    Arc::new(LlmCallRecorder::new(provider, make_noop_save_fn()))
+    Arc::new(LlmCallRecorder::new(
+        fixed_provider(provider),
+        make_noop_save_fn(),
+    ))
 }
 
 pub fn make_test_recorder_with_storage(
@@ -621,7 +647,21 @@ pub fn make_test_recorder_with_storage(
 ) -> Arc<LlmCallRecorder> {
     let save_fn: SaveLlmMessageFn =
         Arc::new(move |message: &LlmMessage| storage.save_llm_message(message));
-    Arc::new(LlmCallRecorder::new(provider, save_fn))
+    Arc::new(LlmCallRecorder::new(fixed_provider(provider), save_fn))
+}
+
+/// Test support: counts the rows of `table` whose `column` equals `id`.
+pub fn test_row_count(storage: &Storage, table: &str, column: &str, id: u64) -> i64 {
+    storage
+        .with_connection(|conn| {
+            conn.query_row(
+                &format!("SELECT COUNT(*) FROM {table} WHERE {column} = ?1"),
+                rusqlite::params![id as i64],
+                |row| row.get(0),
+            )
+            .map_err(|error| crate::error::EngineError::Config(format!("test row count: {error}")))
+        })
+        .expect("test support: the row count reads")
 }
 
 pub fn make_test_recorder_with_writer(
@@ -631,7 +671,7 @@ pub fn make_test_recorder_with_writer(
 ) -> Arc<LlmCallRecorder> {
     let save_fn: SaveLlmMessageFn =
         Arc::new(move |message: &LlmMessage| storage.save_llm_message(message));
-    Arc::new(LlmCallRecorder::new(provider, save_fn).with_game_writer(game_writer))
+    Arc::new(LlmCallRecorder::new(fixed_provider(provider), save_fn).with_game_writer(game_writer))
 }
 
 pub fn prompt_block(prompt: &str, open: &str, close: &str) -> String {
@@ -684,9 +724,17 @@ impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for WarnLogBuffer {
 }
 
 pub fn capture_warn_logs(run_fn: impl FnOnce()) -> String {
+    capture_logs_at(tracing::Level::WARN, run_fn)
+}
+
+pub fn capture_info_logs(run_fn: impl FnOnce()) -> String {
+    capture_logs_at(tracing::Level::INFO, run_fn)
+}
+
+fn capture_logs_at(level: tracing::Level, run_fn: impl FnOnce()) -> String {
     let bytes = Arc::new(std::sync::Mutex::new(Vec::new()));
     let subscriber = tracing_subscriber::fmt()
-        .with_max_level(tracing::Level::WARN)
+        .with_max_level(level)
         .with_writer(WarnLogBuffer(Arc::clone(&bytes)))
         .with_ansi(false)
         .finish();

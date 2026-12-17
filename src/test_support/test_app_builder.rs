@@ -189,7 +189,19 @@ impl TestAppBuilder {
             .iter()
             .map(|character| character.id.clone())
             .collect();
-        let mut state = SwipeState::starting(None, &known_character_ids, &starting_room);
+        let known_trigger_keys: HashSet<String> = test_data
+            .world
+            .triggers
+            .iter()
+            .map(|trigger| trigger.key.clone())
+            .collect();
+        let mut state = SwipeState::starting(
+            None,
+            &known_character_ids,
+            &known_trigger_keys,
+            &test_data.world.lorebook,
+            &starting_room,
+        );
 
         for character in test_data
             .characters

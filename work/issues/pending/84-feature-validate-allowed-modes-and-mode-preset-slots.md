@@ -33,3 +33,7 @@ Read each call site again first: the line numbers in the evidence date from 2026
 3. An edit that removes Novel from the preset of the Novel bundle answers 400 with a text that names the mode.
 4. A `data/settings.json` whose `mode_preset_registry` names a missing preset stops the boot with a message that names the field and the id.
 5. The new spec scenarios have tests. `python build.py clippy`, `python build.py test-pattern` for the new tests, `python build.py validate-docs` and `python build.py browser` (the preset form) pass.
+
+## Comments
+
+- 2026-12-17 (owner, in chat, via [the uncomplect audit](../../wayfinder-maps/uncomplect-audit/map.md)): uncomplect finding U11 (the edit rules in the HTTP handlers) is handed to this issue and to fable-audit ticket 02; the uncomplect map keeps no ticket for it.

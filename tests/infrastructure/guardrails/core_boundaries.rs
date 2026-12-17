@@ -154,8 +154,20 @@ pub const APPLICATION_STORAGE_IMPORTERS: &[AllowedFile] = &[
                  and its LLM messages",
     },
     AllowedFile {
-        path: "application/generation/gate.rs",
-        reason: "the writer opens every game-record transaction with its `TxToken`",
+        path: "application/generation/gate/game_writer.rs",
+        reason: "`GameWriter` holds `Storage` and writes the records of a Game through it",
+    },
+    AllowedFile {
+        path: "application/generation/gate/job_writer.rs",
+        reason: "the Job's writer names `Tx` in the transactions of its record writes",
+    },
+    AllowedFile {
+        path: "application/generation/gate/registry.rs",
+        reason: "the registry opens every game-record transaction with its `TxToken`",
+    },
+    AllowedFile {
+        path: "application/image_catalogue.rs",
+        reason: "the image catalogue reads the stored uploads that the image route serves and the portrait picker lists",
     },
     AllowedFile {
         path: "application/persona_catalogue.rs",

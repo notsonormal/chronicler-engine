@@ -1,6 +1,6 @@
 use chronicler_engine::test_support::active_game_of;
 use chronicler_engine::adapters::driving::http::AppState;
-use chronicler_engine::application::ports::llm_provider::AGENT_NARRATOR;
+use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::test_support::{
     sent_system_text, sent_user_text, set_game_settings_row, ScriptedModel, TestMap,
@@ -24,7 +24,7 @@ fn narrator_prompts(state: &AppState) -> Vec<(String, String)> {
         .list_latest_llm_messages(LlmMessagesFilter::All, 50)
         .expect("list_latest_llm_messages should succeed")
         .into_iter()
-        .filter(|m| m.agent_name == AGENT_NARRATOR)
+        .filter(|m| m.agent_name == Role::Narrator.agent_name())
         .map(|m| (sent_system_text(&m), sent_user_text(&m)))
         .collect()
 }

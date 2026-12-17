@@ -9,8 +9,9 @@ Endpoints:
 - `POST /worlds/:world_key/characters/:key/delete`
 - `GET /fragment/worlds/:world_key/characters/:key/copy`
 - `POST /characters/copy`
+- `GET /images/:hash`
 
-The Character editor, copy dialog, and delete confirmation dialog render inside `#edit-dialog-body`. Valid creates, edits, copies, and deletes return an empty 200 and bump the revision stamp. A copy also names the copy's selection and editor in `X-Chronicler-Copy-Selection` and `X-Chronicler-Copy-Edit`. Invalid values or conflicts return 400 naming the rule. Requests targeting a missing World or deleted Character return 404.
+The Character editor, copy dialog, and delete confirmation dialog render inside `#edit-dialog-body`. A create or an edit is a `multipart/form-data` request: its text fields are the card, and its optional files `headshot_upload` and `profile_upload` are the portrait uploads. Valid creates, edits, copies, and deletes return an empty 200 and bump the revision stamp. A copy also names the copy's selection and editor in `X-Chronicler-Copy-Selection` and `X-Chronicler-Copy-Edit`. Invalid values or conflicts return 400 naming the rule. Requests targeting a missing World or deleted Character return 404.
 
 ## Scenarios
 
@@ -105,7 +106,81 @@ When after the action settles the client updates "character_1" via POST /worlds/
 Then the Retry narrator LLM request carries the newly edited description, personality, and relationship text and not the earlier action markers
 ```
 
-### Scenario 51.10: A Character copies to every other World, keeps its key or takes the first free suffix, and leaves a running Game unchanged
+### Scenario 51.10: Uploading a portrait into a slot stores the image, names it on the Character, serves it at /images/<hash>, and shows it in the portrait strip of a Game
+
+```gherkin
+Given a World "test" with Character "character_1" in the starting room of an active Game
+When the client POST /worlds/test/characters with key "uploader" and a PNG file in headshot_upload and a WebP file in profile_upload
+Then the response is 200 with an empty body
+And the edit form of "uploader" names "/images/<hash>" in both image fields, where each hash is a hash of the file's bytes
+And GET /images/<hash> answers 200 with the file's bytes, a content type taken from the bytes, and a long-lived cache header
+When the client POST /worlds/test/characters/character_1 with a JPEG file in headshot_upload
+Then the portrait strip of the Game shows "/images/<hash>" for "Test Character"
+And a file whose name ends in ".svg" but whose bytes are a JPEG file is stored as "image/jpeg"
+When the client POST /worlds/test/characters with a PNG file of exactly 10 MB in profile_upload
+Then the response is 200 and GET /images/<hash> answers 200
+When the client POST /worlds/test/characters/uploader with both names kept in headshot_image and profile_image and an empty file part with an empty file name in each upload field, as a browser sends for a slot with no file
+Then the response is 200 and the edit form of "uploader" still names both images
+```
+
+### Scenario 51.11: A file of a refused type or size answers 400 or 413 and stores nothing, and so does a save that fails after the file is read
+
+The form of a card save has a size limit of 21 MB: two images of 10 MB and 1 MB for the text fields.
+
+```gherkin
+Given a World "test" with no uploaded image
+When the client POST /worlds/test/characters with an SVG file, a GIF file, a WAVE file, a text file, a file of the two bytes of a JPEG start, or an empty file with a file name in headshot_upload
+Then every response is 400 naming the slot and "PNG, JPEG or WebP"
+When the client POST /worlds/test/characters with a PNG file of more than 10 MB in profile_upload
+Then the response is 400 naming "10 MB"
+When the client POST /worlds/test/characters with a body larger than 21 MB
+Then the response is 413 naming "21 MB"
+When the client POST /worlds/test/characters with a valid PNG file and a blank name
+Then the response is 400
+When the client POST /worlds/test/characters/gone with a valid PNG file for a missing Character
+Then the response is 404
+When the client POST /worlds/test/characters with headshot_image "/images/<hash>" that no upload holds
+Then the response is 400 naming "no longer stored"
+And after all these requests GET /images/<hash> of the valid PNG answers 404, and the edit form of each refused Character answers 404
+When the client GET /images/<hash> for a hash that no upload holds
+Then the response is 404
+```
+
+### Scenario 51.12: An upload that no card names any more is deleted at the save or the delete, and an upload that another card names stays
+
+```gherkin
+Given Character "uploader" in World "test", Character "twin" in World "second_world" and Free Persona "keeper", who all name the same upload in their headshot
+Then GET /images/<hash> answers 200
+When the client saves "uploader" with the headshot cleared
+Then the upload stays because "twin" and "keeper" still name it
+When the client deletes "twin"
+Then the upload stays because "keeper" still names it
+When the client saves "keeper" with a seed image path in the headshot
+Then GET /images/<hash> answers 404, and the edit form of "keeper" still names the seed image path
+When the client saves "uploader" with two new files, and then with a third file in the headshot and the second upload kept in the profile
+Then GET /images/<hash> of the first file answers 404 and of the other two answers 200
+When the client deletes "uploader"
+Then GET /images/<hash> of both remaining uploads answers 404
+```
+
+### Scenario 51.13: The portrait picker of the Character editor lists the uploads after the seed images
+
+```gherkin
+Given a World "test" and an uploaded image "/images/<hash>" that a Character names
+When the client GET /fragment/worlds/test/characters/new
+Then each slot's picker lists the seed images and then "/images/<hash>"
+```
+
+### Scenario 51.14: Deleting a World deletes the uploads that only its cards name
+
+```gherkin
+Given World "second_world" with Characters "alone" (PNG upload) and "shared" (JPEG upload) and World Persona "resident" (WebP upload), and Character "elsewhere" in World "test" with the same JPEG upload
+When the client POST /worlds/second_world/delete
+Then the response is 200 with an empty body
+And GET /images/<hash> answers 404 for the PNG and WebP uploads and 200 for the JPEG upload
+```
+
+### Scenario 51.15: A Character copies to every other World, keeps its key or takes the first free suffix, and leaves a running Game unchanged
 
 ```gherkin
 Given World "source_keep" with Character "gabriella" carrying sheet text, both images, inventory, a missing-Character relationship, and a Trigger naming her
@@ -119,7 +194,7 @@ And each copy's editor dialog opens with its readonly key, the same sheet, image
 And the target Worlds receive no Trigger, the source Character stays unchanged, and the running Game row and story stay unchanged
 ```
 
-### Scenario 51.11: A Character copy refuses its own World, name clashes, missing records, and a source the create check refuses
+### Scenario 51.16: A Character copy refuses its own World, name clashes, missing records, and a source the create check refuses
 
 ```gherkin
 Given World "source_world" with valid Character "gabriella", deleted Character "gone_char", and Character "broken_char" whose relationship names herself
@@ -137,7 +212,7 @@ When the client opens the copy dialog for a missing or deleted source Character 
 Then every response is 404 naming the missing record
 ```
 
-### Scenario 51.12: A Character copy keeps a suffixed key under the 64-character limit and skips a key named by a source relationship
+### Scenario 51.17: A Character copy keeps a suffixed key under the 64-character limit and skips a key named by a source relationship
 
 ```gherkin
 Given World "source_world" with a 64-character key ending "__b", a 64-character all-letter key, and Character "gabriella" whose relationship names "gabriella_2"
@@ -145,4 +220,16 @@ And World "target_world" already holding Characters with those three keys
 When the client POST /characters/copy copies each Character from "source_world" to "target_world"
 Then each response is 200 and the copies take the truncated suffixed keys "a…_2", "c…_2", and "gabriella_3" with no trailing underscore before the suffix
 And each key fits the 64-character key rule and the copy of "gabriella" keeps her relationship with "gabriella_2"
+```
+
+### Scenario 51.18: A copy shares an uploaded portrait with its source, so the upload stays until both are deleted
+
+```gherkin
+Given World "source_world" with Character "uploader" whose portrait is an uploaded image at "/images/<hash>"
+When the client copies "uploader" to World "target_world"
+Then GET /images/<hash> answers 200 with the image's bytes
+When the client deletes the source Character "uploader"
+Then GET /images/<hash> still answers 200 because the copy names it
+When the client deletes the copied Character
+Then GET /images/<hash> answers 404
 ```

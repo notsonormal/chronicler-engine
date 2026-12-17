@@ -2,10 +2,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use axum::body::Body;
-use axum::extract::{Form, State};
+use axum::extract::{Form, Multipart, State};
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
 
+use chronicler_engine::adapters::driving::http::builders::card_submission::read_card_submission;
 use chronicler_engine::adapters::driving::http::builders::forms::CardSheetForm;
 use chronicler_engine::adapters::driving::http::characters::handlers::{
     CharacterForm, DeleteCharacterForm,
@@ -89,6 +90,7 @@ impl StubWorlds {
                         "entrance_hall",
                         "Entrance Hall",
                         "A grand foyer.",
+                        None,
                     )],
                 }],
             },
@@ -100,23 +102,25 @@ impl StubWorlds {
                 regions: vec![Region {
                     id: "village".to_string(),
                     name: "Village".to_string(),
-                    rooms: vec![Room::added("tavern", "Test Tavern", "A warm tavern.")],
+                    rooms: vec![Room::added("tavern", "Test Tavern", "A warm tavern.", None)],
                 }],
             },
         };
         let redmist_trigger = Trigger {
             key: "gabriella_introduction".to_string(),
-            character_id: "gabriella".to_string(),
-            requirement: TriggerRequirement {
+            character_id: Some("gabriella".to_string()),
+            requirement: Some(TriggerRequirement {
                 operator: ComparisonOperator::Eq,
                 threshold: 0,
-            },
-            narration: TriggerNarration {
+            }),
+            narration: Some(TriggerNarration {
                 name: "Gabriella Introduction".to_string(),
                 narration_prompt: "Gabriella greets the player.".to_string(),
-            },
+            }),
             repeat: false,
             room_id: Some("entrance_hall".to_string()),
+            region_id: None,
+            loads: Default::default(),
         };
 
         Self {
@@ -305,7 +309,7 @@ fn stub_other_characters(entry: &WorldDetails, except: Option<&str>) -> Vec<(Str
 }
 
 fn stub_seed_images()
--> Vec<chronicler_engine::adapters::driving::http::utils::data_files::SeedImage> {
+-> Vec<chronicler_engine::adapters::driving::http::utils::data_files::PickableImage> {
     list_seed_images(&[std::path::PathBuf::from("tests/data")])
 }
 
@@ -349,8 +353,8 @@ pub(super) async fn edit_character_form_fragment(
         .world
         .triggers
         .iter()
-        .filter(|t| t.character_id == key)
-        .map(|t| t.narration.name.clone())
+        .filter(|t| t.character_id.as_deref() == Some(key.as_str()))
+        .map(|t| t.display_name().to_string())
         .collect();
     let ctx = CharacterFormContext {
         world_key: entry.world.key.clone(),
@@ -385,8 +389,12 @@ fn stub_sheet_and_inventory(card: CardSheetForm) -> (CharacterSheet, Vec<String>
 pub(super) async fn create_character(
     State(state): State<Arc<StubState>>,
     axum::extract::Path(world_key): axum::extract::Path<String>,
-    Form(form): Form<CharacterForm>,
+    multipart: Multipart,
 ) -> Response<Body> {
+    let form = match read_card_submission::<CharacterForm>(multipart).await {
+        Ok(submission) => submission.form,
+        Err(answer) => return answer,
+    };
     if form.card.name.trim().is_empty() {
         return answer_response(ErrorAnswer::invalid("Name cannot be empty"));
     }
@@ -418,8 +426,12 @@ pub(super) async fn create_character(
 pub(super) async fn update_character(
     State(state): State<Arc<StubState>>,
     axum::extract::Path((world_key, key)): axum::extract::Path<(String, String)>,
-    Form(form): Form<CharacterForm>,
+    multipart: Multipart,
 ) -> Response<Body> {
+    let form = match read_card_submission::<CharacterForm>(multipart).await {
+        Ok(submission) => submission.form,
+        Err(answer) => return answer,
+    };
     if form.card.name.trim().is_empty() {
         return answer_response(ErrorAnswer::invalid("Name cannot be empty"));
     }
@@ -474,8 +486,8 @@ pub(super) async fn delete_character_confirm_fragment(
             .world
             .triggers
             .iter()
-            .filter(|t| t.character_id == key)
-            .map(|t| t.narration.name.clone())
+            .filter(|t| t.character_id.as_deref() == Some(key.as_str()))
+            .map(|t| t.display_name().to_string())
             .collect(),
         relationship_owners: entry
             .characters
@@ -638,14 +650,22 @@ fn stub_create_persona(
 pub(super) async fn create_world_persona(
     State(state): State<Arc<StubState>>,
     axum::extract::Path(world_key): axum::extract::Path<String>,
-    Form(form): Form<PersonaForm>,
+    multipart: Multipart,
 ) -> Response<Body> {
+    let form = match read_card_submission::<PersonaForm>(multipart).await {
+        Ok(submission) => submission.form,
+        Err(answer) => return answer,
+    };
     stub_create_persona(&state, Some(world_key), form)
 }
 
 pub(super) async fn create_free_persona(
     State(state): State<Arc<StubState>>,
-    Form(form): Form<PersonaForm>,
+    multipart: Multipart,
 ) -> Response<Body> {
+    let form = match read_card_submission::<PersonaForm>(multipart).await {
+        Ok(submission) => submission.form,
+        Err(answer) => return answer,
+    };
     stub_create_persona(&state, None, form)
 }

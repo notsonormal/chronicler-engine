@@ -10,6 +10,7 @@ mod storage_ext;
 mod changes;
 mod characters;
 mod db;
+mod images;
 mod llm_message_storage;
 mod personas;
 mod preset_storage;

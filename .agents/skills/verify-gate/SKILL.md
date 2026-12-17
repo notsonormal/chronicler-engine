@@ -1,6 +1,6 @@
 ---
 name: verify-gate
-description: "Model-check the generation gate and generate its diagrams in docs/diataxis/reference/diagrams/. Use after a change to src/application/generation/gate.rs, src/application/pipeline/job.rs, src/application/autoplay/driver.rs, src/application/games/{active.rs,catalogue.rs,view_query.rs}, or a gate spec scenario."
+description: "Model-check the generation gate and generate its diagrams in docs/diataxis/reference/diagrams/. Use after a change to a file of src/application/generation/gate/, src/application/pipeline/job.rs, src/application/autoplay/driver.rs, src/application/games/{active.rs,catalogue.rs,view_query.rs}, or a gate spec scenario."
 ---
 
 # Verify the gate
@@ -95,15 +95,15 @@ Write the update from the code, before you run the check. Do not shape it by wha
 | `YouShowADraft` | `GameWriter::show_draft`, gated by `refuse_stale_game` and `require_idle` |
 | `YouSwitchOrDeleteASwipe` | `GameWriter::switch_swipe` and `GameWriter::delete_last`, gated by `refuse_stale_game` and `require_idle`, with `clear_failure_and_put_dock` |
 | `YouSaveTheGameSettings`, `TheConfigSaveLands` | `GameWriter::save_game_settings` (from `GameCatalogue::save_game_settings`): checks `!Holder::locks_game_settings()`, reads current Game, runs `check_presets`, and saves settings inside one `BusyRegistry::hold`. `TheConfigSaveLands` models the unheld read/write split used by the B12 mutant |
-| `AJobStartsAGeneration` | `JobWriter::start_generation`, then `Job::run_step` / `JobWriter::step` before the writer or narrator call (plus the Draft room-check holds for a Draft Job) |
+| `AJobStartsAGeneration` | `JobWriter::start_generation`, then `Job::run_step` (which calls `JobWriter::step`) before the writer or narrator call (plus the Draft room-check holds for a Draft Job) |
 | `TheDraftMemoryWriterAnswers`, `TheDraftMemoryIsSaved` | Story-memory writer call of a Draft Job outside holds, then `JobWriter::save_memory_entries` under `hold_active` on the active Swipe of the last Message |
 | `TheDraftCallAnswers`, `TheDraftCallFails` | `Narrator::narrate` with `Writing::Draft`, outside every hold |
 | `TheDraftIsSaved` | `run_step` hold and `JobWriter::save_draft` at the end of `Job::write_draft` |
 | `TheUsedDraftIsSaved` | `Job::save_used_draft` / `JobWriter::save_used_draft` under `hold_active`, with no model call |
-| `TheMemoryWriterAnswers`, `TheMemoryWriterFails` | Story-memory writer call of `Job::run_writer_calls` outside every hold |
-| `TheNextMemoryCallStarts` | `JobWriter::step(Step::WritingStoryMemory)` under `hold_active` before each later writer call |
-| `TheNarrationStepReturns` | `JobWriter::step(writing.kind().step())` under `hold_active` after writer calls, before the narrator call |
-| `TheNarratorAnswers`, `TheNarratorFails` | Narrator call of `Job::narrate`, outside every hold |
+| `TheMemoryWriterAnswers`, `TheMemoryWriterFails` | Story-memory writer call of `Job::run_writer_call` (one `Job::run_step` for each call, from `Job::run_writer_calls`) outside every hold |
+| `TheNextMemoryCallStarts` | `Job::run_step(Step::WritingStoryMemory)` under `hold_active` before each later writer call |
+| `TheNarrationStepReturns` | `Job::run_step(kind.step())` in `Job::generate` and `Job::write_draft`, around `Job::narrate` and `Job::narrate_draft`, under `hold_active` after writer calls, before the narrator call |
+| `TheNarratorAnswers`, `TheNarratorFails` | Narrator call of `Job::call_narrator` (from `Job::narrate`), outside every hold |
 | `TheTextIsSaved` | `JobWriter::save_text` (`write_new_message`, `write_new_swipe`) under `hold_active`, saving Input and Narration in one transaction |
 | `TheAnalysisStarts`, `TheAnalysisAnswers` | `Job::run_step(Step::Quantifying)` under `hold_active`, then Quantifier call outside holds |
 | `TheStateIsSaved` | `Job::update_state` and `JobWriter::save_state_update` under `hold_active`; a fired Trigger orders an event generation |
@@ -112,7 +112,7 @@ Write the update from the code, before you run the check. Do not shape it by wha
 | `TheWriteAheadPlans` | `Job::write_ahead` and `Job::write_ahead_of_the_next_cut`: skips if `tail.current_at() != at` or nothing uncovered; otherwise runs first `Step::WritingAhead` hold |
 | `TheWriteAheadCallAnswers`, `TheWriteAheadCallFails` | One story-memory writer call of write-ahead outside holds; failure ends write-ahead with no failure line |
 | `TheWriteAheadIsSaved`, `TheWriteAheadSaveFails` | `JobWriter::save_memory_entries` under `hold_any`, filtering out entries whose message range is already covered across active Swipes so delayed tail writes still land once without duplicates; save failure ends write-ahead with no failure line |
-| `TheNextWriteAheadCallStarts` | `JobWriter::step(Step::WritingAhead)` under `hold_any` before each later write-ahead call |
+| `TheNextWriteAheadCallStarts` | `Job::run_step(Step::WritingAhead)` under `hold_any` before each later write-ahead call |
 | `TheFailureLineIsSaved` | `Job::end` and `JobWriter::save_failure` under `hold_active` (superseded tail Jobs never write a failure line) |
 | `TheJobEnds` | `Drop for JobWriter`: clears `active` or removes from `tail`, freeing `send_free` if a tail remains while `active` drops, or removing the holder when both are empty |
 | `TheRunAccepts` | `GameWriter::accept_for_autoplay` with `AutoplayRun::decide` and `plan_and_start`. After an Input the next Job is a Continue. After a Narration it is an Impersonate, or an Action that carries the first offered Option (`JobRequest::next_in_autoplay`); the model picks either (`pick`), since it holds no dock. |

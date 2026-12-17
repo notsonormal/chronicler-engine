@@ -363,31 +363,43 @@ async fn rich_screen_app() -> (axum::Router, u64) {
     second_world.triggers = vec![
         chronicler_engine::domain::model::trigger::Trigger {
             key: "second_trigger_a".to_string(),
-            character_id: "nobody".to_string(),
-            requirement: chronicler_engine::domain::model::trigger::TriggerRequirement {
-                operator: chronicler_engine::domain::model::trigger::ComparisonOperator::Eq,
-                threshold: 0,
-            },
-            narration: chronicler_engine::domain::model::trigger::TriggerNarration {
-                name: "Second Trigger A".to_string(),
-                narration_prompt: "Prompt A.".to_string(),
-            },
+            character_id: Some("nobody".to_string()),
+            requirement: Some(
+                chronicler_engine::domain::model::trigger::TriggerRequirement {
+                    operator: chronicler_engine::domain::model::trigger::ComparisonOperator::Eq,
+                    threshold: 0,
+                },
+            ),
+            narration: Some(
+                chronicler_engine::domain::model::trigger::TriggerNarration {
+                    name: "Second Trigger A".to_string(),
+                    narration_prompt: "Prompt A.".to_string(),
+                },
+            ),
             repeat: false,
             room_id: None,
+            region_id: None,
+            loads: Default::default(),
         },
         chronicler_engine::domain::model::trigger::Trigger {
             key: "second_trigger_b".to_string(),
-            character_id: "nobody".to_string(),
-            requirement: chronicler_engine::domain::model::trigger::TriggerRequirement {
-                operator: chronicler_engine::domain::model::trigger::ComparisonOperator::Gte,
-                threshold: 1,
-            },
-            narration: chronicler_engine::domain::model::trigger::TriggerNarration {
-                name: "Second Trigger B".to_string(),
-                narration_prompt: "Prompt B.".to_string(),
-            },
+            character_id: Some("nobody".to_string()),
+            requirement: Some(
+                chronicler_engine::domain::model::trigger::TriggerRequirement {
+                    operator: chronicler_engine::domain::model::trigger::ComparisonOperator::Gte,
+                    threshold: 1,
+                },
+            ),
+            narration: Some(
+                chronicler_engine::domain::model::trigger::TriggerNarration {
+                    name: "Second Trigger B".to_string(),
+                    narration_prompt: "Prompt B.".to_string(),
+                },
+            ),
             repeat: true,
             room_id: None,
+            region_id: None,
+            loads: Default::default(),
         },
     ];
     storage

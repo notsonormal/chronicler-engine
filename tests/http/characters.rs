@@ -2,6 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use axum::http::StatusCode;
+use sha2::{Digest, Sha256};
 
 use chronicler_engine::adapters::driven::storage::DeletedSeedKey;
 use chronicler_engine::domain::model::agent::Role;
@@ -18,8 +19,8 @@ use chronicler_engine::test_support::{
 use crate::support::html_select::options_of_select;
 use crate::support::http_fixtures::story_of_game;
 use crate::support::http_requests::{
-    assert_answers_nothing, fetch_answer, fetch_body, post_action, post_form, post_on_last_message,
-    response_body, wait_settled,
+    assert_answers_nothing, fetch_answer, fetch_body, post_action, post_card_form, post_form,
+    post_multipart, post_on_last_message, response_body, wait_settled, Part,
 };
 
 fn url_encode(raw: &str) -> String {
@@ -70,17 +71,19 @@ fn redmist_app_with_games(
 
     let trigger = Trigger {
         key: "gabriella_introduction".to_string(),
-        character_id: "gabriella".to_string(),
-        requirement: TriggerRequirement {
+        character_id: Some("gabriella".to_string()),
+        requirement: Some(TriggerRequirement {
             operator: ComparisonOperator::Eq,
             threshold: 0,
-        },
-        narration: TriggerNarration {
+        }),
+        narration: Some(TriggerNarration {
             name: "Gabriella Introduction".to_string(),
             narration_prompt: "Gabriella greets you.".to_string(),
-        },
+        }),
         repeat: false,
         room_id: None,
+        region_id: None,
+        loads: Default::default(),
     };
 
     let data = TestDataBuilder::default_test()
@@ -144,7 +147,7 @@ async fn test_creating_character_saves_fields_trims_name_and_drops_blanks_http()
             r#"[{"with":"","static":""},{"with":"gabriella","static":"  Confidante.  "}]"#,
         ),
     ]);
-    let resp = post_form(&app, "/worlds/redmist_estate/characters", &body).await;
+    let resp = post_card_form(&app, "/worlds/redmist_estate/characters", &body).await;
     assert_answers_nothing(resp).await;
 
     let chars = world_characters(&storage, "redmist_estate");
@@ -192,7 +195,7 @@ async fn test_creating_character_refuses_blank_names_bad_keys_duplicates_and_del
 
     for bad_name in ["", "   \n\t  "] {
         let body = form_encode(&[("id", "valid_key"), ("name", bad_name)]);
-        let resp = post_form(&app, "/worlds/test/characters", &body).await;
+        let resp = post_card_form(&app, "/worlds/test/characters", &body).await;
         assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
     }
 
@@ -207,7 +210,7 @@ async fn test_creating_character_refuses_blank_names_bad_keys_duplicates_and_del
         long_key.as_str(),
     ] {
         let body = form_encode(&[("id", bad_key), ("name", "Unique Name")]);
-        let resp = post_form(&app, "/worlds/test/characters", &body).await;
+        let resp = post_card_form(&app, "/worlds/test/characters", &body).await;
         assert_eq!(
             resp.status(),
             StatusCode::BAD_REQUEST,
@@ -217,7 +220,7 @@ async fn test_creating_character_refuses_blank_names_bad_keys_duplicates_and_del
 
     for dup_name in ["Test Character", "  test character  ", "TEST CHARACTER"] {
         let body = form_encode(&[("id", "another_key"), ("name", dup_name)]);
-        let resp = post_form(&app, "/worlds/test/characters", &body).await;
+        let resp = post_card_form(&app, "/worlds/test/characters", &body).await;
         assert_eq!(
             resp.status(),
             StatusCode::BAD_REQUEST,
@@ -227,7 +230,7 @@ async fn test_creating_character_refuses_blank_names_bad_keys_duplicates_and_del
 
     for taken_key in ["character_1", "removed_seed"] {
         let body = form_encode(&[("id", taken_key), ("name", "Fresh Name")]);
-        let resp = post_form(&app, "/worlds/test/characters", &body).await;
+        let resp = post_card_form(&app, "/worlds/test/characters", &body).await;
         assert_eq!(
             resp.status(),
             StatusCode::BAD_REQUEST,
@@ -266,7 +269,7 @@ async fn test_editing_character_saves_updates_keeps_key_and_preserves_missing_re
             r#"[{"with":"ghost_char","static":"Old acquaintance."}]"#,
         ),
     ]);
-    let resp = post_form(&app, "/worlds/redmist_estate/characters/gabriella", &body).await;
+    let resp = post_card_form(&app, "/worlds/redmist_estate/characters/gabriella", &body).await;
     assert_answers_nothing(resp).await;
 
     let chars = world_characters(&storage, "redmist_estate");
@@ -287,7 +290,7 @@ async fn test_editing_character_saves_updates_keeps_key_and_preserves_missing_re
     );
 
     let dup_body = form_encode(&[("name", " carla ")]);
-    let dup_resp = post_form(
+    let dup_resp = post_card_form(
         &app,
         "/worlds/redmist_estate/characters/gabriella",
         &dup_body,
@@ -334,7 +337,7 @@ async fn test_relationship_rules_and_malformed_json_refuse_with_400_http() {
 
     for (label, rel_json) in cases {
         let body = form_encode(&[("name", "Gabriella"), ("relationships_json", rel_json)]);
-        let resp = post_form(&app, "/worlds/redmist_estate/characters/gabriella", &body).await;
+        let resp = post_card_form(&app, "/worlds/redmist_estate/characters/gabriella", &body).await;
         assert_eq!(
             resp.status(),
             StatusCode::BAD_REQUEST,
@@ -426,10 +429,13 @@ async fn test_deleting_character_keeps_games_triggers_relationships_and_blocks_r
     assert_eq!(storage.list_games().unwrap().len(), 1);
     let world = storage.get_world("redmist_estate").unwrap().unwrap();
     assert_eq!(world.world_card.triggers.len(), 1);
-    assert_eq!(world.world_card.triggers[0].character_id, "gabriella");
+    assert_eq!(
+        world.world_card.triggers[0].character_id.as_deref(),
+        Some("gabriella")
+    );
 
     let reuse_body = form_encode(&[("id", "gabriella"), ("name", "Gabriella Reborn")]);
-    let reuse_resp = post_form(&app, "/worlds/redmist_estate/characters", &reuse_body).await;
+    let reuse_resp = post_card_form(&app, "/worlds/redmist_estate/characters", &reuse_body).await;
     assert_eq!(reuse_resp.status(), StatusCode::BAD_REQUEST);
     let reuse_body = response_body(reuse_resp).await;
     assert!(
@@ -467,7 +473,7 @@ async fn test_missing_character_or_world_answers_404_with_name_http() {
     assert_eq!(del_get_status, StatusCode::NOT_FOUND);
     assert!(del_get_body.contains("gabriella"));
 
-    let edit_post_resp = post_form(
+    let edit_post_resp = post_card_form(
         &app,
         "/worlds/redmist_estate/characters/gabriella",
         &form_encode(&[("name", "Gabriella")]),
@@ -495,7 +501,7 @@ async fn test_missing_character_or_world_answers_404_with_name_http() {
         assert!(body.contains("no_such_world"));
     }
 
-    let create_missing_world = post_form(
+    let create_missing_world = post_card_form(
         &app,
         "/worlds/no_such_world/characters",
         &form_encode(&[("id", "a"), ("name", "Alpha")]),
@@ -505,7 +511,7 @@ async fn test_missing_character_or_world_answers_404_with_name_http() {
     let create_missing_body = response_body(create_missing_world).await;
     assert!(create_missing_body.contains("no_such_world") && create_missing_body.contains("Alpha"));
 
-    let update_missing_world = post_form(
+    let update_missing_world = post_card_form(
         &app,
         "/worlds/no_such_world/characters/carla",
         &form_encode(&[("name", "Carla")]),
@@ -546,7 +552,7 @@ async fn test_character_edit_reaches_next_narrator_and_retry_prompts_http() {
         ("example_dialogue", "Inspect the astrolabe."),
         ("secrets", "guards_the_vault_cipher"),
     ]);
-    let first_edit_resp = post_form(
+    let first_edit_resp = post_card_form(
         &app,
         "/worlds/test/characters/character_1",
         &first_edit_body,
@@ -570,7 +576,7 @@ async fn test_character_edit_reaches_next_narrator_and_retry_prompts_http() {
             r#"[{"with":"missing_ally","static":"RETRY_RELATIONSHIP_MARKER"}]"#,
         ),
     ]);
-    let retry_edit_resp = post_form(
+    let retry_edit_resp = post_card_form(
         &app,
         "/worlds/test/characters/character_1",
         &retry_edit_body,
@@ -636,7 +642,7 @@ async fn test_character_edit_reaches_next_narrator_and_retry_prompts_http() {
     }
 }
 
-// [docs/specs/characters.md] SCENARIO: 51.10
+// [docs/specs/characters.md] SCENARIO: 51.15
 #[tokio::test]
 async fn test_character_copy_allowed_targets_key_rules_and_running_game_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -647,17 +653,19 @@ async fn test_character_copy_allowed_targets_key_rules_and_running_game_http() {
 
     let source_trigger = Trigger {
         key: "gabriella_introduction".to_string(),
-        character_id: "gabriella".to_string(),
-        requirement: TriggerRequirement {
+        character_id: Some("gabriella".to_string()),
+        requirement: Some(TriggerRequirement {
             operator: ComparisonOperator::Eq,
             threshold: 0,
-        },
-        narration: TriggerNarration {
+        }),
+        narration: Some(TriggerNarration {
             name: "Gabriella Introduction".to_string(),
             narration_prompt: "Gabriella greets the player.".to_string(),
-        },
+        }),
         repeat: false,
         room_id: None,
+        region_id: None,
+        loads: Default::default(),
     };
     let source_world = WorldCard {
         key: "source_keep".to_string(),
@@ -700,7 +708,7 @@ async fn test_character_copy_allowed_targets_key_rules_and_running_game_http() {
     gabriella.sheet.example_dialogue = "Welcome home.".to_string();
     gabriella.sheet.secrets = "Knows about the ledger.".to_string();
     gabriella.sheet.profile_image = Some("tests/data/images/test_headshot_1.png".to_string());
-    gabriella.sheet.headshot_image = Some("/images/seed_headshot_hash".to_string());
+    gabriella.sheet.headshot_image = Some("tests/data/images/test_headshot_2.png".to_string());
     gabriella.inventory = vec!["pearl brooch".to_string(), "silver key".to_string()];
     gabriella.relationships = vec![Relationship {
         with: "ghost_ally".to_string(),
@@ -843,7 +851,7 @@ async fn test_character_copy_allowed_targets_key_rules_and_running_game_http() {
     );
 }
 
-// [docs/specs/characters.md] SCENARIO: 51.11
+// [docs/specs/characters.md] SCENARIO: 51.16
 #[tokio::test]
 async fn test_character_copy_refuses_own_world_content_clashes_missing_records_and_invalid_source_http()
  {
@@ -1040,7 +1048,7 @@ async fn test_character_copy_refuses_own_world_content_clashes_missing_records_a
     assert_eq!(world_characters(&storage, "clash_world").len(), 1);
 }
 
-// [docs/specs/characters.md] SCENARIO: 51.12
+// [docs/specs/characters.md] SCENARIO: 51.17
 #[tokio::test]
 async fn test_character_copy_suffix_fits_key_limit_and_skips_relationship_target_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -1137,4 +1145,124 @@ async fn test_character_copy_suffix_fits_key_limit_and_skips_relationship_target
             "a suffixed key has no trailing underscore before its suffix: {expected_key}"
         );
     }
+}
+
+// [docs/specs/characters.md] SCENARIO: 51.18
+#[tokio::test]
+async fn test_copying_a_character_shares_its_uploaded_portrait_until_both_are_deleted_http() {
+    const PNG: &[u8] = include_bytes!("../data/images/test_headshot_1.png");
+
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, _state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .skip_seeding(true)
+        .build_with_state();
+    storage
+        .seed_world(
+            &WorldCard {
+                key: "source_world".to_string(),
+                name: "Source World".to_string(),
+                ..Default::default()
+            },
+            &TestMap::single_room("room_1"),
+        )
+        .unwrap();
+    storage
+        .seed_world(
+            &WorldCard {
+                key: "target_world".to_string(),
+                name: "Target World".to_string(),
+                ..Default::default()
+            },
+            &TestMap::single_room("room_1"),
+        )
+        .unwrap();
+
+    let hash: String = Sha256::digest(PNG)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let image_path = format!("/images/{hash}");
+
+    let create = post_multipart(
+        &app,
+        "/worlds/source_world/characters",
+        &[
+            Part::Text("id", "uploader"),
+            Part::Text("name", "Uploader"),
+            Part::File {
+                field: "headshot_upload",
+                file_name: "face.png",
+                bytes: PNG,
+            },
+        ],
+    )
+    .await;
+    assert_eq!(create.status(), StatusCode::OK);
+    assert_answers_nothing(create).await;
+    let (status, _) = fetch_answer(&app, &image_path).await;
+    assert_eq!(status, StatusCode::OK);
+
+    let copy = post_form(
+        &app,
+        "/characters/copy",
+        &form_encode(&[
+            ("source_world_key", "source_world"),
+            ("source_key", "uploader"),
+            ("target_world_key", "target_world"),
+        ]),
+    )
+    .await;
+    assert_eq!(copy.status(), StatusCode::OK);
+    assert_eq!(
+        copy.headers()
+            .get("x-chronicler-copy-selection")
+            .and_then(|value| value.to_str().ok()),
+        Some("world:target_world:character:uploader")
+    );
+    assert_eq!(
+        copy.headers()
+            .get("x-chronicler-copy-edit")
+            .and_then(|value| value.to_str().ok()),
+        Some("/fragment/worlds/target_world/characters/uploader/edit")
+    );
+    assert_answers_nothing(copy).await;
+    let target_id = storage.require_world("target_world").unwrap().world_id;
+    assert_eq!(
+        storage
+            .get_character(target_id, "uploader")
+            .unwrap()
+            .unwrap()
+            .sheet
+            .headshot_image,
+        Some(image_path.clone())
+    );
+    let (status, _) = fetch_answer(&app, &image_path).await;
+    assert_eq!(status, StatusCode::OK);
+
+    let delete_source = post_form(
+        &app,
+        "/worlds/source_world/characters/uploader/delete",
+        &form_encode(&[("name", "Uploader")]),
+    )
+    .await;
+    assert_eq!(delete_source.status(), StatusCode::OK);
+    assert_answers_nothing(delete_source).await;
+    let (status, _) = fetch_answer(&app, &image_path).await;
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "the copy still names the uploaded portrait"
+    );
+
+    let delete_copy = post_form(
+        &app,
+        "/worlds/target_world/characters/uploader/delete",
+        &form_encode(&[("name", "Uploader")]),
+    )
+    .await;
+    assert_eq!(delete_copy.status(), StatusCode::OK);
+    assert_answers_nothing(delete_copy).await;
+    let (status, _) = fetch_answer(&app, &image_path).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
 }

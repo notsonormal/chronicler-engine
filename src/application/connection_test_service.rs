@@ -2,20 +2,16 @@
 //! Probes a connection directly via `ProviderFactory` rather than `LlmCallRecorder`,
 //! so test calls do not persist LLM messages or alter `role_health` and the failure banner.
 
-use std::sync::Arc;
 use std::time::Instant;
 
 use crate::application::errors::{ApplicationError, MissingRecord};
-use crate::application::ports::llm_provider::{LlmCallFailure, LlmProvider};
+use crate::application::ports::llm_provider::{CallPurpose, LlmCallFailure, ProviderFactory};
 use crate::application::settings_service::SettingsService;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::prompt_part::PromptPart;
 use crate::domain::model::settings::LlmConnection;
 use crate::error::{EngineError, LlmFailure};
 
-pub type ProviderFactory = Arc<dyn Fn(&LlmConnection) -> Arc<dyn LlmProvider> + Send + Sync>;
-
-const TEST_AGENT_NAME: &str = "connection_test";
 const TEST_SYSTEM_PROMPT: &str = "You are a connectivity probe. Answer with one short word.";
 const TEST_USER_PROMPT: &str = "Reply with one short word to confirm you are reachable.";
 const TEST_MAX_TOKENS: u32 = 8;
@@ -58,15 +54,12 @@ impl ConnectionTestService {
         connection: &LlmConnection,
     ) -> Result<ConnectionTestResult, ApplicationError> {
         connection.check_api_key_available()?;
-        let provider = (self.provider_factory)(connection);
+        let provider = (self.provider_factory)(connection)?;
         let started = Instant::now();
         let (backend_name, model_name) = match provider.complete(
-            TEST_AGENT_NAME,
+            CallPurpose::ConnectionTest,
             &PromptPart::system_and_user(TEST_SYSTEM_PROMPT, TEST_USER_PROMPT),
-            &CallSettings {
-                max_tokens: TEST_MAX_TOKENS,
-                ..CallSettings::default()
-            },
+            &CallSettings::new(connection.clone(), TEST_MAX_TOKENS),
         ) {
             Ok(result) => (result.backend_name, result.model_name),
             // Reasoning models can spend `TEST_MAX_TOKENS` before emitting content, which still proves reachability.

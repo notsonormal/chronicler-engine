@@ -39,9 +39,9 @@ fn openrouter_connection_without_key_reports_missing_api_key() {
     };
     let storage = Arc::new(Storage::new_in_memory());
 
-    let wired = wired_app(connection, storage);
+    let wired = wired_app(connection.clone(), storage);
     // `dyn LlmProvider` is not `Debug`, so `expect_err` is unavailable here.
-    let error = match wired.job_deps.narrator.recorder().provider() {
+    let error = match wired.job_deps.narrator.recorder().provider_for(&connection) {
         Ok(_) => panic!("a keyless OpenRouter connection must not resolve"),
         Err(e) => e,
     };

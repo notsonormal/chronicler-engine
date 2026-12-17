@@ -5,7 +5,11 @@ use axum::body::Body;
 use axum::response::Response;
 use serde::Deserialize;
 
-use crate::adapters::driving::http::utils::data_files::{SeedImage, list_seed_images};
+use crate::adapters::driving::http::AppState;
+use crate::adapters::driving::http::builders::card_submission::{
+    HEADSHOT_UPLOAD_FIELD, PROFILE_UPLOAD_FIELD,
+};
+use crate::adapters::driving::http::utils::data_files::{PickableImage, list_seed_images};
 use crate::adapters::driving::http::utils::error::dialog_open_error;
 use crate::adapters::driving::http::utils::fragment::{render_or_error_fragment, render_response};
 use crate::adapters::driving::http::utils::response::html_escape;
@@ -45,17 +49,33 @@ impl CardSheetForm {
     }
 }
 
+/// The images a portrait slot can pick: the seed images, then the uploads.
+fn pickable_images(state: &AppState) -> Result<Vec<PickableImage>, ApplicationError> {
+    let mut images = list_seed_images(&state.seed_dirs);
+    images.extend(
+        state
+            .image_catalogue
+            .list_upload_paths()?
+            .into_iter()
+            .map(|path| PickableImage {
+                url: path.clone(),
+                label: "Upload".to_string(),
+                path,
+            }),
+    );
+    Ok(images)
+}
+
 pub(crate) fn render_card_dialog_form<C, T: Template>(
     result: Result<C, ApplicationError>,
-    seed_dirs: &[std::path::PathBuf],
-    build: impl FnOnce(C, Vec<SeedImage>) -> T,
+    state: &AppState,
+    build: impl FnOnce(C, Vec<PickableImage>) -> T,
 ) -> Response<Body> {
-    let context = match result {
-        Ok(ctx) => ctx,
-        Err(err) => return dialog_open_error(err),
-    };
-    let template = build(context, list_seed_images(seed_dirs));
-    render_response(&template)
+    let built = result.and_then(|context| Ok((context, pickable_images(state)?)));
+    match built {
+        Ok((context, images)) => render_response(&build(context, images)),
+        Err(err) => dialog_open_error(err),
+    }
 }
 
 pub(crate) fn textarea_field(
@@ -126,13 +146,19 @@ pub(crate) fn dialog_cancel_action() -> SafeHtml {
 #[derive(Debug, Clone)]
 pub struct CardPortraitSlotView {
     pub field_name: &'static str,
+    pub upload_field_name: &'static str,
     pub label: &'static str,
     pub stored_path: String,
     pub preview_url: String,
 }
 
 impl CardPortraitSlotView {
-    pub(crate) fn new(field_name: &'static str, label: &'static str, stored: Option<&str>) -> Self {
+    pub(crate) fn new(
+        field_name: &'static str,
+        upload_field_name: &'static str,
+        label: &'static str,
+        stored: Option<&str>,
+    ) -> Self {
         let stored_path = stored.filter(|s| !s.is_empty()).unwrap_or("").to_string();
         let preview_url = if stored_path.is_empty() {
             String::new()
@@ -141,6 +167,7 @@ impl CardPortraitSlotView {
         };
         Self {
             field_name,
+            upload_field_name,
             label,
             stored_path,
             preview_url,
@@ -159,11 +186,13 @@ impl CardPortraitSlotView {
         [
             Self::new(
                 "headshot_image",
+                HEADSHOT_UPLOAD_FIELD,
                 "Headshot",
                 sheet.headshot_image.as_deref(),
             ),
             Self::new(
                 "profile_image",
+                PROFILE_UPLOAD_FIELD,
                 "Profile picture",
                 sheet.profile_image.as_deref(),
             ),
@@ -216,9 +245,11 @@ pub struct CardSheetFieldsTemplate<'a> {
 {% for slot in portrait_slots %}
 <section class="slot" data-slot="{{ slot.field_name }}">
     <input type="hidden" name="{{ slot.field_name }}" value="{{ slot.stored_path }}" data-slot-input />
+    <input type="file" name="{{ slot.upload_field_name }}" accept="image/png,image/jpeg,image/webp" hidden data-slot-file />
     <div class="slot-head">
         <strong>{{ slot.label }}</strong>
         <div class="slot-actions">
+            <button type="button" class="btn-cyan" data-slot-upload>Upload…</button>
             <button type="button" class="btn-cyan" data-slot-pick aria-expanded="false">Pick existing…</button>
             <button type="button" class="btn-danger" data-slot-clear aria-disabled="{% if slot.stored_path.is_empty() %}true{% else %}false{% endif %}">Remove</button>
         </div>
@@ -229,10 +260,10 @@ pub struct CardSheetFieldsTemplate<'a> {
         <code class="slot-path" data-slot-path>{{ slot.stored_path }}</code>
     </div>
     <div class="slot-picker-grid" data-slot-grid hidden>
-        {% if seed_images.is_empty() %}
-        <p class="muted">No seed images found.</p>
+        {% if pickable_images.is_empty() %}
+        <p class="muted">No images found.</p>
         {% else %}
-        {% for img in seed_images %}
+        {% for img in pickable_images %}
         <button type="button" class="pick{% if slot.stored_path == img.path %} is-picked{% endif %}" data-slot-choose data-path="{{ img.path }}" data-src="{{ img.url }}">
             <img src="{{ img.url }}" alt="" loading="lazy" />
             <span>{{ img.label }}</span>
@@ -247,7 +278,7 @@ pub struct CardSheetFieldsTemplate<'a> {
 )]
 pub struct CardPortraitTabTemplate<'a> {
     pub portrait_slots: &'a [CardPortraitSlotView; 2],
-    pub seed_images: &'a [SeedImage],
+    pub pickable_images: &'a [PickableImage],
 }
 
 pub(crate) fn card_sheet_fields_html(
@@ -268,11 +299,11 @@ pub(crate) fn card_sheet_fields_html(
 
 pub(crate) fn card_portrait_tab_html(
     sheet: &CharacterSheet,
-    seed_images: &[SeedImage],
+    pickable_images: &[PickableImage],
 ) -> SafeHtml {
     let portrait_slots = CardPortraitSlotView::pair(sheet);
     SafeHtml::new(render_or_error_fragment(&CardPortraitTabTemplate {
         portrait_slots: &portrait_slots,
-        seed_images,
+        pickable_images,
     }))
 }

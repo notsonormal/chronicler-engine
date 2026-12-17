@@ -5,17 +5,6 @@ use serde::{Deserialize, Serialize};
 use crate::domain::model::agent::Kind;
 use crate::error::{EngineError, LlmFailure, NarrationFailure};
 
-#[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
-pub enum GenerationStatus {
-    /// No Job holds the Game, and no run.
-    #[default]
-    Idle,
-    /// A Job or an Autoplay run holds the Game; the Job's `Step` names the sub-stage.
-    Busy,
-    /// Generation failed; the payload classifies the failure.
-    Failed(GenerationFailure),
-}
-
 impl GenerationFailureKind {
     /// Clamped to two lines in the status footer; any remedy named here must be actionable in the dashboard.
     pub fn line(self, named: &str) -> String {

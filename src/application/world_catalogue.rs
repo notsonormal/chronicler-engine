@@ -161,21 +161,31 @@ impl WorldCatalogue {
         trigger_key: &str,
         edit: TriggerEdit,
     ) -> Result<(), ApplicationError> {
-        let updated = Trigger {
-            key: trigger_key.to_string(),
-            character_id: edit.character_id,
-            requirement: TriggerRequirement {
-                operator: edit.operator,
-                threshold: edit.threshold,
-            },
-            narration: TriggerNarration {
-                name: edit.name,
-                narration_prompt: edit.narration_prompt,
-            },
-            repeat: edit.repeat,
-            room_id: edit.room_id,
-        };
         self.mutate_trigger(world_key, trigger_key, |triggers, index| {
+            // The editor form holds no Region or load list. The Trigger keeps its own, and a
+            // Room the form names replaces the Region, because a Trigger matches by one or the other.
+            let stored = &triggers[index];
+            let region_id = if edit.room_id.is_some() {
+                None
+            } else {
+                stored.region_id.clone()
+            };
+            let updated = Trigger {
+                key: trigger_key.to_string(),
+                character_id: Some(edit.character_id),
+                requirement: Some(TriggerRequirement {
+                    operator: edit.operator,
+                    threshold: edit.threshold,
+                }),
+                narration: Some(TriggerNarration {
+                    name: edit.name,
+                    narration_prompt: edit.narration_prompt,
+                }),
+                repeat: edit.repeat,
+                room_id: edit.room_id,
+                region_id,
+                loads: stored.loads.clone(),
+            };
             updated
                 .validate_fields()
                 .map_err(ApplicationError::invalid)?;

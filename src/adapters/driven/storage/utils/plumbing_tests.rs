@@ -54,6 +54,7 @@ fn test_a_fresh_database_gets_the_base_schema_and_migrations() {
             "deleted_seeds",
             "game_docks",
             "games",
+            "images",
             "llm_messages",
             "maps",
             "memory_entries",
@@ -500,6 +501,14 @@ fn restore_summary_columns(conn: &Connection) {
     .unwrap();
 }
 
+fn drop_v52_columns(conn: &Connection) {
+    conn.execute_batch(
+        "ALTER TABLE worlds DROP COLUMN lorebook;
+         ALTER TABLE llm_messages DROP COLUMN unprompted_entries;",
+    )
+    .unwrap();
+}
+
 fn prepare_v46_database(conn: &Connection) {
     migrate_up_to(conn, MIGRATION_STEPS, 46).unwrap();
     conn.execute_batch(
@@ -512,6 +521,7 @@ fn prepare_v46_database(conn: &Connection) {
     )
     .unwrap();
     restore_summary_columns(conn);
+    drop_v52_columns(conn);
 }
 
 fn prepare_v48_database(conn: &Connection) {
@@ -523,11 +533,13 @@ fn prepare_v48_database(conn: &Connection) {
     )
     .unwrap();
     restore_summary_columns(conn);
+    drop_v52_columns(conn);
 }
 
 fn prepare_v49_database(conn: &Connection) {
     migrate_up_to(conn, MIGRATION_STEPS, 49).unwrap();
     restore_summary_columns(conn);
+    drop_v52_columns(conn);
 }
 
 fn assert_same_schema_as_fresh(prepare_old: fn(&Connection)) {
@@ -603,18 +615,18 @@ fn test_a_v48_database_upgrades_to_v49_slugifies_clashing_triggers_in_order() {
     let pool = DbPool::new(db_file.path().to_str().unwrap()).unwrap();
     let storage = Storage::new_sqlite(pool);
     let world = storage.require_world("redmist_estate").unwrap();
-    let keys_and_chars: Vec<(&str, &str)> = world
+    let keys_and_chars: Vec<(&str, Option<&str>)> = world
         .world_card
         .triggers
         .iter()
-        .map(|t| (t.key.as_str(), t.character_id.as_str()))
+        .map(|t| (t.key.as_str(), t.character_id.as_deref()))
         .collect();
     assert_eq!(
         keys_and_chars,
         vec![
-            ("gabriella_introduction", "alma"),
-            ("gabriella_introduction_2", "gabriella"),
-            ("gabriella_introduction_3", "gabriella"),
+            ("gabriella_introduction", Some("alma")),
+            ("gabriella_introduction_2", Some("gabriella")),
+            ("gabriella_introduction_3", Some("gabriella")),
         ]
     );
 }
@@ -746,17 +758,105 @@ fn test_migration_51_leaves_player_edited_system_copies_untouched() {
 
 fn prepare_v51_database(conn: &Connection) {
     migrate_up_to(conn, MIGRATION_STEPS, 51).unwrap();
+    drop_v52_columns(conn);
 }
 
 #[test]
-fn test_migration_52_creates_card_changes_table_matching_fresh_schema() {
+fn test_fresh_and_v51_upgraded_databases_share_the_exact_same_schema() {
     assert_same_schema_as_fresh(prepare_v51_database);
+}
+
+#[test]
+fn test_a_v51_database_upgrades_to_v52_and_adds_lorebook_and_unprompted_entries() {
+    let db_file = tempfile::NamedTempFile::new().unwrap();
+    {
+        let conn = Connection::open(db_file.path()).unwrap();
+        prepare_v51_database(&conn);
+        conn.execute(
+            "INSERT INTO worlds (id, key, name, created_at, updated_at)
+             VALUES (1, 'legacy_world', 'Legacy World', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO maps (world_id, map_data, created_at, updated_at)
+             VALUES (1, '{\"overworld\":{\"id\":\"m\",\"name\":\"M\",\"regions\":[]}}',
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO llm_messages (agent_name, backend_name, model_name, raw_request_json, raw_response_json, parsed_response, created_at)
+             VALUES ('narrator', 'Mock', 'm1', '{}', '{}', 'ok', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+    }
+
+    let pool = DbPool::new(db_file.path().to_str().unwrap()).unwrap();
+    {
+        let conn = pool.conn();
+        assert_eq!(user_version(&conn), LATEST_VERSION);
+        assert!(has_column(&conn, "worlds", "lorebook"));
+        assert!(has_column(&conn, "llm_messages", "unprompted_entries"));
+        let lorebook_raw: String = conn
+            .query_row("SELECT lorebook FROM worlds WHERE id = 1", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(lorebook_raw, "{}");
+        let unprompted_raw: String = conn
+            .query_row(
+                "SELECT unprompted_entries FROM llm_messages WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(unprompted_raw, "[]");
+    }
+
+    let storage = Storage::new_sqlite(pool);
+    let world = storage.require_world("legacy_world").unwrap();
+    assert!(world.world_card.lorebook.character_modes.is_empty());
+    assert!(world.world_card.lorebook.entries.is_empty());
+    let messages = storage
+        .list_latest_llm_messages(LlmMessagesFilter::All, 10)
+        .unwrap();
+    assert_eq!(messages.len(), 1);
+    assert_eq!(messages[0].parsed_response, "ok");
+}
+
+fn prepare_v52_database(conn: &Connection) {
+    migrate_up_to(conn, MIGRATION_STEPS, 52).unwrap();
+}
+
+#[test]
+fn test_migration_53_creates_card_changes_table_matching_fresh_schema() {
+    assert_same_schema_as_fresh(prepare_v52_database);
     let conn = Connection::open_in_memory().unwrap();
-    migrate_up_to(&conn, MIGRATION_STEPS, 51).unwrap();
+    migrate_up_to(&conn, MIGRATION_STEPS, 52).unwrap();
     assert!(!table_names(&conn).contains(&"card_changes".to_string()));
 
     run_migrations(&conn).unwrap();
 
     assert_eq!(user_version(&conn), LATEST_VERSION);
     assert!(table_names(&conn).contains(&"card_changes".to_string()));
+}
+
+const IMAGES_STEP: i32 = 54;
+
+fn prepare_database_before_images(conn: &Connection) {
+    migrate_up_to(conn, MIGRATION_STEPS, IMAGES_STEP - 1).unwrap();
+}
+
+#[test]
+fn test_migration_54_creates_images_table_matching_fresh_schema() {
+    assert_same_schema_as_fresh(prepare_database_before_images);
+    let conn = Connection::open_in_memory().unwrap();
+    prepare_database_before_images(&conn);
+    assert!(!table_names(&conn).contains(&"images".to_string()));
+
+    run_migrations(&conn).unwrap();
+
+    assert!(table_names(&conn).contains(&"images".to_string()));
 }

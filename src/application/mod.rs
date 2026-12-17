@@ -1,5 +1,6 @@
 //! [DOC: docs/diataxis/reference/architecture_system.md]
 
+pub mod action_check;
 pub mod agents;
 pub mod autoplay;
 pub mod character_catalogue;
@@ -10,10 +11,12 @@ pub mod debug;
 pub mod errors;
 pub mod games;
 pub mod generation;
+pub mod image_catalogue;
 pub mod llm_recorder;
 pub mod narration;
 pub mod persona_catalogue;
 pub mod pipeline;
+pub mod portrait_upload;
 pub mod ports;
 pub mod prompt_preset_service;
 pub mod prompting;

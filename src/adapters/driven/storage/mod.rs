@@ -7,6 +7,7 @@ pub mod db;
 pub mod deleted_seeds;
 pub mod docks;
 pub mod games;
+pub mod images;
 pub mod llm_messages;
 pub mod mappers;
 pub mod models;

@@ -4,7 +4,7 @@ use askama::Template;
 
 use crate::adapters::driving::http::{
     builders::forms::{card_portrait_tab_html, card_sheet_fields_html, dialog_form_actions},
-    utils::data_files::SeedImage,
+    utils::data_files::PickableImage,
     view_models::SafeHtml,
 };
 use crate::application::persona_catalogue::PersonaFormContext;
@@ -17,7 +17,7 @@ use crate::domain::model::character::PersonaCard;
     <h2 id="edit-dialog-title">{% if is_edit %}Edit {{ title_name }}{% else if let Some(world) = world_name %}New World Persona in {{ world }}{% else %}New Free Persona{% endif %}</h2>
     <p class="editor-dialog-sub muted">{% if is_edit %}Key: <code>{{ key }}</code> · {% endif %}{% if let Some(world) = world_name %}World: {{ world }}{% else %}Free Persona (no World){% endif %}</p>
 
-    <form hx-post="{{ form_action }}" hx-swap="none" enctype="application/x-www-form-urlencoded" novalidate data-card-editor-form>
+    <form hx-post="{{ form_action }}" hx-swap="none" enctype="multipart/form-data" novalidate data-card-editor-form>
         <div class="editor-tabs" role="tablist" aria-label="Persona sections">
             <button type="button" class="editor-subtab" id="persona-tab-btn-card" role="tab" aria-selected="true" aria-controls="persona-tab-card" data-dialog-tab="card">Card</button>
             <button type="button" class="editor-subtab" id="persona-tab-btn-inventory" role="tab" aria-selected="false" aria-controls="persona-tab-inventory" data-dialog-tab="inventory">Inventory</button>
@@ -59,7 +59,7 @@ pub struct PersonaFormTemplate {
 }
 
 impl PersonaFormTemplate {
-    pub fn from_context(ctx: PersonaFormContext, seed_images: Vec<SeedImage>) -> Self {
+    pub fn from_context(ctx: PersonaFormContext, pickable_images: Vec<PickableImage>) -> Self {
         let is_edit = ctx.persona.is_some();
         let default_card = PersonaCard::default();
         let card = ctx.persona.as_ref().unwrap_or(&default_card);
@@ -81,7 +81,7 @@ impl PersonaFormTemplate {
         };
         let sheet_fields =
             card_sheet_fields_html("persona", "key", is_edit, &card.key, &card.sheet);
-        let portrait_tab = card_portrait_tab_html(&card.sheet, &seed_images);
+        let portrait_tab = card_portrait_tab_html(&card.sheet, &pickable_images);
 
         Self {
             is_edit,

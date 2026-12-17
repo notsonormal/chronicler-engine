@@ -29,3 +29,9 @@ For each product fault that the audit found, which map owns the fix, and which f
 ## Answer
 
 Record the route of each fault. For each fault that this map fixes, create a task ticket. For each routed fault, record the ticket it became in the owning map.
+
+## Comments
+
+- 2026-12-17 (owner, in chat, while working [the uncomplect audit](../../uncomplect-audit/map.md)): **Q2 (R10) is answered: option C.** Move all model workarounds behind one per-Connection seam now. The uncomplect map builds it, because its finding U22 (model output markers in the application layer) is the same move: [Move the model workarounds behind one seam for each Connection](../../uncomplect-audit/issues/16-task-model-workarounds-behind-one-connection-seam.md). The other questions of this ticket stay open.
+- 2026-12-17 (owner, in chat, via [the uncomplect audit](../../uncomplect-audit/map.md)): R8 part B (a failed read inside a part renders as a success) is taken by [uncomplect ticket 17](../../uncomplect-audit/issues/17-task-a-failed-read-shows-as-a-failure.md). R8 part A stays here.
+- 2026-12-17 (coordinator): R12, part 1 ("the Job and the recorder each resolve the Connection of one call") is done by [uncomplect ticket 05](../../uncomplect-audit/issues/05-task-one-call-plan-for-each-model-call.md), `1c90fc58`. Parts 2 (a preset's `custom` object sets what the Connection also sets) and 3 (`max_tokens` travels twice in `CallPlan`) stay with R12.

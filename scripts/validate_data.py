@@ -177,7 +177,15 @@ def check_seed_personas(seed_dir):
     return errors
 
 
-def check_world_triggers(triggers_file, triggers, valid_char_ids, valid_room_ids):
+def check_world_triggers(
+    triggers_file,
+    triggers,
+    valid_char_ids,
+    valid_room_ids,
+    valid_region_ids=None,
+    char_modes=None,
+    lore_modes=None,
+):
     errors = 0
     seen_keys = set()
     for idx, trigger in enumerate(triggers):
@@ -195,13 +203,14 @@ def check_world_triggers(triggers_file, triggers, valid_char_ids, valid_room_ids
         elif key is not None:
             seen_keys.add(key)
 
-        narration = trigger.get("narration") or {}
-        if not str(narration.get("name") or "").strip():
-            print(f"FAIL: {triggers_file}\n  Trigger[{idx}] ('{key}') has a blank name")
-            errors += 1
-        if not str(narration.get("narration_prompt") or "").strip():
-            print(f"FAIL: {triggers_file}\n  Trigger[{idx}] ('{key}') has a blank direction")
-            errors += 1
+        narration = trigger.get("narration")
+        if narration is not None:
+            if not str(narration.get("name") or "").strip():
+                print(f"FAIL: {triggers_file}\n  Trigger[{idx}] ('{key}') has a blank name")
+                errors += 1
+            if not str(narration.get("narration_prompt") or "").strip():
+                print(f"FAIL: {triggers_file}\n  Trigger[{idx}] ('{key}') has a blank direction")
+                errors += 1
 
         requirement = trigger.get("requirement") or {}
         if requirement.get("operator") == "Lt" and requirement.get("threshold") == 0:
@@ -212,15 +221,15 @@ def check_world_triggers(triggers_file, triggers, valid_char_ids, valid_room_ids
             errors += 1
 
         character_id = trigger.get("character_id")
-        char_text = str(character_id or "")
-        if not char_text.strip():
-            print(f"FAIL: {triggers_file}\n  Trigger[{idx}] ('{key}') has a blank character_id")
-            errors += 1
-        elif char_text not in valid_char_ids:
-            print(
-                f"WARN: {triggers_file}\n"
-                f"  Trigger[{idx}] ('{key}') references missing Character '{character_id}'"
-            )
+        if character_id is not None:
+            if not str(character_id).strip():
+                print(f"FAIL: {triggers_file}\n  Trigger[{idx}] ('{key}') has a blank character_id")
+                errors += 1
+            elif character_id not in valid_char_ids:
+                print(
+                    f"WARN: {triggers_file}\n"
+                    f"  Trigger[{idx}] ('{key}') references missing Character '{character_id}'"
+                )
 
         room_id = trigger.get("room_id")
         if room_id is not None and room_id not in valid_room_ids:
@@ -228,7 +237,125 @@ def check_world_triggers(triggers_file, triggers, valid_char_ids, valid_room_ids
                 f"WARN: {triggers_file}\n"
                 f"  Trigger[{idx}] ('{key}') references missing Room '{room_id}'"
             )
+
+        region_id = trigger.get("region_id")
+        if region_id is not None and (valid_region_ids is None or region_id not in valid_region_ids):
+            print(
+                f"WARN: {triggers_file}\n"
+                f"  Trigger[{idx}] ('{key}') references missing Region '{region_id}'"
+            )
+
+        loads = trigger.get("loads") or {}
+        for char_id in loads.get("characters", []):
+            if char_id not in valid_char_ids:
+                print(
+                    f"FAIL: {triggers_file}\n"
+                    f"  Trigger[{idx}] ('{key}') loads unknown Character '{char_id}'"
+                )
+                errors += 1
+            elif char_modes is not None and char_modes.get(char_id, "always_on") == "always_on":
+                print(
+                    f"WARN: {triggers_file}\n"
+                    f"  Trigger[{idx}] ('{key}') loads always_on Character '{char_id}'"
+                )
+
+        for lore_key in loads.get("lore", []):
+            if lore_modes is not None:
+                if lore_key not in lore_modes:
+                    print(
+                        f"FAIL: {triggers_file}\n"
+                        f"  Trigger[{idx}] ('{key}') loads unknown lore entry '{lore_key}'"
+                    )
+                    errors += 1
+                elif lore_modes[lore_key] == "always_on":
+                    print(
+                        f"WARN: {triggers_file}\n"
+                        f"  Trigger[{idx}] ('{key}') loads always_on lore entry '{lore_key}'"
+                    )
     return errors
+
+
+def check_world_lorebook(lorebook_file, lorebook, valid_char_ids):
+    errors = 0
+    char_modes = {}
+    for idx, entry in enumerate(lorebook.get("character_modes", [])):
+        char_id = entry.get("character_id")
+        if char_id in char_modes:
+            print(
+                f"FAIL: {lorebook_file}\n"
+                f"  character_modes[{idx}] reuses character_id '{char_id}'"
+            )
+            errors += 1
+        if char_id not in valid_char_ids:
+            print(
+                f"FAIL: {lorebook_file}\n"
+                f"  character_modes[{idx}] references missing Character '{char_id}'"
+            )
+            errors += 1
+        elif char_id is not None:
+            char_modes[char_id] = entry.get("mode", "always_on")
+
+    lore_modes = {}
+    for idx, entry in enumerate(lorebook.get("entries", [])):
+        key = entry.get("key")
+        if key in lore_modes:
+            print(f"FAIL: {lorebook_file}\n  entries[{idx}] reuses key '{key}'")
+            errors += 1
+        elif key is not None:
+            lore_modes[key] = entry.get("mode", "always_on")
+    return errors, char_modes, lore_modes
+
+
+def check_scenario_fired_triggers(world_file, scenarios, triggers_by_key):
+    errors = 0
+    for scenario in scenarios:
+        scenario_id = scenario.get("id")
+        for trigger_key in scenario.get("fired_triggers", []):
+            if trigger_key not in triggers_by_key:
+                print(
+                    f"FAIL: {world_file} Scenario {scenario_id}\n"
+                    f"  fired_triggers references unknown Trigger '{trigger_key}'"
+                )
+                errors += 1
+            elif triggers_by_key[trigger_key].get("repeat"):
+                print(
+                    f"WARN: {world_file} Scenario {scenario_id}\n"
+                    f"  fired_triggers includes repeating Trigger '{trigger_key}'"
+                )
+    return errors
+
+
+def check_unreachable_keyed_entries(lorebook_file, lorebook, triggers, char_names=None):
+    loaded_chars = set()
+    loaded_lore = set()
+    for trigger in triggers:
+        loads = trigger.get("loads") or {}
+        loaded_chars.update(loads.get("characters", []))
+        loaded_lore.update(loads.get("lore", []))
+
+    for entry in lorebook.get("entries", []):
+        if entry.get("mode") != "keyed":
+            continue
+        key = entry.get("key")
+        has_keys = any(k.strip() for k in entry.get("keys", []))
+        if not has_keys and key not in loaded_lore:
+            print(
+                f"WARN: {lorebook_file}\n"
+                f"  keyed lore entry '{key}' has empty keys and no loading Trigger"
+            )
+
+    if char_names is not None:
+        for entry in lorebook.get("character_modes", []):
+            if entry.get("mode") != "keyed":
+                continue
+            char_id = entry.get("character_id")
+            has_keys = any(k.strip() for k in entry.get("keys", []))
+            has_default_name = bool((char_names.get(char_id) or "").strip())
+            if not has_keys and not has_default_name and char_id not in loaded_chars:
+                print(
+                    f"WARN: {lorebook_file}\n"
+                    f"  keyed Character '{char_id}' has empty keys and no loading Trigger"
+                )
 
 
 def missing_scenario_characters(scenarios, chars_dir):
@@ -316,6 +443,7 @@ def validate_all():
     map_schema = load_json(schemas_dir / "map.schema.json")
     char_schema = load_json(schemas_dir / "character.schema.json")
     triggers_schema = load_json(schemas_dir / "triggers.schema.json")
+    lorebook_schema = load_json(schemas_dir / "lorebook.schema.json")
     settings_schema = load_json(schemas_dir / "settings.schema.json")
 
     errors = 0
@@ -331,6 +459,7 @@ def validate_all():
         errors += validate_group(seed_dir.glob("worlds/*/world.json"), world_schema, "worlds")
         errors += validate_group(seed_dir.glob("worlds/*/map.json"), map_schema, "maps")
         errors += validate_group(seed_dir.glob("worlds/*/triggers.json"), triggers_schema, "triggers")
+        errors += validate_group(seed_dir.glob("worlds/*/lorebook.json"), lorebook_schema, "lorebooks")
         errors += validate_group(
             persona_files(seed_dir), persona_schema(char_schema), "personas"
         )
@@ -366,10 +495,13 @@ def validate_all():
             map_file_name = world_data.get("map_file", "map.json")
             map_file = world_dir / map_file_name
             valid_room_ids = set()
+            valid_region_ids = set()
 
             if map_file.exists():
                 map_data = load_json(map_file)
                 for region in map_data.get("overworld", {}).get("regions", []):
+                    if region.get("id"):
+                        valid_region_ids.add(region["id"])
                     for room in region.get("rooms", []):
                         valid_room_ids.add(room.get("id"))
             else:
@@ -419,22 +551,51 @@ def validate_all():
                 errors += 1
 
             valid_char_ids = set()
+            char_names = {}
             if chars_dir.exists():
                 errors += check_world_characters(chars_dir)
                 for char_file in chars_dir.glob("*.json"):
                     char_data = load_json(char_file)
                     if char_data.get("id"):
                         valid_char_ids.add(char_data["id"])
+                        char_names[char_data["id"]] = char_data.get("name", "")
                     errors += check_asset(base_dir, char_data.get("profile_image"), f"{char_file}")
                     errors += check_asset(base_dir, char_data.get("headshot_image"), f"{char_file}")
 
+            lorebook_file = world_dir / "lorebook.json"
+            if lorebook_file.exists():
+                lorebook_data = load_json(lorebook_file)
+                lb_errors, char_modes, lore_modes = check_world_lorebook(
+                    lorebook_file, lorebook_data, valid_char_ids
+                )
+                errors += lb_errors
+            else:
+                lorebook_data = {}
+                char_modes = {}
+                lore_modes = {}
+
             triggers_file = world_dir / "triggers.json"
+            triggers_data = load_json(triggers_file) if triggers_file.exists() else []
+            triggers_by_key = {
+                t["key"]: t for t in triggers_data if t.get("key") is not None
+            }
+
+            errors += check_scenario_fired_triggers(world_file, scenarios, triggers_by_key)
+
             if triggers_file.exists():
                 errors += check_world_triggers(
                     triggers_file,
-                    load_json(triggers_file),
+                    triggers_data,
                     valid_char_ids,
                     valid_room_ids,
+                    valid_region_ids=valid_region_ids,
+                    char_modes=char_modes,
+                    lore_modes=lore_modes,
+                )
+
+            if lorebook_file.exists():
+                check_unreachable_keyed_entries(
+                    lorebook_file, lorebook_data, triggers_data, char_names=char_names
                 )
 
         for char_file in persona_files(seed_dir):

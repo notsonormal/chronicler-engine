@@ -12,7 +12,7 @@ Triggers belong to a World. Each Trigger names one Character and optionally one 
 
 ## Scenarios
 
-#### Scenario 51.1: The Trigger forms render the World's Characters, Rooms, and Trigger values
+#### Scenario 55.1: The Trigger forms render the World's Characters, Rooms, and Trigger values
 
 ```gherkin
 Given a seeded World with Characters and Rooms grouped by Region, and a stored Trigger
@@ -29,7 +29,7 @@ When the client requests either opener for a missing World or missing Trigger
 Then the response status is "404 Not Found" and renders no form
 ```
 
-#### Scenario 51.2: Creating, editing, and deleting a Trigger updates the World and preview
+#### Scenario 55.2: Creating, editing, and deleting a Trigger updates the World and preview
 
 ```gherkin
 Given a seeded World with a Character and a Room
@@ -46,7 +46,7 @@ Then the response is a 200 with an empty body
 And the Trigger no longer appears in the World's Triggers list
 ```
 
-#### Scenario 51.3: Moving a Trigger reorders the World's list and updates the Triggers preview
+#### Scenario 55.3: Moving a Trigger reorders the World's list and updates the Triggers preview
 
 ```gherkin
 Given a seeded World with two Triggers, "first_trigger" then "second_trigger"
@@ -61,7 +61,7 @@ Then the response is a 200 with an empty body
 And GET /screen?parts=worlds&worlds_selection=world:{key}:triggers shows "first_trigger" before "second_trigger"
 ```
 
-#### Scenario 51.4: Trigger validation refuses bad keys, blank fields, duplicate keys, bad operators or thresholds, and fewer than 0 times
+#### Scenario 55.4: Trigger validation refuses bad keys, blank fields, duplicate keys, bad operators or thresholds, and fewer than 0 times
 
 ```gherkin
 Given a seeded World with a Character and an existing Trigger "existing_trigger"
@@ -73,7 +73,7 @@ When the client POST /worlds/{key}/triggers with "exactly" 0 times and again wit
 Then each response is a 200 with an empty body
 ```
 
-#### Scenario 51.5: Editing, deleting, or moving a missing Trigger answers 404, and an invalid move answers 400
+#### Scenario 55.5: Editing, deleting, or moving a missing Trigger answers 404, and an invalid move answers 400
 
 ```gherkin
 Given a seeded World with two Triggers, "first_trigger" then "second_trigger"
@@ -85,7 +85,7 @@ And the client POST /worlds/{key}/triggers/first_trigger/move with direction "si
 Then each response is a 400 and keeps "first_trigger" before "second_trigger"
 ```
 
-#### Scenario 51.6: Saving a Trigger with a missing Character or Room keeps it and flags it
+#### Scenario 55.6: Saving a Trigger with a missing Character or Room keeps it and flags it
 
 ```gherkin
 Given a seeded World with a Trigger whose Character and Room are not in the World
@@ -96,7 +96,7 @@ Then the response is a 200 with an empty body
 And GET /screen?parts=worlds&worlds_selection=world:{key}:trigger:{trigger_key} keeps the missing Character and Room and flags them as never firing
 ```
 
-#### Scenario 51.7: An edited one-time Trigger that a Game already fired does not fire again there
+#### Scenario 55.7: An edited one-time Trigger that a Game already fired does not fire again there
 
 ```gherkin
 Given a Game in a World with a one-time Trigger that matches on the first Action
@@ -113,7 +113,7 @@ And the Game is no longer busy
 Then the second Game fires the edited Trigger with its new event header and direction
 ```
 
-#### Scenario 51.8: Moving a Trigger changes which matching Trigger fires in a running Game
+#### Scenario 55.8: Moving a Trigger changes which matching Trigger fires in a running Game
 
 ```gherkin
 Given a Game in a World with two repeating Triggers, "first_match" then "second_match", that both match on every Action

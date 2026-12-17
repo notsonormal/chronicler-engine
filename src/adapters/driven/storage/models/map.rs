@@ -1,9 +1,12 @@
 //! [DOC: docs/diataxis/reference/storage.md]
 
+use crate::domain::model::map::MapDef;
+use crate::adapters::driven::storage::utils::json_column::Json;
+
 pub struct DbMap {
     pub id: i64,
     pub world_id: i64,
-    pub map_data: String, // JSON: full MapDef
+    pub map_data: Json<MapDef>,
     pub created_at: String,
     pub updated_at: String,
 }

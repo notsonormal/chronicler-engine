@@ -1,6 +1,7 @@
 //! [DOC: docs/diataxis/reference/narrative/narration_system.md]
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use crate::application::llm_recorder::LlmCallRecorder;
@@ -15,11 +16,12 @@ use crate::domain::model::generation::Generation;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::llm_message::CallKind;
+use crate::domain::model::lorebook::{LoadedEntries, LoadedEntryKey};
 use crate::domain::model::map::Room;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::rewrite::DraftOf;
 use crate::domain::model::memory_entry::MemoryEntries;
-use crate::domain::model::settings::{NarrativePerspective, NarrativeTense};
+use crate::domain::model::settings::{LlmConnection, NarrativePerspective, NarrativeTense};
 use crate::domain::model::state::generation_status::{GenerationFailure, GenerationFailureKind};
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::domain::model::tail::Tail;
@@ -45,11 +47,13 @@ pub struct NarrationValues<'a> {
     pub input: Option<&'a str>,
     pub memory_entries: &'a MemoryEntries,
     pub card_changes: &'a CardChanges,
+    pub loaded_entries: &'a LoadedEntries,
+    pub held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
     pub authors_note: &'a str,
 }
 
-/// The reserved cut, the story memory writer calls and the narrator call of one step must
-/// read the same load.
+/// The reserved cut and the story memory writer calls of one Step must read the same load.
+/// The narrator Step loads its own and takes the cut from the Step before it.
 pub struct NarrationLoad {
     pub world: Arc<WorldCard>,
     pub narrative_perspective: NarrativePerspective,
@@ -62,6 +66,8 @@ pub struct NarrationLoad {
     pub tail: Tail,
     pub memory_entries: MemoryEntries,
     pub card_changes: CardChanges,
+    pub loaded_entries: LoadedEntries,
+    pub held_by_repeating_triggers: BTreeSet<LoadedEntryKey>,
     pub authors_note: String,
 }
 
@@ -87,6 +93,8 @@ impl NarrationLoad {
             input,
             memory_entries: &self.memory_entries,
             card_changes: &self.card_changes,
+            loaded_entries: &self.loaded_entries,
+            held_by_repeating_triggers: &self.held_by_repeating_triggers,
             authors_note: &self.authors_note,
         }
     }
@@ -102,7 +110,7 @@ impl NarrationLoad {
         }
     }
 
-    /// Exclude any in-memory pending Input at the end of `reserved.entry_tokens()` from the memory writer.
+    /// Exclude pending in-memory Input at end of `reserved.entry_tokens()` from the memory writer.
     pub fn saved_leaving_calls(
         &self,
         reserved: &ReservedCut,
@@ -124,8 +132,7 @@ impl NarrationLoad {
     }
 }
 
-/// What one narrator call writes. A Draft call reads the view of a Retry of the Message,
-/// so both go through one path.
+/// A Draft call reads the view of a Retry of the Message, so both go through one path.
 #[derive(Clone, Copy)]
 pub enum Writing<'a> {
     /// A text of the story.
@@ -157,27 +164,19 @@ impl Writing<'_> {
 pub struct Narrator {
     assembler: PromptAssembler,
     recorder: Arc<LlmCallRecorder>,
-    impersonate_recorder: Arc<LlmCallRecorder>,
 }
 
 impl std::fmt::Debug for Narrator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Narrator")
-            .field("provider", &self.recorder.provider_label())
-            .finish_non_exhaustive()
+        f.debug_struct("Narrator").finish_non_exhaustive()
     }
 }
 
 impl Narrator {
-    pub fn new(
-        assembler: PromptAssembler,
-        recorder: Arc<LlmCallRecorder>,
-        impersonate_recorder: Arc<LlmCallRecorder>,
-    ) -> Self {
+    pub fn new(assembler: PromptAssembler, recorder: Arc<LlmCallRecorder>) -> Self {
         Self {
             assembler,
             recorder,
-            impersonate_recorder,
         }
     }
 
@@ -186,15 +185,8 @@ impl Narrator {
         &self.recorder
     }
 
-    fn recorder_for(&self, preset_type: PresetType) -> &Arc<LlmCallRecorder> {
-        match preset_type {
-            PresetType::Impersonate => &self.impersonate_recorder,
-            _ => &self.recorder,
-        }
-    }
-
-    pub fn backend_info(&self) -> (String, String) {
-        match self.recorder.provider() {
+    pub fn backend_info(&self, connection: &LlmConnection) -> (String, String) {
+        match self.recorder.provider_for(connection) {
             Ok(p) => (p.name().to_string(), p.model().to_string()),
             Err(e) => (format!("<unresolved: {e}>"), "<unresolved>".to_string()),
         }
@@ -216,7 +208,8 @@ impl Narrator {
         )
     }
 
-    /// Must receive the same `writing`, `values`, `preset`, and `budget` as `narrate` (before memory-writer additions).
+    /// `narrate` takes the cut that this reserves, with its own load of `values`, `preset`
+    /// and `budget`: a Settings, preset or World edit between them reaches `narrate`, not this cut.
     pub fn reserve_cut(
         &self,
         writing: Writing,
@@ -225,7 +218,8 @@ impl Narrator {
         budget: TokenBudget,
     ) -> ReservedCut {
         let user_message = Self::user_message(writing, values);
-        let context = Self::context(writing, values, &user_message);
+        let loaded_for_call = Self::loaded_for_call(writing, values);
+        let context = Self::context(writing, values, &user_message, loaded_for_call.as_ref());
         self.assembler
             .reserve_cut(&context, preset, &context.world.global_rules, budget)
     }
@@ -241,16 +235,20 @@ impl Narrator {
     ) -> Result<Narrated, GenerationFailure> {
         let role = writing.role();
         let user_message = Self::user_message(writing, values);
-        let context = Self::context(writing, values, &user_message);
+        let loaded_for_call = Self::loaded_for_call(writing, values);
+        let context = Self::context(writing, values, &user_message, loaded_for_call.as_ref());
         let assembled = self
             .assemble(&context, preset, budget, reserved)
             .map_err(|e| GenerationFailure::from_engine_error(&e))?;
 
+        let track_unprompted = matches!(writing.kind(), Kind::Narration | Kind::Event);
+        let prompted_entries = assembled.prompted_entries;
+
         tracing::info!("Narration LLM call (agent={})", role.agent_name());
         let (narration_result, ()) = self
-            .recorder_for(writing.preset_type())
-            .complete_judged(
-                role.agent_name(),
+            .recorder
+            .complete_judged_with(
+                role,
                 CallKind::from(writing.kind()),
                 &assembled.parts,
                 &CallSettings {
@@ -265,6 +263,15 @@ impl Narrator {
                         }))
                     } else {
                         Ok(())
+                    }
+                },
+                |result, message| {
+                    if track_unprompted {
+                        message.unprompted_entries = values.world.lorebook.unprompted_entries(
+                            Self::character_pairs(values),
+                            &result.text,
+                            &prompted_entries,
+                        );
                     }
                 },
             )
@@ -286,10 +293,47 @@ impl Narrator {
         })
     }
 
+    fn character_pairs<'a>(
+        values: &'a NarrationValues<'a>,
+    ) -> impl Iterator<Item = (&'a str, &'a str)> {
+        values
+            .characters
+            .all_characters
+            .iter()
+            .map(|c| (c.id.as_str(), c.sheet.name.as_str()))
+    }
+
+    fn loaded_for_call<'a>(
+        writing: Writing<'a>,
+        values: &'a NarrationValues<'a>,
+    ) -> Cow<'a, LoadedEntries> {
+        let scan_text = match (writing, values.input) {
+            (_, Some(text)) if !text.is_empty() => Some(text),
+            (Writing::Generation(Generation::Narration { guide }), None) => guide.as_deref(),
+            (Writing::Generation(Generation::Impersonate { direction }), None) => {
+                direction.as_deref()
+            }
+            _ => None,
+        };
+        let Some(text) = scan_text.filter(|text| !text.trim().is_empty()) else {
+            return Cow::Borrowed(values.loaded_entries);
+        };
+        let mut loaded = values.loaded_entries.clone();
+        let anchor = values.history.last().map_or(0, |row| row.id as i64);
+        values.world.lorebook.record_matches_at(
+            Self::character_pairs(values),
+            text,
+            anchor,
+            &mut loaded,
+        );
+        Cow::Owned(loaded)
+    }
+
     fn context<'a>(
         writing: Writing<'a>,
-        values: &NarrationValues<'a>,
+        values: &'a NarrationValues<'a>,
         user_message: &'a str,
+        loaded_entries: &'a LoadedEntries,
     ) -> PromptContext<'a> {
         let context = PromptContext::new(
             values.world,
@@ -303,6 +347,8 @@ impl Narrator {
         )
         .with_memory_entries(values.memory_entries)
         .with_card_changes(values.card_changes)
+        .with_loaded_entries(loaded_entries)
+        .with_held_by_repeating_triggers(values.held_by_repeating_triggers)
         .with_authors_note(values.authors_note);
         let generation = match writing {
             Writing::Generation(generation) => generation,

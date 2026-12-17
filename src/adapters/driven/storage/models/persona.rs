@@ -1,15 +1,15 @@
 //! [DOC: docs/diataxis/reference/storage.md]
 
-use crate::error::EngineError;
 use crate::domain::model::character::{Persona, PersonaCard};
 use crate::adapters::driven::storage::models::character::DbCharacterSheet;
+use crate::adapters::driven::storage::utils::json_column::Json;
 
 pub struct DbPersona {
     pub id: i64,
     pub key: String,
     pub world_key: Option<String>,
     pub sheet: DbCharacterSheet,
-    pub inventory: String, // JSON: Vec<String>
+    pub inventory: Json<Vec<String>>,
 }
 
 impl DbPersona {
@@ -25,18 +25,15 @@ impl DbPersona {
         })
     }
 
-    pub(crate) fn to_persona(&self) -> Result<Persona, EngineError> {
-        let inventory: Vec<String> = serde_json::from_str(&self.inventory)
-            .map_err(|e| EngineError::Parse(format!("Failed to deserialize inventory: {e}")))?;
-
-        Ok(Persona {
+    pub(crate) fn into_persona(self) -> Persona {
+        Persona {
             card: PersonaCard {
-                key: self.key.clone(),
+                key: self.key,
                 sheet: self.sheet.to_sheet(),
-                inventory,
+                inventory: self.inventory.0,
                 relationships: Vec::new(),
             },
-            world_key: self.world_key.clone(),
-        })
+            world_key: self.world_key,
+        }
     }
 }

@@ -84,6 +84,7 @@ impl Turn {
             persona: &self.persona,
             characters: &self.characters,
             present: self.present.clone(),
+            loaded_entries: crate::domain::model::lorebook::LoadedEntries::none(),
         }
     }
 
@@ -444,7 +445,7 @@ fn test_the_call_settings_reach_the_model_call() {
             .unwrap()
             .clone(),
         game: Some(GameId(7)),
-        job: None,
+        ..CallSettings::default()
     };
     let settings = AgentSettings {
         call: call.clone(),

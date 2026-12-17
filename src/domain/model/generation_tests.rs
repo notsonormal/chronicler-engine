@@ -4,6 +4,7 @@ use super::generation::{
     Generation, GenerationOrder, JobPlan, JobRequest, NextCall, OptionsRun, PlanError, Place,
     StoryEnd, StoryPlan,
 };
+use super::lorebook::LoadedEntries;
 use super::message::{Maker, Message, Swipe, SwipeAt};
 use super::prompt_preset::PresetType;
 use super::rewrite::RewriteChat;
@@ -22,6 +23,8 @@ fn state_in(room: &str, event_record: Option<EventRecord>) -> SwipeState {
         encounters: Encounters::default(),
         fired_triggers: BTreeSet::new(),
         event_record,
+        loaded_entries: LoadedEntries::new(),
+        held_by_repeating_triggers: BTreeSet::new(),
     }
 }
 

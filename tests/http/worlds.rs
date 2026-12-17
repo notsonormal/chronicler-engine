@@ -207,6 +207,7 @@ async fn test_a_world_update_keeps_the_default_scenario_only_while_the_form_hold
         starting_room_id: "start".to_string(),
         text: "You arrive.".to_string(),
         characters_present: vec![],
+        fired_triggers: vec![],
     };
     let world = WorldCard {
         key: "scenario_world".to_string(),
@@ -1003,7 +1004,7 @@ async fn fetch_worlds_with_selection(
     .await
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.32
+// [docs/specs/worlds.md] SCENARIO: 25.37
 #[tokio::test]
 async fn test_worlds_preview_renders_each_tree_item_kind_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -1020,8 +1021,8 @@ async fn test_worlds_preview_renders_each_tree_item_kind_http() {
                 id: "manor".to_string(),
                 name: "Manor".to_string(),
                 rooms: vec![
-                    Room::added("entrance_hall", "Entrance Hall", "A grand hall."),
-                    Room::added("study", "Study", "A quiet study."),
+                    Room::added("entrance_hall", "Entrance Hall", "A grand hall.", None),
+                    Room::added("study", "Study", "A quiet study.", None),
                 ],
             }],
         },
@@ -1034,31 +1035,35 @@ async fn test_worlds_preview_renders_each_tree_item_kind_http() {
         triggers: vec![
             Trigger {
                 key: "gabriella_introduction".to_string(),
-                character_id: "gabriella".to_string(),
-                requirement: TriggerRequirement {
+                character_id: Some("gabriella".to_string()),
+                requirement: Some(TriggerRequirement {
                     operator: ComparisonOperator::Eq,
                     threshold: 0,
-                },
-                narration: TriggerNarration {
+                }),
+                narration: Some(TriggerNarration {
                     name: "Gabriella Introduction".to_string(),
                     narration_prompt: "Gabriella greets the heir.".to_string(),
-                },
+                }),
                 repeat: false,
                 room_id: Some("entrance_hall".to_string()),
+                region_id: None,
+                loads: Default::default(),
             },
             Trigger {
                 key: "carla_check".to_string(),
-                character_id: "carla".to_string(),
-                requirement: TriggerRequirement {
+                character_id: Some("carla".to_string()),
+                requirement: Some(TriggerRequirement {
                     operator: ComparisonOperator::Gte,
                     threshold: 2,
-                },
-                narration: TriggerNarration {
+                }),
+                narration: Some(TriggerNarration {
                     name: "Carla Checks In".to_string(),
                     narration_prompt: "Carla watches the hallway.".to_string(),
-                },
+                }),
                 repeat: true,
                 room_id: None,
+                region_id: None,
+                loads: Default::default(),
             },
         ],
         ..Default::default()
@@ -1251,31 +1256,35 @@ async fn test_worlds_preview_flags_missing_character_and_room_http() {
         triggers: vec![
             Trigger {
                 key: "missing_char_trig".to_string(),
-                character_id: "ghost_char".to_string(),
-                requirement: TriggerRequirement {
+                character_id: Some("ghost_char".to_string()),
+                requirement: Some(TriggerRequirement {
                     operator: ComparisonOperator::Eq,
                     threshold: 0,
-                },
-                narration: TriggerNarration {
+                }),
+                narration: Some(TriggerNarration {
                     name: "Missing Char Trigger".to_string(),
                     narration_prompt: "Never fires.".to_string(),
-                },
+                }),
                 repeat: false,
                 room_id: None,
+                region_id: None,
+                loads: Default::default(),
             },
             Trigger {
                 key: "missing_room_trig".to_string(),
-                character_id: "alice".to_string(),
-                requirement: TriggerRequirement {
+                character_id: Some("alice".to_string()),
+                requirement: Some(TriggerRequirement {
                     operator: ComparisonOperator::Eq,
                     threshold: 0,
-                },
-                narration: TriggerNarration {
+                }),
+                narration: Some(TriggerNarration {
                     name: "Missing Room Trigger".to_string(),
                     narration_prompt: "Also never fires.".to_string(),
-                },
+                }),
                 repeat: false,
                 room_id: Some("lost_room".to_string()),
+                region_id: None,
+                loads: Default::default(),
             },
         ],
         ..Default::default()
@@ -1433,17 +1442,19 @@ async fn test_world_whose_key_holds_colon_can_be_selected_http() {
         description: "A World whose key contains a colon.".to_string(),
         triggers: vec![Trigger {
             key: "ns:colon_trig".to_string(),
-            character_id: "ns:colon_char".to_string(),
-            requirement: TriggerRequirement {
+            character_id: Some("ns:colon_char".to_string()),
+            requirement: Some(TriggerRequirement {
                 operator: ComparisonOperator::Eq,
                 threshold: 0,
-            },
-            narration: TriggerNarration {
+            }),
+            narration: Some(TriggerNarration {
                 name: "Colon Trigger".to_string(),
                 narration_prompt: "Fires even with a colon key.".to_string(),
-            },
+            }),
             repeat: false,
             room_id: None,
+            region_id: None,
+            loads: Default::default(),
         }],
         ..Default::default()
     };
@@ -1496,4 +1507,68 @@ async fn test_world_whose_key_holds_colon_can_be_selected_http() {
         fetch_worlds_with_selection(&app, "world:ns%3Acolon_world:trigger:ns%3Acolon_trig").await;
     assert_eq!(status, http::StatusCode::OK);
     assert!(trig_html.contains("<h2>Colon Trigger</h2>"));
+}
+
+// [docs/specs/worlds.md] SCENARIO: 25.32
+#[tokio::test]
+async fn test_world_update_preserves_lorebook_and_triggers_http() {
+    use chronicler_engine::domain::model::lorebook::{CharacterMode, EntryMode, LoreEntry, Lorebook};
+    use chronicler_engine::domain::model::trigger::{Trigger, TriggerLoads};
+
+    let lorebook = Lorebook {
+        character_modes: vec![CharacterMode {
+            character_id: "katryn".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec!["Katryn".to_string()],
+        }],
+        entries: vec![LoreEntry {
+            key: "rosa_complex".to_string(),
+            name: "R.O.S.A. Complex".to_string(),
+            text: "A hidden base.".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec!["R.O.S.A. complex".to_string()],
+        }],
+    };
+    let triggers = vec![Trigger {
+        key: "enter_valley".to_string(),
+        character_id: None,
+        requirement: None,
+        narration: None,
+        repeat: false,
+        room_id: None,
+        region_id: Some("valley".to_string()),
+        loads: TriggerLoads {
+            characters: vec!["katryn".to_string()],
+            lore: vec!["rosa_complex".to_string()],
+        },
+    }];
+    let world = WorldCard {
+        key: "lore_world".to_string(),
+        name: "Lore World".to_string(),
+        description: "Before edit.".to_string(),
+        triggers: triggers.clone(),
+        lorebook: lorebook.clone(),
+        ..Default::default()
+    };
+    let map = TestMap::single_room("start");
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .build_with_state();
+    storage.seed_world(&world, &map).expect("seed lore world");
+
+    let mut edited = world.clone();
+    edited.name = "Edited Lore World".to_string();
+    edited.description = "After edit.".to_string();
+    let resp = post_form(&app, "/worlds/lore_world", &world_form_body(&edited, &map)).await;
+    assert_answers_nothing(resp).await;
+
+    let (_, stored, _) = state
+        .world_catalogue
+        .get_world("lore_world")
+        .expect("get_world should succeed")
+        .expect("lore_world exists");
+    assert_eq!(stored.name, "Edited Lore World");
+    assert_eq!(stored.triggers, triggers);
+    assert_eq!(stored.lorebook, lorebook);
 }

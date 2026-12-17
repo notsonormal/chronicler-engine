@@ -64,3 +64,15 @@ Then the preview pane displays the updated fields
 When the user clicks Delete in the Character preview header, checks the confirmation effects, and confirms delete
 Then the Character leaves the tree and the preview falls back to her World
 ```
+
+### Scenario 52.6: A file chosen in a portrait slot previews in the editor, and picking a seed image or Remove discards the file
+
+```gherkin
+Given the Character editor is open on the Portrait tab
+When the user chooses a PNG file in the Headshot slot
+Then the preview shows the file, the path line shows the file name, aria-disabled on Remove becomes "false", and the slot's file input holds the file
+When the user picks an existing image in the same slot
+Then the file input is empty and the hidden input holds the picked path
+When the user chooses a file again and clicks Remove
+Then the file input is empty, the hidden input and preview clear, and aria-disabled on Remove becomes "true"
+```

@@ -389,6 +389,76 @@ async fn check_portrait_slot_picks_seed_image_and_remove_clears(
     );
 }
 
+// [docs/specs/browser_characters.md] SCENARIO: 52.6
+async fn check_portrait_slot_previews_a_chosen_file_and_discards_it_on_pick_or_remove(
+    page: playwright_rs::Page,
+    _stub: StubServer,
+) {
+    const SLOT: &str = r#"[data-slot="headshot_image"]"#;
+    const STATE: &str = r#"() => {
+        const slot = document.querySelector('[data-slot="headshot_image"]');
+        return [
+            String(slot.querySelector('[data-slot-file]').files.length),
+            slot.querySelector('[data-slot-input]').value,
+            String(slot.querySelector('[data-slot-img]').hidden),
+            slot.querySelector('[data-slot-img]').getAttribute('src').slice(0, 5),
+            slot.querySelector('[data-slot-path]').textContent,
+            slot.querySelector('[data-slot-clear]').getAttribute('aria-disabled'),
+        ].join('|');
+    }"#;
+    let choose_file = |name: &str| playwright_rs::protocol::FilePayload {
+        name: name.to_string(),
+        mime_type: "image/png".to_string(),
+        buffer: include_bytes!("../../data/images/test_headshot_1.png").to_vec(),
+    };
+
+    open_redmist_new_character(&page).await;
+    page.locator("#char-tab-btn-portrait")
+        .await
+        .click(None) // settle-guard-exempt: local dialog tab switch, zero requests.
+        .await
+        .unwrap();
+
+    page.locator(&format!("{SLOT} [data-slot-file]"))
+        .await
+        .set_input_files_payload(choose_file("face.png"), None)
+        .await
+        .unwrap();
+    assert_eq!(
+        eval_string(&page, STATE).await,
+        "1||false|blob:|face.png|false"
+    );
+
+    page.locator(&format!("{SLOT} [data-slot-pick]"))
+        .await
+        .click(None) // settle-guard-exempt: toggles seed picker grid inside dialog.
+        .await
+        .unwrap();
+    page.locator(&format!(
+        r#"{SLOT} [data-slot-choose][data-path="tests/data/images/test_headshot_1.png"]"#
+    ))
+    .await
+    .click(None) // settle-guard-exempt: chooses seed image locally in form.
+    .await
+    .unwrap();
+    assert_eq!(
+        eval_string(&page, STATE).await,
+        "0|tests/data/images/test_headshot_1.png|false|/test|tests/data/images/test_headshot_1.png|false"
+    );
+
+    page.locator(&format!("{SLOT} [data-slot-file]"))
+        .await
+        .set_input_files_payload(choose_file("again.png"), None)
+        .await
+        .unwrap();
+    page.locator(&format!("{SLOT} [data-slot-clear]"))
+        .await
+        .click(None) // settle-guard-exempt: clears portrait slot locally in form.
+        .await
+        .unwrap();
+    assert_eq!(eval_string(&page, STATE).await, "0||true|||true");
+}
+
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
@@ -412,6 +482,12 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_portrait_slot_picks_seed_image_and_remove_clears,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_portrait_slot_previews_a_chosen_file_and_discards_it_on_pick_or_remove,
         )
         .await;
 }

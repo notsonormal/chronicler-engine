@@ -1,11 +1,12 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
 
 use axum::body::Body;
-use axum::extract::{Form, Path, State};
+use axum::extract::{Form, Multipart, Path, State};
 use axum::response::Response;
 use serde::Deserialize;
 
 use crate::adapters::driving::http::AppState;
+use crate::adapters::driving::http::builders::card_submission::{CardSubmission, read_card_submission};
 use crate::adapters::driving::http::builders::copy_dialog::CopyDialogTemplate;
 use crate::adapters::driving::http::builders::forms::{CardSheetForm, render_card_dialog_form};
 use crate::adapters::driving::http::personas::templates::personas::PersonaFormTemplate;
@@ -17,6 +18,7 @@ use crate::adapters::driving::http::worlds::selection::WorldsSelection;
 use crate::application::utils::card_copy::FREE_TARGET_VALUE;
 use crate::application::errors::ApplicationError;
 use crate::application::persona_catalogue::PersonaFormContext;
+use crate::application::portrait_upload::PortraitUploads;
 use crate::domain::model::character::{Persona, PersonaCard};
 
 #[derive(Debug, Default, Deserialize)]
@@ -69,14 +71,14 @@ pub async fn new_world_persona_form_handler(
         state
             .persona_catalogue
             .new_world_persona_context(&world_key),
-        &state.seed_dirs,
+        &state,
     )
 }
 
 pub async fn new_free_persona_form_handler(State(state): State<AppState>) -> Response<Body> {
     render_persona_form(
         Ok(state.persona_catalogue.new_free_persona_context()),
-        &state.seed_dirs,
+        &state,
     )
 }
 
@@ -127,22 +129,24 @@ pub async fn copy_persona_handler(
 pub async fn create_world_persona_handler(
     State(state): State<AppState>,
     Path(world_key): Path<String>,
-    Form(form): Form<PersonaForm>,
+    multipart: Multipart,
 ) -> Response<Body> {
-    save_persona_form(form, |card| {
+    save_persona_form(multipart, |card, uploads| {
         state
             .persona_catalogue
-            .create_persona(Some(&world_key), card)
+            .create_persona(Some(&world_key), card, uploads)
     })
+    .await
 }
 
 pub async fn create_free_persona_handler(
     State(state): State<AppState>,
-    Form(form): Form<PersonaForm>,
+    multipart: Multipart,
 ) -> Response<Body> {
-    save_persona_form(form, |card| {
-        state.persona_catalogue.create_persona(None, card)
+    save_persona_form(multipart, |card, uploads| {
+        state.persona_catalogue.create_persona(None, card, uploads)
     })
+    .await
 }
 
 pub async fn edit_world_persona_form_handler(
@@ -153,7 +157,7 @@ pub async fn edit_world_persona_form_handler(
         state
             .persona_catalogue
             .edit_world_persona_context(&world_key, &key),
-        &state.seed_dirs,
+        &state,
     )
 }
 
@@ -163,30 +167,34 @@ pub async fn edit_free_persona_form_handler(
 ) -> Response<Body> {
     render_persona_form(
         state.persona_catalogue.edit_free_persona_context(&key),
-        &state.seed_dirs,
+        &state,
     )
 }
 
 pub async fn update_world_persona_handler(
     State(state): State<AppState>,
     Path((world_key, key)): Path<(String, String)>,
-    Form(form): Form<PersonaForm>,
+    multipart: Multipart,
 ) -> Response<Body> {
-    save_persona_form(form, |card| {
+    save_persona_form(multipart, |card, uploads| {
         state
             .persona_catalogue
-            .update_persona(Some(&world_key), &key, card)
+            .update_persona(Some(&world_key), &key, card, uploads)
     })
+    .await
 }
 
 pub async fn update_free_persona_handler(
     State(state): State<AppState>,
     Path(key): Path<String>,
-    Form(form): Form<PersonaForm>,
+    multipart: Multipart,
 ) -> Response<Body> {
-    save_persona_form(form, |card| {
-        state.persona_catalogue.update_persona(None, &key, card)
+    save_persona_form(multipart, |card, uploads| {
+        state
+            .persona_catalogue
+            .update_persona(None, &key, card, uploads)
     })
+    .await
 }
 
 pub async fn delete_world_persona_handler(
@@ -214,18 +222,23 @@ fn render_copy_persona_form(
 
 fn render_persona_form(
     result: Result<PersonaFormContext, ApplicationError>,
-    seed_dirs: &[std::path::PathBuf],
+    state: &AppState,
 ) -> Response<Body> {
-    render_card_dialog_form(result, seed_dirs, PersonaFormTemplate::from_context)
+    render_card_dialog_form(result, state, PersonaFormTemplate::from_context)
 }
 
-fn save_persona_form(
-    form: PersonaForm,
-    save: impl FnOnce(PersonaCard) -> Result<Persona, ApplicationError>,
+async fn save_persona_form(
+    multipart: Multipart,
+    save: impl FnOnce(PersonaCard, PortraitUploads) -> Result<Persona, ApplicationError>,
 ) -> Response<Body> {
+    let CardSubmission { form, uploads } =
+        match read_card_submission::<PersonaForm>(multipart).await {
+            Ok(submission) => submission,
+            Err(answer) => return answer,
+        };
     let name = item_named(&form.card.name);
     let card = form.into_card();
-    match save(card) {
+    match save(card, uploads) {
         Ok(_) => ok(""),
         Err(err) => answer_for_editor_error(err, name),
     }

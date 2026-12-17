@@ -70,4 +70,4 @@ Built the Trigger editor across domain validation, `WorldCatalogue`, HTTP handle
   - Allowed `Eq 0` and `Gte 0` while refusing `Lt 0` across `Trigger::validate_fields` and `scripts/validate_data.py`.
   - Normalized dialog auto-keys with NFKD accent stripping, leading non-letter trimming, a 64-character cap without trailing underscores, and manual-edit latch in `assets/dashboard-panels.js`.
   - Kept the Trigger order-stable on edit without resetting fired marks, and disabled out-of-bounds move arrows while refusing out-of-bounds POST moves with `400`.
-- **Specs and tests**: added `docs/specs/triggers.md` (`51.1`–`51.8`, tested in `tests/http/triggers.rs`), `docs/specs/browser_triggers.md` (`52.1` in `tests/browser/triggers.rs`, `52.2` in `tests/browser/stub/worlds.rs`), and unit checks in `scripts/tests/test_validate_data.py`.
+- **Specs and tests**: added `docs/specs/triggers.md` (`55.1`–`55.8`, tested in `tests/http/triggers.rs`), `docs/specs/browser_triggers.md` (`56.1` in `tests/browser/triggers.rs`, `56.2` in `tests/browser/stub/worlds.rs`), and unit checks in `scripts/tests/test_validate_data.py`.

@@ -9,6 +9,7 @@ use crate::application::utils::card_copy::{
     CopyContext, CopyKeyRule, CopyPlace, CopyTarget, choose_copy_key,
 };
 use crate::application::errors::{ApplicationError, MissingRecord};
+use crate::application::portrait_upload::PortraitUploads;
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::utils::card_validation::{
     prepare_card_sheet, validate_and_clean_relationships, validate_card_key,
@@ -111,8 +112,9 @@ impl CharacterCatalogue {
         &self,
         world_key: &str,
         card: CharacterCard,
+        uploads: PortraitUploads,
     ) -> Result<CharacterCard, ApplicationError> {
-        self.create_character_in(world_key, card, Self::scope_phrase())
+        self.create_character_in(world_key, card, Self::scope_phrase(), uploads)
     }
 
     pub fn copy_character(
@@ -141,7 +143,12 @@ impl CharacterCatalogue {
         let mut card = source;
         card.id = key;
         let scope_phrase = format!("in the World \"{}\"", target_world.world_card.name);
-        self.create_character_in(target_world_key, card, &scope_phrase)
+        self.create_character_in(
+            target_world_key,
+            card,
+            &scope_phrase,
+            PortraitUploads::default(),
+        )
     }
 
     fn create_character_in(
@@ -149,6 +156,7 @@ impl CharacterCatalogue {
         world_key: &str,
         card: CharacterCard,
         scope_phrase: &str,
+        uploads: PortraitUploads,
     ) -> Result<CharacterCard, ApplicationError> {
         let world = self.require_world(world_key)?;
         let id = validate_card_key(&card.id).map_err(ApplicationError::invalid)?;
@@ -166,8 +174,10 @@ impl CharacterCatalogue {
             )));
         }
 
-        let card = self.prepare_card(world.world_id, id, None, card, scope_phrase)?;
-        self.storage.create_character(world.world_id, &card)?;
+        let mut card = self.prepare_card(world.world_id, id, None, card, scope_phrase)?;
+        let images = uploads.attach_to(&mut card.sheet)?;
+        self.storage
+            .create_character(world.world_id, &card, &images)?;
         Ok(card)
     }
 
@@ -176,16 +186,20 @@ impl CharacterCatalogue {
         world_key: &str,
         key: &str,
         card: CharacterCard,
+        uploads: PortraitUploads,
     ) -> Result<CharacterCard, ApplicationError> {
         let world = self.require_world(world_key)?;
-        let card = self.prepare_card(
+        let mut card = self.prepare_card(
             world.world_id,
             key.to_string(),
             Some(key),
             card,
             Self::scope_phrase(),
         )?;
-        let updated = self.storage.update_character(world.world_id, &card)?;
+        let images = uploads.attach_to(&mut card.sheet)?;
+        let updated = self
+            .storage
+            .update_character(world.world_id, &card, &images)?;
         if !updated {
             return Err(ApplicationError::not_found(MissingRecord::Character(Some(
                 key.to_string(),
@@ -333,8 +347,8 @@ impl CharacterCatalogue {
             .world_card
             .triggers
             .iter()
-            .filter(|t| t.character_id == character_key)
-            .map(|t| t.narration.name.clone())
+            .filter(|t| t.character_id.as_deref() == Some(character_key))
+            .filter_map(|t| t.narration.as_ref().map(|narration| narration.name.clone()))
             .collect()
     }
 }

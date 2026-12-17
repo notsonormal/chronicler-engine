@@ -226,6 +226,7 @@ impl StubLlmHandle {
             created_at: chrono::Utc::now(),
             game,
             call_kind,
+            unprompted_entries: Vec::new(),
         });
         drop(extra);
         self.state.bump();

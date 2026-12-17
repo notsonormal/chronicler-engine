@@ -1,7 +1,7 @@
 # Choose the Connection of a model call once
 
 Type: task (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -26,3 +26,12 @@ Today `Job::call_plan` (`application/pipeline/job.rs:578`) reads the Connection 
 ## Comments
 
 - 2026-12-16 (coordinator, [ticket 02](02-grilling-configuration-inside-one-generation.md) resolved as "load late stands", [ticket 04](04-task-the-uncommitted-model-call-work-lands.md) resolved): no longer blocked. The race between the two Connection reads (U4) is not a reason to fix, for the same reason as U17. U4 stays only as a cleanup: one call looks up its Connection twice (once for the token budget in `Job::call_plan`, once in `ProviderResolver`). The ticket may pass the Connection with the call plan, or accept U4 (an "accept" verdict needs the owner).
+- 2026-12-17 (coordinator): U22 moves to [ticket 16](16-task-model-workarounds-behind-one-connection-seam.md), because the owner chose option C of R10 (weekly-retro): all model workarounds behind one seam for each Connection. This ticket keeps U4 (as a cleanup) and U23.
+
+## Answer
+
+Resolved on 2026-12-17, merged into main as `1c90fc58` (owner approved in chat), after the after-plan review; the full gate passed.
+
+- **U4 holds**, fixed as a cleanup. `CallSettings` carries the Connection that sized the prompt, and the recorder builds the provider from it through a `ProviderFactory`; `ProviderResolver` and the extra recorders are gone. Breaking test: `job_tests::a_model_call_is_sent_to_the_connection_that_sized_its_prompt` (fails on the old code with `["conn-b"]`). Fence: the type; the recorder has no other source for the Connection. Load late holds: each Step that calls a model loads its own Connection.
+- **U23 holds**, fixed. `CallPurpose::{Role(Role), ConnectionTest}` crosses the port and the recorder; the `AGENT_*` constants are gone; `llm_messages.agent_name` keeps its strings. The fence is a type, so its breaking test is a compile error; `llm_recorder_tests.rs` checks that each Role's row maps back to that Role.
+- Overlap: llm-09 of invariant-audit ticket 14 taken over (dated line there). R12 of weekly-retro ticket 05: its first part is done here (a line there).

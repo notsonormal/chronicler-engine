@@ -6,7 +6,7 @@ use crate::adapters::driven::llm::transport::{
     call_chat_completions, ChatCompletionFailure, ChatCompletionRequest, ChatCompletionResult,
     ChatCompletionsEndpoint, ProviderRouting,
 };
-use crate::application::ports::llm_provider::{LlmCallFailure, LlmCallResult, LlmProvider};
+use crate::application::ports::llm_provider::{CallPurpose, LlmCallFailure, LlmCallResult, LlmProvider};
 use crate::application::prompting::prompt_merge::merge_single_user_message;
 use crate::domain::model::game::GameId;
 use crate::domain::model::generation_parameters::CallSettings;
@@ -61,7 +61,7 @@ impl ChatCompletionsBackend {
 
     fn call(
         &self,
-        agent_name: &str,
+        purpose: CallPurpose,
         prompt: &[PromptPart],
         settings: &CallSettings,
     ) -> Result<ChatCompletionResult, ChatCompletionFailure> {
@@ -80,7 +80,7 @@ impl ChatCompletionsBackend {
         let session_header = self
             .provider
             .session_header()
-            .map(|name| (name, self.session_header_value(agent_name, settings.game)));
+            .map(|name| (name, self.session_header_value(purpose, settings.game)));
         call_chat_completions(
             &ChatCompletionsEndpoint {
                 base_url: &self.base_url,
@@ -107,9 +107,9 @@ impl ChatCompletionsBackend {
     /// One session for each Game and Role, so that the large prompts of one
     /// Role or Game do not push the cached prompts of another out of the
     /// provider cache.
-    fn session_header_value(&self, agent_name: &str, game: Option<GameId>) -> String {
+    fn session_header_value(&self, purpose: CallPurpose, game: Option<GameId>) -> String {
         let owner = game.map_or_else(|| self.connection_id.clone(), Self::game_session);
-        format!("{owner}:{agent_name}")
+        format!("{owner}:{}", purpose.label())
     }
 
     fn game_session(game: GameId) -> String {
@@ -138,13 +138,13 @@ impl LlmProvider for ChatCompletionsBackend {
 
     fn complete(
         &self,
-        agent_name: &str,
+        purpose: CallPurpose,
         prompt: &[PromptPart],
         settings: &CallSettings,
     ) -> Result<LlmCallResult, LlmCallFailure> {
         tracing::info!("[LLM] Generating action from prompt");
         let chat = self
-            .call(agent_name, prompt, settings)
+            .call(purpose, prompt, settings)
             .map_err(|failure| LlmCallFailure {
                 error: failure.error,
                 raw_request_json: failure.raw_request_json,
@@ -156,7 +156,7 @@ impl LlmProvider for ChatCompletionsBackend {
             raw_response_json: chat.raw_response_json,
             backend_name: self.name().to_string(),
             model_name: self.model().to_string(),
-            agent_name: agent_name.to_string(),
+            purpose,
         })
     }
 

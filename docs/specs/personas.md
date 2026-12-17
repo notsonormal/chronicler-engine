@@ -14,8 +14,9 @@ Endpoints:
 - `GET /fragment/worlds/:world_key/personas/:key/copy`
 - `GET /fragment/personas/:key/copy`
 - `POST /personas/copy`
+- `GET /images/:hash`
 
-The Persona editor, copy dialog, and delete confirmation dialog open inside `#edit-dialog-body`. Valid creates, edits, copies, and deletes return an empty 200 and bump the revision stamp. A copy also names the copy's selection and editor in `X-Chronicler-Copy-Selection` and `X-Chronicler-Copy-Edit`. Invalid values or conflicts return 400 naming the rule. Requests targeting a missing World or deleted Persona return 404.
+The Persona editor, copy dialog, and delete confirmation dialog open inside `#edit-dialog-body`. A create or an edit is a `multipart/form-data` request: its text fields are the card, and its optional files `headshot_upload` and `profile_upload` are the portrait uploads. Valid creates, edits, copies, and deletes return an empty 200 and bump the revision stamp. A copy also names the copy's selection and editor in `X-Chronicler-Copy-Selection` and `X-Chronicler-Copy-Edit`. Invalid values or conflicts return 400 naming the rule. Requests targeting a missing World or deleted Persona return 404.
 
 ## Scenarios
 
@@ -120,7 +121,48 @@ When a Game of "second_world" becomes active and the client GET /fragment/games/
 Then "Lady Evelyn" of "second_world" is visible under "World Personas" alongside the Free Persona "Lady Evelyn" under "Free Personas"
 ```
 
-### Scenario 53.9: A Persona copies between a World and free or another World, takes the first free suffix, and leaves a running Game unchanged
+### Scenario 53.9: Uploading a portrait into a slot of a World Persona or a Free Persona stores the image, names it on the Persona, and serves it at /images/<hash>
+
+```gherkin
+Given a World "test"
+When the client POST /worlds/test/personas with a PNG file in headshot_upload and a WebP file in profile_upload
+And the client POST /personas with a JPEG file in headshot_upload
+Then both responses are 200 with an empty body
+And the edit form of each Persona names "/images/<hash>" in the slot of its file
+And GET /images/<hash> answers 200 with the bytes and a content type taken from the bytes
+And the picker of the edit form of the Free Persona lists the uploads
+```
+
+### Scenario 53.10: A Persona file of a refused type or size answers 400 or 413, and a save that fails after the file is read stores nothing
+
+The form of a card save has a size limit of 21 MB: two images of 10 MB and 1 MB for the text fields.
+
+```gherkin
+Given a World "test"
+When the client POST /worlds/test/personas or /personas with an SVG file in profile_upload
+Then the response is 400 naming "profile picture"
+When the client POST the same routes with a body larger than 21 MB
+Then the response is 413 naming "21 MB"
+When the client POST the same routes with a valid PNG file and a bad key
+Then the response is 400
+When the client POST the same routes with profile_image "/images/<hash>" that no upload holds
+Then the response is 400 naming "no longer stored"
+When the client POST /personas/gone with a valid PNG file for a missing Persona
+Then the response is 404
+And after all these requests GET /images/<hash> of the valid PNG answers 404, and the edit form of each refused Persona answers 404
+```
+
+### Scenario 53.11: A Persona upload is deleted with the last card that names it
+
+```gherkin
+Given World Persona "resident" and Free Persona "nomad" who both name the same upload in the profile picture
+When the client deletes "resident"
+Then GET /images/<hash> still answers 200
+When the client deletes "nomad"
+Then GET /images/<hash> answers 404 and no image is stored
+```
+
+### Scenario 53.12: A Persona copies between a World and free or another World, takes the first free suffix, and leaves a running Game unchanged
 
 ```gherkin
 Given World "source_world" with World Persona "julian", Worlds "target_world" and "third_world", Free Personas "wanderer" and "julian_2", and deleted Persona key "julian_3"
@@ -136,7 +178,7 @@ And each copy's editor dialog opens with its readonly key and the same fields, w
 And the running Game row and story stay unchanged
 ```
 
-### Scenario 53.10: A Persona copy refuses its own place, name clashes, missing records, and a source the create check refuses
+### Scenario 53.13: A Persona copy refuses its own place, name clashes, missing records, and a source the create check refuses
 
 ```gherkin
 Given World "source_world" with World Personas "julian" named "Julian", "local" named "Free Name", blank-named "broken", and deleted "gone_persona"
@@ -155,7 +197,7 @@ When the client opens the copy dialog for a missing World or deleted World or Fr
 Then every response is 404 naming the missing record
 ```
 
-### Scenario 53.11: In a one-World install the World Persona copy dialog offers a submittable Free Personas target
+### Scenario 53.14: In a one-World install the World Persona copy dialog offers a submittable Free Personas target
 
 ```gherkin
 Given a database with one World "lone_world" and its World Persona "julian"

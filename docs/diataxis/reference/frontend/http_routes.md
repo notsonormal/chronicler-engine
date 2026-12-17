@@ -137,3 +137,4 @@ The following routes have handler-module prefixes not listed in the script's `AR
 | GET | `/fragment/personas/:key/edit` | `edit_free_persona_form_handler` |
 | POST | `/personas/:key` | `update_free_persona_handler` |
 | POST | `/personas/:key/delete` | `delete_free_persona_handler` |
+| GET | `/images/:hash` | `image_handler` |

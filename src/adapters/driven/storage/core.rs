@@ -40,6 +40,7 @@ pub enum StorageCall {
     DocksGet,
     GetCharacter,
     GetGame,
+    GetImage,
     GetLlmMessage,
     GetPersona,
     GetPreset,
@@ -48,6 +49,7 @@ pub enum StorageCall {
     IsSeedDeleted,
     ListCharacters,
     ListGames,
+    ListImages,
     ListLatestLlmMessages,
     ListPersonas,
     ListPresets,
@@ -117,6 +119,7 @@ impl StorageCall {
             | Self::DocksGet
             | Self::GetCharacter
             | Self::GetGame
+            | Self::GetImage
             | Self::GetLlmMessage
             | Self::GetPersona
             | Self::GetPreset
@@ -125,6 +128,7 @@ impl StorageCall {
             | Self::IsSeedDeleted
             | Self::ListCharacters
             | Self::ListGames
+            | Self::ListImages
             | Self::ListLatestLlmMessages
             | Self::ListPersonas
             | Self::ListPresets
@@ -187,6 +191,15 @@ impl Storage {
     pub fn new_in_memory() -> Self {
         let pool = DbPool::new(":memory:").expect("open a SQLite :memory: database");
         Self::new_sqlite(pool)
+    }
+
+    /// Test support: reads through the connection, bypassing the test failures and pauses.
+    #[cfg(feature = "testing")]
+    pub fn with_connection<T>(
+        &self,
+        read: impl FnOnce(&rusqlite::Connection) -> Result<T, EngineError>,
+    ) -> Result<T, EngineError> {
+        read(&self.pool.conn())
     }
 
     #[cfg(feature = "testing")]

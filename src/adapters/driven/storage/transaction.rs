@@ -43,7 +43,7 @@ pub enum TxWrite {
     GiveLlmMessagesTo,
 }
 
-/// A unit opens only in `gate.rs`; a test gets its token from `test_support`.
+/// A unit opens only in `gate/registry.rs`; a test gets its token from `test_support`.
 #[derive(Clone)]
 pub struct TxToken(());
 

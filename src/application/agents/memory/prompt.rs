@@ -45,7 +45,7 @@ impl<'a> StoryMemoryPrompt<'a> {
         let first = self.input.oldest();
         let last = self.input.newest();
         let character_cards =
-            render_character_cards_block(self.input.characters, &TemplateVars::new(persona));
+            render_character_cards_block(self.input.characters, None, &TemplateVars::new(persona));
         let changeable_cards = CardChanges::render_changeable_cards(
             self.input.characters,
             self.input.persona,

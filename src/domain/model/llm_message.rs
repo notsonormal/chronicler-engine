@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::domain::model::agent::Kind;
 use crate::domain::model::game::GameId;
+use crate::domain::model::lorebook::UnpromptedEntry;
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
 use crate::error::EngineError;
 
@@ -116,6 +117,9 @@ pub struct LlmMessage {
     pub game: Option<GameId>,
     /// `None` for a row saved before the call kind column existed.
     pub call_kind: Option<CallKind>,
+    /// Keyed entries named by a completed Narration or Event that were absent from its prompt.
+    #[serde(default)]
+    pub unprompted_entries: Vec<UnpromptedEntry>,
 }
 
 impl LlmMessage {

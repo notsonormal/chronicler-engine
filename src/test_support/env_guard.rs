@@ -30,6 +30,13 @@ impl ApiKeyEnvGuard {
             std::env::set_var(name, value);
         }
     }
+
+    pub fn remove(&mut self, name: &'static str) {
+        self.previous_values.push((name, std::env::var(name).ok()));
+        unsafe {
+            std::env::remove_var(name);
+        }
+    }
 }
 
 impl Drop for ApiKeyEnvGuard {

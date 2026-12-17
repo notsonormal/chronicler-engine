@@ -11,7 +11,7 @@ Give the one verdict for the schema group under the enforcement order of the map
 | Finding | Invariant that nothing enforces |
 |---|---|
 | storage-05 = world-10 | One `maps` row for each World. No `UNIQUE` on `maps.world_id`. |
-| storage-06 | The positional reads of `DbGame::from_row` (18 columns) match three copied `SELECT` lists. A swap of two TEXT columns is silent. |
+| storage-06 | The positional reads of `DbGame::from_row` (18 columns) match three copied `SELECT` lists. A swap of two TEXT columns is silent. **Taken over 2026-12-17:** uncomplect ticket 12 took it. It no longer holds: `DbGame::from_row` reads by column name from the one `DbGame::COLUMNS` list, and stored JSON columns now read through `Json<T>`. |
 | storage-09 | `messages.game_id` is always written. The column has `DEFAULT 1`, so an insert that leaves it out lands in Game 1. |
 | storage-11 | The settings row exists. A missing row silently becomes `AppSettings::default()`, and the next save writes the defaults. |
 | storage-12 | All datetime text is UTC RFC3339. The sort order depends on it, and each writer formats its own value. |

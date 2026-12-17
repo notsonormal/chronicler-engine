@@ -5,6 +5,7 @@ use std::sync::Arc;
 use crate::adapters::driven::storage::Storage;
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::game::GameId;
+use crate::domain::model::lorebook::Lorebook;
 use crate::domain::model::map::{MapDef, Overworld, Region, Room};
 use crate::domain::model::trigger::Trigger;
 use crate::domain::model::world::WorldCard;
@@ -31,6 +32,7 @@ impl TestDataBuilder {
                 text: "Welcome to the Test World, {{user}}! You find yourself in a cozy room with wooden beams and a warm fire. The smell of fresh bread fills the air. A friendly innkeeper behind the bar glances your way and smiles."
                     .to_string(),
                 characters_present: vec!["character_1".to_string()],
+                fired_triggers: vec![],
             }],
             ..Default::default()
         };
@@ -43,6 +45,7 @@ impl TestDataBuilder {
             exits: std::collections::HashMap::new(),
             items: vec![],
             navigation_description: None,
+            region_id: None,
         };
 
         let map = MapDef {
@@ -135,6 +138,11 @@ impl TestDataBuilder {
 
     pub fn triggers(mut self, triggers: Vec<Trigger>) -> Self {
         self.world.triggers = triggers;
+        self
+    }
+
+    pub fn lorebook(mut self, lorebook: Lorebook) -> Self {
+        self.world.lorebook = lorebook;
         self
     }
 

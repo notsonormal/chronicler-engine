@@ -3,7 +3,6 @@ use std::str::FromStr;
 use crate::domain::model::llm_backend::LlmBackendType;
 use crate::test_support::env_guard::ApiKeyEnvGuard;
 use crate::test_support::test_connection;
-use crate::domain::model::prompt_preset::PresetType;
 use crate::domain::model::settings::{
     AppSettings, LlmConnection, NarratorMode, ReasoningEffort, TextCheckMode, TextCheckSettings,
 };
@@ -89,26 +88,6 @@ fn settings_with_four_connections() -> AppSettings {
         options_connection_id: Some("options-conn".into()),
         ..AppSettings::default()
     }
-}
-
-#[test]
-fn slot_field_names_the_field_of_each_slot() {
-    assert_eq!(
-        AppSettings::slot_field(PresetType::System),
-        "narration_connection_id"
-    );
-    assert_eq!(
-        AppSettings::slot_field(PresetType::Impersonate),
-        "impersonate_connection_id"
-    );
-    assert_eq!(
-        AppSettings::slot_field(PresetType::Quantifier),
-        "quantifier_connection_id"
-    );
-    assert_eq!(
-        AppSettings::slot_field(PresetType::Options),
-        "options_connection_id"
-    );
 }
 
 #[test]

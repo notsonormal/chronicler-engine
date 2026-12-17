@@ -1,7 +1,7 @@
 # Build the portrait upload
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: 18, 19
 
 ## Question
@@ -48,3 +48,25 @@ The card save routes of [18](18-build-the-character-editor.md) and [19](19-build
 - Spec scenarios in `docs/specs/characters.md` and `personas.md`, with tests. A storage test covers the schema step.
 - `docs/diataxis/reference/storage.md` describes the `images` table.
 - `python build.py` passes, a `/code-review` runs and its findings are fixed, and the owner approves the commit.
+
+## Answer
+
+Built the portrait upload for Characters and Personas. The `images` table is schema step 54 (`create_images_table` in `src/adapters/driven/storage/utils/plumbing.rs`). A card's image field names an upload as `/images/<hash>`, where the hash is the SHA-256 of the bytes in lower-case hex.
+
+- **Where the parts live.**
+  - `src/adapters/driving/http/builders/card_submission.rs` is the one reader of a card form's multipart parts. Text fields fill the form, and `headshot_upload` and `profile_upload` fill `PortraitUploads`.
+  - `src/application/portrait_upload.rs` checks size (10 MB) and type (PNG, JPEG, WebP, from the bytes) and builds the `StoredImage` rows.
+  - `Storage::{create,update}_{character,persona}` write the new rows and the card in one transaction.
+  - `ImageCatalogue` and `GET /images/:hash` (`src/adapters/driving/http/images/`) serve a row with a long-lived cache header. The picker lists the uploads after the seed images.
+- **Delete check.** `Storage::delete_unused_images_in` runs in the transaction of each card save and delete and of a World delete. It counts the image fields of every Character in every World and every Persona, so a copy that shares its source's images (ticket 22) keeps them.
+- **Choices where the ticket was open.**
+  - The body limit is 21 MB (`2 × 10 MB + 1 MB`), set with `DefaultBodyLimit` on the six card save routes only. A single image over 10 MB but under the limit gets a 400, and a body over the limit gets a 413. `AnswerOutcome::TooLarge` (`answer_words.rs`) carries the 413, and the page's reader shows it like a 400, so the reader needed no change.
+  - A file in a slot overrides the hidden field of that slot. The editor script clears the file input when a person picks an existing image or clicks Remove.
+  - An empty file part with an empty file name (a slot with no file) means "no file". An empty file with a name is refused as a wrong type.
+  - A save is refused with a 400 when an image field names an upload that has no row, inside the save transaction. That covers a made-up path and an upload that a delete removed while the editor was open.
+  - The picker's `SeedImage` is renamed `PickableImage`. The HTTP tests post card saves as multipart through `post_card_form`. Two limits are known: I did not test in a real browser how a very large upload shows (a 413 against a connection reset), and the sweeps in `screen.rs` and `answer_words.rs` still post empty urlencoded bodies to the card save routes.
+- **Specs and tests.**
+  - `docs/specs/characters.md` 51.10 to 51.14 and `docs/specs/personas.md` 53.9 to 53.11, in `tests/http/portrait_uploads.rs`.
+  - `docs/specs/browser_characters.md` 52.6, a stub browser check of the file preview (`tests/browser/stub/characters.rs`).
+  - `tests/storage/images.rs` (restart, atomicity, the shared delete check, an unstored upload) and `test_migration_54_creates_images_table_matching_fresh_schema`.
+  - `docs/diataxis/reference/storage.md` describes the `images` table.
