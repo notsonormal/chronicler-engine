@@ -2,7 +2,7 @@ use crate::walkers::{
     check_banned_name_rows, check_call_site_rows, check_job_passes_ids_not_records,
     check_writer_holds_the_guard_once, BannedName, BannedNameRow, CallSiteRow,
 };
-use crate::{parsed, ParsedFile};
+use crate::{parsed, sweep, ParsedFile, Scope, SourceFile, SweepCheck, SweepRule, WRITER_FILE};
 
 /// Synthetic rule number outside real design rules; cases mirroring a landed rule keep its number.
 const FIXTURE_RULE: u8 = 99;
@@ -550,6 +550,43 @@ fn check_writer_holds_the_guard_once_catches_a_second_hold() {
             );
         }
     }
+}
+
+#[test]
+fn the_writer_scope_reaches_a_nested_file_of_the_gate_folder() {
+    let twice = "fn save(&self) {\n    self.hold(|a| check(a));\n    self.hold(|a| write(a));\n}\n";
+    let source = |path: &str, content: &str| SourceFile {
+        path: path.to_string(),
+        content: content.to_string(),
+    };
+    let rule = SweepRule {
+        name: "design rule 18: the writer holds the guard once",
+        scope: Scope {
+            under: &[WRITER_FILE],
+            ..Scope::TREE
+        },
+        check: SweepCheck::Tree(check_writer_holds_the_guard_once),
+    };
+
+    let found = sweep(
+        vec![
+            source(
+                "application/generation/gate/game_writer.rs",
+                "fn one() {}\n",
+            ),
+            source("application/generation/gate/game_writer/accept.rs", twice),
+            source("application/pipeline/job.rs", twice),
+        ],
+        &[rule],
+    );
+
+    assert_eq!(found.len(), 1, "{found:?}");
+    let flagged: Vec<&str> = found[0].1.iter().map(|v| v.file.as_str()).collect();
+    assert_eq!(
+        flagged,
+        ["application/generation/gate/game_writer/accept.rs"],
+        "{found:?}"
+    );
 }
 
 #[test]

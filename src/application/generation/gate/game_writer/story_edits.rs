@@ -2,7 +2,7 @@
 
 use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::application::generation::gate::game_writer::GameWriter;
-use crate::application::generation::gate::refusal::NotAccepted;
+use crate::application::generation::gate::accept_outcome::NotAccepted;
 use crate::domain::model::dock::DockRecord;
 use crate::domain::model::game::{GameId, GameSettings};
 use crate::domain::model::state::generation_status::Record;

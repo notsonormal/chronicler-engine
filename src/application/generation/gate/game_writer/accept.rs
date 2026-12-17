@@ -5,7 +5,7 @@ use crate::application::generation::gate::holder::{
     AutoplayProgress, AutoplayRunId, Holder, Holders, JobEntry, JobHolder,
 };
 use crate::application::generation::gate::job_writer::JobWriter;
-use crate::application::generation::gate::refusal::{
+use crate::application::generation::gate::accept_outcome::{
     AcceptedJob, AutoplayAccept, Decision, NotAccepted,
 };
 use crate::application::generation::gate::registry::TxOpener;

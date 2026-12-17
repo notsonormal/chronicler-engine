@@ -4,7 +4,6 @@ use crate::adapters::driven::storage::Tx;
 use crate::application::generation::gate::busy::JobProgress;
 use crate::application::generation::gate::game_writer::GameWriter;
 use crate::application::generation::gate::holder::{Holder, JobEntry, JobHolder, JobSlotMut};
-use crate::application::generation::gate::refusal::{JobFailure, OptionsResult};
 use crate::application::generation::gate::registry::TxOpener;
 use crate::domain::model::agent::Kind;
 use crate::domain::model::dock::{DockRecord, OptionsFailure};
@@ -17,6 +16,39 @@ use crate::domain::model::state::generation_status::{GenerationFailure, Record, 
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::tail::Tail;
 use crate::error::EngineError;
+
+#[derive(Debug)]
+pub enum JobFailure {
+    /// The Game's Job entry no longer holds this Job's id: a stop or a reset
+    /// ended the Job, so its late writes land nowhere.
+    EntryMoved,
+    /// The Job writes this line and ends.
+    Line(GenerationFailure),
+}
+
+impl From<GenerationFailure> for JobFailure {
+    fn from(failure: GenerationFailure) -> Self {
+        Self::Line(failure)
+    }
+}
+
+impl JobFailure {
+    pub fn of_generation(self, kind: Kind) -> Self {
+        match self {
+            Self::Line(line) => Self::Line(line.of_generation(kind)),
+            Self::EntryMoved => Self::EntryMoved,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum OptionsResult {
+    /// The set the dock shows as pickable options.
+    Offered(Vec<String>),
+    /// The run wrote no set: the dock shows an Options failure with the reason, and the raw
+    /// text behind its disclosure.
+    Unavailable { reason: String, raw: String },
+}
 
 #[derive(Debug, Clone, Copy)]
 enum SwipeMemory<'a> {

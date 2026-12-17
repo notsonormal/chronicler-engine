@@ -1,21 +1,20 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
 //!
-//! `GameWriter` is the one public door. The lock of the busy state sits behind a private field
-//! in `registry.rs`, so only that file reaches it.
+//! `GameWriter` opens every hold and makes every `JobWriter`.
 
+mod accept_outcome;
 mod busy;
 mod game_writer;
 mod holder;
 mod job_writer;
-mod refusal;
 mod registry;
 
 #[cfg(test)]
 mod game_writer_tests;
 
 pub use crate::domain::model::generation::PendingRow;
+pub use accept_outcome::{AcceptedJob, AutoplayAccept, Decision, NotAccepted};
 pub use busy::{Busy, BusySnapshot, JobProgress, ScreenSnapshot, Status};
 pub use game_writer::GameWriter;
 pub use holder::{AutoplayProgress, AutoplayRunId};
-pub use job_writer::{JobWriter, NarratedText, SavedText};
-pub use refusal::{AcceptedJob, AutoplayAccept, Decision, JobFailure, NotAccepted, OptionsResult};
+pub use job_writer::{JobFailure, JobWriter, NarratedText, OptionsResult, SavedText};

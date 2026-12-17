@@ -11,7 +11,7 @@ use std::sync::Arc;
 use crate::adapters::driven::storage::{Storage, Tx};
 use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::application::generation::gate::holder::{AutoplayRunId, Holder, Holders};
-use crate::application::generation::gate::refusal::NotAccepted;
+use crate::application::generation::gate::accept_outcome::NotAccepted;
 use crate::application::generation::gate::registry::{BusyRegistry, TxOpener};
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::dock::DockRecord;

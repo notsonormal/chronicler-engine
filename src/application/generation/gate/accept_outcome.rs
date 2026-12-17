@@ -3,7 +3,6 @@
 use crate::application::errors::MissingRecord;
 use crate::application::generation::gate::holder::AutoplayProgress;
 use crate::application::generation::gate::job_writer::JobWriter;
-use crate::domain::model::agent::Kind;
 use crate::domain::model::generation::{JobPlan, JobRequest};
 use crate::domain::model::state::generation_status::GenerationFailure;
 use crate::domain::model::tail::LastMessageRefusal;
@@ -47,39 +46,6 @@ impl NotAccepted {
             Self::Failed(failure) => failure.line(),
         }
     }
-}
-
-#[derive(Debug)]
-pub enum JobFailure {
-    /// The Game's Job entry no longer holds this Job's id: a stop or a reset
-    /// ended the Job, so its late writes land nowhere.
-    EntryMoved,
-    /// The Job writes this line and ends.
-    Line(GenerationFailure),
-}
-
-impl From<GenerationFailure> for JobFailure {
-    fn from(failure: GenerationFailure) -> Self {
-        Self::Line(failure)
-    }
-}
-
-impl JobFailure {
-    pub fn of_generation(self, kind: Kind) -> Self {
-        match self {
-            Self::Line(line) => Self::Line(line.of_generation(kind)),
-            Self::EntryMoved => Self::EntryMoved,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum OptionsResult {
-    /// The set the dock shows as pickable options.
-    Offered(Vec<String>),
-    /// The run wrote no set: the dock shows an Options failure with the reason, and the raw
-    /// text behind its disclosure.
-    Unavailable { reason: String, raw: String },
 }
 
 #[derive(Debug, Clone, PartialEq)]
