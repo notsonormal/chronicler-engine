@@ -21,6 +21,8 @@ The wiring builds one `LlmCallRecorder`. Each Step of a Job that calls the model
 
 The LLM message of a call shows the call as the model got it, also when the call fails.
 
+An answer with no text is a failed call (`LlmFailure::EmptyResponse`). That holds when it is empty on the wire, and when it is empty only once the chat-template markers are taken out. `LlmCallRecorder` judges it before it saves the LLM message, so the message stores the failure and the Role reads Degraded. A Job that such an answer fails shows the one empty-answer line. A parser receives an `LlmAnswer`, whose text always holds more than white space.
+
 After a Narration or event Narration completes, `Narrator` scans the sanitized reply text with the Lorebook whole-word matcher. It collects any keyed entries absent from that call's assembled prompt. `LlmCallRecorder` stores those unprompted entries on the LLM message and emits a structured `tracing` event. Only completed Narration and event Narration calls record unprompted entries. Failed calls and other call kinds record none. Unprompted entries leave the error state and Role health untouched.
 
 ## Game Master Role

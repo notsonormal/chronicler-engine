@@ -438,3 +438,47 @@ fn provider_for_propagates_missing_api_key_from_factory() {
         "expected MissingApiKey for Keyless OpenRouter, got: {error:?}"
     );
 }
+
+#[test]
+fn a_blank_answer_fails_before_its_reader_and_is_recorded_as_failed() {
+    let storage = Arc::new(Storage::new_in_memory());
+    let model = Arc::new(
+        ScriptedModel::new()
+            .reply(Role::StoryMemory, "<thought>nothing to write</thought>")
+            .reply(Role::StoryMemory, "  \n"),
+    );
+    let recorder = make_test_recorder_with_storage(model, Arc::clone(&storage));
+    let reads = std::cell::Cell::new(0);
+
+    let error = recorder
+        .complete_and_read(
+            Role::StoryMemory,
+            CallKind::StoryMemory,
+            &PromptPart::system_and_user("system", "user"),
+            &CallSettings::default(),
+            |_| -> Result<(), EngineError> {
+                reads.set(reads.get() + 1);
+                Ok(())
+            },
+        )
+        .expect_err("an answer with no text is a failed call");
+
+    assert!(
+        matches!(error, EngineError::Llm(LlmFailure::EmptyResponse { .. })),
+        "{error:?}"
+    );
+    assert_eq!(reads.get(), 0, "no reader sees an answer with no text");
+    let rows = storage
+        .list_latest_llm_messages(LlmMessagesFilter::All, 10)
+        .expect("list should not error");
+    assert_eq!(rows.len(), 2, "each try leaves its own row");
+    for row in rows {
+        assert!(
+            row.error_message
+                .as_deref()
+                .is_some_and(|message| message.contains("empty response")),
+            "the row is a failure, so role health reads it: {:?}",
+            row.error_message
+        );
+    }
+}

@@ -59,8 +59,7 @@ failure_kinds! {
     RateLimited,
     /// The assembled prompt exceeded the active connection's context budget.
     PromptTooLong,
-    /// An answer arrived but could not be used: unparseable, empty, or rejected
-    /// by narration post-processing.
+    /// An answer arrived but could not be parsed.
     UnreadableAnswer,
     /// The model spent its whole output budget before writing an answer.
     TokenBudgetSpent,
@@ -70,7 +69,8 @@ failure_kinds! {
     InvalidRoom,
     /// A request needed a record the engine cannot read.
     MissingData,
-    /// The model answered, and the answer was empty or only whitespace.
+    /// The model answered, and the answer was empty on the wire, or empty or only white space once
+    /// the chat-template markers were taken out.
     EmptyText,
     /// The text was saved, and the game state could not be updated: the game rules
     /// refused it, or the write of the update failed.
@@ -213,7 +213,8 @@ impl GenerationFailure {
             | EngineError::Narration(NarrationFailure::PromptBuild { .. }) => {
                 GenerationFailureKind::PromptTooLong
             }
-            EngineError::Llm(LlmFailure::ParseError { .. } | LlmFailure::EmptyResponse { .. })
+            EngineError::Llm(LlmFailure::EmptyResponse { .. }) => GenerationFailureKind::EmptyText,
+            EngineError::Llm(LlmFailure::ParseError { .. })
             | EngineError::Narration(NarrationFailure::Generation { .. }) => {
                 GenerationFailureKind::UnreadableAnswer
             }
