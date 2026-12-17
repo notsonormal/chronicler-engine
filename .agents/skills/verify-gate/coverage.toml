@@ -17,19 +17,19 @@ sync_date = "2026-12-13"
 [[files]]
 path = "src/application/generation/gate/registry.rs"
 functions = [
-  { name = "BusyRegistry::hold", hash = "f1d1ffd34c6fbde4" },
+  { name = "BusyRegistry::hold", hash = "c0f0822c8955a26f" },
 ]
 
 [[files]]
 path = "src/application/generation/gate/holder.rs"
 functions = [
   { name = "NonEmptyTail::contains", hash = "ee25ccb2d67dbaf5" },
-  { name = "Holder::has_active_job", hash = "88a235fa14124178" },
-  { name = "Holder::has_job", hash = "50c1c7e2ca173eea" },
-  { name = "Holder::busy", hash = "7a38e01bb20792b0" },
-  { name = "JobHolder::remove_job", hash = "df2e8b541eb1bcae" },
-  { name = "JobEntry::of_plan", hash = "a2a581aff0f46fae" },
-  { name = "JobEntry::into_tail", hash = "db8e3d6db340064f" },
+  { name = "Holder::has_active_job", hash = "95e588858c377e86" },
+  { name = "Holder::has_job", hash = "fb1702663a382ad8" },
+  { name = "Holder::busy", hash = "9e7c4dd184e7ae2d" },
+  { name = "JobHolder::remove_job", hash = "bcb5c73361413346" },
+  { name = "JobEntry::of_plan", hash = "1edd80316e180da3" },
+  { name = "JobEntry::into_tail", hash = "4e68098a9c59e606" },
 ]
 
 [[files]]
