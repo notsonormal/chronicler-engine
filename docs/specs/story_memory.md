@@ -466,3 +466,14 @@ When the client sends a second Action that saves its before-narration memory ent
 And the delayed write-ahead writer call of the first Action answers after the second Job saved them
 Then the third Action's narrator prompt holds the memory entry once with no duplicate entry
 ```
+
+#### Scenario 46.35: A history cut rebuilds post-cut `<LoadedLore>` while Story memory writer reads all World Characters
+
+```gherkin
+Given a cut story whose World has an always-on Character, an Opening-matched keyed Character, a memory-unlocked keyed Lore entry, and an unloaded keyed Character
+When the client sends POST /action with command="look"
+And the Game is no longer busy
+Then the Story memory writer prompt holds every World Character card unfiltered
+And the narrator prompt holds a post-cut <LoadedLore> block after <StoryMemory> with the Opening and memory-unlocked entries
+And the narrator prompt omits keyed entries neither matched in the cut prefix nor named in kept Messages
+```

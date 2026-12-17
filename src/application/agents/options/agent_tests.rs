@@ -6,6 +6,7 @@ use crate::application::agents::options::agent::OptionsGeneratorAgent;
 use crate::application::agents::trait_def::EndOfJobAgent;
 use crate::domain::model::agent::{AgentSettings, HookInput, WorldView};
 use crate::domain::model::character::CharacterCard;
+use crate::domain::model::lorebook::LoadedEntries;
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::test_support::fixtures::{
     create_test_world, default_story_row, prompt_block, TestMap, TestCharacter, TestPersona,
@@ -31,6 +32,7 @@ struct Scene {
     added_rooms: HashMap<String, crate::domain::model::map::Room>,
     characters: HashMap<String, CharacterCard>,
     present: Vec<CharacterCard>,
+    loaded_entries: LoadedEntries,
     story: Vec<StoryRow>,
 }
 
@@ -50,6 +52,7 @@ impl Scene {
             added_rooms: HashMap::new(),
             characters,
             present,
+            loaded_entries: LoadedEntries::new(),
             story: vec![StoryRow {
                 message_type: MessageType::Narration,
                 text: "The innkeeper glances your way.".to_string(),
@@ -72,6 +75,7 @@ impl Scene {
             persona: &self.persona,
             characters: &self.characters,
             present: self.present.clone(),
+            loaded_entries: &self.loaded_entries,
         }
     }
 
@@ -270,7 +274,8 @@ fn test_a_persona_and_world_render_their_placeholders() {
     scene.world.description = "The manor awaits {{user}}.".to_string();
     scene.persona.sheet.description = "Heir known as {{user}}.".to_string();
     let mut card = TestCharacter::named("character_1", "Test Character");
-    card.sheet.description = "Hidden Character detail of {{user}}.".to_string();
+    card.sheet.description = "Character detail for {{user}}.".to_string();
+    scene.characters.insert(card.id.clone(), card.clone());
     scene.present = vec![card];
     let model = Arc::new(ScriptedModel::new().options(SET_A));
     let world = scene.world();
@@ -286,8 +291,10 @@ fn test_a_persona_and_world_render_their_placeholders() {
         "global_rules render placeholders: {system}"
     );
     assert!(
-        user.contains("The manor awaits Hero.") && user.contains("Heir known as Hero."),
-        "WorldLore and Persona render placeholders: {user}"
+        user.contains("The manor awaits Hero.")
+            && user.contains("Heir known as Hero.")
+            && user.contains("Character detail for Hero."),
+        "WorldLore, Persona, and CharacterCards render placeholders: {user}"
     );
     let present_block = prompt_block(&user, "<CharactersPresent>", "</CharactersPresent>");
     assert_eq!(
@@ -295,8 +302,8 @@ fn test_a_persona_and_world_render_their_placeholders() {
         "<CharactersPresent>Test Character</CharactersPresent>"
     );
     assert!(
-        !user.contains("Hidden NPC detail") && !user.contains("{{user}}"),
-        "other Character details and raw placeholders do not reach the model: {user}"
+        !user.contains("{{user}}"),
+        "raw placeholders do not reach the model: {user}"
     );
 }
 

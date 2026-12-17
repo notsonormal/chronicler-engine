@@ -33,7 +33,9 @@ use crate::domain::model::generation::{
     DraftOrder, GenerationOrder, JobPlan, JobRequest, NextCall, OptionsRun, PendingInput,
     PendingRow, Place, StoryPlan,
 };
+use crate::domain::model::character::CharacterCard;
 use crate::domain::model::history_cut::LeavingMessages;
+use crate::domain::model::lorebook::{LoreCharacter, LoreScanner, Lorebook};
 use crate::domain::model::message::SwipeAt;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::quantifier::QuantifierResult;
@@ -367,6 +369,21 @@ impl Job {
             .ok_or_else(|| Self::invalid_room(&start.movement.current_room_id))
     }
 
+    fn lore_scanner<'a>(
+        lorebook: &Lorebook,
+        characters: impl Iterator<Item = &'a CharacterCard>,
+    ) -> LoreScanner {
+        LoreScanner::new(
+            lorebook.clone(),
+            characters
+                .map(|c| LoreCharacter {
+                    id: c.id.clone(),
+                    name: c.sheet.name.clone(),
+                })
+                .collect(),
+        )
+    }
+
     fn narrate(
         &self,
         order: &GenerationOrder,
@@ -378,6 +395,7 @@ impl Job {
         let (preset, call) =
             self.preset_and_plan(&settings, &game.settings.presets, writing.preset_type())?;
         let load = self.load_narration(order, &game.settings)?;
+        let scanner = Self::lore_scanner(&load.world.lorebook, load.all_characters.iter());
         let pending = match input {
             Some(row) => Some(PendingInput::new(row, &self.start_state(order)?)),
             None => None,
@@ -406,6 +424,7 @@ impl Job {
             text: narrated.text,
             memory_entries: written,
             input: pending,
+            scanner,
         })
     }
 
@@ -539,6 +558,8 @@ impl Job {
             history,
             tail,
             memory_entries,
+            loaded_entries: start.loaded_entries,
+            held_by_repeating_triggers: start.held_by_repeating_triggers,
             authors_note: game_settings.authors_note.clone(),
         })
     }
@@ -716,9 +737,12 @@ impl Job {
         order: &GenerationOrder,
         draft: &UsedDraft,
     ) -> Result<SavedText, JobFailure> {
+        let bundle = self.world_bundle()?;
+        let scanner = Self::lore_scanner(&bundle.world.lorebook, bundle.characters.values());
         let start = self.start_state(order)?;
         let tail = self.tail()?;
-        self.writer.save_used_draft(order, draft, &start, &tail)
+        self.writer
+            .save_used_draft(order, draft, &scanner, &start, &tail)
     }
 
     /// Exclude the newly saved Message from `story` (the Quantifier reads it via `HookInput::text`).
@@ -751,8 +775,14 @@ impl Job {
         let at = saved.at();
         let bundle = self.world_bundle()?;
         let state = self.swipe_state_of(at, Record::SavedState)?;
-        let outcome = game_rules::apply(state, quantified, &bundle.game_world(), order.kind())
-            .map_err(|error| GenerationFailure::contradiction(error.to_string()))?;
+        let outcome = game_rules::apply_at(
+            state,
+            quantified,
+            &bundle.game_world(),
+            order.kind(),
+            at.message as i64,
+        )
+        .map_err(|error| GenerationFailure::contradiction(error.to_string()))?;
         self.writer.save_state_update(saved, outcome.state)?;
         Ok(outcome
             .fired

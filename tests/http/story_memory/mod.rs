@@ -8,6 +8,7 @@ use chronicler_engine::application::prompting::token_budget::{
 };
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::game::GameId;
+use chronicler_engine::domain::model::lorebook::{CharacterMode, EntryMode, LoreEntry, Lorebook};
 use chronicler_engine::domain::model::message::Message;
 use chronicler_engine::domain::model::settings::LlmConnection;
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
@@ -1095,4 +1096,129 @@ async fn test_the_writer_and_the_opening_block_read_the_opening_without_its_imag
         assert_in_order(text, &["You wake by the gate.", "The smith waves."]);
         assert!(!text.contains("!["), "{place} holds no image line: {text}");
     }
+}
+
+// [docs/specs/story_memory.md] SCENARIO: 46.35
+#[tokio::test]
+async fn test_history_cut_post_cut_loaded_lore_and_unfiltered_story_memory_writer_http() {
+    let base = TestDataBuilder::default_test().build();
+    let mut scenario = base.world.scenarios[0].clone();
+    scenario.text = "You start beside Mara near the rusted gate.".to_string();
+
+    let mara = TestCharacter::named("mara", "Mara");
+    let mut dorian = TestCharacter::named("dorian", "Dorian");
+    dorian.sheet.description = "Unloaded key character.".to_string();
+    let mut always = TestCharacter::named("carla", "Carla");
+    always.sheet.description = "Always active caretaker.".to_string();
+
+    let lorebook = Lorebook {
+        character_modes: vec![
+            CharacterMode {
+                character_id: "mara".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["Mara".to_string()],
+            },
+            CharacterMode {
+                character_id: "dorian".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["Dorian".to_string()],
+            },
+        ],
+        entries: vec![LoreEntry {
+            key: "vault".to_string(),
+            name: "Obsidian Vault".to_string(),
+            text: "Sealed beneath the stairs.".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec!["vault".to_string()],
+        }],
+    };
+    let mut world = WorldCard {
+        scenarios: vec![scenario],
+        lorebook,
+        ..(*base.world).clone()
+    };
+    // Trigger loads vault on the first turn when nothing matched yet, or memory entry unlocks vault!
+    world.triggers = vec![];
+
+    let model = Arc::new(
+        ScriptedModel::new()
+            .story_memory(scene("Spoke at the obsidian vault."))
+            .turn("You look down the quiet corridor."),
+    );
+    let connection = LlmConnection {
+        max_history_tokens: Some(ONE_CUT.history.unwrap()),
+        ..story_connection(Some(ONE_CUT.window))
+    };
+    let (app, state, storage, game) = padded_story_app_over(
+        Arc::clone(&model),
+        connection,
+        TestDataBuilder::default_test()
+            .world(world)
+            .characters(vec![always, mara, dorian])
+            .build(),
+        empty_sqlite_storage(),
+        ONE_CUT.padding,
+    );
+    // Mark `vault` and `dorian` loaded in an early dropped padded message so `vault` comes back
+    // via MemoryEntry ("obsidian vault") while `dorian` stays dropped.
+    let early_msgs = storage.stories().messages(game).expect("messages");
+    let first_padded_id = early_msgs[1].id;
+    let last_msg = early_msgs.last().expect("last padded message");
+    let mut updated_last_state = last_msg.swipes[0].state.clone();
+    updated_last_state.loaded_entries.record_if_absent(
+        chronicler_engine::domain::model::lorebook::LoadedEntryKey::Character("mara".to_string()),
+        0,
+    );
+    updated_last_state.loaded_entries.record_if_absent(
+        chronicler_engine::domain::model::lorebook::LoadedEntryKey::Lore("vault".to_string()),
+        first_padded_id as i64,
+    );
+    updated_last_state.loaded_entries.record_if_absent(
+        chronicler_engine::domain::model::lorebook::LoadedEntryKey::Character("dorian".to_string()),
+        first_padded_id as i64,
+    );
+    storage
+        .transaction(game, chronicler_engine::test_support::tx_token(), |tx| {
+            tx.set_swipe_state(
+                chronicler_engine::domain::model::message::SwipeAt {
+                    message: last_msg.id,
+                    swipe: 0,
+                },
+                &updated_last_state,
+            )
+        })
+        .expect("state updated");
+
+    let story = StoryApp::of(model.clone(), app, state, storage, game);
+    let calls = story.calls_of_action("look").await;
+
+    // Decision 3: StoryMemory writer sees EVERY Character card unfiltered (Carla, Mara, Dorian).
+    let writer_prompt = of_role(&calls, Role::StoryMemory).user_prompt();
+    assert!(writer_prompt.contains("--- Carla ---"), "{writer_prompt}");
+    assert!(writer_prompt.contains("--- Mara ---"), "{writer_prompt}");
+    assert!(writer_prompt.contains("--- Dorian ---"), "{writer_prompt}");
+
+    // Narrator holds post-cut <LoadedLore> right after <StoryMemory> with Mara (Opening) + Vault (Memory),
+    // while omitting Dorian (neither in Opening, MemoryEntries, repeating Triggers, nor kept Messages).
+    let narrator_prompt = of_role(&calls, Role::Narrator).user_prompt();
+    let mem_end = narrator_prompt
+        .find("</StoryMemory>")
+        .expect("<StoryMemory> rendered");
+    let post_cut_start = narrator_prompt
+        .find("<LoadedLore>\nStill active from earlier in the story:")
+        .expect("post-cut <LoadedLore> rendered");
+    assert!(mem_end < post_cut_start, "{narrator_prompt}");
+    assert!(
+        narrator_prompt[post_cut_start..].contains("--- Mara ---"),
+        "{narrator_prompt}"
+    );
+    assert!(
+        narrator_prompt[post_cut_start..]
+            .contains("--- Obsidian Vault ---\nSealed beneath the stairs."),
+        "{narrator_prompt}"
+    );
+    assert!(
+        !narrator_prompt.contains("Unloaded key character."),
+        "dropped Dorian card stays out of narrator prompt: {narrator_prompt}"
+    );
 }

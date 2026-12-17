@@ -2,7 +2,9 @@ use std::sync::Arc;
 
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::agent::Role;
+use chronicler_engine::domain::model::character::Relationship;
 use chronicler_engine::domain::model::game::{GameSettings, PresetSelection};
+use chronicler_engine::domain::model::lorebook::{CharacterMode, EntryMode, LoreEntry, Lorebook};
 use chronicler_engine::domain::model::utils::settings_defaults::default_preset_id;
 use chronicler_engine::test_support::active_game_of;
 use chronicler_engine::adapters::driven::storage::{TestOverride, TxWrite};
@@ -1290,4 +1292,119 @@ async fn test_guided_options_puts_direction_in_prompt_and_plain_omits_it_http() 
         !plain_prompt.contains("<Direction>"),
         "plain /options prompt must omit <Direction>: {plain_prompt}"
     );
+}
+
+// [docs/specs/options.md] SCENARIO: 24.36
+#[tokio::test]
+async fn test_options_reads_always_on_and_loaded_entries_with_relationship_filtering_http() {
+    const DRAMATIC_IRONY_CLOSING_LINE: &str = "Each Character speaks only from what she has seen or been told in the story. Secrets work as dramatic irony: they shape how their owner acts, as subtext, until the story reveals them.";
+    use chronicler_engine::domain::model::trigger::{Trigger, TriggerLoads};
+    use chronicler_engine::test_support::TestCharacter;
+
+    let mut carla = TestCharacter::named("carla", "Carla");
+    carla.sheet.secrets = "Always-on secret.".to_string();
+    carla.relationships = vec![Relationship {
+        with: "katryn".to_string(),
+        static_text: "CARLA_REL_TO_KEYED_KATRYN".to_string(),
+    }];
+    let mut katryn = TestCharacter::named("katryn", "Katryn");
+    katryn.sheet.secrets = "Keyed secret.".to_string();
+    let mut unloaded_char = TestCharacter::named("silas", "Silas");
+    unloaded_char.sheet.description = "SILAS_UNLOADED_DESC".to_string();
+
+    let lorebook = Lorebook {
+        character_modes: vec![
+            CharacterMode {
+                character_id: "katryn".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["Katryn".to_string()],
+            },
+            CharacterMode {
+                character_id: "silas".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["Silas".to_string()],
+            },
+        ],
+        entries: vec![
+            LoreEntry {
+                key: "vault".to_string(),
+                name: "Obsidian Vault".to_string(),
+                text: "Loaded keyed vault lore.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["vault".to_string()],
+            },
+            LoreEntry {
+                key: "hidden_lore".to_string(),
+                name: "Silent Tomb".to_string(),
+                text: "UNLOADED_TOMB_LORE".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["tomb".to_string()],
+            },
+        ],
+    };
+    let trigger = Trigger {
+        key: "load_vault_and_katryn".to_string(),
+        character_id: None,
+        requirement: None,
+        narration: None,
+        repeat: false,
+        room_id: None,
+        region_id: None,
+        loads: TriggerLoads {
+            characters: vec!["katryn".to_string()],
+            lore: vec!["vault".to_string()],
+        },
+    };
+    let world = WorldCard {
+        options_always_on: false,
+        triggers: vec![trigger],
+        lorebook,
+        ..always_on_world()
+    };
+    let data = TestDataBuilder::default_test()
+        .world(world)
+        .characters(vec![carla, katryn, unloaded_char])
+        .build();
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn("You notice a scratch near the door.")
+            .options(SET_A),
+    );
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .model(Arc::clone(&model))
+        .build_with_state();
+
+    assert!(
+        post_action(&app, "examine the hall")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(wait_settled(&state, 2000).await);
+
+    let resp = post_action(&app, "/options").await;
+    assert!(resp.status().is_success());
+    assert!(wait_settled(&state, 2000).await);
+
+    let options_prompt = model
+        .calls()
+        .into_iter()
+        .find(|c| c.role == Role::Options)
+        .expect("Options call recorded")
+        .user_prompt();
+    assert!(options_prompt.contains("<CharacterCards>"));
+    assert!(options_prompt.contains("--- Carla ---"));
+    assert!(options_prompt.contains("Secrets (dramatic irony): Always-on secret."));
+    assert!(
+        !options_prompt.contains("CARLA_REL_TO_KEYED_KATRYN"),
+        "always-on Carla omits relationship to keyed Katryn: {options_prompt}"
+    );
+    assert!(options_prompt.contains("<LoadedLore>"));
+    assert!(options_prompt.contains("--- Katryn ---"));
+    assert!(options_prompt.contains("Secrets (dramatic irony): Keyed secret."));
+    assert!(options_prompt.contains("--- Obsidian Vault ---\nLoaded keyed vault lore."));
+    assert!(options_prompt.contains(DRAMATIC_IRONY_CLOSING_LINE));
+    assert!(!options_prompt.contains("SILAS_UNLOADED_DESC"));
+    assert!(!options_prompt.contains("UNLOADED_TOMB_LORE"));
 }

@@ -4,6 +4,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use serde::Serialize;
 
+use crate::domain::model::lorebook::{LoadedEntries, LoadedEntryKey};
 use crate::domain::model::state::generation_status::{GenerationStatus, Step};
 use crate::domain::model::state::message_types::StoryRow;
 use crate::domain::model::trigger::Encounter;
@@ -16,6 +17,8 @@ pub struct DebugStateView {
     pub step: Option<Step>,
     pub encounters: HashMap<String, Encounter>,
     pub fired_triggers: BTreeSet<String>,
+    pub loaded_entries: LoadedEntries,
+    pub held_by_repeating_triggers: BTreeSet<LoadedEntryKey>,
     pub narration_history_tail: Vec<StoryRow>,
     pub narration_history_length: usize,
     pub added_rooms: Vec<String>,

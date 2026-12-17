@@ -12,9 +12,10 @@ use crate::domain::model::game::{Game, GameId, GameSettings, GameSettingsSave, N
 use crate::domain::model::agent::Kind;
 pub use crate::domain::model::generation::PendingRow;
 use crate::domain::model::generation::{
-    DraftOrder, GenerationOrder, JobPlan, JobRequest, NewSwipe, PendingInput, PlanError, Place,
-    StoryEnd,
+    DraftOrder, Generation, GenerationOrder, JobPlan, JobRequest, NewSwipe, PendingInput,
+    PlanError, Place, StoryEnd,
 };
+use crate::domain::model::lorebook::LoreScanner;
 use crate::domain::model::message::{Message, Swipe, SwipeAt};
 use crate::domain::model::rewrite::{RewriteChat, UsedDraft};
 use crate::domain::model::memory_entry::MemoryEntry;
@@ -1345,11 +1346,15 @@ impl JobWriter {
         start: &SwipeState,
         tail: &Tail,
     ) -> Result<SavedText, JobFailure> {
-        self.save(
+        let write = SaveWrite {
             order,
-            narrated.text,
-            narrated.input.as_ref(),
+            text: narrated.text,
             start,
+            scanner: &narrated.scanner,
+        };
+        self.save(
+            write,
+            narrated.input.as_ref(),
             tail,
             SwipeMemory::Written(&narrated.memory_entries),
         )
@@ -1360,14 +1365,19 @@ impl JobWriter {
         &self,
         order: &GenerationOrder,
         draft: &UsedDraft,
+        scanner: &LoreScanner,
         start: &SwipeState,
         tail: &Tail,
     ) -> Result<SavedText, JobFailure> {
-        self.save(
+        let write = SaveWrite {
             order,
-            draft.text.clone(),
-            None,
+            text: draft.text.clone(),
             start,
+            scanner,
+        };
+        self.save(
+            write,
+            None,
             tail,
             SwipeMemory::OfUsedDraft {
                 draft: draft.id,
@@ -1378,31 +1388,15 @@ impl JobWriter {
 
     fn save(
         &self,
-        order: &GenerationOrder,
-        text: String,
+        write: SaveWrite<'_>,
         input: Option<&PendingInput>,
-        start: &SwipeState,
         tail: &Tail,
         memory: SwipeMemory<'_>,
     ) -> Result<SavedText, JobFailure> {
         self.hold_active(|entry, opener| {
-            let empties_the_dock = order.kind().saves_a_narration();
-            let NewSwipe {
-                message_type,
-                kind,
-                swipe,
-            } = order.write(text, start);
-            let new = NewText {
-                swipe: &swipe,
-                memory,
-                empties_the_dock,
-            };
-            let at = match order.place {
-                Place::NewMessage => {
-                    let message = Message::new(message_type, kind, swipe.clone());
-                    self.write_new_message(input, &message, &new, opener)?
-                }
-                Place::NewSwipeOnLast => self.write_new_swipe(tail, &new, opener)?,
+            let at = match write.order.place {
+                Place::NewMessage => self.write_new_message(write, input, memory, opener)?,
+                Place::NewSwipeOnLast => self.write_new_swipe(write, tail, memory, opener)?,
             };
             entry.progress.pending = None;
             Ok(SavedText { at })
@@ -1526,39 +1520,119 @@ impl JobWriter {
 
     fn write_new_message(
         &self,
+        write: SaveWrite<'_>,
         input: Option<&PendingInput>,
-        message: &Message,
-        new: &NewText<'_>,
+        memory: SwipeMemory<'_>,
         opener: &TxOpener,
     ) -> Result<SwipeAt, JobFailure> {
+        let SaveWrite {
+            order,
+            text,
+            start,
+            scanner,
+        } = write;
+        let empties_the_dock = order.kind().saves_a_narration();
         Self::in_tx(opener, self.game, |tx| {
+            let mut swipe_start = start.clone();
             if let Some(input) = input {
-                tx.insert_message_with_swipes(&input.message())?;
+                let mut input_message = input.message();
+                let input_msg_id = tx.insert_message(&input_message)?;
+                let input_swipe = &mut input_message.swipes[0];
+                scanner.record_matches_at(
+                    &input_swipe.text,
+                    input_msg_id as i64,
+                    &mut input_swipe.state.loaded_entries,
+                );
+                tx.insert_swipe(
+                    SwipeAt {
+                        message: input_msg_id,
+                        swipe: 0,
+                    },
+                    input_swipe,
+                )?;
+                swipe_start = input_swipe.state.clone();
             }
+            let NewSwipe {
+                message_type,
+                kind,
+                swipe,
+            } = Self::build_order_swipe(scanner, order, text, &swipe_start);
+            let message = Message::new(message_type, kind, swipe.clone());
             let at = SwipeAt {
-                message: tx.insert_message(message)?,
+                message: tx.insert_message(&message)?,
                 swipe: 0,
             };
-            Self::write_swipe(tx, at, new)?;
+            Self::write_scanned_swipe(tx, scanner, at, swipe, memory, empties_the_dock)?;
             Ok(at)
         })
     }
 
     fn write_new_swipe(
         &self,
+        write: SaveWrite<'_>,
         tail: &Tail,
-        new: &NewText<'_>,
+        memory: SwipeMemory<'_>,
         opener: &TxOpener,
     ) -> Result<SwipeAt, JobFailure> {
+        let empties_the_dock = write.order.kind().saves_a_narration();
+        let scanner = write.scanner;
+        let NewSwipe { swipe, .. } =
+            Self::build_order_swipe(scanner, write.order, write.text, write.start);
         let at = SwipeAt {
             message: tail.last.id,
             swipe: tail.last.swipes.len(),
         };
         Self::in_tx(opener, self.game, |tx| {
-            Self::write_swipe(tx, at, new)?;
+            Self::write_scanned_swipe(tx, scanner, at, swipe, memory, empties_the_dock)?;
             tx.set_active_swipe(at)
         })?;
         Ok(at)
+    }
+
+    fn build_order_swipe(
+        scanner: &LoreScanner,
+        order: &GenerationOrder,
+        text: String,
+        start: &SwipeState,
+    ) -> NewSwipe {
+        let mut swipe_start = start.clone();
+        if let Some(dir) = Self::pre_narration_text(order) {
+            scanner.record_matches_at(
+                dir,
+                order.start.message as i64,
+                &mut swipe_start.loaded_entries,
+            );
+        }
+        order.write(text, &swipe_start)
+    }
+
+    fn write_scanned_swipe(
+        tx: &mut Tx<'_>,
+        scanner: &LoreScanner,
+        at: SwipeAt,
+        mut swipe: Swipe,
+        memory: SwipeMemory<'_>,
+        empties_the_dock: bool,
+    ) -> Result<(), EngineError> {
+        scanner.record_matches_at(
+            &swipe.text,
+            at.message as i64,
+            &mut swipe.state.loaded_entries,
+        );
+        let new = NewText {
+            swipe: &swipe,
+            memory,
+            empties_the_dock,
+        };
+        Self::write_swipe(tx, at, &new)
+    }
+
+    fn pre_narration_text(order: &GenerationOrder) -> Option<&str> {
+        match &order.generation {
+            Generation::Narration { guide } => guide.as_deref(),
+            Generation::Impersonate { direction } => direction.as_deref(),
+            Generation::Event(_) | Generation::TypedInputDraft => None,
+        }
     }
 
     fn write_swipe(tx: &mut Tx<'_>, at: SwipeAt, new: &NewText<'_>) -> Result<(), EngineError> {
@@ -1582,6 +1656,14 @@ pub struct NarratedText {
     pub text: String,
     pub input: Option<PendingInput>,
     pub memory_entries: Vec<MemoryEntry>,
+    pub scanner: LoreScanner,
+}
+
+struct SaveWrite<'a> {
+    order: &'a GenerationOrder,
+    text: String,
+    start: &'a SwipeState,
+    scanner: &'a LoreScanner,
 }
 
 struct NewText<'a> {

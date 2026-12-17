@@ -43,6 +43,7 @@ pub fn opening_message(
                 persona_name,
                 &known_character_ids,
                 &known_trigger_keys,
+                characters,
                 &world.lorebook,
             )
         })
@@ -60,15 +61,24 @@ fn opening_swipe(
     persona_name: &str,
     known_character_ids: &HashSet<String>,
     known_trigger_keys: &HashSet<String>,
+    characters: &HashMap<String, CharacterCard>,
     lorebook: &Lorebook,
 ) -> Swipe {
     let text = TemplateVars::new(persona_name).render(&scenario.text);
-    let state = SwipeState::starting(
+    let mut state = SwipeState::starting(
         Some(scenario),
         known_character_ids,
         known_trigger_keys,
         lorebook,
         &scenario.starting_room_id,
+    );
+    lorebook.record_matches_at(
+        characters
+            .iter()
+            .map(|(id, card)| (id.as_str(), card.sheet.name.as_str())),
+        &text,
+        0,
+        &mut state.loaded_entries,
     );
     Swipe::new(text, Maker::WorldOpening, state)
 }

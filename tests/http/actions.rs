@@ -6,6 +6,7 @@ use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
 use chronicler_engine::adapters::driving::http::AppState;
 
 use chronicler_engine::domain::model::agent::Role;
+use chronicler_engine::domain::model::lorebook::{CharacterMode, EntryMode, LoreEntry, Lorebook};
 use chronicler_engine::domain::model::prompt_part::PromptRole;
 use chronicler_engine::domain::model::settings::{AppSettings, TextCheckMode, TextCheckSettings};
 use chronicler_engine::domain::model::map::Room;
@@ -27,8 +28,9 @@ use crate::support::http_fixtures::{
     break_start_room, corrupt_start_state, room_header_of, story_of, OFFERED_SET,
 };
 use crate::support::http_requests::{
-    fetch_status_label, assert_answers_nothing, fetch_busy_status, post_action, post_action_check,
-    post_form, response_body, wait_settled, post_on_last_message, fetch_part,
+    assert_answers_nothing, fetch_body, fetch_busy_status, fetch_part, fetch_status_label,
+    post_action, post_action_check, post_empty, post_form, post_on_last_message, response_body,
+    wait_settled,
 };
 
 // [docs/specs/actions.md] SCENARIO: 1.1
@@ -1795,4 +1797,244 @@ async fn test_load_only_and_multi_match_triggers_http() {
         .filter_map(|m| m.event_header().map(str::to_string))
         .collect();
     assert_eq!(events_after_second, vec!["First Event", "Second Event"]);
+}
+
+// [docs/specs/actions.md] SCENARIO: 6.11
+#[tokio::test]
+async fn test_lorebook_real_sqlite_anchors_impersonate_and_swipe_rollback_http() {
+    const DRAMATIC_IRONY_CLOSING_LINE: &str = "Each Character speaks only from what she has seen or been told in the story. Secrets work as dramatic irony: they shape how their owner acts, as subtext, until the story reveals them.";
+
+    let mut katryn = TestCharacter::named("katryn", "Katryn");
+    katryn.sheet.secrets = "Carries a forged seal.".to_string();
+    let lorebook = Lorebook {
+        character_modes: vec![CharacterMode {
+            character_id: "katryn".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec!["Katryn".to_string()],
+        }],
+        entries: vec![
+            LoreEntry {
+                key: "vault".to_string(),
+                name: "Obsidian Vault".to_string(),
+                text: "Hidden beneath the chapel.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["vault".to_string()],
+            },
+            LoreEntry {
+                key: "cipher".to_string(),
+                name: "Broken Cipher".to_string(),
+                text: "Used once in the courtyard.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["cipher".to_string()],
+            },
+        ],
+    };
+    let data = TestDataBuilder::default_test()
+        .characters(vec![katryn])
+        .lorebook(lorebook)
+        .build();
+    let model = Arc::new(
+        ScriptedModel::new()
+            // Temporary action that creates an AUTOINCREMENT gap when deleted.
+            .turn("Temporary narration.")
+            // Action naming Katryn -> Narration mentioning vault.
+            .turn("You uncover the obsidian vault under the chapel.")
+            // Retry of that Narration WITHOUT mentioning vault.
+            .turn("Nothing stands near the altar.")
+            // Impersonate call (now follows active swipe).
+            .turn("Let me check behind the altar."),
+    );
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .model(Arc::clone(&model))
+        .build_with_state();
+
+    assert_answers_nothing(post_action(&app, "look first").await).await;
+    assert!(wait_settled(&state, 2000).await);
+    // Delete both messages of the first turn to open an AUTOINCREMENT gap above opening id 1.
+    for _ in 0..2 {
+        assert!(
+            post_on_last_message(&app, "/history/delete")
+                .await
+                .status()
+                .is_success()
+        );
+    }
+    let id_before_action = story_of(&state).last().expect("opening left").id;
+
+    assert_answers_nothing(post_action(&app, "Ask about Katryn.").await).await;
+    assert!(wait_settled(&state, 2000).await);
+
+    let msgs = story_of(&state);
+    let input_msg = msgs.iter().rev().nth(1).expect("saved Input");
+    let narr_msg = msgs.last().expect("saved Narration");
+    let synthetic_id = (id_before_action + 1) as i64;
+    assert!(
+        input_msg.id > id_before_action + 1,
+        "deleted messages created an AUTOINCREMENT gap above {id_before_action}: {}",
+        input_msg.id
+    );
+
+    let debug_json: serde_json::Value =
+        serde_json::from_str(&fetch_body(&app, "/debug/state").await).expect("debug json");
+    assert_eq!(
+        debug_json["loaded_entries"]["characters"]["katryn"].as_i64(),
+        Some(input_msg.id as i64),
+        "Katryn must anchor at real Input SQLite id, not synthetic {synthetic_id}: {debug_json}"
+    );
+    assert_eq!(
+        debug_json["loaded_entries"]["lore"]["vault"].as_i64(),
+        Some(narr_msg.id as i64),
+        "vault must anchor at real Narration SQLite id: {debug_json}"
+    );
+
+    // Retry Narration without naming "vault": drops "vault" on active Swipe 1.
+    assert!(
+        post_on_last_message(&app, "/swipe/new")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(wait_settled(&state, 2000).await);
+    let debug_retry: serde_json::Value =
+        serde_json::from_str(&fetch_body(&app, "/debug/state").await).expect("debug json");
+    assert!(
+        debug_retry["loaded_entries"]["lore"].get("vault").is_none(),
+        "retried swipe without vault keyword removes vault: {debug_retry}"
+    );
+
+    // Switch back to Swipe 0 -> vault restores and feeds Impersonate per Decision 4.
+    let switch_to_0 = post_empty(&app, &format!("/message/{}/swipe/0", narr_msg.id)).await;
+    assert!(switch_to_0.status().is_success());
+    let debug_sw0: serde_json::Value =
+        serde_json::from_str(&fetch_body(&app, "/debug/state").await).expect("debug json");
+    assert_eq!(
+        debug_sw0["loaded_entries"]["lore"]["vault"].as_i64(),
+        Some(narr_msg.id as i64)
+    );
+
+    assert_answers_nothing(post_action(&app, "/impersonate").await).await;
+    assert!(wait_settled(&state, 2000).await);
+    let imp_call = model
+        .calls()
+        .into_iter()
+        .filter(|c| c.role == Role::Narrator)
+        .next_back()
+        .expect("impersonate call recorded")
+        .user_prompt();
+    assert!(imp_call.contains("--- Katryn ---"), "{imp_call}");
+    assert!(
+        imp_call.contains("Secrets (dramatic irony): Carries a forged seal."),
+        "{imp_call}"
+    );
+    assert!(
+        imp_call.contains("--- Obsidian Vault ---\nHidden beneath the chapel."),
+        "{imp_call}"
+    );
+    assert!(imp_call.contains(DRAMATIC_IRONY_CLOSING_LINE), "{imp_call}");
+    assert!(!imp_call.contains("Broken Cipher"), "{imp_call}");
+}
+
+// [docs/specs/actions.md] SCENARIO: 6.12
+#[tokio::test]
+async fn test_trigger_loads_enter_event_narration_prompt_and_hold_on_retrigger_http() {
+    use chronicler_engine::domain::model::trigger::{Trigger, TriggerLoads, TriggerNarration};
+
+    let mut katryn = TestCharacter::named("katryn", "Katryn");
+    katryn.sheet.secrets = "Guards the east gate.".to_string();
+    let lorebook = Lorebook {
+        character_modes: vec![CharacterMode {
+            character_id: "katryn".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec!["Katryn".to_string()],
+        }],
+        entries: vec![LoreEntry {
+            key: "vault".to_string(),
+            name: "Obsidian Vault".to_string(),
+            text: "Sealed under iron.".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec!["vault".to_string()],
+        }],
+    };
+    let trigger = Trigger {
+        key: "vault_arrival".to_string(),
+        character_id: None,
+        requirement: None,
+        narration: Some(TriggerNarration {
+            name: "Vault Arrival".to_string(),
+            narration_prompt: "Show Katryn opening the sealed room.".to_string(),
+        }),
+        repeat: false,
+        room_id: None,
+        region_id: None,
+        loads: TriggerLoads {
+            characters: vec!["katryn".to_string()],
+            lore: vec!["vault".to_string()],
+        },
+    };
+    let data = TestDataBuilder::default_test()
+        .characters(vec![katryn])
+        .lorebook(lorebook)
+        .trigger(trigger)
+        .build();
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("You hear chains rattle.")
+            .after_narration(analysis_report(&[], None))
+            .event_narration("Katryn unbolts the iron door.")
+            .after_narration(analysis_report(&[], None))
+            // Retrigger adds another event narration.
+            .event_narration("The iron vault groans open.")
+            .after_narration(analysis_report(&[], None)),
+    );
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .model(Arc::clone(&model))
+        .build_with_state();
+
+    assert_answers_nothing(post_action(&app, "look").await).await;
+    assert!(wait_settled(&state, 2000).await);
+
+    // Trigger ran on the main narration; delete the first event narration so main narration is last for Retrigger.
+    assert!(
+        post_on_last_message(&app, "/history/delete")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(
+        post_on_last_message(&app, "/retrigger")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(wait_settled(&state, 2000).await);
+
+    let event_calls: Vec<_> = model
+        .calls()
+        .into_iter()
+        .filter(|c| c.role == Role::Trigger)
+        .collect();
+    assert_eq!(
+        event_calls.len(),
+        2,
+        "expected initial Event + Retrigger Event"
+    );
+    for call in &event_calls {
+        let prompt = call.user_prompt();
+        assert!(
+            prompt.contains("<LoadedLore>")
+                && prompt.contains("--- Katryn ---")
+                && prompt.contains("--- Obsidian Vault ---\nSealed under iron."),
+            "event and retrigger event prompts both read Trigger-loaded entries: {prompt}"
+        );
+    }
+    let debug_json: serde_json::Value =
+        serde_json::from_str(&fetch_body(&app, "/debug/state").await).expect("debug json");
+    assert!(
+        debug_json["loaded_entries"]["characters"]
+            .get("katryn")
+            .is_some()
+    );
+    assert!(debug_json["loaded_entries"]["lore"].get("vault").is_some());
 }

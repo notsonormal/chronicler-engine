@@ -11,6 +11,7 @@ use crate::domain::model::game::GameId;
 use crate::domain::model::generation::{Generation, PendingInput, PendingRow};
 use crate::domain::model::generation_parameters::{CallSettings, GenerationParameters};
 use crate::domain::model::llm_message::LlmMessagesFilter;
+use crate::domain::model::lorebook::{CharacterMode, EntryMode, LoadedEntries, LoreEntry, Lorebook};
 use crate::domain::model::prompt_part::PromptPart;
 use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::memory_entry::MemoryEntries;
@@ -69,6 +70,8 @@ impl Fixture {
                 history,
                 input,
                 memory_entries: MemoryEntries::none(),
+                loaded_entries: LoadedEntries::none(),
+                held_by_repeating_triggers: LoadedEntries::empty_held(),
                 authors_note: "",
             },
         }
@@ -189,15 +192,13 @@ fn test_each_generation_makes_its_user_message_and_flags() {
             player_layer,
             "{label}: the player layer: {user}"
         );
-        assert_eq!(
+        assert!(
             user.contains("<CharacterCards>"),
-            player_layer,
-            "{label}: the Character cards block: {user}"
+            "{label}: all modes receive <CharacterCards>: {user}"
         );
-        assert_eq!(
+        assert!(
             user.contains(DRAMATIC_IRONY_CLOSING_LINE),
-            player_layer,
-            "{label}: the dramatic-irony closing line: {user}"
+            "{label}: all modes receive the dramatic-irony closing line: {user}"
         );
         assert_eq!(
             prompt_block(&user, "<CharactersPresent>", "</CharactersPresent>"),
@@ -378,4 +379,149 @@ fn test_empty_narration_records_failed_call_and_returns_empty_text() {
         saved.error_message.is_some(),
         "empty Narration must be recorded as failed so Narrator degrades: {saved:?}"
     );
+}
+
+#[test]
+fn test_narrator_scans_input_continue_guide_and_impersonate_direction_for_keyed_lore() {
+    let mut fixture = Fixture::new();
+    let mut katryn = crate::test_support::TestCharacter::named("katryn", "Katryn");
+    katryn.sheet.description = "Hidden courier from the north.".to_string();
+    katryn.sheet.secrets = "Carries a forged seal.".to_string();
+    fixture.scene.characters.push(katryn);
+    fixture.scene.world.lorebook = Lorebook {
+        character_modes: vec![CharacterMode {
+            character_id: "katryn".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec!["Katryn".to_string()],
+        }],
+        entries: vec![LoreEntry {
+            key: "vault".to_string(),
+            name: "Obsidian Vault".to_string(),
+            text: "Beneath the chapel.".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec!["vault".to_string()],
+        }],
+    };
+    fixture.scene.history = vec![StoryRow {
+        id: 1,
+        text: "You enter the inn.".to_string(),
+        ..default_story_row(MessageType::Narration)
+    }];
+
+    // Action with pending input scans input at pending row id.
+    let mut action_history = fixture.scene.history.clone();
+    action_history.push(StoryRow::typed_input(2, "Ask about Katryn.".to_string()));
+    let action_case = fixture.case_for(
+        Generation::Narration { guide: None },
+        &action_history,
+        Some("Ask about Katryn."),
+    );
+    let action_prompt = sent_prompt(&action_case, &prompt_preset()).user_prompt();
+    assert!(action_prompt.contains("<LoadedLore>\nAdded to the story here:\n--- Katryn ---"));
+    assert!(!action_prompt.contains("Obsidian Vault"));
+
+    // Continue with guide scans guide at last history id.
+    let continue_case = fixture.case_for(
+        Generation::Narration {
+            guide: Some("Reveal the vault door.".to_string()),
+        },
+        &fixture.scene.history,
+        None,
+    );
+    let continue_prompt = sent_prompt(&continue_case, &prompt_preset()).user_prompt();
+    assert!(continue_prompt.contains("--- Obsidian Vault ---\nBeneath the chapel."));
+    assert!(!continue_prompt.contains("Hidden courier from the north."));
+
+    // Impersonate scans direction AND receives always-on/loaded cards + dramatic irony line.
+    let imp_case = fixture.case_for(
+        Generation::Impersonate {
+            direction: Some("Mention the vault.".to_string()),
+        },
+        &fixture.scene.history,
+        None,
+    );
+    let imp_prompt = sent_prompt(&imp_case, &prompt_preset()).user_prompt();
+    assert!(imp_prompt.contains("<CharacterCards>"));
+    assert!(imp_prompt.contains("--- Obsidian Vault ---\nBeneath the chapel."));
+    assert!(imp_prompt.contains(DRAMATIC_IRONY_CLOSING_LINE));
+}
+
+#[test]
+fn test_narrator_resurfaces_pre_cut_entry_via_guide_and_impersonate_after_history_cut() {
+    let mut fixture = Fixture::new();
+    let mut katryn = crate::test_support::TestCharacter::named("katryn", "Katryn");
+    katryn.sheet.description = "Courier loaded before the cut.".to_string();
+    fixture.scene.characters.push(katryn);
+    fixture.scene.world.lorebook = Lorebook {
+        character_modes: vec![CharacterMode {
+            character_id: "katryn".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec!["Katryn".to_string()],
+        }],
+        entries: vec![],
+    };
+    let filler = "The quiet corridor stretches onward step after step. ".repeat(6);
+    let mut history = vec![StoryRow {
+        id: 1,
+        text: "You enter the gate.".to_string(),
+        ..default_story_row(MessageType::Narration)
+    }];
+    for id in 2..=36 {
+        let msg_type = if id % 2 == 0 {
+            MessageType::Input
+        } else {
+            MessageType::Narration
+        };
+        history.push(StoryRow {
+            id,
+            text: format!("Turn {id}: {filler}"),
+            ..default_story_row(msg_type)
+        });
+    }
+    let mut loaded = LoadedEntries::new();
+    loaded.record_if_absent(
+        crate::domain::model::lorebook::LoadedEntryKey::Character("katryn".to_string()),
+        2,
+    );
+
+    let budget = TokenBudget {
+        max_context_tokens: 1800,
+        max_history_tokens: 700,
+        max_tokens: 200,
+    };
+
+    for writing in [
+        Generation::Narration {
+            guide: Some("Bring Katryn back into the room.".to_string()),
+        },
+        Generation::Impersonate {
+            direction: Some("Ask where Katryn went.".to_string()),
+        },
+    ] {
+        let mut case = fixture.case_for(writing, &history, None);
+        case.values.loaded_entries = &loaded;
+        let model = Arc::new(ScriptedModel::new().narration("Ok."));
+        let narr = narrator(Arc::clone(&model));
+        let reserved = narr.reserve_cut(
+            Writing::Generation(&case.generation),
+            &case.values,
+            &prompt_preset(),
+            budget,
+        );
+        assert!(!reserved.cut().blocks().is_empty());
+        narr.narrate(
+            Writing::Generation(&case.generation),
+            &case.values,
+            &prompt_preset(),
+            &CallSettings::default(),
+            budget,
+            &reserved,
+        )
+        .expect("narrate succeeds");
+        let sent = prompt_of(&model).user_prompt();
+        assert!(
+            sent.contains("--- Katryn ---\nDescription: Courier loaded before the cut."),
+            "steering text resurfaces pre-cut Katryn: {sent}"
+        );
+    }
 }

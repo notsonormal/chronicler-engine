@@ -24,8 +24,11 @@ pub fn generate_options(
         EngineError::RoomNotFound("current room not set in the hook input".into())
     })?;
 
+    let all_characters: Vec<_> = world.characters.values().cloned().collect();
     let context = OptionsPromptContext {
         world: world.world,
+        all_characters: &all_characters,
+        loaded_entries: world.loaded_entries,
         room_context: AgentRoomContext {
             room: current_room,
             characters_present: &world.present,

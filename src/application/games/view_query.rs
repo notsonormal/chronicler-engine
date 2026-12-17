@@ -182,6 +182,8 @@ impl GameViewQuery {
             step,
             encounters: state.encounters.characters.clone(),
             fired_triggers: state.fired_triggers.clone(),
+            loaded_entries: state.loaded_entries.clone(),
+            held_by_repeating_triggers: state.held_by_repeating_triggers.clone(),
             narration_history_tail: history_tail,
             narration_history_length: count,
             added_rooms: state.movement.added_rooms.keys().cloned().collect(),

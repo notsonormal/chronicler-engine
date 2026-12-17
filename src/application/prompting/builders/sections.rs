@@ -1,9 +1,13 @@
 //! [DOC: docs/diataxis/reference/narrative/prompt_system.md]
 
+use std::collections::BTreeSet;
+
 use crate::domain::model::character::{CharacterCard, PersonaCard};
+use crate::domain::model::lorebook::{LoadedEntries, LoadedEntryKey, LoreEntry, Lorebook};
 use crate::domain::model::prompt_preset::{PresetField, PromptPreset};
 use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::template::TemplateVars;
+use crate::domain::model::world::WorldCard;
 
 pub(crate) const LAYER_SEPARATOR: &str = "\n\n";
 
@@ -106,6 +110,59 @@ pub(crate) fn render_memory_entry(entry: &MemoryEntry) -> String {
 }
 
 pub(crate) const DRAMATIC_IRONY_CLOSING_LINE: &str = "Each Character speaks only from what she has seen or been told in the story. Secrets work as dramatic irony: they shape how their owner acts, as subtext, until the story reveals them.";
+pub(crate) const LOADED_LORE_ADDED_HEADER: &str = "Added to the story here:";
+pub(crate) const LOADED_LORE_POST_CUT_HEADER: &str = "Still active from earlier in the story:";
+
+pub(crate) struct WorldKnowledgeLayers {
+    pub character_cards: String,
+    pub world_lore: String,
+    pub all_loaded_lore: String,
+    pub closing_line: &'static str,
+}
+
+/// Shared World-knowledge entry point for the Narrator, Impersonate, and Options.
+pub(crate) fn render_world_knowledge_layers(
+    world: &WorldCard,
+    all_characters: &[CharacterCard],
+    loaded_entries: &LoadedEntries,
+    vars: &TemplateVars,
+) -> WorldKnowledgeLayers {
+    let always_on_ids = always_on_character_ids(all_characters, &world.lorebook);
+    let character_cards =
+        render_always_on_character_cards_block(all_characters, &always_on_ids, vars);
+    let world_lore = render_world_lore_layer(world, vars);
+    let mut visible_partners = always_on_ids;
+    for key in loaded_entries.keys() {
+        if let LoadedEntryKey::Character(id) = key {
+            visible_partners.insert(id.clone());
+        }
+    }
+    let all_loaded_lore = render_loaded_lore_block(
+        world,
+        all_characters,
+        loaded_entries.keys(),
+        &visible_partners,
+        LOADED_LORE_POST_CUT_HEADER,
+        vars,
+    );
+    WorldKnowledgeLayers {
+        character_cards,
+        world_lore,
+        all_loaded_lore,
+        closing_line: DRAMATIC_IRONY_CLOSING_LINE,
+    }
+}
+
+pub(crate) fn always_on_character_ids(
+    all_characters: &[CharacterCard],
+    lorebook: &Lorebook,
+) -> BTreeSet<String> {
+    all_characters
+        .iter()
+        .filter(|character| !lorebook.is_character_keyed(&character.id))
+        .map(|character| character.id.clone())
+        .collect()
+}
 
 pub(crate) fn render_character_cards_block(
     all_characters: &[CharacterCard],
@@ -122,9 +179,47 @@ pub(crate) fn render_character_cards_block(
     format!("<CharacterCards>\n{cards}\n</CharacterCards>\n")
 }
 
+fn render_always_on_character_cards_block(
+    all_characters: &[CharacterCard],
+    always_on_ids: &BTreeSet<String>,
+    template_vars: &TemplateVars,
+) -> String {
+    if all_characters.is_empty() {
+        return String::from("<CharacterCards>\nNo Characters in this World.\n</CharacterCards>\n");
+    }
+    let cards: Vec<String> = CharacterCard::in_id_order(all_characters)
+        .into_iter()
+        .filter(|character| always_on_ids.contains(&character.id))
+        .map(|character| {
+            render_character_card_with_partners(
+                character,
+                all_characters,
+                Some(always_on_ids),
+                template_vars,
+            )
+        })
+        .collect();
+    if cards.is_empty() {
+        return String::new();
+    }
+    format!(
+        "<CharacterCards>\n{}\n</CharacterCards>\n",
+        cards.join(LAYER_SEPARATOR)
+    )
+}
+
 pub(crate) fn render_character_card(
     character: &CharacterCard,
     all_characters: &[CharacterCard],
+    template_vars: &TemplateVars,
+) -> String {
+    render_character_card_with_partners(character, all_characters, None, template_vars)
+}
+
+pub(crate) fn render_character_card_with_partners(
+    character: &CharacterCard,
+    all_characters: &[CharacterCard],
+    visible_partner_ids: Option<&BTreeSet<String>>,
     template_vars: &TemplateVars,
 ) -> String {
     let mut lines = vec![
@@ -147,9 +242,14 @@ pub(crate) fn render_character_card(
     if !secrets.is_empty() {
         lines.push(format!("Secrets (dramatic irony): {secrets}"));
     }
-    if !character.relationships.is_empty() {
+    let visible_rels: Vec<_> = character
+        .relationships
+        .iter()
+        .filter(|rel| visible_partner_ids.is_none_or(|partners| partners.contains(&rel.with)))
+        .collect();
+    if !visible_rels.is_empty() {
         let mut block = String::from("Relationships:");
-        for rel in &character.relationships {
+        for rel in visible_rels {
             let partner_name = all_characters
                 .iter()
                 .find(|n| n.id == rel.with)
@@ -169,6 +269,87 @@ pub(crate) fn render_character_card(
         ));
     }
     lines.join("\n")
+}
+
+pub(crate) fn render_lore_entry(entry: &LoreEntry, vars: &TemplateVars) -> String {
+    format!("--- {} ---\n{}", entry.name, vars.render(entry.text.trim()))
+}
+
+pub(crate) fn render_world_lore_layer(world: &WorldCard, vars: &TemplateVars) -> String {
+    let (always_on, _) = world.lorebook.partition_entries();
+    if always_on.is_empty() {
+        return render_named_description_layer(
+            "WorldLore",
+            "World",
+            &world.name,
+            &world.description,
+            vars,
+        );
+    }
+    let entries = always_on
+        .into_iter()
+        .map(|entry| render_lore_entry(entry, vars))
+        .collect::<Vec<_>>()
+        .join(LAYER_SEPARATOR);
+    let description = vars.render(&world.description);
+    format!(
+        "<WorldLore>\nWorld: {}\n\n{description}\n\n{entries}\n\n</WorldLore>\n",
+        world.name
+    )
+}
+
+pub(crate) fn render_loaded_lore_block<'a>(
+    world: &WorldCard,
+    all_characters: &[CharacterCard],
+    keys: impl IntoIterator<Item = &'a LoadedEntryKey>,
+    visible_partner_ids: &BTreeSet<String>,
+    header: &str,
+    vars: &TemplateVars,
+) -> String {
+    let sorted: BTreeSet<&LoadedEntryKey> = keys.into_iter().collect();
+    let sections: Vec<String> = sorted
+        .into_iter()
+        .filter_map(|key| {
+            render_single_loaded_entry(world, all_characters, key, visible_partner_ids, vars)
+        })
+        .collect();
+    if sections.is_empty() {
+        return String::new();
+    }
+    format!(
+        "<LoadedLore>\n{header}\n{}\n</LoadedLore>\n",
+        sections.join(LAYER_SEPARATOR)
+    )
+}
+
+fn render_single_loaded_entry(
+    world: &WorldCard,
+    all_characters: &[CharacterCard],
+    key: &LoadedEntryKey,
+    visible_partner_ids: &BTreeSet<String>,
+    vars: &TemplateVars,
+) -> Option<String> {
+    match key {
+        LoadedEntryKey::Character(id) => {
+            if !world.lorebook.is_character_keyed(id) {
+                return None;
+            }
+            let character = all_characters.iter().find(|c| c.id == *id)?;
+            Some(render_character_card_with_partners(
+                character,
+                all_characters,
+                Some(visible_partner_ids),
+                vars,
+            ))
+        }
+        LoadedEntryKey::Lore(lore_key) => {
+            let entry = world.lorebook.entry(lore_key)?;
+            if entry.mode == crate::domain::model::lorebook::EntryMode::AlwaysOn {
+                return None;
+            }
+            Some(render_lore_entry(entry, vars))
+        }
+    }
 }
 
 fn render_persona_extras(persona: &PersonaCard, template_vars: &TemplateVars) -> Vec<String> {

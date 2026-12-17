@@ -1,7 +1,11 @@
 use crate::application::agents::room_context::AgentRoomContext;
 use crate::application::agents::options::types::OptionsPromptContext;
 use crate::application::agents::options::prompt::OptionsPromptBuilder;
-use crate::domain::model::character::PersonaCard;
+use crate::application::prompting::builders::sections::DRAMATIC_IRONY_CLOSING_LINE;
+use crate::domain::model::character::{PersonaCard, Relationship};
+use crate::domain::model::lorebook::{
+    CharacterMode, EntryMode, LoadedEntries, LoadedEntryKey, LoreEntry, Lorebook,
+};
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::test_support::fixtures::{
     create_test_world, default_story_row, TestCharacter, TestMap, TestPersona,
@@ -19,6 +23,8 @@ fn make_context<'a>(
         .expect("single_room map has 'start'");
     OptionsPromptContext {
         world,
+        all_characters: characters,
+        loaded_entries: LoadedEntries::none(),
         room_context: AgentRoomContext {
             room,
             characters_present: characters,
@@ -57,7 +63,7 @@ fn whitespace_only_override_falls_back() {
 }
 
 #[test]
-fn user_prompt_carries_persona_world_room_names_and_history_without_character_cards() {
+fn user_prompt_carries_loaded_character_cards_secrets_and_irony_closing_line() {
     let mut world = create_test_world();
     world.global_rules = vec!["{{user}} is new to the estate.".to_string()];
     let map = TestMap::single_room("start");
@@ -80,14 +86,16 @@ fn user_prompt_carries_persona_world_room_names_and_history_without_character_ca
         },
     ];
     let mut carla = TestCharacter::named("character_1", "Carla");
-    carla.sheet.description = "SECRET_OTHER_DESCRIPTION".to_string();
-    carla.sheet.secrets = "SECRET_OTHER_SECRET".to_string();
+    carla.sheet.description = "Always-on Character description.".to_string();
+    carla.sheet.secrets = "Always-on secret.".to_string();
     let characters = vec![carla];
     let mut persona = TestPersona::named("Julian");
     persona.sheet.secrets = "Hiding a forged letter.".to_string();
 
     let context = OptionsPromptContext {
         world: &world,
+        all_characters: &characters,
+        loaded_entries: LoadedEntries::none(),
         room_context: AgentRoomContext {
             room,
             characters_present: &characters,
@@ -105,6 +113,9 @@ fn user_prompt_carries_persona_world_room_names_and_history_without_character_ca
 
     assert!(system.contains("<global_rules>"));
     assert!(system.contains("Julian is new to the estate."));
+    assert!(user.contains("<CharacterCards>"));
+    assert!(user.contains("Always-on Character description."));
+    assert!(user.contains("Secrets (dramatic irony): Always-on secret."));
     assert!(user.contains("<Persona>"));
     assert!(user.contains("Name: Julian"));
     assert!(user.contains("Secrets (dramatic irony): Hiding a forged letter."));
@@ -113,13 +124,11 @@ fn user_prompt_carries_persona_world_room_names_and_history_without_character_ca
     assert!(user.contains("<CurrentRoom>"));
     assert!(user.contains("<Name>"));
     assert!(user.contains("<CharactersPresent>Carla</CharactersPresent>"));
-    assert!(!user.contains("SECRET_OTHER_DESCRIPTION"));
-    assert!(!user.contains("SECRET_OTHER_SECRET"));
-    assert!(!user.contains("<CharacterCards>"));
     assert!(user.contains("<RecentHistory>"));
     assert!(user.contains("sender=\"Narrator\""));
     assert!(user.contains("sender=\"Julian\""));
     assert!(user.contains("sender=\"System\""));
+    assert!(user.contains(DRAMATIC_IRONY_CLOSING_LINE));
 }
 
 #[test]
@@ -134,13 +143,16 @@ fn direction_block_sits_before_closing_line_and_is_sanitized() {
 
     let (_system, user) = OptionsPromptBuilder::new(context).build();
 
-    let expected_direction = "<AuthorsNote>\nKeep a quiet mood.\n</AuthorsNote>\n\n\
+    let expected_direction = format!(
+        "<AuthorsNote>\nKeep a quiet mood.\n</AuthorsNote>\n\n\
          <Direction>\nTake the following into special consideration for these options: \
          [FILTERED] cautious around Carla\n</Direction>\n\n\
-         Based on the scene above, respond with options";
+         {DRAMATIC_IRONY_CLOSING_LINE}\n\n\
+         Based on the scene above, respond with options"
+    );
     assert!(
-        user.contains(expected_direction),
-        "expected <Direction> after <AuthorsNote> and before closing line: {user}"
+        user.contains(&expected_direction),
+        "expected <Direction> after <AuthorsNote> and before closing lines: {user}"
     );
     assert!(!user.contains("{{system}}"));
 }
@@ -161,12 +173,14 @@ fn empty_or_missing_direction_emits_no_direction_block() {
         user_none.contains("<CharactersPresent>Carla</CharactersPresent>"),
         "expected names-only <CharactersPresent>: {user_none}"
     );
+    let expected_tail = format!(
+        "<AuthorsNote>\nKeep a quiet mood.\n</AuthorsNote>\n\n\
+         {DRAMATIC_IRONY_CLOSING_LINE}\n\n\
+         Based on the scene above, respond with options in the format the system instructions specify."
+    );
     assert!(
-        user_none.contains(
-            "<AuthorsNote>\nKeep a quiet mood.\n</AuthorsNote>\n\n\
-             Based on the scene above, respond with options in the format the system instructions specify."
-        ),
-        "expected <AuthorsNote> immediately before closing line: {user_none}"
+        user_none.contains(&expected_tail),
+        "expected <AuthorsNote> immediately before closing lines: {user_none}"
     );
 
     for blank in [Some(""), Some("   \t\n")] {
@@ -176,4 +190,99 @@ fn empty_or_missing_direction_emits_no_direction_block() {
         assert_eq!(sys_blank, sys_none);
         assert_eq!(user_blank, user_none);
     }
+}
+
+#[test]
+fn options_reads_loaded_keyed_entries_and_hides_unloaded_keyed_entries() {
+    let mut world = create_test_world();
+    world.lorebook = Lorebook {
+        character_modes: vec![
+            CharacterMode {
+                character_id: "keyed_loaded".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["Mara".to_string()],
+            },
+            CharacterMode {
+                character_id: "keyed_unloaded".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["Silas".to_string()],
+            },
+        ],
+        entries: vec![
+            LoreEntry {
+                key: "always_lore".to_string(),
+                name: "City Charter".to_string(),
+                text: "Always active city rule.".to_string(),
+                mode: EntryMode::AlwaysOn,
+                keys: vec![],
+            },
+            LoreEntry {
+                key: "loaded_lore".to_string(),
+                name: "Ledger".to_string(),
+                text: "Loaded keyed secret.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["ledger".to_string()],
+            },
+            LoreEntry {
+                key: "unloaded_lore".to_string(),
+                name: "Cipher".to_string(),
+                text: "UNLOADED_CIPHER_TEXT".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["cipher".to_string()],
+            },
+        ],
+    };
+    let map = TestMap::single_room("start");
+    let room = map.get_room_by_id("start").expect("room exists");
+    let mut carla = TestCharacter::named("character_1", "Carla");
+    carla.relationships = vec![
+        Relationship {
+            with: "keyed_loaded".to_string(),
+            static_text: "CARLA_REL_TO_LOADED".to_string(),
+        },
+        Relationship {
+            with: "keyed_unloaded".to_string(),
+            static_text: "CARLA_REL_TO_UNLOADED".to_string(),
+        },
+    ];
+    let mut mara = TestCharacter::named("keyed_loaded", "Mara");
+    mara.sheet.secrets = "MARA_KEYED_SECRET".to_string();
+    let mut silas = TestCharacter::named("keyed_unloaded", "Silas");
+    silas.sheet.description = "SILAS_UNLOADED_DESC".to_string();
+    let all_characters = vec![carla.clone(), mara, silas];
+    let mut loaded = LoadedEntries::new();
+    loaded.record_if_absent(LoadedEntryKey::Character("keyed_loaded".to_string()), 1);
+    loaded.record_if_absent(LoadedEntryKey::Lore("loaded_lore".to_string()), 2);
+    let persona = TestPersona::named("Julian");
+
+    let (_system, user) = OptionsPromptBuilder::new(OptionsPromptContext {
+        world: &world,
+        all_characters: &all_characters,
+        loaded_entries: &loaded,
+        room_context: AgentRoomContext {
+            room,
+            characters_present: &[carla],
+            recent_history: &[],
+            persona: &persona,
+        },
+        options_prompt_override: None,
+        option_count: 3,
+        authors_note: "",
+        direction: None,
+        narrative_perspective: Default::default(),
+        narrative_tense: Default::default(),
+    })
+    .build();
+
+    assert!(user.contains("--- City Charter ---\nAlways active city rule."));
+    assert!(user.contains("<LoadedLore>"));
+    assert!(user.contains("--- Mara ---"));
+    assert!(user.contains("Secrets (dramatic irony): MARA_KEYED_SECRET"));
+    assert!(user.contains("--- Ledger ---\nLoaded keyed secret."));
+    assert!(!user.contains("SILAS_UNLOADED_DESC"));
+    assert!(!user.contains("UNLOADED_CIPHER_TEXT"));
+    // Always-on Carla's card does not name even a later-loaded keyed Character in Layer 1.
+    assert!(!user.contains("CARLA_REL_TO_LOADED"));
+    assert!(!user.contains("CARLA_REL_TO_UNLOADED"));
+    assert!(user.contains(DRAMATIC_IRONY_CLOSING_LINE));
 }

@@ -71,6 +71,7 @@ impl WorldBundle {
             persona: &self.persona,
             characters: &self.characters,
             present,
+            loaded_entries: &state.loaded_entries,
         }
     }
 }

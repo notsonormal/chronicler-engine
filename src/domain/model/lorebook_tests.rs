@@ -148,3 +148,75 @@ fn loaded_entries_preserve_deterministic_order_anchors_and_json_roundtrip() {
     let decoded: LoadedEntries = serde_json::from_str(&json).unwrap();
     assert_eq!(decoded, loaded);
 }
+
+#[test]
+fn record_matches_at_captures_only_keyed_entries_and_keeps_earlier_anchor() {
+    let lorebook = Lorebook {
+        character_modes: vec![
+            CharacterMode {
+                character_id: "laurie".to_string(),
+                mode: EntryMode::AlwaysOn,
+                keys: vec![],
+            },
+            CharacterMode {
+                character_id: "katryn".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec![],
+            },
+            CharacterMode {
+                character_id: "octal".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["the boss".to_string()],
+            },
+        ],
+        entries: vec![
+            LoreEntry {
+                key: "plot".to_string(),
+                name: "Plot".to_string(),
+                text: "Outline".to_string(),
+                mode: EntryMode::AlwaysOn,
+                keys: vec!["Laurie".to_string()],
+            },
+            LoreEntry {
+                key: "rosa_complex".to_string(),
+                name: "R.O.S.A. Complex".to_string(),
+                text: "Base".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["R.O.S.A. complex".to_string()],
+            },
+        ],
+    };
+    let characters = [
+        ("laurie", "Laurie Hayes"),
+        ("katryn", "Katryn Vance"),
+        ("octal", "Octal"),
+    ];
+
+    let mut loaded = LoadedEntries::new();
+    lorebook.record_matches_at(
+        characters,
+        "Laurie visits R.O.S.A. complex to ask Katryn.",
+        2,
+        &mut loaded,
+    );
+    lorebook.record_matches_at(characters, "Katryn meets the boss inside.", 5, &mut loaded);
+
+    assert_eq!(
+        loaded.get(&LoadedEntryKey::Character("laurie".to_string())),
+        None
+    );
+    assert_eq!(loaded.get(&LoadedEntryKey::Lore("plot".to_string())), None);
+    assert_eq!(
+        loaded.get(&LoadedEntryKey::Character("katryn".to_string())),
+        Some(2),
+        "repeated match keeps the earlier anchor"
+    );
+    assert_eq!(
+        loaded.get(&LoadedEntryKey::Lore("rosa_complex".to_string())),
+        Some(2)
+    );
+    assert_eq!(
+        loaded.get(&LoadedEntryKey::Character("octal".to_string())),
+        Some(5)
+    );
+}

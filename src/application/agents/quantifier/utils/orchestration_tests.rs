@@ -146,6 +146,7 @@ fn determine_characters_with_room(
         persona: &persona,
         characters: &characters,
         present: scene_characters.to_vec(),
+        loaded_entries: crate::domain::model::lorebook::LoadedEntries::none(),
     };
     let input = HookInput {
         text: Some(latest_message),
@@ -312,6 +313,7 @@ fn test_the_request_lists_the_added_rooms_after_the_map_rooms_in_id_order() {
         persona: &persona,
         characters: &characters,
         present: vec![],
+        loaded_entries: crate::domain::model::lorebook::LoadedEntries::none(),
     };
     let story: Vec<StoryRow> = Vec::new();
     let input = HookInput {

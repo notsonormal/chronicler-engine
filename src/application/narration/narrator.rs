@@ -1,6 +1,7 @@
 //! [DOC: docs/diataxis/reference/narrative/narration_system.md]
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use crate::application::llm_recorder::LlmCallRecorder;
@@ -14,6 +15,7 @@ use crate::domain::model::generation::Generation;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::llm_message::CallKind;
+use crate::domain::model::lorebook::{LoadedEntries, LoadedEntryKey};
 use crate::domain::model::map::Room;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::rewrite::DraftOf;
@@ -43,6 +45,8 @@ pub struct NarrationValues<'a> {
     pub history: &'a [StoryRow],
     pub input: Option<&'a str>,
     pub memory_entries: &'a MemoryEntries,
+    pub loaded_entries: &'a LoadedEntries,
+    pub held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
     pub authors_note: &'a str,
 }
 
@@ -59,6 +63,8 @@ pub struct NarrationLoad {
     pub history: Vec<StoryRow>,
     pub tail: Tail,
     pub memory_entries: MemoryEntries,
+    pub loaded_entries: LoadedEntries,
+    pub held_by_repeating_triggers: BTreeSet<LoadedEntryKey>,
     pub authors_note: String,
 }
 
@@ -83,6 +89,8 @@ impl NarrationLoad {
             history: &self.history,
             input,
             memory_entries: &self.memory_entries,
+            loaded_entries: &self.loaded_entries,
+            held_by_repeating_triggers: &self.held_by_repeating_triggers,
             authors_note: &self.authors_note,
         }
     }
@@ -221,7 +229,8 @@ impl Narrator {
         budget: TokenBudget,
     ) -> ReservedCut {
         let user_message = Self::user_message(writing, values);
-        let context = Self::context(writing, values, &user_message);
+        let loaded_for_call = Self::loaded_for_call(writing, values);
+        let context = Self::context(writing, values, &user_message, loaded_for_call.as_ref());
         self.assembler
             .reserve_cut(&context, preset, &context.world.global_rules, budget)
     }
@@ -237,7 +246,8 @@ impl Narrator {
     ) -> Result<Narrated, GenerationFailure> {
         let role = writing.role();
         let user_message = Self::user_message(writing, values);
-        let context = Self::context(writing, values, &user_message);
+        let loaded_for_call = Self::loaded_for_call(writing, values);
+        let context = Self::context(writing, values, &user_message, loaded_for_call.as_ref());
         let assembled = self
             .assemble(&context, preset, budget, reserved)
             .map_err(|e| GenerationFailure::from_engine_error(&e))?;
@@ -282,10 +292,40 @@ impl Narrator {
         })
     }
 
+    fn loaded_for_call<'a>(
+        writing: Writing<'a>,
+        values: &'a NarrationValues<'a>,
+    ) -> Cow<'a, LoadedEntries> {
+        let scan_text = match (writing, values.input) {
+            (_, Some(text)) if !text.is_empty() => Some(text),
+            (Writing::Generation(Generation::Narration { guide }), None) => guide.as_deref(),
+            (Writing::Generation(Generation::Impersonate { direction }), None) => {
+                direction.as_deref()
+            }
+            _ => None,
+        };
+        let Some(text) = scan_text.filter(|text| !text.trim().is_empty()) else {
+            return Cow::Borrowed(values.loaded_entries);
+        };
+        let mut loaded = values.loaded_entries.clone();
+        let anchor = values.history.last().map_or(0, |row| row.id as i64);
+        let pairs = values
+            .characters
+            .all_characters
+            .iter()
+            .map(|c| (c.id.as_str(), c.sheet.name.as_str()));
+        values
+            .world
+            .lorebook
+            .record_matches_at(pairs, text, anchor, &mut loaded);
+        Cow::Owned(loaded)
+    }
+
     fn context<'a>(
         writing: Writing<'a>,
-        values: &NarrationValues<'a>,
+        values: &'a NarrationValues<'a>,
         user_message: &'a str,
+        loaded_entries: &'a LoadedEntries,
     ) -> PromptContext<'a> {
         let context = PromptContext::new(
             values.world,
@@ -298,6 +338,8 @@ impl Narrator {
             values.history,
         )
         .with_memory_entries(values.memory_entries)
+        .with_loaded_entries(loaded_entries)
+        .with_held_by_repeating_triggers(values.held_by_repeating_triggers)
         .with_authors_note(values.authors_note);
         let generation = match writing {
             Writing::Generation(generation) => generation,

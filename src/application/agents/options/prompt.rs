@@ -2,8 +2,8 @@
 
 use crate::application::agents::options::types::OptionsPromptContext;
 use crate::application::prompting::builders::sections::{
-    render_authors_note, render_characters_present_names, render_named_description_layer,
-    render_non_blank_layer, render_persona_block, sanitize_for_prompt, LAYER_SEPARATOR,
+    render_authors_note, render_characters_present_names, render_non_blank_layer,
+    render_persona_block, render_world_knowledge_layers, sanitize_for_prompt, LAYER_SEPARATOR,
 };
 use crate::domain::model::template::TemplateVars;
 use crate::domain::model::utils::xml::render_global_rules_xml;
@@ -63,20 +63,23 @@ impl<'a> OptionsPromptBuilder<'a> {
     fn build_user_prompt(&self, vars: &TemplateVars) -> String {
         let world = self.context.world;
         let room_context = &self.context.room_context;
+        let knowledge = render_world_knowledge_layers(
+            world,
+            self.context.all_characters,
+            self.context.loaded_entries,
+            vars,
+        );
         let sections = [
+            knowledge.character_cards,
             render_persona_block(room_context.persona, vars),
-            render_named_description_layer(
-                "WorldLore",
-                "World",
-                &world.name,
-                &world.description,
-                vars,
-            ),
+            knowledge.world_lore,
+            knowledge.all_loaded_lore,
             room_context.render_current_room(),
             render_characters_present_names(room_context.characters_present),
             room_context.render_recent_history(),
             render_authors_note(self.context.authors_note, vars),
             self.render_direction(),
+            knowledge.closing_line.to_string(),
         ];
         let mut prompt = sections
             .into_iter()

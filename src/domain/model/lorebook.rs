@@ -1,6 +1,6 @@
 //! [DOC: docs/diataxis/reference/narrative/prompt_system.md]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -117,22 +117,75 @@ impl Lorebook {
     }
 
     pub fn text_matches_key(text: &str, key: &str) -> bool {
+        let norm_text = Self::normalize_for_match(text);
+        Self::normalized_text_matches_key(&norm_text, key)
+    }
+
+    pub fn normalized_text_matches_key(norm_text: &str, key: &str) -> bool {
         let norm_key = Self::normalize_for_match(key);
-        if norm_key.is_empty() {
+        if norm_key.is_empty() || norm_text.is_empty() {
             return false;
         }
-        let norm_text = Self::normalize_for_match(text);
         let mut search_from = 0;
         while let Some(rel_idx) = norm_text[search_from..].find(&norm_key) {
             let start = search_from + rel_idx;
             let end = start + norm_key.len();
-            if Self::is_word_boundary(&norm_text, start, end) {
+            if Self::is_word_boundary(norm_text, start, end) {
                 return true;
             }
             let step = norm_text[start..].chars().next().map_or(1, char::len_utf8);
             search_from = start + step;
         }
         false
+    }
+
+    pub fn matching_keyed_entries<'a>(
+        &self,
+        characters: impl IntoIterator<Item = (&'a str, &'a str)>,
+        text: &str,
+    ) -> BTreeSet<LoadedEntryKey> {
+        let mut matches = BTreeSet::new();
+        let norm_text = Self::normalize_for_match(text);
+        if norm_text.is_empty() {
+            return matches;
+        }
+        for (id, name) in characters {
+            if !self.is_character_keyed(id) {
+                continue;
+            }
+            let keys = self.character_keys(id, name);
+            if keys
+                .iter()
+                .any(|key| Self::normalized_text_matches_key(&norm_text, key))
+            {
+                matches.insert(LoadedEntryKey::Character(id.to_string()));
+            }
+        }
+        for entry in &self.entries {
+            if entry.mode != EntryMode::Keyed {
+                continue;
+            }
+            if entry
+                .keys
+                .iter()
+                .any(|key| Self::normalized_text_matches_key(&norm_text, key))
+            {
+                matches.insert(LoadedEntryKey::Lore(entry.key.clone()));
+            }
+        }
+        matches
+    }
+
+    pub fn record_matches_at<'a>(
+        &self,
+        characters: impl IntoIterator<Item = (&'a str, &'a str)>,
+        text: &str,
+        at_message: i64,
+        loaded: &mut LoadedEntries,
+    ) {
+        for key in self.matching_keyed_entries(characters, text) {
+            loaded.record_if_absent(key, at_message);
+        }
     }
 
     fn normalize_for_match(input: &str) -> String {
@@ -179,8 +232,22 @@ pub enum LoadedEntryKey {
 pub struct LoadedEntries(BTreeMap<LoadedEntryKey, i64>);
 
 impl LoadedEntries {
+    pub fn none() -> &'static Self {
+        static NONE: LoadedEntries = LoadedEntries(BTreeMap::new());
+        &NONE
+    }
+
+    pub fn empty_held() -> &'static BTreeSet<LoadedEntryKey> {
+        static EMPTY: BTreeSet<LoadedEntryKey> = BTreeSet::new();
+        &EMPTY
+    }
+
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn keys(&self) -> impl Iterator<Item = &LoadedEntryKey> {
+        self.0.keys()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -261,5 +328,39 @@ impl<'de> Deserialize<'de> for LoadedEntries {
             entries.insert(LoadedEntryKey::Lore(key), at_message);
         }
         Ok(Self(entries))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoreCharacter {
+    pub id: String,
+    pub name: String,
+}
+
+/// Keyed-matching inputs resolved from the active World before a save starts.
+#[derive(Debug, Clone, Default)]
+pub struct LoreScanner {
+    lorebook: Lorebook,
+    characters: Vec<LoreCharacter>,
+}
+
+impl LoreScanner {
+    pub fn new(lorebook: Lorebook, characters: Vec<LoreCharacter>) -> Self {
+        Self {
+            lorebook,
+            characters,
+        }
+    }
+
+    pub fn record_matches_at(&self, text: &str, at_message: i64, loaded: &mut LoadedEntries) {
+        if text.trim().is_empty() {
+            return;
+        }
+        let pairs = self
+            .characters
+            .iter()
+            .map(|character| (character.id.as_str(), character.name.as_str()));
+        self.lorebook
+            .record_matches_at(pairs, text, at_message, loaded);
     }
 }

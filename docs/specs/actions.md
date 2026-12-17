@@ -131,6 +131,31 @@ And the Game is no longer busy
 Then the second event Trigger writes its event Narration
 ```
 
+#### Scenario 6.11: Keyed Lorebook entries anchor at real SQLite Message ids, load into Impersonate, and roll back across Swipes
+
+```gherkin
+Given a Game whose World holds a keyed Character and two keyed Lore entries, and whose story had a deleted Message before an Action
+When the client sends POST /action naming the keyed Character while the Narration names the first Lore entry
+And the Game is no longer busy
+Then GET /debug/state anchors the keyed Character at the saved Input Message id above the gap, and the Lore entry at the Narration Message id
+When the client retries that Narration without naming the first Lore entry and switches Swipes back and forth
+Then the active Swipe's Narration determines whether that Lore entry stays loaded in GET /debug/state
+When the client sends POST /action with command="/impersonate"
+And the Game is no longer busy
+Then the Impersonate call reads both loaded entries, the loaded Character secrets header, and the dramatic-irony closing line
+```
+
+#### Scenario 6.12: Trigger loads enter the event Narration prompt and hold across Retrigger
+
+```gherkin
+Given a Game whose World holds a Trigger that loads a keyed Lore entry and writes an event Narration
+When the client sends POST /action that fires that Trigger
+And the Game is no longer busy
+Then the event Narration prompt holds the Trigger-loaded Lore entry inside <LoadedLore>
+When the client sends POST /retrigger for that Action's Narration
+Then the Retrigger event Narration prompt still holds the Trigger-loaded Lore entry
+```
+
 #### Scenario 1.14: A Narration that moves the player shows the room it arrives in
 
 ```gherkin

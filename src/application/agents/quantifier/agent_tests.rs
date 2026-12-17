@@ -84,6 +84,7 @@ impl Turn {
             persona: &self.persona,
             characters: &self.characters,
             present: self.present.clone(),
+            loaded_entries: crate::domain::model::lorebook::LoadedEntries::none(),
         }
     }
 
