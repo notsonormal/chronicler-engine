@@ -9,7 +9,7 @@ Each of the 29 findings of [the uncomplect audit](assets/REPORT.md) has a verdic
 
 ## Notes
 
-- **Charted 2026-11-28** (owner, two grilling rounds). Tickets 01 to 14. New tickets number from 15 (ticket 15 added 2026-12-16, ticket 16 on 2026-12-17; next is 17).
+- **Charted 2026-11-28** (owner, two grilling rounds). Tickets 01 to 14. New tickets number from 15 (ticket 15 added 2026-12-16, ticket 16 to 19 on 2026-12-17; next is 20).
 - **Origin.** The `uncomplect` skill (`.agents/skills/uncomplect/SKILL.md`) audited the code at commit `e42069cf`, plus the uncommitted work in the model call path. The lead read the core. Four reviewers read one area each: [domain and config](assets/areas/domain-config.md), [storage](assets/areas/storage.md), [model calls](assets/areas/llm.md) and [HTTP](assets/areas/http.md). [The report](assets/REPORT.md) merges them into 29 findings, U1 to U29, in three groups. [The overlap check](assets/overlap.md) lists the open tickets in other efforts that touch each finding, and the earlier decisions that answer some of them.
 - **Refresh** (2026-12-16). [The refresh](assets/refresh-2026-12-16.md) read each open finding again at HEAD (`d2813c07`) and gave the state of each overlapping ticket. Read it before you claim a ticket: the audit is from `e42069cf`.
 - **Names.** A finding has an id `Uxx`. In text for the owner, give its name with its id, for example "the Connection read twice for one call (U4)". Use the terms of `CONTEXT.md`.
@@ -62,12 +62,12 @@ Each of the 29 findings of [the uncomplect audit](assets/REPORT.md) has a verdic
 
 ## Not yet specified
 
-- **The tasks of the findings that another effort may own.** On 2026-12-16 the refresh found U1 (the fix), U2 and U3 already fixed by other efforts (`901f93cf`, `7df08fec`, `17f9194c`), so they leave this list. These findings have no ticket here yet: a failed read that renders as a success (U8), the edit rules in the HTTP handlers (U11), the rules of a Message left to the callers of `Tx` (U12), and the kind of a Message stored three times (U13). Also the check-or-send rule of an Input (U19). Each one graduates when its ownership is decided (see Notes). Some may leave this map.
-
-- **The rest of the storage finding F5 (U26).** A test fixture writes a Game row outside `Tx` through `StorageCall::SeedGameRow`, and `with_conn` and `Tx::write_game_row` are wider than they need to be. Not yet a ticket: see [ticket 15](issues/15-task-remove-the-backend-enum.md).
+- On 2026-12-17 the owner settled the findings that had no ticket: U8, U19 and the rest of F5 became tickets 17, 18 and 19 here; U11 went to fable-audit ticket 02 and issue 84; U12 and U13 went to invariant-audit ticket 11. Nothing else is in the fog.
 
 ## Out of scope
 
+- **The edit rules in the HTTP handlers (U11).** Handed off on 2026-12-17 (owner): change 2 of [fable-audit ticket 02](../fable-audit/issues/02-task-engine-fixes.md) and [issue 84](../../issues/pending/84-feature-validate-allowed-modes-and-mode-preset-slots.md) own it.
+- **The rules of a Message left to the callers of `Tx` (U12), and the kind of a Message stored three times (U13).** Handed off on 2026-12-17 (owner): [invariant-audit ticket 11](../invariant-audit/issues/11-grilling-story-record-writes.md) (storage-01, storage-02, story-04) owns them, with its open story-write design decision.
 - **A ban on clock reads in the domain (U1, the fence only).** The owner measured this ban and did not adopt it: [Confirm the recommendations](../../_closed/hex-comparison/issues/16-grilling-confirm-the-recommendations.md) (hex-comparison, C-31). The fix of U1 itself is still in scope.
 - **The Quantifier fallback written twice (U18).** The `Low` reading that keeps the Characters present is the accepted path: [Keep the state when a state writer fails](../../_closed/prompt-flexibility/issues/23-keep-state-when-a-writer-fails.md), and D20 of [fable-audit's decisions](../fable-audit/decisions.md).
 - **The three hook traits with one implementation each (U21).** The traits are a design preference: [Confirm the recommendations](../../_closed/hex-comparison/issues/16-grilling-confirm-the-recommendations.md) (hex-comparison, C-30).

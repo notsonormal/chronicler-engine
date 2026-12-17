@@ -33,3 +33,4 @@ Record the route of each fault. For each fault that this map fixes, create a tas
 ## Comments
 
 - 2026-12-17 (owner, in chat, while working [the uncomplect audit](../../uncomplect-audit/map.md)): **Q2 (R10) is answered: option C.** Move all model workarounds behind one per-Connection seam now. The uncomplect map builds it, because its finding U22 (model output markers in the application layer) is the same move: [Move the model workarounds behind one seam for each Connection](../../uncomplect-audit/issues/16-task-model-workarounds-behind-one-connection-seam.md). The other questions of this ticket stay open.
+- 2026-12-17 (owner, in chat, via [the uncomplect audit](../../uncomplect-audit/map.md)): R8 part B (a failed read inside a part renders as a success) is taken by [uncomplect ticket 17](../../uncomplect-audit/issues/17-task-a-failed-read-shows-as-a-failure.md). R8 part A stays here.
