@@ -3,7 +3,7 @@ use crate::walkers::{
     check_job_passes_ids_not_records, check_writer_holds_the_guard_once, BannedName, BannedNameRow,
     CallSiteRow,
 };
-use crate::{parsed, ParsedFile};
+use crate::{parsed, sweep, ParsedFile, Scope, SourceFile, SweepCheck, SweepRule, WRITER_FILE};
 
 /// Synthetic rule number outside real design rules; cases mirroring a landed rule keep its number.
 const FIXTURE_RULE: u8 = 99;
@@ -153,7 +153,7 @@ pub const BANNED_NAME_CASES: &[WalkerCase<BannedNameRow>] = &[
         row: BannedNameRow {
             rule: 6,
             reason: FIXTURE_REASON,
-            scope: "application/generation/gate.rs",
+            scope: "application/generation/gate/",
             banned: &[
                 BannedName::NamePrefix("Narrator"),
                 BannedName::NameContains("Agent"),
@@ -161,23 +161,23 @@ pub const BANNED_NAME_CASES: &[WalkerCase<BannedNameRow>] = &[
         },
         files: &[
             (
-                "application/generation/gate.rs",
+                "application/generation/gate/game_writer.rs",
                 "fn run(narrator: &Narrator) {\n    narrator.narrate(&request);\n}\n",
             ),
             (
-                "application/generation/gate.rs",
+                "application/generation/gate/game_writer.rs",
                 "use crate::application::agents::runner::AgentRunner;\n",
             ),
             (
-                "application/generation/gate.rs",
+                "application/generation/gate/game_writer.rs",
                 "fn analyse(hook: Box<dyn AfterNarrationAgent>) {\n    hook.run();\n}\n",
             ),
             (
-                "application/generation/gate.rs",
+                "application/generation/gate/game_writer.rs",
                 "fn offer(hook: &EndOfJobAgent) {\n    hook.run();\n}\n",
             ),
             (
-                "application/generation/gate.rs",
+                "application/generation/gate/game_writer.rs",
                 "fn write(&self, text: String) {\n    let kind = MessageKind::Narration;\n}\n",
             ),
         ],
@@ -196,7 +196,7 @@ pub const BANNED_NAME_CASES: &[WalkerCase<BannedNameRow>] = &[
             banned: &[BannedName::NameContains("Agent")],
         },
         files: &[(
-            "application/generation/gate.rs",
+            "application/generation/gate/game_writer.rs",
             "fn draft(&self) -> Draft {\n    let draft = Draft::new();\n    draft\n}\n",
         )],
         names: &[],
@@ -209,7 +209,7 @@ pub const BANNED_NAME_CASES: &[WalkerCase<BannedNameRow>] = &[
             banned: &[BannedName::NamePrefix("AfterNarrationAgent")],
         },
         files: &[(
-            "application/generation/gate.rs",
+            "application/generation/gate/game_writer.rs",
             "fn analyse(hook: Box<dyn AfterNarrationAgent>) {\n    hook.run();\n}\n",
         )],
         names: &["trait bound `AfterNarrationAgent`"],
@@ -353,7 +353,7 @@ pub const CALL_SITE_CASES: &[WalkerCase<CallSiteRow>] = &[
             allowed: &[],
         },
         files: &[(
-            "application/generation/gate.rs",
+            "application/generation/gate/game_writer.rs",
             "fn run() {\n    self.entries.hold(game);\n}\n",
         )],
         names: &["call to `hold`"],
@@ -375,11 +375,11 @@ pub const CALL_SITE_CASES: &[WalkerCase<CallSiteRow>] = &[
             reason: FIXTURE_REASON,
             scope: "",
             callees: &["TxToken::new"],
-            allowed: &["application/generation/gate.rs", "test_support/"],
+            allowed: &["application/generation/gate/registry.rs", "test_support/"],
         },
         files: &[
             (
-                "application/generation/gate.rs",
+                "application/generation/gate/registry.rs",
                 "fn save(&self) {\n    let token = TxToken::new();\n}\n",
             ),
             (
@@ -414,7 +414,7 @@ pub const CALL_SITE_CASES: &[WalkerCase<CallSiteRow>] = &[
                 "fn narrate_step(&self) {\n    self.narrator.narrate(role);\n    self.agent_runner.after_narration(&input);\n    self.agent_runner.end_of_job(&input);\n}\n",
             ),
             (
-                "application/generation/gate.rs",
+                "application/generation/gate/game_writer.rs",
                 "fn rogue(&self) {\n    self.narrator.narrate(role);\n}\n",
             ),
             (
@@ -617,7 +617,7 @@ fn check_writer_holds_the_guard_once_catches_a_second_hold() {
         ),
     ] {
         let gate = parsed(
-            "application/generation/gate.rs",
+            "application/generation/gate/game_writer.rs",
             &format!("fn save(&self) {{\n{body}}}\n\nfn other() {{}}\n"),
         );
         let violations = check_writer_holds_the_guard_once(&gate);
@@ -630,6 +630,43 @@ fn check_writer_holds_the_guard_once_catches_a_second_hold() {
             );
         }
     }
+}
+
+#[test]
+fn the_writer_scope_reaches_a_nested_file_of_the_gate_folder() {
+    let twice = "fn save(&self) {\n    self.hold(|a| check(a));\n    self.hold(|a| write(a));\n}\n";
+    let source = |path: &str, content: &str| SourceFile {
+        path: path.to_string(),
+        content: content.to_string(),
+    };
+    let rule = SweepRule {
+        name: "design rule 18: the writer holds the guard once",
+        scope: Scope {
+            under: &[WRITER_FILE],
+            ..Scope::TREE
+        },
+        check: SweepCheck::Tree(check_writer_holds_the_guard_once),
+    };
+
+    let found = sweep(
+        vec![
+            source(
+                "application/generation/gate/game_writer.rs",
+                "fn one() {}\n",
+            ),
+            source("application/generation/gate/game_writer/accept.rs", twice),
+            source("application/pipeline/job.rs", twice),
+        ],
+        &[rule],
+    );
+
+    assert_eq!(found.len(), 1, "{found:?}");
+    let flagged: Vec<&str> = found[0].1.iter().map(|v| v.file.as_str()).collect();
+    assert_eq!(
+        flagged,
+        ["application/generation/gate/game_writer/accept.rs"],
+        "{found:?}"
+    );
 }
 
 #[test]

@@ -12,9 +12,9 @@ pub const BANNED_NAME_ROWS: &[BannedNameRow] = &[
     },
     BannedNameRow {
         rule: 6,
-        reason: "The guard never spans a model call. `gate.rs` holds the guard for one \
+        reason: "The guard never spans a model call. The files of `gate/` hold the guard for one \
                  check and its writes. A narrator or an Agent named in it would call under it.",
-        scope: "application/generation/gate.rs",
+        scope: "application/generation/gate/",
         banned: &[NamePrefix("Narrator"), NameContains("Agent")],
     },
     BannedNameRow {
@@ -42,12 +42,12 @@ pub const GENERATION_CALLERS: &[&str] = &[
 pub const CALL_SITE_ROWS: &[CallSiteRow] = &[
     CallSiteRow {
         rule: 3,
-        reason: "Only `GameWriter` writes game records, and `gate.rs` is the one place \
+        reason: "Only `GameWriter` writes game records, and `gate/registry.rs` is the one place \
                  that opens a unit with a `TxToken`. The storage tests get their token from \
                  `test_support`, because their crate cannot call a crate-only constructor.",
         scope: "",
         callees: &["TxToken::new"],
-        allowed: &["application/generation/gate.rs", "test_support/"],
+        allowed: &["application/generation/gate/registry.rs", "test_support/"],
     },
     CallSiteRow {
         rule: 13,
@@ -101,7 +101,7 @@ pub const WRITER_HOLD_RULE: u8 = 18;
 
 pub const JOB_FILE: &str = "application/pipeline/job.rs";
 
-pub const WRITER_FILE: &str = "application/generation/gate.rs";
+pub const WRITER_FILE: &str = "application/generation/gate/";
 
 pub const JOB_RECORD_TYPES: &[&str] = &[
     "Game",

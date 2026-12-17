@@ -1,6 +1,6 @@
 ---
 name: verify-gate
-description: "Model-check the generation gate and generate its diagrams in docs/diataxis/reference/diagrams/. Use after a change to src/application/generation/gate.rs, src/application/pipeline/job.rs, src/application/autoplay/driver.rs, src/application/games/{active.rs,catalogue.rs,view_query.rs}, or a gate spec scenario."
+description: "Model-check the generation gate and generate its diagrams in docs/diataxis/reference/diagrams/. Use after a change to a file of src/application/generation/gate/, src/application/pipeline/job.rs, src/application/autoplay/driver.rs, src/application/games/{active.rs,catalogue.rs,view_query.rs}, or a gate spec scenario."
 ---
 
 # Verify the gate
