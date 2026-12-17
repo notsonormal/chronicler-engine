@@ -211,11 +211,7 @@ impl GameWriter {
         game: GameId,
         opener: &TxOpener,
     ) -> Result<Game, NotAccepted> {
-        let row = match self.storage.get_game(game.0) {
-            Ok(Some(row)) => row,
-            Ok(None) => return Err(self.missing(game, Record::Game, opener)),
-            Err(error) => return Err(self.unreadable(game, Record::Game, &error, opener)),
-        };
+        let row = self.game_or_not_accepted(game, opener)?;
         if let Err(error) = self.storage.require_persona(&row.persona_key) {
             return Err(self.unreadable(game, Record::Persona, &error, opener));
         }
