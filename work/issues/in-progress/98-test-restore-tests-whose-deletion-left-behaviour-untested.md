@@ -31,6 +31,7 @@ Two deliberate prunes deleted tests that were the only check of a behaviour. The
 
 1. The output cleaner: one tier-1 scenario that loops over the edge inputs (option A).
 2. `parse_chat_response`: one adapter test for each surviving mutant, with no new exception (option A).
+   - **Changed (owner, 2026-12-17):** the mutation run found no surviving mutant before any test was written, because cargo-mutants makes only coarse mutants and never changes a JSON shape. So `parse_chat_response` joins the unit-test exception table in `tests/STRATEGY.md`, with the agent parsers' reason, and its adapter tests stay.
 3. The cascade: fix the Scenario 33.7 test to read `llm_game=all`, and add one storage test that counts the rows left in each child table.
 4. The "Saved" line: a new step in Scenario 40.4. Scenario 40.6 stays deleted.
 5. `implementer` builds this issue, in parallel with issue 97.
