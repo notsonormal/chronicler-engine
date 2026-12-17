@@ -66,6 +66,10 @@ Each of the 29 findings of [the uncomplect audit](assets/REPORT.md) has a verdic
 
 - [One home for the check-or-send rule](issues/18-task-one-home-for-the-check-or-send-rule.md) (U19) — merged as `ad31a09d`: `ActionCheck` decides, the handler acts; a `{{user}}` bug fixed; Scenarios 6.9 to 6.11.
 
+- [Judge an empty answer once](issues/06-task-judge-an-empty-answer-once.md) (U6) — merged as `dd4aa597`: `NonEmptyText` before any reader; one line for both empty cases.
+- [Close the rest of the storage seam](issues/19-task-the-rest-of-the-storage-seam.md) (U26, F5) — merged as `43deba97`: fixtures write through `Tx`; narrower connection helpers.
+- [A failed read shows as a failure](issues/17-task-a-failed-read-shows-as-a-failure.md) (U8) — merged as `e48fd389`: Prompt Presets and New Game answer 500; Scenario 20.86.
+
 ## Not yet specified
 
 - On 2026-12-17 the owner settled the findings that had no ticket: U8, U19 and the rest of F5 became tickets 17, 18 and 19 here; U11 went to fable-audit ticket 02 and issue 84; U12 and U13 went to invariant-audit ticket 11. Nothing else is in the fog.
