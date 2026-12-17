@@ -6,6 +6,7 @@ use crate::adapters::driven::storage::Storage;
 use crate::adapters::driven::storage::DeletedSeedKey;
 use crate::adapters::driven::storage::worlds::WorldWithMap;
 use crate::application::errors::{ApplicationError, MissingRecord};
+use crate::application::portrait_upload::PortraitUploads;
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::utils::card_validation::{
     prepare_card_sheet, validate_and_clean_relationships, validate_card_key,
@@ -84,6 +85,7 @@ impl CharacterCatalogue {
         &self,
         world_key: &str,
         card: CharacterCard,
+        uploads: PortraitUploads,
     ) -> Result<CharacterCard, ApplicationError> {
         let world = self.require_world(world_key)?;
         let id = validate_card_key(&card.id).map_err(ApplicationError::invalid)?;
@@ -96,8 +98,10 @@ impl CharacterCatalogue {
             )));
         }
 
-        let card = self.prepare_card(world.world_id, id, None, card)?;
-        self.storage.create_character(world.world_id, &card)?;
+        let mut card = self.prepare_card(world.world_id, id, None, card)?;
+        let images = uploads.attach_to(&mut card.sheet)?;
+        self.storage
+            .create_character(world.world_id, &card, &images)?;
         Ok(card)
     }
 
@@ -106,10 +110,14 @@ impl CharacterCatalogue {
         world_key: &str,
         key: &str,
         card: CharacterCard,
+        uploads: PortraitUploads,
     ) -> Result<CharacterCard, ApplicationError> {
         let world = self.require_world(world_key)?;
-        let card = self.prepare_card(world.world_id, key.to_string(), Some(key), card)?;
-        let updated = self.storage.update_character(world.world_id, &card)?;
+        let mut card = self.prepare_card(world.world_id, key.to_string(), Some(key), card)?;
+        let images = uploads.attach_to(&mut card.sheet)?;
+        let updated = self
+            .storage
+            .update_character(world.world_id, &card, &images)?;
         if !updated {
             return Err(ApplicationError::not_found(MissingRecord::Character(Some(
                 key.to_string(),

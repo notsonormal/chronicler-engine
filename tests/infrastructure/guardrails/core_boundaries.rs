@@ -166,6 +166,10 @@ pub const APPLICATION_STORAGE_IMPORTERS: &[AllowedFile] = &[
         reason: "the registry opens every game-record transaction with its `TxToken`",
     },
     AllowedFile {
+        path: "application/image_catalogue.rs",
+        reason: "the image catalogue reads the stored uploads that the image route serves and the portrait picker lists",
+    },
+    AllowedFile {
         path: "application/persona_catalogue.rs",
         reason: "the persona catalogue lists the stored personas",
     },

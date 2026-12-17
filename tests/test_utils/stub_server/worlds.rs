@@ -2,10 +2,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use axum::body::Body;
-use axum::extract::{Form, State};
+use axum::extract::{Form, Multipart, State};
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
 
+use chronicler_engine::adapters::driving::http::builders::card_submission::read_card_submission;
 use chronicler_engine::adapters::driving::http::builders::forms::CardSheetForm;
 use chronicler_engine::adapters::driving::http::characters::handlers::{
     CharacterForm, DeleteCharacterForm,
@@ -308,7 +309,7 @@ fn stub_other_characters(entry: &WorldDetails, except: Option<&str>) -> Vec<(Str
 }
 
 fn stub_seed_images()
--> Vec<chronicler_engine::adapters::driving::http::utils::data_files::SeedImage> {
+-> Vec<chronicler_engine::adapters::driving::http::utils::data_files::PickableImage> {
     list_seed_images(&[std::path::PathBuf::from("tests/data")])
 }
 
@@ -388,8 +389,12 @@ fn stub_sheet_and_inventory(card: CardSheetForm) -> (CharacterSheet, Vec<String>
 pub(super) async fn create_character(
     State(state): State<Arc<StubState>>,
     axum::extract::Path(world_key): axum::extract::Path<String>,
-    Form(form): Form<CharacterForm>,
+    multipart: Multipart,
 ) -> Response<Body> {
+    let form = match read_card_submission::<CharacterForm>(multipart).await {
+        Ok(submission) => submission.form,
+        Err(answer) => return answer,
+    };
     if form.card.name.trim().is_empty() {
         return answer_response(ErrorAnswer::invalid("Name cannot be empty"));
     }
@@ -421,8 +426,12 @@ pub(super) async fn create_character(
 pub(super) async fn update_character(
     State(state): State<Arc<StubState>>,
     axum::extract::Path((world_key, key)): axum::extract::Path<(String, String)>,
-    Form(form): Form<CharacterForm>,
+    multipart: Multipart,
 ) -> Response<Body> {
+    let form = match read_card_submission::<CharacterForm>(multipart).await {
+        Ok(submission) => submission.form,
+        Err(answer) => return answer,
+    };
     if form.card.name.trim().is_empty() {
         return answer_response(ErrorAnswer::invalid("Name cannot be empty"));
     }
@@ -641,14 +650,22 @@ fn stub_create_persona(
 pub(super) async fn create_world_persona(
     State(state): State<Arc<StubState>>,
     axum::extract::Path(world_key): axum::extract::Path<String>,
-    Form(form): Form<PersonaForm>,
+    multipart: Multipart,
 ) -> Response<Body> {
+    let form = match read_card_submission::<PersonaForm>(multipart).await {
+        Ok(submission) => submission.form,
+        Err(answer) => return answer,
+    };
     stub_create_persona(&state, Some(world_key), form)
 }
 
 pub(super) async fn create_free_persona(
     State(state): State<Arc<StubState>>,
-    Form(form): Form<PersonaForm>,
+    multipart: Multipart,
 ) -> Response<Body> {
+    let form = match read_card_submission::<PersonaForm>(multipart).await {
+        Ok(submission) => submission.form,
+        Err(answer) => return answer,
+    };
     stub_create_persona(&state, None, form)
 }

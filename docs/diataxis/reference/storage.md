@@ -90,6 +90,7 @@ The tables form three logical clusters:
 - **`maps`** — map data per world.
 - **`characters`** — Character definitions per world. Each Character has a unique `key` within its world. Deleting a Character works while Games of that World exist and keeps Triggers and other Characters' relationships in place.
 - **`personas`** — the Personas, identified by a unique `key`. A World Persona carries a foreign key to its World that cascades on delete, and a free Persona has none. Deleting a Persona is refused while any Game uses it, naming those Games.
+- **`images`** — the uploaded portraits, identified by `hash`, the SHA-256 of the bytes in lower-case hexadecimal. A row holds the `content_type`, the `bytes` and `created_at`. A card's image field names an upload as `/images/<hash>`, and any other value names a seed image. The same bytes make one row, so two cards that upload the same file share it. A save writes the new rows in the transaction of the card save, so a refused save stores no image. A save refuses an image field that names an upload with no row, whether the row came from this save or an earlier one. Each save and each delete of a Character, a Persona or a World deletes in the same transaction the rows that no Character of any World and no Persona names, so an upload lives as long as one card names it. `GET /images/<hash>` serves a row.
 - **`deleted_seeds`** — keys of deleted Worlds, Characters and Personas. A Character entry is scoped by its World key. Deleting a World, Character, or Persona records the key atomically inside the delete transaction, and creating a record refuses deleted keys.
 
 ### Engine-wide tables
@@ -128,6 +129,7 @@ flowchart TD
     maps["maps<br/>per-world map data"]
     characters["characters<br/>per-world Characters"]
     personas["personas<br/>World Personas and free Personas"]
+    images["images<br/>uploaded portraits"]
 
     worlds -->|"1 → ∞, cascades"| maps
     worlds -->|"1 → ∞, cascades"| characters
@@ -139,6 +141,7 @@ flowchart TD
 Several relationships between clusters are **not** SQL foreign keys. Integrity for these is the application's responsibility:
 
 - **`games.world_key → worlds.key`** (game state → world catalogue) — pins the world a game was created with.
+- **`characters` and `personas` image fields → `images.hash`** (World catalogue) — a field that holds `/images/<hash>` names an upload. The card save and the card delete keep the rows of `images` in step with the fields.
 - **`games.persona_key → personas.key`** (game state → world catalogue) — pins the persona a game was created with. Game reads resolve the Persona's current name through this reference.
 
 ## Document References

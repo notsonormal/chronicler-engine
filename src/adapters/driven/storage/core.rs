@@ -40,6 +40,7 @@ pub enum StorageCall {
     DocksGet,
     GetCharacter,
     GetGame,
+    GetImage,
     GetLlmMessage,
     GetPersona,
     GetPreset,
@@ -48,6 +49,7 @@ pub enum StorageCall {
     IsSeedDeleted,
     ListCharacters,
     ListGames,
+    ListImages,
     ListLatestLlmMessages,
     ListPersonas,
     ListPresets,
@@ -117,6 +119,7 @@ impl StorageCall {
             | Self::DocksGet
             | Self::GetCharacter
             | Self::GetGame
+            | Self::GetImage
             | Self::GetLlmMessage
             | Self::GetPersona
             | Self::GetPreset
@@ -125,6 +128,7 @@ impl StorageCall {
             | Self::IsSeedDeleted
             | Self::ListCharacters
             | Self::ListGames
+            | Self::ListImages
             | Self::ListLatestLlmMessages
             | Self::ListPersonas
             | Self::ListPresets

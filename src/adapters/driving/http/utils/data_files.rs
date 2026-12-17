@@ -11,13 +11,13 @@ use axum::routing::get;
 const DATA_ROOT: &str = "data";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SeedImage {
+pub struct PickableImage {
     pub path: String,
     pub url: String,
     pub label: String,
 }
 
-pub fn list_seed_images(seed_dirs: &[PathBuf]) -> Vec<SeedImage> {
+pub fn list_seed_images(seed_dirs: &[PathBuf]) -> Vec<PickableImage> {
     let mut seen = std::collections::HashSet::new();
     let mut results = Vec::new();
     collect_images_under(
@@ -50,7 +50,7 @@ fn collect_images_under(
     images_root: &Path,
     stored_prefix: &str,
     seen: &mut std::collections::HashSet<String>,
-    results: &mut Vec<SeedImage>,
+    results: &mut Vec<PickableImage>,
 ) {
     let mut stack = vec![(images_root.to_path_buf(), String::new())];
     while let Some((dir, rel_dir)) = stack.pop() {
@@ -88,7 +88,7 @@ fn push_image_entry(
     stored_prefix: &str,
     stack: &mut Vec<(PathBuf, String)>,
     seen: &mut std::collections::HashSet<String>,
-    results: &mut Vec<SeedImage>,
+    results: &mut Vec<PickableImage>,
 ) {
     let Ok(meta) = std::fs::metadata(full_path) else {
         return;
@@ -100,7 +100,7 @@ fn push_image_entry(
     if meta.is_file() && is_image_file(full_path) {
         let stored_path = format!("{stored_prefix}/{rel}");
         if seen.insert(stored_path.clone()) {
-            results.push(SeedImage {
+            results.push(PickableImage {
                 url: format!("/{stored_path}"),
                 path: stored_path,
                 label: rel.to_string(),

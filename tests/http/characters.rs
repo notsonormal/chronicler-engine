@@ -16,8 +16,8 @@ use chronicler_engine::test_support::{
 };
 
 use crate::support::http_requests::{
-    assert_answers_nothing, fetch_answer, fetch_body, post_action, post_form, post_on_last_message,
-    response_body, wait_settled,
+    assert_answers_nothing, fetch_answer, fetch_body, post_action, post_card_form, post_form,
+    post_on_last_message, response_body, wait_settled,
 };
 
 fn url_encode(raw: &str) -> String {
@@ -144,7 +144,7 @@ async fn test_creating_character_saves_fields_trims_name_and_drops_blanks_http()
             r#"[{"with":"","static":""},{"with":"gabriella","static":"  Confidante.  "}]"#,
         ),
     ]);
-    let resp = post_form(&app, "/worlds/redmist_estate/characters", &body).await;
+    let resp = post_card_form(&app, "/worlds/redmist_estate/characters", &body).await;
     assert_answers_nothing(resp).await;
 
     let chars = world_characters(&storage, "redmist_estate");
@@ -192,7 +192,7 @@ async fn test_creating_character_refuses_blank_names_bad_keys_duplicates_and_del
 
     for bad_name in ["", "   \n\t  "] {
         let body = form_encode(&[("id", "valid_key"), ("name", bad_name)]);
-        let resp = post_form(&app, "/worlds/test/characters", &body).await;
+        let resp = post_card_form(&app, "/worlds/test/characters", &body).await;
         assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
     }
 
@@ -207,7 +207,7 @@ async fn test_creating_character_refuses_blank_names_bad_keys_duplicates_and_del
         long_key.as_str(),
     ] {
         let body = form_encode(&[("id", bad_key), ("name", "Unique Name")]);
-        let resp = post_form(&app, "/worlds/test/characters", &body).await;
+        let resp = post_card_form(&app, "/worlds/test/characters", &body).await;
         assert_eq!(
             resp.status(),
             StatusCode::BAD_REQUEST,
@@ -217,7 +217,7 @@ async fn test_creating_character_refuses_blank_names_bad_keys_duplicates_and_del
 
     for dup_name in ["Test Character", "  test character  ", "TEST CHARACTER"] {
         let body = form_encode(&[("id", "another_key"), ("name", dup_name)]);
-        let resp = post_form(&app, "/worlds/test/characters", &body).await;
+        let resp = post_card_form(&app, "/worlds/test/characters", &body).await;
         assert_eq!(
             resp.status(),
             StatusCode::BAD_REQUEST,
@@ -227,7 +227,7 @@ async fn test_creating_character_refuses_blank_names_bad_keys_duplicates_and_del
 
     for taken_key in ["character_1", "removed_seed"] {
         let body = form_encode(&[("id", taken_key), ("name", "Fresh Name")]);
-        let resp = post_form(&app, "/worlds/test/characters", &body).await;
+        let resp = post_card_form(&app, "/worlds/test/characters", &body).await;
         assert_eq!(
             resp.status(),
             StatusCode::BAD_REQUEST,
@@ -266,7 +266,7 @@ async fn test_editing_character_saves_updates_keeps_key_and_preserves_missing_re
             r#"[{"with":"ghost_char","static":"Old acquaintance."}]"#,
         ),
     ]);
-    let resp = post_form(&app, "/worlds/redmist_estate/characters/gabriella", &body).await;
+    let resp = post_card_form(&app, "/worlds/redmist_estate/characters/gabriella", &body).await;
     assert_answers_nothing(resp).await;
 
     let chars = world_characters(&storage, "redmist_estate");
@@ -287,7 +287,7 @@ async fn test_editing_character_saves_updates_keeps_key_and_preserves_missing_re
     );
 
     let dup_body = form_encode(&[("name", " carla ")]);
-    let dup_resp = post_form(
+    let dup_resp = post_card_form(
         &app,
         "/worlds/redmist_estate/characters/gabriella",
         &dup_body,
@@ -334,7 +334,7 @@ async fn test_relationship_rules_and_malformed_json_refuse_with_400_http() {
 
     for (label, rel_json) in cases {
         let body = form_encode(&[("name", "Gabriella"), ("relationships_json", rel_json)]);
-        let resp = post_form(&app, "/worlds/redmist_estate/characters/gabriella", &body).await;
+        let resp = post_card_form(&app, "/worlds/redmist_estate/characters/gabriella", &body).await;
         assert_eq!(
             resp.status(),
             StatusCode::BAD_REQUEST,
@@ -432,7 +432,7 @@ async fn test_deleting_character_keeps_games_triggers_relationships_and_blocks_r
     );
 
     let reuse_body = form_encode(&[("id", "gabriella"), ("name", "Gabriella Reborn")]);
-    let reuse_resp = post_form(&app, "/worlds/redmist_estate/characters", &reuse_body).await;
+    let reuse_resp = post_card_form(&app, "/worlds/redmist_estate/characters", &reuse_body).await;
     assert_eq!(reuse_resp.status(), StatusCode::BAD_REQUEST);
     let reuse_body = response_body(reuse_resp).await;
     assert!(
@@ -470,7 +470,7 @@ async fn test_missing_character_or_world_answers_404_with_name_http() {
     assert_eq!(del_get_status, StatusCode::NOT_FOUND);
     assert!(del_get_body.contains("gabriella"));
 
-    let edit_post_resp = post_form(
+    let edit_post_resp = post_card_form(
         &app,
         "/worlds/redmist_estate/characters/gabriella",
         &form_encode(&[("name", "Gabriella")]),
@@ -498,7 +498,7 @@ async fn test_missing_character_or_world_answers_404_with_name_http() {
         assert!(body.contains("no_such_world"));
     }
 
-    let create_missing_world = post_form(
+    let create_missing_world = post_card_form(
         &app,
         "/worlds/no_such_world/characters",
         &form_encode(&[("id", "a"), ("name", "Alpha")]),
@@ -508,7 +508,7 @@ async fn test_missing_character_or_world_answers_404_with_name_http() {
     let create_missing_body = response_body(create_missing_world).await;
     assert!(create_missing_body.contains("no_such_world") && create_missing_body.contains("Alpha"));
 
-    let update_missing_world = post_form(
+    let update_missing_world = post_card_form(
         &app,
         "/worlds/no_such_world/characters/carla",
         &form_encode(&[("name", "Carla")]),
@@ -549,7 +549,7 @@ async fn test_character_edit_reaches_next_narrator_and_retry_prompts_http() {
         ("example_dialogue", "Inspect the astrolabe."),
         ("secrets", "guards_the_vault_cipher"),
     ]);
-    let first_edit_resp = post_form(
+    let first_edit_resp = post_card_form(
         &app,
         "/worlds/test/characters/character_1",
         &first_edit_body,
@@ -573,7 +573,7 @@ async fn test_character_edit_reaches_next_narrator_and_retry_prompts_http() {
             r#"[{"with":"missing_ally","static":"RETRY_RELATIONSHIP_MARKER"}]"#,
         ),
     ]);
-    let retry_edit_resp = post_form(
+    let retry_edit_resp = post_card_form(
         &app,
         "/worlds/test/characters/character_1",
         &retry_edit_body,

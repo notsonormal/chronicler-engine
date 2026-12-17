@@ -24,7 +24,7 @@ Every request ends in one of five outcomes. The status chooses the outcome:
 
 - **Done**: a `2xx`.
 - **Refused**: a `409`. It means a busy Game. It also means a request that names a Game that is no longer active, or a Message that is no longer the last one.
-- **Invalid**: any other `4xx`, such as a `400` for a bad value. A dialog opener, or an editor write whose path names a gone record (create included), answers `404`.
+- **Invalid**: any other `4xx`, such as a `400` for a bad value and a `413` for a card form over its size limit. A dialog opener, or an editor write whose path names a gone record (create included), answers `404`.
 - **Failed**: a `5xx`.
 - **No answer**: a network error, or an ask or a load that stays silent for its time limit.
 
@@ -138,7 +138,7 @@ The management panels are Settings, Prompt Presets, Worlds, Games, and LLM Messa
 
 - **Settings**: the LLM connections and the Connection slots on the Connections sub-tab, and the text-check settings on the Text Check sub-tab.
 - **Prompt Presets**: the prompt presets of each type. A card shows a short preview, and the full preset opens in the edit dialog.
-- **Worlds**: a tree of the Worlds (with each World's Characters, World Personas, and Triggers) and the Free Personas beside a preview pane for the selected item. The World editor, the Trigger editor, the tabbed Character editor, the Character delete confirmation, and the tabbed Persona editor open in the edit dialog.
+- **Worlds**: a tree of the Worlds (with each World's Characters, World Personas, and Triggers) and the Free Personas beside a preview pane for the selected item. The World editor, the Trigger editor, the tabbed Character editor, the Character delete confirmation, and the tabbed Persona editor open in the edit dialog. The Character and Persona editors save as `multipart/form-data`. Each portrait slot takes a PNG, JPEG or WebP file of up to 10 MB, which the editor previews until Save, and a slot can also pick a seed image or an earlier upload. The type comes from the bytes. `GET /images/<hash>` serves an upload.
 - **Games**: the active Game, the New Game control, and the saved Games of every World, in pages. A Game has a stable generated name and a Display name.
 - **LLM Messages**: the record of each LLM call that a role makes, failed calls included. A row shows the header of the call, plus a non-error unprompted badge and entry list when a Narration or event Narration named keyed entries absent from its prompt. The full record opens in the edit dialog.
 

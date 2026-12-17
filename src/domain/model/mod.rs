@@ -24,6 +24,7 @@ pub mod saved_games_page;
 pub mod scenario;
 pub mod settings;
 pub mod state;
+pub mod stored_image;
 pub mod story_window;
 pub mod tail;
 pub mod template;
