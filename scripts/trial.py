@@ -20,14 +20,25 @@ off the map of the World.
     python scripts/trial.py export tmp/pf18/redmist_julian/trial-1
     python scripts/trial.py compare tmp/pf18/redmist_julian/trial-*
     python scripts/trial.py rebuild tmp/pf18/redmist_julian/trial-1 --db db/x.db
+    python scripts/trial.py resume tmp/pf18/redmist_julian/trial-1 --db db/x.db
 
 ``run`` needs a probe server (see ``/chronicler-ui-investigator``) and reads its
 DB directly. It reads only the calls of the Game it plays. ``llm_messages`` keeps
 the newest 1,000 rows over all Games, so ``run`` copies each new row of its Game
-into ``calls.jsonl`` while the trial plays. The client writes ``story.json`` and
+into ``calls.jsonl`` while the trial plays. ``run`` refuses to write into an
+existing ``trial-{repeat}`` folder. The client writes ``story.json`` and
 ``run.json`` after the last Cycle, so a client that dies leaves a pack without
 them. ``rebuild`` writes both from the DB, adds the rows of the pack's Game that
 are still in the DB to ``calls.jsonl``, and exports the pack.
+
+``resume`` needs the probe server too, and a pack with ``run.json``: run
+``rebuild`` first on a pack that a dead client left. It plays the stopped Game of
+the pack into the same pack until the Game has played the Budget of the pack's
+``setup.json``. It does not set the Connections, so the probe server must still
+hold the ones that the setup names. The token limit and the restart limit count
+from the start of each ``resume``, not over the whole Game. ``run.json`` describes
+the last pass. Its ``resumed_after`` list holds one entry for each earlier pass:
+the Cycles played, tokens, seconds and restarts of that pass, and how it stopped.
 """
 
 from __future__ import annotations
@@ -95,8 +106,7 @@ class CallKind(NamedTuple):
     story: bool
 
 
-# The Narrator records `narrator` for both of its kinds, so `call_kind` reads the answer
-# to tell them apart.
+# The Narrator records `narrator` for both of its kinds.
 CALL_KINDS = {
     "narration": CallKind("narrator", True),
     "impersonate": CallKind("narrator", True),
@@ -831,15 +841,9 @@ def run_record(
     }
 
 
-def play_trial(client, conn, setup, pack, timeout, clock):
-    pack.mkdir(parents=True, exist_ok=True)
-    client = apply_setup(client, setup, conn)
+def play_game(client, conn, setup, pack, timeout, clock):
     game_id = client.game_id
-    snapshot = setup_snapshot(conn, setup, game_id)
-    (pack / "setup.json").write_text(json.dumps(snapshot, indent=2), encoding="utf-8")
-
     calls_path = pack / "calls.jsonl"
-    calls_path.write_text("", encoding="utf-8")
     state = TrialState(calls_path, newest_call_id(conn), setup["token_limit"], game_id)
 
     budget = setup["cycles"]
@@ -909,6 +913,27 @@ def play_trial(client, conn, setup, pack, timeout, clock):
     return run
 
 
+def play_trial(client, conn, setup, pack, timeout, clock):
+    pack.mkdir(parents=True, exist_ok=True)
+    client = apply_setup(client, setup, conn)
+    game_id = client.game_id
+    snapshot = setup_snapshot(conn, setup, game_id)
+    (pack / "setup.json").write_text(json.dumps(snapshot, indent=2), encoding="utf-8")
+    (pack / "calls.jsonl").write_text("", encoding="utf-8")
+    return play_game(client, conn, setup, pack, timeout, clock)
+
+
+def refuse_existing_packs(out, repeats):
+    for repeat in range(1, repeats + 1):
+        pack = out / f"trial-{repeat}"
+        if pack.exists():
+            raise TrialError(
+                f"{pack} already exists: `trial.py run` does not overwrite a trial "
+                f"pack. Move it aside, or continue its Game with "
+                f"`trial.py resume {pack}`"
+            )
+
+
 def cmd_run(
     args,
     transport=http_request,
@@ -921,11 +946,12 @@ def cmd_run(
         raise TrialError(
             f"the database {db_path} does not exist; --db names the probe server's DB"
         )
+    out = Path(setup["out"])
+    refuse_existing_packs(out, setup["repeats"])
     with contextlib.closing(connect(str(db_path))) as conn:
         require_game_column(conn)
         check_connections(conn, setup)
         set_history_size(conn, setup)
-        out = Path(setup["out"])
         out.mkdir(parents=True, exist_ok=True)
         client = ProbeClient(args.base, transport)
         packs = []
@@ -940,6 +966,62 @@ def cmd_run(
             print(f'trial-{number}: {trial["tokens_total"]:,} tokens')
         print(f'total: {sum(trial["tokens_total"] for trial in trials):,} tokens')
         return trials
+
+
+def cmd_resume(
+    args,
+    transport=http_request,
+    connect=sqlite3.connect,
+    clock=Clock(time.sleep, time.time),
+):
+    pack = Path(args.pack)
+    setup_path = pack / "setup.json"
+    if not setup_path.is_file():
+        raise TrialError(f"{setup_path} does not exist; the pack names no Game")
+    run_path = pack / "run.json"
+    if not run_path.is_file():
+        raise TrialError(
+            f"{run_path} does not exist; run `trial.py rebuild` first to record "
+            "how the Game stopped"
+        )
+    setup = json.loads(setup_path.read_text(encoding="utf-8"))
+    previous = json.loads(run_path.read_text(encoding="utf-8"))
+    game_id = setup.get("game_id")
+    if not isinstance(game_id, int) or isinstance(game_id, bool):
+        raise TrialError(f"{setup_path} names no Game id")
+    previous_stop = previous.get("stop")
+    if not isinstance(previous_stop, dict) or not isinstance(
+        previous.get("cycles_played"), int
+    ):
+        raise TrialError(f"{run_path} holds no stop record to resume after")
+    if previous["cycles_played"] >= setup["cycles"]:
+        raise TrialError(
+            f"{pack} already played its Budget of {setup['cycles']} Cycles; "
+            "there is nothing to resume"
+        )
+    earlier_pass = {
+        "cycles_played": previous["cycles_played"],
+        "tokens_total": previous.get("tokens_total"),
+        "seconds": previous.get("seconds"),
+        "restarts": previous.get("restarts"),
+        **previous_stop,
+    }
+    db_path = Path(args.db)
+    if not db_path.is_file():
+        raise TrialError(
+            f"the database {db_path} does not exist; --db names the probe server's DB"
+        )
+    with contextlib.closing(connect(str(db_path))) as conn:
+        require_game_column(conn)
+        client = ProbeClient(args.base, transport)
+        client.send(TrialRequest("POST", f"/games/{game_id}/switch", {}))
+        client = client.for_game(game_id)
+        run = play_game(client, conn, setup, pack, args.timeout, clock)
+        merge_stored_calls(conn, pack, game_id)
+    run["resumed_after"] = [*previous.get("resumed_after", []), earlier_pass]
+    run_path.write_text(json.dumps(run, indent=2), encoding="utf-8")
+    export_pack(pack)
+    return run
 
 
 def words(text):
@@ -1139,8 +1221,7 @@ def read_story(pack):
     return story
 
 
-# The pack lists the kinds of story call in this order.
-STORY_CALL_LABELS = {
+STORY_CALL_LABELS_IN_PACK_ORDER = {
     "narration": "Narration",
     "impersonate": "Impersonate",
     "event-narration": "Event Narration",
@@ -1253,7 +1334,7 @@ def middle(values):
 
 def wait_summary(waits):
     summary = {}
-    for kind in STORY_CALL_LABELS:
+    for kind in STORY_CALL_LABELS_IN_PACK_ORDER:
         turns = [turn for turn in waits.turns if turn.story_call["kind"] == kind]
         write_aheads = [found for found in waits.write_aheads if found.after["kind"] == kind]
         if not turns and not write_aheads:
@@ -1589,7 +1670,8 @@ def wait_lines(pack):
     ]
     for kind, row in wait_summary(waits).items():
         lines.append(
-            f'| {STORY_CALL_LABELS[kind]} | {row["turns"]} | {seconds_text(row["other_median"])} | '
+            f'| {STORY_CALL_LABELS_IN_PACK_ORDER[kind]} | {row["turns"]} | '
+            f'{seconds_text(row["other_median"])} | '
             f'{row["cut_turns"]} | {seconds_text(row["cut_median"])} | '
             f'{seconds_text(row["cut_largest"])} | {row["backup_calls"]} | '
             f'{row["write_ahead_calls"]} | {seconds_text(row["hold_median"])} | '
@@ -1603,7 +1685,8 @@ def wait_lines(pack):
             "|---|---|---|---|---|"
         )
         lines.extend(
-            f'| {call_link(turn.story_call)} | {STORY_CALL_LABELS[turn.story_call["kind"]]} | '
+            f'| {call_link(turn.story_call)} | '
+            f'{STORY_CALL_LABELS_IN_PACK_ORDER[turn.story_call["kind"]]} | '
             f"{writer_count_text(turn.backup_calls)} | {seconds_text(turn.writer_time)} | "
             f"{seconds_text(turn.wait)} |"
             for turn in cut_turns
@@ -1616,7 +1699,8 @@ def wait_lines(pack):
             "| After story call | Kind of Job | Write-ahead calls | Hold |\n|---|---|---|---|"
         )
         lines.extend(
-            f'| {call_link(found.after)} | {STORY_CALL_LABELS[found.after["kind"]]} | '
+            f'| {call_link(found.after)} | '
+            f'{STORY_CALL_LABELS_IN_PACK_ORDER[found.after["kind"]]} | '
             f"{writer_count_text(found.calls)} | {seconds_text(found.hold)} |"
             for found in waits.write_aheads
         )
@@ -1770,9 +1854,11 @@ def compare_packs(packs, out):
     row("First history cut (call)", lambda s: s["first_cut_call"] or "none")
     row("Narration words (median)", lambda s: median_of(s["words_narration"]))
     row("Input words (median)", lambda s: median_of(s["words_input"]))
-    kinds = [kind for kind in STORY_CALL_LABELS if any(kind in s["waits"] for s in sums)]
+    kinds = [
+        kind for kind in STORY_CALL_LABELS_IN_PACK_ORDER if any(kind in s["waits"] for s in sums)
+    ]
     for kind in kinds:
-        label = STORY_CALL_LABELS[kind]
+        label = STORY_CALL_LABELS_IN_PACK_ORDER[kind]
 
         def of_kind(text, kind=kind):
             return lambda s: text(s["waits"][kind]) if kind in s["waits"] else "-"
@@ -1864,16 +1950,8 @@ def rebuilt_run(setup, story, calls):
     )
 
 
-def rebuild(conn, pack):
-    """A rebuild keeps the live `calls.jsonl`, which can hold rows that retention has
-    dropped from the DB since."""
-    pack = Path(pack)
-    setup_path = pack / "setup.json"
-    if not setup_path.is_file():
-        raise TrialError(f"{setup_path} does not exist; the pack names no Game")
-    require_game_column(conn)
-    setup = json.loads(setup_path.read_text(encoding="utf-8"))
-    game_id = setup["game_id"]
+def merge_stored_calls(conn, pack, game_id):
+    """The live `calls.jsonl` can hold rows that retention has dropped from the DB since."""
     live = read_calls(pack)
     stored = rows(
         conn, "select * from llm_messages where game_id = ? order by id", (game_id,)
@@ -1884,7 +1962,18 @@ def rebuild(conn, pack):
     (pack / "calls.jsonl").write_text(
         "".join(json.dumps(call) + "\n" for call in calls), encoding="utf-8"
     )
-    story = game_story(conn, game_id)
+    return calls
+
+
+def rebuild(conn, pack):
+    pack = Path(pack)
+    setup_path = pack / "setup.json"
+    if not setup_path.is_file():
+        raise TrialError(f"{setup_path} does not exist; the pack names no Game")
+    require_game_column(conn)
+    setup = json.loads(setup_path.read_text(encoding="utf-8"))
+    calls = merge_stored_calls(conn, pack, setup["game_id"])
+    story = game_story(conn, setup["game_id"])
     (pack / "story.json").write_text(json.dumps(story, indent=2), encoding="utf-8")
     (pack / "run.json").write_text(
         json.dumps(rebuilt_run(setup, story, calls), indent=2), encoding="utf-8"
@@ -1930,6 +2019,31 @@ def main():
     )
     export_parser = commands.add_parser("export", help="write a pack from a trial folder")
     export_parser.add_argument("pack")
+    resume_parser = commands.add_parser(
+        "resume",
+        help="continue the stopped Game of a trial pack to its Budget",
+        description=(
+            "Continue the stopped Game of a trial pack, in the same pack, until "
+            "the Game has played the Budget of the pack's setup.json. The token "
+            "limit and the restart limit count from the start of this resume, "
+            "not over the whole Game."
+        ),
+    )
+    resume_parser.add_argument(
+        "pack", help="the trial pack folder, such as tmp/pf18/redmist_julian/trial-1"
+    )
+    resume_parser.add_argument(
+        "--base", default=DEFAULT_BASE, help=f"the probe server ({DEFAULT_BASE})"
+    )
+    resume_parser.add_argument(
+        "--db", default=DEFAULT_DB, help=f"the probe server's DB ({DEFAULT_DB})"
+    )
+    resume_parser.add_argument(
+        "--timeout",
+        type=int,
+        default=DEFAULT_TIMEOUT,
+        help="seconds to wait for one run before the script stops it",
+    )
     compare_parser = commands.add_parser(
         "compare", help="write the summary of two or more packs side by side"
     )
@@ -1949,6 +2063,7 @@ def main():
     commands_by_name = {
         "run": cmd_run,
         "export": cmd_export,
+        "resume": cmd_resume,
         "compare": cmd_compare,
         "rebuild": cmd_rebuild,
     }
