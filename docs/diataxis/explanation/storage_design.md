@@ -9,6 +9,12 @@ title: Storage and Bootstrap Design
 
 A `Storage` holds no Game, so each caller names the Game it reads or writes. A Job therefore cannot write to a Game that a switch made active while the Job ran.
 
+## One database file shared with external readers
+
+The server shares its database file with `scripts/trial.py` and `sqlite3` inspection while it runs. A rollback-journal database locks the whole file, so a writer blocks a reader until the write ends. WAL journal mode lets a reader see the last committed state while a writer holds a transaction. The busy timeout makes a writer wait for a short lock instead of failing at once. This keeps the trial script and the server on one file without retry logic of their own.
+
+The cost is the `-wal` and `-shm` sidecar files and a copy rule for a live database. A file copy that reads only the `.db` file can miss the committed rows in the `-wal` file.
+
 ## The change revision in the storage layer
 
 Every save of data passes the one wrapper that dispatches a `Storage` method, or the commit of a transaction. The revision rises at those two points. So the LLM message recorder, Settings, prompt presets and Worlds raise it with no code of their own. One exhaustive map says which `StorageCall` writes. So the build stops a new call that does not say whether it writes, before the screen can go stale.

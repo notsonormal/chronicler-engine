@@ -8,6 +8,7 @@ mod fixtures;
 mod storage_ext;
 
 mod changes;
+mod db;
 mod llm_message_storage;
 mod preset_storage;
 mod story_storage;

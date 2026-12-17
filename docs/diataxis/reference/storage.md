@@ -22,6 +22,14 @@ Every game-scoped read and write names its Game, typed `GameId`. `Storage::newes
 | Rewrite chat | The requests of the player on one Message, and the Drafts that answer each request. | `rewrite_rows` |
 | Dock record | The offered set and at most one Options failure. A Game has one. | `game_docks` |
 
+## Concurrency
+
+A file-backed database opens in WAL journal mode with an explicit busy timeout. An in-memory database keeps `memory` journal mode.
+
+WAL mode keeps the recent writes of a live database in a `-wal` file and a `-shm` shared-memory file beside the `.db` file. A reader sees the last committed state while a writer holds an open transaction. The last connection to close folds the `-wal` file into the `.db` file.
+
+A copy of a live `.db` file needs the server stopped or a checkpoint first. `PRAGMA wal_checkpoint(TRUNCATE)` folds the `-wal` file into the `.db` file, so the copy holds the complete database.
+
 ## Reads of the Story
 
 `Storage::stories()`, `Storage::docks()` and `Storage::rewrite()` return the read handles `StoryReads`, `DockReads` and `RewriteReads`. Each read names its Game. The story window, with the end-of-story facts, comes from one read.
