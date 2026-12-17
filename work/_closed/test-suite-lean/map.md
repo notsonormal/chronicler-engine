@@ -1,7 +1,7 @@
 # Map: Lean and fast integration and browser tests
 
 Labels: wayfinder:map
-Status: open
+Status: closed
 
 ## Destination
 
@@ -16,8 +16,8 @@ Build-included. Faster, leaner integration and browser test suites (`tests/http/
 - **Keep spec tests as the main layer — optimize where time actually goes (owner, 2026-12-13):** Do NOT swing back toward Rust unit tests or reopen the 2026-12-04 unit-vs-spec boundary. `tests/http/` runs 993 integration tests in 21–30 s uncontended, so migrating HTTP scenarios back to unit tests gives negligible speed gain while reintroducing "unit vs spec" ambiguity. Keep 1 behaviour = 1 scenario = 1 test (no many-to-one tags), use cross-route rules so shared status/refusal handling is tested once instead of per route, and focus effort on the real bottlenecks: **browser tests** (200+ s), **`build.py` / `py-tests`** (31–99 s), and **draining `requires_migration/`**.
 - **Outside check (owner, 2026-12-13):** Before closing the map, compare `python build.py integration`, `browser`, and full-gate wall times against the `1ba2812b` baseline, and run `python build.py mutants` on modules touched by deleted or merged tests so any new surviving mutant is caught or explicitly accepted.
 - **Boundaries with sibling maps and issues:**
-  - [What Chronicler could take from AgNesse and Tear](../agnesse-and-tear/map.md): stays separate. Its future decisions on spec style, tag selection, or browser waits should read the spec-to-test contract settled here.
-  - [The turn flow](../turn-flow/map.md): actively modifying action-area, status, and failure-display code and tests. Coordinate edits to `tests/browser/stub/failure_display.rs`, `tests/browser/stub/action_controls.rs`, and `tests/http/failure_display.rs` if work runs concurrently.
+  - [What Chronicler could take from AgNesse and Tear](../../wayfinder-maps/agnesse-and-tear/map.md): stays separate. Its future decisions on spec style, tag selection, or browser waits should read the spec-to-test contract settled here.
+  - [The turn flow](../../wayfinder-maps/turn-flow/map.md): actively modifying action-area, status, and failure-display code and tests. Coordinate edits to `tests/browser/stub/failure_display.rs`, `tests/browser/stub/action_controls.rs`, and `tests/http/failure_display.rs` if work runs concurrently.
   - [Run only the tests a change can reach](../../issues/pending/37-feature-run-only-the-tests-a-change-can-reach.md): stays a separate pending issue (out of scope here).
 - **Skills & docs:** `/grilling`, `/domain-modeling`, `/simple-after-plan`; `tests/STRATEGY.md`, `docs/diataxis/reference/coding_standards/integration_test_standards.md`, `scripts/validate_feature_spec.py`, `CONTEXT.md`, [integration and browser test review](../../wiki/reports/test-suite-review-2026-12-13.md), [Effort: test quality](../../wiki/work-streams/test-quality.md), [Effort: build and test speed](../../wiki/work-streams/build-and-test-speed.md).
 
@@ -45,7 +45,7 @@ Build-included. Faster, leaner integration and browser test suites (`tests/http/
 ## Not yet specified
 
 - **Deletion ideas of the ambition audit (2026-12-15, owner decision, merged from [issue 42](../../issues/closed/42-chore-the-other-deletion-ideas-of-the-ambition-audit.md), now closed).** The audit of 2026-11-28 listed five ideas that it did not try ([report](../../issues/assets/ambition-audit-2026-11-28/02-delete-half/report.md), [inventory](../../issues/assets/ambition-audit-2026-11-28/02-delete-half/inventory.md)). The line estimates are the audit's. Status at `cb364e75`:
-  - **Idea 1, remove repeated test set-up** in the other test files, as `B-dedup-actions.patch` did for `tests/http/actions.rs` (the audit estimates 4,200 to 5,900 lines, low risk). On 2026-12-17 [ticket 15](issues/15-task-final-benchmark-and-mutation-check.md) measured ~1,000 net lines left in `tests/http/` and `tests/browser/` and recommended no ticket. Awaiting the owner's decision: drop it, or add one last dedup build ticket.
+  - **Idea 1, remove repeated test set-up:** ruled out of scope on 2026-12-17 (see Out of scope).
   - **Idea 2, pair the 53 tests of `tests/http/requires_migration/`: stale.** [Ticket 06](issues/06-task-drain-requires-migration-quarantine.md) deleted the folder (`e7693dc3`).
   - **Idea 3, collapse abstractions with one implementation: open, a guess.** The three Agent traits still exist (`src/application/agents/trait_def.rs`), and each has one impl. A change there is not a test change. It needs its own issue if the owner wants it.
   - **Idea 4, remove `Storage::save_settings`: stale.** It is at `src/adapters/driven/storage/settings.rs:95`. It is no longer dead in production code: `src/test_support/test_app_builder.rs:201` and many tests call it as a test-seeding helper. Removing it saves no lines.
@@ -54,7 +54,8 @@ Build-included. Faster, leaner integration and browser test suites (`tests/http/
 
 ## Out of scope
 
+- **Ambition audit Idea 1, a last test set-up dedup (owner, 2026-12-17):** [ticket 15](issues/15-task-final-benchmark-and-mutation-check.md) measured about 1,000 net repeated lines left in `tests/http/` and `tests/browser/`, with no wall-time effect. No ticket; cleanup happens in normal edits.
 - **Reopening the unit-vs-spec boundary for Rust tests (owner, 2026-12-13):** The 2026-12-04 "spec tests are the main layer" rule stands; HTTP integration tests run in 21–30 s uncontended, so migrating HTTP scenarios back to Rust unit tests is not worth the churn or placement ambiguity.
 - **Selective/reachable test runs** ([Run only the tests a change can reach](../../issues/pending/37-feature-run-only-the-tests-a-change-can-reach.md)): dependency-graph test selection for inner-loop runs remains its own pending issue.
 - **`tests/storage/` and `tests/bootstrap/` refactoring:** both tiers were already lean at `1ba2812b` (18 tests / 5.1 s and 5 tests / 2.4 s); they only receive migrated tests if `requires_migration/` or HTTP pruning moves one there.
-- **AgNesse and Tear tool adoption:** remains in [What Chronicler could take from AgNesse and Tear](../agnesse-and-tear/map.md).
+- **AgNesse and Tear tool adoption:** remains in [What Chronicler could take from AgNesse and Tear](../../wayfinder-maps/agnesse-and-tear/map.md).

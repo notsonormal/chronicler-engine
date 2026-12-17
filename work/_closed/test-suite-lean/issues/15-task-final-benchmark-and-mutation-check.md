@@ -54,3 +54,8 @@ Selection (12 files, the HTTP handlers and services whose deleted tests touched 
 ### 3. Remaining repeated set-up (ambition audit Idea 1)
 
 A scout measured `tests/http/` and `tests/browser/` at `ebb5d67f` with line-window clone detection (5-line windows, normalized): 299 disjoint repeated blocks, 4,314 lines; an estimated **~1,000 net lines** a dedup would remove (~370 of them pure set-up), about 2 % of the test code, mostly blocks that repeat 2–3 times. The audit's 4,200–5,900 estimate covered all test files including `requires_migration/`, which ticket 06 deleted. Helpers exist but are often bypassed (`TestAppBuilder::default_test` 187 uses beside `app_with_script` 99; `click_and_settle` 47 uses beside 105 raw click chains). Top files: `tests/http/swipe_new.rs`, `tests/http/prompt_presets.rs`, `tests/http/actions.rs`, then `tests/browser/stub/action_controls.rs`. Wall-time effect: none expected. Recommendation: no dedup ticket on this map; close the map. Owner decides.
+
+### Owner decisions, 2026-12-17
+
+- Close the map with no set-up dedup ticket (Idea 1 ruled out of scope).
+- Cover the `next_copy_name` gap with a test: scenario `21.33` now duplicates a third time and checks "Original (Copy 3)". Mutation run `20261217-030407-all`: 4 of 4 caught. Commit `6c088520` on branch `test-suite-lean/15-copy-3`, awaiting merge approval.

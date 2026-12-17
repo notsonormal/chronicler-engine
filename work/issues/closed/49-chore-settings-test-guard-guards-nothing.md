@@ -20,4 +20,4 @@ Eight files under `tests/http/` still take the guard, at about 120 places. `prom
 
 ## Comments
 
-- 2026-12-13, closed: consolidated into [Lean and fast integration and browser tests](../../wayfinder-maps/test-suite-lean/map.md), ticket [Remove unused `SettingsTestGuard` locks](../../wayfinder-maps/test-suite-lean/issues/05-task-remove-unused-settings-test-guard.md). The defect and "Done when" above carry over there.
+- 2026-12-13, closed: consolidated into [Lean and fast integration and browser tests](../../_closed/test-suite-lean/map.md), ticket [Remove unused `SettingsTestGuard` locks](../../_closed/test-suite-lean/issues/05-task-remove-unused-settings-test-guard.md). The defect and "Done when" above carry over there.
