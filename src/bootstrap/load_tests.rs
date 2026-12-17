@@ -118,7 +118,7 @@ fn test_shipped_settings_file_seeds_the_settings_row() {
     use crate::bootstrap::load::seed_settings;
 
     let data_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data");
-    let storage = crate::test_support::sqlite_storage().expect("sqlite storage");
+    let storage = crate::test_support::empty_sqlite_storage();
 
     seed_settings(&storage, &data_dir).expect("seeding the shipped file must succeed");
 

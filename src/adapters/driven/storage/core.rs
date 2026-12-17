@@ -54,7 +54,6 @@ pub enum StorageCall {
     SavePreset,
     SaveSettings,
     SeedCharacter,
-    SeedGameRow,
     SeedPersona,
     SeedSettings,
     SeedWorld,
@@ -86,7 +85,6 @@ impl StorageCall {
             | Self::SavePreset
             | Self::SaveSettings
             | Self::SeedCharacter
-            | Self::SeedGameRow
             | Self::SeedPersona
             | Self::SeedSettings
             | Self::SeedWorld
@@ -215,7 +213,7 @@ impl Storage {
         }
     }
 
-    pub(crate) fn with_conn<F, T>(&self, call: StorageCall, f: F) -> Result<T, EngineError>
+    pub(super) fn with_conn<F, T>(&self, call: StorageCall, f: F) -> Result<T, EngineError>
     where
         F: FnOnce(&rusqlite::Connection) -> Result<T, EngineError>,
     {
@@ -234,7 +232,7 @@ impl Storage {
         WriteOverrides {}
     }
 
-    pub(crate) fn with_conn_and_writes<F, T>(
+    pub(super) fn with_conn_and_writes<F, T>(
         &self,
         call: StorageCall,
         f: F,

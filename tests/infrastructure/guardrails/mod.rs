@@ -257,6 +257,15 @@ fn guardrails_sweep_src() {
             check: SweepCheck::Trees(check_application_storage_importers),
         },
         SweepRule {
+            name: "test support writes through the storage API",
+            scope: Scope {
+                under: &["test_support/"],
+                files: Files::Production,
+                ..Scope::TREE
+            },
+            check: SweepCheck::Text(check_test_support_writes_through_storage),
+        },
+        SweepRule {
             name: "stored JSON is read by `Json<T>`",
             scope: Scope {
                 under: &[STORAGE_SCOPE],
