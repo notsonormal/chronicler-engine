@@ -6,6 +6,7 @@ use axum::extract::{Form, State};
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
 
+use chronicler_engine::adapters::driving::http::triggers::templates::triggers::TriggerFormTemplate;
 use chronicler_engine::adapters::driving::http::utils::answer_words::{
     answer_response, item_named, ErrorAnswer,
 };
@@ -195,6 +196,24 @@ pub(super) async fn edit_world_form_fragment(
     match worlds.worlds.iter().find(|entry| entry.world.key == key) {
         Some(entry) => Html(world_form_html(Some(&entry.world))).into_response(),
         None => not_found_answer(MissingRecord::World(None)),
+    }
+}
+
+pub(super) async fn new_trigger_form_fragment(
+    State(state): State<Arc<StubState>>,
+    axum::extract::Path(key): axum::extract::Path<String>,
+) -> Response<Body> {
+    use askama::Template;
+
+    let worlds = state.worlds.lock().expect("stub worlds lock poisoned");
+    match worlds.worlds.iter().find(|entry| entry.world.key == key) {
+        Some(entry) => Html(
+            TriggerFormTemplate::from_world_details(entry, None)
+                .render()
+                .expect("render the Trigger form"),
+        )
+        .into_response(),
+        None => not_found_answer(MissingRecord::World(Some(key))),
     }
 }
 

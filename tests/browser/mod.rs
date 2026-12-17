@@ -15,4 +15,5 @@ mod room;
 mod runners;
 mod stub;
 mod support;
+mod triggers;
 mod worlds;

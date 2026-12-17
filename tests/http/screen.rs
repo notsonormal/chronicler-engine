@@ -127,6 +127,26 @@ async fn test_every_post_route_answers_with_the_revision_stamp() {
             String::new(),
         ),
         (
+            "/worlds/:key/triggers",
+            "/worlds/no-such-world/triggers".into(),
+            String::new(),
+        ),
+        (
+            "/worlds/:key/triggers/:trigger_key",
+            "/worlds/no-such-world/triggers/no-such".into(),
+            String::new(),
+        ),
+        (
+            "/worlds/:key/triggers/:trigger_key/delete",
+            "/worlds/no-such-world/triggers/no-such/delete".into(),
+            String::new(),
+        ),
+        (
+            "/worlds/:key/triggers/:trigger_key/move",
+            "/worlds/no-such-world/triggers/no-such/move".into(),
+            String::new(),
+        ),
+        (
             "/connections/add",
             "/connections/add".into(),
             "conn_name=Alpha&conn_provider=mock&conn_model=m&conn_api_key=&conn_base_url=".into(),
@@ -342,7 +362,7 @@ const JOB_BUSY_ROUTES: [&str; 13] = [
 
 const SEND_LOCKED_SETTINGS_ROUTES: [&str; 1] = ["/games/:id/settings"];
 
-const NON_BUSY_POST_ROUTES: [&str; 21] = [
+const NON_BUSY_POST_ROUTES: [&str; 25] = [
     "/reset",
     "/status/reset-busy",
     "/games",
@@ -351,6 +371,10 @@ const NON_BUSY_POST_ROUTES: [&str; 21] = [
     "/worlds",
     "/worlds/:key",
     "/worlds/:key/delete",
+    "/worlds/:key/triggers",
+    "/worlds/:key/triggers/:trigger_key",
+    "/worlds/:key/triggers/:trigger_key/delete",
+    "/worlds/:key/triggers/:trigger_key/move",
     "/connections/add",
     "/connections/test",
     "/connections/:id/test",

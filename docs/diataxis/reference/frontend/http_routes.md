@@ -110,3 +110,9 @@ The following routes have handler-module prefixes not listed in the script's `AR
 | POST | `/rewrite/show` | `show_draft_handler` |
 | POST | `/rewrite/use` | `use_draft_handler` |
 | GET | `/screen` | `screen_handler` |
+| GET | `/fragment/worlds/:key/triggers/new` | `new_trigger_form_handler` |
+| GET | `/fragment/worlds/:key/triggers/:trigger_key/edit` | `edit_trigger_form_handler` |
+| POST | `/worlds/:key/triggers` | `create_trigger_handler` |
+| POST | `/worlds/:key/triggers/:trigger_key` | `update_trigger_handler` |
+| POST | `/worlds/:key/triggers/:trigger_key/delete` | `delete_trigger_handler` |
+| POST | `/worlds/:key/triggers/:trigger_key/move` | `move_trigger_handler` |

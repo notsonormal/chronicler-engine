@@ -218,6 +218,53 @@ class WorldTriggerTests(unittest.TestCase):
         self.assertEqual(check_errors, 0)
         self.assertIn("WARN:", output.getvalue())
 
+    def test_invalid_trigger_key_fails(self) -> None:
+        for bad_key in ["BadKey", "1st_meeting", "has-hyphen", "a" * 65, "trailing\n"]:
+            triggers = [self._trigger(bad_key, "gabriella", "entrance_hall")]
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                errors = vd.check_world_triggers(
+                    Path("triggers.json"), triggers, {"gabriella"}, {"entrance_hall"}
+                )
+            self.assertEqual(errors, 1, bad_key)
+            self.assertIn("FAIL:", output.getvalue())
+
+    def test_blank_or_null_trigger_fields_fail(self) -> None:
+        blank_name = self._trigger("t1", "gabriella", "entrance_hall")
+        blank_name["narration"]["name"] = "   "
+        null_name = self._trigger("t1b", "gabriella", "entrance_hall")
+        null_name["narration"]["name"] = None
+        blank_dir = self._trigger("t2", "gabriella", "entrance_hall")
+        blank_dir["narration"]["narration_prompt"] = "\t\n"
+        blank_char = self._trigger("t3", "   ", "entrance_hall")
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_world_triggers(
+                Path("triggers.json"),
+                [blank_name, null_name, blank_dir, blank_char],
+                {"gabriella"},
+                {"entrance_hall"},
+            )
+        self.assertEqual(errors, 4)
+        self.assertIn("blank name", output.getvalue())
+        self.assertIn("blank direction", output.getvalue())
+        self.assertIn("blank character_id", output.getvalue())
+
+    def test_fewer_than_zero_trigger_fails_while_eq_and_gte_zero_pass(self) -> None:
+        lt_zero = self._trigger("t_lt", "gabriella", "entrance_hall")
+        lt_zero["requirement"] = {"operator": "Lt", "threshold": 0}
+        eq_zero = self._trigger("t_eq", "gabriella", "entrance_hall")
+        eq_zero["requirement"] = {"operator": "Eq", "threshold": 0}
+        gte_zero = self._trigger("t_gte", "gabriella", "entrance_hall")
+        gte_zero["requirement"] = {"operator": "Gte", "threshold": 0}
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_world_triggers(
+                Path("triggers.json"),
+                [lt_zero, eq_zero, gte_zero],
+                {"gabriella"},
+                {"entrance_hall"},
+            )
+        self.assertEqual(errors, 1)
+        self.assertIn("fewer than 0 times", output.getvalue())
+
 
 class PersonaFolderTests(unittest.TestCase):
     def setUp(self) -> None:

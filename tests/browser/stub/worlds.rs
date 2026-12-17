@@ -159,6 +159,62 @@ async fn check_a_selection_click_during_a_load_drops_the_stale_answer(
     wait_for_pane_heading(&page, "Free Personas").await;
 }
 
+// [docs/specs/browser_triggers.md] SCENARIO: 52.2
+async fn check_trigger_autokey_normalizes_and_stops_after_manual_edit(
+    page: playwright_rs::Page,
+    _stub: StubServer,
+) {
+    open_worlds_tab(&page).await;
+    page.locator(r#".world-tree-group-label[data-worlds-sel="world:redmist_estate:triggers"]"#)
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_for_pane_heading(&page, "Triggers of Redmist Estate").await;
+
+    page.locator(r#"button[hx-get="/fragment/worlds/redmist_estate/triggers/new"]"#)
+        .await
+        .click(None)
+        .await
+        .unwrap();
+    wait_until_visible(
+        &page,
+        r#"#edit-dialog [data-trigger-form]"#,
+        Duration::from_secs(5),
+    )
+    .await;
+
+    let name_input = page.locator(r#"#edit-dialog input[name="name"]"#).await;
+    let key_input = page.locator(r#"#edit-dialog input[name="key"]"#).await;
+
+    name_input.fill("Café Brûlée", None).await.unwrap();
+    assert_eq!(key_input.input_value(None).await.unwrap(), "cafe_brulee");
+
+    name_input.fill("123", None).await.unwrap();
+    assert_eq!(key_input.input_value(None).await.unwrap(), "");
+
+    name_input.fill("1st Meeting", None).await.unwrap();
+    assert_eq!(key_input.input_value(None).await.unwrap(), "st_meeting");
+
+    let cap_edge_name = format!("{} beta", "a".repeat(63));
+    name_input.fill(&cap_edge_name, None).await.unwrap();
+    assert_eq!(key_input.input_value(None).await.unwrap(), "a".repeat(63));
+
+    let long_name = "x".repeat(70);
+    name_input.fill(&long_name, None).await.unwrap();
+    assert_eq!(key_input.input_value(None).await.unwrap(), "x".repeat(64));
+
+    key_input.fill("custom_trigger_key", None).await.unwrap();
+    name_input
+        .fill("Completely Different Name", None)
+        .await
+        .unwrap();
+    assert_eq!(
+        key_input.input_value(None).await.unwrap(),
+        "custom_trigger_key"
+    );
+}
+
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
@@ -170,6 +226,12 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_a_selection_click_during_a_load_drops_the_stale_answer,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_trigger_autokey_normalizes_and_stops_after_manual_edit,
         )
         .await;
 }
