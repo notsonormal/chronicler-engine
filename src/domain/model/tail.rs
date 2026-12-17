@@ -112,11 +112,15 @@ impl Tail {
 
     pub fn accept_delete(&self, named: u64) -> Result<(), LastMessageRefusal> {
         self.require_named(named)?;
-        if self.count > 1 {
+        if self.leaves_a_message_after_delete() {
             Ok(())
         } else {
             Err(LastMessageRefusal::StoryKeepsItsLastMessage)
         }
+    }
+
+    fn leaves_a_message_after_delete(&self) -> bool {
+        self.count > 1
     }
 
     /// What the controls of the last Message offer. The refusals above are the same rules,
@@ -127,7 +131,7 @@ impl Tail {
         let shows_control_row = self.last.message_type != MessageType::System;
         let can_retry = shows_control_row && self.last.kind.has_retry();
         LastMessageControls {
-            can_delete: self.count > 1,
+            can_delete: self.leaves_a_message_after_delete(),
             can_retrigger: self.retrigger_record().is_some(),
             shows_control_row,
             shows_swipe_arrows: can_retry || swipe_count > 1,

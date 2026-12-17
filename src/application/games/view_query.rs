@@ -275,12 +275,16 @@ impl GameViewQuery {
         let Some(read) = self.storage.rewrite().message_chat(game_id, message)? else {
             return Ok(None);
         };
-        let tail = self.storage.stories().tail(game_id)?;
-        let is_last = Tail::of_last_named(tail.as_ref(), message).is_ok();
+        let writing = if matches!(busy, Some(Busy::Draft(_))) {
+            let tail = self.storage.stories().tail(game_id)?;
+            Tail::of_last_named(tail.as_ref(), message).is_ok()
+        } else {
+            false
+        };
         Ok(Some(RewritePanel {
             current_text: read.current_text,
             chat: read.chat,
-            writing: is_last && matches!(busy, Some(Busy::Draft(_))),
+            writing,
             busy: busy.is_some(),
         }))
     }

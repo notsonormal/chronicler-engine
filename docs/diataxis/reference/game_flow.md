@@ -79,8 +79,6 @@ Each Swipe holds one **Swipe state**. The **current state** is the Swipe state o
 
 The story log shows the **story window**, the newest Messages of the Game. The entries of the window and the end-of-story facts always come from the same moment of the story.
 
-`Tail` holds the rules of the last Message. Each request that names a Message asks it: a delete, a swipe switch, a Retry, a Retrigger, a Rewrite and a Room change. The story log shows the controls that it decides (`LastMessageControls`), and the template reads flags only.
-
 One transaction creates a Game with its dock record and its opening Narration. A reset runs the same transaction.
 
 ## The Game Rules
