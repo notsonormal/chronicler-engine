@@ -9,14 +9,18 @@ use serde::Deserialize;
 
 use crate::adapters::driving::http::{
     AppState,
-    builders::forms::{CardSheetForm, render_card_dialog_form},
+    builders::{
+        copy_dialog::CopyDialogTemplate,
+        forms::{CardSheetForm, render_card_dialog_form},
+    },
     characters::templates::characters::{CharacterDeleteConfirmTemplate, CharacterFormTemplate},
     utils::{
         answer_words::item_named,
         error::{answer_for_editor_error, answer_for_error, dialog_open_error},
         fragment::render_response,
-        response::ok,
+        response::{ok, ok_with_copy},
     },
+    worlds::selection::WorldsSelection,
 };
 use crate::application::{character_catalogue::CharacterFormContext, errors::ApplicationError};
 use crate::domain::model::{character::CharacterCard, utils::card_validation::parse_relationships_json};
@@ -45,6 +49,14 @@ impl CharacterForm {
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
+pub struct CharacterCopyForm {
+    pub source_world_key: String,
+    pub source_key: String,
+    pub target_world_key: String,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
 pub struct DeleteCharacterForm {
     pub name: String,
 }
@@ -67,6 +79,41 @@ pub async fn create_character_handler(
     save_character_form(form, |card| {
         state.character_catalogue.create_character(&world_key, card)
     })
+}
+
+pub async fn copy_character_form_handler(
+    State(state): State<AppState>,
+    Path((world_key, key)): Path<(String, String)>,
+) -> Response<Body> {
+    match state
+        .character_catalogue
+        .character_copy_context(&world_key, &key)
+    {
+        Ok(ctx) => render_response(&CopyDialogTemplate::character(ctx)),
+        Err(err) => dialog_open_error(err),
+    }
+}
+
+pub async fn copy_character_handler(
+    State(state): State<AppState>,
+    Form(form): Form<CharacterCopyForm>,
+) -> Response<Body> {
+    match state.character_catalogue.copy_character(
+        &form.source_world_key,
+        &form.source_key,
+        &form.target_world_key,
+    ) {
+        Ok(card) => {
+            let selection = WorldsSelection::Character {
+                world_key: form.target_world_key.clone(),
+                character_id: card.id.clone(),
+            }
+            .encode();
+            let edit = WorldsSelection::character_edit_url(&form.target_world_key, &card.id);
+            ok_with_copy(&selection, &edit)
+        }
+        Err(err) => answer_for_editor_error(err, None),
+    }
 }
 
 pub async fn edit_character_form_handler(

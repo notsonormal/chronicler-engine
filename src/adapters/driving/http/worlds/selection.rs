@@ -55,6 +55,19 @@ impl WorldsSelection {
         format!("world:{}", Self::encode_segment(world_key))
     }
 
+    pub fn character_edit_url(world_key: &str, character_id: &str) -> String {
+        format!("/fragment/worlds/{world_key}/characters/{character_id}/edit")
+    }
+
+    pub fn persona_edit_url(world_key: Option<&str>, persona_key: &str) -> String {
+        match world_key {
+            Some(world_key) => {
+                format!("/fragment/worlds/{world_key}/personas/{persona_key}/edit")
+            }
+            None => format!("/fragment/personas/{persona_key}/edit"),
+        }
+    }
+
     pub fn encode(&self) -> String {
         match self {
             Self::World(world_key) => Self::world_node_key(world_key),

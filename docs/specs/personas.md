@@ -11,8 +11,11 @@ Endpoints:
 - `GET /fragment/personas/:key/edit`
 - `POST /personas/:key`
 - `POST /personas/:key/delete`
+- `GET /fragment/worlds/:world_key/personas/:key/copy`
+- `GET /fragment/personas/:key/copy`
+- `POST /personas/copy`
 
-The Persona editor opens inside `#edit-dialog-body`. Valid creates, edits, and deletes return an empty 200 and bump the revision stamp. Invalid values or conflicts return 400 naming the rule. Requests targeting a missing World or deleted Persona return 404.
+The Persona editor, copy dialog, and delete confirmation dialog open inside `#edit-dialog-body`. Valid creates, edits, copies, and deletes return an empty 200 and bump the revision stamp. A copy also names the copy's selection and editor in `X-Chronicler-Copy-Selection` and `X-Chronicler-Copy-Edit`. Invalid values or conflicts return 400 naming the rule. Requests targeting a missing World or deleted Persona return 404.
 
 ## Scenarios
 
@@ -115,4 +118,49 @@ Then the Persona select holds "World Personas" followed by "Free Personas"
 And "Lady Evelyn" of "second_world" is hidden while "test" is first, and the Free Persona "Lady Evelyn" is visible under "Free Personas"
 When a Game of "second_world" becomes active and the client GET /fragment/games/new
 Then "Lady Evelyn" of "second_world" is visible under "World Personas" alongside the Free Persona "Lady Evelyn" under "Free Personas"
+```
+
+### Scenario 53.9: A Persona copies between a World and free or another World, takes the first free suffix, and leaves a running Game unchanged
+
+```gherkin
+Given World "source_world" with World Persona "julian", Worlds "target_world" and "third_world", Free Personas "wanderer" and "julian_2", and deleted Persona key "julian_3"
+And a running Game in "source_world" using Persona "julian"
+When the client GET /fragment/worlds/source_world/personas/julian/copy
+Then the response is 200 and offers "Target World", "Third World", and "Free Personas", never "Source World"
+When the client GET /fragment/personas/wanderer/copy
+Then the response is 200 and offers only the Worlds as targets, never "Free Personas"
+When the client POST /personas/copy sends the World Persona "julian" to "target_world" and to Free Personas, and the Free Persona "wanderer" to "target_world" and "third_world"
+Then each response is 200 with an empty body, and its selection and editor headers name the copies "julian_4", "julian_5", "wanderer_2", and "wanderer_3"
+And each stored copy belongs to its target and has the source's sheet text, images, and inventory
+And each copy's editor dialog opens with its readonly key and the same fields, while both source Personas stay unchanged
+And the running Game row and story stay unchanged
+```
+
+### Scenario 53.10: A Persona copy refuses its own place, name clashes, missing records, and a source the create check refuses
+
+```gherkin
+Given World "source_world" with World Personas "julian" named "Julian", "local" named "Free Name", blank-named "broken", and deleted "gone_persona"
+And World "clash_world" named "Target Clash World" with World Persona "resident" named "Julian"
+And Free Personas "free_existing" named "Free Name", "wanderer" named "Wanderer", blank-named "broken_free", and deleted "gone_free"
+And World "other_world" and deleted World "gone_world"
+When the client copies "julian" from "source_world" to "source_world", or copies Free Persona "wanderer" to Free Personas
+Then both responses are 400 for its own place and nothing is written
+When the client copies "julian" to "clash_world" or "local" to Free Personas
+Then the responses are 400 naming "Julian" with "Target Clash World", and "Free Name" with "Free Personas"
+When the client copies blank-named "broken" or "broken_free" to "other_world"
+Then both responses are 400 naming the empty name from the create check
+When the client copies from a missing World, missing or deleted World or Free Persona, or to a missing or deleted World
+Then every response is 404 naming the missing record and nothing is written
+When the client opens the copy dialog for a missing World or deleted World or Free Persona
+Then every response is 404 naming the missing record
+```
+
+### Scenario 53.11: In a one-World install the World Persona copy dialog offers a submittable Free Personas target
+
+```gherkin
+Given a database with one World "lone_world" and its World Persona "julian"
+When the client GET /fragment/worlds/lone_world/personas/julian/copy
+Then the response is 200 and the only target option is Free Personas with a non-empty value
+When the client POST /personas/copy to that target value
+Then the response is 200 with headers naming the free copy "julian_2" and its editor, and the copy belongs to no World
 ```

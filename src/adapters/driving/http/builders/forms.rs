@@ -114,6 +114,15 @@ pub(crate) fn dialog_form_actions(submit_class: &str, submit_label: &str) -> Saf
     ))
 }
 
+pub(crate) fn dialog_cancel_action() -> SafeHtml {
+    SafeHtml::new(
+        r#"<div class="form-actions">
+    <button type="button" class="btn-cyan" data-close-dialog>Cancel</button>
+</div>"#
+            .to_string(),
+    )
+}
+
 #[derive(Debug, Clone)]
 pub struct CardPortraitSlotView {
     pub field_name: &'static str,

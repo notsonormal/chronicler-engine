@@ -218,6 +218,14 @@ pub fn build_router(app_state: AppState) -> Router {
             post(characters::handlers::delete_character_handler),
         )
         .route(
+            "/fragment/worlds/:world_key/characters/:key/copy",
+            get(characters::handlers::copy_character_form_handler),
+        )
+        .route(
+            "/characters/copy",
+            post(characters::handlers::copy_character_handler),
+        )
+        .route(
             "/fragment/worlds/:world_key/personas/new",
             get(personas::handlers::new_world_persona_form_handler),
         )
@@ -244,6 +252,18 @@ pub fn build_router(app_state: AppState) -> Router {
         .route(
             "/personas",
             post(personas::handlers::create_free_persona_handler),
+        )
+        .route(
+            "/fragment/worlds/:world_key/personas/:key/copy",
+            get(personas::handlers::copy_world_persona_form_handler),
+        )
+        .route(
+            "/fragment/personas/:key/copy",
+            get(personas::handlers::copy_free_persona_form_handler),
+        )
+        .route(
+            "/personas/copy",
+            post(personas::handlers::copy_persona_handler),
         )
         .route(
             "/fragment/personas/:key/edit",

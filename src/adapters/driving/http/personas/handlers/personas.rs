@@ -6,11 +6,15 @@ use axum::response::Response;
 use serde::Deserialize;
 
 use crate::adapters::driving::http::AppState;
+use crate::adapters::driving::http::builders::copy_dialog::CopyDialogTemplate;
 use crate::adapters::driving::http::builders::forms::{CardSheetForm, render_card_dialog_form};
 use crate::adapters::driving::http::personas::templates::personas::PersonaFormTemplate;
 use crate::adapters::driving::http::utils::answer_words::item_named;
-use crate::adapters::driving::http::utils::error::answer_for_editor_error;
-use crate::adapters::driving::http::utils::response::ok;
+use crate::adapters::driving::http::utils::error::{answer_for_editor_error, dialog_open_error};
+use crate::adapters::driving::http::utils::fragment::render_response;
+use crate::adapters::driving::http::utils::response::{ok, ok_with_copy};
+use crate::adapters::driving::http::worlds::selection::WorldsSelection;
+use crate::application::utils::card_copy::FREE_TARGET_VALUE;
 use crate::application::errors::ApplicationError;
 use crate::application::persona_catalogue::PersonaFormContext;
 use crate::domain::model::character::{Persona, PersonaCard};
@@ -21,6 +25,28 @@ pub struct PersonaForm {
     pub key: String,
     #[serde(flatten)]
     pub card: CardSheetForm,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct PersonaCopyForm {
+    pub source_world_key: Option<String>,
+    pub source_key: String,
+    pub target_world_key: Option<String>,
+}
+
+impl PersonaCopyForm {
+    fn source_world_key(&self) -> Option<&str> {
+        self.source_world_key
+            .as_deref()
+            .filter(|key| !key.is_empty())
+    }
+
+    fn target_world_key(&self) -> Option<&str> {
+        self.target_world_key
+            .as_deref()
+            .filter(|key| !key.is_empty() && *key != FREE_TARGET_VALUE)
+    }
 }
 
 impl PersonaForm {
@@ -52,6 +78,50 @@ pub async fn new_free_persona_form_handler(State(state): State<AppState>) -> Res
         Ok(state.persona_catalogue.new_free_persona_context()),
         &state.seed_dirs,
     )
+}
+
+pub async fn copy_world_persona_form_handler(
+    State(state): State<AppState>,
+    Path((world_key, key)): Path<(String, String)>,
+) -> Response<Body> {
+    render_copy_persona_form(
+        state
+            .persona_catalogue
+            .persona_copy_context(Some(&world_key), &key),
+    )
+}
+
+pub async fn copy_free_persona_form_handler(
+    State(state): State<AppState>,
+    Path(key): Path<String>,
+) -> Response<Body> {
+    render_copy_persona_form(state.persona_catalogue.persona_copy_context(None, &key))
+}
+
+pub async fn copy_persona_handler(
+    State(state): State<AppState>,
+    Form(form): Form<PersonaCopyForm>,
+) -> Response<Body> {
+    match state.persona_catalogue.copy_persona(
+        form.source_world_key(),
+        &form.source_key,
+        form.target_world_key(),
+    ) {
+        Ok(persona) => {
+            let selection = match persona.world_key.as_deref() {
+                Some(world_key) => WorldsSelection::WorldPersona {
+                    world_key: world_key.to_string(),
+                    persona_key: persona.card.key.clone(),
+                },
+                None => WorldsSelection::FreePersona(persona.card.key.clone()),
+            }
+            .encode();
+            let edit =
+                WorldsSelection::persona_edit_url(persona.world_key.as_deref(), &persona.card.key);
+            ok_with_copy(&selection, &edit)
+        }
+        Err(err) => answer_for_editor_error(err, None),
+    }
 }
 
 pub async fn create_world_persona_handler(
@@ -131,6 +201,15 @@ pub async fn delete_free_persona_handler(
     Path(key): Path<String>,
 ) -> Response<Body> {
     delete_persona_action(&state, None, &key)
+}
+
+fn render_copy_persona_form(
+    result: Result<crate::application::utils::card_copy::CopyContext, ApplicationError>,
+) -> Response<Body> {
+    match result {
+        Ok(ctx) => render_response(&CopyDialogTemplate::persona(ctx)),
+        Err(err) => dialog_open_error(err),
+    }
 }
 
 fn render_persona_form(

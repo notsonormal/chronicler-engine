@@ -12,9 +12,11 @@ use chronicler_engine::domain::model::trigger::{
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::test_support::{
     empty_sqlite_storage, seed_game_row, test_new_game, ScriptedModel, TestAppBuilder,
-    TestCharacter, TestDataBuilder, TestMap,
+    TestCharacter, TestDataBuilder, TestMap, TestPersona,
 };
 
+use crate::support::html_select::options_of_select;
+use crate::support::http_fixtures::story_of_game;
 use crate::support::http_requests::{
     assert_answers_nothing, fetch_answer, fetch_body, post_action, post_form, post_on_last_message,
     response_body, wait_settled,
@@ -630,6 +632,509 @@ async fn test_character_edit_reaches_next_narrator_and_retry_prompts_http() {
         assert!(
             !retry_prompt.contains(stale),
             "retry narrator prompt must drop pre-retry text {stale:?}: {retry_prompt}"
+        );
+    }
+}
+
+// [docs/specs/characters.md] SCENARIO: 51.10
+#[tokio::test]
+async fn test_character_copy_allowed_targets_key_rules_and_running_game_http() {
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .skip_seeding(true)
+        .build_with_state();
+
+    let source_trigger = Trigger {
+        key: "gabriella_introduction".to_string(),
+        character_id: "gabriella".to_string(),
+        requirement: TriggerRequirement {
+            operator: ComparisonOperator::Eq,
+            threshold: 0,
+        },
+        narration: TriggerNarration {
+            name: "Gabriella Introduction".to_string(),
+            narration_prompt: "Gabriella greets the player.".to_string(),
+        },
+        repeat: false,
+        room_id: None,
+    };
+    let source_world = WorldCard {
+        key: "source_keep".to_string(),
+        name: "Source Keep".to_string(),
+        triggers: vec![source_trigger],
+        ..Default::default()
+    };
+    let empty_world = WorldCard {
+        key: "empty_world".to_string(),
+        name: "Empty World".to_string(),
+        ..Default::default()
+    };
+    let tombstone_world = WorldCard {
+        key: "tombstone_world".to_string(),
+        name: "Tombstone World".to_string(),
+        ..Default::default()
+    };
+    let crowded_world = WorldCard {
+        key: "crowded_world".to_string(),
+        name: "Crowded World".to_string(),
+        ..Default::default()
+    };
+    let source_id = storage
+        .seed_world(&source_world, &TestMap::single_room("room_1"))
+        .unwrap();
+    storage
+        .seed_world(&empty_world, &TestMap::single_room("room_1"))
+        .unwrap();
+    storage
+        .seed_world(&tombstone_world, &TestMap::single_room("room_1"))
+        .unwrap();
+    let crowded_id = storage
+        .seed_world(&crowded_world, &TestMap::single_room("room_1"))
+        .unwrap();
+
+    let mut gabriella = TestCharacter::named("gabriella", "Gabriella");
+    gabriella.sheet.description = "Widow of Bernard Redmist.".to_string();
+    gabriella.sheet.personality = "Poised and sharp-eyed.".to_string();
+    gabriella.sheet.scenario = "Awaits the heir in the entrance hall.".to_string();
+    gabriella.sheet.example_dialogue = "Welcome home.".to_string();
+    gabriella.sheet.secrets = "Knows about the ledger.".to_string();
+    gabriella.sheet.profile_image = Some("tests/data/images/test_headshot_1.png".to_string());
+    gabriella.sheet.headshot_image = Some("/images/seed_headshot_hash".to_string());
+    gabriella.inventory = vec!["pearl brooch".to_string(), "silver key".to_string()];
+    gabriella.relationships = vec![Relationship {
+        with: "ghost_ally".to_string(),
+        static_text: "Old friend from London.".to_string(),
+    }];
+    storage.seed_character(source_id, &gabriella).unwrap();
+    let source_before = gabriella.clone();
+
+    for (key, name) in [
+        ("gabriella", "Resident One"),
+        ("gabriella_2", "Resident Two"),
+    ] {
+        storage
+            .seed_character(crowded_id, &TestCharacter::named(key, name))
+            .unwrap();
+    }
+    storage
+        .record_deleted_seed(DeletedSeedKey::Character {
+            world_key: "tombstone_world",
+            character_key: "gabriella",
+        })
+        .unwrap();
+
+    let persona = TestPersona::named("Hero");
+    storage.seed_persona(&persona.key, None, &persona).unwrap();
+    let game_id = seed_game_row(
+        &storage,
+        &test_new_game("Source Keep", "source_keep", "hero", "Source Play"),
+    );
+    let game_before = storage.get_game(game_id.0).unwrap().unwrap();
+    let story_before = story_of_game(&state, game_id);
+
+    let (dialog_status, dialog) = fetch_answer(
+        &app,
+        "/fragment/worlds/source_keep/characters/gabriella/copy",
+    )
+    .await;
+    assert_eq!(dialog_status, StatusCode::OK);
+    assert!(dialog.contains(r#"hx-post="/characters/copy""#));
+    let target_options = options_of_select(&dialog, "copy-target");
+    let target_values: Vec<&str> = target_options
+        .iter()
+        .map(|option| option.value.as_str())
+        .collect();
+    assert_eq!(
+        target_values,
+        vec!["crowded_world", "empty_world", "tombstone_world"]
+    );
+    assert!(
+        target_options
+            .iter()
+            .all(|option| option.label != "Source Keep"),
+        "source World must not be offered as a copy target: {dialog}"
+    );
+
+    for (target_world_key, expected_key) in [
+        ("empty_world", "gabriella"),
+        ("tombstone_world", "gabriella_2"),
+        ("crowded_world", "gabriella_3"),
+    ] {
+        let resp = post_form(
+            &app,
+            "/characters/copy",
+            &form_encode(&[
+                ("source_world_key", "source_keep"),
+                ("source_key", "gabriella"),
+                ("target_world_key", target_world_key),
+            ]),
+        )
+        .await;
+        assert_eq!(resp.status(), StatusCode::OK, "{target_world_key}");
+        let expected_selection = format!("world:{target_world_key}:character:{expected_key}");
+        assert_eq!(
+            resp.headers()
+                .get("x-chronicler-copy-selection")
+                .and_then(|value| value.to_str().ok()),
+            Some(expected_selection.as_str())
+        );
+        let expected_edit =
+            format!("/fragment/worlds/{target_world_key}/characters/{expected_key}/edit");
+        assert_eq!(
+            resp.headers()
+                .get("x-chronicler-copy-edit")
+                .and_then(|value| value.to_str().ok()),
+            Some(expected_edit.as_str())
+        );
+        assert_answers_nothing(resp).await;
+
+        let target_id = storage.require_world(target_world_key).unwrap().world_id;
+        let copy = storage
+            .get_character(target_id, expected_key)
+            .unwrap()
+            .expect("the copied Character must be stored");
+        assert_eq!(copy.id, expected_key);
+        assert_eq!(copy.sheet, source_before.sheet);
+        assert_eq!(copy.inventory, source_before.inventory);
+        assert_eq!(copy.relationships, source_before.relationships);
+        let edit_html = fetch_body(&app, &expected_edit).await;
+        assert!(edit_html.contains("readonly"));
+        assert!(edit_html.contains(expected_key));
+        assert!(edit_html.contains("Gabriella"));
+        assert!(
+            edit_html.contains("is-flagged")
+                && edit_html.contains("<code>ghost_ally</code> is not in this World"),
+            "copy keeps a missing-Character relationship flagged in its editor: {edit_html}"
+        );
+    }
+
+    let source_after = storage
+        .get_character(source_id, "gabriella")
+        .unwrap()
+        .unwrap();
+    assert_eq!(source_after, source_before);
+    for target_world_key in ["empty_world", "tombstone_world", "crowded_world"] {
+        let target = storage.get_world(target_world_key).unwrap().unwrap();
+        assert!(
+            target.world_card.triggers.is_empty(),
+            "copy must carry no Triggers into {target_world_key}"
+        );
+    }
+    assert_eq!(
+        storage
+            .require_world("source_keep")
+            .unwrap()
+            .world_card
+            .triggers
+            .len(),
+        1,
+        "the source World keeps its Trigger"
+    );
+    assert_eq!(
+        storage.get_game(game_id.0).unwrap().unwrap(),
+        game_before,
+        "a copy changes nothing for a running Game row"
+    );
+    assert_eq!(
+        story_of_game(&state, game_id),
+        story_before,
+        "a copy writes nothing to a running Game story"
+    );
+}
+
+// [docs/specs/characters.md] SCENARIO: 51.11
+#[tokio::test]
+async fn test_character_copy_refuses_own_world_content_clashes_missing_records_and_invalid_source_http()
+ {
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, _state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .skip_seeding(true)
+        .build_with_state();
+
+    let source_id = storage
+        .seed_world(
+            &WorldCard {
+                key: "source_world".to_string(),
+                name: "Source World".to_string(),
+                ..Default::default()
+            },
+            &TestMap::single_room("room_1"),
+        )
+        .unwrap();
+    storage
+        .seed_world(
+            &WorldCard {
+                key: "clash_world".to_string(),
+                name: "Target Clash World".to_string(),
+                ..Default::default()
+            },
+            &TestMap::single_room("room_1"),
+        )
+        .unwrap();
+    storage
+        .seed_world(
+            &WorldCard {
+                key: "other_world".to_string(),
+                name: "Other World".to_string(),
+                ..Default::default()
+            },
+            &TestMap::single_room("room_1"),
+        )
+        .unwrap();
+    storage
+        .seed_world(
+            &WorldCard {
+                key: "gone_world".to_string(),
+                name: "Gone World".to_string(),
+                ..Default::default()
+            },
+            &TestMap::single_room("room_1"),
+        )
+        .unwrap();
+
+    storage
+        .seed_character(source_id, &TestCharacter::named("gabriella", "Gabriella"))
+        .unwrap();
+    storage
+        .seed_character(source_id, &TestCharacter::named("gone_char", "Gone Char"))
+        .unwrap();
+    let mut broken = TestCharacter::named("broken_char", "Broken Char");
+    broken.relationships = vec![Relationship {
+        with: "broken_char".to_string(),
+        static_text: "A self relationship.".to_string(),
+    }];
+    storage.seed_character(source_id, &broken).unwrap();
+    let clash_id = storage.require_world("clash_world").unwrap().world_id;
+    storage
+        .seed_character(clash_id, &TestCharacter::named("resident", "Gabriella"))
+        .unwrap();
+    storage
+        .delete_character(source_id, "source_world", "gone_char")
+        .unwrap();
+    storage.delete_world("gone_world").unwrap();
+
+    let world_keys = ["source_world", "clash_world", "other_world"];
+    let before: Vec<Vec<CharacterCard>> = world_keys
+        .iter()
+        .map(|key| world_characters(&storage, key))
+        .collect();
+
+    let own = post_form(
+        &app,
+        "/characters/copy",
+        &form_encode(&[
+            ("source_world_key", "source_world"),
+            ("source_key", "gabriella"),
+            ("target_world_key", "source_world"),
+        ]),
+    )
+    .await;
+    assert_eq!(own.status(), StatusCode::BAD_REQUEST);
+    assert!(
+        response_body(own)
+            .await
+            .contains("A Character cannot be copied into her own World")
+    );
+
+    let clash = post_form(
+        &app,
+        "/characters/copy",
+        &form_encode(&[
+            ("source_world_key", "source_world"),
+            ("source_key", "gabriella"),
+            ("target_world_key", "clash_world"),
+        ]),
+    )
+    .await;
+    assert_eq!(clash.status(), StatusCode::BAD_REQUEST);
+    let clash_body = response_body(clash).await;
+    assert!(
+        clash_body.contains("Gabriella") && clash_body.contains("Target Clash World"),
+        "name clash must name the target World: {clash_body}"
+    );
+
+    let invalid = post_form(
+        &app,
+        "/characters/copy",
+        &form_encode(&[
+            ("source_world_key", "source_world"),
+            ("source_key", "broken_char"),
+            ("target_world_key", "other_world"),
+        ]),
+    )
+    .await;
+    assert_eq!(invalid.status(), StatusCode::BAD_REQUEST);
+    let invalid_body = response_body(invalid).await;
+    assert!(
+        invalid_body.contains("cannot have a relationship with herself"),
+        "copy must run the create's relationship check: {invalid_body}"
+    );
+
+    for (source_world, source_key, target_world, expected_text) in [
+        (
+            "no_such_source",
+            "gabriella",
+            "other_world",
+            "no_such_source",
+        ),
+        (
+            "source_world",
+            "missing_char",
+            "other_world",
+            "missing_char",
+        ),
+        ("source_world", "gone_char", "other_world", "gone_char"),
+        (
+            "source_world",
+            "gabriella",
+            "no_such_target",
+            "no_such_target",
+        ),
+        ("source_world", "gabriella", "gone_world", "gone_world"),
+    ] {
+        let resp = post_form(
+            &app,
+            "/characters/copy",
+            &form_encode(&[
+                ("source_world_key", source_world),
+                ("source_key", source_key),
+                ("target_world_key", target_world),
+            ]),
+        )
+        .await;
+        assert_eq!(
+            resp.status(),
+            StatusCode::NOT_FOUND,
+            "{source_world}/{source_key} -> {target_world}"
+        );
+        let body = response_body(resp).await;
+        assert!(
+            body.contains(expected_text),
+            "404 should name {expected_text}: {body}"
+        );
+    }
+
+    for uri in [
+        "/fragment/worlds/source_world/characters/missing_char/copy",
+        "/fragment/worlds/source_world/characters/gone_char/copy",
+        "/fragment/worlds/no_such_source/characters/gabriella/copy",
+    ] {
+        let (status, body) = fetch_answer(&app, uri).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{uri}");
+        assert!(
+            body.contains("missing_char")
+                || body.contains("gone_char")
+                || body.contains("no_such_source"),
+            "{uri}: {body}"
+        );
+    }
+
+    let after: Vec<Vec<CharacterCard>> = world_keys
+        .iter()
+        .map(|key| world_characters(&storage, key))
+        .collect();
+    assert_eq!(after, before, "refused copies must write nothing");
+    assert_eq!(world_characters(&storage, "other_world").len(), 0);
+    assert_eq!(world_characters(&storage, "clash_world").len(), 1);
+}
+
+// [docs/specs/characters.md] SCENARIO: 51.12
+#[tokio::test]
+async fn test_character_copy_suffix_fits_key_limit_and_skips_relationship_target_http() {
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, _state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .skip_seeding(true)
+        .build_with_state();
+
+    let source_id = storage
+        .seed_world(
+            &WorldCard {
+                key: "source_world".to_string(),
+                name: "Source World".to_string(),
+                ..Default::default()
+            },
+            &TestMap::single_room("room_1"),
+        )
+        .unwrap();
+    let target_id = storage
+        .seed_world(
+            &WorldCard {
+                key: "target_world".to_string(),
+                name: "Target World".to_string(),
+                ..Default::default()
+            },
+            &TestMap::single_room("room_1"),
+        )
+        .unwrap();
+
+    let ending_underscore_key = format!("{}__b", "a".repeat(61));
+    let plain_long_key = "c".repeat(64);
+    assert_eq!(ending_underscore_key.len(), 64);
+    assert_eq!(plain_long_key.len(), 64);
+    for (key, name) in [
+        (ending_underscore_key.as_str(), "Long Underscore"),
+        (plain_long_key.as_str(), "Long Plain"),
+    ] {
+        storage
+            .seed_character(source_id, &TestCharacter::named(key, name))
+            .unwrap();
+        storage
+            .seed_character(target_id, &TestCharacter::named(key, "Resident"))
+            .unwrap();
+    }
+
+    let mut related = TestCharacter::named("gabriella", "Gabriella");
+    related.relationships = vec![Relationship {
+        with: "gabriella_2".to_string(),
+        static_text: "Knows her sister.".to_string(),
+    }];
+    storage.seed_character(source_id, &related).unwrap();
+    storage
+        .seed_character(
+            target_id,
+            &TestCharacter::named("gabriella", "Resident One"),
+        )
+        .unwrap();
+
+    let expectations = [
+        (
+            ending_underscore_key.as_str(),
+            format!("{}_2", "a".repeat(61)),
+        ),
+        (plain_long_key.as_str(), format!("{}_2", "c".repeat(62))),
+        ("gabriella", "gabriella_3".to_string()),
+    ];
+    for (source_key, expected_key) in expectations {
+        let resp = post_form(
+            &app,
+            "/characters/copy",
+            &form_encode(&[
+                ("source_world_key", "source_world"),
+                ("source_key", source_key),
+                ("target_world_key", "target_world"),
+            ]),
+        )
+        .await;
+        assert_eq!(resp.status(), StatusCode::OK, "{source_key}");
+        assert!(
+            chronicler_engine::domain::model::utils::card_validation::is_valid_card_key(
+                &expected_key
+            ),
+            "expected key must fit the key rule: {expected_key}"
+        );
+        let copy = storage
+            .get_character(target_id, &expected_key)
+            .unwrap()
+            .unwrap_or_else(|| panic!("copy of {source_key} stored as {expected_key}"));
+        if source_key == "gabriella" {
+            assert_eq!(copy.relationships, related.relationships);
+        }
+        assert!(
+            !expected_key.contains("__2"),
+            "a suffixed key has no trailing underscore before its suffix: {expected_key}"
         );
     }
 }

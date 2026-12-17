@@ -1,5 +1,6 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
 
+pub mod copy_dialog;
 pub mod forms;
 pub mod headers;
 pub mod presets;

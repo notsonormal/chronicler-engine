@@ -90,17 +90,58 @@ document.addEventListener("banner:changed", function (evt) {
   renderDialogStatus();
 });
 
+// A copy answers the selection and edit URL of the copy. The dashboard selects it,
+// waits for the screen to show it, and opens its editor after the copy dialog closes.
+// The pending copy is cleared by the first screen load, even when no editor control
+// matches, and a Worlds selection change drops an unopened editor.
+let pendingCopiedEditor = null;
+let readyCopiedEditor = null;
+
+function copiedEditControl(editUrl) {
+  if (!editUrl) return null;
+  return Array.from(document.querySelectorAll(".world-pane-actions [hx-get]")).find(
+    (control) => control.getAttribute("hx-get") === editUrl,
+  ) || null;
+}
+
+function clearCopiedEditor() {
+  pendingCopiedEditor = null;
+  readyCopiedEditor = null;
+}
+
+function takePendingCopiedEditor() {
+  if (!pendingCopiedEditor) return;
+  const pending = pendingCopiedEditor;
+  pendingCopiedEditor = null;
+  if (screenRoot.dataset.worldsSelection !== pending.selection) return;
+  readyCopiedEditor = copiedEditControl(pending.editUrl);
+}
+
+function maybeOpenCopiedEditor() {
+  if (!readyCopiedEditor || editDialog.open) return;
+  const editControl = readyCopiedEditor;
+  readyCopiedEditor = null;
+  editControl.click();
+}
+
+document.addEventListener("screen:loaded", function () {
+  takePendingCopiedEditor();
+  maybeOpenCopiedEditor();
+});
+
 editDialog.addEventListener("close", function () {
   returnFocusAfterClose();
   editDialogBody.replaceChildren();
   editDialog.removeAttribute("data-saving");
   dialogSession += 1;
   renderDialogStatus();
+  maybeOpenCopiedEditor();
 });
 
 document.addEventListener("click", function (evt) {
   const target = evt.target;
   if (!(target instanceof Element)) return;
+  if (target.closest("[data-worlds-sel]")) clearCopiedEditor();
   const cancel = target.closest("[data-close-dialog]");
   if (cancel && editDialog.contains(cancel)) editDialog.close();
 });
@@ -123,6 +164,19 @@ document.body.addEventListener("htmx:afterRequest", function (evt) {
   if (!form || form.tagName !== "FORM" || !editDialog.contains(form)) return;
   const answer = requestAnswer(evt);
   if (answer.outcome !== "done") return;
+  const xhr = evt.detail && evt.detail.xhr;
+  const copySelection = xhr && xhr.getResponseHeader("X-Chronicler-Copy-Selection");
+  if (copySelection) {
+    pendingCopiedEditor = {
+      selection: copySelection,
+      editUrl: xhr.getResponseHeader("X-Chronicler-Copy-Edit") || "",
+    };
+    readyCopiedEditor = null;
+    screenRoot.dataset.worldsSelection = copySelection;
+    rememberWorldsSelection(copySelection);
+    forgetScreenStamp();
+    askNow();
+  }
   const session = dialogSession;
   editDialog.setAttribute("data-saving", "");
   renderDialogStatus();
