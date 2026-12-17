@@ -4,7 +4,11 @@ use chrono::DateTime;
 use chronicler_engine::application::games::view_query::RoleHealth;
 use chronicler_engine::domain::model::agent::Role;
 
-use super::support::{eval_string, open_settings, wait_for_count, wait_until_dialog_closed, StubRunner};
+use super::support::{
+    eval_string, hold_requests_ending_with, open_settings,
+    release_held_requests_and_wait_for_answers, wait_for_count, wait_until_dialog_closed,
+    StubRunner,
+};
 use super::*;
 
 // [docs/specs/browser_settings.md] SCENARIO: 40.1
@@ -157,6 +161,44 @@ async fn check_a_saved_text_check_change_shows_the_saved_line(
     );
 
     select_option_and_await_saved(&page, "#check_mode", "spell", "text-check-status").await;
+    assert_eq!(
+        saved_flag_content(&page, "text-check-status").await,
+        "\"Saved\""
+    );
+
+    hold_requests_ending_with(&page, "/settings/text-check").await;
+    page.locator("#check_mode")
+        .await
+        .select_option("grammar", None)
+        .await
+        .unwrap();
+    let held = wait_for_condition_async(
+        Duration::from_secs(5),
+        Duration::from_millis(25),
+        || async { eval_string(&page, "() => String(window.heldRequestsSeen)").await == "1" },
+    )
+    .await;
+    assert!(
+        held,
+        "the next save request of #check_mode is held in flight"
+    );
+    assert_eq!(
+        saved_flag_content(&page, "text-check-status").await,
+        "none",
+        "the Saved line clears as soon as the next save starts"
+    );
+
+    release_held_requests_and_wait_for_answers(&page).await;
+    let resaved = wait_for_condition_async(
+        Duration::from_secs(5),
+        Duration::from_millis(25),
+        || async { saved_flag_content(&page, "text-check-status").await == "\"Saved\"" },
+    )
+    .await;
+    assert!(
+        resaved,
+        "the Saved line returns once the screen shows the next save"
+    );
 }
 
 async fn saved_flag_content(page: &playwright_rs::Page, flag_id: &str) -> String {

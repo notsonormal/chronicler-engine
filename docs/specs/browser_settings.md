@@ -40,6 +40,10 @@ When the client changes the Check Mode select to "spell"
 And the engine answers 200
 Then the browser POSTs /settings/text-check
 And #text-check-status shows the text "Saved"
+When the client changes the Check Mode select to "grammar" while the next save request is held
+Then #text-check-status shows no text
+When the engine answers 200 and the screen shows the answer
+Then #text-check-status shows the text "Saved" again
 ```
 
 #### Scenario 40.7: A degraded Settings role row shows the failed call time, backend, and model without story wording or a Clear control
