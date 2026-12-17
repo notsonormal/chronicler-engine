@@ -14,5 +14,5 @@ After the review subagents report, the parent writes their findings to one file 
 
 These records cover nearby ground. They do not decide this ticket.
 
-- [Research: the review ideas](03-willison-review-ideas.md) and [its pack](../assets/research-willison-review-ideas.md): steps 11 and 12 of `.agents/skills/chronicler-after-plan-workflow-plus-review/SKILL.md`, the four Anthropic reviewers, the unused `judge-*` roles, and the cost (a median reviewer run of $1.22).
+- [Research: the review ideas](03-willison-review-ideas.md) and [its pack](../assets/research-willison-review-ideas.md): steps 11 and 12 of `.agents/skills/chronicler-after-plan-workflow-plus-review/SKILL.md` (deleted on 2026-12-17, readable at commit `f5687fa4`), the four Anthropic reviewers, the unused `judge-*` roles, and the cost (a median reviewer run of $1.22).
 - [The outside check of the weekly retro](../../weekly-retro-2026-11-04/assets/findings/outside-check.md): a fresh agent re-read the claims of a report.

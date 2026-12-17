@@ -15,4 +15,4 @@ The hand-off of a change tells the owner to read the changes to `docs/specs/` an
 These records cover nearby ground. They do not decide this ticket.
 
 - [Research: the review ideas](03-willison-review-ideas.md): no skill states a reading order.
-- `.agents/skills/chronicler-after-plan-workflow/SKILL.md` and `.agents/skills/chronicler-after-plan-workflow-plus-review/SKILL.md`.
+- `.agents/skills/chronicler-after-plan-workflow/SKILL.md` and `.agents/skills/chronicler-after-plan-workflow-plus-review/SKILL.md`, both deleted on 2026-12-17, readable at commit `f5687fa4`.

@@ -22,7 +22,7 @@ The first half of the map, now done, decided every one of the 191 candidate idea
 - **Research, not decision.** A ticket gives the evidence for each idea and a recommendation, labelled as a recommendation. The owner decides. The decision tickets graduate from **Not yet specified** when the research is in.
 - **Evidence rules.** Mark each claim known, inferred or guessed. A known claim cites a path at the recorded HEAD, a vault path at the recorded vault commit, or a URL with a date. A cost is guessed unless something measured it.
 - **Where the packs go.** `work/wayfinder-maps/comparison-research/assets/research-<ticket-slug>.md`, one for each ticket.
-- **Skills.** `/research`. For the review ideas, read `.agents/skills/chronicler-after-plan-workflow-plus-review/SKILL.md` and `.agents/skills/code-review/SKILL.md`. For the model ideas, read `.agents/skills/verify-gate/SKILL.md`.
+- **Skills.** `/research`. For the review ideas, read `.agents/skills/simple-after-plan/SKILL.md`, `.agents/skills/drift-check/SKILL.md` and `.agents/skills/code-review/SKILL.md`. For the model ideas, read `.agents/skills/verify-gate/SKILL.md`.
 
 ## Decisions so far
 
