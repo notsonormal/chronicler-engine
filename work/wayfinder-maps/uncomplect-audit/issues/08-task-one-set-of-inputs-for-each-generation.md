@@ -1,7 +1,7 @@
-# Load the configuration of a generation as the owner decided
+# Give the story memory writer its own Step (rule 8)
 
 Type: task (AFK)
-Status: open
+Status: resolved
 Blocked by: 02
 
 ## Question
@@ -24,3 +24,5 @@ Put the answer of ticket 02 in place in the Job (U17). With the recommended answ
 ## Comments
 
 - 2026-12-16 (coordinator, [ticket 02](02-grilling-configuration-inside-one-generation.md) resolved as "load late stands"): the one-load part of this ticket is dropped; do not add a `GenerationInputs` value and keep the rule 7 row as it is. What remains is the part that fits "load late": writing the story memory becomes its own Step (today `narrate_over_one_cut` calls the story memory writer and the narrator), and a new rule 8 row (each function in `job.rs` calls at most one LLM Role). U28's rule 13 part is already done (`8806d473`).
+
+Merged into main on 2026-12-17 as `240f0539` (owner approved in chat), after the after-plan review; the full gate passed on the rebased commit. `generate` and `write_draft` run a `write_story_memory` Step before the narrator Step; a rule 8 guardrail row (each Job Step reaches one model Role) failed on the old code and passes now. Cost of "load late": each generation loads its narration inputs once for each of the two Steps.

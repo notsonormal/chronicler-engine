@@ -19,12 +19,36 @@ pub(crate) enum ErrorKind {
     Internal,
 }
 
+#[derive(Clone)]
 pub struct TestFailureHandle {
-    pub(crate) overrides: Arc<Mutex<HashMap<StorageCall, TestOverride>>>,
-    pub(crate) writes: Arc<Mutex<HashMap<TxWrite, TestOverride>>>,
+    overrides: Arc<Mutex<HashMap<StorageCall, TestOverride>>>,
+    writes: Arc<Mutex<HashMap<TxWrite, TestOverride>>>,
 }
 
 impl TestFailureHandle {
+    pub(super) fn new() -> Self {
+        Self {
+            overrides: Arc::new(Mutex::new(HashMap::new())),
+            writes: Arc::new(Mutex::new(HashMap::new())),
+        }
+    }
+
+    pub(super) fn failure_of(&self, call: StorageCall) -> Option<EngineError> {
+        self.overrides
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&call)
+            .map(TestOverride::to_error)
+    }
+
+    pub(super) fn write_failure_of(&self, write: TxWrite) -> Option<EngineError> {
+        self.writes
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&write)
+            .map(TestOverride::to_error)
+    }
+
     pub fn set(&self, call: StorageCall, override_: TestOverride) {
         self.overrides
             .lock()

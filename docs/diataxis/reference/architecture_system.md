@@ -24,7 +24,7 @@ flowchart LR
     end
 
     subgraph driven["adapters/driven"]
-        storage["Storage<br/>(Backend enum)"]
+        storage["Storage<br/>(SQLite pool)"]
         chat["ChatCompletionsBackend<br/>(OpenRouter, OpenCode Go, Ollama)"]
         harper["HarperTextChecker"]
     end
@@ -66,8 +66,8 @@ Each part owns one thing and writes only what its row names.
 
 | Part | Owns | May write |
 |---|---|---|
-| `GameWriter` (`generation/gate.rs`) | The busy-state registry (one holder for each busy Game, raising the revision through `Storage` when a busy state changes), the guard, and the transactions of record writes | Every record of a Game's story, and the Display name and the Game settings columns of the Game record. Each write goes through a transaction. |
-| `JobWriter` (`generation/gate.rs`) | One Job's right to write | For its own Job only, while the active entry or tail of its Game's holder holds its id |
+| `GameWriter` (`generation/gate/`) | The busy-state registry (one holder for each busy Game, raising the revision through `Storage` when a busy state changes), the guard, and the transactions of record writes. Only `BusyRegistry::hold` takes the registry lock, and only `registry.rs` makes a `TxToken`. | Every record of a Game's story, and the Display name and the Game settings columns of the Game record. Each write goes through a transaction. |
+| `JobWriter` (`generation/gate/`) | One Job's right to write | For its own Job only, while the active entry or tail of its Game's holder holds its id |
 | `Job` (`pipeline/job.rs`) | The plan of one request, its generations and their steps | Nothing directly. It writes through its `JobWriter` and passes ids between steps. |
 | `Narrator` (`narration/narrator.rs`) | The assembly and the model call of one Narration | Nothing. It returns text. |
 | `AgentRunner` and the Agents | The hooks and the value each hook returns | Nothing. An Agent returns values. |
@@ -75,13 +75,9 @@ Each part owns one thing and writes only what its row names.
 | `GameCatalogue` | The lifecycle of Games, and `ActiveGame` | `ActiveGame`. Create, the Save of the Game settings (the Display name with the Game settings), reset and delete go through `GameWriter`. |
 | `GameViewQuery` | The read-side views and the read of the change revision for `GET /changes` | Nothing |
 | `PromptPresetService` | The preset a Game uses for the Narrator and for each hook, and the rules of a preset save, edit and delete. | Preset rows, through `Storage` |
-| `Storage` | The records on disk, the backend mutex, the change revision, and the read handles `stories()` and `docks()` | Its own tables. It writes a Game's story records only inside a `Tx`. It raises the revision after a `StorageCall` that writes succeeds, and after a commit that wrote. |
+| `Storage` | The records on disk, the connection mutex, the change revision, and the read handles `stories()` and `docks()` | Its own tables. It writes a Game's story records only inside a `Tx`. It raises the revision after a `StorageCall` that writes succeeds, and after a commit that wrote. |
 | `LlmCallRecorder` | The LLM message of each LLM call | `llm_messages` rows, through `SaveLlmMessageFn` |
 | HTTP handlers | Request parsing and response rendering | Nothing. |
-
-## Module Shape
-
-`gate.rs` has no child modules, so Rust privacy keeps the registry lock inside it.
 
 ## Deployment Contract
 

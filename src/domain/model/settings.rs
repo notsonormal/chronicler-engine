@@ -20,6 +20,44 @@ pub enum TextCheckMode {
     SpellGrammar,
 }
 
+impl TextCheckMode {
+    pub const ALL: [Self; 4] = [
+        Self::Disabled,
+        Self::Spell,
+        Self::Grammar,
+        Self::SpellGrammar,
+    ];
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Disabled => "disabled",
+            Self::Spell => "spell",
+            Self::Grammar => "grammar",
+            Self::SpellGrammar => "spell_grammar",
+        }
+    }
+
+    pub fn display_label(&self) -> &'static str {
+        match self {
+            Self::Disabled => "Disabled",
+            Self::Spell => "Spell Check Only",
+            Self::Grammar => "Grammar Check Only",
+            Self::SpellGrammar => "Spell + Grammar",
+        }
+    }
+}
+
+impl FromStr for TextCheckMode {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::ALL
+            .into_iter()
+            .find(|mode| mode.as_str() == s)
+            .ok_or_else(|| format!("Unknown text check mode: {s}"))
+    }
+}
+
 /// [TRIVIAL_ENUM]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -406,8 +444,8 @@ pub struct LlmConnection {
 
 const DEFAULT_RESPONSE_WINDOW_PART: u32 = 4;
 
-/// Reasoning counts against `max_tokens` (up to `2,048` tokens at low effort), so this matches
-/// `DEFAULT_AGENT_MAX_TOKENS` to leave room for the answer while still sharing the history space.
+/// Reasoning counts against `max_tokens`, so this matches `DEFAULT_AGENT_MAX_TOKENS`, whose
+/// comment gives the measured low-effort reasoning, to leave room for the answer.
 pub const DEFAULT_MAX_TOKENS: u32 = 6_144;
 
 /// Reasoning counts against `max_tokens`: the largest low-effort completion that finished was
@@ -448,6 +486,10 @@ impl LlmConnection {
             provider_order: Vec::new(),
             pin_provider_order: false,
         }
+    }
+
+    pub fn provider_and_model(&self) -> String {
+        format!("{} {}", self.provider.display_label(), self.model)
     }
 
     pub fn resolve_api_key(&self) -> Option<String> {
@@ -664,13 +706,6 @@ impl AppSettings {
             .find(|slot| slot.preset_type == preset_type)
             .and_then(|slot| (slot.id)(self).map(|id| (slot.field, id)))
             .unwrap_or((NARRATION_SLOT_FIELD, &self.narration_connection_id))
-    }
-
-    pub(crate) fn slot_field(preset_type: PresetType) -> &'static str {
-        CONNECTION_SLOTS
-            .iter()
-            .find(|slot| slot.preset_type == preset_type)
-            .map_or(NARRATION_SLOT_FIELD, |slot| slot.field)
     }
 
     pub fn check_connection_slots(&self) -> crate::error::Result<()> {

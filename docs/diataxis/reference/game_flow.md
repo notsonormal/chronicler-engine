@@ -26,7 +26,7 @@ A free-text Action, `/guide`, `/impersonate`, `/options`, Retry, Retrigger, a Re
 
 ## The Gate
 
-`GameWriter` in `application/generation/gate.rs` owns the busy-state registry. The registry maps each busy Game to its **holder**: a plain Job holder (an optional active **job entry** plus any superseded tail Jobs) or an Autoplay run. A Game has at most one holder. The holder lives in memory only, so every Game is idle after a start.
+`GameWriter` in `application/generation/gate/` owns the busy-state registry. The registry maps each busy Game to its **holder**: a plain Job holder (an optional active **job entry** plus any superseded tail Jobs) or an Autoplay run. A Game has at most one holder. The holder lives in memory only, so every Game is idle after a start.
 
 The **writer rule** makes `GameWriter` the only code that opens a transaction. `GameWriter::save_game_settings` validates preset selections under the hold alongside Narrator Mode. It refuses while an Autoplay run, a Draft Job, or a Job before Send frees holds the Game. `JobWriter` enforces the **id check** against active-only slots for pre-Quantifier and failure writes, and active-or-tail slots for memory entries and fenced Options. A stop, reset, or delete removes the whole holder, so later saves of both active and tail Jobs fail. `LlmCallRecorder` also drops late LLM message rows for stopped, reset, or deleted Jobs, while live tail Jobs keep recording Role health. Each hold covers one check and its transactions, and ends before an LLM call starts.
 
@@ -38,7 +38,7 @@ The server process has one active Game. `ActiveGame` (`application/games/active.
 
 - The pointer always names a Game that exists. A switch, a delete, a create and a reset hold the mutex of `ActiveGame` from their check to their last write.
 - A reset checks, under that mutex, that its Game is still the active Game. When it is not, the reset returns `NotAccepted::GameChanged` and writes nothing.
-- The lock order is the `ActiveGame` mutex, then the guard of `GameWriter`, then the backend mutex, then the connection mutex.
+- The lock order is the `ActiveGame` mutex, then the guard of `GameWriter`, then the connection mutex.
 - The Game header check and `CurrentGame` use one read of the active Game for each request.
 
 ## The Parts of a Generation

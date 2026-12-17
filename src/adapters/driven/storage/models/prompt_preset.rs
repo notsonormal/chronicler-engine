@@ -4,6 +4,7 @@ use crate::error::EngineError;
 use crate::domain::model::generation_parameters::GenerationParameters;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::settings::{NarratorMode, ResponseLength};
+use crate::adapters::driven::storage::utils::json_column::Json;
 
 pub struct DbPromptPreset {
     pub id: String,
@@ -16,8 +17,8 @@ pub struct DbPromptPreset {
     pub is_default: i64,
     pub created_at: String,
     pub updated_at: String,
-    pub allowed_modes: String, // JSON: Vec<NarratorMode>
-    pub parameters: String,    // JSON: GenerationParameters
+    pub allowed_modes: Json<Vec<NarratorMode>>,
+    pub parameters: Json<GenerationParameters>,
     pub option_count: Option<i64>,
     pub response_length: Option<String>,
 }
@@ -45,10 +46,6 @@ impl DbPromptPreset {
     pub(crate) fn into_preset(self) -> Result<PromptPreset, EngineError> {
         let preset_type =
             PresetType::try_from(self.preset_type.as_str()).map_err(EngineError::Parse)?;
-        let allowed_modes: Vec<NarratorMode> = serde_json::from_str(&self.allowed_modes)
-            .map_err(|e| EngineError::Parse(format!("Failed to deserialize allowed_modes: {e}")))?;
-        let parameters: GenerationParameters = serde_json::from_str(&self.parameters)
-            .map_err(|e| EngineError::Parse(format!("Failed to deserialize parameters: {e}")))?;
         let option_count = self
             .option_count
             .map(|count| {
@@ -68,10 +65,10 @@ impl DbPromptPreset {
             instructions: self.instructions,
             writing_style: self.writing_style,
             output_format: self.output_format,
-            allowed_modes,
+            allowed_modes: self.allowed_modes.0,
             is_default: self.is_default != 0,
             preset_type,
-            parameters,
+            parameters: self.parameters.0,
             option_count,
             response_length,
         })

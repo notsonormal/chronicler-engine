@@ -1,16 +1,18 @@
 //! [DOC: docs/diataxis/reference/storage.md]
 
-use crate::error::EngineError;
+use crate::domain::model::scenario::StartingScenario;
+use crate::domain::model::trigger::Trigger;
 use crate::domain::model::world::WorldCard;
+use crate::adapters::driven::storage::utils::json_column::Json;
 
 pub struct DbWorld {
     pub id: i64,
     pub key: String,
     pub name: String,
     pub description: String,
-    pub global_rules: String, // JSON: Vec<String>
-    pub scenarios: String,    // JSON: Vec<StartingScenario>
-    pub triggers: String,     // JSON: Vec<Trigger>
+    pub global_rules: Json<Vec<String>>,
+    pub scenarios: Json<Vec<StartingScenario>>,
+    pub triggers: Json<Vec<Trigger>>,
     pub default_scenario_id: Option<String>,
     pub default_room_image: Option<String>,
     pub narrator_mode: String,
@@ -42,20 +44,16 @@ impl DbWorld {
         })
     }
 
-    pub(crate) fn to_card(&self) -> Result<WorldCard, EngineError> {
-        Ok(WorldCard {
-            key: self.key.clone(),
-            name: self.name.clone(),
-            description: self.description.clone(),
-            global_rules: serde_json::from_str(&self.global_rules).map_err(|e| {
-                EngineError::Parse(format!("Failed to deserialize global_rules: {e}"))
-            })?,
-            scenarios: serde_json::from_str(&self.scenarios)
-                .map_err(|e| EngineError::Parse(format!("Failed to deserialize scenarios: {e}")))?,
-            triggers: serde_json::from_str(&self.triggers)
-                .map_err(|e| EngineError::Parse(format!("Failed to deserialize triggers: {e}")))?,
-            default_scenario_id: self.default_scenario_id.clone().filter(|s| !s.is_empty()),
-            default_room_image: self.default_room_image.clone().filter(|s| !s.is_empty()),
+    pub(crate) fn into_card(self) -> WorldCard {
+        WorldCard {
+            key: self.key,
+            name: self.name,
+            description: self.description,
+            global_rules: self.global_rules.0,
+            scenarios: self.scenarios.0,
+            triggers: self.triggers.0,
+            default_scenario_id: self.default_scenario_id.filter(|s| !s.is_empty()),
+            default_room_image: self.default_room_image.filter(|s| !s.is_empty()),
             narrator_mode: crate::domain::model::settings::NarratorMode::parse_or_default(
                 &self.narrator_mode,
             ),
@@ -67,6 +65,6 @@ impl DbWorld {
                 &self.narrative_tense,
             ),
             options_always_on: self.options_always_on,
-        })
+        }
     }
 }

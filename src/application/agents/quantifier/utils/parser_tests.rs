@@ -2,7 +2,8 @@ use crate::application::agents::quantifier::parser::read_answer;
 use crate::application::agents::quantifier::types::{
     MovementType, QuantifierConfidence, QuantifierParseResult, QuantifierReading,
 };
-use crate::application::ports::llm_provider::LlmCallResult;
+use crate::application::ports::llm_provider::{CallPurpose, LlmCallResult};
+use crate::domain::model::agent::Role;
 use crate::error::{EngineError, LlmFailure};
 
 use super::parser::read_room_report;
@@ -334,7 +335,7 @@ fn test_read_room_report_refuses_stopped_at_limit_before_parsing() {
         raw_response_json: r#"{"finish_reason":"length"}"#.to_string(),
         backend_name: "Mock".to_string(),
         model_name: "mock".to_string(),
-        agent_name: "quantifier".to_string(),
+        purpose: CallPurpose::Role(Role::Quantifier),
     };
 
     let err = read_room_report(&answer, &["carla".to_string()])

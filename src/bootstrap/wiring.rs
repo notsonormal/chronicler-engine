@@ -16,7 +16,7 @@ use crate::application::generation::gate::GameWriter;
 use crate::application::autoplay::pause::AutoplayPause;
 use crate::application::generation::job_tasks::JobTasks;
 use crate::application::llm_recorder::SaveLlmMessageFn;
-use crate::application::llm_recorder::{LlmCallRecorder, ProviderResolver};
+use crate::application::llm_recorder::LlmCallRecorder;
 use crate::application::narration::Narrator;
 use crate::application::persona_catalogue::PersonaCatalogue;
 use crate::application::pipeline::job::JobDeps;
@@ -28,8 +28,7 @@ use crate::application::world_catalogue::WorldCatalogue;
 use crate::domain::model::game::GameId;
 use crate::domain::model::llm_backend::LlmBackendType;
 use crate::domain::model::llm_message::LlmMessage;
-use crate::domain::model::prompt_preset::PresetType;
-use crate::domain::model::settings::{AppSettings, LlmConnection};
+use crate::domain::model::settings::LlmConnection;
 use crate::error::Result;
 
 fn provider_from_config(config: &LlmConnection) -> Arc<dyn LlmProvider> {
@@ -41,34 +40,13 @@ fn provider_from_config(config: &LlmConnection) -> Arc<dyn LlmProvider> {
     }
 }
 
-fn recorder_with_storage(
-    storage: Arc<Storage>,
-    preset_type: PresetType,
-    game_writer: GameWriter,
-) -> Arc<LlmCallRecorder> {
-    let resolver_storage = Arc::clone(&storage);
-    let resolve: ProviderResolver = Arc::new(move || {
-        let settings = resolver_storage.get_settings()?;
-        let config = settings.connection_for(preset_type)?;
-        config.check_api_key_available()?;
-        tracing::info!(
-            "Resolved LLM provider for {}: provider={}, model={}, api_key={}",
-            AppSettings::slot_field(preset_type),
-            config.provider.display_label(),
-            config.model,
-            if config.resolve_api_key().is_some() {
-                "present"
-            } else {
-                "absent"
-            }
-        );
-        Ok(provider_from_config(&config))
-    });
-
+fn recorder_with_storage(storage: Arc<Storage>, game_writer: GameWriter) -> Arc<LlmCallRecorder> {
     let save_fn: SaveLlmMessageFn =
         Arc::new(move |message: &LlmMessage| storage.save_llm_message(message));
 
-    Arc::new(LlmCallRecorder::with_resolver(resolve, save_fn).with_game_writer(game_writer))
+    Arc::new(
+        LlmCallRecorder::new(Arc::new(provider_from_config), save_fn).with_game_writer(game_writer),
+    )
 }
 
 pub struct WiredApp {
@@ -90,7 +68,6 @@ fn build_wired_app(
     storage: Arc<Storage>,
     game_writer: GameWriter,
     recorder: Arc<LlmCallRecorder>,
-    impersonate_recorder: Arc<LlmCallRecorder>,
     agent_runner: AgentRunner,
     initial_game: Option<GameId>,
     seed_dirs: Vec<PathBuf>,
@@ -110,14 +87,9 @@ fn build_wired_app(
         initial_game,
     )?;
     let game_view_query = GameViewQuery::new(Arc::clone(&storage), game_writer.clone());
-    tracing::info!("Narrator: provider={}", recorder.provider_label());
     let job_deps = JobDeps {
         story_memory_writer: Arc::new(StoryMemoryWriter::new(Arc::clone(&recorder))),
-        narrator: Arc::new(Narrator::new(
-            PromptAssembler,
-            recorder,
-            impersonate_recorder,
-        )),
+        narrator: Arc::new(Narrator::new(PromptAssembler, recorder)),
         agent_runner: Arc::new(agent_runner),
         storage: Arc::clone(&storage),
         tasks: Arc::new(JobTasks::default()),
@@ -145,41 +117,17 @@ pub fn build_app_graph(
     seed_dirs: Vec<PathBuf>,
 ) -> Result<WiredApp> {
     let settings = storage.get_settings()?;
-    // Fail fast on a dangling reference at boot: the resolvers would otherwise
+    // Fail fast on a dangling reference at boot: the call plans would otherwise
     // defer the error to the first generation.
     settings.check_connection_slots()?;
 
     let game_writer = GameWriter::new(Arc::clone(&storage));
-    let narration_recorder = recorder_with_storage(
-        Arc::clone(&storage),
-        PresetType::System,
-        game_writer.clone(),
-    );
-    let quantifier_recorder = recorder_with_storage(
-        Arc::clone(&storage),
-        PresetType::Quantifier,
-        game_writer.clone(),
-    );
-    let impersonate_recorder = recorder_with_storage(
-        Arc::clone(&storage),
-        PresetType::Impersonate,
-        game_writer.clone(),
-    );
-    let options_recorder = recorder_with_storage(
-        Arc::clone(&storage),
-        PresetType::Options,
-        game_writer.clone(),
-    );
-    let agent_runner = AgentRunner::from_configs(
-        &settings.agents,
-        Arc::clone(&quantifier_recorder),
-        options_recorder,
-    );
+    let recorder = recorder_with_storage(Arc::clone(&storage), game_writer.clone());
+    let agent_runner = AgentRunner::from_configs(&settings.agents, Arc::clone(&recorder));
     build_wired_app(
         storage,
         game_writer,
-        narration_recorder,
-        impersonate_recorder,
+        recorder,
         agent_runner,
         initial_game,
         seed_dirs,
@@ -220,18 +168,12 @@ pub fn build_app_graph_with_writer(
     let agent_runner = if job_deps_override.is_some() {
         AgentRunner::default()
     } else {
-        let options_recorder = recorder_with_storage(
-            Arc::clone(&storage),
-            PresetType::Options,
-            game_writer.clone(),
-        );
-        AgentRunner::from_configs(&settings.agents, Arc::clone(&recorder), options_recorder)
+        AgentRunner::from_configs(&settings.agents, Arc::clone(&recorder))
     };
 
     let mut wired = build_wired_app(
         storage,
         game_writer,
-        Arc::clone(&recorder),
         recorder,
         agent_runner,
         initial_game,

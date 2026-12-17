@@ -6,9 +6,8 @@ use crate::application::agents::memory::parser::MemoryEntriesAnswer;
 use crate::application::agents::memory::prompt::StoryMemoryPrompt;
 use crate::application::agents::trait_def::BeforeNarrationAgent;
 use crate::application::llm_recorder::LlmCallRecorder;
-use crate::application::ports::llm_provider::AGENT_STORY_MEMORY;
 use crate::application::prompting::token_budget::{message_tokens, TokenBudget};
-use crate::domain::model::agent::StoryMemoryHookInput;
+use crate::domain::model::agent::{Role, StoryMemoryHookInput};
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::llm_message::CallKind;
 use crate::domain::model::memory_entry::MemoryEntry;
@@ -28,7 +27,7 @@ impl StoryMemoryWriter {
 
 impl BeforeNarrationAgent for StoryMemoryWriter {
     fn name(&self) -> &str {
-        AGENT_STORY_MEMORY
+        Role::StoryMemory.agent_name()
     }
 
     fn run(
@@ -47,12 +46,12 @@ impl BeforeNarrationAgent for StoryMemoryWriter {
         let answer = MemoryEntriesAnswer::new(input);
         tracing::info!(
             "[Memory] Calling provider: {} for Messages #{} to #{}",
-            self.recorder.provider_label(),
+            call.connection.provider_and_model(),
             input.oldest(),
             input.newest()
         );
         self.recorder.complete_and_read(
-            AGENT_STORY_MEMORY,
+            Role::StoryMemory,
             CallKind::StoryMemory,
             &prompt,
             &call,

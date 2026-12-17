@@ -5,7 +5,7 @@ use axum::http::StatusCode;
 use chronicler_engine::adapters::driven::llm::providers::MockBackend;
 use chronicler_engine::adapters::driving::http::builders::router::build_router;
 use chronicler_engine::adapters::driving::http::AppState;
-use chronicler_engine::application::connection_test_service::ProviderFactory;
+use chronicler_engine::application::ports::llm_provider::ProviderFactory;
 use chronicler_engine::application::ports::llm_provider::LlmProvider;
 use chronicler_engine::domain::model::llm_backend::LlmBackendType;
 use chronicler_engine::domain::model::llm_message::LlmMessagesFilter;

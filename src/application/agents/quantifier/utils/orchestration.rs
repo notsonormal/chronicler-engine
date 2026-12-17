@@ -2,8 +2,7 @@
 
 use crate::application::agents::room_context::AgentRoomContext;
 use crate::application::llm_recorder::LlmCallRecorder;
-use crate::application::ports::llm_provider::AGENT_QUANTIFIER;
-use crate::domain::model::agent::{AgentSettings, HookInput};
+use crate::domain::model::agent::{AgentSettings, HookInput, Role};
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::utils::added_rooms::added_rooms_in_id_order;
@@ -74,7 +73,7 @@ pub(crate) fn quantify_room_with_llm_call(
 
     tracing::info!(
         "[Quantifier] Calling provider: {} for room: {}",
-        recorder.provider_label(),
+        call.connection.provider_and_model(),
         context.room_context.room.name
     );
 
@@ -85,7 +84,7 @@ pub(crate) fn quantify_room_with_llm_call(
         .collect();
 
     let reading = recorder.complete_and_read(
-        AGENT_QUANTIFIER,
+        Role::Quantifier,
         CallKind::Quantifier,
         &prompt,
         call,
