@@ -21,6 +21,26 @@ Build the Copy… control of the preview pane. A Character copies to another Wor
   - It changes nothing for a running Game.
 - **The dialog** (shared by all layouts of [the prototype](05-prototype-place-and-layout-of-the-editor.md)): it asks only for the target, and lists only the allowed ones.
 
+## Wiring
+
+One copy route for each kind (for example `POST /characters/copy` and `POST /personas/copy`, named with the source and the target), on the handlers and services of [18](18-build-the-character-editor.md) and [19](19-build-the-persona-editor.md). The copy reads the source card and writes it through the create of the same service, so the create's checks hold for a copy too.
+
+## Tests (`tests/STRATEGY.md`)
+
+- Tier 1: each allowed target, the key rule, the name clash, and a running Game unchanged.
+- Tier 3: one copy that opens the copy's editor, with the convergence check.
+
+## Failure modes
+
+- **A source or a target that another tab deleted** answers 404 and writes nothing.
+- **A target that is not allowed** (its own place, from a stale page) answers 400.
+- **A name clash** answers 400 with the target's name.
+
+## Not in scope
+
+- A copy of a Trigger, of a World, or of the card changes of a Game.
+- A move: the source always stays.
+
 ## Done when
 
 - A Character and a Persona copy to each allowed target, and the copy's editor opens.

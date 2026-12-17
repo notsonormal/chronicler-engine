@@ -21,6 +21,28 @@ Let a person create, edit and delete a World Persona from its World in the tree,
 - `Persona { card, world_key }` (`src/domain/model/character.rs`), `personas.world_id`, `seed_persona`, `list_personas`, `get_persona`, `require_persona` (`src/adapters/driven/storage/personas.rs`), `PersonaCatalogue` (`src/application/persona_catalogue.rs`).
 - The New Game form lists the chosen World's Personas, then the free Personas ([13](13-build-world-personas.md)). A created Persona must appear there.
 
+## Wiring
+
+As in [18](18-build-the-character-editor.md): routes, a new `src/adapters/driving/http/personas/` module, and `PersonaCatalogue`, which holds only `list_personas` today. Storage has no create, update or delete for a Persona.
+
+## Tests (`tests/STRATEGY.md`)
+
+- Tier 1: each save, each refusal, the delete refusal with the Game names, and a created World Persona in the New Game form of its World only.
+- Tier 3: outside check 1, with the convergence check.
+
+## Failure modes
+
+- **A create whose key any Persona holds,** World or free, answers 400 and writes nothing.
+- **An edit or a delete of a Persona that another tab deleted** answers 404 and writes nothing.
+- **A delete of a Persona that a Game uses** answers the refusal with the Game names. It counts by `games.persona_key`.
+- **A World Persona whose World another tab deleted:** the cascade removed her, so the save answers 404.
+
+## Not in scope
+
+- Relationships or Triggers on a Persona: a Persona has none.
+- A move of a Persona between a World and free. That is a copy ([22](22-build-the-copy.md)).
+- The upload ([21](21-build-the-portrait-upload.md)).
+
 ## Outside check of the map that this ticket builds
 
 - **Check 1, for a Persona:** browser checks of create, edit and delete.

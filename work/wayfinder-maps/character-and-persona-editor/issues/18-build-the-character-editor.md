@@ -13,18 +13,47 @@ Let a person create, edit and delete a Character of a World from the Worlds tab,
 - **The dialog** ([the prototype](05-prototype-place-and-layout-of-the-editor.md), Answers 2, 4, 5): tabs Card · Relationships & Inventory · Portrait · Triggers, one Save and one Cancel for all tabs. The key is read-only after create.
   - **Card:** name, key, `description`, `personality`, `scenario`, `example_dialogue`, `secrets`.
   - **Relationships & Inventory:** relationship rows (a Character select and a text, add and remove) and inventory rows. A relationship with a missing Character is kept and flagged.
-  - **Portrait:** two optional slots, headshot and profile picture, each with "Pick existing" from the seed images under `data/images/`. The upload comes in [21](21-build-the-portrait-upload.md). The hint says that the portrait strip shows the headshot, else the profile picture.
-  - **Triggers:** the Triggers of the World that name her, as links. A link is disabled while the form has unsaved changes, with the hint "Save or Cancel first". Without changes, it opens the Trigger's editor ([20](20-build-the-trigger-editor.md)). Until that ticket lands, the link selects the Trigger in the tree.
+  - **Portrait:** two optional slots, headshot and profile picture, each with "Pick existing" from the seed images. These are the files under the `images/` folder of each seed directory, subfolders included (`data/images/death_flag/`). They are the same files that `mount_seed_image_routes` serves (`src/adapters/driving/http/utils/data_files.rs`), so a test run with `--seed-dir tests/data` lists `tests/data/images/`. The upload comes in [21](21-build-the-portrait-upload.md). The hint says that the portrait strip shows the headshot, else the profile picture.
+  - **Triggers:** the Triggers of the World that name her. See "Open decision" below.
 - **The refusals:** [what the editor refuses](16-grilling-what-the-editor-refuses.md).
 - **An edit reaches every Game at its next call** (map Notes, "One truth for a card"). After [the stored shape](03-task-build-the-stored-shape-and-trigger-ids.md), a Swipe state holds Character ids and `WorldBundle::view` reads the card from the World. No Busy check, as for a World edit (map Notes, "An edit during a Job").
 - **The delete** ([the delete rule](04-grilling-delete-a-card-that-saved-games-use.md)):
   - It works while the World has Games, and they go on without her.
   - Her Triggers stay and never fire. Other Characters keep their relationships with her, flagged.
   - Her card changes in each Game are deleted with her, if [Build the card changes](11-task-build-card-changes.md) has landed. Whichever of the two tickets lands second builds this.
-  - Her key is never reused in the World: a create treats it as taken. `DeletedSeedKey::Character` (`src/adapters/driven/storage/deleted_seeds.rs`) holds the World and the key. Record every deleted Character there, not only a seeded one.
-  - The confirmation states the effect: how many Games of the World go on without her, that her Triggers stay but no longer fire (named), and which relationships will name nobody. It counts the World's Games and does not read the Swipe states.
-- **The form shape.** Relationships and inventory are lists. Today's forms post `application/x-www-form-urlencoded` through axum's `Form`, which takes no repeated keys. Choose the form shape with `/codebase-design` (for example indexed field names, or one JSON field written by the page).
-- Use the World editor's layers as the pattern: storage, `WorldCatalogue`, the handlers, the edit dialog. A Character service or a widened catalogue is a `/codebase-design` choice.
+  - Her key is never reused in the World: a create checks `is_seed_deleted` and treats the key as taken. Record the delete with `DeletedSeedKey::Character` (`src/adapters/driven/storage/deleted_seeds.rs`) in the transaction of the delete. `delete_world` already records every deleted World this way, seeded or not (`worlds.rs:366-376`), so the table needs no rename.
+  - The confirmation states the effect: how many Games of the World go on without her, that her Triggers stay but no longer fire (named), and which relationships will name nobody. It counts the World's Games and does not read the Swipe states. Move the count query of `delete_world` (`worlds.rs:354-360`) into one storage function, and call it from both.
+- **The form shape.** Today's forms post `application/x-www-form-urlencoded` through axum's `Form`, which takes no repeated keys. The inventory is one item per line in a textarea, as the World's rules are (`global_rules_list`, `src/adapters/driving/http/worlds/handlers/worlds.rs`). The relationship rows need two fields each: choose their shape with `/codebase-design` (for example indexed field names, or one JSON field written by the page). Each field that a request can leave out gets `#[serde(default)]` (`CODING_STANDARDS.md`).
+- **The dialog tabs** reuse the ARIA tab pattern of the Settings sub-tabs (`assets/dashboard-panels.js`), inside the dialog fragment.
+
+## Open decision: the Trigger links in the editor
+
+[The prototype](05-prototype-place-and-layout-of-the-editor.md), Answer 4, chose links that are disabled while the form has unsaved changes. The plan review (2026-12-16) found its cost: the page has no check of unsaved changes today, and `dashboard_design.md` ("A draft lives outside the screen") says that the page needs none. So the links add the first such check. The preview pane of [17](17-build-the-worlds-tab-tree.md) already lists the Triggers that name a Character. Asked of the owner. The answer goes here.
+
+## What already exists
+
+- Storage has only `list_characters` and `seed_character` (`src/adapters/driven/storage/characters.rs`). `seed_character` is `INSERT OR IGNORE`, so a create needs its own insert that fails on a taken key. Get, update and delete are new, each with a `StorageCall` variant (`src/adapters/driven/storage/core.rs`).
+- The World editor's layers are the pattern: storage, `WorldCatalogue` (`src/application/world_catalogue.rs`), the handlers and templates in `src/adapters/driving/http/worlds/`, the edit dialog.
+- After [the stored shape](03-task-build-the-stored-shape-and-trigger-ids.md), each call reads the cards through `WorldBundle` (`src/adapters/driven/storage/worlds.rs`), so an edit needs no write to a Game.
+
+## Wiring
+
+The routes in `src/adapters/driving/http/builders/router.rs` call handlers in a new `src/adapters/driving/http/characters/` module (the shape of `worlds/`). The handlers call an application service on `AppState` beside `WorldCatalogue`, which calls `Storage`. A `CharacterCatalogue` or a widened `WorldCatalogue` is a `/codebase-design` choice. The route list `docs/diataxis/reference/http_routes.md` is generated by the full gate.
+
+## Tests (`tests/STRATEGY.md`)
+
+- Tier 1: each save, each refusal ([16](16-grilling-what-the-editor-refuses.md)), the delete with its confirmation text, and outside check 2.
+- Tier 2: the tabs, and the add and remove of rows.
+- Tier 3: outside check 1, with the convergence check.
+- Driven-adapter (`tests/storage/`): only a stored fact that no spec test asserts.
+
+## Failure modes
+
+- **A create with a taken or deleted key** answers 400 and writes nothing.
+- **An edit or a delete of a Character that another tab deleted** answers 404 with her name, and writes nothing.
+- **A malformed relationship field** answers 400 in the form, and writes nothing.
+- **A delete during a Job** of her World: the running call already holds its `WorldBundle`, and the next call runs without her. No Busy check (map Notes).
+- **A delete fails half-way:** the delete row and the deleted key are one transaction, so neither is written.
 
 ## Outside checks of the map that this ticket builds
 
@@ -40,4 +69,5 @@ Let a person create, edit and delete a Character of a World from the Worlds tab,
 - A person creates, edits and deletes a Character from the tree, and each change shows in the preview after the screen load.
 - The delete confirmation states the three effects, and a deleted key cannot be used again in its World.
 - A new spec, `docs/specs/characters.md`, holds the HTTP and browser scenarios, with tests, including outside checks 1 and 2.
+- `docs/diataxis/reference/storage.md` and `docs/diataxis/reference/frontend/dashboard.md` describe the change.
 - `python build.py` passes, a `/code-review` runs and its findings are fixed, and the owner approves the commit.
