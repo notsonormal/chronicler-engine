@@ -293,7 +293,7 @@ new = '''
             /\ holder' = [holder EXCEPT ![g] = [@ EXCEPT !.job = j, !.done = d]]
             /\ job' = [job EXCEPT ![j] =
                          [NoJobState EXCEPT !.g = g, !.run = r, !.pc = "start", !.opt = "after",
-                            !.kind = IF last[g] = "input" THEN "continue" ELSE "impersonate"]]
+                            !.kind = IF last[g] = "input" THEN "continue" ELSE pick]]
             /\ nextJob' = nextJob + 1
             /\ run' = [run EXCEPT ![r].pc = "job", ![r].done = d, ![r].job = j]
             /\ badAccept' = (badAccept \/ r \in cutRuns)

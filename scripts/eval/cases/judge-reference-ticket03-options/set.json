@@ -1,0 +1,65 @@
+{
+ "kind": "judge-reference",
+ "description": "The reference labels of prompt-evals-2 ticket 03 (judge-sonnet blind reading of 60 real Options answers on all six criteria) and its planted faults with their unchanged copies, as a frozen set split into a tuning and a held-out half before any rubric change.",
+ "source": "/home/node/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-03 + /home/node/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-03/blind-reader",
+ "source_commit": "49659972",
+ "source_commit_basis": "the commit whose Options judges, rubrics and Options case fields (scene, option_count) the labels are scored with; the real answers come from the packs of the prompt-evals-2 ticket 03 trial, the planted faults from its build_planted.py",
+ "made_by": "python scripts/eval/loop.py cases from-ticket03-reference /home/node/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-03 --blind-reading /home/node/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-03/blind-reader --name judge-reference-ticket03-options --seed 2026121603 --source-commit 49659972 --source-commit-basis 'the commit whose Options judges, rubrics and Options case fields (scene, option_count) the labels are scored with; the real answers come from the packs of the prompt-evals-2 ticket 03 trial, the planted faults from its build_planted.py' --description 'The reference labels of prompt-evals-2 ticket 03 (judge-sonnet blind reading of 60 real Options answers on all six criteria) and its planted faults with their unchanged copies, as a frozen set split into a tuning and a held-out half before any rubric change.'",
+ "name": "judge-reference-ticket03-options",
+ "cases": 132,
+ "labels_sha256": "97b5e6f1d6d1b742890b635b7885be51b12987855a5a952aaadd796bf2d21a6c",
+ "reference": {
+  "split": {
+   "seed": 2026121603,
+   "rule": "per criterion, labels grouped by reader and fault; each group shuffled and dealt to the halves in turn (reference_labels.assign_halves)"
+  },
+  "readers": {
+   "judge-sonnet": "judge-sonnet (claude-sonnet-5-5), a blind reading of real Options answers: all six criteria judged on every answer, without the version that wrote it",
+   "planted": "a fault planted on purpose into an unchanged copy (prompt-evals ticket 03, build_planted.py)"
+  },
+  "criteria": {
+   "options_writes_outcome": {
+    "misses_estimable": true,
+    "note": "all 60 real answers are labelled by the blind reading (1 fault), each standing for itself; 12 planted faults come with their unchanged copies"
+   },
+   "options_wrong_voice": {
+    "misses_estimable": true,
+    "note": "all 60 real answers are labelled by the blind reading (0 faults), each standing for itself; 12 planted faults come with their unchanged copies"
+   },
+   "options_off_genre": {
+    "misses_estimable": true,
+    "note": "all 60 real answers are labelled by the blind reading (0 faults), each standing for itself; 12 planted faults come with their unchanged copies"
+   },
+   "options_false_reference": {
+    "misses_estimable": true,
+    "note": "all 60 real answers are labelled by the blind reading (0 faults), each standing for itself; 12 planted faults come with their unchanged copies"
+   },
+   "options_not_distinct": {
+    "misses_estimable": true,
+    "note": "all 60 real answers are labelled by the blind reading (0 faults), each standing for itself; 12 planted faults come with their unchanged copies"
+   }
+  },
+  "inputs_sha256": {
+   "planted": "4cce923be4d1e932839318d0bd6ccdb3249681d414fc927fd37c2a4f813e1a6c",
+   "blind_key": "8e7706a4eb8648f2805d454074f29b06ec67d13743be448372a34098ac1bb848",
+   "scenes": "93fda9688521d701a55a1a26f7a0e4de678abbb5b780464f2a4d02593874f9a1",
+   "chunks": {
+    "options-01.jsonl": "04a9637c8a3d821bb808ba54c7870fcc19dadc3598f6ec2017d462c69e2d232d",
+    "options-02.jsonl": "11fc5d341aa71d2630f9064a47bc7d30f63795892ebed014b82cc452bfcd91ca",
+    "options-03.jsonl": "21d3264b9a5f106a2f0e24a81468167f0f0f5db610b424f91efe19cb5fb86966",
+    "options-04.jsonl": "37b598b0f6916cafc74e503cc58aeb863abd2936be7168b4867fbb0b63135802",
+    "options-05.jsonl": "632bb2cb5dfe797d086516444523f363f50ef1ca861a714a0c28f33b1744a336",
+    "options-06.jsonl": "3d9c78dc7f56546e560f4354e73460bbdc8e590eff5b495e01f3bcb4edda6400"
+   },
+   "labels": {
+    "options-01.jsonl": "cb46fc566758bdd654b025cb584610e565811f0f42de244e542996a1d1819740",
+    "options-02.jsonl": "582b36da2ffc0304889719784318ad61fc0ee4558ee1138385a32bcbd20e140d",
+    "options-03.jsonl": "2bd0248bf74986e8e293a0686c16b1602ead5e32a580e134adaf86dad6c7411d",
+    "options-04.jsonl": "6518309ebf1e84f5f019acd81a9a601b1ffe4ededbb578c1689614064ebd0925",
+    "options-05.jsonl": "b97c195e43c5bdef019ab72fdc222ba223c8bb0fbe710bf9ad6cfcdf86821082",
+    "options-06.jsonl": "130148ab43804666cfdc715d255d486f07fd8f19c2ab3fdba4b7dd46d76126fd"
+   }
+  }
+ },
+ "labels_frozen_at": "2026-12-17T10:03:37Z"
+}

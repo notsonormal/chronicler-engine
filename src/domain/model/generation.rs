@@ -235,9 +235,11 @@ impl JobRequest {
         }
     }
 
-    pub fn next_in_autoplay(tail: Option<&Tail>) -> Self {
-        match tail {
-            Some(tail) if tail.awaits_narration() => Self::Action(String::new()),
+    /// An offered Option goes in as an ordinary Action, the same request a click sends.
+    pub fn next_in_autoplay(tail: Option<&Tail>, offered: &[String]) -> Self {
+        match (tail, offered.first()) {
+            (Some(tail), _) if tail.awaits_narration() => Self::Action(String::new()),
+            (_, Some(first_option)) => Self::Action(first_option.clone()),
             _ => Self::Impersonate(None),
         }
     }

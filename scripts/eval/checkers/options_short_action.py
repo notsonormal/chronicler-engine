@@ -19,6 +19,7 @@ JUDGE = Judge(SCRIPT, passed_check=True)
 
 IF_OPTION_MAX_WORDS = 20
 SENTENCE_BREAK = re.compile(r"[.!?][\"'”’)]?\s+\S")
+ABBREVIATION_PERIOD = re.compile(r"\b(Mrs|Mr|Ms|Dr|St|[A-Z])\.")
 
 
 def _non_imperative_subject(option: str, persona: str) -> str | None:
@@ -44,7 +45,7 @@ def check(item: dict, ctx) -> dict:
         words = word_count(option)
         if words > IF_OPTION_MAX_WORDS:
             problems.append(f"#{index} {words} words")
-        if SENTENCE_BREAK.search(option):
+        if SENTENCE_BREAK.search(ABBREVIATION_PERIOD.sub(r"\1", option)):
             problems.append(f"#{index} multiple sentences")
         subject = _non_imperative_subject(option, persona)
         if subject:

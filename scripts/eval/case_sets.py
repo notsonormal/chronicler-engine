@@ -110,6 +110,8 @@ def with_texts_replaced(case, text_key, new_text_key, replace):
         item["previous"] = [
             {"kind": message["kind"], "text": replace(message["text"])} for message in item["previous"]
         ]
+        if item.get("scene"):
+            item["scene"] = replace(item["scene"])
         copy["item"] = item
     return copy
 

@@ -115,7 +115,7 @@ Write the update from the code, before you run the check. Do not shape it by wha
 | `TheNextWriteAheadCallStarts` | `JobWriter::step(Step::WritingAhead)` under `hold_any` before each later write-ahead call |
 | `TheFailureLineIsSaved` | `Job::end` and `JobWriter::save_failure` under `hold_active` (superseded tail Jobs never write a failure line) |
 | `TheJobEnds` | `Drop for JobWriter`: clears `active` or removes from `tail`, freeing `send_free` if a tail remains while `active` drops, or removing the holder when both are empty |
-| `TheRunAccepts` | `GameWriter::accept_for_autoplay` with `AutoplayRun::decide` and `plan_and_start` |
+| `TheRunAccepts` | `GameWriter::accept_for_autoplay` with `AutoplayRun::decide` and `plan_and_start`. After an Input the next Job is a Continue. After a Narration it is an Impersonate, or an Action that carries the first offered Option (`JobRequest::next_in_autoplay`); the model picks either (`pick`), since it holds no dock. |
 | `TheRunSeesItsJobEnd` | The `JobEnd` that `Job::run_accepted` gives to `AutoplayRun::run_jobs` |
 | `TheRunEnds` | `Drop for AutoplayRun` and `GameWriter::end_autoplay` |
 
