@@ -64,6 +64,7 @@ A written way to choose and build Worlds that are fun to play in Chronicler. It 
 - **How to tell that a World is fun.** Playing by hand, Autoplay, or both. Ticket 05 started a post-play list of known causes in [notes-for-writing-a-world.md](assets/notes-for-writing-a-world.md).
 - **Play The PK Girl World.** After [Write The PK Girl World](issues/11-build-write-the-pk-girl-world.md): how to play it and what to note. What the engine does when a Narration names an entry that was not in its prompt is [ticket 09](issues/09-grilling-a-narration-that-names-an-entry-not-in-its-prompt.md), which waits for counts from play.
 - **Engine items with no home yet.** The rest of a Scenario's own starting state (Characters already met, standings). A Persona who takes the place of one of the World's Characters.
+- **A World in one file to share (owner, 2026-12-17).** Today a World is a folder (`world.json`, `map.json`, `triggers.json`, and from ticket 10 `lorebook.json`) plus a folder of Characters. The owner wants to pass a World around as one file: either all parts in one file, or a dashboard export and import of a whole World.
 - **Better Scenarios for the two current Worlds.** For example, a new Death Flag Scenario. A cheap test, because Scenarios need no engine change.
 
 ## Out of scope

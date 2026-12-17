@@ -10,6 +10,7 @@ Build the lorebook that [ticket 08](08-grilling-how-lore-characters-and-rooms-en
 
 ## Context
 
+- **The plan** is [lorebook-build-plan.md](../assets/lorebook-build-plan.md). The owner's plan-review decisions of 2026-12-17 are its Section 6 and override the rest.
 - **The design** is the Answer of ticket 08. Words are from `CONTEXT.md`.
 - **It starts after two builds on [the Characters and Personas map](../../character-and-persona-editor/map.md)** that change the same code (owner's order, ticket 08, decision 9):
   - [Build the stored shape and the Trigger ids](../../character-and-persona-editor/issues/03-task-build-the-stored-shape-and-trigger-ids.md) moves Triggers to the World and gives each a key.
