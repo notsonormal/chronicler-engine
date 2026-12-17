@@ -9,7 +9,6 @@ use crate::adapters::driving::http::builders::headers::{
     connections_degraded, connections_degraded_marker, role_health_cell, role_health_cell_id,
     role_label,
 };
-use crate::adapters::driving::http::utils::fragment::render_or_error_fragment;
 use crate::adapters::driving::http::utils::template_helpers::select_options_html;
 use crate::adapters::driving::http::view_models::{SafeHtml, SelectOptionView};
 
@@ -127,7 +126,10 @@ impl SettingsTemplate {
         }
     }
 
-    pub fn from_settings(settings: &AppSettings, roles: &[RoleHealth]) -> Self {
+    pub fn from_settings(
+        settings: &AppSettings,
+        roles: &[RoleHealth],
+    ) -> Result<Self, askama::Error> {
         let missing_api_key_warnings: Vec<MissingApiKeyWarning> = settings
             .slot_connections_missing_api_key()
             .into_iter()
@@ -137,17 +139,17 @@ impl SettingsTemplate {
             })
             .collect();
         let connections = Self::connection_rows(settings, &missing_api_key_warnings);
-        Self {
+        Ok(Self {
             missing_api_key_warnings,
             roles: Self::role_rows(settings, roles),
             degraded_marker: SafeHtml::new(connections_degraded_marker(connections_degraded(
                 roles,
             ))),
             connections,
-            text_check_card: SafeHtml::new(render_or_error_fragment(
-                &TextCheckCardTemplate::from_settings(settings),
-            )),
-        }
+            text_check_card: SafeHtml::new(
+                TextCheckCardTemplate::from_settings(settings).render()?,
+            ),
+        })
     }
 
     fn ordered_connections(settings: &AppSettings) -> Vec<LlmConnection> {

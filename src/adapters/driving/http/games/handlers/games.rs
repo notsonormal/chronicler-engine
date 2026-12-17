@@ -18,8 +18,9 @@ use crate::adapters::driving::http::games::forms::GameSettingsFields;
 use crate::adapters::driving::http::utils::current_game::ActiveGameOfRequest;
 use crate::adapters::driving::http::games::templates::game_settings::{
     GameSettingsFormKind, GameSettingsFormTemplate, NoWorldTemplate, PersonaChoiceView,
-    PersonaPickerView, PresetLibraries, WorldChoiceView,
+    PersonaPickerView, WorldChoiceView,
 };
+use crate::adapters::driving::http::view_models::PresetLibraries;
 use crate::adapters::driving::http::games::templates::games::{GamesPagerView, GamesPanelTemplate};
 use crate::adapters::driving::http::games::templates::header::HeaderTemplate;
 use crate::adapters::driving::http::utils::fragment::render_response;
@@ -99,22 +100,18 @@ pub fn render_games_panel(
     .map_err(|e| format!("Template error: {e}"))
 }
 
-fn persona_choices(state: &AppState) -> Vec<PersonaChoiceView> {
-    match state.persona_catalogue.list_personas() {
-        Ok(personas) => personas,
-        Err(e) => {
-            tracing::warn!("Failed to load personas: {e}");
-            Vec::new()
-        }
-    }
-    .into_iter()
-    .map(|persona| PersonaChoiceView {
-        key: persona.card.key,
-        world_key: persona.world_key,
-        name: persona.card.sheet.name,
-        description: persona.card.sheet.description,
-    })
-    .collect()
+fn persona_choices(state: &AppState) -> Result<Vec<PersonaChoiceView>, ApplicationError> {
+    Ok(state
+        .persona_catalogue
+        .list_personas()?
+        .into_iter()
+        .map(|persona| PersonaChoiceView {
+            key: persona.card.key,
+            world_key: persona.world_key,
+            name: persona.card.sheet.name,
+            description: persona.card.sheet.description,
+        })
+        .collect())
 }
 
 fn presets_and_defaults(
@@ -166,7 +163,7 @@ fn new_game_form(
             .map(|world| WorldChoiceView::new(world, &defaults))
             .collect(),
         first_world_description: first_world.description.clone(),
-        persona_picker: PersonaPickerView::from_choices(&persona_choices(state), &first_world.key),
+        persona_picker: PersonaPickerView::from_choices(&persona_choices(state)?, &first_world.key),
     };
     Ok(Some(GameSettingsFormTemplate::new(
         kind,

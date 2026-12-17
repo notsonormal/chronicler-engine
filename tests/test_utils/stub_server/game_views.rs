@@ -2,8 +2,9 @@ use askama::Template;
 
 use chronicler_engine::adapters::driving::http::games::templates::game_settings::{
     GameSettingsFormKind, GameSettingsFormTemplate, PersonaChoiceView, PersonaPickerView,
-    PresetLibraries, WorldChoiceView,
+    WorldChoiceView,
 };
+use chronicler_engine::adapters::driving::http::view_models::PresetLibraries;
 use chronicler_engine::adapters::driving::http::games::templates::games::{
     GameRowView, GamesPagerView, GamesPanelTemplate,
 };
