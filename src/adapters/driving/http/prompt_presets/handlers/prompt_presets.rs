@@ -4,7 +4,7 @@ use std::str::FromStr;
 
 use askama::Template;
 use axum::body::Body;
-use axum::{Form, extract::State, response::Html, response::IntoResponse, response::Response};
+use axum::{Form, extract::State, response::Response};
 
 use crate::domain::model::game::{Game, PresetSelection};
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
@@ -14,10 +14,11 @@ use crate::error::EngineError;
 use crate::application::prompt_preset_service::{PresetEdit, PromptPresetService};
 use crate::adapters::driving::http::AppState;
 use crate::adapters::driving::http::builders::presets::{preset_edit_form_html, preset_view_form_html};
+use crate::adapters::driving::http::view_models::PresetLibraries;
 use crate::adapters::driving::http::utils::answer_words::item_named;
 use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::adapters::driving::http::utils::error::{answer_for_error, invalid_answer, not_found_answer};
-use crate::adapters::driving::http::utils::fragment::render_response;
+use crate::adapters::driving::http::utils::fragment::{render_response, rendered_response};
 use crate::adapters::driving::http::utils::handler_helpers::generate_storage_id;
 use crate::adapters::driving::http::utils::response::ok;
 
@@ -28,33 +29,17 @@ use crate::adapters::driving::http::prompt_presets::templates::prompt_presets::{
 fn presets_template(
     app_state: &AppState,
     settings: &AppSettings,
-    active_game_presets: Option<PresetSelection>,
-) -> PromptPresetsTemplate {
-    let system_presets = app_state
-        .prompt_preset_service
-        .list_presets(PresetType::System)
-        .unwrap_or_default();
-    let quantifier_presets = app_state
-        .prompt_preset_service
-        .list_presets(PresetType::Quantifier)
-        .unwrap_or_default();
-    let impersonate_presets = app_state
-        .prompt_preset_service
-        .list_presets(PresetType::Impersonate)
-        .unwrap_or_default();
-    let options_presets = app_state
-        .prompt_preset_service
-        .list_presets(PresetType::Options)
-        .unwrap_or_default();
-
-    PromptPresetsTemplate {
-        system_presets,
-        quantifier_presets,
-        impersonate_presets,
-        options_presets,
-        settings: settings.clone(),
-        active_game_presets,
-    }
+    active_game_presets: Option<&PresetSelection>,
+) -> Result<PromptPresetsTemplate, ApplicationError> {
+    let presets = &app_state.prompt_preset_service;
+    let libraries = PresetLibraries {
+        system: presets.list_presets(PresetType::System)?,
+        quantifier: presets.list_presets(PresetType::Quantifier)?,
+        impersonate: presets.list_presets(PresetType::Impersonate)?,
+        options: presets.list_presets(PresetType::Options)?,
+    };
+    PromptPresetsTemplate::new(&libraries, settings, active_game_presets)
+        .map_err(|e| EngineError::Template(e.to_string()).into())
 }
 
 macro_rules! require_preset {
@@ -88,7 +73,7 @@ pub async fn view_preset_form_handler(
 ) -> Response<Body> {
     let preset = require_preset!(app_state.prompt_preset_service, &id);
 
-    Html(preset_view_form_html(&preset)).into_response()
+    rendered_response(preset_view_form_html(&preset))
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -116,7 +101,8 @@ pub fn render_prompt_presets_panel(
         Some(Ok(game)) => game.as_ref().map(|g| g.settings.presets.clone()),
         Some(Err(error)) => return Err(error.to_string()),
     };
-    presets_template(app_state, &settings, active_game_presets)
+    presets_template(app_state, &settings, active_game_presets.as_ref())
+        .map_err(|e| e.to_string())?
         .render()
         .map_err(|e| EngineError::Template(e.to_string()).to_string())
 }
@@ -223,7 +209,7 @@ pub async fn edit_preset_form_handler(
     if let Err(e) = PromptPresetService::ensure_editable(&preset) {
         return answer_for_error(e, None);
     }
-    Html(preset_edit_form_html(&preset, preset.preset_type.as_str())).into_response()
+    rendered_response(preset_edit_form_html(&preset, preset.preset_type.as_str()))
 }
 
 pub async fn update_preset_handler(

@@ -257,6 +257,15 @@ fn guardrails_sweep_src() {
             check: SweepCheck::Trees(check_application_storage_importers),
         },
         SweepRule {
+            name: "test support writes through the storage API",
+            scope: Scope {
+                under: &["test_support/"],
+                files: Files::Production,
+                ..Scope::TREE
+            },
+            check: SweepCheck::Text(check_test_support_writes_through_storage),
+        },
+        SweepRule {
             name: "stored JSON is read by `Json<T>`",
             scope: Scope {
                 under: &[STORAGE_SCOPE],
@@ -267,6 +276,11 @@ fn guardrails_sweep_src() {
                 files: Files::Production,
             },
             check: SweepCheck::Text(check_stored_json_is_read_by_json_column),
+        },
+        SweepRule {
+            name: "HTTP reads are not swallowed",
+            scope: HTTP_ADAPTER_PRODUCTION,
+            check: SweepCheck::Tree(check_http_reads_are_not_swallowed),
         },
         SweepRule {
             name: "option values come from a view",

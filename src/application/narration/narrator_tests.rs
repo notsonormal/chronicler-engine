@@ -7,6 +7,7 @@ use crate::application::prompting::token_budget::{
     estimate_tokens, TokenBudget, MAX_CONTEXT_TOKENS, MESSAGE_OVERHEAD_TOKENS,
 };
 use crate::application::prompting::{CharacterContext, PromptAssembler, PromptContext};
+use crate::domain::model::agent::Role;
 use crate::domain::model::game::GameId;
 use crate::domain::model::generation::{Generation, PendingInput, PendingRow};
 use crate::domain::model::generation_parameters::{CallSettings, GenerationParameters};
@@ -372,25 +373,36 @@ fn test_empty_narration_records_failed_call_and_returns_empty_text() {
         max_history_tokens: DEFAULT_MAX_HISTORY_TOKENS,
         max_tokens: 700,
     };
+    let empty_answers = [
+        (
+            "empty once the markers are taken out",
+            ScriptedModel::new().narration("<thought>hidden only</thought>   "),
+        ),
+        (
+            "empty on the wire",
+            ScriptedModel::new().empty_on_the_wire(Role::Narrator),
+        ),
+    ];
 
-    let scripted = ScriptedModel::new().narration("<thought>hidden only</thought>   ");
-    let storage = Arc::new(Storage::new_in_memory());
-    let recorder = make_test_recorder_with_storage(Arc::new(scripted), Arc::clone(&storage));
-    let narrator = Narrator::new(PromptAssembler, recorder);
+    for (which, scripted) in empty_answers {
+        let storage = Arc::new(Storage::new_in_memory());
+        let recorder = make_test_recorder_with_storage(Arc::new(scripted), Arc::clone(&storage));
+        let narrator = Narrator::new(PromptAssembler, recorder);
 
-    let failure = narrate_on(&narrator, &case, &prompt_preset(), budget)
-        .expect_err("empty post-sanitized Narration must fail");
-    assert_eq!(failure.kind, GenerationFailureKind::EmptyText);
+        let failure = narrate_on(&narrator, &case, &prompt_preset(), budget)
+            .expect_err("an empty Narration must fail");
+        assert_eq!(failure.kind, GenerationFailureKind::EmptyText, "{which}");
 
-    let saved = storage
-        .list_latest_llm_messages(LlmMessagesFilter::All, 5)
-        .expect("list reads")
-        .pop()
-        .expect("empty Narration must still save an LLM call row");
-    assert!(
-        saved.error_message.is_some(),
-        "empty Narration must be recorded as failed so Narrator degrades: {saved:?}"
-    );
+        let saved = storage
+            .list_latest_llm_messages(LlmMessagesFilter::All, 5)
+            .expect("list reads")
+            .pop()
+            .expect("an empty Narration must still save an LLM call row");
+        assert!(
+            saved.error_message.is_some(),
+            "{which}: an empty Narration must be recorded as failed so Narrator degrades: {saved:?}"
+        );
+    }
 }
 
 #[test]

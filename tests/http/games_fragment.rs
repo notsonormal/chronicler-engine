@@ -1,4 +1,8 @@
-use chronicler_engine::adapters::driven::storage::Storage;
+use std::sync::Arc;
+
+use axum::http::StatusCode;
+
+use chronicler_engine::adapters::driven::storage::{Storage, StorageCall, TestOverride};
 use chronicler_engine::adapters::driving::http::builders::router::build_router;
 use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
 use chronicler_engine::domain::model::settings::{
@@ -13,7 +17,7 @@ use chronicler_engine::test_support::{
 use crate::support::html_select::{chosen_value, options_of_select, selected_value, OptionTag};
 use crate::support::http_assertions::{attribute_value, opening_tag_of_id};
 use crate::support::http_fixtures::{active_game, if_world, persona_with_key, world_with_key};
-use crate::support::http_requests::{fetch_body, fetch_part};
+use crate::support::http_requests::{fetch_answer, fetch_body, fetch_part};
 use crate::test_utils::panel_section_html_slice;
 
 // [docs/specs/games.md] SCENARIO: 20.9
@@ -1115,5 +1119,30 @@ async fn test_new_game_form_shows_empty_state_when_chosen_world_has_no_personas_
             r#"<button type="submit" class="btn-primary" disabled>Start New Game</button>"#
         ),
         "Start New Game must be disabled when chosen World has no Persona: {html}"
+    );
+}
+
+// [docs/specs/games.md] SCENARIO: 20.86
+#[tokio::test]
+async fn test_new_game_form_does_not_open_when_the_personas_cannot_be_read_http() {
+    let (storage, failures) = empty_sqlite_storage().with_test_failures();
+    let app = TestAppBuilder::default_test()
+        .storage(Arc::new(storage))
+        .build();
+    failures.set(
+        StorageCall::ListPersonas,
+        TestOverride::internal("the personas are unreadable"),
+    );
+
+    let (status, body) = fetch_answer(&app, "/fragment/games/new").await;
+
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{body}");
+    assert!(
+        body.contains("The form was not opened.") && body.contains("the personas are unreadable"),
+        "the body names the failed opener and the failure: {body}"
+    );
+    assert!(
+        !body.contains("No personas available") && !body.contains("data-dialog-form"),
+        "a failed read is not the empty Persona state and opens no form: {body}"
     );
 }

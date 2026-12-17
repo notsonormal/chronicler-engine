@@ -2,11 +2,11 @@
 
 use serde::Deserialize;
 
-use crate::application::ports::llm_provider::LlmCallResult;
+use crate::application::ports::llm_provider::LlmAnswer;
 use crate::application::prompting::sanitize::json_object_in;
 use crate::domain::model::agent::StoryMemoryHookInput;
 use crate::domain::model::memory_entry::MemoryEntry;
-use crate::error::{EngineError, LlmFailure};
+use crate::error::EngineError;
 
 const MEMORY_ENTRIES_FORMAT: &str = "memory entries";
 pub(crate) const SCENE_STARTS_FORMAT: &str =
@@ -38,22 +38,9 @@ impl<'a> MemoryEntriesAnswer<'a> {
     }
 
     /// A cut-off answer loses its newest scenes, so it is refused whole.
-    pub fn read(&self, answer: &LlmCallResult) -> Result<Vec<MemoryEntry>, EngineError> {
-        let text = answer.text.trim();
-        if text.is_empty() {
-            return Err(LlmFailure::EmptyResponse {
-                raw_response: answer.raw_response_json.clone(),
-                finish_reason: None,
-            }
-            .into());
-        }
-        if answer.stopped_at_limit {
-            return Err(LlmFailure::AnswerTooLong {
-                raw_response: answer.raw_response_json.clone(),
-            }
-            .into());
-        }
-        let scenes = Self::scenes_in(text)
+    pub fn read(&self, answer: &LlmAnswer) -> Result<Vec<MemoryEntry>, EngineError> {
+        answer.refuse_if_cut_off()?;
+        let scenes = Self::scenes_in(&answer.text)
             .map_err(|reason| answer.refused(MEMORY_ENTRIES_FORMAT, reason))?;
         self.check_starts(&scenes)
             .map_err(|reason| answer.refused(SCENE_STARTS_FORMAT, reason))?;

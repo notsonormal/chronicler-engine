@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crate::application::generation::gate::GameWriter;
 use crate::application::ports::llm_provider::{
-    CallPurpose, LlmCallFailure, LlmCallResult, LlmProvider, ProviderFactory,
+    CallPurpose, LlmAnswer, LlmCallFailure, LlmProvider, ProviderFactory,
 };
 use crate::application::prompting::sanitize::{sanitize_llm_output, sanitize_prompt};
 use crate::domain::model::agent::Role;
@@ -71,7 +71,7 @@ impl LlmCallRecorder {
         call_kind: CallKind,
         prompt: &[PromptPart],
         settings: &CallSettings,
-    ) -> Result<LlmCallResult, EngineError> {
+    ) -> Result<LlmAnswer, EngineError> {
         self.complete_judged(role, call_kind, prompt, settings, |_| Ok(()))
             .map(|(result, ())| result)
     }
@@ -82,7 +82,7 @@ impl LlmCallRecorder {
         call_kind: CallKind,
         prompt: &[PromptPart],
         settings: &CallSettings,
-        read: impl Fn(&LlmCallResult) -> Result<T, EngineError>,
+        read: impl Fn(&LlmAnswer) -> Result<T, EngineError>,
     ) -> Result<T, EngineError> {
         let mut outcome = self.complete_judged(role, call_kind, prompt, settings, &read);
         for attempt in 2..=AGENT_CALL_TRIES {
@@ -100,26 +100,28 @@ impl LlmCallRecorder {
         outcome.map(|(_, value)| value)
     }
 
-    pub fn complete_judged<T>(
+    fn complete_judged<T>(
         &self,
         role: Role,
         call_kind: CallKind,
         prompt: &[PromptPart],
         settings: &CallSettings,
-        judge: impl FnOnce(&LlmCallResult) -> Result<T, EngineError>,
-    ) -> Result<(LlmCallResult, T), EngineError> {
+        judge: impl FnOnce(&LlmAnswer) -> Result<T, EngineError>,
+    ) -> Result<(LlmAnswer, T), EngineError> {
         self.complete_judged_with(role, call_kind, prompt, settings, judge, |_, _| {})
     }
 
+    /// An answer with no text after the markers are taken out fails here, before `judge` and before
+    /// the record, so every Role reads the same failed row.
     pub fn complete_judged_with<T>(
         &self,
         role: Role,
         call_kind: CallKind,
         prompt: &[PromptPart],
         settings: &CallSettings,
-        judge: impl FnOnce(&LlmCallResult) -> Result<T, EngineError>,
-        annotate: impl FnOnce(&LlmCallResult, &mut LlmMessage),
-    ) -> Result<(LlmCallResult, T), EngineError> {
+        judge: impl FnOnce(&LlmAnswer) -> Result<T, EngineError>,
+        annotate: impl FnOnce(&LlmAnswer, &mut LlmMessage),
+    ) -> Result<(LlmAnswer, T), EngineError> {
         let provider = self.provider_for(&settings.connection)?;
         let prompt = sanitize_prompt(prompt);
         let mut result = match provider.complete(CallPurpose::Role(role), &prompt, settings) {
@@ -149,12 +151,13 @@ impl LlmCallRecorder {
         };
 
         result.text = sanitize_llm_output(&result.text);
-        let verdict = judge(&result);
-
         let mut message = result.to_message(settings.game, call_kind);
+        let verdict = result
+            .into_answer()
+            .and_then(|answer| judge(&answer).map(|value| (answer, value)));
         message.error_message = verdict.as_ref().err().map(Self::recorded_error_message);
-        if verdict.is_ok() {
-            annotate(&result, &mut message);
+        if let Ok((answer, _)) = &verdict {
+            annotate(answer, &mut message);
         }
         let mut saved = false;
         if let Err(save_error) = self.record_message(settings, || {
@@ -185,7 +188,7 @@ impl LlmCallRecorder {
             );
         }
 
-        verdict.map(|value| (result, value))
+        verdict
     }
 
     fn is_job_live(&self, settings: &CallSettings) -> bool {

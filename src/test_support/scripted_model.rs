@@ -47,6 +47,8 @@ enum Reply {
     Text(String),
     /// An answer the provider stopped at the answer limit.
     CutOff(String),
+    /// The failure of a provider whose answer has no `content`.
+    EmptyOnTheWire,
     /// A generation failure at the provider seam.
     Failed,
     /// An HTTP status failure from the provider.
@@ -129,6 +131,12 @@ impl ScriptedModel {
     #[must_use]
     pub fn empty(self, role: Role) -> Self {
         self.push(role, Reply::Text(String::new()));
+        self
+    }
+
+    #[must_use]
+    pub fn empty_on_the_wire(self, role: Role) -> Self {
+        self.push(role, Reply::EmptyOnTheWire);
         self
     }
 
@@ -230,6 +238,7 @@ impl ScriptedModel {
                             Reply::Text(text) if text.is_empty() => "empty",
                             Reply::Text(_) => "text",
                             Reply::CutOff(_) => "cut off",
+                            Reply::EmptyOnTheWire => "empty on the wire",
                             Reply::Failed => "failed",
                             Reply::HttpFailure { .. } => "http failure",
                             Reply::Panic(_) => "panic",
@@ -349,6 +358,16 @@ impl LlmProvider for ScriptedModel {
         let (text, stopped_at_limit) = match reply.map_err(LlmCallFailure::from)? {
             Reply::Text(text) => (text, false),
             Reply::CutOff(text) => (text, true),
+            Reply::EmptyOnTheWire => {
+                return Err(LlmCallFailure {
+                    raw_request_json: request_json(prompt),
+                    ..LlmCallFailure::from(EngineError::Llm(LlmFailure::EmptyResponse {
+                        raw_response: "{\"choices\":[{\"message\":{\"content\":null}}]}"
+                            .to_string(),
+                        finish_reason: Some("stop".to_string()),
+                    }))
+                });
+            }
             Reply::Failed => {
                 return Err(LlmCallFailure {
                     raw_request_json: request_json(prompt),

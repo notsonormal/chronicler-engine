@@ -41,6 +41,59 @@ pub struct LlmCallResult {
     pub purpose: CallPurpose,
 }
 
+/// Text with more in it than white space.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NonEmptyText(String);
+
+impl NonEmptyText {
+    pub fn new(text: String) -> Option<Self> {
+        (!text.trim().is_empty()).then_some(Self(text))
+    }
+
+    pub fn into_string(self) -> String {
+        self.0
+    }
+}
+
+impl std::ops::Deref for NonEmptyText {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+
+#[derive(Debug)]
+pub struct LlmAnswer {
+    pub text: NonEmptyText,
+    pub stopped_at_limit: bool,
+    pub raw_response_json: String,
+    pub backend_name: String,
+    pub model_name: String,
+}
+
+impl LlmAnswer {
+    /// An Agent that reads a structured answer refuses a cut one whole, because the cut loses its end.
+    pub fn refuse_if_cut_off(&self) -> Result<(), EngineError> {
+        if self.stopped_at_limit {
+            return Err(LlmFailure::AnswerTooLong {
+                raw_response: self.raw_response_json.clone(),
+            }
+            .into());
+        }
+        Ok(())
+    }
+
+    pub fn refused(&self, expected_format: &'static str, reason: impl Into<String>) -> EngineError {
+        LlmFailure::ParseError {
+            raw_response: self.raw_response_json.clone(),
+            expected_format,
+            reason: reason.into(),
+        }
+        .into()
+    }
+}
+
 #[derive(Debug)]
 pub struct LlmCallFailure {
     pub error: EngineError,
@@ -63,13 +116,23 @@ impl From<EngineError> for LlmCallFailure {
 }
 
 impl LlmCallResult {
-    pub fn refused(&self, expected_format: &'static str, reason: impl Into<String>) -> EngineError {
-        LlmFailure::ParseError {
-            raw_response: self.raw_response_json.clone(),
-            expected_format,
-            reason: reason.into(),
-        }
-        .into()
+    /// Reads `text` as it is, so the caller has taken the chat-template markers out of it. An answer
+    /// that is blank then is the failure `LlmFailure::EmptyResponse`, as an answer that is blank on the wire.
+    pub fn into_answer(self) -> Result<LlmAnswer, EngineError> {
+        let Some(text) = NonEmptyText::new(self.text) else {
+            return Err(LlmFailure::EmptyResponse {
+                raw_response: self.raw_response_json,
+                finish_reason: None,
+            }
+            .into());
+        };
+        Ok(LlmAnswer {
+            text,
+            stopped_at_limit: self.stopped_at_limit,
+            raw_response_json: self.raw_response_json,
+            backend_name: self.backend_name,
+            model_name: self.model_name,
+        })
     }
 
     pub fn to_message(&self, game: Option<GameId>, call_kind: CallKind) -> LlmMessage {
