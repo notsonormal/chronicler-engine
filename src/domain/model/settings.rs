@@ -406,8 +406,8 @@ pub struct LlmConnection {
 
 const DEFAULT_RESPONSE_WINDOW_PART: u32 = 4;
 
-/// Reasoning counts against `max_tokens` (up to `2,048` tokens at low effort), so this matches
-/// `DEFAULT_AGENT_MAX_TOKENS` to leave room for the answer while still sharing the history space.
+/// Reasoning counts against `max_tokens`, so this matches `DEFAULT_AGENT_MAX_TOKENS`, whose
+/// comment gives the measured low-effort reasoning, to leave room for the answer.
 pub const DEFAULT_MAX_TOKENS: u32 = 6_144;
 
 /// Reasoning counts against `max_tokens`: the largest low-effort completion that finished was
