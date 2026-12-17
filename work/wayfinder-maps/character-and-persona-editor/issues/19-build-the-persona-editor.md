@@ -49,6 +49,7 @@ As in [18](18-build-the-character-editor.md): routes, a new `src/adapters/drivin
 
 ## Done when
 
+- The refusals of [what the editor refuses](16-grilling-what-the-editor-refuses.md), rules 1, 2, 4 and 7, hold for a Persona, each with a Tier 1 test. The New Game form labels each Persona as free or of the World. `scripts/validate_data.py` checks the rules on the seed Personas (rule 6).
 - A person creates, edits and deletes a World Persona and a free Persona, and the New Game form offers a created one.
 - A delete of a Persona that a Game uses is refused and names the Game.
 - A new spec, `docs/specs/personas.md`, holds the HTTP and browser scenarios, with tests, including outside check 1.

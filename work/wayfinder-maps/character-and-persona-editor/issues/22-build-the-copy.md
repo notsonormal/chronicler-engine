@@ -43,6 +43,7 @@ One copy route for each kind (for example `POST /characters/copy` and `POST /per
 
 ## Done when
 
+- A copy runs the same check as a create ([what the editor refuses](16-grilling-what-the-editor-refuses.md), rule 7), so a copy refuses what a create refuses.
 - A Character and a Persona copy to each allowed target, and the copy's editor opens.
 - A name clash is refused with a message that names the target, and the key suffix rule holds.
 - Spec scenarios in `docs/specs/characters.md` and `personas.md`, with tests.

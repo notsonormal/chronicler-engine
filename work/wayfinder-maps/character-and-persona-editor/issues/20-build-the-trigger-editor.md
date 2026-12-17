@@ -53,6 +53,7 @@ Routes for create, update, delete and move under the World (for example `/worlds
 
 ## Done when
 
+- The refusals of [what the editor refuses](16-grilling-what-the-editor-refuses.md), rules 2, 4, 5 and 7, hold for a Trigger, each with a Tier 1 test. `scripts/validate_data.py` checks them in seed `triggers.json` files (rule 6).
 - A person creates, edits, deletes and reorders Triggers, and the order shows in the preview.
 - A test shows that an edited one-time Trigger that a Game already fired does not fire again there, and that a moved Trigger changes which one fires.
 - A new spec, `docs/specs/triggers.md`, holds the scenarios, with tests.

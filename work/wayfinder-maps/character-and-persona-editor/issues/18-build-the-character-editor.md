@@ -66,6 +66,7 @@ The routes in `src/adapters/driving/http/builders/router.rs` call handlers in a 
 
 ## Done when
 
+- The refusals of [what the editor refuses](16-grilling-what-the-editor-refuses.md), rules 1 to 4 and 7, hold for a Character, each with a Tier 1 test. `scripts/validate_data.py` checks rules 1 to 4 on the seed Characters (rule 6).
 - A person creates, edits and deletes a Character from the tree, and each change shows in the preview after the screen load.
 - The delete confirmation states the three effects, and a deleted key cannot be used again in its World.
 - A new spec, `docs/specs/characters.md`, holds the HTTP and browser scenarios, with tests, including outside checks 1 and 2.

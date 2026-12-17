@@ -1,7 +1,7 @@
 # Decide what the editor refuses
 
 Type: grilling (HITL)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -27,3 +27,19 @@ Which values does a save of a Character, a Persona or a Trigger refuse with a 40
 ## Output
 
 The answer. It feeds the editor builds [18](18-build-the-character-editor.md), [19](19-build-the-persona-editor.md), [20](20-build-the-trigger-editor.md) and [22](22-build-the-copy.md).
+
+## Answer
+
+Accepted by the owner on 2026-12-16, as seven proposals of an lplan round.
+
+1. **A name is unique in its place, with the copy's rule.** A Character's name is unique in her World. A Persona's name is unique among the Personas of her World, or among the free Personas. The check trims spaces and ignores case. It holds for a create, an edit and a copy. A World Persona and a free Persona may share a name, so the New Game form labels each Persona as free or of the World. The reason: the narrator knows Characters by name only (the card header `--- Gabriella ---` and the relationship lines), so two Characters with one name in a World are the same person to it.
+2. **A key holds lowercase `a`-`z`, digits and `_`, starts with a letter, and has at most 64 characters.** This holds for Character, Persona and Trigger keys. At create, the editor fills the key from the name: it lowercases the name, turns each run of other characters into `_`, and trims `_` from both ends ("Lenore Blackwood" gives `lenore_blackwood`). The author can change it until the first Save, and then it is read-only. A name that gives nothing leaves the field empty for the author to type. The World form keeps its own key rules (another map).
+3. **The editor refuses three relationship rows:** a row that names the Character herself, a second row that names the same Character, and a row that names a Character but has no text. It drops a row that is completely empty. A relationship that names a missing Character stays kept and flagged ([the delete rule](04-grilling-delete-a-card-that-saved-games-use.md)).
+4. **A save refuses only these blanks:** the name of a Character or a Persona, and the name or the direction of a Trigger. Description, personality, scenario, example dialogue, secrets and inventory may be empty. Blank inventory lines are dropped, as in the World's rules field.
+5. **The Trigger editor refuses "fewer than 0 times",** which is never true. "At least 0" (each time the player is in the Room) and "exactly 0" (the introduction) stay allowed.
+6. **`scripts/validate_data.py` fails on a seed file that breaks rules 1 to 5.** Every seed file passes them today. A stored card loads as today. A Save of it in the editor must fix each broken field except the key, which stays valid because it is read-only.
+7. **A refusal answers 400 in the form, and the draft stays.** The message names the field and the problem ("A Character named Gabriella already exists in Redmist Estate."). One check in the application layer serves create, edit and copy, so a copy cannot drift from a create.
+
+Rejected: flags in the preview pane instead of refusals (rules 1, 3, 4, 5). Also rejected: keys with any text or with Unicode letters, a key that the author cannot change before the first Save, and checks only in the page.
+
+Each editor build applies the rules for its kind and adds them to `validate_data.py`. The split: [18](18-build-the-character-editor.md) rules 1 to 4 for Characters, [19](19-build-the-persona-editor.md) rules 1, 2 and 4 for Personas, [20](20-build-the-trigger-editor.md) rules 2, 4 and 5 for Triggers. [22](22-build-the-copy.md) calls the same check.
