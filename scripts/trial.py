@@ -20,20 +20,25 @@ off the map of the World.
     python scripts/trial.py export tmp/pf18/redmist_julian/trial-1
     python scripts/trial.py compare tmp/pf18/redmist_julian/trial-*
     python scripts/trial.py rebuild tmp/pf18/redmist_julian/trial-1 --db db/x.db
-    python scripts/trial.py resume tmp/pf18/redmist_julian/trial-1 --base http://127.0.0.1:3001 --db db/x.db
+    python scripts/trial.py resume tmp/pf18/redmist_julian/trial-1 --db db/x.db
 
 ``run`` needs a probe server (see ``/chronicler-ui-investigator``) and reads its
 DB directly. It reads only the calls of the Game it plays. ``llm_messages`` keeps
 the newest 1,000 rows over all Games, so ``run`` copies each new row of its Game
-into ``calls.jsonl`` while the trial plays. The client writes ``story.json`` and
+into ``calls.jsonl`` while the trial plays. ``run`` refuses to write into an
+existing ``trial-{repeat}`` folder. The client writes ``story.json`` and
 ``run.json`` after the last Cycle, so a client that dies leaves a pack without
 them. ``rebuild`` writes both from the DB, adds the rows of the pack's Game that
-are still in the DB to ``calls.jsonl``, and exports the pack. ``run`` refuses to
-write into an existing ``trial-{repeat}`` folder. ``resume`` continues the
-stopped Game recorded in a pack to the setup's target Cycle count minus the Cycles
-already played: it switches to the Game, skips the setup, plays the remaining
-Cycles into the same pack, rebuilds the pack, and records the previous stop in
-``run.json`` under ``resumed_after``.
+are still in the DB to ``calls.jsonl``, and exports the pack.
+
+``resume`` needs the probe server too, and a pack with ``run.json``: run
+``rebuild`` first on a pack that a dead client left. It plays the stopped Game of
+the pack into the same pack until the Game has played the Budget of the pack's
+``setup.json``. It does not set the Connections, so the probe server must still
+hold the ones that the setup names. The token limit and the restart limit count
+from the start of each ``resume``, not over the whole Game. ``run.json`` describes
+the last pass. Its ``resumed_after`` list holds one entry for each earlier pass:
+the Cycles played, tokens, seconds and restarts of that pass, and how it stopped.
 """
 
 from __future__ import annotations
@@ -990,7 +995,18 @@ def cmd_resume(
         previous.get("cycles_played"), int
     ):
         raise TrialError(f"{run_path} holds no stop record to resume after")
-    resumed_after = {"cycles_played": previous["cycles_played"], **previous_stop}
+    if previous["cycles_played"] >= setup["cycles"]:
+        raise TrialError(
+            f"{pack} already played its Budget of {setup['cycles']} Cycles; "
+            "there is nothing to resume"
+        )
+    earlier_pass = {
+        "cycles_played": previous["cycles_played"],
+        "tokens_total": previous.get("tokens_total"),
+        "seconds": previous.get("seconds"),
+        "restarts": previous.get("restarts"),
+        **previous_stop,
+    }
     db_path = Path(args.db)
     if not db_path.is_file():
         raise TrialError(
@@ -1002,8 +1018,8 @@ def cmd_resume(
         client.send(TrialRequest("POST", f"/games/{game_id}/switch", {}))
         client = client.for_game(game_id)
         run = play_game(client, conn, setup, pack, args.timeout, clock)
-        rebuild(conn, pack)
-    run["resumed_after"] = resumed_after
+        merge_stored_calls(conn, pack, game_id)
+    run["resumed_after"] = [*previous.get("resumed_after", []), earlier_pass]
     run_path.write_text(json.dumps(run, indent=2), encoding="utf-8")
     export_pack(pack)
     return run
@@ -1931,16 +1947,8 @@ def rebuilt_run(setup, story, calls):
     )
 
 
-def rebuild(conn, pack):
-    """A rebuild keeps the live `calls.jsonl`, which can hold rows that retention has
-    dropped from the DB since."""
-    pack = Path(pack)
-    setup_path = pack / "setup.json"
-    if not setup_path.is_file():
-        raise TrialError(f"{setup_path} does not exist; the pack names no Game")
-    require_game_column(conn)
-    setup = json.loads(setup_path.read_text(encoding="utf-8"))
-    game_id = setup["game_id"]
+def merge_stored_calls(conn, pack, game_id):
+    """The live `calls.jsonl` can hold rows that retention has dropped from the DB since."""
     live = read_calls(pack)
     stored = rows(
         conn, "select * from llm_messages where game_id = ? order by id", (game_id,)
@@ -1951,7 +1959,20 @@ def rebuild(conn, pack):
     (pack / "calls.jsonl").write_text(
         "".join(json.dumps(call) + "\n" for call in calls), encoding="utf-8"
     )
-    story = game_story(conn, game_id)
+    return calls
+
+
+def rebuild(conn, pack):
+    """A rebuild keeps the live `calls.jsonl`, which can hold rows that retention has
+    dropped from the DB since."""
+    pack = Path(pack)
+    setup_path = pack / "setup.json"
+    if not setup_path.is_file():
+        raise TrialError(f"{setup_path} does not exist; the pack names no Game")
+    require_game_column(conn)
+    setup = json.loads(setup_path.read_text(encoding="utf-8"))
+    calls = merge_stored_calls(conn, pack, setup["game_id"])
+    story = game_story(conn, setup["game_id"])
     (pack / "story.json").write_text(json.dumps(story, indent=2), encoding="utf-8")
     (pack / "run.json").write_text(
         json.dumps(rebuilt_run(setup, story, calls), indent=2), encoding="utf-8"
@@ -1999,16 +2020,12 @@ def main():
     export_parser.add_argument("pack")
     resume_parser = commands.add_parser(
         "resume",
-        help=(
-            "continue the stopped Game of a trial pack to the setup's target "
-            "Cycle count minus the Cycles already played"
-        ),
+        help="continue the stopped Game of a trial pack to its Budget",
         description=(
-            "Continue the stopped Game recorded in a trial pack to the setup's "
-            "target Cycle count minus the Cycles already played. The script "
-            "switches to the Game, skips the setup, plays the remaining Cycles "
-            "into the same pack, rebuilds it, and records the previous stop in "
-            "run.json under `resumed_after`."
+            "Continue the stopped Game of a trial pack, in the same pack, until "
+            "the Game has played the Budget of the pack's setup.json. The token "
+            "limit and the restart limit count from the start of this resume, "
+            "not over the whole Game."
         ),
     )
     resume_parser.add_argument(
