@@ -4,12 +4,12 @@ use std::collections::HashMap;
 
 use crate::application::generation::gate::busy::{Busy, JobProgress};
 use crate::domain::model::game::GameId;
-use crate::domain::model::generation::JobPlan;
+use crate::domain::model::generation::{JobPlan, PendingRow};
 use crate::domain::model::state::generation_status::Step;
 
 pub(super) struct JobEntry {
-    pub(super) id: u64,
-    pub(super) progress: JobProgress,
+    id: u64,
+    progress: JobProgress,
     writes_a_draft: bool,
 }
 
@@ -29,19 +29,32 @@ impl JobEntry {
         }
     }
 
-    pub(super) fn into_tail(self) -> TailEntry {
+    fn into_tail(self) -> TailEntry {
         TailEntry {
             id: self.id,
             step: self.progress.step,
             can_write_options: true,
         }
     }
+
+    pub(super) fn clear_pending(&mut self) {
+        self.progress.pending = None;
+    }
+
+    /// Send stays free or held as it was.
+    pub(super) fn start_generation(&mut self, step: Step, pending: Option<PendingRow>) {
+        self.progress = JobProgress {
+            step,
+            pending,
+            send_free: self.progress.send_free,
+        };
+    }
 }
 
-pub(super) struct TailEntry {
-    pub(super) id: u64,
-    pub(super) step: Step,
-    pub(super) can_write_options: bool,
+struct TailEntry {
+    id: u64,
+    step: Step,
+    can_write_options: bool,
 }
 
 impl TailEntry {
@@ -104,7 +117,7 @@ impl Holder {
         holders: &mut Holders,
         game: GameId,
         entry: JobEntry,
-        is_options: bool,
+        fences_tail_options: bool,
     ) {
         let mut tail = match holders.remove(&game) {
             Some(previous) => {
@@ -115,7 +128,7 @@ impl Holder {
             }
             None => Vec::new(),
         };
-        if is_options {
+        if fences_tail_options {
             for earlier in &mut tail {
                 earlier.can_write_options = false;
             }
@@ -149,7 +162,7 @@ impl Holder {
         self.run.is_none() && self.active.is_none() && self.tail.is_empty()
     }
 
-    pub(super) fn has_running_job(&self) -> bool {
+    pub(super) fn has_active_job(&self) -> bool {
         self.active.is_some()
     }
 
@@ -177,13 +190,15 @@ impl Holder {
     /// A Job of a run never frees Send: the run holds the Game. Returns whether `id` is the
     /// active Job.
     pub(super) fn release_send(&mut self, id: u64) -> bool {
-        let is_active = self.active.as_ref().is_some_and(|entry| entry.id == id);
-        if is_active && self.run.is_none() {
-            if let Some(entry) = self.active.as_mut() {
-                entry.progress.send_free = true;
+        match self.active.as_mut().filter(|entry| entry.id == id) {
+            Some(entry) => {
+                if self.run.is_none() {
+                    entry.progress.send_free = true;
+                }
+                true
             }
+            None => false,
         }
-        is_active
     }
 
     /// Returns whether `id` is the active Job or in the tail.
@@ -212,8 +227,8 @@ impl Holder {
         self.busy().is_some_and(|busy| busy.locks_game_settings())
     }
 
-    /// `None` while only tail Jobs finish.
-    pub(super) fn active_busy(&self) -> Option<Busy> {
+    /// `None` while only tail Jobs finish. A run between two Jobs still gives `Some`.
+    pub(super) fn busy_unless_tail_only(&self) -> Option<Busy> {
         match (&self.run, &self.active) {
             (None, None) => None,
             _ => self.busy(),

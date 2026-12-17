@@ -43,9 +43,14 @@ impl GameWriter {
             Self::check_accept_slot(holders, game, &request)?;
             let job_id = self.next_job_id();
             let story = self.story_end_or_not_accepted(game, opener)?;
-            let is_options = matches!(request, JobRequest::Options(_));
+            let fences_tail_options = matches!(request, JobRequest::Options(_));
             let plan = self.plan_and_start(opener, game, story, request)?;
-            Holder::accept_job(holders, game, JobEntry::of_plan(job_id, &plan), is_options);
+            Holder::accept_job(
+                holders,
+                game,
+                JobEntry::of_plan(job_id, &plan),
+                fences_tail_options,
+            );
             Ok(self.accepted(game, job_id, plan))
         })
     }
@@ -61,7 +66,7 @@ impl GameWriter {
             let between_jobs = holders
                 .get(&game)
                 .filter(|holder| holder.is_autoplay_run(run))
-                .map(|holder| !holder.has_running_job());
+                .map(|holder| !holder.has_active_job());
             match between_jobs {
                 None => return AutoplayAccept::Ended,
                 // The loop asks for its next Job only after its last Job ended, so this is a

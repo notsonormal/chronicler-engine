@@ -32,7 +32,7 @@ Source: the follow-ups of [issue 97](../closed/97-refactor-split-gate-rs-behind-
 
 **Shape chosen.** One private-field struct `Holder { run: Option<RunHold>, active: Option<JobEntry>, tail: Vec<TailEntry> }` in `holder.rs` (the tail runs oldest first). `Holder`, `JobHolder`, `NonEmptyTail` and `JobSlotMut` are gone. This is the reviewers' `Holder { run, jobs }` shape with the jobs split into `active` and `tail`, which is also the shape of the TLA+ model (`kind`, `job`, `tail`), so the model needed no change. I considered a flat three-variant enum, which forbids both invalid states by type. I rejected it because every method would again match three variants, the cost that the issue names.
 
-**Transitions (all in `holder.rs`).** `Holder::of_run`, `Holder::accept_job(holders, game, entry, is_options)`, `Holder::end_job(holders, game, id)`, `release_send`, `set_step`, `active_job_mut`. Questions: `has_running_job`, `is_autoplay_run`, `has_job`, `send_is_free`, `job_may_write_options`, `locks_game_settings`, `active_busy`, `busy`. The fields are private to `holder.rs`, so the compiler stops any other file from matching on them.
+**Transitions (all in `holder.rs`).** `Holder::of_run`, `Holder::accept_job(holders, game, entry, fences_tail_options)`, `Holder::end_job(holders, game, id)`, `release_send`, `set_step`, `active_job_mut`. Questions: `has_active_job`, `is_autoplay_run`, `has_job`, `send_is_free`, `job_may_write_options`, `locks_game_settings`, `busy_unless_tail_only`, `busy`. `JobEntry` owns its progress: `clear_pending` and `start_generation` replace the field writes of `JobWriter`. The fields of `Holder`, `JobEntry` and `TailEntry` are private to `holder.rs`, so the compiler stops any other file from matching on them.
 
 **One meaning of "free".** Only `end_job` removes a holder because it became free, and only `Holder::is_free` (no run, no active Job, empty tail) defines that. The old `remove_job` and `retain_excluding` returned opposite booleans, and both are gone. Stop, delete, replace and `end_autoplay` remove the whole holder without asking.
 
@@ -44,4 +44,24 @@ Source: the follow-ups of [issue 97](../closed/97-refactor-split-gate-rs-behind-
 
 **Lines in `gate/` (`wc -l`, all files).** Before: 1805. After: 1804. This includes 49 new test lines (two tests in `game_writer_tests.rs` that pin the free-after-end rule); without them, 1755. `holder.rs` went from 235 to 236 lines. The reviewers' estimate of about 150 lines saved did not hold. The saving is in the callers: `accept.rs`, `job_writer.rs` and `status.rs` lost about 70 lines of matching, and `holder.rs` took them back as transitions.
 
-**Coverage changes.** Removed the stale entries `NonEmptyTail::contains`, `Holder::has_active_job` and `JobHolder::remove_job`. Added `Holder::accept_job`, `end_job`, `is_free`, `has_running_job`, `send_is_free`, `release_send`, `set_step`, `job_may_write_options`, `active_busy` and `GameWriter::game_or_not_accepted`. Re-recorded the changed functions: `Holder::has_job` and `busy`, `check_accept_slot`, `accept`, `accept_for_autoplay`, `accept_in_autoplay_hold`, `reserve_for_autoplay`, the three status functions, `edit`, `set_room`, `hold_active`, `hold_any`, `release_send`, `save_memory_entries`, `save_options`, `step` and `Drop for JobWriter`. The model has no step for any of these changes: the old and the new code give the same holder state for every input, which I checked case by case for `TheJobEnds`. `check.py` ends with every config holding, and `--mutants` catches all 46. `sync_commit` moved to `f8c0e433`.
+**Coverage changes.** Removed the stale entries `NonEmptyTail::contains`, `Holder::has_active_job` (the old, wider meaning) and `JobHolder::remove_job`. Added `Holder::accept_job`, `end_job`, `is_free`, `has_active_job`, `send_is_free`, `release_send`, `set_step`, `job_may_write_options`, `busy_unless_tail_only`, `JobEntry::clear_pending`, `JobEntry::start_generation`, `JobWriter::hold_own_job` and `GameWriter::game_or_not_accepted`. `sync_commit` moved to the commit that holds the shape.
+
+**Per re-recorded function: what changed, and why the model has no step for it.** The model's `holder` already has `kind`, `job` and `tail`, and the code now has the same shape. Each change keeps the holder state the same for every input.
+- `Holder::has_job`: matches on `Holder`/`JobHolder`/`NonEmptyTail` variants replaced by `active` id or any `tail` id. Same answer.
+- `Holder::busy`: variant matches replaced by run, then active, then newest tail entry. It returns `Option`, with `None` only for an empty holder that the registry never keeps.
+- `GameWriter::check_accept_slot`: variant matches replaced by `Holder::send_is_free` (no run, and no active Job or one with `send_free`). Same set of accepted holders.
+- `GameWriter::accept`: moving the active Job into the tail and clearing `can_write_options` moved into `Holder::accept_job`, with the same result. `fences_tail_options` names the flag.
+- `GameWriter::accept_for_autoplay`, `accept_in_autoplay_hold`, `reserve_for_autoplay`: build the holder with `Holder::of_run` instead of `Holder::Autoplay`. Between-jobs is `!has_active_job()`, the same as `job.is_none()`.
+- `GameWriter::status_from_loaded`, `status_from_result`, `status`: `holder.has_active_job()` plus `busy()` replaced by `busy_unless_tail_only`. Same answer: a tail-only holder still falls through to the failure line.
+- `GameWriter::edit`, `set_room`: the Game read moved into `game_or_not_accepted`, with the same three arms.
+- `JobWriter::hold_active`: the id check moved into `Holder::active_job_mut(id)`. Same rule: the active entry must carry this id.
+- `JobWriter::hold_any`: the slot enum replaced by `Holder::has_job(id)`. Same rule: active or tail.
+- `JobWriter::release_send`: delegates to `hold_own_job` and `Holder::release_send`. `send_free` is set only for the active Job of a plain Job holder, as before.
+- `JobWriter::step`: delegates to `hold_own_job` and `Holder::set_step`, which sets the step of the active or tail entry with this id.
+- `JobWriter::save`: `entry.clear_pending()` replaces `entry.progress.pending = None`.
+- `JobWriter::start_generation`: `entry.start_generation(step, pending)` replaces the rewrite of `entry.progress`, keeping `send_free`.
+- `JobWriter::save_memory_entries`, `save_options`: closure argument is `&Holder`. The Options fence is `Holder::job_may_write_options`, true unless the Job is a tail entry with `can_write_options` false.
+- `Drop for JobWriter`: variant matches replaced by `Holder::end_job`, the same four cases (run keeps the holder, active Job ends, tail entry ends, free holder is removed).
+- `JobEntry::into_tail`: visibility only.
+
+`check.py` ends with every config holding, and `--mutants` catches all 46 mutants. The full gate passed after these changes.

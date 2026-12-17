@@ -11,7 +11,7 @@ use crate::error::EngineError;
 
 impl GameWriter {
     fn status_from_loaded(holder: Option<&Holder>, row: Option<&Game>) -> Status {
-        if let Some(busy) = holder.and_then(Holder::active_busy) {
+        if let Some(busy) = holder.and_then(Holder::busy_unless_tail_only) {
             return Status::Busy(busy);
         }
         if let Some(failure) = row.and_then(|game| game.failure.as_ref()) {
@@ -26,7 +26,7 @@ impl GameWriter {
     pub fn status(&self, game: GameId) -> Result<Status, EngineError> {
         self.hold(|holders, _opener| {
             let holder = holders.get(&game);
-            if let Some(busy) = holder.and_then(Holder::active_busy) {
+            if let Some(busy) = holder.and_then(Holder::busy_unless_tail_only) {
                 return Ok(Status::Busy(busy));
             }
             let row = self.storage.get_game(game.0)?;
@@ -42,7 +42,7 @@ impl GameWriter {
         holder: Option<&Holder>,
         loaded: &Result<Option<Game>, EngineError>,
     ) -> Result<Status, GenerationFailure> {
-        if let Some(busy) = holder.and_then(Holder::active_busy) {
+        if let Some(busy) = holder.and_then(Holder::busy_unless_tail_only) {
             return Ok(Status::Busy(busy));
         }
         match loaded {

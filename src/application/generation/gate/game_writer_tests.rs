@@ -1,4 +1,6 @@
-use crate::application::generation::gate::{NotAccepted, OptionsResult};
+use crate::adapters::driving::http::AppState;
+use crate::application::generation::gate::{AcceptedJob, NotAccepted, OptionsResult};
+use crate::domain::model::game::GameId;
 use crate::domain::model::generation::JobRequest;
 use crate::test_support::{TestAppBuilder, active_game_of};
 
@@ -90,8 +92,8 @@ fn test_guided_options_accepts_during_send_free_and_fences_tail_options() {
     );
 }
 
-#[test]
-fn test_game_stays_held_until_the_last_of_the_active_and_tail_jobs_ends() {
+/// A first Job that freed Send, then a second Job accepted over it: the first sits in the tail.
+fn game_with_a_job_in_the_tail() -> (AppState, GameId, AcceptedJob, AcceptedJob) {
     let app = TestAppBuilder::default_test().build_service();
     let game = active_game_of(&app);
     let first = app
@@ -103,6 +105,12 @@ fn test_game_stays_held_until_the_last_of_the_active_and_tail_jobs_ends() {
         .game_writer
         .accept(game, JobRequest::Options(None))
         .expect("second Job accepts during send_free");
+    (app, game, first, second)
+}
+
+#[test]
+fn test_game_stays_held_until_the_last_of_the_active_and_tail_jobs_ends() {
+    let (app, game, first, second) = game_with_a_job_in_the_tail();
 
     drop(second);
     assert!(
@@ -120,17 +128,7 @@ fn test_game_stays_held_until_the_last_of_the_active_and_tail_jobs_ends() {
 
 #[test]
 fn test_ending_the_tail_job_first_keeps_the_game_held_by_the_active_job() {
-    let app = TestAppBuilder::default_test().build_service();
-    let game = active_game_of(&app);
-    let first = app
-        .game_writer
-        .accept(game, JobRequest::Action("look".to_string()))
-        .expect("first Job accepts");
-    first.writer.release_send().expect("send frees");
-    let second = app
-        .game_writer
-        .accept(game, JobRequest::Options(None))
-        .expect("second Job accepts during send_free");
+    let (app, game, first, second) = game_with_a_job_in_the_tail();
 
     drop(first);
 

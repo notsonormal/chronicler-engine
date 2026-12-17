@@ -1,7 +1,6 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
 
 use crate::adapters::driven::storage::Tx;
-use crate::application::generation::gate::busy::JobProgress;
 use crate::application::generation::gate::game_writer::GameWriter;
 use crate::application::generation::gate::holder::{Holder, JobEntry};
 use crate::application::generation::gate::registry::TxOpener;
@@ -117,17 +116,18 @@ impl JobWriter {
         })
     }
 
-    pub fn release_send(&self) -> Result<(), JobFailure> {
-        let (game, id) = (self.game, self.id);
-        self.writer.hold(|holders, _opener| {
-            match holders
-                .get_mut(&game)
-                .is_some_and(|holder| holder.release_send(id))
-            {
+    fn hold_own_job(&self, f: impl FnOnce(&mut Holder) -> bool) -> Result<(), JobFailure> {
+        let game = self.game;
+        self.writer.hold(
+            |holders, _opener| match holders.get_mut(&game).is_some_and(f) {
                 true => Ok(()),
                 false => Err(JobFailure::EntryMoved),
-            }
-        })
+            },
+        )
+    }
+
+    pub fn release_send(&self) -> Result<(), JobFailure> {
+        self.hold_own_job(|holder| holder.release_send(self.id))
     }
 
     fn in_tx<T>(
@@ -206,7 +206,7 @@ impl JobWriter {
                 }
                 Place::NewSwipeOnLast => self.write_new_swipe(tail, &new, opener)?,
             };
-            entry.progress.pending = None;
+            entry.clear_pending();
             Ok(SavedText { at })
         })
     }
@@ -302,16 +302,7 @@ impl JobWriter {
     }
 
     pub fn step(&self, step: Step) -> Result<(), JobFailure> {
-        let (game, id) = (self.game, self.id);
-        self.writer.hold(|holders, _opener| {
-            match holders
-                .get_mut(&game)
-                .is_some_and(|holder| holder.set_step(id, step))
-            {
-                true => Ok(()),
-                false => Err(JobFailure::EntryMoved),
-            }
-        })
+        self.hold_own_job(|holder| holder.set_step(self.id, step))
     }
 
     pub fn start_generation(
@@ -320,11 +311,7 @@ impl JobWriter {
         input: Option<&PendingRow>,
     ) -> Result<(), JobFailure> {
         self.hold_active(|entry, _opener| {
-            entry.progress = JobProgress {
-                step: kind.step(),
-                pending: input.cloned(),
-                send_free: entry.progress.send_free,
-            };
+            entry.start_generation(kind.step(), input.cloned());
             Ok(())
         })
     }
