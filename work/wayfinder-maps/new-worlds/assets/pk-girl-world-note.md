@@ -62,4 +62,4 @@ Each card sets both `profile_image` and `headshot_image` to its file (the source
 
 ## Checks run
 
-`scripts/validate_data.py` passes (schemas and relations); `python build.py test-pattern "seed" --test-target lib` passes (37 tests, seeding the shipped data). The full gate and a load check are recorded in the commit message of the Trigger revision.
+`scripts/validate_data.py` passes (schemas and relations); `python build.py test-pattern "seed" --test-target lib` passes (37 tests, seeding the shipped data). The full gate passes (guardrails 286, integration 1145, browser 13 tests). Load check: a dev server on a scratch database created a Game with the Persona `nate_brennan`; the three Scenarios (Swipes of Message 0) start at `mall_front`, `living_room` and `ethans_den`, with the fired Triggers of the lists above and no error.
