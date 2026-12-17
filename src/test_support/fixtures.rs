@@ -626,6 +626,24 @@ pub fn make_test_recorder_with_storage(
     Arc::new(LlmCallRecorder::new(provider, save_fn))
 }
 
+/// Test support: counts the rows of `table` whose `column` equals `id`.
+pub fn test_row_count(storage: &Storage, table: &str, column: &str, id: u64) -> i64 {
+    storage
+        .with_backend_mut(StorageCall::GetGame, |backend| match backend {
+            Backend::Sqlite { pool } => pool
+                .conn()
+                .query_row(
+                    &format!("SELECT COUNT(*) FROM {table} WHERE {column} = ?1"),
+                    rusqlite::params![id as i64],
+                    |row| row.get(0),
+                )
+                .map_err(|error| {
+                    crate::error::EngineError::Config(format!("test row count: {error}"))
+                }),
+        })
+        .expect("test support: the row count reads")
+}
+
 pub fn make_test_recorder_with_writer(
     provider: Arc<dyn LlmProvider>,
     storage: Arc<Storage>,
