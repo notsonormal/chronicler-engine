@@ -41,6 +41,13 @@ What does The PK Girl World hold, and how does it use the source? Decide with th
 - **9. The relationship routes are text now.** Each woman's card says what she values and what wins or loses her, from the author's in-game hints. No score and no ending. The PK Girl is recorded as a test case for the relationship meters and endings of [the optional game rules map](../../game-rules/map.md).
 - **10. The 12 portraits become Character images.** The terms for reusing them are not known; check them before the World is published.
 
+**Round 3 (owner, 2026-12-16, five questions).**
+- **11. Laurie, Cassie and Monika are always on.** The other nine Characters are keyed.
+- **12. Six lore entries; minor people go in Room descriptions.** The plot outline and R.O.S.A. are always on. PK powers, the R.O.S.A. complex, Chadwick and the umbrella seller are keyed. A Trigger loads the complex and Chadwick when the Persona reaches the valley road, and the umbrella seller in the plaza district.
+- **13. Three Scenarios:** the game start at the mall (chapter 1), the morning of day 2 at Monika's (chapter 3), and Laurie gone with Ethan hurt (chapter 6).
+- **14. Twelve Triggers:** the ten main-plot turning points of round 3's question, plus two of Saffy's scenes, because a Trigger may fire or not anyway (owner). Her introduction, tied up in the side room of the grey building, or a variation of it. Saffy and the drunks on the bridge street. The other route scenes are left to the narrator and the cards.
+- **15. As much source text as fits.** Keep the source's Room descriptions. Conversation lines can go into Trigger directions. Each card's voice examples come from the source's dialogue. The owner thought that `example_dialogue` does not reach the model; it does (known, `src/application/prompting/builders/sections.rs` at `ae65cd92`: the card block shows it under "Example dialogue (an example of her voice, not an event of the story)").
+
 ## Output
 
 The decisions, written under `## Answer`, detailed enough to write the World files from.
