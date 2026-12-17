@@ -107,9 +107,9 @@ class PrepareWindowTests(unittest.TestCase):
         self.write("docs/specs/settings.md", "#### Scenario 4: The Saved line shows\n")
         base = self.commit("base")
         self.write("docs/specs/settings.md", "#### Scenario 4: The Saved line shows\n#### Scenario 6: The Saved line clears\n")
-        self.commit("add 40.6")
+        self.commit("add 6")
         self.write("docs/specs/settings.md", "#### Scenario 4: The Saved line shows\n")
-        pruning = self.commit("prune 40.6")
+        pruning = self.commit("prune 6")
 
         lines = (self.prepare(base, pruning) / "deleted-scenarios.txt").read_text().splitlines()
 

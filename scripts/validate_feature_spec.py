@@ -43,7 +43,7 @@ TEST_DIRS = [
     ENGINE_ROOT / "tests" / "browser",
 ]
 
-SCENARIO_RE = re.compile(r"^#{1,6}\s+Scenario\s+(\d+)\b")
+SCENARIO_RE = re.compile(r"^#{1,6}\s+Scenario\s+(\d+):")
 
 # A mention of a scenario in prose: the tag has a colon after the word, so it
 # does not match.

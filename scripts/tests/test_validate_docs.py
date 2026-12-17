@@ -472,7 +472,7 @@ class TestSpecScenarioCitation(unittest.TestCase):
 
     def test_scenario_without_a_number_passes(self) -> None:
         fix = _ProseRuleFixture()
-        path = fix.write("reference/foo.md", "A scenario of the spec, version three.\n")
+        path = fix.write("reference/foo.md", "A scenario of the spec, version 3.\n")
         self.assertEqual(fix.scenarios(path), [])
 
 

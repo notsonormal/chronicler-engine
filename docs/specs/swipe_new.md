@@ -95,7 +95,7 @@ When the client switches to its first swipe
 Then the story log shows the room "Room room2" on the Narration entry
 ```
 
-A switch to another Swipe gives back the state of that Swipe. `swipe_switch.md` 3 covers it.
+A switch to another Swipe gives back the state of that Swipe. Scenario 3 of `docs/specs/swipe_switch.md` covers it.
 
 #### Scenario 8: A main retry whose redo stays put starts from the state before the move, with no added Room
 

@@ -57,6 +57,7 @@ SKIP_DIRS = {"__pycache__", "node_modules", "target", ".git"}
 TABLE_PATH = Path(__file__).with_name("table.md")
 
 HEADING_RE = re.compile(r"^(#{1,6}\s+Scenario\s+)(\d+\.\d+)\b")
+WHOLE_HEADING_RE = re.compile(r"^#{1,6}\s+Scenario\s+\d+\s*:")
 TAG_RE = re.compile(r"\[([^\]]+)\]\s*SCENARIO:\s*")
 SCENARIO_WORD_RE = re.compile(r"(?<![\w-])Scenarios?[ \t]+(?=\d)", re.IGNORECASE)
 SPEC_NAME_RE = re.compile(r"(?<![\w-])([a-z_]+\.md)\b")
@@ -125,9 +126,16 @@ def build_table() -> Table:
     table = Table()
     for spec in sorted(SPECS_DIR.glob("*.md")):
         text = read_text(spec) or ""
-        olds = [m.group(2) for line in text.split("\n") if (m := HEADING_RE.match(line))]
+        lines = text.split("\n")
+        olds = [m.group(2) for line in lines if (m := HEADING_RE.match(line))]
         if not olds:
             continue
+        if any(WHOLE_HEADING_RE.match(line) for line in lines):
+            sys.exit(
+                f"{spec.name} holds both whole-number and N.M headings: "
+                "numbering the N.M ones from 1 would clash with the whole numbers. "
+                "Nothing written; this migration needs its own design."
+            )
         if len(set(olds)) != len(olds):
             sys.exit(f"{spec.name} declares one old number twice; fix it first")
         table.add_spec(spec.name, olds)
