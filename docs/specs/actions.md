@@ -487,6 +487,44 @@ Then the response is 200 with an empty body and dispatches the Action
 And once the Game is no longer busy, the saved typed Input's text is "Thrandil looks around."
 ```
 
+#### Scenario 6.9: A checked Action is sent as typed, so a Persona name cannot turn it into an engine command
+
+```gherkin
+Given a Game whose Persona is "/guide"
+And text check mode is Spell
+And a narrator backend that returns a non-empty narration for any prompt
+When the client POST /action/check with command="{{user}} waves."
+Then the response is 200 with an empty body and dispatches the Action
+And once the Game is no longer busy, the saved typed Input's text is "/guide waves."
+```
+
+The text check reads the copy with the Persona's name. The engine sends the text as the player typed it, so the dispatch layer reads it as free text.
+
+#### Scenario 6.10: With text check mode Disabled, `POST /action/check` sends the Action at once and shows no check result
+
+```gherkin
+Given a Game
+And text check mode is Disabled
+And a narrator backend that returns a non-empty narration for any prompt
+When the client POST /action/check with command="look at the casle"
+Then the response is 200 with an empty body, and it contains no text-check preview
+And once the Game is no longer busy, the saved typed Input's text is "look at the casle"
+```
+
+#### Scenario 6.11: When the settings read fails, `POST /action/check` sends the Action without a check
+
+```gherkin
+Given a Game
+And text check mode is Spell
+And POST /action/check with command="look at the casle" answers a text-check preview
+When the settings read fails
+And the client POST /action/check with command="look at the casle"
+Then the response is 200 with an empty body, and it contains no text-check preview
+And once the Game is no longer busy, the status display shows a failed Job whose detail names the settings read failure
+```
+
+The check only advises, so a failed read does not hold the Action back. The Job reads the settings too, so here it fails on the same read. Its failure in the status display shows that the engine sent the Action.
+
 ### Confirm
 
 #### Scenario 1.13: Confirming a preview dispatches the command and answers nothing

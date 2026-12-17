@@ -6,11 +6,11 @@ use harper_core::linting::{LintGroup, Linter};
 use harper_core::spell::{FstDictionary, MutableDictionary};
 use harper_core::{Document, MergedDictionary};
 
-use crate::adapters::driven::text_check::{CheckIssue, CheckResult};
+use crate::application::ports::text_checker::{CheckIssue, CheckResult, TextChecker};
 use crate::adapters::driven::utils::harper::{
     apply_suggestions, char_span_to_byte_span, dictionary_words, lint_kind_to_issue_kind,
 };
-use crate::domain::model::settings::TextCheckMode;
+use crate::domain::model::settings::EnabledTextCheck;
 
 #[derive(Default)]
 pub struct HarperTextChecker {
@@ -43,34 +43,31 @@ impl HarperTextChecker {
         *cache = Some((words, Arc::clone(&dictionary)));
         dictionary
     }
+}
 
-    pub fn check(
+impl TextChecker for HarperTextChecker {
+    fn check(
         &self,
         text: &str,
-        mode: TextCheckMode,
+        check: EnabledTextCheck,
         ignored_words: &[String],
     ) -> Option<CheckResult> {
-        if mode == TextCheckMode::Disabled {
-            return None;
-        }
-
         let dictionary = self.merged(ignored_words);
         let document = Document::new_plain_english(text, dictionary.as_ref());
         let mut linter = LintGroup::new_curated(dictionary);
         linter.config.set_rule_enabled("AvoidCurses", false);
 
-        match mode {
-            TextCheckMode::Spell => {
+        match check {
+            EnabledTextCheck::Spell => {
                 linter.set_all_rules_to(Some(false));
                 linter.config.set_rule_enabled("SpellCheck", true);
             }
-            TextCheckMode::Grammar => {
+            EnabledTextCheck::Grammar => {
                 linter.config.set_rule_enabled("SpellCheck", false);
             }
-            TextCheckMode::SpellGrammar => {
+            EnabledTextCheck::SpellGrammar => {
                 // `LintGroup::new_curated` already turns both checks on.
             }
-            TextCheckMode::Disabled => unreachable!(),
         }
 
         let lints = linter.lint(&document);
