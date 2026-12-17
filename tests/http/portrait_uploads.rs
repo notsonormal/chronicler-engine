@@ -75,7 +75,6 @@ async fn save_card(
     post_multipart(app, uri, &parts).await
 }
 
-/// The edit form of a card shows what the card names in an image field.
 async fn edit_form_names(app: &axum::Router, edit_uri: &str, field: &str, path: &str) -> bool {
     fetch_body(app, edit_uri)
         .await

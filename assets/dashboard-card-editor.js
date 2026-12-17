@@ -1,6 +1,3 @@
-// Tabbed Character and Persona editor dialog widgets: tab switching, dynamic
-// relationship rows synced to a JSON field, and seed image portrait slots.
-
 (function () {
   function activateDialogTab(tablist, tabBtn) {
     const form = tablist.closest("form") || tablist.closest("[data-dialog-form]");

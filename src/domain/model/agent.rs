@@ -101,7 +101,6 @@ pub struct WorldView<'a> {
     pub loaded_entries: &'a LoadedEntries,
 }
 
-/// Includes all World Characters in id order (not only those present) so writer prompts stay deterministic across calls.
 pub const NAMELESS_PERSONA_LABEL: &str = "Player";
 
 #[derive(Debug, Clone, PartialEq, Eq)]

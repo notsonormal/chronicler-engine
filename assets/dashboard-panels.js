@@ -18,7 +18,6 @@ function activateTab(btn) {
   btn.classList.add("active");
   if (!panel) return;
   panel.classList.add("active");
-  // The tab that closes holds no content, and the tab that opens loads.
   if (leaving && leaving !== panel) leaveSection(leaving);
   askNow();
 }

@@ -107,7 +107,6 @@ class CallKind(NamedTuple):
     story: bool
 
 
-# The Narrator records `narrator` for both of its kinds.
 CALL_KINDS = {
     "narration": CallKind("narrator", True),
     "impersonate": CallKind("narrator", True),

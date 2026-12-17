@@ -81,7 +81,6 @@ pub async fn fetch_status_label(app: &axum::Router) -> String {
     label.trim().to_string()
 }
 
-/// The urlencoded body of a form with these fields.
 pub fn form_encode(fields: &[(&str, &str)]) -> String {
     serde_urlencoded::to_string(fields).expect("encode form fields")
 }
@@ -130,7 +129,6 @@ pub async fn post_form_with_headers(
 
 const MULTIPART_BOUNDARY: &str = "chronicler-test-boundary";
 
-/// One part of a multipart body: a text field, or a file part with a file name.
 pub enum Part<'a> {
     Text(&'a str, &'a str),
     File {

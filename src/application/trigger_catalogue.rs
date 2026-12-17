@@ -24,7 +24,6 @@ pub struct TriggerEdit {
     pub narration_prompt: String,
 }
 
-/// What the Trigger form shows: the World with its Characters and map, and the Trigger an edit opens.
 #[derive(Debug, Clone)]
 pub struct TriggerFormContext {
     pub details: WorldDetails,

@@ -40,7 +40,6 @@ impl TriggerFlagView {
     }
 }
 
-/// How one `ComparisonOperator` reads in the Trigger form and in a Trigger sentence.
 pub struct OperatorWords {
     pub operator: ComparisonOperator,
     pub form_value: &'static str,

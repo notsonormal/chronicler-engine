@@ -34,7 +34,6 @@ async fn post_persona_copy(
     post_form(app, &uri, &form_encode(&[("target", target_value)])).await
 }
 
-/// The dialog value of a target: a World key, or `free` for the Free Personas.
 fn copy_target_value(target_world_key: &str) -> String {
     match target_world_key {
         "free" => "free".to_string(),

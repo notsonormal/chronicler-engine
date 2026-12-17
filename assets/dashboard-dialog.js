@@ -1,11 +1,8 @@
-// The edit dialog: the one modal that holds a form that waits for a Save, or the answer of a request. A swap into its body opens it, Cancel, Escape and an accepted save close it, and closing discards the form.
-
 const editDialog = document.getElementById("edit-dialog");
 const editDialogBody = document.getElementById("edit-dialog-body");
 
 const FOCUSABLE = "input:not([type=hidden]), select, textarea, button, a[href]";
-// A form field is the better landing spot: an Edit that opens a form should put
-// the caret in its first field, not on a control above it.
+// An Edit that opens a form puts the caret in its first field, not a control above it.
 const FOCUSABLE_FIELD = "input:not([type=hidden]), select, textarea";
 
 // `focus()` is a no-op on a hidden or detached control, so a candidate counts
@@ -36,7 +33,6 @@ document.body.addEventListener("htmx:afterSwap", function (evt) {
   renderDialogStatus();
   focusInto(editDialogBody);
   const field = document.activeElement;
-  // An opener such as Rename asks for the whole text of the first field, so typing replaces it.
   if (request && request.elt && request.elt.hasAttribute("data-select-text") && field
       && editDialogBody.contains(field) && typeof field.select === "function") {
     field.select();
@@ -146,11 +142,9 @@ document.addEventListener("click", function (evt) {
   if (cancel && editDialog.contains(cancel)) editDialog.close();
 });
 
-// A save closes the dialog when the engine accepts it and the screen shows the
-// save. The dialog says "Saving…" until then, and takes no second submit: the
-// form is still on screen, and a second save would repeat the write. A refused or
-// failed save keeps the dialog open with the typed values. The Test control of a form
-// is a button, so it never closes the dialog.
+// A save holds "Saving…" and takes no second submit, because the form is still on
+// screen and a second save would repeat the write. Only an accepted save whose
+// screen shows it closes the dialog; the Test control is a button and never closes it.
 document.body.addEventListener("htmx:confirm", function (evt) {
   const element = evt.detail && evt.detail.elt;
   if (!element || element.tagName !== "FORM") return;

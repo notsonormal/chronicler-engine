@@ -177,7 +177,6 @@ async fn check_create_edit_reorder_and_delete_trigger_in_worlds_tab(
         "Triggers group preview must reflect the edited condition"
     );
 
-    // Move up twice (from position 3 to 2, then 2 to 1).
     for expected_index in [1usize, 0usize] {
         page.locator(r#"#world-trigger-row-test-merchant_warning button[aria-label="Move up"]"#)
             .await

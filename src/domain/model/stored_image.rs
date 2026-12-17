@@ -3,7 +3,6 @@
 /// A card's image field holds this prefix and the hash for an upload. Any other value names a seed image.
 pub const UPLOAD_PATH_PREFIX: &str = "/images/";
 
-/// An uploaded portrait: the bytes of a file and the hash of those bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoredImage {
     pub hash: String,

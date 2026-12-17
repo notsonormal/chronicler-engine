@@ -4,14 +4,13 @@ use crate::application::errors::ApplicationError;
 use crate::application::utils::world_ref::WorldRef;
 use crate::domain::model::utils::card_validation::MAX_CARD_KEY_LEN;
 
-/// A place a Character or Persona copy can go. `world_key` is `None` for Free Personas.
+/// `world_key` is `None` for Free Personas.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CopyTarget {
     pub world_key: Option<String>,
     pub label: String,
 }
 
-/// Where the source Character or Persona lives.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CopyPlace {
     /// A World Persona or Character in the named World.
@@ -36,7 +35,6 @@ impl CopyPlace {
     }
 }
 
-/// The place line of a Persona card or copy dialog.
 pub fn persona_place_label(world_name: Option<&str>) -> String {
     match world_name {
         Some(name) => format!("World Persona of {name}"),
@@ -44,7 +42,6 @@ pub fn persona_place_label(world_name: Option<&str>) -> String {
     }
 }
 
-/// A Character or Persona ready to show or write as a copy.
 #[derive(Debug, Clone)]
 pub struct CopyContext {
     pub source_place: CopyPlace,
@@ -53,7 +50,6 @@ pub struct CopyContext {
     pub targets: Vec<CopyTarget>,
 }
 
-/// Whether a copy may keep the source key when it is free in the target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CopyKeyRule {
     /// Characters keep their key if it is free in the target World.
@@ -62,10 +58,7 @@ pub enum CopyKeyRule {
     AlwaysSuffix,
 }
 
-/// Picks the source key under `rule`, otherwise the first free `_2`, `_3`, ... suffix.
-///
-/// A suffixed key is truncated to fit the 64-character key limit, without a
-/// trailing `_` before the appended suffix.
+/// A suffixed key is truncated to fit the 64-character key limit, without a trailing `_` before the suffix.
 pub fn choose_copy_key(
     base: &str,
     rule: CopyKeyRule,

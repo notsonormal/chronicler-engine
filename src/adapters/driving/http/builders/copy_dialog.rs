@@ -53,7 +53,6 @@ impl CopyForm {
         CopyTargetChoice::parse(&self.target)
     }
 
-    /// The World key of a copy that must land in a World.
     pub fn target_world_key(&self) -> Result<String, ApplicationError> {
         match self.target_choice()? {
             CopyTargetChoice::World(key) => Ok(key),

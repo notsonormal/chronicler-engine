@@ -137,7 +137,6 @@ pub struct CardListPreviewView {
     pub items: Vec<CardListItemView>,
 }
 
-/// The meeting condition of a Trigger that names a Character and a count.
 pub struct TriggerConditionView {
     pub character_label: String,
     pub character_missing: bool,

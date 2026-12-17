@@ -7,7 +7,6 @@ use crate::domain::model::character::{CharacterCard, CharacterSheet, PersonaCard
 use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::template::TemplateVars;
 
-/// Identifies which card in one Game a `CardChange` touches.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum CardTarget {
     /// A Character of the World, named by its `CharacterCard.id` key.
@@ -43,7 +42,6 @@ impl CardTarget {
     }
 }
 
-/// The subset of card fields that may change over the course of one Game.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CardChangeField {
     /// The opening role sentence before `Appearance:` in `description`.
@@ -87,7 +85,6 @@ impl CardChangeField {
     }
 }
 
-/// Whether a card change was written by the memory writer or edited by a person.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CardChangeOrigin {
     /// Written at a history cut by the story memory writer and bound to a Swipe.
@@ -113,7 +110,6 @@ impl CardChangeOrigin {
     }
 }
 
-/// One durable edit to a Character or Persona card inside one Game.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CardChange {
     pub target: CardTarget,
@@ -173,14 +169,12 @@ impl CardChange {
     }
 }
 
-/// Output of one joint memory-writer call at a history cut.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct MemoryWrite {
     pub entries: Vec<MemoryEntry>,
     pub card_changes: Vec<CardChange>,
 }
 
-/// Cards with one Game's active changes overlaid on the author's World and Persona text.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AppliedCards {
     pub characters: Vec<CharacterCard>,
@@ -281,7 +275,6 @@ impl CardChanges {
         }
     }
 
-    /// Formats the changeable fields of every Character (in id order) and the Persona for `<Cards>`.
     pub fn render_changeable_cards(
         characters: &[CharacterCard],
         persona: &PersonaCard,
