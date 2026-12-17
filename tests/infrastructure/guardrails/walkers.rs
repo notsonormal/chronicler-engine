@@ -415,7 +415,7 @@ impl<'ast> Visit<'ast> for BannedTypeFinder<'_> {
 }
 
 /// Design rule 18: each writer takes the guard once, so a check and its writes are
-/// one critical section. No function of `gate.rs` calls `hold` twice. A second lock, a
+/// one critical section. No function of a file under `gate/` calls `hold` twice. A second lock, a
 /// weak-ordering atomic in the write path, or a background Agent save that checks
 /// "this Swipe is still active" outside `hold` earns a `loom` model test.
 pub fn check_writer_holds_the_guard_once(file: &ParsedFile) -> Vec<Violation> {

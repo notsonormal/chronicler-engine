@@ -66,8 +66,8 @@ Each part owns one thing and writes only what its row names.
 
 | Part | Owns | May write |
 |---|---|---|
-| `GameWriter` (`generation/gate.rs`) | The busy-state registry (one holder for each busy Game, raising the revision through `Storage` when a busy state changes), the guard, and the transactions of record writes | Every record of a Game's story, and the Display name and the Game settings columns of the Game record. Each write goes through a transaction. |
-| `JobWriter` (`generation/gate.rs`) | One Job's right to write | For its own Job only, while the active entry or tail of its Game's holder holds its id |
+| `GameWriter` (`generation/gate/game_writer.rs`) | The busy-state registry (one holder for each busy Game, raising the revision through `Storage` when a busy state changes), the guard, and the transactions of record writes | Every record of a Game's story, and the Display name and the Game settings columns of the Game record. Each write goes through a transaction. |
+| `JobWriter` (`generation/gate/job_writer.rs`) | One Job's right to write | For its own Job only, while the active entry or tail of its Game's holder holds its id |
 | `Job` (`pipeline/job.rs`) | The plan of one request, its generations and their steps | Nothing directly. It writes through its `JobWriter` and passes ids between steps. |
 | `Narrator` (`narration/narrator.rs`) | The assembly and the model call of one Narration | Nothing. It returns text. |
 | `AgentRunner` and the Agents | The hooks and the value each hook returns | Nothing. An Agent returns values. |
@@ -81,7 +81,21 @@ Each part owns one thing and writes only what its row names.
 
 ## Module Shape
 
-`gate.rs` has no child modules, so Rust privacy keeps the registry lock inside it.
+`generation/gate/` is a folder, and `GameWriter` is its one public door. `gate/mod.rs` only declares the modules and re-exports their public items.
+
+The lock of the busy state is a private field of `BusyRegistry` in `gate/registry.rs`. That file is the only one that makes a `TxToken`. Rust hides a private field from the parent module and from the sibling modules. So no other file of `gate/` takes the lock, except through `BusyRegistry::hold`. The lock cannot sit in `gate/mod.rs`, because a child module sees each private item of its parent.
+
+| File of `gate/` | Holds |
+|---|---|
+| `registry.rs` | `BusyRegistry`, its lock, and `TxOpener` |
+| `holder.rs` | The holder types: the job entry, the tail entries and the Autoplay run |
+| `busy.rs` | The busy read model, Send free, `Status`, `BusySnapshot` and `ScreenSnapshot` |
+| `game_writer.rs` | `GameWriter` and the writes of a Game |
+| `game_writer/` | More `impl GameWriter` blocks: the accept of a Job or a run, the status reads and the story edits |
+| `job_writer.rs` | `JobWriter`, which writes for one Job |
+| `refusal.rs` | `NotAccepted`, `JobFailure` and the other answers of the gate |
+
+The `game_writer/` folder exists because of the guardrail for inherent impls. It allows an inherent impl only in the file of its type or in a folder named after the type.
 
 ## Deployment Contract
 
