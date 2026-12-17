@@ -9,7 +9,7 @@ Each of the 29 findings of [the uncomplect audit](assets/REPORT.md) has a verdic
 
 ## Notes
 
-- **Charted 2026-11-28** (owner, two grilling rounds). Tickets 01 to 14. New tickets number from 15 (ticket 15 added 2026-12-16; next is 16).
+- **Charted 2026-11-28** (owner, two grilling rounds). Tickets 01 to 14. New tickets number from 15 (ticket 15 added 2026-12-16, ticket 16 on 2026-12-17; next is 17).
 - **Origin.** The `uncomplect` skill (`.agents/skills/uncomplect/SKILL.md`) audited the code at commit `e42069cf`, plus the uncommitted work in the model call path. The lead read the core. Four reviewers read one area each: [domain and config](assets/areas/domain-config.md), [storage](assets/areas/storage.md), [model calls](assets/areas/llm.md) and [HTTP](assets/areas/http.md). [The report](assets/REPORT.md) merges them into 29 findings, U1 to U29, in three groups. [The overlap check](assets/overlap.md) lists the open tickets in other efforts that touch each finding, and the earlier decisions that answer some of them.
 - **Refresh** (2026-12-16). [The refresh](assets/refresh-2026-12-16.md) read each open finding again at HEAD (`d2813c07`) and gave the state of each overlapping ticket. Read it before you claim a ticket: the audit is from `e42069cf`.
 - **Names.** A finding has an id `Uxx`. In text for the owner, give its name with its id, for example "the Connection read twice for one call (U4)". Use the terms of `CONTEXT.md`.
