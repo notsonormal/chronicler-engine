@@ -40,6 +40,6 @@ Accepted by the owner on 2026-12-16, as seven proposals of an lplan round.
 6. **`scripts/validate_data.py` fails on a seed file that breaks rules 1 to 5.** Every seed file passes them today. A stored card loads as today. A Save of it in the editor must fix each broken field except the key, which stays valid because it is read-only.
 7. **A refusal answers 400 in the form, and the draft stays.** The message names the field and the problem ("A Character named Gabriella already exists in Redmist Estate."). One check in the application layer serves create, edit and copy, so a copy cannot drift from a create.
 
-Rejected: flags in the preview pane instead of refusals (rules 1, 3, 4, 5). Also rejected: keys with any text or with Unicode letters, a key that the author cannot change before the first Save, and checks only in the page.
+Rejected: flags in the preview pane instead of refusals (rules 1, 3, 4, 5). Also rejected: keys with any text or with Unicode letters, and a key that the author cannot change before the first Save. Checks only in the page were rejected too.
 
 Each editor build applies the rules for its kind and adds them to `validate_data.py`. The split: [18](18-build-the-character-editor.md) rules 1 to 4 for Characters, [19](19-build-the-persona-editor.md) rules 1, 2 and 4 for Personas, [20](20-build-the-trigger-editor.md) rules 2, 4 and 5 for Triggers. [22](22-build-the-copy.md) calls the same check.
