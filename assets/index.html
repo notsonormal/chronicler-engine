@@ -379,6 +379,8 @@
     </dialog>
 
 
+    <!-- The markup of the server's `error_disclosure`, which `dashboard-errors.js` clones. A guardrail compares the two, and no whitespace may sit between the tags. -->
+    <template id="error-disclosure"><div class="error-disclosure"><span class="error-disclosure-message"><span class="error-disclosure-text"></span></span><button type="button" class="error-details-toggle" aria-expanded="false" data-keep="aria-expanded">Details</button><div class="error-detail-popover" hidden data-keep="hidden style"><pre class="error-detail-raw"></pre></div></div></template>
     <script src="/assets/dashboard-errors.js"></script>
     <script src="/assets/dashboard-screen.js"></script>
     <script src="/assets/dashboard-saves.js"></script>

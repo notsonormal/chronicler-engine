@@ -1,6 +1,7 @@
 use crate::walkers::{
-    check_banned_name_rows, check_call_site_rows, check_job_passes_ids_not_records,
-    check_writer_holds_the_guard_once, BannedName, BannedNameRow, CallSiteRow,
+    check_banned_name_rows, check_call_site_rows, check_each_job_step_reaches_one_role,
+    check_job_passes_ids_not_records, check_writer_holds_the_guard_once, BannedName, BannedNameRow,
+    CallSiteRow,
 };
 use crate::{parsed, sweep, ParsedFile, Scope, SourceFile, SweepCheck, SweepRule, WRITER_FILE};
 
@@ -520,6 +521,85 @@ fn check_job_passes_ids_not_records_catches_a_record_field_and_parameter() {
         found[1].1.starts_with("parameter type `SwipeState`"),
         "{found:?}"
     );
+}
+
+/// The fixtures name model Role calls from rule 13's callees: `narrator.narrate` and
+/// `story_memory_writer.run`.
+fn job_with(body: &str) -> ParsedFile {
+    parsed(
+        "application/pipeline/job.rs",
+        &format!("impl Job {{\n{body}}}\n"),
+    )
+}
+
+fn flagged_lines(violations: &[crate::Violation]) -> Vec<usize> {
+    violations.iter().map(|violation| violation.line).collect()
+}
+
+#[test]
+fn check_each_job_step_reaches_one_role_catches_two_roles_in_one_function() {
+    let job = job_with(
+        "    fn narrate(&self) {\n        self.story_memory_writer.run();\n        \
+         self.narrator.narrate();\n    }\n",
+    );
+    let violations = check_each_job_step_reaches_one_role(&job);
+    assert_eq!(flagged_lines(&violations), vec![2], "{violations:?}");
+    assert!(
+        violations[0]
+            .message
+            .contains("function `narrate` reaches 2 model Role calls"),
+        "{violations:?}"
+    );
+}
+
+#[test]
+fn check_each_job_step_reaches_one_role_follows_the_functions_of_the_file() {
+    let job = job_with(
+        "    fn narrate(&self) {\n        self.write_entries();\n        \
+         self.narrator.narrate();\n    }\n    fn write_entries(&self) {\n        \
+         self.run_writer_calls();\n    }\n    fn run_writer_calls(&self) {\n        \
+         self.story_memory_writer.run();\n    }\n",
+    );
+    let violations = check_each_job_step_reaches_one_role(&job);
+    assert_eq!(
+        flagged_lines(&violations),
+        vec![2],
+        "only `narrate` reaches both: {violations:?}"
+    );
+}
+
+#[test]
+fn check_each_job_step_reaches_one_role_gives_a_run_step_closure_its_own_limit() {
+    let ordering = job_with(
+        "    fn generate(&self) {\n        \
+         self.run_step(|| self.write_story_memory());\n        \
+         self.run_step(|| self.narrate());\n    }\n    \
+         fn write_story_memory(&self) {\n        self.story_memory_writer.run();\n    }\n    \
+         fn narrate(&self) {\n        self.narrator.narrate();\n    }\n",
+    );
+    assert!(check_each_job_step_reaches_one_role(&ordering).is_empty());
+
+    let two_in_one_step = job_with(
+        "    fn generate(&self) {\n        self.run_step(|| {\n            \
+         self.story_memory_writer.run();\n            self.narrator.narrate();\n        });\n    }\n",
+    );
+    let violations = check_each_job_step_reaches_one_role(&two_in_one_step);
+    assert_eq!(
+        flagged_lines(&violations),
+        vec![3],
+        "the report names the closure: {violations:?}"
+    );
+}
+
+#[test]
+fn check_each_job_step_reaches_one_role_counts_a_helper_once_and_ignores_a_closure_parameter() {
+    let job = job_with(
+        "    fn again(&self) {\n        self.narrator.narrate();\n        self.again();\n    }\n    \
+         fn either(&self, flag: bool) {\n        if flag {\n            self.write();\n        } else {\n            \
+         self.write();\n        }\n    }\n    fn write(&self) {\n        self.narrator.narrate();\n    }\n    \
+         fn run_step(&self, write: impl FnOnce()) {\n        self.narrator.narrate();\n        write();\n    }\n",
+    );
+    assert!(check_each_job_step_reaches_one_role(&job).is_empty());
 }
 
 #[test]

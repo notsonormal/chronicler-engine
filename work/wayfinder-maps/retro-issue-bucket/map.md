@@ -18,7 +18,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **Evidence is re-checked, not trusted.** A finding is a hypothesis, and the tree moves. Re-check the cited `file:line` before deciding.
 - **Concurrency.** Other efforts edit this checkout at the same time. The user decides the scope of each commit.
 - **Skills.** `/grilling` and `/domain-modeling` for every ticket. `/writing-for-agents` for any skill or `AGENTS.md` edit. `/code-review` for an implementation ticket.
-- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 221. Numbers are never reused or reordered.
+- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 222. Numbers are never reused or reordered.
 - **Audit.** [`audit.md`](./audit.md) (2026-10-25) sorts the open tickets by whether the fix changes what the next agent does. [`audit-2026-12-15.md`](./audit-2026-12-15.md) (2026-12-15) holds the ten groups the owner chose and the closes.
 
 ## Decisions so far
@@ -92,6 +92,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **171 — background sub-agent answers arrive in time and once (2026-12-16).** Fixed in `pi-inline-subagents` (`notsonormal/agent-extensions` `v0.1.11`, loaded by `.pi/settings.json`). An answer enters its parent at the next pause between tool calls (`turn_end`), each answer enters once (`subagent_send` carries a held answer in its result), a new `subagent_wait` tool waits for answers, and a delegating sub-agent is told that its parent receives only its last message. Plan, checks and accepted risks: [`old-docs/archived-plans/subagent-answers-in-time.md`](../../../old-docs/archived-plans/subagent-answers-in-time.md). The interim workaround (foreground slices, or `subagent_send` to collect) is no longer needed. The ticket file is deleted.
 - **90 — `pkill -f` kills its own shell.** The owner added a deny rule `"pkill -f *"` to `.pi/extensions/pi-permission-system/config.json` (2026-12-16) whose reason names `pkill -A -f`: procps-ng 4.0.4's `-A` skips the command's own parents. Only the form that caused every case is blocked; `pgrep -f … | kill` (two cases) is left alone.
 - **216 — SQLite opens in WAL mode (2026-12-17).** `DbPool::new` sets a 5 s busy timeout and `journal_mode = WAL` before the migrations, and refuses with `EngineError::Config` a file-backed database that SQLite cannot put in WAL mode (`:memory:` stays `memory`). `tests/storage/db.rs` pins WAL and a reader during an open write transaction (fails on the old code). `reference/storage.md` (Concurrency) and `explanation/storage_design.md` say a plain copy of the `.db` is complete only with the server stopped; `sqlite3 <db> ".backup"` copies a live one. The same branch split three sentences that failed Vale on `main` (see 211). The ticket file is deleted.
+- **221 — continue a stopped trial Game.** Owner chose option A (2026-12-17). `trial.py resume <pack>` continues the pack's Game to its Budget and appends each earlier stop to `resumed_after` in `run.json`; token and restart limits count per pass. `trial.py run` refuses an existing `trial-{repeat}` folder. Open: `resume` does not re-check the Connections or the history size.
 
 ## Won't do
 
@@ -248,10 +249,10 @@ Each ticket names its source session in its Context. Source evidence for 23: [`a
 - [208 — `scripts/eval/versions.py` duplicates `ResponseLength::prompt_text()` without a Rust parity test](./issues/208-build-parity-check-response-length-prompt-text.md)
 - [209 — `prompt-evals-2` map requires `judge-sonnet`, which does not exist in Antigravity](./issues/209-grilling-prompt-evals-reader-role-in-antigravity.md)
 - [210 — `scripts/trial.py` `DEFAULT_TIMEOUT = 3600` cuts 100-Cycle Novel Games short at 99 Cycles](./issues/210-grilling-trial-py-wall-clock-timeout-cuts-100-cycle-games.md)
-- [221 — `scripts/trial.py` cannot continue a Game that a provider failure stopped](./issues/221-build-trial-py-continue-a-game-after-a-provider-failure.md)
 - [211 — Commits merged to `origin/main` with Vale `SentenceLength` errors, blocking downstream `python build.py`](./issues/211-grilling-upstream-main-commits-bypass-vale-lint.md)
 - [212 — `src/application/prompting/sanitize.rs` mixes prompt and output sanitization, causing false eval staleness warnings](./issues/212-grilling-split-prompt-and-output-sanitization-for-staleness.md)
 - [213 — Fix stale `sanitize_for_prompt` function name in `docs/diataxis/explanation/prompt_system_design.md:62`](./issues/213-build-fix-stale-sanitize-for-prompt-doc-name.md)
 - [217 — Fix broken `DEFAULT_PACK` (`ROOT / "~..."` and archived `lt15` path) in `long-term-memory-and-state` probe scripts](./issues/217-build-fix-broken-default-pack-in-ltm-probe-scripts.md)
 - [218 — Decide how `plumbing_tests` prevents `schema.sql` vs `MIGRATION_STEPS` column-order drift](./issues/218-grilling-schema-sql-vs-migration-steps-column-order-parity.md)
 - [219 — Allow `/// [TRIVIAL_ENUM]` enums to carry variant docs on non-obvious variants only](./issues/219-grilling-trivial-enum-variant-docs-on-mixed-enums.md)
+- [222 — `.ruff.toml` sets Python lint rules, but no gate runs ruff](./issues/222-grilling-ruff-config-is-not-wired-into-the-gate.md)

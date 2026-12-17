@@ -1,7 +1,7 @@
 # Choose the Connection of a model call once
 
 Type: task (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
@@ -26,3 +26,4 @@ Today `Job::call_plan` (`application/pipeline/job.rs:578`) reads the Connection 
 ## Comments
 
 - 2026-12-16 (coordinator, [ticket 02](02-grilling-configuration-inside-one-generation.md) resolved as "load late stands", [ticket 04](04-task-the-uncommitted-model-call-work-lands.md) resolved): no longer blocked. The race between the two Connection reads (U4) is not a reason to fix, for the same reason as U17. U4 stays only as a cleanup: one call looks up its Connection twice (once for the token budget in `Job::call_plan`, once in `ProviderResolver`). The ticket may pass the Connection with the call plan, or accept U4 (an "accept" verdict needs the owner).
+- 2026-12-17 (coordinator): U22 moves to [ticket 16](16-task-model-workarounds-behind-one-connection-seam.md), because the owner chose option C of R10 (weekly-retro): all model workarounds behind one seam for each Connection. This ticket keeps U4 (as a cleanup) and U23.

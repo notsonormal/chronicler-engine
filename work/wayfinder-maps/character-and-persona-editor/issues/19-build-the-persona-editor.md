@@ -1,7 +1,7 @@
 # Build the Persona editor: create, edit and delete
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: 16, 17, 18
 
 ## Question

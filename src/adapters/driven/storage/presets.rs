@@ -3,7 +3,7 @@
 use crate::error::{DatabaseContext, EngineError};
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::utils::name_is_available;
-use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
+use crate::adapters::driven::storage::{Storage, StorageCall};
 use crate::adapters::driven::storage::models::prompt_preset::DbPromptPreset;
 
 const PRESET_COLUMNS: &str = "id, name, preset_type, role, instructions, writing_style, output_format, is_default, created_at, updated_at, allowed_modes, parameters, option_count, response_length";
@@ -30,55 +30,50 @@ impl Storage {
     }
 
     pub fn list_presets(&self, preset_type: PresetType) -> Result<Vec<PromptPreset>, EngineError> {
-        self.with_backend_mut(StorageCall::ListPresets, |backend| match backend {
-            Backend::Sqlite { pool } => Self::query_presets(
-                &pool.conn(),
+        self.with_conn(StorageCall::ListPresets, |conn| {
+            Self::query_presets(
+                conn,
                 "WHERE preset_type = ?1 ORDER BY updated_at DESC",
                 preset_type.as_str(),
-            ),
+            )
         })
     }
 
     pub fn get_preset(&self, id: &str) -> Result<Option<PromptPreset>, EngineError> {
-        self.with_backend_mut(StorageCall::GetPreset, |backend| match backend {
-            Backend::Sqlite { pool } => Ok(Self::query_presets(&pool.conn(), "WHERE id = ?1", id)?
+        self.with_conn(StorageCall::GetPreset, |conn| {
+            Ok(Self::query_presets(conn, "WHERE id = ?1", id)?
                 .into_iter()
-                .next()),
+                .next())
         })
     }
 
     /// Uses a scan rather than a `UNIQUE` constraint so legacy databases with duplicates still open.
     fn ensure_preset_name_available(
-        backend: &Backend,
+        conn: &rusqlite::Connection,
         preset: &PromptPreset,
     ) -> Result<(), EngineError> {
-        let available = match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                let mut stmt = conn
-                    .prepare("SELECT id, name FROM prompt_presets WHERE preset_type = ?1")
-                    .db_context("Failed to prepare the preset names query")?;
+        let mut stmt = conn
+            .prepare("SELECT id, name FROM prompt_presets WHERE preset_type = ?1")
+            .db_context("Failed to prepare the preset names query")?;
 
-                let rows = stmt
-                    .query_map([preset.preset_type.as_str()], |row| {
-                        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-                    })
-                    .db_context("Failed to query preset names")?;
+        let rows = stmt
+            .query_map([preset.preset_type.as_str()], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })
+            .db_context("Failed to query preset names")?;
 
-                let mut existing = Vec::new();
-                for row in rows {
-                    existing.push(row.db_context("Failed to read preset name")?);
-                }
+        let mut existing = Vec::new();
+        for row in rows {
+            existing.push(row.db_context("Failed to read preset name")?);
+        }
 
-                name_is_available(
-                    existing
-                        .iter()
-                        .map(|(id, name)| (id.as_str(), name.as_str())),
-                    &preset.name,
-                    Some(preset.id.as_str()),
-                )
-            }
-        };
+        let available = name_is_available(
+            existing
+                .iter()
+                .map(|(id, name)| (id.as_str(), name.as_str())),
+            &preset.name,
+            Some(preset.id.as_str()),
+        );
 
         if available {
             Ok(())
@@ -92,73 +87,65 @@ impl Storage {
     }
 
     pub fn save_preset(&self, preset: &PromptPreset) -> Result<(), EngineError> {
-        self.with_backend_mut(StorageCall::SavePreset, |backend| {
-            Self::ensure_preset_name_available(backend, preset)?;
-            Self::write_preset(backend, preset)
+        self.with_conn(StorageCall::SavePreset, |conn| {
+            Self::ensure_preset_name_available(conn, preset)?;
+            Self::write_preset(conn, preset)
         })
     }
 
-    fn write_preset(backend: &mut Backend, preset: &PromptPreset) -> Result<(), EngineError> {
-        match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                let now = chrono::Utc::now().to_rfc3339();
-                let is_default = if preset.is_default { 1 } else { 0 };
+    fn write_preset(conn: &rusqlite::Connection, preset: &PromptPreset) -> Result<(), EngineError> {
+        let now = chrono::Utc::now().to_rfc3339();
+        let is_default = if preset.is_default { 1 } else { 0 };
 
-                conn.execute(
-                    "INSERT INTO prompt_presets (id, name, preset_type, role, instructions, writing_style, output_format, is_default, created_at, updated_at, allowed_modes, parameters, option_count, response_length)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
-                     ON CONFLICT(id) DO UPDATE SET
-                         name = excluded.name,
-                         preset_type = excluded.preset_type,
-                         role = excluded.role,
-                         instructions = excluded.instructions,
-                         writing_style = excluded.writing_style,
-                         output_format = excluded.output_format,
-                         is_default = excluded.is_default,
-                         updated_at = excluded.updated_at,
-                         allowed_modes = excluded.allowed_modes,
-                         parameters = excluded.parameters,
-                         option_count = excluded.option_count,
-                         response_length = excluded.response_length",
-                    rusqlite::params![
-                        preset.id,
-                        preset.name,
-                        preset.preset_type.as_str(),
-                        preset.role,
-                        preset.instructions,
-                        preset.writing_style,
-                        preset.output_format,
-                        is_default,
-                        now,
-                        now,
-                        serde_json::to_string(&preset.allowed_modes)
-                            .map_err(|e| EngineError::Parse(format!(
-                                "Failed to serialize allowed_modes: {e}"
-                            )))?,
-                        serde_json::to_string(&preset.parameters)
-                            .map_err(|e| EngineError::Parse(format!(
-                                "Failed to serialize parameters: {e}"
-                            )))?,
-                        preset.option_count,
-                        preset.response_length.map(|length| length.as_str()),
-                    ],
-                )
-                .db_context("Failed to save preset")?;
+        conn.execute(
+            "INSERT INTO prompt_presets (id, name, preset_type, role, instructions, writing_style, output_format, is_default, created_at, updated_at, allowed_modes, parameters, option_count, response_length)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
+             ON CONFLICT(id) DO UPDATE SET
+                 name = excluded.name,
+                 preset_type = excluded.preset_type,
+                 role = excluded.role,
+                 instructions = excluded.instructions,
+                 writing_style = excluded.writing_style,
+                 output_format = excluded.output_format,
+                 is_default = excluded.is_default,
+                 updated_at = excluded.updated_at,
+                 allowed_modes = excluded.allowed_modes,
+                 parameters = excluded.parameters,
+                 option_count = excluded.option_count,
+                 response_length = excluded.response_length",
+            rusqlite::params![
+                preset.id,
+                preset.name,
+                preset.preset_type.as_str(),
+                preset.role,
+                preset.instructions,
+                preset.writing_style,
+                preset.output_format,
+                is_default,
+                now,
+                now,
+                serde_json::to_string(&preset.allowed_modes)
+                    .map_err(|e| EngineError::Parse(format!(
+                        "Failed to serialize allowed_modes: {e}"
+                    )))?,
+                serde_json::to_string(&preset.parameters)
+                    .map_err(|e| EngineError::Parse(format!(
+                        "Failed to serialize parameters: {e}"
+                    )))?,
+                preset.option_count,
+                preset.response_length.map(|length| length.as_str()),
+            ],
+        )
+        .db_context("Failed to save preset")?;
 
-                Ok(())
-            }
-        }
+        Ok(())
     }
 
     pub fn delete_preset(&self, id: &str) -> Result<(), EngineError> {
-        self.with_backend_mut(StorageCall::DeletePreset, |backend| match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                conn.execute("DELETE FROM prompt_presets WHERE id = ?1", [id])
-                    .db_context("Failed to delete preset")?;
-                Ok(())
-            }
+        self.with_conn(StorageCall::DeletePreset, |conn| {
+            conn.execute("DELETE FROM prompt_presets WHERE id = ?1", [id])
+                .db_context("Failed to delete preset")?;
+            Ok(())
         })
     }
 }

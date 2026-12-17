@@ -92,6 +92,11 @@ pub const CALL_SITE_ROWS: &[CallSiteRow] = &[
 
 pub const JOB_RECORD_RULE: u8 = 7;
 
+pub const JOB_ROLE_RULE: u8 = 8;
+
+/// A closure it takes is a Step of its own for rule 8.
+pub const JOB_STEP_RUNNER: &str = "run_step";
+
 pub const WRITER_HOLD_RULE: u8 = 18;
 
 pub const JOB_FILE: &str = "application/pipeline/job.rs";

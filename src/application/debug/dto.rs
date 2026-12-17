@@ -4,15 +4,27 @@ use std::collections::{BTreeSet, HashMap};
 
 use serde::Serialize;
 
-use crate::domain::model::state::generation_status::{GenerationStatus, Step};
+use crate::domain::model::state::generation_status::{GenerationFailure, Step};
 use crate::domain::model::state::message_types::StoryRow;
 use crate::domain::model::trigger::Encounter;
+
+/// The wire shape of the Game status in `/debug/state`: the view of the
+/// application's `Status`.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub enum DebugStatus {
+    /// No Job runs and the last one did not fail.
+    Idle,
+    /// A Job runs.
+    Busy,
+    /// The last Job failed, and the Game keeps the failure.
+    Failed(GenerationFailure),
+}
 
 #[derive(Clone, Serialize)]
 pub struct DebugStateView {
     pub current_room_id: String,
     pub characters_present: Vec<String>,
-    pub generation_status: GenerationStatus,
+    pub generation_status: DebugStatus,
     pub step: Option<Step>,
     pub encounters: HashMap<String, Encounter>,
     pub fired_triggers: BTreeSet<String>,

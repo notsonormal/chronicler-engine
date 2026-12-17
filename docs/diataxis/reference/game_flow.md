@@ -38,7 +38,7 @@ The server process has one active Game. `ActiveGame` (`application/games/active.
 
 - The pointer always names a Game that exists. A switch, a delete, a create and a reset hold the mutex of `ActiveGame` from their check to their last write.
 - A reset checks, under that mutex, that its Game is still the active Game. When it is not, the reset returns `NotAccepted::GameChanged` and writes nothing.
-- The lock order is the `ActiveGame` mutex, then the guard of `GameWriter`, then the backend mutex, then the connection mutex.
+- The lock order is the `ActiveGame` mutex, then the guard of `GameWriter`, then the connection mutex.
 - The Game header check and `CurrentGame` use one read of the active Game for each request.
 
 ## The Parts of a Generation

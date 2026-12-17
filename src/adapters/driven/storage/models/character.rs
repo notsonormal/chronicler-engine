@@ -1,7 +1,7 @@
 //! [DOC: docs/diataxis/reference/storage.md]
 
-use crate::error::EngineError;
 use crate::domain::model::character::{CharacterSheet, CharacterCard, Relationship};
+use crate::adapters::driven::storage::utils::json_column::Json;
 
 /// Positional columns (`from_row`): callers' SELECT must list them in this order.
 pub struct DbCharacterSheet {
@@ -70,8 +70,8 @@ pub struct DbCharacter {
     pub key: String,
     pub world_id: i64,
     pub sheet: DbCharacterSheet,
-    pub inventory: String,     // JSON: Vec<String>
-    pub relationships: String, // JSON: Vec<Relationship>
+    pub inventory: Json<Vec<String>>,
+    pub relationships: Json<Vec<Relationship>>,
 }
 
 impl DbCharacter {
@@ -88,17 +88,12 @@ impl DbCharacter {
         })
     }
 
-    pub(crate) fn to_card(&self) -> Result<CharacterCard, EngineError> {
-        let inventory: Vec<String> = serde_json::from_str(&self.inventory)
-            .map_err(|e| EngineError::Parse(format!("Failed to deserialize inventory: {e}")))?;
-        let relationships: Vec<Relationship> = serde_json::from_str(&self.relationships)
-            .map_err(|e| EngineError::Parse(format!("Failed to deserialize relationships: {e}")))?;
-
-        Ok(CharacterCard {
-            id: self.key.clone(),
+    pub(crate) fn into_card(self) -> CharacterCard {
+        CharacterCard {
+            id: self.key,
             sheet: self.sheet.to_sheet(),
-            inventory,
-            relationships,
-        })
+            inventory: self.inventory.0,
+            relationships: self.relationships.0,
+        }
     }
 }
