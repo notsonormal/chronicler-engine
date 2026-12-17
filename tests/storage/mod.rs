@@ -1,9 +1,6 @@
 #[path = "../test_utils/mod.rs"]
 mod test_utils;
 
-#[path = "../helpers/fixtures.rs"]
-mod fixtures;
-
 #[path = "../helpers/storage_ext.rs"]
 mod storage_ext;
 

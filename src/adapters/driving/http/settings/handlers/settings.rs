@@ -14,7 +14,7 @@ use crate::adapters::driving::http::utils::error::{
     answer_for_error, error_disclosure, not_found_answer, raw_error_detail,
 };
 use crate::adapters::driving::http::utils::response::ok;
-use crate::adapters::driving::http::utils::fragment::render_or_error_fragment;
+use crate::adapters::driving::http::utils::fragment::{render_failure_response, render_response};
 use crate::adapters::driving::http::utils::handler_helpers::{generate_storage_id, opt_string};
 use crate::application::connection_test_service::ConnectionTestResult;
 use crate::application::errors::{ApplicationError, MissingRecord, Refusal};
@@ -28,7 +28,7 @@ pub fn render_settings_panel(app_state: &AppState) -> Result<String, Application
     let settings = app_state.settings()?;
     let roles = app_state.game_view_query.role_health()?;
     SettingsTemplate::from_settings(&settings, &roles)
-        .render()
+        .and_then(|template| template.render())
         .map_err(|e| EngineError::Template(e.to_string()).into())
 }
 
@@ -165,8 +165,8 @@ pub async fn save_text_check_handler(
     }
 }
 
-pub async fn new_connection_form(State(_app_state): State<AppState>) -> Html<String> {
-    Html(render_or_error_fragment(&ConnectionFormTemplate::new(None)))
+pub async fn new_connection_form(State(_app_state): State<AppState>) -> Response<Body> {
+    render_response(&ConnectionFormTemplate::new(None))
 }
 
 pub async fn edit_connection_form(
@@ -179,10 +179,7 @@ pub async fn edit_connection_form(
     };
 
     match settings.find_connection(&id) {
-        Some(conn) => Html(render_or_error_fragment(&ConnectionFormTemplate::new(
-            Some(conn),
-        )))
-        .into_response(),
+        Some(conn) => render_response(&ConnectionFormTemplate::new(Some(conn))),
         None => not_found_answer(MissingRecord::Connection),
     }
 }
@@ -263,12 +260,14 @@ pub fn connection_test_failure_html(popover_id: &str, message: &str) -> String {
     )
 }
 
-fn connection_test_success(result: &ConnectionTestResult) -> Html<String> {
-    Html(render_or_error_fragment(&ConnectionTestResultTemplate {
+fn connection_test_success(result: &ConnectionTestResult) -> Result<Html<String>, askama::Error> {
+    ConnectionTestResultTemplate {
         backend_name: result.backend_name.clone(),
         model_name: result.model_name.clone(),
         elapsed_ms: result.elapsed_ms,
-    }))
+    }
+    .render()
+    .map(Html)
 }
 
 /// `LlmProvider::complete` uses blocking I/O, so run it on `spawn_blocking` to avoid stalling the async runtime.
@@ -285,44 +284,58 @@ where
     }
 }
 
+/// The dialog title falls back to the id when the settings cannot be read: the test then
+/// reads the settings itself, and its failure shows in the dialog.
+fn connection_title(app_state: &AppState, id: &str) -> String {
+    match app_state.settings() {
+        Ok(settings) => settings
+            .find_connection(id)
+            .map_or_else(|| id.to_string(), |found| found.name.clone()),
+        Err(_) => id.to_string(),
+    }
+}
+
 pub async fn test_saved_connection_handler(
     State(app_state): State<AppState>,
     axum::extract::Path(id): axum::extract::Path<String>,
-) -> Html<String> {
+) -> Response<Body> {
     let service = app_state.connection_test_service.clone();
     let surface_id = id.clone();
     let surface = ConnectionTestSurface::SavedConnection(&surface_id);
-    let connection_name = app_state
-        .settings()
-        .ok()
-        .and_then(|settings| {
-            settings
-                .find_connection(&id)
-                .map(|found| found.name.clone())
-        })
-        .unwrap_or_else(|| id.clone());
+    let connection_name = connection_title(&app_state, &id);
     let result = match run_connection_test(move || service.test_saved_connection(&id)).await {
-        Ok(result) => connection_test_success(&result),
+        Ok(result) => match connection_test_success(&result) {
+            Ok(html) => html,
+            Err(e) => return render_failure_response(&e),
+        },
         Err(message) => connection_test_error(&message, surface),
     };
-    Html(render_or_error_fragment(
-        &ConnectionTestDialogTemplate::new(connection_name, result.0),
+    render_response(&ConnectionTestDialogTemplate::new(
+        connection_name,
+        result.0,
     ))
 }
 
 pub async fn test_form_connection_handler(
     State(app_state): State<AppState>,
     Form(form): Form<ConnectionForm>,
-) -> Html<String> {
+) -> Response<Body> {
     let connection = match form.into_config(String::new()) {
         Ok(connection) => connection,
-        Err(message) => return connection_test_error(&message, ConnectionTestSurface::Form),
+        Err(message) => {
+            return connection_test_error(&message, ConnectionTestSurface::Form).into_response();
+        }
     };
     let service = app_state.connection_test_service.clone();
     let outcome = run_connection_test(move || service.test_connection(&connection)).await;
     match outcome {
-        Ok(result) => connection_test_success(&result),
-        Err(message) => connection_test_error(&message, ConnectionTestSurface::Form),
+        Ok(result) => match connection_test_success(&result) {
+            Ok(html) => html.into_response(),
+            Err(e) => render_failure_response(&e),
+        },
+        Err(message) => {
+            connection_test_error(&message, ConnectionTestSurface::Form).into_response()
+        }
     }
 }
 

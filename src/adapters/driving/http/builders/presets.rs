@@ -5,7 +5,6 @@ use askama::Template;
 use crate::adapters::driving::http::builders::forms::{
     input_field_readonly, textarea_field, textarea_field_readonly,
 };
-use crate::adapters::driving::http::utils::fragment::render_or_error_fragment;
 use crate::adapters::driving::http::utils::template_helpers::{select_options_html, truncated_preview};
 use crate::adapters::driving::http::view_models::{SafeHtml, SelectOptionView};
 use crate::domain::model::game::PresetSelection;
@@ -40,7 +39,7 @@ struct PresetViewFormTemplate {
     response_length_field: SafeHtml,
 }
 
-pub fn preset_view_form_html(preset: &PromptPreset) -> String {
+pub fn preset_view_form_html(preset: &PromptPreset) -> Result<String, askama::Error> {
     let response_length_html = if preset.preset_type == PresetType::System {
         input_field_readonly(
             "Response Length",
@@ -49,7 +48,7 @@ pub fn preset_view_form_html(preset: &PromptPreset) -> String {
     } else {
         String::new()
     };
-    render_or_error_fragment(&PresetViewFormTemplate {
+    PresetViewFormTemplate {
         name: preset.name.clone(),
         role_field: SafeHtml::new(textarea_field_readonly("Role", preset.role.as_deref(), 4)),
         instructions_field: SafeHtml::new(textarea_field_readonly(
@@ -68,7 +67,8 @@ pub fn preset_view_form_html(preset: &PromptPreset) -> String {
             6,
         )),
         response_length_field: SafeHtml::new(response_length_html),
-    })
+    }
+    .render()
 }
 
 #[derive(Template)]
@@ -123,7 +123,10 @@ struct PresetEditFormTemplate {
     interactive_fiction_label: &'static str,
 }
 
-pub fn preset_edit_form_html(preset: &PromptPreset, preset_type: &str) -> String {
+pub fn preset_edit_form_html(
+    preset: &PromptPreset,
+    preset_type: &str,
+) -> Result<String, askama::Error> {
     let field = |label_id: &str, label: &str, name: &str, value: &Option<String>, rows: usize| {
         SafeHtml::new(textarea_field(
             &format!("{label_id}-{}", preset.id),
@@ -133,7 +136,7 @@ pub fn preset_edit_form_html(preset: &PromptPreset, preset_type: &str) -> String
             rows,
         ))
     };
-    render_or_error_fragment(&PresetEditFormTemplate {
+    PresetEditFormTemplate {
         id: preset.id.clone(),
         name: preset.name.clone(),
         preset_type: preset_type.to_string(),
@@ -167,7 +170,8 @@ pub fn preset_edit_form_html(preset: &PromptPreset, preset_type: &str) -> String
         interactive_fiction_checked: preset.allows(NarratorMode::InteractiveFiction),
         novel_label: NarratorMode::Novel.display_label(),
         interactive_fiction_label: NarratorMode::InteractiveFiction.display_label(),
-    })
+    }
+    .render()
 }
 
 #[derive(Template)]
@@ -244,18 +248,14 @@ pub(crate) fn preset_card_html(
     preset: &PromptPreset,
     settings: &AppSettings,
     active_game_presets: Option<&PresetSelection>,
-) -> String {
-    render_or_error_fragment(&PresetCardTemplate::from_settings(
-        preset,
-        settings,
-        active_game_presets,
-    ))
+) -> Result<String, askama::Error> {
+    PresetCardTemplate::from_settings(preset, settings, active_game_presets).render()
 }
 
 pub(crate) fn preset_card_view(
     preset: &PromptPreset,
     settings: &AppSettings,
     active_game_presets: Option<&PresetSelection>,
-) -> SafeHtml {
-    SafeHtml::new(preset_card_html(preset, settings, active_game_presets))
+) -> Result<SafeHtml, askama::Error> {
+    preset_card_html(preset, settings, active_game_presets).map(SafeHtml::new)
 }

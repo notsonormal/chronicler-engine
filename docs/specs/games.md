@@ -655,3 +655,14 @@ When the client GET /fragment/games/new
 Then the form shows the empty Persona state and disables the Start New Game control
 And the Persona select stays in the form as hidden so switching to World B can offer its Persona
 ```
+
+#### Scenario 20.86: The New Game form does not open when the Personas cannot be read
+
+```gherkin
+Given a seeded World and a Persona
+And the read of the Personas fails
+When the client GET /fragment/games/new
+Then the response status is "500 Internal Server Error"
+And the body says "The form was not opened." and names the failure
+And the body is not the empty Persona state ("No personas available. Create a persona first.") and holds no dialog form
+```

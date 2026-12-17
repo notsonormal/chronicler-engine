@@ -413,8 +413,8 @@ async fn test_empty_answer_keeps_its_own_line_clamps() {
         "an empty Narration must mark Narrator Degraded in Settings: {settings}"
     );
     assert!(
-        settings.contains("empty_text"),
-        "role-health-narrator must carry the recorded empty_text error in its Details popover: {settings}"
+        settings.contains("LLM returned an empty response"),
+        "role-health-narrator must carry the recorded empty-answer error in its Details popover: {settings}"
     );
     let banner = fetch_part(&app, "failure-banner").await;
     assert!(

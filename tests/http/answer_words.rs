@@ -902,6 +902,13 @@ async fn test_the_second_line_of_a_failed_answer_holds_only_the_engine_text() {
             call: StorageCall::ListPresets,
         },
         HoldCase {
+            label: "the New Game opener, personas",
+            method: Method::GET,
+            uri: "/fragment/games/new",
+            form: "",
+            call: StorageCall::ListPersonas,
+        },
+        HoldCase {
             label: "the World create",
             method: Method::POST,
             uri: "/worlds",

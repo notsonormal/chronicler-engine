@@ -29,6 +29,17 @@ fn test_spent_token_budget_is_its_own_kind() {
 }
 
 #[test]
+fn test_an_answer_empty_on_the_wire_gives_the_empty_answer_line() {
+    let failure =
+        GenerationFailure::from_engine_error(&EngineError::Llm(LlmFailure::EmptyResponse {
+            raw_response: "{}".to_string(),
+            finish_reason: Some("stop".to_string()),
+        }));
+    assert_eq!(failure.kind, GenerationFailureKind::EmptyText);
+    assert_eq!(failure.line(), "The language model gave an empty answer.");
+}
+
+#[test]
 fn test_other_http_status_codes_map_to_unreachable() {
     let failure = GenerationFailure::from_engine_error(&EngineError::Llm(LlmFailure::Http {
         status: 500,

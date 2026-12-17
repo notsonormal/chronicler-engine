@@ -21,11 +21,11 @@ use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::rewrite::DraftOf;
 use crate::domain::model::memory_entry::MemoryEntries;
 use crate::domain::model::settings::{LlmConnection, NarrativePerspective, NarrativeTense};
-use crate::domain::model::state::generation_status::{GenerationFailure, GenerationFailureKind};
+use crate::domain::model::state::generation_status::GenerationFailure;
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::domain::model::tail::Tail;
 use crate::domain::model::world::WorldCard;
-use crate::error::{EngineError, NarrationFailure};
+use crate::error::EngineError;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Narrated {
@@ -251,16 +251,7 @@ impl Narrator {
                     max_tokens: assembled.max_tokens,
                     ..call.clone()
                 },
-                |result| {
-                    if result.text.trim().is_empty() {
-                        Err(EngineError::Narration(NarrationFailure::Generation {
-                            stage: "narration",
-                            reason: "empty_text",
-                        }))
-                    } else {
-                        Ok(())
-                    }
-                },
+                |_| Ok(()),
                 |result, message| {
                     if track_unprompted {
                         message.unprompted_entries = values.world.lorebook.unprompted_entries(
@@ -271,19 +262,11 @@ impl Narrator {
                     }
                 },
             )
-            .map_err(|e| match &e {
-                EngineError::Narration(NarrationFailure::Generation {
-                    reason: "empty_text",
-                    ..
-                }) => {
-                    GenerationFailure::new(GenerationFailureKind::EmptyText, "the answer was empty")
-                }
-                _ => GenerationFailure::from_engine_error(&e),
-            })?;
+            .map_err(|e| GenerationFailure::from_engine_error(&e))?;
         tracing::info!("Narration complete");
 
         Ok(Narrated {
-            text: narration_result.text,
+            text: narration_result.text.into_string(),
             backend_name: narration_result.backend_name,
             model_name: narration_result.model_name,
         })

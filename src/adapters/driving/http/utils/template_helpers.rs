@@ -1,25 +1,25 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
 
-use askama::Template;
-
-use crate::adapters::driving::http::utils::fragment::render_or_error_fragment;
+use crate::adapters::driving::http::utils::response::html_escape;
 use crate::adapters::driving::http::view_models::{SafeHtml, SelectOptionView};
 
 /// Renders an `<option>` list from `SelectOptionView`s, so the selects that
 /// use it share one escaping and markup path. The game templates build their
-/// own option lists.
-#[derive(Template)]
-#[template(
-    source = r#"{% for option in options %}<option value="{{ option.value }}"{% if option.selected %} selected{% endif %}>{{ option.label }}</option>
-{% endfor %}"#,
-    ext = "html"
-)]
-pub struct SelectOptionsTemplate {
-    pub options: Vec<SelectOptionView>,
-}
-
+/// own option lists. It is plain string building, not a template, so it has no
+/// render failure to report.
 pub(crate) fn select_options_html(options: Vec<SelectOptionView>) -> SafeHtml {
-    SafeHtml::new(render_or_error_fragment(&SelectOptionsTemplate { options }))
+    let html = options
+        .iter()
+        .map(|option| {
+            let selected = if option.selected { " selected" } else { "" };
+            format!(
+                "<option value=\"{}\"{selected}>{}</option>\n",
+                html_escape(&option.value),
+                html_escape(&option.label)
+            )
+        })
+        .collect();
+    SafeHtml::new(html)
 }
 
 /// Sentence punctuation directly before the ellipsis would read as the end of the
