@@ -18,7 +18,7 @@ impl Storage {
                 .db_context("Failed to query the characters")?
                 .collect::<Result<Vec<_>, _>>()
                 .db_context("Failed to read a character row")?;
-            rows.iter().map(DbCharacter::to_card).collect()
+            Ok(rows.into_iter().map(DbCharacter::into_card).collect())
         })
     }
 

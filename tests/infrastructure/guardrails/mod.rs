@@ -3,6 +3,7 @@ use std::sync::LazyLock;
 
 pub mod answer_words;
 pub mod core_boundaries;
+pub mod dashboard_copies;
 pub mod enums;
 pub mod free_fn;
 pub mod inherent_impl;
@@ -10,6 +11,7 @@ pub mod layers;
 pub mod nesting;
 pub mod screen;
 pub mod sources;
+pub mod storage_rows;
 pub mod structure;
 pub mod style;
 pub mod sweep;
@@ -23,6 +25,7 @@ mod screen_part_table;
 
 pub use answer_words::*;
 pub use core_boundaries::*;
+pub use dashboard_copies::*;
 pub use inherent_impl::*;
 pub use enums::*;
 pub use free_fn::*;
@@ -30,6 +33,7 @@ pub use layers::*;
 pub use nesting::*;
 pub use screen::*;
 pub use sources::*;
+pub use storage_rows::*;
 pub use structure::*;
 pub use style::*;
 pub use sweep::*;
@@ -42,6 +46,9 @@ mod answer_words_tests;
 
 #[cfg(test)]
 mod core_boundaries_tests;
+
+#[cfg(test)]
+mod dashboard_copies_tests;
 
 #[cfg(test)]
 mod inherent_impl_tests;
@@ -57,6 +64,9 @@ mod test_hygiene_tests;
 
 #[cfg(test)]
 mod sources_tests;
+
+#[cfg(test)]
+mod storage_rows_tests;
 
 #[cfg(test)]
 mod structure_tests;
@@ -245,6 +255,23 @@ fn guardrails_sweep_src() {
                 ..Scope::TREE
             },
             check: SweepCheck::Trees(check_application_storage_importers),
+        },
+        SweepRule {
+            name: "stored JSON is read by `Json<T>`",
+            scope: Scope {
+                under: &[STORAGE_SCOPE],
+                except: &[
+                    "adapters/driven/storage/utils/json_column.rs",
+                    "adapters/driven/storage/utils/built_in_default_seeds.rs",
+                ],
+                files: Files::Production,
+            },
+            check: SweepCheck::Text(check_stored_json_is_read_by_json_column),
+        },
+        SweepRule {
+            name: "option values come from a view",
+            scope: HTTP_ADAPTER_PRODUCTION,
+            check: SweepCheck::Text(check_option_values_come_from_a_view),
         },
         SweepRule {
             name: "server layer boundary",
@@ -530,6 +557,41 @@ fn guardrails_scripts_write_no_part() {
     assert_violations(
         &errors,
         "dashboard scripts other than the screen script write no part element",
+    );
+}
+
+#[test]
+fn guardrails_slash_palette_offers_only_engine_commands() {
+    let path = "assets/dashboard-slash-menu.js";
+    let script = std::fs::read_to_string(path).unwrap();
+    let errors = check_slash_commands_are_engine_commands(path, &script, |command| {
+        chronicler_engine::domain::model::action::Action::parse(command).is_engine_command()
+    });
+    assert_violations(&errors, "the slash palette offers only engine commands");
+}
+
+#[test]
+fn guardrails_disclosure_template_matches_the_server() {
+    use chronicler_engine::adapters::driving::http::utils::error::{error_disclosure, raw_error_detail};
+    let path = "assets/index.html";
+    let content = std::fs::read_to_string(path).unwrap();
+    let server = error_disclosure("popover", "line", &raw_error_detail("raw"));
+    let errors = check_disclosure_template_matches_the_server(path, &content, &server);
+    assert_violations(
+        &errors,
+        "the shell template of the error disclosure has the markup of the server",
+    );
+}
+
+#[test]
+fn guardrails_scripts_build_no_disclosure_markup() {
+    let errors: Vec<Violation> = dashboard_scripts()
+        .iter()
+        .flat_map(|(path, script)| check_scripts_build_no_disclosure_markup(path, script))
+        .collect();
+    assert_violations(
+        &errors,
+        "no dashboard script writes the markup of the error disclosure",
     );
 }
 
