@@ -12,6 +12,7 @@ What does The PK Girl World hold, and how does it use the source? Decide with th
 
 - Read [the map](../map.md), [the dossier](../assets/pk-girl-dossier.md) (ticket 06; its open questions are for this ticket) and the Answer in [Agree the checklist for a World that works](02-grilling-agree-the-world-checklist.md): there are no rules about what a good story is, so each question is the owner's choice, not a test. If [ticket 05](05-task-notes-for-writing-a-world.md) is resolved, use its note on how Chronicler uses each part of a World.
 - The World uses the lorebook that [ticket 08](08-grilling-how-lore-characters-and-rooms-enter-the-prompt.md) designed (owner, 2026-12-16; its Answer). Name the areas (Regions), which Characters and lore entries are always on and which are keyed, and which Triggers load which entries, for example on arrival in an area. What else the engine cannot do goes to the map that owns it (map Notes, "Engine work").
+- **Facts per area, Character and turning point:** [areas, cast and turning points](../assets/pk-girl-areas-cast-and-turning-points.md) (2026-12-16), from the dossier.
 - **Decisions to reach** (the order may change with the owner's answers):
   - Whole story, or a part (one chapter or one area).
   - How closely play follows the source's plot.
@@ -23,6 +24,15 @@ What does The PK Girl World hold, and how does it use the source? Decide with th
   - What Triggers carry.
   - How much of the source's own text the World uses.
   - Whether the game's portraits become Character images.
+
+## Grilling notes
+
+**Round 1 (owner, 2026-12-16, five questions).**
+- **1. The whole story:** all seven chapters and the epilogue. Several Scenarios can start at later chapters.
+- **2. A few turning points are Triggers.** They fire on a place and a meeting count, and play between them is free. The narrator knows the plot outline from a lore entry, as an author does. The order of the turning points is likely, not certain: no Trigger condition tests time, a deed of the Persona or another fired Trigger.
+- **3. One World Persona:** the young man with the motorcycle, written from the source. Free Personas can still play. The World build proposes his name.
+- **4. Cassie, Josie and Aileen become adults (18 or older), and their romance routes stay.** The recommendation was to keep their ages with no romance. Their new ages are a question of round 2.
+- **5. No jokes about the game itself.** The film, the director, the IF Competition, ADRIFT and a sequel are left out.
 
 ## Output
 
