@@ -1,7 +1,7 @@
 # Choose the Connection of a model call once
 
 Type: task (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
