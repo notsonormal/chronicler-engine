@@ -1,0 +1,24 @@
+{
+  "world": "the_pk_girl",
+  "persona": "nate_brennan",
+  "mode": "novel",
+  "perspective": "third",
+  "tense": "past",
+  "scenario": "an_evening_at_the_mall",
+  "presets": {
+    "system": "system_default",
+    "impersonate": "impersonate_default",
+    "quantifier": "quantifier_default",
+    "options": "options_default"
+  },
+  "connections": {
+    "narration": "opencode-go-deepseek-v4.1-flash",
+    "quantifier": "opencode-go-deepseek-v4.1-flash"
+  },
+  "history_tokens": 16000,
+  "cycles": 50,
+  "token_limit": 3000000,
+  "restart_limit": 5,
+  "repeats": 1,
+  "out": "/home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-trial"
+}
