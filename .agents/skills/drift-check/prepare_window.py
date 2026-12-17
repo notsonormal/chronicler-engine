@@ -6,7 +6,8 @@ Usage (from any checkout of the repo):
 
 Writes into <folder>:
     p-<area>.patch         production changes per area, without the *_tests.rs files and src/test_support/.
-                           p-application-and-rest.patch holds every file of src/ that no other area holds
+                           PATCH_AREAS below names the paths of each area. p-application-and-rest.patch
+                           holds every file of src/ that no other area holds
     t-<area>.patch         test changes per area
     facts.md               lines per module of src/ and assets/, the largest and most-changed files, test counts
     resolved-tickets.txt   each map ticket that reached an end status in the window: "<Type> <Status> <path at head>"
@@ -14,14 +15,15 @@ Writes into <folder>:
                            when it resolves): "<commit> <path> <first line>"
     closed-issues.txt      each one-off issue added to work/issues/closed/ in the window
     deleted-tests.txt      each function of a Rust test file that a commit in the window removed and that is
-                           not back in that file at head: "<commit> <path> <name> (<when it was added>)".
+                           not back in that file at head: "<commit> <path> <name> (<origin>)". The origin is
+                           "in base", or "added and removed in the window" for work that one branch built
+                           and a later branch removed.
                            When a function of that name exists at head in another file, the line says where.
                            That is most often a moved or renamed test file, and seldom a lost test.
     deleted-scenarios.txt  the same for spec scenario numbers in docs/specs/
     commits.txt            every commit in the window, oldest first
 
-The deleted lists read every commit of the window, so they also show what one branch added and a
-later branch removed. Test helpers and browser checks are functions too, so they appear beside tests.
+Test helpers and browser checks are functions too, so they appear beside tests.
 Reads git objects only, so no checkout has to be at <base> or <head>.
 """
 

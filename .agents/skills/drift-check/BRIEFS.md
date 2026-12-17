@@ -27,7 +27,6 @@ Read this file first. Your own brief adds your scope and your report path.
 
 ## What this is
 
-Chronicler Engine is an interactive fiction engine in Rust: an HTTP server with an HTMX dashboard, LLM-driven narration, and game data from JSON files.
 Work lands on many small branches, and each branch gets its own review before it merges. No review sees the <DAYS> days of this window as one whole.
 This review does. It looks for what branch reviews cannot see:
 
@@ -39,25 +38,17 @@ This review does. It looks for what branch reviews cannot see:
 
 - NOW checkout (read-only): `<NOW>` at `<HEAD>` (<HEAD_DATE>).
 - THEN checkout (read-only): `<THEN>` at `<BASE>` (<BASE_DATE>). Use it to tell whether a problem is new in the window or older.
-- Inputs in `<RUN>/inputs/`:
-  - `facts.md`: lines per module then and now, the largest files, the files the most commits changed, the test counts.
-  - `commits.txt`: every commit in the window.
-  - `resolved-tickets.txt`: each map ticket that reached an end status in the window, as `<Type> <Status> <path>`.
-  - `deleted-tickets.txt`: each map ticket file that the window deleted. The retro bucket deletes a ticket when it resolves.
-  - `closed-issues.txt`: each one-off issue closed in the window.
-  - `deleted-tests.txt`, `deleted-scenarios.txt`: each test function and spec scenario that a commit in the window removed and that is not back at the head. "added and removed in the window" marks the work that one branch built and a later branch removed. "name also at head in" names where a function of that name exists now: the test moved, or the name is a common one.
-  - `p-*.patch`: production changes per area, without `*_tests.rs` and `src/test_support/`. `p-data.patch` holds `data/` (prompts, presets, Worlds), and `p-tooling.patch` holds `build.py` and the Python scripts. `t-*.patch`: test changes. Large: list the files with `grep -n '^diff --git'` and read one file at a time.
-  - `duplicates.out`: the duplicate-code pairs in the changed files.
+- Inputs in `<RUN>/inputs/`. The docstring of `<NOW>/.agents/skills/drift-check/prepare_window.py` says what each file holds. `duplicates.out` adds the duplicate-code pairs in the changed files. A patch can be large: list its files with `grep -n '^diff --git'`, and read one file at a time.
 - Reports: `<RUN>/reports/`.
 
 ## Documents to read before you judge
 
-In the NOW checkout: `AGENTS.md`, `VISION.md`, `CONTEXT.md` (the glossary: use its words), `CODING_STANDARDS.md`, `docs/AGENTS.md`. For tests: `tests/AGENTS.md`, `tests/STRATEGY.md`. The layout of the work records is in `docs/agents/issue-tracker.md`: maps in `work/wayfinder-maps/<map>/` and `work/_closed/<map>/`, one-off issues in `work/issues/<status>/NN-*.md`.
+In the NOW checkout: `VISION.md`, `CONTEXT.md` (the glossary: use its words), `CODING_STANDARDS.md`, `docs/AGENTS.md`. For tests: `tests/AGENTS.md`, `tests/STRATEGY.md`. The layout of the work records is in `docs/agents/issue-tracker.md`: maps in `work/wayfinder-maps/<map>/` and `work/_closed/<map>/`, one-off issues in `work/issues/<status>/NN-*.md`.
 
 ## Rules
 
-- Change no file except your own report. Do not commit. Run no git command that changes state.
-- Read and reason. The gate passed at the head, so run no build and no test. When a finding needs a run to prove it, say so in the finding.
+- Your report is your one output. Write only that file, and use git only to read: `log`, `show`, `diff`, `grep`, `blame`.
+- Read and reason. The gate passed at the head, so a build or a test run tells you nothing new. When a finding needs a run to prove it, say so in the finding.
 - Check each finding against the code in the NOW checkout before you write it. A claim you did not check is not a finding.
 - Skip what the gate already enforces: fmt, clippy, the guardrail tests, Vale, the duplicate-code gate.
 - Before you report a problem, search `work/wayfinder-maps/` and `work/issues/pending/` and `work/issues/ready/` for it. When an open record has it, write the record's path in the finding, and say whether the window made it worse.
@@ -99,7 +90,7 @@ Role `strong-reviewer`.
 
 > Read `<RUN>/BRIEF-COMMON.md` first. Write your report to `<RUN>/reports/architecture-delta.md`. You compare the architecture of Chronicler Engine at the head of the window with its architecture at the base.
 >
-> Then read, in the NOW checkout, `.agents/skills/codebase-design/SKILL.md` and `.agents/skills/improve-codebase-architecture/SKILL.md` for the words (deep and shallow modules, seams, interfaces). Read the architecture docs in `docs/diataxis/explanation/` and `docs/diataxis/reference/architecture_system.md`, and `docs/diataxis/reference/coding_standards/guardrails.md`, so you know what the gate already enforces. Write no HTML.
+> Then read, in the NOW checkout, `.agents/skills/codebase-design/SKILL.md` and `.agents/skills/improve-codebase-architecture/SKILL.md` for the words (deep and shallow modules, seams, interfaces). Read the architecture docs in `docs/diataxis/explanation/` and `docs/diataxis/reference/architecture_system.md`, and `docs/diataxis/reference/coding_standards/guardrails.md`, so you know what the gate already enforces.
 >
 > Agents built most of this code. They solve the local problem well and seldom step back to the long-term shape. Find out whether the structure got worse in the window, where, and how much. Name what got better too. `inputs/facts.md` has the numbers.
 >
@@ -192,7 +183,7 @@ Role `reviewer`.
 
 Role `scout`.
 
-> Read `<RUN>/BRIEF-COMMON.md` first. Write your report to `<RUN>/reports/changes.md`. You may write only your report file. Write a complete, accurate list of every change to Chronicler Engine in the window. Use the words of `CONTEXT.md`.
+> Read `<RUN>/BRIEF-COMMON.md` first. Write your report to `<RUN>/reports/changes.md`. Write a complete, accurate list of every change to Chronicler Engine in the window.
 >
 > Sources: `git log --first-parent <BASE>..<HEAD>` and `inputs/commits.txt`. The maps opened and closed in the window, with their Destination and "Decisions so far". `inputs/resolved-tickets.txt`, `inputs/deleted-tickets.txt` and `inputs/closed-issues.txt`. The diffs of `CONTEXT.md`, `docs/specs/`, `data/`, `assets/`, `build.py`, `scripts/` and `.agents/skills/`.
 >
@@ -211,7 +202,7 @@ Role `scout`.
 
 Role `implementer`.
 
-> Read `<RUN>/BRIEF-COMMON.md` first. Write your report to `<RUN>/reports/test-police-rust.md`. REPORT ONLY: change no file except your report. Then read and follow `.agents/skills/test-police/SKILL.md` in the NOW checkout, with `tests/AGENTS.md`, `tests/STRATEGY.md` and `docs/diataxis/reference/coding_standards/integration_test_standards.md`. Where the skill says "fixed or reported", report, with the fix you propose.
+> Read `<RUN>/BRIEF-COMMON.md` first. Write your report to `<RUN>/reports/test-police-rust.md`. Then read and follow `.agents/skills/test-police/SKILL.md` in the NOW checkout, with `tests/AGENTS.md`, `tests/STRATEGY.md` and `docs/diataxis/reference/coding_standards/integration_test_standards.md`. Where the skill says "fixed or reported", report, with the fix you propose.
 >
 > Scope: the Rust tests in `tests/http/`, `tests/storage/`, `tests/bootstrap/`, `tests/llm/` and `src/**/*_tests.rs`, `src/test_support/`. Diffs: the `t-*.patch` files.
 >
@@ -225,7 +216,7 @@ Role `implementer`.
 
 Role `implementer`.
 
-> Read `<RUN>/BRIEF-COMMON.md` first. Write your report to `<RUN>/reports/test-police-browser-guardrails.md`. REPORT ONLY: change no file except your report. Then read and follow `.agents/skills/test-police/SKILL.md` in the NOW checkout, with `tests/AGENTS.md` and `tests/STRATEGY.md`. Where the skill says "fixed or reported", report, with the fix you propose.
+> Read `<RUN>/BRIEF-COMMON.md` first. Write your report to `<RUN>/reports/test-police-browser-guardrails.md`. Then read and follow `.agents/skills/test-police/SKILL.md` in the NOW checkout, with `tests/AGENTS.md` and `tests/STRATEGY.md`. Where the skill says "fixed or reported", report, with the fix you propose.
 >
 > Scope: `tests/browser/`, `tests/infrastructure/`, `tests/test_utils/`, `tests/helpers/`, and the Python tests in `scripts/tests/`.
 >

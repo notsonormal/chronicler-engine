@@ -43,7 +43,9 @@ Read `inputs/facts.md` in full. Done when `inputs/` holds `duplicates.out` and e
 
 ## 3. Ask about a mutation run
 
-`cargo-mutants` finds a changed function whose tests still pass when its code changes. It cannot see JavaScript, templates or deleted browser tests. Count the mutants with `python build.py mutants start --base <BASE> --list` in `drift-now`. A mutant takes about 25–30 s to build and test (`work/wiki/reports/mutation-testing.md`), so give the owner the hours. Ask whether to start it, because another machine may already run one. Start it only on a yes, with `python build.py mutants start --base <BASE>`. Go on without waiting for the answer.
+`cargo-mutants` finds a changed function whose tests still pass when its code changes. It cannot see JavaScript, templates or deleted browser tests. Count the mutants with `python build.py mutants start --base <BASE> --list` in `drift-now`. A mutant takes about 25–30 s to build and test (`work/wiki/reports/mutation-testing.md`), so give the owner the hours. Ask whether to start it, because another machine may already run one. Start it on a yes, with `python build.py mutants start --base <BASE>`.
+
+Done when the owner has the count and the hours. Go on to step 4 while the answer is open.
 
 ## 4. Brief and start the reviewers
 
@@ -69,7 +71,7 @@ Done when every brief is sent. Keep a list of the report path that each reviewer
 
 ## 5. Check the reports
 
-The reviewers report what they believe. As each report arrives, check it in `drift-now` before you pass it on:
+As each report arrives, check it in `drift-now` before you pass it on:
 
 - Every P1 and P2: read the code at the place it names, and confirm the claim. Lower its priority or drop it when the claim is false or the risk is dead code. Record each change of priority and its reason.
 - Five claims of `changes.md`, picked across the window, against `git log` and `git show`. A record's closing date is not always the date that the change was built.
@@ -96,8 +98,10 @@ Done when every P1 and P2 of every report is in the README, or in a line that sa
 
 ## 7. Report and record
 
-Give the owner the short answer, the P1 findings, and the records to file. Ask which records to file and which fixes to start. File nothing before the answer.
+Remove the two checkouts with `git worktree remove` on `drift-now` and `drift-then`. A mutation run uses its own worktree, so it does not need them.
 
-Then add the run to the top of `work/wiki/reports/drift-checks.md`, in the form of the entries there. Its `Head:` line starts the next window. Commit the page on `main`, staged by its path, and push `main` (fetch and merge `origin/main` first if it moved).
+Give the owner the short answer, the P1 findings, and the records to file. Ask which records to file and which fixes to start. File the records that the owner picks.
 
-When the README is written, remove the two checkouts with `git worktree remove` on `drift-now` and `drift-then`. A mutation run uses its own worktree, so it does not need them.
+Then add the run to the top of `work/wiki/reports/drift-checks.md`, in the form of the entries there, with the records filed. Its `Head:` line starts the next window. Commit the page on `main`, staged by its path, and push `main` (fetch and merge `origin/main` first if it moved).
+
+Done when the entry is on `origin/main`.
