@@ -31,11 +31,11 @@ The wiring builds the story memory writer outside `AppSettings` because the seed
 
 ## The Options view
 
-The Options agent reads always-on Character cards, always-on lore entries, and loaded keyed entries (`<LoadedLore>`). It also reads secrets and the dramatic-irony closing sentence, matching Narration and Impersonate. Offering choices from the same World knowledge keeps suggested Actions faithful to active secrets and lore. Meanwhile, unloaded keyed entries stay out of sight.
+The Options Agent receives the same active Character cards, lore entries, secrets, and dramatic-irony closing line as Narration and Impersonate. That keeps offered Actions faithful to active lore without exposing unloaded keyed entries.
 
 ## The quantifier's role
 
-The model reports which Characters are present now. The engine derives who entered and who left from a diff of the previous and current results. The Quantifier sees Rooms without Regions. Region membership comes from the map, or inherits from the starting Room when a new added Room is created.
+The model reports which Characters are present now. The engine derives who entered and who left from a diff of the previous and current results. The Quantifier sees Rooms without Regions. Region membership comes from the map, or from the Room the Persona moved from when an added Room is created.
 
 Presence detection and transition reasoning are different jobs. Presence detection is structured extraction over a fixed schema: the model names the Characters it can see in the scene. Transition reasoning would require the model to track prior state across calls and infer who moved since the last result. This is less reliable than a set diff. The engine computes that diff over two lists it already holds. Asking the model for the harder job would couple observation and inference in the same call.
 

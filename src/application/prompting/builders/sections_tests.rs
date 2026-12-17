@@ -86,7 +86,7 @@ fn test_character_cards_block_renders_sorted_cards_and_omits_blank_optional_sect
     let a = character_card("b", "Bea", "", "Second.");
     let mut b = character_card("a", "Ada", "", "First.");
     b.sheet.scenario = "   ".to_string();
-    let block = render_character_cards_block(&[a, b], &TemplateVars::new("Julian"));
+    let block = render_character_cards_block(&[a, b], None, &TemplateVars::new("Julian"));
     assert_eq!(
         block,
         "<CharacterCards>\n\

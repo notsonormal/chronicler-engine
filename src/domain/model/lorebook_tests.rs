@@ -5,39 +5,59 @@ use super::lorebook::{
     UnpromptedEntryKind,
 };
 
+fn keyed_lorebook_for_keys(lore_keys: &[&str]) -> Lorebook {
+    Lorebook {
+        character_modes: vec![],
+        entries: lore_keys
+            .iter()
+            .enumerate()
+            .map(|(idx, key)| LoreEntry {
+                key: format!("e{idx}"),
+                name: format!("Entry {idx}"),
+                text: String::new(),
+                mode: EntryMode::Keyed,
+                keys: vec![(*key).to_string()],
+            })
+            .collect(),
+    }
+}
+
+fn matches_single_key(text: &str, key: &str) -> bool {
+    keyed_lorebook_for_keys(&[key])
+        .matching_keyed_entries([], text)
+        .contains(&LoadedEntryKey::Lore("e0".to_string()))
+}
+
 #[test]
 fn boundary_scan_matches_keys_ending_in_punctuation_and_apostrophes() {
-    assert!(Lorebook::text_matches_key("R.O.S.A. complex", "R.O.S.A."));
-    assert!(Lorebook::text_matches_key("At R.O.S.A.'s gate", "R.O.S.A."));
-    assert!(Lorebook::text_matches_key("Look at R.O.S.A.", "R.O.S.A."));
-    assert!(!Lorebook::text_matches_key("R.O.S.A.complex", "R.O.S.A."));
-    assert!(!Lorebook::text_matches_key("xR.O.S.A.", "R.O.S.A."));
-    assert!(!Lorebook::text_matches_key("R.O.S.A.2", "R.O.S.A."));
+    assert!(matches_single_key("R.O.S.A. complex", "R.O.S.A."));
+    assert!(matches_single_key("At R.O.S.A.'s gate", "R.O.S.A."));
+    assert!(matches_single_key("Look at R.O.S.A.", "R.O.S.A."));
+    assert!(!matches_single_key("R.O.S.A.complex", "R.O.S.A."));
+    assert!(!matches_single_key("xR.O.S.A.", "R.O.S.A."));
+    assert!(!matches_single_key("R.O.S.A.2", "R.O.S.A."));
 
-    assert!(Lorebook::text_matches_key("Laurie's notebook", "Laurie"));
-    assert!(Lorebook::text_matches_key(
-        "Laurie\u{2019}s notebook",
-        "Laurie"
-    ));
-    assert!(Lorebook::text_matches_key("(LAURIE!)", "Laurie"));
+    assert!(matches_single_key("Laurie's notebook", "Laurie"));
+    assert!(matches_single_key("Laurie\u{2019}s notebook", "Laurie"));
+    assert!(matches_single_key("(LAURIE!)", "Laurie"));
 }
 
 #[test]
 fn boundary_scan_rejects_substrings_and_collapses_multiword_spaces() {
-    assert!(!Lorebook::text_matches_key("Laurieanne arrived", "Laurie"));
-    assert!(!Lorebook::text_matches_key("McLaurie", "Laurie"));
-    assert!(!Lorebook::text_matches_key("arcade and search", "arc"));
-    assert!(!Lorebook::text_matches_key("arc2 and 2arc", "arc"));
-    assert!(Lorebook::text_matches_key("arcade and arc", "arc"));
+    assert!(!matches_single_key("Laurieanne arrived", "Laurie"));
+    assert!(!matches_single_key("McLaurie", "Laurie"));
+    assert!(!matches_single_key("arcade and search", "arc"));
+    assert!(!matches_single_key("arc2 and 2arc", "arc"));
+    assert!(matches_single_key("arcade and arc", "arc"));
 
-    assert!(Lorebook::text_matches_key(
+    assert!(matches_single_key(
         "The   R.O.S.A.\n\t complex waits.",
         "r.o.s.a.   complex"
     ));
-    assert!(Lorebook::text_matches_key("At the café!", "Café"));
-    assert!(!Lorebook::text_matches_key("Drink caféine", "Café"));
-    assert!(!Lorebook::text_matches_key("Anything here", "   "));
-    assert!(!Lorebook::text_matches_key("Anything here", ""));
+    assert!(matches_single_key("At the café!", "Café"));
+    assert!(!matches_single_key("Drink caféine", "Café"));
+    assert!(!matches_single_key("Anything here", "   "));
+    assert!(!matches_single_key("Anything here", ""));
 }
 
 #[test]
@@ -80,8 +100,16 @@ fn character_mode_defaults_always_on_and_keyed_character_defaults_name_keys() {
         lorebook.character_keys("octal", "Octal"),
         vec!["Octal".to_string(), "the boss".to_string()]
     );
-    assert!(lorebook.matches_character("katryn", "Katryn Vance", "Ask Katryn about it."));
-    assert!(!lorebook.matches_character("katryn", "Katryn Vance", "Ask Katrynna about it."));
+    assert!(
+        lorebook
+            .matching_keyed_entries([("katryn", "Katryn Vance")], "Ask Katryn about it.")
+            .contains(&LoadedEntryKey::Character("katryn".to_string()))
+    );
+    assert!(
+        lorebook
+            .matching_keyed_entries([("katryn", "Katryn Vance")], "Ask Katrynna about it.")
+            .is_empty()
+    );
 }
 
 #[test]
@@ -122,7 +150,13 @@ fn partition_entries_splits_always_on_and_keyed_in_order() {
         keyed.iter().map(|e| e.key.as_str()).collect::<Vec<_>>(),
         vec!["rosa_complex"]
     );
-    assert!(keyed[0].matches_text("Approach the R.O.S.A. complex."));
+    assert!(
+        lorebook
+            .matching_keyed_entries([], "Approach the R.O.S.A. complex.")
+            .contains(&LoadedEntryKey::Lore("rosa_complex".to_string()))
+    );
+    assert!(lorebook.is_keyed_entry(&LoadedEntryKey::Lore("rosa_complex".to_string())));
+    assert!(!lorebook.is_keyed_entry(&LoadedEntryKey::Lore("plot".to_string())));
 }
 
 #[test]
@@ -141,11 +175,17 @@ fn loaded_entries_preserve_deterministic_order_anchors_and_json_roundtrip() {
 
     loaded.set_anchor(LoadedEntryKey::Lore("a_lore".to_string()), 7);
     assert_eq!(
-        loaded.entries_at(4),
+        loaded.get(&LoadedEntryKey::Lore("a_lore".to_string())),
+        Some(7)
+    );
+    let ordered_keys: Vec<_> = loaded.keys().cloned().collect();
+    assert_eq!(
+        ordered_keys,
         vec![
-            &LoadedEntryKey::Character("a_char".to_string()),
-            &LoadedEntryKey::Character("z_char".to_string()),
-            &LoadedEntryKey::Lore("z_lore".to_string()),
+            LoadedEntryKey::Character("a_char".to_string()),
+            LoadedEntryKey::Character("z_char".to_string()),
+            LoadedEntryKey::Lore("a_lore".to_string()),
+            LoadedEntryKey::Lore("z_lore".to_string()),
         ]
     );
 

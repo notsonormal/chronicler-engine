@@ -1,7 +1,7 @@
 # Notes for writing a World
 
 - Date: 2026-12-17
-- Code and schema commit inspected: `1f4275f3` (`1f4275f35db292315270dad5031b3aafb62e025f`, `git rev-parse HEAD`, plus Slice 3 unprompted-entry logging on `new-worlds/lorebook-s3`)
+- Code and schema branch inspected: `new-worlds/integration` (merged from `origin/main` at `89ac8d89`, Slice 1–3 lorebook build plus final-review fixes)
 - Domain terms follow [CONTEXT.md](../../../../CONTEXT.md).
 
 This document has two parts:
@@ -170,7 +170,7 @@ Every Character list in prompts (`<CharacterCards>`, `<LoadedLore>`, `<Character
 
 Schema: `data/schemas/lorebook.schema.json`. Model: `Lorebook`, `CharacterMode`, `LoreEntry`, `EntryMode`, `LoadedEntries`, `LoadedEntryKey`, `LoreScanner`, `UnpromptedEntry` (`src/domain/model/lorebook.rs`). Optional file (`worlds.lorebook` defaults to `'{}'`); omitted Characters default to `always_on`.
 
-**Whole-word matching rules** (`Lorebook::text_matches_key` in `lorebook.rs`, `known`):
+**Whole-word matching rules** (`Lorebook::matching_keyed_entries` in `lorebook.rs`, `known`):
 - Normalizes both text and key: lowercases Unicode characters and collapses runs of whitespace to single ASCII spaces (`normalize_for_match`).
 - Checks Unicode scalar boundaries around the match: the scalar before the match must be absent or `!ch.is_alphanumeric()`, and the scalar after must be absent or `!ch.is_alphanumeric()`. Thus `"R.O.S.A."` matches `"R.O.S.A. complex"` and `"At R.O.S.A.'s gate"`, `"Laurie"` matches `"Laurie's"` / `"(LAURIE!)"`, and `"arc"` does **not** match `"arcade"` or `"arc2"`.
 - A keyed Character with empty/omitted `keys` defaults to `[first_name, full_name]` (or `[full_name]` if single-word).
@@ -189,9 +189,9 @@ Schema: `data/schemas/lorebook.schema.json`. Model: `Lorebook`, `CharacterMode`,
   2. Typed Input / pending Input -> scanned before the call (`Narrator::loaded_for_call`) and saved at the real SQLite `input_msg_id` inside `JobWriter::save_text` (`gate.rs`, never persisting synthetic `tail.last.id + 1`).
   3. `/guide` direction or `/impersonate` direction -> scanned before the call and anchored at `order.start.message` inside `JobWriter::save_text` (`gate.rs`).
   4. Newly saved `Narration`, `Event`, `Impersonate`, or `UsedDraft` text -> scanned when saved and anchored at the saved `at.message` (`gate.rs:write_scanned_swipe`, available for the **next** call, or the Event Narration call that follows an Action).
-  5. Matching Triggers (`Trigger.loads`) -> anchored at `at.message` inside `game_rules::apply_at`, and added to `held_by_repeating_triggers` if `repeat: true`.
-- **Placement inside `PromptAssembler`** (`assembler.rs`):
-  - **Before any history cut (`kept_from == 0`)**: entries with `at_message < first_kept` (e.g. Message 0) render in `<LoadedLore>` (`Added to the story here:`) right before `<StoryMemory>` (when no cut); entries with `at_message >= first_kept` render in `<LoadedLore>` (`Added to the story here:`) right after their anchor Message (merged into adjacent `User` part or as a `User` part after an `Assistant` Message).
+  5. Matching Triggers (`Trigger.loads`) -> anchored at `at.message` inside `game_rules::apply`, and added to `held_by_repeating_triggers` if `repeat: true`. Keeps an existing anchor unchanged when it is still inside kept history (`>= kept_history_floor`) or already held across a cut; re-anchors at `at.message` when the old anchor lies outside kept history (for a one-shot Trigger firing or a repeating Trigger going from not-holding to holding).
+- **Placement inside `PromptAssembler`** (`assembler.rs`, `lore_placement.rs`):
+  - **Before any history cut (`kept_from == 0`)**: entries with `at_message < first_kept` (e.g. Message 0) render in `<LoadedLore>` (`Added to the story here:`) after `<WorldLore>` (with no `<StoryMemory>` block when no cut has run); entries with `at_message >= first_kept` render in `<LoadedLore>` (`Added to the story here:`) right after their anchor Message (merged into adjacent `User` part or as a `User` part after an `Assistant` Message).
   - **After a history cut (`kept_from > 0`)**:
     - Pre-cut entries (`at_message < first_kept`) render in one post-cut `<LoadedLore>` block (`Still active from earlier in the story:`) right after `<StoryMemory>` **only if** named in `<Opening>`, named in a visible `<MemoryEntries>` item, or currently in `held_by_repeating_triggers`.
     - Pre-cut entries not in the post-cut block are scanned against kept Messages; if matched, they re-anchor into `<LoadedLore>` (`Added to the story here:`) right after the first matching kept Message (or the last kept Message if matched by `/guide` or `/impersonate` direction). Otherwise they stay out of the prompt until named again.
@@ -212,7 +212,7 @@ Schema: `data/schemas/lorebook.schema.json`. Model: `Lorebook`, `CharacterMode`,
 
 ### 5. Triggers (`worlds/<id>/triggers.json`)
 
-Schema: `data/schemas/triggers.schema.json`. Models: `Trigger`, `TriggerRequirement`, `TriggerNarration`, `TriggerLoads`, `Encounter`, `Encounters` (`src/domain/model/trigger.rs`), `EventRecord` (`src/domain/model/state/event_record.rs`). Evaluation: `game_rules::apply_at`, `evaluate_triggers` (`src/domain/model/utils/game_rules.rs`).
+Schema: `data/schemas/triggers.schema.json`. Models: `Trigger`, `TriggerRequirement`, `TriggerNarration`, `TriggerLoads`, `Encounter`, `Encounters` (`src/domain/model/trigger.rs`), `EventRecord` (`src/domain/model/state/event_record.rs`). Evaluation: `game_rules::apply`, `evaluate_triggers` (`src/domain/model/utils/game_rules.rs`).
 
 **Which model calls see it** (`known`):
 - **Trigger evaluation is deterministic Rust code, not an LLM call** (`game_rules::evaluate_triggers`).
@@ -225,13 +225,13 @@ Schema: `data/schemas/triggers.schema.json`. Models: `Trigger`, `TriggerRequirem
 
 **When it enters a prompt and firing mechanics** (`known`):
 - Checked after `Narration`, `Impersonate`, and `UsedDraft` of a `Narration` or `ImpersonateInput` (`job.rs`, `generation.rs`). Never checked after `Event`, `Draft`, `UsedDraft` of an `EventNarration` (`game_rules.rs`), or `UsedDraft` of a `TypedInput`.
-- Evaluation order in `game_rules::apply_at`:
+- Evaluation order in `game_rules::apply`:
   1. Movement resolves (`current_room_id` updates; added Rooms inherit `region_id` from the Room moved from).
   2. `characters_present` updates from `QuantifierResult.present`.
   3. **Triggers are checked BEFORE `times_met` is incremented** for newly entered Characters (`game_rules.rs`). So a Character entering for the first time still has `times_met == 0` during Trigger evaluation. Characters present at Scenario start already have `times_met == 1` (`swipe_state.rs`).
   4. `evaluate_triggers` loops over **all World Triggers in `triggers.json` array order**.
   5. A Trigger matches when all hold: (a) `repeat == true` or `fired_triggers` does not contain `trigger.key`, (b) `room_id` and `region_id` are not both set, (c) either `character_id` and `requirement` are both `None`, or `encounters.check_condition` (`times_met` `Eq`, `Lt`, or `Gte` `threshold`) is true (missing Character skips with warning), (d) `room_id` is `None` or equals `current_room_id`, and (e) `region_id` is `None` or equals the current Room's `region_id` (including inherited `region_id` on added Rooms).
-  6. **All matching Triggers load their `loads`**, keeping any earlier `at_message` anchor unchanged so repeating Triggers do not move anchors. Repeating Triggers write their loads into `held_by_repeating_triggers` (clearing entries whose repeating Triggers no longer match). Non-repeating load-only Triggers mark `trigger.key` in `fired_triggers` immediately.
+  6. **All matching Triggers load their `loads`**: keeping any anchor still inside kept history (`>= kept_history_floor`) unchanged, and re-anchoring at the current Message when an old anchor lies outside kept history (for a one-shot Trigger firing or a repeating Trigger going from not-holding to holding). Repeating Triggers write their loads into `held_by_repeating_triggers` (clearing entries whose repeating Triggers no longer match), and keep anchors already held across a cut unchanged. Non-repeating load-only Triggers mark `trigger.key` in `fired_triggers` immediately.
   7. **At most one Event Narration fires per generation**: the first matching Trigger with `narration.is_some()` emits `EventRecord`; `GenerationOrder::write` marks `trigger.key` in `fired_triggers` only when `Generation::Event` commits (so `Retrigger` stays available if the Event Narration fails). Other matching event Triggers still apply their `loads` on this Cycle, and wait for a later Cycle to write their Event Narration.
 
 **How long it stays** (`known`):

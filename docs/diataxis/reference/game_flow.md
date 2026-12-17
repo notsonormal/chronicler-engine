@@ -64,14 +64,14 @@ flowchart TD
 
 Each part loads by id the records it uses and returns its result. Between parts only ids, texts and part results move.
 
-The engine stores a typed Action only at the text save. Until then, the narration part reads the Action as the last history row and scans it for keyed Lorebook entries in memory. At the text save, `JobWriter` resolves the keyed entry anchors to the real SQLite Message ids. Those anchors cover the saved Input, any `/guide` or `/impersonate` direction at the start Message, and the saved reply. So the narrator prompt matches the prompt of that Action once saved, without persisting synthetic ids.
+The engine stores a typed Action only at the text save. Until then, the narration part reads the Action as the last history row and scans it for keyed Lorebook entries in memory. At the text save, `JobWriter` anchors the saved Input and saved reply to their stored Messages. It anchors any Guided Generation or Impersonate direction at the start Message. So the narrator prompt matches the prompt of that Action once saved without persisting temporary ids.
 
 ## The State of a Game
 
 Each Swipe holds one **Swipe state**. The **current state** is the Swipe state of the active Swipe of the last Message, and no separate record holds it.
 
 - The **start state** of a Message is the Swipe state of the active Swipe of the Message before it. `Tail` derives the start state and the current state.
-- The World writes the first Swipes of the **opening Narration**: one for each Scenario, or one empty Swipe when the World has none. Each holds its opening text and starting Swipe state. Each Scenario seeds its `fired_triggers`, pre-loads any keyed Character in its starting cast at Message 0, and scans its opening text for keyed Lorebook matches at Message 0. The opening Narration has no Message before it, so its start state comes from a Swipe the World wrote.
+- The World writes the first Swipes of the **opening Narration**: one for each Scenario, or one empty Swipe when the World has none. Each holds its opening text and starting Swipe state. Each Scenario seeds its fired Triggers, pre-loads any keyed Character in its starting cast at the opening, and scans its opening text for keyed Lorebook matches at the opening. The opening Narration has no Message before it, so its start state comes from a Swipe the World wrote.
 - A Swipe state stores the ids of the Characters present, encounters, fired Trigger keys, loaded keyed entries (with their anchor Message id), and entries held by matching repeating Triggers. The engine resolves those ids against the World in id order and skips any missing id with a warning.
 - A Job or a Game create writes each Swipe's state. While the Game is idle, the player can also change the Room on the active Swipe of the last Message. A player-chosen Room carries onto the start state of a Retry or Rewrite of that Message. A new Message starts in that Room and clears the player-chosen mark. A Quantifier move sets the new Room and clears that mark. A Job writes the **pre-analysis state** at the text save, then the **analysed state** at the state update.
 - A Retry adds a Swipe to the last Message, from the start state of that Message. Only a Message that the model wrote has a Retry. Retry, Swipe switch, or Message delete rolls back loaded entries with the Swipe state.
@@ -89,9 +89,11 @@ One transaction creates a Game with its dock record and its opening Narration. A
 
 ### Trigger Evaluation
 
-World Triggers live in `triggers.json` and support optional `character_id` with `requirement` (paired together or both omitted), optional `narration` (absent on load-only Triggers), mutually exclusive `room_id` or `region_id`, and `loads` (keyed Characters and lore entries). The game rules check all Triggers in list order. They skip, with a warning, any Trigger whose Character, Room, or Region is missing or whose fields pair invalidly.
+World Triggers carry an optional encounter condition on one Character, and an optional place condition on one Room or Region (never both). They also carry a list of keyed Characters and lore entries to load, and an optional event Narration direction. The game rules check every Trigger in World order. They skip, with a warning, any Trigger that names a missing Character, Room, or Region, or whose conditions pair invalidly.
 
-Every matching Trigger loads its keyed entries into `loaded_entries` at the current Message id, keeping any earlier anchor unchanged. Repeating Triggers also add their loads to `held_by_repeating_triggers`. Non-repeating load-only Triggers mark their key fired at once. Only the first matching Trigger with `narration` produces an event record for one event generation. It marks its key fired when that event Narration commits. The event generation runs with no movement and no Trigger check. The game rules apply the Quantifier result in this order:
+Every matching Trigger loads its keyed entries into the Swipe state at the current Message. Any anchor still inside the kept history stays unchanged. When an existing anchor lies outside the kept history, a firing one-shot Trigger re-anchors it at the current Message. A repeating Trigger entering a hold does the same. Matching repeating Triggers hold their entries until a later evaluation no longer matches them. Entries already held across a history cut keep their existing anchor.
+
+Non-repeating load-only Triggers mark themselves fired at once. Only the first matching Trigger with an event direction produces an event record for one event generation. That Trigger marks itself fired when its event Narration commits. The event generation runs with no movement and no Trigger check. The game rules apply the Quantifier result in this order:
 
 1. Movement resolves.
 2. The game rules set the Characters present from the Quantifier result.

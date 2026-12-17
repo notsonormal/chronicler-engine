@@ -17,7 +17,7 @@ use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::trigger::{
     ComparisonOperator, Encounters, Trigger, TriggerLoads, TriggerNarration, TriggerRequirement,
 };
-use crate::domain::model::utils::game_rules::{apply, apply_at, GameWorld, RulesOutcome};
+use crate::domain::model::utils::game_rules::{apply, GameWorld, RulesOutcome};
 use crate::test_support::*;
 
 struct RulesDeps {
@@ -121,7 +121,7 @@ fn rule_step_of(
         lorebook: &deps.lorebook,
         persona_name: &deps.persona.sheet.name,
     };
-    let outcome = apply(swipe.clone(), result, &world, kind)?;
+    let outcome = apply(swipe.clone(), result, &world, kind, 0, 0)?;
     *swipe = outcome.state.clone();
     Ok(outcome)
 }
@@ -1353,6 +1353,17 @@ fn rule_step_at(
     deps: &RulesDeps,
     message_id: i64,
 ) -> Result<RulesOutcome, crate::error::EngineError> {
+    rule_step_at_floor(kind, swipe, result, deps, message_id, 0)
+}
+
+fn rule_step_at_floor(
+    kind: Kind,
+    swipe: &mut SwipeState,
+    result: &QuantifierResult,
+    deps: &RulesDeps,
+    message_id: i64,
+    kept_history_floor: i64,
+) -> Result<RulesOutcome, crate::error::EngineError> {
     let world = GameWorld {
         map: &deps.map,
         characters: &deps.characters,
@@ -1360,7 +1371,14 @@ fn rule_step_at(
         lorebook: &deps.lorebook,
         persona_name: &deps.persona.sheet.name,
     };
-    let outcome = apply_at(swipe.clone(), result, &world, kind, message_id)?;
+    let outcome = apply(
+        swipe.clone(),
+        result,
+        &world,
+        kind,
+        message_id,
+        kept_history_floor,
+    )?;
     *swipe = outcome.state.clone();
     Ok(outcome)
 }
@@ -1755,7 +1773,7 @@ fn test_repeating_trigger_updates_hold_and_keeps_existing_anchor() {
 }
 
 #[test]
-fn test_repeating_trigger_keeps_earlier_anchor_when_entering_hold() {
+fn test_repeating_trigger_keeps_earlier_anchor_when_inside_kept_history() {
     use crate::domain::model::lorebook::LoadedEntryKey;
 
     let mut deps = rules_deps_with_triggers(
@@ -1782,18 +1800,166 @@ fn test_repeating_trigger_keeps_earlier_anchor_when_entering_hold() {
     let mut swipe = swipe_in("fountain");
     swipe.loaded_entries.record_if_absent(katryn.clone(), 3);
 
-    rule_step_at(
+    rule_step_at_floor(
         Kind::Narration,
         &mut swipe,
         &quantifier(&[], Some("valley_road")),
         &deps,
         5,
+        3,
     )
     .unwrap();
     assert_eq!(swipe.loaded_entries.get(&katryn), Some(3));
     assert_eq!(swipe.loaded_entries.get(&complex), Some(5));
     assert!(swipe.held_by_repeating_triggers.contains(&katryn));
     assert!(swipe.held_by_repeating_triggers.contains(&complex));
+}
+
+#[test]
+fn test_one_shot_trigger_reanchors_only_entries_outside_kept_history() {
+    use crate::domain::model::lorebook::LoadedEntryKey;
+
+    let mut deps = rules_deps_with_triggers(
+        two_region_map(),
+        vec![
+            TestCharacter::named("katryn", "Katryn"),
+            TestCharacter::named("octal", "Octal"),
+        ],
+        vec![Trigger {
+            key: "valley_arrival".to_string(),
+            character_id: None,
+            requirement: None,
+            narration: Some(TriggerNarration {
+                name: "Valley Arrival".to_string(),
+                narration_prompt: "You enter the valley.".to_string(),
+            }),
+            repeat: false,
+            room_id: None,
+            region_id: Some("valley".to_string()),
+            loads: TriggerLoads {
+                characters: vec!["katryn".to_string(), "octal".to_string()],
+                lore: vec!["rosa_complex".to_string()],
+            },
+        }],
+    );
+    deps.lorebook = keyed_lorebook(&["katryn", "octal"], &["rosa_complex"]);
+    let katryn = LoadedEntryKey::Character("katryn".to_string());
+    let octal = LoadedEntryKey::Character("octal".to_string());
+    let complex = LoadedEntryKey::Lore("rosa_complex".to_string());
+
+    let mut swipe = swipe_in("fountain");
+    swipe.loaded_entries.record_if_absent(katryn.clone(), 3);
+    swipe.loaded_entries.record_if_absent(octal.clone(), 5);
+
+    let outcome = rule_step_at_floor(
+        Kind::Narration,
+        &mut swipe,
+        &quantifier(&[], Some("valley_road")),
+        &deps,
+        10,
+        5,
+    )
+    .unwrap();
+    assert!(outcome.fired.is_some());
+    assert_eq!(
+        swipe.loaded_entries.get(&katryn),
+        Some(10),
+        "entry anchored before kept_history_floor (3 < 5) re-anchors at current message"
+    );
+    assert_eq!(
+        swipe.loaded_entries.get(&octal),
+        Some(5),
+        "entry anchored at kept_history_floor (5 >= 5) keeps its anchor for prefix cache"
+    );
+    assert_eq!(swipe.loaded_entries.get(&complex), Some(10));
+}
+
+#[test]
+fn test_repeating_trigger_reanchors_on_hold_entry_after_cut_and_keeps_held_across_cut() {
+    use crate::domain::model::lorebook::LoadedEntryKey;
+
+    let mut deps = rules_deps_with_triggers(
+        two_region_map(),
+        vec![
+            TestCharacter::named("katryn", "Katryn"),
+            TestCharacter::named("octal", "Octal"),
+        ],
+        vec![Trigger {
+            key: "valley_repeat".to_string(),
+            character_id: None,
+            requirement: None,
+            narration: None,
+            repeat: true,
+            room_id: None,
+            region_id: Some("valley".to_string()),
+            loads: TriggerLoads {
+                characters: vec!["katryn".to_string(), "octal".to_string()],
+                lore: vec!["rosa_complex".to_string()],
+            },
+        }],
+    );
+    deps.lorebook = keyed_lorebook(&["katryn", "octal"], &["rosa_complex"]);
+    let katryn = LoadedEntryKey::Character("katryn".to_string());
+    let octal = LoadedEntryKey::Character("octal".to_string());
+    let complex = LoadedEntryKey::Lore("rosa_complex".to_string());
+
+    let mut swipe = swipe_in("fountain");
+    swipe.loaded_entries.record_if_absent(katryn.clone(), 2);
+    swipe.loaded_entries.record_if_absent(complex.clone(), 3);
+    swipe.loaded_entries.record_if_absent(octal.clone(), 6);
+    swipe.held_by_repeating_triggers.insert(complex.clone());
+
+    rule_step_at_floor(
+        Kind::Narration,
+        &mut swipe,
+        &quantifier(&[], Some("valley_road")),
+        &deps,
+        10,
+        5,
+    )
+    .unwrap();
+    assert_eq!(
+        swipe.loaded_entries.get(&katryn),
+        Some(10),
+        "entering hold after cut (2 < 5) re-anchors at current message"
+    );
+    assert_eq!(
+        swipe.loaded_entries.get(&complex),
+        Some(3),
+        "entry already held across cut keeps its anchor in the post-cut block"
+    );
+    assert_eq!(
+        swipe.loaded_entries.get(&octal),
+        Some(6),
+        "entry still inside kept history (6 >= 5) keeps its anchor"
+    );
+
+    // Leaving valley clears the hold, then returning with floor > 3 re-anchors `complex`.
+    rule_step_at_floor(
+        Kind::Narration,
+        &mut swipe,
+        &quantifier(&[], Some("fountain")),
+        &deps,
+        11,
+        5,
+    )
+    .unwrap();
+    assert!(swipe.held_by_repeating_triggers.is_empty());
+
+    rule_step_at_floor(
+        Kind::Narration,
+        &mut swipe,
+        &quantifier(&[], Some("valley_road")),
+        &deps,
+        12,
+        5,
+    )
+    .unwrap();
+    assert_eq!(
+        swipe.loaded_entries.get(&complex),
+        Some(12),
+        "re-entering hold after cut (3 < 5) re-anchors at current message"
+    );
 }
 
 #[test]

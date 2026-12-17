@@ -14,7 +14,7 @@
           "mode": {
             "type": "string",
             "enum": ["always_on", "keyed"],
-            "description": "Whether the Character card enters every prompt (always_on) or loads by key word, Scenario presence, or Trigger (keyed)."
+            "description": "Whether the Character card enters every Narrator, Impersonate, Draft, and Options prompt (always_on) or loads by key word, Scenario presence, or Trigger (keyed). The Story memory writer reads every Character card."
           },
           "keys": {
             "type": "array",
@@ -40,7 +40,7 @@
           "mode": {
             "type": "string",
             "enum": ["always_on", "keyed"],
-            "description": "Whether the lore entry enters every prompt inside WorldLore (always_on) or loads by key word or Trigger into LoadedLore (keyed)."
+            "description": "Whether the lore entry enters every Narrator, Impersonate, Draft, and Options prompt inside WorldLore (always_on) or loads by key word or Trigger into LoadedLore (keyed)."
           },
           "keys": {
             "type": "array",

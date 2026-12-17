@@ -6,7 +6,7 @@ use crate::application::prompting::builders::sections::DRAMATIC_IRONY_CLOSING_LI
 use crate::application::prompting::token_budget::{
     estimate_tokens, TokenBudget, MAX_CONTEXT_TOKENS, MESSAGE_OVERHEAD_TOKENS,
 };
-use crate::application::prompting::{CharacterContext, PromptAssembler};
+use crate::application::prompting::{CharacterContext, PromptAssembler, PromptContext};
 use crate::domain::model::game::GameId;
 use crate::domain::model::generation::{Generation, PendingInput, PendingRow};
 use crate::domain::model::generation_parameters::{CallSettings, GenerationParameters};
@@ -78,7 +78,7 @@ impl Fixture {
                 input,
                 memory_entries: MemoryEntries::none(),
                 loaded_entries: LoadedEntries::none(),
-                held_by_repeating_triggers: LoadedEntries::empty_held(),
+                held_by_repeating_triggers: PromptContext::empty_held(),
                 authors_note: "",
             },
         }

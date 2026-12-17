@@ -126,6 +126,45 @@ struct SavedTexts {
     last: Option<SwipeAt>,
 }
 
+#[derive(Clone, Copy)]
+enum CutFloor {
+    /// No history cut ran (`kept_from == 0`), so even Scenario openings at `0` stay active.
+    NoCut,
+    /// Kept history starts at this stored Message id (or after `load.tail.last.id` for a kept Input).
+    Message(i64),
+    /// Even the newest history (including any pending Input) was cut; only the saved Message stays.
+    CurrentMessage,
+}
+
+impl CutFloor {
+    fn from_cut(
+        kept_from: usize,
+        first_kept_id: Option<u64>,
+        history_len: usize,
+        tail_last_id: u64,
+        has_pending_input: bool,
+    ) -> Self {
+        if kept_from == 0 {
+            return Self::NoCut;
+        }
+        if let Some(id) = first_kept_id {
+            return Self::Message(id as i64);
+        }
+        if has_pending_input && kept_from == history_len {
+            return Self::Message((tail_last_id + 1) as i64);
+        }
+        Self::CurrentMessage
+    }
+
+    fn resolve(self, current_message: u64) -> i64 {
+        match self {
+            Self::NoCut => 0,
+            Self::Message(id) => id,
+            Self::CurrentMessage => current_message as i64,
+        }
+    }
+}
+
 pub struct Job {
     writer: JobWriter,
     narrator: Arc<Narrator>,
@@ -316,19 +355,19 @@ impl Job {
         }
         self.run_step(step.clone(), Some(kind), || self.room_check(order))?;
 
-        let (saved, text) = match source {
+        let (saved, text, cut_floor) = match source {
             TextSource::Narrator { input } => {
-                let narrated = self.run_step(step.clone(), Some(kind), || {
+                let (narrated, cut_floor) = self.run_step(step.clone(), Some(kind), || {
                     self.narrate(order, input.as_ref())
                 })?;
                 let text = narrated.text.clone();
                 let saved = self.run_step(step, Some(kind), || self.save_text(order, narrated))?;
-                (saved, text)
+                (saved, text, Some(cut_floor))
             }
             TextSource::UsedDraft(draft) => {
                 let saved =
                     self.run_step(step, Some(kind), || self.save_used_draft(order, &draft))?;
-                (saved, draft.text)
+                (saved, draft.text, None)
             }
         };
         let at = saved.at();
@@ -342,7 +381,7 @@ impl Job {
             self.analyse(order, at, &text)
         })?;
         self.run_step(Step::Quantifying, Some(kind), || {
-            self.update_state(order, saved, &quantified)
+            self.update_state(order, saved, &quantified, cut_floor)
         })
     }
 
@@ -384,17 +423,44 @@ impl Job {
         )
     }
 
+    fn prepare_narration(
+        &self,
+        order: &GenerationOrder,
+        preset_type: PresetType,
+    ) -> Result<(AppSettings, PromptPreset, CallPlan, NarrationLoad), JobFailure> {
+        let game = self.game_row()?;
+        let settings = Self::read(Record::Settings, self.storage.get_settings())?;
+        let (preset, call) =
+            self.preset_and_plan(&settings, &game.settings.presets, preset_type)?;
+        let load = self.load_narration(order, &game.settings)?;
+        Ok((settings, preset, call, load))
+    }
+
+    fn cut_floor_for(&self, order: &GenerationOrder) -> Result<CutFloor, JobFailure> {
+        let writing = Writing::Generation(&order.generation);
+        let (_, preset, call, load) = self.prepare_narration(order, writing.preset_type())?;
+        let reserved = self
+            .narrator
+            .reserve_cut(writing, &load.values(None), &preset, call.budget);
+        let kept_from = reserved.cut().kept_from();
+        let first_kept_id = load.history.get(kept_from).map(|row| row.id);
+        Ok(CutFloor::from_cut(
+            kept_from,
+            first_kept_id,
+            load.history.len(),
+            load.tail.last.id,
+            false,
+        ))
+    }
+
     fn narrate(
         &self,
         order: &GenerationOrder,
         input: Option<&PendingRow>,
-    ) -> Result<NarratedText, JobFailure> {
-        let game = self.game_row()?;
-        let settings = Self::read(Record::Settings, self.storage.get_settings())?;
+    ) -> Result<(NarratedText, CutFloor), JobFailure> {
         let writing = Writing::Generation(&order.generation);
-        let (preset, call) =
-            self.preset_and_plan(&settings, &game.settings.presets, writing.preset_type())?;
-        let load = self.load_narration(order, &game.settings)?;
+        let (settings, preset, call, load) =
+            self.prepare_narration(order, writing.preset_type())?;
         let scanner = Self::lore_scanner(&load.world.lorebook, load.all_characters.iter());
         let pending = match input {
             Some(row) => Some(PendingInput::new(row, &self.start_state(order)?)),
@@ -414,18 +480,29 @@ impl Job {
             preset: &preset,
             call: &call,
         };
-        let (narrated, written) = self.narrate_over_one_cut(
+        let (narrated, written, kept_from) = self.narrate_over_one_cut(
             &narrator_call,
             planned,
             load.history.len(),
             EntriesLand::WithTheText,
         )?;
-        Ok(NarratedText {
-            text: narrated.text,
-            memory_entries: written,
-            input: pending,
-            scanner,
-        })
+        let first_kept_id = load.history.get(kept_from).map(|row| row.id);
+        let cut_floor = CutFloor::from_cut(
+            kept_from,
+            first_kept_id,
+            load.history.len(),
+            load.tail.last.id,
+            pending.is_some(),
+        );
+        Ok((
+            NarratedText {
+                text: narrated.text,
+                memory_entries: written,
+                input: pending,
+                scanner,
+            },
+            cut_floor,
+        ))
     }
 
     fn write_draft(&self, order: &DraftOrder) -> Result<(), JobFailure> {
@@ -468,7 +545,7 @@ impl Job {
             preset: &preset,
             call: &call,
         };
-        let (drafted, _) = self.narrate_over_one_cut(
+        let (drafted, _, _) = self.narrate_over_one_cut(
             &narrator_call,
             load.values(None),
             load.history.len(),
@@ -484,7 +561,7 @@ impl Job {
         planned: NarrationValues,
         saved_messages: usize,
         land: EntriesLand,
-    ) -> Result<(Narrated, Vec<MemoryEntry>), JobFailure> {
+    ) -> Result<(Narrated, Vec<MemoryEntry>, usize), JobFailure> {
         let NarratorCall {
             writing,
             settings,
@@ -494,6 +571,7 @@ impl Job {
         let reserved = self
             .narrator
             .reserve_cut(writing, &planned, preset, call.budget);
+        let kept_from = reserved.cut().kept_from();
         let saved = saved_messages.min(reserved.entry_tokens().len());
         let leaving_calls = LeavingMessages::writer_calls(
             &planned.history[..saved],
@@ -524,7 +602,7 @@ impl Job {
             call.budget,
             &reserved,
         )?;
-        Ok((narrated, written))
+        Ok((narrated, written, kept_from))
     }
 
     fn load_narration(
@@ -771,16 +849,22 @@ impl Job {
         order: &GenerationOrder,
         saved: SavedText,
         quantified: &QuantifierResult,
+        cut_floor: Option<CutFloor>,
     ) -> Result<Option<GenerationOrder>, JobFailure> {
         let at = saved.at();
+        let cut_floor = match cut_floor {
+            Some(floor) => floor,
+            None => self.cut_floor_for(order)?,
+        };
         let bundle = self.world_bundle()?;
         let state = self.swipe_state_of(at, Record::SavedState)?;
-        let outcome = game_rules::apply_at(
+        let outcome = game_rules::apply(
             state,
             quantified,
             &bundle.game_world(),
             order.kind(),
             at.message as i64,
+            cut_floor.resolve(at.message),
         )
         .map_err(|error| GenerationFailure::contradiction(error.to_string()))?;
         self.writer.save_state_update(saved, outcome.state)?;

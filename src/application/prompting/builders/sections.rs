@@ -128,8 +128,7 @@ pub(crate) fn render_world_knowledge_layers(
     vars: &TemplateVars,
 ) -> WorldKnowledgeLayers {
     let always_on_ids = always_on_character_ids(all_characters, &world.lorebook);
-    let character_cards =
-        render_always_on_character_cards_block(all_characters, &always_on_ids, vars);
+    let character_cards = render_character_cards_block(all_characters, Some(&always_on_ids), vars);
     let world_lore = render_world_lore_layer(world, vars);
     let mut visible_partners = always_on_ids;
     for key in loaded_entries.keys() {
@@ -166,22 +165,7 @@ pub(crate) fn always_on_character_ids(
 
 pub(crate) fn render_character_cards_block(
     all_characters: &[CharacterCard],
-    template_vars: &TemplateVars,
-) -> String {
-    if all_characters.is_empty() {
-        return String::from("<CharacterCards>\nNo Characters in this World.\n</CharacterCards>\n");
-    }
-    let cards = CharacterCard::in_id_order(all_characters)
-        .into_iter()
-        .map(|character| render_character_card(character, all_characters, template_vars))
-        .collect::<Vec<_>>()
-        .join(LAYER_SEPARATOR);
-    format!("<CharacterCards>\n{cards}\n</CharacterCards>\n")
-}
-
-fn render_always_on_character_cards_block(
-    all_characters: &[CharacterCard],
-    always_on_ids: &BTreeSet<String>,
+    visible_ids: Option<&BTreeSet<String>>,
     template_vars: &TemplateVars,
 ) -> String {
     if all_characters.is_empty() {
@@ -189,12 +173,12 @@ fn render_always_on_character_cards_block(
     }
     let cards: Vec<String> = CharacterCard::in_id_order(all_characters)
         .into_iter()
-        .filter(|character| always_on_ids.contains(&character.id))
+        .filter(|character| visible_ids.is_none_or(|ids| ids.contains(&character.id)))
         .map(|character| {
             render_character_card_with_partners(
                 character,
                 all_characters,
-                Some(always_on_ids),
+                visible_ids,
                 template_vars,
             )
         })
@@ -208,6 +192,7 @@ fn render_always_on_character_cards_block(
     )
 }
 
+#[cfg(test)]
 pub(crate) fn render_character_card(
     character: &CharacterCard,
     all_characters: &[CharacterCard],
@@ -329,11 +314,11 @@ fn render_single_loaded_entry(
     visible_partner_ids: &BTreeSet<String>,
     vars: &TemplateVars,
 ) -> Option<String> {
+    if !world.lorebook.is_keyed_entry(key) {
+        return None;
+    }
     match key {
         LoadedEntryKey::Character(id) => {
-            if !world.lorebook.is_character_keyed(id) {
-                return None;
-            }
             let character = all_characters.iter().find(|c| c.id == *id)?;
             Some(render_character_card_with_partners(
                 character,
@@ -344,9 +329,6 @@ fn render_single_loaded_entry(
         }
         LoadedEntryKey::Lore(lore_key) => {
             let entry = world.lorebook.entry(lore_key)?;
-            if entry.mode == crate::domain::model::lorebook::EntryMode::AlwaysOn {
-                return None;
-            }
             Some(render_lore_entry(entry, vars))
         }
     }

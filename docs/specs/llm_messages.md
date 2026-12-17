@@ -15,7 +15,7 @@ holds no prompt, no response and no Raw JSON.
 
 The Open control of a header loads the record of the attempt into the edit
 dialog (`#edit-dialog-body`) through `GET /fragment/llm-messages/:id`. The record is
-read-only. Its root (`data-dialog-form`) carries the title of the dialog, which includes the call kind when known, and any unprompted badge and entry list when recorded.
+read-only. Its root (`data-dialog-form`) carries the dialog title (which includes the call kind when known) and any recorded unprompted badge and entry list.
 
 ## Scenarios
 

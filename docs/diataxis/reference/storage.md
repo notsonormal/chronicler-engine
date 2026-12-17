@@ -93,7 +93,7 @@ The tables form three logical clusters:
 
 ### Engine-wide tables
 
-- **`llm_messages`** — the LLM messages. Each row holds the kind of call when known, and any unprompted keyed entries named by a completed Narration or Event call. A row can name one Game, through a foreign key that cascades. A delete of a Game deletes its LLM messages. A reset moves the LLM messages of the old Game to the new Game. Storage keeps a fixed number of the newest rows over all Games, always retaining the newest row of each Role.
+- **`llm_messages`** — the LLM messages. Each row holds the kind of call when known, and any unprompted keyed entries named by a completed Narration or event Narration call. A row can name one Game, through a foreign key that cascades. A delete of a Game deletes its LLM messages. A reset moves the LLM messages of the old Game to the new Game. Storage keeps a fixed number of the newest rows over all Games, always retaining the newest row of each Role.
 - **`prompt_presets`** — the prompt presets of every type. `id` is a text key.
 
 ## Relationships

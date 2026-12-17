@@ -29,7 +29,7 @@ Each Agent receives a different view of the World and its people. The story memo
 
 The offered set of the Options agent lives in the dock record of the Game, apart from the story. "Generate options after each narration" is a setting of the Game. A create copies it from the World, and a reset keeps it.
 
-The system prompt of an Options call carries the Options preset and `<global_rules>`. In its user prompt, always-on `<CharacterCards>` (filtered to always-on relationships), `<Persona>`, `<WorldLore>` (with always-on lore entries), `<LoadedLore>` (all currently loaded keyed Characters and lore entries with filtered relationships), `<CurrentRoom>`, names-only `<CharactersPresent>`, `<RecentHistory>`, `<AuthorsNote>`, an optional `<Direction>` block from `/options`, the dramatic-irony closing sentence, and the closing question follow in order. Of the three Agents, only the Options agent sees `<AuthorsNote>`, `<WorldLore>`, `<LoadedLore>`, and the Persona's own card.
+The system prompt of an Options call carries the Options preset and `<global_rules>`. Its user prompt opens with always-on `<CharacterCards>` (showing only always-on relationships), `<Persona>`, `<WorldLore>` (with always-on lore entries), and `<LoadedLore>` (loaded keyed Characters and lore entries with visible relationships). Next come `<CurrentRoom>`, names-only `<CharactersPresent>`, `<RecentHistory>`, `<AuthorsNote>`, and any `<Direction>` from `/options`. The dramatic-irony closing sentence and the closing question end the prompt. Of the three Agents, only the Options agent sees `<AuthorsNote>`, `<WorldLore>`, `<LoadedLore>`, and the Persona's own card.
 
 ## The second try
 

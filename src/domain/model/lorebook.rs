@@ -23,12 +23,6 @@ pub struct LoreEntry {
     pub keys: Vec<String>,
 }
 
-impl LoreEntry {
-    pub fn matches_text(&self, text: &str) -> bool {
-        Lorebook::text_matches_any_key(text, &self.keys)
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CharacterMode {
     pub character_id: String,
@@ -96,9 +90,13 @@ impl Lorebook {
         self.entries.iter().find(|entry| entry.key == key)
     }
 
-    pub fn is_lore_keyed(&self, key: &str) -> bool {
-        self.entry(key)
-            .is_some_and(|entry| entry.mode == EntryMode::Keyed)
+    pub fn is_keyed_entry(&self, key: &LoadedEntryKey) -> bool {
+        match key {
+            LoadedEntryKey::Character(id) => self.is_character_keyed(id),
+            LoadedEntryKey::Lore(lore_key) => self
+                .entry(lore_key)
+                .is_some_and(|entry| entry.mode == EntryMode::Keyed),
+        }
     }
 
     pub fn partition_entries(&self) -> (Vec<&LoreEntry>, Vec<&LoreEntry>) {
@@ -107,21 +105,7 @@ impl Lorebook {
             .partition(|entry| entry.mode == EntryMode::AlwaysOn)
     }
 
-    pub fn matches_character(&self, character_id: &str, character_name: &str, text: &str) -> bool {
-        let keys = self.character_keys(character_id, character_name);
-        Self::text_matches_any_key(text, &keys)
-    }
-
-    pub fn text_matches_any_key(text: &str, keys: &[String]) -> bool {
-        keys.iter().any(|key| Self::text_matches_key(text, key))
-    }
-
-    pub fn text_matches_key(text: &str, key: &str) -> bool {
-        let norm_text = Self::normalize_for_match(text);
-        Self::normalized_text_matches_key(&norm_text, key)
-    }
-
-    pub fn normalized_text_matches_key(norm_text: &str, key: &str) -> bool {
+    fn normalized_text_matches_key(norm_text: &str, key: &str) -> bool {
         let norm_key = Self::normalize_for_match(key);
         if norm_key.is_empty() || norm_text.is_empty() {
             return false;
@@ -267,11 +251,6 @@ impl LoadedEntries {
         &NONE
     }
 
-    pub fn empty_held() -> &'static BTreeSet<LoadedEntryKey> {
-        static EMPTY: BTreeSet<LoadedEntryKey> = BTreeSet::new();
-        &EMPTY
-    }
-
     pub fn new() -> Self {
         Self::default()
     }
@@ -284,20 +263,8 @@ impl LoadedEntries {
         self.0.is_empty()
     }
 
-    pub fn len(&self) -> usize {
-        self.0.len()
-    }
-
     pub fn get(&self, key: &LoadedEntryKey) -> Option<i64> {
         self.0.get(key).copied()
-    }
-
-    pub fn contains_key(&self, key: &LoadedEntryKey) -> bool {
-        self.0.contains_key(key)
-    }
-
-    pub fn iter(&self) -> impl Iterator<Item = (&LoadedEntryKey, &i64)> {
-        self.0.iter()
     }
 
     pub fn record_if_absent(&mut self, key: LoadedEntryKey, at_message: i64) {
@@ -306,13 +273,6 @@ impl LoadedEntries {
 
     pub fn set_anchor(&mut self, key: LoadedEntryKey, at_message: i64) {
         self.0.insert(key, at_message);
-    }
-
-    pub fn entries_at(&self, message_id: i64) -> Vec<&LoadedEntryKey> {
-        self.0
-            .iter()
-            .filter_map(|(key, &at)| (at == message_id).then_some(key))
-            .collect()
     }
 }
 

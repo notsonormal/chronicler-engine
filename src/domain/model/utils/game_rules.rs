@@ -39,20 +39,12 @@ pub struct RulesOutcome {
 /// The Trigger reads `times_met` before the Character events advance it; swapping the
 /// two suppresses every first-encounter Trigger.
 pub fn apply(
-    state: SwipeState,
-    result: &QuantifierResult,
-    world: &GameWorld<'_>,
-    kind: Kind,
-) -> Result<RulesOutcome> {
-    apply_at(state, result, world, kind, 0)
-}
-
-pub fn apply_at(
     mut state: SwipeState,
     result: &QuantifierResult,
     world: &GameWorld<'_>,
     kind: Kind,
     current_message: i64,
+    kept_history_floor: i64,
 ) -> Result<RulesOutcome> {
     let is_event = kind == Kind::Event;
     let previous_character_ids = state.scene.characters_present.clone();
@@ -73,7 +65,13 @@ pub fn apply_at(
         None
     } else {
         let matching = evaluate_triggers(&state, world);
-        apply_matching_triggers(&mut state, world, &matching, current_message)
+        apply_matching_triggers(
+            &mut state,
+            world,
+            &matching,
+            current_message,
+            kept_history_floor,
+        )
     };
     state.event_record = fired.clone();
 
@@ -110,7 +108,9 @@ fn apply_matching_triggers(
     world: &GameWorld<'_>,
     matching: &[&Trigger],
     current_message: i64,
+    kept_history_floor: i64,
 ) -> Option<EventRecord> {
+    let previously_held = std::mem::take(&mut state.held_by_repeating_triggers);
     let mut new_held = BTreeSet::new();
     let mut fired_event = None;
 
@@ -120,8 +120,10 @@ fn apply_matching_triggers(
             state,
             loaded,
             trigger.repeat,
+            &previously_held,
             &mut new_held,
             current_message,
+            kept_history_floor,
         );
         if let Some(narration) = &trigger.narration {
             if fired_event.is_none() {
@@ -179,13 +181,21 @@ fn record_trigger_loads(
     state: &mut SwipeState,
     entries: Vec<LoadedEntryKey>,
     repeat: bool,
+    previously_held: &BTreeSet<LoadedEntryKey>,
     new_held: &mut BTreeSet<LoadedEntryKey>,
     current_message: i64,
+    kept_history_floor: i64,
 ) {
     for key in entries {
-        state
-            .loaded_entries
-            .record_if_absent(key.clone(), current_message);
+        let should_reanchor = match state.loaded_entries.get(&key) {
+            None => true,
+            Some(at) => at < kept_history_floor && (!repeat || !previously_held.contains(&key)),
+        };
+        if should_reanchor {
+            state
+                .loaded_entries
+                .set_anchor(key.clone(), current_message);
+        }
         if repeat {
             new_held.insert(key);
         }

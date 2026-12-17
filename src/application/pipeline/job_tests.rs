@@ -22,7 +22,7 @@ use crate::domain::model::trigger::{
 };
 use crate::test_support::{
     analysis_report, configured_runner, make_test_job_deps, make_test_recorder_with_writer,
-    seed_default_preset, tx_token, ScriptedModel, TestCharacter, TestDataBuilder,
+    seed_default_preset, tx_token, ScriptedModel, TestCharacter, TestDataBuilder, TestMap,
 };
 
 #[test]
@@ -346,7 +346,8 @@ fn save_text_resolves_real_sqlite_anchors_across_autoincrement_gap_continue_trig
         event_msg.swipes[0]
             .state
             .loaded_entries
-            .contains_key(&vault_key),
+            .get(&vault_key)
+            .is_some(),
         "event narration state keeps trigger loads"
     );
 
@@ -371,5 +372,230 @@ fn save_text_resolves_real_sqlite_anchors_across_autoincrement_gap_continue_trig
             .get(&LoadedEntryKey::Character("mara".to_string())),
         Some(event_msg.id as i64),
         "Guide (no PendingInput) anchors keyed matches at order.start.message (event_msg.id)"
+    );
+}
+
+#[test]
+fn trigger_loads_reanchor_after_history_cut_for_one_shot_event_and_repeating_trigger() {
+    use crate::domain::model::map::{MapDef, Overworld, Region};
+
+    let pool = DbPool::new(":memory:").expect("in-memory db opens");
+    let storage = Arc::new(Storage::new_sqlite(pool));
+    seed_default_preset(&storage);
+
+    let mut settings = AppSettings::default();
+    let conn = settings
+        .find_connection_mut("openrouter-gpt-4o-mini")
+        .expect("default narration connection exists");
+    conn.max_context_tokens = Some(1800);
+    conn.max_history_tokens = Some(700);
+    conn.max_tokens_ceiling = Some(200);
+    storage.save_settings(&settings).expect("settings save");
+
+    let carla = TestCharacter::named("carla", "Carla");
+    let mut katryn = TestCharacter::named("katryn", "Katryn");
+    katryn.sheet.secrets = "Courier secret.".to_string();
+    let map = MapDef {
+        overworld: Overworld {
+            id: "ow".to_string(),
+            name: "World".to_string(),
+            regions: vec![
+                Region {
+                    id: "mall".to_string(),
+                    name: "Mall".to_string(),
+                    rooms: vec![TestMap::room("fountain")],
+                },
+                Region {
+                    id: "valley".to_string(),
+                    name: "Valley".to_string(),
+                    rooms: vec![TestMap::room("valley_road")],
+                },
+            ],
+        },
+    };
+    let triggers = vec![
+        Trigger {
+            key: "katryn_event".to_string(),
+            character_id: None,
+            requirement: None,
+            narration: Some(TriggerNarration {
+                name: "Valley Encounter".to_string(),
+                narration_prompt: "Someone steps onto the road ahead.".to_string(),
+            }),
+            repeat: false,
+            room_id: None,
+            region_id: Some("valley".to_string()),
+            loads: TriggerLoads {
+                characters: vec!["katryn".to_string()],
+                lore: vec![],
+            },
+        },
+        Trigger {
+            key: "vault_repeat".to_string(),
+            character_id: None,
+            requirement: None,
+            narration: None,
+            repeat: true,
+            room_id: None,
+            region_id: Some("valley".to_string()),
+            loads: TriggerLoads {
+                characters: vec![],
+                lore: vec!["vault".to_string()],
+            },
+        },
+    ];
+    let lorebook = Lorebook {
+        character_modes: vec![CharacterMode {
+            character_id: "katryn".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec!["Katryn".to_string()],
+        }],
+        entries: vec![LoreEntry {
+            key: "vault".to_string(),
+            name: "Obsidian Vault".to_string(),
+            text: "Hidden beneath the east hall.".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec!["vault".to_string()],
+        }],
+    };
+    let data = TestDataBuilder::default_test()
+        .map(map)
+        .characters(vec![carla, katryn])
+        .room_character("carla")
+        .triggers(triggers)
+        .lorebook(lorebook)
+        .build();
+    let game_id = data.seed_into(&storage);
+
+    let katryn_key = LoadedEntryKey::Character("katryn".to_string());
+    let vault_key = LoadedEntryKey::Lore("vault".to_string());
+    let mut base_state = SwipeState::starting(
+        None,
+        &HashSet::new(),
+        &HashSet::new(),
+        &data.world.lorebook,
+        "fountain",
+    );
+    let opening = Message::new(
+        MessageType::Narration,
+        MessageKind::Narration,
+        Swipe::new(
+            "You stand by the quiet stone fountain.",
+            Maker::WorldOpening,
+            base_state.clone(),
+        ),
+    );
+    // Message 2 loads both keyed entries; later filler turns will push Message 2 behind the cut.
+    base_state
+        .loaded_entries
+        .record_if_absent(katryn_key.clone(), 2);
+    base_state
+        .loaded_entries
+        .record_if_absent(vault_key.clone(), 2);
+    let filler = "The quiet corridor stretches onward past empty shutters. ".repeat(6);
+    let mut msg2_id = 0u64;
+    storage
+        .transaction(game_id, tx_token(), |tx| {
+            tx.insert_message_with_swipes(&opening)?;
+            for idx in 2..=22u64 {
+                let (msg_type, kind, maker, text) = if idx % 2 == 0 {
+                    (
+                        MessageType::Input,
+                        MessageKind::TypedInput,
+                        Maker::Player,
+                        format!("Step {idx}: {filler}"),
+                    )
+                } else {
+                    (
+                        MessageType::Narration,
+                        MessageKind::Narration,
+                        Maker::Narrator,
+                        format!("Scene {idx}: {filler}"),
+                    )
+                };
+                let msg = Message::new(msg_type, kind, Swipe::new(text, maker, base_state.clone()));
+                let id = tx.insert_message_with_swipes(&msg)?;
+                if idx == 2 {
+                    msg2_id = id;
+                }
+            }
+            Ok(())
+        })
+        .expect("history seeds");
+
+    let model = Arc::new(
+        ScriptedModel::new()
+            .failed(Role::StoryMemory)
+            .optional()
+            .failed(Role::StoryMemory)
+            .optional()
+            .failed(Role::StoryMemory)
+            .optional()
+            .failed(Role::StoryMemory)
+            .optional()
+            .failed(Role::StoryMemory)
+            .optional()
+            .failed(Role::StoryMemory)
+            .optional()
+            .narration("You walk out toward the valley road.")
+            .after_narration(analysis_report(&[], Some("valley_road")))
+            .event_narration("A figure steps out by the milestones.")
+            .after_narration(analysis_report(&[], None)),
+    );
+    let writer = GameWriter::new(Arc::clone(&storage));
+    let recorder = make_test_recorder_with_writer(
+        Arc::clone(&model) as _,
+        Arc::clone(&storage),
+        writer.clone(),
+    );
+    let deps = make_test_job_deps(
+        Arc::clone(&storage),
+        Arc::clone(&recorder),
+        configured_runner(recorder),
+    );
+
+    let accepted = writer
+        .accept(game_id, JobRequest::Action("Walk north.".to_string()))
+        .expect("action accepts");
+    assert_eq!(Job::run_accepted(accepted, &deps), JobEnd::Done);
+
+    let messages = storage.stories().messages(game_id).expect("messages read");
+    let action_narr = &messages[messages.len() - 2];
+    let event_narr = &messages[messages.len() - 1];
+    assert!(action_narr.id > msg2_id);
+    assert_eq!(
+        action_narr.swipes[0].state.loaded_entries.get(&katryn_key),
+        Some(action_narr.id as i64),
+        "one-shot trigger firing after cut must re-anchor katryn at the analysed message"
+    );
+    assert_eq!(
+        action_narr.swipes[0].state.loaded_entries.get(&vault_key),
+        Some(action_narr.id as i64),
+        "repeating trigger entering hold after cut must re-anchor vault at the analysed message"
+    );
+    assert!(
+        action_narr.swipes[0]
+            .state
+            .held_by_repeating_triggers
+            .contains(&vault_key)
+    );
+    assert_eq!(
+        event_narr.swipes[0].state.loaded_entries.get(&katryn_key),
+        Some(action_narr.id as i64),
+    );
+
+    let event_prompt = model
+        .calls()
+        .into_iter()
+        .find(|call| call.role == Role::Trigger)
+        .expect("event narration call recorded")
+        .user_prompt();
+    assert!(
+        event_prompt.contains("<LoadedLore>") && event_prompt.contains("--- Katryn ---"),
+        "event narration prompt must receive the one-shot trigger's re-anchored entry: {event_prompt}"
+    );
+    assert!(
+        event_prompt.contains("--- Obsidian Vault ---"),
+        "event narration prompt must also receive the repeating trigger's loaded entry: {event_prompt}"
     );
 }

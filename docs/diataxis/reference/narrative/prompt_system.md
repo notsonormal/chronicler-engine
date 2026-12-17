@@ -15,14 +15,14 @@ No prompt part holds a Markdown image. The LLM call recorder takes every image o
 
 The prompt is a sequence of ten layers mapped from SillyTavern's Prompt Manager.
 
-A post-history splice of `<writing_style>` and `<output_format>` sits between Layer 7 and Layer 8. It joins the last `user` message too. On every call that `PromptAssembler` builds, including Impersonate and a Draft of an Input, a closing sentence on dramatic irony follows `<output_format>`. It stands after `<PlayerInput>` and `<Guide>` or right before `<Rewrite>`.
+A post-history splice of `<writing_style>` and `<output_format>` sits between Layer 7 and Layer 8. It joins the last `user` message too. Every call that `PromptAssembler` builds, including Impersonate and a Draft of an Input, carries a closing sentence on dramatic irony. That sentence ends the prompt after `<PlayerInput>` and `<Guide>`, or stands right before `<Rewrite>` on a Draft call.
 
 Every card list renders in Character id order.
 
 The layers sit in these prompt parts, in this order:
 
 1. The system part holds Layer 0.
-2. The first user part holds Layers 1 to 3, any keyed entries anchored before Message 0 when no cut has run, `<StoryMemory>`, and any post-cut `<LoadedLore>` block.
+2. The first user part holds Layers 1 to 3. Before any history cut, it also holds keyed entries anchored before the first kept Message. After a history cut, it holds `<StoryMemory>` and any post-cut `<LoadedLore>` block.
 3. One prompt part for each history entry holds Layer 4, with any keyed `<LoadedLore>` block anchored at that Message placed right after it.
 4. Layers 5 to 9 and the post-history splice join the last prompt part of the list when it is a `user` part. That part is the last history entry, or the first `user` part when no entry is kept. Otherwise they make one new final `user` part. So the end of the list never has two `user` parts in a row that the blocks made. The assembler does not merge entries of one role. A cut can leave an Input as the first history entry, next to the first `user` part.
 
@@ -43,24 +43,24 @@ The narrator makes the `<PlayerInput>` layer from the kind of the generation (se
 
 ## Lorebook and Loaded Entries
 
-A World's Lorebook assigns each Character and each lore entry one loading mode: always on (`always_on`) or keyed (`keyed`). A Character omitted from the Lorebook defaults to always on. A keyed Character with empty key words defaults to her first name and full name, or her full name alone when it is one word.
+A World's Lorebook assigns each Character and each lore entry one loading mode: always on or keyed. A Character omitted from the Lorebook defaults to always on. A keyed Character with empty key words defaults to her first name and full name, or her full name alone when it is one word.
 
 Key words match case-insensitively as whole words, collapsing whitespace runs in multi-word keys and requiring non-alphanumeric characters at both ends.
 
 Keyed entries enter a Game's Swipe state from four sources:
 
-- At Game start, any keyed Character in a Scenario's starting cast and any keyed entry named in its opening text load at Message 0.
-- Before a call, the narrator scans a typed Input, a `/guide` direction, or an `/impersonate` direction at the last history Message id (or 0 when empty). When saving, typed Input matches anchor at their new Message id, whereas `/guide` and `/impersonate` direction matches anchor at the preceding Message id (`order.start.message`).
-- When saving a generated Message or Swipe, `JobWriter` scans the saved reply text and anchors its matches at that reply's Message id.
-- When game rules evaluate Triggers after the Quantifier, every matching Trigger loads its keyed entries at the analysed Message id. A repeating Trigger also adds its keyed entries to the repeating-hold set while it matches.
+- At Game start, any keyed Character in a Scenario's starting cast and any keyed entry named in its opening text load at opening.
+- Before a call, the narrator scans a typed Input, a Guided Generation direction, or an Impersonate direction at the last history Message (or opening when empty). When saving, typed Input matches anchor at their new Message, whereas Guided Generation and Impersonate direction matches anchor at the preceding Message.
+- When saving a generated Message or Swipe, `JobWriter` scans the saved reply text and anchors its matches at that reply's Message.
+- When game rules evaluate Triggers after the Quantifier, every matching Trigger loads its keyed entries into the Swipe state at the analysed Message. Repeating Triggers hold their loaded entries until a later evaluation no longer matches them.
 
-Existing anchors stay at their earlier Message id, so later mentions or repeating Triggers keep the anchor still.
+Key-word scans keep any existing anchor unchanged. A Trigger load keeps an anchor that lies inside the kept history. It also keeps an anchor already held by a repeating Trigger across a history cut. When an entry's existing anchor lies outside the kept history, a firing one-shot Trigger re-anchors it at the analysed Message. A repeating Trigger entering a hold does the same.
 
-Loaded keyed entries render inside `<LoadedLore>` blocks with one-line headers. Within each block, keyed Character cards precede lore entries in id or key order. Always-on Character cards list relationships only to always-on Characters. Loaded keyed Character cards list relationships only to always-on Characters and keyed Characters loaded before or in the same block.
+Loaded keyed entries render inside `<LoadedLore>` blocks with a short lead-in line. Within each block, keyed Character cards precede lore entries in id or key order. Always-on Character cards list relationships only to always-on Characters. Loaded keyed Character cards list relationships only to always-on Characters and keyed Characters loaded before or in the same block.
 
-Before any history cut, entries anchored before the first kept Message appear after `<WorldLore>` with the header `Added to the story here:` and no `<StoryMemory>` block. Entries anchored at or after the first kept Message appear after their anchor Message with the header `Added to the story here:`.
+Before any history cut, entries anchored before the first kept Message appear in a `<LoadedLore>` block after `<WorldLore>`, with no `<StoryMemory>` block. Entries anchored at or after the first kept Message appear in a `<LoadedLore>` block after their anchor Message.
 
-After a history cut, pre-cut entries appear in a post-cut `<LoadedLore>` block right after `<StoryMemory>` with the header `Still active from earlier in the story:`. They appear there when `<Opening>`, a visible memory entry, or a matching repeating Trigger names or holds them. Another pre-cut entry can match a kept Message or the active steering text. That entry renders with `Added to the story here:` after the first matching kept Message or the last kept Message. Pre-cut entries that match none of these stay out of that prompt.
+After a history cut, pre-cut entries appear in a post-cut `<LoadedLore>` block right after `<StoryMemory>`. They appear there when `<Opening>`, a visible memory entry, or a matching repeating Trigger names or holds them. Another pre-cut entry can match a kept Message or active steering text. That entry renders in a `<LoadedLore>` block after the first matching kept Message or the last kept Message. Pre-cut entries that match none of these stay out of that prompt.
 
 ## History
 

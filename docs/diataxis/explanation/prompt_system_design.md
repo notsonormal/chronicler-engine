@@ -9,7 +9,7 @@ OpenAI-compatible APIs expect the system role to carry instructions and the user
 
 ## Per-call card views
 
-Narration, event Narration, Impersonate, Draft, Options, and story memory calls all receive always-on Character cards and loaded World knowledge. For Narration, event Narration, Impersonate, Draft, and Options, always-on entries sit at the top and loaded keyed entries sit in `<LoadedLore>`. Unloaded keyed entries stay out of the prompt. Placing active cards and lore across these calls keeps voices, relationships, and secrets consistent across protagonist replies and offered Actions. It also keeps late-story keyed entries hidden until they appear.
+Narration, event Narration, Impersonate, Draft, and Options calls all receive always-on Character cards, always-on lore entries, and loaded keyed entries. Unloaded keyed entries stay out of the prompt. Placing active cards and lore across these calls keeps voices, relationships, and secrets consistent across protagonist replies and offered Actions. It also keeps late-story keyed entries hidden until they appear.
 
 Options receives the full `<Persona>` card, while Impersonate uses the impersonate preset plus the Persona's non-empty `secrets` and `example_dialogue`. Story memory writer calls keep reading every World Character card whole. That lets scenes leaving history track every participant across the World regardless of lorebook loading state.
 
@@ -21,9 +21,9 @@ Every card list renders in Character id order. A random order breaks the cache a
 
 The blocks that stay fixed during a story come before the history, including always-on `<CharacterCards>`, `<Persona>` and `<WorldLore>`. The blocks that follow the Room, `<GameState>` and the names in `<CharactersPresent>`, come after it. A Room change or a Character that enters or leaves then ends the cache after the history, without re-sending or moving the Character cards.
 
-Keyed entries load inline at the Message that introduces them instead of joining Layer 1. Adding a mid-story card or lore entry into Layer 1 would change the start of the prompt and break the entire prefix cache. Anchoring `<LoadedLore>` at the introducing Message keeps every earlier message in the cache intact. Always-on Character cards list relationships only to other always-on Characters. Loaded keyed Character cards list relationships only to always-on and earlier-loaded Characters. That keeps a late Character load from changing an earlier card block.
+Keyed entries load inline at the introducing Message instead of Layer 1. Adding a mid-story card or lore entry to Layer 1 would break the entire prefix cache. Always-on Character cards list relationships only to always-on Characters. Loaded keyed Character cards list relationships only to always-on Characters and keyed Characters loaded earlier or in the same block. That keeps a late Character load from changing an earlier card block.
 
-At a history cut, `<LoadedLore>` re-introduces entries named by `<Opening>`, visible memory entries, or matching repeating Triggers right after `<StoryMemory>`, because a cut already shifts the history start. Entries named again inside kept Messages re-anchor at that kept Message rather than moving before the cut, so the prefix before that Message stays cached.
+After a history cut, `<LoadedLore>` brings back entries named in `<Opening>`, visible memory entries, or active repeating Triggers right after `<StoryMemory>`. A cut already shifts the history start, so rebuilding this block costs no extra cache. Entries matched inside kept Messages anchor at the kept Message instead of before the cut. Entries re-triggered after leaving kept history anchor at the current Message. Both rules keep the prefix before that Message cached.
 
 The history cut drops Messages in blocks. A cut that moved on every call would end the cache at the history. A cut in blocks holds the history start still between two cuts while the history space stays the same.
 

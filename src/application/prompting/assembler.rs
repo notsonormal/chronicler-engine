@@ -3,32 +3,32 @@
 use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 
-use crate::error::EngineError;
-use crate::domain::model::character::PersonaCard;
-use crate::domain::model::history_cut::HistoryCut;
-use crate::domain::model::lorebook::{EntryMode, LoadedEntries, LoadedEntryKey};
-use crate::domain::model::map::Room;
-use crate::domain::model::prompt_part::{PromptPart, PromptRole};
-use crate::domain::model::prompt_preset::PromptPreset;
-use crate::domain::model::memory_entry::MemoryEntries;
-use crate::domain::model::settings::{NarrativePerspective, NarrativeTense};
-use crate::domain::model::state::message_types::{StoryRow, MessageType};
-use crate::domain::model::template::TemplateVars;
-use crate::domain::model::world::WorldCard;
-use crate::application::prompting::token_budget::{
-    estimate_tokens, message_tokens, TokenBudget, CHARS_PER_TOKEN, MESSAGE_OVERHEAD_TOKENS,
-};
+use crate::application::prompting::builders::lore_placement::{LorePlacer, LoreScan};
 use crate::application::prompting::builders::sections::{
     always_on_character_ids, build_post_history_prompt, build_system_prompt, render_authors_note,
-    render_character_card_with_partners, render_characters_present_names, render_loaded_lore_block,
-    render_memory_entry, render_named_description_layer, render_non_blank_layer,
-    render_persona_block, render_persona_extras_block, render_world_knowledge_layers,
-    sanitize_for_prompt, WorldKnowledgeLayers, LAYER_SEPARATOR, LOADED_LORE_ADDED_HEADER,
-    LOADED_LORE_POST_CUT_HEADER,
+    render_characters_present_names, render_loaded_lore_block, render_named_description_layer,
+    render_non_blank_layer, render_persona_block, render_persona_extras_block,
+    render_world_knowledge_layers, sanitize_for_prompt, WorldKnowledgeLayers, LAYER_SEPARATOR,
+    LOADED_LORE_ADDED_HEADER, LOADED_LORE_POST_CUT_HEADER,
 };
 use crate::application::prompting::builders::story_memory::{render_story_memory_fit, MemorySpace};
+use crate::application::prompting::token_budget::{
+    estimate_tokens, message_tokens, TokenBudget, MESSAGE_OVERHEAD_TOKENS,
+};
 use crate::application::prompting::types::{CharacterContext, RewriteBlock};
+use crate::domain::model::character::PersonaCard;
+use crate::domain::model::history_cut::HistoryCut;
+use crate::domain::model::lorebook::{LoadedEntries, LoadedEntryKey};
+use crate::domain::model::map::Room;
+use crate::domain::model::memory_entry::MemoryEntries;
+use crate::domain::model::prompt_part::{PromptPart, PromptRole};
+use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::rewrite::{ChatLine, DraftOf};
+use crate::domain::model::settings::{NarrativePerspective, NarrativeTense};
+use crate::domain::model::state::message_types::{MessageType, StoryRow};
+use crate::domain::model::template::TemplateVars;
+use crate::domain::model::world::WorldCard;
+use crate::error::EngineError;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AssembledPrompt {
@@ -128,38 +128,7 @@ impl PromptAssembler {
         );
         let always_on_ids =
             always_on_character_ids(context.characters.all_characters, &context.world.lorebook);
-        let char_pairs: Vec<(&str, &str)> = context
-            .characters
-            .all_characters
-            .iter()
-            .map(|c| (c.id.as_str(), c.sheet.name.as_str()))
-            .collect();
-        let scan_text = |text: &str| {
-            context
-                .world
-                .lorebook
-                .matching_keyed_entries(char_pairs.iter().copied(), text)
-        };
-        let history_matches: Vec<BTreeSet<LoadedEntryKey>> = context
-            .history
-            .iter()
-            .map(|row| scan_text(&row.text))
-            .collect();
-        let opening_matches = history_matches.first().cloned().unwrap_or_default();
-        let steering_matches = match (
-            context.guide.as_deref(),
-            context.impersonate && context.rewrite.is_none(),
-        ) {
-            (Some(guide), _) => scan_text(guide),
-            (None, true) if !context.user_message.is_empty() => scan_text(context.user_message),
-            _ => BTreeSet::new(),
-        };
-        let memory_entry_matches = context
-            .memory_entries
-            .entries()
-            .iter()
-            .map(|entry| scan_text(&render_memory_entry(entry)))
-            .collect();
+        let lore_scan = LoreScan::of(context);
 
         LayerRenderer {
             world: context.world,
@@ -180,15 +149,17 @@ impl PromptAssembler {
             rewrite: context.rewrite,
             world_knowledge,
             always_on_ids,
-            opening_matches,
-            steering_matches,
-            history_matches,
-            memory_entry_matches,
+            lore_scan,
         }
     }
 }
 
 impl<'a> PromptContext<'a> {
+    pub fn empty_held() -> &'static BTreeSet<LoadedEntryKey> {
+        static EMPTY: BTreeSet<LoadedEntryKey> = BTreeSet::new();
+        &EMPTY
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         world: &'a WorldCard,
@@ -214,7 +185,7 @@ impl<'a> PromptContext<'a> {
             impersonate: false,
             memory_entries: MemoryEntries::none(),
             loaded_entries: LoadedEntries::none(),
-            held_by_repeating_triggers: LoadedEntries::empty_held(),
+            held_by_repeating_triggers: Self::empty_held(),
             authors_note: "",
             rewrite: None,
         }
@@ -278,15 +249,7 @@ struct LayerRenderer<'a> {
     rewrite: Option<RewriteBlock<'a>>,
     world_knowledge: WorldKnowledgeLayers,
     always_on_ids: BTreeSet<String>,
-    opening_matches: BTreeSet<LoadedEntryKey>,
-    steering_matches: BTreeSet<LoadedEntryKey>,
-    history_matches: Vec<BTreeSet<LoadedEntryKey>>,
-    memory_entry_matches: Vec<BTreeSet<LoadedEntryKey>>,
-}
-
-struct LorePlacements {
-    before_zero: Vec<LoadedEntryKey>,
-    per_kept: Vec<Vec<LoadedEntryKey>>,
+    lore_scan: LoreScan,
 }
 
 const HISTORY_OPEN: &str = "<ConversationHistory>\n";
@@ -434,6 +397,18 @@ impl<'a> LayerRenderer<'a> {
             .0
     }
 
+    fn lore_placer(&self) -> LorePlacer<'_> {
+        LorePlacer {
+            world: self.world,
+            all_characters: self.characters.all_characters,
+            history: self.history,
+            loaded_entries: self.loaded_entries,
+            held_by_repeating_triggers: self.held_by_repeating_triggers,
+            template_vars: &self.template_vars,
+            scan: &self.lore_scan,
+        }
+    }
+
     fn render_prompt_inner(
         &self,
         system: &str,
@@ -444,23 +419,26 @@ impl<'a> LayerRenderer<'a> {
     ) -> (Vec<PromptPart>, BTreeSet<LoadedEntryKey>) {
         let kept = entries.get(kept_from..).unwrap_or_default();
         let first_kept = self.history.get(kept_from).map(|row| row.id);
+        let placer = self.lore_placer();
         let (story_memory, post_cut_lore, handled_before_kept) = self
             .build_story_memory_and_post_cut(
+                &placer,
                 kept_from,
                 first_kept,
                 memory_space,
                 exclude_persistent_post_cut_from_kept,
             );
-        let placements = self.resolve_lore_placements(kept_from, first_kept, &handled_before_kept);
+        let placements =
+            placer.resolve_lore_placements(kept_from, first_kept, &handled_before_kept);
 
         let mut visible_partners = self.always_on_ids.clone();
         let mut before = self.before_layers();
-        if !placements.before_zero.is_empty() {
-            Self::extend_visible_partners(&mut visible_partners, &placements.before_zero);
+        if !placements.at_opening.is_empty() {
+            LorePlacer::extend_visible_partners(&mut visible_partners, &placements.at_opening);
             before.push(render_loaded_lore_block(
                 self.world,
                 self.characters.all_characters,
-                &placements.before_zero,
+                &placements.at_opening,
                 &visible_partners,
                 LOADED_LORE_ADDED_HEADER,
                 &self.template_vars,
@@ -468,7 +446,7 @@ impl<'a> LayerRenderer<'a> {
         }
         before.push(story_memory);
         if !handled_before_kept.is_empty() {
-            Self::extend_visible_partners(&mut visible_partners, &handled_before_kept);
+            LorePlacer::extend_visible_partners(&mut visible_partners, &handled_before_kept);
         }
         if !post_cut_lore.is_empty() {
             before.push(post_cut_lore);
@@ -478,13 +456,13 @@ impl<'a> LayerRenderer<'a> {
         }
 
         let per_kept_blocks =
-            self.render_per_kept_blocks(&placements.per_kept, &mut visible_partners);
+            placer.render_per_kept_blocks(&placements.per_kept, &mut visible_partners);
         let mut prompted_entries: BTreeSet<LoadedEntryKey> = placements
-            .before_zero
+            .at_opening
             .iter()
             .chain(handled_before_kept.iter())
             .chain(placements.per_kept.iter().flat_map(|keys| keys.iter()))
-            .filter(|key| self.renders_keyed_entry(key))
+            .filter(|key| placer.renders_keyed_entry(key))
             .cloned()
             .collect();
         let mut parts = vec![
@@ -506,18 +484,9 @@ impl<'a> LayerRenderer<'a> {
         (parts, prompted_entries)
     }
 
-    fn renders_keyed_entry(&self, key: &LoadedEntryKey) -> bool {
-        match key {
-            LoadedEntryKey::Character(id) => {
-                self.is_keyed_entry(key)
-                    && self.characters.all_characters.iter().any(|c| c.id == *id)
-            }
-            LoadedEntryKey::Lore(_) => self.is_keyed_entry(key),
-        }
-    }
-
     fn build_story_memory_and_post_cut(
         &self,
+        placer: &LorePlacer<'_>,
         kept_from: usize,
         first_kept: Option<u64>,
         memory_space: MemorySpace,
@@ -540,23 +509,27 @@ impl<'a> LayerRenderer<'a> {
             .collect();
         if memory_space == MemorySpace::NoBlock {
             let excluded = if exclude_persistent_post_cut_from_kept {
-                self.post_cut_keys(first_kept, &[])
+                placer.post_cut_keys(first_kept, &[])
             } else {
                 BTreeSet::new()
             };
             return (String::new(), String::new(), excluded);
         }
-        let persistent_keys = self.post_cut_keys(first_kept, &[]);
-        let base_placements = self.resolve_lore_placements(kept_from, first_kept, &persistent_keys);
+        let persistent_keys = placer.post_cut_keys(first_kept, &[]);
+        let base_placements =
+            placer.resolve_lore_placements(kept_from, first_kept, &persistent_keys);
         let mut base_partners_before_kept = self.always_on_ids.clone();
-        Self::extend_visible_partners(&mut base_partners_before_kept, &base_placements.before_zero);
-        Self::extend_visible_partners(&mut base_partners_before_kept, &persistent_keys);
+        LorePlacer::extend_visible_partners(
+            &mut base_partners_before_kept,
+            &base_placements.at_opening,
+        );
+        LorePlacer::extend_visible_partners(&mut base_partners_before_kept, &persistent_keys);
 
         let (story_memory, post_cut_lore, chosen_dropped) =
             render_story_memory_fit(self.history, &shown, memory_space, |dropped| {
-                let keys = self.post_cut_keys(first_kept, &shown_indices[dropped..]);
+                let keys = placer.post_cut_keys(first_kept, &shown_indices[dropped..]);
                 let mut partners = self.always_on_ids.clone();
-                Self::extend_visible_partners(&mut partners, &keys);
+                LorePlacer::extend_visible_partners(&mut partners, &keys);
                 let block = render_loaded_lore_block(
                     self.world,
                     self.characters.all_characters,
@@ -565,7 +538,7 @@ impl<'a> LayerRenderer<'a> {
                     LOADED_LORE_POST_CUT_HEADER,
                     &self.template_vars,
                 );
-                let extra_tokens = self.extra_partner_delta_tokens(
+                let extra_tokens = placer.extra_partner_delta_tokens(
                     &base_placements,
                     &base_partners_before_kept,
                     &persistent_keys,
@@ -573,187 +546,8 @@ impl<'a> LayerRenderer<'a> {
                 );
                 (block, extra_tokens)
             });
-        let chosen_keys = self.post_cut_keys(first_kept, &shown_indices[chosen_dropped..]);
+        let chosen_keys = placer.post_cut_keys(first_kept, &shown_indices[chosen_dropped..]);
         (story_memory, post_cut_lore, chosen_keys)
-    }
-
-    fn extra_partner_delta_tokens(
-        &self,
-        base_placements: &LorePlacements,
-        base_partners_before_kept: &BTreeSet<String>,
-        persistent_keys: &BTreeSet<LoadedEntryKey>,
-        candidate_keys: &BTreeSet<LoadedEntryKey>,
-    ) -> usize {
-        let extra_char_ids: BTreeSet<&str> = candidate_keys
-            .iter()
-            .filter(|key| !persistent_keys.contains(*key))
-            .filter_map(|key| match key {
-                LoadedEntryKey::Character(id) => Some(id.as_str()),
-                LoadedEntryKey::Lore(_) => None,
-            })
-            .collect();
-        if extra_char_ids.is_empty() {
-            return 0;
-        }
-        let mut base_partners = base_partners_before_kept.clone();
-        let mut with_candidate_partners = base_partners_before_kept.clone();
-        Self::extend_visible_partners(&mut with_candidate_partners, candidate_keys);
-        let mut extra_tokens = 0;
-        for keys in &base_placements.per_kept {
-            Self::extend_visible_partners(&mut base_partners, keys);
-            Self::extend_visible_partners(&mut with_candidate_partners, keys);
-            let pos_delta_chars: usize = keys
-                .iter()
-                .filter(|key| !candidate_keys.contains(*key))
-                .map(|key| {
-                    self.card_partner_delta_chars(
-                        key,
-                        &extra_char_ids,
-                        &base_partners,
-                        &with_candidate_partners,
-                    )
-                })
-                .sum();
-            if pos_delta_chars > 0 {
-                extra_tokens += pos_delta_chars.div_ceil(CHARS_PER_TOKEN);
-            }
-        }
-        extra_tokens
-    }
-
-    fn card_partner_delta_chars(
-        &self,
-        key: &LoadedEntryKey,
-        extra_char_ids: &BTreeSet<&str>,
-        base_partners: &BTreeSet<String>,
-        with_candidate_partners: &BTreeSet<String>,
-    ) -> usize {
-        let LoadedEntryKey::Character(id) = key else {
-            return 0;
-        };
-        let Some(character) = self.characters.all_characters.iter().find(|c| c.id == *id) else {
-            return 0;
-        };
-        if !character
-            .relationships
-            .iter()
-            .any(|rel| extra_char_ids.contains(rel.with.as_str()))
-        {
-            return 0;
-        }
-        let with_len = render_character_card_with_partners(
-            character,
-            self.characters.all_characters,
-            Some(with_candidate_partners),
-            &self.template_vars,
-        )
-        .chars()
-        .count();
-        let base_len = render_character_card_with_partners(
-            character,
-            self.characters.all_characters,
-            Some(base_partners),
-            &self.template_vars,
-        )
-        .chars()
-        .count();
-        with_len.saturating_sub(base_len)
-    }
-
-    fn post_cut_keys(
-        &self,
-        first_kept: Option<u64>,
-        visible_memory_indices: &[usize],
-    ) -> BTreeSet<LoadedEntryKey> {
-        let mut keys = BTreeSet::new();
-        for key in self.loaded_entries.keys() {
-            let Some(at_message) = self.loaded_entries.get(key) else {
-                continue;
-            };
-            if !self.is_keyed_entry(key) || first_kept.is_some_and(|fk| at_message >= fk as i64) {
-                continue;
-            }
-            let in_memory = visible_memory_indices
-                .iter()
-                .any(|&idx| self.memory_entry_matches[idx].contains(key));
-            if self.opening_matches.contains(key)
-                || self.held_by_repeating_triggers.contains(key)
-                || in_memory
-            {
-                keys.insert(key.clone());
-            }
-        }
-        keys
-    }
-
-    fn resolve_lore_placements(
-        &self,
-        kept_from: usize,
-        first_kept: Option<u64>,
-        handled_before_kept: &BTreeSet<LoadedEntryKey>,
-    ) -> LorePlacements {
-        let kept_rows = &self.history[kept_from..];
-        let mut before_zero = Vec::new();
-        let mut per_kept = vec![Vec::new(); kept_rows.len()];
-        for key in self.loaded_entries.keys() {
-            let Some(at_message) = self.loaded_entries.get(key) else {
-                continue;
-            };
-            if !self.is_keyed_entry(key) || handled_before_kept.contains(key) {
-                continue;
-            }
-            if first_kept.is_some_and(|fk| at_message >= fk as i64) {
-                let target = kept_rows
-                    .iter()
-                    .position(|row| row.id as i64 >= at_message)
-                    .or_else(|| kept_rows.len().checked_sub(1));
-                if let Some(pos) = target {
-                    per_kept[pos].push(key.clone());
-                }
-                continue;
-            }
-            if kept_from == 0 {
-                before_zero.push(key.clone());
-                continue;
-            }
-            if let Some(pos) = (0..kept_rows.len())
-                .find(|&pos| self.history_matches[kept_from + pos].contains(key))
-            {
-                per_kept[pos].push(key.clone());
-                continue;
-            }
-            if self.steering_matches.contains(key) && !kept_rows.is_empty() {
-                per_kept[kept_rows.len() - 1].push(key.clone());
-            }
-        }
-        LorePlacements {
-            before_zero,
-            per_kept,
-        }
-    }
-
-    fn render_per_kept_blocks(
-        &self,
-        per_kept: &[Vec<LoadedEntryKey>],
-        visible_partners: &mut BTreeSet<String>,
-    ) -> Vec<String> {
-        per_kept
-            .iter()
-            .map(|keys| {
-                if keys.is_empty() {
-                    return String::new();
-                }
-                Self::extend_visible_partners(visible_partners, keys);
-                render_loaded_lore_block(
-                    self.world,
-                    self.characters.all_characters,
-                    keys,
-                    visible_partners,
-                    LOADED_LORE_ADDED_HEADER,
-                    &self.template_vars,
-                )
-            })
-            .collect()
     }
 
     fn append_wrapped_kept(
@@ -779,28 +573,6 @@ impl<'a> LayerRenderer<'a> {
         }
         if let Some(pending) = pending_lore {
             parts.push(PromptPart::user(pending));
-        }
-    }
-
-    fn is_keyed_entry(&self, key: &LoadedEntryKey) -> bool {
-        match key {
-            LoadedEntryKey::Character(id) => self.world.lorebook.is_character_keyed(id),
-            LoadedEntryKey::Lore(lore_key) => self
-                .world
-                .lorebook
-                .entry(lore_key)
-                .is_some_and(|entry| entry.mode == EntryMode::Keyed),
-        }
-    }
-
-    fn extend_visible_partners<'k>(
-        visible_partners: &mut BTreeSet<String>,
-        keys: impl IntoIterator<Item = &'k LoadedEntryKey>,
-    ) {
-        for key in keys {
-            if let LoadedEntryKey::Character(id) = key {
-                visible_partners.insert(id.clone());
-            }
         }
     }
 
