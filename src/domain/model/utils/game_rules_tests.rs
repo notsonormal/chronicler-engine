@@ -1934,7 +1934,6 @@ fn test_repeating_trigger_reanchors_on_hold_entry_after_cut_and_keeps_held_acros
         "entry still inside kept history (6 >= 5) keeps its anchor"
     );
 
-    // Leaving valley clears the hold, then returning with floor > 3 re-anchors `complex`.
     rule_step_at_floor(
         Kind::Narration,
         &mut swipe,

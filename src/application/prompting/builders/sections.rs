@@ -120,7 +120,6 @@ pub(crate) struct WorldKnowledgeLayers {
     pub closing_line: &'static str,
 }
 
-/// Shared World-knowledge entry point for the Narrator, Impersonate, and Options.
 pub(crate) fn render_world_knowledge_layers(
     world: &WorldCard,
     all_characters: &[CharacterCard],

@@ -134,7 +134,6 @@ fn test_loaded_lore_placement_zero_mid_story_and_prefix_cache_stability() {
             .with_loaded_entries(&loaded_t3),
         &prompt_preset(),
     );
-    // Layer 1 has Laurie + AlwaysOn City Charter; before also has 0-anchored Starting Gate after <WorldLore>.
     let before = &p3.parts[1].text;
     assert!(before.contains("--- Laurie ---"));
     assert!(!before.contains("--- Katryn ---"));
@@ -146,11 +145,9 @@ fn test_loaded_lore_placement_zero_mid_story_and_prefix_cache_stability() {
         ))
         .unwrap();
     assert!(world_pos < gate_pos, "{before}");
-    // No consecutive User roles anywhere.
     for pair in p3.parts.windows(2) {
         assert!(!(pair[0].role == PromptRole::User && pair[1].role == PromptRole::User));
     }
-    // Message 2's Katryn block sits right after message 2 (parts[3]) and before message 3 (parts[4]).
     assert!(p3.parts[3].text.contains("Ask about Katryn."));
     assert!(
         p3.parts[3]
@@ -160,7 +157,6 @@ fn test_loaded_lore_placement_zero_mid_story_and_prefix_cache_stability() {
     assert!(p3.parts[4].text.contains("The clerk whispers back."));
     assert!(!user_prompt(&p3.parts).contains("Obsidian Vault"));
 
-    // Turn 4: assistant message 5 + new input 6 that loads Obsidian Vault (and 3 loads nothing extra).
     let mut history_turn4 = history_turn3;
     history_turn4.push(StoryRow {
         id: 5,
@@ -179,7 +175,6 @@ fn test_loaded_lore_placement_zero_mid_story_and_prefix_cache_stability() {
             .with_loaded_entries(&loaded_t4),
         &prompt_preset(),
     );
-    // Prefix cache: parts[0..=3] up through message 2 + Katryn <LoadedLore> are byte-identical!
     assert_eq!(
         p3.parts[..4],
         p4.parts[..4],
@@ -463,7 +458,6 @@ fn test_history_cut_post_cut_block_and_reanchor_into_kept_history() {
         !user_joined.contains("Dropped out completely."),
         "Bram stays dropped"
     );
-    // Dorian re-anchors inside kept history at message 38 (since 38 >= first_kept_id).
     let dorian_part = prompt
         .parts
         .iter()
@@ -516,7 +510,6 @@ fn test_cut_drops_oldest_memory_entry_when_its_unlocked_lore_exceeds_input_limit
     let mut loaded = LoadedEntries::new();
     loaded.record_if_absent(LoadedEntryKey::Character("katryn".to_string()), 2);
 
-    // Budget big enough for Opening + cut + small memory, too small if Katryn's huge post-cut card joins.
     let budget = TokenBudget {
         max_context_tokens: 2000,
         max_history_tokens: 900,

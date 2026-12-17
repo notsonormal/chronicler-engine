@@ -267,15 +267,12 @@ fn save_text_resolves_real_sqlite_anchors_across_autoincrement_gap_continue_trig
 
     let model = Arc::new(
         ScriptedModel::new()
-            // Turn 1: Action -> Narration (carla met -> fires vault_event) -> Event Narration
             .narration("Carla shows the broken seal.")
             .after_narration(analysis_report(&["carla"], None))
             .event_narration("The trigger event describes the obsidian vault.")
             .after_narration(analysis_report(&["carla"], None))
-            // Turn 2: Retry of Event Narration -> different text without new match
             .event_narration("Revised event text without extra keywords.")
             .after_narration(analysis_report(&["carla"], None))
-            // Turn 3: Guide (Continue) naming Mara
             .turn("Quiet footsteps echo down the hall."),
     );
     let writer = GameWriter::new(Arc::clone(&storage));
@@ -296,7 +293,6 @@ fn save_text_resolves_real_sqlite_anchors_across_autoincrement_gap_continue_trig
     assert_eq!(Job::run_accepted(act, &deps), JobEnd::Done);
 
     let messages = storage.stories().messages(game_id).expect("messages read");
-    // [0]=opening(1), [1]=input(id > gap_id), [2]=narration, [3]=event_narration
     assert_eq!(messages.len(), 4);
     let input_msg = &messages[1];
     let narr_msg = &messages[2];
@@ -312,7 +308,6 @@ fn save_text_resolves_real_sqlite_anchors_across_autoincrement_gap_continue_trig
     let seal_key = LoadedEntryKey::Lore("seal".to_string());
     let vault_key = LoadedEntryKey::Lore("vault".to_string());
 
-    // Never persisted synthetic tail.last.id + 1 (= gap_id): anchored at real input_msg.id.
     assert_eq!(
         input_msg.swipes[0].state.loaded_entries.get(&katryn_key),
         Some(input_msg.id as i64)
@@ -321,7 +316,6 @@ fn save_text_resolves_real_sqlite_anchors_across_autoincrement_gap_continue_trig
         input_msg.swipes[0].state.loaded_entries.get(&katryn_key),
         Some(synthetic_id)
     );
-    // Narration scanned "seal" at narr_msg.id, and Trigger `loads` anchored "vault" at narr_msg.id via apply_at.
     assert_eq!(
         narr_msg.swipes[0].state.loaded_entries.get(&seal_key),
         Some(narr_msg.id as i64)
@@ -331,7 +325,6 @@ fn save_text_resolves_real_sqlite_anchors_across_autoincrement_gap_continue_trig
         Some(narr_msg.id as i64)
     );
 
-    // The Event Narration prompt BEFORE saving already included Obsidian Vault from Trigger.loads!
     let event_call = model
         .calls()
         .into_iter()
@@ -351,13 +344,11 @@ fn save_text_resolves_real_sqlite_anchors_across_autoincrement_gap_continue_trig
         "event narration state keeps trigger loads"
     );
 
-    // Retry of the Event message rolls back swipe 0's state (no leaks from future swipe) and keeps swipe 0 intact.
     let retry_event = writer
         .accept(game_id, JobRequest::Retry(event_msg.id))
         .expect("retry event accepts");
     assert_eq!(Job::run_accepted(retry_event, &deps), JobEnd::Done);
 
-    // Continue with Guide scans guide text at order.start.message (= event_msg.id, NOT narration id).
     let guided = writer
         .accept(game_id, JobRequest::Guide("Bring in Mara.".to_string()))
         .expect("guide accepts");
@@ -485,7 +476,6 @@ fn trigger_loads_reanchor_after_history_cut_for_one_shot_event_and_repeating_tri
             base_state.clone(),
         ),
     );
-    // Message 2 loads both keyed entries; later filler turns will push Message 2 behind the cut.
     base_state
         .loaded_entries
         .record_if_absent(katryn_key.clone(), 2);

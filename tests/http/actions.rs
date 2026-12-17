@@ -1835,13 +1835,9 @@ async fn test_lorebook_real_sqlite_anchors_impersonate_and_swipe_rollback_http()
         .build();
     let model = Arc::new(
         ScriptedModel::new()
-            // Temporary action that creates an AUTOINCREMENT gap when deleted.
             .turn("Temporary narration.")
-            // Action naming Katryn -> Narration mentioning vault.
             .turn("You uncover the obsidian vault under the chapel.")
-            // Retry of that Narration WITHOUT mentioning vault.
             .turn("Nothing stands near the altar.")
-            // Impersonate call (now follows active swipe).
             .turn("Let me check behind the altar."),
     );
     let (app, state) = TestAppBuilder::default_test()
@@ -1851,7 +1847,6 @@ async fn test_lorebook_real_sqlite_anchors_impersonate_and_swipe_rollback_http()
 
     assert_answers_nothing(post_action(&app, "look first").await).await;
     assert!(wait_settled(&state, 2000).await);
-    // Delete both messages of the first turn to open an AUTOINCREMENT gap above opening id 1.
     for _ in 0..2 {
         assert!(
             post_on_last_message(&app, "/history/delete")
@@ -1888,7 +1883,6 @@ async fn test_lorebook_real_sqlite_anchors_impersonate_and_swipe_rollback_http()
         "vault must anchor at real Narration SQLite id: {debug_json}"
     );
 
-    // Retry Narration without naming "vault": drops "vault" on active Swipe 1.
     assert!(
         post_on_last_message(&app, "/swipe/new")
             .await
@@ -1903,7 +1897,6 @@ async fn test_lorebook_real_sqlite_anchors_impersonate_and_swipe_rollback_http()
         "retried swipe without vault keyword removes vault: {debug_retry}"
     );
 
-    // Switch back to Swipe 0 -> vault restores and feeds Impersonate per Decision 4.
     let switch_to_0 = post_empty(&app, &format!("/message/{}/swipe/0", narr_msg.id)).await;
     assert!(switch_to_0.status().is_success());
     let debug_sw0: serde_json::Value =
@@ -1983,7 +1976,6 @@ async fn test_trigger_loads_enter_event_narration_prompt_and_hold_on_retrigger_h
             .after_narration(analysis_report(&[], None))
             .event_narration("Katryn unbolts the iron door.")
             .after_narration(analysis_report(&[], None))
-            // Retrigger adds another event narration.
             .event_narration("The iron vault groans open.")
             .after_narration(analysis_report(&[], None)),
     );

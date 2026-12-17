@@ -281,7 +281,6 @@ fn options_reads_loaded_keyed_entries_and_hides_unloaded_keyed_entries() {
     assert!(user.contains("--- Ledger ---\nLoaded keyed secret."));
     assert!(!user.contains("SILAS_UNLOADED_DESC"));
     assert!(!user.contains("UNLOADED_CIPHER_TEXT"));
-    // Always-on Carla's card does not name even a later-loaded keyed Character in Layer 1.
     assert!(!user.contains("CARLA_REL_TO_LOADED"));
     assert!(!user.contains("CARLA_REL_TO_UNLOADED"));
     assert!(user.contains(DRAMATIC_IRONY_CLOSING_LINE));

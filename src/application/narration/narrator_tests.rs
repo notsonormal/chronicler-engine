@@ -415,7 +415,6 @@ fn test_narrator_scans_input_continue_guide_and_impersonate_direction_for_keyed_
         ..default_story_row(MessageType::Narration)
     }];
 
-    // Action with pending input scans input at pending row id.
     let mut action_history = fixture.scene.history.clone();
     action_history.push(StoryRow::typed_input(2, "Ask about Katryn.".to_string()));
     let action_case = fixture.case_for(
@@ -427,7 +426,6 @@ fn test_narrator_scans_input_continue_guide_and_impersonate_direction_for_keyed_
     assert!(action_prompt.contains("<LoadedLore>\nAdded to the story here:\n--- Katryn ---"));
     assert!(!action_prompt.contains("Obsidian Vault"));
 
-    // Continue with guide scans guide at last history id.
     let continue_case = fixture.case_for(
         Generation::Narration {
             guide: Some("Reveal the vault door.".to_string()),
@@ -439,7 +437,6 @@ fn test_narrator_scans_input_continue_guide_and_impersonate_direction_for_keyed_
     assert!(continue_prompt.contains("--- Obsidian Vault ---\nBeneath the chapel."));
     assert!(!continue_prompt.contains("Hidden courier from the north."));
 
-    // Impersonate scans direction AND receives always-on/loaded cards + dramatic irony line.
     let imp_case = fixture.case_for(
         Generation::Impersonate {
             direction: Some("Mention the vault.".to_string()),

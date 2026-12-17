@@ -1137,7 +1137,6 @@ async fn test_history_cut_post_cut_loaded_lore_and_unfiltered_story_memory_write
         lorebook,
         ..(*base.world).clone()
     };
-    // Trigger loads vault on the first turn when nothing matched yet, or memory entry unlocks vault!
     world.triggers = vec![];
 
     let model = Arc::new(
@@ -1159,8 +1158,6 @@ async fn test_history_cut_post_cut_loaded_lore_and_unfiltered_story_memory_write
         empty_sqlite_storage(),
         ONE_CUT.padding,
     );
-    // Mark `vault` and `dorian` loaded in an early dropped padded message so `vault` comes back
-    // via MemoryEntry ("obsidian vault") while `dorian` stays dropped.
     let early_msgs = storage.stories().messages(game).expect("messages");
     let first_padded_id = early_msgs[1].id;
     let last_msg = early_msgs.last().expect("last padded message");
@@ -1192,14 +1189,11 @@ async fn test_history_cut_post_cut_loaded_lore_and_unfiltered_story_memory_write
     let story = StoryApp::of(model.clone(), app, state, storage, game);
     let calls = story.calls_of_action("look").await;
 
-    // Decision 3: StoryMemory writer sees EVERY Character card unfiltered (Carla, Mara, Dorian).
     let writer_prompt = of_role(&calls, Role::StoryMemory).user_prompt();
     assert!(writer_prompt.contains("--- Carla ---"), "{writer_prompt}");
     assert!(writer_prompt.contains("--- Mara ---"), "{writer_prompt}");
     assert!(writer_prompt.contains("--- Dorian ---"), "{writer_prompt}");
 
-    // Narrator holds post-cut <LoadedLore> right after <StoryMemory> with Mara (Opening) + Vault (Memory),
-    // while omitting Dorian (neither in Opening, MemoryEntries, repeating Triggers, nor kept Messages).
     let narrator_prompt = of_role(&calls, Role::Narrator).user_prompt();
     let mem_end = narrator_prompt
         .find("</StoryMemory>")

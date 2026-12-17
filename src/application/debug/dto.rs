@@ -9,8 +9,6 @@ use crate::domain::model::state::generation_status::{GenerationFailure, Step};
 use crate::domain::model::state::message_types::StoryRow;
 use crate::domain::model::trigger::Encounter;
 
-/// The wire shape of the Game status in `/debug/state`: the view of the
-/// application's `Status`.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub enum DebugStatus {
     /// No Job runs and the last one did not fail.

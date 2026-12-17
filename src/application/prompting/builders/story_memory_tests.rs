@@ -139,7 +139,6 @@ fn test_story_memory_and_post_cut_budget_jointly_inside_memory_space() {
         render_story_memory_and_post_cut(&history, &entries, MemorySpace::of(500), |_| {
             String::new()
         });
-    // Give enough space for both memory entries without Katryn's card, but too small with it.
     let tight_space = estimate_tokens(&fit_mem_only) + 2;
     let (trimmed_mem, trimmed_lore) = render_story_memory_and_post_cut(
         &history,
