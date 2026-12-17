@@ -122,6 +122,8 @@ The following routes have handler-module prefixes not listed in the script's `AR
 | POST | `/worlds/:world_key/characters/:key` | `update_character_handler` |
 | GET | `/fragment/worlds/:world_key/characters/:key/delete` | `delete_character_confirm_handler` |
 | POST | `/worlds/:world_key/characters/:key/delete` | `delete_character_handler` |
+| GET | `/fragment/worlds/:world_key/characters/:key/copy` | `copy_character_form_handler` |
+| POST | `/characters/copy` | `copy_character_handler` |
 | GET | `/fragment/worlds/:world_key/personas/new` | `new_world_persona_form_handler` |
 | POST | `/worlds/:world_key/personas` | `create_world_persona_handler` |
 | GET | `/fragment/worlds/:world_key/personas/:key/edit` | `edit_world_persona_form_handler` |
@@ -129,6 +131,9 @@ The following routes have handler-module prefixes not listed in the script's `AR
 | POST | `/worlds/:world_key/personas/:key/delete` | `delete_world_persona_handler` |
 | GET | `/fragment/personas/new` | `new_free_persona_form_handler` |
 | POST | `/personas` | `create_free_persona_handler` |
+| GET | `/fragment/worlds/:world_key/personas/:key/copy` | `copy_world_persona_form_handler` |
+| GET | `/fragment/personas/:key/copy` | `copy_free_persona_form_handler` |
+| POST | `/personas/copy` | `copy_persona_handler` |
 | GET | `/fragment/personas/:key/edit` | `edit_free_persona_form_handler` |
 | POST | `/personas/:key` | `update_free_persona_handler` |
 | POST | `/personas/:key/delete` | `delete_free_persona_handler` |

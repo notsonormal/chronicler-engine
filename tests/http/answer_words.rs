@@ -650,6 +650,11 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
         "The Character was not deleted.",
     ),
     (
+        "/characters/copy",
+        "/characters/copy",
+        "The Character was not copied.",
+    ),
+    (
         "/worlds/:world_key/personas",
         "/worlds/test/personas",
         "The Persona was not created.",
@@ -674,6 +679,11 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
         "/personas/:key/delete",
         "/personas/test_player/delete",
         "The Persona was not deleted.",
+    ),
+    (
+        "/personas/copy",
+        "/personas/copy",
+        "The Persona was not copied.",
     ),
     (
         "/connections/add",
@@ -786,6 +796,11 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
         "The form was not opened.",
     ),
     (
+        "/fragment/worlds/:world_key/characters/:key/copy",
+        "/fragment/worlds/test/characters/character_1/copy",
+        "The form was not opened.",
+    ),
+    (
         "/fragment/worlds/:world_key/personas/new",
         "/fragment/worlds/test/personas/new",
         "The form was not opened.",
@@ -796,8 +811,18 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
         "The form was not opened.",
     ),
     (
+        "/fragment/worlds/:world_key/personas/:key/copy",
+        "/fragment/worlds/test/personas/test_resident/copy",
+        "The form was not opened.",
+    ),
+    (
         "/fragment/personas/new",
         "/fragment/personas/new",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/personas/:key/copy",
+        "/fragment/personas/test_player/copy",
         "The form was not opened.",
     ),
     (

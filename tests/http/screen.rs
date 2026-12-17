@@ -161,6 +161,7 @@ async fn test_every_post_route_answers_with_the_revision_stamp() {
             "/worlds/no-such-world/characters/no-such/delete".into(),
             String::new(),
         ),
+        ("/characters/copy", "/characters/copy".into(), String::new()),
         (
             "/worlds/:world_key/personas",
             "/worlds/no-such-world/personas".into(),
@@ -183,6 +184,7 @@ async fn test_every_post_route_answers_with_the_revision_stamp() {
             "/personas/no-such/delete".into(),
             String::new(),
         ),
+        ("/personas/copy", "/personas/copy".into(), String::new()),
         (
             "/connections/add",
             "/connections/add".into(),
@@ -399,7 +401,7 @@ const JOB_BUSY_ROUTES: [&str; 13] = [
 
 const SEND_LOCKED_SETTINGS_ROUTES: [&str; 1] = ["/games/:id/settings"];
 
-const NON_BUSY_POST_ROUTES: [&str; 34] = [
+const NON_BUSY_POST_ROUTES: [&str; 36] = [
     "/reset",
     "/status/reset-busy",
     "/games",
@@ -415,12 +417,14 @@ const NON_BUSY_POST_ROUTES: [&str; 34] = [
     "/worlds/:world_key/characters",
     "/worlds/:world_key/characters/:key",
     "/worlds/:world_key/characters/:key/delete",
+    "/characters/copy",
     "/worlds/:world_key/personas",
     "/worlds/:world_key/personas/:key",
     "/worlds/:world_key/personas/:key/delete",
     "/personas",
     "/personas/:key",
     "/personas/:key/delete",
+    "/personas/copy",
     "/connections/add",
     "/connections/test",
     "/connections/:id/test",

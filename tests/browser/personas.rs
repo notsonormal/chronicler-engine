@@ -240,8 +240,109 @@ async fn check_create_edit_and_delete_world_and_free_personas(
     .await;
 }
 
+// [docs/specs/browser_personas.md] SCENARIO: 54.4
+async fn check_copying_a_persona_selects_the_copy_and_opens_its_editor(
+    page: playwright_rs::Page,
+    _port: u16,
+) {
+    open_worlds_tab(&page).await;
+    let details = r#"details[data-tree-node="world:test"] > summary"#;
+    page.locator(details)
+        .await
+        .click(None) // settle-guard-exempt: local details toggle reveals tree leaves.
+        .await
+        .unwrap();
+    let leaf = r#".worlds-rail [data-worlds-sel="world:test:persona:test_resident"]"#;
+    wait_until_visible(&page, leaf, Duration::from_secs(5)).await;
+    page.locator(leaf)
+        .await
+        .click(None) // settle-guard-exempt: selecting a tree leaf triggers a screen poll load.
+        .await
+        .unwrap();
+    wait_until_visible(
+        &page,
+        "#world-persona-copy-open-test-test_resident",
+        Duration::from_secs(5),
+    )
+    .await;
+    click_and_settle(
+        &page,
+        "#world-persona-copy-open-test-test_resident",
+        "#edit-dialog-body",
+    )
+    .await;
+
+    let targets: Vec<Vec<String>> = page
+        .evaluate::<(), Vec<Vec<String>>>(
+            r#"() => Array.from(document.querySelectorAll('#copy-target option')).map(
+                (option) => [option.value, option.textContent.trim()],
+            )"#,
+            None,
+        )
+        .await
+        .unwrap();
+    let free_target = targets
+        .iter()
+        .find(|target| target[1] == "Free Personas")
+        .unwrap_or_else(|| panic!("Free Personas is a copy target: {targets:?}"))
+        .clone();
+    assert!(
+        !free_target[0].is_empty(),
+        "the Free Personas option of the required select has a submittable value: {targets:?}"
+    );
+    assert!(
+        targets.iter().all(|target| target[0] != "test"),
+        "the source World is never a copy target: {targets:?}"
+    );
+
+    page.locator("#copy-target")
+        .await
+        .select_option(free_target[0].as_str(), None) // settle-guard-exempt: local select change in the copy dialog.
+        .await
+        .unwrap();
+    page.locator(r#"#edit-dialog form[data-copy-form] button[type="submit"]"#)
+        .await
+        .click(None) // settle-guard-exempt: empty copy answer triggers screen poll and editor open.
+        .await
+        .unwrap();
+
+    assert!(
+        wait_for_condition_async(Duration::from_secs(10), POLL_INTERVAL, || async {
+            page.evaluate::<(), bool>(
+                r#"() => {
+                    const dialog = document.getElementById('edit-dialog');
+                    const key = document.getElementById('persona-key');
+                    const desc = document.getElementById('persona-description');
+                    const title = document.getElementById('edit-dialog-title');
+                    const leaf = document.querySelector(
+                        '.worlds-rail [data-worlds-sel="free:persona:test_resident_2"]',
+                    );
+                    return Boolean(
+                        dialog && dialog.open && key && key.value === 'test_resident_2'
+                        && key.readOnly && desc
+                        && desc.value === 'A resident of the Test Realm testing World Personas'
+                        && title && title.textContent.includes('Edit Test Resident')
+                        && leaf && leaf.getAttribute('aria-current') === 'true'
+                        && document.documentElement.dataset.worldsSelection
+                            === 'free:persona:test_resident_2'
+                    );
+                }"#,
+                None,
+            )
+            .await
+            .unwrap_or(false)
+        })
+        .await,
+        "copying the Persona must select the copy and open its editor"
+    );
+    click_and_close_dialog(&page, r#"#edit-dialog button:has-text("Cancel")"#).await;
+}
+
 pub(super) async fn run_checks(runner: &mut FullStackRunner) {
     runner
         .run(check_create_edit_and_delete_world_and_free_personas)
+        .await;
+    runner
+        .run(check_copying_a_persona_selects_the_copy_and_opens_its_editor)
         .await;
 }

@@ -5,6 +5,9 @@ use std::sync::Arc;
 use crate::adapters::driven::storage::Storage;
 use crate::adapters::driven::storage::DeletedSeedKey;
 use crate::adapters::driven::storage::worlds::WorldWithMap;
+use crate::application::utils::card_copy::{
+    CopyContext, CopyKeyRule, CopyPlace, CopyTarget, choose_copy_key,
+};
 use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::application::portrait_upload::PortraitUploads;
 use crate::domain::model::character::CharacterCard;
@@ -64,12 +67,8 @@ impl CharacterCatalogue {
         key: &str,
     ) -> Result<CharacterFormContext, ApplicationError> {
         let world = self.require_world(world_key)?;
+        let character = self.require_character(&world, key)?;
         let characters = self.storage.list_characters(world.world_id)?;
-        let Some(character) = characters.iter().find(|c| c.id == key).cloned() else {
-            return Err(ApplicationError::not_found(MissingRecord::Character(Some(
-                key.to_string(),
-            ))));
-        };
         let other_characters = Self::sorted_other_characters(&characters, Some(key));
         let triggers = Self::trigger_names_for(&world, key);
         Ok(CharacterFormContext {
@@ -81,24 +80,101 @@ impl CharacterCatalogue {
         })
     }
 
+    pub fn character_copy_context(
+        &self,
+        source_world_key: &str,
+        source_key: &str,
+    ) -> Result<CopyContext, ApplicationError> {
+        let world = self.require_world(source_world_key)?;
+        let source = self.require_character(&world, source_key)?;
+        let targets = self
+            .storage
+            .list_worlds()?
+            .into_iter()
+            .filter(|target| target.key != source_world_key)
+            .map(|target| CopyTarget {
+                world_key: Some(target.key),
+                label: target.name,
+            })
+            .collect();
+        Ok(CopyContext {
+            source_place: CopyPlace::World {
+                key: world.world_card.key,
+                name: world.world_card.name,
+            },
+            source_key: source.id,
+            source_name: source.sheet.name,
+            targets,
+        })
+    }
+
     pub fn create_character(
         &self,
         world_key: &str,
         card: CharacterCard,
         uploads: PortraitUploads,
     ) -> Result<CharacterCard, ApplicationError> {
+        self.create_character_in(world_key, card, Self::scope_phrase(), uploads)
+    }
+
+    pub fn copy_character(
+        &self,
+        source_world_key: &str,
+        source_key: &str,
+        target_world_key: &str,
+    ) -> Result<CharacterCard, ApplicationError> {
+        let source_world = self.require_world(source_world_key)?;
+        let source = self.require_character(&source_world, source_key)?;
+        let target_world = self.require_world(target_world_key)?;
+        if source_world_key == target_world_key {
+            return Err(ApplicationError::invalid(
+                "A Character cannot be copied into her own World",
+            ));
+        }
+        let source_key = source.id.as_str();
+        let key = choose_copy_key(source_key, CopyKeyRule::KeepBaseIfFree, |candidate| {
+            if candidate != source_key
+                && source.relationships.iter().any(|rel| rel.with == candidate)
+            {
+                return Ok(true);
+            }
+            self.key_is_taken(&target_world, candidate)
+        })?;
+        let mut card = source;
+        card.id = key;
+        let scope_phrase = format!("in the World \"{}\"", target_world.world_card.name);
+        self.create_character_in(
+            target_world_key,
+            card,
+            &scope_phrase,
+            PortraitUploads::default(),
+        )
+    }
+
+    fn create_character_in(
+        &self,
+        world_key: &str,
+        card: CharacterCard,
+        scope_phrase: &str,
+        uploads: PortraitUploads,
+    ) -> Result<CharacterCard, ApplicationError> {
         let world = self.require_world(world_key)?;
         let id = validate_card_key(&card.id).map_err(ApplicationError::invalid)?;
-        if self.storage.is_seed_deleted(DeletedSeedKey::Character {
-            world_key,
-            character_key: &id,
-        })? {
-            return Err(ApplicationError::invalid(format!(
-                "Character key '{id}' was deleted and cannot be reused"
+        if self.key_is_taken(&world, &id)? {
+            if self.storage.is_seed_deleted(DeletedSeedKey::Character {
+                world_key,
+                character_key: &id,
+            })? {
+                return Err(ApplicationError::invalid(format!(
+                    "Character key '{id}' was deleted and cannot be reused"
+                )));
+            }
+            return Err(ApplicationError::already_exists(format!(
+                "A Character with key '{id}' already exists"
             )));
         }
 
-        let mut card = self.prepare_card(world.world_id, id, None, card)?;
+        let mut card = self.prepare_card(world.world_id, id, None, card, scope_phrase)?;
         let images = uploads.attach_to(&mut card.sheet)?;
         self.storage
             .create_character(world.world_id, &card, &images)?;
@@ -113,7 +189,13 @@ impl CharacterCatalogue {
         uploads: PortraitUploads,
     ) -> Result<CharacterCard, ApplicationError> {
         let world = self.require_world(world_key)?;
-        let mut card = self.prepare_card(world.world_id, key.to_string(), Some(key), card)?;
+        let mut card = self.prepare_card(
+            world.world_id,
+            key.to_string(),
+            Some(key),
+            card,
+            Self::scope_phrase(),
+        )?;
         let images = uploads.attach_to(&mut card.sheet)?;
         let updated = self
             .storage
@@ -132,12 +214,8 @@ impl CharacterCatalogue {
         key: &str,
     ) -> Result<CharacterDeleteImpact, ApplicationError> {
         let world = self.require_world(world_key)?;
+        let character = self.require_character(&world, key)?;
         let characters = self.storage.list_characters(world.world_id)?;
-        let Some(card) = characters.iter().find(|c| c.id == key) else {
-            return Err(ApplicationError::not_found(MissingRecord::Character(Some(
-                key.to_string(),
-            ))));
-        };
 
         let game_count = self.storage.count_world_games(world_key)?;
         let trigger_names = Self::trigger_names_for(&world, key);
@@ -152,8 +230,8 @@ impl CharacterCatalogue {
         Ok(CharacterDeleteImpact {
             world_key: world.world_card.key,
             world_name: world.world_card.name,
-            character_key: card.id.clone(),
-            character_name: card.sheet.name.clone(),
+            character_key: character.id.clone(),
+            character_name: character.sheet.name.clone(),
             game_count,
             trigger_names,
             relationship_owners,
@@ -179,6 +257,7 @@ impl CharacterCatalogue {
         key: String,
         except_id: Option<&str>,
         mut card: CharacterCard,
+        scope_phrase: &str,
     ) -> Result<CharacterCard, ApplicationError> {
         let existing = self.storage.list_characters(world_id)?;
         if let Some(target_key) = except_id
@@ -192,15 +271,14 @@ impl CharacterCatalogue {
         let same_place = existing
             .iter()
             .map(|c| (c.id.as_str(), c.sheet.name.as_str()));
-        let key_taken = existing.iter().any(|c| c.id == key);
         let sheet = prepare_card_sheet(
             &key,
             except_id,
             card.sheet,
             same_place,
-            key_taken,
+            false,
             "Character",
-            "in this World",
+            scope_phrase,
         )?;
 
         let raw_relationships = std::mem::take(&mut card.relationships);
@@ -212,8 +290,41 @@ impl CharacterCatalogue {
         Ok(card)
     }
 
+    fn key_is_taken(&self, world: &WorldWithMap, key: &str) -> Result<bool, ApplicationError> {
+        if self
+            .storage
+            .list_characters(world.world_id)?
+            .iter()
+            .any(|c| c.id == key)
+        {
+            return Ok(true);
+        }
+        Ok(self.storage.is_seed_deleted(DeletedSeedKey::Character {
+            world_key: &world.world_card.key,
+            character_key: key,
+        })?)
+    }
+
+    fn require_character(
+        &self,
+        world: &WorldWithMap,
+        key: &str,
+    ) -> Result<CharacterCard, ApplicationError> {
+        self.storage
+            .list_characters(world.world_id)?
+            .into_iter()
+            .find(|c| c.id == key)
+            .ok_or_else(|| {
+                ApplicationError::not_found(MissingRecord::Character(Some(key.to_string())))
+            })
+    }
+
     fn require_world(&self, world_key: &str) -> Result<WorldWithMap, ApplicationError> {
         ApplicationError::missing_world(world_key, self.storage.get_world(world_key)?)
+    }
+
+    fn scope_phrase() -> &'static str {
+        "in this World"
     }
 
     fn sorted_other_characters(

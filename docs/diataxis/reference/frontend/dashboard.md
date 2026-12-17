@@ -107,6 +107,8 @@ The page records the stamp (`data-revision`) of each load. Eight events clear th
 
 The edit dialog is one modal dialog of the shell, outside every part. It holds every form that waits for a Save.
 
+A copy form answers the copy's selection and editor URL in `X-Chronicler-Copy-Selection` and `X-Chronicler-Copy-Edit`. The shell selects the copy, waits for the Worlds part to show it, and opens its editor after the copy dialog closes.
+
 ## Failures and Health
 
 A failure shows where its scope is. An invalid answer to a form with typed input shows in the slot of that form. A failed answer to a control of the Rewrite panel shows in `.rewrite-refusal`. Every other report shows in the notice place `#notice` under the header, on every tab.
@@ -138,7 +140,7 @@ The management panels are Settings, Prompt Presets, Worlds, Games, and LLM Messa
 
 - **Settings**: the LLM connections and the Connection slots on the Connections sub-tab, and the text-check settings on the Text Check sub-tab.
 - **Prompt Presets**: the prompt presets of each type. A card shows a short preview, and the full preset opens in the edit dialog.
-- **Worlds**: a tree of the Worlds (with each World's Characters, World Personas, and Triggers) and the Free Personas beside a preview pane for the selected item. The World editor, the Trigger editor, the tabbed Character editor, the Character delete confirmation, and the tabbed Persona editor open in the edit dialog. The Character and Persona editors save as `multipart/form-data`. Each portrait slot takes a PNG, JPEG or WebP file of up to 10 MB, which the editor previews until Save, and a slot can also pick a seed image or an earlier upload. The type comes from the bytes. `GET /images/<hash>` serves an upload.
+- **Worlds**: a tree of the Worlds (with each World's Characters, World Personas, and Triggers) and the Free Personas beside a preview pane for the selected item. The World editor and Trigger editor open in the edit dialog. The tabbed Character editor, Character copy dialog, Character delete confirmation, tabbed Persona editor, and Persona copy dialog also open there. The Character and Persona editors save as `multipart/form-data`. Each portrait slot takes a PNG, JPEG or WebP file of up to 10 MB. The editor previews the file until Save, and a slot can also pick a seed image or an earlier upload. The type comes from the bytes. `GET /images/<hash>` serves an upload.
 - **Games**: the active Game, the New Game control, and the saved Games of every World, in pages. A Game has a stable generated name and a Display name.
 - **LLM Messages**: the record of each LLM call that a role makes, failed calls included. A row shows the header of the call, plus a non-error unprompted badge and entry list when a Narration or event Narration named keyed entries absent from its prompt. The full record opens in the edit dialog.
 

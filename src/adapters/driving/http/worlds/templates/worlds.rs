@@ -7,6 +7,7 @@ use askama::Template;
 use crate::adapters::driving::http::utils::template_helpers::{select_options_html, truncated_preview};
 use crate::adapters::driving::http::view_models::{SafeHtml, SelectOptionView};
 use crate::adapters::driving::http::worlds::selection::{WorldGroupKind, WorldsSelection};
+use crate::application::utils::card_copy::persona_place_label;
 use crate::domain::model::character::{CharacterCard, CharacterSheet, Persona};
 use crate::domain::model::map::MapDef;
 use crate::domain::model::scenario::StartingScenario;
@@ -119,6 +120,8 @@ pub enum CardDeleteAction {
 pub struct CardEditActionsView {
     pub edit_id: String,
     pub edit_get: String,
+    pub copy_id: String,
+    pub copy_get: String,
     pub delete_id: String,
     pub delete_action: CardDeleteAction,
 }
@@ -402,6 +405,7 @@ pub enum WorldsPreviewView {
             {% if let Some(actions) = card.edit_actions %}
             <div class="world-pane-actions">
                 <button type="button" class="btn-cyan" id="{{ actions.edit_id }}" hx-get="{{ actions.edit_get }}" hx-target="#edit-dialog-body" hx-swap="innerHTML">Edit</button>
+                <button type="button" class="btn-cyan" id="{{ actions.copy_id }}" hx-get="{{ actions.copy_get }}" hx-target="#edit-dialog-body" hx-swap="innerHTML">Copy…</button>
                 {% match actions.delete_action %}
                 {% when CardDeleteAction::DialogGet with (url) %}
                 <button type="button" class="btn-danger" id="{{ actions.delete_id }}" hx-get="{{ url }}" hx-target="#edit-dialog-body" hx-swap="innerHTML">Delete</button>
@@ -1018,8 +1022,10 @@ impl WorldsPanelTemplate {
             trigger_links,
             edit_actions: Some(CardEditActionsView {
                 edit_id: format!("character-edit-open-{}-{}", entry.world.key, card.id),
-                edit_get: format!(
-                    "/fragment/worlds/{}/characters/{}/edit",
+                edit_get: WorldsSelection::character_edit_url(&entry.world.key, &card.id),
+                copy_id: format!("character-copy-open-{}-{}", entry.world.key, card.id),
+                copy_get: format!(
+                    "/fragment/worlds/{}/characters/{}/copy",
                     entry.world.key, card.id
                 ),
                 delete_id: format!("character-delete-open-{}-{}", entry.world.key, card.id),
@@ -1033,25 +1039,30 @@ impl WorldsPanelTemplate {
 
     fn persona_preview(persona: &Persona, world: Option<(&str, &str)>) -> WorldsPreviewView {
         let key = &persona.card.key;
-        let (place_line, edit_id, edit_get, delete_id, delete_url) = match world {
-            Some((world_key, world_name)) => (
-                format!("World Persona of {world_name}"),
+        let place_line = persona_place_label(world.map(|(_, world_name)| world_name));
+        let (edit_id, copy_id, copy_get, delete_id, delete_url) = match world {
+            Some((world_key, _)) => (
                 format!("world-persona-edit-open-{world_key}-{key}"),
-                format!("/fragment/worlds/{world_key}/personas/{key}/edit"),
+                format!("world-persona-copy-open-{world_key}-{key}"),
+                format!("/fragment/worlds/{world_key}/personas/{key}/copy"),
                 format!("world-persona-delete-{world_key}-{key}"),
                 format!("/worlds/{world_key}/personas/{key}/delete"),
             ),
             None => (
-                "Free Persona (no World)".to_string(),
                 format!("free-persona-edit-open-{key}"),
-                format!("/fragment/personas/{key}/edit"),
+                format!("free-persona-copy-open-{key}"),
+                format!("/fragment/personas/{key}/copy"),
                 format!("free-persona-delete-{key}"),
                 format!("/personas/{key}/delete"),
             ),
         };
+        let edit_get =
+            WorldsSelection::persona_edit_url(world.map(|(world_key, _)| world_key), key);
         let edit_actions = CardEditActionsView {
             edit_id,
             edit_get,
+            copy_id,
+            copy_get,
             delete_id,
             delete_action: CardDeleteAction::ConfirmPost {
                 url: delete_url,

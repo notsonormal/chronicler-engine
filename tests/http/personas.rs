@@ -13,6 +13,7 @@ use chronicler_engine::test_support::{
 };
 
 use crate::support::html_select::options_of_select;
+use crate::support::http_fixtures::story_of_game;
 use crate::support::http_requests::{
     assert_answers_nothing, fetch_answer, fetch_body, post_action, post_card_form, post_form,
     response_body, wait_settled,
@@ -807,4 +808,547 @@ async fn test_created_world_persona_appears_in_new_game_form_of_its_world_only_h
         .unwrap();
     let pos_free_opt = html_second.find("lady_evelyn_free").unwrap();
     assert!(pos_world_opt < pos_free_group && pos_free_group < pos_free_opt);
+}
+
+// [docs/specs/personas.md] SCENARIO: 53.12
+#[tokio::test]
+async fn test_persona_copy_allowed_targets_key_rules_and_running_game_http() {
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .skip_seeding(true)
+        .build_with_state();
+
+    let source_id = storage
+        .seed_world(
+            &WorldCard {
+                key: "source_world".to_string(),
+                name: "Source World".to_string(),
+                ..Default::default()
+            },
+            &TestMap::single_room("room_1"),
+        )
+        .unwrap();
+    storage
+        .seed_world(
+            &WorldCard {
+                key: "target_world".to_string(),
+                name: "Target World".to_string(),
+                ..Default::default()
+            },
+            &TestMap::single_room("room_1"),
+        )
+        .unwrap();
+    storage
+        .seed_world(
+            &WorldCard {
+                key: "third_world".to_string(),
+                name: "Third World".to_string(),
+                ..Default::default()
+            },
+            &TestMap::single_room("room_1"),
+        )
+        .unwrap();
+
+    let mut julian = persona_card("julian", "Julian");
+    julian.sheet.description = "The reluctant heir.".to_string();
+    julian.sheet.personality = "Reserved and observant.".to_string();
+    julian.sheet.scenario = "Arriving at the estate.".to_string();
+    julian.sheet.example_dialogue = "I did not expect you.".to_string();
+    julian.sheet.secrets = "Knows the will was changed.".to_string();
+    julian.sheet.profile_image = Some("tests/data/images/test_headshot_1.png".to_string());
+    julian.sheet.headshot_image = Some("tests/data/images/test_headshot_2.png".to_string());
+    julian.inventory = vec!["brass key".to_string(), "folded letter".to_string()];
+    storage
+        .seed_persona("julian", Some(source_id), &julian)
+        .unwrap();
+
+    let mut wanderer = persona_card("wanderer", "Wanderer");
+    wanderer.sheet.description = "A traveler between towns.".to_string();
+    wanderer.sheet.personality = "Easygoing.".to_string();
+    wanderer.sheet.scenario = "Resting at a crossroads.".to_string();
+    wanderer.sheet.example_dialogue = "Which road leads north?".to_string();
+    wanderer.sheet.secrets = "Carries a map.".to_string();
+    wanderer.sheet.profile_image = Some("tests/data/images/test_headshot_2.png".to_string());
+    wanderer.sheet.headshot_image = Some("tests/data/images/test_headshot_2.png".to_string());
+    wanderer.inventory = vec!["compass".to_string()];
+    storage.seed_persona("wanderer", None, &wanderer).unwrap();
+    storage
+        .seed_persona("julian_2", None, &persona_card("julian_2", "Julian Two"))
+        .unwrap();
+    storage
+        .record_deleted_seed(DeletedSeedKey::Persona("julian_3"))
+        .unwrap();
+
+    let game_id = seed_game_row(
+        &storage,
+        &test_new_game("Source World", "source_world", "julian", "Heir Play"),
+    );
+    let game_before = storage.get_game(game_id.0).unwrap().unwrap();
+    let story_before = story_of_game(&state, game_id);
+
+    let (world_dialog_status, world_dialog) =
+        fetch_answer(&app, "/fragment/worlds/source_world/personas/julian/copy").await;
+    assert_eq!(world_dialog_status, StatusCode::OK);
+    assert!(world_dialog.contains(r#"hx-post="/personas/copy""#));
+    let world_targets = options_of_select(&world_dialog, "copy-target");
+    let world_values: Vec<&str> = world_targets
+        .iter()
+        .map(|option| option.value.as_str())
+        .collect();
+    assert_eq!(world_values, vec!["target_world", "third_world", "free"]);
+    let world_labels: Vec<&str> = world_targets
+        .iter()
+        .map(|option| option.label.as_str())
+        .collect();
+    assert_eq!(
+        world_labels,
+        vec!["Target World", "Third World", "Free Personas"]
+    );
+
+    let (free_dialog_status, free_dialog) =
+        fetch_answer(&app, "/fragment/personas/wanderer/copy").await;
+    assert_eq!(free_dialog_status, StatusCode::OK);
+    let free_targets = options_of_select(&free_dialog, "copy-target");
+    let free_values: Vec<&str> = free_targets
+        .iter()
+        .map(|option| option.value.as_str())
+        .collect();
+    assert_eq!(
+        free_values,
+        vec!["source_world", "target_world", "third_world"]
+    );
+    assert!(
+        free_targets
+            .iter()
+            .all(|option| option.label != "Free Personas"),
+        "Free Persona copy must not offer Free Personas as target: {free_dialog}"
+    );
+
+    let cases = [
+        (
+            "source_world",
+            "julian",
+            "target_world",
+            "julian_4",
+            Some("target_world"),
+            "world:target_world:persona:julian_4",
+            "/fragment/worlds/target_world/personas/julian_4/edit",
+            &julian,
+        ),
+        (
+            "source_world",
+            "julian",
+            "free",
+            "julian_5",
+            None,
+            "free:persona:julian_5",
+            "/fragment/personas/julian_5/edit",
+            &julian,
+        ),
+        (
+            "",
+            "wanderer",
+            "target_world",
+            "wanderer_2",
+            Some("target_world"),
+            "world:target_world:persona:wanderer_2",
+            "/fragment/worlds/target_world/personas/wanderer_2/edit",
+            &wanderer,
+        ),
+        (
+            "",
+            "wanderer",
+            "third_world",
+            "wanderer_3",
+            Some("third_world"),
+            "world:third_world:persona:wanderer_3",
+            "/fragment/worlds/third_world/personas/wanderer_3/edit",
+            &wanderer,
+        ),
+    ];
+
+    for (
+        source_world_key,
+        source_key,
+        target_world_key,
+        expected_key,
+        expected_world,
+        expected_selection,
+        expected_edit,
+        source_card,
+    ) in cases
+    {
+        let resp = post_form(
+            &app,
+            "/personas/copy",
+            &form_encode(&[
+                ("source_world_key", source_world_key),
+                ("source_key", source_key),
+                ("target_world_key", target_world_key),
+            ]),
+        )
+        .await;
+        assert_eq!(
+            resp.status(),
+            StatusCode::OK,
+            "{source_world_key}/{source_key} -> {target_world_key}"
+        );
+        assert_eq!(
+            resp.headers()
+                .get("x-chronicler-copy-selection")
+                .and_then(|value| value.to_str().ok()),
+            Some(expected_selection)
+        );
+        assert_eq!(
+            resp.headers()
+                .get("x-chronicler-copy-edit")
+                .and_then(|value| value.to_str().ok()),
+            Some(expected_edit)
+        );
+        assert_answers_nothing(resp).await;
+
+        let copy = storage
+            .get_persona(expected_key)
+            .unwrap()
+            .expect("the copied Persona must be stored");
+        assert_eq!(copy.world_key.as_deref(), expected_world);
+        let mut expected_card = source_card.clone();
+        expected_card.key = expected_key.to_string();
+        assert_eq!(copy.card, expected_card);
+        let edit_html = fetch_body(&app, expected_edit).await;
+        assert!(edit_html.contains("readonly"));
+        assert!(edit_html.contains(expected_key));
+        assert!(edit_html.contains(&source_card.sheet.name));
+    }
+
+    assert_eq!(
+        storage.get_persona("julian").unwrap().unwrap(),
+        Persona {
+            card: julian,
+            world_key: Some("source_world".to_string()),
+        },
+        "source World Persona stays"
+    );
+    assert_eq!(
+        storage.get_persona("wanderer").unwrap().unwrap(),
+        Persona {
+            card: wanderer,
+            world_key: None,
+        },
+        "source Free Persona stays"
+    );
+    assert_eq!(
+        storage.get_game(game_id.0).unwrap().unwrap(),
+        game_before,
+        "a copy changes nothing for a running Game row"
+    );
+    assert_eq!(
+        story_of_game(&state, game_id),
+        story_before,
+        "a copy writes nothing to a running Game story"
+    );
+}
+
+// [docs/specs/personas.md] SCENARIO: 53.13
+#[tokio::test]
+async fn test_persona_copy_refuses_own_place_clashes_missing_records_and_invalid_source_http() {
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .skip_seeding(true)
+        .build_with_state();
+
+    let source_id = storage
+        .seed_world(
+            &WorldCard {
+                key: "source_world".to_string(),
+                name: "Source World".to_string(),
+                ..Default::default()
+            },
+            &TestMap::single_room("room_1"),
+        )
+        .unwrap();
+    let clash_id = storage
+        .seed_world(
+            &WorldCard {
+                key: "clash_world".to_string(),
+                name: "Target Clash World".to_string(),
+                ..Default::default()
+            },
+            &TestMap::single_room("room_1"),
+        )
+        .unwrap();
+    storage
+        .seed_world(
+            &WorldCard {
+                key: "other_world".to_string(),
+                name: "Other World".to_string(),
+                ..Default::default()
+            },
+            &TestMap::single_room("room_1"),
+        )
+        .unwrap();
+    storage
+        .seed_world(
+            &WorldCard {
+                key: "gone_world".to_string(),
+                name: "Gone World".to_string(),
+                ..Default::default()
+            },
+            &TestMap::single_room("room_1"),
+        )
+        .unwrap();
+
+    for (key, name, world_id) in [
+        ("julian", "Julian", Some(source_id)),
+        ("local", "Free Name", Some(source_id)),
+        ("broken", "   ", Some(source_id)),
+        ("gone_persona", "Gone Persona", Some(source_id)),
+        ("resident", "Julian", Some(clash_id)),
+        ("free_existing", "Free Name", None),
+        ("wanderer", "Wanderer", None),
+        ("broken_free", "", None),
+        ("gone_free", "Gone Free", None),
+    ] {
+        storage
+            .seed_persona(key, world_id, &persona_card(key, name))
+            .unwrap();
+    }
+    assert!(
+        storage
+            .delete_persona(Some(source_id), "gone_persona")
+            .unwrap()
+    );
+    assert!(storage.delete_persona(None, "gone_free").unwrap());
+    storage.delete_world("gone_world").unwrap();
+
+    let before = personas_via_app(&state);
+
+    for (uri, expected) in [
+        (
+            "/fragment/worlds/source_world/personas/missing/copy",
+            "missing",
+        ),
+        (
+            "/fragment/worlds/source_world/personas/gone_persona/copy",
+            "gone_persona",
+        ),
+        ("/fragment/personas/gone_free/copy", "gone_free"),
+        (
+            "/fragment/worlds/no_such_world/personas/julian/copy",
+            "no_such_world",
+        ),
+    ] {
+        let (status, body) = fetch_answer(&app, uri).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{uri}");
+        assert!(body.contains(expected), "{uri}: {body}");
+    }
+
+    let copy = |source_world_key: &str, source_key: &str, target_world_key: &str| {
+        form_encode(&[
+            ("source_world_key", source_world_key),
+            ("source_key", source_key),
+            ("target_world_key", target_world_key),
+        ])
+    };
+
+    for (source_world_key, source_key, target_world_key, expected_status, expected_text) in [
+        (
+            "source_world",
+            "julian",
+            "source_world",
+            StatusCode::BAD_REQUEST,
+            "own place",
+        ),
+        ("", "wanderer", "free", StatusCode::BAD_REQUEST, "own place"),
+        (
+            "source_world",
+            "julian",
+            "clash_world",
+            StatusCode::BAD_REQUEST,
+            "Target Clash World",
+        ),
+        (
+            "source_world",
+            "local",
+            "free",
+            StatusCode::BAD_REQUEST,
+            "Free Personas",
+        ),
+        (
+            "source_world",
+            "broken",
+            "other_world",
+            StatusCode::BAD_REQUEST,
+            "Name cannot be empty",
+        ),
+        (
+            "",
+            "broken_free",
+            "other_world",
+            StatusCode::BAD_REQUEST,
+            "Name cannot be empty",
+        ),
+        (
+            "no_such_world",
+            "julian",
+            "other_world",
+            StatusCode::NOT_FOUND,
+            "no_such_world",
+        ),
+        (
+            "source_world",
+            "missing",
+            "other_world",
+            StatusCode::NOT_FOUND,
+            "missing",
+        ),
+        (
+            "source_world",
+            "gone_persona",
+            "other_world",
+            StatusCode::NOT_FOUND,
+            "gone_persona",
+        ),
+        (
+            "",
+            "no_such_free",
+            "other_world",
+            StatusCode::NOT_FOUND,
+            "no_such_free",
+        ),
+        (
+            "",
+            "gone_free",
+            "other_world",
+            StatusCode::NOT_FOUND,
+            "gone_free",
+        ),
+        (
+            "",
+            "wanderer",
+            "no_such_target",
+            StatusCode::NOT_FOUND,
+            "no_such_target",
+        ),
+        (
+            "",
+            "wanderer",
+            "gone_world",
+            StatusCode::NOT_FOUND,
+            "gone_world",
+        ),
+    ] {
+        let resp = post_form(
+            &app,
+            "/personas/copy",
+            &copy(source_world_key, source_key, target_world_key),
+        )
+        .await;
+        assert_eq!(
+            resp.status(),
+            expected_status,
+            "{source_world_key}/{source_key} -> {target_world_key}"
+        );
+        let body = response_body(resp).await;
+        assert!(
+            body.contains(expected_text),
+            "{source_world_key}/{source_key} -> {target_world_key} should contain {expected_text:?}: {body}"
+        );
+        if source_key == "julian" && target_world_key == "clash_world" {
+            assert!(
+                body.contains("Julian"),
+                "clash should name the Persona: {body}"
+            );
+        }
+        if source_key == "local" && target_world_key == "free" {
+            assert!(
+                body.contains("Free Name"),
+                "clash should name the Persona: {body}"
+            );
+        }
+    }
+
+    assert_eq!(
+        personas_via_app(&state),
+        before,
+        "refused copies must write nothing"
+    );
+    assert!(
+        storage
+            .list_personas()
+            .unwrap()
+            .iter()
+            .all(|persona| persona.world_key.as_deref() != Some("other_world"))
+    );
+}
+
+// [docs/specs/personas.md] SCENARIO: 53.14
+#[tokio::test]
+async fn test_persona_copy_dialog_in_one_world_offers_non_empty_free_target_http() {
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, _state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .skip_seeding(true)
+        .build_with_state();
+
+    let world_id = storage
+        .seed_world(
+            &WorldCard {
+                key: "lone_world".to_string(),
+                name: "Lone World".to_string(),
+                ..Default::default()
+            },
+            &TestMap::single_room("room_1"),
+        )
+        .unwrap();
+    storage
+        .seed_persona("julian", Some(world_id), &persona_card("julian", "Julian"))
+        .unwrap();
+
+    let (status, dialog) =
+        fetch_answer(&app, "/fragment/worlds/lone_world/personas/julian/copy").await;
+    assert_eq!(status, StatusCode::OK);
+    let targets = options_of_select(&dialog, "copy-target");
+    assert_eq!(
+        targets.len(),
+        1,
+        "one World offers only Free Personas: {dialog}"
+    );
+    assert_eq!(targets[0].label, "Free Personas");
+    assert!(
+        !targets[0].value.is_empty(),
+        "the only option of the required select must be submittable: {dialog}"
+    );
+
+    let resp = post_form(
+        &app,
+        "/personas/copy",
+        &form_encode(&[
+            ("source_world_key", "lone_world"),
+            ("source_key", "julian"),
+            ("target_world_key", &targets[0].value),
+        ]),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(
+        resp.headers()
+            .get("x-chronicler-copy-selection")
+            .and_then(|value| value.to_str().ok()),
+        Some("free:persona:julian_2")
+    );
+    assert_eq!(
+        resp.headers()
+            .get("x-chronicler-copy-edit")
+            .and_then(|value| value.to_str().ok()),
+        Some("/fragment/personas/julian_2/edit")
+    );
+    assert_answers_nothing(resp).await;
+    let copy = storage
+        .get_persona("julian_2")
+        .unwrap()
+        .expect("the copied Persona must be stored");
+    assert_eq!(copy.world_key, None);
 }

@@ -1,7 +1,7 @@
 # Build the copy of a Character and a Persona
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by: 16, 18, 19
 
 ## Question
@@ -48,3 +48,17 @@ One copy route for each kind (for example `POST /characters/copy` and `POST /per
 - A name clash is refused with a message that names the target, and the key suffix rule holds.
 - Spec scenarios in `docs/specs/characters.md` and `personas.md`, with tests.
 - `python build.py` passes, a `/code-review` runs and its findings are fixed, and the owner approves the commit.
+
+## Answer
+
+Built the Character and Persona copy on the editor services and handlers of tickets 18 and 19.
+
+- **Application copy path**: `CopyPlace`, `CopyTarget`, `CopyContext`, `CopyKeyRule`, `choose_copy_key`, `persona_place_label`, and `FREE_TARGET_VALUE = "free"` in `src/application/utils/card_copy.rs`. `CharacterCatalogue::character_copy_context` / `copy_character` and `PersonaCatalogue::persona_copy_context` / `copy_persona` read the source card, replace its key, and write through the same `create_character_in` / `create_persona_in` path as create (no duplicated create checks), with `PortraitUploads::default()` so a copy shares the source's image path and stores no new upload.
+- **Targets**: a Character copies to every World except its source World; a Persona copies from a World to Free Personas or another World, and from free to any World. The copy never enters its own place (400). A missing source or target answers 404. A copy carries the whole author's card, including Relationships (kept, and flagged when their Character is absent in the target); Triggers stay in the World because a Character copy carries none. Character copy keeps its key when free in the target, otherwise takes the first free `_2`, `_3`, ... suffix, and skips any candidate equal to a source Relationship's `with` key so the copied Relationship never names the copied card itself. Persona copy always suffixes because Persona keys are unique across all Personas. A suffixed key truncates its base to fit the 64-character key limit without a trailing `_` before the suffix. A same-place name clash and every create check are refused by the create path; a copy adds no World change and leaves a running Game unchanged.
+- **HTTP and dialog**: `POST /characters/copy` and `POST /personas/copy` take urlencoded fields (`source_world_key`, `source_key`, `target_world_key`), with an omitted/empty `source_world_key` for a Free Persona and the `free` token for the Free Personas target. Invalid/refused copies answer 400 naming the rule or the clashing target; missing records answer 404. Success is an empty 200 with `X-Chronicler-Copy-Selection` and `X-Chronicler-Copy-Edit` naming the copy and its editor. Dialog fragments `GET /fragment/worlds/:world_key/characters/:key/copy`, `GET /fragment/worlds/:world_key/personas/:key/copy`, and `GET /fragment/personas/:key/copy` list only allowed targets, with `FREE_TARGET_VALUE = "free"` as the non-empty Free Personas option value (asked for in a one-World install), and `dashboard-dialog.js` handles the copy submission, selection, and opening the copy's editor.
+- **Ticket 21 integration**: after merging the portrait upload ticket, a copied Character or Persona whose portrait names `/images/<hash>` passes the create's upload checks; the upload is shared, stays while either source or copy names it, and is deleted when the last card naming it is deleted.
+- **Spec scenarios and tests**:
+  - `docs/specs/characters.md` 51.15 (`test_character_copy_allowed_targets_key_rules_and_running_game_http`), 51.16 (`test_character_copy_refuses_own_world_content_clashes_missing_records_and_invalid_source_http`), 51.17 (`test_character_copy_suffix_fits_key_limit_and_skips_relationship_target_http`), 51.18 (`test_copying_a_character_shares_its_uploaded_portrait_until_both_are_deleted_http`).
+  - `docs/specs/personas.md` 53.12 (`test_persona_copy_allowed_targets_key_rules_and_running_game_http`), 53.13 (`test_persona_copy_refuses_own_place_clashes_missing_records_and_invalid_source_http`), 53.14 (`test_persona_copy_dialog_in_one_world_offers_non_empty_free_target_http`).
+  - `docs/specs/browser_personas.md` 54.4 (`check_copying_a_persona_selects_the_copy_and_opens_its_editor`, `tests/browser/personas.rs`).
+  - Answer-word and HTML-form assertions: `tests/http/answer_words.rs`, `tests/http/screen.rs`.

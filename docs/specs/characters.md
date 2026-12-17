@@ -7,9 +7,11 @@ Endpoints:
 - `POST /worlds/:world_key/characters/:key`
 - `GET /fragment/worlds/:world_key/characters/:key/delete`
 - `POST /worlds/:world_key/characters/:key/delete`
+- `GET /fragment/worlds/:world_key/characters/:key/copy`
+- `POST /characters/copy`
 - `GET /images/:hash`
 
-The Character editor and delete confirmation dialog render inside `#edit-dialog-body`. A create or an edit is a `multipart/form-data` request: its text fields are the card, and its optional files `headshot_upload` and `profile_upload` are the portrait uploads. Valid creates, edits, and deletes return an empty 200 and bump the revision stamp. Invalid values or conflicts return 400 naming the rule. Requests targeting a missing World or deleted Character return 404.
+The Character editor, copy dialog, and delete confirmation dialog render inside `#edit-dialog-body`. A create or an edit is a `multipart/form-data` request: its text fields are the card, and its optional files `headshot_upload` and `profile_upload` are the portrait uploads. Valid creates, edits, copies, and deletes return an empty 200 and bump the revision stamp. A copy also names the copy's selection and editor in `X-Chronicler-Copy-Selection` and `X-Chronicler-Copy-Edit`. Invalid values or conflicts return 400 naming the rule. Requests targeting a missing World or deleted Character return 404.
 
 ## Scenarios
 
@@ -176,4 +178,58 @@ Given World "second_world" with Characters "alone" (PNG upload) and "shared" (JP
 When the client POST /worlds/second_world/delete
 Then the response is 200 with an empty body
 And GET /images/<hash> answers 404 for the PNG and WebP uploads and 200 for the JPEG upload
+```
+
+### Scenario 51.15: A Character copies to every other World, keeps its key or takes the first free suffix, and leaves a running Game unchanged
+
+```gherkin
+Given World "source_keep" with Character "gabriella" carrying sheet text, both images, inventory, a missing-Character relationship, and a Trigger naming her
+And Worlds "empty_world", "tombstone_world" with deleted Character key "gabriella", and "crowded_world" with Characters "gabriella" and "gabriella_2"
+And a running Game in "source_keep"
+When the client GET /fragment/worlds/source_keep/characters/gabriella/copy
+Then the response is 200 and offers only "Crowded World", "Empty World", and "Tombstone World" as targets, never "Source Keep"
+When the client POST /characters/copy from "source_keep" Character "gabriella" to "empty_world", "tombstone_world", and "crowded_world"
+Then each response is 200 with an empty body, and its selection and editor headers name the copies "gabriella", "gabriella_2", and "gabriella_3" respectively
+And each copy's editor dialog opens with its readonly key, the same sheet, images, inventory, and relationship text as the source, and the missing Character relationship flagged
+And the target Worlds receive no Trigger, the source Character stays unchanged, and the running Game row and story stay unchanged
+```
+
+### Scenario 51.16: A Character copy refuses its own World, name clashes, missing records, and a source the create check refuses
+
+```gherkin
+Given World "source_world" with valid Character "gabriella", deleted Character "gone_char", and Character "broken_char" whose relationship names herself
+And World "clash_world" named "Target Clash World" with Character "resident" named "Gabriella"
+And World "other_world", and deleted World "gone_world"
+When the client POST /characters/copy from "source_world" to "source_world"
+Then the response is 400 and nothing is written
+When the client POST /characters/copy from "gabriella" to "clash_world"
+Then the response is 400 naming "Gabriella" and "Target Clash World"
+When the client POST /characters/copy of "broken_char" to "other_world"
+Then the response is 400 with the create's self-relationship refusal
+When the client copies from a missing World, a missing or deleted Character, or to a missing or deleted World
+Then every response is 404 naming the missing record and nothing is written
+When the client opens the copy dialog for a missing or deleted source Character or World
+Then every response is 404 naming the missing record
+```
+
+### Scenario 51.17: A Character copy keeps a suffixed key under the 64-character limit and skips a key named by a source relationship
+
+```gherkin
+Given World "source_world" with a 64-character key ending "__b", a 64-character all-letter key, and Character "gabriella" whose relationship names "gabriella_2"
+And World "target_world" already holding Characters with those three keys
+When the client POST /characters/copy copies each Character from "source_world" to "target_world"
+Then each response is 200 and the copies take the truncated suffixed keys "a…_2", "c…_2", and "gabriella_3" with no trailing underscore before the suffix
+And each key fits the 64-character key rule and the copy of "gabriella" keeps her relationship with "gabriella_2"
+```
+
+### Scenario 51.18: A copy shares an uploaded portrait with its source, so the upload stays until both are deleted
+
+```gherkin
+Given World "source_world" with Character "uploader" whose portrait is an uploaded image at "/images/<hash>"
+When the client copies "uploader" to World "target_world"
+Then GET /images/<hash> answers 200 with the image's bytes
+When the client deletes the source Character "uploader"
+Then GET /images/<hash> still answers 200 because the copy names it
+When the client deletes the copied Character
+Then GET /images/<hash> answers 404
 ```

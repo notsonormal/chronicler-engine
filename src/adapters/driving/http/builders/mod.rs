@@ -1,6 +1,7 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
 
 pub mod card_submission;
+pub mod copy_dialog;
 pub mod forms;
 pub mod headers;
 pub mod presets;

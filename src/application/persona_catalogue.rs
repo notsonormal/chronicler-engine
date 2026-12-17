@@ -3,6 +3,9 @@
 use std::sync::Arc;
 
 use crate::adapters::driven::storage::{DeletedSeedKey, Storage, worlds::WorldWithMap};
+use crate::application::utils::card_copy::{
+    CopyContext, CopyKeyRule, CopyPlace, CopyTarget, choose_copy_key,
+};
 use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::application::portrait_upload::PortraitUploads;
 use crate::domain::model::{
@@ -80,25 +83,115 @@ impl PersonaCatalogue {
         })
     }
 
+    pub fn persona_copy_context(
+        &self,
+        source_world_key: Option<&str>,
+        source_key: &str,
+    ) -> Result<CopyContext, ApplicationError> {
+        let source_world = source_world_key
+            .map(|world_key| self.require_world(world_key))
+            .transpose()?;
+        let source = self.require_persona_in_place(source_world_key, source_key)?;
+        let mut targets: Vec<CopyTarget> = self
+            .storage
+            .list_worlds()?
+            .into_iter()
+            .filter(|world| source_world_key != Some(world.key.as_str()))
+            .map(|world| CopyTarget {
+                world_key: Some(world.key),
+                label: world.name,
+            })
+            .collect();
+        if source_world_key.is_some() {
+            targets.push(CopyTarget {
+                world_key: None,
+                label: "Free Personas".to_string(),
+            });
+        }
+        Ok(CopyContext {
+            source_place: match source_world {
+                Some(world) => CopyPlace::World {
+                    key: world.world_card.key,
+                    name: world.world_card.name,
+                },
+                None => CopyPlace::Free,
+            },
+            source_key: source.card.key,
+            source_name: source.card.sheet.name,
+            targets,
+        })
+    }
+
     pub fn create_persona(
         &self,
         world_key: Option<&str>,
         card: PersonaCard,
         uploads: PortraitUploads,
     ) -> Result<Persona, ApplicationError> {
+        self.create_persona_in(world_key, card, None, uploads)
+    }
+
+    pub fn copy_persona(
+        &self,
+        source_world_key: Option<&str>,
+        source_key: &str,
+        target_world_key: Option<&str>,
+    ) -> Result<Persona, ApplicationError> {
+        if let Some(world_key) = source_world_key {
+            self.require_world(world_key)?;
+        }
+        let source = self.require_persona_in_place(source_world_key, source_key)?;
+        let target_world = target_world_key
+            .map(|world_key| self.require_world(world_key))
+            .transpose()?;
+        if source_world_key == target_world_key {
+            return Err(ApplicationError::invalid(
+                "A Persona cannot be copied into her own place",
+            ));
+        }
+        let key = choose_copy_key(&source.card.key, CopyKeyRule::AlwaysSuffix, |candidate| {
+            self.key_is_taken(candidate)
+        })?;
+        let scope_phrase = match target_world.as_ref() {
+            Some(world) => format!("in the World \"{}\"", world.world_card.name),
+            None => Self::scope_phrase(target_world_key).to_string(),
+        };
+        let mut card = source.card;
+        card.key = key;
+        self.create_persona_in(
+            target_world_key,
+            card,
+            Some(scope_phrase),
+            PortraitUploads::default(),
+        )
+    }
+
+    fn create_persona_in(
+        &self,
+        world_key: Option<&str>,
+        card: PersonaCard,
+        scope_phrase: Option<String>,
+        uploads: PortraitUploads,
+    ) -> Result<Persona, ApplicationError> {
         let world = world_key.map(|wk| self.require_world(wk)).transpose()?;
         let world_id = world.as_ref().map(|w| w.world_id);
         let key = validate_card_key(&card.key).map_err(ApplicationError::invalid)?;
-        if self
-            .storage
-            .is_seed_deleted(DeletedSeedKey::Persona(&key))?
-        {
-            return Err(ApplicationError::invalid(format!(
-                "Persona key '{key}' was deleted and cannot be reused"
+        if self.key_is_taken(&key)? {
+            if self
+                .storage
+                .is_seed_deleted(DeletedSeedKey::Persona(&key))?
+            {
+                return Err(ApplicationError::invalid(format!(
+                    "Persona key '{key}' was deleted and cannot be reused"
+                )));
+            }
+            return Err(ApplicationError::already_exists(format!(
+                "A Persona with key '{key}' already exists"
             )));
         }
-
-        let mut card = self.prepare_card(world_key, key, None, card)?;
+        let scope_phrase =
+            scope_phrase.unwrap_or_else(|| Self::scope_phrase(world_key).to_string());
+        let mut card = self.prepare_card(world_key, key, None, card, &scope_phrase)?;
         let images = uploads.attach_to(&mut card.sheet)?;
         self.storage.create_persona(world_id, &card, &images)?;
         Ok(Persona {
@@ -116,7 +209,13 @@ impl PersonaCatalogue {
     ) -> Result<Persona, ApplicationError> {
         let world = world_key.map(|wk| self.require_world(wk)).transpose()?;
         let world_id = world.as_ref().map(|w| w.world_id);
-        let mut card = self.prepare_card(world_key, key.to_string(), Some(key), card)?;
+        let mut card = self.prepare_card(
+            world_key,
+            key.to_string(),
+            Some(key),
+            card,
+            Self::scope_phrase(world_key),
+        )?;
         let images = uploads.attach_to(&mut card.sheet)?;
         let updated = self.storage.update_persona(world_id, &card, &images)?;
         if !updated {
@@ -164,12 +263,33 @@ impl PersonaCatalogue {
         Ok(persona)
     }
 
+    fn key_is_taken(&self, key: &str) -> Result<bool, ApplicationError> {
+        if self
+            .storage
+            .list_personas()?
+            .iter()
+            .any(|p| p.card.key == key)
+        {
+            return Ok(true);
+        }
+        Ok(self.storage.is_seed_deleted(DeletedSeedKey::Persona(key))?)
+    }
+
+    fn scope_phrase(world_key: Option<&str>) -> &'static str {
+        if world_key.is_some() {
+            "in this World"
+        } else {
+            "among Free Personas"
+        }
+    }
+
     fn prepare_card(
         &self,
         world_key: Option<&str>,
         key: String,
         except_key: Option<&str>,
         mut card: PersonaCard,
+        scope_phrase: &str,
     ) -> Result<PersonaCard, ApplicationError> {
         let existing = self.storage.list_personas()?;
         if let Some(target_key) = except_key
@@ -186,17 +306,12 @@ impl PersonaCatalogue {
             .iter()
             .filter(|p| p.world_key.as_deref() == world_key)
             .map(|p| (p.card.key.as_str(), p.card.sheet.name.as_str()));
-        let key_taken = existing.iter().any(|p| p.card.key == key);
-        let scope_phrase = match world_key {
-            Some(_) => "in this World",
-            None => "among Free Personas",
-        };
         let sheet = prepare_card_sheet(
             &key,
             except_key,
             card.sheet,
             same_place,
-            key_taken,
+            false,
             "Persona",
             scope_phrase,
         )?;

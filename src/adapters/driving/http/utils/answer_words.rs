@@ -244,6 +244,7 @@ pub const ANSWER_WORDS: &[RouteWords] = &[
         "Character",
         "was not deleted",
     ),
+    RouteWords::new("/characters/copy", "Character", "was not copied"),
     RouteWords::new("/worlds/:world_key/personas", "Persona", "was not created"),
     RouteWords::new(
         "/worlds/:world_key/personas/:key",
@@ -258,6 +259,7 @@ pub const ANSWER_WORDS: &[RouteWords] = &[
     RouteWords::new("/personas", "Persona", "was not created"),
     RouteWords::new("/personas/:key", "Persona", "was not saved"),
     RouteWords::new("/personas/:key/delete", "Persona", "was not deleted"),
+    RouteWords::new("/personas/copy", "Persona", "was not copied"),
     RouteWords::new("/connections/add", "Connection", "was not saved"),
     RouteWords::new("/connections/:id/edit", "Connection", "was not saved"),
     RouteWords::new("/connections/test", "Connection", "was not tested"),
@@ -317,6 +319,11 @@ pub const ANSWER_WORDS: &[RouteWords] = &[
         "was not opened",
     ),
     RouteWords::new(
+        "/fragment/worlds/:world_key/characters/:key/copy",
+        "form",
+        "was not opened",
+    ),
+    RouteWords::new(
         "/fragment/worlds/:world_key/personas/new",
         "form",
         "was not opened",
@@ -326,7 +333,13 @@ pub const ANSWER_WORDS: &[RouteWords] = &[
         "form",
         "was not opened",
     ),
+    RouteWords::new(
+        "/fragment/worlds/:world_key/personas/:key/copy",
+        "form",
+        "was not opened",
+    ),
     RouteWords::new("/fragment/personas/new", "form", "was not opened"),
+    RouteWords::new("/fragment/personas/:key/copy", "form", "was not opened"),
     RouteWords::new("/fragment/personas/:key/edit", "form", "was not opened"),
     RouteWords::new("/fragment/connections/new", "form", "was not opened"),
     RouteWords::new("/fragment/connections/:id/edit", "form", "was not opened"),
