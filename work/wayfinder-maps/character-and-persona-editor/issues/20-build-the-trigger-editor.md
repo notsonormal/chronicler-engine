@@ -23,7 +23,6 @@ Let a person create, edit, delete and reorder the Triggers of a World from the T
   - A Trigger whose Character or Room the World lacks is kept, never fires, and is flagged.
 - **Reorder** ([the prototype](05-prototype-place-and-layout-of-the-editor.md), Answer 3): up and down arrows on each row of the Triggers pane, no drag. A move is a save.
 - **The refusals:** [what the editor refuses](16-grilling-what-the-editor-refuses.md).
-- **The link from a Character's editor:** see "Open decision" in [18](18-build-the-character-editor.md). This ticket builds whatever that decision chooses.
 
 ## What already exists
 
