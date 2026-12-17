@@ -27,3 +27,21 @@ Source: the follow-ups of [issue 97](../closed/97-refactor-split-gate-rs-behind-
 - `python scripts/verify_coverage.py check` is clean after the verify-gate skill's update path (record each changed function, with the reason the model needs no step).
 - `python .agents/skills/verify-gate/check.py` reports every config as expected.
 - The full gate passes.
+
+## Answer
+
+**Shape chosen.** One private-field struct `Holder { run: Option<RunHold>, active: Option<JobEntry>, tail: Vec<TailEntry> }` in `holder.rs` (the tail runs oldest first). `Holder`, `JobHolder`, `NonEmptyTail` and `JobSlotMut` are gone. This is the reviewers' `Holder { run, jobs }` shape with the jobs split into `active` and `tail`, which is also the shape of the TLA+ model (`kind`, `job`, `tail`), so the model needed no change. I considered a flat three-variant enum, which forbids both invalid states by type. I rejected it because every method would again match three variants, the cost that the issue names.
+
+**Transitions (all in `holder.rs`).** `Holder::of_run`, `Holder::accept_job(holders, game, entry, is_options)`, `Holder::end_job(holders, game, id)`, `release_send`, `set_step`, `active_job_mut`. Questions: `has_running_job`, `is_autoplay_run`, `has_job`, `send_is_free`, `job_may_write_options`, `locks_game_settings`, `active_busy`, `busy`. The fields are private to `holder.rs`, so the compiler stops any other file from matching on them.
+
+**One meaning of "free".** Only `end_job` removes a holder because it became free, and only `Holder::is_free` (no run, no active Job, empty tail) defines that. The old `remove_job` and `retain_excluding` returned opposite booleans, and both are gone. Stop, delete, replace and `end_autoplay` remove the whole holder without asking.
+
+**States the new shape could represent, and how they are kept out.**
+- A run with a tail: `of_run` builds an empty tail, and `accept_job` builds `run: None`. `accept_job` has `debug_assert!(previous.run.is_none())`. `check_accept_slot` already refuses a run holder through `send_is_free`.
+- An empty holder (an empty `TailOnly`): `end_job` removes the holder inside the same hold that empties it. No other transition removes an entry from a holder. `busy()` returns `Option<Busy>`, so an empty holder could not panic, and it would read as idle.
+
+**Duplicated Game read.** `GameWriter::game_or_not_accepted` replaces the three copies (`edit`, `set_room`, `require_game_and_persona`).
+
+**Lines in `gate/` (`wc -l`, all files).** Before: 1805. After: 1804. This includes 49 new test lines (two tests in `game_writer_tests.rs` that pin the free-after-end rule); without them, 1755. `holder.rs` went from 235 to 236 lines. The reviewers' estimate of about 150 lines saved did not hold. The saving is in the callers: `accept.rs`, `job_writer.rs` and `status.rs` lost about 70 lines of matching, and `holder.rs` took them back as transitions.
+
+**Coverage changes.** Removed the stale entries `NonEmptyTail::contains`, `Holder::has_active_job` and `JobHolder::remove_job`. Added `Holder::accept_job`, `end_job`, `is_free`, `has_running_job`, `send_is_free`, `release_send`, `set_step`, `job_may_write_options`, `active_busy` and `GameWriter::game_or_not_accepted`. Re-recorded the changed functions: `Holder::has_job` and `busy`, `check_accept_slot`, `accept`, `accept_for_autoplay`, `accept_in_autoplay_hold`, `reserve_for_autoplay`, the three status functions, `edit`, `set_room`, `hold_active`, `hold_any`, `release_send`, `save_memory_entries`, `save_options`, `step` and `Drop for JobWriter`. The model has no step for any of these changes: the old and the new code give the same holder state for every input, which I checked case by case for `TheJobEnds`. `check.py` ends with every config holding, and `--mutants` catches all 46. `sync_commit` moved to `f8c0e433`.
