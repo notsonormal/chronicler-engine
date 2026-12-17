@@ -1,7 +1,8 @@
 # `scripts/trial.py` cannot continue a Game that a provider failure stopped, and a rerun overwrites the pack
 
 Type: build (AFK)
-Status: open
+Status: resolved
+Resolution: built on branch issue-221, commit 6eb9f7da.
 Blocked by: —
 
 ## Question
