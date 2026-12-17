@@ -168,6 +168,124 @@ fn chat_completions_empty_answer_names_its_finish_reason() {
     );
 }
 
+fn failure_of_answer(body: &str) -> EngineError {
+    let endpoint = ChatCompletionsMock::answering(body);
+    let backend = ChatCompletionsBackend::from_config(&connection_to(
+        &endpoint,
+        LlmBackendType::OpenCodeGo,
+        "deepseek-v4.1-flash",
+    ));
+    backend
+        .complete(
+            "narrator",
+            &PromptPart::system_and_user("system", "user"),
+            &CallSettings::default(),
+        )
+        .expect_err("the body is not a usable answer")
+        .error
+}
+
+#[test]
+fn chat_completions_an_error_object_in_a_200_body_is_an_http_failure() {
+    for (body, expected_message) in [
+        (r#"{"error":{"message":"rate limited"}}"#, "rate limited"),
+        (r#"{"error":{}}"#, "Unknown API error"),
+    ] {
+        let failure = failure_of_answer(body);
+        match failure {
+            EngineError::Llm(LlmFailure::Http {
+                status,
+                body: message,
+            }) => {
+                assert_eq!(status, 200, "{body}");
+                assert_eq!(message, expected_message, "{body}");
+            }
+            other => panic!("expected Http for {body}: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn chat_completions_a_missing_choice_or_message_is_a_parse_error() {
+    for body in [
+        r#"{"id":"gen-1"}"#,
+        r#"{}"#,
+        r#"{"choices":[]}"#,
+        r#"{"choices":[{"finish_reason":"stop"}]}"#,
+        r#"{"choices":[{"message":null}]}"#,
+    ] {
+        let failure = failure_of_answer(body);
+        match failure {
+            EngineError::Llm(LlmFailure::ParseError {
+                raw_response,
+                expected_format,
+                ..
+            }) => {
+                assert_eq!(raw_response, body);
+                assert_eq!(expected_format, "choices[0].message.content");
+            }
+            other => panic!("expected ParseError for {body}: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn chat_completions_malformed_json_is_a_parse_error() {
+    for body in ["not json", "   \n\t  "] {
+        let failure = failure_of_answer(body);
+        match failure {
+            EngineError::Llm(LlmFailure::ParseError {
+                raw_response,
+                expected_format,
+                ..
+            }) => {
+                assert_eq!(raw_response, body);
+                assert_eq!(expected_format, "valid JSON");
+            }
+            other => panic!("expected ParseError for {body:?}: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn chat_completions_a_length_finish_reason_with_content_is_stopped_at_the_limit() {
+    let endpoint = ChatCompletionsMock::answering(
+        r#"{"choices":[{"message":{"content":"the door creaks"},"finish_reason":"length"}]}"#,
+    );
+    let backend = ChatCompletionsBackend::from_config(&connection_to(
+        &endpoint,
+        LlmBackendType::OpenCodeGo,
+        "deepseek-v4.1-flash",
+    ));
+
+    let result = backend
+        .complete(
+            "narrator",
+            &PromptPart::system_and_user("system", "user"),
+            &CallSettings::default(),
+        )
+        .expect("a cut answer is still returned");
+
+    assert_eq!(result.text, "the door creaks");
+    assert!(result.stopped_at_limit);
+}
+
+#[test]
+fn chat_completions_a_length_finish_reason_with_empty_content_spends_the_token_budget() {
+    for body in [
+        r#"{"choices":[{"message":{"content":null},"finish_reason":"length"}]}"#,
+        r#"{"choices":[{"message":{"content":""},"finish_reason":"length"}]}"#,
+    ] {
+        let failure = failure_of_answer(body);
+        match failure {
+            EngineError::Llm(LlmFailure::TokenBudgetSpent { raw_response, .. }) => {
+                assert_eq!(raw_response, body);
+            }
+            other => panic!("expected TokenBudgetSpent for {body}: {other:?}"),
+        }
+    }
+}
+
 fn routed(
     endpoint: &ChatCompletionsMock,
     provider: LlmBackendType,
