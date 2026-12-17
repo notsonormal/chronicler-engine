@@ -1,18 +1,18 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use proptest::prelude::*;
 
 use crate::domain::model::agent::Kind;
-use crate::domain::model::character::{CharacterSheet, CharacterCard, PersonaCard};
+use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::generation::GenerationOrder;
 use crate::domain::model::map::{MapDef, Room};
 use crate::domain::model::message::SwipeAt;
 use crate::domain::model::quantifier::QuantifierResult;
+use crate::domain::model::state::event_record::EventRecord;
 use crate::domain::model::state::movement::MovementState;
 use crate::domain::model::state::scene_state::SceneState;
 use crate::domain::model::state::swipe_state::SwipeState;
-use crate::domain::model::state::event_record::{EventRecord, TriggerRef};
 use crate::domain::model::trigger::{
     ComparisonOperator, Encounters, Trigger, TriggerNarration, TriggerRequirement,
 };
@@ -23,9 +23,18 @@ struct RulesDeps {
     map: Arc<MapDef>,
     persona: Arc<PersonaCard>,
     characters: HashMap<String, CharacterCard>,
+    triggers: Vec<Trigger>,
 }
 
 fn rules_deps(map: MapDef, characters: Vec<CharacterCard>) -> RulesDeps {
+    rules_deps_with_triggers(map, characters, vec![])
+}
+
+fn rules_deps_with_triggers(
+    map: MapDef,
+    characters: Vec<CharacterCard>,
+    triggers: Vec<Trigger>,
+) -> RulesDeps {
     RulesDeps {
         map: Arc::new(map),
         persona: Arc::new(TestPersona::standard()),
@@ -33,6 +42,7 @@ fn rules_deps(map: MapDef, characters: Vec<CharacterCard>) -> RulesDeps {
             .into_iter()
             .map(|character| (character.id.clone(), character))
             .collect(),
+        triggers,
     }
 }
 
@@ -47,14 +57,24 @@ fn swipe_in(room_id: &str) -> SwipeState {
     swipe_with(room_id, vec![], Encounters::default())
 }
 
-fn swipe_with(room_id: &str, present: Vec<CharacterCard>, log: Encounters) -> SwipeState {
+fn swipe_with(room_id: &str, present: Vec<&str>, log: Encounters) -> SwipeState {
+    swipe_with_fired(room_id, present, log, BTreeSet::new())
+}
+
+fn swipe_with_fired(
+    room_id: &str,
+    present: Vec<&str>,
+    log: Encounters,
+    fired_triggers: BTreeSet<String>,
+) -> SwipeState {
     SwipeState {
         event_record: None,
         movement: MovementState::at(room_id),
         scene: SceneState {
-            characters_present: present,
+            characters_present: present.into_iter().map(str::to_string).collect(),
         },
         encounters: log,
+        fired_triggers,
     }
 }
 
@@ -92,6 +112,7 @@ fn rule_step_of(
     let world = GameWorld {
         map: &deps.map,
         characters: &deps.characters,
+        triggers: &deps.triggers,
         persona_name: &deps.persona.sheet.name,
     };
     let outcome = apply(swipe.clone(), result, &world, kind)?;
@@ -107,40 +128,24 @@ fn rule_step(
     rule_step_of(Kind::Narration, swipe, result, deps)
 }
 
-fn event_record_of(character_id: &str, trigger_name: &str, repeat: bool) -> EventRecord {
+fn event_record_of(trigger_key: &str, header_name: &str, repeat: bool) -> EventRecord {
     EventRecord {
-        trigger: TriggerRef {
-            character_id: character_id.to_string(),
-            trigger_idx: 0,
-            trigger_name: trigger_name.to_string(),
-            trigger_repeat: repeat,
-        },
-        header_name: trigger_name.to_string(),
+        trigger_key: trigger_key.to_string(),
+        repeat,
+        header_name: header_name.to_string(),
         direction: "A direction.".to_string(),
     }
 }
 
-fn make_character(id: &str, triggers: Vec<Trigger>) -> CharacterCard {
-    CharacterCard {
-        id: id.to_string(),
-        sheet: CharacterSheet {
-            name: id.to_string(),
-            description: "Test Character".to_string(),
-            personality: "Neutral".to_string(),
-            scenario: "Testing".to_string(),
-            example_dialogue: String::new(),
-            summary: None,
-            profile_image: None,
-            headshot_image: None,
-        },
-        inventory: vec![],
-        triggers,
-        relationships: vec![],
-    }
-}
-
-fn make_trigger(requirement: TriggerRequirement, repeat: bool) -> Trigger {
+fn make_trigger(
+    key: &str,
+    character_id: &str,
+    requirement: TriggerRequirement,
+    repeat: bool,
+) -> Trigger {
     Trigger {
+        key: key.to_string(),
+        character_id: character_id.to_string(),
         requirement,
         narration: TriggerNarration {
             name: "Test Event".to_string(),
@@ -151,8 +156,16 @@ fn make_trigger(requirement: TriggerRequirement, repeat: bool) -> Trigger {
     }
 }
 
-fn make_trigger_with_room(requirement: TriggerRequirement, repeat: bool, room_id: &str) -> Trigger {
+fn make_trigger_with_room(
+    key: &str,
+    character_id: &str,
+    requirement: TriggerRequirement,
+    repeat: bool,
+    room_id: &str,
+) -> Trigger {
     Trigger {
+        key: key.to_string(),
+        character_id: character_id.to_string(),
         requirement,
         narration: TriggerNarration {
             name: "Test Event".to_string(),
@@ -163,8 +176,13 @@ fn make_trigger_with_room(requirement: TriggerRequirement, repeat: bool, room_id
     }
 }
 
-fn always_met_trigger(name: &str) -> Trigger {
-    let mut trigger = make_trigger(requirement(ComparisonOperator::Gte, 0), true);
+fn always_met_trigger(key: &str, character_id: &str, name: &str) -> Trigger {
+    let mut trigger = make_trigger(
+        key,
+        character_id,
+        requirement(ComparisonOperator::Gte, 0),
+        true,
+    );
     trigger.narration.name = name.to_string();
     trigger
 }
@@ -190,6 +208,8 @@ fn trigger_shapes() -> impl Strategy<Value = (Trigger, bool)> {
         .prop_map(|(repeat, fired, room_id, (operator, threshold))| {
             (
                 Trigger {
+                    key: "test_event".to_string(),
+                    character_id: "gabriella".to_string(),
                     requirement: requirement(operator, threshold),
                     narration: TriggerNarration {
                         name: "Test Event".to_string(),
@@ -214,25 +234,28 @@ fn trigger_case(
     present_before: bool,
     times_met: u32,
 ) -> TriggerCase {
-    let character = make_character("gabriella", vec![trigger]);
-    let deps = rules_deps(
+    let character = TestCharacter::named("gabriella", "Gabriella");
+    let trigger_key = trigger.key.clone();
+    let deps = rules_deps_with_triggers(
         TestMap::two_rooms("room_1", "room_2"),
-        vec![character.clone()],
+        vec![character],
+        vec![trigger],
     );
 
-    let mut log = log_of("gabriella", times_met, present_before);
+    let log = log_of("gabriella", times_met, present_before);
+    let mut fired_triggers = BTreeSet::new();
     if fired {
-        log.mark_trigger_fired("gabriella", 0);
+        fired_triggers.insert(trigger_key);
     }
     let present = if present_before {
-        vec![character]
+        vec!["gabriella"]
     } else {
         vec![]
     };
 
     TriggerCase {
         deps,
-        swipe: swipe_with("room_1", present, log),
+        swipe: swipe_with_fired("room_1", present, log, fired_triggers),
     }
 }
 
@@ -242,8 +265,6 @@ fn matched(swipe: &mut SwipeState, deps: &RulesDeps, named: &[&str]) -> Option<E
         .fired
 }
 
-/// The state the text save of an event Narration writes: the Swipe state the rules
-/// read for the generation after it.
 fn event_state_of(start: &SwipeState, record: &EventRecord) -> SwipeState {
     GenerationOrder::event_after(
         SwipeAt {
@@ -274,8 +295,7 @@ fn test_the_step_sets_the_characters_it_names() {
 
     rule_step(&mut swipe, &quantifier(&["carla"], None), &deps).unwrap();
 
-    assert_eq!(swipe.scene.characters_present.len(), 1);
-    assert_eq!(swipe.scene.characters_present[0].id, "carla");
+    assert_eq!(swipe.scene.characters_present, vec!["carla".to_string()]);
     assert!(swipe.encounters.is_currently_meeting("carla"));
     assert_eq!(swipe.encounters.get_times_met("carla"), 1);
 }
@@ -440,8 +460,7 @@ fn test_the_step_numbers_the_id_of_an_added_room_that_clashes() {
 #[test]
 fn test_the_step_does_not_meet_a_character_again() {
     let deps = deps_with_carla("room1");
-    let carla = TestCharacter::named("carla", "Carla");
-    let mut swipe = swipe_with("room1", vec![carla], log_of("carla", 1, true));
+    let mut swipe = swipe_with("room1", vec!["carla"], log_of("carla", 1, true));
 
     rule_step(&mut swipe, &quantifier(&["carla"], Some("room1")), &deps).unwrap();
 
@@ -480,8 +499,7 @@ fn test_the_step_counts_each_return_of_a_character_as_one_more_visit() {
 #[test]
 fn test_the_step_removes_a_character_that_left() {
     let deps = deps_with_carla("room1");
-    let carla = TestCharacter::named("carla", "Carla");
-    let mut swipe = swipe_with("room1", vec![carla], log_of("carla", 1, true));
+    let mut swipe = swipe_with("room1", vec!["carla"], log_of("carla", 1, true));
 
     rule_step(&mut swipe, &quantifier(&[], Some("room1")), &deps).unwrap();
 
@@ -504,7 +522,12 @@ fn test_the_step_matches_no_trigger_without_one() {
 #[test]
 fn test_the_step_matches_a_first_encounter_trigger() {
     let mut case = trigger_case(
-        make_trigger(requirement(ComparisonOperator::Eq, 0), false),
+        make_trigger(
+            "test_event",
+            "gabriella",
+            requirement(ComparisonOperator::Eq, 0),
+            false,
+        ),
         false,
         false,
         0,
@@ -513,15 +536,19 @@ fn test_the_step_matches_a_first_encounter_trigger() {
     let matched =
         matched(&mut case.swipe, &case.deps, &["gabriella"]).expect("the first meeting matches");
 
-    assert_eq!(matched.trigger.character_id, "gabriella");
-    assert_eq!(matched.trigger.trigger_idx, 0);
-    assert!(!matched.trigger.trigger_repeat);
+    assert_eq!(matched.trigger_key, "test_event");
+    assert!(!matched.repeat);
 }
 
 #[test]
 fn test_the_step_matches_no_trigger_when_the_requirement_is_past() {
     let mut case = trigger_case(
-        make_trigger(requirement(ComparisonOperator::Eq, 0), false),
+        make_trigger(
+            "test_event",
+            "gabriella",
+            requirement(ComparisonOperator::Eq, 0),
+            false,
+        ),
         false,
         false,
         1,
@@ -533,7 +560,12 @@ fn test_the_step_matches_no_trigger_when_the_requirement_is_past() {
 #[test]
 fn test_the_step_skips_a_one_shot_trigger_that_fired() {
     let mut case = trigger_case(
-        make_trigger(requirement(ComparisonOperator::Eq, 0), false),
+        make_trigger(
+            "test_event",
+            "gabriella",
+            requirement(ComparisonOperator::Eq, 0),
+            false,
+        ),
         true,
         false,
         0,
@@ -543,33 +575,33 @@ fn test_the_step_skips_a_one_shot_trigger_that_fired() {
 }
 
 #[test]
-fn test_two_matching_triggers_fire_the_one_of_the_first_character_in_id_order() {
+fn test_two_matching_triggers_fire_the_first_in_the_worlds_trigger_list() {
     let characters = vec![
-        make_character("zora", vec![always_met_trigger("zora first")]),
-        make_character(
-            "alma",
-            vec![
-                always_met_trigger("alma first"),
-                always_met_trigger("alma second"),
-            ],
-        ),
+        TestCharacter::named("zora", "Zora"),
+        TestCharacter::named("alma", "Alma"),
     ];
-    let deps = rules_deps(TestMap::single_room("room1"), characters);
+    let triggers = vec![
+        always_met_trigger("zora_first", "zora", "zora first"),
+        always_met_trigger("alma_first", "alma", "alma first"),
+        always_met_trigger("alma_second", "alma", "alma second"),
+    ];
+    let deps = rules_deps_with_triggers(TestMap::single_room("room1"), characters, triggers);
 
     let fired = matched(&mut swipe_in("room1"), &deps, &[]).expect("a Trigger matches");
 
-    assert_eq!(fired.trigger.character_id, "alma");
-    assert_eq!(
-        fired.trigger.trigger_idx, 0,
-        "the Triggers of a Character follow its file"
-    );
-    assert_eq!(fired.trigger.trigger_name, "alma first");
+    assert_eq!(fired.trigger_key, "zora_first");
+    assert_eq!(fired.header_name, "zora first");
 }
 
 #[test]
 fn test_a_global_trigger_matches_for_a_character_outside_the_scene() {
     let mut case = trigger_case(
-        make_trigger(requirement(ComparisonOperator::Eq, 0), false),
+        make_trigger(
+            "test_event",
+            "gabriella",
+            requirement(ComparisonOperator::Eq, 0),
+            false,
+        ),
         false,
         false,
         0,
@@ -583,13 +615,18 @@ fn test_a_global_trigger_matches_for_a_character_outside_the_scene() {
     let matched = matched(&mut case.swipe, &case.deps, &[])
         .expect("a global Trigger fires for a Character not in the scene");
 
-    assert_eq!(matched.trigger.character_id, "gabriella");
+    assert_eq!(matched.trigger_key, "test_event");
 }
 
 #[test]
 fn test_a_global_trigger_matches_in_any_room() {
     let mut case = trigger_case(
-        make_trigger(requirement(ComparisonOperator::Eq, 0), false),
+        make_trigger(
+            "test_event",
+            "gabriella",
+            requirement(ComparisonOperator::Eq, 0),
+            false,
+        ),
         false,
         false,
         0,
@@ -602,7 +639,13 @@ fn test_a_global_trigger_matches_in_any_room() {
 #[test]
 fn test_a_room_scoped_trigger_matches_in_its_room() {
     let mut case = trigger_case(
-        make_trigger_with_room(requirement(ComparisonOperator::Eq, 0), false, "room_1"),
+        make_trigger_with_room(
+            "test_event",
+            "gabriella",
+            requirement(ComparisonOperator::Eq, 0),
+            false,
+            "room_1",
+        ),
         false,
         false,
         0,
@@ -617,9 +660,11 @@ fn test_a_room_scoped_trigger_matches_in_its_room() {
 fn test_a_room_scoped_trigger_is_skipped_in_another_room() {
     let mut case = trigger_case(
         make_trigger_with_room(
+            "test_event",
+            "gabriella",
             requirement(ComparisonOperator::Eq, 0),
             false,
-            "entrance_hall",
+            "room_2",
         ),
         false,
         false,
@@ -637,7 +682,12 @@ fn test_a_room_scoped_trigger_is_skipped_in_another_room() {
 #[test]
 fn test_a_repeatable_trigger_matches_again() {
     let mut case = trigger_case(
-        make_trigger(requirement(ComparisonOperator::Lt, 3), true),
+        make_trigger(
+            "test_event",
+            "gabriella",
+            requirement(ComparisonOperator::Lt, 3),
+            true,
+        ),
         false,
         false,
         1,
@@ -647,31 +697,40 @@ fn test_a_repeatable_trigger_matches_again() {
 }
 
 #[test]
-fn test_the_trigger_index_skips_the_triggers_before_it() {
-    let character = make_character(
-        "gabriella",
-        vec![
-            make_trigger(requirement(ComparisonOperator::Eq, 0), false),
-            make_trigger(requirement(ComparisonOperator::Gte, 0), false),
-        ],
+fn test_world_trigger_list_skips_fired_one_shot_and_fires_next() {
+    let triggers = vec![
+        make_trigger(
+            "first_event",
+            "gabriella",
+            requirement(ComparisonOperator::Eq, 0),
+            false,
+        ),
+        make_trigger(
+            "second_event",
+            "gabriella",
+            requirement(ComparisonOperator::Gte, 0),
+            false,
+        ),
+    ];
+    let deps = rules_deps_with_triggers(
+        TestMap::single_room("room_1"),
+        vec![TestCharacter::named("gabriella", "Gabriella")],
+        triggers,
     );
-    let deps = rules_deps(TestMap::single_room("room_1"), vec![character]);
-    let mut swipe = swipe_with("room_1", vec![], {
-        let mut log = Encounters::default();
-        log.mark_trigger_fired("gabriella", 0);
-        log
-    });
+    let mut swipe = swipe_with_fired(
+        "room_1",
+        vec![],
+        Encounters::default(),
+        ["first_event".to_string()].into_iter().collect(),
+    );
 
     let matched = rule_step(&mut swipe, &quantifier(&[], None), &deps)
         .expect("the rule step keeps the state consistent")
         .fired
         .expect("the second Trigger matches");
-    assert_eq!(
-        matched.trigger.trigger_idx, 1,
-        "the index is the Trigger's own"
-    );
+    assert_eq!(matched.trigger_key, "second_event");
 
-    swipe.encounters.mark_trigger_fired("gabriella", 1);
+    swipe.fired_triggers.insert("second_event".to_string());
     assert!(
         rule_step(&mut swipe, &quantifier(&[], None), &deps)
             .expect("the rule step keeps the state consistent")
@@ -682,9 +741,103 @@ fn test_the_trigger_index_skips_the_triggers_before_it() {
 }
 
 #[test]
+fn test_an_orphan_fired_trigger_key_is_ignored() {
+    let triggers = vec![make_trigger(
+        "gabriella_intro",
+        "gabriella",
+        requirement(ComparisonOperator::Eq, 0),
+        false,
+    )];
+    let deps = rules_deps_with_triggers(
+        TestMap::single_room("room_1"),
+        vec![TestCharacter::named("gabriella", "Gabriella")],
+        triggers,
+    );
+    let mut swipe = swipe_with_fired(
+        "room_1",
+        vec![],
+        Encounters::default(),
+        ["removed_trigger".to_string()].into_iter().collect(),
+    );
+
+    let fired = matched(&mut swipe, &deps, &[]).expect("live Trigger still fires");
+    assert_eq!(fired.trigger_key, "gabriella_intro");
+    assert!(
+        swipe.fired_triggers.contains("removed_trigger"),
+        "orphan fired marks stay in the set without failing"
+    );
+}
+
+#[test]
+fn test_a_trigger_naming_a_missing_character_does_not_fire_and_logs_a_warning() {
+    let triggers = vec![make_trigger(
+        "ghost_intro",
+        "missing_character",
+        requirement(ComparisonOperator::Eq, 0),
+        false,
+    )];
+    let deps = rules_deps_with_triggers(
+        TestMap::single_room("room_1"),
+        vec![TestCharacter::named("gabriella", "Gabriella")],
+        triggers,
+    );
+    let mut swipe = swipe_in("room_1");
+
+    let mut fired = None;
+    let logs = capture_warn_logs(|| {
+        fired = matched(&mut swipe, &deps, &[]);
+    });
+
+    assert!(
+        fired.is_none(),
+        "an Eq 0 Trigger for a missing Character must not fire"
+    );
+    assert!(
+        logs.contains("missing_character") && logs.contains("ghost_intro"),
+        "expected warning naming missing Character and Trigger key, got: {logs}"
+    );
+}
+
+#[test]
+fn test_a_trigger_naming_a_missing_room_does_not_fire_and_logs_a_warning() {
+    let triggers = vec![make_trigger_with_room(
+        "bad_room_trigger",
+        "gabriella",
+        requirement(ComparisonOperator::Eq, 0),
+        false,
+        "missing_room",
+    )];
+    let deps = rules_deps_with_triggers(
+        TestMap::single_room("room_1"),
+        vec![TestCharacter::named("gabriella", "Gabriella")],
+        triggers,
+    );
+    let mut swipe = swipe_in("room_1");
+
+    let mut fired = None;
+    let logs = capture_warn_logs(|| {
+        fired = matched(&mut swipe, &deps, &[]);
+    });
+
+    assert!(
+        fired.is_none(),
+        "a Trigger naming a missing Room must not fire"
+    );
+    assert!(
+        logs.contains("missing_room") && logs.contains("bad_room_trigger"),
+        "expected warning naming missing Room and Trigger key, got: {logs}"
+    );
+}
+
+#[test]
 fn test_a_one_shot_trigger_does_not_fire_again_from_the_state_of_its_event() {
     let mut case = trigger_case(
-        make_trigger(requirement(ComparisonOperator::Gte, 0), false),
+        make_trigger(
+            "test_event",
+            "gabriella",
+            requirement(ComparisonOperator::Gte, 0),
+            false,
+        ),
         false,
         false,
         0,
@@ -701,9 +854,18 @@ fn test_a_one_shot_trigger_does_not_fire_again_from_the_state_of_its_event() {
 
 #[test]
 fn game_rules_times_met_before_encounters() {
-    let character =
-        TestCharacter::with_times_met_trigger("carla", "Carla", ComparisonOperator::Eq, 0);
-    let deps = rules_deps(TestMap::single_room("test_room"), vec![character]);
+    let character = TestCharacter::named("carla", "Carla");
+    let trigger = make_trigger(
+        "carla_first",
+        "carla",
+        requirement(ComparisonOperator::Eq, 0),
+        false,
+    );
+    let deps = rules_deps_with_triggers(
+        TestMap::single_room("test_room"),
+        vec![character],
+        vec![trigger],
+    );
     let mut swipe = swipe_in("test_room");
 
     let outcome = rule_step(&mut swipe, &quantifier(&["carla"], None), &deps).unwrap();
@@ -742,12 +904,17 @@ fn game_rules_event_no_movement() {
 #[test]
 fn game_rules_event_no_trigger() {
     let mut case = trigger_case(
-        make_trigger(requirement(ComparisonOperator::Gte, 0), true),
+        make_trigger(
+            "test_event",
+            "gabriella",
+            requirement(ComparisonOperator::Gte, 0),
+            true,
+        ),
         false,
         false,
         0,
     );
-    case.swipe.event_record = Some(event_record_of("gabriella", "Earlier Event", false));
+    case.swipe.event_record = Some(event_record_of("earlier_event", "Earlier Event", false));
 
     let outcome = rule_step_of(
         Kind::Event,
@@ -764,7 +931,12 @@ fn game_rules_event_no_trigger() {
     assert!(outcome.state.event_record.is_none());
 
     let mut control = trigger_case(
-        make_trigger(requirement(ComparisonOperator::Gte, 0), true),
+        make_trigger(
+            "test_event",
+            "gabriella",
+            requirement(ComparisonOperator::Gte, 0),
+            true,
+        ),
         false,
         false,
         0,
@@ -786,7 +958,7 @@ fn game_rules_event_no_trigger() {
 fn game_rules_narration_replaces_the_event_record() {
     let deps = deps_with_carla("room1");
     let mut swipe = swipe_in("room1");
-    swipe.event_record = Some(event_record_of("carla", "Earlier Event", false));
+    swipe.event_record = Some(event_record_of("earlier_event", "Earlier Event", false));
 
     let outcome = rule_step(&mut swipe, &quantifier(&["carla"], None), &deps).unwrap();
 
@@ -799,7 +971,12 @@ fn game_rules_narration_replaces_the_event_record() {
 
 #[test]
 fn game_rules_fired_record_rendered() {
-    let mut trigger = make_trigger(requirement(ComparisonOperator::Eq, 0), false);
+    let mut trigger = make_trigger(
+        "test_event",
+        "gabriella",
+        requirement(ComparisonOperator::Eq, 0),
+        false,
+    );
     trigger.narration.narration_prompt = "{{user}} hears the gate open.".to_string();
     let mut case = trigger_case(trigger, false, false, 0);
     let persona_name = case.deps.persona.sheet.name.clone();
@@ -827,7 +1004,16 @@ fn game_rules_fired_record_rendered() {
 #[test]
 fn test_state_mutation_order() {
     let character_id = "shopkeeper";
-    let deps = rules_deps(TestMap::single_room("room1"), vec![shopkeeper_character()]);
+    let deps = rules_deps_with_triggers(
+        TestMap::single_room("room1"),
+        vec![shopkeeper_character()],
+        vec![make_trigger(
+            "shopkeeper_greeting",
+            "shopkeeper",
+            requirement(ComparisonOperator::Eq, 0),
+            false,
+        )],
+    );
     let mut swipe = swipe_in("room1");
 
     assert_eq!(
@@ -871,8 +1057,7 @@ fn test_a_state_in_a_room_the_map_lost_fails_the_check() {
 #[test]
 fn test_a_state_with_a_character_the_world_lost_fails_the_check() {
     let deps = deps_with_carla("room1");
-    let stranger = TestCharacter::named("stranger", "Stranger");
-    let mut swipe = swipe_with("room1", vec![stranger], Encounters::default());
+    let mut swipe = swipe_with("room1", vec!["stranger"], Encounters::default());
 
     let outcome = rule_step(&mut swipe, &quantifier(&[], None), &deps);
 
@@ -900,15 +1085,15 @@ proptest! {
         named_now in any::<bool>(),
     ) {
         let carla = TestCharacter::named("carla", "Carla");
-        let deps = rules_deps(TestMap::two_rooms("room1", "room2"), vec![carla.clone()]);
-        let present = if present_before { vec![carla] } else { vec![] };
+        let deps = rules_deps(TestMap::two_rooms("room1", "room2"), vec![carla]);
+        let present = if present_before { vec!["carla"] } else { vec![] };
         let mut swipe = swipe_with("room1", present, log_of("carla", times_met, present_before));
         let named: Vec<&str> = if named_now { vec!["carla"] } else { vec![] };
 
         rule_step(&mut swipe, &quantifier(&named, destination), &deps)
             .expect("the rule step leaves a consistent state");
 
-        let scene: Vec<&str> = swipe.scene.characters_present.iter().map(|character| character.id.as_str()).collect();
+        let scene: Vec<&str> = swipe.scene.characters_present.iter().map(String::as_str).collect();
         prop_assert_eq!(scene, named.clone(), "the scene is what the Quantifier named");
         let known = matches!(destination, None | Some("room1") | Some("room2"));
         prop_assert_eq!(
@@ -927,13 +1112,18 @@ proptest! {
     fn prop_the_step_preserves_the_mutation_order(
         times_met in 0u32..3,
     ) {
-        let character = TestCharacter::with_times_met_trigger(
+        let character = TestCharacter::named("carla", "Carla");
+        let trigger = make_trigger(
+            "carla_visit",
             "carla",
-            "Carla",
-            ComparisonOperator::Eq,
-            times_met,
+            requirement(ComparisonOperator::Eq, times_met),
+            false,
         );
-        let deps = rules_deps(TestMap::single_room("room1"), vec![character]);
+        let deps = rules_deps_with_triggers(
+            TestMap::single_room("room1"),
+            vec![character],
+            vec![trigger],
+        );
         let mut swipe = swipe_with("room1", vec![], log_of("carla", times_met, false));
 
         let outcome = rule_step(&mut swipe, &quantifier(&["carla"], None), &deps)
@@ -957,6 +1147,7 @@ proptest! {
         times_met in 0u32..3,
     ) {
         let repeat = trigger.repeat;
+        let expected_key = trigger.key.clone();
         let mut case = trigger_case(trigger, fired, present_before, times_met);
 
         let matched = matched(&mut case.swipe, &case.deps, &["gabriella"]);
@@ -966,9 +1157,8 @@ proptest! {
             "a fired one-shot Trigger does not match"
         );
         if let Some(matched) = matched {
-            prop_assert_eq!(matched.trigger.character_id, "gabriella");
-            prop_assert_eq!(matched.trigger.trigger_idx, 0);
-            prop_assert_eq!(matched.trigger.trigger_repeat, repeat);
+            prop_assert_eq!(matched.trigger_key, expected_key);
+            prop_assert_eq!(matched.repeat, repeat);
         }
     }
 
@@ -977,9 +1167,9 @@ proptest! {
         repeat in any::<bool>(),
         fired_before in any::<bool>(),
     ) {
-        let trigger = make_trigger(requirement(ComparisonOperator::Gte, 0), repeat);
+        let trigger = make_trigger("test_event", "gabriella", requirement(ComparisonOperator::Gte, 0), repeat);
         let case = trigger_case(trigger, fired_before, false, 0);
-        let record = event_record_of("gabriella", "Test Event", repeat);
+        let record = event_record_of("test_event", "Test Event", repeat);
 
         let mut event_state = event_state_of(&case.swipe, &record);
 
@@ -997,11 +1187,13 @@ proptest! {
     ) {
         let trigger = match room_id {
             Some(room_id) => make_trigger_with_room(
+                "test_event",
+                "gabriella",
                 requirement(ComparisonOperator::Gte, 0),
                 true,
                 room_id,
             ),
-            None => make_trigger(requirement(ComparisonOperator::Gte, 0), true),
+            None => make_trigger("test_event", "gabriella", requirement(ComparisonOperator::Gte, 0), true),
         };
         let mut case = trigger_case(trigger, false, false, 0);
 
@@ -1022,16 +1214,15 @@ proptest! {
         present_before in any::<bool>(),
         named_now in any::<bool>(),
     ) {
-        let carla = TestCharacter::named("carla", "Carla");
         let deps = deps_with_carla("room1");
-        let present = if present_before { vec![carla] } else { vec![] };
+        let present = if present_before { vec!["carla"] } else { vec![] };
         let mut swipe = swipe_with("room1", present, log_of("carla", 1, present_before));
         let named: Vec<&str> = if named_now { vec!["carla"] } else { vec![] };
 
         rule_step(&mut swipe, &quantifier(&named, None), &deps)
             .expect("the rule step keeps the state consistent");
 
-        let in_scene = swipe.scene.characters_present.iter().any(|character| character.id == "carla");
+        let in_scene = swipe.scene.characters_present.iter().any(|id| id == "carla");
         prop_assert_eq!(in_scene, named_now, "the scene is what the Quantifier named");
         prop_assert_eq!(
             swipe.encounters.is_currently_meeting("carla"),
@@ -1047,20 +1238,24 @@ proptest! {
     ) {
         let characters: Vec<CharacterCard> = cast[..size]
             .iter()
-            .map(|id| make_character(id, vec![always_met_trigger(id)]))
+            .map(|id| TestCharacter::named(id, id))
             .collect();
-        let expected_first = cast[..size].iter().min().map(|id| id.to_string());
-        let fired_by = |characters: Vec<CharacterCard>| {
-            let deps = rules_deps(TestMap::single_room("room1"), characters);
+        let triggers: Vec<Trigger> = cast[..size]
+            .iter()
+            .map(|id| always_met_trigger(&format!("{id}_first"), id, id))
+            .collect();
+        let expected_first = triggers.first().map(|t| t.key.clone());
+        let fired_by = |characters: Vec<CharacterCard>, triggers: Vec<Trigger>| {
+            let deps = rules_deps_with_triggers(TestMap::single_room("room1"), characters, triggers);
             matched(&mut swipe_in("room1"), &deps, &[])
-                .map(|record| record.trigger.character_id)
+                .map(|record| record.trigger_key)
         };
 
         for _ in 0..8 {
             prop_assert_eq!(
-                fired_by(characters.clone()),
+                fired_by(characters.clone(), triggers.clone()),
                 expected_first.clone(),
-                "the Trigger of the first Character in id order fires"
+                "the first matching Trigger in the World's list always fires"
             );
         }
     }

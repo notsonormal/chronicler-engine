@@ -606,3 +606,41 @@ Given a Game in Novel Narrator Mode using a Novel-only system preset
 When one Save keeps Novel Mode while another Save switches to Interactive Fiction and deletes the Novel preset
 Then the Game never stores a deleted preset across the concurrent mode switch
 ```
+
+#### Scenario 20.82: A create with another World's World Persona answers 400 and makes no Game, while a free Persona plays in any World
+
+```gherkin
+Given a seeded World A with a World Persona, a seeded World B with a World Persona, and a seeded free Persona
+And an active Game
+When the client POST /games with World B and the World Persona of World A
+Then the response status is "400 BAD_REQUEST"
+And the response body names the Persona and says it cannot play in World B
+And the active Game is unchanged, and no Game was made
+When the client POST /games with World B and the free Persona
+Then the response status is "200 OK"
+And a new Game of World B with that free Persona is the active Game
+```
+
+#### Scenario 20.83: The New Game form lists the chosen World's Personas first, hides other Worlds' Personas, and lists free Personas second
+
+```gherkin
+Given an active Game in World A
+And World A has World Personas "Zara" and "Ada"
+And World B has World Persona "Beatrice"
+And free Personas "Quinn" and "Adam" exist
+When the client GET /fragment/games/new
+Then the Persona select holds a "World Personas" group followed by a "Free Personas" group
+And "World Personas" lists "Ada" and "Zara" for World A as visible, then "Beatrice" for World B as hidden
+And "Free Personas" lists "Adam" and "Quinn" as visible with an empty World marker
+And "Ada" is selected, and the Persona description matches "Ada"
+```
+
+#### Scenario 20.84: The New Game form shows the empty state and disables Start New Game when the chosen World offers no Persona
+
+```gherkin
+Given an active Game in World A, where World A has no World Persona and no free Persona exists
+And World B has a World Persona
+When the client GET /fragment/games/new
+Then the form shows the empty Persona state and disables the Start New Game control
+And the Persona select stays in the form as hidden so switching to World B can offer its Persona
+```

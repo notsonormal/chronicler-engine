@@ -1,6 +1,6 @@
 //! [DOC: docs/diataxis/reference/narrative/prompt_system.md]
 
-use crate::domain::model::character::{CharacterCard, Relationship};
+use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::prompt_preset::{PresetField, PromptPreset};
 use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::template::TemplateVars;
@@ -68,8 +68,7 @@ pub(crate) fn render_non_blank_layer(open: &str, lead: &str, body: &str, close: 
     format!("{open}\n{lead}{body}\n{close}\n")
 }
 
-/// The narrator calls and the Options call show the same block. The player writes the note
-/// as configuration, like a preset, so it renders template variables and is not sanitized.
+/// Author's Note is configuration like a preset, so it renders template variables and is not sanitized.
 pub(crate) fn render_authors_note(authors_note: &str, vars: &TemplateVars) -> String {
     let note = vars.render(authors_note);
     render_non_blank_layer("<AuthorsNote>", "", note.trim(), "</AuthorsNote>")
@@ -85,7 +84,6 @@ pub(crate) fn build_post_history_prompt(preset: &PromptPreset, vars: &TemplateVa
         .join("\n\n")
 }
 
-/// The memory entries block and the writer prompt share this text.
 pub(crate) fn render_memory_entry(entry: &MemoryEntry) -> String {
     let took_part = if entry.took_part.is_empty() {
         "nobody of the cast".to_string()
@@ -107,63 +105,143 @@ pub(crate) fn render_memory_entry(entry: &MemoryEntry) -> String {
     )
 }
 
-pub(crate) fn render_known_character_entry(
-    character: &CharacterCard,
+pub(crate) const DRAMATIC_IRONY_CLOSING_LINE: &str = "Each Character speaks only from what she has seen or been told in the story. Secrets work as dramatic irony: they shape how their owner acts, as subtext, until the story reveals them.";
+
+pub(crate) fn render_character_cards_block(
+    all_characters: &[CharacterCard],
     template_vars: &TemplateVars,
 ) -> String {
-    let mut entry = format!("- {}\n", character.sheet.name);
-
-    let summary_text = character
-        .sheet
-        .summary
-        .clone()
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| {
-            character
-                .sheet
-                .description
-                .lines()
-                .take(3)
-                .collect::<Vec<_>>()
-                .join("\n")
-        });
-    let rendered_summary = template_vars.render(&summary_text);
-
-    for line in rendered_summary.lines() {
-        entry.push_str(&format!("  {line}\n"));
+    if all_characters.is_empty() {
+        return String::from("<CharacterCards>\nNo Characters in this World.\n</CharacterCards>\n");
     }
-    entry.push('\n');
-    entry
+    let cards = CharacterCard::in_id_order(all_characters)
+        .into_iter()
+        .map(|character| render_character_card(character, all_characters, template_vars))
+        .collect::<Vec<_>>()
+        .join(LAYER_SEPARATOR);
+    format!("<CharacterCards>\n{cards}\n</CharacterCards>\n")
 }
 
-pub(crate) fn render_present_relationships(
+pub(crate) fn render_character_card(
     character: &CharacterCard,
     all_characters: &[CharacterCard],
-    in_area_ids: &std::collections::HashSet<&str>,
     template_vars: &TemplateVars,
-) -> Option<String> {
-    let present_relations: Vec<&Relationship> = character
-        .relationships
-        .iter()
-        .filter(|r| in_area_ids.contains(r.with.as_str()))
-        .collect();
-
-    if present_relations.is_empty() {
-        return None;
+) -> String {
+    let mut lines = vec![
+        format!("--- {} ---", character.sheet.name),
+        format!(
+            "Description: {}",
+            template_vars.render(&character.sheet.description)
+        ),
+        format!(
+            "Personality: {}",
+            template_vars.render(&character.sheet.personality)
+        ),
+    ];
+    let scenario = template_vars.render(character.sheet.scenario.trim());
+    if !scenario.is_empty() {
+        // Card field label for the model, distinct from the glossary's Scenario.
+        lines.push(format!("Scenario: {scenario}"));
     }
-
-    let mut block = String::from("Relationships:\n");
-    for rel in present_relations {
-        let partner_name = all_characters
-            .iter()
-            .find(|n| n.id == rel.with)
-            .map(|n| n.sheet.name.as_str())
-            .unwrap_or(&rel.with);
-        block.push_str(&format!(
-            "  → {}: {}\n",
-            partner_name,
-            template_vars.render(rel.display_text())
+    let secrets = template_vars.render(character.sheet.secrets.trim());
+    if !secrets.is_empty() {
+        lines.push(format!("Secrets (dramatic irony): {secrets}"));
+    }
+    if !character.relationships.is_empty() {
+        let mut block = String::from("Relationships:");
+        for rel in &character.relationships {
+            let partner_name = all_characters
+                .iter()
+                .find(|n| n.id == rel.with)
+                .map(|n| n.sheet.name.as_str())
+                .unwrap_or(&rel.with);
+            block.push_str(&format!(
+                "\n- {partner_name}: {}",
+                template_vars.render(&rel.static_text)
+            ));
+        }
+        lines.push(block);
+    }
+    let example_dialogue = template_vars.render(character.sheet.example_dialogue.trim());
+    if !example_dialogue.is_empty() {
+        lines.push(format!(
+            "Example dialogue (an example of her voice, not an event of the story):\n{example_dialogue}"
         ));
     }
-    Some(block)
+    lines.join("\n")
+}
+
+fn render_persona_extras(persona: &PersonaCard, template_vars: &TemplateVars) -> Vec<String> {
+    let mut extras = Vec::new();
+    let secrets = template_vars.render(persona.sheet.secrets.trim());
+    if !secrets.is_empty() {
+        extras.push(format!("Secrets (dramatic irony): {secrets}"));
+    }
+    let example_dialogue = template_vars.render(persona.sheet.example_dialogue.trim());
+    if !example_dialogue.is_empty() {
+        extras.push(format!(
+            "Example dialogue (an example of {}'s voice, not an event of the story):\n{example_dialogue}",
+            persona.sheet.name
+        ));
+    }
+    extras
+}
+
+pub(crate) fn render_persona_block(persona: &PersonaCard, template_vars: &TemplateVars) -> String {
+    let mut sections = vec![
+        format!("Name: {}", persona.sheet.name),
+        format!(
+            "Description: {}",
+            template_vars.render(&persona.sheet.description)
+        ),
+        format!(
+            "Personality: {}",
+            template_vars.render(&persona.sheet.personality)
+        ),
+        format!(
+            "Background: {}",
+            template_vars.render(&persona.sheet.scenario)
+        ),
+    ];
+    sections.extend(render_persona_extras(persona, template_vars));
+    format!(
+        "<Persona>\n{}\n</Persona>\n",
+        sections.join(LAYER_SEPARATOR)
+    )
+}
+
+pub(crate) fn render_persona_extras_block(
+    persona: &PersonaCard,
+    template_vars: &TemplateVars,
+) -> String {
+    let extras = render_persona_extras(persona, template_vars);
+    if extras.is_empty() {
+        String::new()
+    } else {
+        format!("<Persona>\n{}\n</Persona>\n", extras.join(LAYER_SEPARATOR))
+    }
+}
+
+pub(crate) fn render_named_description_layer(
+    tag: &'static str,
+    label: &str,
+    name: &str,
+    description: &str,
+    vars: &TemplateVars,
+) -> String {
+    let description = vars.render(description);
+    format!("<{tag}>\n{label}: {name}\n\n{description}\n\n</{tag}>\n")
+}
+
+pub(crate) fn render_characters_present_names(present: &[CharacterCard]) -> String {
+    let names = CharacterCard::in_id_order(present)
+        .into_iter()
+        .map(|character| character.sheet.name.as_str())
+        .collect::<Vec<_>>();
+    let body = if names.is_empty() {
+        String::from("nobody")
+    } else {
+        names.join(", ")
+    };
+    format!("<CharactersPresent>{body}</CharactersPresent>\n")
 }

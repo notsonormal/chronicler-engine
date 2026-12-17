@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use serde_json::Value;
 
@@ -16,6 +16,7 @@ fn the_debug_state_answers_every_field() {
         generation_status: GenerationStatus::Idle,
         step: None,
         encounters: HashMap::new(),
+        fired_triggers: BTreeSet::new(),
         narration_history_tail: vec![],
         narration_history_length: 0,
         added_rooms: vec![],
@@ -41,6 +42,7 @@ fn the_debug_state_answers_every_field() {
             "current_options",
             "current_room_id",
             "encounters",
+            "fired_triggers",
             "generation_status",
             "last_error",
             "model_name",

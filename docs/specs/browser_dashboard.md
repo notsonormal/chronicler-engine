@@ -13,15 +13,6 @@ The disabled state follows the busy state of the Game and the request in flight,
 
 ## Scenarios
 
-#### Scenario 16.5: Command form stays static after submission
-
-```gherkin
-Given the command form #command-form is rendered
-When the client submits the form (htmx POST to /action/check)
-And the story log updates with new entries
-Then the same #command-form element is still in the document (form is a static shell, not re-rendered)
-```
-
 #### Scenario 16.6: Status display updates during generation
 
 ```gherkin
@@ -111,28 +102,6 @@ When a later screen load succeeds
 Then #notice is hidden
 ```
 
-#### Scenario 16.19: A failed Action reports in the notice with the sentence of the server
-
-```gherkin
-Given the dashboard is loaded and the Action form is visible
-When the client submits an Action and the server fails it
-Then #notice shows the first line of the server's answer, "The Action was not sent."
-And the short line carries no raw server text and no "That action failed." lead
-And the raw server text is reachable in that notice's disclosure
-And the notice is drawn as a message with a Details control, not as a second Send button
-And the form's inline slot is empty
-And the banner is not raised
-```
-
-#### Scenario 16.20: A dead engine raises the banner for a pending action and nothing else
-
-```gherkin
-Given the dashboard is loaded and the engine has stopped
-When the client submits a command
-Then the banner is visible and reports the engine as unreachable
-And no notice and no inline slot holds a report
-```
-
 #### Scenario 16.21: A generation error clamps to one line with a popover
 
 ```gherkin
@@ -183,16 +152,6 @@ And the new options are announced once
 And neither is announced again while its content is unchanged
 ```
 
-#### Scenario 16.25: A failed request on a reachable server never reports the engine unreachable
-
-```gherkin
-Given the dashboard is loaded and a panel control's save cannot be stored
-When the client changes that control and the reachable engine fails the save
-Then the failure reports in the notice
-And the panel keeps the content it had
-And the banner is not raised
-```
-
 #### Scenario 16.26: The status display's open Details disclosure survives a load
 
 ```gherkin
@@ -203,17 +162,6 @@ Then the disclosure is still open
 And focus is still in its Details control
 When the client presses Escape
 Then the disclosure is closed
-```
-
-#### Scenario 16.27: The banner's open Details disclosure survives a load
-
-```gherkin
-Given the banner reports a degraded role
-And the disclosure's Details control has been activated, so it is open with focus
-When the failure banner loads again
-Then the disclosure is still open, on the same element (the popover lists its open state in data-keep)
-And focus is still in its Details control
-And the banner is still up
 ```
 
 #### Scenario 16.28: A screen load that leaves generating restores Send
@@ -228,51 +176,6 @@ And #submit-btn and #more-actions-btn are enabled
 And pressing Enter in #command-form input[name="command"] submits the form
 ```
 
-#### Scenario 16.29: A failed connection form keeps its dialog and renders the failure inline
-
-```gherkin
-Given the edit dialog is open with the connection Add form
-And the form is the same node as before the submission
-When the client submits the form and the server answers 400
-Then the edit dialog is still open with the same form
-And the form shows an inline error with the sentence of the server, "The Connection was not saved: <the engine's explanation>."
-And that error has no Details control
-```
-
-#### Scenario 16.30: A failed preset add keeps its dialog and renders the failure inline
-
-```gherkin
-Given the edit dialog is open with a preset Add form
-And the form is the same node as before the submission
-When the client submits the Add form and the server answers 400
-Then the edit dialog is still open with the same form and its typed text
-And the Add form shows an inline error naming the failure
-And that error has no Details control
-```
-
-#### Scenario 16.31: A failed preset edit keeps its dialog and reports in the notice
-
-```gherkin
-Given the Prompt Presets panel shows a custom preset card
-And the client has opened that card's edit form in the edit dialog
-And the edit form is the same node as before the submission
-When the client submits the edit form and the server fails the save
-Then the edit dialog is still open with the same form
-And #notice shows "The preset was not saved." and the form's inline slot is empty
-And the raw server text is reachable in the notice's disclosure
-```
-
-#### Scenario 16.32: An invalid preset delete keeps its card and reports in the notice
-
-```gherkin
-Given the Prompt Presets panel shows a custom preset card
-And the card is the same node as before the submission
-When the client deletes that preset and the server answers 400
-Then the card is still in the document
-And #notice names what was not done and why
-And the report has no Details control
-```
-
 #### Scenario 16.33: A failed panel load reports in the screen error
 
 ```gherkin
@@ -284,30 +187,23 @@ And the panel holds no content
 And the banner is not raised
 ```
 
-#### Scenario 16.34: A failed row button reports in the notice
+#### Scenario 16.34: An invalid or failed row button keeps its row untouched and reports in the notice
 
 ```gherkin
 Given the Worlds panel shows a world row and the Games panel shows a game row
-When the client confirms that world row's Delete and the server fails it
+When the client confirms that world row's Delete and the server answers 400
+Then #notice shows "The World was not deleted: <the engine's message>." with no Details control
+And the world row is still the same node in the list and holds no report
+And its Delete control has keyboard focus
+When the client confirms that world row's Delete and the server answers 500
 Then #notice shows `The World "Redmist Estate" was not deleted.`
 And its Details disclosure holds the raw server text
-And the world row is still in the list and holds no report
+And the world row is still the same node in the list and holds no report
 And its Delete control has keyboard focus
 When the client confirms that game row's Reset and the server fails it
 Then #notice shows "The Game was not reset."
 And the game row's Reset control has keyboard focus
 And the banner is not raised
-```
-
-#### Scenario 16.35: An invalid connection edit keeps its dialog and renders the failure inline
-
-```gherkin
-Given the edit dialog is open with a saved connection's Edit form
-And the form is the same node as before the submission
-When the client submits the form and the server answers 400
-Then the edit dialog is still open with the same form
-And the form shows an inline error with the sentence of the server, "The Connection was not saved: <the engine's explanation>."
-And that error has no Details control
 ```
 
 #### Scenario 16.36: A confirmed preview consumes the command text
@@ -322,15 +218,6 @@ When the client submits the command again and sends the original
 Then the preview closes and the command input is empty
 When the client submits the command again and cancels the preview
 Then the command input still holds the submitted text
-```
-
-#### Scenario 16.37: A send that cannot reach the engine keeps the typed command
-
-```gherkin
-Given the dashboard is loaded and the engine has stopped
-When the client submits the typed command
-Then the banner reports the engine as unreachable
-And the command input still holds the typed command
 ```
 
 #### Scenario 16.38: The engine's recovery clears the banner
@@ -351,24 +238,12 @@ And the page reloads
 Then the Worlds tab is the active tab and its panel is the visible one
 ```
 
-#### Scenario 16.40: A confirm that the engine does not answer keeps the preview open
+#### Scenario 16.40: A confirm that gets no answer, fails, or is refused keeps the preview open
 
 ```gherkin
 Given the dashboard is loaded with text check enabled and the preview is open
-And the engine has stopped
-When the client confirms the preview
-Then the banner reports the engine as unreachable
-And the preview stays open with the corrected text
-And the command input still holds the typed command
-```
-
-#### Scenario 16.98: A confirm that the engine fails reports in the notice and keeps the preview open
-
-```gherkin
-Given the dashboard is loaded with text check enabled and the preview is open
-When the client confirms the preview and the server fails the Action
-Then #notice shows "The Action was not sent." with the server's text behind Details
-And the preview stays open with the corrected text
+When the client confirms the preview while the engine has stopped, fails the Action, or refuses the command with 409
+Then the preview stays open with the corrected text
 And the command input still holds the typed command
 ```
 
@@ -383,17 +258,6 @@ And its Details disclosure holds only the second line of the answer
 And the status display keeps the state it had
 And the command input still holds the typed command
 And no preview is open
-```
-
-#### Scenario 16.44: A confirm that the busy Game refuses reports in the notice and keeps the preview
-
-```gherkin
-Given the dashboard is loaded with text check enabled and the preview is open
-And a generation is already in flight
-When the client confirms the preview and the engine refuses the command
-Then the preview stays open with the corrected text
-And #notice says that the Game is busy
-And the command input still holds the typed command
 ```
 
 #### Scenario 16.45: The action area shows its own state until the status display shows the send
@@ -418,7 +282,7 @@ Given the dashboard is loaded and the edit dialog is closed
 When the client activates a control whose answer htmx swaps into #edit-dialog-body
 Then #edit-dialog is open as a modal dialog
 And the dialog is named by the heading of the form that it holds
-And the first field of the form has keyboard focus
+And focus lands straight on the first field of the form with no control in between
 ```
 
 #### Scenario 16.47: Cancel and Escape close the dialog and return focus to the opener
@@ -447,7 +311,7 @@ When the client saves and the engine accepts the save
 Then the edit dialog is closed and its body is empty
 ```
 
-A save that the engine answers with 400 keeps the dialog open: see Scenarios 16.29 and 16.35 of `docs/specs/browser_dashboard.md`.
+A save that the engine answers with 400 or 500 keeps the dialog open: see Scenario 44.17 of `docs/specs/browser_screen.md`.
 
 #### Scenario 16.49: An answer that comes from outside never replaces the form of the open dialog
 
@@ -493,29 +357,6 @@ When the client deletes the last message of the story log and confirms
 Then that request carries the header X-Chronicler-Game with the same id
 ```
 
-#### Scenario 16.54: A send for a Game that is no longer active keeps the typed command and reports in the notice
-
-```gherkin
-Given the dashboard shows the active Game
-And the engine switched the active Game, and the page has not asked since
-When the client submits a command
-Then the engine refuses the command with 409 and "The active Game changed, so the Action was not sent."
-And #notice says that the active Game changed
-And the command input still holds the typed command
-And no preview is open
-```
-
-#### Scenario 16.55: An edit saved for a Game that is no longer active stays open
-
-```gherkin
-Given the dashboard shows the active Game and an entry of the story log is in edit with typed text
-And the engine switched the active Game, and the page has not asked since
-When the client presses Save
-Then the engine refuses the save with 409 and "The active Game changed"
-And #notice says that the active Game changed
-And the editor is still open and holds the typed text
-```
-
 #### Scenario 16.56: The page names a Game only when the screen shows it
 
 ```gherkin
@@ -543,26 +384,6 @@ Then the page names the second Game
 ```
 
 A create and a Reset that this page sent do the same.
-
-#### Scenario 16.58: A Stop for a Game that is no longer active reports in the notice
-
-```gherkin
-Given an Autoplay run holds the Game and Stop shows
-And the engine switched the active Game, and the page has not asked since
-When the client presses Stop
-Then the engine refuses it with 409 and "The active Game changed"
-And #notice says "The active Game changed, so the Generation was not stopped."
-```
-
-#### Scenario 16.59: A Reset for a Game that is no longer active reports in the notice
-
-```gherkin
-Given the Games panel shows the active Game row
-And the engine switched the active Game, and the page has not asked since
-When the client confirms that row's Reset
-Then the engine refuses it with 409 and "The active Game changed"
-And #notice says "The active Game changed, so the Game was not reset."
-```
 
 #### Scenario 16.61: A preview send clears the Action input only if it still holds the text that the preview sent
 
@@ -665,19 +486,8 @@ Then #action-status is empty
 
 ```gherkin
 Given the dashboard is loaded and idle
-When the client retries, retriggers, or asks for new options, and the engine refuses the request or it fails
-Then the report shows in #notice
-And #action-status is empty
-```
-
-#### Scenario 16.71: A 409 on the Options regen form shows exactly one refusal report in the notice
-
-```gherkin
-Given the dashboard is loaded and the options dock shows options
-When the client asks for new options and the engine refuses the request with 409
-Then #notice shows one refusal report
-And the report says "the Action was not sent"
-And the options dock holds no report
+When the client retries, retriggers, or asks for new options, and the engine refuses the request with 409 or fails it with 500
+Then #action-status is empty
 ```
 
 #### Scenario 16.72: The Close control of the notice hides it
@@ -691,43 +501,19 @@ Then #notice is hidden and its report is empty
 And focus is on #main-content
 ```
 
-The scenarios of each kind of control pin where it reports a refusal or a failure:
-
-- 16.19: the Action input.
-- 16.99: a form with typed input that the engine answers 400.
-- 16.25 and 44.18: a control that saves on change.
-- 16.29: an invalid dialog form.
-- 16.32 and 16.34: row buttons.
-- 16.40 and 16.98: a preview confirm.
-- 16.58 and 16.59: a Game that is no longer active.
-- 44.17: a dialog form that fails.
-- 16.73: a dialog form that the engine refuses.
-- 16.42 and 42.6: the busy refusal, with only the second line in Details.
-
-A failure with no lead and a refusal with both lines are pinned there too.
-
-#### Scenario 16.73: A refused dialog form reports in the notice and stays open with its draft
-
-The Save of the Game settings answers 409 while an Autoplay run, a Draft Job, or a Job before Send frees holds the Game. The form renders its Save disabled then (Scenario 41.20 of `docs/specs/autoplay.md` and Scenario 6.8 of `docs/specs/actions.md`), so this scenario is the fallback for a lock that starts while the dialog is open.
-
-```gherkin
-Given the Game settings dialog of a Game is open with a typed name
-When the client saves the form and the engine refuses it with 409
-Then #notice shows "The Game is busy, so the Game settings were not saved." with only the second line in Details
-And that is the only report on the page, and the banner is not raised
-And the dialog stays open with its draft, and its status line repeats the sentence
-```
-
-#### Scenario 16.99: An invalid answer of a form with typed input reports in that form
+#### Scenario 16.73: Request answers route by status and context and format line one and Details
 
 ```gherkin
 Given the dashboard is loaded
-When the engine answers the Action input with 400
-Then #command-form's slot shows "The Action was not sent: <the engine's message>."
-And #notice stays empty, and the typed command stays
-When the engine answers the Autoplay cycles with 400
-Then #autoplay-form's slot shows "The Autoplay run did not start: <the engine's message>."
-And #notice stays empty, and the typed cycles stay
+When a request gets status 0
+Then #failure-banner reports the engine unreachable while #notice and every form slot stay empty
+When a request inside a panel with a report slot gets 409, 4xx, or 5xx
+Then that panel's slot shows the report while #notice stays empty
+When a one-line 400 or 422 answer lands on a form or story-log edit group that has a slot
+Then that control's slot shows the sentence with no Details control while #notice stays empty
+When any other 409, 4xx, or 5xx answer arrives
+Then #notice shows line 1 as its sentence with remaining lines only in Details
+And any 1-line answer renders with no Details control
 ```
 
 #### Scenario 16.74: A notice stays until the next request, until a failing screen load works again, or until Close
@@ -769,7 +555,7 @@ When the engine answers again
 Then the banner is gone, and the dialog status line no longer says the engine is unreachable
 ```
 
-A preview confirm with no answer is pinned by 16.40.
+Scenario 16.40 of `docs/specs/browser_dashboard.md` pins a preview confirm with no answer or an error.
 
 #### Scenario 16.77: A load error of the new-Options form does not end a check that is in flight
 
@@ -791,15 +577,6 @@ Then focus is on the control that has the id of the control that opened the dial
 When the client opens the dialog again, and a load of the panel removes the row of the control that opened it
 And the client activates Cancel
 Then the dialog gives focus to no control, and focus is on the body
-```
-
-#### Scenario 16.79: A report whose sentence is the whole text has no Details
-
-```gherkin
-Given the dashboard is loaded
-When the engine answers the Action input with 400, and the body is one line
-Then #command-form's slot shows that line
-And the slot holds no Details control and no text that repeats the line
 ```
 
 #### Scenario 16.81: A command names the Game that it was typed for
@@ -831,16 +608,6 @@ And the engine saved no text
 And the editor is still open and holds the typed text
 When the client activates Cancel
 Then the entry is no longer in edit
-```
-
-#### Scenario 16.83: A two-line answer shows its sentence once, and Details hold only the second line
-
-```gherkin
-Given the dashboard is loaded
-When the engine answers the Action input with 500, and the body has two lines
-Then #notice shows the first line as the sentence of the report
-And the Details of #notice hold only the second line
-And the first line shows once in #notice, Details included
 ```
 
 #### Scenario 16.84: The Action input keeps focus through a send

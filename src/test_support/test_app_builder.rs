@@ -1,6 +1,6 @@
 #![allow(clippy::expect_used)]
 
-use std::collections::HashMap;
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -184,14 +184,19 @@ impl TestAppBuilder {
             .map(|r| r.id.clone())
             .unwrap_or_else(|| "room_1".to_string());
 
-        let mut state = SwipeState::starting(None, &HashMap::new(), &starting_room);
+        let known_character_ids: HashSet<String> = test_data
+            .characters
+            .iter()
+            .map(|character| character.id.clone())
+            .collect();
+        let mut state = SwipeState::starting(None, &known_character_ids, &starting_room);
 
         for character in test_data
             .characters
             .iter()
             .filter(|n| test_data.room_characters.contains(&n.id))
         {
-            state.scene.characters_present.push(character.clone());
+            state.scene.characters_present.push(character.id.clone());
         }
 
         if let Some(game_id) = seeded_game {

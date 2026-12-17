@@ -4,6 +4,7 @@ pub mod changes;
 pub mod characters;
 pub mod core;
 pub mod db;
+pub mod deleted_seeds;
 pub mod docks;
 pub mod games;
 pub mod llm_messages;
@@ -20,6 +21,7 @@ pub mod worlds;
 mod write_guard;
 
 pub use core::*;
+pub use deleted_seeds::DeletedSeedKey;
 pub use transaction::{Tx, TxToken, TxWrite};
 
 #[cfg(feature = "testing")]

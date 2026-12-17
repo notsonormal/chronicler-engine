@@ -14,7 +14,7 @@ Apply answers 2–4 and 6–8 of [Decide browser harness trade-offs and `layout.
 - **Tier-3 shared Chromium (answer 3):** group tier-3 tests into balanced batch tests that share one browser, each test keeping its own `TestServer` (`tests/test_utils/browser.rs` `with_test_page`, `tests/test_utils/server.rs`). Keep failures per test visible, as `StubRunner` does.
 - **Seed mock connections before start (answer 4):** replace `inject_mock_connections`' HTTP calls by writing the connections into the DB file before the engine process starts; update `integration_test_standards.md` rule 2.
 - **Waits (answer 6):** 25 ms polls in `tests/test_utils/wait.rs` and its callers; try one in-page wait after `goto` in `SharedBrowser::open_page`; drop the 100 ms pause of `stop_page_timer`. Revert any that does not measure faster.
-- **16.43 (answer 7):** `tests/browser/stub/failure_display.rs` check of browser_dashboard.md 16.43 uses the longest sentence of each failure kind per viewport; edit the scenario text to match. Coordinate with [The turn flow](../../turn-flow/map.md) worktrees if they edit `failure_display.rs`.
+- **16.43 (answer 7):** `tests/browser/stub/failure_display.rs` check of browser_dashboard.md 16.43 uses the longest sentence of each failure kind per viewport; edit the scenario text to match. Coordinate with [The turn flow](../../../wayfinder-maps/turn-flow/map.md) worktrees if they edit `failure_display.rs`.
 - **`StubRunner` drop guard (answer 8).**
 - Update `tests/STRATEGY.md` "Stub-tier shape" and `integration_test_standards.md` where they describe the changed shapes.
 

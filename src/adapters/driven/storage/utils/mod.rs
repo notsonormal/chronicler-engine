@@ -7,6 +7,7 @@ pub(crate) mod plumbing;
 pub(crate) mod records;
 pub(crate) mod refresh_quantifier_default_migration;
 pub(crate) mod refresh_system_default_presets_migration;
+pub(crate) mod swipe_shape_and_triggers_migration;
 
 #[cfg(test)]
 mod interactive_fiction_impersonate_migration_tests;

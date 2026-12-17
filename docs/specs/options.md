@@ -199,7 +199,7 @@ And the dock shows the Options failure saying the options agent is not available
 
 ```gherkin
 Given a world with the always-on toggle on and an options agent
-And a Character whose Trigger fires on the next Action
+And a Trigger in that World for a Character that fires on the next Action
 When the client POST /games creates a game from that world
 And the client POST /action with command="examine the character"
 And the Game is no longer busy
@@ -225,7 +225,7 @@ And the status carries the contradiction line
 
 ```gherkin
 Given a world with the always-on toggle on and an options agent
-And a Character whose Trigger fires on the next Action
+And a Trigger in that World for a Character that fires on the next Action
 And storage that fails the write of a new Message once the Narration that fired the Trigger is saved
 When the client POST /games creates a game from that world
 And the client POST /action with command="examine the character"
@@ -317,7 +317,7 @@ Then the dock keeps set B and shows no Options failure
 #### Scenario 24.33: A failed Trigger event Narration keeps Send locked during Options and saves its failure line
 
 ```gherkin
-Given a World with the always-on toggle on, an options agent, and a Character whose Trigger fires
+Given a World with the always-on toggle on, an options agent, and a Trigger for a Character that fires
 And the event narrator call fails while the Options call is held
 When the client sends a second POST /action while the Options call stays held
 Then the second POST /action is refused with 409 ("Still thinking...")

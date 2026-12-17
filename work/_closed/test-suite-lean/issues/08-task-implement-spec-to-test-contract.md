@@ -19,7 +19,7 @@ Make the contract settled in [Decide the spec-to-test contract](01-grilling-spec
 - `tests/STRATEGY.md`: replace "Complete specs" with the shared-rule wording (answer 2: route-specific responses per route, shared mechanisms as a Property of the owning spec plus one sweep scenario checked against the router); add the granularity rule (answer 4), the removal rule (answer 7), the per-file numbering and reference rules (answers 8, 11, 12), the one-test rule (answer 1), and clippy dead-code as the check for `run_checks` wiring (answer 9 — confirm it by removing one call locally and running `python build.py clippy`).
 - `docs/diataxis/reference/coding_standards/integration_test_standards.md`: align only where it restates these rules.
 - Do not delete per-route repeats here; that is [Delete HTTP repeats of the shared rules](09-task-http-shared-rule-cleanup.md).
-- Coordinate with [The turn flow](../../turn-flow/map.md) if it is editing `tests/browser/stub/failure_display.rs`, `action_controls.rs` or `tests/http/failure_display.rs` at the same time.
+- Coordinate with [The turn flow](../../../wayfinder-maps/turn-flow/map.md) if it is editing `tests/browser/stub/failure_display.rs`, `action_controls.rs` or `tests/http/failure_display.rs` at the same time.
 
 ## Done when
 

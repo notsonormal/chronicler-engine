@@ -22,4 +22,4 @@ The audit found that the Rust code cannot reach half its size without deleting b
 
 ## Comments
 
-- 2026-12-15 (owner decision): closed. Merged into the [test-suite-lean map](../../wayfinder-maps/test-suite-lean/map.md), under Not yet specified. The audit of 2026-12-15 found idea 2 stale (`requires_migration/` is deleted) and idea 4 stale (`save_settings` is a test-seeding helper). Idea 1 overlaps tickets 09 and 11 of that map.
+- 2026-12-15 (owner decision): closed. Merged into the [test-suite-lean map](../../_closed/test-suite-lean/map.md), under Not yet specified. The audit of 2026-12-15 found idea 2 stale (`requires_migration/` is deleted) and idea 4 stale (`save_settings` is a test-seeding helper). Idea 1 overlaps tickets 09 and 11 of that map.

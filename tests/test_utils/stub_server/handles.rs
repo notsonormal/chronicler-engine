@@ -61,13 +61,11 @@ impl StubChangesHandle {
         changes.snapshot.revision += 1;
     }
 
-    /// The `X-Chronicler-Game` header of each `POST` to `path`, in arrival order.
     pub fn game_headers(&self, path: &str) -> Vec<Option<String>> {
         self.state.request_layers.game_headers(path)
     }
 
-    /// Makes the Game-bound routes treat `game` as the active Game while the stub's
-    /// screen still shows the old one: the page that has not asked since a switch.
+    /// Leaves the screen and revision on the previous Game to simulate a page that has not asked since a switch.
     pub fn set_game_of_requests(&self, game: u64) {
         self.state.request_layers.set_game_of_requests(game);
     }
@@ -78,9 +76,7 @@ impl StubChangesHandle {
             .load(std::sync::atomic::Ordering::SeqCst)
     }
 
-    /// The loads the stub received for a key, failed ones included. A key is a
-    /// part name (`games`), counted for each `GET /screen` that names the part;
-    /// `/screen`, counted for each request; or a `/fragment/` path (a dialog opener).
+    /// Counts failed loads too; `key` is a part name (`games`), `/screen`, or a `/fragment/` path.
     pub fn loads(&self, key: &str) -> usize {
         self.state
             .loads
@@ -99,8 +95,6 @@ impl StubChangesHandle {
             .clone()
     }
 
-    /// Fails every `/fragment/` request (a dialog opener) and every `/screen` request with a 500 and
-    /// leaves `GET /changes` working, so a screen load fails after a good ask.
     pub fn set_loads_failing(&self, failing: bool) {
         self.state
             .loads_failing
@@ -169,6 +163,22 @@ impl StubGamesHandle {
             .reset_succeeds
             .store(succeeds, std::sync::atomic::Ordering::SeqCst);
     }
+
+    pub fn set_create_succeeds(&self, succeeds: bool) {
+        self.state
+            .games
+            .lock()
+            .expect("stub games lock poisoned")
+            .create_succeeds = succeeds;
+    }
+
+    pub fn set_new_game_personas(&self, personas: Vec<PersonaChoiceView>) {
+        self.state
+            .games
+            .lock()
+            .expect("stub games lock poisoned")
+            .new_game_personas = personas;
+    }
 }
 
 #[derive(Clone)]
@@ -228,7 +238,6 @@ pub struct StubStoryLogHandle {
 }
 
 impl StubStoryLogHandle {
-    /// The opening shows a tall image, and the World description shows above it.
     pub fn set_author_images(&self, shown: bool) {
         self.state
             .author_images
@@ -252,7 +261,6 @@ impl StubStoryLogHandle {
         self.state.bump();
     }
 
-    /// Appends `addition` to the newest Message in place (keeping its entry id).
     pub fn append_to_newest(&self, addition: &str) {
         *self
             .state
@@ -262,8 +270,7 @@ impl StubStoryLogHandle {
         self.state.bump();
     }
 
-    /// Arms a slow image on the opening Narration without bumping revision, so it hits the next
-    /// fresh screen load until `release_slow_image`.
+    /// Does not bump revision, so the slow image hits the next fresh screen load until `release_slow_image`.
     pub fn show_a_slow_picture_in_the_opening(&self) {
         self.state
             .slow_image_opening
@@ -274,11 +281,31 @@ impl StubStoryLogHandle {
         self.state.slow_image_permits.add_permits(1);
     }
 
+    pub fn clear_slow_picture_and_addition(&self) {
+        self.state
+            .slow_image_opening
+            .store(false, std::sync::atomic::Ordering::SeqCst);
+        *self
+            .state
+            .newest_addition
+            .lock()
+            .expect("stub addition lock poisoned") = None;
+        self.state.bump();
+    }
+
     pub fn remove_newest(&self) {
         self.state
             .deleted
             .store(true, std::sync::atomic::Ordering::SeqCst);
         self.state.bump();
+    }
+
+    pub fn last_entry_text(&self) -> String {
+        super::story_entries(&self.state)
+            .last()
+            .expect("stub story has an entry")
+            .text
+            .clone()
     }
 }
 
@@ -329,8 +356,13 @@ impl StubSaveHandle {
             .store(invalid, std::sync::atomic::Ordering::SeqCst);
     }
 
-    /// A connection Add or Edit refuses until armed, so the tests that drive a
-    /// refused save keep their outcome.
+    pub fn set_save_invalid_422(&self, invalid_422: bool) {
+        self.state
+            .save_invalid_422
+            .store(invalid_422, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// Connection Add and Edit refuse by default until armed.
     pub fn set_connection_saves_succeed(&self, succeeds: bool) {
         self.state
             .connection_saves_succeed
@@ -367,8 +399,7 @@ impl StubSaveHandle {
             .store(refused, std::sync::atomic::Ordering::SeqCst);
     }
 
-    /// The retry and the retrigger answer as an engine that took them: its Job holds
-    /// the Game, so the busy state moves. They fail until armed.
+    /// Retry and retrigger fail until armed; when accepted, their Job holds the Game and updates busy state.
     pub fn set_generation_requests_accepted(&self, accepted: bool) {
         self.state
             .generation_requests_accepted
@@ -388,8 +419,7 @@ pub struct StubRowDeleteHandle {
 }
 
 impl StubRowDeleteHandle {
-    /// A preset delete refuses and a world delete fails until armed, so the
-    /// tests that drive those paths keep their outcome.
+    /// Preset deletes refuse and world deletes fail by default until armed.
     pub fn set_row_deletes_succeed(&self, succeeds: bool) {
         self.state
             .row_deletes_succeed
@@ -403,14 +433,10 @@ impl StubRowDeleteHandle {
     }
 }
 
-/// How the stub sends the body of a `GET /screen` answer, in pieces of
-/// `SCREEN_ANSWER_PIECES`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ScreenAnswerPace {
     Whole,
-    /// Each piece follows the one before it after `SCREEN_ANSWER_PIECE_GAP`.
     Trickle,
-    /// The first piece arrives and the rest never does.
     StallAfterStart,
 }
 
@@ -442,14 +468,12 @@ impl StubFailureHandle {
             .store(failing, std::sync::atomic::Ordering::SeqCst);
     }
 
-    /// While armed, `GET /changes` gets no answer at all.
     pub fn set_asks_held(&self, held: bool) {
         self.state
             .asks_held
             .store(held, std::sync::atomic::Ordering::SeqCst);
     }
 
-    /// While armed, `GET /screen` gets no answer at all.
     pub fn set_screen_loads_held(&self, held: bool) {
         self.state
             .screen_loads_held
@@ -522,13 +546,20 @@ pub struct StubActionHandle {
 }
 
 impl StubActionHandle {
+    pub fn set_outcome(&self, outcome: StubActionOutcome) {
+        *self
+            .state
+            .action_outcome
+            .lock()
+            .expect("stub action outcome lock poisoned") = outcome;
+    }
+
     pub fn count(&self) -> usize {
         self.state
             .action_requests
             .load(std::sync::atomic::Ordering::SeqCst)
     }
 
-    /// The `command` field of the newest `/action/check` request, as the browser sent it.
     pub fn last_command(&self) -> String {
         self.state
             .last_command

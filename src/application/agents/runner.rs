@@ -66,11 +66,11 @@ impl AgentRunner {
 
     pub fn after_narration(&self, input: &HookInput, settings: &AgentSettings) -> QuantifierResult {
         let Some(agent) = self.after_narration.as_ref() else {
-            return QuantifierResult::keeping_present(input.world.present);
+            return QuantifierResult::keeping_present(&input.world.present);
         };
         agent.run(input, settings).unwrap_or_else(|e| {
             tracing::warn!("Agent {} failed: {e}", agent.name());
-            QuantifierResult::keeping_present(input.world.present)
+            QuantifierResult::keeping_present(&input.world.present)
         })
     }
 

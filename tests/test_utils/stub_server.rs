@@ -22,7 +22,7 @@ use chronicler_engine::adapters::driving::http::worlds::templates::worlds::{
     WorldFormTemplate, WorldsPanelTemplate,
 };
 use chronicler_engine::adapters::driving::http::games::templates::game_settings::{
-    GameSettingsFormKind,
+    GameSettingsFormKind, PersonaChoiceView,
 };
 use chronicler_engine::adapters::driving::http::settings::handlers::connection_test_failure_html;
 use chronicler_engine::adapters::driving::http::settings::templates::{
@@ -68,13 +68,20 @@ use super::CONFIG_PATH;
 
 mod game_views;
 mod handles;
+mod rewrite;
 
 use game_views::{
-    game_settings_form_html, games_html, header_html, new_game_form_html, stub_game_settings,
-    STUB_PERSONA_NAME, STUB_WORLD_NAME,
+    default_new_game_personas, game_settings_form_html, games_html, header_html,
+    new_game_form_html, stub_game_settings, STUB_PERSONA_NAME, STUB_WORLD_NAME,
+};
+use rewrite::{
+    render_rewrite_panel_html, rewrite_new_draft, rewrite_request, rewrite_show, rewrite_use,
+    StubRewrite,
 };
 
 pub use handles::*;
+#[allow(unused_imports)]
+pub use rewrite::{StubRewriteHandle, StubRewriteOutcome};
 
 const DASHBOARD_SHELL: &str = include_str!("../../assets/index.html");
 
@@ -466,12 +473,8 @@ pub enum StubActionOutcome {
 pub enum StubStatus {
     #[default]
     Idle,
-    /// A Job runs at this step with no pending row.
     Step(Step),
-    /// A Job runs with a pending row shown in the story log.
     Pending(PendingRow),
-    /// An Autoplay run holds the Game: the cycle, the budget and the step of the
-    /// run's Job, or none between two Jobs.
     Autoplay {
         done: u32,
         budget: u32,
@@ -481,7 +484,7 @@ pub enum StubStatus {
 }
 
 struct StubState {
-    action_outcome: StubActionOutcome,
+    action_outcome: std::sync::Mutex<StubActionOutcome>,
     status: std::sync::Mutex<StubStatus>,
     retrigger_requests: std::sync::atomic::AtomicUsize,
     action_requests: std::sync::atomic::AtomicUsize,
@@ -500,6 +503,7 @@ struct StubState {
     slow_image_permits: tokio::sync::Semaphore,
     save_succeeds: std::sync::atomic::AtomicBool,
     save_invalid: std::sync::atomic::AtomicBool,
+    save_invalid_422: std::sync::atomic::AtomicBool,
     saved_texts: std::sync::Mutex<Vec<String>>,
     connection_saves_succeed: std::sync::atomic::AtomicBool,
     role_saves_keep_stored_value: std::sync::atomic::AtomicBool,
@@ -534,14 +538,18 @@ struct StubState {
     llm_message_count: std::sync::atomic::AtomicUsize,
     llm_extra_messages: std::sync::Mutex<Vec<LlmMessage>>,
     llm_records_pruned: std::sync::atomic::AtomicBool,
+    rewrite: std::sync::Mutex<StubRewrite>,
+    rewrite_xhr_permits: tokio::sync::Semaphore,
 }
 
 struct StubGames {
     active_name: String,
     saved: Vec<(u64, String)>,
+    new_game_personas: Vec<PersonaChoiceView>,
     settings_saves_failing: bool,
     settings_saves_refused: bool,
     switches_refused: bool,
+    create_succeeds: bool,
     run_held: Option<u64>,
 }
 
@@ -553,9 +561,11 @@ impl StubGames {
                 (2, "Test Realm — 17 Sep 2026 (2)".to_string()),
                 (3, "Test Realm — 17 Sep 2026 (3)".to_string()),
             ],
+            new_game_personas: default_new_game_personas(),
             settings_saves_failing: false,
             settings_saves_refused: false,
             switches_refused: false,
+            create_succeeds: false,
             run_held: None,
         }
     }
@@ -608,7 +618,7 @@ impl StubServer {
 
     async fn start_on_port(port: u16, action_outcome: StubActionOutcome) -> Self {
         let state = Arc::new(StubState {
-            action_outcome,
+            action_outcome: std::sync::Mutex::new(action_outcome),
             status: std::sync::Mutex::new(StubStatus::default()),
             retrigger_requests: std::sync::atomic::AtomicUsize::new(0),
             action_requests: std::sync::atomic::AtomicUsize::new(0),
@@ -627,6 +637,7 @@ impl StubServer {
             slow_image_permits: tokio::sync::Semaphore::new(0),
             save_succeeds: std::sync::atomic::AtomicBool::new(false),
             save_invalid: std::sync::atomic::AtomicBool::new(false),
+            save_invalid_422: std::sync::atomic::AtomicBool::new(false),
             saved_texts: std::sync::Mutex::new(Vec::new()),
             connection_saves_succeed: std::sync::atomic::AtomicBool::new(false),
             role_saves_keep_stored_value: std::sync::atomic::AtomicBool::new(false),
@@ -661,6 +672,8 @@ impl StubServer {
             llm_message_count: std::sync::atomic::AtomicUsize::new(1),
             llm_extra_messages: std::sync::Mutex::new(Vec::new()),
             llm_records_pruned: std::sync::atomic::AtomicBool::new(false),
+            rewrite: std::sync::Mutex::new(StubRewrite::new()),
+            rewrite_xhr_permits: tokio::sync::Semaphore::new(0),
         });
         let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
             .await
@@ -775,6 +788,12 @@ impl StubServer {
             state: Arc::clone(&self.state),
         }
     }
+
+    pub fn rewrite_handle(&self) -> StubRewriteHandle {
+        StubRewriteHandle {
+            state: Arc::clone(&self.state),
+        }
+    }
 }
 
 impl Drop for StubServer {
@@ -848,11 +867,12 @@ fn stub_router(state: Arc<StubState>) -> Router {
         .route("/settings/text-check", post(save_text_check))
         .route("/games/:id/delete", post(delete_game))
         .route("/games/:id/settings", post(save_game_settings))
-        .route(
-            "/games",
-            post(|| async { invalid_answer("Unknown World 'stub'") }),
-        )
+        .route("/games", post(create_game))
         .route("/games/:id/switch", post(switch_game))
+        .route("/rewrite", post(rewrite_request))
+        .route("/rewrite/new-draft", post(rewrite_new_draft))
+        .route("/rewrite/show", post(rewrite_show))
+        .route("/rewrite/use", post(rewrite_use))
         .route("/history/:id", post(save_message))
         .route("/reset", post(reset_game))
         .route("/worlds/:key/delete", post(delete_world))
@@ -927,6 +947,24 @@ fn stub_router(state: Arc<StubState>) -> Router {
         .with_state(state)
 }
 
+async fn create_game(State(state): State<Arc<StubState>>) -> Response<Body> {
+    let succeeds = state
+        .games
+        .lock()
+        .expect("stub games lock poisoned")
+        .create_succeeds;
+    if !succeeds {
+        return invalid_answer("Unknown World 'stub'");
+    }
+    state
+        .changes
+        .lock()
+        .expect("stub changes lock poisoned")
+        .game = Some(10);
+    state.bump();
+    (StatusCode::OK, "").into_response()
+}
+
 async fn switch_game(
     State(state): State<Arc<StubState>>,
     axum::extract::Path(id): axum::extract::Path<u64>,
@@ -959,8 +997,14 @@ async fn reset_game(State(state): State<Arc<StubState>>) -> Response<Body> {
     (StatusCode::OK, "").into_response()
 }
 
-async fn new_game_form_fragment() -> Html<String> {
-    Html(new_game_form_html())
+async fn new_game_form_fragment(State(state): State<Arc<StubState>>) -> Html<String> {
+    let personas = state
+        .games
+        .lock()
+        .expect("stub games lock poisoned")
+        .new_game_personas
+        .clone();
+    Html(new_game_form_html(&personas))
 }
 
 async fn room_form_fragment(
@@ -1118,7 +1162,14 @@ async fn slow_image(State(state): State<Arc<StubState>>) -> Response<Body> {
     let picture = tokio::fs::read(SLOW_IMAGE_FILE)
         .await
         .expect("the slow image file is readable");
-    ([(header::CONTENT_TYPE, "image/png")], picture).into_response()
+    (
+        [
+            (header::CONTENT_TYPE, "image/png"),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        picture,
+    )
+        .into_response()
 }
 
 fn story_entries(state: &StubState) -> Vec<StoryRow> {
@@ -1549,6 +1600,7 @@ async fn screen_part_html(
     name: &str,
     games_page: u64,
     llm_messages_filter: Option<LlmMessagesFilter>,
+    rewrite_message: Option<u64>,
 ) -> Option<String> {
     let state = || State(Arc::clone(state));
     Some(match name {
@@ -1556,7 +1608,7 @@ async fn screen_part_html(
         "failure-banner" => failure_banner_fragment(state()).await.0,
         "story-log" => story_log_fragment(state()).await.0,
         "visual-sidebar" => FIXTURE_VISUAL_SIDEBAR.to_string(),
-        "rewrite-panel" => String::new(),
+        "rewrite-panel" => render_rewrite_panel_html(&state().0, rewrite_message),
         "options-dock" => options_dock_fragment(state()).await.0,
         "more-actions-control" => more_actions_control_answer(stub_busy(&state().0).as_ref()),
         "autoplay-start-control" => autoplay_start_control_answer(stub_busy(&state().0).as_ref()),
@@ -1594,6 +1646,9 @@ async fn screen_answer(
             Ok(filter) => filter,
             Err(message) => return invalid_answer(message),
         };
+    let rewrite_message = query
+        .get("rewrite_message")
+        .and_then(|value| value.parse().ok());
     let (stamp, game) = {
         let changes = state.changes.lock().expect("stub changes lock poisoned");
         (changes.snapshot.stamp(), changes.game)
@@ -1605,7 +1660,14 @@ async fn screen_answer(
         .push(names.clone());
     let mut body = String::new();
     for name in &names {
-        let Some(html) = screen_part_html(&state, name, games_page, llm_messages_filter).await
+        let Some(html) = screen_part_html(
+            &state,
+            name,
+            games_page,
+            llm_messages_filter,
+            rewrite_message,
+        )
+        .await
         else {
             return (StatusCode::BAD_REQUEST, format!("unknown part {name}")).into_response();
         };
@@ -1656,7 +1718,11 @@ async fn action_check(
         )
             .into_response();
     }
-    match state.action_outcome {
+    let outcome = *state
+        .action_outcome
+        .lock()
+        .expect("stub action outcome lock poisoned");
+    match outcome {
         StubActionOutcome::Pending => dispatched_action(&state, command),
         StubActionOutcome::Refused => refused(RefusalKind::Busy),
         StubActionOutcome::Error => action_failure(command),
@@ -1737,7 +1803,11 @@ async fn action_send(
     Form(form): Form<HashMap<String, String>>,
 ) -> Response<Body> {
     let command = form.get("command").map(String::as_str).unwrap_or_default();
-    match state.action_outcome {
+    let outcome = *state
+        .action_outcome
+        .lock()
+        .expect("stub action outcome lock poisoned");
+    match outcome {
         StubActionOutcome::Error => action_failure(command),
         StubActionOutcome::Refused => refused(RefusalKind::Busy),
         StubActionOutcome::Pending => dispatched_action(&state, command),
@@ -1771,7 +1841,11 @@ async fn retry_swipe(
 }
 
 async fn start_autoplay(State(state): State<Arc<StubState>>) -> Response<Body> {
-    match state.action_outcome {
+    let outcome = *state
+        .action_outcome
+        .lock()
+        .expect("stub action outcome lock poisoned");
+    match outcome {
         StubActionOutcome::Pending => {
             *state.status.lock().expect("stub status lock poisoned") = StubStatus::Autoplay {
                 done: 0,
@@ -2015,6 +2089,14 @@ async fn save_message(
         .load(std::sync::atomic::Ordering::SeqCst)
     {
         return refused(RefusalKind::Busy);
+    }
+    if state
+        .save_invalid_422
+        .load(std::sync::atomic::Ordering::SeqCst)
+    {
+        let mut response = invalid_answer(INVALID_ACTION_MESSAGE);
+        *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
+        return response;
     }
     if state.save_invalid.load(std::sync::atomic::Ordering::SeqCst) {
         return invalid_answer(INVALID_ACTION_MESSAGE);

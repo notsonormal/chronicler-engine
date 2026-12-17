@@ -13,7 +13,7 @@ The route words (`docs/specs/screen.md`) are "the Room was not changed" on `POST
 #### Scenario 49.1: Selecting a World map Room updates the last Message without firing Triggers or clearing Characters or the dock
 
 ```gherkin
-Given a Game whose World has two Rooms ("room_1" and "room2"), a Character with a room-scoped Trigger on "room2", a Character present in "room_1", and offered Options in the dock
+Given a Game whose World has two Rooms ("room_1" and "room2"), a room-scoped Trigger for a Character on "room2", a Character present in "room_1", and offered Options in the dock
 And the Game's story holds only its opening Narration in "room_1"
 When the client GET /fragment/message/<opening id>/room
 Then the response is 200 and lists both map Rooms with "room_1" selected and its description shown

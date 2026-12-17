@@ -1169,7 +1169,7 @@ async fn test_update_preset_keeps_its_own_name() {
 
 // [docs/specs/prompt_presets.md] SCENARIO: 21.33
 #[tokio::test]
-async fn test_duplicate_same_preset_twice_yields_distinct_copies() {
+async fn test_duplicate_same_preset_three_times_yields_distinct_copies() {
     let app = TestAppBuilder::default_app();
 
     let created = post_form(
@@ -1209,6 +1209,23 @@ async fn test_duplicate_same_preset_twice_yields_distinct_copies() {
     assert!(
         second_panel.contains("Original (Copy)"),
         "the first copy must remain: {second_panel}"
+    );
+
+    let third = app
+        .clone()
+        .oneshot(empty_post_request(&format!(
+            "/prompt-presets/{source_id}/duplicate"
+        )))
+        .await
+        .unwrap();
+    let third_panel = panel_after(&app, third).await;
+    assert!(
+        third_panel.contains("Original (Copy 3)"),
+        "third copy must count past the taken numbers: {third_panel}"
+    );
+    assert!(
+        third_panel.contains("Original (Copy 2)"),
+        "the second copy must remain: {third_panel}"
     );
 }
 

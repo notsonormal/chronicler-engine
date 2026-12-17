@@ -91,10 +91,165 @@ class SchemaTests(unittest.TestCase):
         character_schema = vd.load_json(self.SCHEMAS / "character.schema.json")
         schema = vd.persona_schema(character_schema)
         self.assertEqual(self.errors(schema, self.SHEET), [])
-        character_only = {"id": "x", "triggers": [], "relationships": []}
+        character_only = {"id": "x", "relationships": []}
         self.assertEqual(self.errors(character_schema, {**self.SHEET, **character_only}), [])
         for field, value in character_only.items():
             self.assertNotEqual(self.errors(schema, {**self.SHEET, field: value}), [], field)
+
+    def test_a_character_file_refuses_triggers(self) -> None:
+        character_schema = vd.load_json(self.SCHEMAS / "character.schema.json")
+        self.assertNotEqual(
+            self.errors(character_schema, {**self.SHEET, "id": "x", "triggers": []}),
+            [],
+        )
+
+    def test_minimal_card_schema_accepts_secrets_and_refuses_summary_and_dynamic(self) -> None:
+        character_schema = vd.load_json(self.SCHEMAS / "character.schema.json")
+        persona = vd.persona_schema(character_schema)
+        self.assertEqual(
+            self.errors(character_schema, {**self.SHEET, "id": "x", "secrets": "Hidden."}),
+            [],
+        )
+        self.assertEqual(self.errors(persona, {**self.SHEET, "secrets": "Hidden."}), [])
+        self.assertNotEqual(
+            self.errors(character_schema, {**self.SHEET, "id": "x", "summary": "Old."}),
+            [],
+        )
+        self.assertNotEqual(self.errors(persona, {**self.SHEET, "summary": "Old."}), [])
+        self.assertNotEqual(
+            self.errors(
+                character_schema,
+                {
+                    **self.SHEET,
+                    "id": "x",
+                    "relationships": [{"with": "y", "static": "S", "dynamic": "D"}],
+                },
+            ),
+            [],
+        )
+
+    def test_the_triggers_schema_accepts_world_triggers_and_requires_key_and_character_id(
+        self,
+    ) -> None:
+        triggers_schema = vd.load_json(self.SCHEMAS / "triggers.schema.json")
+        valid = [
+            {
+                "key": "gabriella_introduction",
+                "character_id": "gabriella",
+                "requirement": {"operator": "Eq", "threshold": 0},
+                "narration": {"name": "Gabriella Introduction", "narration_prompt": "Hi"},
+                "repeat": False,
+                "room_id": "entrance_hall",
+            }
+        ]
+        self.assertEqual(self.errors(triggers_schema, valid), [])
+        without_key = [{k: v for k, v in valid[0].items() if k != "key"}]
+        without_char = [{k: v for k, v in valid[0].items() if k != "character_id"}]
+        with_null_room = [{**valid[0], "room_id": None}]
+        with_empty_room = [{**valid[0], "room_id": ""}]
+        self.assertNotEqual(self.errors(triggers_schema, without_key), [])
+        self.assertNotEqual(self.errors(triggers_schema, without_char), [])
+        self.assertEqual(self.errors(triggers_schema, with_null_room), [])
+        self.assertNotEqual(self.errors(triggers_schema, with_empty_room), [])
+
+
+class WorldTriggerTests(unittest.TestCase):
+    @staticmethod
+    def _trigger(key: str, character_id: str, room_id: str | None = None) -> dict:
+        data = {
+            "key": key,
+            "character_id": character_id,
+            "requirement": {"operator": "Eq", "threshold": 0},
+            "narration": {"name": "Intro", "narration_prompt": "Hello"},
+            "repeat": False,
+        }
+        if room_id is not None:
+            data["room_id"] = room_id
+        return data
+
+    def test_valid_triggers_pass_without_warning(self) -> None:
+        triggers = [self._trigger("gabriella_intro", "gabriella", "entrance_hall")]
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_world_triggers(
+                Path("triggers.json"), triggers, {"gabriella"}, {"entrance_hall"}
+            )
+        self.assertEqual(errors, 0)
+        self.assertEqual(output.getvalue(), "")
+
+    def test_duplicate_keys_within_a_world_fail(self) -> None:
+        triggers = [
+            self._trigger("intro", "gabriella"),
+            self._trigger("intro", "carla"),
+        ]
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_world_triggers(
+                Path("triggers.json"), triggers, {"gabriella", "carla"}, set()
+            )
+        self.assertEqual(errors, 1)
+        self.assertIn("FAIL:", output.getvalue())
+        self.assertIn("intro", output.getvalue())
+
+    def test_missing_character_emits_a_warning_not_an_error(self) -> None:
+        triggers = [self._trigger("ghost_intro", "ghost")]
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_world_triggers(
+                Path("triggers.json"), triggers, {"gabriella"}, set()
+            )
+        self.assertEqual(errors, 0)
+        self.assertIn("WARN:", output.getvalue())
+        self.assertIn("ghost", output.getvalue())
+
+    def test_missing_room_emits_a_warning_not_an_error(self) -> None:
+        triggers = [self._trigger("hall_intro", "gabriella", "missing_hall")]
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_world_triggers(
+                Path("triggers.json"), triggers, {"gabriella"}, {"entrance_hall"}
+            )
+        self.assertEqual(errors, 0)
+        self.assertIn("WARN:", output.getvalue())
+        self.assertIn("missing_hall", output.getvalue())
+
+    def test_empty_room_id_emits_a_warning_not_an_error(self) -> None:
+        triggers = [self._trigger("empty_room", "gabriella", "")]
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            check_errors = vd.check_world_triggers(
+                Path("triggers.json"), triggers, {"gabriella"}, {"entrance_hall"}
+            )
+        self.assertEqual(check_errors, 0)
+        self.assertIn("WARN:", output.getvalue())
+
+
+class PersonaFolderTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.seed_dir = Path(self._tmp.name)
+        (self.seed_dir / "personas" / "known_world").mkdir(parents=True)
+        (self.seed_dir / "personas" / "free.json").write_text("{}", encoding="utf-8")
+        (self.seed_dir / "personas" / "known_world" / "native.json").write_text(
+            "{}", encoding="utf-8"
+        )
+
+    def test_persona_files_includes_free_and_world_personas(self) -> None:
+        found = [path.relative_to(self.seed_dir).as_posix() for path in vd.persona_files(self.seed_dir)]
+        self.assertEqual(found, ["personas/free.json", "personas/known_world/native.json"])
+
+    def test_known_world_persona_folder_passes(self) -> None:
+        self.assertEqual(vd.check_persona_folders(self.seed_dir, {"known_world"}), 0)
+
+    def test_unknown_world_persona_folder_fails(self) -> None:
+        (self.seed_dir / "personas" / "no_such_world").mkdir()
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_persona_folders(self.seed_dir, {"known_world"})
+        self.assertEqual(errors, 1)
+        self.assertIn("no_such_world", output.getvalue())
+
+    def test_nested_folder_inside_world_persona_folder_fails(self) -> None:
+        (self.seed_dir / "personas" / "known_world" / "nested").mkdir()
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_persona_folders(self.seed_dir, {"known_world"})
+        self.assertEqual(errors, 1)
+        self.assertIn("Nested folder", output.getvalue())
 
 
 if __name__ == "__main__":

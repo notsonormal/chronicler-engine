@@ -45,3 +45,10 @@ Source: `/retro` 2026-11-29, the chief-of-staff session of [issue 45](../../../i
 
 - **known** The coordinator (`8a109155`) sent [issue 95](../../../issues/closed/95-feature-compact-action-bar.md), Part 2 of [issue 89](../../../issues/closed/89-feature-options-button-and-guided-options.md), and a live result prototype (`tmp/prototype-95-result/`) to one implementer (`82fb41cc`).
 - **known** The run spanned 532 transcript events (`17:46`–`18:12`), compacted at step 202 (`cache_read_tokens: 509,701`), changed 40 files in `420bd768`, and produced review fixes across 17 files (`5079b9db`). Splitting Issue 95 + Issue 89 Part 2 + prototype (or Issue 95 into slices) was skipped without a rule.
+
+
+## Recurrence (2026-12-16, `test-suite-lean` ticket 14, builder `f26d96b4-8bbf`)
+
+- **known** The coordinator (`eca986ae`) sent all 8 Decisions of [ticket 14](../../../_closed/test-suite-lean/issues/14-build-prune-and-re-tier-browser-tests.md) across `docs/specs/`, `tests/STRATEGY.md`, `tests/http/`, `tests/browser/stub/`, `tests/test_utils/stub_server/`, and `tests/browser/` to one `strong-implementer` (`f26d96b4`).
+- **known** The run spanned 50 minutes (`20:07:30Z`–`20:57:57Z`), 919 transcript events, and 274 planner turns (`439 read_file`, `97 edit_file` with 17 target-not-found retries, `89 run_command`), compacting twice around 512k tokens (step 146: `512,049 -> 21,039`; step 526: `509,181 -> 16,693`).
+- **known** Initial commit `c3d0e7a9` changed 49 files (`+2546 / -5488`) with an 8,604-line `tests.patch`; the parallel reviews produced 11 fixes across 13 files (`651bc74d`: duplicate `Rewrite` helpers, deprecated `struct Turn`, 4 repeated `reportAnswer` descriptions, missing `run_without_convergence` convergence switch) plus 45 comment lines cleaned across 12 files (`2987ffc6`).

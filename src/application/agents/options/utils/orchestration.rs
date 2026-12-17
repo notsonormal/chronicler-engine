@@ -25,9 +25,10 @@ pub fn generate_options(
     })?;
 
     let context = OptionsPromptContext {
+        world: world.world,
         room_context: AgentRoomContext {
             room: current_room,
-            characters_present: world.present,
+            characters_present: &world.present,
             recent_history: input.story,
             persona: world.persona,
         },

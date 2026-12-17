@@ -1,0 +1,11 @@
+{
+ "kind": "narration",
+ "description": "20 Narration points from ticket 11 new-second (Novel, second person, past tense, reasoning low).",
+ "source": "/home/node/.local/share/chronicler-evidence/prompt-evals-2/ticket-11/runs/second/trial-1",
+ "source_commit": "deb826fd",
+ "source_commit_basis": "known: 100-Cycle Autoplay run played on main commit deb826fd at reasoning effort low (ticket 11 new-second)",
+ "made_by": "python scripts/eval/loop.py cases from-pack /home/node/.local/share/chronicler-evidence/prompt-evals-2/ticket-11/runs/second/trial-1 --name narration-new-second-low --kinds narration --points 20 --source-commit deb826fd --source-commit-basis 'known: 100-Cycle Autoplay run played on main commit deb826fd at reasoning effort low (ticket 11 new-second)' --description '20 Narration points from ticket 11 new-second (Novel, second person, past tense, reasoning low).'",
+ "name": "narration-new-second-low",
+ "cases": 20,
+ "labels_sha256": null
+}

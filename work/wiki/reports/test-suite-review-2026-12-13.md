@@ -34,7 +34,7 @@ On 2026-12-13 the owner asked for a review of the integration and browser tests,
 
 ## Links
 
-- [Map: Lean and fast integration and browser tests](../../wayfinder-maps/test-suite-lean/map.md) (charted 2026-12-13, build-included; absorbs issues 20 and 49)
+- [Map: Lean and fast integration and browser tests](../../_closed/test-suite-lean/map.md) (charted 2026-12-13, build-included; absorbs issues 20 and 49)
 - [Effort: test quality](../work-streams/test-quality.md)
 - [Effort: build and test speed](../work-streams/build-and-test-speed.md)
 - [Issue 20 (drain requires_migration quarantine)](../../issues/closed/20-drain-requires-migration-quarantine.md)

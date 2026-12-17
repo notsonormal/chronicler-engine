@@ -12,7 +12,7 @@ use chronicler_engine::domain::model::llm_message::{CallKind, LlmMessage, LlmMes
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
     active_game_of, analysis_report, empty_sqlite_storage, ScriptedModel, TestAppBuilder,
-    TestCharacter, TestMap,
+    TestCharacter, TestMap, TestTrigger,
 };
 
 use crate::support::app_wiring::{
@@ -519,15 +519,13 @@ async fn test_llm_messages_list_shows_only_the_50_newest_attempts_http() {
 // [docs/specs/llm_messages.md] SCENARIO: 33.10
 #[tokio::test]
 async fn test_every_call_records_its_call_kind_and_shows_it_on_its_row_http() {
-    let character = TestCharacter::with_times_met_trigger(
-        "character_1",
-        "Test Character",
-        ComparisonOperator::Eq,
-        0,
-    );
+    let character = TestCharacter::named("character_1", "Test Character");
+    let trigger =
+        TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);
     let (app, state) = app_with_a_triggered_character(
         TestMap::single_room("room_1"),
         character,
+        trigger,
         ScriptedModel::new()
             .narration("You look around.")
             .after_narration(analysis_report(&["character_1"], None))

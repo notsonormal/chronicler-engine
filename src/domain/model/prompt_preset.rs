@@ -8,7 +8,7 @@ use crate::domain::model::settings::{
 };
 use crate::domain::model::template::TemplateVars;
 use crate::domain::model::utils::settings_defaults;
-use crate::domain::model::utils::xml::wrap_xml;
+use crate::domain::model::utils::xml::{render_global_rules_xml, wrap_xml};
 use crate::error::EngineError;
 
 /// [TRIVIAL_ENUM]
@@ -183,16 +183,8 @@ impl PromptPreset {
                 wrap_xml(&render_text(writing_style), "writing_style"),
             ));
         }
-        if !global_rules.is_empty() {
-            let rules_text = global_rules
-                .iter()
-                .map(|global_rule| format!("- {}", render_text(global_rule)))
-                .collect::<Vec<_>>()
-                .join("\n");
-            parts.push((
-                PresetField::GlobalRules,
-                wrap_xml(&rules_text, "global_rules"),
-            ));
+        if let Some(rules_block) = render_global_rules_xml(global_rules, template_vars) {
+            parts.push((PresetField::GlobalRules, rules_block));
         }
         if let Some(output_format) = &self.output_format {
             parts.push((

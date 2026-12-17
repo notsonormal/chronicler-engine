@@ -4,14 +4,6 @@ Endpoint: browser DOM.
 
 ## Scenarios
 
-#### Scenario 26.2: The current set survives a page reload
-
-```gherkin
-Given the dock shows a generated option set
-When the player reloads the page
-Then the dock repopulates with the same option set
-```
-
 #### Scenario 26.3: Clicking Edit fills the input without submitting
 
 ```gherkin

@@ -547,11 +547,9 @@ fn guardrails_scripts_listen_no_part_swaps() {
     );
 }
 
-/// Controls inside parts get `disabled` from server re-renders; the Game settings edit dialog
-/// lives outside every part, so JS updates its Save button from `data-settings-held`.
 const WRITES_DISABLED_ALLOWED: &[(&str, &str)] = &[(
     "assets/dashboard-game-settings.js",
-    "the Save of the open Game settings form follows the `data-settings-held` marker of its Game",
+    "the Save of the open Game settings form follows `data-settings-held`, and the New Game form follows whether the chosen World has a Persona",
 )];
 
 fn writes_disabled_allowed(path: &str) -> bool {

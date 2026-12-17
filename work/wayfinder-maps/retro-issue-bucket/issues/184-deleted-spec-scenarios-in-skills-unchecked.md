@@ -21,3 +21,9 @@ Source: `/retro` 2026-12-14 of `test-suite-lean` batch (`86fd8f89`, Slice 09 `e3
 - **A.** Extend `scripts/validate_feature_spec.py` (or `scripts/validate_docs.py`) to check `.agents/skills/**/SKILL.md` for `docs/specs/` scenario ID citations that no longer exist in `docs/specs/`, skipping wildcard forms such as `N.x` and property IDs such as `I.N`.
 - **B.** Print a warning (or check only exact `<spec>.md <N>.<M>` pairs) in `scripts/validate_feature_spec.py` without failing on wildcard ranges.
 - **C.** Keep skill scenario citations review-only via `/document-review`.
+
+
+## Recurrence (2026-12-16, `test-suite-lean` ticket 14)
+
+- **known** Deleting `browser_dashboard.md` `16.55` in `c3d0e7a9` passed `scripts/validate_feature_spec.py` (`711 declared, 711 covered`) and escaped the builder (`f26d96b4`), document reviewer (`db1c05cb`), and spec reviewer (`d8c1e563`), leaving `.agents/skills/verify-gate/SKILL.md:17,153` citing the range `browser_dashboard.md 16.55-16.57` (caught only by the retro scout `9c64ef96` and fixed before merge). Any validator under Option A/B should also parse `N.M-N.K` ranges, not only single `N.M` IDs.
+- **known** Document review (`db1c05cb`) also surfaced a pre-existing stale citation `(browser_worlds.md 29.2)` in `docs/diataxis/reference/coding_standards/integration_test_standards.md:111` (missed by `scripts/validate_docs.py:140` because the word `Scenario` was omitted, and skipped by `scripts/validate_feature_spec.py:291`). Option A/B should decide whether `docs/diataxis/` `<spec>.md N.M` citations are checked alongside `.agents/skills/**/SKILL.md`.

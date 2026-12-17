@@ -17,6 +17,7 @@ import io
 import json
 import shlex
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import threading
@@ -35,9 +36,12 @@ import errors  # noqa: E402
 import files  # noqa: E402
 import loop  # noqa: E402
 import provider  # noqa: E402
+import reference_labels  # noqa: E402
 import replay  # noqa: E402
+import request_staleness  # noqa: E402
 import scoring  # noqa: E402
 import token_use  # noqa: E402
+import trial as trial_script  # noqa: E402
 import trial_context  # noqa: E402
 import versions  # noqa: E402
 import workers  # noqa: E402
@@ -337,7 +341,6 @@ def entry(entry_id, text, message_type, impersonated=False, timestamp=None):
 
 
 def write_pack_files(folder, setup, story, calls):
-    """The four files of a pack, and the persona file its setup names."""
     folder.mkdir(parents=True)
     (folder / "setup.json").write_text(json.dumps(setup), encoding="utf-8")
     (folder / "run.json").write_text("{}", encoding="utf-8")
@@ -350,7 +353,6 @@ def write_pack_files(folder, setup, story, calls):
 
 
 def write_pack(directory, posture="second person, present tense", replies=None):
-    """A pack of one typed Input, one Impersonate Input and two Narrations, with its persona file."""
     opening, typed, reply, impersonated, reply_two = (
         "The gate stands open and the lamps are lit.",
         "Julian asks the porter about the gate.",
@@ -382,7 +384,6 @@ def pack_timestamp(step):
 
 
 def write_long_pack(directory, narrations=30):
-    """A pack of ``narrations`` Narrations, each the answer to its own typed Input."""
     story, calls = [], []
     for number in range(1, narrations + 1):
         typed = f"Julian asks question {number} of the porter."
@@ -428,6 +429,16 @@ class FromPackTests(unittest.TestCase):
         self.assertEqual(len(impersonate["previous"]), 3)
         self.assertEqual(by_id["narration-4"]["max_tokens"], 2048)
         self.assertEqual(by_id["narration-8"]["role"], "narrator")
+
+    def test_persona_name_reads_a_world_persona_in_a_world_folder(self):
+        with tempfile.TemporaryDirectory() as directory:
+            personas = Path(directory)
+            world_dir = personas / "redmist_estate"
+            world_dir.mkdir()
+            (world_dir / "julian.json").write_text('{"name": "Julian"}', encoding="utf-8")
+
+            self.assertEqual(case_builders.persona_name("julian", personas=personas), "Julian")
+            self.assertEqual(case_builders.persona_name("missing", personas=personas), "missing")
 
     def test_a_pack_whose_posture_does_not_read_is_refused(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -529,7 +540,6 @@ class FromPackTests(unittest.TestCase):
 
 
 def write_engine_database(path, calls, story):
-    """The columns that ``trial.story_rows`` and ``case_builders.stored_calls_of`` read."""
     conn = sqlite3.connect(path)
     conn.executescript(
         "create table games (id integer primary key);"
@@ -867,13 +877,15 @@ class RunTests(unittest.TestCase):
         with self.assertRaises(replay.TrialRefused):
             self.run_trial(AnsweringProvider(quantifier_answer), repeats=3)
 
-    def test_a_preset_version_is_refused_up_front_when_a_case_is_of_a_kind_without_a_data_block(self):
-        make_set("mixed", [quantifier_case("c01", "x"), narration_case("n01")])
+    def test_a_preset_version_is_refused_up_front_when_a_case_is_of_an_unsupported_kind(self):
+        make_set("mixed", [quantifier_case("c01", "x"), dict(narration_case("n01"), kind="impersonate")])
         path = Path(self.directory.name) / "preset.json"
         path.write_text(json.dumps({"versions": [{"name": "shipped", "preset": "data/prompt_presets/quantifier/default.json"}]}), encoding="utf-8")
         fake = AnsweringProvider(quantifier_answer)
 
-        with quiet(), self.assertRaisesRegex(loop.LoopError, "kinds narration; a preset version takes only the kinds quantifier"):
+        with quiet(), self.assertRaisesRegex(
+            loop.LoopError, "kinds impersonate; a preset version takes only the kinds narration, quantifier"
+        ):
             loop.cmd_run(run_args("mixed", self.out, versions=str(path)), make_ctx=context_maker(fake))
 
         self.assertEqual(fake.payloads, [])
@@ -882,6 +894,161 @@ class RunTests(unittest.TestCase):
     def test_a_connection_of_another_provider_is_refused(self):
         with self.assertRaises(loop.LoopError):
             self.run_trial(AnsweringProvider(quantifier_answer), connection="conn-or")
+
+
+def git_commit(repo, rel_path, content, message):
+    target = Path(repo) / rel_path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content, encoding="utf-8")
+    subprocess.run(["git", "add", rel_path], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-m", message], cwd=repo, check=True, capture_output=True)
+    return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+
+
+class RequestStalenessTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        FakeSettings(self, self.directory.name)
+        use_cases_root(self)
+        self.repo = Path(self.directory.name) / "repo"
+        self.repo.mkdir()
+        subprocess.run(["git", "init"], cwd=self.repo, check=True, capture_output=True)
+        subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=self.repo, check=True, capture_output=True)
+        subprocess.run(["git", "config", "user.name", "Test"], cwd=self.repo, check=True, capture_output=True)
+        self.base_commit = git_commit(self.repo, "src/application/agents/quantifier/prompt.rs", "v1", "initial quantifier prompt")
+        self.quantifier_change = git_commit(self.repo, "src/application/agents/quantifier/prompt.rs", "v2", "add available rooms")
+        self.head_commit = git_commit(self.repo, "src/unrelated.rs", "x", "unrelated change")
+        self.out = Path(self.directory.name) / "trial"
+
+    def write_quantifier_set(self, name, source_commit):
+        source = case_sets.CaseSetSource(
+            description="test", source="/x", source_commit=source_commit, source_commit_basis="test", made_by=None
+        )
+        case_sets.write_case_set(name, "quantifier", source, [quantifier_case("c01", "stays"), quantifier_case("c02", "goes to the kitchen")], LABELS)
+
+    def test_warns_before_first_call_and_records_commits_when_mapped_request_code_changed(self):
+        self.write_quantifier_set("stale", self.base_commit)
+        events = []
+
+        def answer(payload):
+            events.append(("call", len(events)))
+            return quantifier_answer(payload)
+
+        fake = AnsweringProvider(answer)
+        with unittest.mock.patch.object(request_staleness, "REPO_ROOT", self.repo):
+            report = loop.cmd_run(
+                run_args("stale", self.out, repeats=1),
+                make_ctx=context_maker(fake),
+                out=lambda line: events.append(("out", line)),
+            )
+
+        lines = [payload for kind, payload in events if kind == "out"]
+        warning_index = next(i for i, (kind, payload) in enumerate(events) if kind == "out" and "warning:" in payload)
+        first_call_index = next(i for i, (kind, _) in enumerate(events) if kind == "call")
+        self.assertLess(warning_index, first_call_index)
+        self.assertEqual(report.answered, 2)
+        self.assertEqual(len(fake.payloads), 2)
+        warning_text = "\n".join(lines)
+        self.assertIn("add available rooms", warning_text)
+        self.assertNotIn("unrelated change", warning_text)
+        trial = json.loads((self.out / replay.TRIAL_FILE).read_text(encoding="utf-8"))
+        self.assertEqual(trial["request_code_changed_since_set"], [f"{self.quantifier_change} add available rooms"])
+        self.assertNotIn("request_code_check_error", trial)
+
+    def test_no_warning_when_set_is_at_head_or_only_unrelated_paths_changed(self):
+        for name, commit in (("at-head", self.head_commit), ("after-quantifier-change", self.quantifier_change)):
+            with self.subTest(name=name):
+                self.write_quantifier_set(name, commit)
+                lines = []
+                out = Path(self.directory.name) / f"trial-{name}"
+                with unittest.mock.patch.object(request_staleness, "REPO_ROOT", self.repo):
+                    loop.cmd_run(
+                        run_args(name, out, repeats=1),
+                        make_ctx=context_maker(AnsweringProvider(quantifier_answer)),
+                        out=lines.append,
+                    )
+
+                self.assertFalse(any("warning:" in line for line in lines), lines)
+                trial = json.loads((out / replay.TRIAL_FILE).read_text(encoding="utf-8"))
+                self.assertEqual(trial["request_code_changed_since_set"], [])
+                self.assertNotIn("request_code_check_error", trial)
+
+    def test_warns_clearly_without_blocking_when_source_commit_is_unknown(self):
+        self.write_quantifier_set("unknown", "deadbeef1234")
+        lines = []
+        fake = AnsweringProvider(quantifier_answer)
+        with unittest.mock.patch.object(request_staleness, "REPO_ROOT", self.repo):
+            report = loop.cmd_run(
+                run_args("unknown", self.out, repeats=1),
+                make_ctx=context_maker(fake),
+                out=lines.append,
+            )
+
+        self.assertEqual(report.answered, 2)
+        self.assertTrue(any("git does not know source_commit deadbeef1234" in line for line in lines), lines)
+        trial = json.loads((self.out / replay.TRIAL_FILE).read_text(encoding="utf-8"))
+        self.assertIsNone(trial["request_code_changed_since_set"])
+        self.assertEqual(trial["request_code_check_error"], "git does not know source_commit deadbeef1234")
+
+    def test_warns_clearly_without_blocking_when_source_commit_is_missing(self):
+        staleness = request_staleness.check_request_staleness("missing-set", None, ["quantifier"], repo_root=self.repo)
+
+        self.assertIsNone(staleness.commits)
+        self.assertEqual(staleness.error, "missing source_commit")
+        lines = staleness.warning_lines()
+        self.assertEqual(len(lines), 1)
+        self.assertIn("missing source_commit for case set missing-set", lines[0])
+
+    def test_warns_once_when_all_active_kinds_are_unmapped(self):
+        staleness = request_staleness.check_request_staleness(
+            "custom-set", self.head_commit, ["custom-kind"], repo_root=self.repo
+        )
+
+        lines = staleness.warning_lines()
+        self.assertIsNone(staleness.commits)
+        self.assertEqual(len(lines), 1)
+        self.assertIn("no request-code path map for kind(s) custom-kind", lines[0])
+
+    def test_mixed_mapped_and_unmapped_kinds_only_name_mapped_kinds_as_changed(self):
+        changed = request_staleness.check_request_staleness(
+            "mixed-set", self.base_commit, ["quantifier", "custom-kind"], repo_root=self.repo
+        )
+        changed_lines = changed.warning_lines()
+        self.assertEqual(
+            changed_lines[0],
+            "warning: no request-code path map for kind(s) custom-kind in case set mixed-set",
+        )
+        self.assertEqual(
+            changed_lines[1],
+            f"warning: request code for quantifier changed since case set mixed-set ({self.base_commit}):",
+        )
+        self.assertIn("add available rooms", changed_lines[2])
+
+        missing = request_staleness.check_request_staleness(
+            "mixed-set", None, ["quantifier", "custom-kind"], repo_root=self.repo
+        )
+        missing_lines = missing.warning_lines()
+        self.assertEqual(
+            missing_lines,
+            [
+                "warning: no request-code path map for kind(s) custom-kind in case set mixed-set",
+                "warning: missing source_commit for case set mixed-set; cannot check whether request code changed since the set",
+            ],
+        )
+
+    def test_every_call_kind_and_repo_case_set_maps_to_existing_paths(self):
+        self.assertEqual(set(request_staleness.REQUEST_CODE_PATHS), set(trial_script.CALL_KINDS))
+        for kind, paths in request_staleness.REQUEST_CODE_PATHS.items():
+            self.assertTrue(paths, f"{kind} has no mapped paths")
+            for rel in paths:
+                self.assertTrue((request_staleness.REPO_ROOT / rel).exists(), f"{kind}: missing path {rel}")
+        for set_file in sorted((SCRIPTS / "eval" / "cases").glob("*/set.json")):
+            meta = json.loads(set_file.read_text(encoding="utf-8"))
+            if meta["kind"] == reference_labels.KIND:
+                continue
+            for kind in meta["kind"].split("+"):
+                self.assertIn(kind, request_staleness.REQUEST_CODE_PATHS, f"{set_file}: unmapped kind {kind}")
 
 
 class RunChecksTests(unittest.TestCase):
@@ -1296,7 +1463,6 @@ def rewrite_calls(pack, change):
 
 
 def cut_off_call(pack, call_id):
-    """Make one call's answer come back cut off at max_tokens, its text kept."""
     response = {"choices": [{"finish_reason": "length"}], "usage": {"opencode": {"list_cost": 0.02}}}
     rewrite_calls(pack, lambda call: {**call, "raw_response_json": json.dumps(response)} if call["id"] == call_id else call)
 
@@ -1309,7 +1475,6 @@ def fail_call(pack, call_id):
 
 
 def append_impersonate(pack, answer):
-    """Add one more Impersonate answer, so a story checker reads the pack's answers together."""
     story_path = pack / "story.json"
     story = json.loads(story_path.read_text(encoding="utf-8"))
     story.append(entry(11, answer, "Input", True))

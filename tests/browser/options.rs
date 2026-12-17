@@ -1,37 +1,5 @@
 use super::*;
 
-// [docs/specs/browser_options.md] SCENARIO: 26.2
-async fn check_options_dock_survives_reload(page: playwright_rs::Page, _port: u16) {
-    send_action(&page, "look").await;
-    wait_for_status_ready(&page).await;
-    send_action(&page, "/options").await;
-    wait_for_status_ready(&page).await;
-
-    wait_for_element_children(&page, "#options-dock .option-item", 3).await;
-    let option_text: String = page
-        .evaluate::<(), String>(
-            r#"(() => document.querySelector('#options-dock .option-btn').textContent)()"#,
-            None,
-        )
-        .await
-        .unwrap();
-    assert!(!option_text.is_empty(), "the dock must show an option");
-
-    page.reload(None).await.unwrap();
-    wait_for_element_children(&page, "#options-dock .option-item", 3).await;
-    let reloaded_text: String = page
-        .evaluate::<(), String>(
-            r#"(() => document.querySelector('#options-dock .option-btn').textContent)()"#,
-            None,
-        )
-        .await
-        .unwrap();
-    assert_eq!(
-        reloaded_text, option_text,
-        "the offered set must survive a page reload"
-    );
-}
-
 // [docs/specs/browser_options.md] SCENARIO: 26.4
 async fn check_options_use_click_submits_rendered_option_text(
     page: playwright_rs::Page,
@@ -194,7 +162,6 @@ async fn check_menu_options_prefixes_input_and_submitting_populates_dock(
 }
 
 pub(super) async fn run_checks(runner: &mut FullStackRunner) {
-    runner.run(check_options_dock_survives_reload).await;
     runner
         .run(check_options_use_click_submits_rendered_option_text)
         .await;

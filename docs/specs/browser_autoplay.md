@@ -14,15 +14,26 @@ The Games panel marks a held Game with `data-run-held` during Autoplay and `data
 
 ## Scenarios
 
-#### Scenario 42.1: The Autoplay control starts a run with the default budget
+#### Scenario 42.3: An Autoplay run starts with the default budget, locks story and Game controls, marks the Games list, and ends on Stop
 
 ```gherkin
-Given the dashboard shows a fresh Game and the status display shows "Ready"
+Given the Games panel has loaded without `.run-badge` and the story log holds an Input and a Narration
 When the client opens Autoplay inside the More actions menu
 Then #autoplay-cycles holds 10
-When the client presses #autoplay-btn
-Then the engine starts a run with a budget of 10
-And #status-display shows "Autoplay: cycle 1/10 Writing an Impersonate Input…" at once, while the first Job waits for the model
+When the client presses #autoplay-btn, and the first Job waits for the model
+Then #status-display shows "Autoplay: cycle 1/10 Writing an Impersonate Input…"
+And the Edit, Delete and Retry controls of the story log are disabled
+When the client opens the Games tab with no reload of the page
+Then the item of the active Game carries a `.run-badge`
+When the client presses the Settings control of the active Game
+Then the Save control of the Game settings dialog is disabled
+And the dialog shows "A generation or an Autoplay run holds this Game. Stop it to save."
+When the client cancels, goes back to the Game tab, and presses #stop-btn
+Then the status display shows "Ready"
+And the command input and the Send button are visible and enabled
+And the Edit, Delete and Retry controls of the story log are enabled
+When the client opens the Games tab and its Settings control again
+Then no item carries a `.run-badge`, the Save control is enabled, and the dialog shows no reason line
 ```
 
 #### Scenario 42.2: The status display shows the progress of the run and the action area offers only Stop
@@ -44,37 +55,6 @@ And #more-actions-btn, the command input and the Send button are visible and ena
 And opening Autoplay inside the More actions menu shows #autoplay-btn visible and enabled
 ```
 
-#### Scenario 42.3: A run disables the story controls and the Save of the Game settings until Stop
-
-```gherkin
-Given a Game whose story log holds an Input and a Narration after the opening Narration
-And a run that holds the Game, and its first Job waits for the model
-Then the Edit, Delete and Retry controls of the story log are disabled
-When the client opens the Games tab and presses the Settings control of the active Game
-Then the Save control of the Game settings dialog is disabled
-And the dialog shows "A generation or an Autoplay run holds this Game. Stop it to save."
-When the client presses Cancel
-
-When the client goes back to the Game tab and presses #stop-btn
-Then the status display shows "Ready"
-And the command input and the Send button are visible and enabled
-And the Edit, Delete and Retry controls of the story log are enabled
-When the client opens the Games tab and presses the Settings control of the active Game
-Then the Save control of the Game settings dialog is enabled
-And the dialog shows no reason line
-```
-
-#### Scenario 42.4: The Games list marks a Game that a run holds, without a reload
-
-```gherkin
-Given the Games panel has loaded, and its list shows no `.run-badge`
-When the client goes back to the Game tab, opens Autoplay in the More actions menu, and presses #autoplay-btn, and the first Job of the run waits for the model
-And the client opens the Games tab, with no reload of the page
-Then the item of the active Game carries a `.run-badge`
-When the client presses #stop-btn and opens the Games tab again
-Then no item carries a `.run-badge`
-```
-
 #### Scenario 42.5: A save that the busy Game refuses keeps the editor open with the client's text and shows the busy message
 
 ```gherkin
@@ -87,24 +67,6 @@ And the entry stays in edit (`data-editing`) and #story-log keeps `data-editing-
 And the slot of the entry in edit holds no report
 ```
 
-#### Scenario 42.12: A Previous swipe that the busy Game refuses shows the busy message and keeps the Swipe
-
-```gherkin
-Given a Job or a run holds the Game, so each story write answers 409 "Still thinking..."
-When the client presses the Previous swipe control
-Then #notice shows a line that names the busy Game
-And the story log still shows the Swipe it showed
-```
-
-#### Scenario 42.13: A Delete that the busy Game refuses shows the busy message and keeps every entry
-
-```gherkin
-Given a Job or a run holds the Game, so each story write answers 409 "Still thinking..."
-When the client presses the Delete control and confirms
-Then #notice shows a line that names the busy Game
-And the story log still shows every entry it showed
-```
-
 #### Scenario 42.6: A start that the busy Game refuses reports in the notice
 
 ```gherkin
@@ -114,16 +76,6 @@ Then #notice says "The Game is busy, so the Autoplay run did not start."
 And its Details disclosure holds the engine's answer
 And the command input and #autoplay-btn are enabled
 And #action-status is empty
-```
-
-#### Scenario 42.7: A retry that the busy Game refuses reports in the notice
-
-```gherkin
-Given a Job or a run holds the Game, so POST /swipe/new answers 409 "Still thinking..."
-When the client presses the Retry control
-Then #notice shows a line that names the busy Game
-And #action-status is empty
-And the command input and #submit-btn are enabled
 ```
 
 #### Scenario 42.8: An open Game settings dialog enables its Save when the run ends

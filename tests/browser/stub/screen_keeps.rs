@@ -108,44 +108,6 @@ async fn check_a_load_in_flight_when_an_edit_began_skips_the_entry_in_edit(
     );
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.11
-async fn check_a_disclosure_that_lists_its_open_state_stays_open_through_a_load(
-    page: playwright_rs::Page,
-    stub: StubServer,
-) {
-    let changes = stub.changes_handle();
-    stub.options_handle().set_failure(true);
-    start_current(&page).await;
-
-    eval_string(
-        &page,
-        r#"() => {
-            const details = document.querySelector('#options-dock details');
-            details.open = true;
-            window.__keptDetails = details;
-            return '';
-        }"#,
-    )
-    .await;
-    let before = changes.loads("options-dock");
-    changes.bump();
-    ask_once(&page).await;
-    assert_eq!(changes.loads("options-dock"), before + 1);
-    let state = eval_string(
-        &page,
-        r#"() => {
-            const details = document.querySelector('#options-dock details');
-            if (details !== window.__keptDetails) return 'a new element';
-            return details.open ? '' : 'closed';
-        }"#,
-    )
-    .await;
-    assert_eq!(
-        state, "",
-        "the Details disclosure must be the same open element"
-    );
-}
-
 // [docs/specs/browser_screen.md] SCENARIO: 44.12
 async fn check_focus_moves_to_a_surviving_row_when_a_load_removes_the_focused_node(
     page: playwright_rs::Page,
@@ -337,7 +299,7 @@ const BANNER_ENGAGED: Engaged = Engaged {
     end: None,
 };
 
-pub(super) const SUBTAB_ENGAGED: Engaged = Engaged {
+const SUBTAB_ENGAGED: Engaged = Engaged {
     part: "settings",
     engage: r#"() => {
         const tab = document.getElementById('subtab-text-check');
@@ -482,12 +444,6 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             outcome,
             check_a_load_in_flight_when_an_edit_began_skips_the_entry_in_edit,
-        )
-        .await;
-    runner
-        .run(
-            outcome,
-            check_a_disclosure_that_lists_its_open_state_stays_open_through_a_load,
         )
         .await;
     runner

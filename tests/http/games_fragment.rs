@@ -51,7 +51,6 @@ async fn test_games_fragment_lists_other_saved_games_http() {
             &active.world_name,
             &active.world_key,
             &active.persona_key,
-            &active.persona_name,
             "Second Game",
         ),
     );
@@ -85,7 +84,6 @@ async fn test_games_fragment_is_the_panel_content_with_stable_row_ids_http() {
             &active.world_name,
             &active.world_key,
             &active.persona_key,
-            &active.persona_name,
             "Second Game",
         ),
     )
@@ -144,7 +142,6 @@ async fn test_a_game_display_name_with_html_characters_renders_as_escaped_text_h
             &active.world_name,
             &active.world_key,
             &active.persona_key,
-            &active.persona_name,
             "<script>alert('xss')</script>",
         ),
     );
@@ -177,7 +174,6 @@ async fn test_each_game_row_shows_the_name_of_its_world_http() {
             &other_world.name,
             &other_world.key,
             &active.persona_key,
-            &active.persona_name,
             "Game B",
         ),
     );
@@ -909,7 +905,7 @@ async fn test_the_new_game_form_lists_the_personas_by_name_http() {
     .build_service_with_storage();
     for (key, name) in [("a_zulu", "Zulu Persona"), ("z_alpha", "alpha Persona")] {
         storage
-            .seed_persona(key, &persona_with_key(key, name))
+            .seed_persona(key, None, &persona_with_key(key, name))
             .expect("seed a Persona");
     }
     let app = build_router(state);
@@ -959,5 +955,165 @@ async fn test_a_world_option_of_the_new_game_form_shows_the_worlds_name_alone_ht
         attribute_value(&option.tag, "data-description"),
         Some(description.to_string()),
         "the dialog script reads the description from the option, and shows it under the select"
+    );
+}
+
+// [docs/specs/games.md] SCENARIO: 20.83
+#[tokio::test]
+async fn test_the_new_game_form_groups_chosen_world_personas_first_and_hides_other_worlds_http() {
+    let (state, storage) = TestAppBuilder::with_data(
+        TestDataBuilder::default_test()
+            .world(world_with_key("world_a", "World A"))
+            .persona(persona_with_key("quinn", "Quinn"))
+            .build(),
+    )
+    .build_service_with_storage();
+    let world_a_id = storage.require_world("world_a").unwrap().world_id;
+    let world_b_id = storage
+        .seed_world(
+            &world_with_key("world_b", "World B"),
+            &TestMap::single_room("start"),
+        )
+        .unwrap();
+    storage
+        .seed_persona("zara", Some(world_a_id), &persona_with_key("zara", "Zara"))
+        .unwrap();
+    storage
+        .seed_persona("ada", Some(world_a_id), &persona_with_key("ada", "Ada"))
+        .unwrap();
+    storage
+        .seed_persona(
+            "beatrice",
+            Some(world_b_id),
+            &persona_with_key("beatrice", "Beatrice"),
+        )
+        .unwrap();
+    storage
+        .seed_persona("adam", None, &persona_with_key("adam", "Adam"))
+        .unwrap();
+
+    let app = build_router(state);
+    let html = fetch_body(&app, "/fragment/games/new").await;
+
+    let world_group_pos = html
+        .find(r#"<optgroup label="World Personas""#)
+        .expect("World Personas optgroup must render");
+    let free_group_pos = html
+        .find(r#"<optgroup label="Free Personas""#)
+        .expect("Free Personas optgroup must render");
+    assert!(
+        world_group_pos < free_group_pos,
+        "World Personas must appear before Free Personas: {html}"
+    );
+
+    let options = options_of_select(&html, "game-settings-persona");
+    let labels: Vec<&str> = options.iter().map(|opt| opt.label.as_str()).collect();
+    assert_eq!(labels, ["Ada", "Zara", "Beatrice", "Adam", "Quinn"]);
+
+    let ada = option_of(&options, "ada").unwrap();
+    let zara = option_of(&options, "zara").unwrap();
+    let beatrice = option_of(&options, "beatrice").unwrap();
+    let adam = option_of(&options, "adam").unwrap();
+    let quinn = option_of(&options, "quinn").unwrap();
+
+    assert_eq!(
+        attribute_value(&ada.tag, "data-world").as_deref(),
+        Some("world_a")
+    );
+    assert_eq!(
+        attribute_value(&zara.tag, "data-world").as_deref(),
+        Some("world_a")
+    );
+    assert_eq!(
+        attribute_value(&beatrice.tag, "data-world").as_deref(),
+        Some("world_b")
+    );
+    assert_eq!(
+        attribute_value(&adam.tag, "data-world").as_deref(),
+        Some("")
+    );
+    assert_eq!(
+        attribute_value(&quinn.tag, "data-world").as_deref(),
+        Some("")
+    );
+
+    assert!(!ada.hidden() && !zara.hidden());
+    assert!(beatrice.hidden(), "other World's Persona must start hidden");
+    assert!(!adam.hidden() && !quinn.hidden());
+    assert_eq!(selected_value(&html, "game-settings-persona"), "ada");
+}
+
+// [docs/specs/games.md] SCENARIO: 20.84
+#[tokio::test]
+async fn test_new_game_form_shows_empty_state_when_chosen_world_has_no_personas_http() {
+    let (state, storage) = TestAppBuilder::default_test()
+        .skip_seeding(true)
+        .build_service_with_storage();
+    storage
+        .seed_world(
+            &world_with_key("world_empty", "Empty World"),
+            &TestMap::single_room("start"),
+        )
+        .unwrap();
+    let other_id = storage
+        .seed_world(
+            &world_with_key("world_b", "World B"),
+            &TestMap::single_room("start"),
+        )
+        .unwrap();
+    storage
+        .seed_persona(
+            "hero_b",
+            Some(other_id),
+            &persona_with_key("hero_b", "Hero B"),
+        )
+        .unwrap();
+    let game_id = chronicler_engine::test_support::seed_game_row(
+        &storage,
+        &chronicler_engine::test_support::test_new_game(
+            "Empty World",
+            "world_empty",
+            "hero_b",
+            "Empty Start",
+        ),
+    );
+    state.game_catalogue.switch_game(game_id.0).unwrap();
+    let app = build_router(state);
+
+    let html = fetch_body(&app, "/fragment/games/new").await;
+
+    assert!(
+        html.contains("No personas available. Create a persona first."),
+        "empty state must show when chosen World has no Persona: {html}"
+    );
+    let empty_div = html
+        .find(r#"class="game-settings-persona-empty games-empty""#)
+        .expect("empty state element renders");
+    let empty_tag = &html[empty_div..empty_div + html[empty_div..].find('>').unwrap() + 1];
+    assert!(
+        !empty_tag.contains(" hidden"),
+        "empty state must be visible: {empty_tag}"
+    );
+    let picker_div = html
+        .find(r#"class="game-settings-persona-picker""#)
+        .expect("persona picker wrapper renders");
+    let picker_tag = &html[picker_div..picker_div + html[picker_div..].find('>').unwrap() + 1];
+    assert!(
+        picker_tag.contains(" hidden"),
+        "persona picker must start hidden when chosen World has no Persona: {picker_tag}"
+    );
+    let select_pos = html
+        .find(r#"<select id="game-settings-persona""#)
+        .expect("select stays in the form so switching to World B can offer Hero B");
+    let select_tag = &html[select_pos..select_pos + html[select_pos..].find('>').unwrap() + 1];
+    assert!(
+        select_tag.contains(" disabled"),
+        "persona select must start disabled when chosen World has no Persona: {select_tag}"
+    );
+    assert!(
+        html.contains(
+            r#"<button type="submit" class="btn-primary" disabled>Start New Game</button>"#
+        ),
+        "Start New Game must be disabled when chosen World has no Persona: {html}"
     );
 }

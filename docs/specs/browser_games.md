@@ -4,28 +4,6 @@ Endpoint: browser DOM.
 
 ## Scenarios
 
-#### Scenario 27.3: Deleting a saved game keeps keyboard focus in the Games panel
-
-```gherkin
-Given the Games tab shows more than one saved game
-And a saved game's Delete control has keyboard focus
-When the client confirms the delete
-Then that game's row is gone from the saved-games list
-And the row that took its place holds keyboard focus on its first control, the Rename control
-When the client deletes the last saved game and confirms
-Then no saved-game row remains
-And keyboard focus is inside the Games panel, or on the panel itself when no control is left in it
-```
-
-#### Scenario 27.4: An open Game settings dialog keeps its typed name and focus through three loads
-
-```gherkin
-Given the Games tab is open and the client opened the Game settings form of a saved Game with its Rename control, typed a name and kept focus in the Display name field
-When the revision moves three times, and the page asks after each move
-Then the Games panel loads once for each move
-And the dialog is open, the Game settings form is the same element, and its Display name field is the same element, with the typed name and focus
-```
-
 #### Scenario 27.5: Rename selects the Display name, and a Save shows the new name in the Games panel
 
 ```gherkin
@@ -37,17 +15,6 @@ When the client types a new name, presses Save and the engine answers 200
 Then the dialog is closed
 And the Games panel loads exactly once
 And the Game's row shows the new name
-```
-
-#### Scenario 27.6: The New Game dialog keeps the player's name, World and Persona through three loads
-
-```gherkin
-Given the Games tab is open
-And the client opened the New Game form with the New Game control
-And the client typed a Display name, and chose a World and a Persona other than the first ones
-When the revision moves three times, and the page asks after each move
-Then the Games panel loads once for each move
-And the dialog is open, and the Display name field, the World select and the Persona select are the same elements, and show the typed name and the chosen options
 ```
 
 #### Scenario 27.7: Cancelling the New Game dialog discards the choice
@@ -193,43 +160,14 @@ Then the client sends no request
 And the dialog is open with the Game settings form
 ```
 
-#### Scenario 27.17: Start New Game with an empty Display name makes the active Game with the generated name
-
-```gherkin
-Given the New Game form is open with an empty Display name field
-When the client presses Start New Game
-Then the dialog is closed
-And the header shows a Display name that differs from the Display name of the previous active Game
-And that Display name is the name of the chosen World, a date and a number
-When the client opens the Games tab and presses the Settings control of the active Game
-Then the Display name field shows the same Display name
-```
-
-#### Scenario 27.23: A switch from the Games tab shows the chosen Game on the Game tab
-
-```gherkin
-Given an active Game and three saved Games
-When the client opens the Games tab and presses Switch on the row of a saved Game that is not the first row
-Then the Game tab is active
-And the header shows the Display name of that Game, and the page shows that Game
-```
-
-#### Scenario 27.24: A Reset from the Games tab keeps the name and shows the Game tab
-
-```gherkin
-Given an active Game with the Display name "Keeps This Name"
-And the Games tab is open
-When the client presses the Reset control of the active Game and accepts the confirmation
-Then the confirmation asked "Reset this Game? The story so far is deleted, and the story starts again from the opening. The Display name and the Game settings are kept."
-And the Game tab is active, the page shows a new Game, and the header shows "Keeps This Name"
-```
-
-#### Scenario 27.25: Start New Game from the Games tab shows the new Game on the Game tab
+#### Scenario 27.23: Switch, Reset, and Start New Game show the Game tab after the engine answers 200
 
 ```gherkin
 Given the Games tab is open
-When the client presses the New Game control, types "Tab Start" in the Display name field and presses Start New Game
-Then the dialog is closed, the Game tab is active, and the header shows "Tab Start"
+When the client presses Switch on a saved Game row, confirms Reset on the active Game row, or starts a new Game and the engine answers 200
+Then the Reset confirmation asks "Reset this Game? The story so far is deleted, and the story starts again from the opening. The Display name and the Game settings are kept."
+And a New Game save closes the edit dialog
+And the Game tab is active in each case
 ```
 
 #### Scenario 27.26: A refused switch or an invalid New Game from the Games tab keeps the open tab
@@ -277,4 +215,25 @@ When the client chooses another World
 Then the paragraph under the World select reads the description of the new World
 When the client chooses another Persona
 Then the paragraph under the Persona select reads the description of the new Persona
+```
+
+#### Scenario 27.31: A World change in the New Game dialog filters the Personas for that World and keeps a free Persona
+
+```gherkin
+Given the New Game form is open on World A, which has a World Persona, while World B has its own World Persona and a free Persona exists
+Then the Persona select shows World A's Persona and the free Persona, and hides World B's Persona
+When the client chooses World B
+Then the Persona select stays the same element, hides World A's Persona, shows World B's Persona and the free Persona, selects World B's Persona, and updates the Persona description
+When the client chooses the free Persona and then chooses World A again
+Then the Persona select keeps the free Persona selected
+```
+
+#### Scenario 27.32: Switching to a World with no Persona shows the empty state and disables Start New Game
+
+```gherkin
+Given the New Game form is open on World A, which has a World Persona, while World B has no World Persona and no free Persona exists
+When the client chooses World B
+Then the Persona select hides, the empty Persona message shows, and Start New Game is disabled
+When the client chooses World A again
+Then the Persona select shows with World A's Persona selected, the empty Persona message hides, and Start New Game is enabled
 ```

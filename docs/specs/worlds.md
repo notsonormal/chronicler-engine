@@ -206,6 +206,28 @@ When the client POST /worlds/nonexistent/delete
 Then the response is a 200 with an empty body
 ```
 
+#### Scenario 25.30: Deleting a World deletes its World Personas and keeps free Personas
+
+```gherkin
+Given a seeded World "if_world" with no games, a World Persona of "if_world", and a free Persona
+When the client POST /worlds/if_world/delete
+Then the response is a 200 with an empty body
+And a following GET /fragment/games/new no longer lists that World Persona
+And it still lists the free Persona
+```
+
+#### Scenario 25.31: A deleted seeded World stays deleted after a restart while a new World arrives
+
+```gherkin
+Given a seed folder holding World "seed_a" with a World Persona, World "other", and a free Persona
+When the engine boots from the seed folder and the client POST /worlds/seed_a/delete
+Then the response is a 200 with an empty body
+And a following GET /screen?parts=worlds does not list "seed_a"
+When a new World "seed_b" is added to the seed folder and boot seeding runs again
+Then a following GET /screen?parts=worlds still does not list "seed_a" and lists "seed_b"
+And a following GET /fragment/games/new does not list the World Persona of "seed_a"
+```
+
 ### The rules and the room image of the World form
 
 #### Scenario 25.21: The rules field saves one rule for each non-blank line, trimmed

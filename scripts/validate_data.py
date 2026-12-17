@@ -10,8 +10,7 @@ from jsonschema import ValidationError
 
 SEED_DIRS = ("data", "tests/data")
 
-# These names must match the slot fields of `AppSettings`, which `connection_for`
-# maps to the Connection a call uses.
+# Must match the slot fields of Rust `AppSettings`.
 CONNECTION_SLOTS = (
     "narration_connection_id",
     "quantifier_connection_id",
@@ -39,14 +38,41 @@ def validate_group(files, schema, label):
 
 
 def persona_schema(char_schema):
-    """The Character schema less the fields a Persona file has no use for: its key is the filename."""
+    """Persona files use the filename as their key rather than an `id` field."""
     schema = json.loads(json.dumps(char_schema))
     schema["title"] = "Persona Card"
     schema["description"] = "Configuration for a Persona: the protagonist that the player plays."
-    for field in ("id", "triggers", "relationships"):
+    for field in ("id", "relationships"):
         del schema["properties"][field]
     schema["required"] = [field for field in schema["required"] if field != "id"]
     return schema
+
+
+def check_world_triggers(triggers_file, triggers, valid_char_ids, valid_room_ids):
+    errors = 0
+    seen_keys = set()
+    for idx, trigger in enumerate(triggers):
+        key = trigger.get("key")
+        if key in seen_keys:
+            print(f"FAIL: {triggers_file}\n  Trigger[{idx}] reuses key '{key}' within world")
+            errors += 1
+        elif key is not None:
+            seen_keys.add(key)
+
+        character_id = trigger.get("character_id")
+        if character_id and character_id not in valid_char_ids:
+            print(
+                f"WARN: {triggers_file}\n"
+                f"  Trigger[{idx}] ('{key}') references missing Character '{character_id}'"
+            )
+
+        room_id = trigger.get("room_id")
+        if room_id is not None and room_id not in valid_room_ids:
+            print(
+                f"WARN: {triggers_file}\n"
+                f"  Trigger[{idx}] ('{key}') references missing Room '{room_id}'"
+            )
+    return errors
 
 
 def missing_scenario_characters(scenarios, chars_dir):
@@ -85,6 +111,42 @@ def check_asset(base_dir, asset_path, context):
     return 0
 
 
+def persona_files(seed_dir):
+    personas_dir = seed_dir / "personas"
+    if not personas_dir.is_dir():
+        return []
+    return sorted(personas_dir.glob("**/*.json"))
+
+
+def known_world_ids(seed_dirs):
+    world_ids = set()
+    for seed_dir in seed_dirs:
+        for world_file in seed_dir.glob("worlds/*/world.json"):
+            world_id = load_json(world_file).get("id")
+            if world_id:
+                world_ids.add(world_id)
+    return world_ids
+
+
+def check_persona_folders(seed_dir, valid_world_ids):
+    personas_dir = seed_dir / "personas"
+    if not personas_dir.is_dir():
+        return 0
+    errors = 0
+    for entry in sorted(personas_dir.iterdir()):
+        if not entry.is_dir():
+            continue
+        if entry.name not in valid_world_ids:
+            print(f"FAIL: {entry}\n  Persona folder '{entry.name}' does not match any World")
+            errors += 1
+            continue
+        for nested in sorted(entry.iterdir()):
+            if nested.is_dir():
+                print(f"FAIL: {nested}\n  Nested folder inside World Persona directory '{entry}'")
+                errors += 1
+    return errors
+
+
 def validate_all():
     base_dir = Path(__file__).parent.parent
     data_dir = base_dir / "data"
@@ -97,6 +159,7 @@ def validate_all():
     world_schema = load_json(schemas_dir / "world.schema.json")
     map_schema = load_json(schemas_dir / "map.schema.json")
     char_schema = load_json(schemas_dir / "character.schema.json")
+    triggers_schema = load_json(schemas_dir / "triggers.schema.json")
     settings_schema = load_json(schemas_dir / "settings.schema.json")
 
     errors = 0
@@ -111,14 +174,19 @@ def validate_all():
     for seed_dir in seed_dirs:
         errors += validate_group(seed_dir.glob("worlds/*/world.json"), world_schema, "worlds")
         errors += validate_group(seed_dir.glob("worlds/*/map.json"), map_schema, "maps")
+        errors += validate_group(seed_dir.glob("worlds/*/triggers.json"), triggers_schema, "triggers")
         errors += validate_group(
-            seed_dir.glob("personas/*.json"), persona_schema(char_schema), "personas"
+            persona_files(seed_dir), persona_schema(char_schema), "personas"
         )
         errors += validate_group(seed_dir.glob("characters/**/*.json"), char_schema, "characters")
 
     if errors > 0:
         print(f"Data validation failed with {errors} errors.")
         sys.exit(1)
+
+    valid_world_ids = known_world_ids(seed_dirs)
+    for seed_dir in seed_dirs:
+        errors += check_persona_folders(seed_dir, valid_world_ids)
 
     if settings_file.exists():
         settings_data = load_json(settings_file)
@@ -193,21 +261,25 @@ def validate_all():
                 )
                 errors += 1
 
+            valid_char_ids = set()
             if chars_dir.exists():
                 for char_file in chars_dir.glob("*.json"):
                     char_data = load_json(char_file)
+                    if char_data.get("id"):
+                        valid_char_ids.add(char_data["id"])
                     errors += check_asset(base_dir, char_data.get("profile_image"), f"{char_file}")
                     errors += check_asset(base_dir, char_data.get("headshot_image"), f"{char_file}")
 
-                    triggers = char_data.get("triggers", [])
-                    for idx, trigger in enumerate(triggers):
-                        room_id = trigger.get("room_id")
-                        if room_id and room_id not in valid_room_ids:
-                            print(f"FAIL: {char_file}")
-                            print(f"  Trigger[{idx}] references non-existent room_id: '{room_id}'")
-                            errors += 1
+            triggers_file = world_dir / "triggers.json"
+            if triggers_file.exists():
+                errors += check_world_triggers(
+                    triggers_file,
+                    load_json(triggers_file),
+                    valid_char_ids,
+                    valid_room_ids,
+                )
 
-        for char_file in seed_dir.glob("personas/*.json"):
+        for char_file in persona_files(seed_dir):
             char_data = load_json(char_file)
             errors += check_asset(base_dir, char_data.get("profile_image"), f"{char_file}")
             errors += check_asset(base_dir, char_data.get("headshot_image"), f"{char_file}")

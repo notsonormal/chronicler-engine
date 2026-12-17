@@ -211,6 +211,11 @@
     display: none;
 }
 
+.game-settings-persona-empty[hidden],
+.game-settings-persona-picker[hidden] {
+    display: none;
+}
+
 .game-settings-fixed-hint {
     margin: calc(-1 * var(--spacing-sm)) 0 var(--spacing-md);
 }

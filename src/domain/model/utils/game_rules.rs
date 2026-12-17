@@ -8,8 +8,8 @@ use crate::domain::model::map::MapDef;
 use crate::domain::model::quantifier::{
     CharacterTransition, CharacterTransitions, CharacterTransitionType, QuantifierResult,
 };
+use crate::domain::model::state::event_record::EventRecord;
 use crate::domain::model::state::swipe_state::SwipeState;
-use crate::domain::model::state::event_record::{EventRecord, TriggerRef};
 use crate::domain::model::template::TemplateVars;
 use crate::domain::model::trigger::Trigger;
 use crate::domain::model::utils::added_rooms::{add_room, room_id_named};
@@ -17,27 +17,23 @@ use crate::error::Result;
 #[cfg(feature = "diagnostics")]
 use crate::error::{EngineError, InternalError};
 
-/// For an answer that names a new place and gives no description.
 const ADDED_ROOM_FALLBACK_DESCRIPTION: &str = "A place you have never seen before.";
 
 #[derive(Debug, Clone, Copy)]
 pub struct GameWorld<'a> {
     pub map: &'a MapDef,
     pub characters: &'a HashMap<String, CharacterCard>,
+    pub triggers: &'a [Trigger],
     pub persona_name: &'a str,
 }
 
-/// The rules write no story: the caller saves `state` and, when `fired` is set,
-/// orders the event generation.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RulesOutcome {
     pub state: SwipeState,
-    /// The Trigger that fired, with its direction rendered. An event generation fires none.
+    /// Always `None` for `Kind::Event` generations, which never chain another Trigger.
     pub fired: Option<EventRecord>,
 }
 
-/// `Err` is the contradiction of the consistency check, on the state the rules leave.
-///
 /// The Trigger reads `times_met` before the Character events advance it; swapping the
 /// two suppresses every first-encounter Trigger.
 pub fn apply(
@@ -47,12 +43,7 @@ pub fn apply(
     kind: Kind,
 ) -> Result<RulesOutcome> {
     let is_event = kind == Kind::Event;
-    let previous_character_ids: Vec<String> = state
-        .scene
-        .characters_present
-        .iter()
-        .map(|character| character.id.clone())
-        .collect();
+    let previous_character_ids = state.scene.characters_present.clone();
 
     if !is_event {
         let destination = result.destination.as_deref().map(str::trim);
@@ -74,7 +65,8 @@ pub fn apply(
     state.scene.characters_present = result
         .present
         .iter()
-        .filter_map(|id| world.characters.get(id).cloned())
+        .filter(|id| world.characters.contains_key(id.as_str()))
+        .cloned()
         .collect();
 
     let fired = if is_event {
@@ -92,17 +84,13 @@ pub fn apply(
 }
 
 fn fired_trigger(state: &SwipeState, world: &GameWorld<'_>) -> Option<EventRecord> {
-    evaluate_triggers(state, world.characters)
+    evaluate_triggers(state, world)
         .into_iter()
         .next()
-        .map(|(character, trigger, index)| EventRecord {
-            trigger: TriggerRef {
-                character_id: character.id,
-                trigger_idx: index,
-                trigger_name: trigger.narration.name.clone(),
-                trigger_repeat: trigger.repeat,
-            },
-            header_name: trigger.narration.name,
+        .map(|trigger| EventRecord {
+            trigger_key: trigger.key.clone(),
+            repeat: trigger.repeat,
+            header_name: trigger.narration.name.clone(),
             direction: TemplateVars::new(world.persona_name)
                 .render(&trigger.narration.narration_prompt),
         })
@@ -142,64 +130,74 @@ fn apply_character_transitions(state: &mut SwipeState, events: &[CharacterTransi
     }
 }
 
-/// Iterates Characters by id and Triggers in file order so `fired_trigger` picks
-/// deterministically across `HashMap` reads.
-fn evaluate_triggers(
-    state: &SwipeState,
-    characters: &HashMap<String, CharacterCard>,
-) -> Vec<(CharacterCard, Trigger, usize)> {
+fn evaluate_triggers<'a>(state: &SwipeState, world: &GameWorld<'a>) -> Vec<&'a Trigger> {
     let current_room_id = &state.movement.current_room_id;
     let mut results = Vec::new();
 
-    for character in CharacterCard::in_id_order(characters.values()) {
-        for (index, trigger) in character.triggers.iter().enumerate() {
-            if trigger
-                .room_id
-                .as_deref()
-                .is_some_and(|room_id| room_id != current_room_id)
-            {
+    for trigger in world.triggers {
+        if !world.characters.contains_key(&trigger.character_id) {
+            tracing::warn!(
+                trigger_key = %trigger.key,
+                character_id = %trigger.character_id,
+                reason = "missing_character",
+                "Trigger skipped: Character is missing from the World"
+            );
+            continue;
+        }
+
+        if let Some(room_id) = trigger.room_id.as_deref() {
+            if world.map.get_room_by_id(room_id).is_none() {
+                tracing::warn!(
+                    trigger_key = %trigger.key,
+                    room_id = %room_id,
+                    reason = "missing_room",
+                    "Trigger skipped: Room is missing from the World map"
+                );
+                continue;
+            }
+            if room_id != current_room_id {
                 tracing::debug!(
-                    character_id = %character.id,
+                    trigger_key = %trigger.key,
+                    character_id = %trigger.character_id,
                     trigger = %trigger.narration.name,
                     reason = "room_mismatch",
                     "Trigger skipped"
                 );
                 continue;
             }
-
-            if !state
-                .encounters
-                .check_condition(&character.id, &trigger.requirement)
-            {
-                tracing::debug!(
-                    character_id = %character.id,
-                    trigger = %trigger.narration.name,
-                    reason = "condition_not_met",
-                    "Trigger skipped"
-                );
-                continue;
-            }
-
-            if !trigger.repeat && state.encounters.is_trigger_fired(&character.id, index) {
-                tracing::debug!(
-                    character_id = %character.id,
-                    trigger = %trigger.narration.name,
-                    reason = "already_fired",
-                    "Trigger skipped"
-                );
-                continue;
-            }
-
-            results.push((character.clone(), trigger.clone(), index));
         }
+
+        if !state
+            .encounters
+            .check_condition(&trigger.character_id, &trigger.requirement)
+        {
+            tracing::debug!(
+                trigger_key = %trigger.key,
+                character_id = %trigger.character_id,
+                trigger = %trigger.narration.name,
+                reason = "condition_not_met",
+                "Trigger skipped"
+            );
+            continue;
+        }
+
+        if !trigger.repeat && state.fired_triggers.contains(&trigger.key) {
+            tracing::debug!(
+                trigger_key = %trigger.key,
+                character_id = %trigger.character_id,
+                trigger = %trigger.narration.name,
+                reason = "already_fired",
+                "Trigger skipped"
+            );
+            continue;
+        }
+
+        results.push(trigger);
     }
 
     results
 }
 
-/// The check omits the "last Narration after last player Input" ordering: `POST /history/delete`
-/// legitimately pops a trailing Narration, so a state whose last Message is an Input is a valid
-/// rest state.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn assert_state_consistency(
     state: &SwipeState,
@@ -237,11 +235,10 @@ fn assert_character_consistency(
     state: &SwipeState,
     characters: &HashMap<String, CharacterCard>,
 ) -> Result<()> {
-    for character in &state.scene.characters_present {
-        if !characters.contains_key(&character.id) {
+    for character_id in &state.scene.characters_present {
+        if !characters.contains_key(character_id) {
             return Err(EngineError::Internal(InternalError::new(format!(
-                "characters_present contains Character '{}' which is not in the characters map",
-                character.id
+                "characters_present contains Character '{character_id}' which is not in the characters map",
             ))));
         }
     }

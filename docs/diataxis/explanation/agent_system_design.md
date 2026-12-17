@@ -21,7 +21,7 @@ The before-narration hook exists for the story memory. The narrator call shows t
 
 The Narrator holds no storage, so it can neither read the earlier memory entries nor save the new ones. So the Job calls the writer and saves its entries. The writer has its own Role, so the role health shows a failed writer call as a story memory failure.
 
-The story memory writer reads the Messages that leave, the cast names and only the last memory entry written before. So its prompt does not grow with the story, and each writer call stays far inside any context window. When one cut needs several writer calls, each later call reads the last entry of the call before it, so the scenes stay one story.
+The story memory writer reads `<CharacterCards>`, the cast names, the Messages that leave and only the last memory entry written before. Having every Character card lets the writer track relationships, motives and who learned which secret without repeating card lore inside entries. Because it skips the rest of the story, its prompt stays compact inside any context window.
 
 The model names only where each scene starts. The engine sets where each scene ends, so the entries of one call cover its Messages with no gap and no overlap. A model that misjudges an end cannot leave a Message out of the story memory.
 

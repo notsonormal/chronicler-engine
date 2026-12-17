@@ -11,8 +11,7 @@ use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::settings::NarratorMode;
 use crate::domain::model::world::WorldCard;
 
-/// `modes` names the Narrator Modes that the preset allows; the dialog script hides the
-/// option under any other Narrator Mode unless it is selected.
+/// `modes` is space-separated allowed Narrator Modes for the dialog script (`data-modes`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PresetOptionView {
     pub value: String,
@@ -45,7 +44,7 @@ impl PresetOptionView {
         Self::with_missing_first(options, selected_id, mode.as_str())
     }
 
-    /// Synthesize a `(missing)` option for an unknown `selected_id` so the form never sends an empty preset.
+    /// Prevents `<select>` from submitting an empty or wrong preset when `selected_id` is missing.
     fn with_missing_first(mut options: Vec<Self>, selected_id: &str, modes: &str) -> Vec<Self> {
         if !options.iter().any(|option| option.selected) {
             options.insert(
@@ -151,10 +150,78 @@ impl WorldChoiceView {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PersonaChoiceView {
     pub key: String,
+    pub world_key: Option<String>,
     pub name: String,
     pub description: String,
+}
+
+struct PersonaOptionView {
+    key: String,
+    world_key: String,
+    name: String,
+    description: String,
+    hidden: bool,
+    selected: bool,
+}
+
+pub struct PersonaPickerView {
+    world_options: Vec<PersonaOptionView>,
+    world_group_hidden: bool,
+    free_options: Vec<PersonaOptionView>,
+    first_description: String,
+    has_visible: bool,
+    has_any: bool,
+}
+
+impl PersonaPickerView {
+    pub fn from_choices(personas: &[PersonaChoiceView], first_world_key: &str) -> Self {
+        let mut matching_world = Vec::new();
+        let mut other_world = Vec::new();
+        let mut free_options = Vec::new();
+        for persona in personas {
+            let option = PersonaOptionView {
+                key: persona.key.clone(),
+                world_key: persona.world_key.clone().unwrap_or_default(),
+                name: persona.name.clone(),
+                description: persona.description.clone(),
+                hidden: persona
+                    .world_key
+                    .as_deref()
+                    .is_some_and(|key| key != first_world_key),
+                selected: false,
+            };
+            match persona.world_key.as_deref() {
+                Some(key) if key == first_world_key => matching_world.push(option),
+                Some(_) => other_world.push(option),
+                None => free_options.push(option),
+            }
+        }
+        matching_world.extend(other_world);
+        let world_options = matching_world;
+        let world_group_hidden = !world_options.iter().any(|opt| !opt.hidden);
+        let mut picker = Self {
+            world_options,
+            world_group_hidden,
+            free_options,
+            first_description: String::new(),
+            has_visible: false,
+            has_any: !personas.is_empty(),
+        };
+        if let Some(first) = picker
+            .world_options
+            .iter_mut()
+            .chain(&mut picker.free_options)
+            .find(|opt| !opt.hidden)
+        {
+            first.selected = true;
+            picker.first_description = first.description.clone();
+            picker.has_visible = true;
+        }
+        picker
+    }
 }
 
 pub enum GameSettingsFormKind {
@@ -162,7 +229,7 @@ pub enum GameSettingsFormKind {
     New {
         worlds: Vec<WorldChoiceView>,
         first_world_description: String,
-        personas: Vec<PersonaChoiceView>,
+        persona_picker: PersonaPickerView,
     },
     /// The Game settings of a Game: its World and Persona show as text.
     Edit {
@@ -170,7 +237,6 @@ pub enum GameSettingsFormKind {
         display_name: String,
         world_name: String,
         persona_name: String,
-        /// True when an active-phase Job, a Draft Job, or an Autoplay run holds the Game.
         held: bool,
     },
 }
@@ -182,7 +248,7 @@ pub enum GameSettingsFormKind {
 {% macro preset_options(options) %}{% for opt in options %}<option value="{{ opt.value }}" data-modes="{{ opt.modes }}"{% if opt.selected %} selected{% endif %}{% if opt.hidden %} hidden{% endif %}>{{ opt.label }}</option>{% endfor %}{% endmacro %}
 <div class="game-settings-form" data-dialog-form>
     {% match kind %}
-    {% when GameSettingsFormKind::New with { worlds, first_world_description, personas } %}
+    {% when GameSettingsFormKind::New with { worlds, first_world_description, persona_picker } %}
     <h2 id="edit-dialog-title">New Game</h2>
     <form hx-post="/games" hx-swap="none" data-shows-game-tab data-mode-defaults="{{ mode_defaults_json }}">
         <div class="form-group">
@@ -200,16 +266,30 @@ pub enum GameSettingsFormKind {
             <p class="game-settings-description" id="game-settings-world-description">{{ first_world_description }}</p>
         </div>
         <div class="form-group">
-            {% if personas.is_empty() %}
+            {% if !persona_picker.has_any %}
             <div class="games-empty">No personas available. Create a persona first.</div>
             {% else %}
-            <label for="game-settings-persona">Persona</label>
-            <select id="game-settings-persona" name="persona_key" required aria-describedby="game-settings-persona-description">
-                {% for persona in personas %}
-                <option value="{{ persona.key }}" data-description="{{ persona.description }}">{{ persona.name }}</option>
-                {% endfor %}
-            </select>
-            {% if let Some(first) = personas.first() %}<p class="game-settings-description" id="game-settings-persona-description">{{ first.description }}</p>{% endif %}
+            <div class="game-settings-persona-empty games-empty"{% if persona_picker.has_visible %} hidden{% endif %}>No personas available. Create a persona first.</div>
+            <div class="game-settings-persona-picker"{% if !persona_picker.has_visible %} hidden{% endif %}>
+                <label for="game-settings-persona">Persona</label>
+                <select id="game-settings-persona" name="persona_key" required aria-describedby="game-settings-persona-description"{% if !persona_picker.has_visible %} disabled{% endif %}>
+                    {% if !persona_picker.world_options.is_empty() %}
+                    <optgroup label="World Personas"{% if persona_picker.world_group_hidden %} hidden{% endif %}>
+                        {% for persona in persona_picker.world_options %}
+                        <option value="{{ persona.key }}" data-world="{{ persona.world_key }}" data-description="{{ persona.description }}"{% if persona.selected %} selected{% endif %}{% if persona.hidden %} hidden{% endif %}>{{ persona.name }}</option>
+                        {% endfor %}
+                    </optgroup>
+                    {% endif %}
+                    {% if !persona_picker.free_options.is_empty() %}
+                    <optgroup label="Free Personas">
+                        {% for persona in persona_picker.free_options %}
+                        <option value="{{ persona.key }}" data-world="" data-description="{{ persona.description }}"{% if persona.selected %} selected{% endif %}>{{ persona.name }}</option>
+                        {% endfor %}
+                    </optgroup>
+                    {% endif %}
+                </select>
+                <p class="game-settings-description" id="game-settings-persona-description">{{ persona_picker.first_description }}</p>
+            </div>
             {% endif %}
         </div>
     {% when GameSettingsFormKind::Edit with { game_id, display_name, world_name, persona_name, .. } %}
@@ -285,9 +365,9 @@ pub enum GameSettingsFormKind {
         </details>
         <div class="inline-error-slot" data-error-slot="game-settings" hidden></div>
         {% match kind %}
-        {% when GameSettingsFormKind::New with { personas, .. } %}
+        {% when GameSettingsFormKind::New with { persona_picker, .. } %}
         <div class="form-actions">
-            <button type="submit" class="btn-primary"{% if personas.is_empty() %} disabled{% endif %}>Start New Game</button>
+            <button type="submit" class="btn-primary"{% if !persona_picker.has_visible %} disabled{% endif %}>Start New Game</button>
             <button type="button" class="btn-cyan" data-close-dialog>Cancel</button>
         </div>
         {% when GameSettingsFormKind::Edit with { held, .. } %}

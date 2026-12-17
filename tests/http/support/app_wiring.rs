@@ -12,11 +12,11 @@ use chronicler_engine::domain::model::game::GameId;
 use chronicler_engine::domain::model::llm_backend::LlmBackendType;
 use chronicler_engine::domain::model::map::MapDef;
 use chronicler_engine::domain::model::settings::{AppSettings, LlmConnection};
-use chronicler_engine::domain::model::trigger::ComparisonOperator;
+use chronicler_engine::domain::model::trigger::{ComparisonOperator, Trigger};
 use chronicler_engine::test_support::{
     active_game_of, analysis_report, configured_runner, empty_sqlite_storage, seed_default_preset,
     seed_game_row, test_connection, test_new_game, ScriptedModel, TestAppBuilder, TestCharacter,
-    TestData, TestDataBuilder, TestMap, TestPersona, TestWorld,
+    TestData, TestDataBuilder, TestMap, TestPersona, TestTrigger, TestWorld,
 };
 
 use crate::support::http_fixtures::{
@@ -142,7 +142,7 @@ pub async fn production_graph_with_a_game(settings: AppSettings) -> (axum::Route
         .expect("the World seeds");
     let persona = TestPersona::standard();
     storage
-        .seed_persona(&persona.key, &persona)
+        .seed_persona(&persona.key, None, &persona)
         .expect("the Persona seeds");
     seed_default_preset(&storage);
     let (app, state, _storage) = app_with_production_graph_over(storage, settings);
@@ -155,11 +155,13 @@ pub async fn production_graph_with_a_game(settings: AppSettings) -> (axum::Route
 pub fn app_with_a_triggered_character(
     map: MapDef,
     character: CharacterCard,
+    trigger: Trigger,
     model: ScriptedModel,
 ) -> (axum::Router, AppState) {
     let data = TestDataBuilder::default_test()
         .map(map)
         .characters(vec![character])
+        .trigger(trigger)
         .build();
     TestAppBuilder::default_test()
         .data(data)
@@ -167,7 +169,6 @@ pub fn app_with_a_triggered_character(
         .build_with_state()
 }
 
-/// Scripts no Retrigger reply (unlike `app_ready_to_retrigger_after_a_failed_event`).
 pub async fn app_after_an_impersonate_with_a_failed_event() -> (axum::Router, AppState) {
     impersonated_app_with_a_failed_event(false).await
 }
@@ -179,12 +180,9 @@ pub async fn app_ready_to_retrigger_after_a_failed_event() -> (axum::Router, App
 async fn impersonated_app_with_a_failed_event(
     scripts_a_retrigger: bool,
 ) -> (axum::Router, AppState) {
-    let character = TestCharacter::with_times_met_trigger(
-        "character_1",
-        "Test Character",
-        ComparisonOperator::Eq,
-        0,
-    );
+    let character = TestCharacter::named("character_1", "Test Character");
+    let trigger =
+        TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);
     let model = ScriptedModel::new()
         .narration("I say hello.")
         .after_narration(analysis_report(&["character_1"], None))
@@ -197,7 +195,7 @@ async fn impersonated_app_with_a_failed_event(
         model
     };
     let (app, state) =
-        app_with_a_triggered_character(TestMap::single_room("room_1"), character, model);
+        app_with_a_triggered_character(TestMap::single_room("room_1"), character, trigger, model);
 
     assert!(
         post_action(&app, "/impersonate hello")
@@ -338,7 +336,6 @@ pub fn story_near_a_cut_app(
     padded_story_app_over(model, connection, data, storage, 180)
 }
 
-/// The returned `u64` is the inactive second Game's id.
 pub fn two_game_app() -> (axum::Router, AppState, Arc<Storage>, u64) {
     let (storage, _world_key, persona_key, _initial_game_id) = seeded_storage_with_initial_game();
     let (app, state) = TestAppBuilder::default_test()
@@ -350,7 +347,6 @@ pub fn two_game_app() -> (axum::Router, AppState, Arc<Storage>, u64) {
             "Test World",
             "Test World",
             &persona_key,
-            &TestPersona::standard().sheet.name,
             "Test World_2026-01-01_1",
         ),
     )

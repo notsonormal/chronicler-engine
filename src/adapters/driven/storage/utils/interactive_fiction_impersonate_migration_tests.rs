@@ -224,7 +224,13 @@ fn test_migration_41_moves_the_interactive_fiction_games_to_the_new_default() {
         "impersonate_house",
     );
 
-    run_migrations(&conn).unwrap();
+    // Step 49 discards Games, so check step 41's Game migration before step 49 runs.
+    migrate_up_to(
+        &conn,
+        MIGRATION_STEPS,
+        VERSION_BEFORE_THE_PRESET_REWRITE + 1,
+    )
+    .unwrap();
 
     assert_eq!(
         game_impersonate_preset(&conn, "if_on_the_old_default"),

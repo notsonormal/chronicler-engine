@@ -108,7 +108,7 @@ worked examples of its questions and the browser-tier patterns.
 | Is the outcome a domain outcome? | yes | 1 | A GET of `/fragment/games/{id}/settings` asserts that the stored Game settings render selected (games.md 20.37). |
 | Would a fake server change the behaviour? | no | 2 | The palette is a document-level `input` listener on the shipped shell. This test needs only the shell, `assets/index.html` (browser_slash_menu.md 31.1). |
 | Would a fake server change the behaviour? | no | 2 | `showEditForm` and `cancelEdit` are client JS acting on the canned entry's structural elements (browser_story_log.md 30.2). |
-| Would a fake server change the behaviour? | yes | 3 | The select's `change` must reach the server, and a reload must show the persisted tense (browser_worlds.md 29.2). |
+| Would a fake server change the behaviour? | yes | 3 | Saving Narrator Mode, Perspective, and Tense must reach the server, and a reload must show the persisted values (browser_worlds.md 29.7). |
 | Would a fake server change the behaviour? | yes | 3 | The chain's result is real stored preset state (browser_prompt_presets.md 28.1). |
 
 ### Layout-only checks

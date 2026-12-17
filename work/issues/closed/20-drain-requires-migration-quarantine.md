@@ -71,4 +71,4 @@ Spec scenarios follow `docs/AGENTS.md` ("Where a fact lives"): a scenario states
 
 ## Comments
 
-- 2026-12-13, closed: consolidated into [Lean and fast integration and browser tests](../../wayfinder-maps/test-suite-lean/map.md), ticket [Drain and delete `tests/http/requires_migration/`](../../wayfinder-maps/test-suite-lean/issues/06-task-drain-requires-migration-quarantine.md). The plan, unique-test list, and "Done when" above carry over there.
+- 2026-12-13, closed: consolidated into [Lean and fast integration and browser tests](../../_closed/test-suite-lean/map.md), ticket [Drain and delete `tests/http/requires_migration/`](../../_closed/test-suite-lean/issues/06-task-drain-requires-migration-quarantine.md). The plan, unique-test list, and "Done when" above carry over there.

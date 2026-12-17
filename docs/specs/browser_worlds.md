@@ -4,41 +4,6 @@ Endpoint: browser DOM.
 
 ## Scenarios
 
-#### Scenario 29.3: Cancelling the world edit closes the dialog and returns focus to the panel
-
-```gherkin
-Given the world edit form is open in the edit dialog
-And the Cancel control has focus
-When the client activates Cancel
-Then the edit dialog is closed
-And Cancel sent no request
-And focus is on a control inside the worlds panel
-```
-
-#### Scenario 29.4: Deleting a world keeps focus in the worlds panel
-
-```gherkin
-Given the Worlds tab shows two worlds
-And the first world's Delete control has focus
-When the client confirms the delete
-Then the panel loads and that world's row is removed
-And the surviving world's Edit control has focus
-When the client confirms the delete of the last world
-Then no world row remains
-And focus is on a control inside the worlds panel
-```
-
-#### Scenario 29.5: An invalid world delete reports in the notice and keeps focus
-
-```gherkin
-Given the Worlds tab shows two worlds
-And the first world's Delete control has focus
-When the client confirms a delete the engine answers 400 because the world still has games
-Then #notice shows `The World "Redmist Estate" was not deleted: World still has games.`
-And both rows stay in place, as the same elements
-And the Delete control keeps focus
-```
-
 #### Scenario 29.7: Updating a World saves Narrator Mode, Perspective and Tense together, and Cancel discards changes
 
 ```gherkin
