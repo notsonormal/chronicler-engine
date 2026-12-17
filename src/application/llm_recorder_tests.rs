@@ -4,10 +4,10 @@ use crate::adapters::driven::llm::providers::MockBackend;
 use crate::adapters::driven::storage::Storage;
 use crate::application::generation::gate::GameWriter;
 use crate::application::llm_recorder::LlmCallRecorder;
-use crate::application::ports::llm_provider::{LlmCallFailure, LlmCallResult, LlmProvider};
+use crate::application::ports::llm_provider::{CallPurpose, LlmCallFailure, LlmCallResult, LlmProvider};
 use crate::domain::model::agent::Role;
 use crate::error::{EngineError, LlmFailure, NarrationFailure};
-use crate::test_support::fixtures::{capture_info_logs, seed_game_row, test_new_game};
+use crate::test_support::fixtures::{capture_info_logs, fixed_provider, seed_game_row, test_new_game};
 use crate::test_support::{make_test_recorder_with_storage, ScriptedModel};
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::llm_message::{CallKind, LlmMessage, LlmMessagesFilter};
@@ -29,7 +29,7 @@ impl LlmProvider for BodyFailureProvider {
 
     fn complete(
         &self,
-        _agent_name: &str,
+        _purpose: CallPurpose,
         _prompt: &[PromptPart],
         _settings: &CallSettings,
     ) -> Result<LlmCallResult, LlmCallFailure> {
@@ -52,7 +52,7 @@ fn complete_happy_path_calls_provider_and_persists_llm_message() {
 
     let result = recorder
         .complete(
-            "narrator",
+            Role::Narrator,
             CallKind::Narration,
             &PromptPart::system_and_user("system prompt", "user prompt"),
             &CallSettings::default(),
@@ -92,7 +92,7 @@ fn complete_records_a_spent_token_budget_for_role_health() {
 
     recorder
         .complete(
-            "quantifier",
+            Role::Quantifier,
             CallKind::Quantifier,
             &PromptPart::system_and_user("system", "user"),
             &CallSettings::default(),
@@ -133,7 +133,7 @@ fn complete_records_the_game_of_the_call() {
 
     recorder
         .complete(
-            "narrator",
+            Role::Narrator,
             CallKind::Rewrite,
             &PromptPart::system_and_user("system", "user"),
             &CallSettings {
@@ -163,7 +163,7 @@ fn complete_records_the_game_of_a_failed_call() {
 
     recorder
         .complete(
-            "quantifier",
+            Role::Quantifier,
             CallKind::Quantifier,
             &PromptPart::system_and_user("system", "user"),
             &CallSettings {
@@ -191,12 +191,15 @@ fn complete_and_read_skips_save_and_retry_when_job_is_not_live() {
     );
     let save_storage = Arc::clone(&storage);
     let save_fn = Arc::new(move |msg: &LlmMessage| save_storage.save_llm_message(msg));
-    let recorder = LlmCallRecorder::new(Arc::clone(&model) as Arc<dyn LlmProvider>, save_fn)
-        .with_game_writer(game_writer);
+    let recorder = LlmCallRecorder::new(
+        fixed_provider(Arc::clone(&model) as Arc<dyn LlmProvider>),
+        save_fn,
+    )
+    .with_game_writer(game_writer);
 
     let err = recorder
         .complete_and_read(
-            "quantifier",
+            Role::Quantifier,
             CallKind::Quantifier,
             &PromptPart::system_and_user("system", "user"),
             &CallSettings {
@@ -239,7 +242,7 @@ fn complete_judged_with_records_unprompted_entries_and_emits_tracing_only_when_s
     let logs = capture_info_logs(|| {
         recorder
             .complete_judged_with(
-                "narrator",
+                Role::Narrator,
                 CallKind::Narration,
                 &PromptPart::system_and_user("system", "user"),
                 &CallSettings {
@@ -275,7 +278,7 @@ fn complete_judged_with_records_unprompted_entries_and_emits_tracing_only_when_s
 
     let failed_logs = capture_info_logs(|| {
         let _ = recorder.complete_judged_with(
-            "narrator",
+            Role::Narrator,
             CallKind::Narration,
             &PromptPart::system_and_user("system", "user"),
             &CallSettings {
@@ -303,11 +306,12 @@ fn complete_judged_with_records_unprompted_entries_and_emits_tracing_only_when_s
     let save_storage = Arc::clone(&stopped_storage);
     let save_fn = Arc::new(move |msg: &LlmMessage| save_storage.save_llm_message(msg));
     let gated_recorder =
-        LlmCallRecorder::new(Arc::new(MockBackend::new()), save_fn).with_game_writer(game_writer);
+        LlmCallRecorder::new(fixed_provider(Arc::new(MockBackend::new())), save_fn)
+            .with_game_writer(game_writer);
     let dropped_logs = capture_info_logs(|| {
         gated_recorder
             .complete_judged_with(
-                "narrator",
+                Role::Narrator,
                 CallKind::Narration,
                 &PromptPart::system_and_user("system", "user"),
                 &CallSettings {
@@ -333,4 +337,37 @@ fn complete_judged_with_records_unprompted_entries_and_emits_tracing_only_when_s
             .is_empty()
     );
     assert!(!dropped_logs.contains("Narration named unprompted keyed entries"));
+}
+
+#[test]
+fn every_role_is_recorded_under_the_name_that_role_health_reads() {
+    for role in Role::ALL {
+        let storage = Arc::new(Storage::new_in_memory());
+        let recorder =
+            make_test_recorder_with_storage(Arc::new(MockBackend::new()), Arc::clone(&storage));
+
+        recorder
+            .complete(
+                role,
+                CallKind::Narration,
+                &PromptPart::system_and_user("system", "user"),
+                &CallSettings::default(),
+            )
+            .expect("the call succeeds");
+
+        assert_eq!(
+            Role::from_agent_name(&newest_saved(&storage).agent_name),
+            Some(role),
+            "the row of a {role:?} call must be one that role health matches to that Role"
+        );
+    }
+}
+
+#[test]
+fn the_connection_probe_label_is_no_role_name() {
+    assert_eq!(
+        Role::from_agent_name(CallPurpose::ConnectionTest.label()),
+        None,
+        "a probe under a Role's label would share that Role's provider session cache"
+    );
 }

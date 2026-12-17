@@ -2,6 +2,7 @@
 
 use chrono::{DateTime, Utc};
 
+use crate::domain::model::action::Action;
 use crate::domain::model::agent::Kind;
 use crate::domain::model::message::{Maker, Message, Swipe, SwipeAt};
 use crate::domain::model::prompt_preset::PresetType;
@@ -217,6 +218,17 @@ pub enum JobRequest {
     },
     /// The use of a Draft of the chat of the last Message: it becomes a new Swipe.
     UseDraft { message: u64, draft: u64 },
+}
+
+impl From<Action> for JobRequest {
+    fn from(action: Action) -> Self {
+        match action {
+            Action::FreeAction(text) => Self::Action(text),
+            Action::Guide(guide) => Self::Guide(guide),
+            Action::Impersonate(direction) => Self::Impersonate(direction),
+            Action::Options(direction) => Self::Options(direction),
+        }
+    }
 }
 
 impl JobRequest {

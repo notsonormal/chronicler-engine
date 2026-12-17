@@ -263,20 +263,17 @@ fn arch_lint_flags_each_impure_import_of_a_model_file() {
     );
 }
 
-#[test]
-fn arch_lint_flags_each_adapter_import_of_an_application_file() {
+/// Each import goes on its own line, so the line of a violation names its import.
+fn assert_each_import_fails_deny_rule(folder: &str, from_scope: &str, imports: &[(&str, &str)]) {
     let project = tempfile::tempdir().unwrap();
-    let source: Vec<&str> = APPLICATION_ADAPTER_IMPORTS
-        .iter()
-        .map(|(line, _)| *line)
-        .collect();
-    write_probe(project.path(), "src/application", &source);
+    let source: Vec<&str> = imports.iter().map(|(line, _)| *line).collect();
+    write_probe(project.path(), folder, &source);
 
     let (result, fail_on, _) = analyze(project.path(), &project_config_text());
 
-    for (index, (import, denied_scope)) in APPLICATION_ADAPTER_IMPORTS.iter().enumerate() {
+    for (index, (import, denied_scope)) in imports.iter().enumerate() {
         let line = index + 1;
-        let expected = format!("scope `application` \u{2192} scope `{denied_scope}`");
+        let expected = format!("scope `{from_scope}` \u{2192} scope `{denied_scope}`");
         let flagged = result.violations.iter().any(|violation| {
             violation.location.line == line
                 && violation.severity >= fail_on
@@ -284,9 +281,29 @@ fn arch_lint_flags_each_adapter_import_of_an_application_file() {
         });
         assert!(
             flagged,
-            "`{import}` in an application file must fail the application rule ({expected}); \
-             got {:#?}",
+            "`{import}` in a `{from_scope}` file must fail its rule ({expected}); got {:#?}",
             result.violations
         );
     }
+}
+
+#[test]
+fn arch_lint_flags_each_adapter_import_of_an_application_file() {
+    assert_each_import_fails_deny_rule(
+        "src/application",
+        "application",
+        APPLICATION_ADAPTER_IMPORTS,
+    );
+}
+
+#[test]
+fn arch_lint_flags_a_text_check_adapter_import_of_an_http_file() {
+    assert_each_import_fails_deny_rule(
+        "src/adapters/driving/http",
+        "server",
+        &[(
+            "use crate::adapters::driven::text_check::TextCheckProbe;",
+            "driven-text-check",
+        )],
+    );
 }

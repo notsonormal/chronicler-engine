@@ -920,13 +920,7 @@ async fn test_blank_slash_guide_returns_400_and_starts_no_job_http() {
 // [docs/specs/actions.md] SCENARIO: 1.12
 #[tokio::test]
 async fn test_slash_command_bypasses_text_check_http() {
-    let settings = AppSettings {
-        text_check: TextCheckSettings {
-            mode: TextCheckMode::Spell,
-            ignored_words: vec![],
-        },
-        ..Default::default()
-    };
+    let settings = text_check_settings(TextCheckMode::Spell);
     let (app, state) = app_with_model_and_settings(
         Arc::new(
             ScriptedModel::new()
@@ -967,13 +961,7 @@ async fn test_slash_command_bypasses_text_check_http() {
 // [docs/specs/actions.md] SCENARIO: 1.19
 #[tokio::test]
 async fn test_text_check_preview_lists_each_issue_with_its_kind_http() {
-    let settings = AppSettings {
-        text_check: TextCheckSettings {
-            mode: TextCheckMode::Spell,
-            ignored_words: vec![],
-        },
-        ..Default::default()
-    };
+    let settings = text_check_settings(TextCheckMode::Spell);
     let (app, _state) = app_with_model_and_settings(Arc::new(ScriptedModel::new()), settings);
 
     let resp = post_action_check(&app, "look at the casle").await;
@@ -1485,13 +1473,7 @@ async fn test_typed_input_replaces_user_placeholder_and_leaves_other_macros_http
 // [docs/specs/actions.md] SCENARIO: 6.6
 #[tokio::test]
 async fn test_text_check_replaces_user_placeholder_before_checking_http() {
-    let settings = AppSettings {
-        text_check: TextCheckSettings {
-            mode: TextCheckMode::Spell,
-            ignored_words: vec![],
-        },
-        ..Default::default()
-    };
+    let settings = text_check_settings(TextCheckMode::Spell);
     let data = TestDataBuilder::default_test()
         .persona(TestPersona::named("Thrandil"))
         .build();
@@ -1550,6 +1532,104 @@ async fn test_text_check_replaces_user_placeholder_before_checking_http() {
         .find(|m| m.message_type == MessageType::Input)
         .expect("Input should be saved");
     assert_eq!(input.text(), "Thrandil looks around.");
+}
+
+// [docs/specs/actions.md] SCENARIO: 6.9
+#[tokio::test]
+async fn test_a_checked_action_is_sent_as_typed_not_as_the_checked_copy_http() {
+    let settings = text_check_settings(TextCheckMode::Spell);
+    let data = TestDataBuilder::default_test()
+        .persona(TestPersona::named("/guide"))
+        .build();
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .settings(settings)
+        .model(Arc::new(ScriptedModel::new().turn("The guard nods back.")))
+        .build_with_state();
+
+    let resp = post_action_check(&app, "{{user}} waves.").await;
+    assert_answers_nothing(resp).await;
+    assert!(
+        wait_settled(&state, 2000).await,
+        "clean checked action should dispatch and settle"
+    );
+
+    let messages = story_of(&state);
+    let input = messages
+        .iter()
+        .find(|m| m.message_type == MessageType::Input)
+        .expect("the typed Input should be saved, not sent as a /guide");
+    assert_eq!(input.text(), "/guide waves.");
+}
+
+fn text_check_settings(mode: TextCheckMode) -> AppSettings {
+    AppSettings {
+        text_check: TextCheckSettings {
+            mode,
+            ignored_words: vec![],
+        },
+        ..Default::default()
+    }
+}
+
+// [docs/specs/actions.md] SCENARIO: 6.10
+#[tokio::test]
+async fn test_a_disabled_text_check_sends_the_action_at_once_http() {
+    let (app, state) = TestAppBuilder::default_test()
+        .settings(text_check_settings(TextCheckMode::Disabled))
+        .model(Arc::new(
+            ScriptedModel::new().turn("The castle gate stands open."),
+        ))
+        .build_with_state();
+
+    let resp = post_action_check(&app, "look at the casle").await;
+    assert_answers_nothing(resp).await;
+    assert!(
+        wait_settled(&state, 2000).await,
+        "the unchecked Action should dispatch and settle"
+    );
+
+    let input = story_of(&state)
+        .into_iter()
+        .find(|m| m.message_type == MessageType::Input)
+        .expect("the typed Input should be saved");
+    assert_eq!(input.text(), "look at the casle");
+}
+
+// [docs/specs/actions.md] SCENARIO: 6.11
+#[tokio::test]
+async fn test_a_failed_settings_read_sends_the_action_without_a_check_http() {
+    let (storage, failures) = empty_sqlite_storage().with_test_failures();
+    let (app, state) = TestAppBuilder::default_test()
+        .storage(Arc::new(storage))
+        .settings(text_check_settings(TextCheckMode::Spell))
+        .build_with_state();
+    let body = response_body(post_action_check(&app, "look at the casle").await).await;
+    assert!(
+        body.contains("text-check-preview"),
+        "the saved mode opens a preview while the settings read: {body}"
+    );
+
+    failures.set(
+        StorageCall::GetSettings,
+        TestOverride::internal("settings read failure"),
+    );
+    let resp = post_action_check(&app, "look at the casle").await;
+    assert_answers_nothing(resp).await;
+    assert!(
+        wait_settled(&state, 2000).await,
+        "the sent Action should settle"
+    );
+
+    let status = fetch_busy_status(&app).await;
+    assert!(
+        status.contains(r#"data-status="failed""#),
+        "the sent Action starts a Job, which fails on its own settings read: {status}"
+    );
+    assert!(
+        status_error_message(&status).contains("settings read failure"),
+        "the Job's failure names the settings read: {status}"
+    );
 }
 
 // [docs/specs/actions.md] SCENARIO: 6.7
@@ -1627,7 +1707,7 @@ async fn test_guide_and_impersonate_replace_user_placeholder_while_filtering_oth
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 6.9
+// [docs/specs/actions.md] SCENARIO: 6.12
 #[tokio::test]
 async fn test_region_scoped_trigger_fires_in_authored_and_added_rooms_http() {
     use chronicler_engine::domain::model::map::{MapDef, Overworld, Region};
@@ -1713,7 +1793,7 @@ async fn test_region_scoped_trigger_fires_in_authored_and_added_rooms_http() {
     assert_eq!(events, vec!["Valley Arrival", "Valley Echo"]);
 }
 
-// [docs/specs/actions.md] SCENARIO: 6.10
+// [docs/specs/actions.md] SCENARIO: 6.13
 #[tokio::test]
 async fn test_load_only_and_multi_match_triggers_http() {
     use chronicler_engine::domain::model::trigger::{Trigger, TriggerLoads, TriggerNarration};
@@ -1799,7 +1879,7 @@ async fn test_load_only_and_multi_match_triggers_http() {
     assert_eq!(events_after_second, vec!["First Event", "Second Event"]);
 }
 
-// [docs/specs/actions.md] SCENARIO: 6.11
+// [docs/specs/actions.md] SCENARIO: 6.14
 #[tokio::test]
 async fn test_lorebook_real_sqlite_anchors_impersonate_and_swipe_rollback_http() {
     const DRAMATIC_IRONY_CLOSING_LINE: &str = "Each Character speaks only from what she has seen or been told in the story. Secrets work as dramatic irony: they shape how their owner acts, as subtext, until the story reveals them.";
@@ -1928,7 +2008,7 @@ async fn test_lorebook_real_sqlite_anchors_impersonate_and_swipe_rollback_http()
     assert!(!imp_call.contains("Broken Cipher"), "{imp_call}");
 }
 
-// [docs/specs/actions.md] SCENARIO: 6.12
+// [docs/specs/actions.md] SCENARIO: 6.15
 #[tokio::test]
 async fn test_trigger_loads_enter_event_narration_prompt_and_hold_on_retrigger_http() {
     use chronicler_engine::domain::model::trigger::{Trigger, TriggerLoads, TriggerNarration};

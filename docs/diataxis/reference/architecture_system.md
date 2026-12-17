@@ -21,6 +21,7 @@ flowchart LR
 
     subgraph ports["application::ports (traits)"]
         llm["LlmProvider"]
+        checker["TextChecker"]
     end
 
     subgraph driven["adapters/driven"]
@@ -32,12 +33,13 @@ flowchart LR
     bootstrap["bootstrap<br/>composition root"]
 
     http --> app
-    http --> harper
 
     app -. uses .-> llm
     app --> storage
 
     chat -.-> llm
+    harper -.-> checker
+    app -. uses .-> checker
 
     bootstrap -. wires .-> driving
     bootstrap -. wires .-> driven
@@ -49,12 +51,12 @@ flowchart LR
 ## Dependency Invariant
 
 - `domain/` imports no adapter.
-- `application/` imports the port trait `LlmProvider`. It imports the concrete `Storage` only in the files of `APPLICATION_STORAGE_IMPORTERS`, and a guardrail fails any other application file.
+- `application/` imports the port traits `LlmProvider` and `TextChecker`. It imports the concrete `Storage` only in the files of `APPLICATION_STORAGE_IMPORTERS`, and a guardrail fails any other application file.
 - Adapters implement the port traits. `application/ports/` owns them.
-- The HTTP adapter calls the text-check adapter `HarperTextChecker` directly.
+- The text-check adapter `HarperTextChecker` implements `TextChecker`. The HTTP adapter does not import it: it calls `ActionCheck::before_send`.
 - Only `bootstrap/` wires the adapter impls into the application.
 
-`[[deny-scope-dep]]` rows in `arch-lint.toml` stop `domain/model` and `application` from importing the LLM and text-check adapters.
+`[[deny-scope-dep]]` rows in `arch-lint.toml` stop `domain/model` and `application` from importing the LLM and text-check adapters, and `adapters/driving/http` from importing the text-check adapter.
 
 ## Settings
 
@@ -66,8 +68,8 @@ Each part owns one thing and writes only what its row names.
 
 | Part | Owns | May write |
 |---|---|---|
-| `GameWriter` (`generation/gate.rs`) | The busy-state registry (one holder for each busy Game, raising the revision through `Storage` when a busy state changes), the guard, and the transactions of record writes | Every record of a Game's story, and the Display name and the Game settings columns of the Game record. Each write goes through a transaction. |
-| `JobWriter` (`generation/gate.rs`) | One Job's right to write | For its own Job only, while the active entry or tail of its Game's holder holds its id |
+| `GameWriter` (`generation/gate/`) | The busy-state registry (one holder for each busy Game, raising the revision through `Storage` when a busy state changes), the guard, and the transactions of record writes. Only `BusyRegistry::hold` takes the registry lock, and only `registry.rs` makes a `TxToken`. | Every record of a Game's story, and the Display name and the Game settings columns of the Game record. Each write goes through a transaction. |
+| `JobWriter` (`generation/gate/`) | One Job's right to write | For its own Job only, while the active entry or tail of its Game's holder holds its id |
 | `Job` (`pipeline/job.rs`) | The plan of one request, its generations and their steps | Nothing directly. It writes through its `JobWriter` and passes ids between steps. |
 | `Narrator` (`narration/narrator.rs`) | The assembly and the model call of one Narration | Nothing. It returns text. |
 | `AgentRunner` and the Agents | The hooks and the value each hook returns | Nothing. An Agent returns values. |
@@ -77,11 +79,8 @@ Each part owns one thing and writes only what its row names.
 | `PromptPresetService` | The preset a Game uses for the Narrator and for each hook, and the rules of a preset save, edit and delete. | Preset rows, through `Storage` |
 | `Storage` | The records on disk, the connection mutex, the change revision, and the read handles `stories()` and `docks()` | Its own tables. It writes a Game's story records only inside a `Tx`. It raises the revision after a `StorageCall` that writes succeeds, and after a commit that wrote. |
 | `LlmCallRecorder` | The LLM message of each LLM call | `llm_messages` rows, through `SaveLlmMessageFn` |
+| `ActionCheck` | The rule "check the typed Action, or send it at once": the engine-command bypass, the text-check setting and the fallbacks when a read fails | Nothing. It returns a `SendDecision`. |
 | HTTP handlers | Request parsing and response rendering | Nothing. |
-
-## Module Shape
-
-`gate.rs` has no child modules, so Rust privacy keeps the registry lock inside it.
 
 ## Deployment Contract
 

@@ -4,8 +4,8 @@ use super::game_settings::{open_new_game, NEW_GAME_IS_INTACT, OPEN_RENAME};
 use super::support::{
     eval_string, hold_requests_ending_with, hold_screen_loads, open_section, record_requests_to,
     recorded_requests, release_held_requests_and_wait_for_answers, release_screen_loads,
-    start_current, wait_for_held_screen_load, wait_until_dialog_closed, StubRunner, CANCEL_DIALOG,
-    NOTICE,
+    start_current, wait_for_held_requests, wait_for_held_screen_load, wait_until_dialog_closed,
+    StubRunner, CANCEL_DIALOG, NOTICE,
 };
 use super::*;
 
@@ -239,12 +239,7 @@ async fn check_a_dialog_save_that_fails_after_escape_releases_its_hold_and_repor
     page.evaluate::<(), ()>(PRESS_SAVE_IN_GAME_SETTINGS_DIALOG, None)
         .await
         .unwrap();
-    let held = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async { eval_string(&page, "() => String(window.heldRequestsSeen)").await == "1" },
-    )
-    .await;
+    let held = wait_for_held_requests(&page, 1).await;
     assert!(held, "the Save request is held in flight");
     assert_eq!(
         eval_string(&page, "() => String(requestsInFlight.size)").await,

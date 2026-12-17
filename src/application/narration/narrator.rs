@@ -20,7 +20,7 @@ use crate::domain::model::map::Room;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::rewrite::DraftOf;
 use crate::domain::model::memory_entry::MemoryEntries;
-use crate::domain::model::settings::{NarrativePerspective, NarrativeTense};
+use crate::domain::model::settings::{LlmConnection, NarrativePerspective, NarrativeTense};
 use crate::domain::model::state::generation_status::{GenerationFailure, GenerationFailureKind};
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::domain::model::tail::Tail;
@@ -50,8 +50,8 @@ pub struct NarrationValues<'a> {
     pub authors_note: &'a str,
 }
 
-/// The reserved cut, the story memory writer calls and the narrator call of one step must
-/// read the same load.
+/// The reserved cut and the story memory writer calls of one Step must read the same load.
+/// The narrator Step loads its own and takes the cut from the Step before it.
 pub struct NarrationLoad {
     pub world: Arc<WorldCard>,
     pub narrative_perspective: NarrativePerspective,
@@ -106,7 +106,7 @@ impl NarrationLoad {
         }
     }
 
-    /// Exclude any in-memory pending Input at the end of `reserved.entry_tokens()` from the memory writer.
+    /// Exclude pending in-memory Input at end of `reserved.entry_tokens()` from the memory writer.
     pub fn saved_leaving_calls(
         &self,
         reserved: &ReservedCut,
@@ -128,8 +128,7 @@ impl NarrationLoad {
     }
 }
 
-/// What one narrator call writes. A Draft call reads the view of a Retry of the Message,
-/// so both go through one path.
+/// A Draft call reads the view of a Retry of the Message, so both go through one path.
 #[derive(Clone, Copy)]
 pub enum Writing<'a> {
     /// A text of the story.
@@ -161,27 +160,19 @@ impl Writing<'_> {
 pub struct Narrator {
     assembler: PromptAssembler,
     recorder: Arc<LlmCallRecorder>,
-    impersonate_recorder: Arc<LlmCallRecorder>,
 }
 
 impl std::fmt::Debug for Narrator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Narrator")
-            .field("provider", &self.recorder.provider_label())
-            .finish_non_exhaustive()
+        f.debug_struct("Narrator").finish_non_exhaustive()
     }
 }
 
 impl Narrator {
-    pub fn new(
-        assembler: PromptAssembler,
-        recorder: Arc<LlmCallRecorder>,
-        impersonate_recorder: Arc<LlmCallRecorder>,
-    ) -> Self {
+    pub fn new(assembler: PromptAssembler, recorder: Arc<LlmCallRecorder>) -> Self {
         Self {
             assembler,
             recorder,
-            impersonate_recorder,
         }
     }
 
@@ -190,15 +181,8 @@ impl Narrator {
         &self.recorder
     }
 
-    fn recorder_for(&self, preset_type: PresetType) -> &Arc<LlmCallRecorder> {
-        match preset_type {
-            PresetType::Impersonate => &self.impersonate_recorder,
-            _ => &self.recorder,
-        }
-    }
-
-    pub fn backend_info(&self) -> (String, String) {
-        match self.recorder.provider() {
+    pub fn backend_info(&self, connection: &LlmConnection) -> (String, String) {
+        match self.recorder.provider_for(connection) {
             Ok(p) => (p.name().to_string(), p.model().to_string()),
             Err(e) => (format!("<unresolved: {e}>"), "<unresolved>".to_string()),
         }
@@ -220,7 +204,8 @@ impl Narrator {
         )
     }
 
-    /// Must receive the same `writing`, `values`, `preset`, and `budget` as `narrate` (before memory-writer additions).
+    /// `narrate` takes the cut that this reserves, with its own load of `values`, `preset`
+    /// and `budget`: a Settings, preset or World edit between them reaches `narrate`, not this cut.
     pub fn reserve_cut(
         &self,
         writing: Writing,
@@ -257,9 +242,9 @@ impl Narrator {
 
         tracing::info!("Narration LLM call (agent={})", role.agent_name());
         let (narration_result, ()) = self
-            .recorder_for(writing.preset_type())
+            .recorder
             .complete_judged_with(
-                role.agent_name(),
+                role,
                 CallKind::from(writing.kind()),
                 &assembled.parts,
                 &CallSettings {

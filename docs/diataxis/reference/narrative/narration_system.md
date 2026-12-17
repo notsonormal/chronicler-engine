@@ -13,11 +13,11 @@ The Impersonate and Options slots are optional. An empty slot uses the Narration
 
 A call to OpenRouter sends a `session_id`. All OpenRouter calls of one Game send the same `session_id`. A call to OpenCode Go sends the header `x-opencode-session`. Each Game sends one value for each Role. An Impersonate sends the value of the Narrator Role.
 
-The wiring builds one `LlmCallRecorder` for each slot. The recorder resolves its Connection from the settings row at call time. So a connection switch takes effect on the next LLM call without a restart. The health of an Impersonate shows under the Narrator Role, because Impersonate has no Role.
+The wiring builds one `LlmCallRecorder`. Each Step of a Job that calls the model reads the settings once and builds its call plans from them. The call settings of the plan carry the Connection that sized the prompt, and the recorder sends the call to that Connection. A Connection switch takes effect from the next Step, with no restart. One call never sizes its prompt for one Connection and goes to another. The health of an Impersonate shows under the Narrator Role, because Impersonate has no Role.
 
 ## The Model Port
 
-`LlmProvider::complete` takes the agent name, a list of prompt parts and the call settings. A prompt part is a role (`system`, `user` or `assistant`) and a text. The Quantifier, the Options agent, the story memory writer and the connection test send two parts: a system part and a user part. The narrator sends one part for each message of its prompt (see Prompt System).
+`LlmProvider::complete` takes a `CallPurpose` (a Role, or the connection test), a list of prompt parts and the call settings. A prompt part is a role (`system`, `user` or `assistant`) and a text. The Quantifier, the Options agent, the story memory writer and the connection test send two parts: a system part and a user part. The narrator sends one part for each message of its prompt (see Prompt System).
 
 The LLM message of a call shows the call as the model got it, also when the call fails.
 

@@ -171,7 +171,8 @@ pub struct HookInput<'a> {
     pub direction: Option<&'a str>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(any(test, feature = "testing"), derive(Default))]
 pub struct AgentSettings {
     pub preset: Option<String>,
     pub call: CallSettings,

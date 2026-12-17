@@ -138,7 +138,7 @@ mod tests {
     #[test]
     fn test_real_opencode_go_answers_without_reasoning() {
         use chronicler_engine::adapters::driven::llm::providers::ChatCompletionsBackend;
-        use chronicler_engine::application::ports::llm_provider::LlmProvider;
+        use chronicler_engine::application::ports::llm_provider::{CallPurpose, LlmProvider};
         use chronicler_engine::domain::model::llm_backend::LlmBackendType;
         use chronicler_engine::domain::model::settings::{LlmConnection, ReasoningEffort};
 
@@ -160,7 +160,7 @@ mod tests {
 
         let result = ChatCompletionsBackend::from_config(&connection)
             .complete(
-                "llm-test",
+                CallPurpose::ConnectionTest,
                 &PromptPart::system_and_user("Answer with one short word.", "Reply OK."),
                 &CallSettings {
                     max_tokens: 256,

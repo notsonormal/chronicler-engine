@@ -1,11 +1,8 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
 
 use std::path::PathBuf;
-use std::sync::Arc;
-
 use askama::Template;
 
-use crate::adapters::driven::text_check::HarperTextChecker;
 use crate::adapters::driving::http::builders::headers::failure_banner_html;
 use crate::adapters::driving::http::templates::{
     LlmMessageRecordTemplate, LlmMessagesTemplate, NarrationLogTemplate, OptionsDockTemplate,
@@ -14,6 +11,7 @@ use crate::adapters::driving::http::templates::{
 use crate::adapters::driving::http::view_models::{
     CharacterPortraitView, OptionsDockViewModel, VisualSidebarViewModel,
 };
+use crate::application::action_check::ActionCheck;
 use crate::application::connection_test_service::ConnectionTestService;
 use crate::application::errors::ApplicationError;
 use crate::application::games::catalogue::GameCatalogue;
@@ -38,7 +36,7 @@ pub struct AppState {
     pub prompt_preset_service: PromptPresetService,
     pub world_catalogue: WorldCatalogue,
     pub persona_catalogue: PersonaCatalogue,
-    pub text_checker: Arc<HarperTextChecker>,
+    pub action_check: ActionCheck,
     pub connection_test_service: ConnectionTestService,
     pub game_writer: GameWriter,
     pub job_deps: JobDeps,
@@ -54,7 +52,7 @@ impl AppState {
             prompt_preset_service: wired.prompt_preset_service,
             world_catalogue: wired.world_catalogue,
             persona_catalogue: wired.persona_catalogue,
-            text_checker: wired.text_checker,
+            action_check: wired.action_check,
             connection_test_service: wired.connection_test_service,
             game_writer: wired.game_writer,
             job_deps: wired.job_deps,
@@ -71,7 +69,7 @@ impl AppState {
     #[cfg(feature = "testing")]
     pub fn with_connection_test_provider(
         mut self,
-        provider_factory: crate::application::connection_test_service::ProviderFactory,
+        provider_factory: crate::application::ports::llm_provider::ProviderFactory,
     ) -> Self {
         self.connection_test_service = self
             .connection_test_service

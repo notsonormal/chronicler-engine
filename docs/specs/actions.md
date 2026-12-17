@@ -105,7 +105,7 @@ Then at most one Narration message carries an event header (the trigger fires at
 And the generation status is Idle
 ```
 
-#### Scenario 6.9: A Region-scoped Trigger fires in any authored or added Room of its Region and not outside it
+#### Scenario 6.12: A Region-scoped Trigger fires in any authored or added Room of its Region and not outside it
 
 ```gherkin
 Given a Game whose World has two Regions and a Trigger scoped to the second Region
@@ -118,7 +118,7 @@ When the client POST /action with a Quantifier move back to the first Region
 Then a Trigger scoped to the second Region does not fire
 ```
 
-#### Scenario 6.10: A load-only Trigger fires without an event Narration and only the first matching event Trigger writes one
+#### Scenario 6.13: A load-only Trigger fires without an event Narration and only the first matching event Trigger writes one
 
 ```gherkin
 Given a Game whose World holds a one-shot load-only Trigger and two one-shot event Triggers that all match on the next Action
@@ -131,7 +131,7 @@ And the Game is no longer busy
 Then the second event Trigger writes its event Narration
 ```
 
-#### Scenario 6.11: Keyed Lorebook entries anchor at real SQLite Message ids, load into Impersonate, and roll back across Swipes
+#### Scenario 6.14: Keyed Lorebook entries anchor at real SQLite Message ids, load into Impersonate, and roll back across Swipes
 
 ```gherkin
 Given a Game whose World holds a keyed Character and two keyed Lore entries, and whose story had a deleted Message before an Action
@@ -145,7 +145,7 @@ And the Game is no longer busy
 Then the Impersonate call reads both loaded entries, the loaded Character secrets header, and the dramatic-irony closing line
 ```
 
-#### Scenario 6.12: Trigger loads enter the event Narration prompt and hold across Retrigger
+#### Scenario 6.15: Trigger loads enter the event Narration prompt and hold across Retrigger
 
 ```gherkin
 Given a Game whose World holds a Trigger that loads a keyed Lore entry and writes an event Narration
@@ -537,6 +537,44 @@ When the client POST /action/check with command="{{user}} looks around."
 Then the response is 200 with an empty body and dispatches the Action
 And once the Game is no longer busy, the saved typed Input's text is "Thrandil looks around."
 ```
+
+#### Scenario 6.9: A checked Action is sent as typed, so a Persona name cannot turn it into an engine command
+
+```gherkin
+Given a Game whose Persona is "/guide"
+And text check mode is Spell
+And a narrator backend that returns a non-empty narration for any prompt
+When the client POST /action/check with command="{{user}} waves."
+Then the response is 200 with an empty body and dispatches the Action
+And once the Game is no longer busy, the saved typed Input's text is "/guide waves."
+```
+
+The text check reads the copy with the Persona's name. The engine sends the text as the player typed it, so the dispatch layer reads it as free text.
+
+#### Scenario 6.10: With text check mode Disabled, `POST /action/check` sends the Action at once and shows no check result
+
+```gherkin
+Given a Game
+And text check mode is Disabled
+And a narrator backend that returns a non-empty narration for any prompt
+When the client POST /action/check with command="look at the casle"
+Then the response is 200 with an empty body, and it contains no text-check preview
+And once the Game is no longer busy, the saved typed Input's text is "look at the casle"
+```
+
+#### Scenario 6.11: When the settings read fails, `POST /action/check` sends the Action without a check
+
+```gherkin
+Given a Game
+And text check mode is Spell
+And POST /action/check with command="look at the casle" answers a text-check preview
+When the settings read fails
+And the client POST /action/check with command="look at the casle"
+Then the response is 200 with an empty body, and it contains no text-check preview
+And once the Game is no longer busy, the status display shows a failed Job whose detail names the settings read failure
+```
+
+The check only advises, so a failed read does not hold the Action back. The Job reads the settings too, so here it fails on the same read. Its failure in the status display shows that the engine sent the Action.
 
 ### Confirm
 

@@ -139,7 +139,7 @@ pub fn configured_runner_without(recorder: Arc<LlmCallRecorder>, agent_type: &st
 }
 
 fn runner_from_configs(configs: &[AgentConfig], recorder: Arc<LlmCallRecorder>) -> AgentRunner {
-    AgentRunner::from_configs(configs, Arc::clone(&recorder), recorder)
+    AgentRunner::from_configs(configs, recorder)
 }
 
 pub fn make_test_job_deps(
@@ -150,11 +150,7 @@ pub fn make_test_job_deps(
     seed_default_preset(&storage);
     JobDeps {
         story_memory_writer: Arc::new(StoryMemoryWriter::new(Arc::clone(&recorder))),
-        narrator: Arc::new(Narrator::new(
-            PromptAssembler,
-            Arc::clone(&recorder),
-            recorder,
-        )),
+        narrator: Arc::new(Narrator::new(PromptAssembler, recorder)),
         agent_runner: Arc::new(agent_runner),
         storage,
         tasks: Arc::new(JobTasks::default()),

@@ -25,7 +25,7 @@ fn config(agent_type: &str, enabled: bool) -> AgentConfig {
 #[test]
 fn test_runner_from_configs_disabled_skipped() {
     let configs = vec![config("quantifier", false)];
-    let runner = AgentRunner::from_configs(&configs, mock_recorder(), mock_recorder());
+    let runner = AgentRunner::from_configs(&configs, mock_recorder());
     assert!(runner.is_empty());
 }
 
@@ -35,8 +35,7 @@ fn test_runner_from_configs_keeps_one_agent_per_hook() {
     let model = Arc::new(
         ScriptedModel::new().after_narration(analysis_report(&["character_1"], Some("kitchen"))),
     );
-    let runner =
-        AgentRunner::from_configs(&configs, make_test_recorder(model.clone()), mock_recorder());
+    let runner = AgentRunner::from_configs(&configs, make_test_recorder(model.clone()));
 
     let map = TestMap::single_room("room1");
     let persona = TestPersona::standard();
@@ -79,7 +78,7 @@ fn test_runner_from_configs_keeps_one_agent_per_hook() {
 #[test]
 fn test_runner_from_configs_unknown_type_skipped() {
     let configs = vec![config("unknown_agent", true)];
-    let runner = AgentRunner::from_configs(&configs, mock_recorder(), mock_recorder());
+    let runner = AgentRunner::from_configs(&configs, mock_recorder());
     assert!(runner.is_empty());
 }
 
@@ -87,7 +86,7 @@ fn test_runner_from_configs_unknown_type_skipped() {
 fn test_runner_from_configs_skips_unknown_type_and_keeps_valid_agent() {
     for valid_type in ["quantifier", "options"] {
         let configs = vec![config("unknown_agent", true), config(valid_type, true)];
-        let runner = AgentRunner::from_configs(&configs, mock_recorder(), mock_recorder());
+        let runner = AgentRunner::from_configs(&configs, mock_recorder());
         assert!(
             !runner.is_empty(),
             "an unknown agent_type must not drop valid Agent '{valid_type}'"

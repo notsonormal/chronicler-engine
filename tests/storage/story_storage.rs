@@ -1,12 +1,15 @@
 use chronicler_engine::adapters::driven::storage::db::DbPool;
 use chronicler_engine::adapters::driven::storage::Storage;
-use chronicler_engine::domain::model::dock::OptionsFailure;
+use chronicler_engine::domain::model::dock::{DockRecord, OptionsFailure};
 use chronicler_engine::domain::model::game::{GameId, NewGame};
+use chronicler_engine::domain::model::llm_message::LlmMessage;
 use chronicler_engine::domain::model::message::{Maker, Message, Swipe, SwipeAt};
 use chronicler_engine::domain::model::state::message_types::{MessageKind, MessageType};
 use chronicler_engine::domain::model::state::swipe_state::SwipeState;
 use chronicler_engine::error::EngineError;
-use chronicler_engine::test_support::{test_new_game, tx_token, TestSwipeState};
+use chronicler_engine::test_support::{
+    llm_message, test_new_game, test_row_count, tx_token, TestSwipeState,
+};
 
 const WORLD_KEY: &str = "record_world";
 
@@ -336,4 +339,63 @@ fn a_dock_stored_in_the_notice_column_still_loads() {
             raw: "a raw text".to_string(),
         })
     );
+}
+
+#[test]
+fn a_delete_of_a_game_removes_its_messages_swipes_rewrites_dock_and_llm_messages() {
+    let storage = Storage::new_in_memory();
+    let mut game = GameId(0);
+    let mut message = 0;
+    storage
+        .transaction_new_game(&new_game("Cascade"), tx_token(), |game_id, tx| {
+            game = game_id;
+            message = tx.insert_message(&narration_message("The gate opens."))?;
+            tx.insert_swipe(
+                SwipeAt { message, swipe: 0 },
+                &narration_swipe("The gate opens.", state_in("room1")),
+            )?;
+            tx.add_rewrite_request(message, "Shorter")?;
+            tx.add_draft(message, "Shorter text.")?;
+            tx.put_dock(&DockRecord::default())?;
+            Ok(())
+        })
+        .expect("the create unit should succeed");
+    storage
+        .save_llm_message(&LlmMessage {
+            game: Some(game),
+            ..llm_message("narrator", "cascade", None, 0)
+        })
+        .expect("the save lands");
+
+    for (table, column, id, expected) in [
+        ("messages", "game_id", game.0, 1),
+        ("message_swipes", "message_id", message, 1),
+        ("rewrite_rows", "message_id", message, 2),
+        ("game_docks", "game_id", game.0, 1),
+        ("llm_messages", "game_id", game.0, 1),
+    ] {
+        assert_eq!(
+            test_row_count(&storage, table, column, id),
+            expected,
+            "{table} must hold the row before the delete"
+        );
+    }
+
+    storage
+        .transaction(game, tx_token(), |tx| tx.delete_game())
+        .expect("the delete unit should succeed");
+
+    for (table, column, id) in [
+        ("messages", "game_id", game.0),
+        ("message_swipes", "message_id", message),
+        ("rewrite_rows", "message_id", message),
+        ("game_docks", "game_id", game.0),
+        ("llm_messages", "game_id", game.0),
+    ] {
+        assert_eq!(
+            test_row_count(&storage, table, column, id),
+            0,
+            "{table} must hold no row of the deleted Game"
+        );
+    }
 }

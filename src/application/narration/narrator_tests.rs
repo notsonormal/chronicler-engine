@@ -101,7 +101,7 @@ impl NarrationCase<'_> {
 
 fn narrator(model: Arc<ScriptedModel>) -> Narrator {
     let recorder = make_test_recorder(model);
-    Narrator::new(PromptAssembler, Arc::clone(&recorder), recorder)
+    Narrator::new(PromptAssembler, recorder)
 }
 
 fn narrate_with(
@@ -119,7 +119,12 @@ fn narrate_on(
     preset: &PromptPreset,
     budget: TokenBudget,
 ) -> Result<Narrated, GenerationFailure> {
-    let call = CallSettings::of(&preset.parameters, budget.max_tokens, GameId(7));
+    let call = CallSettings::of(
+        CallSettings::default().connection,
+        &preset.parameters,
+        budget.max_tokens,
+        GameId(7),
+    );
     let writing = Writing::Generation(&case.generation);
     let reserved = narrator.reserve_cut(writing, &case.values, preset, budget);
     narrator.narrate(writing, &case.values, preset, &call, budget, &reserved)
@@ -371,7 +376,7 @@ fn test_empty_narration_records_failed_call_and_returns_empty_text() {
     let scripted = ScriptedModel::new().narration("<thought>hidden only</thought>   ");
     let storage = Arc::new(Storage::new_in_memory());
     let recorder = make_test_recorder_with_storage(Arc::new(scripted), Arc::clone(&storage));
-    let narrator = Narrator::new(PromptAssembler, Arc::clone(&recorder), recorder);
+    let narrator = Narrator::new(PromptAssembler, recorder);
 
     let failure = narrate_on(&narrator, &case, &prompt_preset(), budget)
         .expect_err("empty post-sanitized Narration must fail");
@@ -587,7 +592,7 @@ fn test_narration_and_event_record_unprompted_entries_while_impersonate_and_draf
             .narration("Draft naming Katryn and the vault."),
     );
     let recorder = make_test_recorder_with_storage(scripted, Arc::clone(&storage));
-    let narr = Narrator::new(PromptAssembler, Arc::clone(&recorder), recorder);
+    let narr = Narrator::new(PromptAssembler, recorder);
 
     let narration_case = fixture.narration(&fixture.scene.history, "Ask Bren about the chapel.");
     let narration_logs = capture_info_logs(|| {
@@ -635,7 +640,12 @@ fn test_narration_and_event_record_unprompted_entries_while_impersonate_and_draf
             chat: &[],
         });
         let draft_values = fixture.narration(&fixture.scene.history, "").values;
-        let call = CallSettings::of(&prompt_preset().parameters, 500, GameId(7));
+        let call = CallSettings::of(
+            CallSettings::default().connection,
+            &prompt_preset().parameters,
+            500,
+            GameId(7),
+        );
         let reserved = narr.reserve_cut(
             draft_writing,
             &draft_values,
@@ -734,7 +744,7 @@ fn test_narration_records_pre_cut_dropped_keyed_entry_as_unprompted_when_named()
     let storage = Arc::new(Storage::new_in_memory());
     let scripted = Arc::new(ScriptedModel::new().narration("Katryn waits ahead."));
     let recorder = make_test_recorder_with_storage(scripted, Arc::clone(&storage));
-    let narr = Narrator::new(PromptAssembler, Arc::clone(&recorder), recorder);
+    let narr = Narrator::new(PromptAssembler, recorder);
 
     let reserved = narr.reserve_cut(
         Writing::Generation(&case.generation),

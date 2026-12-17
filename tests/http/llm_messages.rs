@@ -457,7 +457,7 @@ async fn test_a_delete_of_a_game_removes_its_attempts_and_keeps_the_others_http(
     let response = post_empty(&app, &format!("/games/{other_id}/delete")).await;
     assert_eq!(response.status(), StatusCode::OK);
 
-    let panel = fetch_part(&app, "llm-messages").await;
+    let panel = fetch_body(&app, "/screen?parts=llm-messages&llm_game=all").await;
     assert!(
         panel.contains(&card_of(kept_attempt)),
         "the attempt of the active Game stays: {panel}"

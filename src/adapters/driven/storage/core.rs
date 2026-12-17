@@ -167,6 +167,15 @@ impl Storage {
         Self::new_sqlite(pool)
     }
 
+    /// Test support: reads through the connection, bypassing the test failures and pauses.
+    #[cfg(feature = "testing")]
+    pub fn with_connection<T>(
+        &self,
+        read: impl FnOnce(&rusqlite::Connection) -> Result<T, EngineError>,
+    ) -> Result<T, EngineError> {
+        read(&self.pool.conn())
+    }
+
     #[cfg(feature = "testing")]
     pub fn with_failure(self, call: StorageCall, override_: TestOverride) -> Self {
         self.add_failure(call, override_);
