@@ -116,3 +116,9 @@ The following routes have handler-module prefixes not listed in the script's `AR
 | POST | `/worlds/:key/triggers/:trigger_key` | `update_trigger_handler` |
 | POST | `/worlds/:key/triggers/:trigger_key/delete` | `delete_trigger_handler` |
 | POST | `/worlds/:key/triggers/:trigger_key/move` | `move_trigger_handler` |
+| GET | `/fragment/worlds/:world_key/characters/new` | `new_character_form_handler` |
+| POST | `/worlds/:world_key/characters` | `create_character_handler` |
+| GET | `/fragment/worlds/:world_key/characters/:key/edit` | `edit_character_form_handler` |
+| POST | `/worlds/:world_key/characters/:key` | `update_character_handler` |
+| GET | `/fragment/worlds/:world_key/characters/:key/delete` | `delete_character_confirm_handler` |
+| POST | `/worlds/:world_key/characters/:key/delete` | `delete_character_handler` |

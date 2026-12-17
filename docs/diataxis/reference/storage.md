@@ -87,9 +87,9 @@ The tables form three logical clusters:
 
 - **`worlds`** — world definitions, identified by a unique `key`, and their ordered Triggers. Root of the world catalogue: `maps`, `characters` and World Personas belong to a world.
 - **`maps`** — map data per world.
-- **`characters`** — Character definitions per world. Each Character has a unique `key` within its world.
+- **`characters`** — Character definitions per world. Each Character has a unique `key` within its world. Deleting a Character works while Games of that World exist and keeps Triggers and other Characters' relationships in place.
 - **`personas`** — the Personas, identified by a unique `key`. A World Persona carries a foreign key to its World that cascades on delete, and a free Persona has none.
-- **`deleted_seeds`** — keys of deleted Worlds, Characters and Personas. A Character entry is scoped by its World key. Deleting a World records its key atomically, and creating a World leaves `deleted_seeds` intact.
+- **`deleted_seeds`** — keys of deleted Worlds, Characters and Personas. A Character entry is scoped by its World key. Deleting a World or Character records the key atomically inside the delete transaction, and creating a record refuses deleted keys.
 
 ### Engine-wide tables
 

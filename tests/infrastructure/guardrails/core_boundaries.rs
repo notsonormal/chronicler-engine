@@ -137,6 +137,10 @@ pub const APPLICATION_SCOPE: &str = "application/";
 /// the persistence boundary; this list makes each decision a visible edit.
 pub const APPLICATION_STORAGE_IMPORTERS: &[AllowedFile] = &[
     AllowedFile {
+        path: "application/character_catalogue.rs",
+        reason: "the character catalogue lists, reads, creates, updates and deletes stored characters",
+    },
+    AllowedFile {
         path: "application/games/active.rs",
         reason: "the active-Game pointer touches the `updated_at` of the Game it switches to",
     },

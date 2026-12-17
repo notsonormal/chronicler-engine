@@ -6,6 +6,7 @@ mod actions;
 mod answer_words;
 mod autoplay;
 mod changes;
+mod characters;
 mod dashboard;
 mod failure_display;
 mod games_authors_note;

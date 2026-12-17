@@ -217,6 +217,21 @@ pub const ANSWER_WORDS: &[RouteWords] = &[
         "Trigger",
         "was not moved",
     ),
+    RouteWords::new(
+        "/worlds/:world_key/characters",
+        "Character",
+        "was not created",
+    ),
+    RouteWords::new(
+        "/worlds/:world_key/characters/:key",
+        "Character",
+        "was not saved",
+    ),
+    RouteWords::new(
+        "/worlds/:world_key/characters/:key/delete",
+        "Character",
+        "was not deleted",
+    ),
     RouteWords::new("/connections/add", "Connection", "was not saved"),
     RouteWords::new("/connections/:id/edit", "Connection", "was not saved"),
     RouteWords::new("/connections/test", "Connection", "was not tested"),
@@ -257,6 +272,21 @@ pub const ANSWER_WORDS: &[RouteWords] = &[
     ),
     RouteWords::new(
         "/fragment/worlds/:key/triggers/:trigger_key/edit",
+        "form",
+        "was not opened",
+    ),
+    RouteWords::new(
+        "/fragment/worlds/:world_key/characters/new",
+        "form",
+        "was not opened",
+    ),
+    RouteWords::new(
+        "/fragment/worlds/:world_key/characters/:key/edit",
+        "form",
+        "was not opened",
+    ),
+    RouteWords::new(
+        "/fragment/worlds/:world_key/characters/:key/delete",
         "form",
         "was not opened",
     ),

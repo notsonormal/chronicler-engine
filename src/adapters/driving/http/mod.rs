@@ -5,6 +5,7 @@ pub mod app_state;
 pub mod autoplay;
 pub mod bootstrap;
 pub mod builders;
+pub mod characters;
 pub mod chat_window;
 pub mod debug;
 pub mod error;

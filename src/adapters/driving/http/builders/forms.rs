@@ -1,6 +1,7 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
 
 use crate::adapters::driving::http::utils::response::html_escape;
+use crate::adapters::driving::http::view_models::SafeHtml;
 
 pub(crate) fn textarea_field(
     id: &str,
@@ -45,4 +46,48 @@ pub(crate) fn input_field_readonly(label: &str, value: &str) -> String {
         label = html_escape(label),
         value = html_escape(value),
     )
+}
+
+pub(crate) fn dialog_form_actions(submit_class: &str, submit_label: &str) -> SafeHtml {
+    SafeHtml::new(format!(
+        r#"<div class="form-actions">
+    <button type="submit" class="{submit_class}">{submit_label}</button>
+    <button type="button" class="btn-cyan" data-close-dialog>Cancel</button>
+</div>"#,
+        submit_class = html_escape(submit_class),
+        submit_label = html_escape(submit_label),
+    ))
+}
+
+#[derive(Debug, Clone)]
+pub struct CardPortraitSlotView {
+    pub field_name: &'static str,
+    pub label: &'static str,
+    pub stored_path: String,
+    pub preview_url: String,
+}
+
+impl CardPortraitSlotView {
+    pub(crate) fn new(field_name: &'static str, label: &'static str, stored: Option<&str>) -> Self {
+        let stored_path = stored.filter(|s| !s.is_empty()).unwrap_or("").to_string();
+        let preview_url = if stored_path.is_empty() {
+            String::new()
+        } else {
+            Self::preview_url_for(&stored_path)
+        };
+        Self {
+            field_name,
+            label,
+            stored_path,
+            preview_url,
+        }
+    }
+
+    pub(crate) fn preview_url_for(path: &str) -> String {
+        if path.starts_with('/') || path.starts_with("http://") || path.starts_with("https://") {
+            path.to_string()
+        } else {
+            format!("/{path}")
+        }
+    }
 }

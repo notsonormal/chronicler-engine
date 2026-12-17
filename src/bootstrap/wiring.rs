@@ -8,6 +8,7 @@ use crate::adapters::driven::storage::Storage;
 use crate::adapters::driven::text_check::HarperTextChecker;
 use crate::application::agents::memory::StoryMemoryWriter;
 use crate::application::agents::AgentRunner;
+use crate::application::character_catalogue::CharacterCatalogue;
 use crate::application::connection_test_service::ConnectionTestService;
 use crate::application::games::active::ActiveGame;
 use crate::application::games::catalogue::GameCatalogue;
@@ -79,6 +80,7 @@ pub struct WiredApp {
     pub game_catalogue: GameCatalogue,
     pub game_view_query: GameViewQuery,
     pub world_catalogue: WorldCatalogue,
+    pub character_catalogue: CharacterCatalogue,
     pub persona_catalogue: PersonaCatalogue,
     pub job_deps: JobDeps,
     pub text_checker: Arc<HarperTextChecker>,
@@ -102,6 +104,7 @@ fn build_wired_app(
     let connection_test_service =
         ConnectionTestService::new(settings_service.clone(), Arc::new(provider_from_config));
     let world_catalogue = WorldCatalogue::new(Arc::clone(&storage));
+    let character_catalogue = CharacterCatalogue::new(Arc::clone(&storage));
     let persona_catalogue = PersonaCatalogue::new(Arc::clone(&storage));
     let game_catalogue = GameCatalogue::new(
         Arc::clone(&storage),
@@ -131,6 +134,7 @@ fn build_wired_app(
         game_catalogue,
         game_view_query,
         world_catalogue,
+        character_catalogue,
         persona_catalogue,
         job_deps,
         text_checker: Arc::new(HarperTextChecker::new()),

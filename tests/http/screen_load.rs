@@ -509,6 +509,22 @@ async fn fetch_screen_parts(app: &axum::Router, last_message: u64) -> Vec<(Strin
     rendered
 }
 
+async fn fetch_extra_worlds_views(app: &axum::Router) -> Vec<(String, String)> {
+    let mut rendered = Vec::new();
+    for selection in ["world:test:characters", "world:test:character:character_1"] {
+        let uri = format!("/screen?parts=worlds&worlds_selection={selection}");
+        let body = fetch_body(app, &uri).await;
+        let mut templates = templates_of(&body);
+        assert_eq!(
+            templates.len(),
+            1,
+            "worlds ({selection}): one template in {uri}"
+        );
+        rendered.push((format!("worlds[{selection}]"), templates.remove(0).1));
+    }
+    rendered
+}
+
 fn opener_requests_in(fragment: &Html) -> Vec<(bool, String, Option<String>)> {
     select_all(fragment, r##"[hx-target="#edit-dialog-body"]"##)
         .into_iter()
@@ -556,7 +572,7 @@ async fn test_each_form_with_its_own_slot_or_report_slot_panel_renders_one_slot(
     )
     .0;
 
-    let mut extra_worlds_parts = Vec::new();
+    let mut extra_worlds_parts = fetch_extra_worlds_views(&app).await;
     for selection in [
         "world:second_world:triggers",
         "world:second_world:trigger:second_trigger_a",
@@ -699,6 +715,27 @@ async fn test_each_control_that_opens_the_dialog_renders_a_unique_id() {
             } else if !seen_selection.insert(id.clone()) {
                 problems.push(format!(
                     "the id `{id}` names two openers in `worlds({selection})`"
+                ));
+            }
+        }
+    }
+
+    for (part, part_html) in fetch_extra_worlds_views(&app).await {
+        let fragment = parse_fragment(&part_html);
+        let mut view_seen = BTreeSet::new();
+        for (_is_get, request, id) in opener_requests_in(&fragment) {
+            let id = id.unwrap_or_default();
+            if id.is_empty() {
+                problems.push(format!("the opener `{request}` in part `{part}` has no id"));
+            } else if !view_seen.insert(id.clone()) {
+                problems.push(format!(
+                    "the id `{id}` names two openers in `{part}` ({request})"
+                ));
+            } else if let Some(first_place) = seen.get(&id)
+                && !first_place.starts_with("worlds ")
+            {
+                problems.push(format!(
+                    "the id `{id}` names two openers: `{first_place}` and `{part} ({request})`"
                 ));
             }
         }
