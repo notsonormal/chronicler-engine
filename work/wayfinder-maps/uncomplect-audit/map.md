@@ -64,6 +64,8 @@ Each of the 29 findings of [the uncomplect audit](assets/REPORT.md) has a verdic
 
 - [One call plan for each model call](issues/05-task-one-call-plan-for-each-model-call.md) (U4, U23) — merged as `1c90fc58`: each call carries its Connection; a typed Role across the recorder and the port.
 
+- [One home for the check-or-send rule](issues/18-task-one-home-for-the-check-or-send-rule.md) (U19) — merged as `ad31a09d`: `ActionCheck` decides, the handler acts; a `{{user}}` bug fixed; Scenarios 6.9 to 6.11.
+
 ## Not yet specified
 
 - On 2026-12-17 the owner settled the findings that had no ticket: U8, U19 and the rest of F5 became tickets 17, 18 and 19 here; U11 went to fable-audit ticket 02 and issue 84; U12 and U13 went to invariant-audit ticket 11. Nothing else is in the fog.
