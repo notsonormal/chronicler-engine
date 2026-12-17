@@ -5,7 +5,9 @@ use rusqlite::types::Value;
 use crate::error::EngineError;
 use crate::domain::model::game::{Game, GameSettings, PresetSelection};
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
+use crate::adapters::driven::storage::utils::json_column::Json;
 use crate::adapters::driven::storage::utils::parse_datetime;
+use crate::domain::model::state::generation_status::GenerationFailure;
 
 pub struct DbGame {
     pub id: i64,
@@ -25,7 +27,7 @@ pub struct DbGame {
     pub active_options_prompt_preset_id: String,
     pub options_always_on: bool,
     pub display_name: String,
-    pub failure_json: Option<String>,
+    pub failure: Option<Json<GenerationFailure>>,
     pub authors_note: String,
 }
 
@@ -56,7 +58,7 @@ impl DbGame {
             active_options_prompt_preset_id: row.get("active_options_prompt_preset_id")?,
             options_always_on: row.get::<_, i64>("options_always_on")? != 0,
             display_name: row.get("display_name")?,
-            failure_json: row.get("failure")?,
+            failure: row.get("failure")?,
             authors_note: row.get("authors_note")?,
         })
     }
@@ -87,7 +89,7 @@ impl DbGame {
                 authors_note: self.authors_note.clone(),
             },
             display_name: self.display_name.clone(),
-            failure: self.failure()?,
+            failure: self.failure.as_ref().map(|failure| failure.0.clone()),
         })
     }
 
@@ -142,18 +144,5 @@ impl DbGame {
             ),
             ("authors_note", Value::from(authors_note.clone())),
         ]
-    }
-
-    fn failure(
-        &self,
-    ) -> Result<
-        Option<crate::domain::model::state::generation_status::GenerationFailure>,
-        EngineError,
-    > {
-        Ok(self
-            .failure_json
-            .as_deref()
-            .map(serde_json::from_str)
-            .transpose()?)
     }
 }

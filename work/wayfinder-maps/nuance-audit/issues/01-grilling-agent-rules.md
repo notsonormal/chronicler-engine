@@ -8,7 +8,7 @@ Blocked by: —
 
 What does the owner intend at these two sites of the agent rules?
 
-1. **"If the new pattern is an improvement, update the older code" (N14).** `AGENTS.md:345` says to stop and recommend a refactor when a feature has no natural place. The after-plan skill (`.agents/skills/chronicler-after-plan-workflow/SKILL.md:23`) says to use the better pattern and update the older code. Neither says when to stop, or how complete the update must be. A partial update is how a second form of a job starts. Choices: new code always matches the existing pattern and a better pattern is a separate task; or the update must be complete in the same change, checked by a count; or something else.
+1. **"If the new pattern is an improvement, update the older code" (N14).** `AGENTS.md:345` says to stop and recommend a refactor when a feature has no natural place. The after-plan skill (`.agents/skills/chronicler-after-plan-workflow/SKILL.md:23`, deleted on 2026-12-17, readable at commit `f5687fa4`) says to use the better pattern and update the older code. Neither says when to stop, or how complete the update must be. A partial update is how a second form of a job starts. Choices: new code always matches the existing pattern and a better pattern is a separate task; or the update must be complete in the same change, checked by a count; or something else.
 2. **A commit (N15).** `AGENTS.md` says "Don't commit without explicit approval". `simple-after-plan/SKILL.md:23` says "Then commit". The `correct` skill settles the same conflict for itself. Choices: the skill asks to commit; or a skill step that says "commit" counts as approval.
 
 ## Context

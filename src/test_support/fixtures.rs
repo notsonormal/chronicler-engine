@@ -18,13 +18,14 @@ use crate::domain::model::utils::settings_defaults;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::state::message_types::{MessageKind, MessageType, StoryRow};
 use crate::domain::model::story_window::StoryWindowEntry;
+use crate::domain::model::tail::{LastMessageControls, Tail};
 use crate::adapters::driven::storage::TxToken;
 use crate::domain::model::trigger::{
     ComparisonOperator, Trigger, TriggerLoads, TriggerNarration, TriggerRequirement,
 };
 use crate::domain::model::scenario::StartingScenario;
 use crate::domain::model::world::{WorldCard, WorldManifest};
-use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
+use crate::adapters::driven::storage::{Storage, StorageCall};
 use crate::adapters::driven::storage::db::DbPool;
 use crate::adapters::driven::storage::transaction::Tx;
 use crate::application::llm_recorder::SaveLlmMessageFn;
@@ -506,11 +507,8 @@ pub fn test_new_game(
 
 pub fn seed_game_row(storage: &Storage, request: &crate::domain::model::game::NewGame) -> GameId {
     storage
-        .with_backend_mut(StorageCall::SeedGameRow, |backend| match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                Ok(Tx::write_game_row(&conn, request)?)
-            }
+        .with_conn(StorageCall::SeedGameRow, |conn| {
+            Tx::write_game_row(conn, request)
         })
         .expect("test setup: the Game row must land")
 }
@@ -576,6 +574,27 @@ pub fn window_entries(rows: &[StoryRow]) -> Vec<StoryWindowEntry> {
             room_header: None,
         })
         .collect()
+}
+
+/// Offers a Retrigger whatever the last row's kind.
+pub fn last_controls_of(rows: &[StoryRow]) -> Option<LastMessageControls> {
+    let last = rows.last()?;
+    let tail = Tail {
+        last: Message {
+            id: last.id,
+            message_type: last.message_type.clone(),
+            kind: last.kind.clone(),
+            timestamp: last.timestamp,
+            active_swipe_index: last.active_swipe_index,
+            swipes: (0..last.swipe_count).map(|_| dummy_swipe("")).collect(),
+        },
+        state_before_last: None,
+        count: rows.len(),
+    };
+    Some(LastMessageControls {
+        can_retrigger: true,
+        ..tail.controls()
+    })
 }
 
 pub fn llm_message(

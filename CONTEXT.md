@@ -190,7 +190,7 @@ One named part of a Job that the player sees while the Job runs. The Steps are w
 _Avoid_: Phase, stage, hook
 
 **Pending row**:
-The in-flight generation of a running Job before its text is saved, held in memory by the job entry.
+The typed Input of a running Job, shown as the last row of the story log until it is saved. The Job saves it with its Narration. Until then the busy state holds it in memory only, so a Job that fails or stops first stores nothing of it.
 _Avoid_: Pending turn, draft message, placeholder message
 
 **Write ahead**:

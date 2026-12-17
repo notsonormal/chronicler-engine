@@ -51,7 +51,7 @@ In Decision 3, the owner unified **Options** (`/options`), **Impersonate** (`/im
 - The Options direction itself (issue 89).
 - Pinning chosen actions beside the input, or showing a single enabled action as a direct icon (Marinara's quick-reply rules). Revisit when the menu holds many entries.
 - Player-saved quick replies.
-- Autoplay picking an Option ([prompt-evals-2 ticket 03](../../wayfinder-maps/prompt-evals-2/issues/03-options-presets-in-a-whole-game.md)).
+- Autoplay picking an Option ([prompt-evals-2 ticket 03](../../_closed/prompt-evals-2/issues/03-options-presets-in-a-whole-game.md)).
 
 ## Done when
 

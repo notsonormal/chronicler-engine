@@ -1,7 +1,7 @@
 # Confirm or reopen three earlier decisions that the audit questions
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -22,3 +22,13 @@ For each of these, does the earlier decision stand, or does the owner reopen it?
 
 - 2026-12-12 (coordinator, charting [the turn-flow map](../../turn-flow/map.md)): question 1 (U5, a rare Role ages out of the LLM log, now 1,000 rows) is also question 8 of [Decide the boundary between Role health and failure feedback](../../turn-flow/issues/03-grilling-role-health-and-failure-feedback-boundary.md), which decides the boundary between Role health and failure feedback. Answer it once and link the answer from the other ticket.
 - 2026-12-13 (coordinator, [turn-flow ticket 03](../../turn-flow/issues/03-grilling-role-health-and-failure-feedback-boundary.md) resolved): the owner answered question 1 (U5) there, as its question 8. The earlier decision of a debug log stands (now 1,000 rows, global), and the prune in `save_llm_message` protects each Role's newest row (`AND id NOT IN (SELECT MAX(id) FROM llm_messages GROUP BY agent_name)`), with no migration. [Turn-flow ticket 09](../../turn-flow/issues/09-task-dismissible-banner-settings-role-rows-and-health-guards.md) builds it. Questions 2 (U7) and 3 (U26) stay open here; status unchanged.
+- 2026-12-16 (coordinator, refresh at HEAD): U5 does not hold at HEAD (`c33a416a`, `0d038a66`). U7 and U26 still hold as described. Only questions 2 and 3 remain.
+- 2026-12-16 (owner, in chat): question 2 (U7) — the earlier decision stands. Any error of an Agent call gets the second try, as today (option A). The cost (a wasted paid call and a longer wait after a save failure, a refused key, no credit, a configuration error or a too-long answer) is accepted because those cases are rare and the rule stays the simplest. U7 is accepted; [ticket 07](07-task-narrow-the-second-try.md) is not needed. Question 3 (U26) stays open.
+
+## Answer
+
+Resolved on 2026-12-16 (owner, in chat).
+
+1. **U5**: no decision needed. Fixed elsewhere: Role health reads each Role's newest row, and the log keeps it (`c33a416a`, `0d038a66`; answered as question 8 of turn-flow ticket 03).
+2. **U7**: the earlier decision stands. Any error of an Agent call gets one second try (option A). U7 is accepted; [ticket 07](07-task-narrow-the-second-try.md) is closed without a change.
+3. **U26**: reopened. The reason of R1 in [The storage seam of the rebuild](../../../_closed/platform-choice/issues/11-decide-storage-seam-of-rebuild.md) (2026-10-16: "the in-memory backend is the second adapter") ended on 2026-10-21, when `19d1968e` (ticket 29) deleted the in-memory adapter. The owner chose option B: remove the `Backend` enum; `Storage` holds the `DbPool` directly, and the test failure injection becomes an optional field, not a second variant. Graduates [ticket 15](15-task-remove-the-backend-enum.md).

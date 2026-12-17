@@ -35,7 +35,7 @@ Owner, 2026-12-16. The prototype is [editor-prototype](../assets/editor-prototyp
 1. **The whole Worlds tab uses B.** A tree on the left lists each World with its Characters, World Personas and Triggers, and a "Free Personas" node. The right pane shows a read-only preview of the selected item with Edit, Copy… and Delete in its header. "Create New World" sits at the top of the tree. It replaces today's flat World list. "Edit World" still opens today's World form in the dialog. The open nodes and the selected item are view state and survive a reload, like the Settings sub-tab.
 2. **The editor dialog has tabs.** A Character: Card · Relationships & Inventory · Portrait · Triggers. A Persona: Card · Inventory · Portrait. One Save and one Cancel cover every tab.
 3. **The Triggers pane reorders with up and down arrows,** and says that the first matching Trigger fires. No drag.
-4. **A Trigger link in the Character editor is disabled while the form has unsaved changes,** with the hint "Save or Cancel first". Without changes, it opens the Trigger's editor in the dialog.
+4. **A Trigger link in the Character editor is disabled while the form has unsaved changes,** with the hint "Save or Cancel first". Without changes, it opens the Trigger's editor in the dialog. **Replaced on 2026-12-16** (owner, plan review of the build tickets): the editor's Triggers tab lists them as plain text with no links, because the links would add the page's first check of unsaved changes. See [18](18-build-the-character-editor.md).
 5. **The Key field is read-only after create** in every editor (the prototype shows it editable by mistake).
 6. **The prototype stays as this ticket's asset** until the editor's build tickets delete it.
 

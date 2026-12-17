@@ -12,7 +12,7 @@ use crate::error::EngineError;
 /// and a reset hold a `PointerHold` from their check to their last write.
 ///
 /// The lock order is this mutex, then the guard of `GameWriter`, then the
-/// backend mutex, then the connection mutex. Never the guard, then this mutex.
+/// connection mutex. Never the guard, then this mutex.
 pub struct ActiveGame {
     storage: Arc<Storage>,
     game: Mutex<Option<GameId>>,

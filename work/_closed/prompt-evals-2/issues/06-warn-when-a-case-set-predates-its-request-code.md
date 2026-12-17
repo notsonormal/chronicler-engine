@@ -10,7 +10,7 @@ Can `scripts/eval/loop.py run` warn, before any model call, when the engine code
 
 ## Context
 
-- **The miss (known).** `quantifier-jev-second` was recorded at `10b094a3`, before prompt-evals ticket 15 changed what the Quantifier request lists (added Rooms in `<available_rooms>`). Nothing flagged it. Its stays figure (84.6 %) read as a real loss and fed the owner's decision to put the [Jev map](../../jev-quantifier/map.md) on hold. The coordinator found the cause only by reading `src/application/agents/quantifier/` by hand ([jev ticket 06](../../jev-quantifier/issues/06-find-why-the-quantifier-moves-a-persona-that-stays.md)). On a set recorded from today's engine, the same preset reads 99.3 % ([ticket 04](04-quantifier-prompt-builder-and-fresh-cases.md)).
+- **The miss (known).** `quantifier-jev-second` was recorded at `10b094a3`, before prompt-evals ticket 15 changed what the Quantifier request lists (added Rooms in `<available_rooms>`). Nothing flagged it. Its stays figure (84.6 %) read as a real loss and fed the owner's decision to put the [Jev map](../../../wayfinder-maps/jev-quantifier/map.md) on hold. The coordinator found the cause only by reading `src/application/agents/quantifier/` by hand ([jev ticket 06](../../../wayfinder-maps/jev-quantifier/issues/06-find-why-the-quantifier-moves-a-persona-that-stays.md)). On a set recorded from today's engine, the same preset reads 99.3 % ([ticket 04](04-quantifier-prompt-builder-and-fresh-cases.md)).
 - **What exists (known).** Every case set's `set.json` holds `source_commit` (`scripts/eval/case_sets.py`), and `loop.py run` copies it into `trial.json`.
 - **Source.** Retro of the coordinator session of 2026-12-15, candidate 2, accepted by the owner on 2026-12-16.
 

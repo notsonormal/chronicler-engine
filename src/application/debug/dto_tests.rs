@@ -2,9 +2,8 @@ use std::collections::{BTreeSet, HashMap};
 
 use serde_json::Value;
 
-use super::dto::DebugStateView;
+use super::dto::{DebugStateView, DebugStatus};
 use crate::domain::model::lorebook::LoadedEntries;
-use crate::domain::model::state::generation_status::GenerationStatus;
 
 // The debug state is the inspection surface of the engine, and no spec scenario
 // states its field names. Serialization is the shape that a reader of the
@@ -14,7 +13,7 @@ fn the_debug_state_answers_every_field() {
     let view = DebugStateView {
         current_room_id: "room_1".to_string(),
         characters_present: vec![],
-        generation_status: GenerationStatus::Idle,
+        generation_status: DebugStatus::Idle,
         step: None,
         encounters: HashMap::new(),
         fired_triggers: BTreeSet::new(),

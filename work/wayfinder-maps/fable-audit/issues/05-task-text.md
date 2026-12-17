@@ -28,7 +28,7 @@ From section 3 of [the environment report](../assets/development-environment.md)
 | 8 | `.pi/plan-mode.json` lists tools that this harness does not register | Check plan mode once. Then correct the list. The audit did not test what plan mode does with an unknown tool |
 | 9 | The `wait-what` skill restates the prose rules that `.pi/APPEND_SYSTEM.md` appends to every turn. That file changed in `e8d6512a`, so the two now differ | Replace the copy with a pointer |
 
-Row 9 of the report also names `chronicler-after-plan-workflow-plus-review`. That skill says that it is a copy on purpose, so it stays.
+Row 9 of the report also names `chronicler-after-plan-workflow-plus-review`. The owner deleted that skill on 2026-12-17, so row 9 needs no change there.
 
 ### 3. Two texts of the product (D19, row N13)
 

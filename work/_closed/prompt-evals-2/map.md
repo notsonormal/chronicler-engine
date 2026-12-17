@@ -1,7 +1,7 @@
 # Map: Prompt evals 2
 
 Labels: wayfinder:map
-Status: open
+Status: closed
 
 ## Destination
 
@@ -20,9 +20,9 @@ The loose ends that [Prompt evals](../../_closed/prompt-evals/map.md) left are m
   - Scripts in it still name the old folder (`prompt-evals/`) in their paths. The originals stay in the old folder until it expires on 2027-01-14 (inferred: 30 days after the close of 2026-12-15). New data goes to the `prompt-evals-2/` folder only.
 - **Case sets are in the repo** (`scripts/eval/cases/`): `narration-{third,second,if,new-second}-low`, `impersonate-{third,second,if}-low`, `options-{third,second,if}-low`, `quantifier-issue73`, `quantifier-jev-second`, `quantifier-added-room-returns` and `quantifier-fresh-main` (ticket 04: recorded from today's engine, so it is the one to use for the Quantifier).
 - **Builds.** A ticket that adds to `scripts/eval/` works in a linked worktree under `/workspace/worktrees/chronicler-engine/<name>/` and merges to `main` with the owner's approval.
-- **Related maps and issues.** [Jev in the Quantifier](../jev-quantifier/map.md) is on hold (owner, 2026-12-15); the Quantifier case sets of this map's last ticket are the ones it would need. Open issue: [93](../../issues/pending/93-bug-narration-writes-xml-speaker-tags.md) (XML speaker tags). Closed: [88](../../issues/closed/88-feature-per-game-response-length-option.md) (response length, merged 2026-12-16) and [89](../../issues/closed/89-feature-options-button-and-guided-options.md) (guided `/options` and Options menu entry, merged 2026-12-16).
+- **Related maps and issues.** [Jev in the Quantifier](../../wayfinder-maps/jev-quantifier/map.md) is on hold (owner, 2026-12-15); the Quantifier case sets of this map's last ticket are the ones it would need. Open issue: [93](../../issues/pending/93-bug-narration-writes-xml-speaker-tags.md) (XML speaker tags). Closed: [88](../../issues/closed/88-feature-per-game-response-length-option.md) (response length, merged 2026-12-16) and [89](../../issues/closed/89-feature-options-button-and-guided-options.md) (guided `/options` and Options menu entry, merged 2026-12-16).
 - **Skills.** `/simple-after-plan` for a ticket that changes `scripts/eval/`.
-- **Tickets.** Every ticket of this map is resolved.
+- **Tickets.** Every ticket of this map is resolved. The owner closed the map on 2026-12-17: tickets 02 and 03 found nothing to fix, and the two open questions moved to Out of scope.
 
 ## Decisions so far
 
@@ -36,12 +36,9 @@ The loose ends that [Prompt evals](../../_closed/prompt-evals/map.md) left are m
 - [Warn when a case set predates its request code](issues/06-warn-when-a-case-set-predates-its-request-code.md): `scripts/eval/request_staleness.py` maps each case kind to narrow request-building paths. `loop.py run` warns before the first model call and records `request_code_changed_since_set` in `trial.json` without blocking.
 - [07](issues/07-autoplay-picks-an-offered-option.md): an Autoplay run sends the first offered Option as an Action, and impersonates only when no Options are offered; the full gate passes.
 
-## Not yet specified
-
-- **The other calls.** The event Narration, Regenerate and the Story memory writer have had no prompt trial of their own. Their criteria are not written. The criteria of the Narration and Impersonate are in [criteria.md](../../_closed/prompt-evals/assets/criteria.md); whether a call needs its own list or a short one is not clear yet.
-- **A regular run of the eval loop.** Whether the loop runs before a prompt change merges, or on a schedule. It depends on what a run costs and how long it takes once the Quantifier and Options cases are fresh.
-
 ## Out of scope
 
-- **Jev in the Quantifier.** On hold on its [own map](../jev-quantifier/map.md) (owner, 2026-12-15). This map records the fresh Quantifier cases that it would use, and no more.
+- **The other calls (owner, 2026-12-17).** The event Narration, Regenerate and the Story memory writer have had no prompt trial, and their criteria are not written. No fault in them is known, so they wait for a reason to measure them.
+- **A regular run of the eval loop (owner, 2026-12-17).** Whether the loop runs before a prompt change merges or on a schedule is not decided. Prompt changes are rare, and each one is measured when it is made.
+- **Jev in the Quantifier.** On hold on its [own map](../../wayfinder-maps/jev-quantifier/map.md) (owner, 2026-12-15). This map records the fresh Quantifier cases that it would use, and no more.
 - **Other models for the story calls, and data from real players.** Out of scope on the closed map (owner, charting of 2026-12-10), and carried here unchanged.

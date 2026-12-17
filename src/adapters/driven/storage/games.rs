@@ -2,7 +2,7 @@
 
 use crate::error::{DatabaseContext, EngineError};
 use crate::domain::model::game::{Game, GameId};
-use crate::adapters::driven::storage::{Backend, Storage, StorageCall};
+use crate::adapters::driven::storage::{Storage, StorageCall};
 use crate::adapters::driven::storage::models::game::DbGame;
 
 impl Storage {
@@ -33,18 +33,15 @@ impl Storage {
     }
 
     pub fn count_saved_games(&self, active: Option<GameId>) -> Result<u64, EngineError> {
-        self.with_backend_mut(StorageCall::CountSavedGames, |backend| match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                let count: i64 = conn
-                    .query_row(
-                        "SELECT COUNT(*) FROM games WHERE id IS NOT ?1",
-                        rusqlite::params![active.map(|id| id.0 as i64)],
-                        |row| row.get(0),
-                    )
-                    .db_context("Failed to count saved games")?;
-                Ok(count as u64)
-            }
+        self.with_conn(StorageCall::CountSavedGames, |conn| {
+            let count: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM games WHERE id IS NOT ?1",
+                    rusqlite::params![active.map(|id| id.0 as i64)],
+                    |row| row.get(0),
+                )
+                .db_context("Failed to count saved games")?;
+            Ok(count as u64)
         })
     }
 
@@ -61,27 +58,24 @@ impl Storage {
         sql_tail: &str,
         params: &[&dyn rusqlite::ToSql],
     ) -> Result<Vec<Game>, EngineError> {
-        self.with_backend_mut(call, |backend| match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                let mut stmt = conn
-                    .prepare(&format!(
-                        "SELECT {columns}
-                         FROM games g
-                         LEFT JOIN personas p ON g.persona_key = p.key
-                         {sql_tail}",
-                        columns = DbGame::COLUMNS,
-                    ))
-                    .db_context("Failed to prepare game query")?;
+        self.with_conn(call, |conn| {
+            let mut stmt = conn
+                .prepare(&format!(
+                    "SELECT {columns}
+                     FROM games g
+                     LEFT JOIN personas p ON g.persona_key = p.key
+                     {sql_tail}",
+                    columns = DbGame::COLUMNS,
+                ))
+                .db_context("Failed to prepare game query")?;
 
-                let db_games: Vec<DbGame> = stmt
-                    .query_map(params, DbGame::from_row)
-                    .db_context("Failed to query games")?
-                    .collect::<Result<Vec<_>, _>>()
-                    .db_context("Failed to read game row")?;
+            let db_games: Vec<DbGame> = stmt
+                .query_map(params, DbGame::from_row)
+                .db_context("Failed to query games")?
+                .collect::<Result<Vec<_>, _>>()
+                .db_context("Failed to read game row")?;
 
-                db_games.iter().map(DbGame::to_game).collect()
-            }
+            db_games.iter().map(DbGame::to_game).collect()
         })
     }
 
@@ -91,50 +85,41 @@ impl Storage {
     }
 
     pub fn newest_game_of_world(&self, world_key: &str) -> Result<Option<GameId>, EngineError> {
-        self.with_backend_mut(StorageCall::NewestGameOfWorld, |backend| match backend {
-            Backend::Sqlite { pool } => {
-                let conn = pool.conn();
-                let mut stmt = conn
-                    .prepare(
-                        "SELECT id
-                         FROM games
-                         WHERE world_key = ?1
-                         ORDER BY updated_at DESC, id DESC
-                         LIMIT 1",
-                    )
-                    .db_context("Failed to prepare newest game")?;
-                let result = stmt.query_row(rusqlite::params![world_key], |row| {
-                    Ok(GameId(row.get::<_, i64>(0)? as u64))
-                });
-                match result {
-                    Ok(game_id) => Ok(Some(game_id)),
-                    Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
-                    Err(e) => Err(e).db_context("Failed to read the newest game of the world"),
-                }
+        self.with_conn(StorageCall::NewestGameOfWorld, |conn| {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT id
+                     FROM games
+                     WHERE world_key = ?1
+                     ORDER BY updated_at DESC, id DESC
+                     LIMIT 1",
+                )
+                .db_context("Failed to prepare newest game")?;
+            let result = stmt.query_row(rusqlite::params![world_key], |row| {
+                Ok(GameId(row.get::<_, i64>(0)? as u64))
+            });
+            match result {
+                Ok(game_id) => Ok(Some(game_id)),
+                Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+                Err(e) => Err(e).db_context("Failed to read the newest game of the world"),
             }
         })
     }
 
     pub fn count_games_using_preset(&self, preset_id: &str) -> Result<usize, EngineError> {
-        self.with_backend_mut(
-            StorageCall::CountGamesUsingPreset,
-            |backend| match backend {
-                Backend::Sqlite { pool } => {
-                    let conn = pool.conn();
-                    let count: i64 = conn
-                        .query_row(
-                            "SELECT COUNT(*) FROM games
-                         WHERE active_system_prompt_preset_id = ?1
-                            OR active_quantifier_prompt_preset_id = ?1
-                            OR active_impersonate_prompt_preset_id = ?1
-                            OR active_options_prompt_preset_id = ?1",
-                            [preset_id],
-                            |row| row.get(0),
-                        )
-                        .db_context("Failed to count the games that use the preset")?;
-                    Ok(count as usize)
-                }
-            },
-        )
+        self.with_conn(StorageCall::CountGamesUsingPreset, |conn| {
+            let count: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM games
+                 WHERE active_system_prompt_preset_id = ?1
+                    OR active_quantifier_prompt_preset_id = ?1
+                    OR active_impersonate_prompt_preset_id = ?1
+                    OR active_options_prompt_preset_id = ?1",
+                    [preset_id],
+                    |row| row.get(0),
+                )
+                .db_context("Failed to count the games that use the preset")?;
+            Ok(count as usize)
+        })
     }
 }

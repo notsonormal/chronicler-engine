@@ -22,7 +22,7 @@ The first half of the map, now done, decided every one of the 191 candidate idea
 - **Research, not decision.** A ticket gives the evidence for each idea and a recommendation, labelled as a recommendation. The owner decides. The decision tickets graduate from **Not yet specified** when the research is in.
 - **Evidence rules.** Mark each claim known, inferred or guessed. A known claim cites a path at the recorded HEAD, a vault path at the recorded vault commit, or a URL with a date. A cost is guessed unless something measured it.
 - **Where the packs go.** `work/wayfinder-maps/comparison-research/assets/research-<ticket-slug>.md`, one for each ticket.
-- **Skills.** `/research`. For the review ideas, read `.agents/skills/chronicler-after-plan-workflow-plus-review/SKILL.md` and `.agents/skills/code-review/SKILL.md`. For the model ideas, read `.agents/skills/verify-gate/SKILL.md`.
+- **Skills.** `/research`. For the review ideas, read `.agents/skills/simple-after-plan/SKILL.md`, `.agents/skills/drift-check/SKILL.md` and `.agents/skills/code-review/SKILL.md`. For the model ideas, read `.agents/skills/verify-gate/SKILL.md`.
 
 ## Decisions so far
 
@@ -36,6 +36,7 @@ The first half of the map, now done, decided every one of the 191 candidate idea
 - [Research: the process and safety ideas from the Willison comparison](issues/04-willison-process-ideas.md) — all five gaps are open at `aa715e6`; recommends deferring the failing-test proof to retro ticket 23 (deferred by the owner), rejecting a baseline build at each session start (the `--no-browser` gate takes about 130 s, not the ~50 s in `AGENTS.md`, and it shares the build slot), rewording the commit-approval rule and restoring the denies for destructive git commands, a `prepare-commit-msg` hook that names the model, and one report-only clean-install step.
 - [Research: the model and property checks from the VibeStack comparison](issues/06-vibestack-model-checks.md) — at `aa715e6`, a TLC run of "a Job always ends" takes 5 s and 246 MiB but finds three faults in the model, so liveness is deferred; recommends adopting the TLC coverage report (2 s); the driver protocol stays rejected (statechart ticket 04); `proptest` is used in one file and is worth adding for `HistoryCut`.
 - [Research: catch spec drift under a model rule, from the VibeStack comparison](issues/05-vibestack-spec-drift.md) — the gap is open at `1fa05a1`: 17 rules of `VerifyGate.tla` quote 28 spec fragments, and one quote has already drifted from scenario 46.5 with no warning; recommends a warning-only text search in `scripts/verify_coverage.py`; the decision belonged to retro ticket 105 (closed 2026-12-13 in [retro-issue-bucket](../retro-issue-bucket/map.md#decisions-so-far): drop verbatim quotes instead of checking them).
+- [A judge from another model family confirms each P1 review finding](issues/18-cross-family-judge-of-review-findings.md) — closed with nothing built on 2026-12-17: the skill it targeted was deleted, and the owner chose not to move the idea.
 - [Browser tests wait on the real event](issues/14-browser-tests-wait-on-events.md) — closed with no code change: all five sleeps are absence checks, which no event can replace without a test hook in production code.
 
 ## Not yet specified
@@ -53,7 +54,7 @@ The first half of the map, now done, decided every one of the 191 candidate idea
 - Watch: W-24, W-25, phone and desktop sizes and a debug API for scripted playthroughs: back when the dashboard must work on a phone.
 - Watch: V-10, random browser exploration: back when the browser tier is fast enough to carry it (92 to 210 s today).
 - Watch: V-14, a nightly run: back when a test is too slow for the gate.
-- Watch: W-2, W-6, a second family reviews every change: back when ticket 18 shows the second family catches findings the first missed.
+- Watch: W-2, W-6, a second family reviews every change: back when the owner asks for a second family again. Ticket 18, which was to measure it, closed with nothing built.
 - Watch: W-20, W-21, W-66, video demos, contact sheets, streamed evidence: back when a screenshot cannot show a change.
 - Watch: V-19, the text tie for the 611 `SCENARIO` tags: back when ticket 28 has run for a while without false warnings.
 - Watch: V-20, a ledger of reviewed rules: back when ticket 28 exists, since its fingerprints are the base.
