@@ -11,14 +11,14 @@ use crate::error::EngineError;
 
 impl GameWriter {
     fn status_from_loaded(holder: Option<&Holder>, row: Option<&Game>) -> Status {
-        if let Some(holder) = holder.filter(|holder| holder.has_active_job()) {
-            return Status::Busy(holder.busy());
+        if let Some(busy) = holder.and_then(Holder::busy_unless_tail_only) {
+            return Status::Busy(busy);
         }
         if let Some(failure) = row.and_then(|game| game.failure.as_ref()) {
             return Status::Failed(failure.clone());
         }
-        match holder {
-            Some(holder) => Status::Busy(holder.busy()),
+        match holder.and_then(Holder::busy) {
+            Some(busy) => Status::Busy(busy),
             None => Status::Idle,
         }
     }
@@ -26,8 +26,8 @@ impl GameWriter {
     pub fn status(&self, game: GameId) -> Result<Status, EngineError> {
         self.hold(|holders, _opener| {
             let holder = holders.get(&game);
-            if let Some(active) = holder.filter(|holder| holder.has_active_job()) {
-                return Ok(Status::Busy(active.busy()));
+            if let Some(busy) = holder.and_then(Holder::busy_unless_tail_only) {
+                return Ok(Status::Busy(busy));
             }
             let row = self.storage.get_game(game.0)?;
             Ok(Self::status_from_loaded(holder, row.as_ref()))
@@ -35,15 +35,15 @@ impl GameWriter {
     }
 
     pub fn busy(&self, game: GameId) -> Option<Busy> {
-        self.hold(|holders, _opener| holders.get(&game).map(Holder::busy))
+        self.hold(|holders, _opener| holders.get(&game).and_then(Holder::busy))
     }
 
     fn status_from_result(
         holder: Option<&Holder>,
         loaded: &Result<Option<Game>, EngineError>,
     ) -> Result<Status, GenerationFailure> {
-        if let Some(active) = holder.filter(|holder| holder.has_active_job()) {
-            return Ok(Status::Busy(active.busy()));
+        if let Some(busy) = holder.and_then(Holder::busy_unless_tail_only) {
+            return Ok(Status::Busy(busy));
         }
         match loaded {
             Ok(game_row) => Ok(Self::status_from_loaded(holder, game_row.as_ref())),

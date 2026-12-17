@@ -4,8 +4,9 @@ use thiserror::Error;
 
 #[derive(Error, Debug)]
 pub enum LlmFailure {
-    /// The provider answered 200 OK with a blank, null or missing `content`; no answer to feed
-    /// downstream. `finish_reason` is the provider's own name for why it stopped, when it gave one.
+    /// The provider answered 200 OK with a blank, null or missing `content`, or the text was blank once
+    /// the chat-template markers were taken out; no answer to feed downstream. `finish_reason` is the
+    /// provider's own name for why it stopped, when it gave one.
     #[error(
         "LLM returned an empty response{}",
         LlmFailure::finish_reason_suffix(finish_reason.as_deref())
@@ -56,7 +57,7 @@ pub enum NarrationFailure {
         stage: &'static str,
         reason: &'static str,
     },
-    /// Narration LLM call completed but post-processing rejected the output as unusable as a Narration.
+    /// The failure that the Mock provider and the scripted test model give when they are set to fail.
     #[error("Narration generation failed at stage '{stage}': {reason}")]
     Generation {
         stage: &'static str,
@@ -150,7 +151,7 @@ pub enum EngineError {
     #[error("LLM error: {0}")]
     Llm(#[source] LlmFailure),
 
-    /// Narration pipeline (prompt build or generation post-processing) rejected the output.
+    /// The prompt build of a Narration failed, or a test double was set to fail.
     #[error("Narration generation error: {0}")]
     Narration(#[source] NarrationFailure),
 

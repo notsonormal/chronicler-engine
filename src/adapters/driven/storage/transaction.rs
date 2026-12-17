@@ -83,7 +83,7 @@ impl<'a> Tx<'a> {
         Ok(Self { conn, guard, game })
     }
 
-    pub(crate) fn write_game_row(
+    fn write_game_row(
         conn: &rusqlite::Connection,
         request: &NewGame,
     ) -> Result<GameId, EngineError> {

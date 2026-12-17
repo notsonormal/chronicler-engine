@@ -59,7 +59,10 @@ pub struct PersonaFormTemplate {
 }
 
 impl PersonaFormTemplate {
-    pub fn from_context(ctx: PersonaFormContext, pickable_images: Vec<PickableImage>) -> Self {
+    pub fn from_context(
+        ctx: PersonaFormContext,
+        pickable_images: Vec<PickableImage>,
+    ) -> Result<Self, askama::Error> {
         let is_edit = ctx.persona.is_some();
         let default_card = PersonaCard::default();
         let card = ctx.persona.as_ref().unwrap_or(&default_card);
@@ -80,10 +83,10 @@ impl PersonaFormTemplate {
             (None, None) => "/personas".to_string(),
         };
         let sheet_fields =
-            card_sheet_fields_html("persona", "key", is_edit, &card.key, &card.sheet);
-        let portrait_tab = card_portrait_tab_html(&card.sheet, &pickable_images);
+            card_sheet_fields_html("persona", "key", is_edit, &card.key, &card.sheet)?;
+        let portrait_tab = card_portrait_tab_html(&card.sheet, &pickable_images)?;
 
-        Self {
+        Ok(Self {
             is_edit,
             title_name: card.sheet.name.clone(),
             world_name,
@@ -93,6 +96,6 @@ impl PersonaFormTemplate {
             inventory_text: card.inventory.join("\n"),
             portrait_tab,
             form_actions,
-        }
+        })
     }
 }

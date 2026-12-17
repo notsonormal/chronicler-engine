@@ -4,7 +4,7 @@ use askama::Template;
 
 use crate::adapters::driving::http::builders::presets::preset_card_view;
 use crate::adapters::driving::http::utils::template_helpers::select_options_html;
-use crate::adapters::driving::http::view_models::{SafeHtml, SelectOptionView};
+use crate::adapters::driving::http::view_models::{PresetLibraries, SafeHtml, SelectOptionView};
 use crate::domain::model::game::PresetSelection;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::settings::{AppSettings, ResponseLength};
@@ -15,7 +15,7 @@ use crate::domain::model::settings::{AppSettings, ResponseLength};
     <div class="preset-section">
         <h2>System Prompts</h2>
         <p class="preset-section-desc">These prompts are sent as the system message to the narration LLM.</p>
-        {% for card in self.system_cards() %}
+        {% for card in system_cards %}
         {{ card }}
         {% endfor %}
 
@@ -25,7 +25,7 @@ use crate::domain::model::settings::{AppSettings, ResponseLength};
     <div class="preset-section">
         <h2>Quantifier Prompts</h2>
         <p class="preset-section-desc">These prompts guide the quantifier LLM that determines which Characters are present and player movement.</p>
-        {% for card in self.quantifier_cards() %}
+        {% for card in quantifier_cards %}
         {{ card }}
         {% endfor %}
 
@@ -35,7 +35,7 @@ use crate::domain::model::settings::{AppSettings, ResponseLength};
     <div class="preset-section">
         <h2>Impersonate Prompts</h2>
         <p class="preset-section-desc">These prompts replace the narrator voice when the AI writes as the player's persona via /impersonate. Use the user and persona (persona_description, persona_personality, persona_background) macros to inject persona data.</p>
-        {% for card in self.impersonate_cards() %}
+        {% for card in impersonate_cards %}
         {{ card }}
         {% endfor %}
 
@@ -45,7 +45,7 @@ use crate::domain::model::settings::{AppSettings, ResponseLength};
     <div class="preset-section">
         <h2>Options Prompts</h2>
         <p class="preset-section-desc">These prompts guide the options LLM that generates the Options to pick from. Making one a Mode default sets the starting preset for new Games and Mode switches; a Game that chose its own Options preset keeps it.</p>
-        {% for card in self.options_cards() %}
+        {% for card in options_cards %}
         {{ card }}
         {% endfor %}
 
@@ -55,40 +55,31 @@ use crate::domain::model::settings::{AppSettings, ResponseLength};
     ext = "html"
 )]
 pub struct PromptPresetsTemplate {
-    pub system_presets: Vec<PromptPreset>,
-    pub quantifier_presets: Vec<PromptPreset>,
-    pub impersonate_presets: Vec<PromptPreset>,
-    pub options_presets: Vec<PromptPreset>,
-    /// The card partial owns the mode-default lookup, so the template needs the
-    /// settings the panel was rendered from rather than a pre-resolved ids list.
-    pub settings: AppSettings,
-    pub active_game_presets: Option<PresetSelection>,
+    system_cards: Vec<SafeHtml>,
+    quantifier_cards: Vec<SafeHtml>,
+    impersonate_cards: Vec<SafeHtml>,
+    options_cards: Vec<SafeHtml>,
 }
 
 impl PromptPresetsTemplate {
-    fn cards(&self, presets: &[PromptPreset]) -> Vec<SafeHtml> {
-        presets
-            .iter()
-            .map(|preset| {
-                preset_card_view(preset, &self.settings, self.active_game_presets.as_ref())
-            })
-            .collect()
-    }
-
-    pub fn system_cards(&self) -> Vec<SafeHtml> {
-        self.cards(&self.system_presets)
-    }
-
-    pub fn quantifier_cards(&self) -> Vec<SafeHtml> {
-        self.cards(&self.quantifier_presets)
-    }
-
-    pub fn impersonate_cards(&self) -> Vec<SafeHtml> {
-        self.cards(&self.impersonate_presets)
-    }
-
-    pub fn options_cards(&self) -> Vec<SafeHtml> {
-        self.cards(&self.options_presets)
+    /// Renders the cards before the panel, so a card that fails to render fails the panel.
+    pub fn new(
+        libraries: &PresetLibraries,
+        settings: &AppSettings,
+        active_game_presets: Option<&PresetSelection>,
+    ) -> Result<Self, askama::Error> {
+        let cards = |presets: &[PromptPreset]| {
+            presets
+                .iter()
+                .map(|preset| preset_card_view(preset, settings, active_game_presets))
+                .collect::<Result<Vec<_>, _>>()
+        };
+        Ok(Self {
+            system_cards: cards(&libraries.system)?,
+            quantifier_cards: cards(&libraries.quantifier)?,
+            impersonate_cards: cards(&libraries.impersonate)?,
+            options_cards: cards(&libraries.options)?,
+        })
     }
 }
 

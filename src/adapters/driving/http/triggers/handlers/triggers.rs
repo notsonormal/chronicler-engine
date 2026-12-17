@@ -1,5 +1,6 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
 
+use askama::Template;
 use axum::{
     Form,
     body::Body,
@@ -14,7 +15,7 @@ use crate::adapters::driving::http::utils::answer_words::item_named;
 use crate::adapters::driving::http::utils::error::{
     answer_for_editor_error, answer_for_error, not_found_answer,
 };
-use crate::adapters::driving::http::utils::fragment::render_response;
+use crate::adapters::driving::http::utils::fragment::rendered_response;
 use crate::adapters::driving::http::utils::response::ok;
 use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::application::world_catalogue::{TriggerEdit, TriggerMoveDirection};
@@ -146,7 +147,10 @@ pub async fn new_trigger_form_handler(
         Err(e) => return answer_for_error(e, None),
     };
 
-    render_response(&TriggerFormTemplate::from_world_details(&details, None))
+    rendered_response(
+        TriggerFormTemplate::from_world_details(&details, None)
+            .and_then(|template| template.render()),
+    )
 }
 
 pub async fn edit_trigger_form_handler(
@@ -163,10 +167,10 @@ pub async fn edit_trigger_form_handler(
         return not_found_answer(MissingRecord::Trigger(Some(trigger_key)));
     };
 
-    render_response(&TriggerFormTemplate::from_world_details(
-        &details,
-        Some(trigger),
-    ))
+    rendered_response(
+        TriggerFormTemplate::from_world_details(&details, Some(trigger))
+            .and_then(|template| template.render()),
+    )
 }
 
 pub async fn create_trigger_handler(

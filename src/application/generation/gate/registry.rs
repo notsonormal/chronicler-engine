@@ -50,7 +50,7 @@ impl BusyRegistry {
     pub(super) fn busy_of_each(holders: &Holders) -> HashMap<GameId, Busy> {
         holders
             .iter()
-            .map(|(game, holder)| (*game, holder.busy()))
+            .filter_map(|(game, holder)| Some((*game, holder.busy()?)))
             .collect()
     }
 }

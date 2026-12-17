@@ -19,6 +19,7 @@ use chronicler_engine::adapters::driving::http::prompt_presets::templates::{
     PresetAddFormTemplate, PromptPresetsTemplate,
 };
 use chronicler_engine::adapters::driving::http::worlds::selection::WorldsSelection;
+use chronicler_engine::adapters::driving::http::view_models::PresetLibraries;
 use chronicler_engine::adapters::driving::http::games::templates::game_settings::{
     GameSettingsFormKind, PersonaChoiceView,
 };
@@ -230,7 +231,7 @@ fn settings_html(settings: &AppSettings, roles: &[RoleHealth]) -> String {
     use askama::Template;
 
     SettingsTemplate::from_settings(settings, roles)
-        .render()
+        .and_then(|template| template.render())
         .expect("render settings")
 }
 
@@ -366,16 +367,15 @@ impl StubPresets {
 fn presets_html(presets: &StubPresets) -> String {
     use askama::Template;
 
-    PromptPresetsTemplate {
-        system_presets: presets.system_presets(),
-        quantifier_presets: presets.quantifier_presets(),
-        impersonate_presets: presets.impersonate_presets(),
-        options_presets: Vec::new(),
-        settings: presets.settings(),
-        active_game_presets: None,
-    }
-    .render()
-    .expect("render the Prompt Presets panel")
+    let libraries = PresetLibraries {
+        system: presets.system_presets(),
+        quantifier: presets.quantifier_presets(),
+        impersonate: presets.impersonate_presets(),
+        options: Vec::new(),
+    };
+    PromptPresetsTemplate::new(&libraries, &presets.settings(), None)
+        .and_then(|template| template.render())
+        .expect("render the Prompt Presets panel")
 }
 
 const CANNED_OPTIONS: [&str; 3] = [
@@ -1996,7 +1996,10 @@ async fn preset_edit_form_fragment(
     }
     let presets = state.presets.lock().expect("stub presets lock poisoned");
     match presets.find(&id) {
-        Some(preset) => Html(preset_edit_form_html(&preset, "system")).into_response(),
+        Some(preset) => {
+            Html(preset_edit_form_html(&preset, "system").expect("render the preset edit form"))
+                .into_response()
+        }
         None => not_found_answer(MissingRecord::Preset(None)),
     }
 }
@@ -2007,7 +2010,8 @@ async fn preset_view_form_fragment(
 ) -> Response<Body> {
     let presets = state.presets.lock().expect("stub presets lock poisoned");
     match presets.find(&id) {
-        Some(preset) => Html(preset_view_form_html(&preset)).into_response(),
+        Some(preset) => Html(preset_view_form_html(&preset).expect("render the preset view form"))
+            .into_response(),
         None => not_found_answer(MissingRecord::Preset(None)),
     }
 }

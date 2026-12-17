@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use crate::application::ports::llm_provider::LlmCallResult;
+use crate::application::ports::llm_provider::LlmAnswer;
 use crate::error::EngineError;
 
 const OPTIONS_FORMAT: &str =
@@ -44,7 +44,7 @@ pub fn parse_options(response: &str, count: u32) -> Vec<String> {
 }
 
 /// An answer with no option is refused, so the call record shows it as a failed call.
-pub fn read_options(answer: &LlmCallResult, count: u32) -> Result<Vec<String>, EngineError> {
+pub fn read_options(answer: &LlmAnswer, count: u32) -> Result<Vec<String>, EngineError> {
     let options = parse_options(&answer.text, count);
     if options.is_empty() {
         return Err(answer.refused(OPTIONS_FORMAT, "the answer has none of these shapes"));

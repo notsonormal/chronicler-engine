@@ -4,14 +4,14 @@ use std::sync::Mutex;
 
 use serde::Deserialize;
 
-use crate::application::ports::llm_provider::LlmCallResult;
+use crate::application::ports::llm_provider::LlmAnswer;
 use crate::application::prompting::sanitize::json_object_in;
 use crate::domain::model::agent::StoryMemoryHookInput;
 use crate::domain::model::card_change::{
     CardChange, CardChangeField, CardChangeOrigin, CardTarget, MemoryWrite,
 };
 use crate::domain::model::memory_entry::MemoryEntry;
-use crate::error::{EngineError, LlmFailure};
+use crate::error::EngineError;
 
 const MEMORY_ENTRIES_FORMAT: &str = "memory entries";
 pub(crate) const SCENE_STARTS_FORMAT: &str =
@@ -57,27 +57,14 @@ impl<'a> MemoryEntriesAnswer<'a> {
     /// card-change refusals can keep the scenes while dropping invalid card changes.
     pub fn read(
         &self,
-        answer: &LlmCallResult,
+        answer: &LlmAnswer,
         valid_entries: &Mutex<Option<Vec<MemoryEntry>>>,
     ) -> Result<MemoryWrite, EngineError> {
         if let Ok(mut guard) = valid_entries.lock() {
             *guard = None;
         }
-        let text = answer.text.trim();
-        if text.is_empty() {
-            return Err(LlmFailure::EmptyResponse {
-                raw_response: answer.raw_response_json.clone(),
-                finish_reason: None,
-            }
-            .into());
-        }
-        if answer.stopped_at_limit {
-            return Err(LlmFailure::AnswerTooLong {
-                raw_response: answer.raw_response_json.clone(),
-            }
-            .into());
-        }
-        let value = Self::json_value_in(text)
+        answer.refuse_if_cut_off()?;
+        let value = Self::json_value_in(&answer.text)
             .map_err(|reason| answer.refused(MEMORY_ENTRIES_FORMAT, reason))?;
         let scenes = Self::scenes_in(&value)
             .map_err(|reason| answer.refused(MEMORY_ENTRIES_FORMAT, reason))?;

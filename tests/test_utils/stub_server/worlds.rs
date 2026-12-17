@@ -230,7 +230,7 @@ pub(super) async fn new_trigger_form_fragment(
     match worlds.worlds.iter().find(|entry| entry.world.key == key) {
         Some(entry) => Html(
             TriggerFormTemplate::from_world_details(entry, None)
-                .render()
+                .and_then(|template| template.render())
                 .expect("render the Trigger form"),
         )
         .into_response(),
@@ -331,7 +331,7 @@ pub(super) async fn new_character_form_fragment(
     };
     Html(
         CharacterFormTemplate::from_context(ctx, stub_seed_images())
-            .render()
+            .and_then(|template| template.render())
             .expect("render new character form"),
     )
     .into_response()
@@ -365,7 +365,7 @@ pub(super) async fn edit_character_form_fragment(
     };
     Html(
         CharacterFormTemplate::from_context(ctx, stub_seed_images())
-            .render()
+            .and_then(|template| template.render())
             .expect("render edit character form"),
     )
     .into_response()
@@ -542,7 +542,7 @@ pub(super) async fn new_world_persona_form_fragment(
     };
     Html(
         PersonaFormTemplate::from_context(ctx, stub_seed_images())
-            .render()
+            .and_then(|template| template.render())
             .expect("render new world persona form"),
     )
     .into_response()
@@ -556,7 +556,7 @@ pub(super) async fn new_free_persona_form_fragment() -> Response<Body> {
     };
     Html(
         PersonaFormTemplate::from_context(ctx, stub_seed_images())
-            .render()
+            .and_then(|template| template.render())
             .expect("render new free persona form"),
     )
     .into_response()
@@ -585,7 +585,7 @@ pub(super) async fn edit_world_persona_form_fragment(
     };
     Html(
         PersonaFormTemplate::from_context(ctx, stub_seed_images())
-            .render()
+            .and_then(|template| template.render())
             .expect("render edit world persona form"),
     )
     .into_response()
@@ -611,7 +611,7 @@ pub(super) async fn edit_free_persona_form_fragment(
     };
     Html(
         PersonaFormTemplate::from_context(ctx, stub_seed_images())
-            .render()
+            .and_then(|template| template.render())
             .expect("render edit free persona form"),
     )
     .into_response()

@@ -9,7 +9,7 @@ Each of the 29 findings of [the uncomplect audit](assets/REPORT.md) has a verdic
 
 ## Notes
 
-- **Charted 2026-11-28** (owner, two grilling rounds). Tickets 01 to 14. New tickets number from 15 (ticket 15 added 2026-12-16, ticket 16 to 19 on 2026-12-17; next is 20).
+- **Charted 2026-11-28** (owner, two grilling rounds). Tickets 01 to 14. New tickets number from 15 (ticket 15 added 2026-12-16, ticket 16 to 20 on 2026-12-17; next is 21).
 - **Origin.** The `uncomplect` skill (`.agents/skills/uncomplect/SKILL.md`) audited the code at commit `e42069cf`, plus the uncommitted work in the model call path. The lead read the core. Four reviewers read one area each: [domain and config](assets/areas/domain-config.md), [storage](assets/areas/storage.md), [model calls](assets/areas/llm.md) and [HTTP](assets/areas/http.md). [The report](assets/REPORT.md) merges them into 29 findings, U1 to U29, in three groups. [The overlap check](assets/overlap.md) lists the open tickets in other efforts that touch each finding, and the earlier decisions that answer some of them.
 - **Refresh** (2026-12-16). [The refresh](assets/refresh-2026-12-16.md) read each open finding again at HEAD (`d2813c07`) and gave the state of each overlapping ticket. Read it before you claim a ticket: the audit is from `e42069cf`.
 - **Names.** A finding has an id `Uxx`. In text for the owner, give its name with its id, for example "the Connection read twice for one call (U4)". Use the terms of `CONTEXT.md`.
@@ -65,6 +65,10 @@ Each of the 29 findings of [the uncomplect audit](assets/REPORT.md) has a verdic
 - [One call plan for each model call](issues/05-task-one-call-plan-for-each-model-call.md) (U4, U23) — merged as `1c90fc58`: each call carries its Connection; a typed Role across the recorder and the port.
 
 - [One home for the check-or-send rule](issues/18-task-one-home-for-the-check-or-send-rule.md) (U19) — merged as `ad31a09d`: `ActionCheck` decides, the handler acts; a `{{user}}` bug fixed; Scenarios 6.9 to 6.11.
+
+- [Judge an empty answer once](issues/06-task-judge-an-empty-answer-once.md) (U6) — merged as `dd4aa597`: `NonEmptyText` before any reader; one line for both empty cases.
+- [Close the rest of the storage seam](issues/19-task-the-rest-of-the-storage-seam.md) (U26, F5) — merged as `43deba97`: fixtures write through `Tx`; narrower connection helpers.
+- [A failed read shows as a failure](issues/17-task-a-failed-read-shows-as-a-failure.md) (U8) — merged as `e48fd389`: Prompt Presets and New Game answer 500; Scenario 20.86.
 
 ## Not yet specified
 

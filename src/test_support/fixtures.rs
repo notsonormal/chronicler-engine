@@ -25,9 +25,7 @@ use crate::domain::model::trigger::{
 };
 use crate::domain::model::scenario::StartingScenario;
 use crate::domain::model::world::{WorldCard, WorldManifest};
-use crate::adapters::driven::storage::{Storage, StorageCall};
-use crate::adapters::driven::storage::db::DbPool;
-use crate::adapters::driven::storage::transaction::Tx;
+use crate::adapters::driven::storage::Storage;
 use crate::application::llm_recorder::SaveLlmMessageFn;
 use crate::application::ports::llm_provider::ProviderFactory;
 use crate::domain::model::llm_message::LlmMessage;
@@ -459,26 +457,6 @@ pub fn shopkeeper_character() -> CharacterCard {
     }
 }
 
-pub fn seed_default_game_row(
-    pool: &crate::adapters::driven::storage::db::DbPool,
-    game_id: u64,
-) -> Result<(), crate::error::EngineError> {
-    let conn = pool.conn();
-    conn.execute(
-        "INSERT INTO games (id, world_name, world_key, persona_key, name, display_name, created_at, updated_at)
-         VALUES (?1, 'test', 'test', 'test_player', 'Test Game', 'Test Game', ?2, ?2)",
-        rusqlite::params![game_id as i64, chrono::Utc::now().to_rfc3339()],
-    )
-    .map_err(|e| crate::error::EngineError::Config(format!("seed_default_game_row: {e}")))?;
-    Ok(())
-}
-
-pub fn sqlite_storage() -> Result<Storage, crate::error::EngineError> {
-    let pool = DbPool::new(":memory:")?;
-    seed_default_game_row(&pool, 1)?;
-    Ok(Storage::new_sqlite(pool))
-}
-
 pub fn test_new_game(
     world_name: &str,
     world_key: &str,
@@ -509,9 +487,7 @@ pub fn test_new_game(
 
 pub fn seed_game_row(storage: &Storage, request: &crate::domain::model::game::NewGame) -> GameId {
     storage
-        .with_conn(StorageCall::SeedGameRow, |conn| {
-            Tx::write_game_row(conn, request)
-        })
+        .transaction_new_game(request, tx_token(), |game, _tx| Ok(game))
         .expect("test setup: the Game row must land")
 }
 
@@ -523,15 +499,14 @@ pub fn set_game_settings_row(storage: &Storage, game: &crate::domain::model::gam
         settings: game.settings.clone(),
     };
     storage
-        .transaction(GameId(game.id), TxToken::new(), |tx| {
+        .transaction(GameId(game.id), tx_token(), |tx| {
             tx.set_game_settings(&save)
         })
         .expect("test setup: the Game settings must land");
 }
 
 pub fn empty_sqlite_storage() -> Storage {
-    let pool = DbPool::new(":memory:").expect("test setup: in-memory SQLite must open");
-    Storage::new_sqlite(pool)
+    Storage::new_in_memory()
 }
 
 pub fn seed_game_data(storage: &Storage, data_dir: &std::path::Path) -> crate::error::Result<()> {

@@ -11,7 +11,7 @@ use crate::adapters::driving::http::builders::card_submission::{
 };
 use crate::adapters::driving::http::utils::data_files::{PickableImage, list_seed_images};
 use crate::adapters::driving::http::utils::error::dialog_open_error;
-use crate::adapters::driving::http::utils::fragment::{render_or_error_fragment, render_response};
+use crate::adapters::driving::http::utils::fragment::rendered_response;
 use crate::adapters::driving::http::utils::response::html_escape;
 use crate::adapters::driving::http::view_models::SafeHtml;
 use crate::application::errors::ApplicationError;
@@ -69,11 +69,13 @@ fn pickable_images(state: &AppState) -> Result<Vec<PickableImage>, ApplicationEr
 pub(crate) fn render_card_dialog_form<C, T: Template>(
     result: Result<C, ApplicationError>,
     state: &AppState,
-    build: impl FnOnce(C, Vec<PickableImage>) -> T,
+    build: impl FnOnce(C, Vec<PickableImage>) -> Result<T, askama::Error>,
 ) -> Response<Body> {
     let built = result.and_then(|context| Ok((context, pickable_images(state)?)));
     match built {
-        Ok((context, images)) => render_response(&build(context, images)),
+        Ok((context, images)) => {
+            rendered_response(build(context, images).and_then(|template| template.render()))
+        }
         Err(err) => dialog_open_error(err),
     }
 }
@@ -287,23 +289,27 @@ pub(crate) fn card_sheet_fields_html(
     is_edit: bool,
     key: &str,
     sheet: &CharacterSheet,
-) -> SafeHtml {
-    SafeHtml::new(render_or_error_fragment(&CardSheetFieldsTemplate {
+) -> Result<SafeHtml, askama::Error> {
+    CardSheetFieldsTemplate {
         id_prefix,
         key_field_name,
         is_edit,
         key,
         sheet,
-    }))
+    }
+    .render()
+    .map(SafeHtml::new)
 }
 
 pub(crate) fn card_portrait_tab_html(
     sheet: &CharacterSheet,
     pickable_images: &[PickableImage],
-) -> SafeHtml {
+) -> Result<SafeHtml, askama::Error> {
     let portrait_slots = CardPortraitSlotView::pair(sheet);
-    SafeHtml::new(render_or_error_fragment(&CardPortraitTabTemplate {
+    CardPortraitTabTemplate {
         portrait_slots: &portrait_slots,
         pickable_images,
-    }))
+    }
+    .render()
+    .map(SafeHtml::new)
 }

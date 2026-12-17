@@ -185,6 +185,11 @@ async fn test_one_part_that_fails_to_render_fails_the_whole_screen() {
             StorageCall::GetSettings,
             r#"id="preset-add-open-system""#,
         ),
+        (
+            "prompt-presets",
+            StorageCall::ListPresets,
+            r#"id="preset-add-open-system""#,
+        ),
         ("worlds", StorageCall::ListWorlds, r#"id="world-new-open""#),
         (
             "games",

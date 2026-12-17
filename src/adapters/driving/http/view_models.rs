@@ -9,6 +9,7 @@ use crate::domain::model::llm_backend::LlmBackendType;
 use crate::domain::model::llm_message::{CallKind, LlmMessage, LlmMessagesFilter};
 use crate::domain::model::lorebook::UnpromptedEntry;
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
+use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::settings::{
     NarrativePerspective, NarrativeTense, NarratorMode, ReasoningEffort, ResponseLength,
     TextCheckMode,
@@ -33,6 +34,14 @@ impl SafeHtml {
 }
 
 impl askama::filters::HtmlSafe for SafeHtml {}
+
+#[derive(Debug, Clone)]
+pub struct PresetLibraries {
+    pub system: Vec<PromptPreset>,
+    pub quantifier: Vec<PromptPreset>,
+    pub impersonate: Vec<PromptPreset>,
+    pub options: Vec<PromptPreset>,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SelectOptionView {

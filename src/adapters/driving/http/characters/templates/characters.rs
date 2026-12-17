@@ -126,7 +126,10 @@ pub struct CharacterFormTemplate {
 }
 
 impl CharacterFormTemplate {
-    pub fn from_context(ctx: CharacterFormContext, pickable_images: Vec<PickableImage>) -> Self {
+    pub fn from_context(
+        ctx: CharacterFormContext,
+        pickable_images: Vec<PickableImage>,
+    ) -> Result<Self, askama::Error> {
         let is_edit = ctx.character.is_some();
         let form_actions = dialog_form_actions(
             "btn-primary",
@@ -150,10 +153,10 @@ impl CharacterFormTemplate {
         let relationships_json =
             serde_json::to_string(&card.relationships).unwrap_or_else(|_| "[]".to_string());
         let sheet_fields =
-            card_sheet_fields_html("character", "id", is_edit, &card.id, &card.sheet);
-        let portrait_tab = card_portrait_tab_html(&card.sheet, &pickable_images);
+            card_sheet_fields_html("character", "id", is_edit, &card.id, &card.sheet)?;
+        let portrait_tab = card_portrait_tab_html(&card.sheet, &pickable_images)?;
 
-        Self {
+        Ok(Self {
             is_edit,
             title_name: card.sheet.name.clone(),
             world_name: ctx.world_name,
@@ -167,7 +170,7 @@ impl CharacterFormTemplate {
             portrait_tab,
             triggers: ctx.triggers,
             form_actions,
-        }
+        })
     }
 }
 

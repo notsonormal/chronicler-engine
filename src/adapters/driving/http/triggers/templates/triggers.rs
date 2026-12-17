@@ -2,7 +2,6 @@
 
 use askama::Template;
 
-use crate::adapters::driving::http::utils::fragment::render_or_error_fragment;
 use crate::adapters::driving::http::utils::template_helpers::select_options_html;
 use crate::adapters::driving::http::view_models::{SafeHtml, SelectOptionView};
 use crate::domain::model::character::CharacterCard;
@@ -105,7 +104,10 @@ pub struct TriggerFormTemplate {
 }
 
 impl TriggerFormTemplate {
-    pub fn from_world_details(details: &WorldDetails, trigger: Option<&Trigger>) -> Self {
+    pub fn from_world_details(
+        details: &WorldDetails,
+        trigger: Option<&Trigger>,
+    ) -> Result<Self, askama::Error> {
         let mut characters: Vec<&CharacterCard> = details.characters.iter().collect();
         characters.sort_by(|left, right| {
             (left.sheet.name.to_lowercase(), &left.id)
@@ -199,18 +201,21 @@ impl TriggerFormTemplate {
             })
             .collect();
 
-        let room_options = SafeHtml::new(render_or_error_fragment(&RoomOptionsTemplate {
-            any_selected: selected_room.is_none(),
-            missing_room,
-            groups,
-        }));
+        let room_options = SafeHtml::new(
+            RoomOptionsTemplate {
+                any_selected: selected_room.is_none(),
+                missing_room,
+                groups,
+            }
+            .render()?,
+        );
 
         let form_action = match trigger {
             Some(t) => format!("/worlds/{}/triggers/{}", details.world.key, t.key),
             None => format!("/worlds/{}/triggers", details.world.key),
         };
 
-        Self {
+        Ok(Self {
             is_edit,
             world_name: details.world.name.clone(),
             form_action,
@@ -230,6 +235,6 @@ impl TriggerFormTemplate {
             room_options,
             repeat: trigger.is_some_and(|t| t.repeat),
             flags,
-        }
+        })
     }
 }

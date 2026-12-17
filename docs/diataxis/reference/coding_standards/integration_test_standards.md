@@ -48,10 +48,9 @@ end-to-end process shape.
 ## Pattern 3 — Storage-direct round-trip
 
 **Purpose.** Exercise a `Storage` method against a real SQLite database, with no
-`Job` and no application collaborator. `create_test_storage(game_id)`
-(`tests/helpers/fixtures.rs`) pre-seeds the games row so FK-bearing tables
-accept inserts. A case that needs no seeded row uses
-`test_support::empty_sqlite_storage()`.
+`Job` and no application collaborator. A case that needs no seeded row uses
+`test_support::empty_sqlite_storage()`. A case that needs a Game seeds it with
+`test_support::seed_game_row`, which creates it through a transaction.
 
 **Exemplar.** `tests/storage/*.rs`.
 
