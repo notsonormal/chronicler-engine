@@ -301,3 +301,71 @@ async fn test_a_narration_shows_a_link_only_to_a_web_address() {
         "a link to a web address shows: {story_log}"
     );
 }
+
+fn last_shown_narration_text(story_log: &str) -> String {
+    let marker = r#"<span class="text">"#;
+    let start = story_log
+        .rfind(marker)
+        .expect("the story log shows a message text")
+        + marker.len();
+    let markup = story_log[start..]
+        .split("</span>")
+        .next()
+        .expect("the message text closes");
+    let mut text = String::new();
+    let mut inside_tag = false;
+    for character in markup.chars() {
+        match character {
+            '<' => inside_tag = true,
+            '>' => inside_tag = false,
+            _ if !inside_tag => text.push(character),
+            _ => {}
+        }
+    }
+    text.replace("&quot;", "\"")
+        .replace("&#34;", "\"")
+        .replace("&#39;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&amp;", "&")
+        .trim_end()
+        .to_string()
+}
+
+// [docs/specs/story_log.md] SCENARIO: 8.28
+#[tokio::test]
+async fn test_a_shown_narration_carries_no_markers_and_trims_line_starts() {
+    let cases = [
+        (
+            "<thought>The player is waiting.</thought>The gate creaks open.",
+            "The gate creaks open.",
+        ),
+        (
+            "<|channel>thought\nA quiet plan.\n<channel|>The door swings wide.",
+            "The door swings wide.",
+        ),
+        ("<channel|>The lantern flickers.", "The lantern flickers."),
+        (
+            "<|turn>modelThe bells ring.<turn|> Then the wind rises.<|turn> End.",
+            "The bells ring. Then the wind rises. End.",
+        ),
+        (
+            "   The first line.\n     The second line.",
+            "The first line.\nThe second line.",
+        ),
+    ];
+    for (narration, expected) in cases {
+        let model = Arc::new(ScriptedModel::new().turn(narration));
+        let (app, state, _storage) =
+            app_with_data_and_script(world_data(DESCRIPTION, &[]), Arc::clone(&model));
+
+        act(&app, &state, "look").await;
+
+        let story_log = shown_story_log(&app).await;
+        assert_eq!(
+            last_shown_narration_text(&story_log),
+            expected,
+            "the shown Narration for {narration:?}: {story_log}"
+        );
+    }
+}

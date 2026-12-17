@@ -288,3 +288,14 @@ And no other .log-entry carries .rewrite-btn
 When the last Message is an Input
 Then that Input's .log-entry carries .rewrite-btn
 ```
+
+#### Scenario 8.28: A shown Narration carries none of the model's thought blocks, channel markers or turn markers
+
+A thought block is `<thought>…</thought>`. A channel thought block is `<|channel>thought…<channel|>`, a leading channel marker is `<channel|>`, and the turn markers are `<|turn>model`, `<turn|>` and `<|turn>`.
+
+```gherkin
+Given a model whose Narration holds a thought block, a channel thought block, a leading channel marker or a turn marker, or has lines with leading spaces
+When the client POST /action with command="look"
+Then the story log shows the Narration without any thought block, channel marker or turn marker
+And each line of the shown Narration has no leading spaces
+```
