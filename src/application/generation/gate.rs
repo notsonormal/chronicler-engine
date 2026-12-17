@@ -21,7 +21,7 @@ use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::state::generation_status::{GenerationFailure, Record, Step};
 use crate::domain::model::state::movement::RoomChoice;
 use crate::domain::model::state::swipe_state::SwipeState;
-use crate::domain::model::tail::Tail;
+use crate::domain::model::tail::{LastMessageRefusal, Tail};
 use crate::domain::model::template::TemplateVars;
 use crate::error::EngineError;
 
@@ -40,6 +40,15 @@ pub enum NotAccepted {
     /// The request could not run: `500`, carrying the failure's own line. The accept wrote
     /// the Game's failure line from the same failure, so the answer and the status agree.
     Failed(GenerationFailure),
+}
+
+impl From<LastMessageRefusal> for NotAccepted {
+    fn from(refusal: LastMessageRefusal) -> Self {
+        match refusal.bad_request_line() {
+            Some(line) => Self::BadRequest(line.to_string()),
+            None => Self::LastMessageChanged,
+        }
+    }
 }
 
 impl NotAccepted {
@@ -792,7 +801,7 @@ impl GameWriter {
         match plan_error {
             PlanError::BadRequest(line) => NotAccepted::BadRequest(line),
             PlanError::Missing(record) => self.missing(game, record, opener),
-            PlanError::LastMessageChanged => NotAccepted::LastMessageChanged,
+            PlanError::LastMessage(refusal) => refusal.into(),
         }
     }
 
@@ -945,18 +954,7 @@ impl GameWriter {
             let tail = self.tail_or_not_accepted(game, opener)?;
             let last =
                 tail.ok_or_else(|| NotAccepted::BadRequest("No message to switch".to_string()))?;
-            if last.last.id != message {
-                return Err(NotAccepted::LastMessageChanged);
-            }
-            if index >= last.last.swipes.len() {
-                return Err(NotAccepted::BadRequest(
-                    "Swipe index out of bounds".to_string(),
-                ));
-            }
-            let at = SwipeAt {
-                message,
-                swipe: index,
-            };
+            let at = last.accept_switch(message, index)?;
             opener
                 .open(game, |tx| {
                     tx.set_active_swipe(at)?;
@@ -970,13 +968,7 @@ impl GameWriter {
         self.hold(|holders, opener| {
             Self::require_idle(holders, game)?;
             let story = self.story_end_or_not_accepted(game, opener)?;
-            let named_last = story
-                .tail
-                .as_ref()
-                .is_some_and(|tail| tail.last.id == message);
-            if !named_last {
-                return Err(NotAccepted::LastMessageChanged);
-            }
+            Tail::of_last_named(story.tail.as_ref(), message)?;
             story
                 .chat
                 .check_show(draft)
@@ -1019,9 +1011,7 @@ impl GameWriter {
             let last = tail.ok_or_else(|| {
                 NotAccepted::BadRequest("No message to change the Room on".to_string())
             })?;
-            if last.last.id != message {
-                return Err(NotAccepted::LastMessageChanged);
-            }
+            last.require_named(message)?;
             let row = match self.storage.get_game(game.0) {
                 Ok(Some(row)) => row,
                 Ok(None) => return Err(self.missing(game, Record::Game, opener)),
@@ -1051,14 +1041,7 @@ impl GameWriter {
             let tail = self.tail_or_not_accepted(game, opener)?;
             let last =
                 tail.ok_or_else(|| NotAccepted::BadRequest("No message to delete".to_string()))?;
-            if last.last.id != named {
-                return Err(NotAccepted::LastMessageChanged);
-            }
-            if !last.can_delete() {
-                return Err(NotAccepted::BadRequest(
-                    "The story keeps its last message".to_string(),
-                ));
-            }
+            last.accept_delete(named)?;
             opener
                 .open(game, |tx| {
                     tx.delete_message(last.last.id)?;

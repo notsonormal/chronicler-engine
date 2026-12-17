@@ -121,7 +121,7 @@ fn story_log_html(
     use chronicler_engine::adapters::driving::http::templates::NarrationLogTemplate;
     use chronicler_engine::domain::model::game::GameId;
     use chronicler_engine::domain::model::story_window::StoryWindow;
-    use chronicler_engine::test_support::fixtures::window_entries;
+    use chronicler_engine::test_support::fixtures::{last_controls_of, window_entries};
 
     let mut window = window_entries(entries);
     if let Some(opening) = window.iter_mut().find(|entry| entry.row.id == 1) {
@@ -129,7 +129,7 @@ fn story_log_html(
     }
     let window = StoryWindow {
         entries: window,
-        retrigger_allowed: true,
+        last_controls: last_controls_of(entries),
         world_description,
         current_room_name: Some("Test Tavern".to_string()),
     };

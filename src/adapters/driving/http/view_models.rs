@@ -14,6 +14,7 @@ use crate::domain::model::settings::{
 use crate::application::generation::gate::PendingRow;
 use crate::domain::model::state::message_types::MessageType;
 use crate::domain::model::story_window::StoryWindowEntry;
+use crate::domain::model::tail::LastMessageControls;
 use crate::adapters::driven::text_check::CheckResult;
 use crate::adapters::driving::http::utils::template_helpers::truncated_preview;
 use crate::adapters::driving::http::utils::view_models::{
@@ -181,10 +182,7 @@ pub struct StoryRowView {
     pub event_header: Option<String>,
     pub swipe_count: usize,
     pub active_swipe_index: usize,
-    pub prev_swipe_index: Option<usize>,
-    pub next_swipe_index: Option<usize>,
-    pub show_retrigger: bool,
-    pub has_retry: bool,
+    pub controls: Option<LastMessageControls>,
 }
 
 impl From<&StoryWindowEntry> for StoryRowView {
@@ -212,14 +210,7 @@ impl From<&StoryWindowEntry> for StoryRowView {
             event_header: entry.event_header.clone(),
             swipe_count: count,
             active_swipe_index: active,
-            prev_swipe_index: if active > 0 { Some(active - 1) } else { None },
-            next_swipe_index: if active + 1 < count {
-                Some(active + 1)
-            } else {
-                None
-            },
-            show_retrigger: false,
-            has_retry: entry.message_type != MessageType::System && entry.kind.has_retry(),
+            controls: None,
         }
     }
 }
