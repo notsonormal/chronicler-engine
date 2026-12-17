@@ -75,6 +75,7 @@ import evidence  # noqa: E402
 import quantifier_cases  # noqa: E402
 import reference_labels  # noqa: E402
 import replay  # noqa: E402
+import request_staleness  # noqa: E402
 import scoring  # noqa: E402
 import token_use  # noqa: E402
 from errors import EvalError  # noqa: E402
@@ -138,15 +139,14 @@ def make_context(trial_name, session_owner, budget, spent):
 
 
 def refuse_preset_on_other_kinds(versions, cases):
-    """Before any version is built: a preset replaces the head of a system message, and only
-    the kinds of ``PRESET_KINDS`` have a data block to keep."""
     if not any(version.preset for version in versions):
         return
     unsupported = sorted({case["kind"] for case in cases} - set(version_files.PRESET_KINDS))
     if unsupported:
+        supported = ", ".join(sorted(version_files.PRESET_KINDS))
         raise LoopError(
             f"a version names a preset, and the cases hold the kinds {', '.join(unsupported)}; "
-            f"a preset version takes only the kinds {', '.join(version_files.PRESET_KINDS)}; use --kinds to replay those"
+            f"a preset version takes only the kinds {supported}; use --kinds to replay those"
         )
 
 
@@ -162,9 +162,11 @@ def cmd_run(args, make_ctx=make_context, out=print):
         case_set.cases = case_set.cases[: args.limit]
     if not case_set.cases:
         raise LoopError(f"case set {case_set.name} gives no case to replay")
+    active_kinds = sorted({case["kind"] for case in case_set.cases})
     versions = version_files.load_versions(args.versions)
     refuse_preset_on_other_kinds(versions, case_set.cases)
     jobs = replay.build_jobs(case_set, versions, args.repeats, args.seed, args.max_tokens)
+    staleness = request_staleness.check_case_set(case_set, active_kinds)
     folder = trial_folder(args)
     role = case_set.cases[0]["role"]
     setup = {
@@ -185,8 +187,12 @@ def cmd_run(args, make_ctx=make_context, out=print):
         "budget": args.budget,
         "session": session_name(args.trial, role),
         "checkout_commit": replay.checkout_commit(),
+        "request_code_changed_since_set": staleness.commits,
+        **({"request_code_check_error": staleness.error} if staleness.error else {}),
     }
     replay.start_trial(folder, setup, jobs)
+    for line in staleness.warning_lines():
+        out(line)
     ctx = make_ctx(args.trial, role, args.budget, spent_in(folder))
     report = replay.run_jobs(folder, jobs, ctx, connection, args.workers)
     out(f"trial folder: {folder}")

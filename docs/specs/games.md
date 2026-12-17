@@ -607,7 +607,7 @@ When one Save keeps Novel Mode while another Save switches to Interactive Fictio
 Then the Game never stores a deleted preset across the concurrent mode switch
 ```
 
-#### Scenario 20.82: A create with a World Persona of another World answers 400 and makes no Game, while a free Persona plays in any World
+#### Scenario 20.82: A create with another World's World Persona answers 400 and makes no Game, while a free Persona plays in any World
 
 ```gherkin
 Given a seeded World A with a World Persona, a seeded World B with a World Persona, and a seeded free Persona

@@ -128,6 +128,7 @@ review-only.
 For client failure reporting (`reportAnswer`), Scenario 16.73 of `docs/specs/browser_dashboard.md` owns the sweep.
 Scenario 44.17 of `docs/specs/browser_screen.md` states the shared rule for keeping a dialog open on error.
 Scenario 16.34 of `docs/specs/browser_dashboard.md` states the rule for htmx errors keeping the clicked row untouched.
+
 Feature specs for individual controls state only effects beyond reporting the error. Examples are unlocking the story log, keeping a button enabled, clearing a pending line, or keeping a draft or preview open.
 They do not repeat where or how the client shows the error. **Check:** review-only.
 
