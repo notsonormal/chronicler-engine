@@ -106,8 +106,7 @@ class CallKind(NamedTuple):
     story: bool
 
 
-# The Narrator records `narrator` for both of its kinds, so `call_kind` reads the answer
-# to tell them apart.
+# The Narrator records `narrator` for both of its kinds.
 CALL_KINDS = {
     "narration": CallKind("narrator", True),
     "impersonate": CallKind("narrator", True),
@@ -1222,8 +1221,7 @@ def read_story(pack):
     return story
 
 
-# The pack lists the kinds of story call in this order.
-STORY_CALL_LABELS = {
+STORY_CALL_LABELS_IN_PACK_ORDER = {
     "narration": "Narration",
     "impersonate": "Impersonate",
     "event-narration": "Event Narration",
@@ -1336,7 +1334,7 @@ def middle(values):
 
 def wait_summary(waits):
     summary = {}
-    for kind in STORY_CALL_LABELS:
+    for kind in STORY_CALL_LABELS_IN_PACK_ORDER:
         turns = [turn for turn in waits.turns if turn.story_call["kind"] == kind]
         write_aheads = [found for found in waits.write_aheads if found.after["kind"] == kind]
         if not turns and not write_aheads:
@@ -1672,7 +1670,8 @@ def wait_lines(pack):
     ]
     for kind, row in wait_summary(waits).items():
         lines.append(
-            f'| {STORY_CALL_LABELS[kind]} | {row["turns"]} | {seconds_text(row["other_median"])} | '
+            f'| {STORY_CALL_LABELS_IN_PACK_ORDER[kind]} | {row["turns"]} | '
+            f'{seconds_text(row["other_median"])} | '
             f'{row["cut_turns"]} | {seconds_text(row["cut_median"])} | '
             f'{seconds_text(row["cut_largest"])} | {row["backup_calls"]} | '
             f'{row["write_ahead_calls"]} | {seconds_text(row["hold_median"])} | '
@@ -1686,7 +1685,8 @@ def wait_lines(pack):
             "|---|---|---|---|---|"
         )
         lines.extend(
-            f'| {call_link(turn.story_call)} | {STORY_CALL_LABELS[turn.story_call["kind"]]} | '
+            f'| {call_link(turn.story_call)} | '
+            f'{STORY_CALL_LABELS_IN_PACK_ORDER[turn.story_call["kind"]]} | '
             f"{writer_count_text(turn.backup_calls)} | {seconds_text(turn.writer_time)} | "
             f"{seconds_text(turn.wait)} |"
             for turn in cut_turns
@@ -1699,7 +1699,8 @@ def wait_lines(pack):
             "| After story call | Kind of Job | Write-ahead calls | Hold |\n|---|---|---|---|"
         )
         lines.extend(
-            f'| {call_link(found.after)} | {STORY_CALL_LABELS[found.after["kind"]]} | '
+            f'| {call_link(found.after)} | '
+            f'{STORY_CALL_LABELS_IN_PACK_ORDER[found.after["kind"]]} | '
             f"{writer_count_text(found.calls)} | {seconds_text(found.hold)} |"
             for found in waits.write_aheads
         )
@@ -1853,9 +1854,11 @@ def compare_packs(packs, out):
     row("First history cut (call)", lambda s: s["first_cut_call"] or "none")
     row("Narration words (median)", lambda s: median_of(s["words_narration"]))
     row("Input words (median)", lambda s: median_of(s["words_input"]))
-    kinds = [kind for kind in STORY_CALL_LABELS if any(kind in s["waits"] for s in sums)]
+    kinds = [
+        kind for kind in STORY_CALL_LABELS_IN_PACK_ORDER if any(kind in s["waits"] for s in sums)
+    ]
     for kind in kinds:
-        label = STORY_CALL_LABELS[kind]
+        label = STORY_CALL_LABELS_IN_PACK_ORDER[kind]
 
         def of_kind(text, kind=kind):
             return lambda s: text(s["waits"][kind]) if kind in s["waits"] else "-"
@@ -1963,8 +1966,6 @@ def merge_stored_calls(conn, pack, game_id):
 
 
 def rebuild(conn, pack):
-    """A rebuild keeps the live `calls.jsonl`, which can hold rows that retention has
-    dropped from the DB since."""
     pack = Path(pack)
     setup_path = pack / "setup.json"
     if not setup_path.is_file():
