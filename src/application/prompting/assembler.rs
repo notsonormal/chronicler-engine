@@ -1,35 +1,40 @@
 //! [DOC: docs/diataxis/reference/narrative/prompt_system.md]
 
+use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 
-use crate::error::EngineError;
-use crate::domain::model::character::PersonaCard;
-use crate::domain::model::history_cut::HistoryCut;
-use crate::domain::model::map::Room;
-use crate::domain::model::prompt_part::{PromptPart, PromptRole};
-use crate::domain::model::prompt_preset::PromptPreset;
-use crate::domain::model::memory_entry::MemoryEntries;
-use crate::domain::model::settings::{NarrativePerspective, NarrativeTense};
-use crate::domain::model::state::message_types::{StoryRow, MessageType};
-use crate::domain::model::template::TemplateVars;
-use crate::domain::model::world::WorldCard;
+use crate::application::prompting::builders::lore_placement::{LorePlacer, LoreScan};
+use crate::application::prompting::builders::sections::{
+    always_on_character_ids, build_post_history_prompt, build_system_prompt, render_authors_note,
+    render_characters_present_names, render_loaded_lore_block, render_named_description_layer,
+    render_non_blank_layer, render_persona_block, render_persona_extras_block,
+    render_world_knowledge_layers, sanitize_for_prompt, WorldKnowledgeLayers, LAYER_SEPARATOR,
+    LOADED_LORE_ADDED_HEADER, LOADED_LORE_POST_CUT_HEADER,
+};
+use crate::application::prompting::builders::story_memory::{render_story_memory_fit, MemorySpace};
 use crate::application::prompting::token_budget::{
     estimate_tokens, message_tokens, TokenBudget, MESSAGE_OVERHEAD_TOKENS,
 };
-use crate::application::prompting::builders::sections::{
-    build_post_history_prompt, build_system_prompt, render_authors_note,
-    render_character_cards_block, render_characters_present_names, render_named_description_layer,
-    render_non_blank_layer, render_persona_block, render_persona_extras_block, sanitize_for_prompt,
-    DRAMATIC_IRONY_CLOSING_LINE, LAYER_SEPARATOR,
-};
-use crate::application::prompting::builders::story_memory::{render_story_memory_layer, MemorySpace};
 use crate::application::prompting::types::{CharacterContext, RewriteBlock};
+use crate::domain::model::character::PersonaCard;
+use crate::domain::model::history_cut::HistoryCut;
+use crate::domain::model::lorebook::{LoadedEntries, LoadedEntryKey};
+use crate::domain::model::map::Room;
+use crate::domain::model::memory_entry::MemoryEntries;
+use crate::domain::model::prompt_part::{PromptPart, PromptRole};
+use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::rewrite::{ChatLine, DraftOf};
+use crate::domain::model::settings::{NarrativePerspective, NarrativeTense};
+use crate::domain::model::state::message_types::{MessageType, StoryRow};
+use crate::domain::model::template::TemplateVars;
+use crate::domain::model::world::WorldCard;
+use crate::error::EngineError;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AssembledPrompt {
     pub parts: Vec<PromptPart>,
     pub max_tokens: u32,
+    pub prompted_entries: BTreeSet<LoadedEntryKey>,
 }
 
 #[derive(Debug, Clone)]
@@ -47,6 +52,8 @@ pub struct PromptContext<'a> {
     /// When true, the impersonate preset supplies the Persona's profile and scene instructions.
     pub impersonate: bool,
     pub memory_entries: &'a MemoryEntries,
+    pub loaded_entries: &'a LoadedEntries,
+    pub held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
     pub authors_note: &'a str,
     pub rewrite: Option<RewriteBlock<'a>>,
 }
@@ -81,9 +88,13 @@ impl PromptAssembler {
         budget: TokenBudget,
         reserved: &ReservedCut,
     ) -> Result<AssembledPrompt, EngineError> {
-        let (parts, max_tokens) =
+        let (parts, max_tokens, prompted_entries) =
             Self::renderer(context, preset, global_rules).render_and_fit(budget, reserved)?;
-        Ok(AssembledPrompt { parts, max_tokens })
+        Ok(AssembledPrompt {
+            parts,
+            max_tokens,
+            prompted_entries,
+        })
     }
 
     pub fn reserve_cut(
@@ -109,6 +120,15 @@ impl PromptAssembler {
 
         let system_prompt = build_system_prompt(preset, global_rules, &template_vars);
         let post_history_prompt = build_post_history_prompt(preset, &template_vars);
+        let world_knowledge = render_world_knowledge_layers(
+            context.world,
+            context.characters.all_characters,
+            context.loaded_entries,
+            &template_vars,
+        );
+        let always_on_ids =
+            always_on_character_ids(context.characters.all_characters, &context.world.lorebook);
+        let lore_scan = LoreScan::of(context);
 
         LayerRenderer {
             world: context.world,
@@ -123,13 +143,23 @@ impl PromptAssembler {
             guide: context.guide.as_deref(),
             impersonate: context.impersonate,
             memory_entries: context.memory_entries,
+            loaded_entries: context.loaded_entries,
+            held_by_repeating_triggers: context.held_by_repeating_triggers,
             authors_note: context.authors_note,
             rewrite: context.rewrite,
+            world_knowledge,
+            always_on_ids,
+            lore_scan,
         }
     }
 }
 
 impl<'a> PromptContext<'a> {
+    pub fn empty_held() -> &'static BTreeSet<LoadedEntryKey> {
+        static EMPTY: BTreeSet<LoadedEntryKey> = BTreeSet::new();
+        &EMPTY
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         world: &'a WorldCard,
@@ -154,9 +184,21 @@ impl<'a> PromptContext<'a> {
             guide: None,
             impersonate: false,
             memory_entries: MemoryEntries::none(),
+            loaded_entries: LoadedEntries::none(),
+            held_by_repeating_triggers: Self::empty_held(),
             authors_note: "",
             rewrite: None,
         }
+    }
+
+    pub fn with_loaded_entries(mut self, loaded_entries: &'a LoadedEntries) -> Self {
+        self.loaded_entries = loaded_entries;
+        self
+    }
+
+    pub fn with_held_by_repeating_triggers(mut self, held: &'a BTreeSet<LoadedEntryKey>) -> Self {
+        self.held_by_repeating_triggers = held;
+        self
     }
 
     pub fn with_rewrite(mut self, rewrite: RewriteBlock<'a>) -> Self {
@@ -201,8 +243,13 @@ struct LayerRenderer<'a> {
     guide: Option<&'a str>,
     impersonate: bool,
     memory_entries: &'a MemoryEntries,
+    loaded_entries: &'a LoadedEntries,
+    held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
     authors_note: &'a str,
     rewrite: Option<RewriteBlock<'a>>,
+    world_knowledge: WorldKnowledgeLayers,
+    always_on_ids: BTreeSet<String>,
+    lore_scan: LoreScan,
 }
 
 const HISTORY_OPEN: &str = "<ConversationHistory>\n";
@@ -217,20 +264,21 @@ impl<'a> LayerRenderer<'a> {
         &self,
         budget: TokenBudget,
         reserved: &ReservedCut,
-    ) -> Result<(Vec<PromptPart>, u32), EngineError> {
+    ) -> Result<(Vec<PromptPart>, u32, BTreeSet<LoadedEntryKey>), EngineError> {
         let system = self.render_system_layer();
         let system_tokens = message_tokens(&system);
         let entries = self.render_history_entries();
-        let parts = self.render_prompt(
+        let (parts, prompted_entries) = self.render_prompt_inner(
             &system,
             &entries,
             reserved.cut.kept_from(),
             reserved.memory_space,
+            false,
         );
 
         let tokens_after_system = Self::tokens_after_system(&parts);
         let max_tokens = budget.response_tokens(system_tokens, tokens_after_system)?;
-        Ok((parts, max_tokens))
+        Ok((parts, max_tokens, prompted_entries))
     }
 
     fn reserve_cut(&self, budget: TokenBudget) -> ReservedCut {
@@ -300,12 +348,17 @@ impl<'a> LayerRenderer<'a> {
         // so the rounding of a part cannot push the list over the limit.
         let room_tokens = budget.input_limit().saturating_sub(
             system_tokens
-                + Self::tokens_after_system(&self.render_prompt(
-                    system,
-                    entries,
-                    cut.kept_from(),
-                    MemorySpace::NoBlock,
-                )),
+                + Self::tokens_after_system(
+                    &self
+                        .render_prompt_inner(
+                            system,
+                            entries,
+                            cut.kept_from(),
+                            MemorySpace::NoBlock,
+                            reserve != MemorySpace::NoBlock,
+                        )
+                        .0,
+                ),
         );
         ReservedCut {
             cut,
@@ -326,9 +379,7 @@ impl<'a> LayerRenderer<'a> {
     fn fixed_tokens(&self) -> usize {
         let tags = format!("{HISTORY_OPEN}{HISTORY_CLOSE}{LAST_MESSAGE_OPEN}{LAST_MESSAGE_CLOSE}");
         let mut after = self.fixed_after_layers();
-        if !self.impersonate {
-            after.push(DRAMATIC_IRONY_CLOSING_LINE.to_string());
-        }
+        after.push(self.world_knowledge.closing_line.to_string());
         estimate_tokens(&Self::join_layers(self.before_layers()))
             + estimate_tokens(&Self::join_layers(after))
             + estimate_tokens(&tags)
@@ -342,25 +393,86 @@ impl<'a> LayerRenderer<'a> {
         kept_from: usize,
         memory_space: MemorySpace,
     ) -> Vec<PromptPart> {
+        self.render_prompt_inner(system, entries, kept_from, memory_space, false)
+            .0
+    }
+
+    fn lore_placer(&self) -> LorePlacer<'_> {
+        LorePlacer {
+            world: self.world,
+            all_characters: self.characters.all_characters,
+            history: self.history,
+            loaded_entries: self.loaded_entries,
+            held_by_repeating_triggers: self.held_by_repeating_triggers,
+            template_vars: &self.template_vars,
+            scan: &self.lore_scan,
+        }
+    }
+
+    fn render_prompt_inner(
+        &self,
+        system: &str,
+        entries: &[PromptPart],
+        kept_from: usize,
+        memory_space: MemorySpace,
+        exclude_persistent_post_cut_from_kept: bool,
+    ) -> (Vec<PromptPart>, BTreeSet<LoadedEntryKey>) {
         let kept = entries.get(kept_from..).unwrap_or_default();
         let first_kept = self.history.get(kept_from).map(|row| row.id);
+        let placer = self.lore_placer();
+        let (story_memory, post_cut_lore, handled_before_kept) = self
+            .build_story_memory_and_post_cut(
+                &placer,
+                kept_from,
+                first_kept,
+                memory_space,
+                exclude_persistent_post_cut_from_kept,
+            );
+        let placements =
+            placer.resolve_lore_placements(kept_from, first_kept, &handled_before_kept);
+
+        let mut visible_partners = self.always_on_ids.clone();
         let mut before = self.before_layers();
-        before.push(render_story_memory_layer(
-            self.history,
-            &self.memory_entries.shown_before(first_kept),
-            memory_space,
-        ));
+        if !placements.at_opening.is_empty() {
+            LorePlacer::extend_visible_partners(&mut visible_partners, &placements.at_opening);
+            before.push(render_loaded_lore_block(
+                self.world,
+                self.characters.all_characters,
+                &placements.at_opening,
+                &visible_partners,
+                LOADED_LORE_ADDED_HEADER,
+                &self.template_vars,
+            ));
+        }
+        before.push(story_memory);
+        if !handled_before_kept.is_empty() {
+            LorePlacer::extend_visible_partners(&mut visible_partners, &handled_before_kept);
+        }
+        if !post_cut_lore.is_empty() {
+            before.push(post_cut_lore);
+        }
         if kept.is_empty() {
             before.push(Self::empty_history_layer(entries.is_empty()));
         }
+
+        let per_kept_blocks =
+            placer.render_per_kept_blocks(&placements.per_kept, &mut visible_partners);
+        let mut prompted_entries: BTreeSet<LoadedEntryKey> = placements
+            .at_opening
+            .iter()
+            .chain(handled_before_kept.iter())
+            .chain(placements.per_kept.iter().flat_map(|keys| keys.iter()))
+            .filter(|key| placer.renders_keyed_entry(key))
+            .cloned()
+            .collect();
         let mut parts = vec![
             PromptPart::system(system),
             PromptPart::user(Self::join_layers(before)),
         ];
-        parts.extend(Self::wrap_history(kept));
+        Self::append_wrapped_kept(&mut parts, Self::wrap_history(kept), per_kept_blocks);
         let after = Self::join_layers(self.after_layers(kept.last()));
         if after.is_empty() {
-            return parts;
+            return (parts, std::mem::take(&mut prompted_entries));
         }
         // Avoids two consecutive user messages.
         match parts.last_mut() {
@@ -369,7 +481,99 @@ impl<'a> LayerRenderer<'a> {
             }
             _ => parts.push(PromptPart::user(after)),
         }
-        parts
+        (parts, prompted_entries)
+    }
+
+    fn build_story_memory_and_post_cut(
+        &self,
+        placer: &LorePlacer<'_>,
+        kept_from: usize,
+        first_kept: Option<u64>,
+        memory_space: MemorySpace,
+        exclude_persistent_post_cut_from_kept: bool,
+    ) -> (String, String, BTreeSet<LoadedEntryKey>) {
+        if kept_from == 0 {
+            let shown = self.memory_entries.shown_before(first_kept);
+            let (mem, _, _) =
+                render_story_memory_fit(self.history, &shown, memory_space, |_| (String::new(), 0));
+            return (mem, String::new(), BTreeSet::new());
+        }
+        let shown = self.memory_entries.shown_before(first_kept);
+        let shown_indices: Vec<usize> = self
+            .memory_entries
+            .entries()
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| first_kept.is_none_or(|fk| entry.from < fk))
+            .map(|(idx, _)| idx)
+            .collect();
+        if memory_space == MemorySpace::NoBlock {
+            let excluded = if exclude_persistent_post_cut_from_kept {
+                placer.post_cut_keys(first_kept, &[])
+            } else {
+                BTreeSet::new()
+            };
+            return (String::new(), String::new(), excluded);
+        }
+        let persistent_keys = placer.post_cut_keys(first_kept, &[]);
+        let base_placements =
+            placer.resolve_lore_placements(kept_from, first_kept, &persistent_keys);
+        let mut base_partners_before_kept = self.always_on_ids.clone();
+        LorePlacer::extend_visible_partners(
+            &mut base_partners_before_kept,
+            &base_placements.at_opening,
+        );
+        LorePlacer::extend_visible_partners(&mut base_partners_before_kept, &persistent_keys);
+
+        let (story_memory, post_cut_lore, chosen_dropped) =
+            render_story_memory_fit(self.history, &shown, memory_space, |dropped| {
+                let keys = placer.post_cut_keys(first_kept, &shown_indices[dropped..]);
+                let mut partners = self.always_on_ids.clone();
+                LorePlacer::extend_visible_partners(&mut partners, &keys);
+                let block = render_loaded_lore_block(
+                    self.world,
+                    self.characters.all_characters,
+                    &keys,
+                    &partners,
+                    LOADED_LORE_POST_CUT_HEADER,
+                    &self.template_vars,
+                );
+                let extra_tokens = placer.extra_partner_delta_tokens(
+                    &base_placements,
+                    &base_partners_before_kept,
+                    &persistent_keys,
+                    &keys,
+                );
+                (block, extra_tokens)
+            });
+        let chosen_keys = placer.post_cut_keys(first_kept, &shown_indices[chosen_dropped..]);
+        (story_memory, post_cut_lore, chosen_keys)
+    }
+
+    fn append_wrapped_kept(
+        parts: &mut Vec<PromptPart>,
+        wrapped: Vec<PromptPart>,
+        per_kept_blocks: Vec<String>,
+    ) {
+        let mut pending_lore: Option<String> = None;
+        for (mut part, lore) in wrapped.into_iter().zip(per_kept_blocks) {
+            if let Some(pending) = pending_lore.take() {
+                if part.role == PromptRole::User {
+                    part.text = format!("{pending}\n\n{}", part.text);
+                } else {
+                    parts.push(PromptPart::user(pending));
+                }
+            }
+            if !lore.is_empty() && part.role == PromptRole::User {
+                part.text = format!("{}\n\n{lore}", part.text);
+            } else if !lore.is_empty() {
+                pending_lore = Some(lore);
+            }
+            parts.push(part);
+        }
+        if let Some(pending) = pending_lore {
+            parts.push(PromptPart::user(pending));
+        }
     }
 
     fn before_layers(&self) -> Vec<String> {
@@ -392,9 +596,7 @@ impl<'a> LayerRenderer<'a> {
     fn after_layers(&self, last_kept: Option<&PromptPart>) -> Vec<String> {
         if let Some(rewrite) = &self.rewrite {
             let mut layers = self.fixed_after_layers();
-            if !self.impersonate {
-                layers.push(DRAMATIC_IRONY_CLOSING_LINE.to_string());
-            }
+            layers.push(self.world_knowledge.closing_line.to_string());
             layers.push(self.render_rewrite_layer(rewrite));
             return layers;
         }
@@ -406,9 +608,7 @@ impl<'a> LayerRenderer<'a> {
             layers.push(self.render_user_layer());
         }
         layers.push(self.render_guide_layer());
-        if !self.impersonate {
-            layers.push(DRAMATIC_IRONY_CLOSING_LINE.to_string());
-        }
+        layers.push(self.world_knowledge.closing_line.to_string());
         layers
     }
 
@@ -468,10 +668,7 @@ impl<'a> LayerRenderer<'a> {
     }
 
     fn render_character_cards_layer(&self) -> String {
-        if self.impersonate {
-            return String::new();
-        }
-        render_character_cards_block(self.characters.all_characters, &self.template_vars)
+        self.world_knowledge.character_cards.clone()
     }
 
     fn render_characters_present_layer(&self) -> String {
@@ -490,12 +687,7 @@ impl<'a> LayerRenderer<'a> {
     }
 
     fn render_world_info_layer(&self) -> String {
-        self.render_named_description_layer(
-            "WorldLore",
-            "World",
-            &self.world.name,
-            &self.world.description,
-        )
+        self.world_knowledge.world_lore.clone()
     }
 
     fn render_history_entry(&self, entry: &StoryRow) -> PromptPart {

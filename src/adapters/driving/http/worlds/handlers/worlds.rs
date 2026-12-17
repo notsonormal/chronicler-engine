@@ -7,6 +7,7 @@ use askama::Template;
 use axum::{extract::Path, extract::State, response::Response, Form};
 use serde::Deserialize;
 
+use crate::domain::model::lorebook::Lorebook;
 use crate::domain::model::map::MapDef;
 use crate::domain::model::scenario::StartingScenario;
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
@@ -87,6 +88,7 @@ impl WorldForm {
             global_rules,
             scenarios,
             triggers: Vec::new(),
+            lorebook: Lorebook::default(),
             default_scenario_id: None,
             default_room_image: self.default_room_image.filter(|s| !s.is_empty()),
             narrator_mode,

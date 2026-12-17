@@ -21,7 +21,7 @@ The before-narration hook exists for the story memory. The narrator call shows t
 
 The Narrator holds no storage, so it can neither read the earlier memory entries nor save the new ones. So the Job calls the writer and saves its entries. The writer has its own Role, so the role health shows a failed writer call as a story memory failure.
 
-The story memory writer reads `<CharacterCards>`, the cast names, the Messages that leave and only the last memory entry written before. Having every Character card lets the writer track relationships, motives and who learned which secret without repeating card lore inside entries. Because it skips the rest of the story, its prompt stays compact inside any context window.
+The story memory writer reads every World Character card (`<CharacterCards>` unfiltered by Lorebook mode), the cast names, the Messages that leave, and the last memory entry. Having every Character card lets the writer track participants, relationships, motives, and learned secrets across scenes leaving history. It does this even before a keyed Character enters the narrator prompt. Because it skips the rest of the story, its prompt stays compact inside any context window.
 
 The model names only where each scene starts. The engine sets where each scene ends, so the entries of one call cover its Messages with no gap and no overlap. A model that misjudges an end cannot leave a Message out of the story memory.
 
@@ -29,9 +29,13 @@ A failed call adds nothing, and the calls after it wait. Its Messages go to the 
 
 The wiring builds the story memory writer outside `AppSettings` because the seed of the agent configuration adds no entry to an existing database. A writer configured in `AppSettings` would leave every older database with no story memory.
 
+## The Options view
+
+The Options Agent receives the same active Character cards, lore entries, secrets, and dramatic-irony closing line as Narration and Impersonate. That keeps offered Actions faithful to active lore without exposing unloaded keyed entries.
+
 ## The quantifier's role
 
-The model reports which Characters are present now. The engine derives who entered and who left, from a diff of the previous result and the current one.
+The model reports which Characters are present now. The engine derives who entered and who left from a diff of the previous and current results. The Quantifier sees Rooms without Regions. Region membership comes from the map, or from the Room the Persona moved from when an added Room is created.
 
 Presence detection and transition reasoning are different jobs. Presence detection is structured extraction over a fixed schema: the model names the Characters it can see in the scene. Transition reasoning would require the model to track prior state across calls and infer who moved since the last result. This is less reliable than a set diff. The engine computes that diff over two lists it already holds. Asking the model for the harder job would couple observation and inference in the same call.
 

@@ -1,5 +1,5 @@
 use super::sections::LAYER_SEPARATOR;
-use super::story_memory::{render_story_memory_layer, MemorySpace};
+use super::story_memory::{render_story_memory_and_post_cut, render_story_memory_layer, MemorySpace};
 use crate::application::prompting::token_budget::{estimate_tokens, CHARS_PER_TOKEN};
 use crate::domain::model::memory_entry::{MemoryEntries, MemoryEntry};
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
@@ -96,4 +96,57 @@ fn test_an_entry_shows_while_its_block_costs_at_most_the_space() {
         !over_space.contains("<MemoryEntries>"),
         "one char over the space drops the entry: {over_space}"
     );
+}
+
+#[test]
+fn test_story_memory_and_post_cut_budget_jointly_inside_memory_space() {
+    let history = opening_history("The story opens at the inn.");
+    let entries = MemoryEntries::new(vec![
+        MemoryEntry {
+            from: 1,
+            to: 2,
+            time: "Day 1".to_string(),
+            place: "Gate".to_string(),
+            took_part: vec!["Mara".to_string()],
+            others: Vec::new(),
+            what_happened: "Met Katryn at the gate.".to_string(),
+        },
+        MemoryEntry {
+            from: 3,
+            to: 4,
+            time: "Day 2".to_string(),
+            place: "Inn".to_string(),
+            took_part: vec!["Mara".to_string()],
+            others: Vec::new(),
+            what_happened: "Spoke at the inn.".to_string(),
+        },
+    ]);
+    let unlocked_card = "<LoadedLore>\nStill active from earlier in the story:\n--- Katryn ---\nDescription: Keyed card unlocked only when the older memory entry stays.\n</LoadedLore>\n";
+    let post_cut_for = |dropped: usize| {
+        if dropped == 0 {
+            unlocked_card.to_string()
+        } else {
+            String::new()
+        }
+    };
+
+    let (both_mem, both_lore) =
+        render_story_memory_and_post_cut(&history, &entries, MemorySpace::of(500), post_cut_for);
+    assert!(both_mem.contains("Met Katryn"));
+    assert_eq!(both_lore, unlocked_card);
+
+    let (fit_mem_only, _) =
+        render_story_memory_and_post_cut(&history, &entries, MemorySpace::of(500), |_| {
+            String::new()
+        });
+    let tight_space = estimate_tokens(&fit_mem_only) + 2;
+    let (trimmed_mem, trimmed_lore) = render_story_memory_and_post_cut(
+        &history,
+        &entries,
+        MemorySpace::of(tight_space),
+        post_cut_for,
+    );
+    assert!(!trimmed_mem.contains("Met Katryn"));
+    assert!(trimmed_mem.contains("Spoke at the inn."));
+    assert!(trimmed_lore.is_empty());
 }

@@ -15,4 +15,6 @@ pub struct StartingScenario {
     pub text: String,
     #[serde(default, rename = "characters")]
     pub characters_present: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fired_triggers: Vec<String>,
 }

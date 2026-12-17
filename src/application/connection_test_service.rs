@@ -54,7 +54,7 @@ impl ConnectionTestService {
         connection: &LlmConnection,
     ) -> Result<ConnectionTestResult, ApplicationError> {
         connection.check_api_key_available()?;
-        let provider = (self.provider_factory)(connection);
+        let provider = (self.provider_factory)(connection)?;
         let started = Instant::now();
         let (backend_name, model_name) = match provider.complete(
             CallPurpose::ConnectionTest,

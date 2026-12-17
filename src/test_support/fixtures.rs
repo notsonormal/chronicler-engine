@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::domain::model::character::{CharacterSheet, CharacterCard, PersonaCard};
+use crate::domain::model::lorebook::Lorebook;
 use crate::domain::model::map::{Direction, MapDef, Overworld, Region, Room};
 use crate::domain::model::game::GameId;
 use crate::domain::model::message::{Maker, Message, Swipe};
@@ -19,7 +20,9 @@ use crate::domain::model::state::message_types::{MessageKind, MessageType, Story
 use crate::domain::model::story_window::StoryWindowEntry;
 use crate::domain::model::tail::{LastMessageControls, Tail};
 use crate::adapters::driven::storage::TxToken;
-use crate::domain::model::trigger::{ComparisonOperator, Trigger, TriggerNarration, TriggerRequirement};
+use crate::domain::model::trigger::{
+    ComparisonOperator, Trigger, TriggerLoads, TriggerNarration, TriggerRequirement,
+};
 use crate::domain::model::scenario::StartingScenario;
 use crate::domain::model::world::{WorldCard, WorldManifest};
 use crate::adapters::driven::storage::{Storage, StorageCall};
@@ -169,17 +172,19 @@ impl TestTrigger {
     ) -> Trigger {
         Trigger {
             key,
-            character_id: character_id.to_string(),
-            requirement: TriggerRequirement {
+            character_id: Some(character_id.to_string()),
+            requirement: Some(TriggerRequirement {
                 operator: op,
                 threshold: n,
-            },
-            narration: TriggerNarration {
+            }),
+            narration: Some(TriggerNarration {
                 name: header_name,
                 narration_prompt,
-            },
+            }),
             repeat: false,
             room_id,
+            region_id: None,
+            loads: TriggerLoads::default(),
         }
     }
 }
@@ -196,6 +201,7 @@ impl TestMap {
             items: vec![],
             image_path: None,
             navigation_description: None,
+            region_id: None,
         }
     }
 
@@ -237,7 +243,13 @@ pub struct TestSwipeState;
 
 impl TestSwipeState {
     pub fn in_room(room_id: &str) -> SwipeState {
-        SwipeState::starting(None, &std::collections::HashSet::new(), room_id)
+        SwipeState::starting(
+            None,
+            &std::collections::HashSet::new(),
+            &std::collections::HashSet::new(),
+            &Lorebook::default(),
+            room_id,
+        )
     }
 }
 
@@ -370,6 +382,7 @@ pub fn create_test_map() -> MapDef {
         items: vec![],
         image_path: None,
         navigation_description: None,
+        region_id: None,
     };
 
     let room2 = Room {
@@ -380,6 +393,7 @@ pub fn create_test_map() -> MapDef {
         items: vec![],
         image_path: None,
         navigation_description: None,
+        region_id: None,
     };
 
     let room3 = Room {
@@ -390,6 +404,7 @@ pub fn create_test_map() -> MapDef {
         items: vec![],
         image_path: None,
         navigation_description: None,
+        region_id: None,
     };
 
     let region = Region {
@@ -419,6 +434,7 @@ pub fn create_test_world_with_scenario() -> WorldCard {
             starting_room_id: "room1".to_string(),
             text: "You wake up in a cozy room.".to_string(),
             characters_present: vec![],
+            fired_triggers: vec![],
         }],
         ..Default::default()
     }
@@ -600,6 +616,7 @@ pub fn llm_message(
         created_at: chrono::Utc::now() + chrono::Duration::seconds(created_offset_secs),
         game: None,
         call_kind: None,
+        unprompted_entries: Vec::new(),
     }
 }
 
@@ -613,7 +630,7 @@ pub fn make_noop_save_fn() -> SaveLlmMessageFn {
 
 /// The recorder sends every call to `provider`, whatever Connection the call names.
 pub fn fixed_provider(provider: Arc<dyn LlmProvider>) -> ProviderFactory {
-    Arc::new(move |_connection: &LlmConnection| Arc::clone(&provider))
+    Arc::new(move |_connection: &LlmConnection| Ok(Arc::clone(&provider)))
 }
 
 pub fn make_test_recorder(provider: Arc<dyn LlmProvider>) -> Arc<LlmCallRecorder> {
@@ -706,9 +723,17 @@ impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for WarnLogBuffer {
 }
 
 pub fn capture_warn_logs(run_fn: impl FnOnce()) -> String {
+    capture_logs_at(tracing::Level::WARN, run_fn)
+}
+
+pub fn capture_info_logs(run_fn: impl FnOnce()) -> String {
+    capture_logs_at(tracing::Level::INFO, run_fn)
+}
+
+fn capture_logs_at(level: tracing::Level, run_fn: impl FnOnce()) -> String {
     let bytes = Arc::new(std::sync::Mutex::new(Vec::new()));
     let subscriber = tracing_subscriber::fmt()
-        .with_max_level(tracing::Level::WARN)
+        .with_max_level(level)
         .with_writer(WarnLogBuffer(Arc::clone(&bytes)))
         .with_ansi(false)
         .finish();

@@ -145,12 +145,102 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(self.errors(triggers_schema, valid), [])
         without_key = [{k: v for k, v in valid[0].items() if k != "key"}]
         without_char = [{k: v for k, v in valid[0].items() if k != "character_id"}]
+        without_req = [{k: v for k, v in valid[0].items() if k != "requirement"}]
+        load_only = [
+            {
+                "key": "enter_valley",
+                "repeat": True,
+                "region_id": "valley_road",
+                "loads": {"characters": ["katryn"], "lore": ["rosa_complex"]},
+            }
+        ]
+        both_places = [{**load_only[0], "room_id": "entrance_hall"}]
         with_null_room = [{**valid[0], "room_id": None}]
         with_empty_room = [{**valid[0], "room_id": ""}]
         self.assertNotEqual(self.errors(triggers_schema, without_key), [])
         self.assertNotEqual(self.errors(triggers_schema, without_char), [])
+        self.assertNotEqual(self.errors(triggers_schema, without_req), [])
+        self.assertEqual(self.errors(triggers_schema, load_only), [])
+        self.assertNotEqual(self.errors(triggers_schema, both_places), [])
         self.assertEqual(self.errors(triggers_schema, with_null_room), [])
         self.assertNotEqual(self.errors(triggers_schema, with_empty_room), [])
+
+    def test_the_lorebook_schema_and_scenario_fired_triggers(self) -> None:
+        lorebook_schema = vd.load_json(self.SCHEMAS / "lorebook.schema.json")
+        world_schema = vd.load_json(self.SCHEMAS / "world.schema.json")
+        map_schema = vd.load_json(self.SCHEMAS / "map.schema.json")
+        valid_lb = {
+            "character_modes": [
+                {"character_id": "katryn", "mode": "keyed"},
+                {"character_id": "laurie", "mode": "always_on", "keys": ["Laurie"]},
+            ],
+            "entries": [
+                {
+                    "key": "rosa_complex",
+                    "name": "R.O.S.A. Complex",
+                    "text": "Hidden facility.",
+                    "mode": "keyed",
+                    "keys": ["R.O.S.A. complex"],
+                }
+            ],
+        }
+        self.assertEqual(self.errors(lorebook_schema, valid_lb), [])
+        self.assertEqual(self.errors(lorebook_schema, {}), [])
+        self.assertNotEqual(
+            self.errors(lorebook_schema, {**valid_lb, "extra": 1}), []
+        )
+        self.assertNotEqual(
+            self.errors(
+                lorebook_schema,
+                {"character_modes": [{"character_id": "katryn", "mode": "invalid"}]},
+            ),
+            [],
+        )
+
+        world = {
+            "id": "w",
+            "name": "W",
+            "description": "d",
+            "global_rules": [],
+            "scenarios": [
+                {
+                    "id": "ch3",
+                    "name": "Chapter 3",
+                    "description": "Later start",
+                    "starting_room_id": "monikas",
+                    "text": "Morning.",
+                    "fired_triggers": ["ch1_intro"],
+                }
+            ],
+        }
+        self.assertEqual(self.errors(world_schema, world), [])
+        self.assertNotEqual(
+            self.errors(
+                map_schema,
+                {
+                    "overworld": {
+                        "id": "m",
+                        "name": "M",
+                        "regions": [
+                            {
+                                "id": "r1",
+                                "name": "R1",
+                                "rooms": [
+                                    {
+                                        "id": "room1",
+                                        "name": "Room 1",
+                                        "description": "d",
+                                        "exits": {},
+                                        "region_id": "r1",
+                                    }
+                                ],
+                            }
+                        ],
+                    }
+                },
+            ),
+            [],
+        )
 
 
 class WorldTriggerTests(unittest.TestCase):
@@ -217,6 +307,103 @@ class WorldTriggerTests(unittest.TestCase):
             )
         self.assertEqual(check_errors, 0)
         self.assertIn("WARN:", output.getvalue())
+
+    def test_missing_region_and_always_on_loads_warn_while_unknown_loads_fail(self) -> None:
+        triggers = [
+            {
+                "key": "load_bad",
+                "repeat": False,
+                "region_id": "missing_region",
+                "loads": {"characters": ["laurie", "ghost"], "lore": ["plot", "missing_lore"]},
+            }
+        ]
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_world_triggers(
+                Path("triggers.json"),
+                triggers,
+                {"laurie"},
+                set(),
+                valid_region_ids={"valley"},
+                char_modes={"laurie": "always_on"},
+                lore_modes={"plot": "always_on"},
+            )
+        out = output.getvalue()
+        self.assertEqual(errors, 2)
+        self.assertIn("WARN:", out)
+        self.assertIn("missing_region", out)
+        self.assertIn("always_on Character 'laurie'", out)
+        self.assertIn("always_on lore entry 'plot'", out)
+        self.assertIn("FAIL:", out)
+        self.assertIn("ghost", out)
+        self.assertIn("missing_lore", out)
+
+
+class LorebookAndScenarioValidationTests(unittest.TestCase):
+    def test_lorebook_invalid_character_mode_fails(self) -> None:
+        lorebook = {
+            "character_modes": [
+                {"character_id": "missing_char", "mode": "keyed"},
+            ],
+            "entries": [],
+        }
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors, _, _ = vd.check_world_lorebook(
+                Path("lorebook.json"), lorebook, {"laurie"}
+            )
+        self.assertEqual(errors, 1)
+        self.assertIn("FAIL:", output.getvalue())
+        self.assertIn("missing_char", output.getvalue())
+
+    def test_scenario_fired_triggers_checks_missing_and_repeating(self) -> None:
+        triggers_by_key = {
+            "one_shot": {"key": "one_shot", "repeat": False},
+            "repeating": {"key": "repeating", "repeat": True},
+        }
+        scenarios = [
+            {"id": "s1", "fired_triggers": ["one_shot", "repeating", "missing_t"]}
+        ]
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_scenario_fired_triggers(
+                Path("world.json"), scenarios, triggers_by_key
+            )
+        out = output.getvalue()
+        self.assertEqual(errors, 1)
+        self.assertIn("FAIL:", out)
+        self.assertIn("missing_t", out)
+        self.assertIn("WARN:", out)
+        self.assertIn("repeating", out)
+
+    def test_unreachable_keyed_lore_entry_warns_while_keyed_char_uses_name(self) -> None:
+        lorebook = {
+            "character_modes": [
+                {"character_id": "katryn", "mode": "keyed", "keys": []},
+            ],
+            "entries": [
+                {
+                    "key": "unreachable",
+                    "name": "Unreachable",
+                    "text": "Text",
+                    "mode": "keyed",
+                    "keys": [],
+                },
+                {
+                    "key": "triggered_lore",
+                    "name": "Triggered",
+                    "text": "Text",
+                    "mode": "keyed",
+                    "keys": [],
+                },
+            ],
+        }
+        triggers = [{"key": "t1", "repeat": False, "loads": {"lore": ["triggered_lore"]}}]
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            vd.check_unreachable_keyed_entries(
+                Path("lorebook.json"), lorebook, triggers, char_names={"katryn": "Katryn"}
+            )
+        out = output.getvalue()
+        self.assertIn("unreachable", out)
+        self.assertNotIn("triggered_lore", out)
+        self.assertNotIn("katryn", out)
 
 
 class PersonaFolderTests(unittest.TestCase):

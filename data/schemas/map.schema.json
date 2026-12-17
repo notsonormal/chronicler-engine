@@ -10,6 +10,7 @@
         "id": { "type": "string" },
         "name": { "type": "string" },
         "regions": {
+          "description": "Named areas that group Rooms. Added Rooms inherit the Region of the Room moved from.",
           "type": "array",
           "items": {
             "type": "object",

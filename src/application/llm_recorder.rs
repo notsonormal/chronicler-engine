@@ -51,7 +51,7 @@ impl LlmCallRecorder {
         &self,
         connection: &LlmConnection,
     ) -> Result<Arc<dyn LlmProvider>, EngineError> {
-        connection.check_api_key_available()?;
+        let provider = (self.provider_factory)(connection)?;
         tracing::info!(
             "LLM provider for Connection '{}': {}, api_key={}",
             connection.id,
@@ -62,7 +62,7 @@ impl LlmCallRecorder {
                 "absent"
             }
         );
-        Ok((self.provider_factory)(connection))
+        Ok(provider)
     }
 
     pub fn complete(
@@ -108,6 +108,18 @@ impl LlmCallRecorder {
         settings: &CallSettings,
         judge: impl FnOnce(&LlmCallResult) -> Result<T, EngineError>,
     ) -> Result<(LlmCallResult, T), EngineError> {
+        self.complete_judged_with(role, call_kind, prompt, settings, judge, |_, _| {})
+    }
+
+    pub fn complete_judged_with<T>(
+        &self,
+        role: Role,
+        call_kind: CallKind,
+        prompt: &[PromptPart],
+        settings: &CallSettings,
+        judge: impl FnOnce(&LlmCallResult) -> Result<T, EngineError>,
+        annotate: impl FnOnce(&LlmCallResult, &mut LlmMessage),
+    ) -> Result<(LlmCallResult, T), EngineError> {
         let provider = self.provider_for(&settings.connection)?;
         let prompt = sanitize_prompt(prompt);
         let mut result = match provider.complete(CallPurpose::Role(role), &prompt, settings) {
@@ -141,7 +153,14 @@ impl LlmCallRecorder {
 
         let mut message = result.to_message(settings.game, call_kind);
         message.error_message = verdict.as_ref().err().map(Self::recorded_error_message);
-        if let Err(save_error) = self.record_message(settings, || (*self.save_fn)(&message)) {
+        if verdict.is_ok() {
+            annotate(&result, &mut message);
+        }
+        let mut saved = false;
+        if let Err(save_error) = self.record_message(settings, || {
+            saved = true;
+            (*self.save_fn)(&message)
+        }) {
             if let Err(verdict_error) = verdict {
                 tracing::warn!(
                     "[LLM] failed to record the failed attempt for agent '{}': {save_error}",
@@ -150,6 +169,20 @@ impl LlmCallRecorder {
                 return Err(verdict_error);
             }
             return Err(save_error);
+        }
+        if saved && verdict.is_ok() && !message.unprompted_entries.is_empty() {
+            let entries: Vec<&str> = message
+                .unprompted_entries
+                .iter()
+                .map(|entry| entry.key.as_str())
+                .collect();
+            tracing::info!(
+                game = ?settings.game,
+                call_kind = call_kind.as_str(),
+                count = message.unprompted_entries.len(),
+                entries = ?entries,
+                "Narration named unprompted keyed entries"
+            );
         }
 
         verdict.map(|value| (result, value))
@@ -197,6 +230,7 @@ impl LlmCallRecorder {
             created_at: chrono::Utc::now(),
             game,
             call_kind: Some(call_kind),
+            unprompted_entries: Vec::new(),
         }
     }
 

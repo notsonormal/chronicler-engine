@@ -32,7 +32,8 @@ CREATE TABLE llm_messages (
     error_message TEXT,
     created_at TEXT NOT NULL,
     game_id INTEGER REFERENCES games(id) ON DELETE CASCADE,
-    call_kind TEXT
+    call_kind TEXT,
+    unprompted_entries TEXT NOT NULL DEFAULT '[]'
 );
 
 CREATE INDEX idx_llm_messages_created_at ON llm_messages(created_at DESC);
@@ -71,7 +72,8 @@ CREATE TABLE worlds (
     narrative_perspective TEXT NOT NULL DEFAULT 'third',
     narrative_tense TEXT NOT NULL DEFAULT 'past',
     options_always_on INTEGER NOT NULL DEFAULT 0,
-    triggers TEXT NOT NULL DEFAULT '[]'
+    triggers TEXT NOT NULL DEFAULT '[]',
+    lorebook TEXT NOT NULL DEFAULT '{}'
 );
 
 CREATE TABLE maps (

@@ -45,6 +45,25 @@ impl TextCheckMode {
             Self::SpellGrammar => "Spell + Grammar",
         }
     }
+
+    pub fn enabled(&self) -> Option<EnabledTextCheck> {
+        match self {
+            Self::Disabled => None,
+            Self::Spell => Some(EnabledTextCheck::Spell),
+            Self::Grammar => Some(EnabledTextCheck::Grammar),
+            Self::SpellGrammar => Some(EnabledTextCheck::SpellGrammar),
+        }
+    }
+}
+
+/// A text check mode that checks. `TextCheckMode::Disabled` has no value of this type, so a
+/// checker never decides whether to check.
+/// [TRIVIAL_ENUM]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EnabledTextCheck {
+    Spell,
+    Grammar,
+    SpellGrammar,
 }
 
 impl FromStr for TextCheckMode {

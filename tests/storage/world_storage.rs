@@ -2,6 +2,9 @@ use std::collections::BTreeSet;
 
 use chronicler_engine::domain::model::game::GameId;
 use chronicler_engine::domain::model::llm_message::LlmMessagesFilter;
+use chronicler_engine::domain::model::lorebook::{
+    CharacterMode, EntryMode, LoadedEntries, LoreEntry, Lorebook,
+};
 use chronicler_engine::domain::model::map::{MapDef, Overworld};
 use chronicler_engine::domain::model::scenario::StartingScenario;
 use chronicler_engine::domain::model::settings::{
@@ -11,7 +14,7 @@ use chronicler_engine::domain::model::state::movement::MovementState;
 use chronicler_engine::domain::model::state::scene_state::SceneState;
 use chronicler_engine::domain::model::state::swipe_state::SwipeState;
 use chronicler_engine::domain::model::trigger::{
-    ComparisonOperator, Encounters, Trigger, TriggerNarration, TriggerRequirement,
+    ComparisonOperator, Encounters, Trigger, TriggerLoads, TriggerNarration, TriggerRequirement,
 };
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::adapters::driven::storage::db::DbPool;
@@ -62,6 +65,7 @@ fn make_tagged_world(key: &str, tag: &str, variant: bool) -> WorldCard {
             starting_room_id: "start".to_string(),
             text: format!("{tag} opening"),
             characters_present: vec![],
+            fired_triggers: vec![format!("{tag}_trigger")],
         }],
         default_scenario_id: Some(format!("{tag}_scenario")),
         default_room_image: Some(format!("/images/{tag}.png")),
@@ -83,18 +87,45 @@ fn make_tagged_world(key: &str, tag: &str, variant: bool) -> WorldCard {
         options_always_on: variant,
         triggers: vec![Trigger {
             key: format!("{tag}_trigger"),
-            character_id: format!("{tag}_char"),
-            requirement: TriggerRequirement {
+            character_id: Some(format!("{tag}_char")),
+            requirement: Some(TriggerRequirement {
                 operator: ComparisonOperator::Eq,
                 threshold: 0,
-            },
-            narration: TriggerNarration {
+            }),
+            narration: Some(TriggerNarration {
                 name: format!("{tag} Trigger"),
                 narration_prompt: format!("{tag} prompt"),
-            },
+            }),
             repeat: variant,
             room_id: None,
+            region_id: Some(format!("{tag}_region")),
+            loads: TriggerLoads {
+                characters: vec![format!("{tag}_char")],
+                lore: vec![format!("{tag}_lore")],
+            },
         }],
+        lorebook: Lorebook {
+            character_modes: vec![CharacterMode {
+                character_id: format!("{tag}_char"),
+                mode: if variant {
+                    EntryMode::Keyed
+                } else {
+                    EntryMode::AlwaysOn
+                },
+                keys: vec![format!("{tag} Key")],
+            }],
+            entries: vec![LoreEntry {
+                key: format!("{tag}_lore"),
+                name: format!("{tag} Lore"),
+                text: format!("{tag} lore text"),
+                mode: if variant {
+                    EntryMode::Keyed
+                } else {
+                    EntryMode::AlwaysOn
+                },
+                keys: vec![format!("{tag} Lore Key")],
+            }],
+        },
     }
 }
 
@@ -109,6 +140,10 @@ fn assert_tagged_card(card: &WorldCard, key: &str, tag: &str, variant: bool) {
         "scenarios must survive the re-seed"
     );
     assert_eq!(card.scenarios[0].id, format!("{tag}_scenario"));
+    assert_eq!(
+        card.scenarios[0].fired_triggers,
+        vec![format!("{tag}_trigger")]
+    );
     assert_eq!(
         card.default_scenario_id.as_deref(),
         Some(format!("{tag}_scenario").as_str())
@@ -144,8 +179,23 @@ fn assert_tagged_card(card: &WorldCard, key: &str, tag: &str, variant: bool) {
     assert_eq!(card.options_always_on, variant);
     assert_eq!(card.triggers.len(), 1);
     assert_eq!(card.triggers[0].key, format!("{tag}_trigger"));
-    assert_eq!(card.triggers[0].character_id, format!("{tag}_char"));
+    assert_eq!(
+        card.triggers[0].character_id.as_deref(),
+        Some(format!("{tag}_char").as_str())
+    );
+    assert_eq!(
+        card.triggers[0].region_id.as_deref(),
+        Some(format!("{tag}_region").as_str())
+    );
+    assert_eq!(card.triggers[0].loads.lore, vec![format!("{tag}_lore")]);
     assert_eq!(card.triggers[0].repeat, variant);
+    assert_eq!(card.lorebook.character_modes.len(), 1);
+    assert_eq!(
+        card.lorebook.character_modes[0].character_id,
+        format!("{tag}_char")
+    );
+    assert_eq!(card.lorebook.entries.len(), 1);
+    assert_eq!(card.lorebook.entries[0].key, format!("{tag}_lore"));
 }
 
 #[test]
@@ -520,15 +570,24 @@ fn test_v48_database_migrates_to_v49_discarding_games_and_moving_triggers_with_c
     assert_eq!(world.world_card.triggers.len(), 3);
     // Characters ordered by key (`carla` then `gabriella`), then list order within each Character.
     assert_eq!(world.world_card.triggers[0].key, "arrival");
-    assert_eq!(world.world_card.triggers[0].character_id, "carla");
+    assert_eq!(
+        world.world_card.triggers[0].character_id.as_deref(),
+        Some("carla")
+    );
     assert_eq!(world.world_card.triggers[1].key, "gabriella_introduction");
-    assert_eq!(world.world_card.triggers[1].character_id, "gabriella");
+    assert_eq!(
+        world.world_card.triggers[1].character_id.as_deref(),
+        Some("gabriella")
+    );
     assert_eq!(
         world.world_card.triggers[1].room_id.as_deref(),
         Some("entrance_hall")
     );
     assert_eq!(world.world_card.triggers[2].key, "arrival_2");
-    assert_eq!(world.world_card.triggers[2].character_id, "gabriella");
+    assert_eq!(
+        world.world_card.triggers[2].character_id.as_deref(),
+        Some("gabriella")
+    );
     assert!(world.world_card.triggers[2].repeat);
 
     let characters = storage.list_characters(world.world_id).unwrap();
@@ -594,6 +653,8 @@ fn test_world_bundle_view_resolves_present_ids_in_order_and_skips_missing_with_w
         encounters: Encounters::default(),
         fired_triggers: BTreeSet::new(),
         event_record: None,
+        loaded_entries: LoadedEntries::new(),
+        held_by_repeating_triggers: BTreeSet::new(),
     };
 
     let mut present_ids = Vec::new();

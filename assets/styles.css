@@ -2625,6 +2625,47 @@ input[type="checkbox"]:focus {
     overflow-wrap: anywhere;
 }
 
+.llm-message-unprompted {
+    color: var(--color-accent-yellow);
+    background: var(--color-tint-orange);
+    font-size: var(--font-size-xs);
+    font-weight: 700;
+    padding: 2px 6px;
+    border: 1px solid var(--color-tint-orange-edge);
+    border-radius: 4px;
+}
+
+.llm-message-unprompted-list {
+    padding: var(--spacing-xs) var(--spacing-md) var(--spacing-sm);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    overflow-wrap: anywhere;
+}
+
+.llm-message-unprompted-entry {
+    color: var(--color-text-primary);
+}
+
+.llm-message-unprompted-detail {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--spacing-xs);
+    margin-bottom: var(--spacing-md);
+}
+
+.llm-message-unprompted-entries {
+    margin: 0;
+    padding-left: var(--spacing-md);
+    font-size: var(--font-size-xs);
+    color: var(--color-text-primary);
+}
+
+.llm-message-unprompted-kind,
+.llm-message-unprompted-key {
+    color: var(--color-text-muted);
+}
+
 .llm-message-record-model {
     color: var(--color-text-muted);
     font-size: var(--font-size-xs);

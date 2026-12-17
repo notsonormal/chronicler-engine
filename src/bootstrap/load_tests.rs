@@ -625,6 +625,64 @@ fn test_seed_game_data_loads_world_triggers_json() {
     assert_eq!(redmist.world_card.triggers.len(), 1);
     let trigger = &redmist.world_card.triggers[0];
     assert_eq!(trigger.key, "gabriella_introduction");
-    assert_eq!(trigger.character_id, "gabriella");
+    assert_eq!(trigger.character_id.as_deref(), Some("gabriella"));
     assert_eq!(trigger.room_id.as_deref(), Some("entrance_hall"));
+}
+
+#[test]
+fn test_seed_game_data_loads_optional_lorebook_json_and_skips_malformed() {
+    use crate::domain::model::lorebook::EntryMode;
+
+    let storage = Storage::new_in_memory();
+    let temp_data = tempfile::TempDir::new().unwrap();
+    write_world_with_characters(temp_data.path());
+
+    let world_dir = temp_data.path().join("worlds").join("cast_world");
+    std::fs::write(
+        world_dir.join("lorebook.json"),
+        r#"{
+            "character_modes": [
+                {"character_id": "ada", "mode": "keyed", "keys": ["Ada", "the smith"]}
+            ],
+            "entries": [
+                {
+                    "key": "forge_secret",
+                    "name": "Forge Secret",
+                    "text": "The iron holds a flaw.",
+                    "mode": "keyed",
+                    "keys": ["iron flaw"]
+                }
+            ]
+        }"#,
+    )
+    .unwrap();
+
+    seed_game_data(&storage, temp_data.path()).expect("seed succeeds");
+    let loaded = storage.require_world("cast_world").unwrap();
+    assert_eq!(loaded.world_card.lorebook.character_modes.len(), 1);
+    assert_eq!(
+        loaded.world_card.lorebook.character_modes[0].mode,
+        EntryMode::Keyed
+    );
+    assert_eq!(loaded.world_card.lorebook.entries.len(), 1);
+    assert_eq!(loaded.world_card.lorebook.entries[0].key, "forge_secret");
+
+    let bad_dir = temp_data.path().join("worlds").join("bad_lb");
+    std::fs::create_dir_all(&bad_dir).unwrap();
+    std::fs::write(
+        bad_dir.join("world.json"),
+        r#"{"id":"bad_lb","name":"Bad LB","description":"d","global_rules":[]}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        bad_dir.join("map.json"),
+        r#"{"overworld":{"id":"m","name":"M","regions":[]}}"#,
+    )
+    .unwrap();
+    std::fs::write(bad_dir.join("lorebook.json"), "{ not json").unwrap();
+
+    seed_game_data(&storage, temp_data.path()).expect("malformed lorebook skips cleanly");
+    let bad = storage.require_world("bad_lb").unwrap();
+    assert!(bad.world_card.lorebook.character_modes.is_empty());
+    assert!(bad.world_card.lorebook.entries.is_empty());
 }

@@ -81,9 +81,9 @@ fn test_the_probe_asks_the_provider_for_eight_tokens() {
     let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
     let provider_seen = Arc::clone(&seen);
     let (service, _storage) = make_service(Arc::new(move |_config: &LlmConnection| {
-        Arc::new(RecordingProvider {
+        Ok(Arc::new(RecordingProvider {
             seen: Arc::clone(&provider_seen),
-        }) as Arc<dyn LlmProvider>
+        }) as Arc<dyn LlmProvider>)
     }));
 
     run_saved(&service).expect("the probe passes");

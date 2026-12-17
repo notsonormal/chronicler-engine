@@ -11,6 +11,7 @@ pub mod generation_parameters;
 pub mod history_cut;
 pub mod llm_backend;
 pub mod llm_message;
+pub mod lorebook;
 pub mod map;
 pub mod memory_entry;
 pub mod message;
@@ -43,6 +44,8 @@ mod generation_tests;
 mod history_cut_tests;
 #[cfg(test)]
 mod llm_backend_tests;
+#[cfg(test)]
+mod lorebook_tests;
 #[cfg(test)]
 mod map_tests;
 #[cfg(test)]

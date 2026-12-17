@@ -6,6 +6,7 @@ use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
 use chronicler_engine::adapters::driving::http::AppState;
 
 use chronicler_engine::domain::model::agent::Role;
+use chronicler_engine::domain::model::lorebook::{CharacterMode, EntryMode, LoreEntry, Lorebook};
 use chronicler_engine::domain::model::prompt_part::PromptRole;
 use chronicler_engine::domain::model::settings::{AppSettings, TextCheckMode, TextCheckSettings};
 use chronicler_engine::domain::model::map::Room;
@@ -27,8 +28,9 @@ use crate::support::http_fixtures::{
     break_start_room, corrupt_start_state, room_header_of, story_of, OFFERED_SET,
 };
 use crate::support::http_requests::{
-    fetch_status_label, assert_answers_nothing, fetch_busy_status, post_action, post_action_check,
-    post_form, response_body, wait_settled, post_on_last_message, fetch_part,
+    assert_answers_nothing, fetch_body, fetch_busy_status, fetch_part, fetch_status_label,
+    post_action, post_action_check, post_empty, post_form, post_on_last_message, response_body,
+    wait_settled,
 };
 
 // [docs/specs/actions.md] SCENARIO: 1.1
@@ -107,7 +109,7 @@ async fn test_input_persisted_before_narration_http() {
 async fn test_quantifier_character_fires_trigger_http() {
     use chronicler_engine::domain::model::character::CharacterCard;
     use chronicler_engine::domain::model::trigger::{
-        ComparisonOperator, Trigger, TriggerNarration, TriggerRequirement,
+        ComparisonOperator, Trigger, TriggerLoads, TriggerNarration, TriggerRequirement,
     };
 
     let character = CharacterCard {
@@ -118,17 +120,19 @@ async fn test_quantifier_character_fires_trigger_http() {
     };
     let trigger = Trigger {
         key: "greeting".to_string(),
-        character_id: "character_1".to_string(),
-        requirement: TriggerRequirement {
+        character_id: Some("character_1".to_string()),
+        requirement: Some(TriggerRequirement {
             operator: ComparisonOperator::Eq,
             threshold: 0,
-        },
-        narration: TriggerNarration {
+        }),
+        narration: Some(TriggerNarration {
             name: "Greeting".to_string(),
             narration_prompt: "The Character greets you warmly.".to_string(),
-        },
+        }),
         repeat: false,
         room_id: None,
+        region_id: None,
+        loads: TriggerLoads::default(),
     };
     let data = TestDataBuilder::default_test()
         .characters(vec![character])
@@ -408,7 +412,7 @@ async fn test_failing_narrator_sets_failed_status_http() {
 async fn test_trigger_narration_failure_preserves_main_sets_failed_http() {
     use chronicler_engine::domain::model::character::CharacterCard;
     use chronicler_engine::domain::model::trigger::{
-        ComparisonOperator, Trigger, TriggerNarration, TriggerRequirement,
+        ComparisonOperator, Trigger, TriggerLoads, TriggerNarration, TriggerRequirement,
     };
 
     let character = CharacterCard {
@@ -419,17 +423,19 @@ async fn test_trigger_narration_failure_preserves_main_sets_failed_http() {
     };
     let trigger = Trigger {
         key: "greeting".to_string(),
-        character_id: "character_1".to_string(),
-        requirement: TriggerRequirement {
+        character_id: Some("character_1".to_string()),
+        requirement: Some(TriggerRequirement {
             operator: ComparisonOperator::Eq,
             threshold: 0,
-        },
-        narration: TriggerNarration {
+        }),
+        narration: Some(TriggerNarration {
             name: "Greeting".to_string(),
             narration_prompt: "The Character greets you.".to_string(),
-        },
+        }),
         repeat: false,
         room_id: None,
+        region_id: None,
+        loads: TriggerLoads::default(),
     };
     let data = TestDataBuilder::default_test()
         .characters(vec![character])
@@ -914,13 +920,7 @@ async fn test_blank_slash_guide_returns_400_and_starts_no_job_http() {
 // [docs/specs/actions.md] SCENARIO: 1.12
 #[tokio::test]
 async fn test_slash_command_bypasses_text_check_http() {
-    let settings = AppSettings {
-        text_check: TextCheckSettings {
-            mode: TextCheckMode::Spell,
-            ignored_words: vec![],
-        },
-        ..Default::default()
-    };
+    let settings = text_check_settings(TextCheckMode::Spell);
     let (app, state) = app_with_model_and_settings(
         Arc::new(
             ScriptedModel::new()
@@ -961,13 +961,7 @@ async fn test_slash_command_bypasses_text_check_http() {
 // [docs/specs/actions.md] SCENARIO: 1.19
 #[tokio::test]
 async fn test_text_check_preview_lists_each_issue_with_its_kind_http() {
-    let settings = AppSettings {
-        text_check: TextCheckSettings {
-            mode: TextCheckMode::Spell,
-            ignored_words: vec![],
-        },
-        ..Default::default()
-    };
+    let settings = text_check_settings(TextCheckMode::Spell);
     let (app, _state) = app_with_model_and_settings(Arc::new(ScriptedModel::new()), settings);
 
     let resp = post_action_check(&app, "look at the casle").await;
@@ -1189,6 +1183,7 @@ async fn test_a_destination_that_spells_an_added_room_moves_the_player_into_it_h
         "added_misty_glade".to_string(),
         "Misty Glade",
         "A glade the player visited before.",
+        None,
     );
     corrupt_start_state(&storage, active_game_of(&state), |start| {
         start
@@ -1478,13 +1473,7 @@ async fn test_typed_input_replaces_user_placeholder_and_leaves_other_macros_http
 // [docs/specs/actions.md] SCENARIO: 6.6
 #[tokio::test]
 async fn test_text_check_replaces_user_placeholder_before_checking_http() {
-    let settings = AppSettings {
-        text_check: TextCheckSettings {
-            mode: TextCheckMode::Spell,
-            ignored_words: vec![],
-        },
-        ..Default::default()
-    };
+    let settings = text_check_settings(TextCheckMode::Spell);
     let data = TestDataBuilder::default_test()
         .persona(TestPersona::named("Thrandil"))
         .build();
@@ -1543,6 +1532,104 @@ async fn test_text_check_replaces_user_placeholder_before_checking_http() {
         .find(|m| m.message_type == MessageType::Input)
         .expect("Input should be saved");
     assert_eq!(input.text(), "Thrandil looks around.");
+}
+
+// [docs/specs/actions.md] SCENARIO: 6.9
+#[tokio::test]
+async fn test_a_checked_action_is_sent_as_typed_not_as_the_checked_copy_http() {
+    let settings = text_check_settings(TextCheckMode::Spell);
+    let data = TestDataBuilder::default_test()
+        .persona(TestPersona::named("/guide"))
+        .build();
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .settings(settings)
+        .model(Arc::new(ScriptedModel::new().turn("The guard nods back.")))
+        .build_with_state();
+
+    let resp = post_action_check(&app, "{{user}} waves.").await;
+    assert_answers_nothing(resp).await;
+    assert!(
+        wait_settled(&state, 2000).await,
+        "clean checked action should dispatch and settle"
+    );
+
+    let messages = story_of(&state);
+    let input = messages
+        .iter()
+        .find(|m| m.message_type == MessageType::Input)
+        .expect("the typed Input should be saved, not sent as a /guide");
+    assert_eq!(input.text(), "/guide waves.");
+}
+
+fn text_check_settings(mode: TextCheckMode) -> AppSettings {
+    AppSettings {
+        text_check: TextCheckSettings {
+            mode,
+            ignored_words: vec![],
+        },
+        ..Default::default()
+    }
+}
+
+// [docs/specs/actions.md] SCENARIO: 6.10
+#[tokio::test]
+async fn test_a_disabled_text_check_sends_the_action_at_once_http() {
+    let (app, state) = TestAppBuilder::default_test()
+        .settings(text_check_settings(TextCheckMode::Disabled))
+        .model(Arc::new(
+            ScriptedModel::new().turn("The castle gate stands open."),
+        ))
+        .build_with_state();
+
+    let resp = post_action_check(&app, "look at the casle").await;
+    assert_answers_nothing(resp).await;
+    assert!(
+        wait_settled(&state, 2000).await,
+        "the unchecked Action should dispatch and settle"
+    );
+
+    let input = story_of(&state)
+        .into_iter()
+        .find(|m| m.message_type == MessageType::Input)
+        .expect("the typed Input should be saved");
+    assert_eq!(input.text(), "look at the casle");
+}
+
+// [docs/specs/actions.md] SCENARIO: 6.11
+#[tokio::test]
+async fn test_a_failed_settings_read_sends_the_action_without_a_check_http() {
+    let (storage, failures) = empty_sqlite_storage().with_test_failures();
+    let (app, state) = TestAppBuilder::default_test()
+        .storage(Arc::new(storage))
+        .settings(text_check_settings(TextCheckMode::Spell))
+        .build_with_state();
+    let body = response_body(post_action_check(&app, "look at the casle").await).await;
+    assert!(
+        body.contains("text-check-preview"),
+        "the saved mode opens a preview while the settings read: {body}"
+    );
+
+    failures.set(
+        StorageCall::GetSettings,
+        TestOverride::internal("settings read failure"),
+    );
+    let resp = post_action_check(&app, "look at the casle").await;
+    assert_answers_nothing(resp).await;
+    assert!(
+        wait_settled(&state, 2000).await,
+        "the sent Action should settle"
+    );
+
+    let status = fetch_busy_status(&app).await;
+    assert!(
+        status.contains(r#"data-status="failed""#),
+        "the sent Action starts a Job, which fails on its own settings read: {status}"
+    );
+    assert!(
+        status_error_message(&status).contains("settings read failure"),
+        "the Job's failure names the settings read: {status}"
+    );
 }
 
 // [docs/specs/actions.md] SCENARIO: 6.7
@@ -1618,4 +1705,408 @@ async fn test_guide_and_impersonate_replace_user_placeholder_while_filtering_oth
         !impersonate_prompt.contains("{{user}}"),
         "impersonate prompt must not hold raw {{user}}: {impersonate_prompt}"
     );
+}
+
+// [docs/specs/actions.md] SCENARIO: 6.12
+#[tokio::test]
+async fn test_region_scoped_trigger_fires_in_authored_and_added_rooms_http() {
+    use chronicler_engine::domain::model::map::{MapDef, Overworld, Region};
+    use chronicler_engine::domain::model::trigger::{Trigger, TriggerLoads, TriggerNarration};
+
+    let map = MapDef {
+        overworld: Overworld {
+            id: "ow".to_string(),
+            name: "World".to_string(),
+            regions: vec![
+                Region {
+                    id: "mall".to_string(),
+                    name: "Mall".to_string(),
+                    rooms: vec![TestMap::room("fountain")],
+                },
+                Region {
+                    id: "valley".to_string(),
+                    name: "Valley".to_string(),
+                    rooms: vec![TestMap::room("valley_road")],
+                },
+            ],
+        },
+    };
+    let triggers = vec![
+        Trigger {
+            key: "valley_arrival".to_string(),
+            character_id: None,
+            requirement: None,
+            narration: Some(TriggerNarration {
+                name: "Valley Arrival".to_string(),
+                narration_prompt: "Cold wind sweeps the valley.".to_string(),
+            }),
+            repeat: false,
+            room_id: None,
+            region_id: Some("valley".to_string()),
+            loads: TriggerLoads::default(),
+        },
+        Trigger {
+            key: "valley_echo".to_string(),
+            character_id: None,
+            requirement: None,
+            narration: Some(TriggerNarration {
+                name: "Valley Echo".to_string(),
+                narration_prompt: "Distant hum in the valley.".to_string(),
+            }),
+            repeat: true,
+            room_id: None,
+            region_id: Some("valley".to_string()),
+            loads: TriggerLoads::default(),
+        },
+    ];
+    let data = TestDataBuilder::default_test()
+        .map(map)
+        .triggers(triggers)
+        .build();
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("You reach the valley road.")
+            .after_narration(analysis_report(&[], Some("valley_road")))
+            .event_narration("A cold wind greets you.")
+            .after_narration(analysis_report(&[], None))
+            .narration("You slip into an old shed.")
+            .after_narration(analysis_report_of_new_place("Old Shed", "A rusted shed."))
+            .event_narration("The hum reaches even inside the shed.")
+            .after_narration(analysis_report(&[], None))
+            .narration("You head back to the mall.")
+            .after_narration(analysis_report(&[], Some("fountain"))),
+    );
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .model(model)
+        .build_with_state();
+
+    assert_answers_nothing(post_action(&app, "walk to valley").await).await;
+    assert!(wait_settled(&state, 2000).await);
+    assert_answers_nothing(post_action(&app, "enter old shed").await).await;
+    assert!(wait_settled(&state, 2000).await);
+    assert_answers_nothing(post_action(&app, "return to mall").await).await;
+    assert!(wait_settled(&state, 2000).await);
+
+    let messages = story_of(&state);
+    let events: Vec<&str> = messages.iter().filter_map(|m| m.event_header()).collect();
+    assert_eq!(events, vec!["Valley Arrival", "Valley Echo"]);
+}
+
+// [docs/specs/actions.md] SCENARIO: 6.13
+#[tokio::test]
+async fn test_load_only_and_multi_match_triggers_http() {
+    use chronicler_engine::domain::model::trigger::{Trigger, TriggerLoads, TriggerNarration};
+
+    let triggers = vec![
+        Trigger {
+            key: "silent_load".to_string(),
+            character_id: None,
+            requirement: None,
+            narration: None,
+            repeat: false,
+            room_id: None,
+            region_id: None,
+            loads: TriggerLoads::default(),
+        },
+        Trigger {
+            key: "first_event".to_string(),
+            character_id: None,
+            requirement: None,
+            narration: Some(TriggerNarration {
+                name: "First Event".to_string(),
+                narration_prompt: "First event happens.".to_string(),
+            }),
+            repeat: false,
+            room_id: None,
+            region_id: None,
+            loads: TriggerLoads::default(),
+        },
+        Trigger {
+            key: "second_event".to_string(),
+            character_id: None,
+            requirement: None,
+            narration: Some(TriggerNarration {
+                name: "Second Event".to_string(),
+                narration_prompt: "Second event happens.".to_string(),
+            }),
+            repeat: false,
+            room_id: None,
+            region_id: None,
+            loads: TriggerLoads::default(),
+        },
+    ];
+    let data = TestDataBuilder::default_test().triggers(triggers).build();
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("You look around.")
+            .after_narration(analysis_report(&[], None))
+            .event_narration("First event strikes.")
+            .after_narration(analysis_report(&[], None))
+            .narration("You look again.")
+            .after_narration(analysis_report(&[], None))
+            .event_narration("Second event strikes.")
+            .after_narration(analysis_report(&[], None)),
+    );
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .model(model)
+        .build_with_state();
+
+    assert_answers_nothing(post_action(&app, "look").await).await;
+    assert!(wait_settled(&state, 2000).await);
+
+    let debug_after_first = state
+        .game_view_query
+        .get_debug_state(active_game_of(&state))
+        .expect("debug state");
+    assert!(debug_after_first.fired_triggers.contains("silent_load"));
+    assert!(debug_after_first.fired_triggers.contains("first_event"));
+    assert!(!debug_after_first.fired_triggers.contains("second_event"));
+    let events_after_first: Vec<String> = story_of(&state)
+        .iter()
+        .filter_map(|m| m.event_header().map(str::to_string))
+        .collect();
+    assert_eq!(events_after_first, vec!["First Event"]);
+
+    assert_answers_nothing(post_action(&app, "look again").await).await;
+    assert!(wait_settled(&state, 2000).await);
+
+    let events_after_second: Vec<String> = story_of(&state)
+        .iter()
+        .filter_map(|m| m.event_header().map(str::to_string))
+        .collect();
+    assert_eq!(events_after_second, vec!["First Event", "Second Event"]);
+}
+
+// [docs/specs/actions.md] SCENARIO: 6.14
+#[tokio::test]
+async fn test_lorebook_real_sqlite_anchors_impersonate_and_swipe_rollback_http() {
+    const DRAMATIC_IRONY_CLOSING_LINE: &str = "Each Character speaks only from what she has seen or been told in the story. Secrets work as dramatic irony: they shape how their owner acts, as subtext, until the story reveals them.";
+
+    let mut katryn = TestCharacter::named("katryn", "Katryn");
+    katryn.sheet.secrets = "Carries a forged seal.".to_string();
+    let lorebook = Lorebook {
+        character_modes: vec![CharacterMode {
+            character_id: "katryn".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec!["Katryn".to_string()],
+        }],
+        entries: vec![
+            LoreEntry {
+                key: "vault".to_string(),
+                name: "Obsidian Vault".to_string(),
+                text: "Hidden beneath the chapel.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["vault".to_string()],
+            },
+            LoreEntry {
+                key: "cipher".to_string(),
+                name: "Broken Cipher".to_string(),
+                text: "Used once in the courtyard.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["cipher".to_string()],
+            },
+        ],
+    };
+    let data = TestDataBuilder::default_test()
+        .characters(vec![katryn])
+        .lorebook(lorebook)
+        .build();
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn("Temporary narration.")
+            .turn("You uncover the obsidian vault under the chapel.")
+            .turn("Nothing stands near the altar.")
+            .turn("Let me check behind the altar."),
+    );
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .model(Arc::clone(&model))
+        .build_with_state();
+
+    assert_answers_nothing(post_action(&app, "look first").await).await;
+    assert!(wait_settled(&state, 2000).await);
+    for _ in 0..2 {
+        assert!(
+            post_on_last_message(&app, "/history/delete")
+                .await
+                .status()
+                .is_success()
+        );
+    }
+    let id_before_action = story_of(&state).last().expect("opening left").id;
+
+    assert_answers_nothing(post_action(&app, "Ask about Katryn.").await).await;
+    assert!(wait_settled(&state, 2000).await);
+
+    let msgs = story_of(&state);
+    let input_msg = msgs.iter().rev().nth(1).expect("saved Input");
+    let narr_msg = msgs.last().expect("saved Narration");
+    let synthetic_id = (id_before_action + 1) as i64;
+    assert!(
+        input_msg.id > id_before_action + 1,
+        "deleted messages created an AUTOINCREMENT gap above {id_before_action}: {}",
+        input_msg.id
+    );
+
+    let debug_json: serde_json::Value =
+        serde_json::from_str(&fetch_body(&app, "/debug/state").await).expect("debug json");
+    assert_eq!(
+        debug_json["loaded_entries"]["characters"]["katryn"].as_i64(),
+        Some(input_msg.id as i64),
+        "Katryn must anchor at real Input SQLite id, not synthetic {synthetic_id}: {debug_json}"
+    );
+    assert_eq!(
+        debug_json["loaded_entries"]["lore"]["vault"].as_i64(),
+        Some(narr_msg.id as i64),
+        "vault must anchor at real Narration SQLite id: {debug_json}"
+    );
+
+    assert!(
+        post_on_last_message(&app, "/swipe/new")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(wait_settled(&state, 2000).await);
+    let debug_retry: serde_json::Value =
+        serde_json::from_str(&fetch_body(&app, "/debug/state").await).expect("debug json");
+    assert!(
+        debug_retry["loaded_entries"]["lore"].get("vault").is_none(),
+        "retried swipe without vault keyword removes vault: {debug_retry}"
+    );
+
+    let switch_to_0 = post_empty(&app, &format!("/message/{}/swipe/0", narr_msg.id)).await;
+    assert!(switch_to_0.status().is_success());
+    let debug_sw0: serde_json::Value =
+        serde_json::from_str(&fetch_body(&app, "/debug/state").await).expect("debug json");
+    assert_eq!(
+        debug_sw0["loaded_entries"]["lore"]["vault"].as_i64(),
+        Some(narr_msg.id as i64)
+    );
+
+    assert_answers_nothing(post_action(&app, "/impersonate").await).await;
+    assert!(wait_settled(&state, 2000).await);
+    let imp_call = model
+        .calls()
+        .into_iter()
+        .filter(|c| c.role == Role::Narrator)
+        .next_back()
+        .expect("impersonate call recorded")
+        .user_prompt();
+    assert!(imp_call.contains("--- Katryn ---"), "{imp_call}");
+    assert!(
+        imp_call.contains("Secrets (dramatic irony): Carries a forged seal."),
+        "{imp_call}"
+    );
+    assert!(
+        imp_call.contains("--- Obsidian Vault ---\nHidden beneath the chapel."),
+        "{imp_call}"
+    );
+    assert!(imp_call.contains(DRAMATIC_IRONY_CLOSING_LINE), "{imp_call}");
+    assert!(!imp_call.contains("Broken Cipher"), "{imp_call}");
+}
+
+// [docs/specs/actions.md] SCENARIO: 6.15
+#[tokio::test]
+async fn test_trigger_loads_enter_event_narration_prompt_and_hold_on_retrigger_http() {
+    use chronicler_engine::domain::model::trigger::{Trigger, TriggerLoads, TriggerNarration};
+
+    let mut katryn = TestCharacter::named("katryn", "Katryn");
+    katryn.sheet.secrets = "Guards the east gate.".to_string();
+    let lorebook = Lorebook {
+        character_modes: vec![CharacterMode {
+            character_id: "katryn".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec!["Katryn".to_string()],
+        }],
+        entries: vec![LoreEntry {
+            key: "vault".to_string(),
+            name: "Obsidian Vault".to_string(),
+            text: "Sealed under iron.".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec!["vault".to_string()],
+        }],
+    };
+    let trigger = Trigger {
+        key: "vault_arrival".to_string(),
+        character_id: None,
+        requirement: None,
+        narration: Some(TriggerNarration {
+            name: "Vault Arrival".to_string(),
+            narration_prompt: "Show Katryn opening the sealed room.".to_string(),
+        }),
+        repeat: false,
+        room_id: None,
+        region_id: None,
+        loads: TriggerLoads {
+            characters: vec!["katryn".to_string()],
+            lore: vec!["vault".to_string()],
+        },
+    };
+    let data = TestDataBuilder::default_test()
+        .characters(vec![katryn])
+        .lorebook(lorebook)
+        .trigger(trigger)
+        .build();
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("You hear chains rattle.")
+            .after_narration(analysis_report(&[], None))
+            .event_narration("Katryn unbolts the iron door.")
+            .after_narration(analysis_report(&[], None))
+            .event_narration("The iron vault groans open.")
+            .after_narration(analysis_report(&[], None)),
+    );
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .model(Arc::clone(&model))
+        .build_with_state();
+
+    assert_answers_nothing(post_action(&app, "look").await).await;
+    assert!(wait_settled(&state, 2000).await);
+
+    // Trigger ran on the main narration; delete the first event narration so main narration is last for Retrigger.
+    assert!(
+        post_on_last_message(&app, "/history/delete")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(
+        post_on_last_message(&app, "/retrigger")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(wait_settled(&state, 2000).await);
+
+    let event_calls: Vec<_> = model
+        .calls()
+        .into_iter()
+        .filter(|c| c.role == Role::Trigger)
+        .collect();
+    assert_eq!(
+        event_calls.len(),
+        2,
+        "expected initial Event + Retrigger Event"
+    );
+    for call in &event_calls {
+        let prompt = call.user_prompt();
+        assert!(
+            prompt.contains("<LoadedLore>")
+                && prompt.contains("--- Katryn ---")
+                && prompt.contains("--- Obsidian Vault ---\nSealed under iron."),
+            "event and retrigger event prompts both read Trigger-loaded entries: {prompt}"
+        );
+    }
+    let debug_json: serde_json::Value =
+        serde_json::from_str(&fetch_body(&app, "/debug/state").await).expect("debug json");
+    assert!(
+        debug_json["loaded_entries"]["characters"]
+            .get("katryn")
+            .is_some()
+    );
+    assert!(debug_json["loaded_entries"]["lore"].get("vault").is_some());
 }

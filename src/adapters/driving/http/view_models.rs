@@ -7,6 +7,7 @@ use crate::domain::model::dock::OptionsFailure;
 use crate::domain::model::game::GameId;
 use crate::domain::model::llm_backend::LlmBackendType;
 use crate::domain::model::llm_message::{CallKind, LlmMessage, LlmMessagesFilter};
+use crate::domain::model::lorebook::UnpromptedEntry;
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
 use crate::domain::model::settings::{
     NarrativePerspective, NarrativeTense, NarratorMode, ReasoningEffort, ResponseLength,
@@ -16,7 +17,7 @@ use crate::application::generation::gate::PendingRow;
 use crate::domain::model::state::message_types::MessageType;
 use crate::domain::model::story_window::StoryWindowEntry;
 use crate::domain::model::tail::LastMessageControls;
-use crate::adapters::driven::text_check::CheckResult;
+use crate::application::ports::text_checker::CheckResult;
 use crate::adapters::driving::http::utils::template_helpers::truncated_preview;
 use crate::adapters::driving::http::utils::view_models::{
     markdown_to_html, markdown_to_inline_html, ImagesShown,
@@ -263,6 +264,25 @@ impl PreviewIssueView {
 }
 
 #[derive(Debug, Clone)]
+pub struct UnpromptedEntryView {
+    pub kind: &'static str,
+    pub kind_label: &'static str,
+    pub key: String,
+    pub name: String,
+}
+
+impl From<&UnpromptedEntry> for UnpromptedEntryView {
+    fn from(entry: &UnpromptedEntry) -> Self {
+        Self {
+            kind: entry.kind.as_str(),
+            kind_label: entry.kind.label(),
+            key: entry.key.clone(),
+            name: entry.name.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
 pub struct LlmMessageRowView {
     pub id: i64,
     pub role_name: String,
@@ -271,6 +291,7 @@ pub struct LlmMessageRowView {
     pub model_name: String,
     pub timestamp: String,
     pub error_summary: Option<String>,
+    pub unprompted_entries: Vec<UnpromptedEntryView>,
 }
 
 impl From<&LlmMessage> for LlmMessageRowView {
@@ -283,6 +304,11 @@ impl From<&LlmMessage> for LlmMessageRowView {
             model_name: msg.model_name.clone(),
             timestamp: msg.created_at.format("%H:%M:%S").to_string(),
             error_summary: msg.error_message.as_deref().map(truncated_preview),
+            unprompted_entries: msg
+                .unprompted_entries
+                .iter()
+                .map(UnpromptedEntryView::from)
+                .collect(),
         }
     }
 }
@@ -297,6 +323,7 @@ pub struct LlmMessageRecordView {
     pub sent_parts: Vec<SentPartView>,
     pub parsed_response: String,
     pub error_message: Option<String>,
+    pub unprompted_entries: Vec<UnpromptedEntryView>,
     pub raw_request_json: String,
     pub raw_response_json: String,
 }
@@ -341,6 +368,11 @@ impl From<&LlmMessage> for LlmMessageRecordView {
             sent_parts: msg.sent_parts().iter().map(SentPartView::from).collect(),
             parsed_response: msg.parsed_response.clone(),
             error_message: msg.error_message.clone(),
+            unprompted_entries: msg
+                .unprompted_entries
+                .iter()
+                .map(UnpromptedEntryView::from)
+                .collect(),
             raw_request_json: pretty_json(&msg.raw_request_json),
             raw_response_json: pretty_json(&msg.raw_response_json),
         }

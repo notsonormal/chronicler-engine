@@ -1,9 +1,10 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use crate::domain::model::agent::Kind;
 use crate::domain::model::character::CharacterCard;
+use crate::domain::model::lorebook::{EntryMode, LoadedEntryKey, Lorebook};
 use crate::domain::model::map::MapDef;
 use crate::domain::model::quantifier::{
     CharacterTransition, CharacterTransitions, CharacterTransitionType, QuantifierResult,
@@ -24,6 +25,7 @@ pub struct GameWorld<'a> {
     pub map: &'a MapDef,
     pub characters: &'a HashMap<String, CharacterCard>,
     pub triggers: &'a [Trigger],
+    pub lorebook: &'a Lorebook,
     pub persona_name: &'a str,
 }
 
@@ -41,24 +43,14 @@ pub fn apply(
     result: &QuantifierResult,
     world: &GameWorld<'_>,
     kind: Kind,
+    current_message: i64,
+    kept_history_floor: i64,
 ) -> Result<RulesOutcome> {
     let is_event = kind == Kind::Event;
     let previous_character_ids = state.scene.characters_present.clone();
 
     if !is_event {
-        let destination = result.destination.as_deref().map(str::trim);
-        if let Some(destination) = destination.filter(|destination| !destination.is_empty()) {
-            let room_before = state.movement.current_room_id.clone();
-            attempt_movement(
-                &mut state,
-                destination,
-                result.new_room_description.as_deref(),
-                world.map,
-            );
-            if state.movement.current_room_id != room_before {
-                state.movement.player_chosen_room = false;
-            }
-        }
+        apply_movement_if_named(&mut state, result, world.map);
     }
     assert_state_consistency(&state, world.map, world.characters)?;
 
@@ -72,7 +64,14 @@ pub fn apply(
     let fired = if is_event {
         None
     } else {
-        fired_trigger(&state, world)
+        let matching = evaluate_triggers(&state, world);
+        apply_matching_triggers(
+            &mut state,
+            world,
+            &matching,
+            current_message,
+            kept_history_floor,
+        )
     };
     state.event_record = fired.clone();
 
@@ -83,17 +82,124 @@ pub fn apply(
     Ok(RulesOutcome { state, fired })
 }
 
-fn fired_trigger(state: &SwipeState, world: &GameWorld<'_>) -> Option<EventRecord> {
-    evaluate_triggers(state, world)
-        .into_iter()
-        .next()
-        .map(|trigger| EventRecord {
-            trigger_key: trigger.key.clone(),
-            repeat: trigger.repeat,
-            header_name: trigger.narration.name.clone(),
-            direction: TemplateVars::new(world.persona_name)
-                .render(&trigger.narration.narration_prompt),
-        })
+fn apply_movement_if_named(state: &mut SwipeState, result: &QuantifierResult, map: &MapDef) {
+    let Some(destination) = result
+        .destination
+        .as_deref()
+        .map(str::trim)
+        .filter(|destination| !destination.is_empty())
+    else {
+        return;
+    };
+    let room_before = state.movement.current_room_id.clone();
+    attempt_movement(
+        state,
+        destination,
+        result.new_room_description.as_deref(),
+        map,
+    );
+    if state.movement.current_room_id != room_before {
+        state.movement.player_chosen_room = false;
+    }
+}
+
+fn apply_matching_triggers(
+    state: &mut SwipeState,
+    world: &GameWorld<'_>,
+    matching: &[&Trigger],
+    current_message: i64,
+    kept_history_floor: i64,
+) -> Option<EventRecord> {
+    let previously_held = std::mem::take(&mut state.held_by_repeating_triggers);
+    let mut new_held = BTreeSet::new();
+    let mut fired_event = None;
+
+    for trigger in matching {
+        let loaded = resolved_trigger_loads(trigger, world);
+        record_trigger_loads(
+            state,
+            loaded,
+            trigger.repeat,
+            &previously_held,
+            &mut new_held,
+            current_message,
+            kept_history_floor,
+        );
+        if let Some(narration) = &trigger.narration {
+            if fired_event.is_none() {
+                fired_event = Some(EventRecord {
+                    trigger_key: trigger.key.clone(),
+                    repeat: trigger.repeat,
+                    header_name: narration.name.clone(),
+                    direction: TemplateVars::new(world.persona_name)
+                        .render(&narration.narration_prompt),
+                });
+            }
+        } else if !trigger.repeat {
+            state.fired_triggers.insert(trigger.key.clone());
+        }
+    }
+
+    state.held_by_repeating_triggers = new_held;
+    fired_event
+}
+
+fn resolved_trigger_loads(trigger: &Trigger, world: &GameWorld<'_>) -> Vec<LoadedEntryKey> {
+    let mut keys = Vec::new();
+    for character_id in &trigger.loads.characters {
+        if !world.characters.contains_key(character_id) {
+            tracing::warn!(
+                trigger_key = %trigger.key,
+                character_id = %character_id,
+                reason = "missing_loaded_character",
+                "Trigger load skipped: Character is missing from the World"
+            );
+            continue;
+        }
+        if world.lorebook.is_character_keyed(character_id) {
+            keys.push(LoadedEntryKey::Character(character_id.clone()));
+        }
+    }
+    for lore_key in &trigger.loads.lore {
+        let Some(entry) = world.lorebook.entry(lore_key) else {
+            tracing::warn!(
+                trigger_key = %trigger.key,
+                lore_key = %lore_key,
+                reason = "missing_loaded_lore",
+                "Trigger load skipped: lore entry is missing from the World"
+            );
+            continue;
+        };
+        if entry.mode == EntryMode::Keyed {
+            keys.push(LoadedEntryKey::Lore(lore_key.clone()));
+        }
+    }
+    keys
+}
+
+fn record_trigger_loads(
+    state: &mut SwipeState,
+    entries: Vec<LoadedEntryKey>,
+    repeat: bool,
+    previously_held: &BTreeSet<LoadedEntryKey>,
+    new_held: &mut BTreeSet<LoadedEntryKey>,
+    current_message: i64,
+    kept_history_floor: i64,
+) {
+    for key in entries {
+        let should_reanchor = match state.loaded_entries.get(&key) {
+            None => true,
+            Some(at) => at < kept_history_floor && (!repeat || !previously_held.contains(&key)),
+        };
+        if should_reanchor {
+            state
+                .loaded_entries
+                .set_anchor(key.clone(), current_message);
+        }
+        if repeat {
+            new_held.insert(key);
+        }
+    }
 }
 
 fn attempt_movement(
@@ -107,7 +213,8 @@ fn attempt_movement(
             .map(str::trim)
             .filter(|description| !description.is_empty())
             .unwrap_or(ADDED_ROOM_FALLBACK_DESCRIPTION);
-        add_room(state, map, destination, description)
+        let region_id = state.current_region_id(map).map(str::to_string);
+        add_room(state, map, destination, description, region_id)
     });
     state.movement.current_room_id = room_id;
 }
@@ -131,71 +238,162 @@ fn apply_character_transitions(state: &mut SwipeState, events: &[CharacterTransi
 }
 
 fn evaluate_triggers<'a>(state: &SwipeState, world: &GameWorld<'a>) -> Vec<&'a Trigger> {
-    let current_room_id = &state.movement.current_room_id;
-    let mut results = Vec::new();
+    let current_region_id = state.current_region_id(world.map);
+    world
+        .triggers
+        .iter()
+        .filter(|trigger| trigger_matches(trigger, state, current_region_id, world))
+        .collect()
+}
 
-    for trigger in world.triggers {
-        if !world.characters.contains_key(&trigger.character_id) {
-            tracing::warn!(
-                trigger_key = %trigger.key,
-                character_id = %trigger.character_id,
-                reason = "missing_character",
-                "Trigger skipped: Character is missing from the World"
-            );
-            continue;
-        }
+fn trigger_matches(
+    trigger: &Trigger,
+    state: &SwipeState,
+    current_region_id: Option<&str>,
+    world: &GameWorld<'_>,
+) -> bool {
+    let trigger_name = trigger
+        .narration
+        .as_ref()
+        .map_or(trigger.key.as_str(), |n| n.name.as_str());
+    let char_label = trigger.character_id.as_deref().unwrap_or("");
 
-        if let Some(room_id) = trigger.room_id.as_deref() {
-            if world.map.get_room_by_id(room_id).is_none() {
+    if !trigger.repeat && state.fired_triggers.contains(&trigger.key) {
+        tracing::debug!(
+            trigger_key = %trigger.key,
+            character_id = %char_label,
+            trigger = %trigger_name,
+            reason = "already_fired",
+            "Trigger skipped"
+        );
+        return false;
+    }
+    if trigger.room_id.is_some() && trigger.region_id.is_some() {
+        tracing::warn!(
+            trigger_key = %trigger.key,
+            reason = "both_room_and_region",
+            "Trigger skipped: both room_id and region_id are set"
+        );
+        return false;
+    }
+    if !matches_character_requirement(trigger, state, world, trigger_name) {
+        return false;
+    }
+    if !matches_room(trigger, state, world, char_label, trigger_name) {
+        return false;
+    }
+    if !matches_region(trigger, current_region_id, world, char_label, trigger_name) {
+        return false;
+    }
+    true
+}
+
+fn matches_character_requirement(
+    trigger: &Trigger,
+    state: &SwipeState,
+    world: &GameWorld<'_>,
+    trigger_name: &str,
+) -> bool {
+    match (
+        trigger.character_id.as_deref(),
+        trigger.requirement.as_ref(),
+    ) {
+        (None, None) => true,
+        (Some(character_id), Some(requirement)) => {
+            if !world.characters.contains_key(character_id) {
                 tracing::warn!(
                     trigger_key = %trigger.key,
-                    room_id = %room_id,
-                    reason = "missing_room",
-                    "Trigger skipped: Room is missing from the World map"
+                    character_id = %character_id,
+                    reason = "missing_character",
+                    "Trigger skipped: Character is missing from the World"
                 );
-                continue;
+                return false;
             }
-            if room_id != current_room_id {
+            if !state.encounters.check_condition(character_id, requirement) {
                 tracing::debug!(
                     trigger_key = %trigger.key,
-                    character_id = %trigger.character_id,
-                    trigger = %trigger.narration.name,
-                    reason = "room_mismatch",
+                    character_id = %character_id,
+                    trigger = %trigger_name,
+                    reason = "condition_not_met",
                     "Trigger skipped"
                 );
-                continue;
+                return false;
             }
+            true
         }
-
-        if !state
-            .encounters
-            .check_condition(&trigger.character_id, &trigger.requirement)
-        {
-            tracing::debug!(
+        _ => {
+            tracing::warn!(
                 trigger_key = %trigger.key,
-                character_id = %trigger.character_id,
-                trigger = %trigger.narration.name,
-                reason = "condition_not_met",
-                "Trigger skipped"
+                reason = "unpaired_character_requirement",
+                "Trigger skipped: character_id and requirement must both be set or both omitted"
             );
-            continue;
+            false
         }
-
-        if !trigger.repeat && state.fired_triggers.contains(&trigger.key) {
-            tracing::debug!(
-                trigger_key = %trigger.key,
-                character_id = %trigger.character_id,
-                trigger = %trigger.narration.name,
-                reason = "already_fired",
-                "Trigger skipped"
-            );
-            continue;
-        }
-
-        results.push(trigger);
     }
+}
 
-    results
+fn matches_room(
+    trigger: &Trigger,
+    state: &SwipeState,
+    world: &GameWorld<'_>,
+    char_label: &str,
+    trigger_name: &str,
+) -> bool {
+    let Some(room_id) = trigger.room_id.as_deref() else {
+        return true;
+    };
+    if world.map.get_room_by_id(room_id).is_none() {
+        tracing::warn!(
+            trigger_key = %trigger.key,
+            room_id = %room_id,
+            reason = "missing_room",
+            "Trigger skipped: Room is missing from the World map"
+        );
+        return false;
+    }
+    if room_id != state.movement.current_room_id {
+        tracing::debug!(
+            trigger_key = %trigger.key,
+            character_id = %char_label,
+            trigger = %trigger_name,
+            reason = "room_mismatch",
+            "Trigger skipped"
+        );
+        return false;
+    }
+    true
+}
+
+fn matches_region(
+    trigger: &Trigger,
+    current_region_id: Option<&str>,
+    world: &GameWorld<'_>,
+    char_label: &str,
+    trigger_name: &str,
+) -> bool {
+    let Some(region_id) = trigger.region_id.as_deref() else {
+        return true;
+    };
+    if world.map.region_by_id(region_id).is_none() {
+        tracing::warn!(
+            trigger_key = %trigger.key,
+            region_id = %region_id,
+            reason = "missing_region",
+            "Trigger skipped: Region is missing from the World map"
+        );
+        return false;
+    }
+    if current_region_id != Some(region_id) {
+        tracing::debug!(
+            trigger_key = %trigger.key,
+            character_id = %char_label,
+            trigger = %trigger_name,
+            reason = "region_mismatch",
+            "Trigger skipped"
+        );
+        return false;
+    }
+    true
 }
 
 #[cfg(feature = "diagnostics")]

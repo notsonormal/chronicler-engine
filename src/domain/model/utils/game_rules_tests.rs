@@ -6,6 +6,7 @@ use proptest::prelude::*;
 use crate::domain::model::agent::Kind;
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::generation::GenerationOrder;
+use crate::domain::model::lorebook::{LoadedEntries, Lorebook};
 use crate::domain::model::map::{MapDef, Room};
 use crate::domain::model::message::SwipeAt;
 use crate::domain::model::quantifier::QuantifierResult;
@@ -14,7 +15,7 @@ use crate::domain::model::state::movement::MovementState;
 use crate::domain::model::state::scene_state::SceneState;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::trigger::{
-    ComparisonOperator, Encounters, Trigger, TriggerNarration, TriggerRequirement,
+    ComparisonOperator, Encounters, Trigger, TriggerLoads, TriggerNarration, TriggerRequirement,
 };
 use crate::domain::model::utils::game_rules::{apply, GameWorld, RulesOutcome};
 use crate::test_support::*;
@@ -24,6 +25,7 @@ struct RulesDeps {
     persona: Arc<PersonaCard>,
     characters: HashMap<String, CharacterCard>,
     triggers: Vec<Trigger>,
+    lorebook: Lorebook,
 }
 
 fn rules_deps(map: MapDef, characters: Vec<CharacterCard>) -> RulesDeps {
@@ -43,6 +45,7 @@ fn rules_deps_with_triggers(
             .map(|character| (character.id.clone(), character))
             .collect(),
         triggers,
+        lorebook: Lorebook::default(),
     }
 }
 
@@ -75,6 +78,8 @@ fn swipe_with_fired(
         },
         encounters: log,
         fired_triggers,
+        loaded_entries: LoadedEntries::new(),
+        held_by_repeating_triggers: BTreeSet::new(),
     }
 }
 
@@ -113,9 +118,10 @@ fn rule_step_of(
         map: &deps.map,
         characters: &deps.characters,
         triggers: &deps.triggers,
+        lorebook: &deps.lorebook,
         persona_name: &deps.persona.sheet.name,
     };
-    let outcome = apply(swipe.clone(), result, &world, kind)?;
+    let outcome = apply(swipe.clone(), result, &world, kind, 0, 0)?;
     *swipe = outcome.state.clone();
     Ok(outcome)
 }
@@ -145,14 +151,16 @@ fn make_trigger(
 ) -> Trigger {
     Trigger {
         key: key.to_string(),
-        character_id: character_id.to_string(),
-        requirement,
-        narration: TriggerNarration {
+        character_id: Some(character_id.to_string()),
+        requirement: Some(requirement),
+        narration: Some(TriggerNarration {
             name: "Test Event".to_string(),
             narration_prompt: "Test trigger".to_string(),
-        },
+        }),
         repeat,
         room_id: None,
+        region_id: None,
+        loads: TriggerLoads::default(),
     }
 }
 
@@ -165,14 +173,16 @@ fn make_trigger_with_room(
 ) -> Trigger {
     Trigger {
         key: key.to_string(),
-        character_id: character_id.to_string(),
-        requirement,
-        narration: TriggerNarration {
+        character_id: Some(character_id.to_string()),
+        requirement: Some(requirement),
+        narration: Some(TriggerNarration {
             name: "Test Event".to_string(),
             narration_prompt: "Test trigger".to_string(),
-        },
+        }),
         repeat,
         room_id: Some(room_id.to_string()),
+        region_id: None,
+        loads: TriggerLoads::default(),
     }
 }
 
@@ -183,7 +193,10 @@ fn always_met_trigger(key: &str, character_id: &str, name: &str) -> Trigger {
         requirement(ComparisonOperator::Gte, 0),
         true,
     );
-    trigger.narration.name = name.to_string();
+    trigger.narration = Some(TriggerNarration {
+        name: name.to_string(),
+        narration_prompt: "Test trigger".to_string(),
+    });
     trigger
 }
 
@@ -209,14 +222,16 @@ fn trigger_shapes() -> impl Strategy<Value = (Trigger, bool)> {
             (
                 Trigger {
                     key: "test_event".to_string(),
-                    character_id: "gabriella".to_string(),
-                    requirement: requirement(operator, threshold),
-                    narration: TriggerNarration {
+                    character_id: Some("gabriella".to_string()),
+                    requirement: Some(requirement(operator, threshold)),
+                    narration: Some(TriggerNarration {
                         name: "Test Event".to_string(),
                         narration_prompt: "Test trigger".to_string(),
-                    },
+                    }),
                     repeat,
                     room_id: room_id.map(|room_id| room_id.to_string()),
+                    region_id: None,
+                    loads: TriggerLoads::default(),
                 },
                 fired,
             )
@@ -372,7 +387,7 @@ fn test_the_step_uses_a_room_the_rules_added() {
     let added_id = "added_secret_cave".to_string();
     swipe.movement.added_rooms.insert(
         added_id.clone(),
-        Room::added(added_id.clone(), "Secret Cave", "Dark and damp."),
+        Room::added(added_id.clone(), "Secret Cave", "Dark and damp.", None),
     );
 
     rule_step(&mut swipe, &quantifier(&[], Some(&added_id)), &deps).unwrap();
@@ -977,7 +992,10 @@ fn game_rules_fired_record_rendered() {
         requirement(ComparisonOperator::Eq, 0),
         false,
     );
-    trigger.narration.narration_prompt = "{{user}} hears the gate open.".to_string();
+    trigger.narration = Some(TriggerNarration {
+        name: "Test Event".to_string(),
+        narration_prompt: "{{user}} hears the gate open.".to_string(),
+    });
     let mut case = trigger_case(trigger, false, false, 0);
     let persona_name = case.deps.persona.sheet.name.clone();
 
@@ -1280,4 +1298,800 @@ proptest! {
             present = named;
         }
     }
+}
+
+fn two_region_map() -> MapDef {
+    use crate::domain::model::map::{Overworld, Region};
+    MapDef {
+        overworld: Overworld {
+            id: "ow".to_string(),
+            name: "World".to_string(),
+            regions: vec![
+                Region {
+                    id: "mall".to_string(),
+                    name: "Mall".to_string(),
+                    rooms: vec![TestMap::room("fountain"), TestMap::room("bookstore")],
+                },
+                Region {
+                    id: "valley".to_string(),
+                    name: "Valley".to_string(),
+                    rooms: vec![TestMap::room("valley_road"), TestMap::room("rosa_gate")],
+                },
+            ],
+        },
+    }
+}
+
+fn keyed_lorebook(chars: &[&str], lore: &[&str]) -> Lorebook {
+    use crate::domain::model::lorebook::{CharacterMode, EntryMode, LoreEntry};
+    Lorebook {
+        character_modes: chars
+            .iter()
+            .map(|id| CharacterMode {
+                character_id: (*id).to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec![],
+            })
+            .collect(),
+        entries: lore
+            .iter()
+            .map(|key| LoreEntry {
+                key: (*key).to_string(),
+                name: (*key).to_string(),
+                text: "Lore text.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec![],
+            })
+            .collect(),
+    }
+}
+
+fn rule_step_at(
+    kind: Kind,
+    swipe: &mut SwipeState,
+    result: &QuantifierResult,
+    deps: &RulesDeps,
+    message_id: i64,
+) -> Result<RulesOutcome, crate::error::EngineError> {
+    rule_step_at_floor(kind, swipe, result, deps, message_id, 0)
+}
+
+fn rule_step_at_floor(
+    kind: Kind,
+    swipe: &mut SwipeState,
+    result: &QuantifierResult,
+    deps: &RulesDeps,
+    message_id: i64,
+    kept_history_floor: i64,
+) -> Result<RulesOutcome, crate::error::EngineError> {
+    let world = GameWorld {
+        map: &deps.map,
+        characters: &deps.characters,
+        triggers: &deps.triggers,
+        lorebook: &deps.lorebook,
+        persona_name: &deps.persona.sheet.name,
+    };
+    let outcome = apply(
+        swipe.clone(),
+        result,
+        &world,
+        kind,
+        message_id,
+        kept_history_floor,
+    )?;
+    *swipe = outcome.state.clone();
+    Ok(outcome)
+}
+
+#[test]
+fn test_added_room_inherits_starting_room_region_in_game_rules() {
+    let deps = rules_deps(two_region_map(), vec![]);
+    let mut swipe = swipe_in("valley_road");
+
+    rule_step(
+        &mut swipe,
+        &quantifier_adding("Guard Shack", Some("A wooden post.")),
+        &deps,
+    )
+    .unwrap();
+    assert_eq!(swipe.current_region_id(&deps.map), Some("valley"));
+    assert_eq!(
+        swipe.movement.added_rooms["added_guard_shack"]
+            .region_id
+            .as_deref(),
+        Some("valley")
+    );
+
+    rule_step(
+        &mut swipe,
+        &quantifier_adding("Storage Shed", Some("Behind the shack.")),
+        &deps,
+    )
+    .unwrap();
+    assert_eq!(
+        swipe.movement.added_rooms["added_storage_shed"]
+            .region_id
+            .as_deref(),
+        Some("valley")
+    );
+}
+
+#[test]
+fn test_region_scoped_trigger_fires_in_authored_and_added_rooms_of_its_region() {
+    use crate::domain::model::lorebook::LoadedEntryKey;
+
+    let mut deps = rules_deps_with_triggers(
+        two_region_map(),
+        vec![TestCharacter::named("katryn", "Katryn")],
+        vec![Trigger {
+            key: "valley_arrival".to_string(),
+            character_id: None,
+            requirement: None,
+            narration: Some(TriggerNarration {
+                name: "Valley Arrival".to_string(),
+                narration_prompt: "You enter the valley.".to_string(),
+            }),
+            repeat: false,
+            room_id: None,
+            region_id: Some("valley".to_string()),
+            loads: TriggerLoads {
+                characters: vec!["katryn".to_string()],
+                lore: vec!["rosa_complex".to_string()],
+            },
+        }],
+    );
+    deps.lorebook = keyed_lorebook(&["katryn"], &["rosa_complex"]);
+
+    let mut authored_swipe = swipe_in("fountain");
+    let mall_outcome = rule_step_at(
+        Kind::Narration,
+        &mut authored_swipe,
+        &quantifier(&[], Some("bookstore")),
+        &deps,
+        2,
+    )
+    .unwrap();
+    assert!(mall_outcome.fired.is_none());
+    assert!(authored_swipe.loaded_entries.is_empty());
+
+    let authored_valley_outcome = rule_step_at(
+        Kind::Narration,
+        &mut authored_swipe,
+        &quantifier(&[], Some("valley_road")),
+        &deps,
+        3,
+    )
+    .unwrap();
+    assert_eq!(authored_swipe.current_region_id(&deps.map), Some("valley"));
+    assert_eq!(
+        authored_valley_outcome
+            .fired
+            .as_ref()
+            .map(|r| r.trigger_key.as_str()),
+        Some("valley_arrival")
+    );
+    assert_eq!(
+        authored_swipe
+            .loaded_entries
+            .get(&LoadedEntryKey::Character("katryn".to_string())),
+        Some(3)
+    );
+
+    let mut added_swipe = swipe_in("valley_road");
+    let valley_outcome = rule_step_at(
+        Kind::Narration,
+        &mut added_swipe,
+        &quantifier_adding("Trailhead", Some("A dusty trail.")),
+        &deps,
+        4,
+    )
+    .unwrap();
+    assert_eq!(added_swipe.current_region_id(&deps.map), Some("valley"));
+    assert_eq!(
+        valley_outcome
+            .fired
+            .as_ref()
+            .map(|r| r.trigger_key.as_str()),
+        Some("valley_arrival")
+    );
+    assert_eq!(
+        added_swipe
+            .loaded_entries
+            .get(&LoadedEntryKey::Character("katryn".to_string())),
+        Some(4)
+    );
+    assert_eq!(
+        added_swipe
+            .loaded_entries
+            .get(&LoadedEntryKey::Lore("rosa_complex".to_string())),
+        Some(4)
+    );
+}
+
+#[test]
+fn test_load_only_trigger_loads_entries_and_marks_one_shot_fired_without_event() {
+    use crate::domain::model::lorebook::LoadedEntryKey;
+
+    let mut deps = rules_deps_with_triggers(
+        two_region_map(),
+        vec![TestCharacter::named("chadwick", "Chadwick")],
+        vec![Trigger {
+            key: "load_valley_lore".to_string(),
+            character_id: None,
+            requirement: None,
+            narration: None,
+            repeat: false,
+            room_id: None,
+            region_id: Some("valley".to_string()),
+            loads: TriggerLoads {
+                characters: vec!["chadwick".to_string()],
+                lore: vec!["rosa_complex".to_string()],
+            },
+        }],
+    );
+    deps.lorebook = keyed_lorebook(&["chadwick"], &["rosa_complex"]);
+    let mut swipe = swipe_in("valley_road");
+
+    let outcome = rule_step_at(
+        Kind::Narration,
+        &mut swipe,
+        &quantifier(&[], None),
+        &deps,
+        5,
+    )
+    .unwrap();
+
+    assert!(outcome.fired.is_none());
+    assert!(swipe.event_record.is_none());
+    assert!(swipe.fired_triggers.contains("load_valley_lore"));
+    assert_eq!(
+        swipe
+            .loaded_entries
+            .get(&LoadedEntryKey::Character("chadwick".to_string())),
+        Some(5)
+    );
+    assert_eq!(
+        swipe
+            .loaded_entries
+            .get(&LoadedEntryKey::Lore("rosa_complex".to_string())),
+        Some(5)
+    );
+}
+
+#[test]
+fn test_multi_trigger_loads_all_matching_and_fires_only_first_event() {
+    use crate::domain::model::lorebook::LoadedEntryKey;
+
+    let mut deps = rules_deps_with_triggers(
+        two_region_map(),
+        vec![
+            TestCharacter::named("katryn", "Katryn"),
+            TestCharacter::named("octal", "Octal"),
+            TestCharacter::named("ethan", "Ethan"),
+        ],
+        vec![
+            Trigger {
+                key: "load_ethan".to_string(),
+                character_id: None,
+                requirement: None,
+                narration: None,
+                repeat: false,
+                room_id: None,
+                region_id: Some("valley".to_string()),
+                loads: TriggerLoads {
+                    characters: vec!["ethan".to_string()],
+                    lore: vec![],
+                },
+            },
+            Trigger {
+                key: "first_event".to_string(),
+                character_id: None,
+                requirement: None,
+                narration: Some(TriggerNarration {
+                    name: "First Event".to_string(),
+                    narration_prompt: "First.".to_string(),
+                }),
+                repeat: false,
+                room_id: None,
+                region_id: Some("valley".to_string()),
+                loads: TriggerLoads {
+                    characters: vec!["katryn".to_string()],
+                    lore: vec![],
+                },
+            },
+            Trigger {
+                key: "second_event".to_string(),
+                character_id: None,
+                requirement: None,
+                narration: Some(TriggerNarration {
+                    name: "Second Event".to_string(),
+                    narration_prompt: "Second.".to_string(),
+                }),
+                repeat: false,
+                room_id: None,
+                region_id: Some("valley".to_string()),
+                loads: TriggerLoads {
+                    characters: vec!["octal".to_string()],
+                    lore: vec!["rosa_complex".to_string()],
+                },
+            },
+            Trigger {
+                key: "repeat_holder".to_string(),
+                character_id: None,
+                requirement: None,
+                narration: None,
+                repeat: true,
+                room_id: None,
+                region_id: Some("valley".to_string()),
+                loads: TriggerLoads {
+                    characters: vec![],
+                    lore: vec!["valley_lore".to_string()],
+                },
+            },
+        ],
+    );
+    deps.lorebook = keyed_lorebook(
+        &["katryn", "octal", "ethan"],
+        &["rosa_complex", "valley_lore"],
+    );
+    let mut swipe = swipe_in("valley_road");
+
+    let outcome = rule_step_at(
+        Kind::Narration,
+        &mut swipe,
+        &quantifier(&[], None),
+        &deps,
+        7,
+    )
+    .unwrap();
+
+    let fired = outcome.fired.expect("first narration trigger fires");
+    assert_eq!(fired.trigger_key, "first_event");
+    assert!(swipe.fired_triggers.contains("load_ethan"));
+    assert!(!swipe.fired_triggers.contains("first_event"));
+    assert!(!swipe.fired_triggers.contains("second_event"));
+    for key in [
+        LoadedEntryKey::Character("ethan".to_string()),
+        LoadedEntryKey::Character("katryn".to_string()),
+        LoadedEntryKey::Character("octal".to_string()),
+        LoadedEntryKey::Lore("rosa_complex".to_string()),
+        LoadedEntryKey::Lore("valley_lore".to_string()),
+    ] {
+        assert_eq!(swipe.loaded_entries.get(&key), Some(7), "{key:?}");
+    }
+
+    let mut event_state = event_state_of(&swipe, &fired);
+    let event_outcome = rule_step_at(
+        Kind::Event,
+        &mut event_state,
+        &quantifier(&["katryn"], None),
+        &deps,
+        8,
+    )
+    .unwrap();
+    assert!(event_outcome.fired.is_none());
+    assert!(
+        event_state
+            .held_by_repeating_triggers
+            .contains(&LoadedEntryKey::Lore("valley_lore".to_string())),
+        "Kind::Event keeps held_by_repeating_triggers from the Narration"
+    );
+
+    let next_outcome = rule_step_at(
+        Kind::Narration,
+        &mut event_state,
+        &quantifier(&["katryn"], None),
+        &deps,
+        10,
+    )
+    .unwrap();
+    assert_eq!(
+        next_outcome.fired.as_ref().map(|r| r.trigger_key.as_str()),
+        Some("second_event")
+    );
+    assert_eq!(
+        event_state
+            .loaded_entries
+            .get(&LoadedEntryKey::Character("octal".to_string())),
+        Some(7),
+        "second_event already loaded octal at message 7 and keeps that anchor"
+    );
+}
+
+#[test]
+fn test_repeating_trigger_updates_hold_and_keeps_existing_anchor() {
+    use crate::domain::model::lorebook::LoadedEntryKey;
+
+    let mut deps = rules_deps_with_triggers(
+        two_region_map(),
+        vec![TestCharacter::named("katryn", "Katryn")],
+        vec![Trigger {
+            key: "valley_repeat".to_string(),
+            character_id: None,
+            requirement: None,
+            narration: None,
+            repeat: true,
+            room_id: None,
+            region_id: Some("valley".to_string()),
+            loads: TriggerLoads {
+                characters: vec!["katryn".to_string()],
+                lore: vec!["rosa_complex".to_string()],
+            },
+        }],
+    );
+    deps.lorebook = keyed_lorebook(&["katryn"], &["rosa_complex"]);
+    let katryn = LoadedEntryKey::Character("katryn".to_string());
+    let complex = LoadedEntryKey::Lore("rosa_complex".to_string());
+
+    let mut swipe = swipe_in("valley_road");
+    rule_step_at(
+        Kind::Narration,
+        &mut swipe,
+        &quantifier(&[], None),
+        &deps,
+        5,
+    )
+    .unwrap();
+    assert_eq!(swipe.loaded_entries.get(&katryn), Some(5));
+    assert_eq!(swipe.loaded_entries.get(&complex), Some(5));
+    assert!(swipe.held_by_repeating_triggers.contains(&katryn));
+
+    rule_step_at(
+        Kind::Narration,
+        &mut swipe,
+        &quantifier(&[], Some("rosa_gate")),
+        &deps,
+        6,
+    )
+    .unwrap();
+    assert_eq!(swipe.loaded_entries.get(&katryn), Some(5));
+    assert_eq!(swipe.loaded_entries.get(&complex), Some(5));
+
+    rule_step_at(
+        Kind::Narration,
+        &mut swipe,
+        &quantifier(&[], Some("fountain")),
+        &deps,
+        8,
+    )
+    .unwrap();
+    assert!(swipe.held_by_repeating_triggers.is_empty());
+    assert_eq!(swipe.loaded_entries.get(&katryn), Some(5));
+
+    rule_step_at(
+        Kind::Narration,
+        &mut swipe,
+        &quantifier(&[], Some("valley_road")),
+        &deps,
+        12,
+    )
+    .unwrap();
+    assert_eq!(swipe.loaded_entries.get(&katryn), Some(5));
+    assert_eq!(swipe.loaded_entries.get(&complex), Some(5));
+    assert!(swipe.held_by_repeating_triggers.contains(&katryn));
+    assert!(swipe.held_by_repeating_triggers.contains(&complex));
+}
+
+#[test]
+fn test_repeating_trigger_keeps_earlier_anchor_when_inside_kept_history() {
+    use crate::domain::model::lorebook::LoadedEntryKey;
+
+    let mut deps = rules_deps_with_triggers(
+        two_region_map(),
+        vec![TestCharacter::named("katryn", "Katryn")],
+        vec![Trigger {
+            key: "valley_repeat".to_string(),
+            character_id: None,
+            requirement: None,
+            narration: None,
+            repeat: true,
+            room_id: None,
+            region_id: Some("valley".to_string()),
+            loads: TriggerLoads {
+                characters: vec!["katryn".to_string()],
+                lore: vec!["rosa_complex".to_string()],
+            },
+        }],
+    );
+    deps.lorebook = keyed_lorebook(&["katryn"], &["rosa_complex"]);
+    let katryn = LoadedEntryKey::Character("katryn".to_string());
+    let complex = LoadedEntryKey::Lore("rosa_complex".to_string());
+
+    let mut swipe = swipe_in("fountain");
+    swipe.loaded_entries.record_if_absent(katryn.clone(), 3);
+
+    rule_step_at_floor(
+        Kind::Narration,
+        &mut swipe,
+        &quantifier(&[], Some("valley_road")),
+        &deps,
+        5,
+        3,
+    )
+    .unwrap();
+    assert_eq!(swipe.loaded_entries.get(&katryn), Some(3));
+    assert_eq!(swipe.loaded_entries.get(&complex), Some(5));
+    assert!(swipe.held_by_repeating_triggers.contains(&katryn));
+    assert!(swipe.held_by_repeating_triggers.contains(&complex));
+}
+
+#[test]
+fn test_one_shot_trigger_reanchors_only_entries_outside_kept_history() {
+    use crate::domain::model::lorebook::LoadedEntryKey;
+
+    let mut deps = rules_deps_with_triggers(
+        two_region_map(),
+        vec![
+            TestCharacter::named("katryn", "Katryn"),
+            TestCharacter::named("octal", "Octal"),
+        ],
+        vec![Trigger {
+            key: "valley_arrival".to_string(),
+            character_id: None,
+            requirement: None,
+            narration: Some(TriggerNarration {
+                name: "Valley Arrival".to_string(),
+                narration_prompt: "You enter the valley.".to_string(),
+            }),
+            repeat: false,
+            room_id: None,
+            region_id: Some("valley".to_string()),
+            loads: TriggerLoads {
+                characters: vec!["katryn".to_string(), "octal".to_string()],
+                lore: vec!["rosa_complex".to_string()],
+            },
+        }],
+    );
+    deps.lorebook = keyed_lorebook(&["katryn", "octal"], &["rosa_complex"]);
+    let katryn = LoadedEntryKey::Character("katryn".to_string());
+    let octal = LoadedEntryKey::Character("octal".to_string());
+    let complex = LoadedEntryKey::Lore("rosa_complex".to_string());
+
+    let mut swipe = swipe_in("fountain");
+    swipe.loaded_entries.record_if_absent(katryn.clone(), 3);
+    swipe.loaded_entries.record_if_absent(octal.clone(), 5);
+
+    let outcome = rule_step_at_floor(
+        Kind::Narration,
+        &mut swipe,
+        &quantifier(&[], Some("valley_road")),
+        &deps,
+        10,
+        5,
+    )
+    .unwrap();
+    assert!(outcome.fired.is_some());
+    assert_eq!(
+        swipe.loaded_entries.get(&katryn),
+        Some(10),
+        "entry anchored before kept_history_floor (3 < 5) re-anchors at current message"
+    );
+    assert_eq!(
+        swipe.loaded_entries.get(&octal),
+        Some(5),
+        "entry anchored at kept_history_floor (5 >= 5) keeps its anchor for prefix cache"
+    );
+    assert_eq!(swipe.loaded_entries.get(&complex), Some(10));
+}
+
+#[test]
+fn test_repeating_trigger_reanchors_on_hold_entry_after_cut_and_keeps_held_across_cut() {
+    use crate::domain::model::lorebook::LoadedEntryKey;
+
+    let mut deps = rules_deps_with_triggers(
+        two_region_map(),
+        vec![
+            TestCharacter::named("katryn", "Katryn"),
+            TestCharacter::named("octal", "Octal"),
+        ],
+        vec![Trigger {
+            key: "valley_repeat".to_string(),
+            character_id: None,
+            requirement: None,
+            narration: None,
+            repeat: true,
+            room_id: None,
+            region_id: Some("valley".to_string()),
+            loads: TriggerLoads {
+                characters: vec!["katryn".to_string(), "octal".to_string()],
+                lore: vec!["rosa_complex".to_string()],
+            },
+        }],
+    );
+    deps.lorebook = keyed_lorebook(&["katryn", "octal"], &["rosa_complex"]);
+    let katryn = LoadedEntryKey::Character("katryn".to_string());
+    let octal = LoadedEntryKey::Character("octal".to_string());
+    let complex = LoadedEntryKey::Lore("rosa_complex".to_string());
+
+    let mut swipe = swipe_in("fountain");
+    swipe.loaded_entries.record_if_absent(katryn.clone(), 2);
+    swipe.loaded_entries.record_if_absent(complex.clone(), 3);
+    swipe.loaded_entries.record_if_absent(octal.clone(), 6);
+    swipe.held_by_repeating_triggers.insert(complex.clone());
+
+    rule_step_at_floor(
+        Kind::Narration,
+        &mut swipe,
+        &quantifier(&[], Some("valley_road")),
+        &deps,
+        10,
+        5,
+    )
+    .unwrap();
+    assert_eq!(
+        swipe.loaded_entries.get(&katryn),
+        Some(10),
+        "entering hold after cut (2 < 5) re-anchors at current message"
+    );
+    assert_eq!(
+        swipe.loaded_entries.get(&complex),
+        Some(3),
+        "entry already held across cut keeps its anchor in the post-cut block"
+    );
+    assert_eq!(
+        swipe.loaded_entries.get(&octal),
+        Some(6),
+        "entry still inside kept history (6 >= 5) keeps its anchor"
+    );
+
+    rule_step_at_floor(
+        Kind::Narration,
+        &mut swipe,
+        &quantifier(&[], Some("fountain")),
+        &deps,
+        11,
+        5,
+    )
+    .unwrap();
+    assert!(swipe.held_by_repeating_triggers.is_empty());
+
+    rule_step_at_floor(
+        Kind::Narration,
+        &mut swipe,
+        &quantifier(&[], Some("valley_road")),
+        &deps,
+        12,
+        5,
+    )
+    .unwrap();
+    assert_eq!(
+        swipe.loaded_entries.get(&complex),
+        Some(12),
+        "re-entering hold after cut (3 < 5) re-anchors at current message"
+    );
+}
+
+#[test]
+fn test_trigger_warns_and_skips_missing_references_and_skips_always_on_loads() {
+    use crate::domain::model::lorebook::{CharacterMode, EntryMode, LoadedEntryKey, LoreEntry};
+
+    let mut deps = rules_deps_with_triggers(
+        two_region_map(),
+        vec![TestCharacter::named("laurie", "Laurie")],
+        vec![
+            Trigger {
+                key: "missing_region_trigger".to_string(),
+                character_id: None,
+                requirement: None,
+                narration: None,
+                repeat: false,
+                room_id: None,
+                region_id: Some("nowhere".to_string()),
+                loads: TriggerLoads::default(),
+            },
+            Trigger {
+                key: "unpaired_trigger".to_string(),
+                character_id: Some("laurie".to_string()),
+                requirement: None,
+                narration: None,
+                repeat: false,
+                room_id: None,
+                region_id: None,
+                loads: TriggerLoads::default(),
+            },
+            Trigger {
+                key: "already_fired_stale".to_string(),
+                character_id: None,
+                requirement: None,
+                narration: None,
+                repeat: false,
+                room_id: None,
+                region_id: Some("nowhere_fired".to_string()),
+                loads: TriggerLoads::default(),
+            },
+            Trigger {
+                key: "both_places".to_string(),
+                character_id: None,
+                requirement: None,
+                narration: None,
+                repeat: false,
+                room_id: Some("valley_road".to_string()),
+                region_id: Some("valley".to_string()),
+                loads: TriggerLoads::default(),
+            },
+            Trigger {
+                key: "loads_mixed".to_string(),
+                character_id: None,
+                requirement: None,
+                narration: None,
+                repeat: false,
+                room_id: None,
+                region_id: Some("valley".to_string()),
+                loads: TriggerLoads {
+                    characters: vec!["laurie".to_string(), "ghost".to_string()],
+                    lore: vec![
+                        "plot".to_string(),
+                        "missing_lore".to_string(),
+                        "rosa".to_string(),
+                    ],
+                },
+            },
+        ],
+    );
+    deps.lorebook = Lorebook {
+        character_modes: vec![CharacterMode {
+            character_id: "laurie".to_string(),
+            mode: EntryMode::AlwaysOn,
+            keys: vec![],
+        }],
+        entries: vec![
+            LoreEntry {
+                key: "plot".to_string(),
+                name: "Plot".to_string(),
+                text: "Always on.".to_string(),
+                mode: EntryMode::AlwaysOn,
+                keys: vec![],
+            },
+            LoreEntry {
+                key: "rosa".to_string(),
+                name: "ROSA".to_string(),
+                text: "Keyed.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["ROSA".to_string()],
+            },
+        ],
+    };
+    let mut swipe = swipe_in("valley_road");
+    swipe
+        .fired_triggers
+        .insert("already_fired_stale".to_string());
+
+    let logs = capture_warn_logs(|| {
+        rule_step_at(
+            Kind::Narration,
+            &mut swipe,
+            &quantifier(&[], None),
+            &deps,
+            3,
+        )
+        .unwrap();
+    });
+
+    assert!(logs.contains("missing_region_trigger") && logs.contains("nowhere"));
+    assert!(logs.contains("unpaired_trigger"));
+    assert!(logs.contains("both_places"));
+    assert!(!logs.contains("already_fired_stale"));
+    assert!(logs.contains("ghost") && logs.contains("missing_lore"));
+    assert!(swipe.fired_triggers.contains("loads_mixed"));
+    assert!(!swipe.fired_triggers.contains("missing_region_trigger"));
+    assert!(!swipe.fired_triggers.contains("unpaired_trigger"));
+    assert!(!swipe.fired_triggers.contains("both_places"));
+    assert_eq!(
+        swipe
+            .loaded_entries
+            .get(&LoadedEntryKey::Lore("rosa".to_string())),
+        Some(3)
+    );
+    assert_eq!(
+        swipe
+            .loaded_entries
+            .get(&LoadedEntryKey::Character("laurie".to_string())),
+        None
+    );
+    assert_eq!(
+        swipe
+            .loaded_entries
+            .get(&LoadedEntryKey::Lore("plot".to_string())),
+        None
+    );
 }

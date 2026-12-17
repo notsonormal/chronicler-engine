@@ -6,6 +6,7 @@ use std::sync::Arc;
 use crate::adapters::driven::llm::providers::{ChatCompletionsBackend, MockBackend};
 use crate::adapters::driven::storage::Storage;
 use crate::adapters::driven::text_check::HarperTextChecker;
+use crate::application::action_check::ActionCheck;
 use crate::application::agents::memory::StoryMemoryWriter;
 use crate::application::agents::AgentRunner;
 use crate::application::connection_test_service::ConnectionTestService;
@@ -31,13 +32,14 @@ use crate::domain::model::llm_message::LlmMessage;
 use crate::domain::model::settings::LlmConnection;
 use crate::error::Result;
 
-fn provider_from_config(config: &LlmConnection) -> Arc<dyn LlmProvider> {
-    match config.provider {
+fn provider_from_config(config: &LlmConnection) -> Result<Arc<dyn LlmProvider>> {
+    config.check_api_key_available()?;
+    Ok(match config.provider {
         LlmBackendType::Mock => Arc::new(MockBackend::new().with_model(config.model.as_str())),
         LlmBackendType::OpenRouter | LlmBackendType::Ollama | LlmBackendType::OpenCodeGo => {
             Arc::new(ChatCompletionsBackend::from_config(config))
         }
-    }
+    })
 }
 
 fn recorder_with_storage(storage: Arc<Storage>, game_writer: GameWriter) -> Arc<LlmCallRecorder> {
@@ -59,7 +61,7 @@ pub struct WiredApp {
     pub world_catalogue: WorldCatalogue,
     pub persona_catalogue: PersonaCatalogue,
     pub job_deps: JobDeps,
-    pub text_checker: Arc<HarperTextChecker>,
+    pub action_check: ActionCheck,
     pub connection_test_service: ConnectionTestService,
     pub seed_dirs: Vec<PathBuf>,
 }
@@ -87,6 +89,11 @@ fn build_wired_app(
         initial_game,
     )?;
     let game_view_query = GameViewQuery::new(Arc::clone(&storage), game_writer.clone());
+    let action_check = ActionCheck::new(
+        settings_service.clone(),
+        game_view_query.clone(),
+        Arc::new(HarperTextChecker::new()),
+    );
     let job_deps = JobDeps {
         story_memory_writer: Arc::new(StoryMemoryWriter::new(Arc::clone(&recorder))),
         narrator: Arc::new(Narrator::new(PromptAssembler, recorder)),
@@ -105,7 +112,7 @@ fn build_wired_app(
         world_catalogue,
         persona_catalogue,
         job_deps,
-        text_checker: Arc::new(HarperTextChecker::new()),
+        action_check,
         connection_test_service,
         seed_dirs,
     })

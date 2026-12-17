@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::history_cut::LeavingMessages;
+use crate::domain::model::lorebook::LoadedEntries;
 use crate::domain::model::map::{MapDef, Room};
 use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense};
@@ -97,6 +98,7 @@ pub struct WorldView<'a> {
     pub persona: &'a PersonaCard,
     pub characters: &'a HashMap<String, CharacterCard>,
     pub present: Vec<CharacterCard>,
+    pub loaded_entries: &'a LoadedEntries,
 }
 
 /// Includes all World Characters in id order (not only those present) so writer prompts stay deterministic across calls.

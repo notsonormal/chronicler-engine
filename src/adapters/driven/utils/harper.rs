@@ -1,6 +1,6 @@
 //! [DOC: docs/diataxis/reference/frontend/dashboard.md]
 
-use crate::adapters::driven::text_check::IssueKind;
+use crate::application::ports::text_checker::IssueKind;
 
 pub(crate) fn lint_kind_to_issue_kind(kind: harper_core::linting::LintKind) -> IssueKind {
     use harper_core::linting::LintKind as HK;
