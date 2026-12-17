@@ -7,5 +7,6 @@ mainAgent: false
 tools:
   - read_file
   - run_command
+  - invoke_subagent
   - send_message
 ---
