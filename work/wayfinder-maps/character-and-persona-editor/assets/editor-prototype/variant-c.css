@@ -1,0 +1,83 @@
+/* Variant C — Gallery */
+
+#app.v-C .c-panel { max-width: 1120px; }
+#app.v-C .world-item-head .btn-cyan { margin-left: 0; }
+#app.v-C .world-item-head button:first-of-type { margin-left: auto; }
+#app.v-C .c-title { font-size: 18px; }
+#app.v-C .c-strip { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+#app.v-C .c-strip .thumb-s { width: 28px; height: 28px; margin-right: -6px; }
+#app.v-C .c-strip .muted { margin-left: 14px; }
+#app.v-C .c-head h2 { font-size: 18px; margin-bottom: 4px; }
+#app.v-C .c-back { align-self: flex-start; display: inline-flex; align-items: center; gap: 2px; font-size: var(--font-size-base); }
+#app.v-C .c-summary { gap: 6px; }
+#app.v-C .c-section { display: flex; flex-direction: column; gap: 10px; }
+#app.v-C .c-section h3 { font-size: 16px; font-weight: 600; margin: 0; border-bottom: 1px solid var(--color-border); padding-bottom: 6px; }
+#app.v-C .c-section h3 .muted { font-weight: 400; font-size: var(--font-size-base); }
+#app.v-C .c-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--color-border); padding-bottom: 6px; }
+#app.v-C .c-section-head h3 { border: none; padding: 0; }
+#app.v-C .c-section-head .btn-cyan { display: inline-flex; align-items: center; gap: 4px; }
+
+/* gallery */
+#app.v-C .c-grid { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+#app.v-C .c-card { display: flex; flex-direction: column; gap: 8px; position: relative; }
+#app.v-C .c-img { position: relative; }
+#app.v-C .c-img .thumb-l { border-radius: 8px; border: 1px solid var(--color-border); }
+#app.v-C .c-card:hover .thumb-l, #app.v-C .c-card:focus-within .thumb-l { border-color: var(--color-accent-ok); }
+#app.v-C .c-more {
+    position: absolute; top: 8px; right: 8px;
+    width: 30px; height: 30px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: rgba(18, 18, 18, 0.82); color: var(--color-text-primary);
+    border: 1px solid var(--color-button-border); cursor: pointer;
+}
+#app.v-C .c-more:hover, #app.v-C .c-more[aria-expanded="true"] { border-color: var(--color-accent-ok); color: var(--color-accent-ok); }
+#app.v-C .c-more .icon { width: 18px; height: 18px; }
+#app.v-C .c-menu {
+    position: absolute; top: 42px; right: 8px; z-index: 5;
+    min-width: 140px; display: flex; flex-direction: column;
+    background: var(--color-bg-header); border: 1px solid var(--color-button-border); border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55); padding: 4px;
+}
+#app.v-C .c-menu[hidden] { display: none; }
+#app.v-C .c-menu button {
+    display: flex; align-items: center; gap: 8px; text-align: left;
+    background: none; border: none; border-radius: 4px; padding: 7px 10px;
+    color: var(--color-text-primary); font-family: inherit; font-size: var(--font-size-base); cursor: pointer;
+}
+#app.v-C .c-menu button:hover { background: var(--color-tint-ok); }
+#app.v-C .c-menu .c-danger { color: var(--color-accent-red); }
+#app.v-C .c-card-text { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+#app.v-C .c-line { color: var(--color-text-muted); font-size: var(--font-size-small); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#app.v-C .c-new button {
+    width: 100%; aspect-ratio: 4 / 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    background: transparent; border: 1px dashed var(--color-button-border); border-radius: 8px;
+    color: var(--color-text-muted); font-family: inherit; font-size: var(--font-size-base); cursor: pointer;
+}
+#app.v-C .c-new button:hover { border-color: var(--color-accent-ok); color: var(--color-accent-ok); }
+#app.v-C .c-new .icon { width: 24px; height: 24px; }
+
+/* trigger sentences */
+#app.v-C .c-trigs { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+#app.v-C .c-trig { display: flex; align-items: center; gap: 10px; background: var(--color-bg-secondary); border: 1px solid var(--color-border); border-radius: 6px; padding: 8px 12px; }
+#app.v-C .c-trig.is-flagged { border-color: var(--color-tint-orange-edge); }
+#app.v-C .c-trig.is-dragging { opacity: 0.4; }
+#app.v-C .c-trig.is-over { border-color: var(--color-accent-ok); box-shadow: 0 -2px 0 var(--color-accent-ok); }
+#app.v-C .c-grip { color: var(--color-text-muted); cursor: grab; display: inline-flex; }
+#app.v-C .c-grip .icon { width: 18px; height: 18px; }
+#app.v-C .c-num { width: 24px; font-weight: 600; color: var(--color-accent-ok); }
+#app.v-C .c-trig-main { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--font-size-base); line-height: 1.4; }
+#app.v-C .c-sentence b { font-weight: 600; color: var(--color-accent-ok); }
+#app.v-C .c-trig-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+#app.v-C .c-trig-actions .icon-btn { width: 26px; height: 26px; }
+
+/* two-column editor (SillyTavern-like) */
+#edit-dialog[data-variant="C"]:has(.c-wide) { width: min(96vw, 980px); }
+#edit-dialog[data-variant="C"] .c-edit { display: grid; grid-template-columns: 290px 1fr; gap: 24px; align-items: start; }
+#edit-dialog[data-variant="C"] .c-edit-left { position: sticky; top: 0; display: flex; flex-direction: column; gap: 12px; }
+#edit-dialog[data-variant="C"] .slot-profile .slot-preview { height: 230px; }
+#edit-dialog[data-variant="C"] .slot-headshot .slot-preview { height: 110px; }
+#edit-dialog[data-variant="C"] .slot-state { min-height: 0; }
+#edit-dialog[data-variant="C"] .c-edit-right { display: flex; flex-direction: column; gap: var(--spacing-sm); min-width: 0; }
+#edit-dialog[data-variant="C"] .c-sub { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--color-border); padding-top: 12px; margin-top: 6px; }
+#edit-dialog[data-variant="C"] .c-sub h3 { font-size: var(--font-size-base); margin: 0; color: var(--color-accent-cyan); }
+#edit-dialog[data-variant="C"] .rel-fields { grid-template-columns: 1fr; }
