@@ -39,19 +39,11 @@ Known limits not covered by any Trigger: the epilogue, the death-trap rescue var
 
 ## Perspective and tense
 
-The World sets third person, past tense. A trial showed the narrator copying the present tense and "you" from the Scenario openings and the World description, so every text that reaches the narrator was checked.
+The World sets Interactive Fiction, second person, present tense (`narrator_mode` `interactive_fiction`, `narrative_perspective` `second`, `narrative_tense` `present`). The source is a second-person present-tense text adventure, so the three Scenario openings are the source's own text: Chapter 1 begins "The tires of your motorcycle roll to a halt on pavement...", Chapter 3 with the breakfast line, and Chapter 6 with the stairs cutscene. The Persona is "you" in the openings and the World description; the openings do not use `{{user}}`. Card `example_dialogue` stage directions are in the present tense ("*She laughs.*"). Trigger `narration_prompt` texts stay instructions to the narrator naming `{{user}}`, because the narrator writes each scene in the Game's perspective.
 
-| Text | Change |
-|---|---|
-| `world.json` `description` | Third person: "{{user}} is a young man with a motorcycle ...", "drags him", "cross his". No "you". |
-| `world.json` Scenario `text`, all three | Third person, past tense, `{{user}}` and he/him. The source's wording is kept; only verb tenses and pronouns changed. Scenario 2 also lost the vague "a name". |
-| Card `example_dialogue`, five cards (Cassie, Ethan, Laurie, Monika, Saffy) | Stage directions in asterisks moved to past tense ("*She laughed.*"); the one non-narration tag "*(friends)*" became "(asked about friends)". The spoken lines are unchanged: "you" inside a quotation is a Character speaking, which is right. |
-| `triggers.json` `dinner_knock`, `katryn_on_the_monitor` | "The girls" became "The women" and "The girl is here as well" became "Laurie is here as well" (all adults). |
+## Room names
 
-Checked and left as they are:
-- **Trigger directions:** they are instructions in the present tense and already name {{user}}. Every "you" in them sits inside a Character's quoted line.
-- **Room descriptions:** no "you" in any Room description (the "your motorcycle" lines were rewritten when the map was built). They stay in the present tense because they describe a place, not an event. The `navigation_description` lines keep "You can go north ...", as an instruction-like line.
-- **Lore entries and card fields** (`description`, `personality`, `scenario`, `secrets`): no "you" addressed to the Persona; they are background in the present tense, not story text.
+Each Room name carries a short form of its Region, such as "Grey Building: Cellar", "R.O.S.A. Complex: Detainment" and "Majesty Mall: Ice Cream Parlor". The Quantifier sees each Room only as its id and name, and in a trial it put the player in "Detainment" (a R.O.S.A. complex Room) while he was in the grey building, firing a chapter 7 Trigger on night 1. Room ids are unchanged; Triggers and Scenarios use ids, and card, lore and Trigger text that describes a Room in prose stays readable.
 
 ## Portraits: source file to stored path
 
