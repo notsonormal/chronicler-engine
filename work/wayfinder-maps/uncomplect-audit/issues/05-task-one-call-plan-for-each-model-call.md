@@ -2,7 +2,7 @@
 
 Type: task (AFK)
 Status: open
-Blocked by: 02, 04
+Blocked by: —
 
 ## Question
 
@@ -22,3 +22,7 @@ Today `Job::call_plan` (`application/pipeline/job.rs:578`) reads the Connection 
 1. Read the finding again in the code, and record "holds" or "does not hold" under `## Answer`.
 2. Read the finding's rows in [the overlap check](../assets/overlap.md). For each open ticket there, take the fix over (with a line in that ticket) or link it and stop. Stop and ask the owner when that ticket holds an open owner decision.
 3. Follow the stop rule and the seven end items in the map's Notes.
+
+## Comments
+
+- 2026-12-16 (coordinator, [ticket 02](02-grilling-configuration-inside-one-generation.md) resolved as "load late stands", [ticket 04](04-task-the-uncommitted-model-call-work-lands.md) resolved): no longer blocked. The race between the two Connection reads (U4) is not a reason to fix, for the same reason as U17. U4 stays only as a cleanup: one call looks up its Connection twice (once for the token budget in `Job::call_plan`, once in `ProviderResolver`). The ticket may pass the Connection with the call plan, or accept U4 (an "accept" verdict needs the owner).
