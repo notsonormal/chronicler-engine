@@ -68,6 +68,23 @@ The 12 files were extracted from the game file (a clone of `git@github.com:notso
 
 Each card sets both `profile_image` and `headshot_image` to its file (the sources have one size; there is no separate headshot).
 
+## Spoilers
+
+Always-on text (`plot_outline`, `rosa`, the always-on Character cards Laurie, Cassie and Monika, and the World `description` and `global_rules`) may tell chapters 1 to 4 as they are. From chapter 5 on it gives only the shape: R.O.S.A. strikes back and someone close is taken; R.O.S.A.'s main base is hidden, and someone in the plaza district can tell where it is, for a price; the story ends with a confrontation at the base, and an epilogue. Scenario 2's opening names no place of the base; Scenario 3's opening keeps only what happened before its start. No Trigger condition, Room id or Scenario fired list changed.
+
+| Fact | From | To |
+|---|---|---|
+| Base location (a silo in Wautomec Valley), the valley road and the hidden pass | `rosa`, `plot_outline`, `world.json` `global_rules` | `rosa_complex`, `umbrella_seller` (the directions) |
+| Who takes Laurie and when (Octal, the night of the second day after the warehouse trap; he beats Ethan and forces the band on her) | `laurie.json`, `plot_outline` | `octal.json` |
+| Laurie held behind a forcefield with a band on her head | `laurie.json`, `plot_outline` | `rosa_complex` |
+| Octal's role as leader of R.O.S.A. and his plan for Laurie | `rosa`, `plot_outline`, `laurie.json` | `octal.json` |
+| The roof duel and its outcome (Laurie turns Octal's knives, and will not let him die) | `plot_outline`, `laurie.json` | `octal.json` |
+| Punching Octal on the roof; destroying Octal's map in the repository | `laurie.json`, `plot_outline` | `octal.json`, `rosa_complex` |
+| Katryn's role as assistant director and public face of R.O.S.A. | `rosa`, `plot_outline` | `katryn.json` (role already there; added the public side) |
+| Epilogue details (the records deleted) | `plot_outline` | already in `ethan.json` and `saffy.json` |
+
+Key words: `"Wautomec Valley"` stays a key of `rosa_complex`. Always-on text loads nothing, and no always-on text now contains the name, so it cannot load the entry by itself; it still loads the entry when the valley or the directions come up in play.
+
 ## Checks run
 
 `scripts/validate_data.py` passes (schemas and relations); `python build.py test-pattern "seed" --test-target lib` passes (37 tests, seeding the shipped data). The full gate passes (guardrails 286, integration 1145, browser 13 tests). Load check: a dev server on a scratch database created a Game with the Persona `nate_brennan`; the three Scenarios (Swipes of Message 0) start at `mall_front`, `living_room` and `ethans_den`, with the fired Triggers of the lists above and no error.
