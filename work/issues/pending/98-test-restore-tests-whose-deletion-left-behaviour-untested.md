@@ -27,7 +27,21 @@ Two deliberate prunes deleted tests that were the only check of a behaviour. The
 - **Known:** Scenario 33.7 (`tests/http/llm_messages.rs:442`) claims that a delete of a Game removes its attempts. Its test reads the panel with the default filter, which selects the active Game. So it passes even when the cascade fails. With `llm_game=all` it would check the cascade, and the `foreign_keys` pragma with it.
 - **Known:** the deleted Scenario 40.6 test was already a stub-browser test (`tests/browser/stub/settings.rs`, deleted by `c3d0e7a9`). Its helper `hold_requests_ending_with` still exists in `tests/browser/stub/support.rs:274`. Scenario 27.28 checks that a refused save clears a "Saved" line. That is `settleSave`, not the clear at the start of a save.
 
-## Questions for the owner
+## Decisions (owner, 2026-12-17)
+
+1. The output cleaner: one tier-1 scenario that loops over the edge inputs (option A).
+2. `parse_chat_response`: one adapter test for each surviving mutant, with no new exception (option A).
+3. The cascade: fix the Scenario 33.7 test to read `llm_game=all`, and add one storage test that counts the rows left in each child table.
+4. The "Saved" line: a new step in Scenario 40.4. Scenario 40.6 stays deleted.
+5. `implementer` builds this issue, in parallel with issue 97.
+
+## Clashes with the uncomplect map (checked 2026-12-17)
+
+- **Ticket 06 (open, blocked by 01 and 05):** an answer that is empty after the markers are removed must fail before its record is saved. Keep each scenario input non-empty after cleaning, so that the cleaner scenario does not depend on how ticket 06 judges an empty answer.
+- **Ticket 05 (open):** reshapes `LlmRecorder`, where the cleaner is called. The tier-1 scenario does not name the call site, so it survives that change.
+- **Ticket 15 (claimed):** removes the storage `Backend` enum in `core.rs`. The storage test uses only `Storage::new_in_memory`, which stays.
+
+## Questions for the owner (answered above)
 
 1. **How should the sanitizer be tested?**
    - (A) One tier-1 scenario: "A Narration shows none of the model's thought blocks, channel markers or turn markers". One test loops over the edge inputs. *Recommended:* it is a behaviour a player sees, so rule 1 places it, and no exception is needed.

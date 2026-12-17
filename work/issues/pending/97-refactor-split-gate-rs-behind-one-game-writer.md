@@ -32,7 +32,7 @@ src/application/generation/gate/
 ├── mod.rs          module declarations and `pub use` only (the mod.rs purity guardrail)
 ├── registry.rs     BusyRegistry with its private lock field, `hold`, TxOpener: the only `TxToken::new`
 ├── holder.rs       the Job holder state machine (JobEntry, TailEntry, NonEmptyTail, JobHolder, Holder)
-├── busy.rs         the busy read model and "Send free"
+├── busy.rs         the busy read model, "Send free", BusySnapshot and ScreenSnapshot
 ├── game_writer.rs  GameWriter and the Game writes
 ├── story_edits.rs  delete, swipe switch, Room and preset edits
 ├── job_writer.rs   JobWriter
@@ -51,7 +51,22 @@ The reviewers also proposed one `Holder { run, jobs }` type in place of the four
 - **Known:** uncomplect ticket 10 (U14) is already built on branch `uncomplect-audit/10-last-message-rules` (worktree `uncomplect-10`, 3 commits, reviewed, not merged). It changes `gate.rs` by 47 lines and moves the last-Message rules into `Tail`.
 - So ticket 10 merges first, and this split starts from the main that holds it. The earlier question "split first or ticket 10 first" no longer applies.
 
-## Questions for the owner
+## Decisions (owner, 2026-12-17)
+
+1. The lock goes in `gate/registry.rs` as a private field (option B).
+2. The `Holder { run, jobs }` change comes in a later branch. This branch is a pure move.
+3. This stays a one-off issue.
+4. Uncomplect ticket 10 merges first. `strong-implementer` builds this issue, in parallel with issue 98.
+
+## Clashes with the uncomplect map (checked 2026-12-17)
+
+- **Ticket 10 (claimed):** the only clash. Its branch was rewritten to one commit, `8db07fc8`, at 11:12 on 2026-12-17, so work on it is live. Wait for its merge.
+- **Ticket 08 (open):** adds a rule 8 row to `walker_rows.rs` for `job.rs`. The same file, but other rows: a plain merge.
+- **Ticket 12 (open), U28:** checks the fence gaps that remain. If it runs after this split, it reads the new folder paths.
+- **Tickets 05, 06 and 15 (open or claimed):** they touch `llm_recorder.rs`, `job.rs` and the storage `core.rs`, not `gate.rs`.
+- **Resolved tickets:** none changed `gate.rs` in its own commit. Ticket 11 was built by simplify ticket 14 (`be062578`). That commit added `GameWriter::busy_snapshot`, the screen snapshot that this split moves to `busy.rs`.
+
+## Questions for the owner (answered above)
 
 1. **How should the registry lock stay private when `gate.rs` has child modules?**
    - (A) The lock in `gate/mod.rs`. *Not possible:* the mod.rs purity guardrail refuses it, and children see a parent's private items.
