@@ -1,14 +1,12 @@
-Spec files to convert: 36; headings: 738
-Files that change: 117
+Spec files to convert: 42; headings: 806
+Files that change: 133
 
-RANGES AND WILDCARDS rewritten (7):
+RANGES AND WILDCARDS rewritten (5):
   docs/specs/autoplay.md:291: 41.18 to 41.22 (autoplay.md) -> 20 to 24
   .agents/skills/verify-gate/SKILL.md:17: 3.x (actions.md) -> 25-26
-  .agents/skills/verify-gate/SKILL.md:17: 41.x (autoplay.md) -> 1-32
   .agents/skills/verify-gate/SKILL.md:17: 19.x (games.md) -> 16-20
   .agents/skills/verify-gate/SKILL.md:17: 24.31-24.33 (options.md) -> 25-27
   .agents/skills/verify-gate/SKILL.md:17: 46.32-46.34 (story_memory.md) -> 32-34
-  .agents/skills/verify-gate/SKILL.md:143: 41.x (autoplay.md) -> 1-32
 
 UNPLACED (0):
 
@@ -34,4 +32,4 @@ OUTSIDE a scenario context (10):
   .agents/skills/uncomplect/references/resilience-and-durability.md:64: 10.6
     | Deep failure boundary | A small interface hides recovery mechanics without hiding caller-relevant failure information. | Ousterhout | *A Philosophy of Software Design*, §4.4 Deep Modules; §§10.6, 10
 
-Wrote 117 files and work/wayfinder-maps/retro-issue-bucket/assets/223-scenario-renumbering/table.md.
+Wrote 133 files and work/wayfinder-maps/retro-issue-bucket/assets/223-scenario-renumbering/table.md.

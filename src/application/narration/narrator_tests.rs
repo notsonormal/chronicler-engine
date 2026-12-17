@@ -18,6 +18,7 @@ use crate::domain::model::lorebook::{
 };
 use crate::domain::model::prompt_part::PromptPart;
 use crate::domain::model::prompt_preset::PromptPreset;
+use crate::domain::model::card_change::CardChanges;
 use crate::domain::model::memory_entry::MemoryEntries;
 use crate::domain::model::rewrite::DraftOf;
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, DEFAULT_MAX_HISTORY_TOKENS};
@@ -78,6 +79,7 @@ impl Fixture {
                 history,
                 input,
                 memory_entries: MemoryEntries::none(),
+                card_changes: CardChanges::none(),
                 loaded_entries: LoadedEntries::none(),
                 held_by_repeating_triggers: PromptContext::empty_held(),
                 authors_note: "",

@@ -27,13 +27,14 @@ use crate::application::prompting::token_budget::{
 use crate::domain::model::agent::{
     AgentSettings, Cast, HookInput, Kind, StoryMemoryHookInput, AGENT_HISTORY_WINDOW,
 };
+use crate::domain::model::card_change::{CardChange, CardChanges, MemoryWrite};
+use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::game::{Game, GameId, GameSettings, PresetSelection};
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::generation::{
     DraftOrder, GenerationOrder, JobPlan, JobRequest, NextCall, OptionsRun, PendingInput,
     PendingRow, Place, StoryPlan,
 };
-use crate::domain::model::character::CharacterCard;
 use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::lorebook::{LoreCharacter, LoreScanner, Lorebook};
 use crate::domain::model::message::SwipeAt;
@@ -95,7 +96,15 @@ struct NarrationStepLoad<'a> {
 
 struct WrittenMemory {
     cut: ReservedCut,
-    unsaved: Vec<MemoryEntry>,
+    unsaved: MemoryWrite,
+}
+
+struct WriterCutInput<'a> {
+    previous_entry: Option<&'a MemoryEntry>,
+    card_changes: &'a CardChanges,
+    characters: &'a [CharacterCard],
+    persona: &'a PersonaCard,
+    land: EntriesLand,
 }
 
 #[derive(Clone, Copy)]
@@ -489,7 +498,8 @@ impl Job {
             Ok((
                 NarratedText {
                     text: narrated.text,
-                    memory_entries: memory.unsaved,
+                    memory_entries: memory.unsaved.entries,
+                    card_changes: memory.unsaved.card_changes,
                     input: inputs.pending,
                     scanner,
                 },
@@ -571,6 +581,8 @@ impl Job {
         let rewritten = load.tail.current_at();
         let held = self.memory_entries_of_swipe(rewritten, load.tail.last.id)?;
         load.memory_entries = load.memory_entries.with_written(&held);
+        let held_changes = self.card_changes_of_swipe(rewritten, load.tail.last.id)?;
+        load.card_changes = load.card_changes.with_written(&held_changes);
         let chat = Self::present(
             Record::Message,
             self.storage
@@ -616,17 +628,22 @@ impl Job {
             planned.memory_entries,
             MEMORY_WRITER_CALL_TOKENS,
         );
-        let written = self.write_entries(
-            inputs.settings,
-            &leaving_calls,
-            planned.memory_entries.last(),
-            &planned.cast(),
-            planned.characters.all_characters,
-            inputs.land,
-        )?;
+        let first_kept = planned
+            .history
+            .get(reserved.cut().kept_from())
+            .map(|row| row.id);
+        let initial_changes = planned.card_changes.shown_before(first_kept);
+        let cut_input = WriterCutInput {
+            previous_entry: planned.memory_entries.last(),
+            card_changes: &initial_changes,
+            characters: planned.characters.all_characters,
+            persona: planned.persona,
+            land: inputs.land,
+        };
+        let written = self.write_entries(inputs.settings, &leaving_calls, &cut_input)?;
         let unsaved = match inputs.land.saves_at_once() {
             None => written,
-            Some(_) => Vec::new(),
+            Some(_) => MemoryWrite::default(),
         };
         Ok(WrittenMemory {
             cut: reserved,
@@ -639,11 +656,19 @@ impl Job {
         inputs: &NarrationStepLoad,
         memory: &WrittenMemory,
     ) -> Result<Narrated, JobFailure> {
-        let shown = inputs.planned.memory_entries.with_written(&memory.unsaved);
+        let shown = inputs
+            .planned
+            .memory_entries
+            .with_written(&memory.unsaved.entries);
+        let shown_changes = inputs
+            .planned
+            .card_changes
+            .with_written(&memory.unsaved.card_changes);
         Ok(self.narrator.narrate(
             inputs.writing,
             &NarrationValues {
                 memory_entries: &shown,
+                card_changes: &shown_changes,
                 ..inputs.planned
             },
             inputs.preset,
@@ -673,6 +698,7 @@ impl Job {
         };
         let history = self.window_before(before, STORY_LIMIT)?;
         let memory_entries = self.memory_entries_before(before)?;
+        let card_changes = self.card_changes_before(before)?;
         Ok(NarrationLoad {
             world: bundle.world,
             narrative_perspective: game_settings.narrative_perspective,
@@ -684,6 +710,7 @@ impl Job {
             history,
             tail,
             memory_entries,
+            card_changes,
             loaded_entries: start.loaded_entries,
             held_by_repeating_triggers: start.held_by_repeating_triggers,
             authors_note: game_settings.authors_note.clone(),
@@ -694,23 +721,18 @@ impl Job {
         &self,
         settings: &AppSettings,
         leaving_calls: &[LeavingMessages],
-        previous_entry: Option<&MemoryEntry>,
-        cast: &Cast,
-        characters: &[crate::domain::model::character::CharacterCard],
-        land: EntriesLand,
-    ) -> Result<Vec<MemoryEntry>, JobFailure> {
+        cut_input: &WriterCutInput<'_>,
+    ) -> Result<MemoryWrite, JobFailure> {
         if leaving_calls.is_empty() {
-            return Ok(Vec::new());
+            return Ok(MemoryWrite::default());
         }
         match self.story_memory_call(settings) {
-            Ok(call) => {
-                self.run_writer_calls(leaving_calls, &call, previous_entry, cast, characters, land)
-            }
+            Ok(call) => self.run_writer_calls(leaving_calls, &call, cut_input),
             Err(error) => {
                 tracing::warn!(
                     "The Connection of the story memory writer gives no call settings: {error}"
                 );
-                Ok(Vec::new())
+                Ok(MemoryWrite::default())
             }
         }
     }
@@ -721,24 +743,28 @@ impl Job {
         &self,
         leaving_calls: &[LeavingMessages],
         call: &CallPlan,
-        previous_entry: Option<&MemoryEntry>,
-        cast: &Cast,
-        characters: &[crate::domain::model::character::CharacterCard],
-        land: EntriesLand,
-    ) -> Result<Vec<MemoryEntry>, JobFailure> {
-        let mut written: Vec<MemoryEntry> = Vec::new();
+        cut_input: &WriterCutInput<'_>,
+    ) -> Result<MemoryWrite, JobFailure> {
+        let mut written = MemoryWrite::default();
         for leaving in leaving_calls {
+            let current_changes = cut_input.card_changes.with_written(&written.card_changes);
+            let current_cards = current_changes.apply(cut_input.characters, cut_input.persona);
+            let cast = Cast::new(&current_cards.persona.sheet.name, &current_cards.characters);
             let hook_input = StoryMemoryHookInput::new(
-                written.last().or(previous_entry),
-                cast,
-                characters,
+                written.entries.last().or(cut_input.previous_entry),
+                &cast,
+                &current_cards.characters,
+                &current_cards.persona,
                 *leaving,
             );
-            let answered = self.run_step(land.step(), None, || {
-                self.run_writer_call(&hook_input, call, land)
+            let answered = self.run_step(cut_input.land.step(), None, || {
+                self.run_writer_call(&hook_input, call, cut_input.land)
             })?;
             match answered {
-                Some(entries) => written.extend(entries),
+                Some(outcome) => {
+                    written.entries.extend(outcome.entries);
+                    written.card_changes.extend(outcome.card_changes);
+                }
                 None => break,
             }
         }
@@ -750,16 +776,17 @@ impl Job {
         hook_input: &StoryMemoryHookInput,
         call: &CallPlan,
         land: EntriesLand,
-    ) -> Result<Option<Vec<MemoryEntry>>, JobFailure> {
+    ) -> Result<Option<MemoryWrite>, JobFailure> {
         match self
             .story_memory_writer
             .run(hook_input, &call.settings, call.budget)
         {
-            Ok(entries) => {
+            Ok(outcome) => {
                 if let Some(at) = land.saves_at_once() {
-                    self.writer.save_memory_entries(at, &entries)?;
+                    self.writer
+                        .save_memory_entries(at, &outcome.entries, &outcome.card_changes)?;
                 }
-                Ok(Some(entries))
+                Ok(Some(outcome))
             }
             Err(error) => {
                 tracing::warn!("Agent {} failed: {error}", self.story_memory_writer.name());
@@ -832,15 +859,20 @@ impl Job {
         };
 
         let leaving_calls = load.saved_leaving_calls(&reserved, MEMORY_WRITER_CALL_TOKENS);
-        self.write_entries(
-            &settings,
-            &leaving_calls,
-            load.memory_entries.last(),
-            &load.cast(),
-            &load.all_characters,
-            EntriesLand::InSavedSwipe(at),
-        )
-        .map(|_| ())
+        let first_kept = load
+            .history
+            .get(reserved.cut().kept_from())
+            .map(|row| row.id);
+        let initial_changes = load.card_changes.shown_before(first_kept);
+        let cut_input = WriterCutInput {
+            previous_entry: load.memory_entries.last(),
+            card_changes: &initial_changes,
+            characters: &load.all_characters,
+            persona: &load.persona,
+            land: EntriesLand::InSavedSwipe(at),
+        };
+        self.write_entries(&settings, &leaving_calls, &cut_input)
+            .map(|_| ())
     }
 
     /// Story memory has no Connection slot: it uses the Narration slot (`PresetType::System`).
@@ -893,7 +925,8 @@ impl Job {
         text: &str,
     ) -> Result<QuantifierResult, JobFailure> {
         let settings = self.hook_settings(PresetType::Quantifier)?;
-        let bundle = self.world_bundle()?;
+        let mut bundle = self.world_bundle()?;
+        bundle.apply_card_changes(&self.card_changes_before(None)?);
         let start = self.start_state(order)?;
         let history = self.window_before(Some(saved.message), AGENT_HISTORY_WINDOW)?;
         let world = bundle.view(&start);
@@ -941,7 +974,8 @@ impl Job {
         }
         self.run_step(Step::Options, None, || {
             let settings = self.hook_settings(PresetType::Options)?;
-            let bundle = self.world_bundle()?;
+            let mut bundle = self.world_bundle()?;
+            bundle.apply_card_changes(&self.card_changes_before(None)?);
             let tail = self.tail()?;
             let target_at = tail.current_at();
             let current = tail
@@ -990,6 +1024,28 @@ impl Job {
             self.storage
                 .stories()
                 .memory_entries_of_swipe(self.writer.game(), at, before),
+        )
+    }
+
+    fn card_changes_before(&self, before: Option<u64>) -> Result<CardChanges, JobFailure> {
+        Self::read(
+            Record::Story,
+            self.storage
+                .stories()
+                .card_changes(self.writer.game(), before),
+        )
+    }
+
+    fn card_changes_of_swipe(
+        &self,
+        at: SwipeAt,
+        before: u64,
+    ) -> Result<Vec<CardChange>, JobFailure> {
+        Self::read(
+            Record::Story,
+            self.storage
+                .stories()
+                .card_changes_of_swipe(self.writer.game(), at, before),
         )
     }
 

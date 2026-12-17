@@ -45,9 +45,10 @@ pub fn forbidden_answer(message: impl std::fmt::Display) -> Response<Body> {
     answer_response(ErrorAnswer::forbidden(message))
 }
 
-pub(crate) fn answer_for_error(error: ApplicationError, item: Option<String>) -> Response<Body> {
-    let answer = match error {
+fn map_error_answer(error: ApplicationError, not_found_as_404: bool) -> ErrorAnswer {
+    match error {
         ApplicationError::Refused(refusal) => match refusal {
+            Refusal::NotFound(record) if not_found_as_404 => ErrorAnswer::not_found(record),
             Refusal::NotFound(record) => ErrorAnswer::invalid(record),
             Refusal::AlreadyExists(message)
             | Refusal::InUse(message)
@@ -64,6 +65,24 @@ pub(crate) fn answer_for_error(error: ApplicationError, item: Option<String>) ->
             NotAccepted::Failed(failure) => ErrorAnswer::failed(failure.line()),
         },
         ApplicationError::Engine(engine) => ErrorAnswer::failed(engine),
-    };
-    answer_response(answer.with_item(item))
+    }
+}
+
+pub(crate) fn answer_for_error(error: ApplicationError, item: Option<String>) -> Response<Body> {
+    answer_response(map_error_answer(error, false).with_item(item))
+}
+
+/// Maps `Refusal::NotFound` to HTTP `404` for editor writes whose path names a gone record.
+pub(crate) fn answer_for_editor_error(
+    error: ApplicationError,
+    item: Option<String>,
+) -> Response<Body> {
+    answer_response(map_error_answer(error, true).with_item(item))
+}
+
+pub(crate) fn dialog_open_error(error: ApplicationError) -> Response<Body> {
+    match error {
+        ApplicationError::Refused(Refusal::NotFound(record)) => not_found_answer(record),
+        other => answer_for_error(other, None),
+    }
 }

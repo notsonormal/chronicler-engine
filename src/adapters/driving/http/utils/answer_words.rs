@@ -44,10 +44,12 @@ impl RefusalKind {
 pub(crate) enum AnswerOutcome {
     /// `409`: the engine did nothing for the request.
     Refused(RefusalKind),
-    /// `404`: a dialog opener named a record that does not exist.
+    /// `404`: a dialog opener or an editor write named a record that is gone (create included when the parent is gone).
     NotFound,
     /// `400`: the request named a value or a state that the engine cannot use.
     Invalid,
+    /// `413`: the request body is larger than the route accepts.
+    TooLarge,
     /// `403`: the request came from another site.
     Forbidden,
     /// `500`: the engine failed.
@@ -60,6 +62,7 @@ impl AnswerOutcome {
             Self::Refused(_) => StatusCode::CONFLICT,
             Self::NotFound => StatusCode::NOT_FOUND,
             Self::Invalid => StatusCode::BAD_REQUEST,
+            Self::TooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::Forbidden => StatusCode::FORBIDDEN,
             Self::Failed => StatusCode::INTERNAL_SERVER_ERROR,
         }
@@ -87,6 +90,15 @@ impl ErrorAnswer {
     pub fn invalid(message: impl std::fmt::Display) -> Self {
         Self {
             outcome: AnswerOutcome::Invalid,
+            message: Some(message.to_string()),
+            detail: None,
+            item: None,
+        }
+    }
+
+    pub fn too_large(message: impl std::fmt::Display) -> Self {
+        Self {
+            outcome: AnswerOutcome::TooLarge,
             message: Some(message.to_string()),
             detail: None,
             item: None,
@@ -201,6 +213,62 @@ pub const ANSWER_WORDS: &[RouteWords] = &[
     RouteWords::new("/worlds", "World", "was not created"),
     RouteWords::new("/worlds/:key", "World", "was not saved"),
     RouteWords::new("/worlds/:key/delete", "World", "was not deleted"),
+    RouteWords::new("/worlds/:key/triggers", "Trigger", "was not created"),
+    RouteWords::new(
+        "/worlds/:key/triggers/:trigger_key",
+        "Trigger",
+        "was not saved",
+    ),
+    RouteWords::new(
+        "/worlds/:key/triggers/:trigger_key/delete",
+        "Trigger",
+        "was not deleted",
+    ),
+    RouteWords::new(
+        "/worlds/:key/triggers/:trigger_key/move",
+        "Trigger",
+        "was not moved",
+    ),
+    RouteWords::new(
+        "/worlds/:world_key/characters",
+        "Character",
+        "was not created",
+    ),
+    RouteWords::new(
+        "/worlds/:world_key/characters/:key",
+        "Character",
+        "was not saved",
+    ),
+    RouteWords::new(
+        "/worlds/:world_key/characters/:key/delete",
+        "Character",
+        "was not deleted",
+    ),
+    RouteWords::new(
+        "/worlds/:world_key/characters/:key/copy",
+        "Character",
+        "was not copied",
+    ),
+    RouteWords::new("/worlds/:world_key/personas", "Persona", "was not created"),
+    RouteWords::new(
+        "/worlds/:world_key/personas/:key",
+        "Persona",
+        "was not saved",
+    ),
+    RouteWords::new(
+        "/worlds/:world_key/personas/:key/delete",
+        "Persona",
+        "was not deleted",
+    ),
+    RouteWords::new("/personas", "Persona", "was not created"),
+    RouteWords::new("/personas/:key", "Persona", "was not saved"),
+    RouteWords::new("/personas/:key/delete", "Persona", "was not deleted"),
+    RouteWords::new(
+        "/worlds/:world_key/personas/:key/copy",
+        "Persona",
+        "was not copied",
+    ),
+    RouteWords::new("/personas/:key/copy", "Persona", "was not copied"),
     RouteWords::new("/connections/add", "Connection", "was not saved"),
     RouteWords::new("/connections/:id/edit", "Connection", "was not saved"),
     RouteWords::new("/connections/test", "Connection", "was not tested"),
@@ -234,6 +302,54 @@ pub const ANSWER_WORDS: &[RouteWords] = &[
     RouteWords::new("/fragment/games/:id/settings", "form", "was not opened"),
     RouteWords::new("/fragment/worlds/new", "form", "was not opened"),
     RouteWords::new("/worlds/:key/edit", "form", "was not opened"),
+    RouteWords::new(
+        "/fragment/worlds/:key/triggers/new",
+        "form",
+        "was not opened",
+    ),
+    RouteWords::new(
+        "/fragment/worlds/:key/triggers/:trigger_key/edit",
+        "form",
+        "was not opened",
+    ),
+    RouteWords::new(
+        "/fragment/worlds/:world_key/characters/new",
+        "form",
+        "was not opened",
+    ),
+    RouteWords::new(
+        "/fragment/worlds/:world_key/characters/:key/edit",
+        "form",
+        "was not opened",
+    ),
+    RouteWords::new(
+        "/fragment/worlds/:world_key/characters/:key/delete",
+        "form",
+        "was not opened",
+    ),
+    RouteWords::new(
+        "/fragment/worlds/:world_key/characters/:key/copy",
+        "form",
+        "was not opened",
+    ),
+    RouteWords::new(
+        "/fragment/worlds/:world_key/personas/new",
+        "form",
+        "was not opened",
+    ),
+    RouteWords::new(
+        "/fragment/worlds/:world_key/personas/:key/edit",
+        "form",
+        "was not opened",
+    ),
+    RouteWords::new(
+        "/fragment/worlds/:world_key/personas/:key/copy",
+        "form",
+        "was not opened",
+    ),
+    RouteWords::new("/fragment/personas/new", "form", "was not opened"),
+    RouteWords::new("/fragment/personas/:key/copy", "form", "was not opened"),
+    RouteWords::new("/fragment/personas/:key/edit", "form", "was not opened"),
     RouteWords::new("/fragment/connections/new", "form", "was not opened"),
     RouteWords::new("/fragment/connections/:id/edit", "form", "was not opened"),
     RouteWords::new("/fragment/prompt-presets/new", "form", "was not opened"),
@@ -272,14 +388,16 @@ fn first_line(answer: &ErrorAnswer, words: &RouteWords) -> String {
     let what = format!("the {named} {}", words.predicate);
     match answer.outcome {
         AnswerOutcome::Refused(kind) => format!("{}, so {what}.", kind.reason()),
-        AnswerOutcome::NotFound | AnswerOutcome::Invalid => match &answer.message {
-            Some(message) => {
-                let message = message.trim();
-                let stop = if message.ends_with('.') { "" } else { "." };
-                format!("{}: {message}{stop}", capitalised(&what))
+        AnswerOutcome::NotFound | AnswerOutcome::Invalid | AnswerOutcome::TooLarge => {
+            match &answer.message {
+                Some(message) => {
+                    let message = message.trim();
+                    let stop = if message.ends_with('.') { "" } else { "." };
+                    format!("{}: {message}{stop}", capitalised(&what))
+                }
+                None => format!("{}.", capitalised(&what)),
             }
-            None => format!("{}.", capitalised(&what)),
-        },
+        }
         AnswerOutcome::Forbidden | AnswerOutcome::Failed => format!("{}.", capitalised(&what)),
     }
 }

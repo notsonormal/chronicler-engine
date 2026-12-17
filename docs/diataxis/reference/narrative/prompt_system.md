@@ -29,8 +29,8 @@ The layers sit in these prompt parts, in this order:
 | Layer | Name | SillyTavern Equivalent | Prompt part | Content |
 |-------|------|----------------------|------|---------|
 | 0 | System | Main Prompt | `system` | XML-wrapped `<role>` and `<instructions>` from the Game's system preset, plus `<global_rules>` injected from `world.json` |
-| 1 | Character Cards | Character Description | first `user` | `<CharacterCards>` cards for every always-on Character, including secrets, relationships to always-on Characters, and example dialogue |
-| 2 | Player | Persona Description | first `user` | `<Persona>` Persona card, including secrets and example dialogue when set. On an Impersonate generation and a Draft of an Input, `<Persona>` holds **only** non-empty `secrets` and `example_dialogue` (because the impersonate preset supplies the rest) and is omitted when both are empty |
+| 1 | Character Cards | Character Description | first `user` | `<CharacterCards>` cards for every always-on Character (after active card changes), including secrets, relationships to always-on Characters, and example dialogue |
+| 2 | Player | Persona Description | first `user` | `<Persona>` Persona card (after active card changes), including `secrets`, `relationships` when non-empty, and `example_dialogue` when set. On an Impersonate generation and a Draft of an Input, `<Persona>` holds **only** non-empty `secrets`, `relationships`, and `example_dialogue` (because the impersonate preset supplies the rest) and is omitted when all three are empty |
 | 3 | World Info | World Info / Lorebook | first `user` | `<WorldLore>` world name, world description, and every always-on lore entry |
 | 4 | History | Chat History | one prompt part for each entry | The conversation history, wrapped and cut as the History section says, with `<LoadedLore>` blocks anchored after matching Messages |
 | 5 | Game State | Context | last `user` | `<GameState>` current room name and description |
@@ -56,7 +56,7 @@ Keyed entries enter a Game's Swipe state from four sources:
 
 Key-word scans keep any existing anchor unchanged. A Trigger load keeps an anchor that lies inside the kept history. It also keeps an anchor already held by a repeating Trigger across a history cut. When an entry's existing anchor lies outside the kept history, a firing one-shot Trigger re-anchors it at the analysed Message. A repeating Trigger entering a hold does the same.
 
-Loaded keyed entries render inside `<LoadedLore>` blocks with a short lead-in line. Within each block, keyed Character cards precede lore entries in id or key order. Always-on Character cards list relationships only to always-on Characters. Loaded keyed Character cards list relationships only to always-on Characters and keyed Characters loaded before or in the same block.
+Loaded keyed entries render inside `<LoadedLore>` blocks with a short lead-in line. Within each block, keyed Character cards precede lore entries in id or key order. Always-on Character cards list relationships only to always-on Characters. A line toward the Persona, which a card change can add, stays on the card because the Persona has no keyed mode. Loaded keyed Character cards list relationships only to always-on Characters and keyed Characters loaded before or in the same block.
 
 Before any history cut, entries anchored before the first kept Message appear in a `<LoadedLore>` block after `<WorldLore>`, with no `<StoryMemory>` block. Entries anchored at or after the first kept Message appear in a `<LoadedLore>` block after their anchor Message.
 
@@ -86,7 +86,7 @@ When Messages exist and the cut keeps none, a marker inside `<ConversationHistor
 
 ## Story memory
 
-The `<StoryMemory>` block holds the story memory of the call. It follows Layer 3 in the first `user` part, so it stands before the first history entry and before any post-cut `<LoadedLore>` block. `<Opening>` holds the first Message of the story, and `<MemoryEntries>` holds the memory entries of the Messages that left the history. Once the history passes its space, a share of the history space holds `<StoryMemory>` and any post-cut `<LoadedLore>` block. That share also covers extra relationship lines added by memory-unlocked keyed Characters on later in-history cards. Oldest memory entries drop first until the combined layers fit that share, while `<Opening>` stays whole.
+The `<StoryMemory>` block holds the story memory of the call. It follows Layer 3 in the first `user` part, so it stands before the first history entry and before any post-cut `<LoadedLore>` block. `<Opening>` holds the first Message of the story, and `<MemoryEntries>` holds the memory entries of the Messages that left the history. Once the history passes its space, a share of the history space holds `<StoryMemory>` and any post-cut `<LoadedLore>` block. That share also covers extra relationship lines added by memory-unlocked keyed Characters on later in-history cards. Oldest memory entries drop first until the combined layers fit that share, while `<Opening>` stays whole. Card changes share the same hold-back gate across `<CharacterCards>`, `<Persona>`, and Persona template variables. Only the memory writer writes card changes today, and a writer change takes effect once its source Message leaves kept history.
 
 ## Section Definitions
 

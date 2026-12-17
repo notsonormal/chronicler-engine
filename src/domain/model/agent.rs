@@ -101,7 +101,8 @@ pub struct WorldView<'a> {
     pub loaded_entries: &'a LoadedEntries,
 }
 
-/// Includes all World Characters in id order (not only those present) so writer prompts stay deterministic across calls.
+pub const NAMELESS_PERSONA_LABEL: &str = "Player";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cast {
     persona_name: String,
@@ -124,6 +125,18 @@ impl Cast {
         &self.persona_name
     }
 
+    pub fn label_for(name: &str) -> &str {
+        if name.trim().is_empty() {
+            NAMELESS_PERSONA_LABEL
+        } else {
+            name
+        }
+    }
+
+    pub fn persona_label(&self) -> &str {
+        Self::label_for(&self.persona_name)
+    }
+
     pub fn character_names(&self) -> &[String] {
         &self.character_names
     }
@@ -133,6 +146,7 @@ pub struct StoryMemoryHookInput<'a> {
     pub previous_entry: Option<&'a MemoryEntry>,
     pub cast: &'a Cast,
     pub characters: &'a [CharacterCard],
+    pub persona: &'a PersonaCard,
     leaving: LeavingMessages<'a>,
 }
 
@@ -141,12 +155,14 @@ impl<'a> StoryMemoryHookInput<'a> {
         previous_entry: Option<&'a MemoryEntry>,
         cast: &'a Cast,
         characters: &'a [CharacterCard],
+        persona: &'a PersonaCard,
         leaving: LeavingMessages<'a>,
     ) -> Self {
         Self {
             previous_entry,
             cast,
             characters,
+            persona,
             leaving,
         }
     }

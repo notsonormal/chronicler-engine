@@ -230,6 +230,7 @@ const READ_SERVICE_FIELDS: &[&str] = &[
     "settings_service",
     "prompt_preset_service",
     "world_catalogue",
+    "trigger_catalogue",
     "persona_catalogue",
     "game_catalogue",
     "game_view_query",

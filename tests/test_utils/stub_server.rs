@@ -18,10 +18,8 @@ use chronicler_engine::adapters::driving::http::builders::presets::{
 use chronicler_engine::adapters::driving::http::prompt_presets::templates::{
     PresetAddFormTemplate, PromptPresetsTemplate,
 };
+use chronicler_engine::adapters::driving::http::worlds::selection::WorldsSelection;
 use chronicler_engine::adapters::driving::http::view_models::PresetLibraries;
-use chronicler_engine::adapters::driving::http::worlds::templates::worlds::{
-    WorldFormTemplate, WorldsPanelTemplate,
-};
 use chronicler_engine::adapters::driving::http::games::templates::game_settings::{
     GameSettingsFormKind, PersonaChoiceView,
 };
@@ -34,9 +32,7 @@ use chronicler_engine::adapters::driving::http::layout::handlers::{
     autoplay_controls_answer, autoplay_start_control_answer, busy_answer, failure_answer,
     idle_answer, more_actions_control_answer, send_control_answer,
 };
-use chronicler_engine::adapters::driving::http::utils::answer_words::{
-    answer_response, describe_answers, item_named, ErrorAnswer, RefusalKind,
-};
+use chronicler_engine::adapters::driving::http::utils::answer_words::{describe_answers, RefusalKind};
 use chronicler_engine::adapters::driving::http::utils::error::{
     failed_answer, invalid_answer, not_found_answer,
 };
@@ -55,11 +51,10 @@ use chronicler_engine::domain::model::llm_message::{CallKind, LlmMessage, LlmMes
 use chronicler_engine::domain::model::message::Maker;
 use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
 use chronicler_engine::domain::model::settings::{AppSettings, LlmConnection, NarratorMode};
-use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::domain::model::state::generation_status::{
     GenerationFailure, GenerationFailureKind, Step,
 };
-use chronicler_engine::domain::model::state::message_types::{StoryRow, MessageType};
+use chronicler_engine::domain::model::state::message_types::{MessageType, StoryRow};
 use chronicler_engine::test_support::default_story_row;
 
 use super::server::{get_config_port, release_port_lock};
@@ -70,6 +65,7 @@ use super::CONFIG_PATH;
 mod game_views;
 mod handles;
 mod rewrite;
+mod worlds;
 
 use game_views::{
     default_new_game_personas, game_settings_form_html, games_html, header_html,
@@ -78,6 +74,14 @@ use game_views::{
 use rewrite::{
     render_rewrite_panel_html, rewrite_new_draft, rewrite_request, rewrite_show, rewrite_use,
     StubRewrite,
+};
+use worlds::{
+    create_character, create_free_persona, create_world_persona, delete_character,
+    delete_character_confirm_fragment, delete_world, edit_character_form_fragment,
+    edit_free_persona_form_fragment, edit_world_form_fragment, edit_world_persona_form_fragment,
+    new_character_form_fragment, new_free_persona_form_fragment, new_trigger_form_fragment,
+    new_world_persona_form_fragment, save_world, update_character, world_form_html,
+    worlds_fragment, StubWorlds,
 };
 
 pub use handles::*;
@@ -372,49 +376,6 @@ fn presets_html(presets: &StubPresets) -> String {
     PromptPresetsTemplate::new(&libraries, &presets.settings(), None)
         .and_then(|template| template.render())
         .expect("render the Prompt Presets panel")
-}
-
-struct StubWorlds {
-    worlds: Vec<WorldCard>,
-}
-
-impl StubWorlds {
-    fn new() -> Self {
-        Self {
-            worlds: vec![
-                WorldCard {
-                    key: "redmist_estate".to_string(),
-                    name: "Redmist Estate".to_string(),
-                    description: "The Redmist Estate stands in Islaport, a large coastal city on the eastern seaboard.".to_string(),
-                    ..Default::default()
-                },
-                WorldCard {
-                    key: "test".to_string(),
-                    name: STUB_WORLD_NAME.to_string(),
-                    description: "A small testing kingdom for UI tests".to_string(),
-                    ..Default::default()
-                },
-            ],
-        }
-    }
-}
-
-fn worlds_html(worlds: &StubWorlds) -> String {
-    use askama::Template;
-
-    let games_per_world = HashMap::from([("test".to_string(), 1usize)]);
-    WorldsPanelTemplate::from_worlds(&worlds.worlds, &games_per_world)
-        .render()
-        .expect("render the Worlds panel")
-}
-
-fn world_form_html(world: Option<&WorldCard>) -> String {
-    use askama::Template;
-    use chronicler_engine::domain::model::map::MapDef;
-
-    WorldFormTemplate::from_world_data(world, world.map(|_| MapDef::default()).as_ref(), &[])
-        .render()
-        .expect("render the World form")
 }
 
 const CANNED_OPTIONS: [&str; 3] = [
@@ -865,6 +826,14 @@ fn stub_router(state: Arc<StubState>) -> Router {
         .route("/prompt-presets/:id/duplicate", post(duplicate_preset))
         .route("/worlds", post(save_world))
         .route("/worlds/:key", post(save_world))
+        .route("/worlds/:world_key/characters", post(create_character))
+        .route("/worlds/:world_key/characters/:key", post(update_character))
+        .route(
+            "/worlds/:world_key/characters/:key/delete",
+            post(delete_character),
+        )
+        .route("/worlds/:world_key/personas", post(create_world_persona))
+        .route("/personas", post(create_free_persona))
         .route("/settings/text-check", post(save_text_check))
         .route("/games/:id/delete", post(delete_game))
         .route("/games/:id/settings", post(save_game_settings))
@@ -919,6 +888,38 @@ fn stub_router(state: Arc<StubState>) -> Router {
             get(|| async { Html(world_form_html(None)) }),
         )
         .route("/worlds/:key/edit", get(edit_world_form_fragment))
+        .route(
+            "/fragment/worlds/:key/triggers/new",
+            get(new_trigger_form_fragment),
+        )
+        .route(
+            "/fragment/worlds/:world_key/characters/new",
+            get(new_character_form_fragment),
+        )
+        .route(
+            "/fragment/worlds/:world_key/characters/:key/edit",
+            get(edit_character_form_fragment),
+        )
+        .route(
+            "/fragment/worlds/:world_key/characters/:key/delete",
+            get(delete_character_confirm_fragment),
+        )
+        .route(
+            "/fragment/worlds/:world_key/personas/new",
+            get(new_world_persona_form_fragment),
+        )
+        .route(
+            "/fragment/worlds/:world_key/personas/:key/edit",
+            get(edit_world_persona_form_fragment),
+        )
+        .route(
+            "/fragment/personas/new",
+            get(new_free_persona_form_fragment),
+        )
+        .route(
+            "/fragment/personas/:key/edit",
+            get(edit_free_persona_form_fragment),
+        )
         .route("/fragment/games/new", get(new_game_form_fragment))
         .route(
             "/fragment/games/:id/settings",
@@ -1602,6 +1603,7 @@ async fn screen_part_html(
     games_page: u64,
     llm_messages_filter: Option<LlmMessagesFilter>,
     rewrite_message: Option<u64>,
+    worlds_selection: Option<&WorldsSelection>,
 ) -> Option<String> {
     let state = || State(Arc::clone(state));
     Some(match name {
@@ -1618,7 +1620,7 @@ async fn screen_part_html(
         "status-display" => status_display_html(&state().0),
         "settings" => settings_fragment(state()).await.0,
         "prompt-presets" => presets_fragment(state()).await.0,
-        "worlds" => worlds_fragment(state()).await.0,
+        "worlds" => worlds_fragment(state(), worlds_selection).await.0,
         "games" => games_html(
             &state().0.games.lock().expect("stub games lock poisoned"),
             games_page,
@@ -1647,6 +1649,11 @@ async fn screen_answer(
             Ok(filter) => filter,
             Err(message) => return invalid_answer(message),
         };
+    let worlds_selection =
+        match WorldsSelection::parse_query(query.get("worlds_selection").map(String::as_str)) {
+            Ok(selection) => selection,
+            Err(message) => return invalid_answer(message),
+        };
     let rewrite_message = query
         .get("rewrite_message")
         .and_then(|value| value.parse().ok());
@@ -1667,6 +1674,7 @@ async fn screen_answer(
             games_page,
             llm_messages_filter,
             rewrite_message,
+            worlds_selection.as_ref(),
         )
         .await
         else {
@@ -2005,73 +2013,6 @@ async fn preset_view_form_fragment(
         Some(preset) => Html(preset_view_form_html(&preset).expect("render the preset view form"))
             .into_response(),
         None => not_found_answer(MissingRecord::Preset(None)),
-    }
-}
-
-async fn worlds_fragment(State(state): State<Arc<StubState>>) -> Html<String> {
-    let worlds = state.worlds.lock().expect("stub worlds lock poisoned");
-    Html(worlds_html(&worlds))
-}
-
-async fn edit_world_form_fragment(
-    State(state): State<Arc<StubState>>,
-    axum::extract::Path(key): axum::extract::Path<String>,
-) -> Response<Body> {
-    let worlds = state.worlds.lock().expect("stub worlds lock poisoned");
-    match worlds.worlds.iter().find(|world| world.key == key) {
-        Some(world) => Html(world_form_html(Some(world))).into_response(),
-        None => not_found_answer(MissingRecord::World(None)),
-    }
-}
-
-async fn save_world(
-    State(state): State<Arc<StubState>>,
-    Form(form): Form<HashMap<String, String>>,
-) -> Response<Body> {
-    {
-        let mut worlds = state.worlds.lock().expect("stub worlds lock poisoned");
-        let key = form.get("key").cloned().unwrap_or_default();
-        let name = form.get("name").cloned().unwrap_or_default();
-        match worlds.worlds.iter_mut().find(|world| world.key == key) {
-            Some(world) => world.name = name,
-            None => worlds.worlds.push(WorldCard {
-                key,
-                name,
-                ..Default::default()
-            }),
-        }
-    }
-    state.bump();
-    (StatusCode::OK, "").into_response()
-}
-
-async fn delete_world(
-    State(state): State<Arc<StubState>>,
-    axum::extract::Path(key): axum::extract::Path<String>,
-) -> Response<Body> {
-    use std::sync::atomic::Ordering::SeqCst;
-    let name = state
-        .worlds
-        .lock()
-        .expect("stub worlds lock poisoned")
-        .worlds
-        .iter()
-        .find(|world| world.key == key)
-        .and_then(|world| item_named(&world.name));
-    if state.world_delete_refused.load(SeqCst) {
-        return answer_response(ErrorAnswer::invalid("World still has games").with_item(name));
-    }
-    if state.row_deletes_succeed.load(SeqCst) {
-        state
-            .worlds
-            .lock()
-            .expect("stub worlds lock poisoned")
-            .worlds
-            .retain(|world| world.key != key);
-        state.bump();
-        (StatusCode::OK, "").into_response()
-    } else {
-        answer_response(ErrorAnswer::failed("Stub world delete failure").with_item(name))
     }
 }
 

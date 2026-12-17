@@ -11,3 +11,11 @@ pub(crate) fn name_is_available<'a>(
         .into_iter()
         .all(|(id, name)| except_id == Some(id) || name.trim().to_lowercase() != normalized)
 }
+
+/// Sorts cards by name ignoring letter case, then by key. `name_and_key` reads both from an item.
+pub(crate) fn sort_by_name_then_key<T>(items: &mut [T], name_and_key: impl Fn(&T) -> (&str, &str)) {
+    items.sort_by_cached_key(|item| {
+        let (name, key) = name_and_key(item);
+        (name.to_lowercase(), key.to_string())
+    });
+}

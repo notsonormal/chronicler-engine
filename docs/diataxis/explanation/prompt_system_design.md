@@ -9,9 +9,9 @@ OpenAI-compatible APIs expect the system role to carry instructions and the user
 
 ## Per-call card views
 
-Narration, event Narration, Impersonate, Draft, and Options calls all receive always-on Character cards, always-on lore entries, and loaded keyed entries. Unloaded keyed entries stay out of the prompt. Placing active cards and lore across these calls keeps voices, relationships, and secrets consistent across protagonist replies and offered Actions. It also keeps late-story keyed entries hidden until they appear.
+Narration, event Narration, Impersonate, Draft, and Options calls all receive always-on Character cards, always-on lore entries, and loaded keyed entries. Each card shows the Game's active card changes. Unloaded keyed entries stay out of the prompt. Placing active cards and lore across these calls keeps voices, relationships, and secrets consistent across protagonist replies and offered Actions. It also keeps late-story keyed entries hidden until they appear.
 
-Options receives the full `<Persona>` card, while Impersonate uses the impersonate preset plus the Persona's non-empty `secrets` and `example_dialogue`. Story memory writer calls keep reading every World Character card whole. That lets scenes leaving history track every participant across the World regardless of lorebook loading state.
+Options receives the full `<Persona>` card, while Impersonate uses the impersonate preset plus the Persona's non-empty fields. Story memory writer calls keep reading every World Character card whole. That lets scenes leaving history track every participant across the World regardless of lorebook loading state.
 
 ## Prompt order for the provider cache
 
@@ -41,7 +41,7 @@ The cut comes before the writer calls, and the narrator call renders with it. So
 
 The renderer drops the oldest memory entries until `<StoryMemory>` and any post-cut `<LoadedLore>` fit that share together. That budget also counts extra relationship lines unlocked on later kept cards, so memory-unlocked lore stays within the input limit. A call keeps no room while its history fits its space, even when entries were written ahead. So a short story keeps its whole history.
 
-A call shows a memory entry only once the first Message of the entry has left its history. The write ahead writes entries before their cut, and the plan of that cut can be wrong. An entry shown early would change the block before the history one Job early, and that Job's call would lose the cached history. It would also repeat Messages that the history still holds. So a written-ahead entry waits until its cut, and the block still changes only at a cut.
+A call shows a memory entry only once the first Message of that entry leaves history. A writer card change likewise waits until its source Message leaves history. The write ahead writes both entries and card changes before their cut, and that plan can change. Showing either one early would shift the pre-history block one Job early and break the cached prefix. It would also repeat Messages that the history still holds. So written-ahead entries and card changes wait until their cut, which keeps pre-history cards stable between cuts.
 
 ## The history as chat messages
 

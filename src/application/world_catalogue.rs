@@ -5,7 +5,7 @@ use std::sync::Arc;
 use crate::adapters::driven::storage::Storage;
 use crate::application::errors::ApplicationError;
 use crate::domain::model::map::MapDef;
-use crate::domain::model::world::WorldCard;
+use crate::domain::model::world::{WorldCard, WorldDetails};
 
 #[derive(Clone)]
 pub struct WorldCatalogue {
@@ -19,6 +19,23 @@ impl WorldCatalogue {
 
     pub fn list_worlds(&self) -> Result<Vec<WorldCard>, ApplicationError> {
         self.storage.list_worlds().map_err(Into::into)
+    }
+
+    pub fn list_world_details(&self) -> Result<Vec<WorldDetails>, ApplicationError> {
+        let worlds = self.storage.list_worlds()?;
+        let mut details = Vec::with_capacity(worlds.len());
+        for card in worlds {
+            let Some((world_id, world, map)) = self.get_world(&card.key)? else {
+                continue;
+            };
+            let characters = self.storage.list_characters(world_id)?;
+            details.push(WorldDetails {
+                world,
+                map,
+                characters,
+            });
+        }
+        Ok(details)
     }
 
     pub fn get_world(
@@ -54,5 +71,17 @@ impl WorldCatalogue {
 
     pub fn delete_world(&self, key: &str) -> Result<(), ApplicationError> {
         self.storage.delete_world(key).map_err(Into::into)
+    }
+
+    pub fn get_world_details(&self, key: &str) -> Result<Option<WorldDetails>, ApplicationError> {
+        let Some((world_id, world, map)) = self.get_world(key)? else {
+            return Ok(None);
+        };
+        let characters = self.storage.list_characters(world_id)?;
+        Ok(Some(WorldDetails {
+            world,
+            map,
+            characters,
+        }))
     }
 }

@@ -56,6 +56,40 @@ pub struct Trigger {
     pub loads: TriggerLoads,
 }
 
+impl Trigger {
+    /// The name of the narration, or the key of a Trigger that narrates nothing.
+    pub fn display_name(&self) -> &str {
+        self.narration
+            .as_ref()
+            .map_or(self.key.as_str(), |narration| narration.name.as_str())
+    }
+
+    pub fn validate_fields(&self) -> Result<(), String> {
+        if let Some(narration) = &self.narration {
+            if narration.name.trim().is_empty() {
+                return Err("Trigger name cannot be empty.".to_string());
+            }
+            if narration.narration_prompt.trim().is_empty() {
+                return Err("Trigger direction cannot be empty.".to_string());
+            }
+        }
+        if self
+            .character_id
+            .as_ref()
+            .is_some_and(|id| id.trim().is_empty())
+        {
+            return Err("Trigger Character cannot be empty.".to_string());
+        }
+        if let Some(requirement) = &self.requirement
+            && requirement.operator == ComparisonOperator::Lt
+            && requirement.threshold == 0
+        {
+            return Err("Trigger condition 'fewer than 0 times' can never be true.".to_string());
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct Encounter {
     /// The visits of the Character. A visit starts when the Character joins the Characters

@@ -19,6 +19,7 @@ Every game-scoped read and write names its Game, typed `GameId`. `Storage::newes
 | Message | The place in the story, its kind (typed Input, Impersonate Input, Narration or event Narration) and the active Swipe. An event Narration also holds its event record. | `messages` |
 | Swipe | The text, the stored inputs of its generation, the maker and the **Swipe state** | `message_swipes` |
 | Memory entry | One scene of the Messages that left the history. It belongs to one Swipe. | `memory_entries` |
+| Card change | One lasting edit to a Character or Persona card in one Game. Writer changes belong to one Swipe, and only the memory writer writes card changes today. | `card_changes` |
 | Rewrite chat | The requests of the player on one Message, and the Drafts that answer each request. | `rewrite_rows` |
 | Dock record | The offered set and at most one Options failure. A Game has one. | `game_docks` |
 
@@ -87,9 +88,10 @@ The tables form three logical clusters:
 
 - **`worlds`** — world definitions, identified by a unique `key`, their ordered Triggers, and their Lorebook. Root of the world catalogue: `maps`, `characters` and World Personas belong to a world.
 - **`maps`** — map data per world.
-- **`characters`** — Character definitions per world. Each Character has a unique `key` within its world.
-- **`personas`** — the Personas, identified by a unique `key`. A World Persona carries a foreign key to its World that cascades on delete, and a free Persona has none.
-- **`deleted_seeds`** — keys of deleted Worlds, Characters and Personas. A Character entry is scoped by its World key. Deleting a World records its key atomically, and creating a World leaves `deleted_seeds` intact.
+- **`characters`** — Character definitions per world. Each Character has a unique `key` within its world. Deleting a Character works while Games of that World exist and keeps Triggers and other Characters' relationships in place.
+- **`personas`** — the Personas, identified by a unique `key`. A World Persona carries a foreign key to its World that cascades on delete, and a free Persona has none. Deleting a Persona is refused while any Game uses it, naming those Games.
+- **`images`** — the uploaded portraits, identified by `hash`, the SHA-256 of the bytes in lower-case hexadecimal. A card's image field names an upload as `/images/<hash>`, and any other value names a seed image. The same bytes make one row, so two cards that upload the same file share it. Each save of a Character or a Persona, and each delete of a Character, a Persona or a World, deletes in the same transaction the rows that no Character of any World and no Persona names, so an upload lives as long as one card names it.
+- **`deleted_seeds`** — keys of deleted Worlds, Characters and Personas. A Character entry is scoped by its World key. Deleting a World, Character, or Persona records the key atomically inside the delete transaction.
 
 ### Engine-wide tables
 
@@ -106,13 +108,16 @@ flowchart TD
     messages["messages<br/>the story"]
     swipes["message_swipes<br/>texts and Swipe states"]
     entries["memory_entries<br/>story memory of a cut"]
+    changes["card_changes<br/>writer and person card edits"]
     docks["game_docks<br/>dock record"]
     chats["rewrite_rows<br/>the Rewrite chat"]
 
     games -->|"1 → ∞, cascades"| messages
+    games -->|"1 → ∞, cascades"| changes
     games -->|"1 → 1, cascades"| docks
     messages -->|"1 → ∞, cascades, UNIQUE(message_id, swipe_index)"| swipes
     swipes -->|"1 → ∞, cascades"| entries
+    swipes -->|"1 → ∞, optional, cascades"| changes
     messages -->|"1 → ∞, cascades"| chats
 ```
 
@@ -124,17 +129,23 @@ flowchart TD
     maps["maps<br/>per-world map data"]
     characters["characters<br/>per-world Characters"]
     personas["personas<br/>World Personas and free Personas"]
+    images["images<br/>uploaded portraits"]
 
     worlds -->|"1 → ∞, cascades"| maps
     worlds -->|"1 → ∞, cascades"| characters
     worlds -->|"1 → ∞, optional, cascades"| personas
+    characters -.->|"image field, optional, not FK"| images
+    personas -.->|"image field, optional, not FK"| images
 ```
+
+A Character or Persona image field that holds `/images/<hash>` names an `images` row.
 
 ### Cross-cluster logical references (no SQL FKs)
 
 Several relationships between clusters are **not** SQL foreign keys. Integrity for these is the application's responsibility:
 
 - **`games.world_key → worlds.key`** (game state → world catalogue) — pins the world a game was created with.
+- **`characters.key → card_changes.card_character_id`** (world catalogue → game state) — a card change names the Character's key. Deleting a Character deletes her `card_changes` in the Games of her World.
 - **`games.persona_key → personas.key`** (game state → world catalogue) — pins the persona a game was created with. Game reads resolve the Persona's current name through this reference.
 
 ## Document References

@@ -7,6 +7,7 @@ use chrono::Utc;
 
 use crate::error::{DatabaseContext, EngineError};
 use crate::domain::model::agent::WorldView;
+use crate::domain::model::card_change::CardChanges;
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::map::MapDef;
 use crate::domain::model::state::swipe_state::SwipeState;
@@ -40,6 +41,14 @@ impl WorldBundle {
             lorebook: &self.world.lorebook,
             persona_name: &self.persona.sheet.name,
         }
+    }
+
+    pub fn apply_card_changes(&mut self, card_changes: &CardChanges) {
+        if card_changes.is_empty() {
+            return;
+        }
+        let persona = Arc::make_mut(&mut self.persona);
+        card_changes.apply_to_map(&mut self.characters, persona);
     }
 
     pub fn view<'a>(&'a self, state: &'a SwipeState) -> WorldView<'a> {
@@ -214,15 +223,6 @@ impl Storage {
         }
     }
 
-    fn is_unique_violation(error: &rusqlite::Error) -> bool {
-        matches!(
-            error,
-            rusqlite::Error::SqliteFailure(err, _)
-                if err.code == rusqlite::ErrorCode::ConstraintViolation
-                    && err.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE
-        )
-    }
-
     fn write_map_row(
         conn: &rusqlite::Connection,
         world_id: i64,
@@ -335,19 +335,31 @@ impl Storage {
         }))
     }
 
+    pub fn count_world_games(&self, key: &str) -> Result<usize, EngineError> {
+        self.with_conn(StorageCall::CountWorldGames, |conn| {
+            Self::count_world_games_in(conn, key)
+        })
+    }
+
+    pub(super) fn count_world_games_in(
+        conn: &rusqlite::Connection,
+        key: &str,
+    ) -> Result<usize, EngineError> {
+        let count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM games WHERE world_key = ?",
+                [key],
+                |row| row.get(0),
+            )
+            .db_context("Failed to count the games of the world")?;
+        Ok(count as usize)
+    }
+
     pub fn delete_world(&self, key: &str) -> Result<(), EngineError> {
         self.with_conn(StorageCall::DeleteWorld, |conn| {
-            let count: i64 = conn
-                .query_row(
-                    "SELECT COUNT(*) FROM games WHERE world_key = ?",
-                    [key],
-                    |row| row.get(0),
-                )
-                .db_context("Failed to count the games of the world")?;
+            let count = Self::count_world_games_in(conn, key)?;
             if count > 0 {
-                return Err(EngineError::WorldHasGames {
-                    game_count: count as usize,
-                });
+                return Err(EngineError::WorldHasGames { game_count: count });
             }
             let tx = conn
                 .unchecked_transaction()
@@ -357,6 +369,7 @@ impl Storage {
                 .db_context("Failed to delete the world")?;
             if deleted > 0 {
                 DeletedSeedKey::World(key).record_in(&tx)?;
+                Self::delete_unused_images_in(&tx)?;
             }
             tx.commit()
                 .db_context("Failed to commit the world delete")?;

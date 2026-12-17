@@ -564,7 +564,7 @@ async fn check_failed_row_button_reports_in_the_notice(
         .click(None)
         .await
         .unwrap();
-    let world_control = "#world-redmist_estate .btn-danger";
+    let world_control = "#world-delete-redmist_estate";
     wait_until_visible(&page, world_control, Duration::from_secs(5)).await;
     page.evaluate::<(), ()>(
         "() => { window.__rowBefore = document.getElementById('world-redmist_estate'); }",
@@ -595,7 +595,7 @@ async fn check_failed_row_button_reports_in_the_notice(
     for (tab, row, row_id_expr, control, failure, sentence) in [
         (
             "worlds",
-            ".world-item",
+            ".world-tree-world",
             "document.getElementById('world-redmist_estate')",
             world_control,
             "Stub world delete failure",

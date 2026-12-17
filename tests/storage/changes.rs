@@ -1,4 +1,7 @@
 use chronicler_engine::adapters::driven::storage::{Storage, TestOverride, Tx, TxWrite};
+use chronicler_engine::domain::model::card_change::{
+    CardChange, CardChangeField, CardChangeOrigin, CardTarget,
+};
 use chronicler_engine::domain::model::dock::{DockRecord, OptionsFailure};
 use chronicler_engine::domain::model::game::{
     DisplayName, GameId, GameSettings, GameSettingsSave, NewGame,
@@ -28,9 +31,20 @@ fn gate_memory_entry() -> MemoryEntry {
     }
 }
 
+fn gate_card_change() -> CardChange {
+    CardChange {
+        target: CardTarget::Character("mara".to_string()),
+        field: CardChangeField::Scenario,
+        replaces: "waits".to_string(),
+        text: "keeps watch".to_string(),
+        origin: CardChangeOrigin::Writer,
+        source_message: Some(1),
+    }
+}
+
 /// Every kind of write, each once. `write_case` has no wildcard arm, so a new `TxWrite`
 /// does not compile until it has a case there, and the slots keep this list whole.
-const ALL_WRITES: [TxWrite; 19] = [
+const ALL_WRITES: [TxWrite; 21] = [
     TxWrite::InsertGame,
     TxWrite::DeleteGame,
     TxWrite::InsertMessage,
@@ -50,6 +64,8 @@ const ALL_WRITES: [TxWrite; 19] = [
     TxWrite::AddDraft,
     TxWrite::ShowDraft,
     TxWrite::MarkDraftUsed,
+    TxWrite::InsertCardChanges,
+    TxWrite::CopyCardChanges,
 ];
 
 fn slot(write: TxWrite) -> usize {
@@ -73,6 +89,8 @@ fn slot(write: TxWrite) -> usize {
         TxWrite::AddDraft => 16,
         TxWrite::ShowDraft => 17,
         TxWrite::MarkDraftUsed => 18,
+        TxWrite::InsertCardChanges => 19,
+        TxWrite::CopyCardChanges => 20,
     }
 }
 
@@ -132,6 +150,12 @@ fn commit_alone(storage: &Storage, game: GameId, message: u64, draft: u64, write
         TxWrite::AddDraft => unit(&|tx| tx.add_draft(message, "Draft two.").map(|_| ())),
         TxWrite::ShowDraft => unit(&|tx| tx.show_draft(draft)),
         TxWrite::MarkDraftUsed => unit(&|tx| tx.mark_draft_used(draft)),
+        TxWrite::InsertCardChanges => unit(&|tx| tx.insert_card_changes(at, &[gate_card_change()])),
+        TxWrite::CopyCardChanges => unit(&|tx| {
+            let target = SwipeAt { message, swipe: 1 };
+            tx.insert_swipe(target, &dummy_swipe("copied"))?;
+            tx.copy_card_changes(at, target, message)
+        }),
     }
 }
 

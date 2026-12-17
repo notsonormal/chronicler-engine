@@ -13,7 +13,7 @@ Three Agents exist. The Quantifier (`QuantifierAgent`) finds the Characters pres
 
 Each Agent gives one kind of result, and each kind of result has one landing:
 
-- **Before narration**: the story memory writer runs here. Its new memory entries show in the narrator call and are saved with the new Swipe. The write ahead also runs the writer.
+- **Before narration**: the story memory writer runs here. Its new memory entries and card changes show in the narrator call and save with the new Swipe in one transaction. The write ahead also runs the writer.
 - **After narration**: the Quantifier runs here, after the text save and before the state update. It answers with a `QuantifierResult`, and the game rules apply it. The Quantifier sees all map Rooms and added Rooms (without Regions) beside all World Character ids. A runner with no after-narration Agent keeps the Room and the Characters present of the previous state.
 - **End of the Job**: the Options agent runs here and answers with an `OfferedSet`. The hook holds at most one Agent. It runs at the two gated Options sites: after a Narration and on demand.
 
@@ -23,7 +23,7 @@ The Quantifier and the story memory writer are state writers. When one of them f
 
 An Agent reads values, never storage: the input of its hook and the settings of its call. The step that calls the hook owns every read and write, so an Agent writes no game record. The `AgentSettings` give the preset text, the call settings, the Options count, and the Perspective, Tense and Author's Note of the Game. The calling step fills them from the Game, its preset and the Connection of the hook's slot. The instructions of the story memory writer are code, so it gets no preset.
 
-Each Agent receives a different view of the World and its people. The story memory writer receives `<CharacterCards>` for every Character in the World (regardless of Lorebook mode) beside the cast names and leaving Messages. The Quantifier receives `<PreviousCharactersPresent>` with who was present and how each Character looks, `<available_character_ids>`, and `<available_rooms>` without Regions, to track movement and presence.
+Each Agent receives a different view of the World and its people. The story memory writer receives `<CharacterCards>` for every Character in the World (regardless of Lorebook mode) and the changeable `<Cards>` of every Character and the Persona. It also receives the cast names and the leaving Messages. The Quantifier receives `<PreviousCharactersPresent>` with who was present and each Character's updated `description`. It also receives `<available_character_ids>` and `<available_rooms>` without Regions, to track movement and presence. Options and the Quantifier receive the World cards with the Game's stored card changes applied.
 
 ## Options
 

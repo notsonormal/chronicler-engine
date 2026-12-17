@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import copy
 import json
 import re
 import sqlite3
@@ -106,7 +107,6 @@ class CallKind(NamedTuple):
     story: bool
 
 
-# The Narrator records `narrator` for both of its kinds.
 CALL_KINDS = {
     "narration": CallKind("narrator", True),
     "impersonate": CallKind("narrator", True),
@@ -331,7 +331,192 @@ def with_memory_entries(conn, game_id, story):
 
 
 def game_story(conn, game_id):
-    return with_memory_entries(conn, game_id, story_rows(conn, game_id))
+    return with_card_changes(
+        conn,
+        game_id,
+        with_memory_entries(conn, game_id, story_rows(conn, game_id)),
+    )
+
+
+def has_table(conn, name):
+    return bool(
+        rows(
+            conn,
+            "select 1 from sqlite_master where type = 'table' and name = ?",
+            (name,),
+        )
+    )
+
+
+def replace_user_placeholder(text, persona_name):
+    if not persona_name or not persona_name.strip():
+        return text
+    return text.replace("{{user}}", persona_name)
+
+
+def role_of_description(description):
+    if "Appearance:" not in description:
+        return None
+    role = description.split("Appearance:", 1)[0].strip()
+    return role or None
+
+
+def starting_cards_of(conn, world_key, persona_key):
+    if not (has_table(conn, "characters") and has_table(conn, "personas")):
+        return None
+    persona_rows = rows(
+        conn,
+        "select name, description, scenario, secrets from personas where key = ?",
+        (persona_key,),
+    )
+    char_rows = rows(
+        conn,
+        """select c.key, c.name, c.description, c.scenario, c.secrets, c.relationships
+           from characters c
+           join worlds w on w.id = c.world_id
+           where w.key = ?
+           order by c.key""",
+        (world_key,),
+    )
+    if not persona_rows and not char_rows:
+        return None
+    persona_name = persona_rows[0]["name"] if persona_rows else ""
+    cards = {}
+    id_to_name = {row["key"]: row["name"] for row in char_rows}
+    for row in char_rows:
+        rels = json.loads(row["relationships"] or "[]")
+        cards[row["key"]] = {
+            "kind": "character",
+            "id": row["key"],
+            "name": row["name"],
+            "role": replace_user_placeholder(
+                role_of_description(row["description"]) or "", persona_name
+            )
+            or None,
+            "scenario": replace_user_placeholder(
+                (row["scenario"] or "").strip(), persona_name
+            )
+            or None,
+            "secrets": replace_user_placeholder(
+                (row["secrets"] or "").strip(), persona_name
+            )
+            or None,
+            "relationships": [
+                {
+                    "with_kind": "character",
+                    "with_id": rel["with"],
+                    "with_name": id_to_name.get(rel["with"], rel["with"]),
+                    "text": replace_user_placeholder(rel.get("static", ""), persona_name),
+                }
+                for rel in rels
+            ],
+        }
+    if persona_rows:
+        p = persona_rows[0]
+        cards["_persona"] = {
+            "kind": "persona",
+            "id": "_persona",
+            "name": persona_name,
+            "role": replace_user_placeholder(
+                role_of_description(p["description"]) or "", persona_name
+            )
+            or None,
+            "scenario": replace_user_placeholder(
+                (p["scenario"] or "").strip(), persona_name
+            )
+            or None,
+            "secrets": replace_user_placeholder(
+                (p["secrets"] or "").strip(), persona_name
+            )
+            or None,
+            "relationships": [],
+        }
+    return cards
+
+
+# Copy of the SQL of `StoryReads::card_changes_of` in `src/adapters/driven/storage/stories.rs`.
+def card_change_rows(conn, game_id):
+    if not has_table(conn, "card_changes"):
+        return []
+    char_names = {}
+    persona_name = "Persona"
+    if has_table(conn, "characters") and has_table(conn, "games"):
+        for row in rows(
+            conn,
+            """select c.key, c.name
+               from characters c
+               join worlds w on w.id = c.world_id
+               join games g on g.world_key = w.key
+               where g.id = ?""",
+            (game_id,),
+        ):
+            char_names[row["key"]] = row["name"]
+    if has_table(conn, "personas") and has_table(conn, "games"):
+        found_p = rows(
+            conn,
+            """select p.name from personas p
+               join games g on g.persona_key = p.key
+               where g.id = ?""",
+            (game_id,),
+        )
+        if found_p and found_p[0]["name"]:
+            persona_name = found_p[0]["name"]
+    found = rows(
+        conn,
+        """select s.message_id as message_id, c.origin, c.source_message,
+                  c.card_kind, c.card_character_id, c.field,
+                  c.with_kind, c.with_character_id, c.replaces_text, c.new_text
+           from card_changes c
+           left join message_swipes s on s.id = c.swipe_id
+           left join messages m on m.id = s.message_id
+                and s.swipe_index = m.active_swipe_index
+           where c.game_id = ?
+             and (c.swipe_id is null or m.id is not null)
+           order by c.id asc""",
+        (game_id,),
+    )
+    result = []
+    for row in found:
+        card_id = "_persona" if row["card_kind"] == "persona" else row["card_character_id"]
+        card_name = (
+            persona_name
+            if row["card_kind"] == "persona"
+            else char_names.get(card_id, card_id or "")
+        )
+        with_id = (
+            "_persona"
+            if row["with_kind"] == "persona"
+            else row["with_character_id"]
+        )
+        with_name = (
+            persona_name
+            if row["with_kind"] == "persona"
+            else (char_names.get(with_id, with_id) if with_id else None)
+        )
+        result.append(
+            {
+                "message_id": row["message_id"],
+                "origin": row["origin"],
+                "source_message": row["source_message"],
+                "card_kind": row["card_kind"],
+                "card_id": card_id,
+                "card_name": card_name,
+                "field": row["field"],
+                "with_kind": row["with_kind"],
+                "with_id": with_id,
+                "with_name": with_name,
+                "replaces": row["replaces_text"],
+                "text": row["new_text"],
+            }
+        )
+    return result
+
+
+def with_card_changes(conn, game_id, story):
+    by_message = {}
+    for change in card_change_rows(conn, game_id):
+        by_message.setdefault(change["message_id"], []).append(change)
+    return [{**entry, "card_changes": by_message.get(entry["id"], [])} for entry in story]
 
 
 def message_type_of(raw):
@@ -673,7 +858,7 @@ def setup_snapshot(conn, setup, game_id):
     for role, preset_id in setup["presets"].items():
         found = rows(conn, "select * from prompt_presets where id = ?", (preset_id,))
         presets[role] = found[0] if found else {"id": preset_id, "missing": True}
-    return {
+    snapshot = {
         "game_id": game_id,
         "world": setup["world"],
         "persona": setup["persona"],
@@ -694,6 +879,10 @@ def setup_snapshot(conn, setup, game_id):
         "agents": json.loads(settings["agents"]),
         "presets": presets,
     }
+    starting_cards = starting_cards_of(conn, setup["world"], setup["persona"])
+    if starting_cards is not None:
+        snapshot["starting_cards"] = starting_cards
+    return snapshot
 
 
 class TrialState:
@@ -1167,6 +1356,104 @@ def story_memory_of(entry):
     return entry.get("memory_entries") or []
 
 
+def card_changes_of(entry):
+    return entry.get("card_changes") or []
+
+
+def apply_card_changes(cards_state, changes):
+    if not cards_state or not changes:
+        return cards_state
+    cards = copy.deepcopy(cards_state)
+    for change in changes:
+        card = cards.get(change["card_id"])
+        if card is None:
+            continue
+        field = change["field"]
+        replaces = change["replaces"]
+        text = change["text"]
+        if field == "relationship":
+            with_id = change.get("with_id")
+            rels = card["relationships"]
+            idx = next((i for i, r in enumerate(rels) if r.get("with_id") == with_id), None)
+            if not replaces:
+                if idx is None and text.strip():
+                    rels.append(
+                        {
+                            "with_kind": change.get("with_kind"),
+                            "with_id": with_id,
+                            "with_name": change.get("with_name") or with_id or "",
+                            "text": text.strip(),
+                        }
+                    )
+            elif idx is not None and replaces in rels[idx]["text"]:
+                updated = rels[idx]["text"].replace(replaces, text, 1).strip()
+                if updated:
+                    rels[idx]["text"] = updated
+                else:
+                    rels.pop(idx)
+        elif field in ("role", "scenario", "secrets"):
+            current = card.get(field) or ""
+            if replaces and replaces in current:
+                card[field] = current.replace(replaces, text, 1).strip() or None
+    return cards
+
+
+def render_cards_block(cards_state):
+    parts = []
+    ordered_keys = sorted(k for k in cards_state if k != "_persona")
+    if "_persona" in cards_state:
+        ordered_keys.append("_persona")
+    for key in ordered_keys:
+        card = cards_state[key]
+        head = (
+            f"--- {card['name']} (the player character) ---"
+            if card.get("kind") == "persona"
+            else f"--- {card['name']} ---"
+        )
+        lines = [head]
+        for field, label in (("role", "Role"), ("scenario", "Scenario"), ("secrets", "Secrets")):
+            if card.get(field):
+                lines.append(f"{label}: {card[field]}")
+        if card.get("relationships"):
+            lines.append("Relationships:")
+            for rel in card["relationships"]:
+                lines.append(f"- {rel['with_name']}: {rel['text']}")
+        elif card.get("kind") != "persona":
+            lines.append("Relationships: (none)")
+        parts.append("\n".join(lines))
+    return "\n\n".join(parts)
+
+
+def format_card_change(change):
+    target = change.get("card_name") or change.get("card_id") or "?"
+    field = change["field"]
+    src = f"#{change['source_message']}" if change.get("source_message") is not None else change.get("origin", "person")
+    if field == "relationship":
+        partner = change.get("with_name") or change.get("with_id") or "?"
+        scope = f"relationship toward {partner}"
+    else:
+        scope = field
+    if not change["replaces"]:
+        return f'- **{target}** ({scope}, {src}): added "{change["text"]}"'
+    if not change["text"]:
+        return f'- **{target}** ({scope}, {src}): removed "{change["replaces"]}"'
+    return f'- **{target}** ({scope}, {src}): "{change["replaces"]}" -> "{change["text"]}"'
+
+
+def card_change_lines(written, total_count, cards_state):
+    if not written:
+        return []
+    lines = [f"> Card changes written here: {len(written)} (total after this cut: {total_count})"]
+    for change in written:
+        lines.append(f"> {format_card_change(change)}")
+    if cards_state:
+        lines.append(">")
+        lines.append("> Cards after this cut:")
+        for line in render_cards_block(cards_state).splitlines():
+            lines.append(f"> {line}".rstrip())
+    return lines
+
+
 # Copy of `estimate_tokens` in `src/application/prompting/token_budget.rs`.
 def estimate_tokens(text):
     return -(-len(text) // CHARS_PER_TOKEN)
@@ -1632,6 +1919,23 @@ def failure_and_cut_lines(pack):
             f"- No story entry fell out of the history in this trial{size}."
         )
     lines.append("")
+    all_changes = [c for entry in pack.story for c in card_changes_of(entry)]
+    setup = getattr(pack, "setup", {})
+    if all_changes or setup.get("starting_cards"):
+        lines.append("### Card changes\n")
+        if all_changes:
+            lines.append(f"- Card changes recorded across cuts: {len(all_changes)}.")
+            for change in all_changes:
+                lines.append(f"  {format_card_change(change)}")
+            if setup.get("starting_cards"):
+                evolved = apply_card_changes(setup["starting_cards"], all_changes)
+                lines.append("")
+                lines.append("```text")
+                lines.append(render_cards_block(evolved))
+                lines.append("```")
+        else:
+            lines.append("- No card changes were written in this trial.")
+        lines.append("")
     return lines
 
 
@@ -1742,6 +2046,8 @@ def story_lines(pack):
     cut = set(pack.run.get("cut_entries") or [])
     prev_room, prev_present = None, None
     listed = []
+    written_change_count = 0
+    current_cards = copy.deepcopy(getattr(pack, "setup", {}).get("starting_cards"))
     for entry in pack.story:
         label = entry_label(entry)
         if entry["event_header"]:
@@ -1761,6 +2067,11 @@ def story_lines(pack):
         written = story_memory_of(entry)
         listed = listed + written
         lines.extend(memory_lines(written, listed))
+        changes_here = card_changes_of(entry)
+        if changes_here:
+            written_change_count += len(changes_here)
+            current_cards = apply_card_changes(current_cards, changes_here)
+            lines.extend(card_change_lines(changes_here, written_change_count, current_cards))
         lines.extend(call_line(call) for call in pack.by_entry.get(entry["id"], []))
         lines.append("")
     if pack.trailing:
@@ -1795,6 +2106,7 @@ def write_summary(pack):
         "cached": pack.tokens_cached,
         "kinds": pack.kinds,
         "failed": len(pack.failed_calls),
+        "card_changes": sum(len(card_changes_of(entry)) for entry in pack.story),
         "first_cut_call": first_cut["id"] if first_cut else None,
         "waits": wait_summary(pack.waits),
         "words_narration": [
@@ -1851,6 +2163,7 @@ def compare_packs(packs, out):
         lambda s: f'{(100 * s["cached"] / s["tokens_in"] if s["tokens_in"] else 0):.0f} %',
     )
     row("Failed calls", lambda s: s["failed"])
+    row("Card changes", lambda s: s.get("card_changes", 0))
     row("First history cut (call)", lambda s: s["first_cut_call"] or "none")
     row("Narration words (median)", lambda s: median_of(s["words_narration"]))
     row("Input words (median)", lambda s: median_of(s["words_input"]))

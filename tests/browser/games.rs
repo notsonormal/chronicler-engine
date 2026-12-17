@@ -373,12 +373,25 @@ async fn check_start_new_game_makes_the_active_game_with_the_typed_name_and_the_
                 .unwrap();
     let defaults = world_defaults_of(&page, &world_key).await;
 
+    // The last World of the list depends on the shipped Worlds, so the chosen
+    // values are the opposites of its defaults. The Perspective is the one that the chosen
+    // Narrator Mode does not default to: second for Novel, third for Interactive Fiction.
+    let (narrator_mode, narrative_perspective) = if defaults["narrator_mode"] == "novel" {
+        ("interactive_fiction", "third")
+    } else {
+        ("novel", "second")
+    };
+    let narrative_tense = if defaults["narrative_tense"] == "present" {
+        "past"
+    } else {
+        "present"
+    };
     let chosen = FormValues {
         display_name: "A Chosen Start",
-        narrator_mode: "interactive_fiction",
-        narrative_perspective: "third",
-        narrative_tense: "present",
-        options_always_on: true,
+        narrator_mode,
+        narrative_perspective,
+        narrative_tense,
+        options_always_on: defaults["options_always_on"] != true,
         authors_note: "",
         presets: [
             "Chosen System",
@@ -387,11 +400,6 @@ async fn check_start_new_game_makes_the_active_game_with_the_typed_name_and_the_
             "Chosen Options",
         ],
     };
-    assert_ne!(
-        chosen.narrative_perspective, "second",
-        "test setup: the shipped Worlds start at the third-person Perspective, so the \
-                 chosen Perspective differs from the default of Interactive Fiction, not of the World"
-    );
     assert_differs_from_the_world_defaults(
         &chosen,
         &defaults,

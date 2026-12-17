@@ -76,6 +76,7 @@ impl TestPersona {
                 headshot_image: None,
             },
             inventory: vec![],
+            relationships: vec![],
         }
     }
 
@@ -624,7 +625,6 @@ pub fn make_test_recorder_with_storage(
     Arc::new(LlmCallRecorder::new(fixed_provider(provider), save_fn))
 }
 
-/// Test support: counts the rows of `table` whose `column` equals `id`.
 pub fn test_row_count(storage: &Storage, table: &str, column: &str, id: u64) -> i64 {
     storage
         .with_connection(|conn| {

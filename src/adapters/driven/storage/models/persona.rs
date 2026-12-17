@@ -31,6 +31,7 @@ impl DbPersona {
                 key: self.key,
                 sheet: self.sheet.to_sheet(),
                 inventory: self.inventory.0,
+                relationships: Vec::new(),
             },
             world_key: self.world_key,
         }

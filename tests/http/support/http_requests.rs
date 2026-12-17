@@ -81,6 +81,10 @@ pub async fn fetch_status_label(app: &axum::Router) -> String {
     label.trim().to_string()
 }
 
+pub fn form_encode(fields: &[(&str, &str)]) -> String {
+    serde_urlencoded::to_string(fields).expect("encode form fields")
+}
+
 pub async fn post_form(
     app: &axum::Router,
     uri: &str,
@@ -121,6 +125,82 @@ pub async fn post_form_with_headers(
         .oneshot(request.body(Body::from(body.to_string())).unwrap())
         .await
         .unwrap()
+}
+
+const MULTIPART_BOUNDARY: &str = "chronicler-test-boundary";
+
+pub enum Part<'a> {
+    Text(&'a str, &'a str),
+    File {
+        field: &'a str,
+        file_name: &'a str,
+        bytes: &'a [u8],
+    },
+}
+
+pub fn multipart_body(parts: &[Part<'_>]) -> Vec<u8> {
+    let mut body = Vec::new();
+    for part in parts {
+        body.extend_from_slice(format!("--{MULTIPART_BOUNDARY}\r\n").as_bytes());
+        match part {
+            Part::Text(name, value) => {
+                body.extend_from_slice(
+                    format!("Content-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n")
+                        .as_bytes(),
+                );
+            }
+            Part::File {
+                field,
+                file_name,
+                bytes,
+            } => {
+                body.extend_from_slice(
+                    format!(
+                        "Content-Disposition: form-data; name=\"{field}\"; filename=\"{file_name}\"\r\n\
+                         Content-Type: application/octet-stream\r\n\r\n"
+                    )
+                    .as_bytes(),
+                );
+                body.extend_from_slice(bytes);
+                body.extend_from_slice(b"\r\n");
+            }
+        }
+    }
+    body.extend_from_slice(format!("--{MULTIPART_BOUNDARY}--\r\n").as_bytes());
+    body
+}
+
+pub async fn post_multipart(
+    app: &axum::Router,
+    uri: &str,
+    parts: &[Part<'_>],
+) -> axum::response::Response<Body> {
+    let request = Request::builder()
+        .uri(uri)
+        .method(Method::POST)
+        .header(
+            http::header::CONTENT_TYPE,
+            format!("multipart/form-data; boundary={MULTIPART_BOUNDARY}"),
+        )
+        .body(Body::from(multipart_body(parts)))
+        .unwrap();
+    app.clone().oneshot(request).await.unwrap()
+}
+
+/// A card save takes `multipart/form-data`. The body is the text fields in the encoding of
+/// `form_encode`, sent as text parts.
+pub async fn post_card_form(
+    app: &axum::Router,
+    uri: &str,
+    encoded_body: &str,
+) -> axum::response::Response<Body> {
+    let fields: Vec<(String, String)> =
+        serde_urlencoded::from_str(encoded_body).expect("decode the card form body");
+    let parts: Vec<Part<'_>> = fields
+        .iter()
+        .map(|(name, value)| Part::Text(name, value))
+        .collect();
+    post_multipart(app, uri, &parts).await
 }
 
 pub async fn post_action(app: &axum::Router, command: &str) -> axum::response::Response<Body> {

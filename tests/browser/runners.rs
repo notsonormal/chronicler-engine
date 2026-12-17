@@ -20,6 +20,8 @@ async fn run_full_stack_batch_3() {
     dashboard::run_checks(&mut runner).await;
     options::run_checks(&mut runner).await;
     worlds::run_checks(&mut runner).await;
+    triggers::run_checks(&mut runner).await;
+    characters::run_checks(&mut runner).await;
     runner.finish().await;
 }
 
@@ -30,5 +32,6 @@ async fn run_full_stack_batch_4() {
     prompt_presets::run_checks(&mut runner).await;
     autoplay::run_checks(&mut runner).await;
     room::run_checks(&mut runner).await;
+    personas::run_checks(&mut runner).await;
     runner.finish().await;
 }

@@ -477,3 +477,84 @@ Then the Story memory writer prompt holds every World Character card unfiltered
 And the narrator prompt holds a post-cut <LoadedLore> block after <StoryMemory> with the Opening and memory-unlocked entries
 And the narrator prompt omits keyed entries neither matched in the cut prefix nor named in kept Messages
 ```
+
+### Card changes
+
+#### Scenario 36: A history cut writes card changes in the joint call and overlays them onto the author's card
+
+```gherkin
+Given a Game whose World has a Character and a Persona
+When an Action pushes the story past a history cut and the story memory writer returns a memory entry and a card change
+Then the narrator's prompt renders the Character's updated field in <CharacterCards>
+And the stored World Character and Persona remain unchanged
+```
+
+#### Scenario 37: A card change written ahead of a cut waits until its source Message leaves history
+
+```gherkin
+Given a Game near a history cut
+When an Action triggers write-ahead and the writer returns a memory entry and a Persona scenario change from a kept Message
+Then a shorter Action keeps that Message in history and shows the author's scenario in Narration and Impersonate
+When a longer Action drops that Message from history
+Then the narrator's prompt and Impersonate show the updated Persona scenario
+```
+
+#### Scenario 38: A Persona relationship change reaches Narration, Impersonate, and Options
+
+```gherkin
+Given a Game whose cut wrote a relationship line on the Persona toward a Character
+When the client sends an Action, an Impersonate request, and an Options request
+Then each call's prompt renders that relationship line inside <Persona>
+And the shared Persona card in storage still holds no relationships
+```
+
+#### Scenario 39: A Retry, Swipe switch, and Message delete follow the Swipe that wrote each card change
+
+```gherkin
+Given a Game after two cuts whose second cut wrote a card change on the last Message's first Swipe
+When the client sends a Retry on the last Message with a replacement card change
+Then the narrator's prompt shows the replacement card change and not the first Swipe's change
+When the client switches the last Message back to its first Swipe and triggers the next Action
+Then the narrator's prompt restores the first Swipe's card change
+When the client deletes the last Message
+Then its card changes vanish while the first cut's changes remain
+```
+
+#### Scenario 40: A Swipe made from a Draft preserves card changes before the rewritten Message and drops changes from the rewritten Message's scene
+
+```gherkin
+Given a Game whose last Narration holds write-ahead card changes in both an earlier scene and the scene covering the Narration itself
+When the client drafts a rewrite and clicks Use Draft
+Then the new Swipe keeps only the earlier scene's card change
+And its write-ahead re-runs the writer with the Draft text for the last scene
+```
+
+#### Scenario 41: A split cut chains first-call card changes into the second writer call
+
+```gherkin
+Given a story whose cut drops more Messages than one writer call holds
+When the first writer call returns a scenario change on a Character
+Then the second writer call's <CharacterCards> and <Cards> blocks already show the text written by the first call
+```
+
+#### Scenario 42: A try-2 card-change refusal keeps valid memory entries, and an absent Character's change drops cleanly
+
+```gherkin
+Given a Game at a history cut where the writer answers valid memory entries and an absent Character card change
+When an Action runs that cut
+Then the writer runs once, drops the absent Character's change, and saves the memory entry
+Given a Game at a history cut where both tries of the writer return valid memory entries with an invalid card change
+When an Action runs that cut
+Then the writer tries twice, records the refusal on the second try, keeps the memory entries, and leaves the cards unchanged
+```
+
+#### Scenario 43: A delayed write ahead skips card changes beside saved entries, and an author card edit stays safe
+
+```gherkin
+Given a Game with a held write-ahead writer call whose cut is already saved by a second Action
+When the held write-ahead answer arrives late with a card change
+Then the next Action renders the card change once without applying duplicates
+Given an author edit to the World Character removes text referenced by an earlier stored card change
+When the next Action builds the prompt
+Then the stale card change is skipped and later valid card changes still apply
+```

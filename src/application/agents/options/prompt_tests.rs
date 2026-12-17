@@ -193,6 +193,27 @@ fn empty_or_missing_direction_emits_no_direction_block() {
 }
 
 #[test]
+fn persona_relationships_render_in_options_only_when_non_empty() {
+    let world = create_test_world();
+    let map = TestMap::single_room("start");
+    let characters = make_room_characters();
+    let mut persona = TestPersona::named("Julian");
+    let (_, plain_user) =
+        OptionsPromptBuilder::new(make_context(&world, &map, &characters, &persona, None)).build();
+    assert!(!plain_user.contains("Relationships:"));
+
+    persona
+        .relationships
+        .push(crate::domain::model::character::Relationship {
+            with: "Carla".to_string(),
+            static_text: "Julian relies on Carla's counsel.".to_string(),
+        });
+    let (_, rel_user) =
+        OptionsPromptBuilder::new(make_context(&world, &map, &characters, &persona, None)).build();
+    assert!(rel_user.contains("Relationships:\n- Carla: Julian relies on Carla's counsel."));
+}
+
+#[test]
 fn options_reads_loaded_keyed_entries_and_hides_unloaded_keyed_entries() {
     let mut world = create_test_world();
     world.lorebook = Lorebook {

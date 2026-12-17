@@ -9,7 +9,7 @@ use crate::support::app_wiring::{
 use crate::support::http_assertions::{assert_controls, story_changing_controls, story_memory_line_of};
 use crate::support::http_requests::{fetch_busy_status, fetch_status_label, post_form};
 
-const INPUT_LONGER_THAN_THE_STAND_IN: &str = "I stand up so that the whole room can hear me, \
+pub(super) const INPUT_LONGER_THAN_THE_STAND_IN: &str = "I stand up so that the whole room can hear me, \
 and I tell the caravan master that his drivers will not take the wagons into the marsh \
 tonight, whatever he pays them. I remind him that the bridge at Harrow fell two nights ago, \
 that the flood has not gone down since, and that the smuggler path was never meant for \
@@ -34,7 +34,7 @@ man who will not say where he came from does not ride with this caravan, and I a
 innkeeper to give him a room as far from the stables as the house allows.";
 
 impl StoryApp {
-    fn near_a_cut(model: ScriptedModel) -> Self {
+    pub(super) fn near_a_cut(model: ScriptedModel) -> Self {
         Self::near_a_cut_over(model, empty_sqlite_storage())
     }
 

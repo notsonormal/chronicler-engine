@@ -24,6 +24,12 @@ AREA_GROUPS: tuple[tuple[str, str], ...] = (
     ("layout::", "Layout fragments"),
     ("games::", "Games"),
     ("worlds::", "Worlds"),
+    ("triggers::", "Triggers"),
+    ("characters::", "Characters"),
+    ("personas::", "Personas"),
+    ("images::", "Images"),
+    ("rewrite::", "Rewrite"),
+    ("screen::", "Screen"),
     ("settings::", "Settings & connections"),
     ("prompt_presets::", "Prompt presets"),
 )

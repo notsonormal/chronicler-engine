@@ -9,6 +9,7 @@ use serde::Deserialize;
 use super::parts::{PartRenderer, ScreenView, REWRITE_PANEL_PART, SCREEN_PARTS};
 use crate::adapters::driving::http::utils::error::{failed_answer, invalid_answer};
 use crate::adapters::driving::http::utils::request_layers::REVISION_HEADER;
+use crate::adapters::driving::http::worlds::selection::WorldsSelection;
 use crate::adapters::driving::http::AppState;
 use crate::domain::model::game::GameId;
 use crate::domain::model::llm_message::LlmMessagesFilter;
@@ -21,6 +22,7 @@ pub struct ScreenQuery {
     games_page: Option<String>,
     rewrite_message: Option<String>,
     llm_game: Option<String>,
+    worlds_selection: Option<String>,
 }
 
 fn games_page_named(value: Option<&str>) -> Result<u64, String> {
@@ -103,6 +105,10 @@ pub async fn screen_handler(
         Ok(filter) => filter,
         Err(message) => return invalid_answer(message),
     };
+    let worlds_selection = match WorldsSelection::parse_query(query.worlds_selection.as_deref()) {
+        Ok(selection) => selection,
+        Err(message) => return invalid_answer(message),
+    };
     let stamp = state.game_view_query.revision_snapshot().stamp();
     // Read `stamp` before `active_game_id()` and `screen_snapshot()` so `x-revision` is never newer than the Game or parts (S.1 of screen.md).
     let game = state.game_catalogue.active_game_id();
@@ -115,6 +121,7 @@ pub async fn screen_handler(
         games_page,
         rewrite_message,
         llm_messages_filter,
+        worlds_selection,
     };
 
     let mut body = String::new();

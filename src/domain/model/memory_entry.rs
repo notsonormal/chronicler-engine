@@ -1,5 +1,6 @@
 //! [DOC: docs/diataxis/reference/narrative/prompt_system.md]
 
+use crate::domain::model::history_cut::HistoryCut;
 use crate::domain::model::state::message_types::StoryRow;
 
 /// The engine sets `from` and `to`, so the entries of one writer call cover its Messages
@@ -53,16 +54,11 @@ impl MemoryEntries {
     /// An entry written ahead of a cut covers Messages that may still be kept: showing it
     /// would repeat them and move the cached prompt prefix one turn early.
     pub fn shown_before(&self, first_kept: Option<u64>) -> Self {
-        match first_kept {
-            Some(first_kept) => Self(
-                self.0
-                    .iter()
-                    .filter(|entry| entry.from < first_kept)
-                    .cloned()
-                    .collect(),
-            ),
-            None => self.clone(),
-        }
+        Self(HistoryCut::items_before(
+            &self.0,
+            first_kept,
+            |entry, cut| entry.from < cut,
+        ))
     }
 
     pub fn with_written(&self, written: &[MemoryEntry]) -> Self {

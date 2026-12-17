@@ -1,7 +1,7 @@
 # Feature Spec: Worlds
 
 Endpoints:
-- `GET /screen?parts=worlds`
+- `GET /screen?parts=worlds` and `GET /screen?parts=worlds&worlds_selection=<selection>`
 - `GET /fragment/worlds/new`
 - `GET /worlds/:key/edit`
 - `POST /worlds`
@@ -9,7 +9,9 @@ Endpoints:
 - `POST /worlds/:key/delete`
 
 The Worlds panel is a part of the screen (`worlds`). Its fragment
-carries no root element of its own. A World row shows a shortened description. The World editor opens in the edit dialog
+carries no root element of its own. A tree of Worlds (with each World's Characters,
+World Personas, and Triggers) and Free Personas sits beside a read-only preview pane
+for the selected item. The World editor opens in the edit dialog
 (`#edit-dialog-body`). The Create and Edit controls load it, and its root
 (`data-dialog-form`) carries the title of the dialog.
 
@@ -145,43 +147,106 @@ And the body names the identifier and says it already exists
 And the stored World keeps its name, description, and map
 ```
 
-### World list
+### World tree and preview
 
-#### Scenario 10: The world list pluralises the game count
+#### Scenario 10: The World tree and preview pluralise the Game count
 
 ```gherkin
-Given a seeded World with exactly one game
+Given a seeded World with exactly one Game
 When the client GET /screen?parts=worlds
 Then the response status is "200 OK"
 And the body holds no editor slot and no root element of its own
-And the Create World control and each World's Edit control target `#edit-dialog-body`
-And the World's row carries a stable id
-And the World's card shows "1 game" and not "1 games"
-When a second game is created in that World
+And the Create New World control and the selected World's Edit World control target `#edit-dialog-body`
+And the World's node carries a stable id
+And the World preview shows "1 Game" and not "1 Games"
+When a second Game is created in that World
 And the client GET /screen?parts=worlds
-Then the World's card shows "2 games"
+Then the World preview shows "2 Games"
 ```
 
-#### Scenario 11: A World row shows a shortened description
+#### Scenario 11: Group preview rows show shortened descriptions while the selected World preview shows the full description
 
 ```gherkin
-Given a seeded World whose description is longer than a row shows
+Given a seeded World whose description is longer than a shortened preview, and a Character in that World with a long description
 When the client GET /screen?parts=worlds
-Then the World's row shows the start of the description, cut at a word, with a cut mark
-And the row does not show the end of the description
+Then the tree shows the World name without its description
+And the preview pane shows the full World description
+When the client GET /screen?parts=worlds&worlds_selection=world:{key}:characters
+Then the Character row shows the start of the Character description, cut at a word, with a cut mark
+And the row does not show the end of the Character description
 ```
 
-#### Scenario 12: The World list shows the Worlds by name
+#### Scenario 12: The World tree lists the Worlds by name
 
 ```gherkin
 Given a seeded World "Test World", then a World "Mist Harbour", then a World "apple Orchard"
 When the client GET /screen?parts=worlds
-Then the World rows list the Worlds by name, ignoring letter case: "apple Orchard", "Mist Harbour", "Test World"
+Then the World tree lists the Worlds by name, ignoring letter case: "apple Orchard", "Mist Harbour", "Test World"
+```
+
+#### Scenario 13: The preview flags Triggers and relationships that name a missing Character or Room
+
+```gherkin
+Given a World with a Trigger naming a missing Character, a Trigger naming a missing Room, and a Character whose relationship names a missing Character
+When the client requests GET /screen?parts=worlds for the World's Triggers group, each flagged Trigger, and that Character
+Then the Triggers group and each flagged Trigger show "never fires" with the missing Character or Room
+And the tree marks those Trigger leaves as flagged
+And the Character preview flags the relationship as naming nobody
+```
+
+#### Scenario 14: A stale selection falls back safely and no Worlds shows an empty-state line
+
+```gherkin
+Given a World with no matching Character, World Persona, or Trigger for the requested selection
+When the client requests GET /screen?parts=worlds with worlds_selection naming the missing Character, World Persona, or Trigger
+Then each response status is "200 OK" and the preview shows that World
+When the client requests GET /screen?parts=worlds with worlds_selection naming a missing Free Persona
+Then the response status is "200 OK" and the preview shows Free Personas
+When the client requests GET /screen?parts=worlds with worlds_selection naming a missing World
+Then the response status is "200 OK" and the preview falls back to the first World
+Given an engine with no Worlds
+When the client requests GET /screen?parts=worlds
+Then the tree shows only "Create New World" and "Free Personas"
+And the preview pane shows an empty-state line
+```
+
+#### Scenario 15: A malformed worlds_selection answers 400 and renders nothing
+
+```gherkin
+Given an engine with a seeded World
+When the client GET /screen?parts=worlds&worlds_selection=<value> for "", "bogus", "world:", "world:test:unknown", and "free:other"
+Then each response status is "400 Bad Request"
+And each body is an error fragment naming worlds_selection
+And no body holds a template
+```
+
+#### Scenario 16: A World, Character, or Trigger whose key holds a colon can be selected
+
+```gherkin
+Given a seeded World whose key holds ":" with a Character and a Trigger whose keys also hold ":"
+When the client requests GET /screen?parts=worlds and picks the selection values rendered in the tree
+And the client requests GET /screen?parts=worlds&worlds_selection=<value> for the World, the Character, and the Trigger
+Then each response status is "200 OK" and not "400 Bad Request"
+And each preview pane renders the matching World, Character, or Trigger
 ```
 
 ### World delete
 
-#### Scenario 13: The 400 of a World delete pluralises the game count
+#### Scenario 17: The preview pane renders each tree item kind
+
+```gherkin
+Given a seeded World with Rooms, Characters (with headshot and profile pictures, card text, relationships, inventory, and a Trigger naming one), a World Persona, ordered Triggers, and a Free Persona, plus a second World with a Character
+When the client requests GET /screen?parts=worlds with worlds_selection naming the World, each group (Characters, World Personas, Triggers, and Free Personas), the Character, the World Persona, the Free Persona, and a Trigger
+Then the World preview shows the full description, counts of Characters, World Personas, Triggers, and Rooms, and the Games count
+And each group preview shows its item list (or empty-state line when empty)
+And the Triggers group lists the Triggers in order as condition-to-narration sentences with the note that the first match fires
+And the Character preview shows the portraits, card text, relationships, inventory, and Trigger links targeting each Trigger in the tree
+And each Persona preview shows its portraits, card text, and inventory
+And the Trigger preview shows the condition sentence, direction, and key
+And the card text of the second World's Character does not appear when another item is selected
+```
+
+#### Scenario 18: The 400 of a World delete pluralises the game count
 
 ```gherkin
 Given a seeded World with exactly one game
@@ -194,7 +259,7 @@ Then the text reads "Cannot delete world with 2 games"
 And the World is still stored
 ```
 
-#### Scenario 14: A World delete removes a World with no games, and an unknown key changes nothing
+#### Scenario 19: A World delete removes a World with no games, and an unknown key changes nothing
 
 ```gherkin
 Given a seeded World "if_world" with no games
@@ -206,7 +271,7 @@ When the client POST /worlds/nonexistent/delete
 Then the response is a 200 with an empty body
 ```
 
-#### Scenario 15: Deleting a World deletes its World Personas and keeps free Personas
+#### Scenario 20: Deleting a World deletes its World Personas and keeps free Personas
 
 ```gherkin
 Given a seeded World "if_world" with no games, a World Persona of "if_world", and a free Persona
@@ -216,7 +281,7 @@ And a following GET /fragment/games/new no longer lists that World Persona
 And it still lists the free Persona
 ```
 
-#### Scenario 16: A deleted seeded World stays deleted after a restart while a new World arrives
+#### Scenario 21: A deleted seeded World stays deleted after a restart while a new World arrives
 
 ```gherkin
 Given a seed folder holding World "seed_a" with a World Persona, World "other", and a free Persona
@@ -230,7 +295,7 @@ And a following GET /fragment/games/new does not list the World Persona of "seed
 
 ### The rules and the room image of the World form
 
-#### Scenario 17: The rules field saves one rule for each non-blank line, trimmed
+#### Scenario 22: The rules field saves one rule for each non-blank line, trimmed
 
 ```gherkin
 Given a seeded World with no rules
@@ -242,7 +307,7 @@ Then the response is a 200 with an empty body
 And the new stored World holds the rules "a" and "b", in that order
 ```
 
-#### Scenario 18: The default room image field saves a path and drops an empty value
+#### Scenario 23: The default room image field saves a path and drops an empty value
 
 ```gherkin
 Given a seeded World with no default room image
@@ -260,7 +325,7 @@ Then the response is a 200 with an empty body
 And that stored World holds no default room image
 ```
 
-#### Scenario 19: A World update preserves its stored Triggers and Lorebook
+#### Scenario 24: A World update preserves its stored Triggers and Lorebook
 
 ```gherkin
 Given a seeded World whose Triggers and Lorebook hold entries

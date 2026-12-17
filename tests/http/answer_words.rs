@@ -615,6 +615,82 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
         "The World was not deleted.",
     ),
     (
+        "/worlds/:key/triggers",
+        "/worlds/test/triggers",
+        "The Trigger was not created.",
+    ),
+    (
+        "/worlds/:key/triggers/:trigger_key",
+        "/worlds/test/triggers/shopkeeper_greeting",
+        "The Trigger was not saved.",
+    ),
+    (
+        "/worlds/:key/triggers/:trigger_key/delete",
+        "/worlds/test/triggers/shopkeeper_greeting/delete",
+        "The Trigger was not deleted.",
+    ),
+    (
+        "/worlds/:key/triggers/:trigger_key/move",
+        "/worlds/test/triggers/shopkeeper_greeting/move",
+        "The Trigger was not moved.",
+    ),
+    (
+        "/worlds/:world_key/characters",
+        "/worlds/test/characters",
+        "The Character was not created.",
+    ),
+    (
+        "/worlds/:world_key/characters/:key",
+        "/worlds/test/characters/character_1",
+        "The Character was not saved.",
+    ),
+    (
+        "/worlds/:world_key/characters/:key/delete",
+        "/worlds/test/characters/character_1/delete",
+        "The Character was not deleted.",
+    ),
+    (
+        "/worlds/:world_key/characters/:key/copy",
+        "/worlds/test/characters/character_1/copy",
+        "The Character was not copied.",
+    ),
+    (
+        "/worlds/:world_key/personas",
+        "/worlds/test/personas",
+        "The Persona was not created.",
+    ),
+    (
+        "/worlds/:world_key/personas/:key",
+        "/worlds/test/personas/test_resident",
+        "The Persona was not saved.",
+    ),
+    (
+        "/worlds/:world_key/personas/:key/delete",
+        "/worlds/test/personas/test_resident/delete",
+        "The Persona was not deleted.",
+    ),
+    ("/personas", "/personas", "The Persona was not created."),
+    (
+        "/personas/:key",
+        "/personas/test_player",
+        "The Persona was not saved.",
+    ),
+    (
+        "/personas/:key/delete",
+        "/personas/test_player/delete",
+        "The Persona was not deleted.",
+    ),
+    (
+        "/worlds/:world_key/personas/:key/copy",
+        "/worlds/test/personas/test_resident/copy",
+        "The Persona was not copied.",
+    ),
+    (
+        "/personas/:key/copy",
+        "/personas/test_player/copy",
+        "The Persona was not copied.",
+    ),
+    (
         "/connections/add",
         "/connections/add",
         "The Connection was not saved.",
@@ -697,6 +773,66 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
     (
         "/worlds/:key/edit",
         "/worlds/test/edit",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/worlds/:key/triggers/new",
+        "/fragment/worlds/test/triggers/new",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/worlds/:key/triggers/:trigger_key/edit",
+        "/fragment/worlds/test/triggers/shopkeeper_greeting/edit",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/worlds/:world_key/characters/new",
+        "/fragment/worlds/test/characters/new",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/worlds/:world_key/characters/:key/edit",
+        "/fragment/worlds/test/characters/character_1/edit",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/worlds/:world_key/characters/:key/delete",
+        "/fragment/worlds/test/characters/character_1/delete",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/worlds/:world_key/characters/:key/copy",
+        "/fragment/worlds/test/characters/character_1/copy",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/worlds/:world_key/personas/new",
+        "/fragment/worlds/test/personas/new",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/worlds/:world_key/personas/:key/edit",
+        "/fragment/worlds/test/personas/test_resident/edit",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/worlds/:world_key/personas/:key/copy",
+        "/fragment/worlds/test/personas/test_resident/copy",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/personas/new",
+        "/fragment/personas/new",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/personas/:key/copy",
+        "/fragment/personas/test_player/copy",
+        "The form was not opened.",
+    ),
+    (
+        "/fragment/personas/:key/edit",
+        "/fragment/personas/test_player/edit",
         "The form was not opened.",
     ),
     (

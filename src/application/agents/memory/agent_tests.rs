@@ -4,10 +4,14 @@ use serde_json::json;
 
 use crate::adapters::driven::storage::Storage;
 use crate::application::agents::memory::agent::StoryMemoryWriter;
-use crate::application::agents::memory::parser::SCENE_STARTS_FORMAT;
+use crate::application::agents::memory::parser::{CARD_CHANGES_FORMAT, SCENE_STARTS_FORMAT};
 use crate::application::agents::trait_def::BeforeNarrationAgent;
 use crate::application::prompting::token_budget::{TokenBudget, MAX_CONTEXT_TOKENS};
 use crate::domain::model::agent::{Cast, Role, StoryMemoryHookInput};
+use crate::domain::model::card_change::{
+    CardChange, CardChangeField, CardChangeOrigin, CardChanges, CardTarget, MemoryWrite,
+};
+use crate::domain::model::character::{CharacterCard, PersonaCard, Relationship};
 use crate::domain::model::game::GameId;
 use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::generation_parameters::CallSettings;
@@ -16,7 +20,7 @@ use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::settings::DEFAULT_MAX_HISTORY_TOKENS;
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::error::{EngineError, LlmFailure};
-use crate::test_support::fixtures::{default_story_row, TestCharacter};
+use crate::test_support::fixtures::{default_story_row, TestCharacter, TestPersona};
 use crate::test_support::{
     make_test_recorder, make_test_recorder_with_storage, sent_user_text, ScriptedModel,
 };
@@ -25,10 +29,18 @@ const PERSONA: &str = "Julian";
 const NOT_JSON: &str = "Julian asked Mara when they would leave.";
 const MEMORY_ENTRIES_FORMAT: &str = "memory entries";
 
-fn characters() -> Vec<crate::domain::model::character::CharacterCard> {
+fn characters() -> Vec<CharacterCard> {
     let mut mara = TestCharacter::named("mara", "Mara");
+    mara.sheet.description = "Mara is the gatekeeper.\n\nAppearance: Tall, grey coat.".to_string();
+    mara.sheet.scenario = "Mara guards the south gate for {{user}}.".to_string();
     mara.sheet.secrets = "Hiding the key.".to_string();
     vec![mara]
+}
+
+fn persona() -> PersonaCard {
+    let mut card = TestPersona::named(PERSONA);
+    card.sheet.scenario = "Julian has just arrived at the gate.".to_string();
+    card
 }
 
 fn cast() -> Cast {
@@ -124,21 +136,25 @@ fn kept_entry(answered_from: u64, from: u64, to: u64) -> MemoryEntry {
 fn run_with(
     model: &Arc<ScriptedModel>,
     previous: Option<&MemoryEntry>,
-) -> Result<Vec<MemoryEntry>, EngineError> {
+) -> Result<MemoryWrite, EngineError> {
     let rows = leaving();
     let cast = cast();
     let characters = characters();
+    let persona = persona();
     let input = StoryMemoryHookInput::new(
         previous,
         &cast,
         &characters,
+        &persona,
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
     writer(Arc::clone(model)).run(&input, &settings(), budget())
 }
 
 fn entries_of(model: ScriptedModel) -> Vec<MemoryEntry> {
-    run_with(&Arc::new(model), Some(&previous_entry())).expect("a good answer gives entries")
+    run_with(&Arc::new(model), Some(&previous_entry()))
+        .expect("a good answer gives entries")
+        .entries
 }
 
 fn twice(answer: impl Into<String>) -> ScriptedModel {
@@ -159,10 +175,12 @@ fn recorded_run(model: ScriptedModel) -> Vec<LlmMessage> {
     let rows = leaving();
     let cast = cast();
     let characters = characters();
+    let persona = persona();
     let input = StoryMemoryHookInput::new(
         None,
         &cast,
         &characters,
+        &persona,
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
     let recorder = make_test_recorder_with_storage(Arc::new(model), Arc::clone(&storage));
@@ -292,9 +310,25 @@ fn test_the_prompt_holds_the_cast_the_previous_entry_and_the_messages() {
         "each leaving Message with its id and label: {user}"
     );
     assert!(
+        user.contains(
+            "<Cards>\n--- Mara ---\nRole: Mara is the gatekeeper.\n\
+             Scenario: Mara guards the south gate for Julian.\nSecrets: Hiding the key.\n\
+             Relationships: (none)\n\n\
+             --- Julian (the player character) ---\n\
+             Scenario: Julian has just arrived at the gate.\nRelationships: (none)\n</Cards>"
+        ),
+        "the changeable cards block at the bottom: {user}"
+    );
+    assert!(
+        user.contains("under 45 words") && user.contains("no stale claim remains"),
+        "ticket 24 fault mitigations in prompt: {user}"
+    );
+    assert!(
         user.ends_with(
             "{\"entries\": [{\"from\": 0, \"to\": 0, \"time\": \"\", \"place\": \"\", \
-             \"took_part\": [], \"others\": [], \"what_happened\": \"\"}]}"
+             \"took_part\": [], \"others\": [], \"what_happened\": \"\"}], \
+             \"card_changes\": [{\"card\": \"\", \"field\": \"role|scenario|secrets|relationship\", \
+             \"with\": \"\", \"replaces\": \"\", \"text\": \"\", \"message\": 0}]}"
         ),
         "the answer shape: {user}"
     );
@@ -311,11 +345,13 @@ fn test_a_persona_with_no_name_is_labelled_player_in_the_prompt() {
     let model = Arc::new(ScriptedModel::new().story_memory(answer(&[(12, 15)])));
     let rows = leaving();
     let characters = [TestCharacter::named("mara", "Mara")];
+    let persona = TestPersona::named("");
     let cast = Cast::new("", &characters);
     let input = StoryMemoryHookInput::new(
         None,
         &cast,
         &characters,
+        &persona,
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
 
@@ -348,11 +384,13 @@ fn test_a_character_with_no_name_is_not_labelled_player_in_the_prompt() {
     let model = Arc::new(ScriptedModel::new().story_memory(answer(&[(12, 15)])));
     let rows = leaving();
     let characters = [TestCharacter::named("mara", "")];
+    let persona = persona();
     let cast = Cast::new(PERSONA, &characters);
     let input = StoryMemoryHookInput::new(
         None,
         &cast,
         &characters,
+        &persona,
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
 
@@ -411,7 +449,9 @@ fn test_a_second_try_after_a_failed_one_gives_its_entries() {
             .story_memory(answer(&[(12, 15)])),
     );
 
-    let entries = run_with(&model, Some(&previous_entry())).expect("the second try is good");
+    let entries = run_with(&model, Some(&previous_entry()))
+        .expect("the second try is good")
+        .entries;
 
     assert_eq!(entries, vec![kept_entry(12, 12, 15)]);
     let calls = model.calls();
@@ -507,10 +547,12 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
     let rows = leaving();
     let cast = cast();
     let characters = characters();
+    let persona = persona();
     let input = StoryMemoryHookInput::new(
         None,
         &cast,
         &characters,
+        &persona,
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
     StoryMemoryWriter::new(make_test_recorder_with_storage(model, Arc::clone(&storage)))
@@ -589,16 +631,19 @@ fn replay(measured: &MeasuredAnswer) -> Result<Vec<MemoryEntry>, EngineError> {
         .collect();
     let cast = cast();
     let characters = characters();
+    let persona = persona();
     let input = StoryMemoryHookInput::new(
         None,
         &cast,
         &characters,
+        &persona,
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
     writer(Arc::new(
         ScriptedModel::new().story_memory(measured.answer.clone()),
     ))
     .run(&input, &settings(), budget())
+    .map(|write| write.entries)
 }
 
 /// The engine sets the first start to the first Message of the call, whatever the file recorded.
@@ -645,4 +690,400 @@ fn test_every_recorded_writer_answer_reads_to_the_same_scenes() {
             "{name}: the answer reads to the recorded scenes"
         );
     }
+}
+
+fn answer_with_changes(scenes: &[(u64, u64)], changes: Vec<serde_json::Value>) -> String {
+    let entries: Vec<_> = scenes
+        .iter()
+        .map(|&(from, to)| answer_entry(from, to))
+        .collect();
+    json!({ "entries": entries, "card_changes": changes }).to_string()
+}
+
+fn mara_scenario_change(replaces: &str, text: &str, message: u64) -> serde_json::Value {
+    json!({
+        "card": "Mara",
+        "field": "scenario",
+        "with": "",
+        "replaces": replaces,
+        "text": text,
+        "message": message,
+    })
+}
+
+#[test]
+fn test_missing_passage_fails_try1_then_retry_applies_card_change() {
+    let bad = answer_with_changes(
+        &[(12, 15)],
+        vec![mara_scenario_change("guards the north gate", "watches", 13)],
+    );
+    let good = answer_with_changes(
+        &[(12, 15)],
+        vec![mara_scenario_change(
+            "guards the south gate for Julian",
+            "watches the harbor for Julian",
+            13,
+        )],
+    );
+    let storage = Arc::new(Storage::new_in_memory());
+    let rows = leaving();
+    let cast = cast();
+    let characters = characters();
+    let persona = persona();
+    let input = StoryMemoryHookInput::new(
+        None,
+        &cast,
+        &characters,
+        &persona,
+        LeavingMessages::new(&rows).expect("Messages leave"),
+    );
+    let model = Arc::new(ScriptedModel::new().story_memory(bad).story_memory(good));
+    let recorder = make_test_recorder_with_storage(model, Arc::clone(&storage));
+
+    let write = StoryMemoryWriter::new(recorder)
+        .run(&input, &settings(), budget())
+        .expect("try 2 applies");
+
+    assert_eq!(write.entries.len(), 1);
+    assert_eq!(
+        write.card_changes,
+        vec![CardChange {
+            target: CardTarget::Character("mara".to_string()),
+            field: CardChangeField::Scenario,
+            replaces: "guards the south gate for Julian".to_string(),
+            text: "watches the harbor for Julian".to_string(),
+            origin: CardChangeOrigin::Writer,
+            source_message: Some(13),
+        }]
+    );
+    let mut recorded = storage
+        .list_latest_llm_messages(LlmMessagesFilter::All, 10)
+        .expect("recorded tries read");
+    recorded.sort_by_key(|row| row.id);
+    assert_eq!(recorded.len(), 2);
+    assert!(
+        recorded[0]
+            .error_message
+            .as_deref()
+            .is_some_and(|err| err.contains(CARD_CHANGES_FORMAT)),
+        "try 1 failure recorded: {:?}",
+        recorded[0].error_message
+    );
+    assert!(recorded[1].error_message.is_none());
+}
+
+#[test]
+fn test_try2_card_change_refusal_keeps_valid_entries_drops_changes_and_records_error() {
+    let invalid_field = answer_with_changes(
+        &[(12, 15)],
+        vec![json!({
+            "card": "Mara",
+            "field": "personality",
+            "with": "",
+            "replaces": "Test",
+            "text": "Changed",
+            "message": 13
+        })],
+    );
+    let storage = Arc::new(Storage::new_in_memory());
+    let rows = leaving();
+    let cast = cast();
+    let characters = characters();
+    let persona = persona();
+    let input = StoryMemoryHookInput::new(
+        None,
+        &cast,
+        &characters,
+        &persona,
+        LeavingMessages::new(&rows).expect("Messages leave"),
+    );
+    let recorder =
+        make_test_recorder_with_storage(Arc::new(twice(invalid_field)), Arc::clone(&storage));
+
+    let write = StoryMemoryWriter::new(recorder)
+        .run(&input, &settings(), budget())
+        .expect("try 2 keeps valid entries on card refusal");
+
+    assert_eq!(write.entries, vec![kept_entry(12, 12, 15)]);
+    assert!(write.card_changes.is_empty());
+    let mut recorded = storage
+        .list_latest_llm_messages(LlmMessagesFilter::All, 10)
+        .expect("recorded tries read");
+    recorded.sort_by_key(|row| row.id);
+    assert_eq!(recorded.len(), 2);
+    assert!(
+        recorded[1]
+            .error_message
+            .as_deref()
+            .is_some_and(|err| err.contains("personality")),
+        "try 2 refusal recorded on llm_messages: {:?}",
+        recorded[1].error_message
+    );
+}
+
+#[test]
+fn test_try1_card_refusal_followed_by_try2_entry_failure_fails_whole_call() {
+    let bad_cards = answer_with_changes(
+        &[(12, 15)],
+        vec![mara_scenario_change("not on card", "changed", 13)],
+    );
+    let (error, calls) = failure_of(
+        ScriptedModel::new()
+            .story_memory(bad_cards)
+            .story_memory(NOT_JSON),
+    );
+
+    assert!(is_parse_error(&error, MEMORY_ENTRIES_FORMAT), "{error:?}");
+    assert_eq!(calls, 2);
+}
+
+#[test]
+fn test_absent_character_change_is_dropped_without_failing() {
+    let answer_absent = json!({
+        "entries": [{
+            "from": 12,
+            "to": 15,
+            "time": "Day 2, morning",
+            "place": "The gate",
+            "took_part": ["Julian"],
+            "others": [],
+            "what_happened": "Julian inspected the empty gate."
+        }],
+        "card_changes": [mara_scenario_change("guards the south gate", "left", 13)]
+    })
+    .to_string();
+    let model = Arc::new(ScriptedModel::new().story_memory(answer_absent));
+
+    let write = run_with(&model, None).expect("absent change drops cleanly");
+
+    assert_eq!(write.entries.len(), 1);
+    assert!(write.card_changes.is_empty());
+    assert_eq!(
+        model.calls().len(),
+        1,
+        "absent change does not trigger retry"
+    );
+}
+
+#[test]
+fn test_mislabeled_field_sequential_changes_and_relationship_rules() {
+    let bad_duplicate = answer_with_changes(
+        &[(12, 15)],
+        vec![
+            json!({
+                "card": "Mara",
+                "field": "relationship",
+                "with": "Julian",
+                "replaces": "",
+                "text": "Mara respects Julian.",
+                "message": 12
+            }),
+            json!({
+                "card": "Mara",
+                "field": "relationship",
+                "with": "Julian",
+                "replaces": "",
+                "text": "Duplicate add without replaces.",
+                "message": 13
+            }),
+        ],
+    );
+    let recorded_dup = recorded_run(twice(bad_duplicate.clone()));
+    assert_eq!(recorded_dup.len(), 2);
+    assert!(
+        recorded_dup[0]
+            .error_message
+            .as_deref()
+            .is_some_and(|err| err.contains("but Mara's card has one")),
+        "try 1 duplicate relationship refused: {:?}",
+        recorded_dup[0].error_message
+    );
+    assert!(
+        recorded_dup[1]
+            .error_message
+            .as_deref()
+            .is_some_and(|err| err.contains("but Mara's card has one")),
+        "try 2 duplicate relationship refused: {:?}",
+        recorded_dup[1].error_message
+    );
+
+    let good = answer_with_changes(
+        &[(12, 15)],
+        vec![
+            json!({
+                "card": "Mara",
+                "field": "relationship",
+                "with": "Julian",
+                "replaces": "guards the south gate",
+                "text": "left the south gate",
+                "message": 12
+            }),
+            json!({
+                "card": "Mara",
+                "field": "scenario",
+                "with": "",
+                "replaces": "left the south gate",
+                "text": "sailed north",
+                "message": 15
+            }),
+            json!({
+                "card": "Julian",
+                "field": "relationship",
+                "with": "Mara",
+                "replaces": "",
+                "text": "Julian owes Mara a favor.",
+                "message": 15
+            }),
+        ],
+    );
+    let write = run_with(
+        &Arc::new(
+            ScriptedModel::new()
+                .story_memory(bad_duplicate)
+                .story_memory(good),
+        ),
+        None,
+    )
+    .expect("retry after duplicate refusal + placed + sequential + persona relationship apply");
+
+    assert_eq!(write.card_changes.len(), 3);
+    assert_eq!(write.card_changes[0].field, CardChangeField::Scenario);
+    assert_eq!(write.card_changes[1].field, CardChangeField::Scenario);
+    assert_eq!(
+        write.card_changes[2],
+        CardChange {
+            target: CardTarget::Persona,
+            field: CardChangeField::Relationship {
+                with: CardTarget::Character("mara".to_string()),
+            },
+            replaces: String::new(),
+            text: "Julian owes Mara a favor.".to_string(),
+            origin: CardChangeOrigin::Writer,
+            source_message: Some(15),
+        }
+    );
+}
+
+#[derive(serde::Deserialize)]
+struct MeasuredCardCut {
+    first: u64,
+    last: u64,
+    answer: String,
+    changes: Vec<MeasuredChangeExpectation>,
+}
+
+#[derive(serde::Deserialize)]
+struct MeasuredChangeExpectation {
+    card: String,
+    field: String,
+    #[serde(default)]
+    with: Option<String>,
+    replaces: String,
+    text: String,
+    message: u64,
+}
+
+#[test]
+fn test_every_measured_card_change_answer_replays_over_redmist_cards() {
+    let base_characters: Vec<CharacterCard> = vec![
+        serde_json::from_str(include_str!(
+            "../../../../data/characters/redmist_estate/carla.json"
+        ))
+        .unwrap(),
+        serde_json::from_str(include_str!(
+            "../../../../data/characters/redmist_estate/gabriella.json"
+        ))
+        .unwrap(),
+        serde_json::from_str(include_str!(
+            "../../../../data/characters/redmist_estate/jezebel.json"
+        ))
+        .unwrap(),
+        serde_json::from_str(include_str!(
+            "../../../../data/characters/redmist_estate/lisette.json"
+        ))
+        .unwrap(),
+        serde_json::from_str(include_str!(
+            "../../../../data/characters/redmist_estate/louise.json"
+        ))
+        .unwrap(),
+    ];
+    let base_persona: PersonaCard = serde_json::from_str(include_str!(
+        "../../../../data/personas/redmist_estate/julian.json"
+    ))
+    .unwrap();
+    let cuts: Vec<MeasuredCardCut> =
+        serde_json::from_str(include_str!("measured_card_changes.json"))
+            .expect("measured card change fixture loads");
+    assert_eq!(cuts.len(), 5);
+
+    let mut accumulated = CardChanges::default();
+    let mut previous_entry: Option<MemoryEntry> = None;
+
+    for cut in &cuts {
+        let rows: Vec<StoryRow> = (cut.first..=cut.last)
+            .map(|id| StoryRow {
+                id,
+                text: format!("Message #{id}."),
+                ..default_story_row(MessageType::Narration)
+            })
+            .collect();
+        let current = accumulated.apply(&base_characters, &base_persona);
+        let cast = Cast::new(&current.persona.sheet.name, &current.characters);
+        let input = StoryMemoryHookInput::new(
+            previous_entry.as_ref(),
+            &cast,
+            &current.characters,
+            &current.persona,
+            LeavingMessages::new(&rows).expect("cut rows"),
+        );
+        let model = Arc::new(ScriptedModel::new().story_memory(cut.answer.clone()));
+        let write = writer(model)
+            .run(&input, &settings(), budget())
+            .unwrap_or_else(|e| panic!("cut {}-{} failed: {e}", cut.first, cut.last));
+        assert_eq!(write.card_changes.len(), cut.changes.len());
+        for (actual, expected) in write.card_changes.iter().zip(&cut.changes) {
+            assert_eq!(actual.field.as_str(), expected.field);
+            assert_eq!(actual.replaces, expected.replaces);
+            assert_eq!(actual.text, expected.text);
+            assert_eq!(actual.source_message, Some(expected.message));
+            let expected_target = if expected.card == "Julian" {
+                CardTarget::Persona
+            } else {
+                CardTarget::Character(expected.card.to_lowercase())
+            };
+            assert_eq!(actual.target, expected_target);
+            assert_eq!(
+                actual.field.with_target().is_some(),
+                expected.with.is_some()
+            );
+        }
+        accumulated = accumulated.with_written(&write.card_changes);
+        previous_entry = write.entries.into_iter().last();
+    }
+
+    let final_cards = accumulated.apply(&base_characters, &base_persona);
+    let carla = final_cards
+        .characters
+        .iter()
+        .find(|c| c.id == "carla")
+        .unwrap();
+    let louise = final_cards
+        .characters
+        .iter()
+        .find(|c| c.id == "louise")
+        .unwrap();
+    assert_eq!(
+        carla.relationships.last(),
+        Some(&Relationship {
+            with: "Julian".to_string(),
+            static_text: cuts[3].changes[0].text.clone(),
+        })
+    );
+    assert_eq!(
+        louise.relationships.last(),
+        Some(&Relationship {
+            with: "Julian".to_string(),
+            static_text: cuts[4].changes[0].text.clone(),
+        })
+    );
 }
