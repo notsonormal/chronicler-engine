@@ -300,6 +300,16 @@ pub(super) async fn hold_requests_ending_with(page: &playwright_rs::Page, suffix
     .unwrap();
 }
 
+pub(super) async fn wait_for_held_requests(page: &playwright_rs::Page, expected: u32) -> bool {
+    wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async move {
+        page.evaluate::<(), f64>("() => window.heldRequestsSeen", None)
+            .await
+            .unwrap_or(0.0)
+            >= f64::from(expected)
+    })
+    .await
+}
+
 pub(super) async fn release_held_requests_and_wait_for_answers(page: &playwright_rs::Page) {
     page.evaluate::<(), ()>(
         "() => { window.expectedHeldAnswers = window.heldRequestsAnswered + 1; window.releaseHeldRequests(); }",

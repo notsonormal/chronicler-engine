@@ -6,8 +6,8 @@ use chronicler_engine::domain::model::agent::Role;
 
 use super::support::{
     eval_string, hold_requests_ending_with, open_settings,
-    release_held_requests_and_wait_for_answers, wait_for_count, wait_until_dialog_closed,
-    StubRunner,
+    release_held_requests_and_wait_for_answers, wait_for_count, wait_for_held_requests,
+    wait_until_dialog_closed, StubRunner,
 };
 use super::*;
 
@@ -172,12 +172,7 @@ async fn check_a_saved_text_check_change_shows_the_saved_line(
         .select_option("grammar", None)
         .await
         .unwrap();
-    let held = wait_for_condition_async(
-        Duration::from_secs(5),
-        Duration::from_millis(25),
-        || async { eval_string(&page, "() => String(window.heldRequestsSeen)").await == "1" },
-    )
-    .await;
+    let held = wait_for_held_requests(&page, 1).await;
     assert!(
         held,
         "the next save request of #check_mode is held in flight"

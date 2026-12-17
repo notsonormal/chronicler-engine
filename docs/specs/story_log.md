@@ -291,11 +291,20 @@ Then that Input's .log-entry carries .rewrite-btn
 
 #### Scenario 8.28: A shown Narration carries none of the model's thought blocks, channel markers or turn markers
 
-A thought block is `<thought>…</thought>`. A channel thought block is `<|channel>thought…<channel|>`, a leading channel marker is `<channel|>`, and the turn markers are `<|turn>model`, `<turn|>` and `<|turn>`.
+A thought block holds the model's private reasoning, and a channel marker or a turn marker is a control token.
 
 ```gherkin
-Given a model whose Narration holds a thought block, a channel thought block, a leading channel marker or a turn marker, or has lines with leading spaces
+Given a model whose Narration holds, in turn, a thought block, a channel thought block, a leading channel marker and a turn marker
 When the client POST /action with command="look"
 Then the story log shows the Narration without any thought block, channel marker or turn marker
-And each line of the shown Narration has no leading spaces
+And none of the thought text shows
+```
+
+#### Scenario 8.29: A Narration paragraph that starts with spaces shows as plain story text, not as a code block
+
+```gherkin
+Given a model whose Narration has a paragraph after a blank line that starts with four spaces
+When the client POST /action with command="look"
+Then the story log shows that paragraph as plain story text
+And the Narration entry holds no code block
 ```

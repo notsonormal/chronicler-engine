@@ -31,7 +31,7 @@ When the client activates Cancel
 Then the edit dialog is closed
 ```
 
-#### Scenario 40.4: A text check change that is saved shows the visible "Saved" line
+#### Scenario 40.4: A text check change shows "Saved" when it is saved, and the line clears when the next save starts
 
 ```gherkin
 Given the dashboard is loaded on the Text Check sub-tab
@@ -40,7 +40,7 @@ When the client changes the Check Mode select to "spell"
 And the engine answers 200
 Then the browser POSTs /settings/text-check
 And #text-check-status shows the text "Saved"
-When the client changes the Check Mode select to "grammar" while the next save request is held
+When the client changes the Check Mode select to "grammar" and the engine has not answered yet
 Then #text-check-status shows no text
 When the engine answers 200 and the screen shows the answer
 Then #text-check-status shows the text "Saved" again

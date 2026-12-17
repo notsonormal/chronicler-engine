@@ -6,6 +6,7 @@ use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::test_support::{ModelCall, ScriptedModel, TestData, TestDataBuilder};
 
 use crate::support::app_wiring::{app_with_data_and_script, story_of_53_messages_app};
+use crate::support::html_structure::{element_text, parse_fragment, select_all, selector};
 use crate::support::http_fixtures::story_of;
 use crate::support::http_requests::{act, fetch_part, post_on_last_message, wait_settled};
 
@@ -303,58 +304,37 @@ async fn test_a_narration_shows_a_link_only_to_a_web_address() {
 }
 
 fn last_shown_narration_text(story_log: &str) -> String {
-    let marker = r#"<span class="text">"#;
-    let start = story_log
-        .rfind(marker)
-        .expect("the story log shows a message text")
-        + marker.len();
-    let markup = story_log[start..]
-        .split("</span>")
-        .next()
-        .expect("the message text closes");
-    let mut text = String::new();
-    let mut inside_tag = false;
-    for character in markup.chars() {
-        match character {
-            '<' => inside_tag = true,
-            '>' => inside_tag = false,
-            _ if !inside_tag => text.push(character),
-            _ => {}
-        }
-    }
-    text.replace("&quot;", "\"")
-        .replace("&#34;", "\"")
-        .replace("&#39;", "'")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&amp;", "&")
-        .trim_end()
-        .to_string()
+    let document = parse_fragment(story_log);
+    let texts = select_all(&document, ".log-entry .text");
+    element_text(*texts.last().expect("the story log shows a message text"))
 }
 
 // [docs/specs/story_log.md] SCENARIO: 8.28
 #[tokio::test]
-async fn test_a_shown_narration_carries_no_markers_and_trims_line_starts() {
+async fn test_a_shown_narration_carries_no_markers_and_no_thought_text() {
     let cases = [
         (
             "<thought>The player is waiting.</thought>The gate creaks open.",
             "The gate creaks open.",
+            "The player is waiting.",
         ),
         (
             "<|channel>thought\nA quiet plan.\n<channel|>The door swings wide.",
             "The door swings wide.",
+            "A quiet plan.",
         ),
-        ("<channel|>The lantern flickers.", "The lantern flickers."),
+        (
+            "<channel|>The lantern flickers.",
+            "The lantern flickers.",
+            "",
+        ),
         (
             "<|turn>modelThe bells ring.<turn|> Then the wind rises.<|turn> End.",
             "The bells ring. Then the wind rises. End.",
-        ),
-        (
-            "   The first line.\n     The second line.",
-            "The first line.\nThe second line.",
+            "",
         ),
     ];
-    for (narration, expected) in cases {
+    for (narration, expected, thought_text) in cases {
         let model = Arc::new(ScriptedModel::new().turn(narration));
         let (app, state, _storage) =
             app_with_data_and_script(world_data(DESCRIPTION, &[]), Arc::clone(&model));
@@ -362,10 +342,41 @@ async fn test_a_shown_narration_carries_no_markers_and_trims_line_starts() {
         act(&app, &state, "look").await;
 
         let story_log = shown_story_log(&app).await;
+        let shown = last_shown_narration_text(&story_log);
         assert_eq!(
-            last_shown_narration_text(&story_log),
-            expected,
+            shown, expected,
             "the shown Narration for {narration:?}: {story_log}"
         );
+        assert!(
+            thought_text.is_empty() || !shown.contains(thought_text),
+            "the thought text {thought_text:?} must not show: {story_log}"
+        );
     }
+}
+
+// [docs/specs/story_log.md] SCENARIO: 8.29
+#[tokio::test]
+async fn test_a_narration_paragraph_that_starts_with_spaces_shows_as_plain_story_text() {
+    let model = Arc::new(ScriptedModel::new().turn("The first line.\n\n    The second line."));
+    let (app, state, _storage) =
+        app_with_data_and_script(world_data(DESCRIPTION, &[]), Arc::clone(&model));
+
+    act(&app, &state, "look").await;
+
+    let story_log = shown_story_log(&app).await;
+    let document = parse_fragment(&story_log);
+    let texts = select_all(&document, ".log-entry .text");
+    let entry = *texts
+        .last()
+        .expect("the story log shows the Narration entry");
+    let code_blocks = entry.select(&selector("pre, code")).count();
+    assert_eq!(
+        code_blocks, 0,
+        "a paragraph that starts with spaces shows as plain story text, not a code block: {story_log}"
+    );
+    let shown = element_text(entry);
+    assert!(
+        shown.contains("The first line.") && shown.contains("The second line."),
+        "the Narration shows both paragraphs: {shown}"
+    );
 }

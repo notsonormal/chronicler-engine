@@ -187,6 +187,25 @@ impl Storage {
         Self::new_sqlite(pool)
     }
 
+    /// Test support: reads through the direct connection, bypassing call overrides.
+    #[cfg(feature = "testing")]
+    pub fn with_connection<T>(
+        &self,
+        read: impl FnOnce(&rusqlite::Connection) -> Result<T, EngineError>,
+    ) -> Result<T, EngineError> {
+        let backend = match self.backend.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        let inner = match &*backend {
+            BackendKind::Direct(backend) => backend,
+            BackendKind::Test { base, .. } => base.as_ref(),
+        };
+        match inner {
+            Backend::Sqlite { pool } => read(&pool.conn()),
+        }
+    }
+
     #[cfg(feature = "testing")]
     pub fn with_failure(self, call: StorageCall, override_: TestOverride) -> Self {
         self.add_failure(call, override_);
