@@ -1,15 +1,17 @@
 # Browser environment
 
-Machine setup for driving the Chronicler Engine UI from this container.
+Machine setup for driving the Chronicler Engine UI on both machines: `minipc` (a Docker container) and `wsl` (WSL 2 on the owner's Windows PC).
 
 `SKILL.md` documents the investigation *method*. This file documents the machinery
 that method depends on: which browser, which port, which files, and what breaks.
 
 ## What this environment is
 
-A Docker container with no display and a single user (`node`). Two browser
+On `minipc`, a Docker container with no display and a single user (`node`). On
+`wsl`, an Ubuntu user with `google-chrome` installed. On both, two browser
 toolchains are available, and both drive the **same** Chrome over CDP on
-`127.0.0.1:9222`.
+`127.0.0.1:9222`. `~/.pi/agent/pi-chrome-devtools.json` sets that endpoint with
+`autoLaunch: false` on both machines.
 
 | Toolchain | Surface | Role here |
 |---|---|---|
@@ -25,15 +27,21 @@ the first request. `/chrome-devtools enable` activates everything by hand.
 ## Start the browser
 
 ```bash
-/home/node/.pi/start-browser.sh
+scripts/start-browser.sh             # keeps a Chrome that already answers
+scripts/start-browser.sh --restart   # replaces it, for a wedged page
 ```
 
-`~/.bashrc` invokes it automatically whenever Chrome is down or the port file is
-missing, so you normally only need to run it by hand after killing Chrome.
+The launcher is a repo file, so both machines run the same one. Run it before the
+first browser tool call of a session: nothing guarantees that Chrome is up. On
+`minipc`, `~/.bashrc` also starts Chrome in interactive shells through an older
+machine copy, `/home/node/.pi/start-browser.sh`. On `wsl`, nothing starts it.
 
-It is idempotent: it replaces any previous instance on the same profile, waits for
-CDP to answer, then writes the port file. Overridable with `CDP_PORT`,
-`CDP_PROFILE`, `CDP_CHROME`, `CDP_WINDOW`, and `CDP_LOG`.
+Without `--restart`, the launcher keeps a Chrome that answers on the port and
+only rewrites the port file. So a second agent does not kill the first one's
+browser. Otherwise it starts Chrome, waits for CDP to answer and writes the port
+file. Environment variables override its defaults: `CDP_PORT`, `CDP_PROFILE`,
+`CDP_CHROME`, `CDP_WINDOW`, `CDP_PORT_FILE` and `CDP_LOG`. `CDP_CHROME` defaults to `google-chrome`, else
+`chromium`, on `PATH`.
 
 ### Default viewport
 
@@ -53,9 +61,10 @@ target rather than an arbitrary one. A responsive sweep overrides it per shot: s
 
 ## Why Chrome cannot start itself
 
-Chrome is installed at `/usr/bin/google-chrome` (154.0.8037.57). Three separate
+Chrome is installed at `/usr/bin/google-chrome` on both machines. Three separate
 constraints mean it has to be started deliberately, and each one defeated an
-earlier attempt at a simpler setup.
+earlier attempt at a simpler setup. They were found on `minipc`. The launcher
+works the same way on `wsl` (verified 2026-12-16 with both toolchains).
 
 **1. pi's managed launch crashes.** The extension's own launcher starts Chrome
 without `--headless` or `--no-sandbox`, which a container requires. It fails with
@@ -97,14 +106,14 @@ would have to propagate into every spawned subagent process.
 
 | Path | Role |
 |---|---|
-| `/home/node/.pi/start-browser.sh` | Launcher: starts Chrome, writes the port file |
+| `scripts/start-browser.sh` | Launcher: starts Chrome, writes the port file |
 | `~/.pi/agent/pi-chrome-devtools.json` | `endpoint: http://127.0.0.1:9222`, `autoLaunch: false` |
 | `~/.config/google-chrome/DevToolsActivePort` | Synthesized CDP discovery file read by `cdp.mjs` |
 | `/tmp/pi-chrome-devtools` | Chrome profile — ephemeral, recreated on each launch |
 | `scripts/cdp.mjs` | Patched `chrome-cdp` CLI (32 KB, zero dependencies, Node 22+) |
 | `/tmp/chrome-launch.log` | Chrome stdout/stderr; dbus errors here are noise |
 
-The launcher and its config are machine-scoped, not repo files. `scripts/cdp.mjs`
+The extension config is machine-scoped. The launcher is a repo file. `scripts/cdp.mjs`
 is a locally patched copy of the `pi-chrome-cdp` skill script. Its `click` and
 `loadall` commands focus elements with `{ preventScroll: true }` before clicking,
 and its CLI setup runs only when executed directly. The project-relative path
@@ -214,9 +223,9 @@ written into the task:
 ## If the browser stops responding
 
 ```bash
-/home/node/.pi/start-browser.sh
+scripts/start-browser.sh --restart
 ```
 
 If it reports that Chrome did not expose CDP, read `/tmp/chrome-launch.log` and
-ignore the dbus and GCM registration lines — neither service exists in this
-container.
+ignore the dbus and GCM registration lines: neither service exists on these
+machines.

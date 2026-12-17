@@ -11,9 +11,9 @@ Drive a Chronicler dashboard and capture evidence for an expectation the caller 
 ## Prerequisites
 
 - Browser tools (in `pi`): `chrome_devtools_navigate`, `chrome_devtools_evaluate`, `chrome_devtools_screenshot`, `chrome_devtools_list_pages`, `chrome_devtools_select_page`, plus the `chrome_devtools_load` loader. If a capability is missing, call the loader with a task query (`/chrome-devtools enable` activates everything too); if the loader itself is missing, `/reload`.
-- Chrome must already be running. `~/.bashrc` starts it via `/home/node/.pi/start-browser.sh`. If a tool reports an unreachable endpoint, or `Page.enable` times out on a wedged page, run that script and retry. A `Runtime.evaluate` timeout is different. See the 10 s cap in step 2.
+- Start Chrome first with `scripts/start-browser.sh`, on either machine. It keeps a Chrome that already answers. If a tool reports an unreachable endpoint, run it and retry. If `Page.enable` times out on a wedged page, run it with `--restart` and retry. A `Runtime.evaluate` timeout is different. See the 10 s cap in step 2.
 - In Antigravity (`agy`) or any session without `chrome_devtools_*` tools: drive `node scripts/cdp.mjs` (`list`, `shot`, `snap`, `html`, `eval`, `nav`, `click`, `type`) from the shell, or use the Playwright harness below.
-- [ENVIRONMENT.md](ENVIRONMENT.md) has the rest of the machinery: the extension, viewports, delegated sweeps, and what breaks in this container.
+- [ENVIRONMENT.md](ENVIRONMENT.md) has the rest of the machinery: the extension, viewports, delegated sweeps, and what breaks on each machine.
 
 ## Workflow
 
@@ -106,7 +106,8 @@ Selector vocabulary: `docs/specs/browser_*.md`, enforced in `tests/browser/` (`d
 |---|---|
 | Status display or another part frozen | `GET /changes` for the revision, `<html data-revision>` for the stamp that the page shows, `<html data-screen-busy>` for an ask or a load in flight, and `#screen-error` for the failure of the last ask or load. A part of a closed tab is empty by design |
 | Capability tool missing | `chrome_devtools_load`; loader missing → `/reload` |
-| Endpoint unreachable, or `Page.enable` times out | `/home/node/.pi/start-browser.sh`, then retry |
+| Endpoint unreachable | `scripts/start-browser.sh`, then retry |
+| `Page.enable` times out | `scripts/start-browser.sh --restart`, then retry |
 | `Timed out waiting for CDP response: Runtime.evaluate` | The 10 s cap (step 2). The page's JS is still running. Poll again in a short call |
 | Engine won't start | Port already bound. Stop that process or pass `-- --port <other>` |
 | World JSON edits do not appear | The boot copies a data file into the DB only when its record is missing (see `ENVIRONMENT.md`). Start the probe with a new DB: `-- --db db/<name>.db`. |

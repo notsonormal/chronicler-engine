@@ -1,7 +1,7 @@
 # Prototype the place and the layout of the editor
 
 Type: prototype (HITL)
-Status: open
+Status: resolved
 Blocked by: 15
 
 ## Question
@@ -27,3 +27,18 @@ How does a World's page lay out its Characters and its World Personas, how does 
 ## Output
 
 A prototype as a linked asset, and the owner's choices on it. The choices feed the build tickets of the editor (map, Not yet specified).
+
+## Answer
+
+Owner, 2026-12-16. The prototype is [editor-prototype](../assets/editor-prototype/README.md): three layouts on real seed data, switchable by `?variant=A|B|C`, with invented data tagged "prototype data". Run `python3 work/wayfinder-maps/character-and-persona-editor/assets/editor-prototype/serve.py` and open the URL it prints. The owner chose **B, master-detail**, then accepted six proposals:
+
+1. **The whole Worlds tab uses B.** A tree on the left lists each World with its Characters, World Personas and Triggers, and a "Free Personas" node. The right pane shows a read-only preview of the selected item with Edit, Copy… and Delete in its header. "Create New World" sits at the top of the tree. It replaces today's flat World list. "Edit World" still opens today's World form in the dialog. The open nodes and the selected item are view state and survive a reload, like the Settings sub-tab.
+2. **The editor dialog has tabs.** A Character: Card · Relationships & Inventory · Portrait · Triggers. A Persona: Card · Inventory · Portrait. One Save and one Cancel cover every tab.
+3. **The Triggers pane reorders with up and down arrows,** and says that the first matching Trigger fires. No drag.
+4. **A Trigger link in the Character editor is disabled while the form has unsaved changes,** with the hint "Save or Cancel first". Without changes, it opens the Trigger's editor in the dialog.
+5. **The Key field is read-only after create** in every editor (the prototype shows it editable by mistake).
+6. **The prototype stays as this ticket's asset** until the editor's build tickets delete it.
+
+Parts shared by all three layouts, and so kept as drawn: the Trigger editor (the condition reads "Fires when the player has met [Character] [exactly | fewer than | at least] [N] times", an optional Room, repeat, name, direction), the copy dialog (it asks only for the target), the delete confirmations, and the flags on a Trigger or a relationship that names a missing Character.
+
+Not shown by the prototype (headless screenshots cannot): choosing a file from disk and its preview, and the stored `/images/<hash>` route. [The portrait upload](06-grilling-where-an-uploaded-portrait-lives.md) decides both.
