@@ -1,7 +1,7 @@
 # Bound the writer-call loop in the gate model
 
 Type: task
-Status: open
+Status: resolved
 Blocked by:
 
 Source: the decision of [ticket 07 of the comparison-research map](07-decide-each-idea.md), batch 4 (owner, 2026-11-28). The idea comes from [the full list of candidate ideas](../assets/candidate-ideas.md). Id V-22 (VibeStack page: put the writer-call bound into the model whatever the liveness decision).
@@ -21,3 +21,7 @@ These records cover nearby ground. They do not decide this ticket.
 
 - [Research: the model and property checks](06-vibestack-model-checks.md): the liveness trials, deferred until this lands.
 - [Run the gate model with the TLC coverage report](30-tlc-coverage-report.md).
+
+## Answer
+
+Closed with nothing built (owner, 2026-12-18, audit of the open comparison-research tickets). The loop matters only to a liveness rule such as "a Job always ends", and the model has none. No bug of a Job that never ends was found.

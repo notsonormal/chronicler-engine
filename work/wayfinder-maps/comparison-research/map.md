@@ -52,6 +52,15 @@ The first half of the map, now done, decided every one of the 191 candidate idea
 - [Executed evidence kept with the ticket](issues/22-executed-evidence-kept-with-the-ticket.md) — closed with nothing built on 2026-12-18: A conduct rule with no counted problem behind it.
 - [A deterministic Game run](issues/12-deterministic-game-run.md) — closed with nothing built on 2026-12-18: Its one known source of randomness, the Trigger order, is fixed (closed bug 14).
 - [Tests replay recorded LLM answers](issues/15-tests-replay-recorded-llm-answers.md) — closed with nothing built on 2026-12-18: No counted bug where a real model answer broke a reader that hand-written answers passed.
+- [Warn when a spec sentence that a TLA+ rule quotes changes](issues/28-warn-when-a-quoted-spec-sentence-changes.md) — closed with nothing built on 2026-12-18: superseded: under retro decision 105 the owner dropped the verbatim spec quotes from the gate model, so no quote is left to drift.
+- [Data from storage enters only through a validating parser](issues/27-validated-reads-from-storage.md) — closed with nothing built on 2026-12-18: a duplicate of invariant-audit ticket 02, which owns runtime World validation and the unknown-keys finding.
+- [One table of what a pass of each build step proves](issues/29-what-a-green-build-step-proves.md) — closed with nothing built on 2026-12-18: `AGENTS.md` (Development loop) already lists what each step runs.
+- [A report-only gate step that starts the packaged binary](issues/34-clean-install-smoke-step.md) — closed with nothing built on 2026-12-18: `build.py` builds no packaged artefact, so there is nothing to start. Reopen it when a build ships.
+- [The agent generates images and judges them itself](issues/13-agent-generates-and-judges-images.md) — closed with nothing built on 2026-12-18: the character-art-from-code map, still open, decides whether this stays its practice.
+- [Run many Autoplay games to find story faults](issues/11-autoplay-story-fault-trials.md) — closed with nothing built on 2026-12-18: `scripts/trial.py` runs and resumes Autoplay trials and is in active use; the ticket set no task beyond that.
+- [Save each failing generated case and replay it first](issues/16-saved-failing-cases-and-seeds.md) — closed with nothing built on 2026-12-18: `.gitignore` ignores `*.proptest-regressions` on purpose. Every proptest failure found in sessions came while the test was written, and the run printed the case; no case was lost after a fix.
+- [Run the gate model with the TLC coverage report](issues/30-tlc-coverage-report.md) — closed with nothing built on 2026-12-18: no evidence of a model step that never runs. The mutants already show that the rules depend on the model's steps.
+- [Bound the writer-call loop in the gate model](issues/31-bound-the-writer-call-loop-in-the-gate-model.md) — closed with nothing built on 2026-12-18: the loop matters only to a liveness rule such as "a Job always ends", and the model has none. No bug of a Job that never ends was found.
 
 ## Not yet specified
 

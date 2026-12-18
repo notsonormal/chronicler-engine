@@ -1,7 +1,7 @@
 # The agent generates images and judges them itself
 
 Type: task
-Status: open
+Status: resolved
 Blocked by:
 
 Source: the decision of [ticket 07 of the comparison-research map](07-decide-each-idea.md), batch 1 (owner, 2026-11-28). The idea comes from [the full list of candidate ideas](../assets/candidate-ideas.md). Id W-39 (Willison gave the agent an image-generation API key; it viewed the images it made and refined its prompts).
@@ -19,3 +19,7 @@ These records cover nearby ground. They do not decide this ticket.
 ## Not yet decided
 
 Whether this stays a practice of the character-art work or becomes a general tool.
+
+## Answer
+
+Closed with nothing built (owner, 2026-12-18, audit of the open comparison-research tickets). The character-art-from-code map, still open, decides whether this stays its practice.

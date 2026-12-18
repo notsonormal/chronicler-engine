@@ -1,7 +1,7 @@
 # Run many Autoplay games to find story faults, and feed what they show into the design
 
 Type: task
-Status: open
+Status: resolved
 Blocked by:
 
 Source: the decision of [ticket 07 of the comparison-research map](07-decide-each-idea.md), batch 1 (owner, 2026-11-28). The idea comes from [the full list of candidate ideas](../assets/candidate-ideas.md). Ids W-30, W-36 and W-37 (Simon Willison's games).
@@ -24,3 +24,7 @@ These records cover nearby ground. They do not decide this ticket.
 ## Not yet decided
 
 How many games a run needs, who reads them, and what counts as a story fault.
+
+## Answer
+
+Closed with nothing built (owner, 2026-12-18, audit of the open comparison-research tickets). `scripts/trial.py` runs and resumes Autoplay trials and is in active use; the ticket set no task beyond that.
