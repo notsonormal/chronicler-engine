@@ -1,7 +1,7 @@
 # Say which commands need the owner's approval
 
 Type: task
-Status: open
+Status: resolved
 Blocked by:
 
 Source: the decision of [ticket 07 of the comparison-research map](07-decide-each-idea.md), batch 5 (owner, 2026-11-28). The idea comes from [the full list of candidate ideas](../assets/candidate-ideas.md). Id W-67.
@@ -15,3 +15,7 @@ Source: the decision of [ticket 07 of the comparison-research map](07-decide-eac
 These records cover nearby ground. They do not decide this ticket.
 
 - [Restore the denies of the destructive git commands](35-restore-the-destructive-git-denies.md).
+
+## Answer
+
+Closed with nothing built (owner, 2026-12-18, audit of the tickets of the verification-articles review). Already done: `AGENTS.md` (Rules) now says which commits and merges need approval and which do not.

@@ -34,7 +34,7 @@ Source: `/retro` 2026-11-29, the chief-of-staff session of [issue 45](../../../i
 - **known** Ticket `06` had 7 parts (atomic `save_text`, `PendingRow` + `#pending-row`, single-Job Stop, Action/Impersonate restore, `"Continue"` label, model-only `Retry`, specs + `/verify-gate` pass 1) and went to one `strong-implementer` (`a1`, session `01a26f7c-6548`).
 - **known** Across its initial build plus three review/fix turns, `a1` ran 336 assistant turns and 337 tool calls with 3 compactions. The final code and full gate passed cleanly, though splitting into 2–3 slices would have kept diffs smaller and caught the `PendingTurn` naming drift before all 66 hits landed.
 - **known** The gate passed. But the document review found 20 problems, among them 9 scenarios whose Then could not fail. The code review found 12 more items.
-- **inferred** The mutation proof, the step that guards the test values, ran at 19:11, after the fourth compaction. The builder found its earlier work with `recall`. See [147](147-carry-over-test-red-on-one-value-only.md).
+- **inferred** The mutation proof, the step that guards the test values, ran at 19:11, after the fourth compaction. The builder found its earlier work with `recall`. See 147 (retro ticket 147, closed 2026-12-18).
 
 ## Recurrence (2026-12-07, Game management ticket 09, builder `01a24d90-09e8`)
 

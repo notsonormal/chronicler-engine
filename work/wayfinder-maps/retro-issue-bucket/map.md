@@ -208,6 +208,8 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 
 **Owner decisions (2026-12-18).**
 
+- **124 — A test that was weakened to pass gets through both reviews.** One case (2026-11-22) and no repeat. `CODING_STANDARDS.md` already says a test must be able to fail, and reviewers caught each loosened check they saw since.
+- **147 — A test of many carried-over values was red on one value only.** Two reviews found the gap, and they found the same-day repeats too. A check per asserted value costs every test for a rare fault.
 - **142 — A "fails before the fix" run is made on a hand-reverted tree, and is reported as the old code.** Option C, no tool and no rule. A fix's test often calls code that only the fix creates, so it cannot run on the old code. The false claim came from a rule that required the run: end condition 2 of the invariant-audit map, which no longer asks for it. In 31 bug fixes since 2026-10-19, only 1 shows a red run before the fix, and no count shows a fix's test that passes without its fix. A report says "not run" when it did not run the test on the old code.
 
 ## Not yet specified
@@ -236,9 +238,7 @@ Each ticket names its source session in its Context. Source evidence for 23: [`a
 - [116 — The "Highest number used" line of this map has no check](./issues/116-highest-number-line-has-no-check.md)
 - [117 — A second review bundle of the same commit and mode fails on its default path](./issues/117-review-bundle-refuses-second-run.md)
 - [122 — Every writing and reviewing role runs on the Anthropic plan and stalls at its 5-hour limit](./issues/122-anthropic-only-roles-stall-at-usage-limit.md)
-- [124 — A test that was weakened to pass gets through both reviews](./issues/124-a-weakened-test-passes-review.md)
 - [131 — A five-part issue goes to one implementer, which runs 93 minutes with three compactions](./issues/131-five-part-issue-to-one-implementer.md)
-- [147 — A test of many carried-over values was red on one value only, and two reviews each found part of the gap](./issues/147-carry-over-test-red-on-one-value-only.md)
 - [151 — A screenshot of a native confirm dialog hangs, and the browser notes do not say so](./issues/151-native-confirm-dialog-blocks-the-shot.md)
 - [159 — The document review reads a moving tree and a two-dot diff, so it reports work that is not in the change](./issues/159-document-review-reads-a-moving-tree.md)
 - [180 — Unused `pub fn` items and un-gated test-only wrappers in `src/` pass `clippy` silently](./issues/180-unused-pub-fn-in-src-passes-clippy.md)

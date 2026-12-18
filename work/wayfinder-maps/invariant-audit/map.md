@@ -51,6 +51,7 @@ Each of the 53 invariants of [the audit](assets/REPORT.md) has a verdict, and th
 ## Decisions so far
 
 - [05](issues/05-task-read-the-active-game-once.md): each request reads the active Game once (`ActiveGameOfRequest`), and a reset of a Game that is no longer active is the `409` of screen.md I.4 (2026-12-05, `bad465e2`).
+- [06](issues/06-task-cut-provider-text-by-characters.md): both byte cuts that could panic are fixed (`1fa05a1c`, `38ae6aa8`), and no lint is added (2026-12-18).
 
 ## Not yet specified
 
