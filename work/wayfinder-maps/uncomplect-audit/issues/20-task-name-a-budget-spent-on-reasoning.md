@@ -1,7 +1,7 @@
 # Name a token budget spent on reasoning, in words that explain
 
 Type: task (AFK)
-Status: open
+Status: claimed
 Blocked by: 06
 
 ## Question
