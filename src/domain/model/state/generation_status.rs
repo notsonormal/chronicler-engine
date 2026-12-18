@@ -18,7 +18,8 @@ impl GenerationFailureKind {
             Self::PromptTooLong => "The story was too long for the language model.".to_string(),
             Self::UnreadableAnswer => "The language model's answer could not be read.".to_string(),
             Self::TokenBudgetSpent => {
-                "Reasoning used the budget. Lower the reasoning effort.".to_string()
+                "The model spent its whole token budget on reasoning and wrote no answer."
+                    .to_string()
             }
             Self::EmptyText => "The language model gave an empty answer.".to_string(),
             Self::SaveFailed => "The new text could not be saved.".to_string(),

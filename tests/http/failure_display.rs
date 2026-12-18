@@ -349,13 +349,15 @@ async fn test_spent_token_budget_clamps_with_its_own_line() {
 
     let body = fetch_busy_status(&app).await;
     assert!(
-        body.contains("Reasoning used the budget. Lower the reasoning effort."),
+        body.contains("The model spent its whole token budget on reasoning and wrote no answer."),
         "a spent token budget must keep its own line: {body}"
     );
-    assert!(
-        !body.contains("Max Tokens"),
-        "the line must name only a remedy the dashboard offers: {body}"
-    );
+    for order in ["Lower the", "Max Tokens", "Raise", "Increase", "Try "] {
+        assert!(
+            !body.contains(order),
+            "the line says what happened and gives no instruction ({order:?}): {body}"
+        );
+    }
     assert!(
         !body.contains("Max output tokens"),
         "the line must not name a field of the Connection form: {body}"
