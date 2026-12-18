@@ -10,18 +10,76 @@ Write The PK Girl World's Objectives from [the Objectives sketch](../assets/pk-g
 
 ## Context
 
-- **The design** is the Answer of [Objectives that steer a story](12-grilling-objectives-that-steer-a-story.md), points 8, 11 and 12. **The engine** is [Build Objectives](14-build-objectives.md).
-- **The sketch** lists the Objectives, the change to each Trigger and each Scenario's starting Objective, and the owner's open points. Settle those open points with the owner before writing the data.
+- **The design** is the Answer of [Objectives that steer a story](12-grilling-objectives-that-steer-a-story.md), points 8, 10, 11 and 12. **The engine** is [Build Objectives](14-build-objectives.md).
+- **The sketch** lists the Objectives, the change to each Trigger and each Scenario's starting Objective, the entries that each direction loads, and the owner's open points. Settle those open points with the owner before writing the data.
 - **The writing rule:** a timed Trigger assumes no place. Its direction covers each place where the player can be, and tells the narrator not to move him. Check every timed Trigger against it, starting with the kidnapping (ticket 12, point 11).
 - **Jerrick and Josie** follow [their grilling ticket](13-grilling-jerrick-and-josie.md). If it is still open, leave them as they are.
-- **The trials.** Three normal trials, one from each Scenario, and one passive trial whose Impersonate preset makes the player only look, talk and wait. The trial setups are in `scripts/trial_setups/pk_girl*.json`. The build decides where the passive preset lives so that players do not see it. Each trial records, for each Objective, the Message at which it was done and the count of Narrations it took. Paid calls need the owner's yes. The earlier trial packs are in `~/.local/share/chronicler-evidence/new-worlds/pk-girl-trials-2/` on the `wsl` machine.
+- **The code in this ticket.** The ticket is data only, with one exception: `scripts/trial.py` and `scripts/tests/test_trial.py` change in the two ways of the section "What the trial script must do". This ticket owns that change because it is the only user of it, and it needs the field names that ticket 14 fixes.
+- **The trials.** Three normal trials, one from each Scenario, and one passive trial whose Impersonate preset makes the player only look, talk and wait. Each trial records, for each Objective, the Message at which it was done and the count of Narrations it took. Paid calls need the owner's yes. The earlier trial packs are in `~/.local/share/chronicler-evidence/new-worlds/pk-girl-trials-2/` on the `wsl` machine.
+- **What 50 Cycles reach (known, from the rooms in the earlier packs).** Scenario 1 got as far as Monika's house, which is Objective 7 or 8. Scenario 2 rode to the valley and never reached Objective 8 in a way that the Triggers could see. Scenario 3 got to the complex. So Objectives 9 to 13 are not in the range of any normal trial of 50 Cycles. A longer Budget, or a Scenario that starts further on, tests them. The earlier packs also show new Rooms from the Quantifier (`added_grey_building_upper_room`, `added_r_o_s_a_complex_corridor`). A Room condition cannot match them. The report lists the Objectives that no trial reached.
+
+## What already exists (known, `chronicler-engine@0cdb3504`)
+
+- **The data.** `data/worlds/the_pk_girl/` holds `world.json` (the Scenarios), `map.json` (10 Regions, 39 Rooms), `triggers.json` (13 Triggers), and `lorebook.json` (6 lore entries and 12 Character modes). `data/characters/the_pk_girl/` holds 12 cards, and `data/personas/the_pk_girl/jake_calloway.json` is the Persona. [The World note](../assets/pk-girl-world-note.md) lists what each one holds and where each Trigger breaks.
+- **The Triggers today.** A Trigger has a key, an optional Character with a meeting-count requirement, a Room or a Region, an optional narration, what it loads, and `repeat`. Twelve Triggers name a Room, and `card_in_the_crowd` names a Region. Nine of them test a meeting count. The sketch changes each row. The Regions that it uses: `majesty_mall` (6 Rooms), `grey_building` (7), `monikas_house` (5), `research_complex` (4) and `plaza_district` (5).
+- **The loader.** A keyed entry loads when its key word is a whole word in the Input, a Guide, the recent Messages, the opening or the memory. Ticket 14 adds the current direction to that list. A Scenario loads its present keyed Characters at Message 0, and its `fired_triggers` load nothing (`src/domain/model/state/swipe_state.rs`, `init_scenario_characters` and `init_scenario_fired_triggers`).
+- **The precedent for moving a fact.** The "Spoilers" section of the World note moved facts from always-on text to the entry that reveals them. This ticket does the same for `plot_outline`, `rosa` and, if the owner agrees, the cards.
+- **What `scripts/trial.py` records today.** `story.json` keeps the stored Swipe state of every Message in full. `pack.md` shows only the Room and the Characters present of each Message. `summary.json` and `compare.md` show no state. So the Objective of each Message is in `story.json` once ticket 14 stores it, and no script reads it.
+- **The setups.** `scripts/trial_setups/pk_girl.json`, `pk_girl_s2.json` and `pk_girl_s3.json` name the Persona, the four presets by id, two Connections by id, 50 Cycles and an `out` folder. `out` is an absolute path in the home folder of the `wsl` machine, and `trial.py` does not expand `~` (`Path(setup["out"])`). `run` also refuses a folder where `trial-1` exists, and the three setups point at the folders of the earlier trials. So the new set needs new `out` folders and, on another machine, new paths. The Connection ids name slots of the probe DB, which also belong to one machine.
+- **The presets.** `data/prompt_presets/` holds the seeded presets, and a hard-coded list in `src/adapters/driven/storage/utils/built_in_default_seeds.rs` seeds them into every DB. A preset there reaches the players. The route `POST /prompt-presets` (`save_preset_handler`) creates a preset from a form with a generated id, and it does not return the id. The form also needs a preset type and a response length. `trial.py` reads the probe DB already, so it can look the id up by name.
+- **The checks.** `python build.py validate-data`, `python build.py test-pattern "seed" --test-target lib` and `python build.py py-tests scripts.tests.test_trial`.
+
+## What the trial script must do
+
+Both changes go in this ticket (see Context). Each starts after ticket 14 has fixed the field names of the Swipe state.
+
+1. **Record each Objective.** For each Objective, `trial.py` reads the Swipe states in `story.json` and writes the Message at which the Objective was done and the count of Narrations it took. It counts Narrations itself, from the Messages, and checks the result against the count in the state before the change. It reports event Narrations in a second number, because ticket 14 decides whether they count. An Objective that no trial Message reached shows "not reached". The start Objective shows "start". The output goes in three places: an `objectives.json` in the pack, a table in `pack.md`, and the longest stretch of Messages with no Objective done in `summary.json` and `compare.md`. A unit test reads a stored story and checks the numbers.
+2. **Make the passive preset.** A new optional setup field names a preset file in `scripts/trial_setups/`. `run` creates the preset in the probe DB with `POST /prompt-presets`, looks its id up by name, and reuses it if the name exists. The preset never enters `data/prompt_presets/`, so no player sees it. A unit test covers the field and the missing file.
+
+## Failure modes
+
+| Path | What happens when it fails | Handled by the plan? |
+|---|---|---|
+| A Trigger that ends an Objective misses its Room | The Objective stays current and each later Objective waits. The skip routes: the manhole in the west alley avoids `security_check` (Objective 3), and a new Room from the Quantifier misses `ethans_den`, `valley_road` and `detainment` (13, 15, 16). | Partly. The trials count the misses. The sketch asks the owner whether to end these Objectives with a Quantifier sentence. |
+| A timed Trigger, and the player leaves its Region | The Trigger waits. Ticket 12, point 11, accepts this. | Yes. |
+| A direction loads a keyed card of later chapters | The narrator reads a spoiler early. Sketch section 5 lists Dustin (3), Ethan (8), Katryn (16) and Octal (17). | Only if the owner decides to trim the cards. |
+| The always-on cards still tell the story | The narrator knows chapter 1 to 6 at Message 0, and a shorter `plot_outline` does not help. | Only if the owner decides to trim them. |
+| `fired_triggers` of a Scenario and the Objectives counted as done do not match | A Trigger can fire twice, or never. | Yes. A check lists each Scenario's fired Triggers against its done Objectives. |
+| Two Triggers match on one Message | Only the earlier one in the file narrates. | Yes. The new Triggers go in story order. |
+| The Quantifier says "done" too early or too late | An Objective is skipped, or it lasts too long. A Retry undoes a wrong "yes". | Yes. The trials record it. |
+| `plot_outline` is shorter | The narrator no longer reads the chapters, and play can ramble. | Yes. The passive trial measures it. |
+| The probe DB was seeded before the data change | The Game plays the old World. `trial.py` does not detect a changed World. | Yes. The runbook below uses a fresh probe DB. |
+| The preset name exists, or the route refuses the form | A second preset with the same name, or no Game. | Yes. The script reuses the name and stops on a refusal. |
+| A trial hits the token limit before it reaches Objectives | The record says "not reached". | Yes. The report lists these. |
+
+## Order of work
+
+1. Settle the open points of the sketch with the owner.
+2. Write the data: `objectives.json`, the Trigger changes, the two new Triggers, the Scenario `objective` fields, the shorter `plot_outline`, and the changes that the owner chose for `rosa` and the cards. Run the checks.
+3. Change `scripts/trial.py` and its tests.
+4. Update the World note.
+5. Write one setup for the passive trial and a new `out` for each setup. Start a probe server on a fresh DB. Run the trials after the owner's yes.
+6. Write the report.
+
+## Not in scope
+
+- The engine code and its docs (ticket 14).
+- Jerrick and Josie (ticket 13), and the other routes of the women: no new Trigger for them.
+- An on-screen hint (ticket 12, point 9), and a manual control of Objectives.
+- A change of the source's story, the Rooms or the Characters. Only the data that the sketch names, and the cards that the owner chooses to trim, change.
+- Scoring, endings and the epilogue, unless the owner adds a last Objective.
 
 ## Done when
 
-- `data/worlds/the_pk_girl/` holds `objectives.json`, the changed Triggers and Scenarios, and the shorter plot outline. `scripts/validate_data.py` and the seed tests pass.
-- [The World note](../assets/pk-girl-world-note.md) describes the Objectives and the weak points of each timed Trigger.
-- The four trials ran, and a short report compares them with the trials of 2026-12-17. The owner then picks the longest acceptable stretch with no progress.
+- `data/worlds/the_pk_girl/objectives.json` holds the Objectives of the sketch, in order. Each has a key, a direction and exactly one way to be done. `triggers.json` has the changes of sketch section 2, in story order, and `world.json` names an `objective` for each Scenario.
+- Each direction is in the plain words of ticket 12, point 3, and none names a later event. Each timed Trigger (`cassie_taken`, `dinner_knock`, `monika_opens_the_door`, `chadwick_attacks`) has a direction for each Room of its Region.
+- `plot_outline` holds only the premise, and `rosa` and the cards hold what the owner chose. A list of the keyed entries that each direction loads is in the World note, and the list matches the key words of `lorebook.json`.
+- `python build.py validate-data` and `python build.py test-pattern "seed" --test-target lib` pass.
+- `scripts/trial.py` writes the record of each Objective and can create the passive preset. `python build.py py-tests scripts.tests.test_trial` passes with a test for each.
+- [The World note](../assets/pk-girl-world-note.md) describes the Objectives, the weak points of each timed Trigger and the Triggers that end an Objective.
+- The four trials ran, and each pack has its `objectives.json`. A short report, a linked asset, compares them with the trials of 2026-12-17, gives the longest stretch with no progress for each, and lists the Objectives that no trial reached.
+- The owner picks the longest acceptable stretch with no progress.
 
 ## Output
 
-The data on a branch, merged after the owner's approval, and the trial report as a linked asset.
+The data on a branch, merged after the owner's approval, the changes to `scripts/trial.py`, and the trial report as a linked asset.
