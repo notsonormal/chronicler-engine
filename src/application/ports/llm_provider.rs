@@ -32,6 +32,9 @@ impl CallPurpose {
 
 #[derive(Debug)]
 pub struct LlmCallResult {
+    /// Clean when the application reads it: the wiring wraps every transport in
+    /// `ProviderWithWorkarounds`, which takes the chat-template markers of the model out.
+    /// A transport gives it raw. `raw_response_json` keeps what the wire carried.
     pub text: String,
     pub stopped_at_limit: bool,
     pub raw_request_json: String,
@@ -116,8 +119,8 @@ impl From<EngineError> for LlmCallFailure {
 }
 
 impl LlmCallResult {
-    /// Reads `text` as it is, so the caller has taken the chat-template markers out of it. An answer
-    /// that is blank then is the failure `LlmFailure::EmptyResponse`, as an answer that is blank on the wire.
+    /// Reads `text` as it is, already clean. An answer that is blank then is the failure
+    /// `LlmFailure::EmptyResponse`, as an answer that is blank on the wire.
     pub fn into_answer(self) -> Result<LlmAnswer, EngineError> {
         let Some(text) = NonEmptyText::new(self.text) else {
             return Err(LlmFailure::EmptyResponse {
