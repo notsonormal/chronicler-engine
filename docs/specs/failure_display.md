@@ -97,7 +97,7 @@ And the raw text naming the missing preset is reachable only inside the response
 Given a Game whose last generation failed because the model spent its whole token budget before writing an answer
 When the client GET /screen?parts=status-display
 Then the response carries the spent-token-budget line, not the unreadable-answer line or the line for an unnamed failure
-And that line names the model's reasoning and only a remedy the dashboard offers
+And that line says the model's reasoning spent the budget and gives no instruction
 And the raw text naming the completion and reasoning token counts is reachable only inside the response's disclosure
 ```
 
