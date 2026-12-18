@@ -31,10 +31,10 @@ Write The PK Girl World's Objectives from [the Objectives sketch](../assets/pk-g
 
 ## What the trial script must do
 
-Both changes go in this ticket (see Context). Each starts after ticket 14 has fixed the field names of the Swipe state.
+The change goes in this ticket (see Context). It starts after ticket 14 has fixed the field names of the Swipe state.
 
 1. **Record each Objective.** For each Objective, `trial.py` reads the Swipe states in `story.json` and writes the Message at which the Objective was done and the count of Narrations it took. It counts Narrations itself, from the Messages, and checks the result against the count in the state before the change. It reports event Narrations in a second number, because ticket 14 decides whether they count. An Objective that no trial Message reached shows "not reached". The start Objective shows "start". The output goes in three places: an `objectives.json` in the pack, a table in `pack.md`, and the longest stretch of Messages with no Objective done in `summary.json` and `compare.md`. A unit test reads a stored story and checks the numbers.
-2. **Make the passive preset.** A new optional setup field names a preset file in `scripts/trial_setups/`. `run` creates the preset in the probe DB with `POST /prompt-presets`, looks its id up by name, and reuses it if the name exists. The preset never enters `data/prompt_presets/`, so no player sees it. A unit test covers the field and the missing file.
+2. **No passive preset.** The passive player is a blind playtest of [ticket 17](17-build-blind-playtests.md) (change of 2026-12-18 below).
 
 ## Failure modes
 
@@ -75,7 +75,7 @@ Both changes go in this ticket (see Context). Each starts after ticket 14 has fi
 - Each direction is in the plain words of ticket 12, point 3, and none names a later event. Each timed Trigger (`cassie_taken`, `dinner_knock`, `monika_opens_the_door`, `chadwick_attacks`) has a direction for each Room of its Region.
 - `plot_outline` holds only the premise, and `rosa` and the cards hold what the owner chose. A list of the keyed entries that each direction loads is in the World note, and the list matches the key words of `lorebook.json`.
 - `python build.py validate-data` and `python build.py test-pattern "seed" --test-target lib` pass.
-- `scripts/trial.py` writes the record of each Objective and can create the passive preset. `python build.py py-tests scripts.tests.test_trial` passes with a test for each.
+- `scripts/trial.py` writes the record of each Objective. `python build.py py-tests scripts.tests.test_trial` passes with a test of it.
 - [The World note](../assets/pk-girl-world-note.md) describes the Objectives, the weak points of each timed Trigger and the Triggers that end an Objective.
 - The four trials ran, and each pack has its `objectives.json`. A short report, a linked asset, compares them with the trials of 2026-12-17, gives the longest stretch with no progress for each, and lists the Objectives that no trial reached.
 - The owner picks the longest acceptable stretch with no progress.
@@ -94,7 +94,7 @@ The owner accepted these recommendations of the plan review. The numbers are the
 8. Objectives 3, 13, 15 and 16 end on a "done when" sentence, not on a Trigger that names one Room.
 9. Event Narrations do not add to the count (ticket 14, decision 2).
 10. A larger token budget for the trial that starts on the second morning. Check the cost first.
-11. The trial setup creates the passive preset in the probe database through the route. It never goes into `data/`.
+11. Replaced by the change below: the passive player is a blind playtest.
 
 ## Change (owner, 2026-12-18)
 
