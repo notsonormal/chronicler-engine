@@ -117,6 +117,8 @@ Directions 1, 2, 4 to 7, 9, 11 and 15 name no keyed entry. Only the always-on Ch
 
 ## 6. Open points for the owner
 
+The owner decided these points on 2026-12-18. The decisions are in [ticket 15](../issues/15-build-write-the-pk-girl-objectives.md), section "Decisions (owner, 2026-12-18)", and they win over this section. Where the cards' story text goes waits for [ticket 16](../issues/16-grilling-what-changes-when-the-story-moves-on.md). The premise line still waits for the owner.
+
 - **The `rosa` entry gives plot away.** It is always on. It names the plaza informant (Objective 14) and the cellar hideout by Langston Bridge (Objectives 3 to 5). It also says that the founder died and that another leads R.O.S.A. now. Trim it, or move each fact to the Objective or entry that reveals it.
 - **The always-on cards tell the story too.** The `The story:` paragraphs of Laurie, Cassie and Monika say, from Message 0, that Cassie is taken, rescued and sheltered, and that "later R.O.S.A. strikes back" and Laurie is taken. The Persona card, which Impersonate also reads, names the kidnapping and the hunt in its scenario and has a helicopter line in its example dialogue. The shorter `plot_outline` does not fix this.
 - **Keyed cards load early.** Section 5 lists the cards that a direction loads before their chapter: Dustin (3), Ethan (8), Katryn (16) and Octal (17). Each card holds a `The story:` paragraph of later chapters.

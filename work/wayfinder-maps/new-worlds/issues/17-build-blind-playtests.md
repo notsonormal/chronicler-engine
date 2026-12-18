@@ -113,6 +113,7 @@ The ticket adds no engine behaviour and no route, so it needs no spec scenario a
 - The three briefs exist in `scripts/blind_styles/`, and an unknown style is refused.
 - The tests above pass, and the payload test fails when a canary is added to a payload.
 - Two runs of two styles ran at once on two ports. Each `run.json` names its own Game and each `story.json` holds one Game.
+- `docs/diataxis/reference/trials.md` exists. It tells a new developer what a trial and a blind playtest are, how to start a probe server, what a reading pack holds, how the judges read a pack, and why the evidence stays outside the repo. No such doc exists today (docs audit, 2026-12-18).
 - The owner approved the paid runs before they ran.
 
 ## Decisions for the owner
