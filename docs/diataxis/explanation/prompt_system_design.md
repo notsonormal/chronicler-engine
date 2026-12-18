@@ -69,6 +69,16 @@ SillyTavern puts its Author's Note inside the history by default, at a depth of 
 
 The note is the player's own configuration, like a preset. So it renders template variables, and `sanitize_for_prompt` does not filter it.
 
+## The Objective after the Author's Note
+
+A World can give the narrator the direction of its current Objective: pressure from the world and the Characters that steers the story towards its next step. The `<Objective>` block stands after `<AuthorsNote>` in the same last user message, for the reason the note stands there: the Character cards above the history must not outweigh it. The note comes first, because the player's own change of the World outranks the author's plan for the story. The block is a fixed layer after the history, so it costs no cache and the history space counts it.
+
+Only the current direction shows. A later one would let the narrator hurry to it, and an earlier one is over.
+
+Two calls see no direction. The story memory writer records what happened, and a plan in its prompt would read as a fact. An Impersonate writes what the Persona says or does next, and a direction is pressure on the world, so it would turn the Persona into a tool of the plot. A Draft of typed input sees none for the same reason, since it writes a player attempt. Options and a Rewrite of a Narration see it, because they offer or write the next step of the story.
+
+The direction is the author's data, so it renders template variables and `sanitize_for_prompt` does not filter it, like the note.
+
 ## Content labels
 
 Each tag names the content of its region, so an author has an edit handle for each section. To change one aspect, an author edits the section that holds it, and the structure around it stays the same.

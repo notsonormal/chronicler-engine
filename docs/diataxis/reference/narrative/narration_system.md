@@ -61,6 +61,20 @@ Two slash commands steer one generation. `/guide` (a Guided Generation) requires
 
 A third slash command, `/options`, runs the Options agent on demand, with an optional one-time direction that steers that single call.
 
+## Objectives and the generations
+
+A World's current Objective touches each generation in two ways: whether the Quantifier is asked `objective_done` after it, and whether it adds to the count of Narrations of the Objective.
+
+| Generation | Quantifier runs | Asks `objective_done` | Adds to the count |
+|---|---|---|---|
+| Action, Continue, Guide, Autoplay Option | yes | yes | yes |
+| Retry, Rewrite then use | yes, from the state before the Message | yes | once, because the start state is older |
+| Event Narration, Retrigger | yes | yes | no |
+| Impersonate Input | yes | no | no |
+| Draft of typed input, Rewrite Draft call | no | no | no |
+
+An Autoplay Cycle is an Impersonate and a Continue, so it adds one. The opening adds none. The count measures the player's turns, so an event Narration belongs to the turn that fired it.
+
 ## Prompt Rules of a Generation
 
 The narrator owns the prompt rules of each kind of generation. The Job loads the values of one narration and gives them to the narrator with the generation. The narrator then makes the `<PlayerInput>` text, sets the guide and the Impersonate flag, and names the role whose health the call feeds. That role is the Trigger for an event Narration and the narrator for every other kind.

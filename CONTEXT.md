@@ -25,12 +25,16 @@ A lasting direction that the player writes for one Game, outside the story. It i
 _Avoid_: Narrator Action, World alteration
 
 **World**:
-A static, authored template: its map of Rooms, its Characters, its Triggers, its Lorebook and its Scenarios. Many Games can share one World.
+A static, authored template: its map of Rooms, its Characters, its Triggers, its Lorebook, its Scenarios and its Objectives. Many Games can share one World.
 _Avoid_: Setting, environment
 
 **Scenario**:
-A part of a World: the starting state of a new Game. It has its starting Room, its opening text, the Characters present and the Triggers already fired at the start. A scenario of `docs/specs/` is a spec scenario, not this term.
+A part of a World: the starting state of a new Game. It has its starting Room, its opening text, the Characters present, the Triggers already fired at the start and the Objective that the story starts at. A scenario of `docs/specs/` is a spec scenario, not this term.
 _Avoid_: Campaign, module
+
+**Objective**:
+One step of the story of a World. A World has an ordered list of them, and one is current in a Game. The narrator sees only the direction of the current one, which is pressure from the world and the Characters and never a task for the Persona. The Quantifier says when it is done, or a named Trigger ends it, and the next one becomes current.
+_Avoid_: Quest, goal, mission, chapter
 
 **Region**:
 A named area of a World's map that groups Rooms. An added Room inherits the Region of the Room the Persona moved from.
@@ -148,11 +152,11 @@ _Avoid_: Busy flag, lock, generating state
 ### Triggers and model calls
 
 **Trigger**:
-A condition in a World that, when a Game's state meets it, loads entries and can cause an event Narration. A Trigger fires once unless it repeats.
+A condition in a World that, when a Game's state meets it, loads entries and can cause an event Narration. A Trigger fires once unless it repeats. It can name an Objective and a count of Narrations to wait for, and an Objective can name it as the one that ends the Objective.
 _Avoid_: Trigger event, hook, callback
 
 **Quantifier**:
-The Agent that reads the new text of a generation and gives the Quantifier result. The result holds the Characters present and the Persona's destination, with a description when the destination is a new place.
+The Agent that reads the new text of a generation and gives the Quantifier result. The result holds the Characters present and the Persona's destination, with a description when the destination is a new place. While the current Objective has a "done when" sentence, it also says whether that sentence is true.
 _Avoid_: Scorer, evaluator
 
 **Role**:
@@ -235,7 +239,7 @@ _Avoid_: History cap, history limit, history budget
 ### State
 
 **Swipe state**:
-The part of a Game's state that one Swipe holds. It has the Room, added Rooms, Characters present, encounters, fired Triggers, loaded entries and any event record. Every Swipe has one.
+The part of a Game's state that one Swipe holds. It has the Room, added Rooms, Characters present, encounters, fired Triggers, loaded entries, the current Objective with its count of Narrations and any event record. Every Swipe has one.
 _Avoid_: Snapshot, save, checkpoint
 
 **Current state**:
