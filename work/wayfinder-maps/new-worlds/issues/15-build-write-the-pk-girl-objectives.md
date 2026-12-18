@@ -97,7 +97,7 @@ The owner accepted these recommendations of the plan review. The numbers are the
 
 1. Shorten `rosa`, and move each always-on card's `story:` paragraph out of the card (option b). Where the text goes is set by [ticket 16](16-grilling-what-changes-when-the-story-moves-on.md): see the change below.
 2. Reword directions 3 and 17 so that they do not name Dustin or Octal. Split the keyed cards by chapter only if the trials show a leak.
-3. The premise loses the sentence "Do not push {{user}} through it; let his choices lead, and let the story catch up with them." with no replacement. The Objectives carry the push now (owner, 2026-12-18, after the plan review).
+3. The premise loses the sentence that starts "Do not push {{user}} through it", with no replacement. The Objectives carry the push now (owner, 2026-12-18, after the plan review).
 4. Keep both new timed Triggers, `monika_opens_the_door` and `chadwick_attacks`.
 5. A direction may point the way, as the source's hints do (ticket 12, point 9).
 6. Keep both inferred pushes and mark them as inferred.
