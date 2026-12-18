@@ -126,14 +126,14 @@ functions = [
   { name = "Job::write_entries", hash = "15d7b5d89a2216f6" },
   { name = "Job::call_narrator", hash = "db4b0066e016b1cf" },
   { name = "Job::run_writer_calls", hash = "ae5657243790c14b" },
-  { name = "Job::run_writer_call", hash = "8cfeac881c1ec369" },
+  { name = "Job::run_writer_call", hash = "743b94f054326b3c" },
   { name = "Job::write_ahead", hash = "e986799b889ca68d" },
   { name = "Job::write_ahead_of_the_next_cut", hash = "c6c207c2734c4b47" },
   { name = "Job::save_used_draft", hash = "767ea61c1c091d5e" },
   { name = "EntriesLand::saves_at_once", hash = "0f7da5b494a3d813" },
   { name = "Job::run_step", hash = "5d0007e6590fa2c6" },
   { name = "Job::update_state", hash = "fcbd93d8d1c54d8b" },
-  { name = "Job::options_step", hash = "a8e0de747d098a46" },
+  { name = "Job::options_step", hash = "debb970f588476c2" },
   { name = "Job::end", hash = "646f1d2649cd15c2" },
 ]
 

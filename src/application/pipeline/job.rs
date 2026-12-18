@@ -775,10 +775,7 @@ impl Job {
         call: &CallPlan,
         land: EntriesLand,
     ) -> Result<Option<MemoryWrite>, JobFailure> {
-        match self
-            .story_memory_writer
-            .run(hook_input, &call.settings, call.budget)
-        {
+        match self.story_memory_writer.run(hook_input, &call.settings) {
             Ok(outcome) => {
                 if let Some(at) = land.saves_at_once() {
                     self.writer
@@ -877,7 +874,7 @@ impl Job {
     fn story_memory_call(&self, settings: &AppSettings) -> Result<CallPlan, EngineError> {
         let connection = settings.connection_for(PresetType::System)?;
         let budget = TokenBudget::of(&connection);
-        let max_tokens = connection.resolve_max_output_tokens();
+        let max_tokens = budget.max_output_tokens;
         Ok(CallPlan {
             settings: CallSettings {
                 game: Some(self.writer.game()),
@@ -918,7 +915,7 @@ impl Job {
         saved: SwipeAt,
         text: &str,
     ) -> Result<QuantifierResult, JobFailure> {
-        let (settings, budget) = self.hook_settings(PresetType::Quantifier)?;
+        let settings = self.hook_settings(PresetType::Quantifier)?;
         let mut bundle = self.world_bundle()?;
         bundle.apply_card_changes(&self.card_changes_before(None)?);
         let start = self.start_state(order)?;
@@ -930,9 +927,7 @@ impl Job {
             world: &world,
             direction: None,
         };
-        Ok(self
-            .agent_runner
-            .after_narration(&hook_input, &settings, budget))
+        Ok(self.agent_runner.after_narration(&hook_input, &settings))
     }
 
     fn update_state(
@@ -969,7 +964,7 @@ impl Job {
             return Ok(());
         }
         self.run_step(Step::Options, None, || {
-            let (settings, budget) = self.hook_settings(PresetType::Options)?;
+            let settings = self.hook_settings(PresetType::Options)?;
             let mut bundle = self.world_bundle()?;
             bundle.apply_card_changes(&self.card_changes_before(None)?);
             let tail = self.tail()?;
@@ -986,7 +981,7 @@ impl Job {
                 direction: run.direction(),
             };
 
-            let outcome = match self.agent_runner.end_of_job(&hook_input, &settings, budget) {
+            let outcome = match self.agent_runner.end_of_job(&hook_input, &settings) {
                 Ok(Some(offered)) => OptionsResult::Offered(offered),
                 Ok(None) => OptionsResult::Unavailable {
                     reason: "Options agent is not available".to_string(),
@@ -1161,7 +1156,7 @@ impl Job {
     ) -> Result<CallPlan, JobFailure> {
         let connection = Self::read(Record::Settings, settings.connection_for(preset_type))?;
         let budget = TokenBudget::of(&connection);
-        let max_tokens = connection.resolve_max_output_tokens();
+        let max_tokens = budget.max_output_tokens;
         let mut settings = CallSettings::of(
             connection,
             &preset.parameters,
@@ -1176,23 +1171,19 @@ impl Job {
         Ok(self.game_row()?.settings.options_always_on)
     }
 
-    fn hook_settings(
-        &self,
-        preset_type: PresetType,
-    ) -> Result<(AgentSettings, TokenBudget), JobFailure> {
+    fn hook_settings(&self, preset_type: PresetType) -> Result<AgentSettings, JobFailure> {
         let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
         let (preset, plan) =
             self.preset_and_plan(&settings, &game.settings.presets, preset_type)?;
-        let settings = AgentSettings {
+        Ok(AgentSettings {
             preset: Some(preset.assemble_text(&[], None)),
             call: plan.settings,
             option_count: preset.option_count,
             authors_note: game.settings.authors_note,
             narrative_perspective: game.settings.narrative_perspective,
             narrative_tense: game.settings.narrative_tense,
-        };
-        Ok((settings, plan.budget))
+        })
     }
 
     fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {

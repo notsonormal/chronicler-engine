@@ -1,5 +1,6 @@
 use super::token_budget::{
-    TokenBudget, MAX_CONTEXT_TOKENS, MEMORY_WRITER_CALL_TOKENS, SAFETY_MARGIN_TOKENS,
+    call_for_prompt, TokenBudget, MAX_CONTEXT_TOKENS, MEMORY_WRITER_CALL_TOKENS,
+    SAFETY_MARGIN_TOKENS,
 };
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::llm_backend::LlmBackendType;
@@ -101,7 +102,7 @@ fn test_a_short_prompt_in_a_small_window_leaves_the_minimum_input_budget() {
 
     assert_eq!(
         max_tokens as usize,
-        4096 - SYSTEM_TOKENS - 512 - 256,
+        SMALL_WINDOW as usize - SYSTEM_TOKENS - 512 - SAFETY_MARGIN_TOKENS as usize,
         "the response leaves the minimum input budget, though the prompt is shorter"
     );
 }
@@ -114,8 +115,11 @@ fn test_a_writer_call_asks_for_the_room_its_prompt_leaves_in_the_default_window(
 
     assert_eq!(
         room as usize,
-        MAX_CONTEXT_TOKENS as usize - SYSTEM_TOKENS - MEMORY_WRITER_CALL_TOKENS - 256,
-        "the default Max output is the whole window, so the prompt and the safety margin decide"
+        MAX_CONTEXT_TOKENS as usize
+            - SYSTEM_TOKENS
+            - MEMORY_WRITER_CALL_TOKENS
+            - SAFETY_MARGIN_TOKENS as usize,
+        "the default Max output is more than the room left, so the prompt and the safety margin decide"
     );
 }
 
@@ -150,24 +154,38 @@ fn test_a_large_window_reserves_max_output_while_it_is_under_a_quarter_of_the_wi
     );
 }
 
+fn call_in_window(window: u32) -> CallSettings {
+    let mut connection = LlmConnection::new("c", "C", LlmBackendType::Mock);
+    connection.max_context_tokens = Some(window);
+    CallSettings::new(connection, DEFAULT_MAX_OUTPUT_TOKENS)
+}
+
 #[test]
 fn test_a_call_for_a_prompt_asks_for_what_the_window_leaves_after_that_prompt() {
-    let budget = window(SMALL_WINDOW, DEFAULT_MAX_OUTPUT_TOKENS);
-    let call = CallSettings::new(
-        LlmConnection::new("c", "C", LlmBackendType::Mock),
-        DEFAULT_MAX_OUTPUT_TOKENS,
-    );
+    let call = call_in_window(SMALL_WINDOW);
     let system = "s".repeat(400);
     let user = "u".repeat(4000);
 
-    let sent = budget
-        .call_for_prompt(&call, &system, &user)
-        .expect("the prompt fits");
+    let sent = call_for_prompt(&call, &system, &user).expect("the prompt fits");
 
     assert_eq!(
         sent.max_tokens as usize,
-        SMALL_WINDOW as usize - (100 + 4) - (1000 + 4) - 256,
+        SMALL_WINDOW as usize - (100 + 4) - (1000 + 4) - SAFETY_MARGIN_TOKENS as usize,
         "the system and user text each count their estimated tokens and the message overhead"
     );
     assert_eq!(sent.connection, call.connection);
+}
+
+#[test]
+fn test_a_call_for_a_prompt_that_leaves_no_room_for_an_answer_overflows_the_context() {
+    let call = call_in_window(SMALL_WINDOW);
+    let system = "s".repeat(400);
+    let user = "u".repeat(4 * SMALL_WINDOW as usize);
+
+    let failure = call_for_prompt(&call, &system, &user).expect_err("the prompt fills the window");
+
+    assert!(
+        matches!(failure, EngineError::ContextOverflow { .. }),
+        "no call goes out with a limit of one token: {failure:?}"
+    );
 }

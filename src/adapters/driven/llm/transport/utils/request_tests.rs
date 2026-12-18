@@ -247,7 +247,7 @@ fn transport_a_successful_call_logs_its_elapsed_time_and_token_usage() {
 
     assert!(
         logs.contains("Success: 2 chars in")
-            && logs.contains("120 completion tokens, 80 reasoning tokens"),
+            && logs.contains("(120 completion tokens, 80 of them reasoning)"),
         "the success line carries the time and the usage: {logs}"
     );
 }

@@ -80,7 +80,7 @@ fn test_sqlite_opens_database_holding_preexisting_duplicate_names() {
 }
 
 #[test]
-fn test_a_stored_preset_with_the_removed_max_tokens_key_still_loads() {
+fn test_a_stored_preset_with_a_max_tokens_key_loads_and_ignores_it() {
     let pool = DbPool::new(":memory:").expect("in-memory db should open");
     let storage = Storage::new_sqlite(pool.clone());
     {
@@ -96,7 +96,7 @@ fn test_a_stored_preset_with_the_removed_max_tokens_key_still_loads() {
 
     let loaded = storage
         .get_preset("old")
-        .expect("a row with the removed key reads")
+        .expect("a row with a max_tokens key reads")
         .expect("the preset exists");
 
     assert_eq!(loaded.parameters.temperature, Some(0.6));
@@ -112,7 +112,7 @@ fn test_a_stored_preset_with_the_removed_max_tokens_key_still_loads() {
         .unwrap();
     assert!(
         !rewritten.contains("max_tokens"),
-        "a save drops the removed key: {rewritten}"
+        "a save drops the max_tokens key: {rewritten}"
     );
 }
 

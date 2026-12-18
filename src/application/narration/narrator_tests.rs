@@ -360,7 +360,7 @@ fn test_the_preset_samplers_and_the_game_reach_the_model_call() {
         assert_eq!(sent.game, Some(GameId(7)));
         assert_eq!(
             sent.max_tokens, 700,
-            "the response length is the budget's: the Job resolved the preset value and the ceiling"
+            "the call asks for the budget's Max output tokens"
         );
     }
 }

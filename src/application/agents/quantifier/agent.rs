@@ -8,7 +8,6 @@ use crate::domain::model::quantifier::QuantifierResult;
 
 use crate::application::agents::trait_def::AfterNarrationAgent;
 use crate::application::llm_recorder::LlmCallRecorder;
-use crate::application::prompting::token_budget::TokenBudget;
 
 use super::types::QuantifierReading;
 use super::utils::orchestration::determine_characters_present;
@@ -33,9 +32,8 @@ impl AfterNarrationAgent for QuantifierAgent {
         &self,
         input: &HookInput,
         settings: &AgentSettings,
-        budget: TokenBudget,
     ) -> Result<QuantifierResult, EngineError> {
-        determine_characters_present(input, self.recorder.as_ref(), settings, budget)
+        determine_characters_present(input, self.recorder.as_ref(), settings)
             .map(QuantifierReading::into_result)
     }
 }

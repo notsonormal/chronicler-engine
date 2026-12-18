@@ -691,8 +691,8 @@ def check_connections(conn, setup):
 
 
 def set_history_size(conn, setup):
-    """No route edits one field of a Connection: the edit form would clear the key and the
-    ceiling that it does not hold. The engine reads the settings for each call, so the next
+    """No route edits one field of a Connection: the edit form would clear the key that it
+    does not hold. The engine reads the settings for each call, so the next
     call uses the new size."""
     settings = rows(conn, "select * from settings")[0]
     narrator_ids = {

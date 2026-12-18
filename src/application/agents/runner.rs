@@ -6,7 +6,6 @@ use crate::application::agents::options::agent::OptionsGeneratorAgent;
 use crate::application::agents::quantifier::agent::QuantifierAgent;
 use crate::application::agents::trait_def::{AfterNarrationAgent, EndOfJobAgent};
 use crate::application::llm_recorder::LlmCallRecorder;
-use crate::application::prompting::token_budget::TokenBudget;
 use crate::domain::model::agent::{AgentConfig, AgentSettings, HookInput};
 use crate::domain::model::quantifier::QuantifierResult;
 use crate::error::EngineError;
@@ -61,16 +60,11 @@ impl AgentRunner {
         runner
     }
 
-    pub fn after_narration(
-        &self,
-        input: &HookInput,
-        settings: &AgentSettings,
-        budget: TokenBudget,
-    ) -> QuantifierResult {
+    pub fn after_narration(&self, input: &HookInput, settings: &AgentSettings) -> QuantifierResult {
         let Some(agent) = self.after_narration.as_ref() else {
             return QuantifierResult::keeping_present(&input.world.present);
         };
-        agent.run(input, settings, budget).unwrap_or_else(|e| {
+        agent.run(input, settings).unwrap_or_else(|e| {
             tracing::warn!("Agent {} failed: {e}", agent.name());
             QuantifierResult::keeping_present(&input.world.present)
         })
@@ -80,12 +74,11 @@ impl AgentRunner {
         &self,
         input: &HookInput,
         settings: &AgentSettings,
-        budget: TokenBudget,
     ) -> Result<Option<Vec<String>>, EngineError> {
         let Some(agent) = self.end_of_job.as_ref() else {
             return Ok(None);
         };
-        match agent.run(input, settings, budget) {
+        match agent.run(input, settings) {
             Ok(offered) => Ok(Some(offered.0)),
             Err(e) => {
                 tracing::warn!("Agent {} failed: {e}", agent.name());

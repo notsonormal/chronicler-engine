@@ -6,7 +6,7 @@ use crate::adapters::driven::storage::Storage;
 use crate::application::agents::memory::agent::StoryMemoryWriter;
 use crate::application::agents::memory::parser::{CARD_CHANGES_FORMAT, SCENE_STARTS_FORMAT};
 use crate::application::agents::trait_def::BeforeNarrationAgent;
-use crate::application::prompting::token_budget::{TokenBudget, MAX_CONTEXT_TOKENS};
+use crate::application::prompting::token_budget::MAX_CONTEXT_TOKENS;
 use crate::domain::model::agent::{Cast, Role, StoryMemoryHookInput};
 use crate::domain::model::card_change::{
     CardChange, CardChangeField, CardChangeOrigin, CardChanges, CardTarget, MemoryWrite,
@@ -17,7 +17,6 @@ use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::llm_message::{CallKind, LlmMessage, LlmMessagesFilter};
 use crate::domain::model::memory_entry::MemoryEntry;
-use crate::domain::model::settings::DEFAULT_MAX_HISTORY_TOKENS;
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::error::{EngineError, LlmFailure};
 use crate::test_support::fixtures::{default_story_row, TestCharacter, TestPersona};
@@ -85,19 +84,15 @@ fn previous_entry() -> MemoryEntry {
 }
 
 fn settings() -> CallSettings {
+    let mut connection = CallSettings::default().connection;
+    connection.max_context_tokens = Some(MAX_CONTEXT_TOKENS);
+    connection.max_output_tokens = Some(2_000);
     CallSettings {
         temperature: Some(0.3),
         max_tokens: 2_000,
         game: Some(GameId(7)),
+        connection,
         ..CallSettings::default()
-    }
-}
-
-fn budget() -> TokenBudget {
-    TokenBudget {
-        max_context_tokens: MAX_CONTEXT_TOKENS,
-        max_history_tokens: DEFAULT_MAX_HISTORY_TOKENS,
-        max_output_tokens: settings().max_tokens,
     }
 }
 
@@ -148,7 +143,7 @@ fn run_with(
         &persona,
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
-    writer(Arc::clone(model)).run(&input, &settings(), budget())
+    writer(Arc::clone(model)).run(&input, &settings())
 }
 
 fn entries_of(model: ScriptedModel) -> Vec<MemoryEntry> {
@@ -184,7 +179,7 @@ fn recorded_run(model: ScriptedModel) -> Vec<LlmMessage> {
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
     let recorder = make_test_recorder_with_storage(Arc::new(model), Arc::clone(&storage));
-    let _ = StoryMemoryWriter::new(recorder).run(&input, &settings(), budget());
+    let _ = StoryMemoryWriter::new(recorder).run(&input, &settings());
     let mut recorded = storage
         .list_latest_llm_messages(LlmMessagesFilter::All, 10)
         .expect("the LLM message read back");
@@ -356,7 +351,7 @@ fn test_a_persona_with_no_name_is_labelled_player_in_the_prompt() {
     );
 
     writer(Arc::clone(&model))
-        .run(&input, &settings(), budget())
+        .run(&input, &settings())
         .expect("a good answer gives entries");
 
     let user = model
@@ -395,7 +390,7 @@ fn test_a_character_with_no_name_is_not_labelled_player_in_the_prompt() {
     );
 
     writer(Arc::clone(&model))
-        .run(&input, &settings(), budget())
+        .run(&input, &settings())
         .expect("a good answer gives entries");
 
     let user = model
@@ -556,7 +551,7 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
     StoryMemoryWriter::new(make_test_recorder_with_storage(model, Arc::clone(&storage)))
-        .run(&input, &settings(), budget())
+        .run(&input, &settings())
         .expect("a good answer gives entries");
 
     let recorded = storage
@@ -642,7 +637,7 @@ fn replay(measured: &MeasuredAnswer) -> Result<Vec<MemoryEntry>, EngineError> {
     writer(Arc::new(
         ScriptedModel::new().story_memory(measured.answer.clone()),
     ))
-    .run(&input, &settings(), budget())
+    .run(&input, &settings())
     .map(|write| write.entries)
 }
 
@@ -741,7 +736,7 @@ fn test_missing_passage_fails_try1_then_retry_applies_card_change() {
     let recorder = make_test_recorder_with_storage(model, Arc::clone(&storage));
 
     let write = StoryMemoryWriter::new(recorder)
-        .run(&input, &settings(), budget())
+        .run(&input, &settings())
         .expect("try 2 applies");
 
     assert_eq!(write.entries.len(), 1);
@@ -801,7 +796,7 @@ fn test_try2_card_change_refusal_keeps_valid_entries_drops_changes_and_records_e
         make_test_recorder_with_storage(Arc::new(twice(invalid_field)), Arc::clone(&storage));
 
     let write = StoryMemoryWriter::new(recorder)
-        .run(&input, &settings(), budget())
+        .run(&input, &settings())
         .expect("try 2 keeps valid entries on card refusal");
 
     assert_eq!(write.entries, vec![kept_entry(12, 12, 15)]);
@@ -1038,7 +1033,7 @@ fn test_every_measured_card_change_answer_replays_over_redmist_cards() {
         );
         let model = Arc::new(ScriptedModel::new().story_memory(cut.answer.clone()));
         let write = writer(model)
-            .run(&input, &settings(), budget())
+            .run(&input, &settings())
             .unwrap_or_else(|e| panic!("cut {}-{} failed: {e}", cut.first, cut.last));
         assert_eq!(write.card_changes.len(), cut.changes.len());
         for (actual, expected) in write.card_changes.iter().zip(&cut.changes) {

@@ -97,20 +97,31 @@ impl TokenBudget {
 
         Ok(actual_max_tokens)
     }
+}
 
-    /// `call` with the output limit that the room left by its own prompt allows.
-    pub fn call_for_prompt(
-        &self,
-        call: &CallSettings,
-        system_prompt: &str,
-        user_prompt: &str,
-    ) -> Result<CallSettings, EngineError> {
-        Ok(CallSettings {
-            max_tokens: self
-                .response_tokens(message_tokens(system_prompt), message_tokens(user_prompt))?,
-            ..call.clone()
-        })
+/// `call` with the output limit that the room left in the window of its Connection by its own
+/// prompt allows. A prompt that leaves no room for an answer is `ContextOverflow`: no call is
+/// worth sending with a limit of one token.
+pub fn call_for_prompt(
+    call: &CallSettings,
+    system_prompt: &str,
+    user_prompt: &str,
+) -> Result<CallSettings, EngineError> {
+    let budget = TokenBudget::of(&call.connection);
+    let system_tokens = message_tokens(system_prompt);
+    let user_tokens = message_tokens(user_prompt);
+    let window = budget.max_context_tokens as usize;
+    let most_input = window.saturating_sub(SAFETY_MARGIN_TOKENS as usize);
+    if system_tokens + user_tokens >= most_input {
+        return Err(EngineError::ContextOverflow {
+            requested: system_tokens + user_tokens,
+            max: most_input,
+        });
     }
+    Ok(CallSettings {
+        max_tokens: budget.response_tokens(system_tokens, user_tokens)?,
+        ..call.clone()
+    })
 }
 
 pub const CHARS_PER_TOKEN: usize = 4;

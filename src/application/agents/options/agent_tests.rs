@@ -4,7 +4,7 @@ use std::sync::Arc;
 use crate::adapters::driven::storage::Storage;
 use crate::application::agents::options::agent::OptionsGeneratorAgent;
 use crate::application::prompting::token_budget::{
-    estimate_tokens, TokenBudget, MESSAGE_OVERHEAD_TOKENS, SAFETY_MARGIN_TOKENS,
+    estimate_tokens, MESSAGE_OVERHEAD_TOKENS, SAFETY_MARGIN_TOKENS,
 };
 use crate::application::agents::trait_def::EndOfJobAgent;
 use crate::domain::model::agent::{AgentSettings, HookInput, WorldView};
@@ -98,11 +98,7 @@ fn test_a_parsed_answer_is_the_offered_set() {
     let model = Arc::new(ScriptedModel::new().options(SET_A));
     let world = scene.world();
     let offered = options_agent(Arc::clone(&model))
-        .run(
-            &scene.input(&world),
-            &AgentSettings::default(),
-            TokenBudget::fallback(),
-        )
+        .run(&scene.input(&world), &AgentSettings::default())
         .expect("a parsed answer is an offered set");
 
     assert_eq!(
@@ -121,11 +117,7 @@ fn test_an_answer_with_no_option_is_read_again() {
     );
     let world = scene.world();
     let offered = options_agent(Arc::clone(&model))
-        .run(
-            &scene.input(&world),
-            &AgentSettings::default(),
-            TokenBudget::fallback(),
-        )
+        .run(&scene.input(&world), &AgentSettings::default())
         .expect("the second answer is an offered set");
 
     assert_eq!(offered.0, vec!["Search the desk"]);
@@ -141,7 +133,7 @@ fn test_the_settings_preset_reaches_the_prompt() {
     };
     let world = scene.world();
     options_agent(Arc::clone(&model))
-        .run(&scene.input(&world), &settings, TokenBudget::fallback())
+        .run(&scene.input(&world), &settings)
         .expect("a parsed answer is an offered set");
 
     let call = model.calls().into_iter().next().expect("one call");
@@ -161,11 +153,7 @@ fn test_without_a_preset_the_fallback_prompt_renders_its_macros() {
     let model = Arc::new(ScriptedModel::new().options(SET_A));
     let world = scene.world();
     options_agent(Arc::clone(&model))
-        .run(
-            &scene.input(&world),
-            &AgentSettings::default(),
-            TokenBudget::fallback(),
-        )
+        .run(&scene.input(&world), &AgentSettings::default())
         .expect("a parsed answer is an offered set");
 
     let call = model.calls().into_iter().next().expect("one call");
@@ -192,11 +180,7 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
 
     let world = scene.world();
     agent
-        .run(
-            &scene.input(&world),
-            &AgentSettings::default(),
-            TokenBudget::fallback(),
-        )
+        .run(&scene.input(&world), &AgentSettings::default())
         .expect("a parsed answer is an offered set");
 
     let recorded = storage
@@ -223,11 +207,7 @@ fn test_an_answer_with_no_option_is_recorded_with_the_readers_error() {
 
     let world = scene.world();
     agent
-        .run(
-            &scene.input(&world),
-            &AgentSettings::default(),
-            TokenBudget::fallback(),
-        )
+        .run(&scene.input(&world), &AgentSettings::default())
         .expect("the second answer is an offered set");
 
     let mut recorded = storage
@@ -267,11 +247,7 @@ fn test_present_names_render_in_character_id_order() {
     let model = Arc::new(ScriptedModel::new().options(SET_A));
     let world = scene.world();
     options_agent(Arc::clone(&model))
-        .run(
-            &scene.input(&world),
-            &AgentSettings::default(),
-            TokenBudget::fallback(),
-        )
+        .run(&scene.input(&world), &AgentSettings::default())
         .expect("a parsed answer is an offered set");
 
     let call = model.calls().into_iter().next().expect("one call");
@@ -307,11 +283,7 @@ fn test_a_persona_and_world_render_their_placeholders() {
     let model = Arc::new(ScriptedModel::new().options(SET_A));
     let world = scene.world();
     options_agent(Arc::clone(&model))
-        .run(
-            &scene.input(&world),
-            &AgentSettings::default(),
-            TokenBudget::fallback(),
-        )
+        .run(&scene.input(&world), &AgentSettings::default())
         .expect("a parsed answer is an offered set");
 
     let call = model.calls().into_iter().next().expect("one call");
@@ -344,11 +316,7 @@ fn test_empty_present_renders_nobody_in_options() {
     let model = Arc::new(ScriptedModel::new().options(SET_A));
     let world = scene.world();
     options_agent(Arc::clone(&model))
-        .run(
-            &scene.input(&world),
-            &AgentSettings::default(),
-            TokenBudget::fallback(),
-        )
+        .run(&scene.input(&world), &AgentSettings::default())
         .expect("a parsed answer is an offered set");
 
     let call = model.calls().into_iter().next().expect("one call");
@@ -374,7 +342,7 @@ fn test_the_option_count_renders_the_preset_count() {
     };
     let world = scene.world();
     options_agent(Arc::clone(&model))
-        .run(&scene.input(&world), &settings, TokenBudget::fallback())
+        .run(&scene.input(&world), &settings)
         .expect("a parsed answer is an offered set");
 
     let call = model.calls().into_iter().next().expect("one call");
@@ -391,11 +359,7 @@ fn test_the_closing_line_names_no_count() {
     let model = Arc::new(ScriptedModel::new().options(SET_A));
     let world = scene.world();
     options_agent(Arc::clone(&model))
-        .run(
-            &scene.input(&world),
-            &AgentSettings::default(),
-            TokenBudget::fallback(),
-        )
+        .run(&scene.input(&world), &AgentSettings::default())
         .expect("a parsed answer is an offered set");
 
     let call = model.calls().into_iter().next().expect("one call");
@@ -413,6 +377,8 @@ fn test_the_closing_line_names_no_count() {
 fn test_the_call_settings_reach_the_model_call() {
     let scene = Scene::new();
     let model = Arc::new(ScriptedModel::new().options(SET_A));
+    let mut connection = CallSettings::default().connection;
+    connection.max_output_tokens = Some(300);
     let call = CallSettings {
         max_tokens: 300,
         temperature: Some(1.2),
@@ -422,6 +388,7 @@ fn test_the_call_settings_reach_the_model_call() {
             .unwrap()
             .clone(),
         game: Some(GameId(7)),
+        connection,
         ..CallSettings::default()
     };
     let settings = AgentSettings {
@@ -430,14 +397,7 @@ fn test_the_call_settings_reach_the_model_call() {
     };
     let world = scene.world();
     options_agent(Arc::clone(&model))
-        .run(
-            &scene.input(&world),
-            &settings,
-            TokenBudget {
-                max_output_tokens: 300,
-                ..TokenBudget::fallback()
-            },
-        )
+        .run(&scene.input(&world), &settings)
         .expect("a parsed answer is an offered set");
 
     let sent = model.calls().into_iter().next().expect("one call");
@@ -449,14 +409,16 @@ fn test_the_call_asks_for_the_room_its_prompt_leaves_in_the_window() {
     let scene = Scene::new();
     let model = Arc::new(ScriptedModel::new().options(SET_A));
     let window = 8_192;
-    let budget = TokenBudget {
-        max_context_tokens: window,
-        max_output_tokens: 32_768,
-        ..TokenBudget::fallback()
+    let mut connection = CallSettings::default().connection;
+    connection.max_context_tokens = Some(window);
+    connection.max_output_tokens = Some(32_768);
+    let settings = AgentSettings {
+        call: CallSettings::new(connection, 32_768),
+        ..Default::default()
     };
     let world = scene.world();
     options_agent(Arc::clone(&model))
-        .run(&scene.input(&world), &AgentSettings::default(), budget)
+        .run(&scene.input(&world), &settings)
         .expect("a parsed answer is a result");
 
     let sent = model.calls().into_iter().next().expect("one call");
@@ -489,7 +451,7 @@ fn test_the_option_count_of_the_settings_sets_the_text_and_the_cap() {
     let world = scene.world();
 
     let offered = options_agent(Arc::clone(&model))
-        .run(&scene.input(&world), &settings, TokenBudget::fallback())
+        .run(&scene.input(&world), &settings)
         .expect("a parsed answer is an offered set");
 
     let call = model.calls().into_iter().next().expect("one call");
@@ -515,7 +477,7 @@ fn test_without_an_option_count_the_default_of_three_applies() {
     let world = scene.world();
 
     let offered = options_agent(Arc::clone(&model))
-        .run(&scene.input(&world), &settings, TokenBudget::fallback())
+        .run(&scene.input(&world), &settings)
         .expect("a parsed answer is an offered set");
 
     let call = model.calls().into_iter().next().expect("one call");

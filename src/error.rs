@@ -113,7 +113,7 @@ impl LlmFailure {
         }
     }
 
-    fn token_counts_suffix(
+    pub(crate) fn token_counts_suffix(
         completion_tokens: Option<u64>,
         reasoning_tokens: Option<u64>,
     ) -> String {

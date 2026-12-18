@@ -128,21 +128,6 @@ pub fn parse_chat_response(raw_response: &str, req_id: u64) -> crate::error::Res
     }
 }
 
-/// Logged with the elapsed time on the success line, so the speed of a model can be read from the logs.
-pub(crate) fn usage_suffix(
-    completion_tokens: Option<u64>,
-    reasoning_tokens: Option<u64>,
-) -> String {
-    let completion = completion_tokens
-        .map(|tokens| format!(", {tokens} completion tokens"))
-        .unwrap_or_default();
-    let reasoning = reasoning_tokens
-        .map(|tokens| format!(", {tokens} reasoning tokens"))
-        .unwrap_or_default();
-    format!("{completion}{reasoning}")
-}
-
-/// A reqwest error that is a timeout becomes `LlmFailure::Timeout`; any other one is a network failure.
 pub(super) fn transport_failure(
     error: &reqwest::Error,
     url: &str,
@@ -237,7 +222,7 @@ pub fn handle_response(
                 "[LLM][req:{req_id}] Success: {} chars in {:.2}s total{}",
                 answer.text.len(),
                 total_time.as_secs_f64(),
-                usage_suffix(answer.completion_tokens, answer.reasoning_tokens)
+                LlmFailure::token_counts_suffix(answer.completion_tokens, answer.reasoning_tokens)
             );
         }
         Err(e) => {

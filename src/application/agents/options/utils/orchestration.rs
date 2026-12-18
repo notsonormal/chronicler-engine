@@ -2,7 +2,7 @@
 
 use crate::application::agents::room_context::AgentRoomContext;
 use crate::application::llm_recorder::LlmCallRecorder;
-use crate::application::prompting::token_budget::TokenBudget;
+use crate::application::prompting::token_budget::call_for_prompt;
 use crate::domain::model::agent::{AgentSettings, HookInput, Role};
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::llm_message::CallKind;
@@ -18,7 +18,6 @@ pub fn generate_options(
     input: &HookInput,
     recorder: &LlmCallRecorder,
     settings: &AgentSettings,
-    budget: TokenBudget,
 ) -> Result<Vec<String>, EngineError> {
     let world = input.world;
     let current_room = world.room.ok_or_else(|| {
@@ -44,17 +43,16 @@ pub fn generate_options(
         narrative_tense: settings.narrative_tense,
     };
 
-    options_with_llm_call(&context, recorder, &settings.call, budget)
+    options_with_llm_call(&context, recorder, &settings.call)
 }
 
 fn options_with_llm_call(
     context: &OptionsPromptContext<'_>,
     recorder: &LlmCallRecorder,
     call: &CallSettings,
-    budget: TokenBudget,
 ) -> Result<Vec<String>, EngineError> {
     let (system_prompt, user_prompt) = OptionsPromptBuilder::new(context.clone()).build();
-    let call = &budget.call_for_prompt(call, &system_prompt, &user_prompt)?;
+    let call = &call_for_prompt(call, &system_prompt, &user_prompt)?;
     let prompt = PromptPart::system_and_user(system_prompt, user_prompt);
 
     tracing::info!(

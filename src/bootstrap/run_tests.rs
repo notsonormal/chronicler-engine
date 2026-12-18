@@ -195,8 +195,9 @@ fn test_ensure_presets_updates_empty_preset() {
     assert_eq!(found.name, "Updated Name");
     assert_eq!(found.role, Some("New role from file".to_string()));
 }
+
 #[test]
-fn test_ensure_presets_loads_a_preset_file_that_still_sets_the_removed_max_tokens() {
+fn test_ensure_presets_loads_a_preset_file_that_sets_max_tokens_and_ignores_it() {
     let db_pool = crate::adapters::driven::storage::db::DbPool::new(":memory:").unwrap();
     let temp_data = tempfile::TempDir::new().unwrap();
     let storage = Storage::new_sqlite(db_pool.clone());
@@ -214,7 +215,7 @@ fn test_ensure_presets_loads_a_preset_file_that_still_sets_the_removed_max_token
     )
     .unwrap();
 
-    ensure_presets(&storage, temp_data.path()).expect("the removed key is ignored, not refused");
+    ensure_presets(&storage, temp_data.path()).expect("the max_tokens key is ignored, not refused");
 
     let found = storage.get_preset("old_preset").unwrap().unwrap();
     assert_eq!(found.parameters.temperature, Some(0.8));
