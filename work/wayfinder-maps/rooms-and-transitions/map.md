@@ -38,6 +38,7 @@ All decisions below were agreed with the owner in `/lplan` on 2026-12-14:
 
 ## Not yet specified
 
+- **A World that keeps growing.** In a free World, such as one closer to Skyrim, the Quantifier keeps adding Rooms, and later Characters may be added too. A long Game then needs a way to merge or retire added Rooms, because every Room makes the Quantifier's choice harder (owner, 2026-12-18).
 - How Scene Transition / Time Skip is invoked in the dashboard, how it overrides the System preset's no-time-skip rule, and how it interacts with the Room picker and Quantifier (covered by [ticket 02](issues/02-grilling-scene-transition-and-time-skip.md)).
 
 ## Out of scope
