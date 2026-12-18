@@ -27,6 +27,10 @@ A decision, backed by measurements on `minipc`, on whether to port Chronicler fr
 - **TypeScript (owner, 2026-12-18).** TypeScript is only in the quick check. The port is Go unless the quick check shows a problem with Go. The TypeScript candidates found use Node, not Bun ([comparable codebases](assets/comparable-codebases.md)).
 - **The first slice (owner, 2026-12-18).** One Narration from end to end: start a Game in an existing World, send an Action, and show the Narration in the story log. It covers storage (WAL mode), prompt assembly, a model call against a fake model, an HTML fragment with HTMX, the busy state of the Job, and one guardrail check. There is no streaming: Chronicler does not stream today, and the unchanged dashboard JS cannot show partial text. An easy tab was rejected, because a slice exists to find the problems early.
 - **The Rust repo during the port (owner, 2026-12-18).** Nothing changes until the decision. After a decision to port, the Rust repo gets only bug fixes and gameplay tuning, and new features go into the Go repo.
+- **Overnight runs (owner, 2026-12-18).** The owner wants the work to run while he is away, so that each usage window is used, and wants the coordinator to check the app itself, not wait for him to spot-check it. So tickets 01 and 03 run unattended. Their evidence is screenshots, logs and result files. The owner's time goes to the decisions. Stop rules:
+  - If ticket 01 shows Go at 3 copies missing a pass number by more than 2 times, ticket 03 does not start. The coordinator reports and waits.
+  - If a stage of ticket 03 fails its own check twice, the run stops at that stage and records why.
+  - A slice that misses the pass numbers is a result, not a reason to stop: the stages still finish.
 - **Facts about this repo (known, at `c8522946`).**
   - `src/` holds 58k lines: about 38k production and 20k unit-test lines. `tests/` holds 78k lines, 20k of them browser tests on `playwright-rs`.
   - There are 33 Askama templates, written inline in 16 `.rs` files, about 3k lines in all.
