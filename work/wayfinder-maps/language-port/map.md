@@ -1,0 +1,56 @@
+# Map: Port Chronicler to Go
+
+Labels: wayfinder:map
+Status: open
+
+## Destination
+
+A decision, backed by measurements on `minipc`, on whether to port Chronicler from Rust to Go. If the answer is to port, the map also ends with a port plan for a new public repo that leaves the implementer nothing to decide. (Owner, 2026-12-18.)
+
+## Notes
+
+- **Origin (owner, 2026-12-18).** Builds are slow, use a lot of memory, and clash when several agents build at once on one machine. The owner has fought build time for weeks and thinks the cause is in Rust itself. This repo also holds many work records, skills and other clutter. So the owner planned to make it private and start a new public repo. A new language can start in that new repo.
+- **The October decision.** [Decide: keep Rust and build the new design in place](../../_closed/platform-choice/issues/03-decide-keep-rust-build-in-place.md) kept Rust. [Prototype: decide the crate split and the dev-build loop](../../_closed/platform-choice/issues/07-prototype-crate-split-and-dev-build-loop.md) measured the loop and rejected a crate split and Cranelift. This map reopens the language question with new facts: the code grew, and the loop got slower.
+- **Research.** [Language choice for local agents, 2026-12](../../wiki/reports/language-choice-for-local-agents-2026-12.md): who migrated between Rust, Go and TypeScript and why, agent benchmarks, build-cost facts, how cloud agents isolate builds, and a replacement for each Rust-only part.
+- **The pass numbers (owner, 2026-12-18).** On `minipc`, 3 agents edit and test at the same time, with no build slot:
+  - one targeted test after an edit: median 5 s or less, p90 15 s or less;
+  - all tests except browser tests, after an edit: median 30 s or less;
+  - peak memory of the 3 agents together: 6 GiB or less.
+
+  Browser tests are not part of the pass numbers, because Chromium takes most of their time in any language.
+- **The shape of the measurement (owner, 2026-12-18).** A small slice cannot show the build cost of the full app, because build time and memory grow with code size. The owner raised this. So the port itself is the measurement:
+  1. A quick outside check: existing Go and TypeScript projects of Chronicler's size, built and tested on `minipc`. It only checks that nothing is badly wrong.
+  2. The first Go slice in the new repo. It shows whether the stack fits Chronicler's code and gives the first measurement.
+  3. The decision.
+  4. The port plan. Each later slice is measured against the pass numbers at about 25 %, 50 % and 75 % of the code. If a check fails, the port stops and the owner decides again.
+- **No Rust control (owner, 2026-12-18).** The measurements do not include Rust on a newer toolchain. The memory pass number very likely rules out today's Rust anyway: one build after an edit peaked at about 2 GB in October, so 3 agents need about 6 GB before pi and Chromium (inferred). A toolchain upgrade does not change the memory per build.
+- **TypeScript (owner, 2026-12-18).** TypeScript is only in the quick check. The port is Go unless the quick check shows a problem with Go. The TypeScript candidates found use Node, not Bun ([comparable codebases](assets/comparable-codebases.md)).
+- **The first slice (owner, 2026-12-18).** One Narration from end to end: start a Game in an existing World, send an Action, and show the Narration in the story log. It covers storage (WAL mode), prompt assembly, a model call with streaming against a fake model, an HTML fragment with HTMX, the busy state of the Job, and one guardrail check. An easy tab was rejected, because a slice exists to find the problems early.
+- **The Rust repo during the port (owner, 2026-12-18).** Nothing changes until the decision. After a decision to port, the Rust repo gets only bug fixes and gameplay tuning, and new features go into the Go repo.
+- **Facts about this repo (known, at `c8522946`).**
+  - `src/` holds 58k lines: about 38k production and 20k unit-test lines. `tests/` holds 78k lines, 20k of them browser tests on `playwright-rs`.
+  - There are 33 Askama templates, written inline in 16 `.rs` files, about 3k lines in all.
+  - SQLite uses WAL mode only: no FTS5 and no JSON functions (`src/adapters/driven/storage/db.rs`).
+  - The dashboard has 15 JS files with about 3.2k lines, and its CSS lives in `assets/`. Rust 1.88 is pinned in `rust-toolchain.toml`.
+- **The Rust loop today (known, `logs/build_history.txt` on `minipc`, 2026-11-22 to 2026-12-18).** These are wall times of passed runs, slot waits included. `test-pattern`: median 28.6 s, p90 168 s. `clippy`: median 39 s, p90 238 s. Full gate: median 372 s.
+- **The machine (known, 2026-12-18).** Go is not installed on `minipc`, and Node 24 is. The container has no `sudo`, so tools install under the home folder. `ENVIRONMENT.md` describes the host limits and the build and browser slots.
+- **Evidence rules.** Mark each claim known, inferred or guessed. A known claim cites a path at a recorded commit, or a URL with the date it was read.
+- **Skills.** `/grilling` and `/domain-modeling` for decisions, `/prototype` for the slice, `/research` for outside facts.
+
+## Decisions so far
+
+<!-- one line per resolved ticket -->
+
+## Not yet specified
+
+- **The port plan:** the order of the later slices, and the code size at each checkpoint.
+- **Tests in the new repo:** the tests come from the specs in `docs/specs/`, one slice at a time. The browser tests probably use TypeScript Playwright against the Go server, because Playwright for Go is a community project that lags behind.
+- **Guardrails in Go:** how today's arch-lint and `syn` rules move to `go/analysis` analyzers and `depguard`.
+- **The text check:** what replaces Harper, which has no Go binding (the research report, section 5).
+- **The agent setup of the new repo** beyond the first slice: `AGENTS.md`, the build script, and which skills to carry over.
+- **This repo after the port:** making it private, and when.
+
+## Out of scope
+
+- **Further work to make Rust build faster**, such as a toolchain upgrade, a crate split or Cranelift. The owner dropped the Rust control on 2026-12-18. The October map already rejected the crate split and Cranelift.
+- **The port slices after the plan.** The plan is the destination. Its slices are a build effort of their own.
