@@ -122,7 +122,7 @@ The prompt system stores presets of four types: system (the narrator voice), qua
 
 A preset carries its generation parameters: the samplers `temperature` and `top_p`, and a free object `custom` for other samplers. `custom` cannot set a key that the engine owns (`max_tokens` is one of them) or that the preset has a field for, and the refusal names the key. A key that the engine writes in the request replaces the same key of `custom`. A preset has no output token limit: a stored preset that still holds `max_tokens` loads, and the engine ignores the key.
 
-The output token limit of a call is the value that the call sends as `max_tokens`. It comes from the Connection. Every call type starts from the Max output tokens of its Connection. This holds for the narrator, the Quantifier, the Options agent and the story memory writer. The Connection holds `max_output_tokens`, or the call uses `DEFAULT_MAX_OUTPUT_TOKENS` when the Connection sets none. 
+The output token limit of a call is the value that the call sends as `max_tokens`. It comes from the Connection. Every call type starts from the Max output tokens of its Connection. This holds for the narrator, the Quantifier, the Options agent and the story memory writer. The Connection holds `max_output_tokens`, or the call uses `DEFAULT_MAX_OUTPUT_TOKENS` when the Connection sets none.
 
 `TokenBudget::response_tokens` and `call_for_prompt` lower it to the room that the prompt leaves in the context window. The room is the window, less the prompt, less a safety margin. The minimum input budget also limits it.
 
