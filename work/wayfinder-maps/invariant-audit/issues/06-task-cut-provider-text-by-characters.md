@@ -20,3 +20,7 @@ The candidate fixes: the crate lint `clippy::string_slice`, which forbids every 
 - The six end conditions of the map Notes apply.
 
 ## Answer
+
+## Comments
+
+- 2026-12-18: both sites that could panic are gone (known). Commit `1fa05a1c` (2026-11-28) removed the cut in `orchestration.rs`. Commit `38ae6aa8` (2026-11-29) made `failure_body_head` in `response.rs` step back to a character boundary, and `response_tests.rs` checks it with `proptest`. The crate lint `clippy::string_slice` is not set. What is left is the choice of whether to add the lint, so that a new byte cut cannot come back.

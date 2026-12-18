@@ -14,4 +14,5 @@ At `aa715e6`, none of 949 commits names a model; two `Co-authored-by` lines name
 
 ## Not yet decided
 
-The trailer names, and whether a delegate's commit names the delegate's session or the parent's.
+- The trailer names, and whether a delegate's commit names the delegate's session or the parent's.
+- How the hook is installed. Commit `e5fdd1d0` (2026-12-13) deleted `scripts/install_git_hooks.py`. At `5791b16`, `core.hooksPath` is not set and `.git/hooks/` holds no active hook (known, 2026-12-18).

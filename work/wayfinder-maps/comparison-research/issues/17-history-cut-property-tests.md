@@ -8,7 +8,9 @@ Source: the decision of [ticket 07 of the comparison-research map](07-decide-eac
 
 ## The idea
 
-`src/domain/model/history_cut.rs` is a pure function whose doc comments already state two properties. A `proptest` test checks them for generated inputs. `proptest` is a dev-dependency used today in one file, `src/domain/model/utils/game_rules_tests.rs`.
+`src/domain/model/history_cut.rs` is a pure function whose doc comments already state two properties. A `proptest` test checks them for generated inputs. `proptest` is a dev-dependency, used in seven test files at `5791b16`.
+
+The two properties are those of the doc comments: the calls of `HistoryCut::writer_calls` cover their range with no gap, and the blocks of `HistoryCut::blocks` cover `0..kept_from` with no gap ([research: the model and property checks](06-vibestack-model-checks.md)). Commit `6ad4547d` (2026-12-01) added a `proptest!` block to `src/domain/model/history_cut_tests.rs`, but it checks other rules of `HistoryCut::of`: the kept history fits, it stays within three quarters of the space after a cut, and the cut drops the fewest Messages. Neither of the two properties has a property test yet (known, 2026-12-18).
 
 ## Also in
 
