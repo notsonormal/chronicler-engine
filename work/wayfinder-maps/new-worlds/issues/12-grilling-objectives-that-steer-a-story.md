@@ -1,7 +1,7 @@
 # Grilling: Objectives that steer a story
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: none
 
 ## Question
