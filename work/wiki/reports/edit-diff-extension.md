@@ -26,4 +26,8 @@ Facts checked in Pi 1.10.0 on 2026-12-18: the TUI draws the edit view from `deta
 
 Our `read` rate (7.9 %) is already below Oppi's "with a diff" figure (9–12 %), so the gain here is likely smaller than Oppi's numbers suggest (inferred). The bash variant is dominated by `grep` after an edit, which often checks other places in the file rather than re-reading the change.
 
+## Release (2026-12-18)
+
+Merged and tagged as `agent-extensions@v0.1.14` (`11dcc61`), which also commits `package-lock.json`: Pi's git install (`npm install --omit=dev --legacy-peer-deps`) installs nothing from the package with or without it, so the reason `9cb2e08` gave for ignoring it does not hold. `chronicler-engine@7ec4dd75` loads it on minipc; a sub-agent's edit showed the diff the same day. The `wsl` machine still needs `pi update`. The comparison window starts on 2026-12-18.
+
 To compare, rerun the script with `--since <date the extension was loaded>` after one or two weeks of use, and compare per model.
