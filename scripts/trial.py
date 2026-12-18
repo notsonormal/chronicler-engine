@@ -73,7 +73,7 @@ BUDGET_MAX = 100
 BUDGET_DEFAULT = 10
 
 # Mirrors `DEFAULT_MAX_HISTORY_TOKENS` in `src/domain/model/settings.rs`.
-HISTORY_TOKENS_DEFAULT = 65_536
+HISTORY_TOKENS_DEFAULT = 24_576
 # `CHARS_PER_TOKEN` of `src/application/prompting/token_budget.rs`.
 CHARS_PER_TOKEN = 4
 

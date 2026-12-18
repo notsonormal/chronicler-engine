@@ -471,7 +471,11 @@ pub struct LlmConnection {
     pub pin_provider_order: bool,
 }
 
-pub const DEFAULT_MAX_HISTORY_TOKENS: u32 = 65536;
+/// Keeps a whole narration prompt near 32,768 tokens. The part of a narration prompt that is not
+/// history (instructions, World and Characters, story memory, game state) measured a median of
+/// 5,465 and a p90 of 7,520 tokens over the 602 newest narration calls (all `deepseek-v4.1-flash`,
+/// trials of 2026-12-16 and 2026-12-17), so 32,768 less 8,192 leaves this value.
+pub const DEFAULT_MAX_HISTORY_TOKENS: u32 = 24_576;
 
 /// Providers expect large output limits for reasoning models, and none of the tested providers
 /// refused this one.

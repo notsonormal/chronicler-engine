@@ -263,7 +263,7 @@ impl SettingsTemplate {
         </div>
         <div class="form-group">
             <label for="conn_max_history_tokens">History (tokens)</label>
-            <input type="number" id="conn_max_history_tokens" name="conn_max_history_tokens" value="{{ max_history_tokens }}" min="1" placeholder="Empty uses the default (65,536)" />
+            <input type="number" id="conn_max_history_tokens" name="conn_max_history_tokens" value="{{ max_history_tokens }}" min="1" placeholder="Empty uses the default (24,576)" />
         </div>
         <div class="form-group">
             <label for="conn_max_output_tokens">Max output tokens</label>

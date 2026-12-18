@@ -1528,7 +1528,7 @@ class HistorySizeTests(unittest.TestCase):
                 )
             text = (pack / "pack.md").read_text(encoding="utf-8")
 
-        self.assertIn("| History size | 65,536 tokens (the default) |", text)
+        self.assertIn("| History size | 24,576 tokens (the default) |", text)
 
 
 def payload_of(*messages):
