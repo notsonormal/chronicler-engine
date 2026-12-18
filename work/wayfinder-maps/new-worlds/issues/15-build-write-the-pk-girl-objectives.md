@@ -42,8 +42,9 @@ The change goes in this ticket (see Context). It starts after ticket 14 has fixe
 |---|---|---|
 | A Trigger that ends an Objective misses its Room | The Objective stays current and each later Objective waits. The skip routes: the manhole in the west alley avoids `security_check` (Objective 3), and a new Room from the Quantifier misses `ethans_den`, `valley_road` and `detainment` (13, 15, 16). | Partly. The trials count the misses. The sketch asks the owner whether to end these Objectives with a Quantifier sentence. |
 | A timed Trigger, and the player leaves its Region | The Trigger waits. Ticket 12, point 11, accepts this. | Yes. |
-| A direction loads a keyed card of later chapters | The narrator reads a spoiler early. Sketch section 5 lists Dustin (3), Ethan (8), Katryn (16) and Octal (17). | Only if the owner decides to trim the cards. |
-| The always-on cards still tell the story | The narrator knows chapter 1 to 6 at Message 0, and a shorter `plot_outline` does not help. | Only if the owner decides to trim them. |
+| A direction loads a keyed card of later chapters | The narrator reads a spoiler early. Sketch section 5 lists Dustin (3), Ethan (8), Katryn (16) and Octal (17). | Yes. Ticket 16 moved the late text out of the cards. |
+| The always-on cards still tell the story | The narrator knows chapter 1 to 6 at Message 0, and a shorter `plot_outline` does not help. | Yes. Ticket 16 moved the late text out of the cards. |
+| A Scenario starts after the Trigger that loads a moved fact | A Scenario's `fired_triggers` loads nothing, so the narrator lacks what earlier chapters told. | Yes. A fact that a later Scenario needs goes in its opening text, its `characters_present`, or a Trigger that names its starting Objective. The World note lists them per Scenario. |
 | `fired_triggers` of a Scenario and the Objectives counted as done do not match | A Trigger can fire twice, or never. | Yes. A check lists each Scenario's fired Triggers against its done Objectives. |
 | Two Triggers match on one Message | Only the earlier one in the file narrates. | Yes. The new Triggers go in story order. |
 | The Quantifier says "done" too early or too late | An Objective is skipped, or it lasts too long. A Retry undoes a wrong "yes". | Yes. The trials record it. |
@@ -66,14 +67,14 @@ The change goes in this ticket (see Context). It starts after ticket 14 has fixe
 - The engine code and its docs (ticket 14).
 - Jerrick and Josie (ticket 13), and the other routes of the women: no new Trigger for them.
 - An on-screen hint (ticket 12, point 9), and a manual control of Objectives.
-- A change of the source's story, the Rooms or the Characters. Only the data that the sketch names, and the cards that the owner chooses to trim, change.
+- A change of the source's story, the Rooms or the Characters. Only the data that the sketch names and the late text that ticket 16 moves out of the cards change. No author notes (ticket 18).
 - Scoring, endings and the epilogue, unless the owner adds a last Objective.
 
 ## Done when
 
 - `data/worlds/the_pk_girl/objectives.json` holds the Objectives of the sketch, in order. Each has a key, a direction and exactly one way to be done. `triggers.json` has the changes of sketch section 2, in story order, and `world.json` names an `objective` for each Scenario.
 - Each direction is in the plain words of ticket 12, point 3, and none names a later event. Each timed Trigger (`cassie_taken`, `dinner_knock`, `monika_opens_the_door`, `chadwick_attacks`) has a direction for each Room of its Region.
-- `plot_outline` holds only the premise, and `rosa` and the cards hold what the owner chose. A list of the keyed entries that each direction loads is in the World note, and the list matches the key words of `lorebook.json`.
+- `plot_outline` holds only the premise, and `rosa`, the always-on cards and the Persona hold only what is true from the first Message (ticket 16). The World note lists where each moved fact went, and the facts left for author notes. A list of the keyed entries that each direction loads is in the World note, and the list matches the key words of `lorebook.json`.
 - `python build.py validate-data` and `python build.py test-pattern "seed" --test-target lib` pass.
 - `scripts/trial.py` writes the record of each Objective. `python build.py py-tests scripts.tests.test_trial` passes with a test of it.
 - [The World note](../assets/pk-girl-world-note.md) describes the Objectives, the weak points of each timed Trigger and the Triggers that end an Objective.
@@ -84,7 +85,7 @@ The change goes in this ticket (see Context). It starts after ticket 14 has fixe
 
 The owner accepted these recommendations of the plan review. The numbers are the review's own.
 
-1. Shorten `rosa`, and move each always-on card's `story:` paragraph out of the card (option b). Where the paragraph goes may change with the answer to the owner's question of 2026-12-18 about what changes when the story moves on.
+1. Shorten `rosa`, and move each always-on card's `story:` paragraph out of the card (option b). Where the text goes is set by [ticket 16](16-grilling-what-changes-when-the-story-moves-on.md): see the change below.
 2. Reword directions 3 and 17 so that they do not name Dustin or Octal. Split the keyed cards by chapter only if the trials show a leak.
 3. Not yet shown to the owner: the premise line "Let his choices lead. The women and the world press him on." in place of "Do not push {{user}} through it".
 4. Keep both new timed Triggers, `monika_opens_the_door` and `chadwick_attacks`.
@@ -99,6 +100,15 @@ The owner accepted these recommendations of the plan review. The numbers are the
 ## Change (owner, 2026-12-18)
 
 The trials run as blind playtests of [ticket 17](17-build-blind-playtests.md). There is one run of each play style (Bartle's Achiever, Explorer, Socialiser and Killer), plus one Autoplay run to compare. The passive Impersonate preset of decision 11 is no longer needed.
+
+## Change (owner, 2026-12-18, ticket 16)
+
+[Ticket 16](16-grilling-what-changes-when-the-story-moves-on.md) decided where the late story text goes:
+
+- The always-on cards of Laurie, Cassie and Monika, the always-on lore entries and the Persona hold only what is true from the first Message. The `story:` text in each card's `scenario` field goes, and so does text about a later chapter in `description` and `secrets` (for example Laurie's bruises from the cellar and Monika's scar). The Persona's `scenario` loses the line about the hunt for R.O.S.A.
+- Text that the narrator needs later moves into keyed lore entries that a Trigger loads. A Trigger that names an Objective loads text for that part of the story.
+- A Character fact that the story itself shows is dropped. A fact that the story may not show is listed in the World note as a candidate for an author note ([ticket 18](18-grilling-author-notes-on-a-trigger.md)). This ticket writes no author notes.
+- A direction that points at a secret tends to make the narrator reveal it. Keep secrets out of the directions unless the Objective is meant to bring them out.
 
 ## Output
 

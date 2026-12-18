@@ -1,7 +1,7 @@
 # Grilling: what changes when the story moves on
 
 Type: grilling
-Status: claimed
+Status: resolved
 Blocked by: 12 (resolved)
 
 ## Question
@@ -27,3 +27,18 @@ When a story reaches a later point, what the narrator knows and who the Characte
 ## Output
 
 The decision under `## Answer`, and the build ticket or tickets it asks for.
+
+## Answer
+
+Decided with the owner on 2026-12-18. The research is in [research-what-changes-when-the-story-moves-on.md](../assets/research-what-changes-when-the-story-moves-on.md). The first proposal, rejected, gave lore entries a `from` and an `until` Objective and put text for each story stage inside the cards. The owner rejected it for two reasons. Text that changes in the part of the prompt before the history ends the provider cache. And the story itself carries what changed, while the Character memory carries it on after a history cut.
+
+What the engine already does (known, `chronicler-engine@20e92982`). A keyed entry loads in the story at the Message that brought it in (`docs/diataxis/explanation/prompt_system_design.md`, "Prompt order for the provider cache"). At a history cut, the engine works out again which loaded entries come back (`LorePlacer::post_cut_keys`). An entry comes back if the opening names it, a shown story memory entry names it, or an active repeating Trigger holds it. A writer's card change waits until its Message leaves the history, then joins the card (`CardChanges::shown_before`). A Game does not copy a card. It applies its own card changes over the author's card for each prompt.
+
+1. **Text that comes later in the story never goes before the history.** The always-on cards and lore entries hold only what is true from the first Message. Everything later enters the story at a Message.
+2. **Lore needs no engine change.** A reason to add an entry is a trigger point, not a time period. "This event has happened" is a Trigger that loads the entry. "We are in this part of the story" is a Trigger that names the Objective. It fires when that Objective becomes current, and if it repeats it holds its entries while the Objective is current. "We are past this point" relies on the story memory: after a cut an entry comes back only if the memory mentions it. The playtests show whether an entry that matters drops off.
+3. **A secret in a direction is a known risk, not a rule.** A direction or a Trigger narration that points at a secret tends to make the narrator reveal it, and "do not reveal it" does not reliably stop this (Story Arc ADR-0006 in the research). An author who wants a secret kept leaves it out of the directions. An author who wants it to come out, or to show in hints, points at it. This goes into [the notes for writing a World](../assets/notes-for-writing-a-world.md).
+4. **The Persona gets no story text added later.** Its text reaches Impersonate and Autoplay, and the model that plays the player must not learn the plot.
+5. **The memory writer's card changes stay as they are.**
+6. **Author notes are their own ticket.** A Trigger could add a sentence to a Character's card for this Game when it fires: a new feeling, a want, or a secret under the existing "Secrets (dramatic irony)" label. The owner agrees with the idea, and it is a large feature, so it is [ticket 18](18-grilling-author-notes-on-a-trigger.md). [Ticket 15](15-build-write-the-pk-girl-objectives.md) does not wait for it.
+
+**For The PK Girl (ticket 15).** Cut the late story text from the always-on cards and the Persona. Text that the narrator needs later moves into keyed entries that a Trigger loads. A Character fact that the story itself shows is dropped. A fact the story may not show is listed in the World note as a candidate for an author note.
