@@ -32,11 +32,11 @@ Each of the 53 invariants of [the audit](assets/REPORT.md) has a verdict, and th
   A silent repair on the read side is never the fix. A migration that meets an existing row that breaks a new constraint fails loudly and names the row. It does not repair the row (`CODING_STANDARDS.md`: no backward compatibility unless the owner asks for it).
 - **The outside check** (owner, charting, Q4: all three):
   - Each ticket first reads its findings in the code again and records "holds" or "does not hold" before it gives a verdict.
-  - Each enforcement comes with a test that tries to break the invariant and expects a loud refusal. The test fails before the fix. A schema constraint gets a migration test with a bad row. Where no seam exists, the ticket says so.
+  - Each enforcement comes with a test that tries to break the invariant and expects a loud refusal. A schema constraint gets a migration test with a bad row. Where no seam exists, the ticket says so.
   - Ticket 16 runs the audit again with agents that made no fix.
 - **The end of a task ticket** (owner, charting round 2, Q4). All six must be true:
   1. The findings are read again and recorded as "holds".
-  2. The breaking test fails first, then passes.
+  2. The breaking test passes. It does not need a run on the old code (owner, 2026-12-18, retro ticket 142): a test of a new design often cannot compile there. A report that claims such a run names the commit it ran on.
   3. The `/verify-gate` maintain pass runs when a covered function changed.
   4. The full `python build.py` gate passes.
   5. A `/code-review` runs against the commit before the ticket, and its findings are fixed.

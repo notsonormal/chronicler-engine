@@ -4,11 +4,12 @@
     "../../pi-emote",
     "npm:@agnishc/edb-todo",
     {
-      "source": "git:github.com/notsonormal/agent-extensions@v0.1.13",
+      "source": "git:github.com/notsonormal/agent-extensions@v0.1.14",
       "extensions": [
         "pi/extensions/annotate-session/index.ts",
         "pi/extensions/pi-inline-subagents/index.ts",
-        "pi/extensions/rate-limit-wait/index.ts"
+        "pi/extensions/rate-limit-wait/index.ts",
+        "pi/extensions/edit-diff/index.ts"
       ]
     }
   ]

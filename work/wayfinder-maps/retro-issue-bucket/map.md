@@ -205,6 +205,10 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **174 — a browser check names itself before it runs (2026-12-15).** `CheckReports::record` prints `start <check>` to stderr before the check runs, so a nextest timeout of a browser batch shows the hung check in the build log (nextest already keeps the output of a timed-out test; proven with a check that hangs on purpose). The per-check summary lines became one `timings:` line per batch, with each check's name, time and status, so a passing run prints one line per check; `--test-timings` reads that line. Built as build ticket 191.
 - **179 — assets revalidate instead of version numbers (2026-12-15).** Every response of the `/assets` service and the asset fallback carries `Cache-Control: no-cache`, so the browser asks on each page load and an unchanged file answers `304`; the 16 `?v=N` numbers are gone from `assets/index.html`. Built as [issue 92](../../issues/closed/92-feature-assets-revalidate-instead-of-version-numbers.md) (spec scenarios 39.28 and 39.29).
 
+**Owner decisions (2026-12-18).**
+
+- **142 — A "fails before the fix" run is made on a hand-reverted tree, and is reported as the old code.** Option C, no tool and no rule. A fix's test often calls code that only the fix creates, so it cannot run on the old code. The false claim came from a rule that required the run: end condition 2 of the invariant-audit map, which no longer asks for it. In 31 bug fixes since 2026-10-19, only 1 shows a red run before the fix, and no count shows a fix's test that passes without its fix. A report says "not run" when it did not run the test on the old code.
+
 ## Not yet specified
 
 - **Findings not yet discovered.** Any improvement a later `/retro` run surfaces. It graduates into a ticket the moment its question is sharp.
@@ -234,7 +238,6 @@ Each ticket names its source session in its Context. Source evidence for 23: [`a
 - [122 — Every writing and reviewing role runs on the Anthropic plan and stalls at its 5-hour limit](./issues/122-anthropic-only-roles-stall-at-usage-limit.md)
 - [124 — A test that was weakened to pass gets through both reviews](./issues/124-a-weakened-test-passes-review.md)
 - [131 — A five-part issue goes to one implementer, which runs 93 minutes with three compactions](./issues/131-five-part-issue-to-one-implementer.md)
-- [142 — A "fails before the fix" run is made on a hand-reverted tree, and is reported as the old code](./issues/142-fails-before-run-on-a-hand-reverted-tree.md)
 - [147 — A test of many carried-over values was red on one value only, and two reviews each found part of the gap](./issues/147-carry-over-test-red-on-one-value-only.md)
 - [151 — A screenshot of a native confirm dialog hangs, and the browser notes do not say so](./issues/151-native-confirm-dialog-blocks-the-shot.md)
 - [159 — The document review reads a moving tree and a two-dot diff, so it reports work that is not in the change](./issues/159-document-review-reads-a-moving-tree.md)

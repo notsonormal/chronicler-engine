@@ -38,6 +38,7 @@ The first half of the map, now done, decided every one of the 191 candidate idea
 - [Research: catch spec drift under a model rule, from the VibeStack comparison](issues/05-vibestack-spec-drift.md) — the gap is open at `1fa05a1`: 17 rules of `VerifyGate.tla` quote 28 spec fragments, and one quote has already drifted from scenario 46.5 with no warning; recommends a warning-only text search in `scripts/verify_coverage.py`; the decision belonged to retro ticket 105 (closed 2026-12-13 in [retro-issue-bucket](../retro-issue-bucket/map.md#decisions-so-far): drop verbatim quotes instead of checking them).
 - [A judge from another model family confirms each P1 review finding](issues/18-cross-family-judge-of-review-findings.md) — closed with nothing built on 2026-12-17: the skill it targeted was deleted, and the owner chose not to move the idea.
 - [Browser tests wait on the real event](issues/14-browser-tests-wait-on-events.md) — closed with no code change: all five sleeps are absence checks, which no event can replace without a test hook in production code.
+- [Each new or changed test is seen to fail once](issues/23-each-changed-test-fails-once.md) — closed as not adopted on 2026-12-18: a run on every test costs too much for a rare fault that reviews found. Retro tickets 124 and 147 keep the test that cannot fail.
 
 ## Not yet specified
 
