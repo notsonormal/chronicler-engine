@@ -51,6 +51,13 @@ Pick the cheapest step that proves the change. The steps, from the cheapest to t
 
 The issue tracker is local markdown under `work/` (`docs/agents/issue-tracker.md`). Five triage roles map to the status folders of the one-off issues (`docs/agents/triage-labels.md`). The domain has one context and one glossary, `CONTEXT.md` (`docs/agents/domain.md`).
 
+## Self-review
+
+Before you present the work or commit it to `main`, run these reviews and act on what they find. The lead agent runs them, not a sub-agent.
+
+- **You wrote or rewrote something that an agent will implement** (a plan, a build ticket, or an issue): `/improve-ai-plan` (`.agents/skills/improve-ai-plan/SKILL.md`), then `/sharpen` (`.agents/skills/sharpen/SKILL.md`).
+- **You changed agent instructions** (a skill's files, any `AGENTS.md`, a role file in `.agents/agents/` or `.pi/agents/`, `.agents/rules/`, `.pi/APPEND_SYSTEM.md`, or the global `GEMINI.md`): `/document-review` (`.agents/skills/document-review/SKILL.md`) in a `reviewer` subagent, then `/consider-the-bitter-lesson` (`.agents/skills/consider-the-bitter-lesson/SKILL.md`). On a branch, the document review of `/simple-after-plan` step 2 counts.
+
 ## Sub-agents
 
 Delegate only substantial work: each sub-agent pays again to load the context. A skill that runs several sub-agents keeps its own split.
