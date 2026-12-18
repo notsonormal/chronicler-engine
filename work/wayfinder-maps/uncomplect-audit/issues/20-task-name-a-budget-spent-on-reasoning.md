@@ -19,7 +19,7 @@ When a model is cut off at the token limit and only its reasoning (`<think>…`)
   - Scenario 38.7 of `docs/specs/failure_display.md` changes: "And that line names the model's reasoning and only a remedy the dashboard offers" becomes "And that line says the model's reasoning spent the budget and gives no instruction". Approved.
 - The line lives in `GenerationFailureKind::TokenBudgetSpent` (`src/domain/model/state/generation_status.rs`); its test is `test_spent_token_budget_clamps_with_its_own_line` in `tests/http/failure_display.rs`.
 - The token counts stay in the Details fold.
-- Related: [issue 100](../../../issues/pending/100-feature-edit-the-token-limit-of-a-connection.md) makes the token limit editable on the Connection form.
+- Related: [issue 100](../../../issues/pending/100-feature-give-each-call-the-output-room-it-has.md) gives each call the output room it has, under a Max output tokens field on the Connection form.
 
 ## Stop and ask before
 
