@@ -277,3 +277,46 @@ fn test_a_new_direction_loads_the_keyed_entries_that_it_names_at_the_message_tha
         Some(7)
     );
 }
+
+#[test]
+fn test_a_done_by_trigger_that_loses_to_an_earlier_event_trigger_keeps_its_objective_current() {
+    let triggers = vec![
+        objective_trigger("first", "b", None),
+        objective_trigger("t_b", "b", None),
+    ];
+    let deps = objective_deps(story_of_three(), triggers);
+    let mut swipe = at_objective("b", 0);
+
+    let first = rule_step(&mut swipe, &quantifier(&[], None), &deps).unwrap();
+    assert_eq!(
+        first.fired.map(|record| record.trigger_key),
+        Some("first".to_string())
+    );
+    assert_eq!(
+        progress(&swipe),
+        Some(("b", 1)),
+        "the done_by Trigger wrote no event yet"
+    );
+
+    swipe.fired_triggers.insert("first".to_string());
+    let second = rule_step(&mut swipe, &quantifier(&[], None), &deps).unwrap();
+    assert_eq!(
+        second.fired.map(|record| record.trigger_key),
+        Some("t_b".to_string())
+    );
+    assert_eq!(
+        progress(&swipe),
+        Some(("c", 0)),
+        "its own event ends the Objective"
+    );
+}
+
+#[test]
+fn test_an_objective_whose_done_by_trigger_the_world_lacks_never_ends() {
+    let deps = objective_deps(story_of_three(), vec![]);
+    let mut swipe = at_objective("b", 0);
+
+    rule_step(&mut swipe, &quantifier(&[], None), &deps).unwrap();
+
+    assert_eq!(progress(&swipe), Some(("b", 1)));
+}

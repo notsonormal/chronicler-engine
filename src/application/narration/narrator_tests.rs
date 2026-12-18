@@ -793,3 +793,79 @@ fn test_narration_records_pre_cut_dropped_keyed_entry_as_unprompted_when_named()
         "a keyed entry dropped by a history cut was not in the prompt, so naming it records it"
     );
 }
+
+#[test]
+fn test_the_direction_of_the_current_objective_shows_only_in_a_call_that_writes_the_story() {
+    use crate::domain::model::objective::Objective;
+
+    let fixture = Fixture::new();
+    let history = fixture.scene.history.clone();
+    let objective = Objective {
+        key: "arrive".to_string(),
+        direction: "The storm presses against the shutters.".to_string(),
+        done_when: None,
+        done_by: None,
+    };
+    let shown = "<Objective>\nThe storm presses against the shutters.\n</Objective>";
+    let rewrite = |of: DraftOf| RewriteBlock {
+        of,
+        current_text: "Original text.",
+        chat: &[],
+    };
+    let narration = Generation::Narration { guide: None };
+    let event = Generation::Event(Box::new(event_record()));
+    let impersonate = Generation::Impersonate { direction: None };
+    let typed_input_draft = Generation::TypedInputDraft;
+    let writings: [(&str, Writing, bool); 6] = [
+        ("Narration", Writing::Generation(&narration), true),
+        ("event Narration", Writing::Generation(&event), true),
+        (
+            "Rewrite of a Narration",
+            Writing::Draft(rewrite(DraftOf::Narration)),
+            true,
+        ),
+        ("Impersonate", Writing::Generation(&impersonate), false),
+        (
+            "Draft of typed input",
+            Writing::Generation(&typed_input_draft),
+            false,
+        ),
+        (
+            "Rewrite of an Input",
+            Writing::Draft(rewrite(DraftOf::Input)),
+            false,
+        ),
+    ];
+
+    for (label, writing, sees_it) in writings {
+        let model = Arc::new(if label == "event Narration" {
+            ScriptedModel::new().event_narration("You look around.")
+        } else {
+            ScriptedModel::new().narration("You look around.")
+        });
+        let mut values = fixture.narration(&history, "I look.").values;
+        values.objective = Some(&objective);
+        let preset = prompt_preset();
+        let narrator = narrator(Arc::clone(&model));
+        let call = CallSettings::of(
+            CallSettings::default().connection,
+            &preset.parameters,
+            500,
+            GameId(7),
+        );
+        let reserved = narrator.reserve_cut(writing, &values, &preset, TokenBudget::fallback());
+        narrator
+            .narrate(
+                writing,
+                &values,
+                &preset,
+                &call,
+                TokenBudget::fallback(),
+                &reserved,
+            )
+            .unwrap_or_else(|_| panic!("{label} writes"));
+
+        let user = prompt_of(&model).user_prompt();
+        assert_eq!(user.contains(shown), sees_it, "{label}: {user}");
+    }
+}

@@ -185,10 +185,11 @@ impl GameViewQuery {
             fired_triggers: state.fired_triggers.clone(),
             loaded_entries: state.loaded_entries.clone(),
             held_by_repeating_triggers: state.held_by_repeating_triggers.clone(),
-            objective: match &state.objective {
-                Some(ObjectiveProgress::Current { key, .. }) => Some(key.clone()),
-                _ => None,
-            },
+            objective: state
+                .objective
+                .as_ref()
+                .and_then(ObjectiveProgress::current_key)
+                .map(str::to_string),
             objective_narrations: state
                 .objective
                 .as_ref()

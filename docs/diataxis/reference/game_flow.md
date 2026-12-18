@@ -99,7 +99,7 @@ Non-repeating load-only Triggers mark themselves fired at once. Only the first m
 2. The game rules set the Characters present from the Quantifier result.
 3. The Objective steps run. A Narration adds one to the count. If the Quantifier asked `objective_done` of this generation (a Narration or an event Narration), the current Objective has a "done when" sentence and the answer is true, the next Objective becomes current with a count of 0. The direction of the new Objective loads the keyed entries that it names, at this Message. The `done_by` Trigger of an Objective that just became current waits for the next apply.
 4. Trigger requirements read the encounters, the fired Trigger keys and the Objective on the Swipe state, before the next part of the generation changes them. A Trigger that names an Objective reads the state after step 3.
-5. A fired Trigger that is the `done_by` of the current Objective makes the next Objective current, as step 3 does. The event Narration that this Trigger writes then shows the new direction.
+5. A fired Trigger that is the `done_by` of the current Objective makes the next Objective current, as step 3 does. A load-only Trigger fires when it matches. An event Trigger fires when it is the first matching one with an event direction. The event Narration that it writes then shows the new direction. The game rules log a warning when the World has no Trigger with the `done_by` key.
 6. Character enter and leave events update `currently_meeting` and `times_met`. `times_met` counts the visits of a Character. A visit starts when the Character joins the Characters present. The Characters present at the Scenario start make the first visit.
 
 ## Document References

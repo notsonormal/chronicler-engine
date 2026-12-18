@@ -96,6 +96,7 @@ pub fn apply(
         advance_on_done_by_trigger(
             &mut state,
             &matching,
+            fired.as_ref(),
             world,
             current_message,
             kept_history_floor,
@@ -130,9 +131,13 @@ fn advance_on_quantifier_reading<'a>(
     objective_rules::advance(state, world, current_message, kept_history_floor)
 }
 
+/// The Trigger fires here when it matches, so a `done_by` Trigger that matches but writes no
+/// event Narration this time (another event Trigger came first) keeps its Objective current
+/// until it does.
 fn advance_on_done_by_trigger(
     state: &mut SwipeState,
     matching: &[&Trigger],
+    fired_event: Option<&EventRecord>,
     world: &GameWorld<'_>,
     current_message: i64,
     kept_history_floor: i64,
@@ -142,10 +147,19 @@ fn advance_on_done_by_trigger(
     else {
         return;
     };
-    if !matching.iter().any(|trigger| trigger.key == done_by) {
+    let Some(trigger) = world.triggers.iter().find(|trigger| trigger.key == done_by) else {
+        tracing::warn!(
+            trigger_key = %done_by,
+            reason = "missing_done_by_trigger",
+            "Objective cannot end: the World has no Trigger with the key of its done_by"
+        );
         return;
+    };
+    let matched = matching.iter().any(|matched| matched.key == done_by);
+    let writes_event_now = fired_event.is_some_and(|event| event.trigger_key == done_by);
+    if matched && (trigger.narration.is_none() || writes_event_now) {
+        objective_rules::advance(state, world, current_message, kept_history_floor);
     }
-    objective_rules::advance(state, world, current_message, kept_history_floor);
 }
 
 fn apply_movement_if_named(state: &mut SwipeState, result: &QuantifierResult, map: &MapDef) {
@@ -374,6 +388,19 @@ fn matches_objective(trigger: &Trigger, state: &SwipeState, world: &GameWorld<'_
         }
         return true;
     };
+    if !world
+        .objectives
+        .iter()
+        .any(|objective| objective.key == objective_key)
+    {
+        tracing::warn!(
+            trigger_key = %trigger.key,
+            objective_key = %objective_key,
+            reason = "missing_objective",
+            "Trigger skipped: the World has no Objective with its key"
+        );
+        return false;
+    }
     let Some(ObjectiveProgress::Current { key, narrations }) = &state.objective else {
         tracing::debug!(
             trigger_key = %trigger.key,
@@ -382,11 +409,7 @@ fn matches_objective(trigger: &Trigger, state: &SwipeState, world: &GameWorld<'_
         );
         return false;
     };
-    let world_has_it = world
-        .objectives
-        .iter()
-        .any(|objective| &objective.key == key);
-    let met = world_has_it && key == objective_key && *narrations >= trigger.after.unwrap_or(0);
+    let met = key == objective_key && *narrations >= trigger.after.unwrap_or(0);
     if !met {
         tracing::debug!(
             trigger_key = %trigger.key,

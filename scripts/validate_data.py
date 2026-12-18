@@ -321,11 +321,13 @@ def check_world_objectives(objectives_file, objectives, triggers_by_key):
             if trigger is None:
                 print(f"FAIL: {objectives_file}\n  {label} done_by names unknown Trigger '{done_by}'")
                 errors += 1
-            elif trigger.get("objective") not in (None, key):
+            elif trigger.get("objective") != key:
+                owner = trigger.get("objective")
+                belongs = f"belongs to Objective '{owner}'" if owner else "names no Objective"
                 print(
                     f"FAIL: {objectives_file}\n"
-                    f"  {label} done_by Trigger '{done_by}' belongs to Objective "
-                    f"'{trigger.get('objective')}'"
+                    f"  {label} done_by Trigger '{done_by}' {belongs}; it must name '{key}', "
+                    "or it can fire while another Objective is current and never end this one"
                 )
                 errors += 1
     return errors

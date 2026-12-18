@@ -466,7 +466,7 @@ class ObjectiveValidationTests(unittest.TestCase):
         ]
 
     def check(self, objectives, triggers_by_key=None) -> tuple[int, str]:
-        triggers = {"door_closes": {"key": "door_closes"}, **(triggers_by_key or {})}
+        triggers = {"door_closes": {"key": "door_closes", "objective": "leave"}, **(triggers_by_key or {})}
         with contextlib.redirect_stdout(io.StringIO()) as output:
             errors = vd.check_world_objectives(Path("objectives.json"), objectives, triggers)
         return errors, output.getvalue()
@@ -488,18 +488,24 @@ class ObjectiveValidationTests(unittest.TestCase):
     def test_both_or_neither_way_to_be_done_fails_before_the_last(self) -> None:
         both = {"key": "a", "direction": "x", "done_when": "y", "done_by": "door_closes"}
         neither = {"key": "b", "direction": "x"}
-        errors, out = self.check([both, neither, {"key": "c", "direction": "x"}])
+        errors, out = self.check(
+            [both, neither, {"key": "c", "direction": "x"}],
+            {"door_closes": {"key": "door_closes", "objective": "a"}},
+        )
         self.assertEqual(errors, 2)
         self.assertIn("both done_when and done_by", out)
         self.assertIn("neither done_when nor done_by", out)
 
-    def test_done_by_must_name_a_trigger_of_that_objective_or_of_none(self) -> None:
+    def test_done_by_must_name_a_trigger_of_that_objective(self) -> None:
         objectives = self._objectives({"key": "end", "direction": "x"})
         errors, out = self.check(objectives, {"door_closes": {"key": "door_closes", "objective": "end"}})
         self.assertEqual(errors, 1)
         self.assertIn("belongs to Objective 'end'", out)
         errors, out = self.check(objectives, {"door_closes": {"key": "door_closes", "objective": "leave"}})
         self.assertEqual((errors, out), (0, ""))
+        errors, out = self.check(objectives, {"door_closes": {"key": "door_closes"}})
+        self.assertEqual(errors, 1)
+        self.assertIn("names no Objective", out)
         errors, out = self.check([{"key": "a", "direction": "x", "done_by": "nothing"}])
         self.assertEqual(errors, 1)
         self.assertIn("unknown Trigger 'nothing'", out)

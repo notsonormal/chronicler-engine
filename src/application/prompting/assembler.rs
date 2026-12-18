@@ -7,10 +7,10 @@ use std::num::NonZeroUsize;
 use crate::application::prompting::builders::lore_placement::{LorePlacer, LoreScan};
 use crate::application::prompting::builders::sections::{
     always_on_character_ids, build_post_history_prompt, build_system_prompt, render_authors_note,
-    render_objective, render_characters_present_names, render_loaded_lore_block,
-    render_named_description_layer, render_non_blank_layer, render_persona_block,
-    render_persona_extras_block, render_world_knowledge_layers, sanitize_for_prompt,
-    WorldKnowledgeLayers, LAYER_SEPARATOR, LOADED_LORE_ADDED_HEADER, LOADED_LORE_POST_CUT_HEADER,
+    render_characters_present_names, render_loaded_lore_block, render_named_description_layer,
+    render_non_blank_layer, render_objective, render_persona_block, render_persona_extras_block,
+    render_world_knowledge_layers, sanitize_for_prompt, WorldKnowledgeLayers, LAYER_SEPARATOR,
+    LOADED_LORE_ADDED_HEADER, LOADED_LORE_POST_CUT_HEADER,
 };
 use crate::application::prompting::builders::story_memory::{render_story_memory_fit, MemorySpace};
 use crate::application::prompting::token_budget::{

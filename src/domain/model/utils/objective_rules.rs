@@ -12,7 +12,7 @@ use crate::domain::model::utils::game_rules::{record_trigger_loads, GameWorld};
 pub(super) fn current<'a>(state: &SwipeState, world: &GameWorld<'a>) -> Option<&'a Objective> {
     let progress = state.objective.as_ref()?;
     let objective = progress.current(world.objectives);
-    if objective.is_none() && progress.narrations().is_some() {
+    if objective.is_none() && progress.current_key().is_some() {
         tracing::warn!(
             reason = "missing_objective",
             "Objective skipped: the Swipe state names an Objective that the World lacks"

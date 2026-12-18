@@ -46,6 +46,14 @@ impl ObjectiveProgress {
         }
     }
 
+    /// The key of the current Objective, `None` when the last one is done.
+    pub fn current_key(&self) -> Option<&str> {
+        match self {
+            Self::Current { key, .. } => Some(key),
+            Self::Done => None,
+        }
+    }
+
     pub fn narrations(&self) -> Option<u32> {
         match self {
             Self::Current { narrations, .. } => Some(*narrations),
