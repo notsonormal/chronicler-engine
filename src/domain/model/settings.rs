@@ -673,17 +673,8 @@ impl Default for AppSettings {
                 LlmBackendType::OpenRouter,
             )
         };
-        let gemma = LlmConnection {
-            model: "hf.co/mradermacher/gemma-4-26B-A4B-it-abliterated-i1-GGUF:latest".into(),
-            base_url: Some("http://localhost:11434/v1".into()),
-            ..LlmConnection::new(
-                "ollama-gemma-4-26B",
-                "ollama-gemma-4-26B",
-                LlmBackendType::Ollama,
-            )
-        };
         Self {
-            connections: vec![gpt4o, euryale, gemma],
+            connections: vec![gpt4o, euryale],
             narration_connection_id: "openrouter-gpt-4o-mini".into(),
             quantifier_connection_id: "openrouter-gpt-4o-mini".into(),
             impersonate_connection_id: None,

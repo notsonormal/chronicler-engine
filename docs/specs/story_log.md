@@ -289,17 +289,6 @@ When the last Message is an Input
 Then that Input's .log-entry carries .rewrite-btn
 ```
 
-#### Scenario 25: A shown Narration carries none of the model's thought blocks, channel markers or turn markers
-
-A thought block holds the model's private reasoning, and a channel marker or a turn marker is a control token.
-
-```gherkin
-Given a model whose Narration holds, in turn, a thought block, a channel thought block, a leading channel marker and a turn marker
-When the client POST /action with command="look"
-Then the story log shows the Narration without any thought block, channel marker or turn marker
-And none of the thought text shows
-```
-
 #### Scenario 26: A Narration paragraph that starts with spaces shows as plain story text, not as a code block
 
 ```gherkin

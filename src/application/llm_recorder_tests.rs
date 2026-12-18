@@ -449,7 +449,7 @@ fn a_blank_answer_fails_before_its_reader_and_is_recorded_as_failed() {
     let storage = Arc::new(Storage::new_in_memory());
     let model = Arc::new(
         ScriptedModel::new()
-            .reply(Role::StoryMemory, "<thought>nothing to write</thought>")
+            .reply(Role::StoryMemory, "<br>")
             .reply(Role::StoryMemory, "  \n"),
     );
     let recorder = make_test_recorder_with_storage(model, Arc::clone(&storage));

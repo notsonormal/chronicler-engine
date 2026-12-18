@@ -7,7 +7,7 @@ use crate::domain::model::token_usage::TokenUsage;
 #[derive(Error, Debug)]
 pub enum LlmFailure {
     /// The provider answered 200 OK with a blank, null or missing `content`, or the text was blank once
-    /// the chat-template markers were taken out; no answer to feed downstream. `finish_reason` is the
+    /// the line-break tags were taken out; no answer to feed downstream. `finish_reason` is the
     /// provider's own name for why it stopped, when it gave one.
     #[error(
         "LLM returned an empty response{}",
