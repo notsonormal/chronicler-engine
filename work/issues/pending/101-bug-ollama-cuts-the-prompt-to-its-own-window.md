@@ -1,6 +1,6 @@
 # Ollama may cut the prompt to its own window without saying so
 
-Source: the research for [issue 100](100-feature-give-each-call-the-output-room-it-has.md), 2026-12-18 ([report](../assets/100-token-limits-research.md), section A3). Owner decision: its own issue, not part of issue 100.
+Source: the research for [issue 100](../in-progress/100-feature-give-each-call-the-output-room-it-has.md), 2026-12-18 ([report](../assets/100-output-room/token-limits-research.md), section A3). Owner decision: its own issue, not part of issue 100.
 
 ## Problem
 
