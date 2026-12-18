@@ -1,7 +1,7 @@
 # Move the model workarounds behind one seam for each Connection
 
 Type: task (AFK)
-Status: claimed
+Status: resolved
 Blocked by: 05
 
 ## Question
@@ -24,3 +24,17 @@ Put every model workaround behind one seam that belongs to a Connection, in the 
 - a workaround stops running for a model it runs for today (for example the Gemma 4 stripping becomes opt-in per Connection): that changes answers the player sees;
 - a new Connection setting the player sees;
 - the general map rules (Notes).
+
+## Answer
+
+Resolved on 2026-12-18, merged into main as `f35ddd01` (owner approved in chat), after the after-plan review; the full gate passed on the newest main.
+
+- **Seam:** `ModelWorkarounds` in `src/adapters/driven/llm/model_workarounds.rs` (`for_connection`, `shape_prompt`, `clean_answer`) and the decorator `ProviderWithWorkarounds`, which `bootstrap::provider_from_config` wraps around every transport, Mock included. The application reads clean text; `raw_response_json` keeps the wire body.
+- **Moved:** the Gemma 4 marker and `<br>` stripping (out of the recorder), the Ollama + gemma-4 thinking-channel close (out of `ChatCompletionsBackend`), and the single-user-message merge (`prompt_merge.rs` deleted).
+- **Stays, owner confirmed 2026-12-18:**
+  - The token estimate (`CHARS_PER_TOKEN`, margins, reserves in `token_budget.rs`) is one estimate for every model. It only needs to be good enough; no calculator for each model. R10 measure a (estimate against real count) was skipped.
+  - The parsers' answer forms belong to the presets and Agents, not to a model, since one model can serve several Roles. Making them one JSON format, and recording which parser path each call took (R10 measure b, approved), is [issue 102](../../../issues/pending/102-feature-one-answer-format-for-every-agent.md).
+- **Visible:** none. Stored `parsed_response` stays clean text, `raw_response_json` stays raw. Only a Mock Connection with `single_user_message` on now gets the merged prompt; no shipped one has it on.
+- **Breaking tests:** the guardrail `only the model adapter names a chat-template marker` (failed on `application/prompting/sanitize.rs`), and `wiring_tests::the_provider_of_a_connection_answers_with_clean_text_and_keeps_the_raw_body` (failed on the text assertion).
+- **Fence:** that guardrail (all production code except `adapters/driven/llm/`), plus the existing `deny-scope-dep` application → driven-llm.
+- **For ticket 20:** the decorator is the one place that sees `stopped_at_limit`, raw text and clean text. Its failure type `LlmCallFailure` carries only the request body, so ticket 20 must extend it to keep the raw answer in the log.
