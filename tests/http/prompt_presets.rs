@@ -1549,8 +1549,6 @@ fn call_of(model: &ScriptedModel, role: Role) -> chronicler_engine::test_support
         .unwrap_or_else(|| panic!("the Job makes one {role:?} call"))
 }
 
-/// Runs "look" and "/options" on Connections of the three slots that `connection` builds,
-/// and returns the model that answered the calls.
 async fn run_look_and_options_under(
     connection: impl Fn(&str, &str) -> LlmConnection,
 ) -> Arc<ScriptedModel> {

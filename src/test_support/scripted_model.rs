@@ -41,8 +41,6 @@ impl ModelCall {
         joined_text_of_parts(&self.parts, |role| role != PromptRole::System)
     }
 
-    /// For a call of one system and one user message: the call asks for the room that its prompt
-    /// leaves in `window`, less the safety margin.
     pub fn assert_asks_for_the_room_left_in(&self, window: u32) {
         let prompt_tokens =
             message_tokens(&self.system_prompt()) + message_tokens(&self.user_prompt());

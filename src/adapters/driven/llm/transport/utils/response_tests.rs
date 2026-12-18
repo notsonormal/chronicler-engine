@@ -25,7 +25,6 @@ fn test_length_finish_reason_with_usage_but_no_reasoning_details() {
     assert_eq!(usage.reasoning, None);
 }
 
-/// The body that `handle_response` keeps of a failed answer with this body.
 fn kept_of_failed_answer(body: &str) -> String {
     let response = reqwest::blocking::Response::from(
         http::Response::builder()

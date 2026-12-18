@@ -1,8 +1,3 @@
-//! A one-request chat-completions endpoint on a free local port, for provider tests.
-//!
-//! The endpoint answers with a fixed completion and hands the test the headers
-//! and the body of the request it received, so a test pins what a provider
-//! puts on the wire.
 #![allow(clippy::expect_used)]
 
 use std::collections::HashMap;
@@ -21,7 +16,6 @@ const STALL: Duration = Duration::from_secs(4);
 
 pub const STUB_ANSWER: &str = "stub answer";
 
-/// How the mock answers its one request.
 enum Reply {
     /// A whole answer.
     Whole { status: String, body: String },
@@ -50,12 +44,11 @@ impl ChatCompletionsMock {
         ))
     }
 
-    /// An endpoint that answers the request with `body`, a whole JSON body, as given.
     pub fn answering(body: &str) -> Self {
         Self::responding("200 OK", body)
     }
 
-    /// An endpoint that answers with a failed status, such as `"500 Internal Server Error"`.
+    /// `status` is the full HTTP status line, such as `"500 Internal Server Error"`.
     pub fn failing(status: &str, body: &str) -> Self {
         Self::responding(status, body)
     }
@@ -102,14 +95,10 @@ impl ChatCompletionsMock {
         }
     }
 
-    /// The JSON body of the request the endpoint received. Fails the test when
-    /// no request arrives in time.
     pub fn received_body(&self) -> serde_json::Value {
         parse_json_body(&self.received().body)
     }
 
-    /// The headers of the request the endpoint received, keyed by the
-    /// lower-case header name. Fails the test when no request arrives in time.
     pub fn received_headers(&self) -> HashMap<String, String> {
         self.received().headers.clone()
     }
@@ -172,7 +161,6 @@ fn serve_one_request(
     let _ = sender.send(request);
 }
 
-/// Reads until the client closes its end, or until `STALL` has passed.
 fn wait_for_the_client_to_give_up(stream: &mut std::net::TcpStream) {
     let _ = stream.set_read_timeout(Some(STALL));
     let mut sink = [0_u8; 64];
