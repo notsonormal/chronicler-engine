@@ -26,7 +26,7 @@ Each doc type earns its place by a different test. Find the type of each file in
 |---|---|---|---|
 | `docs/diataxis/` | Explanation and reference the code, tests and specs cannot carry | It carries purpose, invariants or a frame, in one Diátaxis mode | `.agents/skills/chronicler-docs-hygiene/SKILL.md`; background in `.agents/skills/diataxis-doc-review/SKILL.md` |
 | `docs/specs/` | Behaviour a client observes over HTTP or in the browser | Each scenario is in domain terms and a tagged integration test covers it | `tests/STRATEGY.md` |
-| A skill, `AGENTS.md`, `CLAUDE.md` | Steering an agent | Each line changes the agent's behaviour against the default | `.agents/skills/writing-for-agents/SKILL.md` |
+| Agent instructions (the file list in `AGENTS.md` §Self-review) | Steering an agent | Each line changes the agent's behaviour against the default | `.agents/skills/writing-for-agents/SKILL.md` |
 | `CONTEXT.md` | The domain glossary | Each term is one the domain uses and no other term already names | `.agents/skills/domain-modeling` |
 | Any other `.md` (`README.md`, `ENVIRONMENT.md`, `CODING_STANDARDS.md`, `docs/external_applications/`) | The reader need its title names | Each part serves that need, and no other doc already serves it | — |
 
