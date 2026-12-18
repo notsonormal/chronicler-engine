@@ -72,6 +72,8 @@ Each of the 29 findings of [the uncomplect audit](assets/REPORT.md) has a verdic
 
 - [Model workarounds behind one seam for each Connection](issues/16-task-model-workarounds-behind-one-connection-seam.md) (U22, R10) — merged as `f35ddd01`: `ProviderWithWorkarounds`; token estimate and parser forms stay; issue 102 for one answer format.
 
+- [Name a token budget spent on reasoning](issues/20-task-name-a-budget-spent-on-reasoning.md) — merged as `b75f7a83`: the line explains and gives no order; inline-thinking detection dropped for ticket 21.
+
 ## Not yet specified
 
 - On 2026-12-17 the owner settled the findings that had no ticket: U8, U19 and the rest of F5 became tickets 17, 18 and 19 here; U11 went to fable-audit ticket 02 and issue 84; U12 and U13 went to invariant-audit ticket 11. Nothing else is in the fog.

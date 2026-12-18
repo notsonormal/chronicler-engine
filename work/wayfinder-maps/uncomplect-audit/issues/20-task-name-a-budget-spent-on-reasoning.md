@@ -1,7 +1,7 @@
 # Name a token budget spent on reasoning, in words that explain
 
 Type: task (AFK)
-Status: claimed
+Status: resolved
 Blocked by: 06
 
 ## Question
@@ -26,3 +26,11 @@ When a model is cut off at the token limit and only its reasoning (`<think>…`)
 ## Stop and ask before
 
 - any other line or spec change the player sees.
+
+## Answer
+
+Resolved on 2026-12-18, merged into main as `b75f7a83` (owner approved in chat); the full gate passed.
+
+- The `TokenBudgetSpent` line now reads "The model spent its whole token budget on reasoning and wrote no answer." Scenario 7 of `docs/specs/failure_display.md` (38.7 in the ticket) says the line gives no instruction.
+- **Breaking test:** `test_spent_token_budget_clamps_with_its_own_line` asserts the line and that it holds none of "Lower the", "Max Tokens", "Raise", "Increase", "Try "; it keeps issue 100's check that the line does not name "Max output tokens". It failed with the old line patched back.
+- The inline-thinking detection was dropped (narrowed above); [ticket 21](21-task-remove-the-gemma-thinking-workarounds.md) removes the handling it would have extended.
