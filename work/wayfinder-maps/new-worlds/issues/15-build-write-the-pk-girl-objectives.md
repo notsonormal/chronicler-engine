@@ -11,7 +11,7 @@ Write The PK Girl World's Objectives from [the Objectives sketch](../assets/pk-g
 ## Context
 
 - **The design** is the Answer of [Objectives that steer a story](12-grilling-objectives-that-steer-a-story.md), points 8, 10, 11 and 12. **The engine** is [Build Objectives](14-build-objectives.md).
-- **The sketch** lists the Objectives, the change to each Trigger and each Scenario's starting Objective, and the entries that each direction loads. The owner settled its open points (Decisions below), except decision 3.
+- **The sketch** lists the Objectives, the change to each Trigger and each Scenario's starting Objective, and the entries that each direction loads. The owner settled its open points (Decisions below).
 - **The writing rule:** a timed Trigger assumes no place. Its direction covers each place where the player can be, and tells the narrator not to move him. Check every timed Trigger against it, starting with the kidnapping (ticket 12, point 11).
 - **Jerrick and Josie** follow [their grilling ticket](13-grilling-jerrick-and-josie.md). If it is still open, leave them as they are.
 - **The code in this ticket.** The ticket is data only, with one exception: `scripts/trial.py` and `scripts/tests/test_trial.py` change in the two ways of the section "What the trial script must do". This ticket owns that change because it is the only user of it, and it needs the field names that ticket 14 fixes.
@@ -97,14 +97,14 @@ The owner accepted these recommendations of the plan review. The numbers are the
 
 1. Shorten `rosa`, and move each always-on card's `story:` paragraph out of the card (option b). Where the text goes is set by [ticket 16](16-grilling-what-changes-when-the-story-moves-on.md): see the change below.
 2. Reword directions 3 and 17 so that they do not name Dustin or Octal. Split the keyed cards by chapter only if the trials show a leak.
-3. Not yet shown to the owner: the premise line "Let his choices lead. The women and the world press him on." in place of "Do not push {{user}} through it".
+3. The premise loses the sentence "Do not push {{user}} through it; let his choices lead, and let the story catch up with them." with no replacement. The Objectives carry the push now (owner, 2026-12-18, after the plan review).
 4. Keep both new timed Triggers, `monika_opens_the_door` and `chadwick_attacks`.
 5. A direction may point the way, as the source's hints do (ticket 12, point 9).
 6. Keep both inferred pushes and mark them as inferred.
 7. No Objective for the epilogue.
 8. Objectives 3, 13, 15 and 16 end on a "done when" sentence, not on a Trigger that names one Room.
 9. Event Narrations do not add to the count (ticket 14, decision 2).
-10. A larger token budget for the trial that starts on the second morning. Check the cost first. This applies only if a run starts on the second morning (open question of the plan review).
+10. A larger token budget for the trial that starts on the second morning. Check the cost first. It no longer applies: all five runs start at the mall (owner, 2026-12-18, after the plan review). Objectives 9 to 18 wait for a later round.
 11. Replaced by the change below: the passive player is a blind playtest.
 
 ## Change (owner, 2026-12-18)
