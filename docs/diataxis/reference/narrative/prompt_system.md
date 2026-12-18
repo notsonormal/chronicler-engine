@@ -114,7 +114,7 @@ For `<PlayerInput>`, `<Request>`, and `<Direction>`, prompt sanitization replace
 
 The template engine substitutes template variables into author-controlled text at render time. They hold the player persona's fields and the Game's Perspective and Tense. Narrator calls also fill the System preset's narration length rule, and Options calls fill the option count.
 
-In the Narrator call, the text is the preset fields, the Author's Note, the Objective direction and the World, lore entry, Room, Persona, Character and rule text. In the Quantifier call, it is the preset text and the present Characters' descriptions. That call always uses third person and past tense. In the Options call, it covers the preset text, Persona card, World description, global rules, Author's Note, Objective direction, and always-on or loaded cards and lore entries.
+In the Narrator call, the text is the preset fields, the Author's Note and the Objective direction. It is also the World, lore entry, Room, Persona, Character and rule text. In the Quantifier call, it is the preset text and the present Characters' descriptions. That call always uses third person and past tense. In the Options call, it covers the preset text, Persona card, World description and global rules. It also covers the Author's Note, the Objective direction, and always-on or loaded cards and lore entries.
 
 ## Prompt Presets
 

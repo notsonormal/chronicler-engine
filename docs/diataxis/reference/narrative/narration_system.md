@@ -63,7 +63,7 @@ A third slash command, `/options`, runs the Options agent on demand, with an opt
 
 ## Objectives and the generations
 
-A World's current Objective touches each generation in two ways: whether the Quantifier is asked `objective_done` after it, and whether it adds to the count of Narrations of the Objective.
+The current Objective of a World touches each generation in two ways. The Quantifier may be asked `objective_done` after it, and it may add to the count of Narrations of the Objective.
 
 | Generation | Quantifier runs | Asks `objective_done` | Adds to the count |
 |---|---|---|---|

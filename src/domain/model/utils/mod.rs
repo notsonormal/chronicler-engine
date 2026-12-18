@@ -21,4 +21,6 @@ mod card_validation_tests;
 #[cfg(test)]
 mod game_rules_tests;
 #[cfg(test)]
+mod objective_rules_tests;
+#[cfg(test)]
 mod opening_tests;

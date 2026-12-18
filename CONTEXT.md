@@ -29,11 +29,11 @@ A static, authored template: its map of Rooms, its Characters, its Triggers, its
 _Avoid_: Setting, environment
 
 **Scenario**:
-A part of a World: the starting state of a new Game. It has its starting Room, its opening text, the Characters present, the Triggers already fired at the start and the Objective that the story starts at. A scenario of `docs/specs/` is a spec scenario, not this term.
+A part of a World: the starting state of a new Game. It has its starting Room, its opening text and the Characters present. It also has the Triggers already fired at the start and the Objective that the story starts at. A scenario of `docs/specs/` is a spec scenario, not this term.
 _Avoid_: Campaign, module
 
 **Objective**:
-One step of the story of a World. A World has an ordered list of them, and one is current in a Game. The narrator sees only the direction of the current one, which is pressure from the world and the Characters and never a task for the Persona. The Quantifier says when it is done, or a named Trigger ends it, and the next one becomes current.
+One step of the story of a World. A World has an ordered list of them, and one is current in a Game. The narrator sees only the direction of the current one. The direction is pressure from the world and the Characters, never a task for the Persona. The Quantifier says when an Objective is done, or a named Trigger ends it. Then the next one becomes current.
 _Avoid_: Quest, goal, mission, chapter
 
 **Region**:
@@ -152,7 +152,7 @@ _Avoid_: Busy flag, lock, generating state
 ### Triggers and model calls
 
 **Trigger**:
-A condition in a World that, when a Game's state meets it, loads entries and can cause an event Narration. A Trigger fires once unless it repeats. It can name an Objective and a count of Narrations to wait for, and an Objective can name it as the one that ends the Objective.
+A condition in a World that, when a Game's state meets it, loads entries and can cause an event Narration. A Trigger fires once unless it repeats. It can name an Objective and a count of Narrations to wait for. An Objective can name a Trigger that ends it.
 _Avoid_: Trigger event, hook, callback
 
 **Quantifier**:

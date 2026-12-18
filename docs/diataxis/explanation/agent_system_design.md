@@ -47,7 +47,9 @@ When the current Objective has a "done when" sentence, the Quantifier answers on
 
 The question adds no call. The Quantifier already reads the new text of every Narration, and "has this sentence become true" is a small reading of the same text. A second call per Narration would cost a call for each Action of every Game that has an Objective.
 
-The answer is read leniently. Only the JSON value `true` counts, and any other value reads as false. A wrong answer to this one question must never cost the Characters or the movement, which the game rules need. A Quantifier that is missing or fails reads as false, so an Objective with a "done when" then stays current, while one ended by a Trigger still moves. The Quantifier is not asked about an Impersonate, because a player attempt is no outcome.
+The answer is read leniently. Only the JSON value `true` counts, and any other value reads as false. A wrong answer to this one question must never cost the Characters or the movement, which the game rules need.
+
+A missing or failed Quantifier reads as false. An Objective with a "done when" then stays current. One that a Trigger ends still moves. The Quantifier is not asked about an Impersonate, because a player attempt is no outcome.
 
 ## Document References
 
