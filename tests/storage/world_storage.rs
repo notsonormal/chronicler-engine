@@ -65,6 +65,7 @@ fn make_tagged_world(key: &str, tag: &str, variant: bool) -> WorldCard {
             text: format!("{tag} opening"),
             characters_present: vec![],
             fired_triggers: vec![format!("{tag}_trigger")],
+            objective: None,
         }],
         default_scenario_id: Some(format!("{tag}_scenario")),
         default_room_image: Some(format!("/images/{tag}.png")),
@@ -102,6 +103,8 @@ fn make_tagged_world(key: &str, tag: &str, variant: bool) -> WorldCard {
                 characters: vec![format!("{tag}_char")],
                 lore: vec![format!("{tag}_lore")],
             },
+            objective: None,
+            after: None,
         }],
         lorebook: Lorebook {
             character_modes: vec![CharacterMode {
@@ -125,6 +128,7 @@ fn make_tagged_world(key: &str, tag: &str, variant: bool) -> WorldCard {
                 keys: vec![format!("{tag} Lore Key")],
             }],
         },
+        objectives: Vec::new(),
     }
 }
 
@@ -658,6 +662,7 @@ fn test_world_bundle_view_resolves_present_ids_in_order_and_skips_missing_with_w
         event_record: None,
         loaded_entries: LoadedEntries::new(),
         held_by_repeating_triggers: BTreeSet::new(),
+        objective: None,
     };
 
     let mut present_ids = Vec::new();

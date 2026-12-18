@@ -6,12 +6,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::domain::model::lorebook::{LoadedEntries, LoadedEntryKey, Lorebook};
 use crate::domain::model::map::{MapDef, Room};
+use crate::domain::model::objective::Objective;
 use crate::domain::model::scenario::StartingScenario;
 use crate::domain::model::trigger::Encounters;
 use crate::domain::model::utils::added_rooms::add_room;
 use super::movement::{
     ChosenRoom, MovementState, RoomChoice, ROOM_DESCRIPTION_MAX_CHARS, ROOM_NAME_MAX_CHARS,
 };
+use super::objective_progress::ObjectiveProgress;
 use super::scene_state::SceneState;
 use super::event_record::EventRecord;
 
@@ -28,6 +30,9 @@ pub struct SwipeState {
     pub loaded_entries: LoadedEntries,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub held_by_repeating_triggers: BTreeSet<LoadedEntryKey>,
+    /// `None` in a World without Objectives.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective: Option<ObjectiveProgress>,
 }
 
 impl SwipeState {
@@ -36,6 +41,7 @@ impl SwipeState {
         known_character_ids: &HashSet<String>,
         known_trigger_keys: &HashSet<String>,
         lorebook: &Lorebook,
+        objectives: &[Objective],
         starting_room: &str,
     ) -> Self {
         let mut state = Self {
@@ -46,6 +52,10 @@ impl SwipeState {
             event_record: None,
             loaded_entries: LoadedEntries::new(),
             held_by_repeating_triggers: BTreeSet::new(),
+            objective: ObjectiveProgress::starting(
+                objectives,
+                scenario.and_then(|scenario| scenario.objective.as_deref()),
+            ),
         };
         if let Some(scenario) = scenario {
             state.init_scenario_characters(scenario, known_character_ids, lorebook);

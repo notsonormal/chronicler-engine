@@ -208,6 +208,7 @@ async fn test_a_world_update_keeps_the_default_scenario_only_while_the_form_hold
         text: "You arrive.".to_string(),
         characters_present: vec![],
         fired_triggers: vec![],
+        objective: None,
     };
     let world = WorldCard {
         key: "scenario_world".to_string(),
@@ -1048,6 +1049,8 @@ async fn test_worlds_preview_renders_each_tree_item_kind_http() {
                 room_id: Some("entrance_hall".to_string()),
                 region_id: None,
                 loads: Default::default(),
+                objective: None,
+                after: None,
             },
             Trigger {
                 key: "carla_check".to_string(),
@@ -1064,6 +1067,8 @@ async fn test_worlds_preview_renders_each_tree_item_kind_http() {
                 room_id: None,
                 region_id: None,
                 loads: Default::default(),
+                objective: None,
+                after: None,
             },
         ],
         ..Default::default()
@@ -1269,6 +1274,8 @@ async fn test_worlds_preview_flags_missing_character_and_room_http() {
                 room_id: None,
                 region_id: None,
                 loads: Default::default(),
+                objective: None,
+                after: None,
             },
             Trigger {
                 key: "missing_room_trig".to_string(),
@@ -1285,6 +1292,8 @@ async fn test_worlds_preview_flags_missing_character_and_room_http() {
                 room_id: Some("lost_room".to_string()),
                 region_id: None,
                 loads: Default::default(),
+                objective: None,
+                after: None,
             },
         ],
         ..Default::default()
@@ -1455,6 +1464,8 @@ async fn test_world_whose_key_holds_colon_can_be_selected_http() {
             room_id: None,
             region_id: None,
             loads: Default::default(),
+            objective: None,
+            after: None,
         }],
         ..Default::default()
     };
@@ -1540,6 +1551,8 @@ async fn test_world_update_preserves_lorebook_and_triggers_http() {
             characters: vec!["katryn".to_string()],
             lore: vec!["rosa_complex".to_string()],
         },
+        objective: None,
+        after: None,
     }];
     let world = WorldCard {
         key: "lore_world".to_string(),

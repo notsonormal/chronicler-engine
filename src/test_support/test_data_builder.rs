@@ -33,6 +33,7 @@ impl TestDataBuilder {
                     .to_string(),
                 characters_present: vec!["character_1".to_string()],
                 fired_triggers: vec![],
+objective: None,
             }],
             ..Default::default()
         };

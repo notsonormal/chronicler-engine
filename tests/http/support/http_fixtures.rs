@@ -367,6 +367,7 @@ pub fn two_scenario_data(default_scenario_id: Option<&str>) -> TestData {
                 text: FIRST_TEXT.to_string(),
                 characters_present: vec!["carla".to_string()],
                 fired_triggers: vec![],
+                objective: None,
             },
             StartingScenario {
                 id: "hall".to_string(),
@@ -376,6 +377,7 @@ pub fn two_scenario_data(default_scenario_id: Option<&str>) -> TestData {
                 text: SECOND_TEXT.to_string(),
                 characters_present: vec!["giles".to_string()],
                 fired_triggers: vec![],
+                objective: None,
             },
         ],
         default_scenario_id: default_scenario_id.map(str::to_string),

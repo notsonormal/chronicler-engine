@@ -200,6 +200,7 @@ impl TestAppBuilder {
             &known_character_ids,
             &known_trigger_keys,
             &test_data.world.lorebook,
+            &[],
             &starting_room,
         );
 

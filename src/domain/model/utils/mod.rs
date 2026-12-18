@@ -5,6 +5,7 @@ pub mod card_validation;
 pub mod game_name;
 pub mod game_rules;
 pub(crate) mod name_uniqueness;
+mod objective_rules;
 pub mod opening;
 pub mod scenario_defaults;
 pub mod settings_defaults;

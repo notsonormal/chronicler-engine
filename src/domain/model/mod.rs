@@ -16,6 +16,7 @@ pub mod lorebook;
 pub mod map;
 pub mod memory_entry;
 pub mod message;
+pub mod objective;
 pub mod prompt_part;
 pub mod prompt_preset;
 pub mod quantifier;

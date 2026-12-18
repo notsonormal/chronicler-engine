@@ -83,6 +83,7 @@ impl Fixture {
                 loaded_entries: LoadedEntries::none(),
                 held_by_repeating_triggers: PromptContext::empty_held(),
                 authors_note: "",
+                objective: None,
             },
         }
     }

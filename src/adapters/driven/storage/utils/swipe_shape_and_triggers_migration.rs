@@ -118,6 +118,8 @@ fn move_character_triggers_to_worlds(conn: &Connection) -> Result<(), EngineErro
                     room_id: legacy.room_id,
                     region_id: None,
                     loads: TriggerLoads::default(),
+                    objective: None,
+                    after: None,
                 });
             }
         }

@@ -788,6 +788,8 @@ fn seed_world_with_a_firing_trigger(
         room_id: None,
         region_id: None,
         loads: TriggerLoads::default(),
+        objective: None,
+        after: None,
     }];
     let world_id = storage
         .seed_world(&world, &TestMap::single_room("start"))
@@ -1354,6 +1356,8 @@ async fn test_options_reads_always_on_and_loaded_entries_with_relationship_filte
             characters: vec!["katryn".to_string()],
             lore: vec!["vault".to_string()],
         },
+        objective: None,
+        after: None,
     };
     let world = WorldCard {
         options_always_on: false,

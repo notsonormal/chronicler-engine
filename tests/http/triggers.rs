@@ -110,6 +110,8 @@ fn two_trigger_world_app() -> (axum::Router, AppState) {
                 room_id: Some("foyer".to_string()),
                 region_id: None,
                 loads: Default::default(),
+                objective: None,
+                after: None,
             },
             Trigger {
                 key: "second_trigger".to_string(),
@@ -126,6 +128,8 @@ fn two_trigger_world_app() -> (axum::Router, AppState) {
                 room_id: None,
                 region_id: None,
                 loads: Default::default(),
+                objective: None,
+                after: None,
             },
         ],
         ..Default::default()
@@ -551,6 +555,8 @@ async fn test_saving_trigger_with_missing_character_or_room_keeps_and_flags_it_h
             room_id: Some("vanished_room".to_string()),
             region_id: None,
             loads: Default::default(),
+            objective: None,
+            after: None,
         }],
         ..Default::default()
     };
@@ -621,6 +627,8 @@ async fn test_edited_one_time_trigger_that_already_fired_does_not_fire_again_htt
         room_id: None,
         region_id: None,
         loads: Default::default(),
+        objective: None,
+        after: None,
     };
     let data = TestDataBuilder::default_test()
         .characters(vec![character])
@@ -719,6 +727,8 @@ async fn test_moving_trigger_changes_which_trigger_fires_http() {
         room_id: None,
         region_id: None,
         loads: Default::default(),
+        objective: None,
+        after: None,
     };
     let second_match = Trigger {
         key: "second_match".to_string(),
@@ -735,6 +745,8 @@ async fn test_moving_trigger_changes_which_trigger_fires_http() {
         room_id: None,
         region_id: None,
         loads: Default::default(),
+        objective: None,
+        after: None,
     };
     let data = TestDataBuilder::default_test()
         .characters(vec![character])

@@ -73,7 +73,8 @@ CREATE TABLE worlds (
     narrative_tense TEXT NOT NULL DEFAULT 'past',
     options_always_on INTEGER NOT NULL DEFAULT 0,
     triggers TEXT NOT NULL DEFAULT '[]',
-    lorebook TEXT NOT NULL DEFAULT '{}'
+    lorebook TEXT NOT NULL DEFAULT '{}',
+    objectives TEXT NOT NULL DEFAULT '[]'
 );
 
 CREATE TABLE maps (

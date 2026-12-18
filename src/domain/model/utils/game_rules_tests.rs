@@ -80,6 +80,7 @@ fn swipe_with_fired(
         fired_triggers,
         loaded_entries: LoadedEntries::new(),
         held_by_repeating_triggers: BTreeSet::new(),
+        objective: None,
     }
 }
 
@@ -98,6 +99,7 @@ fn quantifier(character_ids: &[&str], destination: Option<&str>) -> QuantifierRe
         present: character_ids.iter().map(|id| id.to_string()).collect(),
         destination: destination.map(str::to_string),
         new_room_description: None,
+        objective_done: false,
     }
 }
 
@@ -120,6 +122,7 @@ fn rule_step_of(
         triggers: &deps.triggers,
         lorebook: &deps.lorebook,
         persona_name: &deps.persona.sheet.name,
+        objectives: &[],
     };
     let outcome = apply(swipe.clone(), result, &world, kind, 0, 0)?;
     *swipe = outcome.state.clone();
@@ -161,6 +164,8 @@ fn make_trigger(
         room_id: None,
         region_id: None,
         loads: TriggerLoads::default(),
+        objective: None,
+        after: None,
     }
 }
 
@@ -183,6 +188,8 @@ fn make_trigger_with_room(
         room_id: Some(room_id.to_string()),
         region_id: None,
         loads: TriggerLoads::default(),
+        objective: None,
+        after: None,
     }
 }
 
@@ -232,6 +239,8 @@ fn trigger_shapes() -> impl Strategy<Value = (Trigger, bool)> {
                     room_id: room_id.map(|room_id| room_id.to_string()),
                     region_id: None,
                     loads: TriggerLoads::default(),
+                    objective: None,
+                    after: None,
                 },
                 fired,
             )
@@ -1370,6 +1379,7 @@ fn rule_step_at_floor(
         triggers: &deps.triggers,
         lorebook: &deps.lorebook,
         persona_name: &deps.persona.sheet.name,
+        objectives: &[],
     };
     let outcome = apply(
         swipe.clone(),
@@ -1438,6 +1448,8 @@ fn test_region_scoped_trigger_fires_in_authored_and_added_rooms_of_its_region() 
                 characters: vec!["katryn".to_string()],
                 lore: vec!["rosa_complex".to_string()],
             },
+            objective: None,
+            after: None,
         }],
     );
     deps.lorebook = keyed_lorebook(&["katryn"], &["rosa_complex"]);
@@ -1527,6 +1539,8 @@ fn test_load_only_trigger_loads_entries_and_marks_one_shot_fired_without_event()
                 characters: vec!["chadwick".to_string()],
                 lore: vec!["rosa_complex".to_string()],
             },
+            objective: None,
+            after: None,
         }],
     );
     deps.lorebook = keyed_lorebook(&["chadwick"], &["rosa_complex"]);
@@ -1582,6 +1596,8 @@ fn test_multi_trigger_loads_all_matching_and_fires_only_first_event() {
                     characters: vec!["ethan".to_string()],
                     lore: vec![],
                 },
+                objective: None,
+                after: None,
             },
             Trigger {
                 key: "first_event".to_string(),
@@ -1598,6 +1614,8 @@ fn test_multi_trigger_loads_all_matching_and_fires_only_first_event() {
                     characters: vec!["katryn".to_string()],
                     lore: vec![],
                 },
+                objective: None,
+                after: None,
             },
             Trigger {
                 key: "second_event".to_string(),
@@ -1614,6 +1632,8 @@ fn test_multi_trigger_loads_all_matching_and_fires_only_first_event() {
                     characters: vec!["octal".to_string()],
                     lore: vec!["rosa_complex".to_string()],
                 },
+                objective: None,
+                after: None,
             },
             Trigger {
                 key: "repeat_holder".to_string(),
@@ -1627,6 +1647,8 @@ fn test_multi_trigger_loads_all_matching_and_fires_only_first_event() {
                     characters: vec![],
                     lore: vec!["valley_lore".to_string()],
                 },
+                objective: None,
+                after: None,
             },
         ],
     );
@@ -1717,6 +1739,8 @@ fn test_repeating_trigger_updates_hold_and_keeps_existing_anchor() {
                 characters: vec!["katryn".to_string()],
                 lore: vec!["rosa_complex".to_string()],
             },
+            objective: None,
+            after: None,
         }],
     );
     deps.lorebook = keyed_lorebook(&["katryn"], &["rosa_complex"]);
@@ -1791,6 +1815,8 @@ fn test_repeating_trigger_keeps_earlier_anchor_when_inside_kept_history() {
                 characters: vec!["katryn".to_string()],
                 lore: vec!["rosa_complex".to_string()],
             },
+            objective: None,
+            after: None,
         }],
     );
     deps.lorebook = keyed_lorebook(&["katryn"], &["rosa_complex"]);
@@ -1840,6 +1866,8 @@ fn test_one_shot_trigger_reanchors_only_entries_outside_kept_history() {
                 characters: vec!["katryn".to_string(), "octal".to_string()],
                 lore: vec!["rosa_complex".to_string()],
             },
+            objective: None,
+            after: None,
         }],
     );
     deps.lorebook = keyed_lorebook(&["katryn", "octal"], &["rosa_complex"]);
@@ -1896,6 +1924,8 @@ fn test_repeating_trigger_reanchors_on_hold_entry_after_cut_and_keeps_held_acros
                 characters: vec!["katryn".to_string(), "octal".to_string()],
                 lore: vec!["rosa_complex".to_string()],
             },
+            objective: None,
+            after: None,
         }],
     );
     deps.lorebook = keyed_lorebook(&["katryn", "octal"], &["rosa_complex"]);
@@ -1978,6 +2008,8 @@ fn test_trigger_warns_and_skips_missing_references_and_skips_always_on_loads() {
                 room_id: None,
                 region_id: Some("nowhere".to_string()),
                 loads: TriggerLoads::default(),
+                objective: None,
+                after: None,
             },
             Trigger {
                 key: "unpaired_trigger".to_string(),
@@ -1988,6 +2020,8 @@ fn test_trigger_warns_and_skips_missing_references_and_skips_always_on_loads() {
                 room_id: None,
                 region_id: None,
                 loads: TriggerLoads::default(),
+                objective: None,
+                after: None,
             },
             Trigger {
                 key: "already_fired_stale".to_string(),
@@ -1998,6 +2032,8 @@ fn test_trigger_warns_and_skips_missing_references_and_skips_always_on_loads() {
                 room_id: None,
                 region_id: Some("nowhere_fired".to_string()),
                 loads: TriggerLoads::default(),
+                objective: None,
+                after: None,
             },
             Trigger {
                 key: "both_places".to_string(),
@@ -2008,6 +2044,8 @@ fn test_trigger_warns_and_skips_missing_references_and_skips_always_on_loads() {
                 room_id: Some("valley_road".to_string()),
                 region_id: Some("valley".to_string()),
                 loads: TriggerLoads::default(),
+                objective: None,
+                after: None,
             },
             Trigger {
                 key: "loads_mixed".to_string(),
@@ -2025,6 +2063,8 @@ fn test_trigger_warns_and_skips_missing_references_and_skips_always_on_loads() {
                         "rosa".to_string(),
                     ],
                 },
+                objective: None,
+                after: None,
             },
         ],
     );

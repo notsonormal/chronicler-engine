@@ -57,6 +57,7 @@ fn scenario_opening_text_loads_named_keyed_entries_at_message_zero() {
             text: "{{user}} and Laurie pass Katryn at the iron gate.".to_string(),
             characters_present: vec!["laurie".to_string()],
             fired_triggers: vec![],
+            objective: None,
         }],
         ..Default::default()
     };
