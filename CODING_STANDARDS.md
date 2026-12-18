@@ -16,7 +16,7 @@ Never write a comment that says what the code does. If the code is not clear, re
 
 ## Code reviews
 
-Do not compile, build or test during a code review, unless the review asks for it (for example `test-police`). Give changes that the author can act on, not vague architectural critique.
+Do not compile, build or test during a code review, unless the review asks for it (for example `test-police`).
 
 ## Tests
 
