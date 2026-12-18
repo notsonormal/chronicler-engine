@@ -360,3 +360,12 @@ Then the Options prompt holds the always-on Character card without the unloaded 
 And the Options prompt holds the loaded keyed entries inside <LoadedLore>, the secrets header, and the dramatic-irony closing line
 And the Options prompt hides the unloaded keyed entries
 ```
+
+#### Scenario 31: The Options call shows the direction of the current Objective after the Author's Note
+
+```gherkin
+Given a Game in a World whose current Objective has a direction, and an Author's Note
+When the client POST /action with command="/options"
+And the Game is no longer busy
+Then the Options call's user prompt holds the direction in an <Objective> block after the </AuthorsNote> block
+```

@@ -126,3 +126,12 @@ When the client POST /action
 And the Game is no longer busy
 Then the new event Narration uses "second_match"
 ```
+
+#### Scenario 9: Editing a Trigger keeps its Objective and its `after` count
+
+```gherkin
+Given a World with a Trigger that names the Objective "arrive" and has "after" 2
+When the client POST /worlds/{key}/triggers/{trigger_key} with a changed name and direction
+Then the response is a 200 with an empty body
+And the stored Trigger still names "arrive" and still has "after" 2
+```

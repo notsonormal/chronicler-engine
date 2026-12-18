@@ -238,7 +238,11 @@ async fn test_the_quantifier_is_asked_only_while_the_objective_has_a_done_when_a
         .iter()
         .map(|call| call.system_prompt().contains(QUESTION))
         .collect();
-    assert_eq!(questions, [true, true, false], "a done_by Objective asks none");
+    assert_eq!(
+        questions,
+        [true, true, false],
+        "a done_by Objective asks none"
+    );
     let quantifier = calls_of(&model, Role::Quantifier).remove(0);
     assert!(
         quantifier
@@ -347,7 +351,12 @@ async fn test_a_retry_undoes_an_advance_and_counts_its_narration_once_http() {
     act(&app, &state, "sit by the fire").await;
     assert_eq!(current(&state), (Some("leave".to_string()), Some(0)));
 
-    assert!(post_on_last_message(&app, "/swipe/new").await.status().is_success());
+    assert!(
+        post_on_last_message(&app, "/swipe/new")
+            .await
+            .status()
+            .is_success()
+    );
     assert!(wait_settled(&state, 5000).await, "the Retry settles");
 
     assert_eq!(
