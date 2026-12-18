@@ -163,6 +163,13 @@ class ReaderEdgeTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertIsNone(reading(text).json_error)
 
+    def test_objective_done_reads_true_only_for_the_json_true(self):
+        for value, expected in (("true", True), ("false", False), ('"true"', False), ("1", False), ("null", False)):
+            with self.subTest(value=value):
+                result = reading('{"characters_present": ["carla"], "objective_done": ' + value + "}")
+
+                self.assertEqual((result.objective_done, result.character_ids, result.json_error), (expected, ["carla"], None))
+
     def test_a_repeated_known_movement_key_is_a_duplicate_field_error(self):
         result = reading('{"characters_present": ["carla"], "movement": {"type": "entering", "type": "leaving"}}')
 

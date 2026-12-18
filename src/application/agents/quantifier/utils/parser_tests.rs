@@ -298,6 +298,7 @@ fn engine_reading_as_json(text: &str, known_character_ids: &[String]) -> serde_j
         "new_room_description": reading.movement.new_room_description,
         "json_error": json_error,
         "refused": reading.characters.confidence.is_low(),
+        "objective_done": reading.objective_done,
     })
 }
 

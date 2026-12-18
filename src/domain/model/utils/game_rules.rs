@@ -347,7 +347,7 @@ fn trigger_matches(
         );
         return false;
     }
-    if !matches_objective(trigger, state) {
+    if !matches_objective(trigger, state, world) {
         return false;
     }
     if !matches_character_requirement(trigger, state, world, trigger_name) {
@@ -362,7 +362,7 @@ fn trigger_matches(
     true
 }
 
-fn matches_objective(trigger: &Trigger, state: &SwipeState) -> bool {
+fn matches_objective(trigger: &Trigger, state: &SwipeState, world: &GameWorld<'_>) -> bool {
     let Some(objective_key) = trigger.objective.as_deref() else {
         if trigger.after.is_some() {
             tracing::warn!(
@@ -382,7 +382,11 @@ fn matches_objective(trigger: &Trigger, state: &SwipeState) -> bool {
         );
         return false;
     };
-    let met = key == objective_key && *narrations >= trigger.after.unwrap_or(0);
+    let world_has_it = world
+        .objectives
+        .iter()
+        .any(|objective| &objective.key == key);
+    let met = world_has_it && key == objective_key && *narrations >= trigger.after.unwrap_or(0);
     if !met {
         tracing::debug!(
             trigger_key = %trigger.key,
