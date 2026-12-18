@@ -394,7 +394,7 @@ fn trigger_loads_reanchor_after_history_cut_for_one_shot_event_and_repeating_tri
         .expect("default narration connection exists");
     conn.max_context_tokens = Some(1800);
     conn.max_history_tokens = Some(700);
-    conn.max_tokens_ceiling = Some(200);
+    conn.max_output_tokens = Some(200);
     storage.save_settings(&settings).expect("settings save");
 
     let carla = TestCharacter::named("carla", "Carla");

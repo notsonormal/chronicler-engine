@@ -274,7 +274,11 @@ fn settings_stored_with_every_connection_key_still_load() {
         Some("http://localhost:11434/v1")
     );
     assert!(connection.single_user_message);
-    assert_eq!(connection.max_tokens_ceiling, Some(512));
+    assert_eq!(
+        connection.max_output_tokens,
+        Some(512),
+        "the old key max_tokens_ceiling loads as Max output"
+    );
     assert_eq!(connection.max_context_tokens, Some(8192));
     assert_eq!(connection.max_history_tokens, Some(16000));
     assert_eq!(connection.reasoning_effort, Some(ReasoningEffort::Low));
@@ -311,24 +315,46 @@ fn a_stored_bundle_without_its_slots_reads_the_default_preset_ids() {
 }
 
 #[test]
-fn small_context_windows_cap_history_sharing_defaults_only() {
-    use crate::domain::model::prompt_preset::PresetType;
+fn a_connection_with_no_max_output_asks_for_the_default() {
+    let connection = LlmConnection::new("c", "C", LlmBackendType::Ollama);
 
-    let openrouter = LlmConnection::new("or", "OR", LlmBackendType::OpenRouter);
-    let ollama = LlmConnection::new("ol", "OL", LlmBackendType::Ollama);
+    assert_eq!(connection.resolve_max_output_tokens(), 32_768);
+    assert_eq!(
+        LlmConnection {
+            max_output_tokens: Some(4_096),
+            ..connection
+        }
+        .resolve_max_output_tokens(),
+        4_096
+    );
+}
 
-    assert_eq!(openrouter.default_max_tokens_for(PresetType::System), 6_144);
+#[test]
+fn a_connection_with_no_call_timeout_waits_the_default() {
+    let connection = LlmConnection::new("c", "C", LlmBackendType::Ollama);
+
+    assert_eq!(connection.resolve_call_timeout_secs(), 180);
     assert_eq!(
-        openrouter.default_max_tokens_for(PresetType::Impersonate),
-        6_144
+        LlmConnection {
+            call_timeout_secs: Some(600),
+            ..connection
+        }
+        .resolve_call_timeout_secs(),
+        600
     );
-    assert_eq!(ollama.default_max_tokens_for(PresetType::System), 2_048);
-    assert_eq!(
-        ollama.default_max_tokens_for(PresetType::Impersonate),
-        2_048
-    );
-    assert_eq!(ollama.default_max_tokens_for(PresetType::Quantifier), 6_144);
-    assert_eq!(ollama.default_max_tokens_for(PresetType::Options), 6_144);
+}
+
+#[test]
+fn max_output_saves_under_its_new_name_only() {
+    let connection = LlmConnection {
+        max_output_tokens: Some(512),
+        ..LlmConnection::new("c", "C", LlmBackendType::Ollama)
+    };
+
+    let stored = serde_json::to_value(&connection).expect("serialize");
+
+    assert_eq!(stored["max_output_tokens"], 512);
+    assert!(stored.get("max_tokens_ceiling").is_none());
 }
 
 #[test]

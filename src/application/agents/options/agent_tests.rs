@@ -375,6 +375,8 @@ fn test_the_closing_line_names_no_count() {
 fn test_the_call_settings_reach_the_model_call() {
     let scene = Scene::new();
     let model = Arc::new(ScriptedModel::new().options(SET_A));
+    let mut connection = CallSettings::default().connection;
+    connection.max_output_tokens = Some(300);
     let call = CallSettings {
         max_tokens: 300,
         temperature: Some(1.2),
@@ -384,6 +386,7 @@ fn test_the_call_settings_reach_the_model_call() {
             .unwrap()
             .clone(),
         game: Some(GameId(7)),
+        connection,
         ..CallSettings::default()
     };
     let settings = AgentSettings {
@@ -397,6 +400,27 @@ fn test_the_call_settings_reach_the_model_call() {
 
     let sent = model.calls().into_iter().next().expect("one call");
     assert_eq!(sent.settings, call);
+}
+
+#[test]
+fn test_the_call_asks_for_the_room_its_prompt_leaves_in_the_window() {
+    let scene = Scene::new();
+    let model = Arc::new(ScriptedModel::new().options(SET_A));
+    let window = 8_192;
+    let mut connection = CallSettings::default().connection;
+    connection.max_context_tokens = Some(window);
+    connection.max_output_tokens = Some(32_768);
+    let settings = AgentSettings {
+        call: CallSettings::new(connection, 32_768),
+        ..Default::default()
+    };
+    let world = scene.world();
+    options_agent(Arc::clone(&model))
+        .run(&scene.input(&world), &settings)
+        .expect("a parsed answer is a result");
+
+    let sent = model.calls().into_iter().next().expect("one call");
+    sent.assert_asks_for_the_room_left_in(window);
 }
 
 #[test]

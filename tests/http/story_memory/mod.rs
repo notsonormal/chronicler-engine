@@ -4,13 +4,13 @@ use chronicler_engine::adapters::driven::storage::Storage;
 use chronicler_engine::adapters::driving::http::AppState;
 use axum::http::StatusCode;
 use chronicler_engine::application::prompting::token_budget::{
-    estimate_tokens, MESSAGE_OVERHEAD_TOKENS, MEMORY_WRITER_MAX_TOKENS, MEMORY_WRITER_CALL_TOKENS,
+    estimate_tokens, MESSAGE_OVERHEAD_TOKENS, MEMORY_WRITER_CALL_TOKENS,
 };
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::game::GameId;
 use chronicler_engine::domain::model::lorebook::{CharacterMode, EntryMode, LoreEntry, Lorebook};
 use chronicler_engine::domain::model::message::Message;
-use chronicler_engine::domain::model::settings::LlmConnection;
+use chronicler_engine::domain::model::settings::{LlmConnection, DEFAULT_MAX_OUTPUT_TOKENS};
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::test_support::{
@@ -465,16 +465,16 @@ async fn test_a_later_cut_gives_the_writer_the_last_entry_and_only_the_uncovered
 
 // [docs/specs/story_memory.md] SCENARIO: 4
 #[tokio::test]
-async fn test_the_writer_call_asks_for_no_more_than_the_connection_ceiling_and_names_the_game() {
-    const CEILING: u32 = 700;
-    const { assert!(CEILING < MEMORY_WRITER_MAX_TOKENS) };
+async fn test_the_writer_call_asks_for_the_max_output_of_the_connection_and_names_the_game() {
+    const MAX_OUTPUT: u32 = 700;
+    const { assert!(MAX_OUTPUT < DEFAULT_MAX_OUTPUT_TOKENS) };
     let model = Arc::new(
         ScriptedModel::new()
             .story_memory(scene(FIRST_ENTRY))
             .turn("You look around."),
     );
     let connection = LlmConnection {
-        max_tokens_ceiling: Some(CEILING),
+        max_output_tokens: Some(MAX_OUTPUT),
         max_history_tokens: ONE_CUT.history,
         ..story_connection(Some(ONE_CUT.window))
     };
@@ -490,8 +490,8 @@ async fn test_the_writer_call_asks_for_no_more_than_the_connection_ceiling_and_n
     let capped = of_role(&story.calls_of_action("look").await, Role::StoryMemory);
 
     assert_eq!(
-        capped.settings.max_tokens, CEILING,
-        "the writer call asks for the ceiling, not the response length of a writer call"
+        capped.settings.max_tokens, MAX_OUTPUT,
+        "the writer call asks for the Max output of its Connection"
     );
     assert_eq!(
         capped.settings.game,
@@ -502,7 +502,7 @@ async fn test_the_writer_call_asks_for_no_more_than_the_connection_ceiling_and_n
 
 // [docs/specs/story_memory.md] SCENARIO: 5
 #[tokio::test]
-async fn test_a_writer_call_under_no_ceiling_asks_for_the_whole_response_length_of_a_writer_call() {
+async fn test_a_writer_call_under_no_max_output_asks_for_the_default_of_a_wide_window() {
     let model = Arc::new(
         ScriptedModel::new()
             .story_memory(scene(FIRST_ENTRY))
@@ -524,8 +524,8 @@ async fn test_a_writer_call_under_no_ceiling_asks_for_the_whole_response_length_
     let writer = of_role(&story.calls_of_action("look").await, Role::StoryMemory);
 
     assert_eq!(
-        writer.settings.max_tokens, MEMORY_WRITER_MAX_TOKENS,
-        "no ceiling and a wide window leave the writer the whole response length of a writer call"
+        writer.settings.max_tokens, DEFAULT_MAX_OUTPUT_TOKENS,
+        "no Max output and a wide window leave the writer the default Max output"
     );
 }
 

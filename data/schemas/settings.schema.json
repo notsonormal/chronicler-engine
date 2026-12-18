@@ -40,10 +40,15 @@
             "default": false,
             "description": "Whether to combine system + user into a single user message."
           },
-          "max_tokens_ceiling": {
+          "max_output_tokens": {
             "type": "integer",
             "minimum": 1,
-            "description": "Optional ceiling on the tokens a call to this connection may ask for. A preset value above it is lowered to it."
+            "description": "Optional most tokens a call to this connection may ask the model to write, reasoning included. When absent, the default of 32,768 applies. A call asks for the smaller of this and the room its prompt leaves in the context window."
+          },
+          "call_timeout_secs": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optional seconds a call to this connection may take before the engine gives up. When absent, the default of 180 applies."
           },
           "max_context_tokens": {
             "type": "integer",
@@ -53,7 +58,7 @@
           "max_history_tokens": {
             "type": "integer",
             "minimum": 1,
-            "description": "Optional history size: the most tokens of story history a call that writes a Narration, an Impersonate Input or an event Narration may hold. When absent, the default of 65,536 applies. The room in the context window can make the history space smaller."
+            "description": "Optional history size: the most tokens of story history a call that writes a Narration, an Impersonate Input or an event Narration may hold. When absent, the default of 24,576 applies. The room in the context window can make the history space smaller."
           },
           "reasoning_effort": {
             "type": "string",

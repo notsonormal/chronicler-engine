@@ -1,6 +1,9 @@
 //! [DOC: docs/diataxis/reference/narrative/prompt_system.md]
 
-use crate::domain::model::settings::{DEFAULT_MAX_HISTORY_TOKENS, DEFAULT_MAX_TOKENS};
+use crate::domain::model::generation_parameters::CallSettings;
+use crate::domain::model::settings::LlmConnection;
+#[cfg(feature = "testing")]
+use crate::domain::model::settings::{DEFAULT_MAX_HISTORY_TOKENS, DEFAULT_MAX_OUTPUT_TOKENS};
 use crate::error::EngineError;
 
 pub const MAX_CONTEXT_TOKENS: u32 = 32768;
@@ -22,30 +25,44 @@ pub fn history_reserve_tokens(max_context_tokens: u32) -> usize {
     HISTORY_RESERVE_TOKENS.min(max_context_tokens / HISTORY_RESERVE_WINDOW_PART) as usize
 }
 
+/// Narration keeps at most this part of the window free for its output, so a small window
+/// keeps its history.
+const OUTPUT_RESERVE_WINDOW_PART: u32 = 4;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TokenBudget {
     pub max_context_tokens: u32,
     pub max_history_tokens: u32,
-    pub max_tokens: u32,
+    pub max_output_tokens: u32,
 }
 
 impl TokenBudget {
+    pub fn of(connection: &LlmConnection) -> Self {
+        Self {
+            max_context_tokens: connection.resolve_max_context_tokens(),
+            max_history_tokens: connection.resolve_max_history_tokens(),
+            max_output_tokens: connection.resolve_max_output_tokens(),
+        }
+    }
+
     #[cfg(feature = "testing")]
     pub const fn fallback() -> Self {
         Self {
             max_context_tokens: MAX_CONTEXT_TOKENS,
             max_history_tokens: DEFAULT_MAX_HISTORY_TOKENS,
-            max_tokens: DEFAULT_MAX_TOKENS,
+            max_output_tokens: DEFAULT_MAX_OUTPUT_TOKENS,
         }
     }
 
     pub fn input_limit(&self) -> usize {
         let available =
             (self.max_context_tokens as usize).saturating_sub(SAFETY_MARGIN_TOKENS as usize);
-        let requested = self.max_tokens as usize;
+        let reserved_for_output =
+            self.max_output_tokens
+                .min(self.max_context_tokens / OUTPUT_RESERVE_WINDOW_PART) as usize;
 
         available
-            .saturating_sub(requested.min(available))
+            .saturating_sub(reserved_for_output.min(available))
             .max(MIN_INPUT_BUDGET_TOKENS as usize)
     }
 
@@ -73,7 +90,7 @@ impl TokenBudget {
             });
         }
 
-        let actual_max_tokens = (self.max_tokens as usize)
+        let actual_max_tokens = (self.max_output_tokens as usize)
             .min(max_context.saturating_sub(system_tokens + tokens_after_system + safety_margin))
             .min(max_context.saturating_sub(system_tokens + min_input_budget + safety_margin))
             .max(1) as u32;
@@ -82,15 +99,34 @@ impl TokenBudget {
     }
 }
 
+/// A prompt that leaves no room for an answer is `ContextOverflow`: no call is worth sending with
+/// a limit of one token.
+pub fn call_for_prompt(
+    call: &CallSettings,
+    system_prompt: &str,
+    user_prompt: &str,
+) -> Result<CallSettings, EngineError> {
+    let connection = &call.connection;
+    let prompt_tokens = message_tokens(system_prompt) + message_tokens(user_prompt);
+    let most_prompt = (connection.resolve_max_context_tokens() as usize)
+        .saturating_sub(SAFETY_MARGIN_TOKENS as usize);
+    if prompt_tokens >= most_prompt {
+        return Err(EngineError::ContextOverflow {
+            requested: prompt_tokens,
+            max: most_prompt,
+        });
+    }
+    let room = most_prompt - prompt_tokens;
+    Ok(CallSettings {
+        max_tokens: room.min(connection.resolve_max_output_tokens() as usize) as u32,
+        ..call.clone()
+    })
+}
+
 pub const CHARS_PER_TOKEN: usize = 4;
 
 /// Keeps each writer call of a large history cut far inside any context window.
 pub const MEMORY_WRITER_CALL_TOKENS: usize = 4_000;
-
-/// Reasoning counts against it: at reasoning effort low the largest writer completion that
-/// finished was 11,759 tokens (10,736 of them reasoning), and that plus 25 %, rounded up to a
-/// multiple of 1,024, is this value.
-pub const MEMORY_WRITER_MAX_TOKENS: u32 = 15_360;
 
 /// Longer than the Persona Inputs of the trials, and far under a quarter of the history space,
 /// so the write ahead does not plan a cut on every turn.

@@ -14,7 +14,7 @@ use crate::domain::model::prompt_part::{PromptPart, PromptRole};
 use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::rewrite::{ChatLine, DraftOf};
 use crate::domain::model::memory_entry::{MemoryEntries, MemoryEntry};
-use crate::domain::model::settings::{DEFAULT_MAX_HISTORY_TOKENS, DEFAULT_MAX_TOKENS};
+use crate::domain::model::settings::{DEFAULT_MAX_HISTORY_TOKENS, DEFAULT_MAX_OUTPUT_TOKENS};
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::error::EngineError;
 use crate::test_support::fixtures::{default_story_row, prompt_block};
@@ -138,7 +138,7 @@ fn window(max_context_tokens: u32, max_tokens: u32) -> TokenBudget {
     TokenBudget {
         max_context_tokens,
         max_history_tokens: DEFAULT_MAX_HISTORY_TOKENS,
-        max_tokens,
+        max_output_tokens: max_tokens,
     }
 }
 
@@ -232,13 +232,13 @@ fn test_a_small_budget_drops_the_oldest_history() {
         &scene,
         &history,
         "I look around.",
-        window(10_240, DEFAULT_MAX_TOKENS),
+        window(6_144, DEFAULT_MAX_OUTPUT_TOKENS),
     );
 
     let kept = fitted.user_prompt().matches("Entry ").count();
     assert!(
         0 < kept && kept < history.len(),
-        "a 10,240-token window keeps some of 200 entries: {kept} kept"
+        "a 6,144-token window keeps some of 200 entries: {kept} kept"
     );
     assert!(
         fitted.user_prompt().contains("Entry 199 "),
@@ -285,7 +285,7 @@ fn test_a_connection_history_size_cuts_the_history_at_that_size() {
         TokenBudget {
             max_context_tokens: 1_000_000,
             max_history_tokens: 4000,
-            max_tokens: 500,
+            max_output_tokens: 500,
         },
     );
 
@@ -516,7 +516,7 @@ proptest! {
         let budget = TokenBudget {
             max_context_tokens,
             max_history_tokens: u32::MAX,
-            max_tokens,
+            max_output_tokens: max_tokens,
         };
         let context = scene.prompt_context(&history, "");
         let reserved = PromptAssembler.reserve_cut(&context, &prompt_preset(), &scene.world.global_rules, budget);
@@ -559,7 +559,7 @@ proptest! {
         let budget = TokenBudget {
             max_context_tokens: 8192,
             max_history_tokens: u32::MAX,
-            max_tokens: 500,
+            max_output_tokens: 500,
         };
         let context = scene.prompt_context(&history, &input).with_memory_entries(&entries);
         let reserved = PromptAssembler.reserve_cut(&context, &prompt_preset(), &scene.world.global_rules, budget);
@@ -611,7 +611,7 @@ proptest! {
         let budget = TokenBudget {
             max_context_tokens: 8192,
             max_history_tokens: u32::MAX,
-            max_tokens: 500,
+            max_output_tokens: 500,
         };
         let context = scene.prompt_context(&history, &input).with_memory_entries(&entries);
         let reserved = PromptAssembler.reserve_cut(&context, &prompt_preset(), &scene.world.global_rules, budget);
@@ -681,7 +681,7 @@ fn test_a_system_part_that_cannot_fit_the_window_fails() {
     let tight = TokenBudget {
         max_context_tokens: 4096,
         max_history_tokens: DEFAULT_MAX_HISTORY_TOKENS,
-        max_tokens: 256,
+        max_output_tokens: 256,
     };
 
     let mut long_role = prompt_preset();
@@ -795,7 +795,7 @@ fn large_window() -> TokenBudget {
     TokenBudget {
         max_context_tokens: MAX_CONTEXT_TOKENS,
         max_history_tokens: LARGE_WINDOW_HISTORY_TOKENS,
-        max_tokens: 500,
+        max_output_tokens: 500,
     }
 }
 
@@ -928,7 +928,7 @@ fn test_a_middle_window_gives_the_list_half_the_history_size_and_the_history_the
     let budget = TokenBudget {
         max_context_tokens: 3_000,
         max_history_tokens: MIDDLE_WINDOW_HISTORY_TOKENS,
-        max_tokens: 200,
+        max_output_tokens: 200,
     };
     let room = unreserved_history_space(
         &scene,
@@ -1338,7 +1338,7 @@ fn test_redmist_narration_and_impersonate_match_card_probe_irony_and_own_card_la
     let budget = TokenBudget {
         max_context_tokens: MAX_CONTEXT_TOKENS,
         max_history_tokens: DEFAULT_MAX_HISTORY_TOKENS,
-        max_tokens: DEFAULT_MAX_TOKENS,
+        max_output_tokens: DEFAULT_MAX_OUTPUT_TOKENS,
     };
     let make_context = |impersonate: bool| PromptContext {
         world: &world,

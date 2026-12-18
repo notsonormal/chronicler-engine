@@ -126,7 +126,7 @@ fn narrate_on(
     let call = CallSettings::of(
         CallSettings::default().connection,
         &preset.parameters,
-        budget.max_tokens,
+        budget.max_output_tokens,
         GameId(7),
     );
     let writing = Writing::Generation(&case.generation);
@@ -300,7 +300,7 @@ fn test_the_response_length_is_clamped_to_the_room_the_prompt_leaves() {
     let small_window = TokenBudget {
         max_context_tokens: 2048,
         max_history_tokens: DEFAULT_MAX_HISTORY_TOKENS,
-        max_tokens: 2000,
+        max_output_tokens: 2000,
     };
     let case = fixture.narration(&fixture.scene.history, TYPED_INPUT);
     let model = Arc::new(ScriptedModel::new().narration("Narration."));
@@ -315,7 +315,7 @@ fn test_the_response_length_is_clamped_to_the_room_the_prompt_leaves() {
         .response_tokens(system_tokens, tokens_after_system)
         .expect("the prompt fits the window");
     assert!(
-        room_the_prompt_leaves < small_window.max_tokens,
+        room_the_prompt_leaves < small_window.max_output_tokens,
         "the window must clamp the asked length, or the test shows nothing: {room_the_prompt_leaves}"
     );
     assert_eq!(
@@ -328,7 +328,6 @@ fn test_the_response_length_is_clamped_to_the_room_the_prompt_leaves() {
 fn test_the_preset_samplers_and_the_game_reach_the_model_call() {
     let tuned = PromptPreset {
         parameters: GenerationParameters {
-            max_tokens: Some(9999),
             temperature: Some(0.45),
             top_p: Some(0.85),
             custom: serde_json::json!({"top_k": 30})
@@ -342,7 +341,7 @@ fn test_the_preset_samplers_and_the_game_reach_the_model_call() {
     let budget = TokenBudget {
         max_context_tokens: MAX_CONTEXT_TOKENS,
         max_history_tokens: DEFAULT_MAX_HISTORY_TOKENS,
-        max_tokens: 700,
+        max_output_tokens: 700,
     };
     for case in [
         fixture.narration(&fixture.scene.history, TYPED_INPUT),
@@ -362,7 +361,7 @@ fn test_the_preset_samplers_and_the_game_reach_the_model_call() {
         assert_eq!(sent.game, Some(GameId(7)));
         assert_eq!(
             sent.max_tokens, 700,
-            "the response length is the budget's: the Job resolved the preset value and the ceiling"
+            "the call asks for the budget's Max output tokens"
         );
     }
 }
@@ -374,7 +373,7 @@ fn test_empty_narration_records_failed_call_and_returns_empty_text() {
     let budget = TokenBudget {
         max_context_tokens: MAX_CONTEXT_TOKENS,
         max_history_tokens: DEFAULT_MAX_HISTORY_TOKENS,
-        max_tokens: 700,
+        max_output_tokens: 700,
     };
     let empty_answers = [
         (
@@ -511,7 +510,7 @@ fn test_narrator_resurfaces_pre_cut_entry_via_guide_and_impersonate_after_histor
     let budget = TokenBudget {
         max_context_tokens: 1800,
         max_history_tokens: 700,
-        max_tokens: 200,
+        max_output_tokens: 200,
     };
 
     for writing in [
@@ -751,7 +750,7 @@ fn test_narration_records_pre_cut_dropped_keyed_entry_as_unprompted_when_named()
     let budget = TokenBudget {
         max_context_tokens: 1800,
         max_history_tokens: 700,
-        max_tokens: 200,
+        max_output_tokens: 200,
     };
     let mut case = fixture.case_for(Generation::Narration { guide: None }, &history, None);
     case.values.loaded_entries = &loaded;

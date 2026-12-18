@@ -288,14 +288,15 @@ Then the response is a 200 with an empty body
 And a following GET /screen?parts=settings contains a Connection row named "Alpha" and the changed model
 ```
 
-#### Scenario 20: Editing a Connection keeps its ceiling
+#### Scenario 20: Editing a Connection saves its typed Max output tokens
 
 ```gherkin
-Given a saved Connection whose ceiling is 8000 tokens
-When the client edits that Connection with a changed model
+Given a saved Connection whose Max output tokens is 8000
+When the client edits that Connection with a changed model and the Max output tokens field set to 20000
 Then the response is a 200 with an empty body
 And the stored Connection has the changed model
-And the stored Connection still has the ceiling of 8000 tokens
+And the stored Connection holds a Max output tokens of 20000
+And a following GET /fragment/connections/{id}/edit renders 20000 in the Max output tokens field
 ```
 
 #### Scenario 21: A failed connection edit answers non-2xx and carries the failure
@@ -541,4 +542,72 @@ And no provider runs a test
 When the client tests the Add/Edit form with the provider OpenRouter, an empty API key and an empty address
 Then the response is 200
 And the provider that runs the test is built from a connection that holds the key of the environment
+```
+
+### Max output tokens and the call timeout
+
+#### Scenario 43: An empty Max output tokens field stores no value
+
+```gherkin
+Given a fresh app state with a Connection whose Max output tokens is 8000
+When the client edits that Connection with an empty Max output tokens field
+Then the response is 200
+And the stored Connection holds no Max output tokens
+And a following GET /fragment/connections/{id}/edit renders an empty Max output tokens field
+```
+
+#### Scenario 44: A Max output tokens that is not a positive whole number answers 400
+
+```gherkin
+Given a fresh app state with a Connection named "Alpha"
+When the client edits that Connection with a Max output tokens of text, of zero or of a negative number
+Then the response is 400
+And the body says the Max output tokens must be a positive whole number, or empty for the default
+When the client adds a Connection with a Max output tokens of text
+Then the response is 400
+And the connection list still holds the connections it held before
+And the stored Connection "Alpha" still holds no Max output tokens
+```
+
+#### Scenario 45: Editing a Connection saves its typed timeout
+
+```gherkin
+Given a saved Connection with no timeout
+When the client edits that Connection with the timeout field set to 600
+Then the response is 200
+And the stored Connection holds a call timeout of 600 seconds
+And a following GET /fragment/connections/{id}/edit renders 600 in the timeout field
+```
+
+#### Scenario 46: An empty timeout field stores no timeout
+
+```gherkin
+Given a fresh app state with a Connection whose call timeout is 600 seconds
+When the client edits that Connection with an empty timeout field
+Then the response is 200
+And the stored Connection holds no call timeout
+And a following GET /fragment/connections/{id}/edit renders an empty timeout field
+```
+
+#### Scenario 47: A timeout that is not a positive whole number answers 400
+
+```gherkin
+Given a fresh app state with a Connection named "Alpha"
+When the client edits that Connection with a timeout of text, of zero or of a negative number
+Then the response is 400
+And the body says the timeout must be a positive whole number of seconds, or empty for the default
+When the client adds a Connection with a timeout of text
+Then the response is 400
+And the connection list still holds the connections it held before
+And the stored Connection "Alpha" still holds no call timeout
+```
+
+#### Scenario 48: The form test hands the typed Max output tokens and timeout to the provider
+
+```gherkin
+Given a saved mock connection
+When the client tests the Add/Edit form with the Max output tokens field set to 4000 and the timeout field set to 90
+Then the response is 200
+And the provider that runs the test is built from a connection that holds a Max output tokens of 4000 and a call timeout of 90 seconds
+And the saved connections are unchanged
 ```

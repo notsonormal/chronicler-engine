@@ -10,6 +10,7 @@ use crate::application::ports::llm_provider::{
 use crate::domain::model::agent::Role;
 use crate::domain::model::llm_backend::LlmBackendType;
 use crate::domain::model::settings::LlmConnection;
+use crate::domain::model::token_usage::TokenUsage;
 use crate::error::{EngineError, LlmFailure, NarrationFailure};
 use crate::test_support::env_guard::ApiKeyEnvGuard;
 use crate::test_support::fixtures::{
@@ -91,8 +92,10 @@ fn complete_records_a_spent_token_budget_for_role_health() {
     let provider = Arc::new(BodyFailureProvider {
         failure: || LlmFailure::TokenBudgetSpent {
             raw_response: SPENT_BODY.to_string(),
-            completion_tokens: Some(2048),
-            reasoning_tokens: Some(2041),
+            usage: TokenUsage {
+                completion: Some(2048),
+                reasoning: Some(2041),
+            },
         },
     });
     let storage = Arc::new(Storage::new_in_memory());
@@ -163,8 +166,10 @@ fn complete_records_the_game_of_a_failed_call() {
     let provider = Arc::new(BodyFailureProvider {
         failure: || LlmFailure::TokenBudgetSpent {
             raw_response: SPENT_BODY.to_string(),
-            completion_tokens: None,
-            reasoning_tokens: None,
+            usage: TokenUsage {
+                completion: None,
+                reasoning: None,
+            },
         },
     });
     let recorder = make_test_recorder_with_storage(provider, Arc::clone(&storage));

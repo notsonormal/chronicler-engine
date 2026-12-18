@@ -97,7 +97,7 @@ And the raw text naming the missing preset is reachable only inside the response
 Given a Game whose last generation failed because the model spent its whole token budget before writing an answer
 When the client GET /screen?parts=status-display
 Then the response carries the spent-token-budget line, not the unreadable-answer line or the line for an unnamed failure
-And that line names the model's reasoning and only a remedy the dashboard offers
+And that line says the model's reasoning spent the budget and gives no instruction
 And the raw text naming the completion and reasoning token counts is reachable only inside the response's disclosure
 ```
 
@@ -353,4 +353,15 @@ And storage fails the write of that call's LLM message row
 When the Job ends
 And the client GET /screen?parts=status-display
 Then the status response still carries the Narrator call's original failure line, not a save-record failure
+```
+
+#### Scenario 25: A call that runs past the call timeout clamps to its own line with the times in the disclosure
+
+```gherkin
+Given a Game whose narrator call runs past the call timeout of its Connection: 180 seconds, given up after 181
+When the client POST /action with command="look"
+And the Job ends
+And the client GET /screen?parts=status-display
+Then the status response carries data-status "failed" and the line "The language model took too long to answer.", not the line for an unreachable model
+And the raw text naming the timeout and the elapsed seconds is reachable only inside the response's disclosure
 ```

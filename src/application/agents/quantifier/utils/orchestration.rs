@@ -2,6 +2,7 @@
 
 use crate::application::agents::room_context::AgentRoomContext;
 use crate::application::llm_recorder::LlmCallRecorder;
+use crate::application::prompting::token_budget::call_for_prompt;
 use crate::domain::model::agent::{AgentSettings, HookInput, Role};
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::generation_parameters::CallSettings;
@@ -72,6 +73,15 @@ pub(crate) fn quantify_room_with_llm_call(
     let builder = QuantifierPromptBuilder::new(context);
 
     let (system_prompt, user_prompt) = builder.build();
+    let call = &match call_for_prompt(call, &system_prompt, &user_prompt) {
+        Ok(call) => call,
+        Err(error) => {
+            tracing::warn!(
+                "[Quantifier] The prompt leaves no room for an answer, keeping the Room and the Characters present: {error}"
+            );
+            return QuantifierReading::default();
+        }
+    };
     let prompt = PromptPart::system_and_user(system_prompt, user_prompt);
 
     tracing::info!(

@@ -252,8 +252,11 @@ function reportAnswer(element, xhr) {
   const summary = sentence.trim() || "The server answered " + status + ".";
   const detail = engineLines.join("\n").trim();
   const slot = element && element.isConnected ? reportSlotOf(element, outcome) : null;
-  if (slot) renderInlineError(slot, summary, detail);
-  else showNotice(summary, detail, "request");
+  if (slot) {
+    renderInlineError(slot, summary, detail);
+    // A long form scrolls, and its slot can sit below the visible part of a dialog.
+    slot.scrollIntoView({ block: "nearest" });
+  } else showNotice(summary, detail, "request");
 }
 
 // A detached form never bubbles htmx:afterRequest, so XHR loadend reports late answers.

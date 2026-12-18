@@ -143,23 +143,3 @@ fn validate_refuses_response_length_on_non_system_presets() {
     };
     assert!(valid.validate().is_ok());
 }
-
-#[test]
-fn default_max_tokens_leaves_reasoning_room_for_each_preset_type() {
-    use crate::domain::model::settings::{DEFAULT_AGENT_MAX_TOKENS, DEFAULT_MAX_TOKENS};
-
-    assert_eq!(DEFAULT_MAX_TOKENS, 6_144);
-    assert_eq!(PresetType::System.default_max_tokens(), DEFAULT_MAX_TOKENS);
-    assert_eq!(
-        PresetType::Impersonate.default_max_tokens(),
-        DEFAULT_MAX_TOKENS
-    );
-    assert_eq!(
-        PresetType::Quantifier.default_max_tokens(),
-        DEFAULT_AGENT_MAX_TOKENS
-    );
-    assert_eq!(
-        PresetType::Options.default_max_tokens(),
-        DEFAULT_AGENT_MAX_TOKENS
-    );
-}

@@ -11,13 +11,15 @@ impl GenerationFailureKind {
         let named = named.trim_end_matches('.');
         match self {
             Self::Unreachable => "The language model could not be reached.".to_string(),
+            Self::TimedOut => "The language model took too long to answer.".to_string(),
             Self::AuthRefused => "The API key was refused. Check it in Settings.".to_string(),
             Self::NoCredit => "The provider reports no credit left.".to_string(),
             Self::RateLimited => "Too many requests. Wait a moment and try again.".to_string(),
             Self::PromptTooLong => "The story was too long for the language model.".to_string(),
             Self::UnreadableAnswer => "The language model's answer could not be read.".to_string(),
             Self::TokenBudgetSpent => {
-                "Reasoning used the budget. Lower the reasoning effort.".to_string()
+                "The model spent its whole token budget on reasoning and wrote no answer."
+                    .to_string()
             }
             Self::EmptyText => "The language model gave an empty answer.".to_string(),
             Self::SaveFailed => "The new text could not be saved.".to_string(),
@@ -49,8 +51,10 @@ macro_rules! failure_kinds {
 }
 
 failure_kinds! {
-    /// No answer arrived: a timeout, a transport failure, or an unclassified non-2xx response.
+    /// No answer arrived: a transport failure, or an unclassified non-2xx response.
     Unreachable,
+    /// The call ran past the call timeout of its Connection.
+    TimedOut,
     /// The provider refused the API key (`401` or `403`).
     AuthRefused,
     /// The provider reported no credit left (`402`).
@@ -206,9 +210,10 @@ impl GenerationFailure {
             EngineError::Llm(LlmFailure::Http { status: 429, .. }) => {
                 GenerationFailureKind::RateLimited
             }
-            EngineError::Llm(
-                LlmFailure::Timeout | LlmFailure::Network { .. } | LlmFailure::Http { .. },
-            ) => GenerationFailureKind::Unreachable,
+            EngineError::Llm(LlmFailure::Timeout { .. }) => GenerationFailureKind::TimedOut,
+            EngineError::Llm(LlmFailure::Network { .. } | LlmFailure::Http { .. }) => {
+                GenerationFailureKind::Unreachable
+            }
             EngineError::ContextOverflow { .. }
             | EngineError::Narration(NarrationFailure::PromptBuild { .. }) => {
                 GenerationFailureKind::PromptTooLong
