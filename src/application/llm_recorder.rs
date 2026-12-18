@@ -111,7 +111,7 @@ impl LlmCallRecorder {
         self.complete_judged_with(role, call_kind, prompt, settings, judge, |_, _| {})
     }
 
-    /// An answer with no text after the provider took the markers out fails here, before `judge` and
+    /// An answer with no text after the provider took the line-break tags out fails here, before `judge` and
     /// before the record, so every Role reads the same failed row.
     pub fn complete_judged_with<T>(
         &self,

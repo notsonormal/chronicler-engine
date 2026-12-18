@@ -10,7 +10,7 @@ An interactive fiction / text-adventure engine in Rust. An LLM-driven narrative 
 
 ## API keys
 
-`data/settings.json` seeds the Settings on the first boot. After that, the Connections live in the database. The seeded Narration and Quantifier slots both name an OpenCode Go Connection. The file also seeds example OpenRouter and Ollama Connections.
+`data/settings.json` seeds the Settings on the first boot. After that, the Connections live in the database. The seeded Narration and Quantifier slots both name an OpenCode Go Connection. The file also seeds example OpenRouter Connections. An Ollama Connection can be added by hand.
 
 A Connection uses the API key that its Add/Edit form in the Settings tab stores. When the API Key field is empty, the Connection uses the environment variable of its provider:
 
