@@ -1,7 +1,7 @@
 # Remove the Gemma thinking workarounds and the shipped Gemma Connections
 
 Type: task (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
