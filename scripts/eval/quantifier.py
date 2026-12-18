@@ -1,8 +1,8 @@
 """The Quantifier answer reader in Python, and the Quantifier criteria of the eval loop.
 
 ``read_answer`` follows the engine's path for an answer. First ``engine_sanitized`` copies
-``sanitize_llm_output`` of ``src/application/prompting/sanitize.rs``, which the LLM
-recorder runs on every answer: thought blocks and turn markers go, and so do the leading
+``ModelWorkarounds::clean_answer`` of ``src/adapters/driven/llm/model_workarounds.rs``, which the
+model adapter runs on every answer: thought blocks and turn markers go, and so do the leading
 spaces of each line. Then ``read_answer`` copies ``read_answer`` of
 ``src/application/agents/quantifier/utils/parser.rs``: the JSON shapes first (the whole
 answer, a ```` ```json ```` fence, then the text from the first ``{`` to the last ``}``),
