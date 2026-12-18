@@ -607,7 +607,7 @@ pub fn make_noop_save_fn() -> SaveLlmMessageFn {
 
 /// The recorder sends every call to `provider`, whatever Connection the call names. `provider`
 /// plays the model: it sits under the workarounds of the Connection, as a transport does in
-/// production, so a scripted answer with markers reaches the application clean.
+/// production, so a scripted answer with line-break tags reaches the application clean.
 pub fn fixed_provider(provider: Arc<dyn LlmProvider>) -> ProviderFactory {
     Arc::new(move |connection: &LlmConnection| {
         Ok(Arc::new(ProviderWithWorkarounds::new(
