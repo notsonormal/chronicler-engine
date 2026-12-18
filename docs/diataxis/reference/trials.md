@@ -1,0 +1,119 @@
+---
+diataxis: reference
+title: Trials and Blind Playtests
+---
+
+## Overview
+
+A **trial** plays one Game on a probe server and writes a **reading pack**. A reading pack is a folder of files that a person or a judge reads afterwards. A trial tests the engine and its prompts on a real model, so the engine tests cannot replace it. It makes paid model calls.
+
+Two scripts start a trial:
+
+- `scripts/trial.py` plays Autoplay. The engine writes each Input itself, with its Impersonate call.
+- `scripts/blind_playtest.py` plays a **blind playtest**. A separate player model writes each Input.
+
+Both scripts write the same pack, and the same commands read it.
+
+## The Setup File
+
+A setup file in `scripts/trial_setups/` fixes one trial. It names the World, the Persona, the Narrator Mode, the posture, the prompt presets, the two Connections and the Budget. The field list is in the docstring of `scripts/trial.py`. The script applies the setup through the HTTP routes of the probe server. A trial never changes a file under `data/`.
+
+The `out` field of a setup file names the folder for the packs. Evidence folders are outside the checkout (see the last section).
+
+## The Probe Server
+
+A trial needs its own server on its own database. It reads that database directly, and a second trial on the same server would change its Game. Do not use the dashboard database of a person.
+
+1. Pick a free port outside the band of the integration tests (3010 to 3050), and a new database path. The default database of a port is `db/chronicler_<port>.db`:
+
+   ```bash
+   python build.py run -- --port 3003 --db db/chronicler_3003.db
+   ```
+
+2. Start the trial with the same port and database:
+
+   ```bash
+   python scripts/trial.py run scripts/trial_setups/pk_girl.json \
+       --base http://127.0.0.1:3003 --db db/chronicler_3003.db
+   ```
+
+3. Stop the server when the trial ends.
+
+The skill `chronicler-ui-investigator` says how to start a probe server in the background. Two trials that run together need two ports and two databases.
+
+## What a Reading Pack Holds
+
+A pack is the folder `trial-<repeat>/`. A blind playtest writes it as `<out>/<style>/trial-1/`.
+
+| File | Content |
+|---|---|
+| `setup.json` | The setup that the run applied, and the id of its Game. |
+| `calls.jsonl` | Each LLM message of the Game, copied while the trial plays. |
+| `calls/` | One Markdown file for each LLM message, with its full request and answer. |
+| `story.json` | The Messages of the Game, with the Swipe state of each one. |
+| `run.json` | The Game, the Cycles played, the tokens, the restarts, and the reason the run stopped. |
+| `summary.json` | The numbers that `compare` reads. |
+| pack.md | The report to read first: the setup, the summary, the failures and cuts, the waits, and the story. |
+
+The engine keeps only the newest 1,000 LLM messages over all Games. The script copies each new row into `calls.jsonl` while the trial plays, so a long trial does not lose its early calls. The script reads only the rows of its own Game.
+
+A run stops for one reason. The reasons are the Budget, the token limit, the restart limit, a timeout, a failed Job, and a Game that the run did not make. A filtered answer (`content_filter`) clears the failure. The run then sends the same Action again, up to the restart limit.
+
+The commands that read a pack are:
+
+- `trial.py export <pack>` writes pack.md again from the files.
+- `trial.py compare <pack>...` writes a table of packs side by side.
+- `trial.py rebuild <pack> --db <db>` writes `story.json` and `run.json` from the database when the client died.
+- `trial.py resume <pack> --db <db>` plays the rest of a stopped Game into the same pack.
+
+## The Blind Playtest
+
+An Autoplay run is not a fair player. Its Impersonate call runs inside the engine, and it reads the prompt material of the narrator. A blind player is a separate model call. It sees only the text that a person reads on the Game tab, and it types an Action as a person does.
+
+The player sees:
+
+- the "About this World" block,
+- at most the last 50 Messages, with the room and the characters present,
+- the status line, and
+- its own short notes.
+
+The player never sees a Character secret, a Lorebook entry, a Trigger, the prompt, or an Option. `scripts/screen_text.py` turns the answer of `GET /screen` into that text. A blind run keeps Options off, and the player never picks one.
+
+After the setup, the script calls only `GET /screen`, `GET /debug/is_busy`, `POST /action/check` and `POST /status/reset-busy`. It never reads the database for the player. It reads the database for three reasons. It copies the calls. It checks that the screen shows the stored Messages. It stops when a Game appears that it did not make. An Action that starts with `/` is never sent, because a slash command starts an engine call that the player must not have.
+
+### Play Styles
+
+A play style is a short brief that gives the player a reason to play, not rules of behaviour. The four styles are Bartle's player types in `scripts/blind_styles/`: `achiever`, `explorer`, `socialiser` and `killer`. Each brief adapts its type to a story with one player. The `killer` brief aims the player at effect on the world, not at violence.
+
+```bash
+python scripts/blind_playtest.py run scripts/trial_setups/pk_girl.json --style achiever \
+    --base http://127.0.0.1:3003 --db db/chronicler_3003.db --cycles 50 \
+    --player-connection <connection id> --budget 0.50
+```
+
+The player Connection is read from `data/settings.json`. `--budget` caps the dollar cost of the player's calls. When it is spent, the run stops as `failed`, and the pack is still written.
+
+### Extra Files of a Blind Pack
+
+| File | Content |
+|---|---|
+| `player.json` | The style, its brief, the player Connection, the number of calls and their cost. |
+| `player_calls.jsonl` | Each call of the player, with its full payload and any refused answer. |
+| notes.md | The playtester notes. |
+
+Every 5 Cycles, and once at the end, the player writes a short note tagged `lost`, `forced` or `fun`. The notes go only to notes.md, by Cycle. They never reach the Game or the screen. The player reads its own earlier notes in each later call.
+
+The wait before each story call in pack.md holds the time of the player's own call. Compare a blind run with an Autoplay run by tokens and cost, not by waits.
+
+## How the Judges Read a Pack
+
+`python scripts/eval/loop.py score-pack <pack> --out <folder>` scores the answers that a pack holds with the judges of `scripts/eval/`. It sends no call to the model that wrote the answers. Its folder holds `verdicts.jsonl`, results.md and `pack.json`. A pack of a blind run is a normal pack, so the same judges score it. The owner reads notes.md and pack.md as well, because no judge reads for "the story ignored the Action".
+
+## Why the Evidence Stays Outside the Repo
+
+A pack holds full prompts and answers, and one run is many megabytes. The repo would grow with each trial, and a pack ties to one model, one date and one commit. A pack goes to `~/.local/share/chronicler-evidence/`, in the folder of the map or the issue that ordered the trial. `scripts/evidence.py` lists these folders and removes the expired ones. The work record names the evidence and cites each file by its path from `~`.
+
+## Document References
+
+- [Game Flow](./game_flow.md) — the Job and the Autoplay run that a trial drives.
+- [Startup and Bootstrap](./startup.md) — the seeding that gives a fresh probe database its World.
