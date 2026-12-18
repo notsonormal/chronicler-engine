@@ -18,7 +18,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **Evidence is re-checked, not trusted.** A finding is a hypothesis, and the tree moves. Re-check the cited `file:line` before deciding.
 - **Concurrency.** Other efforts edit this checkout at the same time. The user decides the scope of each commit.
 - **Skills.** `/grilling` and `/domain-modeling` for every ticket. `/writing-for-agents` for any skill or `AGENTS.md` edit. `/code-review` for an implementation ticket.
-- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 226. Numbers are never reused or reordered.
+- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 228. Numbers are never reused or reordered.
 - **Audit.** [`audit.md`](./audit.md) (2026-10-25) sorts the open tickets by whether the fix changes what the next agent does. [`audit-2026-12-15.md`](./audit-2026-12-15.md) (2026-12-15) holds the ten groups the owner chose and the closes.
 
 ## Decisions so far
@@ -260,3 +260,5 @@ Each ticket names its source session in its Context. Source evidence for 23: [`a
 - [224 — `http_routes.md` puts new routes under Unknown areas, and nothing fails](./issues/224-build-http-routes-unknown-areas-fails.md)
 - [225 — a fixed route path can shadow a route with a key parameter](./issues/225-build-static-route-shadows-key-route.md)
 - [226 — reviewer, strong-reviewer and scout sub-agents start without their session tools](./issues/226-build-reviewer-sub-agents-lack-session-tools.md)
+- [227 — the Diátaxis citation check misses a spec file name followed by a number](./issues/227-build-diataxis-check-misses-spec-file-number-cites.md)
+- [228 — Vale errors reached main through a merge whose gate was reported green](./issues/228-grilling-vale-errors-reached-main-through-a-green-gate.md)
