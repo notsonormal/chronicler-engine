@@ -52,7 +52,7 @@ async fn focus_landings(page: &playwright_rs::Page) -> Vec<String> {
         .unwrap()
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.46
+// [docs/specs/browser_dashboard.md] SCENARIO: 23
 async fn check_a_swap_into_the_dialog_body_opens_the_modal_dialog(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -97,7 +97,7 @@ async fn check_a_swap_into_the_dialog_body_opens_the_modal_dialog(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.47
+// [docs/specs/browser_dashboard.md] SCENARIO: 24
 async fn check_closing_the_dialog_returns_focus_to_its_opener(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -180,7 +180,7 @@ async fn check_closing_the_dialog_returns_focus_to_its_opener(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.48
+// [docs/specs/browser_dashboard.md] SCENARIO: 25
 async fn check_a_save_that_the_engine_accepts_closes_the_dialog(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -193,7 +193,7 @@ async fn check_a_save_that_the_engine_accepts_closes_the_dialog(
     wait_until_dialog_closed(&page, "a save that the engine accepts closes the dialog").await;
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.49
+// [docs/specs/browser_dashboard.md] SCENARIO: 26
 async fn check_a_late_answer_from_outside_does_not_replace_the_open_dialog(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -239,7 +239,7 @@ async fn check_a_late_answer_from_outside_does_not_replace_the_open_dialog(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.50
+// [docs/specs/browser_dashboard.md] SCENARIO: 27
 async fn check_escape_closes_an_open_error_detail_before_it_closes_the_dialog(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -301,7 +301,7 @@ async fn check_escape_closes_an_open_error_detail_before_it_closes_the_dialog(
 
 const PRESET_EDIT_OPENER: &str = "#preset-edit-open-custom_ref";
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.51
+// [docs/specs/browser_dashboard.md] SCENARIO: 28
 async fn check_closing_the_dialog_focuses_the_opener_by_its_id_after_a_load_rewrote_its_card(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -360,7 +360,7 @@ async fn check_closing_the_dialog_focuses_the_opener_by_its_id_after_a_load_rewr
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.78
+// [docs/specs/browser_dashboard.md] SCENARIO: 48
 async fn check_an_opener_keeps_its_id_through_a_load_that_removes_a_row_above_it_and_a_gone_opener_takes_no_focus(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -447,7 +447,7 @@ const MODE_AND_PRESETS_ARE_KEPT: &str = r#"() => {
     return '';
 }"#;
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.17
+// [docs/specs/browser_screen.md] SCENARIO: 16
 async fn check_a_save_that_fails_or_is_refused_keeps_the_dialog_open(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -583,7 +583,7 @@ const PRESET_EDIT_IS_INTACT: &str = r#"() => {
     return document.activeElement === input ? '' : 'the name field lost focus';
 }"#;
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.20
+// [docs/specs/browser_screen.md] SCENARIO: 19
 async fn check_a_preset_form_in_the_dialog_survives_a_presets_load_and_cancel_sends_no_request(
     page: playwright_rs::Page,
     stub: StubServer,

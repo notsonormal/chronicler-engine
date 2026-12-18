@@ -58,7 +58,7 @@ async fn updated_world(
     (card, map)
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.28
+// [docs/specs/worlds.md] SCENARIO: 1
 #[tokio::test]
 async fn test_world_save_writes_narrator_mode_perspective_and_tense_http() {
     let (app, state) = if_world_app();
@@ -110,7 +110,7 @@ async fn test_world_save_writes_narrator_mode_perspective_and_tense_http() {
     assert_eq!(stored_created.narrative_tense, NarrativeTense::Present);
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.29
+// [docs/specs/worlds.md] SCENARIO: 2
 #[tokio::test]
 async fn test_world_save_rejects_missing_or_unknown_mode_perspective_or_tense_http() {
     let (app, state) = if_world_app();
@@ -197,7 +197,7 @@ async fn test_world_save_rejects_missing_or_unknown_mode_perspective_or_tense_ht
     );
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.25
+// [docs/specs/worlds.md] SCENARIO: 6
 #[tokio::test]
 async fn test_a_world_update_keeps_the_default_scenario_only_while_the_form_holds_it_http() {
     let intro = StartingScenario {
@@ -258,7 +258,7 @@ async fn test_a_world_update_keeps_the_default_scenario_only_while_the_form_hold
     );
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.4
+// [docs/specs/worlds.md] SCENARIO: 3
 #[tokio::test]
 async fn test_world_update_options_toggle_checkbox_grammar_http() {
     let (app, state) = if_world_app();
@@ -290,7 +290,7 @@ async fn test_world_update_options_toggle_checkbox_grammar_http() {
     );
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.6
+// [docs/specs/worlds.md] SCENARIO: 4
 #[tokio::test]
 async fn test_world_edit_form_renders_mode_perspective_and_tense_selects_http() {
     let (app, _state) = if_world_app();
@@ -357,7 +357,7 @@ async fn test_world_edit_form_renders_mode_perspective_and_tense_selects_http() 
     );
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.24
+// [docs/specs/worlds.md] SCENARIO: 5
 #[tokio::test]
 async fn test_the_new_world_form_holds_the_inputs_that_a_world_create_posts_http() {
     let (app, _state) = TestAppBuilder::default_test().build_with_state();
@@ -401,7 +401,7 @@ async fn test_the_new_world_form_holds_the_inputs_that_a_world_create_posts_http
     );
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.23
+// [docs/specs/worlds.md] SCENARIO: 12
 #[tokio::test]
 async fn test_the_world_list_shows_the_worlds_by_name_http() {
     // Lowercase "apple Orchard" catches case-sensitive sorting, where it would sort last.
@@ -426,7 +426,7 @@ async fn test_the_world_list_shows_the_worlds_by_name_http() {
     );
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.8
+// [docs/specs/worlds.md] SCENARIO: 10
 #[tokio::test]
 async fn test_worlds_fragment_pluralises_game_count_http() {
     let (app, state) = TestAppBuilder::default_test().build_with_state();
@@ -471,7 +471,7 @@ async fn test_worlds_fragment_pluralises_game_count_http() {
     );
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.7
+// [docs/specs/worlds.md] SCENARIO: 9
 #[tokio::test]
 async fn test_world_create_existing_key_is_refused_http() {
     let (app, state) = if_world_app();
@@ -516,7 +516,7 @@ async fn test_world_create_existing_key_is_refused_http() {
     );
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.10
+// [docs/specs/worlds.md] SCENARIO: 18
 #[tokio::test]
 async fn test_world_delete_refusal_pluralises_the_game_count_http() {
     let (app, state) = TestAppBuilder::default_test().build_with_state();
@@ -558,7 +558,7 @@ async fn test_world_delete_refusal_pluralises_the_game_count_http() {
     );
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.11
+// [docs/specs/worlds.md] SCENARIO: 19
 #[tokio::test]
 async fn test_world_delete_removes_a_world_with_no_games_http() {
     let (app, state) = if_world_app();
@@ -619,7 +619,7 @@ fn world_form_with_broken(field: BrokenField) -> String {
     .expect("form serializes")
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.17
+// [docs/specs/worlds.md] SCENARIO: 7
 #[tokio::test]
 async fn test_world_update_with_invalid_json_names_the_typed_name_http() {
     let (app, _state) = if_world_app();
@@ -641,7 +641,7 @@ async fn test_world_update_with_invalid_json_names_the_typed_name_http() {
     }
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.19
+// [docs/specs/worlds.md] SCENARIO: 8
 #[tokio::test]
 async fn test_world_create_with_invalid_json_names_the_typed_name_http() {
     let (app, _state) = if_world_app();
@@ -663,7 +663,7 @@ async fn test_world_create_with_invalid_json_names_the_typed_name_http() {
     }
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.13
+// [docs/specs/worlds.md] SCENARIO: 11
 #[tokio::test]
 async fn test_world_row_shows_a_shortened_description_http() {
     let storage_world = WorldCard {
@@ -761,7 +761,7 @@ fn world_read(
     card
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.21
+// [docs/specs/worlds.md] SCENARIO: 22
 #[tokio::test]
 async fn test_world_rules_field_saves_one_rule_per_non_blank_line_http() {
     let (app, state) = if_world_app();
@@ -794,7 +794,7 @@ async fn test_world_rules_field_saves_one_rule_per_non_blank_line_http() {
     );
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.22
+// [docs/specs/worlds.md] SCENARIO: 23
 #[tokio::test]
 async fn test_world_default_room_image_field_saves_a_path_and_drops_an_empty_value_http() {
     let (app, state) = if_world_app();
@@ -848,7 +848,7 @@ async fn test_world_default_room_image_field_saves_a_path_and_drops_an_empty_val
     );
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.30
+// [docs/specs/worlds.md] SCENARIO: 20
 #[tokio::test]
 async fn test_world_delete_deletes_its_world_personas_and_keeps_free_personas_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -926,7 +926,7 @@ fn write_seed_persona_file(dir: &std::path::Path, key: &str, name: &str) {
     .expect("write persona json");
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.31
+// [docs/specs/worlds.md] SCENARIO: 21
 #[tokio::test]
 async fn test_deleted_seeded_world_stays_deleted_across_restart_while_new_world_arrives_http() {
     let seed_dir = tempfile::TempDir::new().expect("seed temp dir");
@@ -1004,7 +1004,7 @@ async fn fetch_worlds_with_selection(
     .await
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.37
+// [docs/specs/worlds.md] SCENARIO: 17
 #[tokio::test]
 async fn test_worlds_preview_renders_each_tree_item_kind_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -1241,7 +1241,7 @@ async fn test_worlds_preview_renders_each_tree_item_kind_http() {
     assert!(trig_html.contains("<code>gabriella_introduction</code>"));
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.33
+// [docs/specs/worlds.md] SCENARIO: 13
 #[tokio::test]
 async fn test_worlds_preview_flags_missing_character_and_room_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -1347,7 +1347,7 @@ async fn test_worlds_preview_flags_missing_character_and_room_http() {
     );
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.34
+// [docs/specs/worlds.md] SCENARIO: 14
 #[tokio::test]
 async fn test_worlds_stale_selection_falls_back_and_empty_worlds_shows_empty_state_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -1404,7 +1404,7 @@ async fn test_worlds_stale_selection_falls_back_and_empty_worlds_shows_empty_sta
     assert!(empty_html.contains("No worlds defined."));
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.35
+// [docs/specs/worlds.md] SCENARIO: 15
 #[tokio::test]
 async fn test_malformed_worlds_selection_answers_400_http() {
     let app = TestAppBuilder::default_test().build();
@@ -1427,7 +1427,7 @@ async fn test_malformed_worlds_selection_answers_400_http() {
     }
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.36
+// [docs/specs/worlds.md] SCENARIO: 16
 #[tokio::test]
 async fn test_world_whose_key_holds_colon_can_be_selected_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -1508,7 +1508,7 @@ async fn test_world_whose_key_holds_colon_can_be_selected_http() {
     assert!(trig_html.contains("<h2>Colon Trigger</h2>"));
 }
 
-// [docs/specs/worlds.md] SCENARIO: 25.32
+// [docs/specs/worlds.md] SCENARIO: 24
 #[tokio::test]
 async fn test_world_update_preserves_lorebook_and_triggers_http() {
     use chronicler_engine::domain::model::lorebook::{CharacterMode, EntryMode, LoreEntry, Lorebook};

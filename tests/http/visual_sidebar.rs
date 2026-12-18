@@ -7,7 +7,7 @@ use tower::util::ServiceExt;
 
 use crate::support::http_requests::fetch_part;
 
-// [docs/specs/visual_sidebar.md] SCENARIO: 32.1
+// [docs/specs/visual_sidebar.md] SCENARIO: 1
 #[tokio::test]
 async fn test_visual_sidebar_shows_character_name_label_http() {
     let mut second = TestCharacter::named("character_2", "Second Character");
@@ -36,7 +36,7 @@ async fn test_visual_sidebar_shows_character_name_label_http() {
     );
 }
 
-// [docs/specs/visual_sidebar.md] SCENARIO: 32.2
+// [docs/specs/visual_sidebar.md] SCENARIO: 2
 #[tokio::test]
 async fn test_visual_sidebar_escapes_character_name_label_http() {
     let mut character = TestCharacter::named("escapist", "Ben & Jerry <Script>");
@@ -67,7 +67,7 @@ async fn test_visual_sidebar_escapes_character_name_label_http() {
     );
 }
 
-// [docs/specs/visual_sidebar.md] SCENARIO: 32.3
+// [docs/specs/visual_sidebar.md] SCENARIO: 3
 #[tokio::test]
 async fn test_seed_dir_image_serves_200_with_bytes() {
     let seed_dir = tempfile::tempdir().expect("tempdir for seed-dir");
@@ -113,7 +113,7 @@ async fn test_seed_dir_image_serves_200_with_bytes() {
     assert_eq!(body.as_ref(), test_room_disk.as_slice());
 }
 
-// [docs/specs/visual_sidebar.md] SCENARIO: 32.4
+// [docs/specs/visual_sidebar.md] SCENARIO: 4
 #[tokio::test]
 async fn test_data_and_seed_dir_routes_reject_path_traversal_and_symlink_escape() {
     let outside_dir = tempfile::tempdir().expect("tempdir for outside secret");
@@ -164,7 +164,7 @@ async fn test_data_and_seed_dir_routes_reject_path_traversal_and_symlink_escape(
     }
 }
 
-// [docs/specs/visual_sidebar.md] SCENARIO: 32.5
+// [docs/specs/visual_sidebar.md] SCENARIO: 5
 #[tokio::test]
 async fn test_visual_sidebar_shows_the_room_image_or_the_placeholder_http() {
     let with_image = TestAppBuilder::default_app();

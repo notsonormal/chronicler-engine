@@ -99,7 +99,7 @@ fn first_history_entry(story: &StoryApp, history: &str) -> String {
         .expect("the prompt holds a history")
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.28
+// [docs/specs/story_memory.md] SCENARIO: 28
 #[tokio::test]
 async fn test_a_draft_call_shows_the_entries_of_a_retry_and_of_its_own_swipe() {
     let story = story_after_two_cuts(|model| model.narration(DRAFT)).await;
@@ -126,7 +126,7 @@ async fn test_a_draft_call_shows_the_entries_of_a_retry_and_of_its_own_swipe() {
     assert_in_order(&block, &[FIRST_ENTRY, SECOND_ENTRY]);
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.29
+// [docs/specs/story_memory.md] SCENARIO: 29
 #[tokio::test]
 async fn test_a_draft_job_writes_the_entries_of_its_cut_first_and_the_next_action_shows_them() {
     let story = StoryApp::new(
@@ -178,7 +178,7 @@ async fn test_a_draft_job_writes_the_entries_of_its_cut_first_and_the_next_actio
     }
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.30
+// [docs/specs/story_memory.md] SCENARIO: 30
 #[tokio::test]
 async fn test_a_swipe_made_from_a_draft_shows_the_entries_of_the_swipe_it_came_from() {
     let (story, _) = story_after_one_cut(|model| {
@@ -217,7 +217,7 @@ async fn test_a_swipe_made_from_a_draft_shows_the_entries_of_the_swipe_it_came_f
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.31
+// [docs/specs/story_memory.md] SCENARIO: 31
 #[tokio::test]
 async fn test_a_swipe_made_from_a_draft_leaves_out_an_entry_of_itself_and_writes_it_again() {
     let draft = long_draft();
@@ -276,7 +276,7 @@ async fn test_a_swipe_made_from_a_draft_leaves_out_an_entry_of_itself_and_writes
     assert_block_lacks(&block, SECOND_ENTRY);
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.32
+// [docs/specs/story_memory.md] SCENARIO: 32
 #[tokio::test]
 async fn test_a_stop_during_the_writer_of_a_draft_job_keeps_the_entries_of_the_calls_before_it() {
     let story = StoryApp::new(

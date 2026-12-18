@@ -22,7 +22,6 @@ if _sys.platform == "win32":
     _sys.stderr = io.TextIOWrapper(_sys.stderr.buffer, encoding="utf-8", errors="replace")
 
 
-# The finder only flags these; the fixer judges each flagged line.
 CHANGE_WORDS = (
     "rename", "renamed", "became", "stays", "no longer", "used to", "was changed",
 )
@@ -60,7 +59,7 @@ WORKSPACE_ROOT = SCRIPT_DIR.parent.parent.parent.parent
 JS_EXTENSIONS = {".js", ".mjs", ".ts"}
 UNCOMMITTED_EXTENSIONS = {".rs", ".py", *JS_EXTENSIONS, ".html", ".css"}
 SCENARIO_TAG_PATTERN = re.compile(
-    r"^//\s*\[docs/specs/[^\]\s]+\.md\]\s*SCENARIO:\s*\d+\.\d+$"
+    r"^//\s*\[docs/specs/[^\]\s]+\.md\]\s*SCENARIO:\s*\d+$"
 )
 
 
@@ -95,7 +94,7 @@ def get_uncommitted_files() -> list[Path]:
 
 
 def get_branch_files(base_branch: Optional[str] = None) -> list[Path]:
-    """The diff starts at the merge base, not at the base branch's tip: a base that moved on after the branch point would otherwise list its own changes."""
+    """Diff from the merge base: a base that moved on after the branch point would otherwise list its own changes."""
     merge_base = _git_lines("merge-base", base_branch or "main", "HEAD")
     if not merge_base:
         return []

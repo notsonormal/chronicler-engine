@@ -16,7 +16,7 @@ A new server process starts the revision again. So a client compares the `revisi
 
 ## Scenarios
 
-#### Scenario 43.1: The answer holds the server id and the revision
+#### Scenario 1: The answer holds the server id and the revision
 
 ```gherkin
 Given a server
@@ -27,7 +27,7 @@ And its `server` is a non-empty string
 And its `revision` is a whole number
 ```
 
-#### Scenario 43.2: The server id is the same in every answer of one server, and differs between two servers
+#### Scenario 2: The server id is the same in every answer of one server, and differs between two servers
 
 ```gherkin
 Given a server
@@ -39,7 +39,7 @@ When the client GET /changes on each server
 Then the two `server` values differ
 ```
 
-#### Scenario 43.3: A read leaves the revision
+#### Scenario 3: A read leaves the revision
 
 ```gherkin
 Given an active Game with a story, a World, a prompt preset and an LLM message
@@ -52,7 +52,7 @@ Then each response status is 200
 And the `revision` of GET /changes stayed the same after each of them
 ```
 
-#### Scenario 43.4: A committed save raises the revision
+#### Scenario 4: A committed save raises the revision
 
 ```gherkin
 Given two Games, the first one active, and a World that no Game uses
@@ -74,7 +74,7 @@ Then the response status is 200
 And the `revision` after the save is greater than the `revision` before it
 ```
 
-#### Scenario 43.5: A save that fails leaves the revision
+#### Scenario 5: A save that fails leaves the revision
 
 ```gherkin
 Given an active Game
@@ -90,7 +90,7 @@ Then the response status is 500
 And the `revision` of GET /changes stayed the same
 ```
 
-#### Scenario 43.6: A change of the busy state raises the revision
+#### Scenario 6: A change of the busy state raises the revision
 
 ```gherkin
 Given an active Game
@@ -103,7 +103,7 @@ And the run has ended
 Then the `revision` went up again
 ```
 
-#### Scenario 43.7: A Job raises the revision when it starts and again when it ends
+#### Scenario 7: A Job raises the revision when it starts and again when it ends
 
 ```gherkin
 Given an active Game, and a model that holds the narrator call
@@ -116,7 +116,7 @@ And the Job ends
 Then the `revision` went up again
 ```
 
-#### Scenario 43.8: A Job in a Game that is not the active Game raises the revision
+#### Scenario 8: A Job in a Game that is not the active Game raises the revision
 
 ```gherkin
 Given a Job that is held at its narrator call in the first Game

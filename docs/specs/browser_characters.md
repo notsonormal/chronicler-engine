@@ -4,7 +4,7 @@ Endpoint: browser DOM.
 
 ## Scenarios
 
-#### Scenario 52.1: Tabbed Character editor switches ARIA tabs cleanly across all four sections
+#### Scenario 1: Tabbed Character editor switches ARIA tabs cleanly across all four sections
 
 ```gherkin
 Given the Worlds tab preview shows a Character
@@ -20,7 +20,7 @@ When the user clears Name, switches to a hidden tab, and submits Save
 Then novalidate allows the POST so the server 400 renders in the error slot
 ```
 
-#### Scenario 52.2: Key auto-fills from Name on create until manually edited (`data-touched`), and stays read-only on edit
+#### Scenario 2: Key auto-fills from Name on create until manually edited (`data-touched`), and stays read-only on edit
 
 ```gherkin
 Given the New Character dialog is open
@@ -32,7 +32,7 @@ When editing an existing Character
 Then the Key input is readOnly and typing into Name does not change Key
 ```
 
-#### Scenario 52.3: Relationship rows can be added and removed in the editor dialog and are posted on Save
+#### Scenario 3: Relationship rows can be added and removed in the editor dialog and are posted on Save
 
 ```gherkin
 Given the Character editor is open for a Character in a World with another Character
@@ -42,7 +42,7 @@ When the user submits Save
 Then POST /worlds/{world_key}/characters or POST /worlds/{world_key}/characters/{key} sends relationships_json containing only the remaining row
 ```
 
-#### Scenario 52.4: Portrait slot picks an existing seed image, shows preview and path, and Remove clears it
+#### Scenario 4: Portrait slot picks an existing seed image, shows preview and path, and Remove clears it
 
 ```gherkin
 Given the Character editor is open with seed images from "data/images/" and "tests/data/images/"
@@ -56,7 +56,7 @@ When the user clicks Remove
 Then the hidden input and preview clear and aria-disabled on Remove becomes "true"
 ```
 
-#### Scenario 52.5: Creating, editing, and deleting a Character from the Worlds tab updates the tree and preview
+#### Scenario 5: Creating, editing, and deleting a Character from the Worlds tab updates the tree and preview
 
 ```gherkin
 Given the Worlds tab is open in a live app
@@ -68,7 +68,7 @@ When the user clicks Delete in the Character preview header, checks the confirma
 Then the Character leaves the tree and the preview falls back to her World
 ```
 
-#### Scenario 52.6: A file chosen in a portrait slot previews in the editor, and picking a seed image or Remove discards the file
+#### Scenario 6: A file chosen in a portrait slot previews in the editor, and picking a seed image or Remove discards the file
 
 ```gherkin
 Given the Character editor is open on the Portrait tab

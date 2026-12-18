@@ -2,7 +2,7 @@
 
 It also enforces the SCENARIO-tag rules of `tests/STRATEGY.md`
 ("SCENARIO tags"): every test under `tests/http/` and `tests/browser/`
-carries a `// [spec] SCENARIO: X.Y` tag, unless an exemption constant
+carries a `// [spec] SCENARIO: N` tag, unless an exemption constant
 below spares it, and tags match their observation surface: `browser_*.md`
 specs are tagged only from `tests/browser/`, and non-`browser_*` specs are
 never tagged from `tests/browser/`. In `tests/browser/` the tag target
@@ -10,7 +10,7 @@ is the `check_*` function a module's `run_*` runner drives, so the tag sits
 on the function the runner calls rather than on a test attribute.
 A scenario has exactly one
 tagged test and a test carries exactly one tag ("SCENARIO tags", the one-test
-rule). A spec file declares each scenario number once, and every `Scenario N.N`
+rule). A spec file declares each scenario number once, and every `Scenario N`
 mention in `tests/` and `docs/specs/` names a spec file on its own line, apart
 from the spec headings.
 
@@ -43,14 +43,13 @@ TEST_DIRS = [
     ENGINE_ROOT / "tests" / "browser",
 ]
 
-SCENARIO_RE = re.compile(r"^#{1,6}\s+Scenario\s+(\d+\.\d+)\b")
+SCENARIO_RE = re.compile(r"^#{1,6}\s+Scenario\s+(\d+):")
 
-# A mention of a scenario in prose: the tag has a colon after the word, so it
-# does not match.
-SCENARIO_MENTION_RE = re.compile(r"Scenarios?\s+\d+\.\d+", re.IGNORECASE)
+# The tag has a colon after the word, so this mention regex skips tags.
+SCENARIO_MENTION_RE = re.compile(r"Scenarios?\s+\d+", re.IGNORECASE)
 
 SCENARIO_COMMENT_RE = re.compile(
-    r"^\s*//\s*\[([^\]]+)\]\s*SCENARIO:\s*(\d+\.\d+)\s*$"
+    r"^\s*//\s*\[([^\]]+)\]\s*SCENARIO:\s*(\d+)\s*$"
 )
 
 TEST_ATTR_RE = re.compile(r"^\s*#\[(tokio::)?test\b")
@@ -107,8 +106,7 @@ def find_duplicate_declarations(
 
 
 class TestFileScan(NamedTuple):
-    """The facts the tag-rule consumers (coverage, untagged, surface, unwired,
-    one-test) derive from, so each test file is parsed once."""
+    """Facts every tag-rule check shares, so each test file is parsed once."""
 
     # (comment line, anchor line, spec path, scenario id), 1-based lines. The
     # anchor is a test attribute, or a `check_*` function in the browser tiers.
@@ -400,7 +398,7 @@ def main() -> int:
     if bare_references:
         print(
             "\nBare scenario references (name the spec file, such as "
-            "`story_log.md`, on the line of each `Scenario N.N`):"
+            "`story_log.md`, on the line of each `Scenario N`):"
         )
         for path, lineno, line in bare_references:
             print(f"  {path.relative_to(ENGINE_ROOT)}:{lineno}  {line}")

@@ -4,7 +4,7 @@ Endpoint: browser DOM.
 
 ## Scenarios
 
-#### Scenario 30.1: Clicking the edit button activates edit mode
+#### Scenario 1: Clicking the edit button activates edit mode
 
 ```gherkin
 Given a story log with at least one .log-entry rendered
@@ -12,7 +12,7 @@ When the client clicks .edit-btn
 Then #edit-textarea appears in the DOM
 ```
 
-#### Scenario 30.2: Cancelling edit restores the original text
+#### Scenario 2: Cancelling edit restores the original text
 
 ```gherkin
 Given edit mode is active (#edit-textarea visible)
@@ -22,7 +22,7 @@ Then #edit-textarea is removed from the DOM
 And .log-entry .text inner text is restored to the original
 ```
 
-#### Scenario 30.3: An entry in edit survives loads of the story log, and the rest of the log loads
+#### Scenario 3: An entry in edit survives loads of the story log, and the rest of the log loads
 
 ```gherkin
 Given edit mode is active (#edit-textarea visible) on a .log-entry, with a typed text
@@ -33,7 +33,7 @@ And #edit-textarea remains in the DOM with the typed text
 And the entry in edit carries data-editing, and #story-log carries data-editing-entry
 ```
 
-#### Scenario 30.4: A failed save restores the entry and unlocks the log
+#### Scenario 4: A failed save restores the entry and unlocks the log
 
 ```gherkin
 Given edit mode is active (#edit-textarea visible) on one .log-entry and another .log-entry exists
@@ -46,7 +46,7 @@ And no .log-entry carries data-editing, and #story-log does not carry data-editi
 And other entries' .edit-btn controls work again
 ```
 
-#### Scenario 30.6: The edit textarea fits the entry and takes focus
+#### Scenario 5: The edit textarea fits the entry and takes focus
 
 ```gherkin
 Given a story log with at least one .log-entry rendered
@@ -55,7 +55,7 @@ Then #edit-textarea takes focus
 And #edit-textarea grows to fit the entry text up to the 50vh cap, scrolling internally beyond it
 ```
 
-#### Scenario 30.7: Escape cancels edit mode
+#### Scenario 6: Escape cancels edit mode
 
 ```gherkin
 Given edit mode is active (#edit-textarea visible)
@@ -69,7 +69,7 @@ And the entry's edit button has focus
 And the edit button still has focus after the load that the end of the edit allows
 ```
 
-#### Scenario 30.8: Ctrl+Enter saves the edit
+#### Scenario 7: Ctrl+Enter saves the edit
 
 ```gherkin
 Given edit mode is active (#edit-textarea visible)
@@ -81,7 +81,7 @@ And the client presses Ctrl+Enter in the old #edit-textarea
 Then the client sends no second save request
 ```
 
-#### Scenario 30.9: Editing locks the entry's swipe controls
+#### Scenario 8: Editing locks the entry's swipe controls
 
 ```gherkin
 Given a story log with at least one .log-entry rendered
@@ -92,7 +92,7 @@ Then the entry's pre-edit action controls are restored immediately
 And its swipe controls work again
 ```
 
-#### Scenario 30.11: A text selection in the log survives a load
+#### Scenario 9: A text selection in the log survives a load
 
 ```gherkin
 Given a story log with at least one .log-entry rendered
@@ -103,7 +103,7 @@ Then the same text is still selected
 And the entries are the same nodes that held the selection
 ```
 
-#### Scenario 30.12: Focus inside a log entry survives a load
+#### Scenario 10: Focus inside a log entry survives a load
 
 ```gherkin
 Given a story log with at least one .log-entry rendered
@@ -114,7 +114,7 @@ Then the same control still has keyboard focus
 And the entry is the same node the control belonged to
 ```
 
-#### Scenario 30.13: The story log is keyboard-scrollable
+#### Scenario 11: The story log is keyboard-scrollable
 
 ```gherkin
 Given a story log whose content overflows its container
@@ -123,7 +123,7 @@ Then #story-log has an accessible name
 And pressing ArrowDown scrolls the log's content
 ```
 
-#### Scenario 30.14: A load that drops the oldest entry keeps the rest
+#### Scenario 12: A load that drops the oldest entry keeps the rest
 
 ```gherkin
 Given a story log showing an oldest entry the next load no longer returns
@@ -132,7 +132,7 @@ Then the dropped entry is removed from the DOM
 And the entries that remain are the same nodes as before the load
 ```
 
-#### Scenario 30.15: Editing locks the other entries' edit controls
+#### Scenario 13: Editing locks the other entries' edit controls
 
 ```gherkin
 Given a story log with at least two .log-entry rendered
@@ -144,7 +144,7 @@ Then #story-log does not carry data-editing-entry
 And every other entry's .edit-btn works again
 ```
 
-#### Scenario 30.17: A successful save holds the edit lock until the load re-renders
+#### Scenario 14: A successful save holds the edit lock until the load re-renders
 
 ```gherkin
 Given edit mode is active on one entry
@@ -155,7 +155,7 @@ And the swipe controls stay locked while the entry still shows its editor
 And the load that follows the save re-renders the log and removes data-editing-entry
 ```
 
-#### Scenario 30.20: A load that appends an entry follows the log's bottom
+#### Scenario 15: A load that appends an entry follows the log's bottom
 
 ```gherkin
 Given a story log whose content overflows its container
@@ -165,7 +165,7 @@ Then #story-log is scrolled to its bottom
 And the appended entry is in view
 ```
 
-#### Scenario 30.21: A load that appends an entry leaves a scrolled-up log alone
+#### Scenario 16: A load that appends an entry leaves a scrolled-up log alone
 
 ```gherkin
 Given a story log whose content overflows its container
@@ -175,7 +175,7 @@ Then #story-log keeps the scroll position it had
 And the bottom of the appended entry stays below the fold
 ```
 
-#### Scenario 30.22: A successful delete keeps keyboard focus in the log
+#### Scenario 17: A successful delete keeps keyboard focus in the log
 
 ```gherkin
 Given a story log with more than one .log-entry rendered
@@ -185,7 +185,7 @@ Then the deleted entry is gone from the log
 And the entry that is now last holds keyboard focus on its Edit control
 ```
 
-#### Scenario 30.23: The first load swap leaves the log at its bottom
+#### Scenario 18: The first load swap leaves the log at its bottom
 
 ```gherkin
 Given a story log whose content overflows its container
@@ -194,7 +194,7 @@ Then #story-log is scrolled to its bottom
 And the newest entry is in view
 ```
 
-#### Scenario 30.25: An invalid answer to a Save reports in the slot of the entry and keeps the draft
+#### Scenario 19: An invalid answer to a Save reports in the slot of the entry and keeps the draft
 
 ```gherkin
 Given edit mode is active on one entry, with a typed text
@@ -208,7 +208,7 @@ When the client clicks the Cancel of the entry in edit
 Then the slot of the entry holds no report
 ```
 
-#### Scenario 30.27: A load that adds the story memory line follows the log's bottom
+#### Scenario 20: A load that adds the story memory line follows the log's bottom
 
 ```gherkin
 Given a story log whose content overflows its container
@@ -221,7 +221,7 @@ Then #story-log holds no .story-memory-line
 And the entries are the ones it showed before
 ```
 
-#### Scenario 30.29: A picture that arrives after the swap keeps a bottom-pinned log at its bottom
+#### Scenario 21: A picture that arrives after the swap keeps a bottom-pinned log at its bottom
 
 ```gherkin
 Given a story log whose content overflows its container
@@ -231,7 +231,7 @@ Then #story-log is scrolled to its bottom
 And the Message that holds the picture is in view
 ```
 
-#### Scenario 30.30: A picture that arrives after the swap leaves an unpinned log alone
+#### Scenario 22: A picture that arrives after the swap leaves an unpinned log alone
 
 ```gherkin
 Given a story log whose content overflows its container
@@ -241,7 +241,7 @@ Then #story-log keeps the scroll position it had
 And the picture stays below the fold, and any entry in edit stays in edit
 ```
 
-#### Scenario 30.35: A load that adds the pending Input row follows the log's bottom
+#### Scenario 23: A load that adds the pending Input row follows the log's bottom
 
 The pending Input carries `data-pending="input"` and no `data-id`, so it adds no saved Message to the story log.
 

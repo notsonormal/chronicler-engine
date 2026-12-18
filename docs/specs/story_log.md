@@ -7,7 +7,7 @@ Endpoints:
 
 ## Scenarios
 
-#### Scenario 8.1: Delete-last between actions — deleted narration stays absent
+#### Scenario 1: Delete-last between actions — deleted narration stays absent
 
 ```gherkin
 Given a Game whose story log holds only its opening Narration
@@ -22,7 +22,7 @@ And no Narration entry's text equals narration A's text
 And the story log holds narration B
 ```
 
-#### Scenario 8.2: Delete mid-sequence removes the targeted narration
+#### Scenario 2: Delete mid-sequence removes the targeted narration
 
 ```gherkin
 Given a Game whose story log holds only its opening Narration
@@ -38,7 +38,7 @@ Then the story log holds exactly 3 Input entries
 And no Narration entry's text equals narration B's text
 ```
 
-#### Scenario 8.3: Deleting the Narration leaves a typed Input that refuses a Retry
+#### Scenario 3: Deleting the Narration leaves a typed Input that refuses a Retry
 
 ```gherkin
 Given a Game whose story log holds only its opening Narration
@@ -51,7 +51,7 @@ Then the response is 400, since a typed Input has no Retry
 And within 1 s, the Game is no longer busy
 ```
 
-#### Scenario 8.4: Delete-last removes the rendered log entry
+#### Scenario 4: Delete-last removes the rendered log entry
 
 ```gherkin
 Given a Game whose story log holds only its opening Narration
@@ -64,7 +64,7 @@ Then the response is 200 with an empty body
 And the client GET /screen?parts=story-log renders exactly one fewer .log-entry
 ```
 
-#### Scenario 8.5: Story-log fragment declares no log container
+#### Scenario 5: Story-log fragment declares no log container
 
 ```gherkin
 Given a game state with at least one message entry
@@ -74,7 +74,7 @@ And the response body contains no id="story-log" declaration
 And the response body contains no class="story-log" declaration
 ```
 
-#### Scenario 8.6: Every icon-only control in the story log has an accessible name
+#### Scenario 6: Every icon-only control in the story log has an accessible name
 
 ```gherkin
 Given a game with at least 2 Messages and a stored trigger
@@ -86,7 +86,7 @@ And a button that has a tooltip is named by the same words
 And every icon in the response is hidden from assistive technology
 ```
 
-#### Scenario 8.8: The story log shows the text while the analysis holds the Job
+#### Scenario 7: The story log shows the text while the analysis holds the Job
 
 ```gherkin
 Given a Game whose Job is held at the analysis call of a Narration
@@ -95,7 +95,7 @@ Then the rendered log holds the Narration's text
 And the client GET /screen?parts=status-display answers the status "thinking" with the label "Quantifying…"
 ```
 
-#### Scenario 8.9: An edit of a Message that does not exist answers 400
+#### Scenario 8: An edit of a Message that does not exist answers 400
 
 ```gherkin
 Given a Game whose story log holds its opening Narration
@@ -104,7 +104,7 @@ Then the response is 400 Bad Request carrying "Message not found"
 And the story log holds every Message it held before
 ```
 
-#### Scenario 8.10: A delete on the opening alone answers 400
+#### Scenario 9: A delete on the opening alone answers 400
 
 ```gherkin
 Given a Game whose story log holds only its opening Narration
@@ -113,7 +113,7 @@ Then the response is 400 Bad Request carrying "The story keeps its last message"
 And the story log still holds the opening Narration
 ```
 
-#### Scenario 8.11: The story log of a long story ends at the last Message
+#### Scenario 10: The story log of a long story ends at the last Message
 
 ```gherkin
 Given a Game whose story holds 53 Messages
@@ -124,7 +124,7 @@ And the first .log-entry is the fourth stored Message
 And the Delete and Retry controls sit on the last .log-entry
 ```
 
-#### Scenario 8.12: Delete-last in a long story removes the entry the player sees
+#### Scenario 11: Delete-last in a long story removes the entry the player sees
 
 ```gherkin
 Given a Game whose story holds 53 Messages
@@ -137,7 +137,7 @@ And no .log-entry holds the deleted Message
 And the first .log-entry is the third stored Message
 ```
 
-#### Scenario 8.13: In a long story the oldest entry of the story log shows its room
+#### Scenario 12: In a long story the oldest entry of the story log shows its room
 
 ```gherkin
 Given a Game whose story holds 53 Messages
@@ -148,7 +148,7 @@ And the first .log-entry shows the room "Test Room"
 And no other .log-entry shows a room
 ```
 
-#### Scenario 8.14: The story log offers Retrigger on an Impersonate Input
+#### Scenario 13: The story log offers Retrigger on an Impersonate Input
 
 ```gherkin
 Given a Game whose last Message is an Impersonate Input
@@ -158,7 +158,7 @@ Then the last .log-entry carries the `.retrigger-btn` control
 And no other .log-entry carries it
 ```
 
-#### Scenario 8.15: An edit answers nothing and the story log shows the new text
+#### Scenario 14: An edit answers nothing and the story log shows the new text
 
 ```gherkin
 Given a Game whose last Message is a Narration
@@ -167,7 +167,7 @@ Then the response is 200 with an empty body
 And the client GET /screen?parts=story-log shows the new text on that Message
 ```
 
-#### Scenario 8.16: The story log sends its requests through htmx and renders the controls of an edit
+#### Scenario 15: The story log sends its requests through htmx and renders the controls of an edit
 
 ```gherkin
 Given a Game whose story ends on an Impersonate Input that offers Retrigger
@@ -182,7 +182,7 @@ Then the Previous swipe control and the Next swipe control are htmx requests tha
 And no button of the log calls a script that sends a request
 ```
 
-#### Scenario 8.26: Editing a Message replaces `{{user}}` with the Persona's name
+#### Scenario 16: Editing a Message replaces `{{user}}` with the Persona's name
 
 ```gherkin
 Given a Game whose Persona is "Julian" and whose last Message is a Narration
@@ -196,7 +196,7 @@ And GET /screen?parts=story-log renders "Julian steps past {{persona_background}
 
 The World description shows above the opening Narration. It is no Message. An image shows only in the text that the World's author wrote: the World description and the opening Narration that the World made. An image line is a line that holds only a Markdown image.
 
-#### Scenario 8.19: A new Game shows the World description above the opening Narration, and the prompt does not change
+#### Scenario 17: A new Game shows the World description above the opening Narration, and the prompt does not change
 
 ```gherkin
 Given a World whose description is Markdown that holds "{{user}}" and a list
@@ -210,7 +210,7 @@ Then the narrator's prompt holds the description once, in <WorldLore>
 And the history of the narrator's prompt holds the opening Narration and the Input only
 ```
 
-#### Scenario 8.20: A World with an empty description shows no description block
+#### Scenario 18: A World with an empty description shows no description block
 
 ```gherkin
 Given a World whose description is empty
@@ -220,7 +220,7 @@ Then the response holds the opening Narration
 And the response holds no .world-description block
 ```
 
-#### Scenario 8.21: The World description leaves the story log with the opening Narration
+#### Scenario 19: The World description leaves the story log with the opening Narration
 
 ```gherkin
 Given a Game whose story holds 53 Messages
@@ -229,7 +229,7 @@ Then the response renders exactly 50 .log-entry
 And the response holds no .world-description block
 ```
 
-#### Scenario 8.22: The opening Narration and the World description show every image, local or remote
+#### Scenario 20: The opening Narration and the World description show every image, local or remote
 
 ```gherkin
 Given a World whose Scenario text holds an image line with a local path and an image line with a remote address
@@ -240,7 +240,7 @@ Then the opening .log-entry shows the local image and the remote image, each wit
 And the .world-description block shows its local image and its remote image
 ```
 
-#### Scenario 8.23: A Narration, an Input and a Retry of the opening show no image
+#### Scenario 21: A Narration, an Input and a Retry of the opening show no image
 
 ```gherkin
 Given a Game whose story holds only its opening Narration
@@ -253,7 +253,7 @@ Then the story log shows no image in the Input and none in the Narration
 And the story log shows no empty paragraph where an image line stood
 ```
 
-#### Scenario 8.24: No image line of the opening Narration or the World description reaches a prompt
+#### Scenario 22: No image line of the opening Narration or the World description reaches a prompt
 
 ```gherkin
 Given a World whose description and Scenario text hold image lines
@@ -267,7 +267,7 @@ Then the Options prompt holds the text of the opening Narration and no image lin
 And the record of each LLM message holds no image line
 ```
 
-#### Scenario 8.25: A Narration shows a link only to a web address
+#### Scenario 23: A Narration shows a link only to a web address
 
 A link in story text shows only when its address starts with `http://` or `https://`. Another link shows only its words.
 
@@ -278,7 +278,7 @@ Then the story log shows the words of the first link, with no link and no "javas
 And the story log shows the second link with its address
 ```
 
-#### Scenario 8.27: The Rewrite control shows on the last Message only
+#### Scenario 24: The Rewrite control shows on the last Message only
 
 ```gherkin
 Given a story log with an Input and the Narration that answers it
@@ -289,7 +289,7 @@ When the last Message is an Input
 Then that Input's .log-entry carries .rewrite-btn
 ```
 
-#### Scenario 8.28: A shown Narration carries none of the model's thought blocks, channel markers or turn markers
+#### Scenario 25: A shown Narration carries none of the model's thought blocks, channel markers or turn markers
 
 A thought block holds the model's private reasoning, and a channel marker or a turn marker is a control token.
 
@@ -300,7 +300,7 @@ Then the story log shows the Narration without any thought block, channel marker
 And none of the thought text shows
 ```
 
-#### Scenario 8.29: A Narration paragraph that starts with spaces shows as plain story text, not as a code block
+#### Scenario 26: A Narration paragraph that starts with spaces shows as plain story text, not as a code block
 
 ```gherkin
 Given a model whose Narration has a paragraph after a blank line that starts with four spaces

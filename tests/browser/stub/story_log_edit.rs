@@ -32,7 +32,7 @@ async fn enter_narration_edit(page: &playwright_rs::Page) {
     wait_until_visible(page, "#edit-textarea", Duration::from_millis(500)).await;
 }
 
-// [docs/specs/browser_story_log.md] SCENARIO: 30.1
+// [docs/specs/browser_story_log.md] SCENARIO: 1
 async fn check_edit_mode_activates_on_click(page: playwright_rs::Page, _stub: StubServer) {
     let clicked = page
         .evaluate::<(), bool>(
@@ -53,7 +53,7 @@ async fn check_edit_mode_activates_on_click(page: playwright_rs::Page, _stub: St
     wait_until_visible(&page, "#edit-textarea", Duration::from_millis(500)).await;
 }
 
-// [docs/specs/browser_story_log.md] SCENARIO: 30.2
+// [docs/specs/browser_story_log.md] SCENARIO: 2
 async fn check_edit_cancel_restores_original(page: playwright_rs::Page, _stub: StubServer) {
     let original_text = narration_text(&page).await;
     assert!(!original_text.is_empty(), "Should have original text");
@@ -92,7 +92,7 @@ async fn check_edit_cancel_restores_original(page: playwright_rs::Page, _stub: S
     );
 }
 
-// [docs/specs/browser_story_log.md] SCENARIO: 30.3
+// [docs/specs/browser_story_log.md] SCENARIO: 3
 async fn check_an_entry_in_edit_survives_loads_of_the_story_log(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -159,7 +159,7 @@ const OTHER_EDIT_UNLOCKED: &str = r#"(() => {
         && getComputedStyle(other).pointerEvents !== 'none';
 })()"#;
 
-// [docs/specs/browser_story_log.md] SCENARIO: 30.4
+// [docs/specs/browser_story_log.md] SCENARIO: 4
 async fn check_failed_save_restores_entry_and_releases_the_edit_marks(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -246,7 +246,7 @@ async fn check_failed_save_restores_entry_and_releases_the_edit_marks(
     );
 }
 
-// [docs/specs/browser_story_log.md] SCENARIO: 30.6
+// [docs/specs/browser_story_log.md] SCENARIO: 5
 async fn check_edit_textarea_fits_content_and_takes_focus(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -305,7 +305,7 @@ async fn check_edit_textarea_fits_content_and_takes_focus(
     );
 }
 
-// [docs/specs/browser_story_log.md] SCENARIO: 30.7
+// [docs/specs/browser_story_log.md] SCENARIO: 6
 async fn check_escape_cancels_edit(page: playwright_rs::Page, stub: StubServer) {
     install_story_load_counter(&page).await;
     let original_text = narration_text(&page).await;
@@ -371,7 +371,7 @@ async fn check_escape_cancels_edit(page: playwright_rs::Page, stub: StubServer) 
     );
 }
 
-// [docs/specs/browser_story_log.md] SCENARIO: 30.8
+// [docs/specs/browser_story_log.md] SCENARIO: 7
 async fn check_keyboard_save_shortcuts_submit_edit(page: playwright_rs::Page, stub: StubServer) {
     page.evaluate::<(), ()>(
         r#"(() => {
@@ -459,7 +459,7 @@ const CLICK_RETRY_AND_COUNT: &str = r#"(() => {
     return window.__retries - before;
 })()"#;
 
-// [docs/specs/browser_story_log.md] SCENARIO: 30.9
+// [docs/specs/browser_story_log.md] SCENARIO: 8
 async fn check_edit_locks_entry_controls_and_cancel_restores_them(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -547,7 +547,7 @@ const CLICK_OTHER_EDIT_AND_COUNT: &str = r#"(() => {
     return window.__editOpens;
 })()"#;
 
-// [docs/specs/browser_story_log.md] SCENARIO: 30.15
+// [docs/specs/browser_story_log.md] SCENARIO: 13
 async fn check_edit_locks_the_other_entries_edit_controls(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -584,7 +584,7 @@ async fn check_edit_locks_the_other_entries_edit_controls(
     wait_until_hidden(&page, "#edit-textarea", Duration::from_millis(500)).await;
 }
 
-// [docs/specs/browser_story_log.md] SCENARIO: 30.17
+// [docs/specs/browser_story_log.md] SCENARIO: 14
 async fn check_successful_save_holds_the_edit_lock_until_the_load(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -669,7 +669,7 @@ async fn check_successful_save_holds_the_edit_lock_until_the_load(
     );
 }
 
-// [docs/specs/browser_story_log.md] SCENARIO: 30.22
+// [docs/specs/browser_story_log.md] SCENARIO: 17
 async fn check_successful_delete_keeps_focus_in_the_story_log(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -713,7 +713,7 @@ async fn check_successful_delete_keeps_focus_in_the_story_log(
 
 const EDIT_SLOT: &str = "[data-editing] .edit-actions > [data-error-slot]";
 
-// [docs/specs/browser_story_log.md] SCENARIO: 30.25
+// [docs/specs/browser_story_log.md] SCENARIO: 19
 async fn check_an_invalid_save_reports_in_the_edit_slot_and_keeps_the_draft(
     page: playwright_rs::Page,
     stub: StubServer,

@@ -24,7 +24,7 @@ holds the typed input. The saved World reaches the screen when the panel loads.
 
 ### World Narrator Mode, Perspective and Tense
 
-#### Scenario 25.28: A World save writes Narrator Mode, Perspective and Tense
+#### Scenario 1: A World save writes Narrator Mode, Perspective and Tense
 
 ```gherkin
 Given a seeded World in Interactive Fiction mode with perspective "second" and tense "past"
@@ -36,7 +36,7 @@ Then the response is a 200 with an empty body
 And the created World carries mode "interactive_fiction", perspective "second", and tense "present"
 ```
 
-#### Scenario 25.29: A World save omitting or passing an unknown Narrator Mode, Perspective or Tense answers 400 and writes nothing
+#### Scenario 2: A World save omitting or passing an unknown Narrator Mode, Perspective or Tense answers 400 and writes nothing
 
 ```gherkin
 Given a seeded World in Interactive Fiction mode with perspective "second" and tense "past"
@@ -60,7 +60,7 @@ And no World of that key is stored
 
 The options toggle is a urlencoded checkbox: a checked box posts "true". An unchecked box is absent from the post.
 
-#### Scenario 25.4: The options toggle obeys the checkbox grammar
+#### Scenario 3: The options toggle obeys the checkbox grammar
 
 ```gherkin
 Given a seeded world with options_always_on disabled
@@ -72,7 +72,7 @@ Then the stored world's options_always_on is false
 
 ### World edit form
 
-#### Scenario 25.6: The world edit form renders the Narrator Mode, Perspective and Tense selects with the stored values
+#### Scenario 4: The world edit form renders the Narrator Mode, Perspective and Tense selects with the stored values
 
 ```gherkin
 Given a seeded world with key "if_world" in Interactive Fiction mode (Second person, Past)
@@ -88,7 +88,7 @@ And the form holds no fieldset, no legend, no saved flag, and no Cancel scope no
 And the editor root is a dialog form (`data-dialog-form`) with the title `edit-dialog-title`, and carries no hx-target
 ```
 
-#### Scenario 25.24: The New World form holds the inputs that a World create posts
+#### Scenario 5: The New World form holds the inputs that a World create posts
 
 ```gherkin
 Given a fresh app state
@@ -103,7 +103,7 @@ And the form holds no fieldset and no legend
 
 ### A World update
 
-#### Scenario 25.25: A World update keeps the default Scenario only while the form still holds it
+#### Scenario 6: A World update keeps the default Scenario only while the form still holds it
 
 ```gherkin
 Given a seeded World whose default Scenario is "test_intro", which its Scenarios hold
@@ -117,7 +117,7 @@ And the stored World names no default Scenario
 
 ### A failed World update
 
-#### Scenario 25.17: A World update whose map or Scenarios field is not JSON answers 400
+#### Scenario 7: A World update whose map or Scenarios field is not JSON answers 400
 
 ```gherkin
 Given a seeded World
@@ -126,7 +126,7 @@ Then each response status is "400 Bad Request"
 And the first line of each body starts with `The World "Typed Name" was not saved: Invalid map JSON` or `The World "Typed Name" was not saved: Invalid scenarios JSON`
 ```
 
-#### Scenario 25.19: A World create whose map or Scenarios field is not JSON answers 400
+#### Scenario 8: A World create whose map or Scenarios field is not JSON answers 400
 
 ```gherkin
 Given an app with no World of the typed key
@@ -137,7 +137,7 @@ And the first line of each body starts with `The World "Typed Name" was not crea
 
 ### World creation answers 400 for an existing identifier
 
-#### Scenario 25.7: Creating a World whose identifier already exists answers 400
+#### Scenario 9: Creating a World whose identifier already exists answers 400
 
 ```gherkin
 Given a seeded world with identifier "if_world", a description and a room map
@@ -149,7 +149,7 @@ And the stored World keeps its name, description, and map
 
 ### World tree and preview
 
-#### Scenario 25.8: The World tree and preview pluralise the Game count
+#### Scenario 10: The World tree and preview pluralise the Game count
 
 ```gherkin
 Given a seeded World with exactly one Game
@@ -164,7 +164,7 @@ And the client GET /screen?parts=worlds
 Then the World preview shows "2 Games"
 ```
 
-#### Scenario 25.13: Group preview rows show shortened descriptions while the selected World preview shows the full description
+#### Scenario 11: Group preview rows show shortened descriptions while the selected World preview shows the full description
 
 ```gherkin
 Given a seeded World whose description is longer than a shortened preview, and a Character in that World with a long description
@@ -176,7 +176,7 @@ Then the Character row shows the start of the Character description, cut at a wo
 And the row does not show the end of the Character description
 ```
 
-#### Scenario 25.23: The World tree lists the Worlds by name
+#### Scenario 12: The World tree lists the Worlds by name
 
 ```gherkin
 Given a seeded World "Test World", then a World "Mist Harbour", then a World "apple Orchard"
@@ -184,7 +184,7 @@ When the client GET /screen?parts=worlds
 Then the World tree lists the Worlds by name, ignoring letter case: "apple Orchard", "Mist Harbour", "Test World"
 ```
 
-#### Scenario 25.33: The preview flags Triggers and relationships that name a missing Character or Room
+#### Scenario 13: The preview flags Triggers and relationships that name a missing Character or Room
 
 ```gherkin
 Given a World with a Trigger naming a missing Character, a Trigger naming a missing Room, and a Character whose relationship names a missing Character
@@ -194,7 +194,7 @@ And the tree marks those Trigger leaves as flagged
 And the Character preview flags the relationship as naming nobody
 ```
 
-#### Scenario 25.34: A stale selection falls back safely and no Worlds shows an empty-state line
+#### Scenario 14: A stale selection falls back safely and no Worlds shows an empty-state line
 
 ```gherkin
 Given a World with no matching Character, World Persona, or Trigger for the requested selection
@@ -210,7 +210,7 @@ Then the tree shows only "Create New World" and "Free Personas"
 And the preview pane shows an empty-state line
 ```
 
-#### Scenario 25.35: A malformed worlds_selection answers 400 and renders nothing
+#### Scenario 15: A malformed worlds_selection answers 400 and renders nothing
 
 ```gherkin
 Given an engine with a seeded World
@@ -220,7 +220,7 @@ And each body is an error fragment naming worlds_selection
 And no body holds a template
 ```
 
-#### Scenario 25.36: A World, Character, or Trigger whose key holds a colon can be selected
+#### Scenario 16: A World, Character, or Trigger whose key holds a colon can be selected
 
 ```gherkin
 Given a seeded World whose key holds ":" with a Character and a Trigger whose keys also hold ":"
@@ -232,7 +232,7 @@ And each preview pane renders the matching World, Character, or Trigger
 
 ### World delete
 
-#### Scenario 25.37: The preview pane renders each tree item kind
+#### Scenario 17: The preview pane renders each tree item kind
 
 ```gherkin
 Given a seeded World with Rooms, Characters (with headshot and profile pictures, card text, relationships, inventory, and a Trigger naming one), a World Persona, ordered Triggers, and a Free Persona, plus a second World with a Character
@@ -246,7 +246,7 @@ And the Trigger preview shows the condition sentence, direction, and key
 And the card text of the second World's Character does not appear when another item is selected
 ```
 
-#### Scenario 25.10: The 400 of a World delete pluralises the game count
+#### Scenario 18: The 400 of a World delete pluralises the game count
 
 ```gherkin
 Given a seeded World with exactly one game
@@ -259,7 +259,7 @@ Then the text reads "Cannot delete world with 2 games"
 And the World is still stored
 ```
 
-#### Scenario 25.11: A World delete removes a World with no games, and an unknown key changes nothing
+#### Scenario 19: A World delete removes a World with no games, and an unknown key changes nothing
 
 ```gherkin
 Given a seeded World "if_world" with no games
@@ -271,7 +271,7 @@ When the client POST /worlds/nonexistent/delete
 Then the response is a 200 with an empty body
 ```
 
-#### Scenario 25.30: Deleting a World deletes its World Personas and keeps free Personas
+#### Scenario 20: Deleting a World deletes its World Personas and keeps free Personas
 
 ```gherkin
 Given a seeded World "if_world" with no games, a World Persona of "if_world", and a free Persona
@@ -281,7 +281,7 @@ And a following GET /fragment/games/new no longer lists that World Persona
 And it still lists the free Persona
 ```
 
-#### Scenario 25.31: A deleted seeded World stays deleted after a restart while a new World arrives
+#### Scenario 21: A deleted seeded World stays deleted after a restart while a new World arrives
 
 ```gherkin
 Given a seed folder holding World "seed_a" with a World Persona, World "other", and a free Persona
@@ -295,7 +295,7 @@ And a following GET /fragment/games/new does not list the World Persona of "seed
 
 ### The rules and the room image of the World form
 
-#### Scenario 25.21: The rules field saves one rule for each non-blank line, trimmed
+#### Scenario 22: The rules field saves one rule for each non-blank line, trimmed
 
 ```gherkin
 Given a seeded World with no rules
@@ -307,7 +307,7 @@ Then the response is a 200 with an empty body
 And the new stored World holds the rules "a" and "b", in that order
 ```
 
-#### Scenario 25.22: The default room image field saves a path and drops an empty value
+#### Scenario 23: The default room image field saves a path and drops an empty value
 
 ```gherkin
 Given a seeded World with no default room image
@@ -325,7 +325,7 @@ Then the response is a 200 with an empty body
 And that stored World holds no default room image
 ```
 
-#### Scenario 25.32: A World update preserves its stored Triggers and Lorebook
+#### Scenario 24: A World update preserves its stored Triggers and Lorebook
 
 ```gherkin
 Given a seeded World whose Triggers and Lorebook hold entries

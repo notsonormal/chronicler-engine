@@ -37,7 +37,7 @@ async fn error_detail_popover_open(page: &playwright_rs::Page, popover_id: &str)
     .unwrap_or(false)
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.22
+// [docs/specs/browser_dashboard.md] SCENARIO: 10
 async fn check_degraded_role_raises_status_banner(page: playwright_rs::Page, stub: StubServer) {
     let failures = stub.failure_handle();
     failures.set_header_degraded(true);
@@ -86,7 +86,7 @@ async fn check_degraded_role_raises_status_banner(page: playwright_rs::Page, stu
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.18
+// [docs/specs/browser_dashboard.md] SCENARIO: 8
 async fn check_failed_screen_load_leaves_the_parts_unchanged_and_shows_the_screen_error(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -139,7 +139,7 @@ async fn check_failed_screen_load_leaves_the_parts_unchanged_and_shows_the_scree
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.26
+// [docs/specs/browser_dashboard.md] SCENARIO: 13
 async fn check_status_details_popover_survives_a_load(page: playwright_rs::Page, stub: StubServer) {
     let status = stub.status_handle();
     status.set(StubStatus::Error(
@@ -235,7 +235,7 @@ fn assert_popover_inside_window(bounds: (f64, f64, f64, f64), viewport: (f64, f6
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.40
+// [docs/specs/browser_dashboard.md] SCENARIO: 20
 async fn check_a_confirm_with_no_answer_error_or_refusal_keeps_the_preview(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -317,7 +317,7 @@ async fn check_a_confirm_with_no_answer_error_or_refusal_keeps_the_preview(
     }
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.21
+// [docs/specs/browser_dashboard.md] SCENARIO: 9
 async fn check_generation_error_clamps_to_one_line_with_popover(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -493,7 +493,7 @@ async fn check_generation_error_clamps_to_one_line_with_popover(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.33
+// [docs/specs/browser_dashboard.md] SCENARIO: 15
 async fn check_failed_panel_load_reports_in_the_screen_error(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -548,7 +548,7 @@ async fn check_failed_panel_load_reports_in_the_screen_error(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.34
+// [docs/specs/browser_dashboard.md] SCENARIO: 16
 async fn check_failed_row_button_reports_in_the_notice(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -672,7 +672,7 @@ async fn check_failed_row_button_reports_in_the_notice(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.38
+// [docs/specs/browser_dashboard.md] SCENARIO: 18
 async fn check_engine_recovery_clears_the_banner(page: playwright_rs::Page, stub: StubServer) {
     let lifecycle = stub.lifecycle_handle();
     lifecycle.stop();
@@ -722,7 +722,7 @@ async fn wait_for_banner_visible(page: &playwright_rs::Page, expected: bool) -> 
     .await
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.101
+// [docs/specs/browser_dashboard.md] SCENARIO: 65
 async fn check_dismissing_role_failure_survives_reloads_tabs_and_deletes_until_newer_id(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -868,7 +868,7 @@ async fn check_dismissing_role_failure_survives_reloads_tabs_and_deletes_until_n
     eval_string(&page, "() => { localStorage.clear(); return ''; }").await;
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.102
+// [docs/specs/browser_dashboard.md] SCENARIO: 66
 async fn check_unreachable_banner_stays_visible_without_dismiss_when_role_failures_dismissed(
     page: playwright_rs::Page,
     stub: StubServer,

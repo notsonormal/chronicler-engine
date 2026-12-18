@@ -17,7 +17,7 @@ The Character editor, copy dialog, and delete confirmation dialog render inside 
 
 ## Scenarios
 
-#### Scenario 51.1: Creating a Character saves all fields, trims name, drops blank inventory lines and empty relationship rows
+#### Scenario 1: Creating a Character saves all fields, trims name, drops blank inventory lines and empty relationship rows
 
 ```gherkin
 Given a World "redmist_estate" with an existing Character "gabriella"
@@ -26,7 +26,7 @@ Then the response is 200 with an empty body
 And the stored Character "elara_vance" has trimmed name "Elara Vance", inventory ["silver ring", "lantern"], only the non-empty relationship with "gabriella", and both image paths
 ```
 
-#### Scenario 51.2: Creating a Character refuses blank names, bad keys, duplicate keys, deleted seed keys, and duplicate names with 400
+#### Scenario 2: Creating a Character refuses blank names, bad keys, duplicate keys, deleted seed keys, and duplicate names with 400
 
 ```gherkin
 Given a World "test" with Character "character_1" ("Test Character") and a deleted seed key "removed_seed"
@@ -38,7 +38,7 @@ When the client POST /worlds/test/characters with duplicate name "  test charact
 Then every response is 400 and nothing is created
 ```
 
-#### Scenario 51.3: Editing a Character saves updates, keeps the immutable key, and preserves flagged missing-Character relationships
+#### Scenario 3: Editing a Character saves updates, keeps the immutable key, and preserves flagged missing-Character relationships
 
 ```gherkin
 Given a Character "gabriella" whose relationships include a missing Character key "ghost_char"
@@ -49,7 +49,7 @@ When the client POST /worlds/redmist_estate/characters/gabriella with the name o
 Then the response is 400 and the stored Character is unchanged
 ```
 
-#### Scenario 51.4: Relationships refuse self, duplicate target, blank description, blank target, and malformed JSON with 400
+#### Scenario 4: Relationships refuse self, duplicate target, blank description, blank target, and malformed JSON with 400
 
 ```gherkin
 Given a World with Characters "alpha" and "beta"
@@ -57,7 +57,7 @@ When the client submits a relationship with "alpha" targeting "alpha", two rows 
 Then every response is 400 and the stored Character is unchanged
 ```
 
-#### Scenario 51.5: Edit and create forms show plain-text Triggers without links and list seed images recursively
+#### Scenario 5: Edit and create forms show plain-text Triggers without links and list seed images recursively
 
 ```gherkin
 Given an app configured with seed directory "tests/data" and a World containing Character "gabriella", Trigger "Gabriella Introduction", a Trigger without narration keyed "gabriella_silent_flag", and a missing-Character relationship
@@ -68,7 +68,7 @@ When the client GET /fragment/worlds/redmist_estate/characters/new
 Then the response is 200 and includes an editable autokey input and the save-first Triggers hint
 ```
 
-#### Scenario 51.6: Delete confirmation states Games going on, named Triggers stopping, and named Characters keeping a missing name
+#### Scenario 6: Delete confirmation states Games going on, named Triggers stopping, and named Characters keeping a missing name
 
 ```gherkin
 Given a World with two active Games, Character "gabriella" referenced by Trigger "Gabriella Introduction", a Trigger without narration keyed "gabriella_silent_flag", and by Character "carla"'s relationship, and an unreferenced Character "louise"
@@ -78,7 +78,7 @@ When the client GET /fragment/worlds/redmist_estate/characters/louise/delete
 Then the response is 200 and states 2 Games keep playing and "Nothing else names this Character."
 ```
 
-#### Scenario 51.7: Deleting a Character works with active Games, leaves Triggers and relationships intact, and blocks key reuse
+#### Scenario 7: Deleting a Character works with active Games, leaves Triggers and relationships intact, and blocks key reuse
 
 ```gherkin
 Given a World with an active Game, Character "gabriella" named by a Trigger and by another Character's relationship
@@ -88,7 +88,7 @@ And "gabriella" is removed while the Game, Trigger, and other Character's relati
 And a subsequent POST /worlds/redmist_estate/characters with id="gabriella" answers 400
 ```
 
-#### Scenario 51.8: Editing or deleting a Character deleted by another tab answers 404 with her name and writes nothing
+#### Scenario 8: Editing or deleting a Character deleted by another tab answers 404 with her name and writes nothing
 
 ```gherkin
 Given Character "gabriella" was already deleted from World "redmist_estate"
@@ -98,7 +98,7 @@ When the client GETs or POSTs Character create, update, or delete endpoints for 
 Then every response is 404 naming the missing World
 ```
 
-#### Scenario 51.9: Editing a Character reaches the Action prompt and a subsequent edit reaches the Retry prompt of a running Game
+#### Scenario 9: Editing a Character reaches the Action prompt and a subsequent edit reaches the Retry prompt of a running Game
 
 ```gherkin
 Given an active Game in World "test" with Character "character_1" present in the starting room
@@ -108,7 +108,7 @@ When after the action settles the client updates "character_1" via POST /worlds/
 Then the Retry narrator LLM request carries the newly edited description, personality, and relationship text and not the earlier action markers
 ```
 
-#### Scenario 51.10: Uploading a portrait into a slot stores the image, names it on the Character, serves it at /images/<hash>, and shows it in the portrait strip of a Game
+#### Scenario 10: Uploading a portrait into a slot stores the image, names it on the Character, serves it at /images/<hash>, and shows it in the portrait strip of a Game
 
 ```gherkin
 Given a World "test" with Character "character_1" in the starting room of an active Game
@@ -125,7 +125,7 @@ When the client POST /worlds/test/characters/uploader with both names kept in he
 Then the response is 200 and the edit form of "uploader" still names both images
 ```
 
-#### Scenario 51.11: A file of a refused type or size answers 400 or 413 and stores nothing, and so does a save that fails after the file is read
+#### Scenario 11: A file of a refused type or size answers 400 or 413, and a save that fails after the read stores nothing
 
 The form of a card save has a size limit of 21 MB: two images of 10 MB and 1 MB for the text fields.
 
@@ -148,7 +148,7 @@ When the client GET /images/<hash> for a hash that no upload holds
 Then the response is 404
 ```
 
-#### Scenario 51.12: An upload that no card names any more is deleted at the save or the delete, and an upload that another card names stays
+#### Scenario 12: An upload that no card names is deleted at the save or the delete, and an upload that another card names stays
 
 ```gherkin
 Given Character "uploader" in World "test", Character "twin" in World "second_world" and Free Persona "keeper", who all name the same upload in their headshot
@@ -165,7 +165,7 @@ When the client deletes "uploader"
 Then GET /images/<hash> of both remaining uploads answers 404
 ```
 
-#### Scenario 51.13: The portrait picker of the Character editor lists the uploads after the seed images
+#### Scenario 13: The portrait picker of the Character editor lists the uploads after the seed images
 
 ```gherkin
 Given a World "test" and an uploaded image "/images/<hash>" that a Character names
@@ -173,7 +173,7 @@ When the client GET /fragment/worlds/test/characters/new
 Then each slot's picker lists the seed images and then "/images/<hash>"
 ```
 
-#### Scenario 51.14: Deleting a World deletes the uploads that only its cards name
+#### Scenario 14: Deleting a World deletes the uploads that only its cards name
 
 ```gherkin
 Given World "second_world" with Characters "alone" (PNG upload) and "shared" (JPEG upload) and World Persona "resident" (WebP upload), and Character "elsewhere" in World "test" with the same JPEG upload
@@ -182,7 +182,7 @@ Then the response is 200 with an empty body
 And GET /images/<hash> answers 404 for the PNG and WebP uploads and 200 for the JPEG upload
 ```
 
-#### Scenario 51.15: A Character copies to every other World, keeps its key or takes the first free suffix, and leaves a running Game unchanged
+#### Scenario 15: A Character copies to every other World, keeps its key or takes the first free suffix, and leaves a running Game unchanged
 
 ```gherkin
 Given World "source_keep" with Character "gabriella" carrying sheet text, both images, inventory, a missing-Character relationship, and a Trigger naming her
@@ -196,7 +196,7 @@ And each copy's editor dialog opens with its readonly key, the same sheet, image
 And the target Worlds receive no Trigger, the source Character stays unchanged, and the running Game row and story stay unchanged
 ```
 
-#### Scenario 51.16: A Character copy refuses its own World, name clashes, missing records, and a source the create check refuses
+#### Scenario 16: A Character copy refuses its own World, name clashes, missing records, and a source the create check refuses
 
 ```gherkin
 Given World "source_world" with valid Character "gabriella", deleted Character "gone_char", and Character "broken_char" whose relationship names herself
@@ -214,7 +214,7 @@ When the client opens the copy dialog for a missing or deleted source Character 
 Then every response is 404 naming the missing record
 ```
 
-#### Scenario 51.17: A Character copy keeps a suffixed key under the 64-character limit and skips a key named by a source relationship
+#### Scenario 17: A Character copy keeps a suffixed key under the 64-character limit and skips a key named by a source relationship
 
 ```gherkin
 Given World "source_world" with a 64-character key ending "__b", a 64-character all-letter key, and Character "gabriella" whose relationship names "gabriella_2"
@@ -224,7 +224,7 @@ Then each response is 200 and the copies take the truncated suffixed keys "a…_
 And each key fits the 64-character key rule and the copy of "gabriella" keeps her relationship with "gabriella_2"
 ```
 
-#### Scenario 51.18: A copy shares an uploaded portrait with its source, so the upload stays until both are deleted
+#### Scenario 18: A copy shares an uploaded portrait with its source, so the upload stays until both are deleted
 
 ```gherkin
 Given World "source_world" with Character "uploader" whose portrait is an uploaded image at "/images/<hash>"

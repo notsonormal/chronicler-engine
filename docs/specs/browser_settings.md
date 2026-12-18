@@ -4,7 +4,7 @@ Endpoint: browser DOM.
 
 ## Scenarios
 
-#### Scenario 40.1: The Settings sub-tabs switch and keep their place across a top-level tab change
+#### Scenario 1: The Settings sub-tabs switch and keep their place across a top-level tab change
 
 ```gherkin
 Given the dashboard is loaded
@@ -16,7 +16,7 @@ When the client switches to another top-level tab and back to Settings
 Then the Text Check sub-tab is still selected and its panel is still the visible one
 ```
 
-#### Scenario 40.2: Add and Edit open the connection form in the dialog
+#### Scenario 2: Add and Edit open the connection form in the dialog
 
 ```gherkin
 Given the dashboard is loaded on the Connections sub-tab
@@ -31,7 +31,7 @@ When the client activates Cancel
 Then the edit dialog is closed
 ```
 
-#### Scenario 40.4: A text check change shows "Saved" when it is saved, and the line clears when the next save starts
+#### Scenario 3: A text check change shows "Saved" when it is saved, and the line clears when the next save starts
 
 ```gherkin
 Given the dashboard is loaded on the Text Check sub-tab
@@ -46,7 +46,7 @@ When the engine answers 200 and the screen shows the answer
 Then #text-check-status shows the text "Saved" again
 ```
 
-#### Scenario 40.7: A degraded Settings role row shows the failed call time, backend, and model without story wording or a Clear control
+#### Scenario 4: A degraded Settings role row shows the failed call time, backend, and model without story wording or a Clear control
 
 ```gherkin
 Given the dashboard is loaded on the Connections sub-tab with a degraded Role
@@ -56,7 +56,7 @@ And the row carries no Clear Degraded control
 And opening its Details control shows the raw error
 ```
 
-#### Scenario 40.8: A Role change that is saved shows the visible "Saved" sign on its row
+#### Scenario 5: A Role change that is saved shows the visible "Saved" sign on its row
 
 ```gherkin
 Given the dashboard is loaded on the Connections sub-tab

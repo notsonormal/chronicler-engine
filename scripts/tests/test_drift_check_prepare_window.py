@@ -104,16 +104,16 @@ class PrepareWindowTests(unittest.TestCase):
         )
 
     def test_a_scenario_added_and_removed_in_the_window_is_marked_so(self):
-        self.write("docs/specs/settings.md", "#### Scenario 40.4: The Saved line shows\n")
+        self.write("docs/specs/settings.md", "#### Scenario 4: The Saved line shows\n")
         base = self.commit("base")
-        self.write("docs/specs/settings.md", "#### Scenario 40.4: The Saved line shows\n#### Scenario 40.6: The Saved line clears\n")
-        self.commit("add 40.6")
-        self.write("docs/specs/settings.md", "#### Scenario 40.4: The Saved line shows\n")
-        pruning = self.commit("prune 40.6")
+        self.write("docs/specs/settings.md", "#### Scenario 4: The Saved line shows\n#### Scenario 6: The Saved line clears\n")
+        self.commit("add 6")
+        self.write("docs/specs/settings.md", "#### Scenario 4: The Saved line shows\n")
+        pruning = self.commit("prune 6")
 
         lines = (self.prepare(base, pruning) / "deleted-scenarios.txt").read_text().splitlines()
 
-        self.assertEqual(lines, [f"{pruning} docs/specs/settings.md 40.6 (added and removed in the window)"])
+        self.assertEqual(lines, [f"{pruning} docs/specs/settings.md 6 (added and removed in the window)"])
 
     def test_each_production_file_lands_in_one_patch_and_test_code_in_none(self):
         production = ("src/domain/game.rs", "src/application/job.rs", "src/utils/cli.rs", "src/adapters/mod.rs", "assets/app.js")

@@ -100,7 +100,7 @@ pub(super) async fn edit_history_space(story: &StoryApp, tokens: u32) {
     assert_eq!(edited.status(), StatusCode::OK, "the Connection edit saves");
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.17
+// [docs/specs/story_memory.md] SCENARIO: 18
 #[tokio::test]
 async fn test_a_narration_before_a_cut_writes_the_entries_after_it_is_saved() {
     assert_the_inputs_hold_their_sizes();
@@ -149,7 +149,7 @@ fn edit_delete_and_retry(story_log: &str) -> Vec<(&'static str, Vec<String>)> {
     controls
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.18
+// [docs/specs/story_memory.md] SCENARIO: 19
 #[tokio::test]
 async fn test_while_the_write_ahead_runs_the_log_shows_the_narration_and_the_game_is_busy() {
     let story = StoryApp::near_a_cut(
@@ -232,7 +232,7 @@ async fn test_while_the_write_ahead_runs_the_log_shows_the_narration_and_the_gam
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.19
+// [docs/specs/story_memory.md] SCENARIO: 20
 #[tokio::test]
 async fn test_an_input_longer_than_the_stand_in_leaves_the_rest_to_the_writer_before_the_narration()
 {
@@ -271,7 +271,7 @@ async fn test_an_input_longer_than_the_stand_in_leaves_the_rest_to_the_writer_be
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.20
+// [docs/specs/story_memory.md] SCENARIO: 21
 #[tokio::test]
 async fn test_an_entry_whose_messages_are_all_in_the_history_stays_out_of_the_prompt() {
     let story = StoryApp::near_a_cut(
@@ -307,7 +307,7 @@ async fn test_an_entry_whose_messages_are_all_in_the_history_stays_out_of_the_pr
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.21
+// [docs/specs/story_memory.md] SCENARIO: 22
 #[tokio::test]
 async fn test_a_retry_does_not_show_the_entries_written_ahead_for_the_retried_narration() {
     let story = StoryApp::near_a_cut(
@@ -359,7 +359,7 @@ async fn test_a_retry_does_not_show_the_entries_written_ahead_for_the_retried_na
     assert_block_lacks(&block, SECOND_ENTRY);
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.22
+// [docs/specs/story_memory.md] SCENARIO: 23
 #[tokio::test]
 async fn test_a_failed_write_ahead_keeps_the_narration_and_leaves_the_rest_to_the_next_job() {
     let story = StoryApp::near_a_cut(
@@ -408,7 +408,7 @@ async fn test_a_failed_write_ahead_keeps_the_narration_and_leaves_the_rest_to_th
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.25
+// [docs/specs/story_memory.md] SCENARIO: 26
 #[tokio::test]
 async fn test_a_failed_save_of_the_entries_written_ahead_keeps_the_narration_with_no_failure_line()
 {
@@ -463,7 +463,7 @@ async fn test_a_failed_save_of_the_entries_written_ahead_keeps_the_narration_wit
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.23
+// [docs/specs/story_memory.md] SCENARIO: 24
 #[tokio::test]
 async fn test_the_job_of_an_impersonate_writes_ahead_for_the_narration_that_answers_it() {
     let story = StoryApp::near_a_cut(
@@ -494,7 +494,7 @@ async fn test_the_job_of_an_impersonate_writes_ahead_for_the_narration_that_answ
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.24
+// [docs/specs/story_memory.md] SCENARIO: 25
 #[tokio::test]
 async fn test_a_job_that_ends_with_a_failure_line_writes_nothing_ahead() {
     let character = TestCharacter::named("character_1", "Test Character");
@@ -530,7 +530,7 @@ async fn test_a_job_that_ends_with_a_failure_line_writes_nothing_ahead() {
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.33
+// [docs/specs/story_memory.md] SCENARIO: 33
 #[tokio::test]
 async fn test_a_second_action_accepted_during_write_ahead_lets_entry_land_on_its_saved_swipe() {
     assert_the_inputs_hold_their_sizes();
@@ -614,7 +614,7 @@ async fn test_a_second_action_accepted_during_write_ahead_lets_entry_land_on_its
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.34
+// [docs/specs/story_memory.md] SCENARIO: 34
 #[tokio::test]
 async fn test_overlapping_write_ahead_skips_already_covered_memory_entries() {
     assert_the_inputs_hold_their_sizes();

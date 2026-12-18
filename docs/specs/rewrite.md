@@ -28,7 +28,7 @@ The four routes are Game-bound, so the Game header check of `docs/specs/screen.m
 
 ### Writing a Draft
 
-#### Scenario 47.1: A request writes a Draft, and the story stays as it was
+#### Scenario 1: A request writes a Draft, and the story stays as it was
 
 ```gherkin
 Given a Game whose last Message is a Narration "The door creaks open." that answers the Input "open the door"
@@ -43,7 +43,7 @@ And the generation status is Idle
 And the dock shows the Options it showed before
 ```
 
-#### Scenario 47.2: The Draft prompt shows the story as a Retry of the Message shows it, and ends with the closing block
+#### Scenario 2: The Draft prompt shows the story as a Retry of the Message shows it, and ends with the closing block
 
 ```gherkin
 Given a Game whose last Message is a Narration that answers the Input "open the door"
@@ -57,7 +57,7 @@ And it holds the request "Make it longer" in <Chat>
 And the prompt holds no <PlayerInput> block and no <Guide> block
 ```
 
-#### Scenario 47.3: A second request writes a Draft that revises the shown Draft
+#### Scenario 3: A second request writes a Draft that revises the shown Draft
 
 ```gherkin
 Given a Game whose last Narration has a chat with the request "Make it longer" and its Draft "Draft one."
@@ -69,7 +69,7 @@ And the panel shows the request "Less dialogue" with "Draft two."
 And the Narration still has 1 Swipe
 ```
 
-#### Scenario 47.4: Another Draft from the same point leaves the Drafts of the last request out of the prompt
+#### Scenario 4: Another Draft from the same point leaves the Drafts of the last request out of the prompt
 
 ```gherkin
 Given a Game whose last Narration has a chat with the request "Make it longer" and its Draft "Draft one."
@@ -82,7 +82,7 @@ And the panel shows the request "Make it longer" with two Drafts, and "Draft two
 And the Draft counter of the panel reads "2 / 2"
 ```
 
-#### Scenario 47.5: A show makes another Draft of the last request the shown one, and the next comment revises it
+#### Scenario 5: A show makes another Draft of the last request the shown one, and the next comment revises it
 
 ```gherkin
 Given a Game whose last Narration has a chat with the request "Make it longer" and its Drafts "Draft one." and "Draft two."
@@ -95,7 +95,7 @@ Then the <Chat> of the Draft prompt holds "Make it longer", "Draft one." and "Sh
 And it does not hold "Draft two."
 ```
 
-#### Scenario 47.6: Only the last request offers the Draft arrows, and every Draft offers its use
+#### Scenario 6: Only the last request offers the Draft arrows, and every Draft offers its use
 
 ```gherkin
 Given a Game whose last Narration has a chat with two requests, and each request has two Drafts
@@ -105,7 +105,7 @@ And the second request shows its shown Draft with the Draft arrows and the Draft
 And each Draft that the panel shows carries a Use control
 ```
 
-#### Scenario 47.7: A Draft of a Narration uses the System preset, and a Draft of an Input uses the Impersonate slot and preset
+#### Scenario 7: A Draft of a Narration uses the System preset, and a Draft of an Input uses the Impersonate slot and preset
 
 ```gherkin
 Given the Narration slot names Connection "A" and the Impersonate slot names Connection "B"
@@ -128,7 +128,7 @@ Examples:
 | an Impersonate Input |
 ```
 
-#### Scenario 47.8: A Draft of the opening Narration reads the new Author's Note and shows the opening's text once
+#### Scenario 8: A Draft of the opening Narration reads the new Author's Note and shows the opening's text once
 
 ```gherkin
 Given a Game whose story holds only its opening Narration, which is the text of its World
@@ -140,7 +140,7 @@ And the prompt holds no <StoryMemory> block and no history entry
 And the opening Narration still has 1 Swipe, with the text of its World
 ```
 
-#### Scenario 47.71: A Rewrite request replaces `{{user}}` with the Persona's name while other template variables stay filtered
+#### Scenario 9: A Rewrite request replaces `{{user}}` with the Persona's name while other template variables stay filtered
 
 ```gherkin
 Given a Game whose Persona is "Julian" and whose last Message is a Narration
@@ -152,7 +152,7 @@ And the Draft prompt's <Request> holds "Have Julian speak like [FILTERED]" with 
 
 ### Using a Draft
 
-#### Scenario 47.10: A used Draft is the active Swipe at once, and the original text stays as a Swipe
+#### Scenario 10: A used Draft is the active Swipe at once, and the original text stays as a Swipe
 
 ```gherkin
 Given a Game whose last Narration has 1 Swipe "The door creaks open."
@@ -170,7 +170,7 @@ And the first Swipe's text is still "The door creaks open."
 And the panel marks that Draft as used
 ```
 
-#### Scenario 47.11: The Quantifier reads the used Draft and can move the player
+#### Scenario 11: The Quantifier reads the used Draft and can move the player
 
 ```gherkin
 Given a Game whose player stands in "room_1", and whose last Narration has a chat with a Draft
@@ -183,7 +183,7 @@ When the client switches the Narration to its first Swipe
 Then the player stands where the first Swipe left the player
 ```
 
-#### Scenario 47.12: A Draft used on a Narration makes new Options when Options are on
+#### Scenario 12: A Draft used on a Narration makes new Options when Options are on
 
 ```gherkin
 Given a Game whose "Generate options after each narration" is on, and the dock shows set A
@@ -194,7 +194,7 @@ And the Game is no longer busy
 Then the dock renders set B
 ```
 
-#### Scenario 47.13: A Draft used on a Narration empties the dock when Options are off
+#### Scenario 13: A Draft used on a Narration empties the dock when Options are off
 
 ```gherkin
 Given a Game whose "Generate options after each narration" is off, and the dock shows set A
@@ -205,7 +205,7 @@ Then the dock renders no options strip
 And the model received no Options call
 ```
 
-#### Scenario 47.14: A Draft used on a typed Input skips the Quantifier and leaves the dock
+#### Scenario 14: A Draft used on a typed Input skips the Quantifier and leaves the dock
 
 ```gherkin
 Given a Game whose last Message is a typed Input "I walk north.", and the dock shows set A
@@ -219,7 +219,7 @@ And the player has not moved
 And the dock still renders set A
 ```
 
-#### Scenario 47.15: A Draft used on an Impersonate Input runs the Quantifier and keeps the Impersonate direction
+#### Scenario 15: A Draft used on an Impersonate Input runs the Quantifier and keeps the Impersonate direction
 
 ```gherkin
 Given a Game whose last Message is an Impersonate Input with the impersonate direction "Sneak past the guard."
@@ -231,7 +231,7 @@ Then the Input has 2 Swipes, and its active Swipe is an impersonation with the i
 And the player stands in "room2"
 ```
 
-#### Scenario 47.16: A Draft used on an event Narration keeps its event header and moves nobody
+#### Scenario 16: A Draft used on an event Narration keeps its event header and moves nobody
 
 ```gherkin
 Given a Game whose last Message is an event Narration, and the Action that fired its Trigger moved the player into "room2"
@@ -243,7 +243,7 @@ Then the event Narration has 2 Swipes, and the active Swipe carries the event he
 And the player is still in "room2"
 ```
 
-#### Scenario 47.17: The Swipe made from a Draft copies the /guide direction, and a Retry then re-applies it
+#### Scenario 17: The Swipe made from a Draft copies the /guide direction, and a Retry then re-applies it
 
 ```gherkin
 Given a Game whose last Narration answers POST /action with command="/guide look for the key"
@@ -256,7 +256,7 @@ And the narrator's prompt holds no "Shorter"
 And the Narration has 3 Swipes
 ```
 
-#### Scenario 47.18: A Trigger that fires after a used Draft adds an event Narration, and a request on the used Narration is refused
+#### Scenario 18: A Trigger that fires after a used Draft adds an event Narration, and a request on the used Narration is refused
 
 ```gherkin
 Given a Game whose World has a Trigger for a Character in "room2", and the player stands in "room_1"
@@ -272,7 +272,7 @@ And the second line of the body is "The page showed a Message that is no longer 
 And the chat of that Narration holds no new request
 ```
 
-#### Scenario 47.19: After a use, a new request revises from the used Draft
+#### Scenario 19: After a use, a new request revises from the used Draft
 
 ```gherkin
 Given a Game whose last Narration has a chat with the Draft "Draft one.", and the client used it
@@ -281,7 +281,7 @@ Then the <CurrentText> of the Draft prompt is "Draft one."
 And the panel still marks "Draft one." as used
 ```
 
-#### Scenario 47.20: A Draft that is already a Swipe is refused
+#### Scenario 20: A Draft that is already a Swipe is refused
 
 ```gherkin
 Given a Game whose last Narration has 2 Swipes, the second made from the Draft "Draft one."
@@ -291,7 +291,7 @@ And the body is one line, "The Draft was not used: The Draft is already a Swipe 
 And the Narration still has 2 Swipes
 ```
 
-#### Scenario 47.21: Using a Draft on the opening Narration saves it as the active Swipe and feeds Continue and Impersonate
+#### Scenario 21: Using a Draft on the opening Narration saves it as the active Swipe and feeds Continue and Impersonate
 
 ```gherkin
 Given a Game whose story holds only its opening Narration
@@ -307,7 +307,7 @@ Then the Impersonate call's prompt holds the Draft text in the story history and
 
 ### Refusals
 
-#### Scenario 47.30: An empty request is refused, and nothing is written
+#### Scenario 22: An empty request is refused, and nothing is written
 
 ```gherkin
 Given a Game whose last Narration has no chat
@@ -318,7 +318,7 @@ And the Game is idle
 And the panel of that Narration shows no request
 ```
 
-#### Scenario 47.34: Another Draft with no request in the chat is refused
+#### Scenario 23: Another Draft with no request in the chat is refused
 
 ```gherkin
 Given a Game whose last Narration has no chat
@@ -328,7 +328,7 @@ And the body is one line, "The Draft was not started: The chat has no request ye
 And the Game is idle
 ```
 
-#### Scenario 47.35: A show or a use of a Draft that the chat of the Message does not hold is refused
+#### Scenario 24: A show or a use of a Draft that the chat of the Message does not hold is refused
 
 ```gherkin
 Given a Game whose last Narration has a chat with one request and its Draft
@@ -340,7 +340,7 @@ Then each response is 400
 And each body ends with "The request names no Draft."
 ```
 
-#### Scenario 47.36: A show of a Draft of an earlier request is refused
+#### Scenario 25: A show of a Draft of an earlier request is refused
 
 ```gherkin
 Given a Game whose last Narration has a chat with two requests, and the first request has two Drafts
@@ -350,7 +350,7 @@ And the body is one line, "The Draft was not shown: Only a Draft of the last req
 And the first request keeps its shown Draft
 ```
 
-#### Scenario 47.38: A request whose start state is missing answers 500 and shows the failure line
+#### Scenario 26: A request whose start state is missing answers 500 and shows the failure line
 
 ```gherkin
 Given a Game whose last Narration names a start state that storage does not hold
@@ -364,7 +364,7 @@ And the chat of that Narration holds no request
 
 ### Failures and Stop
 
-#### Scenario 47.40: A failed Draft call writes no Draft, keeps the request and shows the failure line
+#### Scenario 27: A failed Draft call writes no Draft, keeps the request and shows the failure line
 
 ```gherkin
 Given a Game whose last Narration has no chat
@@ -376,7 +376,7 @@ And the panel shows the request "Shorter" with no Draft under it
 And the Narration still has 1 Swipe
 ```
 
-#### Scenario 47.41: An empty Draft answer writes no Draft
+#### Scenario 28: An empty Draft answer writes no Draft
 
 ```gherkin
 Given a Game whose last Narration has a chat with the request "Shorter" and no Draft
@@ -387,7 +387,7 @@ Then the generation status is Failed, with a failure that contains "empty"
 And the panel shows the request "Shorter" with no Draft under it
 ```
 
-#### Scenario 47.42: A Stop during a Draft Job keeps the request, and the late answer writes no Draft
+#### Scenario 29: A Stop during a Draft Job keeps the request, and the late answer writes no Draft
 
 ```gherkin
 Given a Game whose Draft Job for the request "Shorter" is held at its Draft call
@@ -400,7 +400,7 @@ When the held Draft answer arrives after the stop
 Then the panel shows the request "Shorter" with no Draft under it
 ```
 
-#### Scenario 47.43: A Stop during the Quantifier of a used Draft keeps the new Swipe
+#### Scenario 30: A Stop during the Quantifier of a used Draft keeps the new Swipe
 
 ```gherkin
 Given a Game whose Job that uses a Draft is held at its Quantifier call
@@ -411,7 +411,7 @@ And the story log shows no room on that Message
 And the panel marks the Draft as used
 ```
 
-#### Scenario 47.44: A use that fails before its save adds no Swipe and leaves the Draft unused
+#### Scenario 31: A use that fails before its save adds no Swipe and leaves the Draft unused
 
 ```gherkin
 Given a Game whose state before its last Narration names a room that is not on the map
@@ -425,7 +425,7 @@ And the panel does not mark the Draft as used
 
 ### The chat and the story around it
 
-#### Scenario 47.50: The chat is stored, so a new server shows it again
+#### Scenario 32: The chat is stored, so a new server shows it again
 
 ```gherkin
 Given a Game whose last Narration has a chat with two requests and their Drafts
@@ -434,7 +434,7 @@ And the client GET /screen?parts=rewrite-panel&rewrite_message=<the id of the Na
 Then the panel shows the same requests, the same Drafts and the same shown Drafts
 ```
 
-#### Scenario 47.51: A delete of the Message deletes its chat, and the Message before it gives its own chat back
+#### Scenario 33: A delete of the Message deletes its chat, and the Message before it gives its own chat back
 
 ```gherkin
 Given a Game whose Narration N1 has a chat with the request "Shorter"
@@ -446,7 +446,7 @@ And the panel of N1 shows the request "Shorter"
 And a POST /rewrite for N1 with request="Darker" starts a Draft Job
 ```
 
-#### Scenario 47.52: A Retry, a Swipe switch or an edit keeps the Message last, and the next Draft starts from its new text
+#### Scenario 34: A Retry, a Swipe switch or an edit keeps the Message last, and the next Draft starts from its new text
 
 ```gherkin
 Given a Game whose last Narration has 2 Swipes and a chat with the request "Shorter" and its Draft
@@ -463,7 +463,7 @@ Examples:
 | POST /history/:id with text="Edited text." | Edited text. |
 ```
 
-#### Scenario 47.53: After an Action the panel part still shows the chat of the old Message, and its routes are refused
+#### Scenario 35: After an Action the panel part still shows the chat of the old Message, and its routes are refused
 
 ```gherkin
 Given a Game whose last Narration has a chat with the request "Shorter" and its Draft
@@ -477,7 +477,7 @@ And the Narration still has 1 Swipe
 And the panel part of that Narration still shows the request "Shorter" with its Draft
 ```
 
-#### Scenario 47.54: A reset deletes the chats of the old Game
+#### Scenario 36: A reset deletes the chats of the old Game
 
 ```gherkin
 Given a Game whose last Narration has a chat with a request
@@ -486,7 +486,7 @@ Then the panel of that Narration renders only .rewrite-gone, "This Message is no
 And the panel of the opening Narration of the new Game shows no request
 ```
 
-#### Scenario 47.55: A Game switch shows the chat of each Game only while that Game is active
+#### Scenario 37: A Game switch shows the chat of each Game only while that Game is active
 
 ```gherkin
 Given a Game A whose last Narration has a chat with the request "Shorter"
@@ -497,7 +497,7 @@ When the client POST /games/{A}/switch
 Then the panel of A's Narration shows the request "Shorter"
 ```
 
-#### Scenario 47.56: A delete of a saved Game leaves the chat of the active Game
+#### Scenario 38: A delete of a saved Game leaves the chat of the active Game
 
 ```gherkin
 Given a saved Game B whose last Narration has a chat
@@ -509,7 +509,7 @@ And the panel of A's Narration shows the request "Shorter"
 
 ### The panel part
 
-#### Scenario 47.60: The panel part renders the chat of the last Message
+#### Scenario 39: The panel part renders the chat of the last Message
 
 ```gherkin
 Given a Game whose last Narration has a chat with one request and its Draft
@@ -521,7 +521,7 @@ And it holds one .rewrite-request and one .rewrite-draft
 And it holds no request field #rewrite-request and no textarea
 ```
 
-#### Scenario 47.61: A panel part with no rewrite_message answers 400 and renders nothing
+#### Scenario 40: A panel part with no rewrite_message answers 400 and renders nothing
 
 ```gherkin
 Given an active Game
@@ -530,7 +530,7 @@ Then each response is 400
 And each body is an error fragment that names rewrite_message
 ```
 
-#### Scenario 47.62: With no active Game the panel part renders empty
+#### Scenario 41: With no active Game the panel part renders empty
 
 ```gherkin
 Given an engine with no active Game
@@ -539,7 +539,7 @@ Then the response status is 200
 And the template of rewrite-panel is empty
 ```
 
-#### Scenario 47.63: While a Draft Job runs, the panel shows the request with a pending line and disables its controls
+#### Scenario 42: While a Draft Job runs, the panel shows the request with a pending line and disables its controls
 
 ```gherkin
 Given a Game whose Draft Job for the request "Shorter" is held at its Draft call
@@ -552,7 +552,7 @@ Then the panel holds no .rewrite-pending
 And no control of the panel carries the `disabled` attribute
 ```
 
-#### Scenario 47.64: After a failed or stopped Draft Job, the panel says that no Draft was written and offers to try again
+#### Scenario 43: After a failed or stopped Draft Job, the panel says that no Draft was written and offers to try again
 
 ```gherkin
 Given a Game whose last Narration has a chat with the request "Shorter"
@@ -564,7 +564,7 @@ And .rewrite-try-again sends POST /rewrite/new-draft for that Narration
 
 ### Change numbers
 
-#### Scenario 47.70: A Rewrite chat write raises the revision
+#### Scenario 44: A Rewrite chat write raises the revision
 
 ```gherkin
 Given an active Game whose last Narration has a Rewrite chat with one request and two Drafts
@@ -583,7 +583,7 @@ And the `revision` of GET /changes went up
 These properties hold across every request of the four routes, and are observable through HTTP.
 
 - **I.1** A Draft Job always ends: the generation status then reads Idle or an error, never a step.
-- **I.2** A Draft Job writes no Message, no Swipe, no Swipe state and no dock record. Its only write to the story is the memory entries of Scenario 46.29 of `docs/specs/story_memory.md`.
+- **I.2** A Draft Job writes no Message, no Swipe, no Swipe state and no dock record. Its only write to the story is the memory entries of Scenario 29 of `docs/specs/story_memory.md`.
 - **I.3** Of the four routes, only `POST /rewrite/use` adds a Swipe. It adds exactly one, to the last Message, and makes it active. It changes the text of no Swipe.
 - **I.4** The requests of a Rewrite chat never reach a prompt other than a Draft prompt.
 - **I.5** A refused request adds nothing to the Rewrite chat and starts no Job.

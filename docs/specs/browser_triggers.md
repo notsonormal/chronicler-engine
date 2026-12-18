@@ -4,7 +4,7 @@ Endpoint: browser DOM.
 
 ## Scenarios
 
-#### Scenario 56.1: Creating, editing, reordering, and deleting a Trigger from the Worlds tab updates the tree and preview
+#### Scenario 1: Creating, editing, reordering, and deleting a Trigger from the Worlds tab updates the tree and preview
 
 ```gherkin
 Given the Worlds tab is open and the client selects the Triggers group of the test World
@@ -24,7 +24,7 @@ When the client selects "Merchant Warning" in the tree, activates Delete, and co
 Then "Merchant Warning" leaves the tree and the preview falls back to the World
 ```
 
-#### Scenario 56.2: Typing a Trigger name auto-fills the key until the author edits it
+#### Scenario 2: Typing a Trigger name auto-fills the key until the author edits it
 
 ```gherkin
 Given the New Trigger dialog is open

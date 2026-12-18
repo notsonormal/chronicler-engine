@@ -121,14 +121,14 @@ Game `409`, the stale or deleted last Message `409`, and the no active Game
 spec that owns a shared mechanism states it as a Property. For request answers, that spec is
 `screen.md`. One sweep scenario checks the Property. A sweep that claims every
 route checks its table against the router, as
-Scenarios 45.1, 45.3, 45.4, and 45.29 of `docs/specs/screen.md` do. A route
+Scenarios 1, 3, 4, and 27 of `docs/specs/screen.md` do. A route
 that the table omits then fails the test. **Check:** `integration` fails when the route table of such a sweep
 differs from the router. That a route's spec leaves out the shared responses is
 review-only.
 
-For client failure reporting (`reportAnswer`), Scenario 16.73 of `docs/specs/browser_dashboard.md` owns the sweep.
-Scenario 44.17 of `docs/specs/browser_screen.md` states the shared rule for keeping a dialog open on error.
-Scenario 16.34 of `docs/specs/browser_dashboard.md` states the rule for htmx errors keeping the clicked row untouched.
+For client failure reporting (`reportAnswer`), Scenario 43 of `docs/specs/browser_dashboard.md` owns the sweep.
+Scenario 16 of `docs/specs/browser_screen.md` states the shared rule for keeping a dialog open on error.
+Scenario 16 of `docs/specs/browser_dashboard.md` states the rule for htmx errors keeping the clicked row untouched.
 
 Feature specs for individual controls state only effects beyond reporting the error. Examples are unlocking the story log, keeping a button enabled, clearing a pending line, or keeping a draft or preview open.
 They do not repeat where or how the client shows the error. **Check:** review-only.
@@ -142,9 +142,8 @@ mutant that only one input catches is no reason for a new scenario.
 
 **Removing a scenario.** Remove a scenario when a sweep covers it, when
 another scenario states the same rule, or when it asserts markup or content
-instead of behaviour. Delete its test in the same commit. Never reuse its
-number. **Check:** `spec-coverage` fails on a test that cites a removed
-scenario. That a number is never reused is review-only.
+instead of behaviour. Delete its test in the same commit. **Check:**
+`spec-coverage` fails on a test that cites a removed scenario.
 
 ## The UI placement rule
 
@@ -201,7 +200,7 @@ holds worked examples and the browser-tier patterns.
 
 ## SCENARIO tags
 
-`SCENARIO:` tags (format: `// [spec-path] SCENARIO: N.M`) go on tests in
+`SCENARIO:` tags (format: `// [spec-path] SCENARIO: N`) go on tests in
 `tests/http/` and `tests/browser/`. A test at another tier names its behaviour
 in its function name.
 
@@ -223,17 +222,14 @@ scenarios, and give each test the tag of its own scenario. **Check:**
 `spec-coverage` fails when a scenario has more than one tagged test, or when a
 test has more than one tag.
 
-**Numbering.** A scenario number is `N.M`, and it is unique inside its spec
-file, not across the specs. A new scenario takes the next free `M` under the
-highest `N` of its file. Never change a number to make room for a new
-scenario. **Check:** `spec-coverage` fails when a spec file declares one
-number twice.
+**Numbering.** A new scenario takes the highest number in its file plus one.
+**Check:** `spec-coverage` fails when a spec file declares one number twice.
 
 **References.** A mention of a scenario in `tests/` or `docs/specs/` names the
 spec file of that scenario on the same line, as in
-"Scenario 45.4 of `docs/specs/screen.md`". A spec heading is the declaration,
+"Scenario 4 of `docs/specs/screen.md`". A spec heading is the declaration,
 so it names no file. **Check:** `spec-coverage` fails on a line that holds the
-word `Scenario` or `Scenarios`, in any letter case, directly before an `N.M`
+word `Scenario` or `Scenarios`, in any letter case, directly before a whole
 number. It also fails when that line holds the name of no spec file. A bare
 number and a line that names the wrong spec file are review-only.
 

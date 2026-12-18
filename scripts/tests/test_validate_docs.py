@@ -291,7 +291,7 @@ class _AnchorFixture:
 
 
 class TestDocAnchors(unittest.TestCase):
-    """BROKEN_DOC_ANCHOR: an anchor names a file that exists. `structure.rs` owns the path form."""
+    """`structure.rs` owns the path form of DOC anchors."""
 
     def test_a_valid_anchor_passes(self) -> None:
         fix = _AnchorFixture()
@@ -349,7 +349,7 @@ class TestDocAnchors(unittest.TestCase):
 
 
 class TestRouteScan(unittest.TestCase):
-    """UNKNOWN_ROUTE wiring in this module; `extract_http_routes` owns the matching."""
+    """`extract_http_routes` owns route matching; this covers the wiring."""
 
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -435,7 +435,7 @@ class TestScanFileRunsTheProseRules(unittest.TestCase):
         fix = _ProseRuleFixture()
         body = (
             "---\ndiataxis: explanation\ntitle: Foo\n---\n\n"
-            "## Why foo?\n\nScenario 3.2 passes the `Arc<Storage>` in.\n\n"
+            "## Why foo?\n\nScenario 3 passes the `Arc<Storage>` in.\n\n"
             + _mermaid("erDiagram", "  A ||--o{ B : has")
             + _mermaid("flowchart TD", *[f"  N{i} --> N{i + 1}" for i in range(vd.MAX_DIAGRAM_LINES)])
         )
@@ -455,24 +455,24 @@ class TestScanFileRunsTheProseRules(unittest.TestCase):
 class TestSpecScenarioCitation(unittest.TestCase):
     def test_flags_a_scenario_number(self) -> None:
         fix = _ProseRuleFixture()
-        path = fix.write("reference/foo.md", "The rule is pinned by Scenario 3.2 of the spec.\n")
+        path = fix.write("reference/foo.md", "The rule is pinned by Scenario 3 of the spec.\n")
         violations = fix.scenarios(path)
         self.assertEqual([v.rule for v in violations], ["SPEC_SCENARIO_CITATION"])
         self.assertIn("Line 1", violations[0].message)
 
     def test_flags_lowercase(self) -> None:
         fix = _ProseRuleFixture()
-        path = fix.write("reference/foo.md", "See scenario 10.4.\n")
+        path = fix.write("reference/foo.md", "See scenario 10.\n")
         self.assertEqual(len(fix.scenarios(path)), 1)
 
     def test_a_fenced_block_is_exempt(self) -> None:
         fix = _ProseRuleFixture()
-        path = fix.write("reference/foo.md", "```\nScenario 3.2\n```\n")
+        path = fix.write("reference/foo.md", "```\nScenario 3\n```\n")
         self.assertEqual(fix.scenarios(path), [])
 
     def test_scenario_without_a_number_passes(self) -> None:
         fix = _ProseRuleFixture()
-        path = fix.write("reference/foo.md", "A scenario of the spec, version 3.2.\n")
+        path = fix.write("reference/foo.md", "A scenario of the spec, version 3.\n")
         self.assertEqual(fix.scenarios(path), [])
 
 

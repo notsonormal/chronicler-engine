@@ -1,0 +1,806 @@
+tests/browser/autoplay.rs:95	docs/specs/browser_autoplay.md	An Autoplay run starts with the default budget, locks story and Game controls, marks the Games list, and ends on Stop
+tests/browser/characters.rs:29	docs/specs/browser_characters.md	Creating, editing, and deleting a Character from the Worlds tab updates the tree and preview
+tests/browser/dashboard.rs:5	docs/specs/browser_dashboard.md	Status display updates during generation
+tests/browser/dashboard.rs:27	docs/specs/browser_dashboard.md	Confirming a preview leaves the command form usable and Ready
+tests/browser/games.rs:242	docs/specs/browser_games.md	The Game settings dialog of the active Game shows its Game settings, and a Save writes each changed value
+tests/browser/games.rs:340	docs/specs/browser_games.md	Start New Game makes the active Game with the typed name and the chosen Game settings
+tests/browser/options.rs:3	docs/specs/browser_options.md	Clicking Use saves the option as an Input, and a narration follows
+tests/browser/options.rs:79	docs/specs/browser_options.md	Clicking Options in the More actions menu prefixes /options into the input and submitting populates the dock
+tests/browser/personas.rs:169	docs/specs/browser_personas.md	Creating, editing, and deleting a World Persona and a Free Persona from the Worlds tab updates the tree and preview
+tests/browser/personas.rs:243	docs/specs/browser_personas.md	Copying a Persona selects the copy and opens its editor
+tests/browser/prompt_presets.rs:5	docs/specs/browser_prompt_presets.md	Duplicating, editing and saving a preset through its buttons
+tests/browser/prompt_presets.rs:110	docs/specs/browser_prompt_presets.md	The panel marks the presets the active Game uses, and reloads when Game settings or the active Game changes
+tests/browser/rewrite.rs:100	docs/specs/browser_rewrite.md	Only the last Draft has the Draft arrows, and the right arrow of the newest Draft writes another
+tests/browser/rewrite.rs:158	docs/specs/browser_rewrite.md	A Stop during a Draft Job ends it, and the panel says that no Draft was written
+tests/browser/rewrite.rs:186	docs/specs/browser_rewrite.md	A failed Draft Job shows its failure line, and Try again writes a Draft for the same request
+tests/browser/rewrite.rs:231	docs/specs/browser_rewrite.md	Use this makes the Draft the active Swipe, and the panel stays open and marks it
+tests/browser/rewrite.rs:273	docs/specs/browser_rewrite.md	A Retry, a Swipe switch or an edit keeps the panel, and the next Draft starts from the new text
+tests/browser/rewrite.rs:344	docs/specs/browser_rewrite.md	An Action leaves the panel open on the old Message, and its next request is refused
+tests/browser/rewrite.rs:382	docs/specs/browser_rewrite.md	After a delete of the Message, the panel says the Message is gone and stays open
+tests/browser/rewrite.rs:411	docs/specs/browser_rewrite.md	A reload closes the panel, and the Rewrite control shows the stored chat
+tests/browser/room.rs:15	docs/specs/browser_room.md	Creating a new added Room from the last Message works while the Rewrite panel is open and persists across reload
+tests/browser/stub/action_controls.rs:80	docs/specs/browser_dashboard.md	A check request shows Send as busy and leaves the Action input enabled until it ends
+tests/browser/stub/action_controls.rs:132	docs/specs/browser_dashboard.md	The Action input keeps focus through a send
+tests/browser/stub/action_controls.rs:167	docs/specs/browser_dashboard.md	A Send while a check request runs is not sent twice
+tests/browser/stub/action_controls.rs:215	docs/specs/browser_dashboard.md	A load that lands during a check request renders the action controls as the server does
+tests/browser/stub/action_controls.rs:249	docs/specs/browser_dashboard.md	A check request writes no `disabled` on the action controls
+tests/browser/stub/action_controls.rs:310	docs/specs/browser_dashboard.md	#action-area carries the state "preview" while the text-check preview is open
+tests/browser/stub/action_controls.rs:370	docs/specs/browser_dashboard.md	Tab follows the visual order of the action controls
+tests/browser/stub/action_controls.rs:401	docs/specs/browser_dashboard.md	A check answer whose swap throws leaves the command form dead and the screen loading
+tests/browser/stub/action_controls.rs:567	docs/specs/browser_dashboard.md	A pending state ends when the screen shows the answer of its request
+tests/browser/stub/action_controls.rs:600	docs/specs/browser_dashboard.md	A pending state ends at once when the engine does not take its request
+tests/browser/stub/action_controls.rs:635	docs/specs/browser_dashboard.md	A refused second send keeps the pending state of the accepted first send
+tests/browser/stub/action_controls.rs:720	docs/specs/browser_dashboard.md	More actions menu lists its actions and prefixes slash commands into the Action input
+tests/browser/stub/action_controls.rs:856	docs/specs/browser_dashboard.md	More actions menu supports keyboard navigation, safe Autoplay entry, and dismiss
+tests/browser/stub/action_controls.rs:972	docs/specs/browser_dashboard.md	While a Job runs before Send frees, Stop replaces Send and More actions is disabled
+tests/browser/stub/announcements.rs:58	docs/specs/browser_dashboard.md	Status-display changes are announced to assistive technology
+tests/browser/stub/announcements.rs:126	docs/specs/browser_dashboard.md	A new narration and a changed option set are announced once
+tests/browser/stub/announcements.rs:201	docs/specs/browser_dashboard.md	A Game switch resets the announcement memories, and a cleared failure line announces "Ready"
+tests/browser/stub/autoplay.rs:60	docs/specs/browser_autoplay.md	The status display shows the progress of the run and the action area offers only Stop
+tests/browser/stub/autoplay.rs:125	docs/specs/browser_autoplay.md	A save that the busy Game refuses keeps the editor open with the client's text and shows the busy message
+tests/browser/stub/autoplay.rs:179	docs/specs/browser_autoplay.md	A start that the busy Game refuses reports in the notice
+tests/browser/stub/autoplay.rs:214	docs/specs/browser_autoplay.md	An open Game settings dialog enables its Save when the run ends
+tests/browser/stub/autoplay.rs:251	docs/specs/browser_autoplay.md	An open Game settings dialog disables its Save when a run starts
+tests/browser/stub/autoplay.rs:310	docs/specs/browser_autoplay.md	Autoplay takes clicks while the action area is Checking
+tests/browser/stub/autoplay.rs:354	docs/specs/browser_autoplay.md	Autoplay takes clicks while the action area shows a preview
+tests/browser/stub/characters.rs:48	docs/specs/browser_characters.md	Tabbed Character editor switches ARIA tabs cleanly across all four sections
+tests/browser/stub/characters.rs:171	docs/specs/browser_characters.md	Key auto-fills from Name on create until manually edited (`data-touched`), and stays read-only on edit
+tests/browser/stub/characters.rs:261	docs/specs/browser_characters.md	Relationship rows can be added and removed in the editor dialog and are posted on Save
+tests/browser/stub/characters.rs:345	docs/specs/browser_characters.md	Portrait slot picks an existing seed image, shows preview and path, and Remove clears it
+tests/browser/stub/characters.rs:421	docs/specs/browser_characters.md	A file chosen in a portrait slot previews in the editor, and picking a seed image or Remove discards the file
+tests/browser/stub/dashboard.rs:87	docs/specs/browser_dashboard.md	Stop replaces Send during generation and Send returns after confirming a preview
+tests/browser/stub/dashboard.rs:134	docs/specs/browser_dashboard.md	A status error after confirming a preview shows in the status display
+tests/browser/stub/dashboard.rs:195	docs/specs/browser_dashboard.md	The send preview opens beside the status display
+tests/browser/stub/dashboard.rs:238	docs/specs/browser_dashboard.md	Focus moves into the preview and back to the command input
+tests/browser/stub/dashboard.rs:269	docs/specs/browser_dashboard.md	The tab bar exposes a tablist and its panels
+tests/browser/stub/dashboard.rs:329	docs/specs/browser_dashboard.md	The active tab survives a reload
+tests/browser/stub/dashboard.rs:357	docs/specs/browser_dashboard.md	A screen load that leaves generating restores Send
+tests/browser/stub/dashboard.rs:410	docs/specs/browser_dashboard.md	A confirmed preview consumes the command text
+tests/browser/stub/dashboard.rs:465	docs/specs/browser_dashboard.md	A refused concurrent send keeps the typed command and reports in the notice
+tests/browser/stub/dashboard.rs:506	docs/specs/browser_dashboard.md	The action area shows its own state until the status display shows the send
+tests/browser/stub/dialog.rs:55	docs/specs/browser_dashboard.md	A swap into the dialog body opens the modal dialog
+tests/browser/stub/dialog.rs:100	docs/specs/browser_dashboard.md	Cancel and Escape close the dialog and return focus to the opener
+tests/browser/stub/dialog.rs:183	docs/specs/browser_dashboard.md	A save that the engine accepts closes the dialog
+tests/browser/stub/dialog.rs:196	docs/specs/browser_dashboard.md	An answer that comes from outside never replaces the form of the open dialog
+tests/browser/stub/dialog.rs:242	docs/specs/browser_dashboard.md	Escape closes an open error detail before it closes the dialog
+tests/browser/stub/dialog.rs:304	docs/specs/browser_dashboard.md	Closing the dialog focuses the opener by its id
+tests/browser/stub/dialog.rs:363	docs/specs/browser_dashboard.md	An opener keeps its id through a load, and an opener that is gone takes no focus
+tests/browser/stub/dialog.rs:450	docs/specs/browser_screen.md	An error or refusal keeps the dialog open with its draft
+tests/browser/stub/dialog.rs:586	docs/specs/browser_screen.md	A preset form in the dialog survives a Prompt Presets load, and Cancel sends no request
+tests/browser/stub/drafts.rs:89	docs/specs/browser_screen.md	A load skips a select whose request is in flight
+tests/browser/stub/drafts.rs:116	docs/specs/browser_screen.md	After the save, the next load sets the select to the server value
+tests/browser/stub/drafts.rs:148	docs/specs/browser_screen.md	A load that skipped a control in flight records the stamp, and the end of the request loads again
+tests/browser/stub/drafts.rs:206	docs/specs/browser_screen.md	No part of any tab holds a draft control
+tests/browser/stub/failure_display.rs:40	docs/specs/browser_dashboard.md	A degraded role raises a status banner with its Details disclosure
+tests/browser/stub/failure_display.rs:89	docs/specs/browser_dashboard.md	A failed screen load leaves the parts unchanged and shows the screen error
+tests/browser/stub/failure_display.rs:142	docs/specs/browser_dashboard.md	The status display's open Details disclosure survives a load
+tests/browser/stub/failure_display.rs:238	docs/specs/browser_dashboard.md	A confirm that gets no answer, fails, or is refused keeps the preview open
+tests/browser/stub/failure_display.rs:320	docs/specs/browser_dashboard.md	A generation error clamps to one line with a popover
+tests/browser/stub/failure_display.rs:496	docs/specs/browser_dashboard.md	A failed panel load reports in the screen error
+tests/browser/stub/failure_display.rs:551	docs/specs/browser_dashboard.md	An invalid or failed row button keeps its row untouched and reports in the notice
+tests/browser/stub/failure_display.rs:675	docs/specs/browser_dashboard.md	The engine's recovery clears the banner
+tests/browser/stub/failure_display.rs:725	docs/specs/browser_dashboard.md	Dismissing a Role's failure line hides it across reloads, tab switches, and Game deletes until a newer failed call arrives
+tests/browser/stub/failure_display.rs:871	docs/specs/browser_dashboard.md	The unreachable banner stays visible without a dismiss control when Role failures are dismissed
+tests/browser/stub/game_header.rs:22	docs/specs/browser_dashboard.md	Each request carries the Game that the page shows
+tests/browser/stub/game_header.rs:70	docs/specs/browser_dashboard.md	The page names a Game only when the screen shows it
+tests/browser/stub/game_header.rs:95	docs/specs/browser_dashboard.md	A send after a switch that this page sent gets the refusal of a changed Game and keeps its text
+tests/browser/stub/game_header.rs:162	docs/specs/browser_dashboard.md	A preview send clears the Action input only if it still holds the text that the preview sent
+tests/browser/stub/game_header.rs:186	docs/specs/browser_dashboard.md	A command names the Game that it was typed for
+tests/browser/stub/game_header.rs:251	docs/specs/browser_dashboard.md	A preview send keeps its draft Game when the Action input was emptied
+tests/browser/stub/game_header.rs:302	docs/specs/browser_dashboard.md	An Option clicked after a Game change names the new Game
+tests/browser/stub/game_header.rs:340	docs/specs/browser_dashboard.md	An Option edited after a Game change names the new Game
+tests/browser/stub/game_header.rs:383	docs/specs/browser_dashboard.md	A Message edit names the Game that it was opened for
+tests/browser/stub/game_settings.rs:137	docs/specs/browser_games.md	Rename selects the Display name, and a Save shows the new name in the Games panel
+tests/browser/stub/game_settings.rs:224	docs/specs/browser_games.md	A Save of the Game settings says "Saved" on the row of that Game, and a refused Save does not
+tests/browser/stub/game_settings.rs:275	docs/specs/browser_games.md	Cancelling the New Game dialog discards the choice
+tests/browser/stub/game_settings.rs:312	docs/specs/browser_games.md	The Narrator Mode select says what the narrator does in the chosen Mode
+tests/browser/stub/game_settings.rs:354	docs/specs/browser_games.md	The description under the World and the Persona selects follows each select
+tests/browser/stub/game_settings.rs:422	docs/specs/browser_games.md	A World change in the New Game dialog filters the Personas for that World and keeps a free Persona
+tests/browser/stub/game_settings.rs:475	docs/specs/browser_games.md	Switching to a World with no Persona shows the empty state and disables Start New Game
+tests/browser/stub/games.rs:53	docs/specs/browser_games.md	Next and Previous move between the pages of saved Games
+tests/browser/stub/games.rs:92	docs/specs/browser_games.md	The page of saved Games survives a tab change and a reload
+tests/browser/stub/games.rs:128	docs/specs/browser_games.md	A click on Next during a load drops the old answer
+tests/browser/stub/games.rs:157	docs/specs/browser_games.md	Next on the last page keeps keyboard focus and does nothing
+tests/browser/stub/games.rs:294	docs/specs/browser_games.md	A World change in the New Game dialog sets the defaults of the new World and keeps the typed Author's Note
+tests/browser/stub/games.rs:354	docs/specs/browser_games.md	A Narrator Mode change in the Game settings dialog switches the Mode presets, limits their lists and sets the default Perspective
+tests/browser/stub/games.rs:422	docs/specs/browser_games.md	The Game settings dialog sends no Save with an empty Display name
+tests/browser/stub/games.rs:468	docs/specs/browser_games.md	Switch, Reset, and Start New Game show the Game tab after the engine answers 200
+tests/browser/stub/games.rs:529	docs/specs/browser_games.md	A refused switch or an invalid New Game from the Games tab keeps the open tab
+tests/browser/stub/job_lifecycle.rs:88	docs/specs/browser_dashboard.md	A failed Job gives the Action back to the Action input
+tests/browser/stub/job_lifecycle.rs:110	docs/specs/browser_dashboard.md	Text typed during the Job stays after a failed Job
+tests/browser/stub/job_lifecycle.rs:137	docs/specs/browser_dashboard.md	The pending Input row shows the Action, and the saved Messages replace it
+tests/browser/stub/job_lifecycle.rs:188	docs/specs/browser_dashboard.md	A single Job's Stop leaves Ready and gives the Action back
+tests/browser/stub/job_lifecycle.rs:271	docs/specs/browser_dashboard.md	A screen load before the Stop answers keeps the Action
+tests/browser/stub/job_lifecycle.rs:303	docs/specs/browser_dashboard.md	A failed /impersonate gives its Action back
+tests/browser/stub/job_lifecycle.rs:327	docs/specs/browser_dashboard.md	Send switches icon, title and aria-label between Continue and Send
+tests/browser/stub/job_lifecycle.rs:381	docs/specs/browser_dashboard.md	A switch to another Game keeps the unsaved Action of its own Game
+tests/browser/stub/llm_messages.rs:47	docs/specs/browser_llm_messages.md	A new LLM message appears after any number of opens and closes
+tests/browser/stub/llm_messages.rs:74	docs/specs/browser_llm_messages.md	The Game filter switches between Games and "All Games", and rows show their call kind
+tests/browser/stub/options.rs:8	docs/specs/browser_options.md	An option click during a generation does not submit
+tests/browser/stub/options.rs:64	docs/specs/browser_options.md	Clicking Edit fills the input without submitting
+tests/browser/stub/options.rs:139	docs/specs/browser_options.md	Clicking Use sends the raw option text and not the text of the button
+tests/browser/stub/personas.rs:41	docs/specs/browser_personas.md	Tabbed Persona editor switches ARIA tabs cleanly across all three sections and submits hidden-tab invalid input
+tests/browser/stub/personas.rs:131	docs/specs/browser_personas.md	Persona key auto-fills from Name on create until manually edited (`data-touched`), and stays read-only on edit
+tests/browser/stub/reports.rs:95	docs/specs/browser_dashboard.md	The Close control of the notice hides it
+tests/browser/stub/reports.rs:171	docs/specs/browser_dashboard.md	Request answers route by status and context and format line one and Details
+tests/browser/stub/reports.rs:374	docs/specs/browser_dashboard.md	A notice stays until the next request, until a failing screen load works again, or until Close
+tests/browser/stub/reports.rs:446	docs/specs/browser_dashboard.md	A report in the slot of a form clears when that form sends again
+tests/browser/stub/reports.rs:538	docs/specs/browser_dashboard.md	No answer raises the Unreachable banner and nothing else
+tests/browser/stub/reports.rs:627	docs/specs/browser_dashboard.md	A load error of the new-Options form does not end a check that is in flight
+tests/browser/stub/rewrite.rs:250	docs/specs/browser_rewrite.md	The Rewrite control opens the panel in the place of the visual sidebar
+tests/browser/stub/rewrite.rs:290	docs/specs/browser_rewrite.md	The close control brings the visual sidebar back
+tests/browser/stub/rewrite.rs:313	docs/specs/browser_rewrite.md	The panel locks its controls while writing and keeps the new request and Draft in view
+tests/browser/stub/rewrite.rs:555	docs/specs/browser_rewrite.md	A blank request cannot be sent
+tests/browser/stub/rewrite.rs:596	docs/specs/browser_rewrite.md	Each control of the panel shows its refusal in the panel, and the chat stays
+tests/browser/stub/rewrite.rs:683	docs/specs/browser_rewrite.md	Each Draft shows plain text by default, and Show changes highlights what changed
+tests/browser/stub/room.rs:48	docs/specs/browser_room.md	The Room dialog previews each Room's description and toggles the new-Room fields
+tests/browser/stub/screen.rs:52	docs/specs/browser_screen.md	At page start the screen of the Game tab loads exactly once
+tests/browser/stub/screen.rs:85	docs/specs/browser_screen.md	A request asks at once when it ends
+tests/browser/stub/screen.rs:149	docs/specs/browser_screen.md	A change loads the visible screen with one request
+tests/browser/stub/screen.rs:173	docs/specs/browser_screen.md	An unchanged answer loads nothing
+tests/browser/stub/screen.rs:185	docs/specs/browser_screen.md	A new server id loads the screen
+tests/browser/stub/screen.rs:208	docs/specs/browser_screen.md	A new active Game loads the screen and the page names it
+tests/browser/stub/screen.rs:238	docs/specs/browser_screen.md	A network error shows the Unreachable banner, and any answer clears it
+tests/browser/stub/screen.rs:273	docs/specs/browser_screen.md	A non-2xx answer of the ask shows in the screen error, and a good ask clears it
+tests/browser/stub/screen.rs:319	docs/specs/browser_screen.md	An ask that gets no answer shows the Unreachable banner, and the next answer clears it
+tests/browser/stub/screen.rs:346	docs/specs/browser_screen.md	A load that gets no answer shows the Unreachable banner, and the next answer loads the screen
+tests/browser/stub/screen.rs:381	docs/specs/browser_screen.md	A load that keeps arriving loads the screen with no banner
+tests/browser/stub/screen.rs:403	docs/specs/browser_screen.md	A load that stops part way shows the Unreachable banner
+tests/browser/stub/screen.rs:443	docs/specs/browser_screen.md	A hidden page does not ask
+tests/browser/stub/screen.rs:472	docs/specs/browser_screen.md	A page that becomes visible asks at once
+tests/browser/stub/screen.rs:498	docs/specs/browser_screen.md	A tab change empties the closing tab and loads the opening tab once
+tests/browser/stub/screen.rs:549	docs/specs/browser_screen.md	A tab change during a load drops the old answer
+tests/browser/stub/screen.rs:596	docs/specs/browser_screen.md	Leaving the Game tab discards the story-log edit and its lock
+tests/browser/stub/screen.rs:628	docs/specs/browser_screen.md	A reload restores the active tab and the Settings sub-tab
+tests/browser/stub/screen.rs:679	docs/specs/browser_screen.md	The action input clears when the screen shows the send, and only if it still holds the sent text
+tests/browser/stub/screen.rs:733	docs/specs/browser_screen.md	Each move of the revision loads the screen once while a request of a part runs
+tests/browser/stub/screen.rs:784	docs/specs/browser_screen.md	A wait for a stamp of another server ends only at a load that started after the wait
+tests/browser/stub/screen.rs:833	docs/specs/browser_screen.md	An answer that the page cannot read or show gives the screen error
+tests/browser/stub/screen.rs:894	docs/specs/browser_screen.md	A screen failure that lasts keeps its open Details and its node
+tests/browser/stub/screen_keeps.rs:30	docs/specs/browser_screen.md	A load skips the entry in edit and shows the rest of the log
+tests/browser/stub/screen_keeps.rs:76	docs/specs/browser_screen.md	A load that was in flight when an edit began skips the entry in edit
+tests/browser/stub/screen_keeps.rs:111	docs/specs/browser_screen.md	Focus moves to a surviving row when a load removes the focused node
+tests/browser/stub/screen_keeps.rs:326	docs/specs/browser_screen.md	A load keeps the engaged state of each part
+tests/browser/stub/screen_keeps.rs:386	docs/specs/browser_screen.md	A control that saves on change goes back to its rendered value when the save fails
+tests/browser/stub/screen_keeps.rs:409	docs/specs/browser_screen.md	A load keeps the notice of a request
+tests/browser/stub/screen_morph.rs:56	docs/specs/browser_screen.md	A load makes a new row's post work and a changed post use its new value
+tests/browser/stub/screen_morph.rs:125	docs/specs/browser_screen.md	A direct morph applies the keep rules
+tests/browser/stub/screen_morph.rs:164	docs/specs/browser_screen.md	A direct morph skips a control in flight
+tests/browser/stub/screen_saves.rs:43	docs/specs/browser_screen.md	A save that the screen shows late does not close another dialog
+tests/browser/stub/screen_saves.rs:74	docs/specs/browser_screen.md	A second Save while the dialog says Saving sends no request
+tests/browser/stub/screen_saves.rs:113	docs/specs/browser_screen.md	A restart of the engine before the load of a save closes the dialog
+tests/browser/stub/screen_saves.rs:139	docs/specs/browser_screen.md	A save followed by a failed screen load keeps the dialog at Saving until the next good load
+tests/browser/stub/screen_saves.rs:184	docs/specs/browser_screen.md	The dialog says Saving until the screen shows the save
+tests/browser/stub/screen_saves.rs:228	docs/specs/browser_screen.md	A dialog Save that fails after Escape releases its hold and reports in the notice
+tests/browser/stub/settings.rs:14	docs/specs/browser_settings.md	The Settings sub-tabs switch and keep their place across a top-level tab change
+tests/browser/stub/settings.rs:78	docs/specs/browser_settings.md	Add and Edit open the connection form in the dialog
+tests/browser/stub/settings.rs:144	docs/specs/browser_settings.md	A text check change shows "Saved" when it is saved, and the line clears when the next save starts
+tests/browser/stub/settings.rs:205	docs/specs/browser_settings.md	A degraded Settings role row shows the failed call time, backend, and model without story wording or a Clear control
+tests/browser/stub/settings.rs:272	docs/specs/browser_settings.md	A Role change that is saved shows the visible "Saved" sign on its row
+tests/browser/stub/slash_menu.rs:14	docs/specs/browser_slash_menu.md	Typing slash opens the command suggestion menu
+tests/browser/stub/slash_menu.rs:71	docs/specs/browser_slash_menu.md	Typing a prefix filters the suggestions
+tests/browser/stub/slash_menu.rs:95	docs/specs/browser_slash_menu.md	Arrow keys move the active suggestion
+tests/browser/stub/slash_menu.rs:165	docs/specs/browser_slash_menu.md	Enter populates the input with the highlighted command
+tests/browser/stub/slash_menu.rs:184	docs/specs/browser_slash_menu.md	Escape closes the suggestion menu
+tests/browser/stub/slash_menu.rs:200	docs/specs/browser_slash_menu.md	Clicking a suggestion populates the input
+tests/browser/stub/slash_menu.rs:225	docs/specs/browser_slash_menu.md	The slash menu and More actions menu never stay open together
+tests/browser/stub/story_log.rs:14	docs/specs/browser_story_log.md	A text selection in the log survives a load
+tests/browser/stub/story_log.rs:66	docs/specs/browser_story_log.md	Focus inside a log entry survives a load
+tests/browser/stub/story_log.rs:105	docs/specs/browser_story_log.md	The story log is keyboard-scrollable
+tests/browser/stub/story_log.rs:160	docs/specs/browser_story_log.md	A load that drops the oldest entry keeps the rest
+tests/browser/stub/story_log.rs:293	docs/specs/browser_story_log.md	A load that appends an entry follows the log's bottom
+tests/browser/stub/story_log.rs:327	docs/specs/browser_story_log.md	A load that appends an entry leaves a scrolled-up log alone
+tests/browser/stub/story_log.rs:361	docs/specs/browser_story_log.md	The first load swap leaves the log at its bottom
+tests/browser/stub/story_log.rs:427	docs/specs/browser_story_log.md	A load that adds the story memory line follows the log's bottom
+tests/browser/stub/story_log.rs:480	docs/specs/browser_story_log.md	A load that adds the pending Input row follows the log's bottom
+tests/browser/stub/story_log.rs:744	docs/specs/browser_story_log.md	A picture that arrives after the swap keeps a bottom-pinned log at its bottom
+tests/browser/stub/story_log.rs:825	docs/specs/browser_story_log.md	A picture that arrives after the swap leaves an unpinned log alone
+tests/browser/stub/story_log_edit.rs:35	docs/specs/browser_story_log.md	Clicking the edit button activates edit mode
+tests/browser/stub/story_log_edit.rs:56	docs/specs/browser_story_log.md	Cancelling edit restores the original text
+tests/browser/stub/story_log_edit.rs:95	docs/specs/browser_story_log.md	An entry in edit survives loads of the story log, and the rest of the log loads
+tests/browser/stub/story_log_edit.rs:162	docs/specs/browser_story_log.md	A failed save restores the entry and unlocks the log
+tests/browser/stub/story_log_edit.rs:249	docs/specs/browser_story_log.md	The edit textarea fits the entry and takes focus
+tests/browser/stub/story_log_edit.rs:308	docs/specs/browser_story_log.md	Escape cancels edit mode
+tests/browser/stub/story_log_edit.rs:374	docs/specs/browser_story_log.md	Ctrl+Enter saves the edit
+tests/browser/stub/story_log_edit.rs:462	docs/specs/browser_story_log.md	Editing locks the entry's swipe controls
+tests/browser/stub/story_log_edit.rs:550	docs/specs/browser_story_log.md	Editing locks the other entries' edit controls
+tests/browser/stub/story_log_edit.rs:587	docs/specs/browser_story_log.md	A successful save holds the edit lock until the load re-renders
+tests/browser/stub/story_log_edit.rs:672	docs/specs/browser_story_log.md	A successful delete keeps keyboard focus in the log
+tests/browser/stub/story_log_edit.rs:716	docs/specs/browser_story_log.md	An invalid answer to a Save reports in the slot of the entry and keeps the draft
+tests/browser/stub/swipes.rs:49	docs/specs/browser_swipes.md	Switching to another swipe leaves the dashboard ready
+tests/browser/stub/worlds.rs:43	docs/specs/browser_worlds.md	The tree selection and open nodes survive a screen load, a tab change and a reload
+tests/browser/stub/worlds.rs:138	docs/specs/browser_worlds.md	A selection click during a screen load drops the stale answer
+tests/browser/stub/worlds.rs:162	docs/specs/browser_triggers.md	Typing a Trigger name auto-fills the key until the author edits it
+tests/browser/triggers.rs:5	docs/specs/browser_triggers.md	Creating, editing, reordering, and deleting a Trigger from the Worlds tab updates the tree and preview
+tests/browser/worlds.rs:42	docs/specs/browser_worlds.md	Updating a World saves Narrator Mode, Perspective and Tense together, and Cancel discards changes
+tests/browser/worlds.rs:131	docs/specs/browser_worlds.md	Creating, editing and deleting a World from the tree updates the tree and preview
+tests/http/actions.rs:36	docs/specs/actions.md	Successful action produces exactly one narration and returns to Idle
+tests/http/actions.rs:74	docs/specs/actions.md	User input is persisted in history before the narration message
+tests/http/actions.rs:107	docs/specs/actions.md	Action whose quantifier detects a Character fires the trigger
+tests/http/actions.rs:178	docs/specs/actions.md	A World without triggers produces narration with no event header
+tests/http/actions.rs:221	docs/specs/actions.md	Repeat action against a one-shot trigger does not refire
+tests/http/actions.rs:279	docs/specs/actions.md	Empty input produces a continuation narration without adding a player-input message
+tests/http/actions.rs:314	docs/specs/actions.md	Action trigger continuation re-runs the quantifier and detects newly-present Characters
+tests/http/actions.rs:367	docs/specs/actions.md	Action in a non-existent room reports an error
+tests/http/actions.rs:396	docs/specs/actions.md	LLM transport failure reports an error
+tests/http/actions.rs:410	docs/specs/actions.md	Trigger narration failure preserves the main narration and reports an error
+tests/http/actions.rs:503	docs/specs/actions.md	A failed, cut, or unparseable quantifier answer still completes the action with the prior Character set
+tests/http/actions.rs:570	docs/specs/actions.md	An Action with no Quantifier Agent completes with the prior Character set
+tests/http/actions.rs:617	docs/specs/actions.md	A delayed LLM response does not leave the Game busy
+tests/http/actions.rs:645	docs/specs/actions.md	Three actions in sequence produce three player-input and three Narration messages
+tests/http/actions.rs:687	docs/specs/actions.md	Execute → retry → execute produces two inputs and at least two narrations
+tests/http/actions.rs:726	docs/specs/actions.md	Async action sequence then retry completes with two inputs persisted
+tests/http/actions.rs:755	docs/specs/actions.md	`/impersonate` dispatches as impersonate and produces a player-input message
+tests/http/actions.rs:800	docs/specs/actions.md	A bare `/impersonate` writes an Impersonate Input
+tests/http/actions.rs:832	docs/specs/actions.md	`/guide` dispatches as guided generation and does not persist a player-input message
+tests/http/actions.rs:875	docs/specs/actions.md	A blank `/guide` answers 400 and starts no generation
+tests/http/actions.rs:920	docs/specs/actions.md	Recognized engine commands bypass the player-input text check
+tests/http/actions.rs:961	docs/specs/actions.md	The text-check preview lists each issue with its kind
+tests/http/actions.rs:989	docs/specs/actions.md	The text check ignores the names of the active Game's World, Persona, Characters and Rooms
+tests/http/actions.rs:1060	docs/specs/actions.md	A Narration that moves the player shows the room it arrives in
+tests/http/actions.rs:1141	docs/specs/actions.md	A Narration that names the room the player is in shows no room
+tests/http/actions.rs:1170	docs/specs/actions.md	A destination that spells the name of an added Room moves the player into it
+tests/http/actions.rs:1218	docs/specs/actions.md	A destination that no Room has adds a Room with its own description
+tests/http/actions.rs:1268	docs/specs/actions.md	The Narrator's next request shows the added Room the player stands in
+tests/http/actions.rs:1310	docs/specs/actions.md	A move between two map rooms with the same name shows no room
+tests/http/actions.rs:1340	docs/specs/actions.md	Confirming a preview dispatches the command and answers nothing
+tests/http/actions.rs:1353	docs/specs/actions.md	An Action whose needed data is missing answers 500 with the missing-data line
+tests/http/actions.rs:1414	docs/specs/actions.md	A free-text Action replaces `{{user}}` with the Persona's name on entry and leaves other template variables unexpanded
+tests/http/actions.rs:1473	docs/specs/actions.md	The text check replaces `{{user}}` with the Persona's name before checking
+tests/http/actions.rs:1537	docs/specs/actions.md	A checked Action is sent as typed, so a Persona name cannot turn it into an engine command
+tests/http/actions.rs:1575	docs/specs/actions.md	With text check mode Disabled, `POST /action/check` sends the Action at once and shows no check result
+tests/http/actions.rs:1599	docs/specs/actions.md	When the settings read fails, `POST /action/check` sends the Action without a check
+tests/http/actions.rs:1635	docs/specs/actions.md	`/guide` and `/impersonate` replace `{{user}}` with the Persona's name, and `/impersonate` filters other template variables
+tests/http/actions.rs:1710	docs/specs/actions.md	A Region-scoped Trigger fires in any authored or added Room of its Region and not outside it
+tests/http/actions.rs:1796	docs/specs/actions.md	A load-only Trigger fires without an event Narration and only the first matching event Trigger writes one
+tests/http/actions.rs:1882	docs/specs/actions.md	Keyed Lorebook entries anchor at real SQLite Message ids, load into Impersonate, and roll back across Swipes
+tests/http/actions.rs:2011	docs/specs/actions.md	Trigger loads enter the event Narration prompt and hold across Retrigger
+tests/http/answer_words.rs:136	docs/specs/screen.md	Each kind of failed request answers its status and one body
+tests/http/answer_words.rs:250	docs/specs/screen.md	A refusal names what was not done
+tests/http/answer_words.rs:336	docs/specs/screen.md	The first line of a failed answer says what was not done
+tests/http/answer_words.rs:536	docs/specs/screen.md	A request that names no last Message is invalid on each route that needs one
+tests/http/answer_words.rs:884	docs/specs/screen.md	Each row of the words table words its route
+tests/http/answer_words.rs:950	docs/specs/screen.md	The second line of a failed answer holds only the engine's text
+tests/http/answer_words.rs:1144	docs/specs/screen.md	A message that is not a number answers 422 with the words of its route
+tests/http/answer_words.rs:1172	docs/specs/screen.md	A form POST with no Content-Type answers 415 with the words of its route
+tests/http/answer_words.rs:1210	docs/specs/screen.md	The second line holds the whole text of a long rejection
+tests/http/answer_words.rs:1230	docs/specs/screen.md	A request that names an older or deleted Message is refused on each last-Message route
+tests/http/autoplay/fragments.rs:41	docs/specs/autoplay.md	While a Job or a run holds the Game, the story log and the options dock render their story-changing controls disabled
+tests/http/autoplay/fragments.rs:191	docs/specs/autoplay.md	While a run holds the Game, the Retrigger and Next swipe controls render disabled
+tests/http/autoplay/fragments.rs:276	docs/specs/autoplay.md	The Games fragment marks a Game that a run holds
+tests/http/autoplay/fragments.rs:378	docs/specs/autoplay.md	While a run holds the Game, its Game settings form renders Save disabled with the reason
+tests/http/autoplay/fragments.rs:396	docs/specs/autoplay.md	While a run holds the Game, the action controls render Send and Autoplay disabled and Stop present
+tests/http/autoplay/run.rs:40	docs/specs/autoplay.md	A run on a fresh Game plays its cycles and the Game is then idle
+tests/http/autoplay/run.rs:94	docs/specs/autoplay.md	A run whose last Message is an unanswered Input starts with a Continue
+tests/http/autoplay/run.rs:133	docs/specs/autoplay.md	A Trigger that fires in a Continue Job adds its event Narration to the cycle
+tests/http/autoplay/run.rs:193	docs/specs/autoplay.md	A Trigger that fires in an Impersonate Job answers the Input and ends the cycle
+tests/http/autoplay/run.rs:240	docs/specs/autoplay.md	A failed narrator call ends the run and its failure line stays
+tests/http/autoplay/run.rs:272	docs/specs/autoplay.md	A failed Impersonate Job ends the run and stores nothing of its cycle
+tests/http/autoplay/run.rs:300	docs/specs/autoplay.md	A failed Options run writes its Options failure and the run goes on
+tests/http/autoplay/run.rs:361	docs/specs/autoplay.md	A Narration that offers Options is answered with the first Option as an Action
+tests/http/autoplay/run.rs:403	docs/specs/autoplay.md	A run whose last Message is a Narration with offered Options starts with the first Option
+tests/http/autoplay/run.rs:458	docs/specs/autoplay.md	A stop during a Job of a run ends the run
+tests/http/autoplay/run.rs:510	docs/specs/autoplay.md	A stop between two Jobs of a run ends the run
+tests/http/autoplay/run.rs:552	docs/specs/autoplay.md	A budget that is 0, above 100, or no whole number answers 400
+tests/http/autoplay/run.rs:559	docs/specs/autoplay.md	A budget of 100 starts a run
+tests/http/autoplay/run.rs:648	docs/specs/autoplay.md	A start with no `cycles` field runs with a budget of 10
+tests/http/autoplay/run.rs:673	docs/specs/autoplay.md	While a run holds the Game, every story write is refused, also between two Jobs
+tests/http/autoplay/run.rs:742	docs/specs/autoplay.md	A Job before Send frees or a run refuses a Save of the Game settings
+tests/http/autoplay/run.rs:924	docs/specs/autoplay.md	The status display answers with the progress while a run holds the Game
+tests/http/autoplay/run.rs:1018	docs/specs/autoplay.md	A run goes on when the client switches the active Game
+tests/http/autoplay/run.rs:1051	docs/specs/autoplay.md	A reset of the Game ends its run
+tests/http/autoplay/run.rs:1085	docs/specs/autoplay.md	A delete of the Game ends its run
+tests/http/autoplay/run.rs:1123	docs/specs/autoplay.md	The end of a stopped run does not release the run that started after it
+tests/http/autoplay/run.rs:1183	docs/specs/autoplay.md	A run whose accept cannot read a record ends with the failure line of that record
+tests/http/autoplay/run.rs:1216	docs/specs/autoplay.md	A run whose Quantifier fails plays its whole budget
+tests/http/autoplay/run.rs:1280	docs/specs/autoplay.md	The run that a stop ended does not start a Job on the Game of the run that started after it
+tests/http/autoplay/run.rs:1336	docs/specs/autoplay.md	An Action after a stop between two Jobs keeps its Game from the stopped run
+tests/http/autoplay/run.rs:1384	docs/specs/autoplay.md	A run on a Game that holds an old failure line plays its whole budget and clears the line
+tests/http/changes.rs:87	docs/specs/changes.md	The answer holds the server id and the revision
+tests/http/changes.rs:113	docs/specs/changes.md	The server id is the same in every answer of one server, and differs between two servers
+tests/http/changes.rs:139	docs/specs/changes.md	A read leaves the revision
+tests/http/changes.rs:171	docs/specs/changes.md	A committed save raises the revision
+tests/http/changes.rs:259	docs/specs/changes.md	A save that fails leaves the revision
+tests/http/changes.rs:351	docs/specs/changes.md	A change of the busy state raises the revision
+tests/http/changes.rs:377	docs/specs/changes.md	A Job raises the revision when it starts and again when it ends
+tests/http/changes.rs:393	docs/specs/changes.md	A Job in a Game that is not the active Game raises the revision
+tests/http/changes.rs:420	docs/specs/rewrite.md	A Rewrite chat write raises the revision
+tests/http/characters.rs:149	docs/specs/characters.md	Creating a Character saves all fields, trims name, drops blank inventory lines and empty relationship rows
+tests/http/characters.rs:202	docs/specs/characters.md	Creating a Character refuses blank names, bad keys, duplicate keys, deleted seed keys, and duplicate names with 400
+tests/http/characters.rs:278	docs/specs/characters.md	Editing a Character saves updates, keeps the immutable key, and preserves flagged missing-Character relationships
+tests/http/characters.rs:336	docs/specs/characters.md	Relationships refuse self, duplicate target, blank description, blank target, and malformed JSON with 400
+tests/http/characters.rs:376	docs/specs/characters.md	Edit and create forms show plain-text Triggers without links and list seed images recursively
+tests/http/characters.rs:415	docs/specs/characters.md	Delete confirmation states Games going on, named Triggers stopping, and named Characters keeping a missing name
+tests/http/characters.rs:442	docs/specs/characters.md	Deleting a Character works with active Games, leaves Triggers and relationships intact, and blocks key reuse
+tests/http/characters.rs:480	docs/specs/characters.md	Editing or deleting a Character deleted by another tab answers 404 with her name and writes nothing
+tests/http/characters.rs:568	docs/specs/characters.md	Editing a Character reaches the Action prompt and a subsequent edit reaches the Retry prompt of a running Game
+tests/http/characters.rs:678	docs/specs/characters.md	A Character copies to every other World, keeps its key or takes the first free suffix, and leaves a running Game unchanged
+tests/http/characters.rs:882	docs/specs/characters.md	A Character copy refuses its own World, name clashes, missing records, and a source the create check refuses
+tests/http/characters.rs:1043	docs/specs/characters.md	A Character copy keeps a suffixed key under the 64-character limit and skips a key named by a source relationship
+tests/http/characters.rs:1133	docs/specs/characters.md	A copy shares an uploaded portrait with its source, so the upload stays until both are deleted
+tests/http/dashboard.rs:28	docs/specs/dashboard.md	The status display answers with the label of a running Job, else the failure line, else Ready
+tests/http/dashboard.rs:140	docs/specs/dashboard.md	The shell defines each referenced icon exactly once
+tests/http/dashboard.rs:186	docs/specs/dashboard.md	The dock and the debug endpoint answer from the busy state
+tests/http/dashboard.rs:237	docs/specs/dashboard.md	The debug state names a Step only while a Job runs
+tests/http/dashboard.rs:285	docs/specs/dashboard.md	A storage failure during the debug state read answers a 500
+tests/http/dashboard.rs:304	docs/specs/dashboard.md	A stop that cannot read the dock leaves the Job running
+tests/http/dashboard.rs:356	docs/specs/dashboard.md	A status display that cannot read the Game answers with a failure line
+tests/http/dashboard.rs:380	docs/specs/dashboard.md	With no active Game, the status display answers Ready
+tests/http/dashboard.rs:395	docs/specs/dashboard.md	The action controls render More actions, Send and Autoplay enabled while the Game is idle
+tests/http/dashboard.rs:417	docs/specs/dashboard.md	While a Job runs, Stop replaces Send, More actions and Autoplay render disabled
+tests/http/dashboard.rs:476	docs/specs/dashboard.md	A Game with a failure line is not busy, so its action controls render enabled
+tests/http/dashboard.rs:504	docs/specs/dashboard.md	With no active Game, the action controls render as for an idle Game
+tests/http/dashboard.rs:522	docs/specs/dashboard.md	A status that cannot be read does not fail the action controls
+tests/http/dashboard.rs:544	docs/specs/dashboard.md	A stop of an idle Game clears its failure line
+tests/http/dashboard.rs:612	docs/specs/dashboard.md	While the writer before the narrator call runs, Stop replaces Send and More actions renders disabled
+tests/http/dashboard.rs:640	docs/specs/dashboard.md	While a story memory writer call runs, the story log ends with the story memory line
+tests/http/dashboard.rs:692	docs/specs/dashboard.md	While a Job has not saved its typed Action, the story log ends with a pending Input row
+tests/http/dashboard.rs:827	docs/specs/dashboard.md	A failed narrator call of an Action stores nothing of the Action
+tests/http/dashboard.rs:859	docs/specs/dashboard.md	The narrator prompt of an Action is the prompt of the same Action already saved
+tests/http/dashboard.rs:916	docs/specs/dashboard.md	While a Draft Job runs, Stop replaces Send and More actions renders disabled
+tests/http/dashboard.rs:977	docs/specs/dashboard.md	Send and More actions enable beside Stop after Quantifier and any Trigger finish, while Options or write ahead run
+tests/http/dashboard.rs:1049	docs/specs/dashboard.md	The shell exposes a main landmark and a labelled command input
+tests/http/dashboard.rs:1103	docs/specs/dashboard.md	Each static file of the shell asks the browser to revalidate, and an unchanged file answers 304
+tests/http/failure_display.rs:34	docs/specs/failure_display.md	A degraded role raises the failure banner and clears on recovery
+tests/http/failure_display.rs:118	docs/specs/failure_display.md	The failure banner marks only a failed role as degraded
+tests/http/failure_display.rs:162	docs/specs/failure_display.md	A degraded Trigger role raises the banner and leaves the Connections marker empty
+tests/http/failure_display.rs:202	docs/specs/failure_display.md	The header carries the game name only, and the Settings panel renders its own role health
+tests/http/failure_display.rs:284	docs/specs/failure_display.md	A generation error clamps to one line with the raw text in the disclosure
+tests/http/failure_display.rs:310	docs/specs/failure_display.md	A failure kind picks its own clamped line
+tests/http/failure_display.rs:338	docs/specs/failure_display.md	A spent token budget clamps to its own line with the counts in the disclosure
+tests/http/failure_display.rs:378	docs/specs/failure_display.md	An empty answer keeps its own line and saves no text
+tests/http/failure_display.rs:426	docs/specs/failure_display.md	A contradiction after the text keeps the text and names its own line
+tests/http/failure_display.rs:485	docs/specs/failure_display.md	A failed save keeps its own line and saves nothing of the Action
+tests/http/failure_display.rs:551	docs/specs/failure_display.md	A prompt too long for the connection keeps its own line
+tests/http/failure_display.rs:627	docs/specs/failure_display.md	A Narration Connection with no API key shows the missing-key line
+tests/http/failure_display.rs:675	docs/specs/failure_display.md	An unreadable Game while the Job chooses a hook preset ends the Job with a failure line
+tests/http/failure_display.rs:772	docs/specs/failure_display.md	A read that fails in a Job shows the missing-data line with the name of its record
+tests/http/failure_display.rs:857	docs/specs/failure_display.md	A start state that cannot be read fails the request with the missing-data line
+tests/http/failure_display.rs:921	docs/specs/failure_display.md	A missing preset of the Narrator or of a hook shows the missing-data line that names the preset
+tests/http/failure_display.rs:980	docs/specs/failure_display.md	A failed state update shows the contradiction line and keeps the text
+tests/http/failure_display.rs:1027	docs/specs/failure_display.md	A failure line that cannot be saved leaves the Game idle with no failure line
+tests/http/failure_display.rs:1088	docs/specs/failure_display.md	A Job panic saves the internal-error failure line, frees the Game, and stores nothing of the Job
+tests/http/failure_display.rs:1235	docs/specs/failure_display.md	HTTP 401, 402, 403, and 429 answers from the provider show cause-specific failure lines
+tests/http/failure_display.rs:1320	docs/specs/failure_display.md	Unusable or cut Quantifier answers mark the Quantifier Degraded until a usable reading succeeds
+tests/http/failure_display.rs:1392	docs/specs/failure_display.md	A stopped Job's late answer does not move Role health, while a live tail Job's call does
+tests/http/failure_display.rs:1548	docs/specs/failure_display.md	Pruning keeps each Role's newest call row so a rare Role stays visible
+tests/http/failure_display.rs:1597	docs/specs/failure_display.md	A failed call record write logs a warning and preserves the Job's original failure line
+tests/http/games_authors_note.rs:69	docs/specs/games.md	The Author's Note shows near the end of every narrator call and of the Options call
+tests/http/games_authors_note.rs:145	docs/specs/games.md	A blank Author's Note shows no block
+tests/http/games_create.rs:21	docs/specs/games.md	Creating a game with valid world and persona answers nothing and makes the new Game active
+tests/http/games_create.rs:93	docs/specs/games.md	Creating a game with an unknown world key returns 400
+tests/http/games_create.rs:105	docs/specs/games.md	Creating a game with an unknown persona key returns 400
+tests/http/games_create.rs:126	docs/specs/games.md	A create with a Display name and Game settings makes a Game with those values
+tests/http/games_create.rs:182	docs/specs/games.md	A create with an empty Display name gets the name generated from its stable name
+tests/http/games_create.rs:197	docs/specs/games.md	A create with a preset that the chosen Narrator Mode does not allow is refused with the preset's name
+tests/http/games_create.rs:215	docs/specs/games.md	A create with incomplete Game settings or a value the engine rejects answers 400 and makes no Game
+tests/http/games_create.rs:262	docs/specs/games.md	An empty create form answers 400 and makes no Game
+tests/http/games_create.rs:276	docs/specs/games.md	A create with another World's World Persona answers 400 and makes no Game, while a free Persona plays in any World
+tests/http/games_create.rs:320	docs/specs/games.md	A new Game from a Scenario with fired Triggers starts with those Triggers marked fired
+tests/http/games_delete.rs:16	docs/specs/games.md	Deleting a non-active game returns success
+tests/http/games_delete.rs:34	docs/specs/games.md	Deleting the active game returns 400
+tests/http/games_delete.rs:67	docs/specs/games.md	Deleting an unknown game id returns success (idempotent)
+tests/http/games_delete.rs:106	docs/specs/games.md	A delete answers nothing, and the Games list shows the empty state once the last saved game is gone
+tests/http/games_delete.rs:146	docs/specs/games.md	Deleting a saved game while a Job holds it answers success, and the end of the Job leaves the active Game idle
+tests/http/games_fragment.rs:23	docs/specs/games.md	The games fragment lists only the games other than the active one
+tests/http/games_fragment.rs:47	docs/specs/games.md	The games fragment lists the other saved games and excludes the active one
+tests/http/games_fragment.rs:80	docs/specs/games.md	The games fragment is the content of the Games panel, with a stable id on every Game row
+tests/http/games_fragment.rs:138	docs/specs/games.md	A Game Display name with HTML-significant characters renders as escaped text
+tests/http/games_fragment.rs:166	docs/specs/games.md	Each Game row of the games fragment shows the name of its World
+tests/http/games_fragment.rs:259	docs/specs/games.md	The Game settings form of a Game shows its Display name, its World and Persona as text, and its Game settings
+tests/http/games_fragment.rs:456	docs/specs/games.md	The New Game form lists the Worlds and the Personas and starts from the Game settings of the first World
+tests/http/games_fragment.rs:566	docs/specs/games.md	The New Game form has no form when no World exists
+tests/http/games_fragment.rs:580	docs/specs/games.md	The preset selects tag each preset with its Narrator Modes and hide the presets that the Game's mode does not allow
+tests/http/games_fragment.rs:681	docs/specs/games.md	The Game settings form carries the defaults that a World change and a Narrator Mode change set
+tests/http/games_fragment.rs:837	docs/specs/games.md	The New Game form lists the World of the active Game first and the other Worlds by name
+tests/http/games_fragment.rs:876	docs/specs/games.md	The New Game form lists the Worlds by name when no Game is active
+tests/http/games_fragment.rs:901	docs/specs/games.md	The New Game form lists the Personas by name
+tests/http/games_fragment.rs:925	docs/specs/games.md	A World option of the New Game form shows the World's name alone
+tests/http/games_fragment.rs:965	docs/specs/games.md	The New Game form lists the chosen World's Personas first, hides other Worlds' Personas, and lists free Personas second
+tests/http/games_fragment.rs:1050	docs/specs/games.md	The New Game form shows the empty state and disables Start New Game when the chosen World offers no Persona
+tests/http/games_fragment.rs:1125	docs/specs/games.md	The New Game form does not open when the Personas cannot be read
+tests/http/games_opening.rs:9	docs/specs/games.md	A new Game in a World with several Scenarios opens on one Swipe for each
+tests/http/games_opening.rs:38	docs/specs/games.md	A new Game opens on the first Scenario when the World names no default
+tests/http/games_pages.rs:81	docs/specs/games.md	The first page lists 50 saved Games and offers the next page
+tests/http/games_pages.rs:119	docs/specs/games.md	The last page lists the Games that remain and offers the previous page
+tests/http/games_pages.rs:144	docs/specs/games.md	A Game moves to the first page when a write updates it
+tests/http/games_pages.rs:174	docs/specs/games.md	A page past the end shows the last page
+tests/http/games_pages.rs:185	docs/specs/games.md	A list of 50 saved Games is one page with no pager
+tests/http/games_pages.rs:199	docs/specs/screen.md	A games_page that is not a whole number of at least 1 answers 400 and renders nothing
+tests/http/games_settings.rs:29	docs/specs/games.md	A Save of the Game settings writes the Display name and every Game setting and answers nothing
+tests/http/games_settings.rs:78	docs/specs/games.md	A Save of the Game settings with an empty Display name is refused and writes nothing
+tests/http/games_settings.rs:100	docs/specs/games.md	A Save with a preset that the new Narrator Mode does not allow is refused with the preset's name
+tests/http/games_settings.rs:127	docs/specs/games.md	A Save of the Game settings keeps a deleted preset of the Game only while the Narrator Mode stays
+tests/http/games_settings.rs:166	docs/specs/games.md	A Save of the Game settings stores exactly what the form sends
+tests/http/games_settings.rs:233	docs/specs/games.md	A Save of the Game settings with a value the engine rejects answers 400 with the reason
+tests/http/games_settings.rs:301	docs/specs/games.md	A Save of the Game settings that fails storage answers 500 and names the failure
+tests/http/games_switch.rs:15	docs/specs/games.md	Switching to an existing game answers nothing and makes that Game active
+tests/http/games_switch.rs:29	docs/specs/games.md	Switching to an unknown game id returns 400
+tests/http/games_switch.rs:52	docs/specs/games.md	A switch that the storage rejects answers 500 and the active Game stays
+tests/http/llm_messages.rs:31	docs/specs/llm_messages.md	A failed narration attempt is recorded with its failure text and shown in the LLM Messages panel
+tests/http/llm_messages.rs:112	docs/specs/llm_messages.md	A later successful attempt does not overwrite an earlier failed attempt
+tests/http/llm_messages.rs:251	docs/specs/llm_messages.md	The LLM Messages list sends a header for each attempt
+tests/http/llm_messages.rs:322	docs/specs/llm_messages.md	The record route answers the full record as a read-only dialog
+tests/http/llm_messages.rs:384	docs/specs/llm_messages.md	The record route shows the messages of the request payload, each with its role
+tests/http/llm_messages.rs:444	docs/specs/llm_messages.md	A delete of a Game removes its attempts and keeps the attempts of the other Games
+tests/http/llm_messages.rs:471	docs/specs/llm_messages.md	A reset keeps the attempts of the old Game and gives them to the new Game
+tests/http/llm_messages.rs:496	docs/specs/llm_messages.md	The LLM Messages list shows only the 50 newest attempts
+tests/http/llm_messages.rs:523	docs/specs/llm_messages.md	Every model call records its call kind and shows it on its row
+tests/http/llm_messages.rs:645	docs/specs/llm_messages.md	The LLM Messages list defaults to the active Game and filters by Game or "All Games"
+tests/http/llm_messages.rs:764	docs/specs/llm_messages.md	An invalid llm_game query answers 400 and renders nothing
+tests/http/llm_messages.rs:787	docs/specs/llm_messages.md	A Narration or event Narration that names unprompted keyed entries records them and shows a non-error badge with the entry list
+tests/http/llm_messages.rs:943	docs/specs/llm_messages.md	Non-narration calls record no unprompted entries
+tests/http/narrator_mode.rs:40	docs/specs/narrator_mode.md	Creating a game in an Interactive Fiction world inherits its Narrator Mode, Perspective, Tense and prompt bundle
+tests/http/narrator_mode.rs:94	docs/specs/narrator_mode.md	A Save that switches a Novel game to Interactive Fiction narrates with the saved System preset and Perspective
+tests/http/narrator_mode.rs:178	docs/specs/narrator_mode.md	Impersonate steering is available in an Interactive Fiction game
+tests/http/options.rs:81	docs/specs/options.md	The /options command renders the generated set in the dock
+tests/http/options.rs:113	docs/specs/options.md	The dock shows an Option's text like story text and keeps its raw text
+tests/http/options.rs:150	docs/specs/options.md	The Options preset sets how many Options the dock offers
+tests/http/options.rs:194	docs/specs/options.md	/options on a Game with no story text answers 400
+tests/http/options.rs:232	docs/specs/options.md	New Options replace the set and add no history entries
+tests/http/options.rs:270	docs/specs/options.md	A failed Options run keeps the previous set and shows the Options failure in its place
+tests/http/options.rs:327	docs/specs/options.md	/options with no options agent reports the agent is unavailable and keeps the set
+tests/http/options.rs:378	docs/specs/options.md	The always-on toggle generates options after a narration message
+tests/http/options.rs:430	docs/specs/options.md	Turning on "Generate options after each narration" in the Game settings generates options after the next narration
+tests/http/options.rs:453	docs/specs/options.md	Turning off "Generate options after each narration" in the Game settings stops the Options call after a narration
+tests/http/options.rs:482	docs/specs/options.md	An impersonate message leaves the offered set unchanged
+tests/http/options.rs:528	docs/specs/options.md	A narration message with the toggle off clears the offered set
+tests/http/options.rs:573	docs/specs/options.md	A narration message with the toggle off clears the Options failure
+tests/http/options.rs:619	docs/specs/options.md	A Job that fails before its Narration keeps the Options failure
+tests/http/options.rs:679	docs/specs/options.md	A failed always-on Options run empties the offered set and reports the failure
+tests/http/options.rs:729	docs/specs/options.md	With no options agent, an always-on narration message empties the offered set and reports the agent unavailable
+tests/http/options.rs:806	docs/specs/options.md	An Options run follows a Narration whose event narration fails
+tests/http/options.rs:853	docs/specs/options.md	An Options run follows a Narration whose state update fails
+tests/http/options.rs:903	docs/specs/options.md	An Options run follows a Narration whose event text save fails
+tests/http/options.rs:969	docs/specs/options.md	A numbered-list response renders parsed options
+tests/http/options.rs:995	docs/specs/options.md	/options works in an Interactive Fiction game
+tests/http/options.rs:1021	docs/specs/options.md	A Save of the Game settings that switches the Narrator Mode leaves the offered set alone
+tests/http/options.rs:1105	docs/specs/options.md	Using an offered option submits it as the player's input and narrates
+tests/http/options.rs:1169	docs/specs/options.md	The populated dock's controls reference icons the shell defines
+tests/http/options.rs:1201	docs/specs/options.md	A dangling Options slot ends the /options Job with the Settings failure
+tests/http/options.rs:1232	docs/specs/options.md	Guided `/options` puts a Direction block in the prompt and replaces `{{user}}`, while plain `/options` omits it
+tests/http/options.rs:1297	docs/specs/options.md	`/options` reads always-on and loaded keyed entries with relationship filtering
+tests/http/personas.rs:66	docs/specs/personas.md	Creating a World Persona and a Free Persona saves all fields, trims name, drops blank inventory lines, and allows empty optional fields
+tests/http/personas.rs:139	docs/specs/personas.md	Creating a Persona refuses blank names, bad keys, deleted seed keys, duplicate keys across Worlds and Free Personas, and duplicate names in the same place with 400
+tests/http/personas.rs:263	docs/specs/personas.md	Editing a Persona saves updates, keeps the immutable key, refuses same-place duplicate names, and reaches the next Game call including its name
+tests/http/personas.rs:456	docs/specs/personas.md	Edit and create Persona forms show Card, Inventory, and Portrait tabs without Relationships or Triggers, and list seed images recursively
+tests/http/personas.rs:514	docs/specs/personas.md	Deleting an unused World Persona or Free Persona removes it and blocks key reuse
+tests/http/personas.rs:568	docs/specs/personas.md	Deleting a World Persona or Free Persona used by Games is refused with 400 naming those Games
+tests/http/personas.rs:643	docs/specs/personas.md	Opening, saving, or deleting a gone Persona or missing World answers 404 naming the missing record and writes nothing
+tests/http/personas.rs:750	docs/specs/personas.md	A created World Persona appears in the New Game form of its World only, and matching World and Free Persona names are labeled by group
+tests/http/personas.rs:847	docs/specs/personas.md	A Persona copies between a World and free or another World, takes the first free suffix, and leaves a running Game unchanged
+tests/http/personas.rs:1092	docs/specs/personas.md	A Persona copy refuses its own place, name clashes, missing records, and a source the create check refuses
+tests/http/personas.rs:1319	docs/specs/personas.md	In a one-World install the World Persona copy dialog offers a submittable Free Personas target
+tests/http/portrait_uploads.rs:105	docs/specs/characters.md	Uploading a portrait into a slot stores the image, names it on the Character, serves it at /images/<hash>, and shows it in the portrait strip of a Game
+tests/http/portrait_uploads.rs:213	docs/specs/characters.md	A file of a refused type or size answers 400 or 413 and stores nothing, and so does a save that fails after the file is read
+tests/http/portrait_uploads.rs:328	docs/specs/characters.md	An upload that no card names any more is deleted at the save or the delete, and an upload that another card names stays
+tests/http/portrait_uploads.rs:452	docs/specs/characters.md	The portrait picker of the Character editor lists the uploads after the seed images
+tests/http/portrait_uploads.rs:479	docs/specs/characters.md	Deleting a World deletes the uploads that only its cards name
+tests/http/portrait_uploads.rs:524	docs/specs/personas.md	Uploading a portrait into a slot of a World Persona or a Free Persona stores the image, names it on the Persona, and serves it at /images/<hash>
+tests/http/portrait_uploads.rs:580	docs/specs/personas.md	A Persona file of a refused type or size answers 400 or 413, and a save that fails after the file is read stores nothing
+tests/http/portrait_uploads.rs:670	docs/specs/personas.md	A Persona upload is deleted with the last card that names it
+tests/http/prompt_presets.rs:96	docs/specs/prompt_presets.md	Panel renders the full surface
+tests/http/prompt_presets.rs:132	docs/specs/prompt_presets.md	Each Add control opens the dialog
+tests/http/prompt_presets.rs:157	docs/specs/prompt_presets.md	The Add form is a dialog fragment for its type
+tests/http/prompt_presets.rs:209	docs/specs/prompt_presets.md	The Add form of an unknown type answers 400
+tests/http/prompt_presets.rs:226	docs/specs/prompt_presets.md	Edit form returns a populated form for a custom preset
+tests/http/prompt_presets.rs:271	docs/specs/prompt_presets.md	Edit form for a built-in preset answers 400
+tests/http/prompt_presets.rs:288	docs/specs/prompt_presets.md	View form returns a read-only form
+tests/http/prompt_presets.rs:315	docs/specs/prompt_presets.md	Create a system preset → the panel shows the new preset
+tests/http/prompt_presets.rs:333	docs/specs/prompt_presets.md	Create a quantifier preset → the panel shows the new preset
+tests/http/prompt_presets.rs:349	docs/specs/prompt_presets.md	Create with an invalid preset_type answers non-2xx with the failure
+tests/http/prompt_presets.rs:368	docs/specs/prompt_presets.md	Create with a missing required field returns 422
+tests/http/prompt_presets.rs:392	docs/specs/prompt_presets.md	Update a preset → the card shows the new name
+tests/http/prompt_presets.rs:440	docs/specs/prompt_presets.md	Update ignores the form's preset_type and keeps the stored type
+tests/http/prompt_presets.rs:472	docs/specs/prompt_presets.md	Update a built-in preset returns an error fragment
+tests/http/prompt_presets.rs:491	docs/specs/prompt_presets.md	Delete a preset → empty body, and the panel no longer lists it
+tests/http/prompt_presets.rs:522	docs/specs/prompt_presets.md	Delete a built-in preset returns an error fragment
+tests/http/prompt_presets.rs:539	docs/specs/prompt_presets.md	Delete a preset referenced as a mode default answers 400
+tests/http/prompt_presets.rs:643	docs/specs/prompt_presets.md	Delete a preset that an Options slot of a bundle names answers 400
+tests/http/prompt_presets.rs:687	docs/specs/prompt_presets.md	Delete a preset that a Game uses answers 400 with the count of Games
+tests/http/prompt_presets.rs:750	docs/specs/prompt_presets.md	Duplicate a preset → the panel shows the copy
+tests/http/prompt_presets.rs:775	docs/specs/prompt_presets.md	Make a system preset the Mode default → the panel shows the Mode default badge
+tests/http/prompt_presets.rs:846	docs/specs/prompt_presets.md	Make an Interactive Fiction-only preset the Mode default of the IF bundle
+tests/http/prompt_presets.rs:852	docs/specs/prompt_presets.md	Making a Narrator Mode-restricted preset the Mode default without a matching Mode answers 400
+tests/http/prompt_presets.rs:907	docs/specs/prompt_presets.md	Panel gates Mode default buttons by allowed Modes
+tests/http/prompt_presets.rs:930	docs/specs/prompt_presets.md	Duplicate → edit-form flags → save toggles per-mode Mode default buttons
+tests/http/prompt_presets.rs:1019	docs/specs/prompt_presets.md	The edit form checks only the modes the preset allows
+tests/http/prompt_presets.rs:1059	docs/specs/prompt_presets.md	Creating a preset whose name already exists in its category answers 400
+tests/http/prompt_presets.rs:1105	docs/specs/prompt_presets.md	The same name in a different category is allowed
+tests/http/prompt_presets.rs:1133	docs/specs/prompt_presets.md	Editing a preset keeps its own name
+tests/http/prompt_presets.rs:1170	docs/specs/prompt_presets.md	Duplicating the same preset three times yields three distinct copies
+tests/http/prompt_presets.rs:1232	docs/specs/prompt_presets.md	Renaming a preset onto a same-category sibling's name answers 400
+tests/http/prompt_presets.rs:1276	docs/specs/prompt_presets.md	The panel renders the Options Prompts section
+tests/http/prompt_presets.rs:1305	docs/specs/prompt_presets.md	Making an Options preset a Mode default sets the Options slot of the Mode
+tests/http/prompt_presets.rs:1399	docs/specs/prompt_presets.md	The preset parameters and the Connection ceilings set the calls
+tests/http/prompt_presets.rs:1493	docs/specs/prompt_presets.md	A call whose preset sets no output token limit asks for the default of its preset type
+tests/http/prompt_presets.rs:1560	docs/specs/prompt_presets.md	A create that checks one mode saves the preset for that mode only
+tests/http/prompt_presets.rs:1613	docs/specs/prompt_presets.md	Each list of the panel shows the presets of its own type
+tests/http/prompt_presets.rs:1653	docs/specs/prompt_presets.md	Prompt preset dialogs show Response Length for System presets only
+tests/http/prompt_presets.rs:1751	docs/specs/prompt_presets.md	Create, duplicate, and update preserve or change a System preset's response length
+tests/http/prompt_presets.rs:1814	docs/specs/prompt_presets.md	Unknown or non-System response length is rejected with 400
+tests/http/prompt_presets.rs:1902	docs/specs/prompt_presets.md	System preset response length renders into Narrator prompts when the placeholder is present
+tests/http/prompt_presets.rs:2051	docs/specs/prompt_presets.md	Cards show "Used by this Game" for the active Game's presets, and omit it with no active Game
+tests/http/races.rs:43	docs/specs/actions.md	Two clients POST the same Action at the same moment and one Action is accepted
+tests/http/races.rs:120	docs/specs/dashboard.md	A stopped Job's late answer changes nothing, and the next Job saves its own text
+tests/http/races.rs:179	docs/specs/reset.md	A reset while a Job runs leaves the new Game with its opening Narration only
+tests/http/races.rs:231	docs/specs/games.md	A Job goes on for its own Game while another Game is active
+tests/http/races.rs:298	docs/specs/actions.md	A Save of the Game settings is refused before Send frees, and accepted once Send is released
+tests/http/races.rs:1054	docs/specs/dashboard.md	A stop at each model call leaves the records of the step it reached
+tests/http/races.rs:1421	docs/specs/dashboard.md	A status display read across the Failed-to-Busy transition never answers Idle
+tests/http/races.rs:1479	docs/specs/dashboard.md	A failed second Job during a first Job's tail surfaces its failure line immediately
+tests/http/races.rs:1548	docs/specs/games.md	A Save of the Game settings validates presets inside the write hold across a concurrent mode switch
+tests/http/races.rs:1695	docs/specs/autoplay.md	While a run holds the Game, a Save of the Game settings is refused before preset checks
+tests/http/races.rs:1775	docs/specs/options.md	An Action accepted during end-of-Job Options drops late Options behind a newer Narration
+tests/http/races.rs:1836	docs/specs/options.md	Late Options that answer with failure after a newer Narration saved leave the newer dock untouched
+tests/http/races.rs:1881	docs/specs/options.md	A failed Trigger event Narration keeps Send locked during Options and saves its failure line
+tests/http/reset.rs:25	docs/specs/reset.md	Reset clears the previous game's story-log history
+tests/http/reset.rs:63	docs/specs/reset.md	Action after reset produces a fresh input
+tests/http/reset.rs:99	docs/specs/reset.md	A reset answers nothing and makes the new Game active
+tests/http/reset.rs:123	docs/specs/reset.md	A reset keeps the Display name and the Game settings
+tests/http/reset.rs:243	docs/specs/reset.md	A reset keeps a preset that is not in storage
+tests/http/reset.rs:272	docs/specs/reset.md	The Reset confirm says what a reset keeps and what it removes
+tests/http/retrigger.rs:30	docs/specs/retrigger.md	Retrigger creates a new event narration message and does not roll back state
+tests/http/retrigger.rs:78	docs/specs/retrigger.md	Retrigger does not move the player
+tests/http/retrigger.rs:128	docs/specs/retrigger.md	Retrigger sends the rendered direction to the model
+tests/http/retrigger.rs:196	docs/specs/retrigger.md	Retrigger on an Impersonate Input creates a new event narration message
+tests/http/retrigger.rs:224	docs/specs/retrigger.md	Retrigger with no event record returns 400
+tests/http/retrigger.rs:248	docs/specs/retrigger.md	Retrigger when the last message is a typed Input returns 400
+tests/http/retrigger.rs:306	docs/specs/retrigger.md	Retrigger when the last message is an event continuation returns 400
+tests/http/retrigger.rs:344	docs/specs/retrigger.md	Retrigger trigger narration failure sets Failed
+tests/http/retrigger.rs:413	docs/specs/retrigger.md	Retrigger runs from the stored event record after the Trigger is removed
+tests/http/rewrite/failures.rs:30	docs/specs/rewrite.md	A failed Draft call writes no Draft, keeps the request and shows the failure line
+tests/http/rewrite/failures.rs:44	docs/specs/rewrite.md	An empty Draft answer writes no Draft
+tests/http/rewrite/failures.rs:60	docs/specs/rewrite.md	A Stop during a Draft Job keeps the request, and the late answer writes no Draft
+tests/http/rewrite/failures.rs:82	docs/specs/rewrite.md	A Stop during the Quantifier of a used Draft keeps the new Swipe
+tests/http/rewrite/failures.rs:121	docs/specs/rewrite.md	A use that fails before its save adds no Swipe and leaves the Draft unused
+tests/http/rewrite/panel.rs:25	docs/specs/rewrite.md	The panel part renders the chat of the last Message
+tests/http/rewrite/panel.rs:64	docs/specs/rewrite.md	A panel part with no rewrite_message answers 400 and renders nothing
+tests/http/rewrite/panel.rs:83	docs/specs/rewrite.md	With no active Game the panel part renders empty
+tests/http/rewrite/panel.rs:100	docs/specs/rewrite.md	While a Draft Job runs, the panel shows the request with a pending line and disables its controls
+tests/http/rewrite/panel.rs:156	docs/specs/rewrite.md	After a failed or stopped Draft Job, the panel says that no Draft was written and offers to try again
+tests/http/rewrite/refusals.rs:27	docs/specs/rewrite.md	An empty request is refused, and nothing is written
+tests/http/rewrite/refusals.rs:45	docs/specs/rewrite.md	Another Draft with no request in the chat is refused
+tests/http/rewrite/refusals.rs:61	docs/specs/rewrite.md	A show or a use of a Draft that the chat of the Message does not hold is refused
+tests/http/rewrite/refusals.rs:93	docs/specs/rewrite.md	A show of a Draft of an earlier request is refused
+tests/http/rewrite/refusals.rs:124	docs/specs/rewrite.md	A request whose start state is missing answers 500 and shows the failure line
+tests/http/rewrite/story.rs:45	docs/specs/rewrite.md	The chat is stored, so a new server shows it again
+tests/http/rewrite/story.rs:73	docs/specs/rewrite.md	A delete of the Message deletes its chat, and the Message before it gives its own chat back
+tests/http/rewrite/story.rs:114	docs/specs/rewrite.md	A Retry, a Swipe switch or an edit keeps the Message last, and the next Draft starts from its new text
+tests/http/rewrite/story.rs:175	docs/specs/rewrite.md	After an Action the panel part still shows the chat of the old Message, and its routes are refused
+tests/http/rewrite/story.rs:204	docs/specs/rewrite.md	A reset deletes the chats of the old Game
+tests/http/rewrite/story.rs:221	docs/specs/rewrite.md	A Game switch shows the chat of each Game only while that Game is active
+tests/http/rewrite/story.rs:242	docs/specs/rewrite.md	A delete of a saved Game leaves the chat of the active Game
+tests/http/rewrite/using.rs:42	docs/specs/rewrite.md	A used Draft is the active Swipe at once, and the original text stays as a Swipe
+tests/http/rewrite/using.rs:81	docs/specs/rewrite.md	The Quantifier reads the used Draft and can move the player
+tests/http/rewrite/using.rs:123	docs/specs/rewrite.md	A Draft used on a Narration makes new Options when Options are on
+tests/http/rewrite/using.rs:150	docs/specs/rewrite.md	A Draft used on a Narration empties the dock when Options are off
+tests/http/rewrite/using.rs:186	docs/specs/rewrite.md	A Draft used on a typed Input skips the Quantifier and leaves the dock
+tests/http/rewrite/using.rs:214	docs/specs/rewrite.md	A Draft used on an Impersonate Input runs the Quantifier and keeps the Impersonate direction
+tests/http/rewrite/using.rs:240	docs/specs/rewrite.md	A Draft used on an event Narration keeps its event header and moves nobody
+tests/http/rewrite/using.rs:281	docs/specs/rewrite.md	The Swipe made from a Draft copies the /guide direction, and a Retry then re-applies it
+tests/http/rewrite/using.rs:315	docs/specs/rewrite.md	A Trigger that fires after a used Draft adds an event Narration, and a request on the used Narration is refused
+tests/http/rewrite/using.rs:363	docs/specs/rewrite.md	After a use, a new request revises from the used Draft
+tests/http/rewrite/using.rs:392	docs/specs/rewrite.md	A Draft that is already a Swipe is refused
+tests/http/rewrite/using.rs:412	docs/specs/rewrite.md	Using a Draft on the opening Narration saves it as the active Swipe and feeds Continue and Impersonate
+tests/http/rewrite/writing.rs:22	docs/specs/rewrite.md	A request writes a Draft, and the story stays as it was
+tests/http/rewrite/writing.rs:48	docs/specs/rewrite.md	The Draft prompt shows the story as a Retry of the Message shows it, and ends with the closing block
+tests/http/rewrite/writing.rs:104	docs/specs/rewrite.md	A second request writes a Draft that revises the shown Draft
+tests/http/rewrite/writing.rs:124	docs/specs/rewrite.md	Another Draft from the same point leaves the Drafts of the last request out of the prompt
+tests/http/rewrite/writing.rs:146	docs/specs/rewrite.md	A show makes another Draft of the last request the shown one, and the next comment revises it
+tests/http/rewrite/writing.rs:178	docs/specs/rewrite.md	Only the last request offers the Draft arrows, and every Draft offers its use
+tests/http/rewrite/writing.rs:286	docs/specs/rewrite.md	A Draft of a Narration uses the System preset, and a Draft of an Input uses the Impersonate slot and preset
+tests/http/rewrite/writing.rs:357	docs/specs/rewrite.md	A Draft of the opening Narration reads the new Author's Note and shows the opening's text once
+tests/http/rewrite/writing.rs:391	docs/specs/rewrite.md	A Rewrite request replaces `{{user}}` with the Persona's name while other template variables stay filtered
+tests/http/room.rs:67	docs/specs/room.md	Selecting a World map Room updates the last Message without firing Triggers or clearing Characters or the dock
+tests/http/room.rs:145	docs/specs/room.md	Creating a new added Room with a description stores both and selects it in the Room dialog
+tests/http/room.rs:193	docs/specs/room.md	A player-chosen Room on the opening Narration carries into Retries and Rewrites
+tests/http/room.rs:298	docs/specs/room.md	Switching Swipes restores the earlier Swipe's Room
+tests/http/room.rs:343	docs/specs/room.md	Invalid Room choices and stale Message ids are refused with the route's words
+tests/http/room.rs:406	docs/specs/room.md	Quick walks to unknown places keep every added Room under distinct ids
+tests/http/room.rs:468	docs/specs/room.md	Creating a new added Room with a blank description previews No description and omits filler text
+tests/http/room.rs:507	docs/specs/room.md	A player-chosen Room on a later Message carries into Retry without double-counting encounters
+tests/http/room.rs:564	docs/specs/room.md	Deleting the last Message restores the previous Message's Room
+tests/http/room.rs:597	docs/specs/room.md	Stored legacy added-Room ids survive a new added Room and remain walkable
+tests/http/screen.rs:86	docs/specs/screen.md	Every POST route answers with the revision stamp
+tests/http/screen.rs:356	docs/specs/screen.md	The stamp of an answer is the stamp after its write
+tests/http/screen.rs:603	docs/specs/screen.md	A busy refusal answers 409 with the wait line and writes nothing
+tests/http/screen.rs:766	docs/specs/screen.md	A stale Game header is refused on each Game-bound route
+tests/http/screen.rs:828	docs/specs/screen.md	A stale Stop does not stop the Job of the active Game
+tests/http/screen.rs:859	docs/specs/screen.md	A request without the header, or with the active Game, acts on the active Game
+tests/http/screen.rs:892	docs/specs/screen.md	A header that names no Game is refused, and a read ignores the header
+tests/http/screen.rs:936	docs/specs/screen.md	With no active Game, every Game-bound route answers 400 naming No active game
+tests/http/screen_load.rs:75	docs/specs/screen.md	A screen load answers one template for each named part, in the order asked
+tests/http/screen_load.rs:101	docs/specs/screen.md	A missing, unknown or repeated part name answers 400 and renders nothing
+tests/http/screen_load.rs:121	docs/specs/screen.md	One part that fails to render fails the whole screen
+tests/http/screen_load.rs:229	docs/specs/screen.md	A part whose read fails answers the failure of that read, not a configuration error
+tests/http/screen_load.rs:262	docs/specs/screen.md	The Worlds part fails when the Games that it counts cannot be read
+tests/http/screen_load.rs:285	docs/specs/screen.md	A screen carries the revision of the changes route, and a write moves it
+tests/http/screen_load.rs:312	docs/specs/screen.md	With no active Game the Game parts render empty and the other parts render
+tests/http/screen_load.rs:590	docs/specs/screen.md	Each form with its own slot or report-slot panel renders one slot, and no other element holds a slot
+tests/http/screen_load.rs:715	docs/specs/screen.md	Each control that opens the dialog renders a unique id
+tests/http/settings.rs:48	docs/specs/settings.md	Settings panel renders the Connections and Text Check sub-tabs
+tests/http/settings.rs:110	docs/specs/settings.md	A role row, a connection row and the text-check card hold no error slot
+tests/http/settings.rs:127	docs/specs/settings.md	The controls of the panel swap nothing into the panel
+tests/http/settings.rs:158	docs/specs/settings.md	The connection forms answer dialog fragments
+tests/http/settings.rs:202	docs/specs/settings.md	The text-check auto-save stores the mode
+tests/http/settings.rs:225	docs/specs/settings.md	The Settings panel disables a Connection's Delete control that cannot succeed and names why in its title
+tests/http/settings.rs:311	docs/specs/settings.md	Setting the Narrator from its role row takes effect on the next request
+tests/http/settings.rs:350	docs/specs/settings.md	Setting the Quantifier from its role row takes effect at once
+tests/http/settings.rs:383	docs/specs/settings.md	Deleting a connection a role uses answers 400
+tests/http/settings.rs:432	docs/specs/settings.md	A refused delete keeps the optional Connection slots, and an accepted delete empties the slot that names the Connection
+tests/http/settings.rs:475	docs/specs/settings.md	The role rows report each role's health
+tests/http/settings.rs:542	docs/specs/settings.md	The panel warns about a Connection that a slot names and that has no API key
+tests/http/settings.rs:606	docs/specs/settings.md	The Connections list places the Narration and Quantifier Connections first
+tests/http/settings.rs:639	docs/specs/settings.md	Adding a Connection whose name already exists answers 400
+tests/http/settings.rs:696	docs/specs/settings.md	Editing a Connection keeps its own name
+tests/http/settings.rs:730	docs/specs/settings.md	A failed connection add answers non-2xx and carries the failure
+tests/http/settings.rs:759	docs/specs/settings.md	A failed connection edit answers non-2xx and carries the failure
+tests/http/settings.rs:795	docs/specs/settings.md	A failed connection edit names the name typed in the form
+tests/http/settings.rs:841	docs/specs/settings.md	Deleting the last Connection answers 400
+tests/http/settings.rs:875	docs/specs/settings.md	A passing connection test reports the reply time and records nothing
+tests/http/settings.rs:922	docs/specs/settings.md	A failed connection test renders the error disclosure
+tests/http/settings.rs:968	docs/specs/settings.md	The Add/Edit form tests the typed values before Save
+tests/http/settings.rs:1031	docs/specs/settings.md	The Options slot decides the model of the Options call
+tests/http/settings.rs:1048	docs/specs/settings.md	The Impersonate slot decides the model of the Impersonate call
+tests/http/settings_connection_form.rs:33	docs/specs/settings.md	The context window field sets the window the next narration uses
+tests/http/settings_connection_form.rs:84	docs/specs/settings.md	An empty context window field uses the provider default
+tests/http/settings_connection_form.rs:131	docs/specs/settings.md	An edit that changes the provider keeps an explicit context window
+tests/http/settings_connection_form.rs:176	docs/specs/settings.md	A context window that is not a positive whole number answers 400
+tests/http/settings_connection_form.rs:256	docs/specs/settings.md	The history field sets the history the next narration holds
+tests/http/settings_connection_form.rs:323	docs/specs/settings.md	An empty history field stores no history size
+tests/http/settings_connection_form.rs:366	docs/specs/settings.md	A history size that is not a positive whole number answers 400
+tests/http/settings_connection_form.rs:467	docs/specs/settings.md	The reasoning effort field stores the chosen effort
+tests/http/settings_connection_form.rs:492	docs/specs/settings.md	An empty reasoning effort field stores no effort
+tests/http/settings_connection_form.rs:508	docs/specs/settings.md	An unknown reasoning effort answers 400
+tests/http/settings_connection_form.rs:565	docs/specs/settings.md	Adding a connection stores the chosen reasoning effort
+tests/http/settings_connection_form.rs:605	docs/specs/settings.md	The form test hands the typed reasoning effort to the provider
+tests/http/settings_connection_form.rs:662	docs/specs/settings.md	The provider order field stores the typed order
+tests/http/settings_connection_form.rs:689	docs/specs/settings.md	An empty provider order field stores no order
+tests/http/settings_connection_form.rs:711	docs/specs/settings.md	The form test hands the typed provider order to the provider
+tests/http/settings_connection_form.rs:742	docs/specs/screen.md	A form test from another site is refused and calls no provider
+tests/http/settings_connection_form.rs:791	docs/specs/settings.md	A Connection at another address than the default of its provider gets no key of the environment
+tests/http/settings_connection_form.rs:843	docs/specs/settings.md	The connection forms list the providers and mark the stored one
+tests/http/settings_connection_form.rs:912	docs/specs/settings.md	Editing a Connection keeps its ceiling
+tests/http/story_log.rs:25	docs/specs/story_log.md	Delete-last between actions — deleted narration stays absent
+tests/http/story_log.rs:74	docs/specs/story_log.md	Delete mid-sequence removes the targeted narration
+tests/http/story_log.rs:120	docs/specs/story_log.md	An edit of a Message that does not exist answers 400
+tests/http/story_log.rs:144	docs/specs/story_log.md	A delete on the opening alone answers 400
+tests/http/story_log.rs:172	docs/specs/story_log.md	Deleting the Narration leaves a typed Input that refuses a Retry
+tests/http/story_log.rs:197	docs/specs/story_log.md	Delete-last removes the rendered log entry
+tests/http/story_log.rs:241	docs/specs/story_log.md	The story log of a long story ends at the last Message
+tests/http/story_log.rs:276	docs/specs/story_log.md	The Rewrite control shows on the last Message only
+tests/http/story_log.rs:325	docs/specs/story_log.md	Delete-last in a long story removes the entry the player sees
+tests/http/story_log.rs:356	docs/specs/story_log.md	Story-log fragment declares no log container
+tests/http/story_log.rs:377	docs/specs/story_log.md	Every icon-only control in the story log has an accessible name
+tests/http/story_log.rs:424	docs/specs/story_log.md	The story log shows the text while the analysis holds the Job
+tests/http/story_log.rs:461	docs/specs/story_log.md	In a long story the oldest entry of the story log shows its room
+tests/http/story_log.rs:483	docs/specs/story_log.md	The story log offers Retrigger on an Impersonate Input
+tests/http/story_log.rs:511	docs/specs/story_log.md	An edit answers nothing and the story log shows the new text
+tests/http/story_log.rs:548	docs/specs/story_log.md	The story log sends its requests through htmx and renders the controls of an edit
+tests/http/story_log.rs:679	docs/specs/story_log.md	Editing a Message replaces `{{user}}` with the Persona's name
+tests/http/story_memory/card_changes.rs:71	docs/specs/story_memory.md	A history cut writes card changes in the joint call and overlays them onto the author's card
+tests/http/story_memory/card_changes.rs:132	docs/specs/story_memory.md	A card change written ahead of a cut waits until its source Message leaves history
+tests/http/story_memory/card_changes.rs:209	docs/specs/story_memory.md	A Persona relationship change reaches Narration, Impersonate, and Options
+tests/http/story_memory/card_changes.rs:283	docs/specs/story_memory.md	A Retry, Swipe switch, and Message delete follow the Swipe that wrote each card change
+tests/http/story_memory/card_changes.rs:386	docs/specs/story_memory.md	A Swipe made from a Draft preserves card changes before the rewritten Message and drops changes from the rewritten Message's scene
+tests/http/story_memory/card_changes.rs:479	docs/specs/story_memory.md	A split cut chains first-call card changes into the second writer call
+tests/http/story_memory/card_changes.rs:515	docs/specs/story_memory.md	A try-2 card-change refusal keeps valid memory entries, and an absent Character's change drops cleanly
+tests/http/story_memory/card_changes.rs:599	docs/specs/story_memory.md	A delayed write ahead skips card changes beside saved entries, and an author card edit stays safe
+tests/http/story_memory/drafts.rs:102	docs/specs/story_memory.md	A Draft call shows the memory entries that a Retry shows, and the entries of the Message's own Swipe
+tests/http/story_memory/drafts.rs:129	docs/specs/story_memory.md	A Draft Job whose cut drops uncovered Messages writes their entries first, and the next Action shows them
+tests/http/story_memory/drafts.rs:181	docs/specs/story_memory.md	A Swipe made from a Draft shows the entries of the Swipe it came from, with no writer call
+tests/http/story_memory/drafts.rs:220	docs/specs/story_memory.md	A Swipe made from a Draft leaves out an entry that covers the Message itself, and its write ahead writes it again
+tests/http/story_memory/drafts.rs:279	docs/specs/story_memory.md	A Stop during the writer of a Draft Job keeps the entries of the calls before it
+tests/http/story_memory/mod.rs:315	docs/specs/story_memory.md	A cut writes a memory entry before the narrator call, and the narrator call shows it before the history
+tests/http/story_memory/mod.rs:398	docs/specs/story_memory.md	An Action whose history space leaves out no uncovered Message shows the memory entries again with no writer call
+tests/http/story_memory/mod.rs:439	docs/specs/story_memory.md	A later cut gives the writer the last memory entry and only the Messages it does not cover
+tests/http/story_memory/mod.rs:466	docs/specs/story_memory.md	The story memory writer call asks for no more than the ceiling of the Connection
+tests/http/story_memory/mod.rs:503	docs/specs/story_memory.md	A writer call under no ceiling asks for the whole output token limit of a writer call
+tests/http/story_memory/mod.rs:532	docs/specs/story_memory.md	One cut writes at most one history space of the Messages that left
+tests/http/story_memory/mod.rs:601	docs/specs/story_memory.md	A cut over the size of one writer call makes several writer calls, one after the other, before the narrator call
+tests/http/story_memory/mod.rs:671	docs/specs/story_memory.md	A failed call in a split keeps the entries of the earlier calls, and its Messages go to the next cut
+tests/http/story_memory/mod.rs:733	docs/specs/story_memory.md	A history inside its space makes no writer call and shows no story memory
+tests/http/story_memory/mod.rs:759	docs/specs/story_memory.md	A writer call that fails once is tried again with the same prompt
+tests/http/story_memory/mod.rs:824	docs/specs/story_memory.md	A writer call that fails twice keeps the earlier memory entries, and its Messages go to the next cut
+tests/http/story_memory/mod.rs:858	docs/specs/story_memory.md	A writer answer that the output token limit cut off, on both tries, keeps the earlier memory entries
+tests/http/story_memory/mod.rs:889	docs/specs/story_memory.md	The Impersonate call shows the story memory
+tests/http/story_memory/mod.rs:914	docs/specs/story_memory.md	A Retry shows the memory entries of the Messages before the last Message
+tests/http/story_memory/mod.rs:961	docs/specs/story_memory.md	A swipe switch gives the memory entries of the chosen Swipe back
+tests/http/story_memory/mod.rs:993	docs/specs/story_memory.md	A delete of the last Message gives the older memory entries back
+tests/http/story_memory/mod.rs:1018	docs/specs/story_memory.md	The event Narration call shows the story memory
+tests/http/story_memory/mod.rs:1058	docs/specs/story_memory.md	The story memory writer and the `<Opening>` read the opening Narration without its image lines
+tests/http/story_memory/mod.rs:1102	docs/specs/story_memory.md	A history cut rebuilds post-cut `<LoadedLore>` while Story memory writer reads all World Characters
+tests/http/story_memory/write_ahead.rs:103	docs/specs/story_memory.md	A Narration before a cut writes the memory entries after its save, and the next Action narrates with no writer call
+tests/http/story_memory/write_ahead.rs:152	docs/specs/story_memory.md	During the write ahead, the story log names the write and Send is enabled while edits wait
+tests/http/story_memory/write_ahead.rs:235	docs/specs/story_memory.md	An Input longer than the stand-in leaves the rest of the cut to the writer before the narrator call
+tests/http/story_memory/write_ahead.rs:274	docs/specs/story_memory.md	A memory entry whose Messages are all still in the history stays out of the narrator's prompt
+tests/http/story_memory/write_ahead.rs:310	docs/specs/story_memory.md	A Retry hides the memory entries that the Job of the retried Narration wrote ahead, and its own Job writes ahead again
+tests/http/story_memory/write_ahead.rs:362	docs/specs/story_memory.md	A writer call after the Narration that fails on both tries keeps the Narration, and its Messages go to the next Action
+tests/http/story_memory/write_ahead.rs:411	docs/specs/story_memory.md	A failed save of the entries written ahead keeps the Narration and shows no failure line
+tests/http/story_memory/write_ahead.rs:466	docs/specs/story_memory.md	The Job of an Impersonate writes ahead for the Narration that answers its Input
+tests/http/story_memory/write_ahead.rs:497	docs/specs/story_memory.md	A Job that ends with a failure line writes nothing ahead
+tests/http/story_memory/write_ahead.rs:533	docs/specs/story_memory.md	A second Action accepted during the write ahead lets the in-flight memory entry land on its saved Swipe
+tests/http/story_memory/write_ahead.rs:617	docs/specs/story_memory.md	An overlapping delayed write ahead skips memory entries that a second Job already saved
+tests/http/story_text.rs:90	docs/specs/story_log.md	A new Game shows the World description above the opening Narration, and the prompt does not change
+tests/http/story_text.rs:131	docs/specs/story_log.md	A World with an empty description shows no description block
+tests/http/story_text.rs:146	docs/specs/story_log.md	The World description leaves the story log with the opening Narration
+tests/http/story_text.rs:160	docs/specs/story_log.md	The opening Narration and the World description show every image, local or remote
+tests/http/story_text.rs:188	docs/specs/story_log.md	A Narration, an Input and a Retry of the opening show no image
+tests/http/story_text.rs:239	docs/specs/story_log.md	No image line of the opening Narration or the World description reaches a prompt
+tests/http/story_text.rs:282	docs/specs/story_log.md	A Narration shows a link only to a web address
+tests/http/story_text.rs:311	docs/specs/story_log.md	A shown Narration carries none of the model's thought blocks, channel markers or turn markers
+tests/http/story_text.rs:356	docs/specs/story_log.md	A Narration paragraph that starts with spaces shows as plain story text, not as a code block
+tests/http/swipe_new.rs:95	docs/specs/swipe_new.md	A main retry whose redo stays put starts from the state before the move, with no added Room
+tests/http/swipe_new.rs:157	docs/specs/swipe_new.md	A Retry of the opening Narration starts from the Scenario the player switched to
+tests/http/swipe_new.rs:198	docs/specs/swipe_new.md	Main retry replaces the narration with a new swipe
+tests/http/swipe_new.rs:236	docs/specs/swipe_new.md	Main retry re-runs the quantifier and can move the player
+tests/http/swipe_new.rs:293	docs/specs/swipe_new.md	Main retry preserves the input message
+tests/http/swipe_new.rs:319	docs/specs/swipe_new.md	Main retry uses the edited input text
+tests/http/swipe_new.rs:361	docs/specs/swipe_new.md	Main retry re-evaluates triggers
+tests/http/swipe_new.rs:416	docs/specs/swipe_new.md	Main retry completes when the quantifier returns no movement
+tests/http/swipe_new.rs:443	docs/specs/swipe_new.md	A main retry whose redo stays put shows no room
+tests/http/swipe_new.rs:505	docs/specs/swipe_new.md	Event retry replaces the event narration with a new swipe
+tests/http/swipe_new.rs:576	docs/specs/swipe_new.md	Event retry does not move the player
+tests/http/swipe_new.rs:632	docs/specs/swipe_new.md	An event retry runs from the stored event record after the Trigger is removed
+tests/http/swipe_new.rs:704	docs/specs/swipe_new.md	An event retry after a Retrigger adds a swipe to the retriggered event
+tests/http/swipe_new.rs:777	docs/specs/swipe_new.md	An event retry starts from the state of the Swipe it retries
+tests/http/swipe_new.rs:821	docs/specs/swipe_new.md	An event retry after the later Action's Messages are deleted reuses its own event record
+tests/http/swipe_new.rs:921	docs/specs/swipe_new.md	A prior swipe switch does not change what an event retry starts from
+tests/http/swipe_new.rs:943	docs/specs/swipe_new.md	An event retry keeps the room name off the event Swipe
+tests/http/swipe_new.rs:1000	docs/specs/swipe_new.md	Retry LLM failure sets Failed
+tests/http/swipe_new.rs:1034	docs/specs/swipe_new.md	Retry empty narration sets Failed
+tests/http/swipe_new.rs:1070	docs/specs/swipe_new.md	Retry room not found sets Failed
+tests/http/swipe_new.rs:1112	docs/specs/swipe_new.md	Event retry trigger narration failure sets Failed and preserves main narration
+tests/http/swipe_new.rs:1182	docs/specs/swipe_new.md	A failed retry does not roll the movement back
+tests/http/swipe_new.rs:1231	docs/specs/swipe_new.md	A failed retry that wrote its narration keeps the state its analysis saved
+tests/http/swipe_new.rs:1286	docs/specs/swipe_new.md	Re-impersonate retry runs the analysis over a new Input swipe
+tests/http/swipe_new.rs:1355	docs/specs/swipe_new.md	Retry of a bare Impersonate Input runs
+tests/http/swipe_new.rs:1396	docs/specs/swipe_new.md	A typed Input has no Retry
+tests/http/swipe_new.rs:1447	docs/specs/swipe_new.md	Re-impersonate retry preserves the stored inputs
+tests/http/swipe_new.rs:1492	docs/specs/swipe_new.md	Re-impersonate redo uses the impersonate preset's current content
+tests/http/swipe_new.rs:1575	docs/specs/swipe_new.md	A guided retry shows the room its redo arrives in
+tests/http/swipe_new.rs:1652	docs/specs/swipe_new.md	An older typed Input with two Swipes keeps its Swipe controls and has no Retry
+tests/http/swipe_switch.rs:58	docs/specs/swipe_switch.md	Switching to another swipe leaves the game ready
+tests/http/swipe_switch.rs:79	docs/specs/swipe_switch.md	Switching to another swipe drops the offered options
+tests/http/swipe_switch.rs:116	docs/specs/swipe_switch.md	A swipe index past the last Swipe answers 400
+tests/http/swipe_switch.rs:155	docs/specs/swipe_switch.md	Switching to another swipe gives back the state of that Swipe
+tests/http/swipe_switch.rs:211	docs/specs/swipe_switch.md	A swipe switch clears the failure line and the Options failure
+tests/http/swipe_switch.rs:279	docs/specs/swipe_switch.md	Switching the opening Narration to another Scenario's Swipe changes the opening text, the Room and the Characters present
+tests/http/triggers.rs:152	docs/specs/triggers.md	The Trigger forms render the World's Characters, Rooms, and Trigger values
+tests/http/triggers.rs:212	docs/specs/triggers.md	Creating, editing, and deleting a Trigger updates the World and preview
+tests/http/triggers.rs:292	docs/specs/triggers.md	Moving a Trigger reorders the World's list and updates the Triggers preview
+tests/http/triggers.rs:335	docs/specs/triggers.md	Trigger validation refuses bad keys, blank fields, duplicate keys, bad operators or thresholds, and fewer than 0 times
+tests/http/triggers.rs:474	docs/specs/triggers.md	Editing, deleting, or moving a missing Trigger answers 404, and an invalid move answers 400
+tests/http/triggers.rs:527	docs/specs/triggers.md	Saving a Trigger with a missing Character or Room keeps it and flags it
+tests/http/triggers.rs:600	docs/specs/triggers.md	An edited one-time Trigger that a Game already fired does not fire again there
+tests/http/triggers.rs:698	docs/specs/triggers.md	Moving a Trigger changes which matching Trigger fires in a running Game
+tests/http/visual_sidebar.rs:10	docs/specs/visual_sidebar.md	Each Character portrait shows the Character's name
+tests/http/visual_sidebar.rs:39	docs/specs/visual_sidebar.md	A Character name with HTML-significant characters is escaped
+tests/http/visual_sidebar.rs:70	docs/specs/visual_sidebar.md	Configured seed-dir image folders serve image bytes
+tests/http/visual_sidebar.rs:116	docs/specs/visual_sidebar.md	The data and seed-dir image routes reject path traversal and symlink escapes
+tests/http/visual_sidebar.rs:167	docs/specs/visual_sidebar.md	The sidebar shows the image of the current Room, or the placeholder when the Room has none
+tests/http/worlds.rs:61	docs/specs/worlds.md	A World save writes Narrator Mode, Perspective and Tense
+tests/http/worlds.rs:113	docs/specs/worlds.md	A World save omitting or passing an unknown Narrator Mode, Perspective or Tense answers 400 and writes nothing
+tests/http/worlds.rs:200	docs/specs/worlds.md	A World update keeps the default Scenario only while the form still holds it
+tests/http/worlds.rs:261	docs/specs/worlds.md	The options toggle obeys the checkbox grammar
+tests/http/worlds.rs:293	docs/specs/worlds.md	The world edit form renders the Narrator Mode, Perspective and Tense selects with the stored values
+tests/http/worlds.rs:360	docs/specs/worlds.md	The New World form holds the inputs that a World create posts
+tests/http/worlds.rs:404	docs/specs/worlds.md	The World tree lists the Worlds by name
+tests/http/worlds.rs:429	docs/specs/worlds.md	The World tree and preview pluralise the Game count
+tests/http/worlds.rs:474	docs/specs/worlds.md	Creating a World whose identifier already exists answers 400
+tests/http/worlds.rs:519	docs/specs/worlds.md	The 400 of a World delete pluralises the game count
+tests/http/worlds.rs:561	docs/specs/worlds.md	A World delete removes a World with no games, and an unknown key changes nothing
+tests/http/worlds.rs:622	docs/specs/worlds.md	A World update whose map or Scenarios field is not JSON answers 400
+tests/http/worlds.rs:644	docs/specs/worlds.md	A World create whose map or Scenarios field is not JSON answers 400
+tests/http/worlds.rs:666	docs/specs/worlds.md	Group preview rows show shortened descriptions while the selected World preview shows the full description
+tests/http/worlds.rs:764	docs/specs/worlds.md	The rules field saves one rule for each non-blank line, trimmed
+tests/http/worlds.rs:797	docs/specs/worlds.md	The default room image field saves a path and drops an empty value
+tests/http/worlds.rs:851	docs/specs/worlds.md	Deleting a World deletes its World Personas and keeps free Personas
+tests/http/worlds.rs:929	docs/specs/worlds.md	A deleted seeded World stays deleted after a restart while a new World arrives
+tests/http/worlds.rs:1007	docs/specs/worlds.md	The preview pane renders each tree item kind
+tests/http/worlds.rs:1244	docs/specs/worlds.md	The preview flags Triggers and relationships that name a missing Character or Room
+tests/http/worlds.rs:1350	docs/specs/worlds.md	A stale selection falls back safely and no Worlds shows an empty-state line
+tests/http/worlds.rs:1407	docs/specs/worlds.md	A malformed worlds_selection answers 400 and renders nothing
+tests/http/worlds.rs:1430	docs/specs/worlds.md	A World, Character, or Trigger whose key holds a colon can be selected
+tests/http/worlds.rs:1511	docs/specs/worlds.md	A World update preserves its stored Triggers and Lorebook

@@ -4,7 +4,7 @@ Endpoint: browser DOM.
 
 ## Scenarios
 
-#### Scenario 29.7: Updating a World saves Narrator Mode, Perspective and Tense together, and Cancel discards changes
+#### Scenario 1: Updating a World saves Narrator Mode, Perspective and Tense together, and Cancel discards changes
 
 ```gherkin
 Given the World edit form is open in the edit dialog for "test" in Novel mode (Third person, Past)
@@ -22,7 +22,7 @@ When the page reloads and the client opens the World edit form for "test"
 Then the Narrator Mode, Perspective and Tense selects show "interactive_fiction", "second", and "present"
 ```
 
-#### Scenario 29.8: The tree selection and open nodes survive a screen load, a tab change and a reload
+#### Scenario 2: The tree selection and open nodes survive a screen load, a tab change and a reload
 
 ```gherkin
 Given the Worlds tab is open with two Worlds and Free Personas
@@ -35,7 +35,7 @@ Then the selected Trigger stays selected in the tree and preview pane
 And the collapsed first World stays collapsed while the expanded second World stays open
 ```
 
-#### Scenario 29.9: A selection click during a screen load drops the stale answer
+#### Scenario 3: A selection click during a screen load drops the stale answer
 
 ```gherkin
 Given the Worlds tab is open and quiet
@@ -45,7 +45,7 @@ And the held load answer arrives
 Then the preview pane shows Free Personas and not the stale selection
 ```
 
-#### Scenario 29.10: Creating, editing and deleting a World from the tree updates the tree and preview
+#### Scenario 4: Creating, editing and deleting a World from the tree updates the tree and preview
 
 ```gherkin
 Given the Worlds tab is open

@@ -39,7 +39,7 @@ async fn read_world_mode_perspective_tense(page: &playwright_rs::Page) -> (Strin
     .unwrap()
 }
 
-// [docs/specs/browser_worlds.md] SCENARIO: 29.7
+// [docs/specs/browser_worlds.md] SCENARIO: 1
 async fn check_world_update_saves_mode_perspective_and_tense_and_cancel_discards(
     page: playwright_rs::Page,
     _port: u16,
@@ -128,7 +128,7 @@ async fn check_world_update_saves_mode_perspective_and_tense_and_cancel_discards
     );
 }
 
-// [docs/specs/browser_worlds.md] SCENARIO: 29.10
+// [docs/specs/browser_worlds.md] SCENARIO: 4
 async fn check_create_edit_and_delete_world_from_the_tree(page: playwright_rs::Page, _port: u16) {
     page.on_dialog(|dialog| async move { dialog.accept(None).await })
         .await

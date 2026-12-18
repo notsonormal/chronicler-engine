@@ -1,13 +1,12 @@
-// The named orders of the gate, for the sequence diagrams of `/statechart --scenarios`.
 // TLC takes exactly these steps, and checks every INVARIANT of `scenarios.cfg` on the way,
-// so a diagram shows only an order that the TLA+ model allows. `rule` names the rule that
-// the order shows, `says` states it for the page, and `spec` names its scenario in `docs/specs/`.
+// so a diagram shows only an order that the TLA+ model allows. `rule` names the rule the
+// order shows, `says` states it for the page, and `spec` names its scenario in `docs/specs/`.
 export const scenarios = {
   "stop-during-the-narrator-call": {
     title: "A stop during the narrator call",
     says: "After a stop, no write of the stopped Job lands.",
     rule: "StoppedJobWritesNothing",
-    spec: "dashboard.md 39.5",
+    spec: "dashboard.md 5",
     constants: { MaxJobs: "1", Env: '{"plain", "stop"}' },
     steps: [
       'YouStartAJob(1, "action")',
@@ -21,7 +20,7 @@ export const scenarios = {
     title: "A stop during the story memory writer call",
     says: "After a stop, no write of the stopped Job lands.",
     rule: "StoppedJobWritesNothing",
-    spec: "dashboard.md 39.4",
+    spec: "dashboard.md 4",
     constants: { MaxJobs: "1", Env: '{"plain", "stop"}' },
     steps: [
       'YouStartAJob(1, "action")',
@@ -35,7 +34,7 @@ export const scenarios = {
     title: "A stop during the story memory writer call after the Narration",
     says: "After a stop, no write of the stopped Job lands.",
     rule: "StoppedJobWritesNothing",
-    spec: "dashboard.md 39.4",
+    spec: "dashboard.md 4",
     constants: { MaxJobs: "1", Env: '{"plain", "stop"}' },
     steps: [
       'YouStartAJob(1, "action")',
@@ -56,7 +55,7 @@ export const scenarios = {
     title: "A stop during the Draft call",
     says: "After a stop, no write of the stopped Draft Job lands, and the chat keeps its request.",
     rule: "StoppedJobWritesNothing",
-    spec: "rewrite.md 47.42",
+    spec: "rewrite.md 29",
     constants: { MaxJobs: "1", PlainKinds: '{"draft"}', Env: '{"plain", "stop"}' },
     steps: [
       'YouStartAJob(1, "draft")',
@@ -70,7 +69,7 @@ export const scenarios = {
     title: "A stop during the second story memory writer call of a Draft Job",
     says: "After a stop, no write of the stopped Draft Job lands. The memory entries it saved before the stop stay.",
     rule: "StoppedJobWritesNothing",
-    spec: "story_memory.md 46.32",
+    spec: "story_memory.md 32",
     constants: { MaxJobs: "1", PlainKinds: '{"draft"}', Env: '{"plain", "stop"}' },
     steps: [
       'YouStartAJob(1, "draft")',
@@ -87,7 +86,7 @@ export const scenarios = {
     title: "A stop during the Quantifier call of a used Draft",
     says: "After a stop, no write of the stopped Job lands. The Swipe made from the Draft stays.",
     rule: "StoppedJobWritesNothing",
-    spec: "rewrite.md 47.43",
+    spec: "rewrite.md 30",
     constants: { MaxJobs: "1", PlainKinds: '{"use"}', Env: '{"plain", "stop"}' },
     steps: [
       'YouStartAJob(1, "use")',
@@ -102,7 +101,7 @@ export const scenarios = {
     title: "The late end of a stopped Job does not free the next Job",
     says: "The late end of a stopped Job leaves the holder of the next Job.",
     rule: "NextJobKeepsHolder",
-    spec: "dashboard.md 39.5",
+    spec: "dashboard.md 5",
     constants: { Env: '{"plain", "stop"}' },
     steps: [
       'YouStartAJob(1, "action")',
@@ -120,7 +119,7 @@ export const scenarios = {
     title: "A Save of the Game settings passes once Send is released",
     says: "A Save of the Game settings is refused while a Job runs before Send frees and lands once Send is free.",
     rule: "ActiveJobRefusesGameSettings",
-    spec: "actions.md 6.8",
+    spec: "actions.md 30",
     constants: { MaxJobs: "1", Env: '{"plain", "settings"}' },
     steps: [
       'YouStartAJob(1, "action")',
@@ -141,7 +140,7 @@ export const scenarios = {
     title: "Send accepted during Options drops late Options behind a newer Narration",
     says: "Late Options of an earlier Job are fenced out after a newer Narration saves.",
     rule: "DockMatchesCurrentSwipe",
-    spec: "options.md 24.31",
+    spec: "options.md 25",
     constants: { MaxJobs: "2", Env: '{"plain"}' },
     steps: [
       'YouStartAJob(1, "action")',
@@ -165,7 +164,7 @@ export const scenarios = {
     title: "A second Action during write ahead lets the in-flight entry land on its saved Swipe",
     says: "The first Job moves into the tail when Send starts a new Job, so its write-ahead save lands on its Swipe.",
     rule: "NextJobKeepsHolder",
-    spec: "story_memory.md 46.33",
+    spec: "story_memory.md 33",
     constants: { MaxJobs: "2", Env: '{"plain"}' },
     steps: [
       'YouStartAJob(1, "action")',
@@ -188,7 +187,7 @@ export const scenarios = {
     title: "A stop on an idle Game clears its failure line",
     says: "A stop leaves the Game idle, with no failure line and no Options failure.",
     rule: "StopLeavesIdle",
-    spec: "dashboard.md 39.17",
+    spec: "dashboard.md 16",
     constants: { MaxJobs: "1", Env: '{"plain", "stop"}' },
     steps: [
       'YouStartAJob(1, "action")',
@@ -204,7 +203,7 @@ export const scenarios = {
     title: "A reset removes the Game and its holder in one hold",
     says: "After a reset, no write of the Job of the old Game lands.",
     rule: "StoppedJobWritesNothing",
-    spec: "reset.md 7.3",
+    spec: "reset.md 3",
     constants: { NewGames: "{2}", MaxJobs: "1", Env: '{"plain", "reset"}' },
     steps: [
       'YouStartAJob(1, "action")',
@@ -219,7 +218,7 @@ export const scenarios = {
     title: "A delete removes the Game and its holder in one hold",
     says: "After a delete, no write of the Job of the deleted Game lands.",
     rule: "StoppedJobWritesNothing",
-    spec: "games.md 19.5",
+    spec: "games.md 20",
     constants: { Games0: "{1, 2}", MaxJobs: "1", Env: '{"plain", "delete", "switch"}' },
     steps: [
       "YouSwitchTheGame(2)",
@@ -239,7 +238,7 @@ export const scenarios = {
     title: "A switch, then a delete of the Game that was active",
     says: "A delete never removes the active Game.",
     rule: "DeleteNotActive",
-    spec: "games.md 19.2",
+    spec: "games.md 17",
     constants: { Games0: "{1, 2}", MaxJobs: "0", Env: '{"delete", "switch"}' },
     steps: [
       "YouSwitchTheGame(2)",
@@ -252,7 +251,7 @@ export const scenarios = {
     title: "An Autoplay run of one cycle",
     says: "An Autoplay run plays no more cycles than its budget.",
     rule: "BudgetBound",
-    spec: "autoplay.md 41.1",
+    spec: "autoplay.md 1",
     constants: { MaxRuns: "1", Env: '{"run"}' },
     steps: [
       "YouStartAutoplay(1)",
@@ -286,7 +285,7 @@ export const scenarios = {
     title: "The end of a stopped Autoplay run does not free the Autoplay run after it",
     says: "An Autoplay run holds its Game from its start until it ends.",
     rule: "RunHoldsItsGame",
-    spec: "autoplay.md 41.17",
+    spec: "autoplay.md 19",
     constants: { MaxRuns: "2", Env: '{"run", "stop"}' },
     steps: [
       "YouStartAutoplay(1)",

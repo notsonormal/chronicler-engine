@@ -78,7 +78,7 @@ async fn dock_options_failure(app: &axum::Router) -> Option<String> {
     })
 }
 
-// [docs/specs/options.md] SCENARIO: 24.1
+// [docs/specs/options.md] SCENARIO: 1
 #[tokio::test]
 async fn test_on_demand_options_render_in_dock_http() {
     let (app, state, _storage) =
@@ -110,7 +110,7 @@ async fn test_on_demand_options_render_in_dock_http() {
     assert_eq!(current_options(&state).len(), 3);
 }
 
-// [docs/specs/options.md] SCENARIO: 24.34
+// [docs/specs/options.md] SCENARIO: 28
 #[tokio::test]
 async fn test_the_dock_shows_an_option_like_story_text_and_keeps_its_raw_text_http() {
     let (app, state, _storage) = app_with_script(ScriptedModel::new());
@@ -147,7 +147,7 @@ async fn test_the_dock_shows_an_option_like_story_text_and_keeps_its_raw_text_ht
     );
 }
 
-// [docs/specs/options.md] SCENARIO: 24.25
+// [docs/specs/options.md] SCENARIO: 4
 #[tokio::test]
 async fn test_the_options_preset_sets_how_many_options_the_dock_offers_http() {
     let (app, state, storage) =
@@ -191,7 +191,7 @@ async fn test_the_options_preset_sets_how_many_options_the_dock_offers_http() {
     assert!(!dock.contains("Climb the tower"), "{dock}");
 }
 
-// [docs/specs/options.md] SCENARIO: 24.2
+// [docs/specs/options.md] SCENARIO: 2
 #[tokio::test]
 async fn test_options_without_scene_history_errors_http() {
     // A World with no starting scenario writes an opening Narration with no text.
@@ -229,7 +229,7 @@ async fn test_options_without_scene_history_errors_http() {
     }
 }
 
-// [docs/specs/options.md] SCENARIO: 24.4
+// [docs/specs/options.md] SCENARIO: 5
 #[tokio::test]
 async fn test_new_options_replace_set_without_history_http() {
     let (app, state, _storage) = app_with_script(
@@ -267,7 +267,7 @@ async fn test_new_options_replace_set_without_history_http() {
     );
 }
 
-// [docs/specs/options.md] SCENARIO: 24.5
+// [docs/specs/options.md] SCENARIO: 6
 #[tokio::test]
 async fn test_failed_options_run_keeps_prior_set_http() {
     let (app, state, _storage) = app_with_script(
@@ -324,7 +324,7 @@ async fn test_failed_options_run_keeps_prior_set_http() {
     );
 }
 
-// [docs/specs/options.md] SCENARIO: 24.18
+// [docs/specs/options.md] SCENARIO: 3
 #[tokio::test]
 async fn test_on_demand_options_without_an_agent_reports_unavailable_http() {
     let (app, state, _storage) = app_with_script_and_agents(
@@ -375,7 +375,7 @@ async fn test_on_demand_options_without_an_agent_reports_unavailable_http() {
     );
 }
 
-// [docs/specs/options.md] SCENARIO: 24.6
+// [docs/specs/options.md] SCENARIO: 8
 #[tokio::test]
 async fn test_always_on_generates_after_narration_turn_http() {
     let (app, state, storage) =
@@ -427,7 +427,7 @@ async fn save_options_always_on(app: &axum::Router, state: &AppState, options_al
     );
 }
 
-// [docs/specs/options.md] SCENARIO: 24.29
+// [docs/specs/options.md] SCENARIO: 9
 #[tokio::test]
 async fn test_turning_on_options_in_the_game_settings_generates_options_after_the_next_narration_http()
  {
@@ -450,7 +450,7 @@ async fn test_turning_on_options_in_the_game_settings_generates_options_after_th
     assert!(dock.contains("Search the desk"), "{dock}");
 }
 
-// [docs/specs/options.md] SCENARIO: 24.30
+// [docs/specs/options.md] SCENARIO: 10
 #[tokio::test]
 async fn test_turning_off_options_in_the_game_settings_stops_the_options_call_http() {
     let model = Arc::new(ScriptedModel::new().turn("You look around."));
@@ -479,7 +479,7 @@ async fn test_turning_off_options_in_the_game_settings_stops_the_options_call_ht
     assert!(!dock.contains("options-strip"), "{dock}");
 }
 
-// [docs/specs/options.md] SCENARIO: 24.15
+// [docs/specs/options.md] SCENARIO: 11
 #[tokio::test]
 async fn test_impersonate_keeps_offered_set_http() {
     let (app, state, storage) = app_with_script(
@@ -525,7 +525,7 @@ async fn test_impersonate_keeps_offered_set_http() {
     );
 }
 
-// [docs/specs/options.md] SCENARIO: 24.16
+// [docs/specs/options.md] SCENARIO: 12
 #[tokio::test]
 async fn test_narration_turn_clears_offered_set_http() {
     let (app, state, _storage) = app_with_script(
@@ -570,7 +570,7 @@ async fn test_narration_turn_clears_offered_set_http() {
     );
 }
 
-// [docs/specs/options.md] SCENARIO: 24.27
+// [docs/specs/options.md] SCENARIO: 13
 #[tokio::test]
 async fn test_narration_turn_clears_the_options_failure_http() {
     let (app, state, _storage) = app_with_script(
@@ -616,7 +616,7 @@ async fn test_narration_turn_clears_the_options_failure_http() {
     );
 }
 
-// [docs/specs/options.md] SCENARIO: 24.28
+// [docs/specs/options.md] SCENARIO: 14
 #[tokio::test]
 async fn test_a_job_that_fails_before_its_narration_keeps_the_options_failure_http() {
     let (app, state, _storage) = app_with_script(
@@ -676,7 +676,7 @@ async fn test_a_job_that_fails_before_its_narration_keeps_the_options_failure_ht
     );
 }
 
-// [docs/specs/options.md] SCENARIO: 24.17
+// [docs/specs/options.md] SCENARIO: 15
 #[tokio::test]
 async fn test_failed_always_on_options_run_clears_set_and_reports_http() {
     // Zero-parse answers get one retry, so this needs two unparseable responses to fail.
@@ -726,7 +726,7 @@ async fn test_failed_always_on_options_run_clears_set_and_reports_http() {
     );
 }
 
-// [docs/specs/options.md] SCENARIO: 24.20
+// [docs/specs/options.md] SCENARIO: 16
 #[tokio::test]
 async fn test_always_on_without_an_agent_empties_set_and_reports_http() {
     let (app, state, storage) = app_with_script_and_agents(
@@ -803,7 +803,7 @@ fn seed_world_with_a_firing_trigger(
         .expect("seed the Character of the Trigger");
 }
 
-// [docs/specs/options.md] SCENARIO: 24.22
+// [docs/specs/options.md] SCENARIO: 17
 #[tokio::test]
 async fn test_options_run_follows_a_failed_event_narration_http() {
     let (app, state, storage) = app_with_script(
@@ -850,7 +850,7 @@ async fn test_options_run_follows_a_failed_event_narration_http() {
     );
 }
 
-// [docs/specs/options.md] SCENARIO: 24.23
+// [docs/specs/options.md] SCENARIO: 18
 #[tokio::test]
 async fn options_after_state_save_failed() {
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
@@ -900,7 +900,7 @@ async fn options_after_state_save_failed() {
     );
 }
 
-// [docs/specs/options.md] SCENARIO: 24.24
+// [docs/specs/options.md] SCENARIO: 19
 #[tokio::test]
 async fn options_after_event_text_save_failed() {
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
@@ -966,7 +966,7 @@ async fn options_after_event_text_save_failed() {
     );
 }
 
-// [docs/specs/options.md] SCENARIO: 24.10
+// [docs/specs/options.md] SCENARIO: 20
 #[tokio::test]
 async fn test_numbered_list_response_parses_http() {
     let (app, state, _storage) = app_with_script(
@@ -992,7 +992,7 @@ async fn test_numbered_list_response_parses_http() {
     );
 }
 
-// [docs/specs/options.md] SCENARIO: 24.11
+// [docs/specs/options.md] SCENARIO: 21
 #[tokio::test]
 async fn test_options_work_in_if_mode_http() {
     let (app, state, storage) =
@@ -1018,7 +1018,7 @@ async fn test_options_work_in_if_mode_http() {
     assert!(dock.contains("Search the desk"), "{dock}");
 }
 
-// [docs/specs/options.md] SCENARIO: 24.19
+// [docs/specs/options.md] SCENARIO: 22
 #[tokio::test]
 async fn test_mode_switch_keeps_offered_set_http() {
     let (app, state, _storage) =
@@ -1102,7 +1102,7 @@ async fn test_mode_switch_keeps_offered_set_http() {
     );
 }
 
-// [docs/specs/options.md] SCENARIO: 24.13
+// [docs/specs/options.md] SCENARIO: 7
 #[tokio::test]
 async fn test_using_offered_option_submits_as_input_http() {
     let (app, state, _storage) = app_with_script(
@@ -1166,7 +1166,7 @@ async fn test_using_offered_option_submits_as_input_http() {
     );
 }
 
-// [docs/specs/options.md] SCENARIO: 24.14
+// [docs/specs/options.md] SCENARIO: 24
 #[tokio::test]
 async fn test_options_dock_icons_are_defined_by_the_shell() {
     let (app, state, _storage) =
@@ -1198,7 +1198,7 @@ async fn test_options_dock_icons_are_defined_by_the_shell() {
     }
 }
 
-// [docs/specs/options.md] SCENARIO: 24.26
+// [docs/specs/options.md] SCENARIO: 23
 #[tokio::test]
 async fn test_a_dangling_options_slot_ends_the_job_with_the_settings_failure_http() {
     let (app, state, storage) = app_with_script(ScriptedModel::new().turn("You look around."));
@@ -1229,7 +1229,7 @@ async fn test_a_dangling_options_slot_ends_the_job_with_the_settings_failure_htt
     );
 }
 
-// [docs/specs/options.md] SCENARIO: 24.35
+// [docs/specs/options.md] SCENARIO: 29
 #[tokio::test]
 async fn test_guided_options_puts_direction_in_prompt_and_plain_omits_it_http() {
     let model = Arc::new(ScriptedModel::new().options(SET_A).options(SET_B));
@@ -1294,7 +1294,7 @@ async fn test_guided_options_puts_direction_in_prompt_and_plain_omits_it_http() 
     );
 }
 
-// [docs/specs/options.md] SCENARIO: 24.36
+// [docs/specs/options.md] SCENARIO: 30
 #[tokio::test]
 async fn test_options_reads_always_on_and_loaded_entries_with_relationship_filtering_http() {
     const DRAMATIC_IRONY_CLOSING_LINE: &str = "Each Character speaks only from what she has seen or been told in the story. Secrets work as dramatic irony: they shape how their owner acts, as subtext, until the story reveals them.";

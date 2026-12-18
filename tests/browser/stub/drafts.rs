@@ -86,7 +86,7 @@ async fn wait_for_a_settings_load_after(
     );
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.24
+// [docs/specs/browser_screen.md] SCENARIO: 20
 async fn check_a_load_skips_a_select_whose_request_is_in_flight(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -113,7 +113,7 @@ async fn check_a_load_skips_a_select_whose_request_is_in_flight(
     release_held_requests_and_wait_for_answers(&page).await;
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.25
+// [docs/specs/browser_screen.md] SCENARIO: 21
 async fn check_after_the_save_the_next_load_sets_the_select_to_the_server_value(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -145,7 +145,7 @@ async fn check_after_the_save_the_next_load_sets_the_select_to_the_server_value(
     );
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.27
+// [docs/specs/browser_screen.md] SCENARIO: 23
 async fn check_a_load_that_skipped_a_select_in_flight_records_the_stamp_and_the_end_of_the_request_loads_again(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -203,7 +203,7 @@ const TABS: [&str; 6] = [
     "llm-messages",
 ];
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.26
+// [docs/specs/browser_screen.md] SCENARIO: 22
 async fn check_no_part_of_any_tab_holds_a_draft_control(
     page: playwright_rs::Page,
     _stub: StubServer,

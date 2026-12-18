@@ -13,7 +13,7 @@ Endpoints:
 
 ## Scenarios
 
-#### Scenario 39.1: The status display answers with the label of a running Job, else the failure line, else Ready
+#### Scenario 1: The status display answers with the label of a running Job, else the failure line, else Ready
 
 The answer is one element. Its `data-status` attribute holds the machine state: `idle`, `thinking`, `autoplay` or `failed`. The label inside it is the text the status display shows.
 
@@ -44,7 +44,7 @@ When the client requests GET /screen?parts=status-display
 Then the template of status-display is a status element with data-status "idle" and the label "Ready"
 ```
 
-#### Scenario 39.2: The shell defines each referenced icon exactly once
+#### Scenario 2: The shell defines each referenced icon exactly once
 ```gherkin
 Given a game with at least 2 Messages and a stored trigger
 When the client requests GET / and GET /screen?parts=story-log and /screen?parts=games
@@ -53,7 +53,7 @@ And every icon the shell or a fragment named above references is one the shell d
 And each fragment named above shows at least one icon
 ```
 
-#### Scenario 39.3: The dock and the debug endpoint answer from the busy state
+#### Scenario 3: The dock and the debug endpoint answer from the busy state
 
 ```gherkin
 Given a Game with an offered set and a Job
@@ -67,7 +67,7 @@ Then the dock's controls are enabled
 And the debug response body is "false"
 ```
 
-#### Scenario 39.4: A stop at each model call leaves the records of the step it reached
+#### Scenario 4: A stop at each model call leaves the records of the step it reached
 
 ```gherkin
 Given a Game whose Job is held at one model call of the Examples table below
@@ -98,7 +98,7 @@ A stop inside a transaction is not observable: a transaction takes milliseconds,
 
 The text save stores a typed Action and its Narration in one transaction. So a stop before that save leaves no Message of the Job. A stop inside a transaction is not observable. A transaction takes milliseconds, so a stop just before one leaves the records of the model call before it.
 
-#### Scenario 39.5: A stopped Job's late answer changes nothing, and the next Job saves its own text
+#### Scenario 5: A stopped Job's late answer changes nothing, and the next Job saves its own text
 
 ```gherkin
 Given a Game whose Job is held at its narrator call
@@ -110,7 +110,7 @@ Then the story log holds the Input and the Narration of the second Job
 And the story log holds no Input and no Narration of the stopped Job
 ```
 
-#### Scenario 39.6: The debug state names a Step only while a Job runs
+#### Scenario 6: The debug state names a Step only while a Job runs
 
 ```gherkin
 Given a Game whose Job is at the narrator call of a Narration
@@ -126,7 +126,7 @@ When the client requests GET /debug/state
 Then the response reports the status "Idle" and no Step
 ```
 
-#### Scenario 39.7: A storage failure during the debug state read answers a 500
+#### Scenario 7: A storage failure during the debug state read answers a 500
 
 ```gherkin
 Given a storage that rejects the read of the story
@@ -134,7 +134,7 @@ When the client requests GET /debug/state
 Then the response status is "500 Internal Server Error"
 ```
 
-#### Scenario 39.8: A stop that cannot read the dock leaves the Job running
+#### Scenario 8: A stop that cannot read the dock leaves the Job running
 
 ```gherkin
 Given a Game whose Job is held at its narrator call
@@ -147,7 +147,7 @@ When the Job's model answer arrives
 Then the Job saves its Narration and the Game is idle
 ```
 
-#### Scenario 39.9: A status display that cannot read the Game answers with a failure line
+#### Scenario 9: A status display that cannot read the Game answers with a failure line
 
 ```gherkin
 Given a Game with no Job
@@ -157,7 +157,7 @@ Then the response body carries the line "The data for this request is missing: t
 And the template of status-display is not a status element with data-status "idle"
 ```
 
-#### Scenario 39.11: With no active Game, the status display answers Ready
+#### Scenario 10: With no active Game, the status display answers Ready
 
 ```gherkin
 Given no active Game
@@ -165,7 +165,7 @@ When the client requests GET /screen?parts=status-display
 Then the template of status-display is a status element with data-status "idle" and the label "Ready"
 ```
 
-#### Scenario 39.12: The action controls render More actions, Send and Autoplay enabled while the Game is idle
+#### Scenario 11: The action controls render More actions, Send and Autoplay enabled while the Game is idle
 
 The action controls are four parts of the screen. `more-actions-control` holds the More actions trigger `#more-actions-btn`. `send-control` holds Send `#submit-btn`, and `#stop-btn` while a single Job runs. `autoplay-start-control` holds Autoplay Start `#autoplay-btn`, and `autoplay-controls` holds Stop while an Autoplay run holds the Game.
 
@@ -182,7 +182,7 @@ And #autoplay-btn does not carry the disabled attribute
 And none of the answers holds a #stop-btn
 ```
 
-#### Scenario 39.13: While a Job runs, Stop replaces Send, More actions and Autoplay render disabled
+#### Scenario 12: While a Job runs, Stop replaces Send, More actions and Autoplay render disabled
 
 A single Job can be stopped like an Autoplay run. Before Send frees, Stop renders in Send's place and locks More actions.
 
@@ -201,7 +201,7 @@ And #more-actions-btn and #autoplay-btn do not carry the disabled attribute
 And none of the answers holds a #stop-btn
 ```
 
-#### Scenario 39.14: A Game with a failure line is not busy, so its action controls render enabled
+#### Scenario 13: A Game with a failure line is not busy, so its action controls render enabled
 
 ```gherkin
 Given a Game with no Job and a failure line
@@ -210,7 +210,7 @@ Then #submit-btn, #more-actions-btn and #autoplay-btn do not carry the disabled 
 And none of the answers holds a #stop-btn
 ```
 
-#### Scenario 39.15: With no active Game, the action controls render as for an idle Game
+#### Scenario 14: With no active Game, the action controls render as for an idle Game
 
 ```gherkin
 Given no active Game
@@ -220,7 +220,7 @@ And #submit-btn, #more-actions-btn and #autoplay-btn do not carry the disabled a
 And none of the answers holds a #stop-btn
 ```
 
-#### Scenario 39.16: A status that cannot be read does not fail the action controls
+#### Scenario 15: A status that cannot be read does not fail the action controls
 
 ```gherkin
 Given a Game whose record cannot be read
@@ -229,7 +229,7 @@ Then the answer is 200
 And #submit-btn, #more-actions-btn and #autoplay-btn do not carry the disabled attribute
 ```
 
-#### Scenario 39.17: A stop of an idle Game clears its failure line
+#### Scenario 16: A stop of an idle Game clears its failure line
 
 ```gherkin
 Given a Game with no Job whose last Job failed at its narrator call
@@ -239,9 +239,9 @@ Then the stop answers "reset"
 And the status display answers Ready
 ```
 
-#### Scenario 39.18: While the writer before the narrator call runs, Stop replaces Send and More actions renders disabled
+#### Scenario 17: While the writer before the narrator call runs, Stop replaces Send and More actions renders disabled
 
-The Narration is still to come, so Stop replaces Send as it does before every Narration. During the write ahead the Narration is on screen, and Send unlocks beside Stop (Scenario 46.18 of `docs/specs/story_memory.md`).
+The Narration is still to come, so Stop replaces Send as it does before every Narration. During the write ahead the Narration is on screen, and Send unlocks beside Stop (Scenario 19 of `docs/specs/story_memory.md`).
 
 ```gherkin
 Given a Game whose Job is at a story memory writer call before its narrator call
@@ -254,7 +254,7 @@ And the client requests GET /screen?parts=more-actions-control,send-control
 Then #submit-btn and #more-actions-btn render enabled with no #stop-btn
 ```
 
-#### Scenario 39.19: While a story memory writer call runs, the story log ends with the story memory line
+#### Scenario 18: While a story memory writer call runs, the story log ends with the story memory line
 
 The story memory line is no entry of the story log. It names no Message, and the server renders it from the busy state of the Game.
 
@@ -273,7 +273,7 @@ When the client requests GET /screen?parts=story-log
 Then the story log holds no .story-memory-line
 ```
 
-#### Scenario 39.20: While a Job has not saved its typed Action, the story log ends with a pending Input row
+#### Scenario 19: While a Job has not saved its typed Action, the story log ends with a pending Input row
 
 The pending Input renders as a `.log-entry.input` with `data-pending="input"`, a disabled Edit control, and no `data-id`. The server renders it from the busy state of the Game, which holds it in memory only. The saved Messages replace it whole. A Job with no typed Action, such as `/impersonate` or `/options`, renders no pending row in the story log.
 
@@ -298,7 +298,7 @@ And the client requests GET /screen?parts=story-log
 Then the story log holds no element with data-pending
 ```
 
-#### Scenario 39.21: A failed narrator call of an Action stores nothing of the Action
+#### Scenario 20: A failed narrator call of an Action stores nothing of the Action
 
 The dock keeps the Options it offered before the Action.
 
@@ -312,7 +312,7 @@ And the story log holds no Input "look" and no new Narration
 And the dock renders the same set of Options
 ```
 
-#### Scenario 39.22: The narrator prompt of an Action is the prompt of the same Action already saved
+#### Scenario 21: The narrator prompt of an Action is the prompt of the same Action already saved
 
 The Action travels in memory as the last history row, so the prompt does not depend on the save.
 
@@ -323,7 +323,7 @@ And the second copy holds the Input "look" as a saved Message, and the client se
 Then the narrator calls of both copies carry the same system prompt and the same user prompt
 ```
 
-#### Scenario 39.23: While a Draft Job runs, Stop replaces Send and More actions renders disabled
+#### Scenario 22: While a Draft Job runs, Stop replaces Send and More actions renders disabled
 
 ```gherkin
 Given a Game whose Draft Job is at its narrator call
@@ -339,7 +339,7 @@ And #more-actions-btn and #autoplay-btn do not carry the disabled attribute
 And none of the answers holds a #stop-btn
 ```
 
-#### Scenario 39.24: Send and More actions enable beside Stop after Quantifier and any Trigger finish, while Options or write ahead run
+#### Scenario 23: Send and More actions enable beside Stop after Quantifier and any Trigger finish, while Options or write ahead run
 
 Once the Narration, its Quantifier and any fired event Narration finish with no failure and Options or write ahead follow, the Job frees Send. More actions unlocks with Send. Autoplay stays disabled, and Stop stays beside Send so the player can cancel the remaining work.
 
@@ -358,7 +358,7 @@ Then #submit-btn, #more-actions-btn and #autoplay-btn do not carry the disabled 
 And none of the answers holds a #stop-btn
 ```
 
-#### Scenario 39.25: A status display read across the Failed-to-Busy transition never answers Idle
+#### Scenario 24: A status display read across the Failed-to-Busy transition never answers Idle
 
 `GET /screen?parts=status-display` reads the busy holder and the failure line inside one hold. An accept between those steps can never make a failed or busy Game render as Ready.
 
@@ -369,7 +369,7 @@ When the new Action accept clears the failure line and starts the Job
 Then GET /screen?parts=status-display never renders data-status="idle"
 ```
 
-#### Scenario 39.26: A failed second Job during a first Job's tail surfaces its failure line immediately
+#### Scenario 25: A failed second Job during a first Job's tail surfaces its failure line immediately
 
 Suppose a second Job fails before saving text while an earlier Job's tail is still running. Status shows the failure line instead of hiding it behind the tail step.
 
@@ -381,7 +381,7 @@ Then the status display carries data-status="failed" and the failure line of the
 And #submit-btn renders enabled beside #stop-btn and the story log holds no element with data-pending
 ```
 
-#### Scenario 39.27: The shell exposes a main landmark and a labelled command input
+#### Scenario 26: The shell exposes a main landmark and a labelled command input
 
 ```gherkin
 Given an engine serving GET /
@@ -390,7 +390,7 @@ Then a skip link targets the main landmark (#main-content)
 And a label names #command-input "Action" and differs from the input's placeholder
 ```
 
-#### Scenario 39.28: Each static file of the shell asks the browser to revalidate, and an unchanged file answers 304
+#### Scenario 27: Each static file of the shell asks the browser to revalidate, and an unchanged file answers 304
 
 ```gherkin
 Given an engine serving the dashboard shell at GET /

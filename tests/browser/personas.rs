@@ -166,7 +166,7 @@ async fn exercise_persona_lifecycle(page: &playwright_rs::Page, target: PersonaL
     );
 }
 
-// [docs/specs/browser_personas.md] SCENARIO: 54.3
+// [docs/specs/browser_personas.md] SCENARIO: 3
 async fn check_create_edit_and_delete_world_and_free_personas(
     page: playwright_rs::Page,
     _port: u16,
@@ -240,7 +240,7 @@ async fn check_create_edit_and_delete_world_and_free_personas(
     .await;
 }
 
-// [docs/specs/browser_personas.md] SCENARIO: 54.4
+// [docs/specs/browser_personas.md] SCENARIO: 4
 async fn check_copying_a_persona_selects_the_copy_and_opens_its_editor(
     page: playwright_rs::Page,
     _port: u16,

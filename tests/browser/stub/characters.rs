@@ -45,7 +45,7 @@ async fn open_redmist_new_character(page: &playwright_rs::Page) {
     .await;
 }
 
-// [docs/specs/browser_characters.md] SCENARIO: 52.1
+// [docs/specs/browser_characters.md] SCENARIO: 1
 async fn check_character_editor_switches_aria_tabs_and_cancel_discards(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -168,7 +168,7 @@ async fn check_character_editor_switches_aria_tabs_and_cancel_discards(
     click_and_close_dialog(&page, r#"#edit-dialog button:has-text("Cancel")"#).await;
 }
 
-// [docs/specs/browser_characters.md] SCENARIO: 52.2
+// [docs/specs/browser_characters.md] SCENARIO: 2
 async fn check_key_autofills_from_name_until_edited_and_is_readonly_on_edit(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -258,7 +258,7 @@ async fn check_key_autofills_from_name_until_edited_and_is_readonly_on_edit(
     );
 }
 
-// [docs/specs/browser_characters.md] SCENARIO: 52.3
+// [docs/specs/browser_characters.md] SCENARIO: 3
 async fn check_adding_and_removing_relationship_rows_posts_remaining_rows(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -342,7 +342,7 @@ async fn check_adding_and_removing_relationship_rows_posts_remaining_rows(
     );
 }
 
-// [docs/specs/browser_characters.md] SCENARIO: 52.4
+// [docs/specs/browser_characters.md] SCENARIO: 4
 async fn check_portrait_slot_picks_seed_image_and_remove_clears(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -418,7 +418,7 @@ async fn check_portrait_slot_picks_seed_image_and_remove_clears(
     );
 }
 
-// [docs/specs/browser_characters.md] SCENARIO: 52.6
+// [docs/specs/browser_characters.md] SCENARIO: 6
 async fn check_portrait_slot_previews_a_chosen_file_and_discards_it_on_pick_or_remove(
     page: playwright_rs::Page,
     _stub: StubServer,

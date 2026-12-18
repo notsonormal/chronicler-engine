@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use super::*;
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.6
+// [docs/specs/browser_dashboard.md] SCENARIO: 1
 async fn check_status_updates_during_generation(page: playwright_rs::Page, port: u16) {
     let _silent_model = inject_silent_narrator(port).await;
     send_action(&page, "wait").await;
@@ -24,7 +24,7 @@ async fn check_status_updates_during_generation(page: playwright_rs::Page, port:
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.12
+// [docs/specs/browser_dashboard.md] SCENARIO: 4
 async fn check_confirm_preview_leaves_form_ready_and_usable(page: playwright_rs::Page, port: u16) {
     let client = reqwest::Client::new();
     let resp = client

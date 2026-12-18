@@ -37,7 +37,7 @@ fn if_prompt_marker() -> &'static str {
     "test interactive fiction narrator"
 }
 
-// [docs/specs/narrator_mode.md] SCENARIO: 23.1
+// [docs/specs/narrator_mode.md] SCENARIO: 1
 #[tokio::test]
 async fn test_if_world_game_inherits_mode_perspective_tense_and_bundle_http() {
     let (app, state, storage) = app_with_script(ScriptedModel::new().turn("You look around."));
@@ -91,7 +91,7 @@ async fn test_if_world_game_inherits_mode_perspective_tense_and_bundle_http() {
     );
 }
 
-// [docs/specs/narrator_mode.md] SCENARIO: 23.2
+// [docs/specs/narrator_mode.md] SCENARIO: 2
 #[tokio::test]
 async fn test_mode_switch_retargets_system_preset_http() {
     let (app, state, storage) = app_with_script(
@@ -175,7 +175,7 @@ async fn test_mode_switch_retargets_system_preset_http() {
     );
 }
 
-// [docs/specs/narrator_mode.md] SCENARIO: 23.5
+// [docs/specs/narrator_mode.md] SCENARIO: 3
 #[tokio::test]
 async fn test_impersonate_works_in_if_game_http() {
     let (app, state, storage) = app_with_script(ScriptedModel::new().turn("You look around."));

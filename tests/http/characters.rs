@@ -146,7 +146,7 @@ fn redmist_app_with_games(
     (app, storage)
 }
 
-// [docs/specs/characters.md] SCENARIO: 51.1
+// [docs/specs/characters.md] SCENARIO: 1
 #[tokio::test]
 async fn test_creating_character_saves_fields_trims_name_and_drops_blanks_http() {
     let (app, storage) = redmist_app_with_games(0);
@@ -199,7 +199,7 @@ async fn test_creating_character_saves_fields_trims_name_and_drops_blanks_http()
     );
 }
 
-// [docs/specs/characters.md] SCENARIO: 51.2
+// [docs/specs/characters.md] SCENARIO: 2
 #[tokio::test]
 async fn test_creating_character_refuses_blank_names_bad_keys_duplicates_and_deleted_keys_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -275,7 +275,7 @@ async fn test_creating_character_refuses_blank_names_bad_keys_duplicates_and_del
     assert_eq!(world_characters(&storage, "test").len(), 1);
 }
 
-// [docs/specs/characters.md] SCENARIO: 51.3
+// [docs/specs/characters.md] SCENARIO: 3
 #[tokio::test]
 async fn test_editing_character_saves_updates_keeps_key_and_preserves_missing_relationship_http() {
     let (app, storage) = redmist_app_with_games(0);
@@ -333,7 +333,7 @@ async fn test_editing_character_saves_updates_keeps_key_and_preserves_missing_re
     );
 }
 
-// [docs/specs/characters.md] SCENARIO: 51.4
+// [docs/specs/characters.md] SCENARIO: 4
 #[tokio::test]
 async fn test_relationship_rules_and_malformed_json_refuse_with_400_http() {
     let (app, storage) = redmist_app_with_games(0);
@@ -373,7 +373,7 @@ async fn test_relationship_rules_and_malformed_json_refuse_with_400_http() {
     assert_eq!(world_characters(&storage, "redmist_estate"), before);
 }
 
-// [docs/specs/characters.md] SCENARIO: 51.5
+// [docs/specs/characters.md] SCENARIO: 5
 #[tokio::test]
 async fn test_character_forms_show_plain_text_triggers_and_seed_images_http() {
     let (app, _storage) = redmist_app_with_games(0);
@@ -412,7 +412,7 @@ async fn test_character_forms_show_plain_text_triggers_and_seed_images_http() {
     assert!(new_html.contains("Save this Character first."));
 }
 
-// [docs/specs/characters.md] SCENARIO: 51.6
+// [docs/specs/characters.md] SCENARIO: 6
 #[tokio::test]
 async fn test_delete_confirmation_states_games_triggers_and_relationships_http() {
     let (app, _storage) = redmist_app_with_games(2);
@@ -439,7 +439,7 @@ async fn test_delete_confirmation_states_games_triggers_and_relationships_http()
     assert!(louise_confirm.contains("Nothing else names this Character."));
 }
 
-// [docs/specs/characters.md] SCENARIO: 51.7
+// [docs/specs/characters.md] SCENARIO: 7
 #[tokio::test]
 async fn test_deleting_character_keeps_games_triggers_relationships_and_blocks_reuse_http() {
     let (app, storage) = redmist_app_with_games(1);
@@ -477,7 +477,7 @@ async fn test_deleting_character_keeps_games_triggers_relationships_and_blocks_r
     );
 }
 
-// [docs/specs/characters.md] SCENARIO: 51.8
+// [docs/specs/characters.md] SCENARIO: 8
 #[tokio::test]
 async fn test_missing_character_or_world_answers_404_with_name_http() {
     let (app, _storage) = redmist_app_with_games(0);
@@ -565,7 +565,7 @@ async fn test_missing_character_or_world_answers_404_with_name_http() {
     assert!(delete_missing_body.contains("no_such_world") && delete_missing_body.contains("Carla"));
 }
 
-// [docs/specs/characters.md] SCENARIO: 51.9
+// [docs/specs/characters.md] SCENARIO: 9
 #[tokio::test]
 async fn test_character_edit_reaches_next_narrator_and_retry_prompts_http() {
     let model = Arc::new(
@@ -675,7 +675,7 @@ async fn test_character_edit_reaches_next_narrator_and_retry_prompts_http() {
     }
 }
 
-// [docs/specs/characters.md] SCENARIO: 51.15
+// [docs/specs/characters.md] SCENARIO: 15
 #[tokio::test]
 async fn test_character_copy_allowed_targets_key_rules_and_running_game_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -879,7 +879,7 @@ async fn test_character_copy_allowed_targets_key_rules_and_running_game_http() {
     );
 }
 
-// [docs/specs/characters.md] SCENARIO: 51.16
+// [docs/specs/characters.md] SCENARIO: 16
 #[tokio::test]
 async fn test_character_copy_refuses_own_world_content_clashes_missing_records_and_invalid_source_http()
  {
@@ -1040,7 +1040,7 @@ async fn test_character_copy_refuses_own_world_content_clashes_missing_records_a
     assert_eq!(world_characters(&storage, "clash_world").len(), 1);
 }
 
-// [docs/specs/characters.md] SCENARIO: 51.17
+// [docs/specs/characters.md] SCENARIO: 17
 #[tokio::test]
 async fn test_character_copy_suffix_fits_key_limit_and_skips_relationship_target_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -1130,7 +1130,7 @@ async fn test_character_copy_suffix_fits_key_limit_and_skips_relationship_target
     }
 }
 
-// [docs/specs/characters.md] SCENARIO: 51.18
+// [docs/specs/characters.md] SCENARIO: 18
 #[tokio::test]
 async fn test_copying_a_character_shares_its_uploaded_portrait_until_both_are_deleted_http() {
     const PNG: &[u8] = include_bytes!("../data/images/test_headshot_1.png");

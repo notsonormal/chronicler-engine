@@ -30,7 +30,7 @@ fn single_mock_settings(id: &str, model: &str) -> AppSettings {
     }
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.25
+// [docs/specs/settings.md] SCENARIO: 24
 #[tokio::test]
 async fn test_connection_context_window_applies_from_the_next_narration() {
     let (app, state, _storage, _game_id) = long_story_app(None);
@@ -81,7 +81,7 @@ async fn test_connection_context_window_applies_from_the_next_narration() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.26
+// [docs/specs/settings.md] SCENARIO: 25
 #[tokio::test]
 async fn test_empty_context_window_field_uses_the_provider_default() {
     let (app, state, _storage, _game_id) = long_story_app(Some(131_072));
@@ -128,7 +128,7 @@ async fn test_empty_context_window_field_uses_the_provider_default() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.27
+// [docs/specs/settings.md] SCENARIO: 26
 #[tokio::test]
 async fn test_edit_that_changes_the_provider_keeps_an_explicit_context_window() {
     let mut connection = mock_connection("window-conn", "mock-model");
@@ -173,7 +173,7 @@ async fn test_edit_that_changes_the_provider_keeps_an_explicit_context_window() 
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.28
+// [docs/specs/settings.md] SCENARIO: 27
 #[tokio::test]
 async fn test_context_window_that_is_not_a_positive_whole_number_is_refused() {
     let mut connection = mock_connection("alpha-conn", "mock-model");
@@ -253,7 +253,7 @@ async fn test_context_window_that_is_not_a_positive_whole_number_is_refused() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.56
+// [docs/specs/settings.md] SCENARIO: 28
 #[tokio::test]
 async fn test_history_field_sets_the_history_the_next_narration_holds() {
     let (app, state, _storage, _game_id) = long_story_app(Some(1_000_000));
@@ -320,7 +320,7 @@ async fn test_history_field_sets_the_history_the_next_narration_holds() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.57
+// [docs/specs/settings.md] SCENARIO: 29
 #[tokio::test]
 async fn test_empty_history_field_stores_no_history_size() {
     let mut connection = mock_connection("history-conn", "mock-model");
@@ -363,7 +363,7 @@ async fn test_empty_history_field_stores_no_history_size() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.58
+// [docs/specs/settings.md] SCENARIO: 30
 #[tokio::test]
 async fn test_history_size_that_is_not_a_positive_whole_number_is_refused() {
     let mut connection = mock_connection("alpha-conn", "mock-model");
@@ -464,7 +464,7 @@ fn edit_form_body(reasoning_effort: &str) -> String {
     )
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.29
+// [docs/specs/settings.md] SCENARIO: 31
 #[tokio::test]
 async fn test_reasoning_effort_field_stores_the_chosen_effort() {
     let (app, state) = app_with_one_connection_at_effort(None);
@@ -489,7 +489,7 @@ async fn test_reasoning_effort_field_stores_the_chosen_effort() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.30
+// [docs/specs/settings.md] SCENARIO: 32
 #[tokio::test]
 async fn test_empty_reasoning_effort_field_stores_no_effort() {
     let (app, state) = app_with_one_connection_at_effort(Some(ReasoningEffort::High));
@@ -505,7 +505,7 @@ async fn test_empty_reasoning_effort_field_stores_no_effort() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.31
+// [docs/specs/settings.md] SCENARIO: 33
 #[tokio::test]
 async fn test_unknown_reasoning_effort_is_refused() {
     let (app, state) = app_with_one_connection_at_effort(Some(ReasoningEffort::High));
@@ -562,7 +562,7 @@ async fn test_unknown_reasoning_effort_is_refused() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.32
+// [docs/specs/settings.md] SCENARIO: 34
 #[tokio::test]
 async fn test_adding_a_connection_stores_the_chosen_reasoning_effort() {
     let (app, state) = app_with_one_connection_at_effort(None);
@@ -602,7 +602,7 @@ fn app_that_records_the_tested_connections()
     (app, state, tested)
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.33
+// [docs/specs/settings.md] SCENARIO: 40
 #[tokio::test]
 async fn test_form_connection_test_hands_the_typed_reasoning_effort_to_the_provider() {
     let (app, state, tested) = app_that_records_the_tested_connections();
@@ -659,7 +659,7 @@ fn stored_routed_connection(state: &AppState) -> LlmConnection {
         .clone()
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.50
+// [docs/specs/settings.md] SCENARIO: 35
 #[tokio::test]
 async fn test_provider_order_field_stores_the_typed_order() {
     let (app, state) = app_with_one_routed_connection(Vec::new(), false);
@@ -686,7 +686,7 @@ async fn test_provider_order_field_stores_the_typed_order() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.51
+// [docs/specs/settings.md] SCENARIO: 36
 #[tokio::test]
 async fn test_empty_provider_order_field_stores_no_order() {
     let (app, state) = app_with_one_routed_connection(vec!["deepinfra".into()], true);
@@ -708,7 +708,7 @@ async fn test_empty_provider_order_field_stores_no_order() {
     assert!(!stored.pin_provider_order);
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.52
+// [docs/specs/settings.md] SCENARIO: 41
 #[tokio::test]
 async fn test_form_connection_test_hands_the_typed_provider_order_to_the_provider() {
     let (app, state, tested) = app_that_records_the_tested_connections();
@@ -739,7 +739,7 @@ async fn test_form_connection_test_hands_the_typed_provider_order_to_the_provide
 const MOCK_FORM: &str =
     "conn_name=Typed&conn_provider=mock&conn_model=typed-model&conn_api_key=&conn_base_url=";
 
-// [docs/specs/screen.md] SCENARIO: 45.26
+// [docs/specs/screen.md] SCENARIO: 25
 #[tokio::test]
 async fn test_a_form_test_from_another_site_is_refused_and_calls_no_provider() {
     let (app, _state, tested) = app_that_records_the_tested_connections();
@@ -788,7 +788,7 @@ async fn test_a_form_test_from_another_site_is_refused_and_calls_no_provider() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.61
+// [docs/specs/settings.md] SCENARIO: 42
 #[tokio::test]
 async fn test_the_form_test_sends_the_key_of_the_environment_only_to_the_default_address() {
     let mut env_guard = ApiKeyEnvGuard::new();
@@ -840,7 +840,7 @@ fn provider_options_of(form: &str) -> Vec<String> {
         .collect()
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.59
+// [docs/specs/settings.md] SCENARIO: 18
 #[tokio::test]
 async fn test_connection_forms_list_the_providers_and_mark_the_stored_one() {
     let mut connection = mock_connection("provider-conn", "llama3");
@@ -909,7 +909,7 @@ async fn test_connection_forms_list_the_providers_and_mark_the_stored_one() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.60
+// [docs/specs/settings.md] SCENARIO: 20
 #[tokio::test]
 async fn test_editing_a_connection_keeps_its_ceiling() {
     let mut connection = mock_connection("ceiling-conn", "mock-model");

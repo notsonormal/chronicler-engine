@@ -18,7 +18,7 @@ use crate::support::http_fixtures::{
 };
 use crate::support::http_requests::{assert_answers_nothing, post_form};
 
-// [docs/specs/games.md] SCENARIO: 17.1
+// [docs/specs/games.md] SCENARIO: 1
 #[tokio::test]
 async fn test_create_game_handler() {
     // games_create needs a world with a scenario; the shared helper seeds a
@@ -90,7 +90,7 @@ async fn test_create_game_handler() {
     // surface, so this test reads the records the story reads return.
 }
 
-// [docs/specs/games.md] SCENARIO: 17.2
+// [docs/specs/games.md] SCENARIO: 2
 #[tokio::test]
 async fn test_create_game_handler_unknown_world_key() {
     let (app, state) = TestAppBuilder::default_test().build_with_state();
@@ -102,7 +102,7 @@ async fn test_create_game_handler_unknown_world_key() {
     assert_refused(response, "World not found").await;
 }
 
-// [docs/specs/games.md] SCENARIO: 17.3
+// [docs/specs/games.md] SCENARIO: 3
 #[tokio::test]
 async fn test_create_game_handler_unknown_persona_key() {
     let (app, state) = TestAppBuilder::default_test().build_with_state();
@@ -123,7 +123,7 @@ fn game_count(state: &chronicler_engine::adapters::driving::http::AppState) -> u
         .len()
 }
 
-// [docs/specs/games.md] SCENARIO: 17.6
+// [docs/specs/games.md] SCENARIO: 4
 #[tokio::test]
 async fn test_a_create_with_a_display_name_and_game_settings_makes_a_game_with_those_values() {
     let (app, state, storage) = app_with_script(ScriptedModel::new());
@@ -179,7 +179,7 @@ async fn test_a_create_with_a_display_name_and_game_settings_makes_a_game_with_t
     assert_eq!(game.settings.authors_note, "Nobody in this world can lie.");
 }
 
-// [docs/specs/games.md] SCENARIO: 17.7
+// [docs/specs/games.md] SCENARIO: 5
 #[tokio::test]
 async fn test_a_create_with_an_empty_display_name_gets_the_generated_name() {
     let (app, state, _storage) = app_with_script(ScriptedModel::new());
@@ -194,7 +194,7 @@ async fn test_a_create_with_an_empty_display_name_gets_the_generated_name() {
     assert_eq!(game.display_name, default_display_name(&game.name));
 }
 
-// [docs/specs/games.md] SCENARIO: 17.8
+// [docs/specs/games.md] SCENARIO: 6
 #[tokio::test]
 async fn test_a_create_with_a_preset_the_mode_does_not_allow_is_refused_with_its_name() {
     let (app, state, _storage) = app_with_script(ScriptedModel::new());
@@ -212,7 +212,7 @@ async fn test_a_create_with_a_preset_the_mode_does_not_allow_is_refused_with_its
     assert_eq!(game_count(&state), games_before, "no Game was made");
 }
 
-// [docs/specs/games.md] SCENARIO: 17.9
+// [docs/specs/games.md] SCENARIO: 7
 #[tokio::test]
 async fn test_a_create_with_incomplete_or_rejected_settings_answers_400_and_makes_no_game() {
     let (app, state, _storage) = app_with_script(ScriptedModel::new());
@@ -259,7 +259,7 @@ async fn test_a_create_with_incomplete_or_rejected_settings_answers_400_and_make
     assert_eq!(game_count(&state), games_before, "no Game was made");
 }
 
-// [docs/specs/games.md] SCENARIO: 17.10
+// [docs/specs/games.md] SCENARIO: 8
 #[tokio::test]
 async fn test_an_empty_create_form_answers_400_and_makes_no_game() {
     let (app, state, _storage) = app_with_script(ScriptedModel::new());
@@ -273,7 +273,7 @@ async fn test_an_empty_create_form_answers_400_and_makes_no_game() {
     assert_eq!(game_count(&state), games_before, "no Game was made");
 }
 
-// [docs/specs/games.md] SCENARIO: 20.82
+// [docs/specs/games.md] SCENARIO: 50
 #[tokio::test]
 async fn test_a_create_with_a_persona_of_another_world_answers_400_while_a_free_persona_plays_any_world_http()
  {
@@ -317,7 +317,7 @@ async fn test_a_create_with_a_persona_of_another_world_answers_400_while_a_free_
     assert_eq!(created.persona_key, "free_hero");
 }
 
-// [docs/specs/games.md] SCENARIO: 20.85
+// [docs/specs/games.md] SCENARIO: 11
 #[tokio::test]
 async fn test_create_game_seeds_scenario_fired_triggers_http() {
     use chronicler_engine::domain::model::scenario::StartingScenario;

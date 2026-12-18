@@ -30,7 +30,7 @@ form that holds the typed input. The change reaches the screen when the panel lo
 
 ### Panel
 
-#### Scenario 21.1: Panel renders the full surface
+#### Scenario 1: Panel renders the full surface
 
 ```gherkin
 Given a fresh app state seeded with at least one built-in system preset and one built-in quantifier preset
@@ -48,7 +48,7 @@ And the body contains an "Add Impersonate Prompt Preset" control
 And the body holds no form and no textarea
 ```
 
-#### Scenario 21.28: Each Add control opens the dialog
+#### Scenario 2: Each Add control opens the dialog
 
 ```gherkin
 Given a fresh app state
@@ -58,7 +58,7 @@ And each category has an Add control that loads `/fragment/prompt-presets/new?ty
 And the panel holds no disclosure
 ```
 
-#### Scenario 21.42: The Add form is a dialog fragment for its type
+#### Scenario 3: The Add form is a dialog fragment for its type
 
 ```gherkin
 Given a fresh app state
@@ -71,7 +71,7 @@ And the form has an input named writing_style for every type except quantifier
 And the form has an error slot for that type and a Cancel control that closes the dialog
 ```
 
-#### Scenario 21.43: The Add form of an unknown type answers 400
+#### Scenario 4: The Add form of an unknown type answers 400
 
 ```gherkin
 Given a fresh app state
@@ -82,7 +82,7 @@ And the response body is `<div class="error-message">The form was not opened: In
 
 ### GET /fragment/prompt-presets/{id}/edit — edit form
 
-#### Scenario 21.4: Edit form returns a populated form for a custom preset
+#### Scenario 5: Edit form returns a populated form for a custom preset
 
 ```gherkin
 Given a fresh app state with a seeded custom system preset named "Editable"
@@ -97,7 +97,7 @@ And the body contains a "Save" button
 And the body contains a "Cancel" button that closes the dialog
 ```
 
-#### Scenario 21.6: Edit form for a built-in preset answers 400
+#### Scenario 6: Edit form for a built-in preset answers 400
 
 ```gherkin
 Given a fresh app state with a seeded built-in system preset
@@ -108,7 +108,7 @@ And the response body is `<div class="error-message">The form was not opened: Ca
 
 ### GET /fragment/prompt-presets/{id}/view — view form
 
-#### Scenario 21.7: View form returns a read-only form
+#### Scenario 7: View form returns a read-only form
 
 ```gherkin
 Given a fresh app state with a seeded built-in system preset named "Viewer"
@@ -122,7 +122,7 @@ And the body contains a "Close" button that closes the dialog
 
 ### POST /prompt-presets — create
 
-#### Scenario 21.9: Create a system preset → the panel shows the new preset
+#### Scenario 8: Create a system preset → the panel shows the new preset
 
 ```gherkin
 Given a fresh app state
@@ -134,7 +134,7 @@ And the body contains a "Make Novel default" button for the new preset (it is no
 And the body contains an "Edit" button for the new preset (it is custom)
 ```
 
-#### Scenario 21.10: Create a quantifier preset → the panel shows the new preset
+#### Scenario 9: Create a quantifier preset → the panel shows the new preset
 
 ```gherkin
 Given a fresh app state
@@ -144,7 +144,7 @@ And a following GET /screen?parts=prompt-presets contains the preset name "My Qu
 And the body contains the preview text "Quantify this scene."
 ```
 
-#### Scenario 21.11: Create with an invalid preset_type answers non-2xx with the failure
+#### Scenario 10: Create with an invalid preset_type answers non-2xx with the failure
 
 ```gherkin
 Given a fresh app state
@@ -153,7 +153,7 @@ Then the response is a 400
 And the response body is `<div class="error-message">The preset was not saved: Invalid preset type.</div>`
 ```
 
-#### Scenario 21.12: Create with a missing required field returns 422
+#### Scenario 11: Create with a missing required field returns 422
 
 ```gherkin
 Given a fresh app state
@@ -165,7 +165,7 @@ And a following GET /screen?parts=prompt-presets does not list "Missing Type"
 
 ### POST /prompt-presets/{id} — update
 
-#### Scenario 21.14: Update a preset → the card shows the new name
+#### Scenario 12: Update a preset → the card shows the new name
 
 ```gherkin
 Given a fresh app state with a seeded custom system preset named "Before"
@@ -177,7 +177,7 @@ And it preserves the stored allowed modes (the form omitted them)
 And it preserves the stored generation parameters (the form omitted them)
 ```
 
-#### Scenario 21.16: Update ignores the form's preset_type and keeps the stored type
+#### Scenario 13: Update ignores the form's preset_type and keeps the stored type
 
 ```gherkin
 Given a fresh app state with a seeded custom system preset
@@ -186,7 +186,7 @@ Then the response is a 200 with an empty body
 And the stored preset still has preset_type "system" and name "Updated"
 ```
 
-#### Scenario 21.17: Update a built-in preset returns an error fragment
+#### Scenario 14: Update a built-in preset returns an error fragment
 
 ```gherkin
 Given a fresh app state with a seeded built-in system preset
@@ -197,7 +197,7 @@ And the response body is `<div class="error-message">The preset "Changed" was no
 
 ### POST /prompt-presets/{id}/delete — delete
 
-#### Scenario 21.18: Delete a preset → empty body, and the panel no longer lists it
+#### Scenario 15: Delete a preset → empty body, and the panel no longer lists it
 
 ```gherkin
 Given a fresh app state with a seeded custom system preset
@@ -207,7 +207,7 @@ And the response body is empty
 And a following GET /screen?parts=prompt-presets does not list the preset
 ```
 
-#### Scenario 21.20: Delete a built-in preset returns an error fragment
+#### Scenario 16: Delete a built-in preset returns an error fragment
 
 ```gherkin
 Given a fresh app state with a seeded built-in system preset
@@ -216,7 +216,7 @@ Then the response is a 400
 And the response body is `<div class="error-message">The preset &quot;Default Test System&quot; was not deleted: Cannot delete default presets.</div>`
 ```
 
-#### Scenario 21.37: Delete a preset referenced as a mode default answers 400
+#### Scenario 17: Delete a preset referenced as a mode default answers 400
 
 A bundle names a preset in its system, Quantifier, Impersonate or Options slot. Each slot protects its preset.
 
@@ -233,7 +233,7 @@ And the response body contains "Preset is a mode default; change the default bef
 And the preset is not deleted
 ```
 
-#### Scenario 21.38: Delete a preset that an Options slot of a bundle names answers 400
+#### Scenario 18: Delete a preset that an Options slot of a bundle names answers 400
 
 ```gherkin
 Given a fresh app state with a custom Options preset that is the Options slot of the Interactive Fiction bundle
@@ -243,7 +243,7 @@ And the response body contains "Preset is a mode default; change the default bef
 And the preset is not deleted
 ```
 
-#### Scenario 21.40: Delete a preset that a Game uses answers 400 with the count of Games
+#### Scenario 19: Delete a preset that a Game uses answers 400 with the count of Games
 
 ```gherkin
 Given a fresh app state with a custom system preset
@@ -260,7 +260,7 @@ And the preset is not deleted
 
 ### POST /prompt-presets/{id}/duplicate — duplicate
 
-#### Scenario 21.21: Duplicate a preset → the panel shows the copy
+#### Scenario 20: Duplicate a preset → the panel shows the copy
 
 ```gherkin
 Given a fresh app state with a seeded custom system preset named "Original"
@@ -271,7 +271,7 @@ And a following GET /screen?parts=prompt-presets contains the copy name "Origina
 
 ### POST /prompt-presets/{id}/mode-default — Mode default
 
-#### Scenario 21.23: Make a system preset the Mode default → the panel shows the Mode default badge
+#### Scenario 21: Make a system preset the Mode default → the panel shows the Mode default badge
 
 ```gherkin
 Given a fresh app state with a seeded non-default system preset that is not the Novel default
@@ -290,7 +290,7 @@ bundle the preset becomes the default of (absent or invalid falls back to
 `novel`). Each card renders one Mode default button per allowed Mode.
 The card hides the button for a Mode whose default the preset already is.
 
-#### Scenario 21.25: Make an Interactive Fiction-only preset the Mode default of the IF bundle
+#### Scenario 22: Make an Interactive Fiction-only preset the Mode default of the IF bundle
 
 ```gherkin
 Given a fresh app state with a seeded system preset whose allowed Narrator Modes contain only Interactive Fiction
@@ -300,7 +300,7 @@ And a following GET /screen?parts=prompt-presets contains an "Interactive Fictio
 And the Interactive Fiction bundle's system slot holds that preset's id
 ```
 
-#### Scenario 21.49: Making a Narrator Mode-restricted preset the Mode default without a matching Mode answers 400
+#### Scenario 23: Making a Narrator Mode-restricted preset the Mode default without a matching Mode answers 400
 
 ```gherkin
 Given a fresh app state with a seeded system preset named "IF Only" whose allowed Narrator Modes contain only Interactive Fiction
@@ -308,7 +308,7 @@ When the client POST /prompt-presets/{id}/mode-default without a mode parameter
 Then the response is a 400 with `<div class="error-message">The preset &quot;IF Only&quot; was not made Mode default: Preset not allowed for novel mode.</div>`
 ```
 
-#### Scenario 21.26: Panel gates Mode default buttons by allowed Modes
+#### Scenario 24: Panel gates Mode default buttons by allowed Modes
 
 ```gherkin
 Given a fresh app state with a seeded system preset whose allowed Narrator Modes contain only Interactive Fiction
@@ -317,7 +317,7 @@ Then that preset's card contains a "Make Interactive Fiction default" button
 And that preset's card does not contain a "Make Novel default" button
 ```
 
-#### Scenario 21.27: Duplicate → edit-form flags → save toggles per-mode Mode default buttons
+#### Scenario 25: Duplicate → edit-form flags → save toggles per-mode Mode default buttons
 
 ```gherkin
 Given a fresh app state with a system preset whose allowed Narrator Modes are Novel and Interactive Fiction
@@ -331,7 +331,7 @@ And it contains a "Make Novel default" button
 And storage reports that the copy allows Novel and Interactive Fiction
 ```
 
-#### Scenario 21.45: The edit form checks only the modes the preset allows
+#### Scenario 26: The edit form checks only the modes the preset allows
 
 ```gherkin
 Given a fresh app state with a system preset that allows only the Novel mode
@@ -342,7 +342,7 @@ And it renders the allowed_mode_if checkbox unchecked
 
 ### Duplicate names
 
-#### Scenario 21.29: Creating a preset whose name already exists in its category answers 400
+#### Scenario 27: Creating a preset whose name already exists in its category answers 400
 
 ```gherkin
 Given a fresh app state with a System preset named "Alpha"
@@ -351,7 +351,7 @@ Then each response is a 400
 And each body says a system preset with that name already exists
 ```
 
-#### Scenario 21.31: The same name in a different category is allowed
+#### Scenario 28: The same name in a different category is allowed
 
 ```gherkin
 Given a fresh app state with a System preset named "Alpha"
@@ -360,7 +360,7 @@ Then the response is a 200 with an empty body
 And a following GET /screen?parts=prompt-presets contains a Quantifier preset named "Alpha"
 ```
 
-#### Scenario 21.32: Editing a preset keeps its own name
+#### Scenario 29: Editing a preset keeps its own name
 
 ```gherkin
 Given a fresh app state with a System preset named "Alpha"
@@ -369,7 +369,7 @@ Then the response is a 200 with an empty body
 And a following GET /screen?parts=prompt-presets lists a preset card named "Alpha" and no error
 ```
 
-#### Scenario 21.33: Duplicating the same preset three times yields three distinct copies
+#### Scenario 30: Duplicating the same preset three times yields three distinct copies
 
 ```gherkin
 Given a fresh app state with a System preset named "Original"
@@ -386,7 +386,7 @@ And a following GET /screen?parts=prompt-presets contains the copy name "Origina
 And it still contains the copy name "Original (Copy 2)"
 ```
 
-#### Scenario 21.34: Renaming a preset onto a same-category sibling's name answers 400
+#### Scenario 31: Renaming a preset onto a same-category sibling's name answers 400
 
 ```gherkin
 Given a fresh app state with a System preset named "Alpha"
@@ -412,7 +412,7 @@ A Game keeps the Options preset that it chose. The Game settings form changes
 the Options selection with the Narrator Mode, as it does for the other three
 selects.
 
-#### Scenario 21.35: The panel renders the Options Prompts section
+#### Scenario 32: The panel renders the Options Prompts section
 
 ```gherkin
 Given a fresh app state with a seeded Options preset named "Custom Options"
@@ -424,7 +424,7 @@ And the body contains one card per seeded Options preset
 And that card offers a "Make Novel default" and a "Make Interactive Fiction default" button (one for each Narrator Mode that the preset allows)
 ```
 
-#### Scenario 21.36: Making an Options preset a Mode default sets the Options slot of the Mode
+#### Scenario 33: Making an Options preset a Mode default sets the Options slot of the Mode
 
 ```gherkin
 Given a fresh app state with a seeded Options preset that allows both Narrator Modes and is the Options slot of neither bundle
@@ -443,7 +443,7 @@ makes. A Connection's ceiling lowers the output token limit when the preset asks
 for more. Each slot reads the preset of its own kind and the Connection of its
 own kind.
 
-#### Scenario 21.44: The preset parameters and the Connection ceilings set the calls
+#### Scenario 34: The preset parameters and the Connection ceilings set the calls
 
 ```gherkin
 Given a Game whose System preset asks for an output token limit of 900 tokens and a temperature of 0.3
@@ -460,7 +460,7 @@ And the Options call carries an output token limit of 500 tokens
 
 ### Create with one mode, and the four lists of the panel
 
-#### Scenario 21.46: A create that checks one mode saves the preset for that mode only
+#### Scenario 35: A create that checks one mode saves the preset for that mode only
 
 ```gherkin
 Given a fresh app state
@@ -474,7 +474,7 @@ When the client POST /prompt-presets with preset_type="system" and no flag
 Then the stored preset allows both modes
 ```
 
-#### Scenario 21.47: Each list of the panel shows the presets of its own type
+#### Scenario 36: Each list of the panel shows the presets of its own type
 
 ```gherkin
 Given a created System, Quantifier, Impersonate and Options preset, each with its own name
@@ -489,7 +489,7 @@ And the "Options Prompts" section shows the name of the Options preset
 
 A preset that sets no output token limit leaves its call to ask for the default of the preset type.
 
-#### Scenario 21.48: A call whose preset sets no output token limit asks for the default of its preset type
+#### Scenario 37: A call whose preset sets no output token limit asks for the default of its preset type
 
 ```gherkin
 Given a Game whose System, Quantifier and Options presets set no output token limit
@@ -503,7 +503,7 @@ And the Options call carries the default output token limit of the Options prese
 
 ### Active Game usage
 
-#### Scenario 21.50: Cards show "Used by this Game" for the active Game's presets, and omit it with no active Game
+#### Scenario 38: Cards show "Used by this Game" for the active Game's presets, and omit it with no active Game
 
 ```gherkin
 Given an active Game in Novel mode whose System preset is a copy of the Novel default, and a second Game whose System preset is the Novel default
@@ -523,7 +523,7 @@ Then no card carries a "Used by this Game" badge
 
 A System preset carries an optional Response Length setting (`flexible`, `short`, `moderate`, or `long`). When unset, it defaults to `flexible`. Only System presets show or accept it. When a System preset's text includes `{{response_length}}`, Narrator calls substitute that choice's instruction.
 
-#### Scenario 21.51: Prompt preset dialogs show Response Length for System presets only
+#### Scenario 39: Prompt preset dialogs show Response Length for System presets only
 
 ```gherkin
 Given a fresh app state with editable and default presets of each type
@@ -535,7 +535,7 @@ When the client GET /fragment/prompt-presets/{id}/view for a System preset and f
 Then the System view form displays Response Length and its value, and the Quantifier view form omits it
 ```
 
-#### Scenario 21.52: Create, duplicate, and update preserve or change a System preset's response length
+#### Scenario 40: Create, duplicate, and update preserve or change a System preset's response length
 
 ```gherkin
 Given a fresh app state
@@ -550,7 +550,7 @@ When the client POST /prompt-presets/{copy_id} with name="Long Story Kept", pres
 Then the copy's edit form still selects "long" in response_length
 ```
 
-#### Scenario 21.53: Unknown or non-System response length is rejected with 400
+#### Scenario 41: Unknown or non-System response length is rejected with 400
 
 ```gherkin
 Given a fresh app state with an editable System preset and an editable Quantifier preset
@@ -564,7 +564,7 @@ When the client POST /prompt-presets/{quantifier_id} with response_length="short
 Then the response is 400 and the Quantifier preset stays unchanged
 ```
 
-#### Scenario 21.54: System preset response length renders into Narrator prompts when the placeholder is present
+#### Scenario 42: System preset response length renders into Narrator prompts when the placeholder is present
 
 ```gherkin
 Given a Game whose System preset output format contains "{{response_length}}"

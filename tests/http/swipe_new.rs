@@ -92,7 +92,7 @@ fn encounter_times_met(state: &AppState, character_id: &str) -> u32 {
         .unwrap_or(0)
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 9.10
+// [docs/specs/swipe_new.md] SCENARIO: 8
 #[tokio::test]
 async fn test_retry_that_stays_put_starts_from_the_state_without_the_added_room_http() {
     let model = ScriptedModel::new()
@@ -154,7 +154,7 @@ async fn test_retry_that_stays_put_starts_from_the_state_without_the_added_room_
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 9.9
+// [docs/specs/swipe_new.md] SCENARIO: 9
 #[tokio::test]
 async fn test_a_retry_of_the_opening_starts_from_the_scenario_the_player_switched_to_http() {
     let model = Arc::new(
@@ -195,7 +195,7 @@ async fn test_a_retry_of_the_opening_starts_from_the_scenario_the_player_switche
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 9.1
+// [docs/specs/swipe_new.md] SCENARIO: 1
 #[tokio::test]
 async fn test_retry_replaces_narration_with_new_swipe_http() {
     let (app, state) = app_with_model(Arc::new(
@@ -233,7 +233,7 @@ async fn test_retry_replaces_narration_with_new_swipe_http() {
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 9.2
+// [docs/specs/swipe_new.md] SCENARIO: 2
 #[tokio::test]
 async fn test_retry_reruns_quantifier_moves_player_http() {
     let data = TestDataBuilder::default_test()
@@ -290,7 +290,7 @@ async fn test_retry_reruns_quantifier_moves_player_http() {
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 9.3
+// [docs/specs/swipe_new.md] SCENARIO: 3
 #[tokio::test]
 async fn test_retry_preserves_input_message_http() {
     let (app, state) = app_with_model(Arc::new(
@@ -316,7 +316,7 @@ async fn test_retry_preserves_input_message_http() {
     assert_eq!(input.text(), "walk around", "Input text preserved by retry");
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 9.4
+// [docs/specs/swipe_new.md] SCENARIO: 4
 #[tokio::test]
 async fn test_retry_uses_edited_input_text_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -358,7 +358,7 @@ async fn test_retry_uses_edited_input_text_http() {
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 9.5
+// [docs/specs/swipe_new.md] SCENARIO: 5
 #[tokio::test]
 async fn test_retry_reevaluates_triggers_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
@@ -413,7 +413,7 @@ async fn test_retry_reevaluates_triggers_http() {
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 9.6
+// [docs/specs/swipe_new.md] SCENARIO: 6
 #[tokio::test]
 async fn test_retry_completes_when_quantifier_returns_no_movement_http() {
     let model = ScriptedModel::new()
@@ -440,7 +440,7 @@ async fn test_retry_completes_when_quantifier_returns_no_movement_http() {
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 9.8
+// [docs/specs/swipe_new.md] SCENARIO: 7
 #[tokio::test]
 async fn test_retry_swipe_without_movement_shows_no_room_http() {
     let data = TestDataBuilder::default_test()
@@ -502,7 +502,7 @@ async fn test_retry_swipe_without_movement_shows_no_room_http() {
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 10.1
+// [docs/specs/swipe_new.md] SCENARIO: 10
 #[tokio::test]
 async fn test_event_retry_replaces_event_narration_with_new_swipe_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
@@ -573,7 +573,7 @@ async fn test_event_retry_replaces_event_narration_with_new_swipe_http() {
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 10.2
+// [docs/specs/swipe_new.md] SCENARIO: 11
 #[tokio::test]
 async fn test_event_retry_does_not_move_the_player_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
@@ -629,7 +629,7 @@ async fn test_event_retry_does_not_move_the_player_http() {
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 10.9
+// [docs/specs/swipe_new.md] SCENARIO: 17
 #[tokio::test]
 async fn test_event_retry_runs_from_stored_event_record_after_trigger_is_removed_http() {
     use chronicler_engine::domain::model::trigger::{ComparisonOperator, TriggerNarration};
@@ -701,7 +701,7 @@ async fn test_event_retry_runs_from_stored_event_record_after_trigger_is_removed
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 10.4
+// [docs/specs/swipe_new.md] SCENARIO: 12
 #[tokio::test]
 async fn test_event_retry_after_retrigger_adds_a_swipe_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
@@ -774,7 +774,7 @@ async fn test_event_retry_after_retrigger_adds_a_swipe_http() {
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 10.5
+// [docs/specs/swipe_new.md] SCENARIO: 13
 #[tokio::test]
 async fn test_event_retry_does_not_carry_the_previous_swipes_encounter_http() {
     let (app, state, event_id) = app_with_an_event_that_meets_gabriella().await;
@@ -818,7 +818,7 @@ async fn test_event_retry_does_not_carry_the_previous_swipes_encounter_http() {
     assert_eq!(fetch_status_label(&app).await, "Ready");
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 10.6
+// [docs/specs/swipe_new.md] SCENARIO: 14
 #[tokio::test]
 async fn test_event_retry_after_a_deleted_action_keeps_its_own_trigger_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
@@ -918,7 +918,7 @@ async fn test_event_retry_after_a_deleted_action_keeps_its_own_trigger_http() {
     assert_eq!(fetch_status_label(&app).await, "Ready");
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 10.7
+// [docs/specs/swipe_new.md] SCENARIO: 15
 #[tokio::test]
 async fn test_event_retry_matches_with_a_prior_swipe_switch_http() {
     let (app, state, event_id) = app_with_an_event_that_meets_gabriella().await;
@@ -940,7 +940,7 @@ async fn test_event_retry_matches_with_a_prior_swipe_switch_http() {
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 10.8
+// [docs/specs/swipe_new.md] SCENARIO: 16
 #[tokio::test]
 async fn test_event_retry_keeps_the_room_name_off_the_event_swipe_http() {
     let (app, state, event_id) = app_with_an_event_that_meets_gabriella().await;
@@ -997,7 +997,7 @@ async fn test_event_retry_keeps_the_room_name_off_the_event_swipe_http() {
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 11.5
+// [docs/specs/swipe_new.md] SCENARIO: 18
 #[tokio::test]
 async fn test_retry_llm_failure_sets_failed_http() {
     let (app, state) = app_with_model(Arc::new(
@@ -1031,7 +1031,7 @@ async fn test_retry_llm_failure_sets_failed_http() {
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 11.6
+// [docs/specs/swipe_new.md] SCENARIO: 19
 #[tokio::test]
 async fn test_retry_empty_narration_sets_failed_http() {
     let (app, state) = app_with_model(Arc::new(
@@ -1067,7 +1067,7 @@ async fn test_retry_empty_narration_sets_failed_http() {
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 11.7
+// [docs/specs/swipe_new.md] SCENARIO: 20
 #[tokio::test]
 async fn test_retry_room_not_found_sets_failed_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -1109,7 +1109,7 @@ async fn test_retry_room_not_found_sets_failed_http() {
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 11.8
+// [docs/specs/swipe_new.md] SCENARIO: 21
 #[tokio::test]
 async fn test_event_retry_trigger_narration_failure_sets_failed_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
@@ -1179,7 +1179,7 @@ async fn test_event_retry_trigger_narration_failure_sets_failed_http() {
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 11.9
+// [docs/specs/swipe_new.md] SCENARIO: 22
 #[tokio::test]
 async fn test_failed_retry_does_not_roll_the_movement_back_http() {
     let data = TestDataBuilder::default_test()
@@ -1228,7 +1228,7 @@ async fn test_failed_retry_does_not_roll_the_movement_back_http() {
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 11.10
+// [docs/specs/swipe_new.md] SCENARIO: 23
 #[tokio::test]
 async fn test_retry_that_wrote_its_narration_keeps_that_world_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
@@ -1283,7 +1283,7 @@ async fn test_retry_that_wrote_its_narration_keeps_that_world_http() {
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 22.1
+// [docs/specs/swipe_new.md] SCENARIO: 24
 #[tokio::test]
 async fn test_retry_re_impersonate_generates_input_swipe_http() {
     let data = TestDataBuilder::default_test()
@@ -1352,7 +1352,7 @@ async fn test_retry_re_impersonate_generates_input_swipe_http() {
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 22.6
+// [docs/specs/swipe_new.md] SCENARIO: 30
 #[tokio::test]
 async fn test_retry_of_a_bare_impersonate_runs_http() {
     let model = ScriptedModel::new()
@@ -1393,7 +1393,7 @@ async fn test_retry_of_a_bare_impersonate_runs_http() {
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 22.2
+// [docs/specs/swipe_new.md] SCENARIO: 25
 #[tokio::test]
 async fn test_a_typed_input_has_no_retry_http() {
     let model = Arc::new(ScriptedModel::new().turn("You walk forward."));
@@ -1444,7 +1444,7 @@ async fn test_a_typed_input_has_no_retry_http() {
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 22.3
+// [docs/specs/swipe_new.md] SCENARIO: 27
 #[tokio::test]
 async fn test_retry_re_impersonate_preserves_record_http() {
     let data = TestDataBuilder::default_test().build();
@@ -1489,7 +1489,7 @@ async fn test_retry_re_impersonate_preserves_record_http() {
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 22.4
+// [docs/specs/swipe_new.md] SCENARIO: 28
 #[tokio::test]
 async fn test_retry_re_impersonate_uses_current_preset_content_http() {
     let app_storage = Arc::new(empty_sqlite_storage());
@@ -1572,7 +1572,7 @@ async fn test_retry_re_impersonate_uses_current_preset_content_http() {
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 22.5
+// [docs/specs/swipe_new.md] SCENARIO: 29
 #[tokio::test]
 async fn test_guided_retry_shows_the_room_its_redo_arrives_in_http() {
     let data = TestDataBuilder::default_test()
@@ -1649,7 +1649,7 @@ async fn test_guided_retry_shows_the_room_its_redo_arrives_in_http() {
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 22.7
+// [docs/specs/swipe_new.md] SCENARIO: 26
 #[tokio::test]
 async fn test_an_older_typed_input_with_two_swipes_keeps_its_swipe_controls_and_has_no_retry() {
     let (app, state) = TestAppBuilder::default_test().build_with_state();

@@ -4,7 +4,7 @@ Endpoint: browser DOM.
 
 ## Scenarios
 
-#### Scenario 37.1: Switching to another swipe leaves the dashboard ready
+#### Scenario 1: Switching to another swipe leaves the dashboard ready
 
 ```gherkin
 Given the dock shows a generated option set

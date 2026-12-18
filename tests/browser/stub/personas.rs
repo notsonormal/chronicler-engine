@@ -38,7 +38,7 @@ async fn open_new_free_persona(page: &playwright_rs::Page) {
     click_and_settle(page, "#free-persona-new-open", "#edit-dialog-body").await;
 }
 
-// [docs/specs/browser_personas.md] SCENARIO: 54.1
+// [docs/specs/browser_personas.md] SCENARIO: 1
 async fn check_persona_editor_switches_aria_tabs_and_submits_hidden_invalid_input(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -128,7 +128,7 @@ async fn check_persona_editor_switches_aria_tabs_and_submits_hidden_invalid_inpu
     click_and_close_dialog(&page, r#"#edit-dialog button:has-text("Cancel")"#).await;
 }
 
-// [docs/specs/browser_personas.md] SCENARIO: 54.2
+// [docs/specs/browser_personas.md] SCENARIO: 2
 async fn check_persona_key_autofills_until_edited_and_is_readonly_on_edit(
     page: playwright_rs::Page,
     _stub: StubServer,

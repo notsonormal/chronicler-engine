@@ -1,6 +1,6 @@
 use super::*;
 
-// [docs/specs/browser_options.md] SCENARIO: 26.4
+// [docs/specs/browser_options.md] SCENARIO: 2
 async fn check_options_use_click_submits_rendered_option_text(
     page: playwright_rs::Page,
     _port: u16,
@@ -76,7 +76,7 @@ async fn choose_options_from_more_actions(page: &playwright_rs::Page) {
     .await;
 }
 
-// [docs/specs/browser_options.md] SCENARIO: 26.8
+// [docs/specs/browser_options.md] SCENARIO: 5
 async fn check_menu_options_prefixes_input_and_submitting_populates_dock(
     page: playwright_rs::Page,
     _port: u16,

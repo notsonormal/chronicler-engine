@@ -30,7 +30,7 @@ The scenarios start on the Game tab, with the page quiet. This means the stamp o
 
 ## Scenarios
 
-#### Scenario 44.1: A change loads the visible screen with one request
+#### Scenario 1: A change loads the visible screen with one request
 
 ```gherkin
 Given the dashboard is loaded on the Game tab and the page is quiet
@@ -40,7 +40,7 @@ And each of those parts loads once
 And no part of another section loads
 ```
 
-#### Scenario 44.2: An unchanged answer loads nothing
+#### Scenario 2: An unchanged answer loads nothing
 
 ```gherkin
 Given the dashboard is loaded and the page is quiet
@@ -48,7 +48,7 @@ When the page asks and the revision did not move
 Then no GET /screen is sent
 ```
 
-#### Scenario 44.3: A new server id loads the screen
+#### Scenario 3: A new server id loads the screen
 
 ```gherkin
 Given the dashboard is loaded and the page is quiet
@@ -57,7 +57,7 @@ Then the visible screen loads once
 And the stamp of the page names the new server
 ```
 
-#### Scenario 44.4: A new active Game loads the screen and the page names it
+#### Scenario 4: A new active Game loads the screen and the page names it
 
 ```gherkin
 Given the dashboard is loaded and the page is quiet, and the screen names the active Game
@@ -66,7 +66,7 @@ Then the visible screen loads once
 And `<html data-game>` is the id of the new active Game
 ```
 
-#### Scenario 44.5: A network error shows the Unreachable banner, and any answer clears it
+#### Scenario 5: A network error shows the Unreachable banner, and any answer clears it
 
 ```gherkin
 Given the dashboard is loaded and the page is quiet
@@ -76,7 +76,7 @@ When the engine answers again and the page asks
 Then #failure-banner is hidden
 ```
 
-#### Scenario 44.6: A non-2xx answer of the ask shows in the screen error, and a good ask clears it
+#### Scenario 6: A non-2xx answer of the ask shows in the screen error, and a good ask clears it
 
 ```gherkin
 Given the dashboard is loaded and the page is quiet
@@ -87,7 +87,7 @@ When GET /changes answers again and the page asks
 Then #notice is hidden
 ```
 
-#### Scenario 44.7: A hidden page does not ask
+#### Scenario 7: A hidden page does not ask
 
 ```gherkin
 Given the dashboard is loaded and the browser reports the page hidden
@@ -97,7 +97,7 @@ When the browser reports the page visible
 Then the page asks on its next tick
 ```
 
-#### Scenario 44.8: A page that becomes visible asks at once
+#### Scenario 8: A page that becomes visible asks at once
 
 ```gherkin
 Given the dashboard is loaded, the browser reports the page hidden, and the revision moved
@@ -106,7 +106,7 @@ Then the page sends GET /changes without waiting for the timer
 And the visible screen loads once
 ```
 
-#### Scenario 44.9: A load skips the entry in edit and shows the rest of the log
+#### Scenario 9: A load skips the entry in edit and shows the rest of the log
 
 ```gherkin
 Given an edit is open in #story-log with typed text, and the textarea has focus
@@ -119,7 +119,7 @@ When the edit ends
 Then the textarea is gone
 ```
 
-#### Scenario 44.10: A load that was in flight when an edit began skips the entry in edit
+#### Scenario 10: A load that was in flight when an edit began skips the entry in edit
 
 ```gherkin
 Given a load of the screen is in flight, and its answer holds a new narration entry for #story-log
@@ -129,7 +129,7 @@ Then the answer is morphed in around the entry in edit
 And the textarea is the same element, with its text and focus
 ```
 
-#### Scenario 44.12: Focus moves to a surviving row when a load removes the focused node
+#### Scenario 11: Focus moves to a surviving row when a load removes the focused node
 
 ```gherkin
 Given the focus is on a control in the newest .log-entry of #story-log
@@ -137,7 +137,7 @@ When a load of #story-log no longer holds that entry
 Then the focus is on a control in the entry that is now the newest
 ```
 
-#### Scenario 44.13: A load keeps the engaged state of each part
+#### Scenario 12: A load keeps the engaged state of each part
 
 ```gherkin
 Given each part of the screen, with its section open
@@ -150,7 +150,7 @@ Then the part loads once for each move
 And each node, value, open state, selection and focus of the engaged state is as it was
 ```
 
-#### Scenario 44.14: At page start the screen of the Game tab loads exactly once
+#### Scenario 13: At page start the screen of the Game tab loads exactly once
 
 ```gherkin
 Given the dashboard shell is served and the revision does not move
@@ -160,7 +160,7 @@ And one GET /screen names the header, the failure banner and the parts of the Ga
 And each part of another section holds no content
 ```
 
-#### Scenario 44.15: A request asks at once when it ends
+#### Scenario 14: A request asks at once when it ends
 
 ```gherkin
 Given the dashboard is loaded, the page is quiet, and the timer of the page does not run
@@ -177,7 +177,7 @@ Then the page sends GET /changes at once
 And the screen loads once
 ```
 
-#### Scenario 44.16: A tab change empties the closing tab and loads the opening tab once
+#### Scenario 15: A tab change empties the closing tab and loads the opening tab once
 
 ```gherkin
 Given the dashboard is loaded on the Game tab and the page is quiet
@@ -191,7 +191,7 @@ Then the story log loads exactly once
 And the `games` part holds no content
 ```
 
-#### Scenario 44.17: An error or refusal keeps the dialog open with its draft
+#### Scenario 16: An error or refusal keeps the dialog open with its draft
 
 ```gherkin
 Given the Game settings form is open in the edit dialog with a changed name, Mode, and presets
@@ -204,7 +204,7 @@ Then the dialog stays open with the same form and typed text
 And the form's slot shows the inline error while #notice and #edit-dialog-status stay empty
 ```
 
-#### Scenario 44.18: A control that saves on change goes back to its rendered value when the save fails
+#### Scenario 17: A control that saves on change goes back to its rendered value when the save fails
 
 ```gherkin
 Given the Quantifier role select of the Settings tab shows the stored connection
@@ -213,7 +213,7 @@ Then the select shows the stored connection again
 And #notice shows "The Quantifier was not changed."
 ```
 
-#### Scenario 44.19: A load keeps the notice of a request
+#### Scenario 18: A load keeps the notice of a request
 
 ```gherkin
 Given the `settings` part is open
@@ -225,7 +225,7 @@ When the client sends the next request
 Then #notice is hidden
 ```
 
-#### Scenario 44.20: A preset form in the dialog survives a Prompt Presets load, and Cancel sends no request
+#### Scenario 19: A preset form in the dialog survives a Prompt Presets load, and Cancel sends no request
 
 ```gherkin
 Given the `prompt-presets` part is open
@@ -237,7 +237,7 @@ When the client cancels the dialog
 Then Cancel sent no request
 ```
 
-#### Scenario 44.24: A load skips a select whose request is in flight
+#### Scenario 20: A load skips a select whose request is in flight
 
 ```gherkin
 Given the `settings` part is open
@@ -249,7 +249,7 @@ And its request is still in flight
 And the stamp of the page is the stamp of the engine
 ```
 
-#### Scenario 44.25: After the save, the next load sets the select to the server value
+#### Scenario 21: After the save, the next load sets the select to the server value
 
 ```gherkin
 Given the client chose another connection in #role-select-quantifier, and the request of the save is in flight
@@ -260,7 +260,7 @@ And #role-select-quantifier no longer reports htmx-request
 And #role-select-quantifier shows the connection that the engine renders, not the client's choice
 ```
 
-#### Scenario 44.26: No part of any tab holds a draft control
+#### Scenario 22: No part of any tab holds a draft control
 
 ```gherkin
 Given the dashboard is loaded
@@ -269,7 +269,7 @@ Then no part of the tab holds a form that waits for a Save
 And a control that saves on change is not such a form
 ```
 
-#### Scenario 44.27: A load that skipped a control in flight records the stamp, and the end of the request loads again
+#### Scenario 23: A load that skipped a control in flight records the stamp, and the end of the request loads again
 
 ```gherkin
 Given the `settings` part is open
@@ -284,7 +284,7 @@ And #role-select-quantifier shows the connection that the engine renders
 And the stamp of the page is the stamp of the engine
 ```
 
-#### Scenario 44.28: A tab change during a load drops the old answer
+#### Scenario 24: A tab change during a load drops the old answer
 
 ```gherkin
 Given a load of the Game tab is in flight
@@ -293,7 +293,7 @@ Then the old answer is dropped, and the parts of the Game tab hold no content
 And the visible tab loads, and the `games` part shows its content
 ```
 
-#### Scenario 44.29: Leaving the Game tab discards the story-log edit and its lock
+#### Scenario 25: Leaving the Game tab discards the story-log edit and its lock
 
 ```gherkin
 Given an edit is open in #story-log, and the Edit buttons of the other entries are locked
@@ -303,7 +303,7 @@ And #story-log is not locked
 And a new edit opens
 ```
 
-#### Scenario 44.30: A load makes a new row's post work and a changed post use its new value
+#### Scenario 26: A load makes a new row's post work and a changed post use its new value
 
 ```gherkin
 Given the header part holds a button with hx-post="/old"
@@ -312,7 +312,7 @@ Then the new button posts to "/added"
 And the kept button, the same node, posts to "/changed"
 ```
 
-#### Scenario 44.31: A direct morph applies the keep rules
+#### Scenario 27: A direct morph applies the keep rules
 
 ```gherkin
 Given a container holds an element with data-keep naming data-view, and a story-log entry in edit
@@ -321,7 +321,7 @@ Then the kept attribute keeps its value
 And the entry in edit keeps its draft
 ```
 
-#### Scenario 44.32: A direct morph skips a control in flight
+#### Scenario 28: A direct morph skips a control in flight
 
 ```gherkin
 Given a button of a container sends a request that has not ended
@@ -331,7 +331,7 @@ When the request has ended and the screen script morphs the text again
 Then the button shows the new text
 ```
 
-#### Scenario 44.34: The dialog says Saving until the screen shows the save
+#### Scenario 29: The dialog says Saving until the screen shows the save
 
 ```gherkin
 Given the Game settings form of a saved Game is open in the edit dialog
@@ -342,7 +342,7 @@ When the screen loads and shows the save
 Then the dialog closes and the Games part shows the new name
 ```
 
-#### Scenario 44.35: The action input clears when the screen shows the send, and only if it still holds the sent text
+#### Scenario 30: The action input clears when the screen shows the send, and only if it still holds the sent text
 
 ```gherkin
 Given a screen load is held
@@ -354,7 +354,7 @@ When the client sends a command, leaves the input unchanged, and the screen show
 Then the Action input is empty
 ```
 
-#### Scenario 44.36: A reload restores the active tab and the Settings sub-tab
+#### Scenario 31: A reload restores the active tab and the Settings sub-tab
 
 ```gherkin
 Given the client opened the Settings tab and chose the Text Check sub-tab
@@ -364,7 +364,7 @@ When the client opens the Game tab and then the Settings tab again
 Then the Text Check sub-tab is the chosen one, although the `settings` part was empty while its tab was closed
 ```
 
-#### Scenario 44.37: A save that the screen shows late does not close another dialog
+#### Scenario 32: A save that the screen shows late does not close another dialog
 
 ```gherkin
 Given the Game settings form is open in the edit dialog, and a screen load is held
@@ -374,7 +374,7 @@ And the held load ends, and the screen shows the save
 Then the New Game dialog is still open, with its form and its choice
 ```
 
-#### Scenario 44.38: A second Save while the dialog says Saving sends no request
+#### Scenario 33: A second Save while the dialog says Saving sends no request
 
 ```gherkin
 Given the Game settings form is open in the edit dialog, and a screen load is held
@@ -385,7 +385,7 @@ When the held load ends
 Then the dialog closes
 ```
 
-#### Scenario 44.39: Each move of the revision loads the screen once while a request of a part runs
+#### Scenario 34: Each move of the revision loads the screen once while a request of a part runs
 
 ```gherkin
 Given the `settings` part is open
@@ -398,7 +398,7 @@ When the request ends
 Then the screen loads once more, and the stamp of the page is the stamp of the engine
 ```
 
-#### Scenario 44.40: A wait for a stamp of another server ends only at a load that started after the wait
+#### Scenario 35: A wait for a stamp of another server ends only at a load that started after the wait
 
 ```gherkin
 Given a screen load is in flight and the page shows a stamp of server A
@@ -409,7 +409,7 @@ When the engine answers as server B and the screen loads
 Then the wait is over
 ```
 
-#### Scenario 44.41: An answer that the page cannot read or show gives the screen error
+#### Scenario 36: An answer that the page cannot read or show gives the screen error
 
 ```gherkin
 Given the dashboard is loaded and the page is quiet
@@ -423,7 +423,7 @@ When the morph works again, and the page asks
 Then #notice is empty
 ```
 
-#### Scenario 44.42: A restart of the engine before the load of a save closes the dialog
+#### Scenario 37: A restart of the engine before the load of a save closes the dialog
 
 ```gherkin
 Given the Game settings form is open in the edit dialog, and a screen load is held
@@ -433,7 +433,7 @@ Then the stamp of the page names the new server
 And the dialog closes
 ```
 
-#### Scenario 44.43: A save followed by a failed screen load keeps the dialog at Saving until the next good load
+#### Scenario 38: A save followed by a failed screen load keeps the dialog at Saving until the next good load
 
 ```gherkin
 Given the Game settings form is open in the edit dialog, and a screen load is held
@@ -444,7 +444,7 @@ When the next load is good
 Then the dialog closes, and #notice is empty
 ```
 
-#### Scenario 44.44: A screen failure that lasts keeps its open Details and its node
+#### Scenario 39: A screen failure that lasts keeps its open Details and its node
 
 ```gherkin
 Given the dashboard is loaded and the page is quiet
@@ -455,7 +455,7 @@ Then the Details of #notice stays open
 And the disclosure node in #notice is the node that showed before
 ```
 
-#### Scenario 44.47: An ask that gets no answer shows the Unreachable banner, and the next answer clears it
+#### Scenario 40: An ask that gets no answer shows the Unreachable banner, and the next answer clears it
 
 ```gherkin
 Given the dashboard is loaded and the page is quiet
@@ -466,7 +466,7 @@ When GET /changes answers again and the page asks
 Then #failure-banner is hidden
 ```
 
-#### Scenario 44.48: A load that gets no answer shows the Unreachable banner, and the next answer loads the screen
+#### Scenario 41: A load that gets no answer shows the Unreachable banner, and the next answer loads the screen
 
 ```gherkin
 Given the dashboard is loaded and the page is quiet
@@ -478,7 +478,7 @@ Then #failure-banner is hidden
 And the page shows the stamp of the engine
 ```
 
-#### Scenario 44.49: A load that keeps arriving loads the screen with no banner
+#### Scenario 42: A load that keeps arriving loads the screen with no banner
 
 ```gherkin
 Given the dashboard is loaded and the page is quiet
@@ -488,7 +488,7 @@ Then the page shows the stamp of the engine
 And #failure-banner is hidden
 ```
 
-#### Scenario 44.50: A load that stops part way shows the Unreachable banner
+#### Scenario 43: A load that stops part way shows the Unreachable banner
 
 ```gherkin
 Given the dashboard is loaded and the page is quiet
@@ -498,7 +498,7 @@ Then #failure-banner shows once the time limit has passed
 And every part keeps its content
 ```
 
-#### Scenario 44.51: A dialog Save that fails after Escape releases its hold and reports in the notice
+#### Scenario 44: A dialog Save that fails after Escape releases its hold and reports in the notice
 
 ```gherkin
 Given the Game settings form of a saved Game is open in the edit dialog, and its save request is held

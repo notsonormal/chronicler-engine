@@ -40,7 +40,7 @@ async fn tree_node_is_open(page: &playwright_rs::Page, node_key: &str) -> bool {
         == "true"
 }
 
-// [docs/specs/browser_worlds.md] SCENARIO: 29.8
+// [docs/specs/browser_worlds.md] SCENARIO: 2
 async fn check_tree_selection_and_open_nodes_survive_load_tab_change_and_reload(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -135,7 +135,7 @@ async fn check_tree_selection_and_open_nodes_survive_load_tab_change_and_reload(
     );
 }
 
-// [docs/specs/browser_worlds.md] SCENARIO: 29.9
+// [docs/specs/browser_worlds.md] SCENARIO: 3
 async fn check_a_selection_click_during_a_load_drops_the_stale_answer(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -159,7 +159,7 @@ async fn check_a_selection_click_during_a_load_drops_the_stale_answer(
     wait_for_pane_heading(&page, "Free Personas").await;
 }
 
-// [docs/specs/browser_triggers.md] SCENARIO: 56.2
+// [docs/specs/browser_triggers.md] SCENARIO: 2
 async fn check_trigger_autokey_normalizes_and_stops_after_manual_edit(
     page: playwright_rs::Page,
     _stub: StubServer,

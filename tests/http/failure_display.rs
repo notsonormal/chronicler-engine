@@ -31,7 +31,7 @@ use crate::support::http_requests::{
     fetch_busy_status, fetch_part, fetch_status_label, post_action, post_empty, post_form,
     wait_for_jobs, wait_settled,
 };
-// [docs/specs/failure_display.md] SCENARIO: 38.1
+// [docs/specs/failure_display.md] SCENARIO: 1
 #[tokio::test]
 async fn test_degraded_role_raises_header_banner_and_clears_on_recovery() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
@@ -115,7 +115,7 @@ async fn test_degraded_role_raises_header_banner_and_clears_on_recovery() {
     );
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.20
+// [docs/specs/failure_display.md] SCENARIO: 3
 #[tokio::test]
 async fn test_failure_banner_marks_only_the_failed_role_as_degraded() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
@@ -159,7 +159,7 @@ async fn test_failure_banner_marks_only_the_failed_role_as_degraded() {
     );
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.8
+// [docs/specs/failure_display.md] SCENARIO: 2
 #[tokio::test]
 async fn test_degraded_trigger_role_raises_the_banner() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
@@ -199,7 +199,7 @@ async fn test_degraded_trigger_role_raises_the_banner() {
     );
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.6
+// [docs/specs/failure_display.md] SCENARIO: 4
 #[tokio::test]
 async fn test_header_carries_the_game_name_only_and_settings_renders_its_own_role_health() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
@@ -281,7 +281,7 @@ async fn test_header_carries_the_game_name_only_and_settings_renders_its_own_rol
     );
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.3
+// [docs/specs/failure_display.md] SCENARIO: 5
 #[tokio::test]
 async fn test_generation_error_clamps_with_raw_text_in_disclosure() {
     let state = TestAppBuilder::default_test()
@@ -307,7 +307,7 @@ async fn test_generation_error_clamps_with_raw_text_in_disclosure() {
     );
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.5
+// [docs/specs/failure_display.md] SCENARIO: 6
 #[tokio::test]
 async fn test_missing_preset_failure_clamps_with_the_missing_data_line() {
     let state = TestAppBuilder::default_test()
@@ -335,7 +335,7 @@ async fn test_missing_preset_failure_clamps_with_the_missing_data_line() {
     );
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.7
+// [docs/specs/failure_display.md] SCENARIO: 7
 #[tokio::test]
 async fn test_spent_token_budget_clamps_with_its_own_line() {
     let raw = "LLM returned no answer after spending its whole token budget (2048 completion tokens, 2041 of them reasoning)";
@@ -375,7 +375,7 @@ async fn test_spent_token_budget_clamps_with_its_own_line() {
     );
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.9
+// [docs/specs/failure_display.md] SCENARIO: 8
 #[tokio::test]
 async fn test_empty_answer_keeps_its_own_line_clamps() {
     let (app, state) = app_with_model(Arc::new(ScriptedModel::new().empty(Role::Narrator)));
@@ -423,7 +423,7 @@ async fn test_empty_answer_keeps_its_own_line_clamps() {
     );
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.10
+// [docs/specs/failure_display.md] SCENARIO: 9
 #[tokio::test]
 async fn test_contradiction_clamps_with_its_own_line_and_keeps_the_text() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -482,7 +482,7 @@ async fn test_contradiction_clamps_with_its_own_line_and_keeps_the_text() {
     );
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.11
+// [docs/specs/failure_display.md] SCENARIO: 10
 #[tokio::test]
 async fn test_save_failure_clamps_with_the_save_line_and_saves_no_narration() {
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
@@ -548,7 +548,7 @@ async fn test_save_failure_clamps_with_the_save_line_and_saves_no_narration() {
     );
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.12
+// [docs/specs/failure_display.md] SCENARIO: 11
 #[tokio::test]
 async fn test_context_overflow_clamps_with_the_prompt_too_long_line() {
     let connection = LlmConnection {
@@ -624,7 +624,7 @@ async fn run_keyless_action_and_fetch_status(connection: LlmConnection) -> Strin
     fetch_busy_status(&app).await
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.21
+// [docs/specs/failure_display.md] SCENARIO: 12
 #[tokio::test]
 async fn test_a_narration_connection_with_no_api_key_shows_the_missing_key_line() {
     assert_a_keyless_connection_at_a_custom_address_names_settings().await;
@@ -672,7 +672,7 @@ async fn assert_a_keyless_connection_at_the_default_address_names_its_environmen
     );
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.13
+// [docs/specs/failure_display.md] SCENARIO: 13
 #[tokio::test]
 async fn preset_game_read_fails() {
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
@@ -769,7 +769,7 @@ async fn status_after_a_read_fails_behind_a_call(call: StorageCall, held: Role) 
     (body, narrations)
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.14
+// [docs/specs/failure_display.md] SCENARIO: 14
 #[tokio::test]
 async fn job_read_that_fails_names_its_record() {
     assert_a_failed_read_names_the_story_the_start_state_and_the_saved_state().await;
@@ -854,7 +854,7 @@ async fn assert_a_failed_read_names_the_world() {
     );
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.15
+// [docs/specs/failure_display.md] SCENARIO: 15
 #[tokio::test]
 async fn job_read_names_record_accept_start_state() {
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
@@ -918,7 +918,7 @@ fn game_picks_a_missing_preset(
     set_game_settings_row(storage, &game);
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.16
+// [docs/specs/failure_display.md] SCENARIO: 16
 #[tokio::test]
 async fn job_read_names_record_preset() {
     use chronicler_engine::domain::model::prompt_preset::PresetType;
@@ -977,7 +977,7 @@ async fn job_read_names_record_preset() {
     }
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.17
+// [docs/specs/failure_display.md] SCENARIO: 17
 #[tokio::test]
 async fn state_update_refused() {
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
@@ -1024,7 +1024,7 @@ async fn state_update_refused() {
     assert_eq!(narrations.len(), 2);
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.19
+// [docs/specs/failure_display.md] SCENARIO: 18
 #[tokio::test]
 async fn test_a_failure_line_that_cannot_be_saved_leaves_the_game_idle_with_no_failure_line() {
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
@@ -1085,7 +1085,7 @@ async fn test_a_failure_line_that_cannot_be_saved_leaves_the_game_idle_with_no_f
     );
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.22
+// [docs/specs/failure_display.md] SCENARIO: 19
 #[tokio::test]
 async fn test_job_panic_writes_other_failure_line_frees_game_and_stores_nothing() {
     assert_plain_job_panic_writes_other_failure_line_frees_game_and_stores_nothing().await;
@@ -1232,7 +1232,7 @@ async fn assert_autoplay_job_panic_ends_run_writes_other_failure_line_and_frees_
     );
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.23
+// [docs/specs/failure_display.md] SCENARIO: 20
 #[tokio::test]
 async fn test_http_status_failures_show_their_own_sentences() {
     for (status, expected_sentence, detail) in [
@@ -1317,7 +1317,7 @@ async fn test_http_status_failures_show_their_own_sentences() {
     }
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.24
+// [docs/specs/failure_display.md] SCENARIO: 21
 #[tokio::test]
 async fn test_unusable_or_cut_quantifier_answers_mark_quantifier_degraded_until_usable_reading() {
     let model = Arc::new(
@@ -1389,7 +1389,7 @@ async fn test_unusable_or_cut_quantifier_answers_mark_quantifier_degraded_until_
         .contains(r#"<span class="role-health-slot" id="role-health-quantifier"><span class="role-health healthy">Healthy</span>"#));
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.25
+// [docs/specs/failure_display.md] SCENARIO: 22
 #[tokio::test]
 async fn test_stopped_reset_deleted_job_late_answer_does_not_move_role_health_while_tail_job_does()
 {
@@ -1545,7 +1545,7 @@ async fn test_stopped_reset_deleted_job_late_answer_does_not_move_role_health_wh
     ));
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.26
+// [docs/specs/failure_display.md] SCENARIO: 23
 #[tokio::test]
 async fn test_pruning_keeps_rare_roles_newest_row_so_role_health_stays_visible() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
@@ -1594,7 +1594,7 @@ async fn test_pruning_keeps_rare_roles_newest_row_so_role_health_stays_visible()
     );
 }
 
-// [docs/specs/failure_display.md] SCENARIO: 38.27
+// [docs/specs/failure_display.md] SCENARIO: 24
 #[tokio::test]
 async fn test_failed_llm_message_write_preserves_original_job_failure_line() {
     for (script, expected_line) in [

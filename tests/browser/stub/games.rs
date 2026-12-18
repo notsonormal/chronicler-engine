@@ -50,7 +50,7 @@ async fn pager_is_enabled(page: &playwright_rs::Page, control: &str) -> bool {
         .unwrap()
 }
 
-// [docs/specs/browser_games.md] SCENARIO: 27.8
+// [docs/specs/browser_games.md] SCENARIO: 3
 async fn check_next_and_previous_move_between_the_pages_of_saved_games(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -89,7 +89,7 @@ async fn check_next_and_previous_move_between_the_pages_of_saved_games(
     assert_eq!(pager_position(&page).await, "Page 1 of 2");
 }
 
-// [docs/specs/browser_games.md] SCENARIO: 27.9
+// [docs/specs/browser_games.md] SCENARIO: 4
 async fn check_the_page_of_saved_games_survives_a_tab_change_and_a_reload(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -125,7 +125,7 @@ async fn check_the_page_of_saved_games_survives_a_tab_change_and_a_reload(
     );
 }
 
-// [docs/specs/browser_games.md] SCENARIO: 27.10
+// [docs/specs/browser_games.md] SCENARIO: 5
 async fn check_a_click_on_next_during_a_load_drops_the_old_answer(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -154,7 +154,7 @@ async fn check_a_click_on_next_during_a_load_drops_the_old_answer(
     );
 }
 
-// [docs/specs/browser_games.md] SCENARIO: 27.11
+// [docs/specs/browser_games.md] SCENARIO: 6
 async fn check_next_on_the_last_page_keeps_keyboard_focus_and_does_nothing(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -291,7 +291,7 @@ fn assert_shows(state: &serde_json::Value, expected: &serde_json::Value, when: &
     }
 }
 
-// [docs/specs/browser_games.md] SCENARIO: 27.14
+// [docs/specs/browser_games.md] SCENARIO: 9
 async fn check_a_world_change_in_the_new_game_dialog_sets_the_defaults_of_the_new_world_and_keeps_the_typed_note(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -351,7 +351,7 @@ async fn check_a_world_change_in_the_new_game_dialog_sets_the_defaults_of_the_ne
     assert_eq!(eval_string(&page, CANCEL_DIALOG).await, "");
 }
 
-// [docs/specs/browser_games.md] SCENARIO: 27.15
+// [docs/specs/browser_games.md] SCENARIO: 10
 async fn check_a_mode_change_switches_the_mode_presets_limits_their_lists_and_sets_the_default_perspective(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -419,7 +419,7 @@ async fn check_a_mode_change_switches_the_mode_presets_limits_their_lists_and_se
     assert_eq!(eval_string(&page, CANCEL_DIALOG).await, "");
 }
 
-// [docs/specs/browser_games.md] SCENARIO: 27.16
+// [docs/specs/browser_games.md] SCENARIO: 11
 async fn check_the_game_settings_dialog_sends_no_save_with_an_empty_display_name(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -465,7 +465,7 @@ async fn check_the_game_settings_dialog_sends_no_save_with_an_empty_display_name
     assert_eq!(eval_string(&page, CANCEL_DIALOG).await, "");
 }
 
-// [docs/specs/browser_games.md] SCENARIO: 27.23
+// [docs/specs/browser_games.md] SCENARIO: 12
 async fn check_switch_reset_and_new_game_show_the_game_tab(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -526,7 +526,7 @@ async fn check_switch_reset_and_new_game_show_the_game_tab(
     assert!(created, "Start New Game shows the Game tab");
 }
 
-// [docs/specs/browser_games.md] SCENARIO: 27.26
+// [docs/specs/browser_games.md] SCENARIO: 13
 async fn check_a_refused_switch_or_an_invalid_new_game_from_the_games_tab_keeps_the_open_tab(
     page: playwright_rs::Page,
     stub: StubServer,

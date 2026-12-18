@@ -40,7 +40,7 @@ fn held_action() -> (Arc<ScriptedModel>, ModelHold) {
     (model, hold)
 }
 
-// [docs/specs/actions.md] SCENARIO: 3.5
+// [docs/specs/actions.md] SCENARIO: 26
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn test_two_actions_at_the_same_moment_save_one_input_http() {
     let (model, hold) = held_action();
@@ -117,7 +117,7 @@ fn texts_of(state: &AppState, game: GameId, kind: MessageType) -> Vec<String> {
 const STOPPED_NARRATION: &str = "The stopped Job's narration.";
 const NEXT_NARRATION: &str = "The next Job's narration.";
 
-// [docs/specs/dashboard.md] SCENARIO: 39.5
+// [docs/specs/dashboard.md] SCENARIO: 5
 #[tokio::test]
 async fn test_a_stopped_job_writes_nothing_and_the_next_job_saves_its_own_text() {
     let model = Arc::new(
@@ -176,7 +176,7 @@ async fn test_a_stopped_job_writes_nothing_and_the_next_job_saves_its_own_text()
     );
 }
 
-// [docs/specs/reset.md] SCENARIO: 7.3
+// [docs/specs/reset.md] SCENARIO: 3
 #[tokio::test]
 async fn test_reset_while_job_runs_keeps_only_the_new_game_opening() {
     let model = Arc::new(ScriptedModel::new().narration("The stopped narration."));
@@ -228,7 +228,7 @@ async fn test_reset_while_job_runs_keeps_only_the_new_game_opening() {
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 18.4
+// [docs/specs/games.md] SCENARIO: 14
 #[tokio::test]
 async fn test_a_job_goes_on_for_its_own_game_while_another_game_is_active() {
     let model = Arc::new(
@@ -295,7 +295,7 @@ const MAIN_NARRATION: &str = "The main narration.";
 const EVENT_NARRATION: &str = "The Character greets you warmly.";
 const SECOND_PRESET_TEXT: &str = "SecondPresetMarker";
 
-// [docs/specs/actions.md] SCENARIO: 6.8
+// [docs/specs/actions.md] SCENARIO: 30
 #[tokio::test]
 async fn test_mid_job_settings_save_refused_in_active_phase_and_accepted_when_send_free() {
     use chronicler_engine::test_support::TestPromptPreset;
@@ -1051,7 +1051,7 @@ fn event_trigger() -> chronicler_engine::domain::model::trigger::Trigger {
     }
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.4
+// [docs/specs/dashboard.md] SCENARIO: 4
 #[tokio::test]
 async fn test_a_stop_at_each_model_call_keeps_the_records_of_that_step() {
     let model = Arc::new(ScriptedModel::new());
@@ -1418,7 +1418,7 @@ async fn active_game_on_an_always_on_world(
     create_game_from(app, state, storage, active_game_of(state), &world.key).await
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.25
+// [docs/specs/dashboard.md] SCENARIO: 24
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn test_status_read_never_returns_idle_during_failed_to_busy_transition() {
     let model = Arc::new(
@@ -1476,7 +1476,7 @@ async fn test_status_read_never_returns_idle_during_failed_to_busy_transition() 
     );
 }
 
-// [docs/specs/dashboard.md] SCENARIO: 39.26
+// [docs/specs/dashboard.md] SCENARIO: 25
 #[tokio::test]
 async fn test_failed_second_job_during_tail_surfaces_failure_line_and_keeps_send_beside_stop() {
     let model = Arc::new(
@@ -1545,7 +1545,7 @@ async fn test_failed_second_job_during_tail_surfaces_failure_line_and_keeps_send
     );
 }
 
-// [docs/specs/games.md] SCENARIO: 20.81
+// [docs/specs/games.md] SCENARIO: 49
 #[tokio::test(flavor = "multi_thread", worker_threads = 3)]
 async fn test_save_game_settings_preset_check_does_not_race_with_mode_switch_and_delete() {
     use chronicler_engine::test_support::TestPromptPreset;
@@ -1692,7 +1692,7 @@ async fn test_save_game_settings_preset_check_does_not_race_with_mode_switch_and
     );
 }
 
-// [docs/specs/autoplay.md] SCENARIO: 41.30
+// [docs/specs/autoplay.md] SCENARIO: 32
 #[tokio::test]
 async fn test_save_game_settings_refuses_autoplay_before_checking_presets() {
     use chronicler_engine::test_support::TestPromptPreset;
@@ -1772,7 +1772,7 @@ async fn wait_for_dock_option(state: &AppState, game: GameId, expected: &str) {
     assert!(found, "timed out waiting for dock to show {expected:?}");
 }
 
-// [docs/specs/options.md] SCENARIO: 24.31
+// [docs/specs/options.md] SCENARIO: 25
 #[tokio::test]
 async fn test_send_accepted_during_options_drops_late_options_behind_newer_narration() {
     let model = Arc::new(
@@ -1833,7 +1833,7 @@ async fn test_send_accepted_during_options_drops_late_options_behind_newer_narra
     );
 }
 
-// [docs/specs/options.md] SCENARIO: 24.32
+// [docs/specs/options.md] SCENARIO: 26
 #[tokio::test]
 async fn test_late_options_failure_behind_newer_narration_leaves_newer_dock_untouched() {
     let model = Arc::new(
@@ -1878,7 +1878,7 @@ async fn test_late_options_failure_behind_newer_narration_leaves_newer_dock_unto
     );
 }
 
-// [docs/specs/options.md] SCENARIO: 24.33
+// [docs/specs/options.md] SCENARIO: 27
 #[tokio::test]
 async fn test_event_narration_failure_keeps_send_locked_during_options_and_keeps_failure_line() {
     let model = Arc::new(

@@ -6,7 +6,7 @@ Endpoint: `POST /retrigger`, with the form field `message`: the id of the Messag
 
 ### Retrigger
 
-#### Scenario 13.1: Retrigger creates a new event narration message and does not roll back state
+#### Scenario 1: Retrigger creates a new event narration message and does not roll back state
 
 ```gherkin
 Given a Game whose current state holds an event record
@@ -21,7 +21,7 @@ And the new Message is an event Narration (it carries an event header)
 And the generation status is Idle
 ```
 
-#### Scenario 13.2: Retrigger does not move the player
+#### Scenario 2: Retrigger does not move the player
 
 ```gherkin
 Given a Game whose current state holds an event record
@@ -32,7 +32,7 @@ And the Game is no longer busy
 Then the player still stands in "room2" (a retrigger applies no movement)
 ```
 
-#### Scenario 13.3: Retrigger sends the rendered direction to the model
+#### Scenario 3: Retrigger sends the rendered direction to the model
 
 ```gherkin
 Given a Game whose current state holds an event record
@@ -44,7 +44,7 @@ Then the event narration call carries the Trigger's direction with the Persona's
 And the call carries no unreplaced {{user}}
 ```
 
-#### Scenario 13.4: Retrigger on an Impersonate Input creates a new event narration message
+#### Scenario 4: Retrigger on an Impersonate Input creates a new event narration message
 
 ```gherkin
 Given a Game whose last Message is an Impersonate Input
@@ -56,7 +56,7 @@ Then the story log gained one Message, an event Narration
 And the generation status is Idle
 ```
 
-#### Scenario 13.5: Retrigger runs from the stored event record after the Trigger is removed
+#### Scenario 5: Retrigger runs from the stored event record after the Trigger is removed
 
 ```gherkin
 Given a Game whose last Message has an event record in its Swipe state
@@ -70,7 +70,7 @@ And the generation status is Idle
 
 ### Retrigger error cases
 
-#### Scenario 14.1: Retrigger with no event record returns 400
+#### Scenario 6: Retrigger with no event record returns 400
 
 ```gherkin
 Given a Game whose current state holds no event record
@@ -79,7 +79,7 @@ Then the response is 400 Bad Request
 And no generation is started
 ```
 
-#### Scenario 14.3: Retrigger when the last message is a typed Input returns 400
+#### Scenario 7: Retrigger when the last message is a typed Input returns 400
 
 ```gherkin
 Given a Game whose last Message is a typed Input
@@ -90,7 +90,7 @@ And no generation is started
 And the story-log fragment offers no `.retrigger-btn` control
 ```
 
-#### Scenario 14.4: Retrigger when the last message is an event continuation returns 400
+#### Scenario 8: Retrigger when the last message is an event continuation returns 400
 
 ```gherkin
 Given a Game whose last Message is an event Narration that a Trigger appended
@@ -99,7 +99,7 @@ Then the response is 400 Bad Request
 And the story-log fragment offers no `.retrigger-btn` control
 ```
 
-#### Scenario 14.5: Retrigger trigger narration failure sets Failed
+#### Scenario 9: Retrigger trigger narration failure sets Failed
 
 ```gherkin
 Given a Game whose current state holds an event record

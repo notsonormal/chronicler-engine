@@ -23,7 +23,7 @@ The Persona editor, copy dialog, and delete confirmation dialog open inside `#ed
 
 ## Scenarios
 
-#### Scenario 53.1: Creating a World Persona and a Free Persona saves all fields, trims name, drops blank inventory lines, and allows empty optional fields
+#### Scenario 1: Creating a World Persona and a Free Persona saves all fields, trims name, drops blank inventory lines, and allows empty optional fields
 
 ```gherkin
 Given a World "redmist_estate"
@@ -35,7 +35,7 @@ Then the response is 200 with an empty body
 And the stored Free Persona "nomad_kai" has no World, trimmed name "Nomad Kai", and empty optional fields
 ```
 
-#### Scenario 53.2: Creating a Persona refuses blank names, bad keys, deleted seed keys, duplicate keys across Worlds and Free Personas, and duplicate names in the same place with 400
+#### Scenario 2: Creating a Persona answers 400 for a blank name, a bad or duplicate key, a deleted seed key, or a duplicate name
 
 ```gherkin
 Given Worlds "test" and "second_world", World Persona "test_resident" ("Test Resident") in "test", Free Persona "test_player" ("Test Player"), and a deleted seed Persona key "removed_persona"
@@ -51,7 +51,7 @@ When the client POST /worlds/second_world/personas with key "other_resident" and
 Then both responses are 200 and both Personas are stored
 ```
 
-#### Scenario 53.3: Editing a Persona saves updates, keeps the immutable key, refuses same-place duplicate names, and reaches the next Game call including its name
+#### Scenario 3: Editing a Persona saves updates, keeps the immutable key, refuses same-place duplicate names, and reaches the next Game call including its name
 
 ```gherkin
 Given an active Game in World "test" playing Free Persona "test_player", another Free Persona "wanderer" ("Wanderer"), and World Personas "local_guide" ("Local Guide") and "gate_warden" ("Gate Warden") in World "test"
@@ -71,7 +71,7 @@ When the client POST /personas/copy for a Free Persona keyed "copy" with name " 
 Then the response is 200 with an empty body and the stored Free Persona "copy" has name "Copycat Prime"
 ```
 
-#### Scenario 53.4: Edit and create Persona forms show Card, Inventory, and Portrait tabs without Relationships or Triggers, and list seed images recursively
+#### Scenario 4: Edit and create Persona forms show Card, Inventory, and Portrait tabs without Relationships or Triggers, and list seed images recursively
 
 ```gherkin
 Given an app configured with seed directory "tests/data" and a World "redmist_estate" with World Persona "julian" and Free Persona "test_player"
@@ -82,7 +82,7 @@ When the client GET /fragment/worlds/redmist_estate/personas/new and GET /fragme
 Then both responses are 200 and include an editable autokey input
 ```
 
-#### Scenario 53.5: Deleting an unused World Persona or Free Persona removes it and blocks key reuse
+#### Scenario 5: Deleting an unused World Persona or Free Persona removes it and blocks key reuse
 
 ```gherkin
 Given an unused World Persona "julian" in "redmist_estate" and an unused Free Persona "wanderer"
@@ -92,7 +92,7 @@ And both Personas are removed
 And subsequent creates reusing keys "julian" or "wanderer" answer 400
 ```
 
-#### Scenario 53.6: Deleting a World Persona or Free Persona used by Games is refused with 400 naming those Games
+#### Scenario 6: Deleting a World Persona or Free Persona used by Games is refused with 400 naming those Games
 
 ```gherkin
 Given a World Persona "julian" in "redmist_estate" used by Games "Redmist First" and "Redmist Second", and a Free Persona "test_player" used by Game "Free Play"
@@ -104,7 +104,7 @@ Then the response is 400 naming "Free Play"
 And "test_player" remains stored
 ```
 
-#### Scenario 53.7: Opening, saving, or deleting a gone Persona or missing World answers 404 naming the missing record and writes nothing
+#### Scenario 7: Opening, saving, or deleting a gone Persona or missing World answers 404 naming the missing record and writes nothing
 
 ```gherkin
 Given a World "redmist_estate" whose World Persona "julian" was deleted, and a deleted Free Persona "wanderer"
@@ -115,7 +115,7 @@ And the client GETs the new or edit dialog, or POSTs create, update, or delete u
 Then every response is 404 naming "ephemeral" and writes nothing
 ```
 
-#### Scenario 53.8: A created World Persona appears in the New Game form of its World only, and matching World and Free Persona names are labeled by group
+#### Scenario 8: A created World Persona appears in the New Game form of its World only, and equal names carry a group label
 
 ```gherkin
 Given Worlds "test" and "second_world", a created World Persona "Lady Evelyn" in "second_world", and a created Free Persona "Lady Evelyn"
@@ -126,7 +126,7 @@ When a Game of "second_world" becomes active and the client GET /fragment/games/
 Then "Lady Evelyn" of "second_world" is visible under "World Personas" alongside the Free Persona "Lady Evelyn" under "Free Personas"
 ```
 
-#### Scenario 53.9: Uploading a portrait into a slot of a World Persona or a Free Persona stores the image, names it on the Persona, and serves it at /images/<hash>
+#### Scenario 9: Uploading a portrait into a Persona slot stores the image, names it on the Persona, and serves it at /images/<hash>
 
 ```gherkin
 Given a World "test"
@@ -138,7 +138,7 @@ And GET /images/<hash> answers 200 with the bytes and a content type taken from 
 And the picker of the edit form of the Free Persona lists the uploads
 ```
 
-#### Scenario 53.10: A Persona file of a refused type or size answers 400 or 413, and a save that fails after the file is read stores nothing
+#### Scenario 10: A Persona file of a refused type or size answers 400 or 413, and a save that fails after the read stores nothing
 
 The form of a card save has a size limit of 21 MB: two images of 10 MB and 1 MB for the text fields.
 
@@ -157,7 +157,7 @@ Then the response is 404
 And after all these requests GET /images/<hash> of the valid PNG answers 404, and the edit form of each refused Persona answers 404
 ```
 
-#### Scenario 53.11: A Persona upload is deleted with the last card that names it
+#### Scenario 11: A Persona upload is deleted with the last card that names it
 
 ```gherkin
 Given World Persona "resident" and Free Persona "nomad" who both name the same upload in the profile picture
@@ -167,7 +167,7 @@ When the client deletes "nomad"
 Then GET /images/<hash> answers 404 and no image is stored
 ```
 
-#### Scenario 53.12: A Persona copies between a World and free or another World, takes the first free suffix, and leaves a running Game unchanged
+#### Scenario 12: A Persona copies between a World and free or another World, takes the first free suffix, and leaves a running Game unchanged
 
 ```gherkin
 Given World "source_world" with World Persona "julian", Worlds "target_world" and "third_world", Free Personas "wanderer" and "julian_2", and deleted Persona key "julian_3"
@@ -183,7 +183,7 @@ And each copy's editor dialog opens with its readonly key and the same fields, w
 And the running Game row and story stay unchanged
 ```
 
-#### Scenario 53.13: A Persona copy refuses its own place, name clashes, missing records, and a source the create check refuses
+#### Scenario 13: A Persona copy refuses its own place, name clashes, missing records, and a source the create check refuses
 
 ```gherkin
 Given World "source_world" with World Personas "julian" named "Julian", "local" named "Free Name", blank-named "broken", and deleted "gone_persona"
@@ -202,7 +202,7 @@ When the client opens the copy dialog for a missing World or deleted World or Fr
 Then every response is 404 naming the missing record
 ```
 
-#### Scenario 53.14: In a one-World install the World Persona copy dialog offers a submittable Free Personas target
+#### Scenario 14: In a one-World install the World Persona copy dialog offers a submittable Free Personas target
 
 ```gherkin
 Given a database with one World "lone_world" and its World Persona "julian"

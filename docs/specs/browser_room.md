@@ -8,7 +8,7 @@ The last Message's control row shows a Room button (`.room-btn`) labelled with t
 
 ## Scenarios
 
-#### Scenario 50.1: The Room dialog previews each Room's description and toggles the new-Room fields
+#### Scenario 1: The Room dialog previews each Room's description and toggles the new-Room fields
 
 ```gherkin
 Given the dashboard with a Room dialog open showing two World Rooms and "Create a new Room…"
@@ -22,7 +22,7 @@ When the player selects the first Room again
 Then #room-new-fields is hidden and #room-select-description shows the first Room's description
 ```
 
-#### Scenario 50.2: Creating a new added Room from the last Message works while the Rewrite panel is open and persists across reload
+#### Scenario 2: Creating a new added Room from the last Message works while the Rewrite panel is open and persists across reload
 
 ```gherkin
 Given a running dashboard on a Game whose opening Narration starts in "Room room_1"

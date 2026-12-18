@@ -45,7 +45,7 @@ fn connection_row<'a>(panel: &'a str, id: &str) -> &'a str {
         .unwrap_or_else(|| panic!("no connection row for '{id}' in panel: {panel}"))
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.1
+// [docs/specs/settings.md] SCENARIO: 1
 #[tokio::test]
 async fn test_settings_panel_renders_the_sub_tabs_and_role_rows() {
     let app = TestAppBuilder::default_app();
@@ -107,7 +107,7 @@ async fn test_settings_panel_renders_the_sub_tabs_and_role_rows() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.34
+// [docs/specs/settings.md] SCENARIO: 2
 #[tokio::test]
 async fn test_role_rows_connection_rows_and_the_text_check_card_hold_no_error_slot() {
     let app = TestAppBuilder::default_app();
@@ -124,7 +124,7 @@ async fn test_role_rows_connection_rows_and_the_text_check_card_hold_no_error_sl
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.35
+// [docs/specs/settings.md] SCENARIO: 3
 #[tokio::test]
 async fn test_panel_controls_swap_nothing_into_the_panel() {
     let app = TestAppBuilder::default_app();
@@ -155,7 +155,7 @@ async fn test_panel_controls_swap_nothing_into_the_panel() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.36
+// [docs/specs/settings.md] SCENARIO: 17
 #[tokio::test]
 async fn test_connection_forms_answer_dialog_fragments() {
     let app = TestAppBuilder::default_app();
@@ -199,7 +199,7 @@ async fn test_connection_forms_answer_dialog_fragments() {
     }
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.12
+// [docs/specs/settings.md] SCENARIO: 8
 #[tokio::test]
 async fn test_text_check_autosave_stores_the_mode() {
     let app = TestAppBuilder::default_app();
@@ -222,7 +222,7 @@ fn delete_button_of_connection<'a>(panel: &'a str, id: &str) -> &'a str {
     &row[start..end + ">Delete</button>".len()]
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.80
+// [docs/specs/settings.md] SCENARIO: 7
 #[tokio::test]
 async fn test_delete_control_is_disabled_with_its_reason_in_the_title() {
     let settings = AppSettings {
@@ -308,7 +308,7 @@ async fn test_delete_control_is_disabled_with_its_reason_in_the_title() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.8
+// [docs/specs/settings.md] SCENARIO: 9
 #[tokio::test]
 async fn test_narrator_role_select_applies_at_once() {
     let settings = AppSettings {
@@ -347,7 +347,7 @@ async fn test_narrator_role_select_applies_at_once() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.14
+// [docs/specs/settings.md] SCENARIO: 10
 #[tokio::test]
 async fn test_quantifier_role_select_applies_at_once() {
     let settings = AppSettings {
@@ -380,7 +380,7 @@ async fn test_quantifier_role_select_applies_at_once() {
     assert_eq!(stored.quantifier_connection_id, "mock-b");
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.15
+// [docs/specs/settings.md] SCENARIO: 11
 #[tokio::test]
 async fn test_delete_connection_used_by_a_role_is_refused() {
     let settings = AppSettings {
@@ -429,7 +429,7 @@ async fn test_delete_connection_used_by_a_role_is_refused() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.53
+// [docs/specs/settings.md] SCENARIO: 12
 #[tokio::test]
 async fn test_delete_connection_of_an_optional_slot_empties_the_slot() {
     let settings = AppSettings {
@@ -472,7 +472,7 @@ async fn test_delete_connection_of_an_optional_slot_empties_the_slot() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.16
+// [docs/specs/settings.md] SCENARIO: 4
 #[tokio::test]
 async fn test_role_rows_show_each_roles_health() {
     let (state, storage) = TestAppBuilder::default_test().build_service_with_storage();
@@ -539,7 +539,7 @@ async fn test_role_rows_show_each_roles_health() {
     assert!(!body.contains("subtab-degraded-marker"));
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.78
+// [docs/specs/settings.md] SCENARIO: 5
 #[tokio::test]
 async fn test_the_panel_warns_about_a_slot_connection_with_no_api_key() {
     let settings = AppSettings {
@@ -603,7 +603,7 @@ fn rendered_connection_ids(panel: &str) -> Vec<&str> {
         .collect()
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.79
+// [docs/specs/settings.md] SCENARIO: 6
 #[tokio::test]
 async fn test_connections_list_orders_active_connections_first() {
     let settings = AppSettings {
@@ -636,7 +636,7 @@ async fn test_connections_list_orders_active_connections_first() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.9
+// [docs/specs/settings.md] SCENARIO: 15
 #[tokio::test]
 async fn test_connection_add_duplicate_name_is_refused() {
     let app = TestAppBuilder::default_app();
@@ -693,7 +693,7 @@ async fn test_connection_add_duplicate_name_is_refused() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.11
+// [docs/specs/settings.md] SCENARIO: 19
 #[tokio::test]
 async fn test_connection_edit_keeps_its_own_name() {
     let app = TestAppBuilder::default_app();
@@ -727,7 +727,7 @@ async fn test_connection_edit_keeps_its_own_name() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.17
+// [docs/specs/settings.md] SCENARIO: 16
 #[tokio::test]
 async fn test_connection_add_unknown_provider_answers_non_2xx() {
     let app = TestAppBuilder::default_app();
@@ -756,7 +756,7 @@ async fn test_connection_add_unknown_provider_answers_non_2xx() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.18
+// [docs/specs/settings.md] SCENARIO: 21
 #[tokio::test]
 async fn test_connection_edit_unknown_provider_answers_non_2xx() {
     let app = TestAppBuilder::default_app();
@@ -792,7 +792,7 @@ async fn test_connection_edit_unknown_provider_answers_non_2xx() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.46
+// [docs/specs/settings.md] SCENARIO: 22
 #[tokio::test]
 async fn test_connection_edit_failure_names_the_typed_name() {
     let app = TestAppBuilder::default_app();
@@ -838,7 +838,7 @@ async fn test_connection_edit_failure_names_the_typed_name() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.47
+// [docs/specs/settings.md] SCENARIO: 23
 #[tokio::test]
 async fn test_deleting_the_last_connection_is_refused() {
     let (single_app, _state, _storage) =
@@ -872,7 +872,7 @@ fn failing_connection_test_factory() -> ProviderFactory {
     })
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.19
+// [docs/specs/settings.md] SCENARIO: 37
 #[tokio::test]
 async fn test_saved_connection_test_reports_success_and_records_nothing() {
     let (app, state, _storage) =
@@ -919,7 +919,7 @@ async fn test_saved_connection_test_reports_success_and_records_nothing() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.20
+// [docs/specs/settings.md] SCENARIO: 38
 #[tokio::test]
 async fn test_failed_saved_connection_test_renders_the_error_disclosure() {
     let (state, _storage) = TestAppBuilder::default_test()
@@ -965,7 +965,7 @@ async fn test_failed_saved_connection_test_renders_the_error_disclosure() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.21
+// [docs/specs/settings.md] SCENARIO: 39
 #[tokio::test]
 async fn test_form_connection_test_uses_the_typed_values_before_save() {
     let (state, _storage) = TestAppBuilder::default_test()
@@ -1028,7 +1028,7 @@ fn recorded_model_of(state: &AppState, agent_name: &str) -> String {
         .model_name
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.54
+// [docs/specs/settings.md] SCENARIO: 13
 #[tokio::test]
 async fn test_options_connection_slot_decides_the_options_call_model() {
     let (app, state) = production_graph_with_a_game(slot_settings(Some("slot-conn"), None)).await;
@@ -1045,7 +1045,7 @@ async fn test_options_connection_slot_decides_the_options_call_model() {
     );
 }
 
-// [docs/specs/settings.md] SCENARIO: 20.55
+// [docs/specs/settings.md] SCENARIO: 14
 #[tokio::test]
 async fn test_impersonate_connection_slot_decides_the_impersonate_call_model() {
     let (app, state) = production_graph_with_a_game(slot_settings(None, Some("slot-conn"))).await;

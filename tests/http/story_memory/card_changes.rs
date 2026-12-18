@@ -68,7 +68,7 @@ fn next_uncovered_id(story: &StoryApp, cut_calls: &[ModelCall]) -> u64 {
     last_covered + 1
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.36
+// [docs/specs/story_memory.md] SCENARIO: 36
 #[tokio::test]
 async fn test_history_cut_overlays_card_change_onto_narrator_and_keeps_world_untouched() {
     let story = StoryApp::new(
@@ -129,7 +129,7 @@ async fn test_history_cut_overlays_card_change_onto_narrator_and_keeps_world_unt
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.37
+// [docs/specs/story_memory.md] SCENARIO: 37
 #[tokio::test]
 async fn test_write_ahead_card_change_waits_for_cut_in_narration_and_impersonate() {
     let story = StoryApp::near_a_cut(
@@ -206,7 +206,7 @@ async fn test_write_ahead_card_change_waits_for_cut_in_narration_and_impersonate
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.38
+// [docs/specs/story_memory.md] SCENARIO: 38
 #[tokio::test]
 async fn test_persona_relationship_reaches_narration_impersonate_and_options() {
     let model = ScriptedModel::new()
@@ -280,7 +280,7 @@ async fn test_persona_relationship_reaches_narration_impersonate_and_options() {
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.39
+// [docs/specs/story_memory.md] SCENARIO: 39
 #[tokio::test]
 async fn test_retry_swipe_switch_and_delete_follow_swipe_card_changes() {
     let story = StoryApp::new(
@@ -383,7 +383,7 @@ async fn test_retry_swipe_switch_and_delete_follow_swipe_card_changes() {
     assert!(!delete_prompt.contains("Second cut"));
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.40
+// [docs/specs/story_memory.md] SCENARIO: 40
 #[tokio::test]
 async fn test_used_draft_keeps_early_card_changes_and_rewrites_last_scene_changes() {
     let draft = long_draft();
@@ -476,7 +476,7 @@ async fn test_used_draft_keeps_early_card_changes_and_rewrites_last_scene_change
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.41
+// [docs/specs/story_memory.md] SCENARIO: 41
 #[tokio::test]
 async fn test_split_cut_chains_card_changes_from_first_call_to_second() {
     let story = StoryApp::new(
@@ -512,7 +512,7 @@ async fn test_split_cut_chains_card_changes_from_first_call_to_second() {
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.42
+// [docs/specs/story_memory.md] SCENARIO: 42
 #[tokio::test]
 async fn test_try2_card_refusal_keeps_entries_and_absent_character_change_drops() {
     let absent_drop = scene_with_changes(
@@ -596,7 +596,7 @@ async fn test_try2_card_refusal_keeps_entries_and_absent_character_change_drops(
     );
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 46.43
+// [docs/specs/story_memory.md] SCENARIO: 43
 #[tokio::test]
 async fn test_delayed_write_ahead_skips_duplicate_changes_and_author_edit_conflict_stays_safe() {
     use chronicler_engine::domain::model::card_change::{

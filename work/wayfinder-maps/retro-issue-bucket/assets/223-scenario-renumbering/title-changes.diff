@@ -1,0 +1,20 @@
+464c464
+< tests/http/personas.rs:139	docs/specs/personas.md	Creating a Persona refuses blank names, bad keys, deleted seed keys, duplicate keys across Worlds and Free Personas, and duplicate names in the same place with 400
+---
+> tests/http/personas.rs:139	docs/specs/personas.md	Creating a Persona answers 400 for a blank name, a bad or duplicate key, a deleted seed key, or a duplicate name
+470c470
+< tests/http/personas.rs:750	docs/specs/personas.md	A created World Persona appears in the New Game form of its World only, and matching World and Free Persona names are labeled by group
+---
+> tests/http/personas.rs:750	docs/specs/personas.md	A created World Persona appears in the New Game form of its World only, and equal names carry a group label
+475,476c475,476
+< tests/http/portrait_uploads.rs:213	docs/specs/characters.md	A file of a refused type or size answers 400 or 413 and stores nothing, and so does a save that fails after the file is read
+< tests/http/portrait_uploads.rs:328	docs/specs/characters.md	An upload that no card names any more is deleted at the save or the delete, and an upload that another card names stays
+---
+> tests/http/portrait_uploads.rs:213	docs/specs/characters.md	A file of a refused type or size answers 400 or 413, and a save that fails after the read stores nothing
+> tests/http/portrait_uploads.rs:328	docs/specs/characters.md	An upload that no card names is deleted at the save or the delete, and an upload that another card names stays
+479,480c479,480
+< tests/http/portrait_uploads.rs:524	docs/specs/personas.md	Uploading a portrait into a slot of a World Persona or a Free Persona stores the image, names it on the Persona, and serves it at /images/<hash>
+< tests/http/portrait_uploads.rs:580	docs/specs/personas.md	A Persona file of a refused type or size answers 400 or 413, and a save that fails after the file is read stores nothing
+---
+> tests/http/portrait_uploads.rs:524	docs/specs/personas.md	Uploading a portrait into a Persona slot stores the image, names it on the Persona, and serves it at /images/<hash>
+> tests/http/portrait_uploads.rs:580	docs/specs/personas.md	A Persona file of a refused type or size answers 400 or 413, and a save that fails after the read stores nothing

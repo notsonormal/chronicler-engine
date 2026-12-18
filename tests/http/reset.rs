@@ -22,7 +22,7 @@ use crate::support::http_requests::{
 };
 use crate::test_utils::RESET_CONFIRMATION;
 
-// [docs/specs/reset.md] SCENARIO: 7.1
+// [docs/specs/reset.md] SCENARIO: 1
 #[tokio::test]
 async fn test_reset_clears_history_http() {
     let (app, state) = TestAppBuilder::default_test()
@@ -60,7 +60,7 @@ async fn test_reset_clears_history_http() {
     );
 }
 
-// [docs/specs/reset.md] SCENARIO: 7.2
+// [docs/specs/reset.md] SCENARIO: 2
 #[tokio::test]
 async fn test_reset_then_execute_works_http() {
     let (app, state) = TestAppBuilder::default_test()
@@ -96,7 +96,7 @@ async fn test_reset_then_execute_works_http() {
     assert_eq!(inputs[0].text(), "look around");
 }
 
-// [docs/specs/reset.md] SCENARIO: 7.5
+// [docs/specs/reset.md] SCENARIO: 4
 #[tokio::test]
 async fn test_reset_answers_nothing_and_makes_a_new_game_active_http() {
     let (app, state) = TestAppBuilder::default_test().build_with_state();
@@ -120,7 +120,7 @@ fn game_of(state: &AppState, id: GameId) -> Game {
         .expect("the Game exists")
 }
 
-// [docs/specs/reset.md] SCENARIO: 7.6
+// [docs/specs/reset.md] SCENARIO: 5
 #[tokio::test]
 async fn test_reset_keeps_the_display_name_and_the_game_settings_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -240,7 +240,7 @@ async fn test_reset_keeps_the_display_name_and_the_game_settings_http() {
     assert_eq!(story[0].message_type, MessageType::Narration);
 }
 
-// [docs/specs/reset.md] SCENARIO: 7.7
+// [docs/specs/reset.md] SCENARIO: 6
 #[tokio::test]
 async fn test_reset_keeps_a_preset_that_is_not_in_storage_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -269,7 +269,7 @@ async fn test_reset_keeps_a_preset_that_is_not_in_storage_http() {
     assert_eq!(after.settings.presets.system_id, "preset_that_is_gone");
 }
 
-// [docs/specs/reset.md] SCENARIO: 7.8
+// [docs/specs/reset.md] SCENARIO: 7
 #[tokio::test]
 async fn test_reset_confirm_says_what_a_reset_keeps_and_removes_http() {
     let (app, _state) = TestAppBuilder::default_test().build_with_state();

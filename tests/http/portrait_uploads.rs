@@ -102,7 +102,7 @@ async fn is_served(app: &axum::Router, bytes: &[u8]) -> bool {
     image_answer(app, &upload_path(bytes)).await.0 == StatusCode::OK
 }
 
-// [docs/specs/characters.md] SCENARIO: 51.10
+// [docs/specs/characters.md] SCENARIO: 10
 #[tokio::test]
 async fn test_uploading_character_portraits_stores_serves_and_shows_them_in_the_strip_http() {
     let app = app_with_second_world();
@@ -210,7 +210,7 @@ async fn test_uploading_character_portraits_stores_serves_and_shows_them_in_the_
     assert!(edit_form_names(&app, edit_uri, "profile_image", &webp_path).await);
 }
 
-// [docs/specs/characters.md] SCENARIO: 51.11
+// [docs/specs/characters.md] SCENARIO: 11
 #[tokio::test]
 async fn test_refused_character_uploads_answer_400_or_413_and_store_nothing_http() {
     let app = app_with_second_world();
@@ -325,7 +325,7 @@ async fn test_refused_character_uploads_answer_400_or_413_and_store_nothing_http
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
-// [docs/specs/characters.md] SCENARIO: 51.12
+// [docs/specs/characters.md] SCENARIO: 12
 #[tokio::test]
 async fn test_an_upload_no_card_names_is_deleted_and_a_shared_one_stays_http() {
     let app = app_with_second_world();
@@ -449,7 +449,7 @@ async fn test_an_upload_no_card_names_is_deleted_and_a_shared_one_stays_http() {
     assert!(!is_served(&app, PNG).await && !is_served(&app, &webp()).await);
 }
 
-// [docs/specs/characters.md] SCENARIO: 51.13
+// [docs/specs/characters.md] SCENARIO: 13
 #[tokio::test]
 async fn test_character_picker_lists_the_uploads_beside_the_seed_images_http() {
     let app = app_with_second_world();
@@ -476,7 +476,7 @@ async fn test_character_picker_lists_the_uploads_beside_the_seed_images_http() {
     assert!(seed < upload, "the seed images come first");
 }
 
-// [docs/specs/characters.md] SCENARIO: 51.14
+// [docs/specs/characters.md] SCENARIO: 14
 #[tokio::test]
 async fn test_deleting_a_world_deletes_the_uploads_only_its_cards_name_http() {
     let app = app_with_second_world();
@@ -521,7 +521,7 @@ async fn test_deleting_a_world_deletes_the_uploads_only_its_cards_name_http() {
     );
 }
 
-// [docs/specs/personas.md] SCENARIO: 53.9
+// [docs/specs/personas.md] SCENARIO: 9
 #[tokio::test]
 async fn test_uploading_persona_portraits_stores_and_serves_them_http() {
     let app = app_with_second_world();
@@ -577,7 +577,7 @@ async fn test_uploading_persona_portraits_stores_and_serves_them_http() {
     );
 }
 
-// [docs/specs/personas.md] SCENARIO: 53.10
+// [docs/specs/personas.md] SCENARIO: 10
 #[tokio::test]
 async fn test_refused_persona_uploads_answer_400_or_413_and_store_nothing_http() {
     let app = app_with_second_world();
@@ -667,7 +667,7 @@ async fn test_refused_persona_uploads_answer_400_or_413_and_store_nothing_http()
     }
 }
 
-// [docs/specs/personas.md] SCENARIO: 53.11
+// [docs/specs/personas.md] SCENARIO: 11
 #[tokio::test]
 async fn test_a_persona_upload_is_deleted_with_the_last_card_that_names_it_http() {
     let app = app_with_second_world();

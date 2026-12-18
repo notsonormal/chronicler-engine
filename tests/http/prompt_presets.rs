@@ -93,7 +93,7 @@ fn preset_card_slice<'a>(body: &'a str, preset_id: &str) -> &'a str {
         .unwrap_or_else(|| panic!("preset card for {preset_id} missing: no duplicate button"))
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.1
+// [docs/specs/prompt_presets.md] SCENARIO: 1
 #[tokio::test]
 async fn test_prompt_presets_panel_renders_full_surface() {
     let app = TestAppBuilder::default_app();
@@ -129,7 +129,7 @@ async fn test_prompt_presets_panel_renders_full_surface() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.28
+// [docs/specs/prompt_presets.md] SCENARIO: 2
 #[tokio::test]
 async fn test_prompt_presets_add_controls_open_the_dialog() {
     let app = TestAppBuilder::default_app();
@@ -154,7 +154,7 @@ async fn test_prompt_presets_add_controls_open_the_dialog() {
     assert!(body.contains("Add Options Prompt Preset"));
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.42
+// [docs/specs/prompt_presets.md] SCENARIO: 3
 #[tokio::test]
 async fn test_prompt_preset_add_form_is_a_dialog_fragment_for_its_type() {
     let app = TestAppBuilder::default_app();
@@ -206,7 +206,7 @@ async fn test_prompt_preset_add_form_is_a_dialog_fragment_for_its_type() {
     }
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.43
+// [docs/specs/prompt_presets.md] SCENARIO: 4
 #[tokio::test]
 async fn test_prompt_preset_add_form_of_an_unknown_type_is_refused() {
     let app = TestAppBuilder::default_app();
@@ -223,7 +223,7 @@ async fn test_prompt_preset_add_form_of_an_unknown_type_is_refused() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.4
+// [docs/specs/prompt_presets.md] SCENARIO: 5
 #[tokio::test]
 async fn test_prompt_preset_edit_form_renders_for_non_default() {
     let app = TestAppBuilder::default_app();
@@ -268,7 +268,7 @@ async fn test_prompt_preset_edit_form_renders_for_non_default() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.6
+// [docs/specs/prompt_presets.md] SCENARIO: 6
 #[tokio::test]
 async fn test_prompt_preset_edit_form_default_returns_error() {
     let app = TestAppBuilder::default_app();
@@ -285,7 +285,7 @@ async fn test_prompt_preset_edit_form_default_returns_error() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.7
+// [docs/specs/prompt_presets.md] SCENARIO: 7
 #[tokio::test]
 async fn test_prompt_preset_view_form_renders_for_default() {
     let app = TestAppBuilder::default_app();
@@ -312,7 +312,7 @@ async fn test_prompt_preset_view_form_renders_for_default() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.9
+// [docs/specs/prompt_presets.md] SCENARIO: 8
 #[tokio::test]
 async fn test_create_system_preset_renders_panel() {
     let app = TestAppBuilder::default_app();
@@ -330,7 +330,7 @@ async fn test_create_system_preset_renders_panel() {
     assert!(body.contains("Edit"));
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.10
+// [docs/specs/prompt_presets.md] SCENARIO: 9
 #[tokio::test]
 async fn test_create_quantifier_preset_renders_panel() {
     let app = TestAppBuilder::default_app();
@@ -346,7 +346,7 @@ async fn test_create_quantifier_preset_renders_panel() {
     assert!(body.contains("Quantify this scene."));
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.11
+// [docs/specs/prompt_presets.md] SCENARIO: 10
 #[tokio::test]
 async fn test_create_preset_invalid_type_returns_error() {
     let app = TestAppBuilder::default_app();
@@ -365,7 +365,7 @@ async fn test_create_preset_invalid_type_returns_error() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.12
+// [docs/specs/prompt_presets.md] SCENARIO: 11
 #[tokio::test]
 async fn test_create_preset_missing_type_returns_422() {
     let app = TestAppBuilder::default_app();
@@ -389,7 +389,7 @@ async fn test_create_preset_missing_type_returns_422() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.14
+// [docs/specs/prompt_presets.md] SCENARIO: 12
 #[tokio::test]
 async fn test_update_preset_renders_card_with_new_name() {
     let app_state = TestAppBuilder::default_test().build_service();
@@ -437,7 +437,7 @@ async fn test_update_preset_renders_card_with_new_name() {
     assert_eq!(after.parameters, stored.parameters);
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.16
+// [docs/specs/prompt_presets.md] SCENARIO: 13
 #[tokio::test]
 async fn test_update_preset_ignores_form_preset_type() {
     let app_state = TestAppBuilder::default_test().build_service();
@@ -469,7 +469,7 @@ async fn test_update_preset_ignores_form_preset_type() {
     assert_eq!(stored.name, "Updated");
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.17
+// [docs/specs/prompt_presets.md] SCENARIO: 14
 #[tokio::test]
 async fn test_update_default_preset_returns_error() {
     let app = TestAppBuilder::default_app();
@@ -488,7 +488,7 @@ async fn test_update_default_preset_returns_error() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.18
+// [docs/specs/prompt_presets.md] SCENARIO: 15
 #[tokio::test]
 async fn test_delete_non_default_preset_returns_empty_body() {
     let app = TestAppBuilder::default_app();
@@ -519,7 +519,7 @@ async fn test_delete_non_default_preset_returns_empty_body() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.20
+// [docs/specs/prompt_presets.md] SCENARIO: 16
 #[tokio::test]
 async fn test_delete_default_preset_returns_error() {
     let app = TestAppBuilder::default_app();
@@ -536,7 +536,7 @@ async fn test_delete_default_preset_returns_error() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.37
+// [docs/specs/prompt_presets.md] SCENARIO: 17
 #[tokio::test]
 async fn test_delete_refuses_a_preset_referenced_as_a_mode_default() {
     assert_delete_refuses_a_preset_named_by_the_system_slot().await;
@@ -640,7 +640,7 @@ async fn assert_delete_refuses_a_preset_named_only_by_the_quantifier_or_imperson
     }
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.38
+// [docs/specs/prompt_presets.md] SCENARIO: 18
 #[tokio::test]
 async fn test_delete_refuses_an_options_preset_that_an_options_slot_names() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -684,7 +684,7 @@ async fn test_delete_refuses_an_options_preset_that_an_options_slot_names() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.40
+// [docs/specs/prompt_presets.md] SCENARIO: 19
 #[tokio::test]
 async fn test_delete_refuses_a_preset_that_a_game_uses_and_names_the_count() {
     use chronicler_engine::domain::model::game::{Game, GameSettings, PresetSelection};
@@ -747,7 +747,7 @@ async fn test_delete_refuses_a_preset_that_a_game_uses_and_names_the_count() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.21
+// [docs/specs/prompt_presets.md] SCENARIO: 20
 #[tokio::test]
 async fn test_duplicate_preset_renders_panel_with_copy() {
     let app = TestAppBuilder::default_app();
@@ -772,7 +772,7 @@ async fn test_duplicate_preset_renders_panel_with_copy() {
     assert!(body.contains("Original (Copy)"));
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.23
+// [docs/specs/prompt_presets.md] SCENARIO: 21
 #[tokio::test]
 async fn test_set_mode_default_system_preset_renders_badge() {
     let app = TestAppBuilder::default_app();
@@ -843,13 +843,13 @@ async fn assert_setting_an_if_only_preset_without_the_mode_is_refused() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.25
+// [docs/specs/prompt_presets.md] SCENARIO: 22
 #[tokio::test]
 async fn test_set_mode_default_if_only_preset_populates_if_bundle() {
     assert_setting_an_if_only_preset_via_if_mode_populates_the_if_bundle().await;
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.49
+// [docs/specs/prompt_presets.md] SCENARIO: 23
 #[tokio::test]
 async fn test_set_mode_default_if_only_preset_without_mode_is_refused() {
     assert_setting_an_if_only_preset_without_the_mode_is_refused().await;
@@ -904,7 +904,7 @@ async fn assert_setting_an_if_only_preset_via_if_mode_populates_the_if_bundle() 
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.26
+// [docs/specs/prompt_presets.md] SCENARIO: 24
 #[tokio::test]
 async fn test_panel_gates_mode_default_buttons_by_allowed_modes() {
     let storage = storage_with_an_if_only_preset();
@@ -927,7 +927,7 @@ async fn test_panel_gates_mode_default_buttons_by_allowed_modes() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.27
+// [docs/specs/prompt_presets.md] SCENARIO: 25
 #[tokio::test]
 async fn test_allowed_modes_duplicate_edit_save_chain_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -1016,7 +1016,7 @@ async fn test_allowed_modes_duplicate_edit_save_chain_http() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.45
+// [docs/specs/prompt_presets.md] SCENARIO: 26
 #[tokio::test]
 async fn test_edit_form_checks_only_the_modes_the_preset_allows() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -1056,7 +1056,7 @@ async fn test_edit_form_checks_only_the_modes_the_preset_allows() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.29
+// [docs/specs/prompt_presets.md] SCENARIO: 27
 #[tokio::test]
 async fn test_create_preset_duplicate_name_in_category_is_refused() {
     let app = TestAppBuilder::default_app();
@@ -1102,7 +1102,7 @@ async fn test_create_preset_duplicate_name_in_category_is_refused() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.31
+// [docs/specs/prompt_presets.md] SCENARIO: 28
 #[tokio::test]
 async fn test_create_preset_same_name_in_another_category_is_allowed() {
     let app = TestAppBuilder::default_app();
@@ -1130,7 +1130,7 @@ async fn test_create_preset_same_name_in_another_category_is_allowed() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.32
+// [docs/specs/prompt_presets.md] SCENARIO: 29
 #[tokio::test]
 async fn test_update_preset_keeps_its_own_name() {
     let app = TestAppBuilder::default_app();
@@ -1167,7 +1167,7 @@ async fn test_update_preset_keeps_its_own_name() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.33
+// [docs/specs/prompt_presets.md] SCENARIO: 30
 #[tokio::test]
 async fn test_duplicate_same_preset_three_times_yields_distinct_copies() {
     let app = TestAppBuilder::default_app();
@@ -1229,7 +1229,7 @@ async fn test_duplicate_same_preset_three_times_yields_distinct_copies() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.34
+// [docs/specs/prompt_presets.md] SCENARIO: 31
 #[tokio::test]
 async fn test_update_preset_onto_sibling_name_is_refused() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -1273,7 +1273,7 @@ async fn test_update_preset_onto_sibling_name_is_refused() {
     assert_eq!(stored.instructions.as_deref(), Some("First."));
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.35
+// [docs/specs/prompt_presets.md] SCENARIO: 32
 #[tokio::test]
 async fn test_prompt_presets_panel_renders_options_section() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -1302,7 +1302,7 @@ async fn test_prompt_presets_panel_renders_options_section() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.36
+// [docs/specs/prompt_presets.md] SCENARIO: 33
 #[tokio::test]
 async fn test_set_mode_default_options_preset_sets_the_slot_of_the_mode() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -1396,7 +1396,7 @@ fn choose_preset(storage: &Storage, state: &AppState, preset_type: PresetType, i
     set_game_settings_row(storage, &game);
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.44
+// [docs/specs/prompt_presets.md] SCENARIO: 34
 #[tokio::test]
 async fn test_preset_parameters_and_connection_ceilings_set_the_calls_http() {
     let settings = AppSettings {
@@ -1490,7 +1490,7 @@ async fn test_preset_parameters_and_connection_ceilings_set_the_calls_http() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.48
+// [docs/specs/prompt_presets.md] SCENARIO: 37
 #[tokio::test]
 async fn test_a_call_whose_preset_sets_no_response_length_asks_for_the_default_of_its_type() {
     let settings = AppSettings {
@@ -1557,7 +1557,7 @@ async fn test_a_call_whose_preset_sets_no_response_length_asks_for_the_default_o
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.46
+// [docs/specs/prompt_presets.md] SCENARIO: 35
 #[tokio::test]
 async fn test_create_with_one_mode_checked_saves_the_preset_for_that_mode_only() {
     let app_state = TestAppBuilder::default_test().build_service();
@@ -1610,7 +1610,7 @@ async fn test_create_with_one_mode_checked_saves_the_preset_for_that_mode_only()
     }
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.47
+// [docs/specs/prompt_presets.md] SCENARIO: 36
 #[tokio::test]
 async fn test_each_list_of_the_panel_shows_the_presets_of_its_own_type() {
     let app = TestAppBuilder::default_app();
@@ -1650,7 +1650,7 @@ async fn test_each_list_of_the_panel_shows_the_presets_of_its_own_type() {
     }
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.51
+// [docs/specs/prompt_presets.md] SCENARIO: 39
 #[tokio::test]
 async fn test_prompt_preset_dialogs_show_response_length_for_system_presets_only() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -1748,7 +1748,7 @@ async fn test_prompt_preset_dialogs_show_response_length_for_system_presets_only
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.52
+// [docs/specs/prompt_presets.md] SCENARIO: 40
 #[tokio::test]
 async fn test_create_duplicate_and_update_preserve_or_change_response_length() {
     let app_state = TestAppBuilder::default_test().build_service();
@@ -1811,7 +1811,7 @@ async fn test_create_duplicate_and_update_preserve_or_change_response_length() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.53
+// [docs/specs/prompt_presets.md] SCENARIO: 41
 #[tokio::test]
 async fn test_unknown_or_non_system_response_length_is_rejected_with_400() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -1899,7 +1899,7 @@ async fn test_unknown_or_non_system_response_length_is_rejected_with_400() {
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.54
+// [docs/specs/prompt_presets.md] SCENARIO: 42
 #[tokio::test]
 async fn test_system_response_length_renders_into_narrator_prompts_when_placeholder_is_present() {
     let settings = AppSettings {
@@ -2048,7 +2048,7 @@ async fn test_system_response_length_renders_into_narrator_prompts_when_placehol
     );
 }
 
-// [docs/specs/prompt_presets.md] SCENARIO: 21.50
+// [docs/specs/prompt_presets.md] SCENARIO: 38
 #[tokio::test]
 async fn test_cards_mark_presets_used_by_the_active_game() {
     use chronicler_engine::domain::model::game::{GameSettings, PresetSelection};

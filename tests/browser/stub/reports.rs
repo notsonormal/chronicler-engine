@@ -92,7 +92,7 @@ async fn open_worlds_and_games_ready(page: &playwright_rs::Page) {
     wait_until_visible(page, ".world-pane-head .btn-danger", WAIT).await;
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.72
+// [docs/specs/browser_dashboard.md] SCENARIO: 42
 async fn check_the_close_control_of_the_notice_hides_it(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -168,7 +168,7 @@ async fn details_control_count(page: &playwright_rs::Page, container: &str) -> S
     .await
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.73
+// [docs/specs/browser_dashboard.md] SCENARIO: 43
 async fn check_report_answer_routes_by_status_and_context_and_formats_details(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -371,7 +371,7 @@ async fn check_report_answer_routes_by_status_and_context_and_formats_details(
     stub.action_handle().set_outcome(StubActionOutcome::Pending);
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.74
+// [docs/specs/browser_dashboard.md] SCENARIO: 44
 async fn check_a_notice_stays_until_the_next_request_a_failing_load_works_again_or_close(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -443,7 +443,7 @@ async fn check_a_notice_stays_until_the_next_request_a_failing_load_works_again_
     wait_until_hidden(&page, NOTICE, WAIT).await;
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.100
+// [docs/specs/browser_dashboard.md] SCENARIO: 45
 async fn check_a_form_report_clears_when_its_form_sends_again(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -535,7 +535,7 @@ async fn restart_and_wait_for_the_banner_to_clear(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.76
+// [docs/specs/browser_dashboard.md] SCENARIO: 46
 async fn check_no_answer_raises_the_banner_and_no_slot_or_notice_holds_a_report(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -624,7 +624,7 @@ async fn wait_for_load_errors(page: &playwright_rs::Page, count: usize) {
     assert!(seen, "htmx reports {count} load error(s)");
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.77
+// [docs/specs/browser_dashboard.md] SCENARIO: 47
 async fn check_a_load_error_ends_a_check_of_the_command_form_and_not_one_of_another_form(
     page: playwright_rs::Page,
     _stub: StubServer,

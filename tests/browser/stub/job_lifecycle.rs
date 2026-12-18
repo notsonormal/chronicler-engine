@@ -85,7 +85,7 @@ async fn read_send_controls_state(page: &playwright_rs::Page) -> (String, String
     .unwrap()
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.87
+// [docs/specs/browser_dashboard.md] SCENARIO: 54
 async fn check_a_failed_job_gives_the_action_back(page: playwright_rs::Page, stub: StubServer) {
     wait_for_screen_current(&page).await;
     send_action(&page, "look at the door").await;
@@ -107,7 +107,7 @@ async fn check_a_failed_job_gives_the_action_back(page: playwright_rs::Page, stu
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.88
+// [docs/specs/browser_dashboard.md] SCENARIO: 55
 async fn check_text_typed_during_the_job_stays_after_the_job_fails(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -134,7 +134,7 @@ async fn check_text_typed_during_the_job_stays_after_the_job_fails(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.89
+// [docs/specs/browser_dashboard.md] SCENARIO: 56
 async fn check_the_pending_row_shows_the_action_and_the_saved_messages_replace_it(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -185,7 +185,7 @@ async fn check_the_pending_row_shows_the_action_and_the_saved_messages_replace_i
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.90
+// [docs/specs/browser_dashboard.md] SCENARIO: 57
 async fn check_a_single_job_stop_leaves_ready_and_gives_the_action_back(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -268,7 +268,7 @@ async fn check_a_single_job_stop_leaves_ready_and_gives_the_action_back(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.94
+// [docs/specs/browser_dashboard.md] SCENARIO: 61
 async fn check_a_screen_load_before_the_stop_answers_keeps_the_action(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -300,7 +300,7 @@ async fn check_a_screen_load_before_the_stop_answers_keeps_the_action(
     .await;
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.91
+// [docs/specs/browser_dashboard.md] SCENARIO: 58
 async fn check_a_failed_impersonate_gives_its_action_back(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -324,7 +324,7 @@ async fn check_a_failed_impersonate_gives_its_action_back(
     .await;
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.92
+// [docs/specs/browser_dashboard.md] SCENARIO: 59
 async fn check_an_empty_send_reads_continue(page: playwright_rs::Page, _stub: StubServer) {
     wait_for_screen_current(&page).await;
     let (title, aria, send_icon, cont_icon) = read_send_controls_state(&page).await;
@@ -378,7 +378,7 @@ async fn switch_to_game(page: &playwright_rs::Page, game: u64) {
     load_screen_now(page).await;
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.93
+// [docs/specs/browser_dashboard.md] SCENARIO: 60
 async fn check_a_switch_to_another_game_keeps_the_action_of_its_game(
     page: playwright_rs::Page,
     stub: StubServer,

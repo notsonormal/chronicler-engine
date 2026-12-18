@@ -247,7 +247,7 @@ async fn toggle_changes(page: &playwright_rs::Page, draft: usize) {
     .unwrap();
 }
 
-// [docs/specs/browser_rewrite.md] SCENARIO: 48.2
+// [docs/specs/browser_rewrite.md] SCENARIO: 1
 async fn check_the_rewrite_control_opens_the_panel_in_the_place_of_the_picture_sidebar(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -287,7 +287,7 @@ async fn check_the_rewrite_control_opens_the_panel_in_the_place_of_the_picture_s
     assert_eq!(focused, "rewrite-request", "the request field has focus");
 }
 
-// [docs/specs/browser_rewrite.md] SCENARIO: 48.4
+// [docs/specs/browser_rewrite.md] SCENARIO: 2
 async fn check_the_close_control_brings_the_picture_sidebar_back_and_the_chat_stays(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -310,7 +310,7 @@ async fn check_the_close_control_brings_the_picture_sidebar_back_and_the_chat_st
     .await;
 }
 
-// [docs/specs/browser_rewrite.md] SCENARIO: 48.10
+// [docs/specs/browser_rewrite.md] SCENARIO: 3
 async fn check_the_rewrite_panel_locks_while_writing_and_keeps_requests_and_drafts_in_view(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -552,7 +552,7 @@ async fn check_the_rewrite_panel_locks_while_writing_and_keeps_requests_and_draf
     );
 }
 
-// [docs/specs/browser_rewrite.md] SCENARIO: 48.11
+// [docs/specs/browser_rewrite.md] SCENARIO: 4
 async fn check_a_blank_request_cannot_be_sent(page: playwright_rs::Page, _stub: StubServer) {
     open_the_panel(&page).await;
     record_requests_to(&page, "/rewrite").await;
@@ -593,7 +593,7 @@ enum PanelControl {
     Click(&'static str),
 }
 
-// [docs/specs/browser_rewrite.md] SCENARIO: 48.15
+// [docs/specs/browser_rewrite.md] SCENARIO: 8
 async fn check_each_control_of_the_panel_shows_its_refusal_in_the_panel_and_the_chat_stays(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -680,7 +680,7 @@ async fn check_each_control_of_the_panel_shows_its_refusal_in_the_panel_and_the_
     }
 }
 
-// [docs/specs/browser_rewrite.md] SCENARIO: 48.16
+// [docs/specs/browser_rewrite.md] SCENARIO: 9
 async fn check_each_draft_shows_plain_text_and_show_changes_highlights_what_changed(
     page: playwright_rs::Page,
     stub: StubServer,

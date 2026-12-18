@@ -92,7 +92,7 @@ async fn open_autoplay_menu(page: &playwright_rs::Page) {
     .await;
 }
 
-// [docs/specs/browser_autoplay.md] SCENARIO: 42.3
+// [docs/specs/browser_autoplay.md] SCENARIO: 1
 async fn check_autoplay_lifecycle_locks_controls_marks_games_list_and_ends_on_stop(
     page: playwright_rs::Page,
     port: u16,

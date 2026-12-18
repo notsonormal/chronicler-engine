@@ -27,11 +27,11 @@ A run ends for one of these reasons:
 
 A failed Options run and a fallback of the Quantifier do not stop it.
 
-The status display of a Game that a run holds answers the status `autoplay` with the label `Autoplay: cycle <cycle>/<budget> <step label>` while a Job runs, and `Autoplay: cycle <cycle>/<budget>` between two Jobs. The cycle is the number of the cycle that is in progress. The step labels are the ones of Scenario 39.1 of `docs/specs/dashboard.md`.
+The status display of a Game that a run holds answers the status `autoplay` with the label `Autoplay: cycle <cycle>/<budget> <step label>` while a Job runs, and `Autoplay: cycle <cycle>/<budget>` between two Jobs. The cycle is the number of the cycle that is in progress. The step labels are the ones of Scenario 1 of `docs/specs/dashboard.md`.
 
 ## Scenarios
 
-#### Scenario 41.1: A run on a fresh Game plays its cycles and the Game is then idle
+#### Scenario 1: A run on a fresh Game plays its cycles and the Game is then idle
 
 ```gherkin
 Given a Game whose story log holds only its opening Narration
@@ -43,7 +43,7 @@ And the Game is idle
 And the narrator call of each Continue Job carries the Impersonate Input that it answers
 ```
 
-#### Scenario 41.2: A run whose last Message is an unanswered Input starts with a Continue
+#### Scenario 2: A run whose last Message is an unanswered Input starts with a Continue
 
 ```gherkin
 Given a Game whose last Message is an Impersonate Input with no Narration after it
@@ -54,7 +54,7 @@ And the story log holds a Narration after that Input
 And the Game is idle
 ```
 
-#### Scenario 41.3: A Trigger that fires in a Continue Job adds its event Narration to the cycle
+#### Scenario 3: A Trigger that fires in a Continue Job adds its event Narration to the cycle
 
 ```gherkin
 Given a Game whose analysis of a Continue Job fires a Trigger
@@ -66,7 +66,7 @@ And the run made two Impersonate Jobs and two Continue Jobs
 And the Game is idle
 ```
 
-#### Scenario 41.4: A failed narrator call ends the run and its failure line stays
+#### Scenario 4: A failed narrator call ends the run and its failure line stays
 
 ```gherkin
 Given a Game whose narrator call of the Continue Job fails
@@ -78,7 +78,7 @@ And the Game is not busy
 And no further Job of the run starts
 ```
 
-#### Scenario 41.5: A failed Options run writes its Options failure and the run goes on
+#### Scenario 5: A failed Options run writes its Options failure and the run goes on
 
 ```gherkin
 Given a Game with "Generate options after each narration" set
@@ -91,7 +91,7 @@ And the dock shows the Options failure of the failed Options run
 And the Game is idle
 ```
 
-#### Scenario 41.32: A Narration that offers Options is answered with the first Option as an Action
+#### Scenario 6: A Narration that offers Options is answered with the first Option as an Action
 
 ```gherkin
 Given a Game with "Generate options after each narration" set
@@ -103,7 +103,7 @@ And the run made one Impersonate Job, one Continue Job and one Action Job for th
 And the Game is idle
 ```
 
-#### Scenario 41.33: A run whose last Message is a Narration with offered Options starts with the first Option
+#### Scenario 7: A run whose last Message is a Narration with offered Options starts with the first Option
 
 ```gherkin
 Given a Game with "Generate options after each narration" set
@@ -115,7 +115,7 @@ And the story log holds, after that Narration, the Input "Search the desk" and a
 And the Game is idle
 ```
 
-#### Scenario 41.6: A stop during a Job of a run ends the run
+#### Scenario 8: A stop during a Job of a run ends the run
 
 ```gherkin
 Given a run whose first Job is held at its narrator call
@@ -128,7 +128,7 @@ And no further Job of the run starts
 And the client can start a Job on the Game
 ```
 
-#### Scenario 41.7: A stop between two Jobs of a run ends the run
+#### Scenario 9: A stop between two Jobs of a run ends the run
 
 ```gherkin
 Given a run between its first Job and its second Job
@@ -141,7 +141,7 @@ And no further Job of the run starts
 And the client can start a Job on the Game
 ```
 
-#### Scenario 41.9: A budget that is 0, above 100, or no whole number answers 400
+#### Scenario 10: A budget that is 0, above 100, or no whole number answers 400
 
 ```gherkin
 Given a Game with no Job
@@ -163,7 +163,7 @@ Then the response status is 400
 And that Job goes on
 ```
 
-#### Scenario 41.31: A budget of 100 starts a run
+#### Scenario 11: A budget of 100 starts a run
 
 ```gherkin
 Given a Game with no Job
@@ -171,7 +171,7 @@ When the client POST /autoplay with cycles=100
 Then the status display answers the status "autoplay" with the label "Autoplay: cycle 1/100 Writing an Impersonate Input…" while the first Job is at its narrator call
 ```
 
-#### Scenario 41.10: A start with no `cycles` field runs with a budget of 10
+#### Scenario 12: A start with no `cycles` field runs with a budget of 10
 
 ```gherkin
 Given a Game with no Job
@@ -179,7 +179,7 @@ When the client POST /autoplay with no cycles field
 Then the status display answers the status "autoplay" with the label "Autoplay: cycle 1/10 Writing an Impersonate Input…" while the first Job is at its narrator call
 ```
 
-#### Scenario 41.11: While a run holds the Game, every story write is refused, also between two Jobs
+#### Scenario 13: While a run holds the Game, every story write is refused, also between two Jobs
 
 ```gherkin
 Given a Game whose last Message is a Narration with two Swipes
@@ -194,7 +194,7 @@ And each response body carries "Still thinking..."
 And the story log is as it was when the pause began
 ```
 
-#### Scenario 41.12: A Job before Send frees or a run refuses a Save of the Game settings
+#### Scenario 14: A Job before Send frees or a run refuses a Save of the Game settings
 
 ```gherkin
 Given a Game with a Display name, a Narrator Mode, a Perspective, a Tense and four preset selections
@@ -219,7 +219,7 @@ Then the response status is 200
 And the Game's Display name, Perspective and Tense are the new ones
 ```
 
-#### Scenario 41.13: The status display answers with the progress while a run holds the Game
+#### Scenario 15: The status display answers with the progress while a run holds the Game
 
 ```gherkin
 Given a run with cycles=2 on a Game
@@ -237,7 +237,7 @@ And the debug response body is "true"
 And the debug state reports the status "Busy", with no step
 ```
 
-#### Scenario 41.14: A run goes on when the client switches the active Game
+#### Scenario 16: A run goes on when the client switches the active Game
 
 ```gherkin
 Given a run whose first Job is held at its narrator call
@@ -248,7 +248,7 @@ Then the story log of the first Game holds the Messages of the run
 And the story log of the second Game holds its opening Narration only
 ```
 
-#### Scenario 41.15: A reset of the Game ends its run
+#### Scenario 17: A reset of the Game ends its run
 
 ```gherkin
 Given a run whose first Job is held at its narrator call
@@ -260,7 +260,7 @@ And the status display answers the status "idle"
 And no further Job of the run starts
 ```
 
-#### Scenario 41.16: A delete of the Game ends its run
+#### Scenario 18: A delete of the Game ends its run
 
 ```gherkin
 Given a run on a Game that is not the active Game, whose first Job is held at its narrator call
@@ -270,7 +270,7 @@ And the run ends
 Then no further Job of the run starts
 ```
 
-#### Scenario 41.17: The end of a stopped run does not release the run that started after it
+#### Scenario 19: The end of a stopped run does not release the run that started after it
 
 ```gherkin
 Given a run A whose first Job is held at its narrator call
@@ -286,9 +286,9 @@ Then the story log holds the Messages of run B's budget
 And the Game is idle
 ```
 
-#### Scenario 41.18: While a Job or a run holds the Game, the story log and the options dock render their story-changing controls disabled
+#### Scenario 20: While a Job or a run holds the Game, the story log and the options dock render their story-changing controls disabled
 
-While any Job or Autoplay run holds the Game, the story log renders its story-changing controls disabled, and the server refuses story writes while busy. Before Send frees (including Draft Jobs, `/options`, and `/impersonate`), the options dock and Game settings Save also render disabled. Once a Narration Job frees Send for post-Quantifier Options or write ahead, the options dock and Game settings Save render enabled. Story-log controls still stay disabled (Scenario 46.18 of `docs/specs/story_memory.md`). An Autoplay run writes the story by itself (owner, Q4), so the story log, the options dock, and Game settings Save render disabled. Scenarios 41.18 to 41.22 of `docs/specs/autoplay.md` test this rule.
+While any Job or Autoplay run holds the Game, the story log renders its story-changing controls disabled, and the server refuses story writes while busy. Before Send frees (including Draft Jobs, `/options`, and `/impersonate`), the options dock and Game settings Save also render disabled. Once a Narration Job frees Send for post-Quantifier Options or write ahead, the options dock and Game settings Save render enabled. Story-log controls still stay disabled (Scenario 19 of `docs/specs/story_memory.md`). An Autoplay run writes the story by itself (owner, Q4), so the story log, the options dock, and Game settings Save render disabled. Scenarios 20 to 24 of `docs/specs/autoplay.md` test this rule.
 
 ```gherkin
 Given a Game whose last Message is a Narration with two Swipes, the second one active
@@ -312,7 +312,7 @@ When the client GET /screen?parts=story-log
 Then every Edit, Delete, Previous swipe, Retry and Rewrite control carries the `disabled` attribute
 ```
 
-#### Scenario 41.19: The Games fragment marks a Game that a run holds
+#### Scenario 21: The Games fragment marks a Game that a run holds
 
 ```gherkin
 Given two Games, with the second one active
@@ -326,7 +326,7 @@ When the client GET /screen?parts=games
 Then the item of the active Game carries a `.run-badge` and a `data-run-held`
 ```
 
-#### Scenario 41.20: While a run holds the Game, its Game settings form renders Save disabled with the reason
+#### Scenario 22: While a run holds the Game, its Game settings form renders Save disabled with the reason
 
 ```gherkin
 Given a run between its first Job and its second Job on the active Game
@@ -341,7 +341,7 @@ Then the Save control does not carry the `disabled` attribute
 And `game-settings-held` is hidden
 ```
 
-#### Scenario 41.21: A Trigger that fires in an Impersonate Job answers the Input and ends the cycle
+#### Scenario 23: A Trigger that fires in an Impersonate Job answers the Input and ends the cycle
 
 ```gherkin
 Given a Game whose analysis of an Impersonate Job fires a Trigger
@@ -353,7 +353,7 @@ And the run made three Jobs: two Impersonate Jobs and one Continue Job
 And the Game is idle
 ```
 
-#### Scenario 41.22: While a run holds the Game, the Retrigger and Next swipe controls render disabled
+#### Scenario 24: While a run holds the Game, the Retrigger and Next swipe controls render disabled
 
 ```gherkin
 Given a Game whose last Message is an Impersonate Input whose event Narration failed
@@ -375,7 +375,7 @@ And the client GET /screen?parts=story-log
 Then the Next swipe control does not carry the `disabled` attribute
 ```
 
-#### Scenario 41.23: A run whose accept cannot read a record ends with the failure line of that record
+#### Scenario 25: A run whose accept cannot read a record ends with the failure line of that record
 
 ```gherkin
 Given a Game whose story the engine cannot read
@@ -393,7 +393,7 @@ And the Game is not busy
 And no model call is made
 ```
 
-#### Scenario 41.24: A run whose Quantifier fails plays its whole budget
+#### Scenario 26: A run whose Quantifier fails plays its whole budget
 
 ```gherkin
 Given a Game whose Quantifier call fails at each attempt
@@ -403,7 +403,7 @@ Then the story log holds, after the opening Narration, an Impersonate Input, a N
 And the Game is idle
 ```
 
-#### Scenario 41.25: While a run holds the Game, the action controls render Send and Autoplay disabled and Stop present
+#### Scenario 27: While a run holds the Game, the action controls render Send and Autoplay disabled and Stop present
 
 ```gherkin
 Given a run that holds the Game before its first Job on the active Game
@@ -418,7 +418,7 @@ Then #submit-btn, #more-actions-btn and #autoplay-btn do not carry the disabled 
 And the autoplay-controls answer holds no #stop-btn
 ```
 
-#### Scenario 41.26: The run that a stop ended does not start a Job on the Game of the run that started after it
+#### Scenario 28: The run that a stop ended does not start a Job on the Game of the run that started after it
 
 ```gherkin
 Given a run A between its first Job and its second Job
@@ -435,7 +435,7 @@ Then the story log holds the Input of run A's first Job and the Narration of run
 And the Game is idle
 ```
 
-#### Scenario 41.27: An Action after a stop between two Jobs keeps its Game from the stopped run
+#### Scenario 29: An Action after a stop between two Jobs keeps its Game from the stopped run
 
 ```gherkin
 Given a run between its first Job and its second Job
@@ -449,7 +449,7 @@ Then the story log holds the Narration of the Job of the Action
 And the Game is idle
 ```
 
-#### Scenario 41.28: A run on a Game that holds an old failure line plays its whole budget and clears the line
+#### Scenario 30: A run on a Game that holds an old failure line plays its whole budget and clears the line
 
 ```gherkin
 Given a Game whose last Job, of the Action "look", failed at its narrator call
@@ -461,9 +461,9 @@ And the status display answers Ready
 And the status display answers with no failure line
 ```
 
-#### Scenario 41.29: A failed Impersonate Job ends the run and stores nothing of its cycle
+#### Scenario 31: A failed Impersonate Job ends the run and stores nothing of its cycle
 
-A failed Continue Job keeps the Impersonate Input of its cycle (Scenario 41.4 of `docs/specs/autoplay.md`), and the next run narrates it (Scenario 41.2 of `docs/specs/autoplay.md`).
+A failed Continue Job keeps the Impersonate Input of its cycle (Scenario 4 of `docs/specs/autoplay.md`), and the next run narrates it (Scenario 2 of `docs/specs/autoplay.md`).
 
 ```gherkin
 Given a Game whose narrator call of the Impersonate Job fails
@@ -474,7 +474,7 @@ And the status display answers with the failure line of that Job
 And no further Job of the run starts
 ```
 
-#### Scenario 41.30: While a run holds the Game, a Save of the Game settings is refused before preset checks
+#### Scenario 32: While a run holds the Game, a Save of the Game settings is refused before preset checks
 
 ```gherkin
 Given a Game held by a running Autoplay run in Novel Mode

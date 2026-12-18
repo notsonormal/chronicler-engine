@@ -63,7 +63,7 @@ fn persona_card(key: &str, name: &str) -> PersonaCard {
     }
 }
 
-// [docs/specs/personas.md] SCENARIO: 53.1
+// [docs/specs/personas.md] SCENARIO: 1
 #[tokio::test]
 async fn test_creating_world_and_free_persona_saves_fields_trims_and_drops_blanks_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -136,7 +136,7 @@ async fn test_creating_world_and_free_persona_saves_fields_trims_and_drops_blank
     assert_eq!(kai.card.sheet.profile_image, None);
 }
 
-// [docs/specs/personas.md] SCENARIO: 53.2
+// [docs/specs/personas.md] SCENARIO: 2
 #[tokio::test]
 async fn test_creating_persona_enforces_key_name_and_place_uniqueness_rules_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -260,7 +260,7 @@ async fn test_creating_persona_enforces_key_name_and_place_uniqueness_rules_http
     assert_eq!(personas_via_app(&state).len(), count_before + 2);
 }
 
-// [docs/specs/personas.md] SCENARIO: 53.3
+// [docs/specs/personas.md] SCENARIO: 3
 #[tokio::test]
 async fn test_editing_persona_keeps_key_enforces_uniqueness_and_reaches_game_call_http() {
     let model = Arc::new(
@@ -453,7 +453,7 @@ async fn test_editing_persona_keeps_key_enforces_uniqueness_and_reaches_game_cal
     assert_eq!(copy_keyed.card.sheet.name, "Copycat Prime");
 }
 
-// [docs/specs/personas.md] SCENARIO: 53.4
+// [docs/specs/personas.md] SCENARIO: 4
 #[tokio::test]
 async fn test_persona_forms_render_three_tabs_and_seed_images_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -511,7 +511,7 @@ async fn test_persona_forms_render_three_tabs_and_seed_images_http() {
     }
 }
 
-// [docs/specs/personas.md] SCENARIO: 53.5
+// [docs/specs/personas.md] SCENARIO: 5
 #[tokio::test]
 async fn test_deleting_unused_persona_removes_it_and_blocks_key_reuse_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -565,7 +565,7 @@ async fn test_deleting_unused_persona_removes_it_and_blocks_key_reuse_http() {
     assert_eq!(reuse_free.status(), StatusCode::BAD_REQUEST);
 }
 
-// [docs/specs/personas.md] SCENARIO: 53.6
+// [docs/specs/personas.md] SCENARIO: 6
 #[tokio::test]
 async fn test_deleting_persona_used_by_games_refuses_with_game_names_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -640,7 +640,7 @@ async fn test_deleting_persona_used_by_games_refuses_with_game_names_http() {
     assert_eq!(personas_via_app(&state).len(), 2);
 }
 
-// [docs/specs/personas.md] SCENARIO: 53.7
+// [docs/specs/personas.md] SCENARIO: 7
 #[tokio::test]
 async fn test_gone_persona_or_deleted_world_answers_404_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -747,7 +747,7 @@ async fn test_gone_persona_or_deleted_world_answers_404_http() {
     }
 }
 
-// [docs/specs/personas.md] SCENARIO: 53.8
+// [docs/specs/personas.md] SCENARIO: 8
 #[tokio::test]
 async fn test_created_world_persona_appears_in_new_game_form_of_its_world_only_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -844,7 +844,7 @@ async fn test_created_world_persona_appears_in_new_game_form_of_its_world_only_h
     assert!(pos_world_opt < pos_free_group && pos_free_group < pos_free_opt);
 }
 
-// [docs/specs/personas.md] SCENARIO: 53.12
+// [docs/specs/personas.md] SCENARIO: 12
 #[tokio::test]
 async fn test_persona_copy_allowed_targets_key_rules_and_running_game_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -1089,7 +1089,7 @@ async fn test_persona_copy_allowed_targets_key_rules_and_running_game_http() {
     );
 }
 
-// [docs/specs/personas.md] SCENARIO: 53.13
+// [docs/specs/personas.md] SCENARIO: 13
 #[tokio::test]
 async fn test_persona_copy_refuses_own_place_clashes_missing_records_and_invalid_source_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -1316,7 +1316,7 @@ async fn test_persona_copy_refuses_own_place_clashes_missing_records_and_invalid
     );
 }
 
-// [docs/specs/personas.md] SCENARIO: 53.14
+// [docs/specs/personas.md] SCENARIO: 14
 #[tokio::test]
 async fn test_persona_copy_dialog_in_one_world_offers_non_empty_free_target_http() {
     let storage = Arc::new(empty_sqlite_storage());

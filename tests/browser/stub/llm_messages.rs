@@ -44,7 +44,7 @@ async fn press_open_and_wait_for_the_record(page: &playwright_rs::Page) {
     wait_until_visible(page, RECORD, Duration::from_secs(5)).await;
 }
 
-// [docs/specs/browser_llm_messages.md] SCENARIO: 35.4
+// [docs/specs/browser_llm_messages.md] SCENARIO: 1
 async fn check_a_new_llm_message_appears_after_a_record_was_opened_and_closed(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -71,7 +71,7 @@ async fn check_a_new_llm_message_appears_after_a_record_was_opened_and_closed(
     );
 }
 
-// [docs/specs/browser_llm_messages.md] SCENARIO: 35.7
+// [docs/specs/browser_llm_messages.md] SCENARIO: 2
 async fn check_game_filter_switches_between_games_and_all_games_and_shows_call_kind(
     page: playwright_rs::Page,
     stub: StubServer,

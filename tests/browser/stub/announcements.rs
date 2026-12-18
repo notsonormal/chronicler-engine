@@ -55,7 +55,7 @@ async fn assert_live_region_role(page: &playwright_rs::Page, region_id: &str, ro
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.23
+// [docs/specs/browser_dashboard.md] SCENARIO: 11
 async fn check_status_changes_are_announced_once(page: playwright_rs::Page, stub: StubServer) {
     let status = stub.status_handle();
     assert_live_region_role(&page, "status-announcer", AriaRole::Status).await;
@@ -123,7 +123,7 @@ async fn check_status_changes_are_announced_once(page: playwright_rs::Page, stub
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.24
+// [docs/specs/browser_dashboard.md] SCENARIO: 12
 async fn check_new_narration_and_options_are_announced_once(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -198,7 +198,7 @@ async fn check_new_narration_and_options_are_announced_once(
     );
 }
 
-// [docs/specs/browser_dashboard.md] SCENARIO: 16.97
+// [docs/specs/browser_dashboard.md] SCENARIO: 64
 async fn check_game_switch_resets_announcement_memories_and_cleared_failure_announces_ready(
     page: playwright_rs::Page,
     stub: StubServer,

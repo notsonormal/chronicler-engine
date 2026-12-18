@@ -72,7 +72,7 @@ fn assert_header_names_the_game(header: &str, name: &str) {
     }
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.8
+// [docs/specs/screen.md] SCENARIO: 8
 #[tokio::test]
 async fn test_a_screen_load_answers_one_template_for_each_named_part_in_the_order_asked() {
     let (app, state, _storage, _second) = two_game_app();
@@ -98,7 +98,7 @@ async fn test_a_screen_load_answers_one_template_for_each_named_part_in_the_orde
     assert_eq!(names, ["status-display", "header", "story-log"]);
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.10
+// [docs/specs/screen.md] SCENARIO: 9
 #[tokio::test]
 async fn test_a_missing_unknown_or_repeated_part_name_answers_400_and_renders_nothing() {
     let (app, _state, _storage, _second) = two_game_app();
@@ -118,7 +118,7 @@ async fn test_a_missing_unknown_or_repeated_part_name_answers_400_and_renders_no
     assert_eq!(stamp_of_changes(&app).await, before);
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.11
+// [docs/specs/screen.md] SCENARIO: 10
 #[tokio::test]
 async fn test_one_part_that_fails_to_render_fails_the_whole_screen() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -226,7 +226,7 @@ async fn test_one_part_that_fails_to_render_fails_the_whole_screen() {
     }
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.16
+// [docs/specs/screen.md] SCENARIO: 15
 #[tokio::test]
 async fn test_a_part_whose_read_fails_answers_the_failure_of_that_read_not_a_configuration_error() {
     for (part, read) in [
@@ -259,7 +259,7 @@ async fn test_a_part_whose_read_fails_answers_the_failure_of_that_read_not_a_con
     }
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.14
+// [docs/specs/screen.md] SCENARIO: 13
 #[tokio::test]
 async fn test_the_worlds_part_fails_when_the_games_that_it_counts_cannot_be_read() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -282,7 +282,7 @@ async fn test_the_worlds_part_fails_when_the_games_that_it_counts_cannot_be_read
     assert!(!body.contains("<template"), "no part is answered: {body}");
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.12
+// [docs/specs/screen.md] SCENARIO: 11
 #[tokio::test]
 async fn test_a_screen_carries_the_revision_of_the_changes_route_and_a_write_moves_it() {
     let (app, state) = TestAppBuilder::default_test().build_with_state();
@@ -309,7 +309,7 @@ async fn test_a_screen_carries_the_revision_of_the_changes_route_and_a_write_mov
     assert_header_names_the_game(&header[0].1, "Renamed Realm");
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.13
+// [docs/specs/screen.md] SCENARIO: 12
 #[tokio::test]
 async fn test_with_no_active_game_the_game_parts_render_empty_and_the_others_render() {
     let app = TestAppBuilder::default_test()
@@ -587,7 +587,7 @@ fn opener_requests_in(fragment: &Html) -> Vec<(bool, String, Option<String>)> {
         .collect()
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.30
+// [docs/specs/screen.md] SCENARIO: 28
 #[tokio::test]
 async fn test_each_form_with_its_own_slot_or_report_slot_panel_renders_one_slot() {
     let (app, last_message) = rich_screen_app().await;
@@ -712,7 +712,7 @@ async fn test_each_form_with_its_own_slot_or_report_slot_panel_renders_one_slot(
     );
 }
 
-// [docs/specs/screen.md] SCENARIO: 45.31
+// [docs/specs/screen.md] SCENARIO: 29
 #[tokio::test]
 async fn test_each_control_that_opens_the_dialog_renders_a_unique_id() {
     let (app, last_message) = rich_screen_app().await;

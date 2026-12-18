@@ -26,7 +26,7 @@ async fn expand_world_node(page: &playwright_rs::Page, world_key: &str) {
     }
 }
 
-// [docs/specs/browser_characters.md] SCENARIO: 52.5
+// [docs/specs/browser_characters.md] SCENARIO: 5
 async fn check_create_edit_and_delete_character_from_the_worlds_tree(
     page: playwright_rs::Page,
     _port: u16,

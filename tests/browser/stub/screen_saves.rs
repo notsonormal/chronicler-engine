@@ -40,7 +40,7 @@ async fn save_the_game_settings_form_with_the_load_held(page: &playwright_rs::Pa
     wait_until_dialog_says_saving(page).await;
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.37
+// [docs/specs/browser_screen.md] SCENARIO: 32
 async fn check_a_save_that_the_screen_shows_late_does_not_close_another_dialog(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -71,7 +71,7 @@ async fn check_a_save_that_the_screen_shows_late_does_not_close_another_dialog(
     assert_eq!(eval_string(&page, CANCEL_DIALOG).await, "");
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.38
+// [docs/specs/browser_screen.md] SCENARIO: 33
 async fn check_a_second_save_while_the_dialog_says_saving_sends_no_request(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -110,7 +110,7 @@ async fn check_a_second_save_while_the_dialog_says_saving_sends_no_request(
     wait_until_dialog_closed(&page, "the dialog closes once the screen shows the save").await;
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.42
+// [docs/specs/browser_screen.md] SCENARIO: 37
 async fn check_a_restart_before_the_load_of_a_save_closes_the_dialog(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -136,7 +136,7 @@ async fn check_a_restart_before_the_load_of_a_save_closes_the_dialog(
     .await;
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.43
+// [docs/specs/browser_screen.md] SCENARIO: 38
 async fn check_a_save_followed_by_a_failed_load_keeps_the_dialog_at_saving_until_the_next_good_load(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -181,7 +181,7 @@ pub(super) const PRESS_SAVE_IN_GAME_SETTINGS_DIALOG: &str = r#"() => {
     document.querySelector('#edit-dialog .game-settings-form form button[type=submit]').click();
 }"#;
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.34
+// [docs/specs/browser_screen.md] SCENARIO: 29
 async fn check_the_dialog_says_saving_until_the_screen_shows_the_save(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -225,7 +225,7 @@ async fn check_the_dialog_says_saving_until_the_screen_shows_the_save(
     assert_eq!(shown, "A typed name", "the screen shows the renamed Game");
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.51
+// [docs/specs/browser_screen.md] SCENARIO: 44
 async fn check_a_dialog_save_that_fails_after_escape_releases_its_hold_and_reports_in_the_notice(
     page: playwright_rs::Page,
     stub: StubServer,

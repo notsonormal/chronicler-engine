@@ -49,7 +49,7 @@ async fn part_is_empty(page: &playwright_rs::Page, selector: &str) -> bool {
     .unwrap()
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.14
+// [docs/specs/browser_screen.md] SCENARIO: 13
 async fn check_at_page_start_the_screen_of_the_game_tab_loads_exactly_once(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -82,7 +82,7 @@ async fn wait_for_asks(changes: &StubChangesHandle, expected: usize) {
     );
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.15
+// [docs/specs/browser_screen.md] SCENARIO: 14
 async fn check_a_request_asks_at_once_when_it_ends(page: playwright_rs::Page, stub: StubServer) {
     let changes = stub.changes_handle();
     start_current(&page).await;
@@ -146,7 +146,7 @@ async fn check_a_request_asks_at_once_when_it_ends(page: playwright_rs::Page, st
     );
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.1
+// [docs/specs/browser_screen.md] SCENARIO: 1
 async fn check_a_change_loads_the_visible_screen_with_one_request(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -170,7 +170,7 @@ async fn check_a_change_loads_the_visible_screen_with_one_request(
     );
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.2
+// [docs/specs/browser_screen.md] SCENARIO: 2
 async fn check_an_unchanged_answer_loads_nothing(page: playwright_rs::Page, stub: StubServer) {
     let changes = stub.changes_handle();
     start_current(&page).await;
@@ -182,7 +182,7 @@ async fn check_an_unchanged_answer_loads_nothing(page: playwright_rs::Page, stub
     assert_eq!(changes.loads("/screen"), requests);
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.3
+// [docs/specs/browser_screen.md] SCENARIO: 3
 async fn check_a_new_server_id_loads_the_screen(page: playwright_rs::Page, stub: StubServer) {
     let changes = stub.changes_handle();
     start_current(&page).await;
@@ -205,7 +205,7 @@ async fn check_a_new_server_id_loads_the_screen(page: playwright_rs::Page, stub:
     );
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.4
+// [docs/specs/browser_screen.md] SCENARIO: 4
 async fn check_a_new_active_game_loads_the_screen_and_names_its_game(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -235,7 +235,7 @@ async fn check_a_new_active_game_loads_the_screen_and_names_its_game(
 const BANNER_TEXT: &str =
     r#"() => document.getElementById('failure-banner-unreachable').textContent.trim()"#;
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.5
+// [docs/specs/browser_screen.md] SCENARIO: 5
 async fn check_a_network_error_shows_unreachable_and_any_answer_clears_it(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -270,7 +270,7 @@ const SCREEN_ERROR_TEXT: &str = r#"() => {
     return slot.hidden ? '' : slot.textContent.trim();
 }"#;
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.6
+// [docs/specs/browser_screen.md] SCENARIO: 6
 async fn check_a_failed_ask_shows_in_the_screen_error_and_a_good_ask_clears_it(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -316,7 +316,7 @@ async fn wait_for_unreachable_banner(page: &playwright_rs::Page, why: &str) {
     assert!(shown, "{why}");
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.47
+// [docs/specs/browser_screen.md] SCENARIO: 40
 async fn check_an_ask_that_gets_no_answer_shows_unreachable_and_the_next_answer_clears_it(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -343,7 +343,7 @@ async fn check_an_ask_that_gets_no_answer_shows_unreachable_and_the_next_answer_
     assert!(!visible, "an answer must clear the banner, got {text:?}");
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.48
+// [docs/specs/browser_screen.md] SCENARIO: 41
 async fn check_a_load_that_gets_no_answer_shows_unreachable_and_the_next_answer_loads_the_screen(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -378,7 +378,7 @@ async fn move_the_revision_and_ask(page: &playwright_rs::Page) {
     ask_once_without_waiting(page).await;
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.49
+// [docs/specs/browser_screen.md] SCENARIO: 42
 async fn check_a_load_that_keeps_arriving_loads_the_screen_with_no_banner(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -400,7 +400,7 @@ async fn check_a_load_that_keeps_arriving_loads_the_screen_with_no_banner(
     failure.set_screen_answer_pace(ScreenAnswerPace::Whole);
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.50
+// [docs/specs/browser_screen.md] SCENARIO: 43
 async fn check_a_load_that_stops_part_way_shows_unreachable(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -440,7 +440,7 @@ const SHOW_PAGE: &str = r#"() => {
     document.dispatchEvent(new Event('visibilitychange'));
 }"#;
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.7
+// [docs/specs/browser_screen.md] SCENARIO: 7
 async fn check_a_hidden_page_does_not_ask(page: playwright_rs::Page, stub: StubServer) {
     let changes = stub.changes_handle();
     wait_for_screen_current(&page).await;
@@ -469,7 +469,7 @@ async fn check_a_hidden_page_does_not_ask(page: playwright_rs::Page, stub: StubS
     assert!(asked, "a visible page asks on its tick");
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.8
+// [docs/specs/browser_screen.md] SCENARIO: 8
 async fn check_a_page_that_becomes_visible_asks_at_once(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -495,7 +495,7 @@ async fn check_a_page_that_becomes_visible_asks_at_once(
     );
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.16
+// [docs/specs/browser_screen.md] SCENARIO: 15
 async fn check_a_tab_change_empties_the_closing_tab_and_loads_the_opening_tab_once(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -546,7 +546,7 @@ async fn check_a_tab_change_empties_the_closing_tab_and_loads_the_opening_tab_on
     );
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.28
+// [docs/specs/browser_screen.md] SCENARIO: 24
 async fn check_a_tab_change_during_a_load_drops_the_old_answer(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -593,7 +593,7 @@ const OPEN_EDIT: &str = r#"() => {
         ? '' : 'the story log is not locked';
 }"#;
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.29
+// [docs/specs/browser_screen.md] SCENARIO: 25
 async fn check_leaving_the_game_tab_discards_the_edit_and_its_lock(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -625,7 +625,7 @@ async fn check_leaving_the_game_tab_discards_the_edit_and_its_lock(
     );
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.36
+// [docs/specs/browser_screen.md] SCENARIO: 31
 async fn check_a_reload_restores_the_active_tab_and_the_settings_sub_tab(
     page: playwright_rs::Page,
     _stub: StubServer,
@@ -676,7 +676,7 @@ async fn command_input_value(page: &playwright_rs::Page) -> String {
         .unwrap()
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.35
+// [docs/specs/browser_screen.md] SCENARIO: 30
 async fn check_the_action_input_clears_when_the_screen_shows_the_send_and_only_if_unchanged(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -730,7 +730,7 @@ async fn wait_for_screen_loads(changes: &StubChangesHandle, expected: usize) {
     );
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.39
+// [docs/specs/browser_screen.md] SCENARIO: 34
 async fn check_each_move_of_the_revision_loads_the_screen_once_while_a_request_runs(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -781,7 +781,7 @@ async fn check_each_move_of_the_revision_loads_the_screen_once_while_a_request_r
     );
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.40
+// [docs/specs/browser_screen.md] SCENARIO: 35
 async fn check_a_wait_for_a_stamp_of_another_server_ends_only_at_a_load_that_started_after_it(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -830,7 +830,7 @@ async fn wait_for_screen_error(page: &playwright_rs::Page, naming: &str) {
     );
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.41
+// [docs/specs/browser_screen.md] SCENARIO: 36
 async fn check_an_answer_that_the_page_cannot_read_or_show_gives_the_screen_error(
     page: playwright_rs::Page,
     stub: StubServer,
@@ -891,7 +891,7 @@ async fn check_an_answer_that_the_page_cannot_read_or_show_gives_the_screen_erro
     );
 }
 
-// [docs/specs/browser_screen.md] SCENARIO: 44.44
+// [docs/specs/browser_screen.md] SCENARIO: 39
 async fn check_a_screen_failure_that_lasts_keeps_its_open_details_and_its_node(
     page: playwright_rs::Page,
     stub: StubServer,

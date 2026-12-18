@@ -33,7 +33,7 @@ use crate::support::http_requests::{
     wait_settled,
 };
 
-// [docs/specs/actions.md] SCENARIO: 1.1
+// [docs/specs/actions.md] SCENARIO: 1
 #[tokio::test]
 async fn test_action_succeeds_one_narration_idle_http() {
     let (app, state) = app_with_model(Arc::new(
@@ -71,7 +71,7 @@ async fn test_action_succeeds_one_narration_idle_http() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.2
+// [docs/specs/actions.md] SCENARIO: 2
 #[tokio::test]
 async fn test_input_persisted_before_narration_http() {
     let (app, state) = app_with_model(Arc::new(
@@ -104,7 +104,7 @@ async fn test_input_persisted_before_narration_http() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.4
+// [docs/specs/actions.md] SCENARIO: 3
 #[tokio::test]
 async fn test_quantifier_character_fires_trigger_http() {
     use chronicler_engine::domain::model::character::CharacterCard;
@@ -175,7 +175,7 @@ async fn test_quantifier_character_fires_trigger_http() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.7
+// [docs/specs/actions.md] SCENARIO: 6
 #[tokio::test]
 async fn test_no_trigger_character_produces_narration_no_event_http() {
     use chronicler_engine::test_support::TestCharacter;
@@ -218,7 +218,7 @@ async fn test_no_trigger_character_produces_narration_no_event_http() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.8
+// [docs/specs/actions.md] SCENARIO: 7
 #[tokio::test]
 async fn test_trigger_does_not_refire_on_second_encounter_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
@@ -276,7 +276,7 @@ async fn test_trigger_does_not_refire_on_second_encounter_http() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.5
+// [docs/specs/actions.md] SCENARIO: 4
 #[tokio::test]
 async fn test_empty_command_continuation_no_input_http() {
     let (app, state) = app_with_model(Arc::new(ScriptedModel::new().turn("The scene continues.")));
@@ -311,7 +311,7 @@ async fn test_empty_command_continuation_no_input_http() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.6
+// [docs/specs/actions.md] SCENARIO: 5
 #[tokio::test]
 async fn test_trigger_continuation_reruns_quantifier_detects_new_character_http() {
     use chronicler_engine::domain::model::trigger::ComparisonOperator;
@@ -364,7 +364,7 @@ async fn test_trigger_continuation_reruns_quantifier_detects_new_character_http(
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 2.1
+// [docs/specs/actions.md] SCENARIO: 19
 #[tokio::test]
 async fn test_nonexistent_room_sets_failed_status_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -393,7 +393,7 @@ async fn test_nonexistent_room_sets_failed_status_http() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 2.2
+// [docs/specs/actions.md] SCENARIO: 20
 #[tokio::test]
 async fn test_failing_narrator_sets_failed_status_http() {
     let (app, state) = app_with_model(Arc::new(ScriptedModel::new().failed(Role::Narrator)));
@@ -407,7 +407,7 @@ async fn test_failing_narrator_sets_failed_status_http() {
     assert!(!message.is_empty(), "error message should be non-empty");
 }
 
-// [docs/specs/actions.md] SCENARIO: 2.4
+// [docs/specs/actions.md] SCENARIO: 21
 #[tokio::test]
 async fn test_trigger_narration_failure_preserves_main_sets_failed_http() {
     use chronicler_engine::domain::model::character::CharacterCard;
@@ -500,7 +500,7 @@ async fn test_trigger_narration_failure_preserves_main_sets_failed_http() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 2.5
+// [docs/specs/actions.md] SCENARIO: 22
 #[tokio::test]
 async fn test_quantifier_failure_completes_action_and_keeps_characters_http() {
     // Quantifier retries once, so each failure case consumes two scripted replies.
@@ -567,7 +567,7 @@ async fn assert_quantifier_failure_keeps_characters(model: Arc<ScriptedModel>) {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 2.7
+// [docs/specs/actions.md] SCENARIO: 24
 #[tokio::test]
 async fn test_action_without_a_quantifier_agent_keeps_characters_http() {
     let (app, state, _storage) = app_with_script_and_agents(
@@ -614,7 +614,7 @@ async fn test_action_without_a_quantifier_agent_keeps_characters_http() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 3.3
+// [docs/specs/actions.md] SCENARIO: 25
 #[tokio::test]
 async fn test_delayed_llm_completes_without_deadlock_http() {
     let model = Arc::new(ScriptedModel::new().turn("You look around."));
@@ -642,7 +642,7 @@ async fn test_delayed_llm_completes_without_deadlock_http() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 6.1
+// [docs/specs/actions.md] SCENARIO: 27
 #[tokio::test]
 async fn test_three_actions_in_sequence_http() {
     let (app, state) = app_with_model(Arc::new(
@@ -684,7 +684,7 @@ async fn test_three_actions_in_sequence_http() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 6.2
+// [docs/specs/actions.md] SCENARIO: 28
 #[tokio::test]
 async fn test_sequential_execute_retry_execute_http() {
     let (app, state) = app_with_model(Arc::new(
@@ -723,7 +723,7 @@ async fn test_sequential_execute_retry_execute_http() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 6.3
+// [docs/specs/actions.md] SCENARIO: 29
 #[tokio::test]
 async fn test_async_action_sequence_then_retry_http() {
     let (app, state) = app_with_model(Arc::new(
@@ -752,7 +752,7 @@ async fn test_async_action_sequence_then_retry_http() {
     assert_eq!(inputs.len(), 2, "should have 2 Input entries");
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.9
+// [docs/specs/actions.md] SCENARIO: 31
 #[tokio::test]
 async fn test_slash_impersonate_produces_input_http() {
     let (app, state) = app_with_model(Arc::new(ScriptedModel::new().turn("You say hello.")));
@@ -797,7 +797,7 @@ async fn test_slash_impersonate_produces_input_http() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.18
+// [docs/specs/actions.md] SCENARIO: 32
 #[tokio::test]
 async fn test_bare_slash_impersonate_produces_input_http() {
     let (app, state) = app_with_model(Arc::new(ScriptedModel::new().turn("You say hello.")));
@@ -829,7 +829,7 @@ async fn test_bare_slash_impersonate_produces_input_http() {
     assert_eq!(fetch_status_label(&app).await, "Ready");
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.10
+// [docs/specs/actions.md] SCENARIO: 33
 #[tokio::test]
 async fn test_slash_guide_does_not_persist_input_http() {
     let (app, state) = app_with_model(Arc::new(ScriptedModel::new().turn("You look around.")));
@@ -872,7 +872,7 @@ async fn test_slash_guide_does_not_persist_input_http() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.24
+// [docs/specs/actions.md] SCENARIO: 34
 #[tokio::test]
 async fn test_blank_slash_guide_returns_400_and_starts_no_job_http() {
     let model = Arc::new(ScriptedModel::new());
@@ -917,7 +917,7 @@ async fn test_blank_slash_guide_returns_400_and_starts_no_job_http() {
     }
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.12
+// [docs/specs/actions.md] SCENARIO: 36
 #[tokio::test]
 async fn test_slash_command_bypasses_text_check_http() {
     let settings = text_check_settings(TextCheckMode::Spell);
@@ -958,7 +958,7 @@ async fn test_slash_command_bypasses_text_check_http() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.19
+// [docs/specs/actions.md] SCENARIO: 37
 #[tokio::test]
 async fn test_text_check_preview_lists_each_issue_with_its_kind_http() {
     let settings = text_check_settings(TextCheckMode::Spell);
@@ -986,7 +986,7 @@ async fn test_text_check_preview_lists_each_issue_with_its_kind_http() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.20
+// [docs/specs/actions.md] SCENARIO: 38
 #[tokio::test]
 async fn test_text_check_ignores_the_names_of_the_active_game_http() {
     let data = TestDataBuilder::default_test()
@@ -1057,7 +1057,7 @@ async fn test_text_check_ignores_the_names_of_the_active_game_http() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.14
+// [docs/specs/actions.md] SCENARIO: 12
 #[tokio::test]
 async fn test_moving_narration_shows_the_room_it_arrives_in_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -1138,7 +1138,7 @@ fn current_room_id(state: &AppState) -> String {
         .current_room_id
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.15
+// [docs/specs/actions.md] SCENARIO: 13
 #[tokio::test]
 async fn test_narration_that_names_the_current_room_shows_no_room_http() {
     let data = TestDataBuilder::default_test()
@@ -1167,7 +1167,7 @@ async fn test_narration_that_names_the_current_room_shows_no_room_http() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.22
+// [docs/specs/actions.md] SCENARIO: 16
 #[tokio::test]
 async fn test_a_destination_that_spells_an_added_room_moves_the_player_into_it_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -1215,7 +1215,7 @@ async fn test_a_destination_that_spells_an_added_room_moves_the_player_into_it_h
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.21
+// [docs/specs/actions.md] SCENARIO: 15
 #[tokio::test]
 async fn test_a_destination_that_no_room_has_adds_a_room_with_its_own_description_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -1265,7 +1265,7 @@ async fn test_a_destination_that_no_room_has_adds_a_room_with_its_own_descriptio
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.23
+// [docs/specs/actions.md] SCENARIO: 17
 #[tokio::test]
 async fn test_the_next_narration_request_shows_the_added_room_the_player_stands_in_http() {
     let model = Arc::new(
@@ -1307,7 +1307,7 @@ async fn test_the_next_narration_request_shows_the_added_room_the_player_stands_
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.17
+// [docs/specs/actions.md] SCENARIO: 14
 #[tokio::test]
 async fn test_a_move_between_two_map_rooms_with_the_same_name_shows_no_room_http() {
     let mut map = TestMap::two_rooms("room_1", "room2");
@@ -1337,7 +1337,7 @@ async fn test_a_move_between_two_map_rooms_with_the_same_name_shows_no_room_http
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 1.13
+// [docs/specs/actions.md] SCENARIO: 43
 #[tokio::test]
 async fn test_a_preview_send_dispatches_and_answers_nothing() {
     let (app, state) = app_with_model(Arc::new(ScriptedModel::new().turn("You look around.")));
@@ -1350,7 +1350,7 @@ async fn test_a_preview_send_dispatches_and_answers_nothing() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 2.6
+// [docs/specs/actions.md] SCENARIO: 23
 #[tokio::test]
 async fn test_missing_persona_answers_500_with_the_missing_data_line_http() {
     let raw = "the persona record cannot be read";
@@ -1411,7 +1411,7 @@ async fn test_missing_persona_answers_500_with_the_missing_data_line_http() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 6.5
+// [docs/specs/actions.md] SCENARIO: 18
 #[tokio::test]
 async fn test_typed_input_replaces_user_placeholder_and_leaves_other_macros_http() {
     let model = Arc::new(ScriptedModel::new().turn("Julian opens the chest."));
@@ -1470,7 +1470,7 @@ async fn test_typed_input_replaces_user_placeholder_and_leaves_other_macros_http
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 6.6
+// [docs/specs/actions.md] SCENARIO: 39
 #[tokio::test]
 async fn test_text_check_replaces_user_placeholder_before_checking_http() {
     let settings = text_check_settings(TextCheckMode::Spell);
@@ -1534,7 +1534,7 @@ async fn test_text_check_replaces_user_placeholder_before_checking_http() {
     assert_eq!(input.text(), "Thrandil looks around.");
 }
 
-// [docs/specs/actions.md] SCENARIO: 6.9
+// [docs/specs/actions.md] SCENARIO: 40
 #[tokio::test]
 async fn test_a_checked_action_is_sent_as_typed_not_as_the_checked_copy_http() {
     let settings = text_check_settings(TextCheckMode::Spell);
@@ -1572,7 +1572,7 @@ fn text_check_settings(mode: TextCheckMode) -> AppSettings {
     }
 }
 
-// [docs/specs/actions.md] SCENARIO: 6.10
+// [docs/specs/actions.md] SCENARIO: 41
 #[tokio::test]
 async fn test_a_disabled_text_check_sends_the_action_at_once_http() {
     let (app, state) = TestAppBuilder::default_test()
@@ -1596,7 +1596,7 @@ async fn test_a_disabled_text_check_sends_the_action_at_once_http() {
     assert_eq!(input.text(), "look at the casle");
 }
 
-// [docs/specs/actions.md] SCENARIO: 6.11
+// [docs/specs/actions.md] SCENARIO: 42
 #[tokio::test]
 async fn test_a_failed_settings_read_sends_the_action_without_a_check_http() {
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
@@ -1632,7 +1632,7 @@ async fn test_a_failed_settings_read_sends_the_action_without_a_check_http() {
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 6.7
+// [docs/specs/actions.md] SCENARIO: 35
 #[tokio::test]
 async fn test_guide_and_impersonate_replace_user_placeholder_while_filtering_other_macros_http() {
     let model = Arc::new(
@@ -1707,7 +1707,7 @@ async fn test_guide_and_impersonate_replace_user_placeholder_while_filtering_oth
     );
 }
 
-// [docs/specs/actions.md] SCENARIO: 6.12
+// [docs/specs/actions.md] SCENARIO: 8
 #[tokio::test]
 async fn test_region_scoped_trigger_fires_in_authored_and_added_rooms_http() {
     use chronicler_engine::domain::model::map::{MapDef, Overworld, Region};
@@ -1793,7 +1793,7 @@ async fn test_region_scoped_trigger_fires_in_authored_and_added_rooms_http() {
     assert_eq!(events, vec!["Valley Arrival", "Valley Echo"]);
 }
 
-// [docs/specs/actions.md] SCENARIO: 6.13
+// [docs/specs/actions.md] SCENARIO: 9
 #[tokio::test]
 async fn test_load_only_and_multi_match_triggers_http() {
     use chronicler_engine::domain::model::trigger::{Trigger, TriggerLoads, TriggerNarration};
@@ -1879,7 +1879,7 @@ async fn test_load_only_and_multi_match_triggers_http() {
     assert_eq!(events_after_second, vec!["First Event", "Second Event"]);
 }
 
-// [docs/specs/actions.md] SCENARIO: 6.14
+// [docs/specs/actions.md] SCENARIO: 10
 #[tokio::test]
 async fn test_lorebook_real_sqlite_anchors_impersonate_and_swipe_rollback_http() {
     const DRAMATIC_IRONY_CLOSING_LINE: &str = "Each Character speaks only from what she has seen or been told in the story. Secrets work as dramatic irony: they shape how their owner acts, as subtext, until the story reveals them.";
@@ -2008,7 +2008,7 @@ async fn test_lorebook_real_sqlite_anchors_impersonate_and_swipe_rollback_http()
     assert!(!imp_call.contains("Broken Cipher"), "{imp_call}");
 }
 
-// [docs/specs/actions.md] SCENARIO: 6.15
+// [docs/specs/actions.md] SCENARIO: 11
 #[tokio::test]
 async fn test_trigger_loads_enter_event_narration_prompt_and_hold_on_retrigger_http() {
     use chronicler_engine::domain::model::trigger::{Trigger, TriggerLoads, TriggerNarration};

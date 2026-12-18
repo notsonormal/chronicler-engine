@@ -46,7 +46,7 @@ async fn wait_for_option_items(page: &playwright_rs::Page, expected: usize) {
     }
 }
 
-// [docs/specs/browser_swipes.md] SCENARIO: 37.1
+// [docs/specs/browser_swipes.md] SCENARIO: 1
 async fn check_switch_swipe_leaves_dashboard_ready_and_drops_options(
     page: playwright_rs::Page,
     stub: StubServer,

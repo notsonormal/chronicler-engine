@@ -28,7 +28,7 @@ python .agents/skills/chronicler-comment-fixer/scripts/comment_finder.py --branc
 python .agents/skills/chronicler-comment-fixer/scripts/comment_finder.py --branch develop
 ```
 
-The script prints `path:line - comment_text`. A line with a change word (`renamed`, `became`, `stays`, `no longer`, `used to`, `was changed`) ends in `[change-word: ...]`; judge each flagged line against `CODING_STANDARDS.md` (comments never reference the task). Spec tag lines of the form `// [docs/specs/<spec>.md] SCENARIO: N.N` are not listed; the header counts them as `Skipped SCENARIO: N`.
+The script prints `path:line - comment_text`. A line with a change word (`renamed`, `became`, `stays`, `no longer`, `used to`, `was changed`) ends in `[change-word: ...]`; judge each flagged line against `CODING_STANDARDS.md` (comments never reference the task). Spec tag lines of the form `// [docs/specs/<spec>.md] SCENARIO: N` are not listed; the header counts them as `Skipped SCENARIO: N`.
 
 ## 2. Classify every line, then act
 
@@ -109,7 +109,7 @@ Eight comment classes are machine-enforced. Keep them:
 
 - DOC anchors: `//! [DOC: ...]`.
 - Semantic enum-variant docs in `src/` only. The `check_enum_variant_docs` guardrail (`tests/infrastructure/guardrails/enums.rs`) requires them, and `/// [TRIVIAL_ENUM]` above the enum opts out. `/// This variant represents the cancelled state.` is slop; `/// Generation cancelled by user; partial artifacts discarded.` is the semantic form.
-- Feature-spec tags: `// [docs/specs/<spec>.md] SCENARIO: N.N`.
+- Feature-spec tags: `// [docs/specs/<spec>.md] SCENARIO: N`.
 - Python module docstrings under `scripts/`. `scripts/check_python_docstrings.py` requires them.
 - Guardrail rule text: the first `///` line of each `pub fn check_*` in `tests/infrastructure/guardrails/`. `check_guardrail_checks_documented` requires it.
 - Sleep reasons (src): a `//` comment on the line above each `sleep(` call in `src/**/*_tests.rs`. The `sleep has a reason (src)` rule uses `check_sleep_has_reason`.
