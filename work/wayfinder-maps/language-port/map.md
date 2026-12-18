@@ -45,7 +45,7 @@ A decision, backed by measurements on `minipc`, on whether to port Chronicler fr
 
 <!-- one line per resolved ticket -->
 
-- **The new repo and the first slice** ([02](issues/02-grilling-decide-the-new-repo-and-the-first-slice.md)): a private repo named `chronicler`, with the specs, the glossary, the vision, the data and the dashboard assets copied across. The slice is one Death Flag turn in Novel mode: Narration, then Quantifier, with today's Game tab unchanged. It must pass 81 server scenarios and 10 browser scenarios.
+- **The new repo and the first slice** ([02](issues/02-grilling-decide-the-new-repo-and-the-first-slice.md)): a private repo, `notsonormal/chronicler-engine-go`, with the specs, the glossary, the vision, the data and the dashboard assets copied across. The slice is one Death Flag turn in Novel mode: Narration, then Quantifier, with today's Game tab unchanged. It must pass 81 server scenarios and 10 browser scenarios.
 
 ## Not yet specified
 
