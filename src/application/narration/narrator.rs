@@ -349,7 +349,9 @@ impl Narrator {
         match generation {
             Generation::Impersonate { .. } => context.with_impersonate(true),
             Generation::Narration { guide } => context.with_guide(guide.clone()),
-            Generation::Event(_) | Generation::TypedInputDraft => context,
+            Generation::Event(_) => context,
+            // A Draft of typed input writes a player attempt, which no direction steers.
+            Generation::TypedInputDraft => context.with_objective(None),
         }
     }
 

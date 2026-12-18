@@ -72,6 +72,20 @@
           }
         },
         "additionalProperties": false
+      },
+      "objective": {
+        "description": "Optional key of an Objective of the World. The Trigger fires only while that Objective is current.",
+        "oneOf": [
+          { "type": "string", "minLength": 1 },
+          { "type": "null" }
+        ]
+      },
+      "after": {
+        "description": "Optional count of Narrations. The Trigger fires only once its Objective has been current for that many Narrations. Needs objective.",
+        "oneOf": [
+          { "type": "integer", "minimum": 0 },
+          { "type": "null" }
+        ]
       }
     },
     "required": ["key", "repeat"],

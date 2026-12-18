@@ -454,6 +454,97 @@ class LorebookAndScenarioValidationTests(unittest.TestCase):
         self.assertNotIn("katryn", out)
 
 
+class ObjectiveValidationTests(unittest.TestCase):
+    SCHEMAS = REPO_ROOT / "data" / "schemas"
+
+    @staticmethod
+    def _objectives(*extra: dict) -> list[dict]:
+        return [
+            {"key": "arrive", "direction": "Pressure.", "done_when": "The Persona arrived."},
+            {"key": "leave", "direction": "More pressure.", "done_by": "door_closes"},
+            *extra,
+        ]
+
+    def check(self, objectives, triggers_by_key=None) -> tuple[int, str]:
+        triggers = {"door_closes": {"key": "door_closes"}, **(triggers_by_key or {})}
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_world_objectives(Path("objectives.json"), objectives, triggers)
+        return errors, output.getvalue()
+
+    def test_a_valid_list_passes_and_the_last_may_have_no_way_to_be_done(self) -> None:
+        errors, out = self.check(self._objectives({"key": "end", "direction": "The end."}))
+        self.assertEqual((errors, out), (0, ""))
+
+    def test_a_bad_duplicate_or_blank_key_or_direction_fails(self) -> None:
+        last = {"key": "Bad Key", "direction": " "}
+        errors, out = self.check(self._objectives(last))
+        self.assertEqual(errors, 2)
+        self.assertIn("invalid key", out)
+        self.assertIn("blank direction", out)
+        errors, out = self.check(self._objectives({"key": "arrive", "direction": "x"}))
+        self.assertEqual(errors, 1)
+        self.assertIn("reuses a key", out)
+
+    def test_both_or_neither_way_to_be_done_fails_before_the_last(self) -> None:
+        both = {"key": "a", "direction": "x", "done_when": "y", "done_by": "door_closes"}
+        neither = {"key": "b", "direction": "x"}
+        errors, out = self.check([both, neither, {"key": "c", "direction": "x"}])
+        self.assertEqual(errors, 2)
+        self.assertIn("both done_when and done_by", out)
+        self.assertIn("neither done_when nor done_by", out)
+
+    def test_done_by_must_name_a_trigger_of_that_objective_or_of_none(self) -> None:
+        objectives = self._objectives({"key": "end", "direction": "x"})
+        errors, out = self.check(objectives, {"door_closes": {"key": "door_closes", "objective": "end"}})
+        self.assertEqual(errors, 1)
+        self.assertIn("belongs to Objective 'end'", out)
+        errors, out = self.check(objectives, {"door_closes": {"key": "door_closes", "objective": "leave"}})
+        self.assertEqual((errors, out), (0, ""))
+        errors, out = self.check([{"key": "a", "direction": "x", "done_by": "nothing"}])
+        self.assertEqual(errors, 1)
+        self.assertIn("unknown Trigger 'nothing'", out)
+
+    def check_references(self, objectives, triggers, scenarios) -> tuple[int, str]:
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_objective_references(Path("world.json"), objectives, triggers, scenarios)
+        return errors, output.getvalue()
+
+    def test_a_trigger_or_scenario_objective_that_the_world_lacks_fails(self) -> None:
+        objectives = [{"key": "arrive"}]
+        triggers = [{"key": "t", "objective": "gone"}, {"key": "u", "objective": "arrive"}]
+        scenarios = [{"id": "s1", "objective": "gone"}, {"id": "s2", "objective": "arrive"}]
+        errors, out = self.check_references(objectives, triggers, scenarios)
+        self.assertEqual(errors, 2)
+        self.assertIn("Trigger 't' names Objective 'gone'", out)
+        self.assertIn("Scenario s1", out)
+        errors, out = self.check_references([], triggers[:1], scenarios[:1])
+        self.assertEqual(errors, 2)
+        self.assertIn("the World has no Objectives", out)
+
+    def test_after_needs_an_objective_and_a_repeating_one_warns(self) -> None:
+        objectives = [{"key": "arrive"}]
+        errors, out = self.check_references(objectives, [{"key": "t", "after": 2}], [])
+        self.assertEqual(errors, 1)
+        self.assertIn("'after' without an Objective", out)
+        repeating = {"key": "t", "objective": "arrive", "after": 2, "repeat": True}
+        errors, out = self.check_references(objectives, [repeating], [])
+        self.assertEqual(errors, 0)
+        self.assertIn("WARN:", out)
+
+    def test_the_schemas_accept_the_new_fields_and_refuse_a_wrong_shape(self) -> None:
+        objectives = vd.load_json(self.SCHEMAS / "objectives.schema.json")
+        validator = vd.jsonschema.Draft7Validator
+        self.assertEqual(list(validator(objectives).iter_errors(self._objectives())), [])
+        extra = [{"key": "a", "direction": "x", "hint": "y"}]
+        self.assertNotEqual(list(validator(objectives).iter_errors(extra)), [])
+        triggers = vd.load_json(self.SCHEMAS / "triggers.schema.json")
+        timed = [{"key": "t", "repeat": False, "objective": "arrive", "after": 3}]
+        self.assertEqual(list(validator(triggers).iter_errors(timed)), [])
+        self.assertNotEqual(
+            list(validator(triggers).iter_errors([{**timed[0], "after": -1}])), []
+        )
+
+
 class PersonaFolderTests(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
