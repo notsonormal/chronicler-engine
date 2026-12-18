@@ -25,7 +25,7 @@ A decision, backed by measurements on `minipc`, on whether to port Chronicler fr
   4. The port plan. Each later slice is measured against the pass numbers at about 25 %, 50 % and 75 % of the code. If a check fails, the port stops and the owner decides again.
 - **No Rust control (owner, 2026-12-18).** The measurements do not include Rust on a newer toolchain. The memory pass number very likely rules out today's Rust anyway: one build after an edit peaked at about 2 GB in October, so 3 agents need about 6 GB before pi and Chromium (inferred). A toolchain upgrade does not change the memory per build.
 - **TypeScript (owner, 2026-12-18).** TypeScript is only in the quick check. The port is Go unless the quick check shows a problem with Go. The TypeScript candidates found use Node, not Bun ([comparable codebases](assets/comparable-codebases.md)).
-- **The first slice (owner, 2026-12-18).** One Narration from end to end: start a Game in an existing World, send an Action, and show the Narration in the story log. It covers storage (WAL mode), prompt assembly, a model call with streaming against a fake model, an HTML fragment with HTMX, the busy state of the Job, and one guardrail check. An easy tab was rejected, because a slice exists to find the problems early.
+- **The first slice (owner, 2026-12-18).** One Narration from end to end: start a Game in an existing World, send an Action, and show the Narration in the story log. It covers storage (WAL mode), prompt assembly, a model call against a fake model, an HTML fragment with HTMX, the busy state of the Job, and one guardrail check. There is no streaming: Chronicler does not stream today, and the unchanged dashboard JS cannot show partial text. An easy tab was rejected, because a slice exists to find the problems early.
 - **The Rust repo during the port (owner, 2026-12-18).** Nothing changes until the decision. After a decision to port, the Rust repo gets only bug fixes and gameplay tuning, and new features go into the Go repo.
 - **Facts about this repo (known, at `c8522946`).**
   - `src/` holds 58k lines: about 38k production and 20k unit-test lines. `tests/` holds 78k lines, 20k of them browser tests on `playwright-rs`.
@@ -41,13 +41,17 @@ A decision, backed by measurements on `minipc`, on whether to port Chronicler fr
 
 <!-- one line per resolved ticket -->
 
+- **The new repo and the first slice** ([02](issues/02-grilling-decide-the-new-repo-and-the-first-slice.md)): a private repo named `chronicler`, with the specs, the glossary, the vision, the data and the dashboard assets copied across. The slice is one Death Flag turn in Novel mode: Narration, then Quantifier, with today's Game tab unchanged. It must pass 81 server scenarios and 10 browser scenarios.
+
 ## Not yet specified
 
 - **The port plan:** the order of the later slices, and the code size at each checkpoint.
 - **Tests in the new repo:** the tests come from the specs in `docs/specs/`, one slice at a time. The browser tests probably use TypeScript Playwright against the Go server, because Playwright for Go is a community project that lags behind.
 - **Guardrails in Go:** how today's arch-lint and `syn` rules move to `go/analysis` analyzers and `depguard`.
 - **The text check:** what replaces Harper, which has no Go binding (the research report, section 5).
-- **The agent setup of the new repo** beyond the first slice: `AGENTS.md`, the build script, and which skills to carry over.
+- **The agent setup of the new repo** beyond the first slice: `AGENTS.md`, the build script, and which skills and scripts to carry over. The owner's direction (2026-12-18): copy across only what the work needs, and add more as it is needed. The workflow skills and the work records stay in this repo, or become global skills.
+- **Docs in the new repo:** docs that explain how the code works are written there for the Go code, not moved from here (owner, 2026-12-18).
+- **Which Worlds may go public:** The PK Girl adapts a free 2002 ADRIFT game by Robert Goodwin (`work/wayfinder-maps/new-worlds/issues/06-research-a-source-dossier-of-the-pk-girl.md`). The repo does not record where Redmist Estate and Death Flag came from. The new repo stays private until the decision, so this waits until then.
 - **This repo after the port:** making it private, and when.
 
 ## Out of scope
