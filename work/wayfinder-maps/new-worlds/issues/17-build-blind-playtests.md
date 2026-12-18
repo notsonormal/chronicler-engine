@@ -1,7 +1,7 @@
 # Build: blind playtests with play styles
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by:
 Plan review: done at `6fd980d8`. The owner decided the last section on 2026-12-18.
 
