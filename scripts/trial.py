@@ -31,6 +31,11 @@ existing ``trial-{repeat}`` folder. The client writes ``story.json`` and
 them. ``rebuild`` writes both from the DB, adds the rows of the pack's Game that
 are still in the DB to ``calls.jsonl``, and exports the pack.
 
+For a World with ``objectives.json`` the pack also holds ``objectives.json``: for each
+Objective the Message where it became current and where it was done, and its Narrations,
+counted from the Messages and checked against the count in the Swipe state. ``export_pack``
+writes it, so ``run``, ``export``, ``rebuild`` and ``blind_playtest.py`` all do.
+
 ``resume`` needs the probe server too, and a pack with ``run.json``: run
 ``rebuild`` first on a pack that a dead client left. It plays the stopped Game of
 the pack into the same pack until the Game has played the Budget of the pack's
@@ -60,6 +65,8 @@ from datetime import datetime
 from enum import Enum
 from pathlib import Path
 from typing import Callable, NamedTuple
+
+WORLDS_DIR = Path(__file__).resolve().parent.parent / "data" / "worlds"
 
 DEFAULT_BASE = "http://127.0.0.1:3001"
 DEFAULT_DB = "db/chronicler_3001.db"
@@ -1508,6 +1515,179 @@ def read_story(pack):
     return story
 
 
+class ObjectivePosition(NamedTuple):
+    """`index` is the place in the World's list, and the list length means that all are done."""
+
+    index: int
+    narrations: int | None
+
+
+def world_objective_keys(world_key):
+    path = WORLDS_DIR / str(world_key) / "objectives.json"
+    if not world_key or not path.is_file():
+        return []
+    return [objective["key"] for objective in json.loads(path.read_text(encoding="utf-8"))]
+
+
+def objective_position(entry, keys):
+    progress = (swipe_state(entry) or {}).get("objective")
+    if progress == "done":
+        return ObjectivePosition(len(keys), None)
+    current = progress.get("current") if isinstance(progress, dict) else None
+    if not current or current.get("key") not in keys:
+        return None
+    return ObjectivePosition(keys.index(current["key"]), current.get("narrations"))
+
+
+def is_counted_narration(entry):
+    return entry["message_type"] == "Narration" and not entry.get("event_header")
+
+
+def new_objective_row(key):
+    return {
+        "key": key,
+        "became_current": "not reached",
+        "done_at": None,
+        "done_at_position": None,
+        "narrations": 0,
+        "event_narrations": 0,
+        "state_narrations": None,
+        "count_matches": None,
+    }
+
+
+def objective_rows(story, keys):
+    """One row per Objective of the World, read from the Swipe state of each Message.
+
+    A Narration belongs to the Objective that the Swipe state before it holds, because the
+    engine counts it before the Objective can end. The opening Message is no Narration of any
+    Objective. An event Narration is counted apart, as the engine does not count it.
+    """
+    rows_by_index = [new_objective_row(key) for key in keys]
+    positions = [objective_position(entry, keys) for entry in story]
+    previous = None
+    finishing_counted = {}
+    for place, (entry, position) in enumerate(zip(story, positions)):
+        if position is None:
+            continue
+        if previous is None:
+            for row in rows_by_index[: position.index]:
+                row["became_current"] = "before the start"
+            if position.index < len(keys):
+                rows_by_index[position.index]["became_current"] = "start"
+        else:
+            row = rows_by_index[previous.index]
+            if is_counted_narration(entry):
+                row["narrations"] += 1
+            elif entry.get("event_header"):
+                row["event_narrations"] += 1
+            if position.index != previous.index:
+                row["done_at"] = entry["id"]
+                row["done_at_position"] = place
+                finishing_counted[previous.index] = is_counted_narration(entry)
+                if position.index < len(keys):
+                    rows_by_index[position.index]["became_current"] = entry["id"]
+        if position.narrations is not None:
+            rows_by_index[position.index]["state_narrations"] = position.narrations
+        previous = position
+    for index, row in enumerate(rows_by_index):
+        if row["state_narrations"] is not None:
+            expected = row["narrations"] - (1 if finishing_counted.get(index) else 0)
+            row["count_matches"] = expected == row["state_narrations"]
+    return rows_by_index, positions
+
+
+def longest_stretch(story, positions):
+    """The longest run of Messages in which no Objective was done, or `None` without a state."""
+    known = [place for place, position in enumerate(positions) if position is not None]
+    if not known:
+        return None
+    boundaries = [known[0]]
+    for before, after in zip(known, known[1:]):
+        if positions[after].index != positions[before].index:
+            boundaries.append(after)
+    ends_on_progress = boundaries[-1] == known[-1]
+    if not ends_on_progress:
+        boundaries.append(known[-1])
+    best = None
+    for start, end in zip(boundaries, boundaries[1:]):
+        if best is None or end - start > best[1] - best[0]:
+            best = (start, end)
+    if best is None:
+        best = (known[0], known[-1])
+    start, end = best
+    return {
+        "messages": end - start,
+        "from_message": story[start]["id"],
+        "to_message": story[end]["id"],
+        "open": end == known[-1] and not ends_on_progress,
+    }
+
+
+def objective_record(setup, story):
+    """The Message and the count of Narrations of each Objective, or `None` for a World with
+    no Objectives or a pack that no Swipe state of an Objective reaches."""
+    keys = world_objective_keys(setup.get("world"))
+    if not keys:
+        return None
+    rows_by_index, positions = objective_rows(story, keys)
+    if all(position is None for position in positions):
+        return None
+    return {
+        "world": setup["world"],
+        "objectives": rows_by_index,
+        "longest_stretch": longest_stretch(story, positions),
+    }
+
+
+def objective_summary(record):
+    if record is None:
+        return None
+    rows_by_index = record["objectives"]
+    return {
+        "done": sum(1 for row in rows_by_index if row["done_at"] is not None),
+        "not_reached": [
+            row["key"] for row in rows_by_index if row["became_current"] == "not reached"
+        ],
+        "longest_stretch": record["longest_stretch"],
+    }
+
+
+def objective_lines(pack):
+    record = pack.objective_record
+    if record is None:
+        return []
+    lines = [
+        "## Objectives\n",
+        "Each Message's Swipe state names the current Objective. An Objective is done at the "
+        "first Message whose state names a later one. Narrations are the Narrations of the "
+        "Objective, counted from the Messages as the engine counts them: an event Narration "
+        "does not add, and its own number is beside it. The opening Message counts for none. "
+        "`differs` marks a count that the Swipe state does not confirm.\n",
+        "| Objective | Became current | Done at | Narrations | Event Narrations |\n"
+        "|---|---|---|---|---|",
+    ]
+    for row in record["objectives"]:
+        became = row["became_current"]
+        became = f"#{became}" if isinstance(became, int) else became
+        done = f'#{row["done_at"]}' if row["done_at"] is not None else "-"
+        narrations = str(row["narrations"]) if row["became_current"] != "not reached" else "-"
+        if row["count_matches"] is False:
+            narrations += f' (differs: state says {row["state_narrations"]})'
+        events = str(row["event_narrations"]) if row["became_current"] != "not reached" else "-"
+        lines.append(f'| `{row["key"]}` | {became} | {done} | {narrations} | {events} |')
+    stretch = record["longest_stretch"]
+    if stretch:
+        lines.append(
+            f'\nLongest stretch with no Objective done: {stretch["messages"]} Messages, '
+            f'from #{stretch["from_message"]} to #{stretch["to_message"]}'
+            + (", still open at the end of the story" if stretch["open"] else "")
+            + "."
+        )
+    lines.append("")
+    return lines
+
+
 STORY_CALL_LABELS_IN_PACK_ORDER = {
     "narration": "Narration",
     "impersonate": "Impersonate",
@@ -1654,6 +1834,7 @@ class PackData:
     trailing: list
     kinds: dict
     waits: Waits
+    objective_record: dict | None = None
 
     @property
     def tokens_in(self):
@@ -1732,6 +1913,7 @@ def load_pack(folder):
         trailing,
         kind_totals(calls),
         read_waits(calls, story),
+        objective_record(setup, story),
     )
 
 
@@ -2089,6 +2271,7 @@ def write_pack_markdown(pack):
     lines = [f"# Reading pack — {pack.folder.name}\n"]
     lines += setup_lines(pack)
     lines += summary_lines(pack)
+    lines += objective_lines(pack)
     lines += failure_and_cut_lines(pack)
     lines += wait_lines(pack)
     lines += story_lines(pack)
@@ -2109,6 +2292,7 @@ def write_summary(pack):
         "card_changes": sum(len(card_changes_of(entry)) for entry in pack.story),
         "first_cut_call": first_cut["id"] if first_cut else None,
         "waits": wait_summary(pack.waits),
+        "objectives": objective_summary(pack.objective_record),
         "words_narration": [
             words(entry["text"])
             for entry in pack.story
@@ -2125,11 +2309,20 @@ def write_summary(pack):
     )
 
 
+def write_objective_record(pack):
+    path = pack.folder / "objectives.json"
+    if pack.objective_record is None:
+        path.unlink(missing_ok=True)
+        return
+    path.write_text(json.dumps(pack.objective_record, indent=2), encoding="utf-8")
+
+
 def export_pack(folder):
     pack = load_pack(Path(folder))
     write_call_files(pack)
     write_pack_markdown(pack)
     write_summary(pack)
+    write_objective_record(pack)
     return pack
 
 
@@ -2165,6 +2358,22 @@ def compare_packs(packs, out):
     row("Failed calls", lambda s: s["failed"])
     row("Card changes", lambda s: s.get("card_changes", 0))
     row("First history cut (call)", lambda s: s["first_cut_call"] or "none")
+    row(
+        "Objectives done / not reached",
+        lambda s: (
+            f'{s["objectives"]["done"]} / {len(s["objectives"]["not_reached"])}'
+            if s.get("objectives")
+            else "-"
+        ),
+    )
+    row(
+        "Longest stretch with no Objective done (Messages)",
+        lambda s: (
+            (s["objectives"]["longest_stretch"] or {}).get("messages", "-")
+            if s.get("objectives")
+            else "-"
+        ),
+    )
     row("Narration words (median)", lambda s: median_of(s["words_narration"]))
     row("Input words (median)", lambda s: median_of(s["words_input"]))
     kinds = [

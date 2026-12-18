@@ -53,7 +53,10 @@ A pack is the folder `trial-<repeat>/`. A blind playtest writes it as `<out>/<st
 | `story.json` | The Messages of the Game, with the Swipe state of each one. |
 | `run.json` | The Game, the Cycles played, the tokens, the restarts, and the reason the run stopped. |
 | `summary.json` | The numbers that `compare` reads. |
-| pack.md | The report to read first: the setup, the summary, the failures and cuts, the waits, and the story. |
+| `objectives.json` | For each Objective of the World: the Message where it became current, the Message where it was done, and its Narrations. Only for a World with Objectives. |
+| pack.md | The report to read first: the setup, the summary, the Objectives, the failures and cuts, the waits, and the story. |
+
+The script reads the Objective of each Message from its Swipe state and the Objectives of the World from `data/worlds/<world>/objectives.json`. An Objective is done at the first Message whose state names a later one. It counts the Narrations of each Objective from the Messages, and marks a count that the state does not confirm. An event Narration is counted in a second number, because the engine does not count it. An Objective that no Message reached shows "not reached", and the Objective that the Game started on shows "start". `summary.json` and `compare` also hold the longest stretch of Messages with no Objective done. `trial.py run`, `trial.py export`, `trial.py rebuild` and `blind_playtest.py` all write this record.
 
 The engine keeps only the newest 1,000 LLM messages over all Games. The script copies each new row into `calls.jsonl` while the trial plays, so a long trial does not lose its early calls. The script reads only the rows of its own Game.
 

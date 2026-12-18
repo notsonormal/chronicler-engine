@@ -92,13 +92,13 @@
         {
             "key": "plot_outline",
             "name": "The plot outline",
-            "text": "The plot of the story, as an author knows it. Play is free between its turning points, and the order is likely, not certain. Do not push {{user}} through it; let his choices lead, and let the story catch up with them.\n\nChapter 1, An Evening of Incident. {{user}} rides to Majesty Mall in Rittersburg for ice cream. Laurie waits on the bench by the fountain; her friend Monika and her sister Cassie join her, and the three go to the ice cream parlor. Two kidnappers in raincoats take Cassie, and a helicopter carries her away. Laurie begs {{user}} to follow on his motorcycle, which starts despite its sabotage. They ride to Langston Bridge, and in the bar nearby Dustin, Gene and Samson can give clues. They climb in through a small window of a large grey office building, and an alarm rings.\nChapter 2, The Rescue of Cassandra. In the building and its cellar, Laurie breaks down and is held. Kidnappers go for Cassie with a syringe; her power bends the needle. {{user}} and Laurie defeat the three kidnappers and free Cassie. In a side room Saffy Lee is tied to a chair; she may be freed. The three ride away on the motorcycle.\nChapter 3, Friends and Clues. They shelter at Monika's house. On the second day Ethan, a hacker who loves Laurie, searches for R.O.S.A. and needs help with a password. Saffy confronts two drunks by the grey building. In the plaza a stranger hands {{user}} a card.\nChapter 4, A Suspicious Encounter. In the cafe Katryn Bellacue meets {{user}} and invites him to the industrial site at night; Dustin warns him of her. Monika cooks, Cassie wants ice cream and the plaza, and at dinner there is a knock at the door.\nChapter 5, The Enemy Revealed. R.O.S.A. strikes back, and someone close to {{user}} is taken.\nChapter 6, Missing. The one taken is missed, and the others wait. R.O.S.A.'s main base is hidden: nobody at the start knows where it is, but someone in the plaza district can tell, for a price.\nChapter 7, Psychokinetic Showdown. The story ends with a confrontation at the base.\nEpilogue, one week later. The story closes with an epilogue.\n\nThe eight women Laurie, Cassie, Monika, Saffy, Aileen, Katryn, Bengte and Josie are each a possible romance, with their own hints in their cards. None is required, and the story ends well without one.",
+            "text": "Rittersburg is a mid-sized American city, and the story takes place over three summer days. {{user}} stops at Majesty Mall for ice cream, and a kidnapping drags him into a hunt for R.O.S.A., a hidden organization that takes people with psychic powers. Laurie and Cassie are the sisters it wants. Other women cross his path, and each could be a romance, but none is required.",
             "mode": "always_on"
         },
         {
             "key": "rosa",
             "name": "R.O.S.A.",
-            "text": "R.O.S.A. stands for 'Research of Supernormal Abilities'. On the surface it is a harmless fringe group that studies unusual human abilities. In fact, it kidnaps people who show signs of ability, mostly young women, and holds them at its main base, whose location is hidden: nobody at the start knows where it is, though someone in the plaza district can tell, for a price. All kidnappings in Rittersburg are linked to it. It was founded by Terrance Carter to help gifted psychics realize their potential; he died, and another leads it now. Its officers all have a supernormal power. People in Rittersburg do not speak of it openly. The kidnappers keep a temporary hideout in the cellar of an office building by Langston Bridge before they move their victims to the main facility.",
+            "text": "R.O.S.A. stands for 'Research of Supernormal Abilities'. On the surface it is a harmless fringe group that studies unusual human abilities. In fact, it kidnaps people who show signs of ability, mostly young women, and holds them at its main base, whose location is hidden. All kidnappings in Rittersburg are linked to it. Its officers all have a supernormal power. People in Rittersburg do not speak of it openly.",
             "mode": "always_on"
         },
         {
@@ -139,7 +139,7 @@
         {
             "key": "umbrella_seller",
             "name": "The umbrella seller",
-            "text": "The umbrella seller is an old man, stooped, with head down even while he walks, worn and baggy clothes, a hairless head like a speckled tan egg, and several umbrellas strapped to his back. He walks a loop in the plaza district; he sells umbrellas, $2.50 each, and he will tell anything he knows, but not for free: a buck before a question. He knows R.O.S.A., Octal, Katryn, Dustin, Chadwick, Terrance Carter and the Hemmings sisters, and he alone gives directions to R.O.S.A.'s base, a silo in Wautomec Valley: down the valley road and east through the hidden pass between the mountains. He does not recommend going: 'My directions are good enough to get you there, but that doesn't mean I recommend going in the first place.' He has no family and says so with no self-pity.",
+            "text": "The umbrella seller is an old man, stooped, with head down even while he walks, worn and baggy clothes, a hairless head like a speckled tan egg, and several umbrellas strapped to his back. He walks a loop in the plaza district; he sells umbrellas, $2.50 each, and he will tell anything he knows, but not for free: a buck before a question. He has no family and says so with no self-pity.",
             "mode": "keyed",
             "keys": [
                 "umbrella seller",
@@ -147,6 +147,30 @@
                 "peddler",
                 "umbrellas"
             ]
+        },
+        {
+            "key": "monikas_guests",
+            "name": "Monika's guests",
+            "text": "Monika gives her guests her sofa, a mattress and breakfast, and her whole house: 'My food is {{user}}'s food. Think like that!' She warms when {{user}} puts a mattress down on the floor so that Laurie has a bed. She feels bad for having brought Cassie to the mall that night: 'I know that it wasn't my fault, but I still wish that I hadn't done it.'",
+            "mode": "keyed"
+        },
+        {
+            "key": "laurie_at_ethans_den",
+            "name": "Laurie at Ethan's den",
+            "text": "Laurie warms to {{user}} when he helps Ethan with the password, and when he gives Ethan's den a little care (an air freshener).",
+            "mode": "keyed"
+        },
+        {
+            "key": "monikas_kitchen",
+            "name": "Monika in the kitchen",
+            "text": "Tonight Monika makes chicken fajitas: 'Yes, for dinner I'm making chicken fajitas. Just wait.' Cooking with her is the way into her heart. She burns her right hand, and the burn leaves a scar there. She warms when {{user}} gives her peas for the burn, and when he brings her fajita seasoning.",
+            "mode": "keyed"
+        },
+        {
+            "key": "umbrella_sellers_directions",
+            "name": "The umbrella seller's directions",
+            "text": "The umbrella seller knows R.O.S.A., Octal, Katryn, Dustin, Chadwick, Terrance Carter and the Hemmings sisters, and he alone can tell where R.O.S.A.'s base is: a silo in Wautomec Valley. His directions come at the second question, a dollar each: down the valley road and east through the hidden pass between the mountains. He does not recommend going: 'My directions are good enough to get you there, but that doesn't mean I recommend going in the first place.'",
+            "mode": "keyed"
         }
     ]
 }
