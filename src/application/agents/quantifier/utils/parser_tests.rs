@@ -250,6 +250,51 @@ fn test_parse_response_json_with_movement_null_type() {
 }
 
 #[test]
+fn test_objective_done_reads_true_when_the_answer_says_true_and_false_otherwise() {
+    let known = ["carla".to_string()];
+    let said = |field: &str| {
+        reading_of(
+            &format!(r#"{{"characters_present": ["carla"], "movement": null{field}}}"#),
+            &known,
+        )
+    };
+
+    assert!(said(r#", "objective_done": true"#).objective_done);
+    assert!(!said(r#", "objective_done": false"#).objective_done);
+    assert!(!said("").objective_done, "an absent field reads false");
+    for wrong_type in [r#""yes""#, "1", "null", r#"["true"]"#, r#"{"a": true}"#] {
+        let result = said(&format!(r#", "objective_done": {wrong_type}"#));
+        assert!(!result.objective_done, "{wrong_type} reads false");
+        assert_eq!(
+            result.characters.character_ids,
+            vec!["carla"],
+            "{wrong_type} keeps the Characters"
+        );
+    }
+}
+
+#[test]
+fn test_objective_done_reads_from_the_list_form_of_the_answer() {
+    let known = ["carla".to_string()];
+
+    let result = reading_of(r#"[["carla"], null, true]"#, &known);
+
+    assert!(result.objective_done);
+    assert_eq!(result.characters.character_ids, vec!["carla"]);
+    assert!(!reading_of(r#"[["carla"], null]"#, &known).objective_done);
+}
+
+#[test]
+fn test_objective_done_reads_false_when_the_answer_is_only_text() {
+    let result = reading_of(
+        "carla is here and the objective is done",
+        &["carla".to_string()],
+    );
+
+    assert!(!result.objective_done);
+}
+
+#[test]
 fn test_the_description_of_a_new_place_is_read_beside_its_destination() {
     let response = r#"{"characters_present": [], "movement": {"type": "entering", "destination": "Salt Lane Chandlery", "new_room_description": "A cramped shop that smells of tar."}}"#;
 

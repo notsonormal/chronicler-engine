@@ -6,6 +6,7 @@ use chronicler_engine::domain::model::lorebook::{
     CharacterMode, EntryMode, LoadedEntries, LoreEntry, Lorebook,
 };
 use chronicler_engine::domain::model::map::{MapDef, Overworld};
+use chronicler_engine::domain::model::objective::Objective;
 use chronicler_engine::domain::model::scenario::StartingScenario;
 use chronicler_engine::domain::model::settings::{
     AppSettings, NarrativePerspective, NarrativeTense, NarratorMode,
@@ -128,7 +129,12 @@ fn make_tagged_world(key: &str, tag: &str, variant: bool) -> WorldCard {
                 keys: vec![format!("{tag} Lore Key")],
             }],
         },
-        objectives: Vec::new(),
+        objectives: vec![Objective {
+            key: format!("{tag}_objective"),
+            direction: format!("{tag} direction"),
+            done_when: variant.then(|| format!("{tag} done when")),
+            done_by: (!variant).then(|| format!("{tag}_trigger")),
+        }],
     }
 }
 
@@ -199,6 +205,16 @@ fn assert_tagged_card(card: &WorldCard, key: &str, tag: &str, variant: bool) {
     );
     assert_eq!(card.lorebook.entries.len(), 1);
     assert_eq!(card.lorebook.entries[0].key, format!("{tag}_lore"));
+    assert_eq!(
+        card.objectives,
+        vec![Objective {
+            key: format!("{tag}_objective"),
+            direction: format!("{tag} direction"),
+            done_when: variant.then(|| format!("{tag} done when")),
+            done_by: (!variant).then(|| format!("{tag}_trigger")),
+        }],
+        "the Objectives must survive the re-seed, in order"
+    );
 }
 
 #[test]
