@@ -2,7 +2,7 @@
 
 Type: build (AFK)
 Status: open
-Blocked by: 14, 16
+Blocked by: 14, 16, 17
 
 ## Question
 
@@ -95,6 +95,10 @@ The owner accepted these recommendations of the plan review. The numbers are the
 9. Event Narrations do not add to the count (ticket 14, decision 2).
 10. A larger token budget for the trial that starts on the second morning. Check the cost first.
 11. The trial setup creates the passive preset in the probe database through the route. It never goes into `data/`.
+
+## Change (owner, 2026-12-18)
+
+The trials run as blind playtests of [ticket 17](17-build-blind-playtests.md). There is one run of each play style (active, passive and chaotic), plus one Autoplay run to compare. The passive Impersonate preset of decision 11 is no longer needed.
 
 ## Output
 
