@@ -56,7 +56,7 @@ The issue tracker is local markdown under `work/` (`docs/agents/issue-tracker.md
 Before you present the work or commit it to `main`, run these reviews and act on what they find. The lead agent runs them, not a sub-agent.
 
 - **You wrote or rewrote something that an agent will implement** (a plan, a build ticket, or an issue): `/improve-ai-plan` (`.agents/skills/improve-ai-plan/SKILL.md`), then `/sharpen` (`.agents/skills/sharpen/SKILL.md`).
-- **You changed agent instructions** (a skill's files, any `AGENTS.md`, a role file in `.agents/agents/` or `.pi/agents/`, `.agents/rules/`, `.pi/APPEND_SYSTEM.md`, or the global `GEMINI.md`): `/document-review` (`.agents/skills/document-review/SKILL.md`) in a `reviewer` subagent, then `/consider-the-bitter-lesson` (`.agents/skills/consider-the-bitter-lesson/SKILL.md`). On a branch, the document review of `/simple-after-plan` step 2 counts.
+- **You changed agent instructions** (a skill's files, any `AGENTS.md`, a role file in `.agents/agents/` or `.pi/agents/`, `.agents/rules/`, `.pi/APPEND_SYSTEM.md`, or a global `AGENTS.md` or `GEMINI.md`): `/document-review` (`.agents/skills/document-review/SKILL.md`) in a `reviewer` subagent, then `/consider-the-bitter-lesson` (`.agents/skills/consider-the-bitter-lesson/SKILL.md`). On a branch, the document review of `/simple-after-plan` step 2 counts.
 
 ## Sub-agents
 
