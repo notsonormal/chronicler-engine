@@ -34,7 +34,8 @@ A request names what its control showed. Delete, Retry, Retrigger, a swipe switc
 
 The shell owns only client state:
 
-- the active tab, the active Settings sub-tab, the page of the saved Games, and the open nodes and selected item of the Worlds tree, which `sessionStorage` keeps for a reload
+- the active tab, the active Settings sub-tab and the page of the saved Games, which `sessionStorage` keeps for a reload
+- the open nodes and selected item of the Worlds tree, which `sessionStorage` keeps for a reload
 - the Game filter of the LLM Messages panel
 - the open state of an error popover, a Details disclosure or a Draft's Show changes toggle, which a load keeps
 - the stamp and the Game of the screen that the page shows

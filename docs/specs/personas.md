@@ -35,7 +35,7 @@ Then the response is 200 with an empty body
 And the stored Free Persona "nomad_kai" has no World, trimmed name "Nomad Kai", and empty optional fields
 ```
 
-#### Scenario 2: Creating a Persona refuses blank names, bad keys, deleted seed keys, duplicate keys across Worlds and Free Personas, and duplicate names in the same place with 400
+#### Scenario 2: Creating a Persona answers 400 for a blank name, a bad or duplicate key, a deleted seed key, or a duplicate name
 
 ```gherkin
 Given Worlds "test" and "second_world", World Persona "test_resident" ("Test Resident") in "test", Free Persona "test_player" ("Test Player"), and a deleted seed Persona key "removed_persona"
@@ -115,7 +115,7 @@ And the client GETs the new or edit dialog, or POSTs create, update, or delete u
 Then every response is 404 naming "ephemeral" and writes nothing
 ```
 
-#### Scenario 8: A created World Persona appears in the New Game form of its World only, and matching World and Free Persona names are labeled by group
+#### Scenario 8: A created World Persona appears in the New Game form of its World only, and equal names carry a group label
 
 ```gherkin
 Given Worlds "test" and "second_world", a created World Persona "Lady Evelyn" in "second_world", and a created Free Persona "Lady Evelyn"
@@ -126,7 +126,7 @@ When a Game of "second_world" becomes active and the client GET /fragment/games/
 Then "Lady Evelyn" of "second_world" is visible under "World Personas" alongside the Free Persona "Lady Evelyn" under "Free Personas"
 ```
 
-#### Scenario 9: Uploading a portrait into a slot of a World Persona or a Free Persona stores the image, names it on the Persona, and serves it at /images/<hash>
+#### Scenario 9: Uploading a portrait into a Persona slot stores the image, names it on the Persona, and serves it at /images/<hash>
 
 ```gherkin
 Given a World "test"
@@ -138,7 +138,7 @@ And GET /images/<hash> answers 200 with the bytes and a content type taken from 
 And the picker of the edit form of the Free Persona lists the uploads
 ```
 
-#### Scenario 10: A Persona file of a refused type or size answers 400 or 413, and a save that fails after the file is read stores nothing
+#### Scenario 10: A Persona file of a refused type or size answers 400 or 413, and a save that fails after the read stores nothing
 
 The form of a card save has a size limit of 21 MB: two images of 10 MB and 1 MB for the text fields.
 

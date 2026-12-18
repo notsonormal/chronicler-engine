@@ -86,7 +86,9 @@ When Messages exist and the cut keeps none, a marker inside `<ConversationHistor
 
 ## Story memory
 
-The `<StoryMemory>` block holds the story memory of the call. It follows Layer 3 in the first `user` part, so it stands before the first history entry and before any post-cut `<LoadedLore>` block. `<Opening>` holds the first Message of the story, and `<MemoryEntries>` holds the memory entries of the Messages that left the history. Once the history passes its space, a share of the history space holds `<StoryMemory>` and any post-cut `<LoadedLore>` block. That share also covers extra relationship lines added by memory-unlocked keyed Characters on later in-history cards. Oldest memory entries drop first until the combined layers fit that share, while `<Opening>` stays whole. Card changes share the same hold-back gate across `<CharacterCards>`, `<Persona>`, and Persona template variables. Only the memory writer writes card changes today, and a writer change takes effect once its source Message leaves kept history.
+The `<StoryMemory>` block holds the story memory of the call. It follows Layer 3 in the first `user` part, so it stands before the first history entry and before any post-cut `<LoadedLore>` block. `<Opening>` holds the first Message of the story, and `<MemoryEntries>` holds the memory entries of the Messages that left the history.
+
+Once the history passes its space, a share of the history space holds `<StoryMemory>` and any post-cut `<LoadedLore>` block. That share also covers extra relationship lines added by memory-unlocked keyed Characters on later in-history cards. Oldest memory entries drop first until the combined layers fit that share, while `<Opening>` stays whole. Card changes share the same hold-back gate across `<CharacterCards>`, `<Persona>`, and Persona template variables. Only the memory writer writes card changes today, and a writer change takes effect once its source Message leaves kept history.
 
 ## Section Definitions
 

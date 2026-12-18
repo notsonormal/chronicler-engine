@@ -125,7 +125,7 @@ When the client POST /worlds/test/characters/uploader with both names kept in he
 Then the response is 200 and the edit form of "uploader" still names both images
 ```
 
-#### Scenario 11: A file of a refused type or size answers 400 or 413 and stores nothing, and so does a save that fails after the file is read
+#### Scenario 11: A file of a refused type or size answers 400 or 413, and a save that fails after the read stores nothing
 
 The form of a card save has a size limit of 21 MB: two images of 10 MB and 1 MB for the text fields.
 
@@ -148,7 +148,7 @@ When the client GET /images/<hash> for a hash that no upload holds
 Then the response is 404
 ```
 
-#### Scenario 12: An upload that no card names any more is deleted at the save or the delete, and an upload that another card names stays
+#### Scenario 12: An upload that no card names is deleted at the save or the delete, and an upload that another card names stays
 
 ```gherkin
 Given Character "uploader" in World "test", Character "twin" in World "second_world" and Free Persona "keeper", who all name the same upload in their headshot
