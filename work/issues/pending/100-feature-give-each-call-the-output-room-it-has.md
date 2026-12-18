@@ -1,4 +1,4 @@
-# Give each call the output room it has
+# Give each call the output room it has, and make the call timeout a setting
 
 Source: owner, 2026-12-17 (chat), while deciding [the spent-budget line](../../wayfinder-maps/uncomplect-audit/issues/20-task-name-a-budget-spent-on-reasoning.md) of the uncomplect audit. First filed as "Edit the token limit of a Connection on the dashboard". On 2026-12-18 the owner rejected that narrow version and accepted the rebuild below.
 
@@ -45,6 +45,11 @@ A player whose model spends its whole output on reasoning has no setting on the 
 5. **The providers were tested before any code** (results below). No provider refused a large limit, so the default stays one fixed number. It is not read from each provider's model list.
 6. **The Ollama window is its own issue:** [issue 101](101-bug-ollama-cuts-the-prompt-to-its-own-window.md).
 7. **Ticket 20 keeps the wording of the spent-budget line.**
+8. **The call timeout becomes a Connection setting, and a timeout gets its own failure** (owner, 2026-12-18, added after the plan was accepted).
+   - **known** Every call ends after 180 s, fixed in `src/adapters/driven/llm/transport/utils/client.rs`. No setting changes it.
+   - **known** A timeout reaches the player as `LlmFailure::Network`, so the dashboard shows the Unreachable line. `LlmFailure::Timeout` exists but no code creates it.
+   - **known** (logs) Chronicler does not stream, so a reply arrives only when the model has finished. The slowest calls that succeeded took 94–143 s. One Quantifier call failed at about 180 s (2026-11-11).
+   - **inferred** With Max output at 32,768, the timeout, not the token limit, is what usually stops a long reasoning run. A slow local model needs a longer timeout than DeepSeek.
 
 ## Provider test (known, 2026-12-18)
 
@@ -74,11 +79,14 @@ A player whose model spends its whole output on reasoning has no setting on the 
   - `docs/specs/prompt_presets.md` Scenario 34, "The preset parameters and the Connection ceilings set the calls", and Scenario 37, "A call whose preset sets no output token limit asks for the default of its preset type".
   - `docs/specs/story_memory.md` Scenarios 4 and 5 (the writer's ceiling and its whole output token limit).
   - The unit tests in `settings_tests.rs`, `prompt_preset_tests.rs`, `token_budget_tests.rs`, `assembler_tests.rs` and `job_tests.rs`.
-- **Docs.** `docs/diataxis/reference/narrative/prompt_system.md` (the output limit paragraphs). Add "Max output tokens" to `CONTEXT.md`. `scripts/trial.py` prints `max_tokens_ceiling` in its pack header.
+- **Call timeout.** The Connection gets a timeout in seconds, default 180, shown on the Connection form next to Max output tokens. Empty uses the default. A value must be a positive whole number; anything else answers 400. The transport reads it from the Connection, not from a constant. Spec scenarios in `docs/specs/settings.md` for a saved value, an empty value and a refused value.
+- **Timeout failure.** A reqwest timeout (`reqwest::Error::is_timeout`), whether it happens while the engine waits for the headers or while it reads the body (`handle_response` in `transport/utils/response.rs`), becomes `LlmFailure::Timeout`. A new `GenerationFailureKind` gives it its own clamped line, with the timeout and the elapsed time in the disclosure. Add a scenario next to Scenario 7 of `docs/specs/failure_display.md`. The line's wording needs the owner.
+- **Docs.** `docs/diataxis/reference/narrative/prompt_system.md` (the output limit paragraphs) and `docs/diataxis/reference/narrative/narration_system.md` (the timeout). Add "Max output tokens" and the call timeout to `CONTEXT.md`. `scripts/trial.py` prints `max_tokens_ceiling` in its pack header.
 
 ## Open points for the build
 
-- **Output speed against the 180 s timeout.** Issue 78 saw 11,759 tokens in about 1–1.5 minutes (inferred: 130–200 tokens per second). Check the speed in the logs. If 32,768 tokens cannot finish in 180 s on the shipped DeepSeek Connection, say so in the issue's answer. Changing the timeout needs the owner.
+- **Output speed against the 180 s timeout.** Issue 78 saw 11,759 tokens in about 1–1.5 minutes (inferred: 130–200 tokens per second). Check the speed in the logs. The logs do not record the time and the token count of a call together, so log both on each call first. If 32,768 tokens cannot finish in 180 s on the shipped DeepSeek Connection, propose a different default timeout to the owner.
+- **Timeout line wording.** Propose the line for the new failure kind to the owner before the spec scenario is written. It should name what ran out (time) and only a remedy the dashboard offers.
 - **Agent prompt size.** Quantifier and Options calls do not count their prompt against the window today. Count it, or ask for min(Max output, window − safety margin) and let the provider refuse an overflow.
 
 ## Done when
@@ -86,4 +94,5 @@ A player whose model spends its whole output on reasoning has no setting on the 
 - No call asks for a fixed budget. Each call asks for min(Max output, the room its window leaves), with tests for narration, the Agents and the story memory writer.
 - The Connection form edits Max output tokens, with spec scenarios for a saved value, an empty value and a refused value.
 - The History default is set from a measurement written in the issue's answer.
+- The Connection form edits the call timeout, and a call that runs past it shows its own failure line, with spec scenarios and tests.
 - Scenario 7 of `docs/specs/failure_display.md`, "A spent token budget clamps to its own line with the counts in the disclosure", and its test still hold: the spent-budget line names no setting.
