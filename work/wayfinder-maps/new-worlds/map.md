@@ -60,6 +60,7 @@ A written way to choose and build Worlds that are fun to play in Chronicler. It 
 
 ## Not yet specified
 
+- **A guide for World authors in `docs/`.** About one page of the stable rules, with pointers to the reference docs. It is written near the end of this map, when Objectives, story stages and playtests have settled what an author must know. Today the guidance is only in [the notes for writing a World](assets/notes-for-writing-a-world.md) (docs audit and owner, 2026-12-18).
 - **Refresh a seeded World from its files.** The seed skips a World that the database already has, so an edit of a World's files never reaches an old database. [Build Objectives](issues/14-build-objectives.md), decision 9, chose a separate ticket for this, needed before the owner plays The PK Girl with Objectives on his own database.
 - **Where sources come from and how to pick one.** Ticket 04 described 14 candidates in facts; the owner picked The PK Girl. Still open: what makes one source easier to adapt than another.
 - **How to distil a source into a World.** A repeatable process, and a template for the World, its Scenarios, Characters and Triggers. Ticket 05 wrote the facts it builds on in [notes-for-writing-a-world.md](assets/notes-for-writing-a-world.md). How a World states its changes from the source's canon is provisional (ticket 02).
