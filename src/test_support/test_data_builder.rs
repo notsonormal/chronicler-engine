@@ -7,6 +7,7 @@ use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::game::GameId;
 use crate::domain::model::lorebook::Lorebook;
 use crate::domain::model::map::{MapDef, Overworld, Region, Room};
+use crate::domain::model::objective::Objective;
 use crate::domain::model::trigger::Trigger;
 use crate::domain::model::world::WorldCard;
 
@@ -33,7 +34,7 @@ impl TestDataBuilder {
                     .to_string(),
                 characters_present: vec!["character_1".to_string()],
                 fired_triggers: vec![],
-objective: None,
+                objective: None,
             }],
             ..Default::default()
         };
@@ -139,6 +140,17 @@ objective: None,
 
     pub fn triggers(mut self, triggers: Vec<Trigger>) -> Self {
         self.world.triggers = triggers;
+        self
+    }
+
+    pub fn objectives(mut self, objectives: Vec<Objective>) -> Self {
+        self.world.objectives = objectives;
+        self
+    }
+
+    /// The Objective that a Game of the first Scenario starts at.
+    pub fn starting_objective(mut self, key: &str) -> Self {
+        self.world.scenarios[0].objective = Some(key.to_string());
         self
     }
 
