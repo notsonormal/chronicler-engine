@@ -16,6 +16,7 @@ Build a playtest that a model plays blind. The player sees only what a person se
   - **Active:** follows the hooks, wants the story to move, and is happy to try things.
   - **Passive:** reacts to what happens and follows when pulled, but does not go looking.
   - **Chaotic:** does the opposite of what the story wants and tests how far it bends.
+  The owner then chose Bartle's four player types instead (decision 6).
 - **The pull is the World's choice (owner, 2026-12-18).** A story-led World such as The PK Girl should pull the player back to its story. A free World only sets up a place and its Characters. So a playtest measures a World against its own aim.
 - **What the blind player must not see.** The World files, the cards, the lore, the Objectives, the Quantifier and the debug view. It sees the Messages, the Room and the portraits, as the screen shows them. It never sees or picks an Option (decision 2).
 - **Order with ticket 15.** Ticket 15 waits for this ticket. Ticket 15 also owns the record of each Objective and of the longest stretch with no progress, in `scripts/trial.py`. Objectives do not exist before ticket 14. So this build records none of them. Its pack keeps the stored Swipe states in `story.json`, and ticket 15 reads them.
@@ -108,7 +109,7 @@ The ticket adds no engine behaviour and no route, so it needs no spec scenario a
 
 ## Done when
 
-- `python scripts/blind_playtest.py run scripts/trial_setups/pk_girl.json --style active --base http://127.0.0.1:<port> --db db/chronicler_<port>.db --cycles 3` plays 3 Cycles. It writes `<out>/active/trial-1/` with the files of a trial pack, `player.json`, `player_calls.jsonl` and `notes.md`.
+- `python scripts/blind_playtest.py run scripts/trial_setups/pk_girl.json --style achiever --base http://127.0.0.1:<port> --db db/chronicler_<port>.db --cycles 3` plays 3 Cycles. It writes `<out>/active/trial-1/` with the files of a trial pack, `player.json`, `player_calls.jsonl` and `notes.md`.
 - `trial.py export` and `trial.py compare` run on that pack, and `loop.py score-pack` builds its cases (a test shows it).
 - The three briefs exist in `scripts/blind_styles/`, and an unknown style is refused.
 - The tests above pass, and the payload test fails when a canary is added to a payload.
@@ -123,8 +124,13 @@ The ticket adds no engine behaviour and no route, so it needs no spec scenario a
 3. The player remembers the screen (at most 50 Messages) plus short notes that it keeps for itself.
 4. Every 5 Cycles the player writes a short playtester note tagged lost, forced or fun, and one note at the end. The notes go only into `notes.md` of the pack, by Cycle. Nothing reaches the Game or the screen.
 5. The player reads the "About this World" block, as a person does.
-6. The lead agent drafts the three briefs from the owner's words, each under 120 words and naming no World. The owner edits them before any paid run.
-7. One blind run per style plus one Autoplay run to compare, 50 Cycles each, on one Scenario that ticket 15 picks.
+6. **The styles are Bartle's four player types: Achiever, Explorer, Socialiser and Killer** (Bartle, "Hearts, Clubs, Diamonds, Spades: Players Who Suit MUDs", 1996). Each brief gives the player a reason to play, not rules of behaviour, and the model works out how that player plays. Models know the four types, and the types split players by what they want from a game. Each brief names its type and adapts it to a single-player story, because Bartle's Socialisers and Killers act on other players. The briefs, each followed by "Type what you do or say next, as you would in a chat box.":
+   - **Achiever:** "You play story games as an Achiever, in Bartle's sense. You want to get somewhere: solve what is going on, reach the next part, and come out on top."
+   - **Explorer:** "You play story games as an Explorer, in Bartle's sense. You want to see what is there: new places, how things work, what lies behind each door."
+   - **Socialiser:** "You play story games as a Socialiser, in Bartle's sense. Here the people are the story's characters. You want to know them, talk with them and spend time with them."
+   - **Killer:** "You play story games as a Killer, in Bartle's sense. Here there are no other players, so you act on the world and its characters. You want your actions to have an effect: you push, provoke and do what the story does not expect. You stay inside the story's world."
+   The Killer pushes, provokes and disrupts, and his brief does not aim him at violence. A Killer read literally would test the content filter, not the story's pull. How well the player knows this kind of game is a second setting, left for later. Add it if the first runs all play like expert players.
+7. One blind run per style (four) plus one Autoplay run to compare, 50 Cycles each, on one Scenario that ticket 15 picks.
 8. The existing judges score each run with `loop.py score-pack`, and the owner reads `notes.md` and `pack.md`. A judge for "the story ignored the Action" is a later ticket.
 9. Limits per run: $0.50 for the player's calls, 3,000,000 engine tokens.
 10. The operator starts the probe servers, as for `trial.py`. Two runs at once on `wsl`, one on `minipc`, until memory use and `429` counts are measured. Ports 3001 to 3009.
