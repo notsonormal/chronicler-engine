@@ -1,5 +1,6 @@
 //! [DOC: docs/diataxis/reference/narrative/narration_system.md]
 
+use super::response::transport_failure;
 use super::request::{ChatCompletionFailure, ChatCompletionRequest, ChatCompletionsEndpoint};
 use crate::error::{EngineError, LlmFailure};
 
@@ -18,11 +19,12 @@ pub fn call_chat_completions(
     } = *request;
     let base_url = endpoint.base_url;
     let max_tokens = request.call.max_tokens;
+    let timeout_secs = request.call.connection.resolve_call_timeout_secs();
     let req_id = next_request_id();
     let start_time = std::time::Instant::now();
 
     let client = reqwest::blocking::Client::builder()
-        .timeout(std::time::Duration::from_secs(180))
+        .timeout(std::time::Duration::from_secs(u64::from(timeout_secs)))
         .build()
         .map_err(|e| ChatCompletionFailure {
             error: EngineError::Llm(LlmFailure::Network {
@@ -54,19 +56,28 @@ pub fn call_chat_completions(
         raw_request_json: raw_request_json.clone(),
     };
     match res {
-        Ok(response) => {
-            handle_response(response, req_id, start_time, &url, &raw_request_json).map_err(failed)
-        }
+        Ok(response) => handle_response(
+            response,
+            req_id,
+            start_time,
+            &url,
+            timeout_secs,
+            &raw_request_json,
+        )
+        .map_err(failed),
         Err(e) => {
             let elapsed = start_time.elapsed();
             tracing::error!(
                 "[LLM][req:{req_id}] Request failed after {:.2}s: {e}",
                 elapsed.as_secs_f64()
             );
-            Err(failed(EngineError::Llm(LlmFailure::Network {
-                url,
-                detail: format!("Request failed: {e}"),
-            })))
+            Err(failed(EngineError::Llm(transport_failure(
+                &e,
+                &url,
+                "Request failed",
+                timeout_secs,
+                elapsed,
+            ))))
         }
     }
 }

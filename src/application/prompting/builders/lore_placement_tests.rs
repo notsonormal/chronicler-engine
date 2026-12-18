@@ -392,7 +392,7 @@ fn test_history_cut_post_cut_block_and_reanchor_into_kept_history() {
     let budget = TokenBudget {
         max_context_tokens: 1800,
         max_history_tokens: 800,
-        max_tokens: 200,
+        max_output_tokens: 200,
     };
     let ctx = scene
         .prompt_context(&history, "Keep walking.")
@@ -513,7 +513,7 @@ fn test_cut_drops_oldest_memory_entry_when_its_unlocked_lore_exceeds_input_limit
     let budget = TokenBudget {
         max_context_tokens: 2000,
         max_history_tokens: 900,
-        max_tokens: 200,
+        max_output_tokens: 200,
     };
     let ctx = scene
         .prompt_context(&history, "Look ahead.")
@@ -568,7 +568,7 @@ fn test_guide_and_impersonate_resurface_pre_cut_keyed_entry_at_last_kept_message
     let budget = TokenBudget {
         max_context_tokens: 1800,
         max_history_tokens: 700,
-        max_tokens: 200,
+        max_output_tokens: 200,
     };
 
     let quiet_ctx = scene
@@ -652,7 +652,7 @@ fn test_cut_accounts_for_post_cut_relationship_delta_in_kept_history() {
     let tight_open_budget = TokenBudget {
         max_context_tokens: 1850,
         max_history_tokens: 750,
-        max_tokens: 200,
+        max_output_tokens: 200,
     };
     let open_ctx = scene
         .prompt_context(&history, "Meet Katryn.")
@@ -751,7 +751,7 @@ fn test_assembled_prompt_tracks_prompted_keyed_entries_across_cuts() {
     let budget = TokenBudget {
         max_context_tokens: 1800,
         max_history_tokens: 800,
-        max_tokens: 200,
+        max_output_tokens: 200,
     };
     let ctx = scene
         .prompt_context(&history, "Keep walking.")

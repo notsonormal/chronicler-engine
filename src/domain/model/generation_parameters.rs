@@ -16,7 +16,6 @@ const TYPED_KEYS: [&str; 2] = ["temperature", "top_p"];
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct GenerationParameters {
-    pub max_tokens: Option<u32>,
     pub temperature: Option<f64>,
     pub top_p: Option<f64>,
     /// Other samplers, written into the request body as they are.
@@ -32,7 +31,7 @@ impl GenerationParameters {
     }
 }
 
-/// Resolved per-call parameters; unlike `GenerationParameters::max_tokens`, `max_tokens` is the value sent.
+/// Resolved per-call parameters; `max_tokens` is the value sent.
 ///
 /// `connection` is the Connection whose limits sized the prompt, and the one the call is sent to:
 /// the sender takes it from here and reads no configuration of its own.
@@ -58,7 +57,7 @@ impl Default for CallSettings {
                 "Test connection",
                 crate::domain::model::llm_backend::LlmBackendType::Mock,
             ),
-            crate::domain::model::settings::DEFAULT_MAX_TOKENS,
+            crate::domain::model::settings::DEFAULT_MAX_OUTPUT_TOKENS,
         )
     }
 }

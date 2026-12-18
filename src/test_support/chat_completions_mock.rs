@@ -13,8 +13,19 @@ use std::time::Duration;
 
 const STREAM_TIMEOUT: Duration = Duration::from_secs(5);
 const BODY_TIMEOUT: Duration = Duration::from_secs(5);
+const STALL: Duration = Duration::from_secs(4);
 
 pub const STUB_ANSWER: &str = "stub answer";
+
+/// How the mock answers its one request.
+enum Reply {
+    /// A whole answer.
+    Whole { status: String, body: String },
+    /// No byte after the request.
+    Silent,
+    /// The headers and the start of a body that never ends.
+    StallsInTheBody,
+}
 
 struct ReceivedRequest {
     /// Header names in lower case.
@@ -45,14 +56,31 @@ impl ChatCompletionsMock {
         Self::responding(status, body)
     }
 
+    /// An endpoint that takes the request and then sends no byte for `STALL`, so a client with a
+    /// shorter timeout gives up while it waits for the headers.
+    pub fn silent() -> Self {
+        Self::serving(Reply::Silent)
+    }
+
+    /// An endpoint that sends the headers and the start of a body that it never finishes, so a
+    /// client with a shorter timeout gives up while it reads the body.
+    pub fn stalling_in_the_body() -> Self {
+        Self::serving(Reply::StallsInTheBody)
+    }
+
     fn responding(status: &str, body: &str) -> Self {
+        Self::serving(Reply::Whole {
+            status: status.to_string(),
+            body: body.to_string(),
+        })
+    }
+
+    fn serving(reply: Reply) -> Self {
         let (listener, base_url) = bind_local_port();
         let (sender, receiver) = mpsc::channel();
-        let body = body.to_string();
-        let status = status.to_string();
         // The mock serves one blocking request on a plain listener, outside any runtime.
         #[allow(clippy::disallowed_methods)]
-        std::thread::spawn(move || serve_one_request(&listener, &sender, &status, &body));
+        std::thread::spawn(move || serve_one_request(&listener, &sender, &reply));
         Self {
             base_url,
             receiver,
@@ -100,22 +128,41 @@ fn bind_local_port() -> (TcpListener, String) {
 fn serve_one_request(
     listener: &TcpListener,
     sender: &mpsc::Sender<ReceivedRequest>,
-    status: &str,
-    answer: &str,
+    reply: &Reply,
 ) {
     let (mut stream, _) = listener.accept().expect("accept the request");
     stream
         .set_read_timeout(Some(STREAM_TIMEOUT))
         .expect("set the read timeout");
     let request = read_request(&mut stream);
-    let response = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{answer}",
-        answer.len()
-    );
-    stream
-        .write_all(response.as_bytes())
-        .expect("write the answer");
-    sender.send(request).expect("hand the request to the test");
+    match reply {
+        Reply::Whole { status, body } => {
+            let response = format!(
+                "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            stream
+                .write_all(response.as_bytes())
+                .expect("write the answer");
+        }
+        Reply::Silent => wait_for_the_client_to_give_up(&mut stream),
+        Reply::StallsInTheBody => {
+            let _ = stream.write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 1000\r\nConnection: close\r\n\r\n{\"choices\":",
+            );
+            let _ = stream.flush();
+            wait_for_the_client_to_give_up(&mut stream);
+        }
+    }
+    // A stalled reply can outlive the test that held the receiver.
+    let _ = sender.send(request);
+}
+
+/// Reads until the client closes its end, or until `STALL` has passed.
+fn wait_for_the_client_to_give_up(stream: &mut std::net::TcpStream) {
+    let _ = stream.set_read_timeout(Some(STALL));
+    let mut sink = [0_u8; 64];
+    while matches!(stream.read(&mut sink), Ok(read) if read > 0) {}
 }
 
 #[allow(clippy::expect_used)]

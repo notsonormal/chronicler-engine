@@ -79,23 +79,23 @@ And it holds only Messages newer than the ones that the memory entries cover
 And the narrator's prompt holds the old memory entry and the new one in <MemoryEntries>, oldest first
 ```
 
-#### Scenario 4: The story memory writer call asks for no more than the ceiling of the Connection
+#### Scenario 4: The story memory writer call asks for the Max output tokens of the Connection
 
 ```gherkin
 Given a Game whose story is longer than the history space of its Connection
-And a Narration Connection whose ceiling is 700 tokens, under the output token limit of a writer call
+And a Narration Connection whose Max output tokens is 700
 When the client sends POST /action with command="look"
 Then the story memory writer call carries an output token limit of 700 tokens
 And the call names the Game
 ```
 
-#### Scenario 5: A writer call under no ceiling asks for the whole output token limit of a writer call
+#### Scenario 5: A writer call under no Max output tokens asks for the default
 
 ```gherkin
 Given a Game whose story is longer than the history space of its Connection
-And a Narration Connection with no ceiling, whose context window leaves room for the whole output token limit of a writer call
+And a Narration Connection with no Max output tokens, whose context window leaves room for the default
 When the client sends POST /action with command="look"
-Then the story memory writer call carries the whole output token limit of a writer call
+Then the story memory writer call carries an output token limit of 32,768 tokens, the default Max output tokens
 ```
 
 #### Scenario 6: One cut writes at most one history space of the Messages that left

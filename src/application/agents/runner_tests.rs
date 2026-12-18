@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use crate::adapters::driven::llm::providers::MockBackend;
 use crate::application::agents::runner::AgentRunner;
+use crate::application::prompting::token_budget::TokenBudget;
 use crate::domain::model::agent::{AgentConfig, AgentSettings, HookInput, WorldView};
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::test_support::fixtures::{
@@ -66,7 +67,8 @@ fn test_runner_from_configs_keeps_one_agent_per_hook() {
         direction: None,
     };
 
-    let reading = runner.after_narration(&input, &AgentSettings::default());
+    let reading =
+        runner.after_narration(&input, &AgentSettings::default(), TokenBudget::fallback());
 
     assert_eq!(
         reading.destination,

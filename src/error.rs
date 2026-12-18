@@ -44,9 +44,13 @@ pub enum LlmFailure {
         expected_format: &'static str,
         reason: String,
     },
-    /// Request exceeded the configured deadline before any response arrived.
-    #[error("LLM request timed out")]
-    Timeout,
+    /// The call ran past the call timeout of its Connection, while the engine waited for the
+    /// headers or read the body. Nothing of an answer is kept.
+    #[error("LLM request timed out after {elapsed_secs} s (call timeout: {timeout_secs} s)")]
+    Timeout {
+        timeout_secs: u32,
+        elapsed_secs: u64,
+    },
 }
 
 #[derive(Error, Debug)]
@@ -98,7 +102,7 @@ impl LlmFailure {
             | Self::TokenBudgetSpent { raw_response, .. }
             | Self::AnswerTooLong { raw_response, .. }
             | Self::ParseError { raw_response, .. } => Some(raw_response),
-            Self::Http { .. } | Self::Network { .. } | Self::Timeout => None,
+            Self::Http { .. } | Self::Network { .. } | Self::Timeout { .. } => None,
         }
     }
 

@@ -8,6 +8,7 @@ use crate::domain::model::agent::{AgentSettings, HookInput, OfferedSet, Role};
 use crate::application::agents::options::utils::orchestration::generate_options;
 use crate::application::agents::trait_def::EndOfJobAgent;
 use crate::application::llm_recorder::LlmCallRecorder;
+use crate::application::prompting::token_budget::TokenBudget;
 
 #[derive(Debug)]
 pub struct OptionsGeneratorAgent {
@@ -25,8 +26,15 @@ impl EndOfJobAgent for OptionsGeneratorAgent {
         Role::Options.agent_name()
     }
 
-    fn run(&self, input: &HookInput, settings: &AgentSettings) -> Result<OfferedSet, EngineError> {
-        let options = generate_options(input, self.recorder.as_ref(), settings)?;
+    // jscpd:ignore-start the Quantifier agent implements a sibling hook with the same parameters
+    fn run(
+        &self,
+        input: &HookInput,
+        settings: &AgentSettings,
+        budget: TokenBudget,
+    ) -> Result<OfferedSet, EngineError> {
+        // jscpd:ignore-end
+        let options = generate_options(input, self.recorder.as_ref(), settings, budget)?;
         Ok(OfferedSet(options))
     }
 }

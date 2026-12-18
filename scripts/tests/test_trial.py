@@ -53,7 +53,7 @@ CONNECTIONS = [
         "provider": "OpenCodeGo",
         "model": "deepseek-v4.1-flash",
         "reasoning_effort": "none",
-        "max_tokens_ceiling": 4096,
+        "max_output_tokens": 4096,
     },
     {"id": "conn-other", "provider": "OpenRouter", "model": "deepseek/deepseek-v4-flash"},
 ]
@@ -1428,7 +1428,7 @@ class HistorySizeTests(unittest.TestCase):
             stored_history_sizes(conn), {"conn-go": None, "conn-other": None}
         )
         kept = json.loads(conn.execute("select connections from settings").fetchone()[0])
-        self.assertEqual(kept[0]["max_tokens_ceiling"], 4096)
+        self.assertEqual(kept[0]["max_output_tokens"], 4096)
 
     def test_the_field_is_read_from_the_file(self):
         self.assertEqual(self.load(history_tokens=16000)["history_tokens"], 16000)
@@ -1453,7 +1453,7 @@ class HistorySizeTests(unittest.TestCase):
             stored_history_sizes(conn), {"conn-go": 16000, "conn-other": None}
         )
         kept = json.loads(conn.execute("select connections from settings").fetchone()[0])
-        self.assertEqual(kept[0]["max_tokens_ceiling"], 4096)
+        self.assertEqual(kept[0]["max_output_tokens"], 4096)
 
     def test_the_size_goes_on_the_impersonate_connection_when_it_has_its_own_slot(self):
         conn = make_db()

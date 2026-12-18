@@ -5,7 +5,10 @@ use crate::adapters::driven::llm::transport::{
 };
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::prompt_part::PromptPart;
-use crate::domain::model::settings::ReasoningEffort;
+use crate::domain::model::settings::{LlmConnection, ReasoningEffort};
+use crate::domain::model::llm_backend::LlmBackendType;
+use crate::error::{EngineError, LlmFailure};
+use crate::test_support::capture_info_logs;
 use crate::test_support::chat_completions_mock::ChatCompletionsMock;
 
 fn plain_call() -> CallSettings {
@@ -177,4 +180,74 @@ fn transport_engine_keys_win_over_the_custom_parameters() {
     assert_eq!(body["max_tokens"], 1024);
     assert_eq!(body["temperature"], 0.3);
     assert_eq!(body["reasoning_effort"], "high");
+}
+
+fn call_with_timeout(secs: u32) -> CallSettings {
+    let mut connection = LlmConnection::new("timeout-conn", "Timeout", LlmBackendType::Mock);
+    connection.call_timeout_secs = Some(secs);
+    CallSettings::new(connection, 1024)
+}
+
+fn timeout_of(
+    result: Result<super::super::ChatCompletionResult, super::super::ChatCompletionFailure>,
+) -> (u32, u64) {
+    match result.map(|_| ()).expect_err("the call must fail").error {
+        EngineError::Llm(LlmFailure::Timeout {
+            timeout_secs,
+            elapsed_secs,
+        }) => (timeout_secs, elapsed_secs),
+        other => panic!("expected a Timeout, got: {other:?}"),
+    }
+}
+
+#[test]
+fn transport_a_silent_endpoint_times_out_while_waiting_for_the_headers() {
+    let call = call_with_timeout(1);
+    let endpoint = ChatCompletionsMock::silent();
+
+    let result = call_chat_completions(
+        &plain(&endpoint),
+        &request(&call, &PromptPart::system_and_user("s", "u"), None),
+    );
+
+    let (timeout_secs, elapsed_secs) = timeout_of(result);
+    assert_eq!(timeout_secs, 1, "the timeout of the Connection decides");
+    assert!(elapsed_secs >= 1, "the failure names the time spent");
+}
+
+#[test]
+fn transport_a_body_that_stalls_times_out_while_reading_the_body() {
+    let call = call_with_timeout(1);
+    let endpoint = ChatCompletionsMock::stalling_in_the_body();
+
+    let result = call_chat_completions(
+        &plain(&endpoint),
+        &request(&call, &PromptPart::system_and_user("s", "u"), None),
+    );
+
+    let (timeout_secs, _) = timeout_of(result);
+    assert_eq!(timeout_secs, 1);
+}
+
+#[test]
+fn transport_a_successful_call_logs_its_elapsed_time_and_token_usage() {
+    let call = plain_call();
+    let endpoint = ChatCompletionsMock::answering(
+        r#"{"choices":[{"message":{"content":"hi"},"finish_reason":"stop"}],
+            "usage":{"completion_tokens":120,"completion_tokens_details":{"reasoning_tokens":80}}}"#,
+    );
+
+    let logs = capture_info_logs(|| {
+        call_chat_completions(
+            &plain(&endpoint),
+            &request(&call, &PromptPart::system_and_user("s", "u"), None),
+        )
+        .unwrap();
+    });
+
+    assert!(
+        logs.contains("Success: 2 chars in")
+            && logs.contains("120 completion tokens, 80 reasoning tokens"),
+        "the success line carries the time and the usage: {logs}"
+    );
 }

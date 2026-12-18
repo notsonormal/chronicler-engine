@@ -438,24 +438,24 @@ And the Options slot of the Novel bundle is unchanged
 
 ### The preset parameters at a model call
 
-A preset's output token limit and temperature reach the model call that the Job
-makes. A Connection's ceiling lowers the output token limit when the preset asks
-for more. Each slot reads the preset of its own kind and the Connection of its
-own kind.
+A preset's temperature reaches the model call that the Job makes. The output token
+limit of the call is the Max output tokens of the Connection, not a value of the
+preset. Each slot reads the preset of its own kind and the Connection of its own
+kind.
 
-#### Scenario 34: The preset parameters and the Connection ceilings set the calls
+#### Scenario 34: The preset samplers and the Connection's Max output set the calls
 
 ```gherkin
-Given a Game whose System preset asks for an output token limit of 900 tokens and a temperature of 0.3
-And whose Quantifier preset asks for an output token limit of 900 tokens and a temperature of 0.5
-And a Narration Connection whose ceiling is 700 tokens
-And a Quantifier Connection whose ceiling is 600 tokens
-And an Options Connection whose ceiling is 500 tokens
+Given a Game whose System preset asks for a temperature of 0.3
+And whose Quantifier preset asks for a temperature of 0.5
+And a Narration Connection whose Max output tokens is 10,000, in a window that leaves room for it
+And a Quantifier Connection whose Max output tokens is 9,000
+And an Options Connection whose Max output tokens is 8,000
 When the client POST /action with command="look"
 And the client POST /action with command="/options"
-Then the Narrator call carries an output token limit of 700 tokens, a temperature of 0.3 and the Game's id
-And the Quantifier call carries an output token limit of 600 tokens, a temperature of 0.5 and the Game's id
-And the Options call carries an output token limit of 500 tokens
+Then the Narrator call carries an output token limit of 10,000 tokens, a temperature of 0.3 and the Game's id
+And the Quantifier call carries an output token limit of 9,000 tokens, a temperature of 0.5 and the Game's id
+And the Options call carries an output token limit of 8,000 tokens
 ```
 
 ### Create with one mode, and the four lists of the panel
@@ -485,20 +485,18 @@ And the "Impersonate Prompts" section shows the name of the Impersonate preset
 And the "Options Prompts" section shows the name of the Options preset
 ```
 
-### A preset with no output token limit
+### A Connection with no Max output tokens
 
-A preset that sets no output token limit leaves its call to ask for the default of the preset type.
+A Connection that sets no Max output tokens leaves its calls to ask for the default of 32,768 tokens, whatever the preset type.
 
-#### Scenario 37: A call whose preset sets no output token limit asks for the default of its preset type
+#### Scenario 37: A call under a Connection with no Max output tokens asks for the default
 
 ```gherkin
-Given a Game whose System, Quantifier and Options presets set no output token limit
-And Connections with no ceiling, whose context windows leave room for the defaults
+Given a Game with a System, a Quantifier and an Options preset
+And Connections with no Max output tokens, whose context windows leave room for the default
 When the client POST /action with command="look"
 And the client POST /action with command="/options"
-Then the Narrator call carries the default output token limit of the System preset type
-And the Quantifier call carries the default output token limit of the Quantifier preset type
-And the Options call carries the default output token limit of the Options preset type
+Then the Narrator, Quantifier and Options calls each carry an output token limit of 32,768 tokens
 ```
 
 ### Active Game usage
@@ -575,4 +573,16 @@ And the client POST /action with command="look"
 Then the Narrator model call carries neither "{{response_length}}" nor the Short instruction
 When the client POST /action with command="/impersonate"
 Then the Impersonate model call carries neither "{{response_length}}" nor the Short instruction
+```
+
+### The window clamps the output of every call
+
+#### Scenario 43: Each call asks for no more than the room its own prompt leaves in the window
+
+```gherkin
+Given Connections with no Max output tokens, whose context window is smaller than the default of 32,768 tokens
+When the client POST /action with command="look"
+And the client POST /action with command="/options"
+Then the Narrator, Quantifier and Options calls each carry an output token limit under 32,768 tokens
+And for each call, its prompt, its output token limit and the safety margin together fit the window
 ```

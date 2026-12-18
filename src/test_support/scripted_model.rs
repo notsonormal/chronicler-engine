@@ -53,6 +53,11 @@ enum Reply {
     Failed,
     /// An HTTP status failure from the provider.
     HttpFailure { status: u16, body: String },
+    /// A call that ran past the call timeout of its Connection.
+    TimedOut {
+        timeout_secs: u32,
+        elapsed_secs: u64,
+    },
     /// A panic inside the model call.
     Panic(String),
 }
@@ -165,6 +170,18 @@ impl ScriptedModel {
     }
 
     #[must_use]
+    pub fn timed_out(self, role: Role, timeout_secs: u32, elapsed_secs: u64) -> Self {
+        self.push(
+            role,
+            Reply::TimedOut {
+                timeout_secs,
+                elapsed_secs,
+            },
+        );
+        self
+    }
+
+    #[must_use]
     pub fn fail_with_panic(self, role: Role, message: impl Into<String>) -> Self {
         self.push(role, Reply::Panic(message.into()));
         self
@@ -241,6 +258,7 @@ impl ScriptedModel {
                             Reply::EmptyOnTheWire => "empty on the wire",
                             Reply::Failed => "failed",
                             Reply::HttpFailure { .. } => "http failure",
+                            Reply::TimedOut { .. } => "timed out",
                             Reply::Panic(_) => "panic",
                         };
                         (role.agent_name(), scripted.position, kind)
@@ -381,6 +399,18 @@ impl LlmProvider for ScriptedModel {
                 return Err(LlmCallFailure {
                     raw_request_json: request_json(prompt),
                     ..LlmCallFailure::from(EngineError::Llm(LlmFailure::Http { status, body }))
+                });
+            }
+            Reply::TimedOut {
+                timeout_secs,
+                elapsed_secs,
+            } => {
+                return Err(LlmCallFailure {
+                    raw_request_json: request_json(prompt),
+                    ..LlmCallFailure::from(EngineError::Llm(LlmFailure::Timeout {
+                        timeout_secs,
+                        elapsed_secs,
+                    }))
                 });
             }
             #[allow(clippy::panic)]

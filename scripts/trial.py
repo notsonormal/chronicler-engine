@@ -1786,7 +1786,7 @@ def setup_lines(pack):
         f'| Narration connection | {narration_connection.get("provider")} '
         f'`{narration_connection.get("model")}` '
         f'reasoning={narration_connection.get("reasoning_effort")} '
-        f'max_tokens_ceiling={narration_connection.get("max_tokens_ceiling")} |'
+        f'max_output_tokens={narration_connection.get("max_output_tokens")} |'
     )
     history_tokens = narration_connection.get("max_history_tokens")
     lines.append(

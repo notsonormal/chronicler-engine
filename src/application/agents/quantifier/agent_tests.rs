@@ -2,6 +2,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::application::agents::quantifier::agent::QuantifierAgent;
+use crate::application::prompting::token_budget::{
+    estimate_tokens, TokenBudget, MESSAGE_OVERHEAD_TOKENS, SAFETY_MARGIN_TOKENS,
+};
 use crate::application::agents::trait_def::AfterNarrationAgent;
 use crate::domain::model::agent::{AgentSettings, HookInput, WorldView};
 use crate::domain::model::quantifier::QuantifierResult;
@@ -110,7 +113,7 @@ fn test_the_agent_returns_a_quantifier_result() {
     ));
     let world = turn.world();
     let result = quantifier(Arc::clone(&model))
-        .run(&turn.input(&world), &settings())
+        .run(&turn.input(&world), &settings(), TokenBudget::fallback())
         .expect("a parsed report is a result");
 
     assert_eq!(
@@ -131,7 +134,7 @@ fn test_parsed_report_names_the_characters_present() {
     );
     let world = turn.world();
     let result = quantifier(Arc::clone(&model))
-        .run(&turn.input(&world), &settings())
+        .run(&turn.input(&world), &settings(), TokenBudget::fallback())
         .expect("a parsed report is a result");
 
     assert_eq!(result.present, vec![CHARACTER_ID.to_string()]);
@@ -145,7 +148,7 @@ fn test_an_answer_with_the_old_field_name_still_parses() {
     ));
     let world = turn.world();
     let result = quantifier(Arc::clone(&model))
-        .run(&turn.input(&world), &settings())
+        .run(&turn.input(&world), &settings(), TokenBudget::fallback())
         .expect("an answer with the old field is a result");
 
     assert_eq!(result.present, vec![CHARACTER_ID.to_string()]);
@@ -158,7 +161,7 @@ fn test_an_empty_report_replaces_the_scenes_characters() {
     let model = Arc::new(ScriptedModel::new().after_narration(r#"{"characters_present": []}"#));
     let world = turn.world();
     let result = quantifier(Arc::clone(&model))
-        .run(&turn.input(&world), &settings())
+        .run(&turn.input(&world), &settings(), TokenBudget::fallback())
         .expect("a parsed report is a result");
 
     assert!(
@@ -176,7 +179,7 @@ fn test_an_unknown_character_id_is_dropped() {
     );
     let world = turn.world();
     let result = quantifier(Arc::clone(&model))
-        .run(&turn.input(&world), &settings())
+        .run(&turn.input(&world), &settings(), TokenBudget::fallback())
         .expect("a parsed report is a result");
 
     assert_eq!(result.present, vec![CHARACTER_ID.to_string()]);
@@ -190,7 +193,7 @@ fn test_parsed_report_names_the_room_the_player_enters() {
     ));
     let world = turn.world();
     let result = quantifier(Arc::clone(&model))
-        .run(&turn.input(&world), &settings())
+        .run(&turn.input(&world), &settings(), TokenBudget::fallback())
         .expect("a parsed report is a result");
 
     assert_eq!(result.destination.as_deref(), Some("room2"));
@@ -206,7 +209,7 @@ fn test_an_unparseable_answer_keeps_the_scenes_characters() {
     );
     let world = turn.world();
     let result = quantifier(Arc::clone(&model))
-        .run(&turn.input(&world), &settings())
+        .run(&turn.input(&world), &settings(), TokenBudget::fallback())
         .expect("the fallback is a result");
 
     assert_eq!(result.present, vec![CHARACTER_ID.to_string()]);
@@ -225,7 +228,7 @@ fn test_a_low_confidence_answer_is_read_again() {
     );
     let world = turn.world();
     let result = quantifier(Arc::clone(&model))
-        .run(&turn.input(&world), &settings())
+        .run(&turn.input(&world), &settings(), TokenBudget::fallback())
         .expect("the second answer is a result");
 
     assert_eq!(model.calls().len(), 2, "the first answer is read again");
@@ -250,7 +253,7 @@ fn test_the_settings_preset_reaches_the_prompt() {
     };
     let world = turn.world();
     quantifier(Arc::clone(&model))
-        .run(&turn.input(&world), &settings)
+        .run(&turn.input(&world), &settings, TokenBudget::fallback())
         .expect("a parsed report is an output");
 
     let call = model.calls().into_iter().next().expect("one call");
@@ -274,7 +277,7 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
 
     let world = turn.world();
     agent
-        .run(&turn.input(&world), &settings())
+        .run(&turn.input(&world), &settings(), TokenBudget::fallback())
         .expect("a parsed report is an output");
 
     let recorded = storage
@@ -304,7 +307,7 @@ fn test_a_low_confidence_answer_is_recorded_with_the_readers_error() {
 
     let world = turn.world();
     agent
-        .run(&turn.input(&world), &settings())
+        .run(&turn.input(&world), &settings(), TokenBudget::fallback())
         .expect("the second answer is an output");
 
     let mut recorded = storage
@@ -353,7 +356,7 @@ fn test_both_card_lists_render_in_character_id_order() {
     let model = Arc::new(ScriptedModel::new().after_narration(r#"{"characters_present": []}"#));
     let world = turn.world();
     quantifier(Arc::clone(&model))
-        .run(&turn.input(&world), &settings())
+        .run(&turn.input(&world), &settings(), TokenBudget::fallback())
         .expect("a parsed report is an output");
 
     let call = model.calls().into_iter().next().expect("one call");
@@ -385,7 +388,7 @@ fn test_a_cards_text_renders_its_placeholders() {
     let model = Arc::new(ScriptedModel::new().after_narration(r#"{"characters_present": []}"#));
     let world = turn.world();
     quantifier(Arc::clone(&model))
-        .run(&turn.input(&world), &settings())
+        .run(&turn.input(&world), &settings(), TokenBudget::fallback())
         .expect("a parsed report is an output");
 
     let call = model.calls().into_iter().next().expect("one call");
@@ -410,7 +413,7 @@ fn test_the_newest_message_renders_in_the_latest_message_block() {
     let model = Arc::new(ScriptedModel::new().after_narration(r#"{"characters_present": []}"#));
     let world = turn.world();
     quantifier(Arc::clone(&model))
-        .run(&turn.input(&world), &settings())
+        .run(&turn.input(&world), &settings(), TokenBudget::fallback())
         .expect("a parsed report is an output");
 
     let call = model.calls().into_iter().next().expect("one call");
@@ -453,9 +456,46 @@ fn test_the_call_settings_reach_the_model_call() {
     };
     let world = turn.world();
     quantifier(Arc::clone(&model))
-        .run(&turn.input(&world), &settings)
+        .run(
+            &turn.input(&world),
+            &settings,
+            TokenBudget {
+                max_output_tokens: 300,
+                ..TokenBudget::fallback()
+            },
+        )
         .expect("a parsed report is an output");
 
     let sent = model.calls().into_iter().next().expect("one call");
     assert_eq!(sent.settings, call);
+}
+
+#[test]
+fn test_the_call_asks_for_the_room_its_prompt_leaves_in_the_window() {
+    let turn = Turn::new();
+    let model = Arc::new(ScriptedModel::new().after_narration(r#"{"characters_present": []}"#));
+    let window = 8_192;
+    let budget = TokenBudget {
+        max_context_tokens: window,
+        max_output_tokens: 32_768,
+        ..TokenBudget::fallback()
+    };
+    let world = turn.world();
+    quantifier(Arc::clone(&model))
+        .run(&turn.input(&world), &AgentSettings::default(), budget)
+        .expect("a parsed answer is a result");
+
+    let sent = model.calls().into_iter().next().expect("one call");
+    let prompt_tokens = estimate_tokens(&sent.system_prompt())
+        + estimate_tokens(&sent.user_prompt())
+        + 2 * MESSAGE_OVERHEAD_TOKENS;
+    let asked = sent.settings.max_tokens as usize;
+    assert!(
+        asked < 32_768,
+        "the window, not Max output, limits the call: {asked}"
+    );
+    assert!(
+        prompt_tokens + asked + SAFETY_MARGIN_TOKENS as usize <= window as usize,
+        "the prompt of {prompt_tokens} tokens, the {asked} output tokens and the safety margin fit the window"
+    );
 }

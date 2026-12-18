@@ -4,8 +4,11 @@ use crate::error::{EngineError, LlmFailure, NarrationFailure};
 fn test_llm_failure_display_maps_user_facing_messages() {
     let cases = [
         (
-            EngineError::Llm(LlmFailure::Timeout),
-            "LLM error: LLM request timed out",
+            EngineError::Llm(LlmFailure::Timeout {
+                timeout_secs: 180,
+                elapsed_secs: 181,
+            }),
+            "LLM error: LLM request timed out after 181 s (call timeout: 180 s)",
         ),
         (
             EngineError::Llm(LlmFailure::Network {

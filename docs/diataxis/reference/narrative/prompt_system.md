@@ -80,7 +80,7 @@ An empty history has no message. A marker inside `<ConversationHistory>` in the 
 
 The history cut drops whole Messages from the front of the history, in blocks. The cut walks the history from its first Message. It drops the oldest Messages when the kept Messages pass the history space, the tokens the history may fill. Between two cuts the history start stays where it is, while the history space stays the same.
 
-The history space is the smaller of two sizes: the history size of the Connection (`max_history_tokens`) and the free space in the window. The free space is the input limit, less every part of the prompt except the `<PlayerInput>` layer, the Guide and the story memory (see Story memory). A reserve for the Input and the Guide also comes off. A Connection with no history size uses `DEFAULT_MAX_HISTORY_TOKENS`. The input limit depends on the window of the Connection and on the output token limit of the call (see Prompt Presets).
+The history space is the smaller of two sizes: the history size of the Connection (`max_history_tokens`) and the free space in the window. The free space is the input limit, less every part of the prompt except the `<PlayerInput>` layer, the Guide and the story memory (see Story memory). A reserve for the Input and the Guide also comes off. A Connection with no history size uses `DEFAULT_MAX_HISTORY_TOKENS`. The input limit depends on the window of the Connection and on the room that the call reserves for its answer (see Prompt Presets).
 
 When Messages exist and the cut keeps none, a marker inside `<ConversationHistory>` in the first `user` message says that the history is cut.
 
@@ -120,9 +120,11 @@ In the Narrator call, the text is the preset fields, the Author's Note and the W
 
 The prompt system stores presets of four types: system (the narrator voice), quantifier, impersonate and options. A built-in preset is read-only, and a copy of it is editable. Each Game references one preset per type. `PromptPresetService` gives the preset of a Game to the Narrator and to each hook, and every call reads the referenced preset fresh from storage. `PromptPreset::validate` refuses a preset that breaks the rules below. A save and the seed at startup both call it.
 
-A preset carries its generation parameters: the output token limit (`max_tokens`), the samplers `temperature` and `top_p`, and a free object `custom` for other samplers. `custom` cannot set a key that the engine owns or that the preset has a field for, and the refusal names the key. A key that the engine writes in the request replaces the same key of `custom`.
+A preset carries its generation parameters: the samplers `temperature` and `top_p`, and a free object `custom` for other samplers. `custom` cannot set a key that the engine owns or that the preset has a field for (`max_tokens` is one of them), and the refusal names the key. A key that the engine writes in the request replaces the same key of `custom`. A preset has no output token limit: a stored preset that still holds `max_tokens` loads, and the engine ignores the key.
 
-A Connection can set a ceiling on the output token limit (`max_tokens_ceiling`). A call asks for the output token limit of its preset, or the default of its preset type when the preset sets none (`PresetType::default_max_tokens`). It never asks for more than the ceiling. The story memory writer has no preset and asks for `MEMORY_WRITER_MAX_TOKENS`. When the free space in the context window is smaller, a call of the narrator or of the story memory writer asks for less.
+The output token limit of a call comes from the Connection: its Max output tokens (`max_output_tokens`), or `DEFAULT_MAX_OUTPUT_TOKENS` when it sets none. Every call type starts from that value, the narrator, the Quantifier, the Options agent and the story memory writer alike. A call asks for the smaller of two values (`TokenBudget::response_tokens`). One is Max output tokens. The other is the room its own prompt leaves in the context window, less a safety margin. 
+
+A Narration and an Impersonate Input also reserve room for the answer when they size the history. They reserve the smaller of Max output tokens and a quarter of the window (`OUTPUT_RESERVE_WINDOW_PART`) before the history is filled.
 
 An Options preset can set `option_count`, the number of Options. The count must be at least 1, and no other preset type can set it. The count fills the `{{option_count}}` placeholder and caps the Options that the parser keeps. An Options preset with no count uses `DEFAULT_OPTION_COUNT`.
 

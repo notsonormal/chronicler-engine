@@ -39,7 +39,7 @@ fn remove_refusal(refusal: &RemoveConnectionError) -> Refusal {
     }
 }
 
-fn optional_token_count(typed: &str, refusal: &str) -> Result<Option<u32>, String> {
+fn optional_positive_count(typed: &str, refusal: &str) -> Result<Option<u32>, String> {
     let typed = typed.trim();
     if typed.is_empty() {
         return Ok(None);
@@ -62,6 +62,10 @@ pub struct ConnectionForm {
     #[serde(default)]
     pub conn_max_history_tokens: String,
     #[serde(default)]
+    pub conn_max_output_tokens: String,
+    #[serde(default)]
+    pub conn_call_timeout_secs: String,
+    #[serde(default)]
     pub conn_reasoning_effort: String,
     #[serde(default)]
     pub single_user_message: bool,
@@ -73,16 +77,30 @@ pub struct ConnectionForm {
 
 impl ConnectionForm {
     fn resolved_max_context_tokens(&self) -> Result<Option<u32>, String> {
-        optional_token_count(
+        optional_positive_count(
             &self.conn_max_context_tokens,
             "Context window must be a positive whole number, or empty for the provider default",
         )
     }
 
     fn resolved_max_history_tokens(&self) -> Result<Option<u32>, String> {
-        optional_token_count(
+        optional_positive_count(
             &self.conn_max_history_tokens,
             "History size must be a positive whole number, or empty for the default",
+        )
+    }
+
+    fn resolved_max_output_tokens(&self) -> Result<Option<u32>, String> {
+        optional_positive_count(
+            &self.conn_max_output_tokens,
+            "Max output tokens must be a positive whole number, or empty for the default",
+        )
+    }
+
+    fn resolved_call_timeout_secs(&self) -> Result<Option<u32>, String> {
+        optional_positive_count(
+            &self.conn_call_timeout_secs,
+            "Timeout must be a positive whole number of seconds, or empty for the default",
         )
     }
 
@@ -118,6 +136,8 @@ impl ConnectionForm {
         let provider = self.resolved_provider()?;
         let max_context_tokens = self.resolved_max_context_tokens()?;
         let max_history_tokens = self.resolved_max_history_tokens()?;
+        let max_output_tokens = self.resolved_max_output_tokens()?;
+        let call_timeout_secs = self.resolved_call_timeout_secs()?;
         let reasoning_effort = self.resolved_reasoning_effort()?;
         let provider_order = self.resolved_provider_order();
         Ok(LlmConnection {
@@ -128,10 +148,11 @@ impl ConnectionForm {
             api_key: opt_string(&self.conn_api_key),
             base_url: opt_string(&self.conn_base_url),
             single_user_message: self.single_user_message,
-            max_tokens_ceiling: None,
+            max_output_tokens,
             max_context_tokens,
             max_history_tokens,
             reasoning_effort,
+            call_timeout_secs,
             provider_order,
             pin_provider_order: self.pin_provider_order,
         })
@@ -216,13 +237,7 @@ pub async fn edit_connection_handler(
     };
     let outcome = app_state
         .settings_service
-        .update_connection(&id, move |connection| {
-            let max_tokens_ceiling = connection.max_tokens_ceiling;
-            *connection = LlmConnection {
-                max_tokens_ceiling,
-                ..replacement
-            };
-        });
+        .update_connection(&id, move |connection| *connection = replacement);
 
     match outcome {
         Ok(_) => ok(""),

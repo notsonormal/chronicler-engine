@@ -11,10 +11,11 @@ use chronicler_engine::application::prompt_preset_service::PromptPresetService;
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::generation_parameters::GenerationParameters;
 use chronicler_engine::domain::model::prompt_preset::{PresetType, PromptPreset};
-use chronicler_engine::application::prompting::token_budget::MAX_CONTEXT_TOKENS;
+use chronicler_engine::application::prompting::token_budget::{
+    estimate_tokens, MAX_CONTEXT_TOKENS, MESSAGE_OVERHEAD_TOKENS, SAFETY_MARGIN_TOKENS,
+};
 use chronicler_engine::domain::model::settings::{
-    AppSettings, LlmConnection, NarratorMode, ResponseLength, DEFAULT_AGENT_MAX_TOKENS,
-    DEFAULT_MAX_TOKENS,
+    AppSettings, LlmConnection, NarratorMode, ResponseLength, DEFAULT_MAX_OUTPUT_TOKENS,
 };
 use chronicler_engine::test_support::TestPromptPreset;
 use chronicler_engine::test_support::empty_sqlite_storage;
@@ -1354,7 +1355,6 @@ fn preset_with_parameters(
     id: &str,
     name: &str,
     preset_type: PresetType,
-    max_tokens: Option<u32>,
     temperature: f64,
 ) -> PromptPreset {
     PromptPreset {
@@ -1363,7 +1363,6 @@ fn preset_with_parameters(
         role: Some(format!("You are a test {name}.")),
         preset_type,
         parameters: GenerationParameters {
-            max_tokens,
             temperature: Some(temperature),
             ..Default::default()
         },
@@ -1371,12 +1370,23 @@ fn preset_with_parameters(
     }
 }
 
-fn connection_with_ceiling(id: &str, model: &str, ceiling: u32) -> LlmConnection {
+fn connection_with_max_output(id: &str, model: &str, max_output_tokens: u32) -> LlmConnection {
     LlmConnection {
-        max_tokens_ceiling: Some(ceiling),
+        max_output_tokens: Some(max_output_tokens),
+        max_context_tokens: Some(WIDE_WINDOW),
         ..mock_connection(id, model)
     }
 }
+
+fn connection_with_window(id: &str, model: &str, window: u32) -> LlmConnection {
+    LlmConnection {
+        max_context_tokens: Some(window),
+        ..mock_connection(id, model)
+    }
+}
+
+/// Wider than the default Max output tokens, so only the Connection's own limit applies.
+const WIDE_WINDOW: u32 = 200_000;
 
 fn connection_with_room(id: &str, model: &str) -> LlmConnection {
     LlmConnection {
@@ -1398,12 +1408,12 @@ fn choose_preset(storage: &Storage, state: &AppState, preset_type: PresetType, i
 
 // [docs/specs/prompt_presets.md] SCENARIO: 34
 #[tokio::test]
-async fn test_preset_parameters_and_connection_ceilings_set_the_calls_http() {
+async fn test_preset_samplers_and_connection_max_output_set_the_calls_http() {
     let settings = AppSettings {
         connections: vec![
-            connection_with_ceiling("narration-conn", "narration-model", 700),
-            connection_with_ceiling("quantifier-conn", "quantifier-model", 600),
-            connection_with_ceiling("options-conn", "options-model", 500),
+            connection_with_max_output("narration-conn", "narration-model", 10_000),
+            connection_with_max_output("quantifier-conn", "quantifier-model", 9_000),
+            connection_with_max_output("options-conn", "options-model", 8_000),
         ],
         narration_connection_id: "narration-conn".into(),
         quantifier_connection_id: "quantifier-conn".into(),
@@ -1423,7 +1433,6 @@ async fn test_preset_parameters_and_connection_ceilings_set_the_calls_http() {
             "system_ceiling",
             "System Ceiling",
             PresetType::System,
-            Some(900),
             0.3,
         ))
         .expect("save the System preset");
@@ -1433,7 +1442,6 @@ async fn test_preset_parameters_and_connection_ceilings_set_the_calls_http() {
             "quantifier_ceiling",
             "Quantifier Ceiling",
             PresetType::Quantifier,
-            Some(900),
             0.5,
         ))
         .expect("save the Quantifier preset");
@@ -1461,8 +1469,8 @@ async fn test_preset_parameters_and_connection_ceilings_set_the_calls_http() {
 
     let narrator = call_of(Role::Narrator);
     assert_eq!(
-        narrator.settings.max_tokens, 700,
-        "the Narration ceiling lowers the preset's 900 tokens"
+        narrator.settings.max_tokens, 10_000,
+        "the call asks for the Max output tokens of the Narration Connection"
     );
     assert_eq!(narrator.settings.temperature, Some(0.3));
     assert_eq!(
@@ -1473,7 +1481,7 @@ async fn test_preset_parameters_and_connection_ceilings_set_the_calls_http() {
 
     let quantifier = call_of(Role::Quantifier);
     assert_eq!(
-        quantifier.settings.max_tokens, 600,
+        quantifier.settings.max_tokens, 9_000,
         "the Quantifier call reads the Quantifier slot"
     );
     assert_eq!(
@@ -1485,19 +1493,72 @@ async fn test_preset_parameters_and_connection_ceilings_set_the_calls_http() {
 
     let options = call_of(Role::Options);
     assert_eq!(
-        options.settings.max_tokens, 500,
+        options.settings.max_tokens, 8_000,
         "the Options call reads the Options slot"
     );
 }
 
 // [docs/specs/prompt_presets.md] SCENARIO: 37
 #[tokio::test]
-async fn test_a_call_whose_preset_sets_no_response_length_asks_for_the_default_of_its_type() {
+async fn test_a_call_under_a_connection_with_no_max_output_asks_for_the_default() {
+    let model =
+        run_look_and_options_under(|id, model| connection_with_window(id, model, WIDE_WINDOW))
+            .await;
+
+    for role in [Role::Narrator, Role::Quantifier, Role::Options] {
+        assert_eq!(
+            call_of(&model, role).settings.max_tokens,
+            DEFAULT_MAX_OUTPUT_TOKENS,
+            "the {role:?} call asks for the default Max output tokens, whatever its preset type"
+        );
+    }
+}
+
+// [docs/specs/prompt_presets.md] SCENARIO: 43
+#[tokio::test]
+async fn test_each_call_asks_for_no_more_than_the_room_its_prompt_leaves() {
+    const WINDOW: u32 = 8_192;
+    let model =
+        run_look_and_options_under(|id, model| connection_with_window(id, model, WINDOW)).await;
+
+    for role in [Role::Narrator, Role::Quantifier, Role::Options] {
+        let call = call_of(&model, role);
+        let prompt_tokens: usize = call
+            .parts
+            .iter()
+            .map(|part| estimate_tokens(&part.text) + MESSAGE_OVERHEAD_TOKENS)
+            .sum();
+        let asked = call.settings.max_tokens;
+        assert!(
+            asked < DEFAULT_MAX_OUTPUT_TOKENS,
+            "the {role:?} call asks for less than the default: {asked}"
+        );
+        assert!(
+            prompt_tokens + asked as usize + SAFETY_MARGIN_TOKENS as usize <= WINDOW as usize,
+            "the {role:?} prompt of {prompt_tokens} tokens and its {asked} output tokens fit \
+             the window with the safety margin"
+        );
+    }
+}
+
+fn call_of(model: &ScriptedModel, role: Role) -> chronicler_engine::test_support::ModelCall {
+    model
+        .calls()
+        .into_iter()
+        .find(|call| call.role == role)
+        .unwrap_or_else(|| panic!("the Job makes one {role:?} call"))
+}
+
+/// Runs "look" and "/options" on Connections of the three slots that `connection` builds,
+/// and returns the model that answered the calls.
+async fn run_look_and_options_under(
+    connection: impl Fn(&str, &str) -> LlmConnection,
+) -> Arc<ScriptedModel> {
     let settings = AppSettings {
         connections: vec![
-            connection_with_room("narration-conn", "narration-model"),
-            connection_with_room("quantifier-conn", "quantifier-model"),
-            connection_with_room("options-conn", "options-model"),
+            connection("narration-conn", "narration-model"),
+            connection("quantifier-conn", "quantifier-model"),
+            connection("options-conn", "options-model"),
         ],
         narration_connection_id: "narration-conn".into(),
         quantifier_connection_id: "quantifier-conn".into(),
@@ -1522,7 +1583,7 @@ async fn test_a_call_whose_preset_sets_no_response_length_asks_for_the_default_o
     ] {
         state
             .prompt_preset_service
-            .save_preset(&preset_with_parameters(id, name, preset_type, None, 0.3))
+            .save_preset(&preset_with_parameters(id, name, preset_type, 0.3))
             .expect("save the preset");
         choose_preset(&storage, &state, preset_type, id);
     }
@@ -1531,30 +1592,7 @@ async fn test_a_call_whose_preset_sets_no_response_length_asks_for_the_default_o
     assert!(wait_settled(&state, 2000).await, "the Action should settle");
     assert!(post_action(&app, "/options").await.status().is_success());
     assert!(wait_settled(&state, 2000).await, "/options should settle");
-
-    let calls = model.calls();
-    let call_of = |role: Role| {
-        calls
-            .iter()
-            .find(|call| call.role == role)
-            .unwrap_or_else(|| panic!("the Job makes one {role:?} call"))
-    };
-
-    assert_eq!(
-        call_of(Role::Narrator).settings.max_tokens,
-        DEFAULT_MAX_TOKENS,
-        "the Narrator call asks for the default of the System preset type"
-    );
-    assert_eq!(
-        call_of(Role::Quantifier).settings.max_tokens,
-        DEFAULT_AGENT_MAX_TOKENS,
-        "the Quantifier call asks for the default of the Quantifier preset type"
-    );
-    assert_eq!(
-        call_of(Role::Options).settings.max_tokens,
-        DEFAULT_AGENT_MAX_TOKENS,
-        "the Options call asks for the default of the Options preset type"
-    );
+    model
 }
 
 // [docs/specs/prompt_presets.md] SCENARIO: 35

@@ -129,7 +129,7 @@ The preset of each kind that a Game takes when it starts in a Narrator Mode, or 
 _Avoid_: Active preset
 
 **Response Length**:
-The System Prompt Preset's narration length rule (`Flexible`, `Short`, `Moderate`, or `Long`), distinct from the output token limit (`max_tokens`).
+The System Prompt Preset's narration length rule (`Flexible`, `Short`, `Moderate`, or `Long`), distinct from Max output tokens.
 
 ### Autoplay and the busy state
 
@@ -227,6 +227,14 @@ The Characters in the same Room as the Persona, in one Swipe state.
 _Avoid_: Scene, NPCs in the area, NPCs in the room
 
 ### The prompt
+
+**Max output tokens**:
+The most tokens that a call to one Connection may ask the model to write, reasoning included. A Connection holds one value, and every kind of call starts from it. A call asks for the smaller of it and the room its prompt leaves in the context window. A Connection with no value uses 32,768.
+_Avoid_: Max tokens, token ceiling, output limit
+
+**Call timeout**:
+The seconds that one Connection lets a call take, from the request to the last byte of the answer. A call past it fails with its own failure line. A Connection with no value uses 180.
+_Avoid_: Request timeout, deadline
 
 **History space**:
 The tokens of story history that one call may hold when it writes a Narration, an Impersonate Input or an event Narration. It is the smaller of the history size of the call's Connection and the free space in that Connection's context window.

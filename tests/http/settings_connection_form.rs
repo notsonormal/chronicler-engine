@@ -911,39 +911,256 @@ async fn test_connection_forms_list_the_providers_and_mark_the_stored_one() {
 
 // [docs/specs/settings.md] SCENARIO: 20
 #[tokio::test]
-async fn test_editing_a_connection_keeps_its_ceiling() {
-    let mut connection = mock_connection("ceiling-conn", "mock-model");
-    connection.max_tokens_ceiling = Some(8000);
-    let settings = AppSettings {
-        connections: vec![connection],
-        narration_connection_id: "ceiling-conn".into(),
-        quantifier_connection_id: "ceiling-conn".into(),
-        ..AppSettings::default()
-    };
-    let (state, _storage) = TestAppBuilder::default_test()
-        .settings(settings)
-        .build_service_with_storage();
-    let app = build_router(state.clone());
+async fn test_editing_a_connection_saves_its_typed_max_output_tokens() {
+    let mut connection = mock_connection("output-conn", "mock-model");
+    connection.max_output_tokens = Some(8000);
+    let (app, state) = app_with_connection(connection);
 
     let response = post_form(
         &app,
-        "/connections/ceiling-conn/edit",
-        "conn_name=Capped&conn_provider=mock&conn_model=changed-model&conn_api_key=&conn_base_url=",
+        "/connections/output-conn/edit",
+        "conn_name=Capped&conn_provider=mock&conn_model=changed-model&conn_api_key=&conn_base_url=&conn_max_output_tokens=20000",
     )
     .await;
     assert_answers_nothing(response).await;
+
+    let edited = stored_connection(&state, "output-conn");
+    assert_eq!(edited.model, "changed-model", "the edit saved");
+    assert_eq!(
+        edited.max_output_tokens,
+        Some(20_000),
+        "the edit saves the typed Max output tokens, not the stored one"
+    );
+    let form = fetch_body(&app, "/fragment/connections/output-conn/edit").await;
+    assert!(
+        form.contains(r#"name="conn_max_output_tokens" value="20000""#),
+        "the edit form must show the stored Max output tokens: {form}"
+    );
+}
+
+// [docs/specs/settings.md] SCENARIO: 43
+#[tokio::test]
+async fn test_empty_max_output_tokens_field_stores_no_value() {
+    let mut connection = mock_connection("output-conn", "mock-model");
+    connection.max_output_tokens = Some(8000);
+    let (app, state) = app_with_connection(connection);
+
+    let response = post_form(
+        &app,
+        "/connections/output-conn/edit",
+        "conn_name=Default&conn_provider=mock&conn_model=mock-model&conn_api_key=&conn_base_url=&conn_max_output_tokens=",
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        stored_connection(&state, "output-conn").max_output_tokens,
+        None,
+        "an empty field must store nothing"
+    );
+    let form = fetch_body(&app, "/fragment/connections/output-conn/edit").await;
+    assert!(
+        form.contains(r#"name="conn_max_output_tokens" value="""#),
+        "the edit form must show an empty Max output tokens field: {form}"
+    );
+}
+
+// [docs/specs/settings.md] SCENARIO: 44
+#[tokio::test]
+async fn test_max_output_tokens_that_is_not_a_positive_whole_number_is_refused() {
+    let mut connection = mock_connection("alpha-conn", "mock-model");
+    connection.name = "Alpha".into();
+    let (app, state) = app_with_connection(connection);
+
+    for typed in ["long", "0", "-5", "4294967296"] {
+        let response = post_form(
+            &app,
+            "/connections/alpha-conn/edit",
+            &format!(
+                "conn_name=Alpha&conn_provider=mock&conn_model=mock-model&conn_api_key=&conn_base_url=&conn_max_output_tokens={typed}"
+            ),
+        )
+        .await;
+        assert_eq!(
+            response.status(),
+            StatusCode::BAD_REQUEST,
+            "the Max output tokens '{typed}' must be refused"
+        );
+        let body = body_text(response).await;
+        assert!(
+            body.contains(
+                "Max output tokens must be a positive whole number, or empty for the default"
+            ),
+            "the refusal must name the rule for '{typed}': {body}"
+        );
+    }
+
+    let added = post_form(
+        &app,
+        "/connections/add",
+        "conn_name=Refused&conn_provider=mock&conn_model=mock-model&conn_api_key=&conn_base_url=&conn_max_output_tokens=long",
+    )
+    .await;
+    assert_eq!(added.status(), StatusCode::BAD_REQUEST);
 
     let stored = state
         .settings_service
         .get_settings()
         .expect("settings read should succeed");
-    let edited = stored
-        .find_connection("ceiling-conn")
-        .expect("the edited connection must still be stored");
-    assert_eq!(edited.model, "changed-model", "the edit saved");
+    assert_eq!(stored.connections.len(), 1, "a refusal saves no connection");
     assert_eq!(
-        edited.max_tokens_ceiling,
-        Some(8000),
-        "the form cannot set the ceiling, so the edit must keep it"
+        stored_connection(&state, "alpha-conn").max_output_tokens,
+        None
     );
+}
+
+// [docs/specs/settings.md] SCENARIO: 45
+#[tokio::test]
+async fn test_editing_a_connection_saves_its_typed_timeout() {
+    let (app, state) = app_with_connection(mock_connection("timeout-conn", "mock-model"));
+
+    let response = post_form(
+        &app,
+        "/connections/timeout-conn/edit",
+        "conn_name=Default&conn_provider=mock&conn_model=mock-model&conn_api_key=&conn_base_url=&conn_call_timeout_secs=600",
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        stored_connection(&state, "timeout-conn").call_timeout_secs,
+        Some(600)
+    );
+    let form = fetch_body(&app, "/fragment/connections/timeout-conn/edit").await;
+    assert!(
+        form.contains(r#"name="conn_call_timeout_secs" value="600""#),
+        "the edit form must show the stored timeout: {form}"
+    );
+}
+
+// [docs/specs/settings.md] SCENARIO: 46
+#[tokio::test]
+async fn test_empty_timeout_field_stores_no_timeout() {
+    let mut connection = mock_connection("timeout-conn", "mock-model");
+    connection.call_timeout_secs = Some(600);
+    let (app, state) = app_with_connection(connection);
+
+    let response = post_form(
+        &app,
+        "/connections/timeout-conn/edit",
+        "conn_name=Default&conn_provider=mock&conn_model=mock-model&conn_api_key=&conn_base_url=&conn_call_timeout_secs=",
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        stored_connection(&state, "timeout-conn").call_timeout_secs,
+        None
+    );
+    let form = fetch_body(&app, "/fragment/connections/timeout-conn/edit").await;
+    assert!(
+        form.contains(r#"name="conn_call_timeout_secs" value="""#),
+        "the edit form must show an empty timeout field: {form}"
+    );
+}
+
+// [docs/specs/settings.md] SCENARIO: 47
+#[tokio::test]
+async fn test_timeout_that_is_not_a_positive_whole_number_is_refused() {
+    let mut connection = mock_connection("alpha-conn", "mock-model");
+    connection.name = "Alpha".into();
+    let (app, state) = app_with_connection(connection);
+
+    for typed in ["slow", "0", "-5", "4294967296"] {
+        let response = post_form(
+            &app,
+            "/connections/alpha-conn/edit",
+            &format!(
+                "conn_name=Alpha&conn_provider=mock&conn_model=mock-model&conn_api_key=&conn_base_url=&conn_call_timeout_secs={typed}"
+            ),
+        )
+        .await;
+        assert_eq!(
+            response.status(),
+            StatusCode::BAD_REQUEST,
+            "the timeout '{typed}' must be refused"
+        );
+        let body = body_text(response).await;
+        assert!(
+            body.contains(
+                "Timeout must be a positive whole number of seconds, or empty for the default"
+            ),
+            "the refusal must name the rule for '{typed}': {body}"
+        );
+    }
+
+    let added = post_form(
+        &app,
+        "/connections/add",
+        "conn_name=Refused&conn_provider=mock&conn_model=mock-model&conn_api_key=&conn_base_url=&conn_call_timeout_secs=slow",
+    )
+    .await;
+    assert_eq!(added.status(), StatusCode::BAD_REQUEST);
+
+    let stored = state
+        .settings_service
+        .get_settings()
+        .expect("settings read should succeed");
+    assert_eq!(stored.connections.len(), 1, "a refusal saves no connection");
+    assert_eq!(
+        stored_connection(&state, "alpha-conn").call_timeout_secs,
+        None
+    );
+}
+
+// [docs/specs/settings.md] SCENARIO: 48
+#[tokio::test]
+async fn test_form_connection_test_hands_the_typed_max_output_and_timeout_to_the_provider() {
+    let (app, state, tested) = app_that_records_the_tested_connections();
+
+    let response = post_form(
+        &app,
+        "/connections/test",
+        "conn_name=Typed&conn_provider=mock&conn_model=typed-model&conn_api_key=&conn_base_url=&conn_max_output_tokens=4000&conn_call_timeout_secs=90",
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let tested = tested.lock().unwrap();
+    assert_eq!(tested.len(), 1, "the test builds one provider");
+    assert_eq!(tested[0].max_output_tokens, Some(4000));
+    assert_eq!(tested[0].call_timeout_secs, Some(90));
+    let stored = state
+        .settings_service
+        .get_settings()
+        .expect("settings read should succeed");
+    assert_eq!(
+        stored.connections.len(),
+        1,
+        "a form test must not save the typed connection"
+    );
+}
+
+fn app_with_connection(connection: LlmConnection) -> (axum::Router, AppState) {
+    let id = connection.id.clone();
+    let settings = AppSettings {
+        connections: vec![connection],
+        narration_connection_id: id.clone(),
+        quantifier_connection_id: id,
+        ..AppSettings::default()
+    };
+    let (state, _storage) = TestAppBuilder::default_test()
+        .settings(settings)
+        .build_service_with_storage();
+    (build_router(state.clone()), state)
+}
+
+fn stored_connection(state: &AppState, id: &str) -> LlmConnection {
+    state
+        .settings_service
+        .get_settings()
+        .expect("settings read should succeed")
+        .find_connection(id)
+        .expect("the connection must still be stored")
+        .clone()
 }

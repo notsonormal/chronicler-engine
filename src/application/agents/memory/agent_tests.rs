@@ -97,7 +97,7 @@ fn budget() -> TokenBudget {
     TokenBudget {
         max_context_tokens: MAX_CONTEXT_TOKENS,
         max_history_tokens: DEFAULT_MAX_HISTORY_TOKENS,
-        max_tokens: settings().max_tokens,
+        max_output_tokens: settings().max_tokens,
     }
 }
 

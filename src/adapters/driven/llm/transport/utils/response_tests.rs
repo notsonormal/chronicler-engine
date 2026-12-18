@@ -39,6 +39,7 @@ fn kept_of_failed_answer(body: &str) -> String {
         1,
         std::time::Instant::now(),
         "http://provider.test/chat",
+        180,
         "{}",
     )
     .expect_err("a 500 answer fails");

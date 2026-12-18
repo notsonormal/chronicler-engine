@@ -9,6 +9,10 @@ LLM connections are stored as a list on the `settings` singleton row.
 
 Four Connection slots name the Connection of each kind of call. The Narration slot (`narration_connection_id`) serves a Narration, an event Narration, a Draft of a Narration and the story memory writer. The Impersonate slot (`impersonate_connection_id`) serves an Impersonate, the Retry of an Impersonate Input and a Draft of an Input. The Quantifier slot (`quantifier_connection_id`) serves the Quantifier. The Options slot (`options_connection_id`) serves the Options agent.
 
+A Connection holds two limits of a call. Max output tokens (`max_output_tokens`) is the most tokens a call may ask the model to write, reasoning included (see Prompt Presets). The call timeout (`call_timeout_secs`, default `DEFAULT_CALL_TIMEOUT_SECS`, 180) is the time the transport waits for a call, from the request to the last byte of the body. A call that runs past it ends as `LlmFailure::Timeout`. This holds while the call waits for the headers and while it reads the body. The failure carries the timeout and the elapsed seconds. 
+
+The failure shows the line "The language model took too long to answer." (`GenerationFailureKind::TimedOut`), and the disclosure holds the times. A call that succeeds logs its elapsed time and its token usage on one `info` line. The usage holds the completion tokens and the reasoning tokens. The line lets you read the speed of a model from the logs.
+
 The Impersonate and Options slots are optional. An empty slot uses the Narration Connection. Two slots may name the same Connection.
 
 A call to OpenRouter sends a `session_id`. All OpenRouter calls of one Game send the same `session_id`. A call to OpenCode Go sends the header `x-opencode-session`. Each Game sends one value for each Role. An Impersonate sends the value of the Narrator Role.

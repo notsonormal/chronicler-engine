@@ -21,16 +21,26 @@ pub trait BeforeNarrationAgent: Send + Sync + std::fmt::Debug {
     ) -> Result<MemoryWrite, EngineError>;
 }
 
+/// The call of an Agent asks for no more tokens than the window of `budget` leaves after its prompt.
 pub trait AfterNarrationAgent: Send + Sync + std::fmt::Debug {
+    fn name(&self) -> &str;
+    // jscpd:ignore-start the two hook traits differ only in their result
+    fn run(
+        &self,
+        input: &HookInput,
+        settings: &AgentSettings,
+        budget: TokenBudget,
+    ) -> Result<QuantifierResult, EngineError>;
+    // jscpd:ignore-end
+}
+
+/// The call of an Agent asks for no more tokens than the window of `budget` leaves after its prompt.
+pub trait EndOfJobAgent: Send + Sync + std::fmt::Debug {
     fn name(&self) -> &str;
     fn run(
         &self,
         input: &HookInput,
         settings: &AgentSettings,
-    ) -> Result<QuantifierResult, EngineError>;
-}
-
-pub trait EndOfJobAgent: Send + Sync + std::fmt::Debug {
-    fn name(&self) -> &str;
-    fn run(&self, input: &HookInput, settings: &AgentSettings) -> Result<OfferedSet, EngineError>;
+        budget: TokenBudget,
+    ) -> Result<OfferedSet, EngineError>;
 }
