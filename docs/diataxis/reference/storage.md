@@ -19,7 +19,7 @@ Every game-scoped read and write names its Game, typed `GameId`. `Storage::newes
 | Message | The place in the story, its kind (typed Input, Impersonate Input, Narration or event Narration) and the active Swipe. An event Narration also holds its event record. | `messages` |
 | Swipe | The text, the stored inputs of its generation, the maker and the **Swipe state** | `message_swipes` |
 | Memory entry | One scene of the Messages that left the history. It belongs to one Swipe. | `memory_entries` |
-| Card change | One lasting edit to a Character or Persona card in one Game. Writer changes belong to one Swipe, and only the memory writer writes card changes today. | `card_changes` |
+| Card change | One lasting edit to a Character or Persona card in one Game. Writer changes belong to one Swipe, and only the memory writer writes card changes today. Storage reads the `person` origin, and no code writes it. | `card_changes` |
 | Rewrite chat | The requests of the player on one Message, and the Drafts that answer each request. | `rewrite_rows` |
 | Dock record | The offered set and at most one Options failure. A Game has one. | `game_docks` |
 
@@ -87,11 +87,33 @@ The tables form three logical clusters:
 ### World catalogue cluster
 
 - **`worlds`** — world definitions, identified by a unique `key`, their ordered Triggers, and their Lorebook. Root of the world catalogue: `maps`, `characters` and World Personas belong to a world.
-- **`maps`** — map data per world.
+- **`maps`** — map data per world. See [The map and its Regions](#the-map-and-its-regions).
 - **`characters`** — Character definitions per world. Each Character has a unique `key` within its world. Deleting a Character works while Games of that World exist and keeps Triggers and other Characters' relationships in place.
 - **`personas`** — the Personas, identified by a unique `key`. A World Persona carries a foreign key to its World that cascades on delete, and a free Persona has none. Deleting a Persona is refused while any Game uses it, naming those Games.
 - **`images`** — the uploaded portraits, identified by `hash`, the SHA-256 of the bytes in lower-case hexadecimal. A card's image field names an upload as `/images/<hash>`, and any other value names a seed image. The same bytes make one row, so two cards that upload the same file share it. Each save of a Character or a Persona deletes the rows that no Character of any World and no Persona names, in the same transaction. Each delete of a Character, a Persona or a World does the same. So an upload lives as long as one card names it.
 - **`deleted_seeds`** — keys of deleted Worlds, Characters and Personas. A Character entry is scoped by its World key. Deleting a World, Character, or Persona records the key atomically inside the delete transaction.
+
+### The map and its Regions
+
+A map is one overworld that holds Regions, and each Region holds Rooms. A Room belongs to the one Region that lists it. The `maps` table stores the whole map of a World as one record. `data/schemas/map.schema.json` names the fields, and `src/domain/model/map.rs` holds the model.
+
+A Region groups Rooms for two uses:
+
+- A Trigger place condition can name a Region in place of a Room. The Trigger then matches in every Room of that Region, authored or added.
+- An added Room inherits the Region of the Room that the Persona moved from. The Quantifier does not choose a Region.
+
+The Trigger editor also groups its Room choice by Region name.
+
+The parts of the map reach these calls:
+
+- **Narrator:** the name and description of the current Room.
+- **Quantifier:** the id and name of every Room, authored and added. It also gets the name, description and navigation text of the current Room.
+- **Options:** the same current Room block as the Quantifier.
+- **Story memory writer:** no part of the map.
+
+The screen shows the name of the Room, its image (or the default Room image of the World), and its description in the Room picker.
+
+The map stores some parts that no code uses. They are the `exits` and `items` of a Room, and the `id` and `name` of the overworld. The Region of an added Room is stored on the Room itself, and a map file cannot carry it.
 
 ### Engine-wide tables
 
@@ -108,7 +130,7 @@ flowchart TD
     messages["messages<br/>the story"]
     swipes["message_swipes<br/>texts and Swipe states"]
     entries["memory_entries<br/>story memory of a cut"]
-    changes["card_changes<br/>writer and person card edits"]
+    changes["card_changes<br/>card edits"]
     docks["game_docks<br/>dock record"]
     chats["rewrite_rows<br/>the Rewrite chat"]
 
