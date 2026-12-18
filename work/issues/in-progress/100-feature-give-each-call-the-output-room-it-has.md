@@ -95,3 +95,12 @@ A player whose model spends its whole output on reasoning has no setting on the 
 - The History default is set from a measurement written in the issue's answer.
 - The Connection form edits the call timeout, and a call that runs past it shows its own failure line, with spec scenarios and tests.
 - Scenario 7 of `docs/specs/failure_display.md`, "A spent token budget clamps to its own line with the counts in the disclosure", and its test still hold: the spent-budget line names no setting.
+
+## Answer
+
+Built on branch `issue-100/output-room`.
+
+- **History default (known, measured).** `DEFAULT_MAX_HISTORY_TOKENS` is now 24,576. The part of a narration prompt that is not history (instructions, World and Characters, story memory, game state) was measured over the 602 newest narration calls in `~/.local/share/chronicler-evidence/` (the 10 newest `calls.jsonl` files with narration, trials of 2026-12-16 and 2026-12-17, all `deepseek-v4.1-flash`). Median 5,465 tokens, p90 7,520, largest 13,318. The split is by characters, scaled to the provider's `prompt_tokens` (inferred). 32,768 less 8,192 (the p90 rounded up to a multiple of 1,024) is 24,576. Story memory sits outside the history block, so it counts against the non-history part; with story memory the p90 is 11,471, so such prompts can reach about 36,000 tokens.
+- **Output speed against the call timeout (inferred).** Over 242 calls of `deepseek-v4.1-flash` with at least 1,000 completion tokens (`calls.jsonl`, duration = record time less the provider's `created` stamp, so it includes queueing and prompt reading), the speed was median 88, p10 65, slowest 52 tokens per second. At 180 s that is about 15,800 tokens at the median and 11,700 at p10. So on this Connection the call timeout, not Max output tokens (32,768), stops a long reasoning run. The largest completion that finished in issue 78 (11,759 tokens) needs 226 s at the slowest measured speed. Whether to raise `DEFAULT_CALL_TIMEOUT_SECS` is with the owner.
+- **Logs.** Each successful call now logs its elapsed time with its completion and reasoning tokens, so later speed checks need no estimate. A failed call logs no usage, except a spent token budget.
+- **Agent calls.** Quantifier, Options and the story memory writer size their output from their own prompt (`call_for_prompt`). A prompt that leaves no room for an answer is `ContextOverflow`, not a call with a limit of one token.
