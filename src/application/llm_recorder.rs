@@ -6,7 +6,7 @@ use crate::application::generation::gate::GameWriter;
 use crate::application::ports::llm_provider::{
     CallPurpose, LlmAnswer, LlmCallFailure, LlmProvider, ProviderFactory,
 };
-use crate::application::prompting::sanitize::{sanitize_llm_output, sanitize_prompt};
+use crate::application::prompting::sanitize::sanitize_prompt;
 use crate::domain::model::agent::Role;
 use crate::domain::model::game::GameId;
 use crate::domain::model::generation_parameters::CallSettings;
@@ -111,8 +111,8 @@ impl LlmCallRecorder {
         self.complete_judged_with(role, call_kind, prompt, settings, judge, |_, _| {})
     }
 
-    /// An answer with no text after the markers are taken out fails here, before `judge` and before
-    /// the record, so every Role reads the same failed row.
+    /// An answer with no text after the provider took the markers out fails here, before `judge` and
+    /// before the record, so every Role reads the same failed row.
     pub fn complete_judged_with<T>(
         &self,
         role: Role,
@@ -124,7 +124,7 @@ impl LlmCallRecorder {
     ) -> Result<(LlmAnswer, T), EngineError> {
         let provider = self.provider_for(&settings.connection)?;
         let prompt = sanitize_prompt(prompt);
-        let mut result = match provider.complete(CallPurpose::Role(role), &prompt, settings) {
+        let result = match provider.complete(CallPurpose::Role(role), &prompt, settings) {
             Ok(result) => result,
             Err(LlmCallFailure {
                 error,
@@ -150,7 +150,6 @@ impl LlmCallRecorder {
             }
         };
 
-        result.text = sanitize_llm_output(&result.text);
         let mut message = result.to_message(settings.game, call_kind);
         let verdict = result
             .into_answer()

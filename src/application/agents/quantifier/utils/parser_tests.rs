@@ -285,7 +285,8 @@ const ENGINE_READINGS_FIXTURE: &str = concat!(
 );
 
 fn engine_reading_as_json(text: &str, known_character_ids: &[String]) -> serde_json::Value {
-    let sanitized = crate::application::prompting::sanitize::sanitize_llm_output(text);
+    let sanitized =
+        crate::adapters::driven::llm::model_workarounds::ModelWorkarounds::clean_answer(text);
     let (reading, json_error) = read_answer(&sanitized, known_character_ids);
     let movement_type = reading.movement.movement_type.map(|kind| match kind {
         MovementType::Entering => "Entering",

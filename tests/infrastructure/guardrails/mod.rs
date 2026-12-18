@@ -8,6 +8,7 @@ pub mod enums;
 pub mod free_fn;
 pub mod inherent_impl;
 pub mod layers;
+pub mod model_markers;
 pub mod nesting;
 pub mod screen;
 pub mod sources;
@@ -30,6 +31,7 @@ pub use inherent_impl::*;
 pub use enums::*;
 pub use free_fn::*;
 pub use layers::*;
+pub use model_markers::*;
 pub use nesting::*;
 pub use screen::*;
 pub use sources::*;
@@ -55,6 +57,9 @@ mod inherent_impl_tests;
 
 #[cfg(test)]
 mod free_fn_tests;
+
+#[cfg(test)]
+mod model_markers_tests;
 
 #[cfg(test)]
 mod screen_tests;
@@ -409,6 +414,15 @@ fn guardrails_sweep_src() {
             name: "a dialog fragment carries the id edit-dialog-title",
             scope: HTTP_ADAPTER_PRODUCTION,
             check: SweepCheck::Text(check_dialog_fragments_carry_the_title),
+        },
+        SweepRule {
+            name: "only the model adapter names a chat-template marker",
+            scope: Scope {
+                except: &[MODEL_ADAPTER],
+                files: Files::Production,
+                ..Scope::TREE
+            },
+            check: SweepCheck::Text(check_names_no_chat_template_marker),
         },
         SweepRule {
             name: "no HTTP production file writes an ad-hoc not-found string",

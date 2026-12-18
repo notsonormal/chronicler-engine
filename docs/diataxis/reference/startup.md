@@ -10,6 +10,8 @@ Bootstrap has two phases with a strict boundary:
 - **File seeding** reads JSON seed files and creates missing database rows for keys absent from `deleted_seeds`. Seeding is idempotent. When a seeded World sits in `deleted_seeds`, startup skips its World, map, Triggers, Lorebook, Characters and World Personas without warning on its persona folder.
 - **DB-first runtime** uses database rows for all subsequent reads.
 
+Seeding only creates rows. An edit to a seed file never reaches a database that already holds its key. The seed pass checks for the key before it writes. Seed files are the World, map, Trigger, Lorebook, Character and Persona files. The key of a map, Trigger file or Lorebook file is the key of its World. A deleted World, Character or Persona does not come back, because its key stays in `deleted_seeds` as a tombstone.
+
 File seeding reads the Worlds, Triggers, Lorebooks, Characters and Personas of `data/` and of each `--seed-dir` folder, and the HTTP server serves `images/` from each folder under `/data/images/` (and under `/<seed-dir>/images/` for a relative `--seed-dir`). The test World, its Characters, the test Personas and the test images live in `tests/data/`, so only a run with `--seed-dir tests/data` seeds and serves them.
 
 ### Seeding Order

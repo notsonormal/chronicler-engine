@@ -81,6 +81,25 @@ The story log shows the **story window**, the newest Messages of the Game. The e
 
 One transaction creates a Game with its dock record and its opening Narration. A reset runs the same transaction.
 
+## Scenarios
+
+A Scenario is the starting state of a new Game. A World holds any number of Scenarios, and each one becomes one Swipe of the opening Narration. The default Scenario is the active Swipe, and a Swipe switch picks another. `data/schemas/world.schema.json` names the fields, and `src/domain/model/scenario.rs` holds the model.
+
+A Scenario sets, for its Swipe:
+
+- the starting Room.
+- the opening text, which is the text of the Swipe.
+- the Characters present. Each one starts with one meeting and counts as meeting. A keyed Character in the list loads at the opening. A keyed Character or lore entry that the opening text names loads too.
+- the fired Triggers. A non-repeating Trigger in the list never fires in that Game, so its loads never apply.
+
+Some parts reach a prompt or the screen:
+
+- The opening text shows in the story log. It reaches the narrator as the first Message of the history, and as `<Opening>` of the story memory after a history cut.
+- The Characters present and the loaded entries reach the prompts through the Swipe state, like any other Swipe state.
+- The `name` and `description` of a Scenario reach no prompt and no part of the Game screen. Only the World editor shows them, in its Scenarios JSON. The `id` picks the default Scenario and names the Scenario in warnings.
+
+A Scenario cannot set a meeting count other than one, and it cannot stage a Trigger in any way but as fired. At the start of a Game, an unknown Character id or Trigger id in a Scenario logs a warning and is skipped. `validate-data` fails on both.
+
 ## The Game Rules
 
 `game_rules::apply` holds the game rules: movement, the Characters present and the Triggers. The Job calls it once per generation. `game_rules::apply` returns the new Swipe state and the event record of a fired Trigger. A destination names a Room by its id, else by a loose spelling of a Room's name or id (`name_key` in `added_rooms.rs`). Map Rooms come before added Rooms. A destination that names no Room becomes an added Room. The Quantifier gives the added Room its name, and its description when the answer gives one. A later destination that names an added Room moves the player there again.

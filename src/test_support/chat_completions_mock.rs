@@ -11,6 +11,10 @@ use std::net::TcpListener;
 use std::sync::{mpsc, OnceLock};
 use std::time::Duration;
 
+use crate::domain::model::llm_backend::LlmBackendType;
+use crate::domain::model::settings::LlmConnection;
+use crate::test_support::test_connection;
+
 const STREAM_TIMEOUT: Duration = Duration::from_secs(5);
 const BODY_TIMEOUT: Duration = Duration::from_secs(5);
 const STALL: Duration = Duration::from_secs(4);
@@ -85,6 +89,16 @@ impl ChatCompletionsMock {
             base_url,
             receiver,
             received: OnceLock::new(),
+        }
+    }
+
+    /// A Connection to this endpoint, with a key so that no environment variable is read.
+    pub fn connection(&self, provider: LlmBackendType, model: &str) -> LlmConnection {
+        LlmConnection {
+            model: model.into(),
+            api_key: Some("sk-test".into()),
+            base_url: Some(self.base_url.clone()),
+            ..test_connection("stub-connection", provider)
         }
     }
 

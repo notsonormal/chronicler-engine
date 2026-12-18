@@ -27,6 +27,7 @@ use crate::domain::model::scenario::StartingScenario;
 use crate::domain::model::world::{WorldCard, WorldManifest};
 use crate::adapters::driven::storage::Storage;
 use crate::application::llm_recorder::SaveLlmMessageFn;
+use crate::adapters::driven::llm::model_workarounds::ProviderWithWorkarounds;
 use crate::application::ports::llm_provider::ProviderFactory;
 use crate::domain::model::llm_message::LlmMessage;
 use crate::test_support::scripted_model::joined_text_of_parts;
@@ -604,9 +605,16 @@ pub fn make_noop_save_fn() -> SaveLlmMessageFn {
     Arc::new(|_message: &LlmMessage| Ok(()))
 }
 
-/// The recorder sends every call to `provider`, whatever Connection the call names.
+/// The recorder sends every call to `provider`, whatever Connection the call names. `provider`
+/// plays the model: it sits under the workarounds of the Connection, as a transport does in
+/// production, so a scripted answer with markers reaches the application clean.
 pub fn fixed_provider(provider: Arc<dyn LlmProvider>) -> ProviderFactory {
-    Arc::new(move |_connection: &LlmConnection| Ok(Arc::clone(&provider)))
+    Arc::new(move |connection: &LlmConnection| {
+        Ok(Arc::new(ProviderWithWorkarounds::new(
+            Arc::clone(&provider),
+            connection,
+        )))
+    })
 }
 
 pub fn make_test_recorder(provider: Arc<dyn LlmProvider>) -> Arc<LlmCallRecorder> {

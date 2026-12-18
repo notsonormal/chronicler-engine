@@ -1,9 +1,9 @@
 # Build: blind playtests with play styles
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by:
-Plan review: done at `6fd980d8`. The decisions at the end wait for the owner.
+Plan review: done at `6fd980d8`. The owner decided the last section on 2026-12-18.
 
 ## Question
 
@@ -16,8 +16,9 @@ Build a playtest that a model plays blind. The player sees only what a person se
   - **Active:** follows the hooks, wants the story to move, and is happy to try things.
   - **Passive:** reacts to what happens and follows when pulled, but does not go looking.
   - **Chaotic:** does the opposite of what the story wants and tests how far it bends.
+  The owner then chose Bartle's four player types instead (decision 6).
 - **The pull is the World's choice (owner, 2026-12-18).** A story-led World such as The PK Girl should pull the player back to its story. A free World only sets up a place and its Characters. So a playtest measures a World against its own aim.
-- **What the blind player must not see.** The World files, the cards, the lore, the Objectives, the Quantifier and the debug view. It sees the Messages, the Options, the Room and the portraits, as the screen shows them.
+- **What the blind player must not see.** The World files, the cards, the lore, the Objectives, the Quantifier and the debug view. It sees the Messages, the Room and the portraits, as the screen shows them. It never sees or picks an Option (decision 2).
 - **Order with ticket 15.** Ticket 15 waits for this ticket. Ticket 15 also owns the record of each Objective and of the longest stretch with no progress, in `scripts/trial.py`. Objectives do not exist before ticket 14. So this build records none of them. Its pack keeps the stored Swipe states in `story.json`, and ticket 15 reads them.
 
 ## What already exists (known, `6fd980d8`)
@@ -63,12 +64,12 @@ Build a playtest that a model plays blind. The player sees only what a person se
 | scenario-2 | 802 | 1,533,887 | 32,964 | $0.052 | 614k in, $0.012 |
 | scenario-3 | 942 | 1,784,498 | 41,934 | $0.064 | 724k in, $0.014 |
 
-A blind run drops the Impersonate calls and adds one player call for each Cycle. Inferred, not measured: a player call holds the brief, the notes and at most 50 Messages. That is about 4,500 tokens, against about 12,500 for an Impersonate call. So a blind run costs about the same. Options add one call for each Cycle. Wall time grows by the player's call and by the idle polls.
+A blind run drops the Impersonate calls and adds one player call for each Cycle. Inferred, not measured: a player call holds the brief, the notes and at most 50 Messages. That is about 4,500 tokens, against about 12,500 for an Impersonate call. So a blind run costs about the same. The blind runs keep Options off, so they add no Options call. Wall time grows by the player's call and by the idle polls.
 
 ## Wiring
 
 - **`scripts/blind_playtest.py`** (new). The command `run <setup.json> --style <name> --base <url> --db <path> --player-connection <id> --budget <dollars>`. It imports `trial` as `scripts/eval/case_builders.py:44` does. It does not become a mode of `trial.py`, which has 2,390 lines. It reuses `ProbeClient`, `apply_setup`, `TrialState`, `run_record`, `Stop` and `export_pack`. Its loop: read the screen, ask the player, send, wait, copy the calls. The harness reads the DB. The player never does.
-- **`scripts/screen_text.py`** (new). Pure. It turns the four parts into the text of the screen and the list of Options with their raw text.
+- **`scripts/screen_text.py`** (new). Pure. It turns the screen parts into the text that a person reads. It leaves out the Options.
 - **`scripts/blind_styles/<style>.md`** (new). One brief for each style.
 - **The pack** is the trial pack of `trial.py` in `<out>/<style>/trial-1/`. So `trial.py export` and `compare` and `loop.py score-pack` read it. It adds `player.json` (style, brief, Connection, effort), `player_calls.jsonl` (the player's calls and cost, kept apart so `load_pack` does not read them as engine calls) and `notes.md`.
 - **Entry chain.** The command is run by hand, like `trial.py run`. `pack.md` and `notes.md` are what judges and the owner read.
@@ -80,7 +81,7 @@ The ticket adds no engine behaviour and no route, so it needs no spec scenario a
 
 - **Blind payload** (`test_blind_playtest.py`). A fixture World holds canary strings in its card, lore and Objectives. A run of 3 Cycles with the fakes checks that each payload equals brief plus rules plus notes plus the screen text, exactly. It checks that no canary shows. A tautological "does not contain" alone is not enough.
 - **Read whitelist.** The fake HTTP function fails the test on any path except `GET /screen`, `GET /debug/is_busy`, `POST /action/check` and `POST /status/reset-busy`. The player function takes no DB connection.
-- **Screen reader** (`test_screen_text.py`) on HTML that the real engine made. The fixture comes from a probe run once. Text nodes only: a marker that sits in `data-raw-text`, `hx-vals` and `title` never shows. The Options list keeps the raw text.
+- **Screen reader** (`test_screen_text.py`) on HTML that the real engine made. The fixture comes from a probe run once. Text nodes only: a marker that sits in `data-raw-text`, `hx-vals` and `title` never shows. An Option's text never shows.
 - **A leading `/`.** `/impersonate`, `/guide` and `/options` are never sent. The player is asked once more, then the run stops.
 - **Failure paths.** A failed Job, a `409`, a `content_filter` restart, a cut-off or empty player answer, a spent budget.
 - **Pack.** A fixture blind pack passes `load_pack`, `export_pack` and `pack_cases`.
@@ -103,34 +104,33 @@ The ticket adds no engine behaviour and no route, so it needs no spec scenario a
 
 - A browser playtest. An agent in a browser costs much more and adds only a check of the screen itself. Run one by hand now and then with `/chronicler-ui-investigator`.
 - The record of each Objective and the stretch with no progress. Ticket 15 owns them.
-- A Retry, a Swipe, a Rewrite, an edit, a delete, `/guide` and a Room change. The player only types Actions and may pick Options (decision 2).
+- A Retry, a Swipe, a Rewrite, an edit, a delete, `/guide` and a Room change. Picking an Option. The player only types Actions (decision 2).
 - A new judge rubric (decision 5), and a new engine route.
 
 ## Done when
 
-- `python scripts/blind_playtest.py run scripts/trial_setups/pk_girl.json --style active --base http://127.0.0.1:<port> --db db/chronicler_<port>.db --cycles 3` plays 3 Cycles. It writes `<out>/active/trial-1/` with the files of a trial pack, `player.json`, `player_calls.jsonl` and `notes.md`.
+- `python scripts/blind_playtest.py run scripts/trial_setups/pk_girl.json --style achiever --base http://127.0.0.1:<port> --db db/chronicler_<port>.db --cycles 3` plays 3 Cycles. It writes `<out>/active/trial-1/` with the files of a trial pack, `player.json`, `player_calls.jsonl` and `notes.md`.
 - `trial.py export` and `trial.py compare` run on that pack, and `loop.py score-pack` builds its cases (a test shows it).
 - The three briefs exist in `scripts/blind_styles/`, and an unknown style is refused.
 - The tests above pass, and the payload test fails when a canary is added to a payload.
 - Two runs of two styles ran at once on two ports. Each `run.json` names its own Game and each `story.json` holds one Game.
+- `docs/diataxis/reference/trials.md` exists. It tells a new developer what a trial and a blind playtest are, how to start a probe server, what a reading pack holds, how the judges read a pack, and why the evidence stays outside the repo. No such doc exists today (docs audit, 2026-12-18).
 - The owner approved the paid runs before they ran.
 
-## Decisions for the owner
+## Decisions (owner, 2026-12-18)
 
-Each decision has options and a recommendation. The recommendation is mine.
-
-**Round 1**
-
-1. **Does the player read "About this World"?** (a) Yes. A person sees it, open by default. (b) No. The player starts cold, and sees less than a person. Recommend (a).
-2. **May the player pick an Option?** (a) Never. (b) Yes. The Game generates Options each Cycle, and each brief says how often to pick. (c) Only some styles. Recommend (b). Options carry the World's pull (ticket 14 gives the Options agent the current direction), so a passive player is pulled as a person is. The cost is one Options call for each Cycle.
-3. **What the player remembers.** (a) Only the screen, which is at most 50 Messages. (b) The screen plus its own notes. (c) The screen plus the whole story. Recommend (b). The notes are asked for anyway, and (c) breaks blindness over a long run.
-4. **What a run records.** (a) A short note every 5 Cycles with a tag (lost, forced, fun) and one final note. (b) Only the final note. (c) None. Recommend (a).
-5. **How judges read the runs.** (a) `score-pack` with the checkers that exist. (b) (a) plus a new rubric "ignores the Input", which needs its own agreement check. (c) (a) plus a reading of `notes.md` and `pack.md` by the owner. Recommend (a) and (c) now. A count of overrides is a ticket of its own.
-6. **The three briefs.** (a) The owner writes them. (b) I draft each in under 120 words from the owner's sentences above, with no World name, and the owner edits. Recommend (b).
-7. **Runs and length.** (a) One run for each style and one Autoplay run, 50 Cycles, one Scenario. (b) The same for each of 3 Scenarios. (c) 100 Cycles, the cap of `load_setup`. Recommend (a). Ticket 15 says 50 Cycles do not reach Objectives 9 to 13, so a later Scenario is for ticket 15 to choose.
-8. **Cost limits for each run.** (a) Player budget $0.50, engine tokens 3,000,000 as the setups. (b) The $2 default of `loop.py`. (c) Lower. Recommend (a). One run costs about $0.06 at list price.
-
-**Round 2** (decided after 7)
-
-9. **Who starts the probe servers.** (a) The operator, as for `trial.py`, one `python build.py run -- --port <p> --db db/<name>.db` each, in the background and alone in its own bash call. (b) The command starts and stops them. Recommend (a) for this build. (b) adds port, build-lock and cleanup rules.
-10. **How many at once.** One run is mostly waiting for the model, and `build.py run` builds once and then starts quickly. A server starts only after the build slot and the checkout lock (`ENVIRONMENT.md`: 2 slots on `wsl`, 1 on `minipc`). I do not know the memory of a probe server, and I do not know the rate limit of OpenCode Go. Use ports 3001 to 3009, outside the test band 3010 to 3050. (a) 2 at once, then measure memory and `429` counts. (b) 3 at once, one for each style. (c) 1 at a time. Recommend (a) on `wsl` and (c) on `minipc` until measured.
+1. The blind player is its own script, `scripts/blind_playtest.py`, with `scripts/screen_text.py`. It reuses the parts of `trial.py`, and a run writes a normal trial pack.
+2. **The player never picks an Option, and blind runs keep Options off.** The owner: the story text must lead the player, and many people never use the Options. Options are one more model-written move from a model that knows the story, so they choose the behaviour for the player. Three Options would also rarely hold what a chaotic player wants. The player reads the story and types its own Action.
+3. The player remembers the screen (at most 50 Messages) plus short notes that it keeps for itself.
+4. Every 5 Cycles the player writes a short playtester note tagged lost, forced or fun, and one note at the end. The notes go only into `notes.md` of the pack, by Cycle. Nothing reaches the Game or the screen.
+5. The player reads the "About this World" block, as a person does.
+6. **The styles are Bartle's four player types: Achiever, Explorer, Socialiser and Killer** (Bartle, "Hearts, Clubs, Diamonds, Spades: Players Who Suit MUDs", 1996). Each brief gives the player a reason to play, not rules of behaviour, and the model works out how that player plays. Models know the four types, and the types split players by what they want from a game. Each brief names its type and adapts it to a single-player story, because Bartle's Socialisers and Killers act on other players. The briefs, each followed by "Type what you do or say next, as you would in a chat box.":
+   - **Achiever:** "You play story games as an Achiever, in Bartle's sense. You want to get somewhere: solve what is going on, reach the next part, and come out on top."
+   - **Explorer:** "You play story games as an Explorer, in Bartle's sense. You want to see what is there: new places, how things work, what lies behind each door."
+   - **Socialiser:** "You play story games as a Socialiser, in Bartle's sense. Here the people are the story's characters. You want to know them, talk with them and spend time with them."
+   - **Killer:** "You play story games as a Killer, in Bartle's sense. Here there are no other players, so you act on the world and its characters. You want your actions to have an effect: you push, provoke and do what the story does not expect. You stay inside the story's world."
+   The Killer pushes, provokes and disrupts, and his brief does not aim him at violence. A Killer read literally would test the content filter, not the story's pull. How well the player knows this kind of game is a second setting, left for later. Add it if the first runs all play like expert players.
+7. One blind run per style (four) plus one Autoplay run to compare, 50 Cycles each, on one Scenario that ticket 15 picks.
+8. The existing judges score each run with `loop.py score-pack`, and the owner reads `notes.md` and `pack.md`. A judge for "the story ignored the Action" is a later ticket.
+9. Limits per run: $0.50 for the player's calls, 3,000,000 engine tokens.
+10. The operator starts the probe servers, as for `trial.py`. Two runs at once on `wsl`, one on `minipc`, until memory use and `429` counts are measured. Ports 3001 to 3009.

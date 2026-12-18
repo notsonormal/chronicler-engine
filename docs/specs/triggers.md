@@ -8,7 +8,9 @@ Endpoints:
 - `POST /worlds/:key/triggers/:trigger_key/delete`
 - `POST /worlds/:key/triggers/:trigger_key/move`
 
-Triggers belong to a World. Each Trigger names one Character and optionally one Room. A save answers an empty 200 on success. An invalid input or out-of-bounds move answers a 400 error fragment. A missing World or Trigger answers a 404 error fragment.
+Triggers belong to a World. A Trigger that the editor saves names one Character, a meeting count, a narration and a repeat flag, and it can name one Room. The editor cannot set a Region or loads. A World file can set both. An edit keeps the stored loads. It keeps the stored Region unless the form names a Room, because a Trigger matches by one Room or one Region and never both.
+
+A save answers an empty 200 on success. An invalid input or out-of-bounds move answers a 400 error fragment. A missing World or Trigger answers a 404 error fragment.
 
 ## Scenarios
 

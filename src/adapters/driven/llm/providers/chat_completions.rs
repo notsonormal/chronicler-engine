@@ -7,7 +7,6 @@ use crate::adapters::driven::llm::transport::{
     ChatCompletionsEndpoint, ProviderRouting,
 };
 use crate::application::ports::llm_provider::{CallPurpose, LlmCallFailure, LlmCallResult, LlmProvider};
-use crate::application::prompting::prompt_merge::merge_single_user_message;
 use crate::domain::model::game::GameId;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::llm_backend::LlmBackendType;
@@ -24,7 +23,6 @@ pub struct ChatCompletionsBackend {
     base_url: String,
     api_key: Option<String>,
     model: String,
-    single_user_message: bool,
     reasoning_effort: Option<ReasoningEffort>,
     /// Empty when the provider has no routing.
     provider_order: Vec<String>,
@@ -48,7 +46,6 @@ impl ChatCompletionsBackend {
                 .api_key_env_var()
                 .and(connection.resolve_api_key()),
             model: connection.model.clone(),
-            single_user_message: connection.single_user_message,
             reasoning_effort: connection.reasoning_effort,
             provider_order: if connection.provider.supports_routing() {
                 connection.provider_order.clone()
@@ -65,14 +62,6 @@ impl ChatCompletionsBackend {
         prompt: &[PromptPart],
         settings: &CallSettings,
     ) -> Result<ChatCompletionResult, ChatCompletionFailure> {
-        let mut parts = if self.single_user_message {
-            vec![merge_single_user_message(prompt)]
-        } else {
-            prompt.to_vec()
-        };
-        if let Some(last) = parts.last_mut() {
-            last.text = self.close_gemma4_thinking_channel(std::mem::take(&mut last.text));
-        }
         let session_id = settings
             .game
             .filter(|_| self.provider.sends_game_session())
@@ -92,7 +81,7 @@ impl ChatCompletionsBackend {
             },
             &ChatCompletionRequest {
                 model: &self.model,
-                parts: &parts,
+                parts: prompt,
                 call: settings,
                 session_id: session_id.as_deref(),
                 reasoning_effort: self.reasoning_effort,
@@ -114,20 +103,6 @@ impl ChatCompletionsBackend {
 
     fn game_session(game: GameId) -> String {
         Uuid::new_v5(&GAME_SESSION_NAMESPACE, &game.0.to_be_bytes()).to_string()
-    }
-
-    /// Ollama runs a `{{ .Prompt }}` passthrough template, so on Ollama this
-    /// backend owns turn structure. Gemma 4 can loop in its thinking channel
-    /// until it spends `max_tokens`; the closed channel stops that.
-    /// `sanitize_llm_output` removes any marker that still leaks.
-    fn close_gemma4_thinking_channel(&self, text: String) -> String {
-        let model = self.model.to_lowercase();
-        let is_gemma4 = model.contains("gemma-4") || model.contains("gemma4");
-        if self.provider == LlmBackendType::Ollama && is_gemma4 {
-            format!("{text}\n<|turn>model\n<|channel>thought\n<channel|>")
-        } else {
-            text
-        }
     }
 }
 

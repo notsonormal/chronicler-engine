@@ -8,29 +8,13 @@ use crate::domain::model::llm_backend::LlmBackendType;
 use crate::domain::model::settings::LlmConnection;
 use crate::error::{EngineError, LlmFailure};
 use crate::test_support::chat_completions_mock::{ChatCompletionsMock, STUB_ANSWER};
-use crate::test_support::test_connection;
-
-fn connection_to(
-    endpoint: &ChatCompletionsMock,
-    provider: LlmBackendType,
-    model: &str,
-) -> LlmConnection {
-    LlmConnection {
-        model: model.into(),
-        api_key: Some("sk-test".into()),
-        base_url: Some(endpoint.base_url.clone()),
-        ..test_connection("stub-connection", provider)
-    }
-}
 
 #[test]
 fn chat_completions_complete_answers_with_the_completion_and_its_names() {
     let endpoint = ChatCompletionsMock::start();
-    let backend = ChatCompletionsBackend::from_config(&connection_to(
-        &endpoint,
-        LlmBackendType::OpenRouter,
-        "gpt-4o",
-    ));
+    let backend = ChatCompletionsBackend::from_config(
+        &endpoint.connection(LlmBackendType::OpenRouter, "gpt-4o"),
+    );
 
     let result = backend
         .complete(
@@ -51,11 +35,9 @@ fn chat_completions_complete_answers_with_the_completion_and_its_names() {
 #[test]
 fn chat_completions_openrouter_sends_the_key_and_the_app_title() {
     let endpoint = ChatCompletionsMock::start();
-    let backend = ChatCompletionsBackend::from_config(&connection_to(
-        &endpoint,
-        LlmBackendType::OpenRouter,
-        "gpt-4o",
-    ));
+    let backend = ChatCompletionsBackend::from_config(
+        &endpoint.connection(LlmBackendType::OpenRouter, "gpt-4o"),
+    );
 
     backend
         .complete(
@@ -76,39 +58,11 @@ fn chat_completions_openrouter_sends_the_key_and_the_app_title() {
     );
 }
 
-#[test]
-fn chat_completions_single_user_message_sends_no_system_message() {
-    for provider in LlmBackendType::SELECTABLE {
-        let endpoint = ChatCompletionsMock::start();
-        let backend = ChatCompletionsBackend::from_config(&LlmConnection {
-            single_user_message: true,
-            ..connection_to(&endpoint, provider, "llama3")
-        });
-
-        backend
-            .complete(
-                CallPurpose::Role(Role::Narrator),
-                &PromptPart::system_and_user("system rules", "user text"),
-                &CallSettings::default(),
-            )
-            .unwrap();
-
-        let body = endpoint.received_body();
-        let messages = body["messages"].as_array().unwrap();
-        assert_eq!(messages.len(), 1, "{provider:?}: {messages:?}");
-        assert_eq!(messages[0]["role"], "user", "{provider:?}");
-        assert_eq!(
-            messages[0]["content"], "[SYSTEM]\nsystem rules\n\nuser text",
-            "{provider:?}"
-        );
-    }
-}
-
 fn opencode_session_sent(purpose: CallPurpose, game: Option<u64>) -> Option<String> {
     let endpoint = ChatCompletionsMock::start();
     let backend = ChatCompletionsBackend::from_config(&LlmConnection {
         id: "conn-1793000000000-a1b2c3d4".into(),
-        ..connection_to(&endpoint, LlmBackendType::OpenCodeGo, "deepseek-v4.1-flash")
+        ..endpoint.connection(LlmBackendType::OpenCodeGo, "deepseek-v4.1-flash")
     });
 
     backend
@@ -135,11 +89,9 @@ fn chat_completions_opencode_go_sends_the_game_session_with_the_agent_name() {
 
 fn answer_to(body: &str) -> Result<LlmCallResult, EngineError> {
     let endpoint = ChatCompletionsMock::answering(body);
-    let backend = ChatCompletionsBackend::from_config(&connection_to(
-        &endpoint,
-        LlmBackendType::OpenCodeGo,
-        "deepseek-v4.1-flash",
-    ));
+    let backend = ChatCompletionsBackend::from_config(
+        &endpoint.connection(LlmBackendType::OpenCodeGo, "deepseek-v4.1-flash"),
+    );
     backend
         .complete(
             CallPurpose::Role(Role::Narrator),
@@ -289,7 +241,7 @@ fn routed(
     LlmConnection {
         provider_order: provider_order.iter().map(|&host| host.into()).collect(),
         pin_provider_order,
-        ..connection_to(endpoint, provider, "deepseek/deepseek-v4-flash")
+        ..endpoint.connection(provider, "deepseek/deepseek-v4-flash")
     }
 }
 
@@ -344,11 +296,8 @@ fn chat_completions_pinned_provider_order_allows_no_fallbacks() {
 #[test]
 fn chat_completions_complete_sends_the_call_settings() {
     let endpoint = ChatCompletionsMock::start();
-    let backend = ChatCompletionsBackend::from_config(&connection_to(
-        &endpoint,
-        LlmBackendType::Ollama,
-        "llama3",
-    ));
+    let backend =
+        ChatCompletionsBackend::from_config(&endpoint.connection(LlmBackendType::Ollama, "llama3"));
     let settings = CallSettings {
         max_tokens: 321,
         temperature: Some(0.6),
@@ -392,39 +341,11 @@ fn story_prompt() -> Vec<PromptPart> {
 }
 
 #[test]
-fn chat_completions_gemma4_close_goes_on_the_last_message() {
-    let endpoint = ChatCompletionsMock::start();
-    let backend = ChatCompletionsBackend::from_config(&connection_to(
-        &endpoint,
-        LlmBackendType::Ollama,
-        "gemma4:latest",
-    ));
-
-    backend
-        .complete(
-            CallPurpose::Role(Role::Narrator),
-            &story_prompt(),
-            &CallSettings::default(),
-        )
-        .unwrap();
-
-    let body = endpoint.received_body();
-    let messages = body["messages"].as_array().unwrap();
-    assert_eq!(messages[2]["content"], "first narration");
-    assert_eq!(
-        messages[3]["content"],
-        "an input\n<|turn>model\n<|channel>thought\n<channel|>"
-    );
-}
-
-#[test]
 fn chat_completions_a_refused_call_returns_the_payload_it_sent() {
     let endpoint = ChatCompletionsMock::failing("500 Internal Server Error", r#"{"error":"down"}"#);
-    let backend = ChatCompletionsBackend::from_config(&connection_to(
-        &endpoint,
-        LlmBackendType::OpenRouter,
-        "gpt-4o",
-    ));
+    let backend = ChatCompletionsBackend::from_config(
+        &endpoint.connection(LlmBackendType::OpenRouter, "gpt-4o"),
+    );
 
     let failure = backend
         .complete(
@@ -453,11 +374,9 @@ fn chat_completions_a_long_refusal_is_cut_before_a_split_character() {
     let head = "a".repeat(499);
     let endpoint =
         ChatCompletionsMock::failing("500 Internal Server Error", &format!("{head}é and more"));
-    let backend = ChatCompletionsBackend::from_config(&connection_to(
-        &endpoint,
-        LlmBackendType::OpenRouter,
-        "gpt-4o",
-    ));
+    let backend = ChatCompletionsBackend::from_config(
+        &endpoint.connection(LlmBackendType::OpenRouter, "gpt-4o"),
+    );
 
     let failure = backend
         .complete(

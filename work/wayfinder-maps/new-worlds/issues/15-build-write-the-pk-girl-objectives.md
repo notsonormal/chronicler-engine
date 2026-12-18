@@ -98,7 +98,7 @@ The owner accepted these recommendations of the plan review. The numbers are the
 
 ## Change (owner, 2026-12-18)
 
-The trials run as blind playtests of [ticket 17](17-build-blind-playtests.md). There is one run of each play style (active, passive and chaotic), plus one Autoplay run to compare. The passive Impersonate preset of decision 11 is no longer needed.
+The trials run as blind playtests of [ticket 17](17-build-blind-playtests.md). There is one run of each play style (Bartle's Achiever, Explorer, Socialiser and Killer), plus one Autoplay run to compare. The passive Impersonate preset of decision 11 is no longer needed.
 
 ## Output
 

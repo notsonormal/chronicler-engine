@@ -1,7 +1,7 @@
 # Grilling: what changes when the story moves on
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 12 (resolved)
 
 ## Question

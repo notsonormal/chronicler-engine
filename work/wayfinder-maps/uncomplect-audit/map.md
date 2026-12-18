@@ -70,6 +70,8 @@ Each of the 29 findings of [the uncomplect audit](assets/REPORT.md) has a verdic
 - [Close the rest of the storage seam](issues/19-task-the-rest-of-the-storage-seam.md) (U26, F5) — merged as `43deba97`: fixtures write through `Tx`; narrower connection helpers.
 - [A failed read shows as a failure](issues/17-task-a-failed-read-shows-as-a-failure.md) (U8) — merged as `e48fd389`: Prompt Presets and New Game answer 500; Scenario 20.86.
 
+- [Model workarounds behind one seam for each Connection](issues/16-task-model-workarounds-behind-one-connection-seam.md) (U22, R10) — merged as `f35ddd01`: `ProviderWithWorkarounds`; token estimate and parser forms stay; issue 102 for one answer format.
+
 ## Not yet specified
 
 - On 2026-12-17 the owner settled the findings that had no ticket: U8, U19 and the rest of F5 became tickets 17, 18 and 19 here; U11 went to fable-audit ticket 02 and issue 84; U12 and U13 went to invariant-audit ticket 11. Nothing else is in the fog.

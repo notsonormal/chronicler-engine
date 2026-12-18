@@ -24,10 +24,12 @@ Facts checked in Pi 1.10.0 on 2026-12-18: the TUI draws the edit view from `deta
 | MiniMax-M3 | 3,106 | 13.4 % | 27.8 % |
 | kimi-for-coding | 1,573 | 10.1 % | 12.1 % |
 
-Our `read` rate (7.9 %) is already below Oppi's "with a diff" figure (9–12 %), so the gain here is likely smaller than Oppi's numbers suggest (inferred). The bash variant is dominated by `grep` after an edit, which often checks other places in the file rather than re-reading the change.
+Our `read` rate (7.9 %) is already below Oppi's "with a diff" figure (9–12 %), so the gain here is likely smaller than Oppi's numbers suggest (inferred).
+
+**Update, 2026-12-18 (code review):** the bash column above is wrong. The first script counted a bash call when the file's basename and a read command appeared anywhere in it, so `git add foo.rs && … | tail -1` counted. It also would have excluded the edit-diff results from the rerun, because it kept only results that start with "Successfully replaced". `agent-extensions@55cb8c0` fixes both: it splits a command on `&&`, `||`, `;`, `|` and newlines, counts only a part that starts with a read command and names the file by path, and reports "bare success" and "diff shown" edits side by side. Corrected baseline (20,527 bare-success edits): `read` within 3 is still 7.9 %; `read` or bash within 3 is 16.3 % (Opus 14.8 %, deepseek-v4.1-flash 18.3 %, MiniMax-M3 19.6 %, kimi-for-coding 11.5 %).
 
 ## Release (2026-12-18)
 
 Merged and tagged as `agent-extensions@v0.1.14` (`11dcc61`), which also commits `package-lock.json`: Pi's git install (`npm install --omit=dev --legacy-peer-deps`) installs nothing from the package with or without it, so the reason `9cb2e08` gave for ignoring it does not hold. `chronicler-engine@7ec4dd75` loads it on minipc; a sub-agent's edit showed the diff the same day. The `wsl` machine still needs `pi update`. The comparison window starts on 2026-12-18.
 
-To compare, rerun the script with `--since <date the extension was loaded>` after one or two weeks of use, and compare per model.
+To compare, rerun `node scripts/edit-rereads.mjs --since 2026-12-18` (from `agent-extensions@55cb8c0` or later) after one or two weeks of use, and compare the "diff shown" rows with the "bare success" rows per model.
