@@ -62,8 +62,6 @@ fn openrouter_connection_without_key_reports_missing_api_key() {
     );
 }
 
-/// The application reads `LlmCallResult::text` as it comes, so the provider that the wiring builds
-/// for a Connection must hand it text with no line-break tag.
 #[test]
 fn the_provider_of_a_connection_answers_with_clean_text_and_keeps_the_raw_body() {
     let endpoint = ChatCompletionsMock::answering(

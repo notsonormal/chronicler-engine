@@ -56,8 +56,8 @@ impl TextCheckMode {
     }
 }
 
-/// A text check mode that checks. `TextCheckMode::Disabled` has no value of this type, so a
-/// checker never decides whether to check.
+/// `TextCheckMode::Disabled` has no value of this type, so a checker never decides
+/// whether to check.
 /// [TRIVIAL_ENUM]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EnabledTextCheck {
@@ -447,8 +447,8 @@ pub struct LlmConnection {
     pub base_url: Option<String>,
     #[serde(default)]
     pub single_user_message: bool,
-    /// What a call may ask the model to write at most, reasoning included. A guard against a
-    /// runaway reply, not the size of an answer.
+    /// Caps the model's output, reasoning included, as a guard against runaway
+    /// replies; answer length is set separately.
     #[serde(
         default,
         alias = "max_tokens_ceiling",
@@ -461,8 +461,7 @@ pub struct LlmConnection {
     pub max_history_tokens: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning_effort: Option<ReasoningEffort>,
-    /// Seconds a call may take before the engine gives up on it. Chronicler does not stream,
-    /// so a reply arrives only when the model has finished.
+    /// Chronicler does not stream, so a reply arrives only when the model has finished.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub call_timeout_secs: Option<u32>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

@@ -54,8 +54,7 @@ CHARACTERS_FIELD = "characters_present"
 CHARACTERS_ALIAS = "npcs_in_room"
 MOVEMENT_FIELD = "movement"
 MOVEMENT_FIELDS = ("type", "destination", "new_room_description")
-# Rust's `trim` takes the Unicode White_Space set. Python's `strip()` takes more
-# (U+001C to U+001F), so the set is spelled out.
+# Python's `strip()` also takes U+001C to U+001F, which Rust's `trim` keeps.
 RUST_WHITESPACE = (
     "\t\n\x0b\x0c\r \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008"
     "\u2009\u200a\u2028\u2029\u202f\u205f\u3000"
@@ -84,7 +83,7 @@ class JsonObject(list):
 
 
 def rust_lines(text):
-    """Rust's ``str::lines``: a line ends at ``\\n`` or ``\\r\\n``; a lone ``\\r`` stays."""
+    """Rust's ``str::lines``: a lone ``\\r`` is not a line break."""
     parts = text.split("\n")
     lines = [part[:-1] if part.endswith("\r") else part for part in parts[:-1]] + [parts[-1]]
     return lines[:-1] if text.endswith("\n") else lines
@@ -104,7 +103,6 @@ def fenced_json(text):
 
 
 def json_object_in(text):
-    """The engine's ``sanitize::json_object_in``, unbalanced: a reading must match the Rust one."""
     start = text.find("{")
     end = text.rfind("}")
     if start < 0 or end < start:
@@ -205,7 +203,7 @@ CURRENT_ROOM_PATTERN = re.compile(r"<CurrentRoom>\s*<Name>(.*?)</Name>", re.S)
 
 
 class RequestShapeError(EvalError):
-    """A Quantifier system message whose data block is missing or not the engine's."""
+    pass
 
 
 DATA_BLOCK_MARKER = "\n\n<available_character_ids>\n"
@@ -217,13 +215,7 @@ DATA_BLOCK = re.compile(
 
 
 def split_quantifier_system(text):
-    """The head, up to and with the blank line before the data block, and the data block.
-
-    The data block starts at the last ``<available_character_ids>`` that opens a block
-    after a blank line (the first mention is inside the rules). It must be exactly
-    ``<available_character_ids>...</available_character_ids>``, a blank line,
-    ``<available_rooms>...</available_rooms>`` and a newline, with nothing after it.
-    """
+    """Split at the last ``<available_character_ids>``; the rules mention the tag first."""
     start = text.rfind(DATA_BLOCK_MARKER)
     if start < 0:
         raise RequestShapeError("its system message holds no data block that starts with <available_character_ids>")

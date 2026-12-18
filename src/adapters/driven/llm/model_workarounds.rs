@@ -9,11 +9,7 @@ use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
 use crate::domain::model::settings::LlmConnection;
 
-/// What the model of one Connection needs done to a call, so that the application sends a
-/// plain prompt and reads clean text. This is the one home of the model workarounds: a new one
-/// goes here, and the application never learns which model needed it.
-///
-/// Every Connection's answers get the same cleaning. The prompt side differs per Connection.
+/// The one home of the model workarounds, so the application never learns which model needed one.
 #[derive(Debug, Clone, Copy)]
 pub struct ModelWorkarounds {
     merge_into_one_user_message: bool,
@@ -34,9 +30,7 @@ impl ModelWorkarounds {
         }
     }
 
-    /// Takes out the line-break tags that deepseek-v4.1-flash wrote once, and the leading spaces
-    /// of each line. A tag becomes a space, because a space is safe in prose and inside a JSON
-    /// string.
+    /// A line-break tag becomes a space: a space is safe in prose and inside a JSON string.
     #[allow(clippy::expect_used)]
     pub fn clean_answer(text: &str) -> String {
         static RE_LINE_BREAK_TAG: LazyLock<Regex> =
@@ -67,8 +61,6 @@ impl ModelWorkarounds {
     }
 }
 
-/// The provider of one Connection: a transport with the workarounds of its model around it.
-/// `LlmCallResult::text` leaves it clean, and `raw_response_json` stays as the wire sent it.
 pub struct ProviderWithWorkarounds {
     transport: Arc<dyn LlmProvider>,
     workarounds: ModelWorkarounds,
