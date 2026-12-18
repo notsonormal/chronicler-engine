@@ -76,6 +76,7 @@ impl Scene {
             characters: &self.characters,
             present: self.present.clone(),
             loaded_entries: &self.loaded_entries,
+            objective: None,
         }
     }
 

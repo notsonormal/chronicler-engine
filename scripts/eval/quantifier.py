@@ -18,7 +18,10 @@ in ``parser_tests.rs``:
   ``characters_present``;
 - a struct also reads from a list of its fields in order. The answer struct defaults its
   missing fields, so ``[]`` reads; the movement struct does not, so a movement list of 0
-  or 1 items is an error.
+  or 1 items is an error;
+- ``objective_done`` reads true only for the JSON value ``true``. Any other value, of any
+  type, reads false and is no error, so a bad answer to that question never costs the
+  Characters or the movement.
 
 ``scripts/tests/fixtures/eval/quantifier_answers_issue73.jsonl`` holds answers with the
 reading the engine gives each one. ``test_eval_quantifier.py`` and the Rust test read the
@@ -52,6 +55,8 @@ MOVEMENT_TYPES = {"entering": "Entering", "leaving": "Leaving"}
 CHARACTERS_FIELD = "characters_present"
 CHARACTERS_ALIAS = "npcs_in_room"
 MOVEMENT_FIELD = "movement"
+OBJECTIVE_DONE_FIELD = "objective_done"
+ANSWER_FIELDS = (CHARACTERS_FIELD, MOVEMENT_FIELD, OBJECTIVE_DONE_FIELD)
 MOVEMENT_FIELDS = ("type", "destination", "new_room_description")
 # Rust's `trim` and the regex crate's `\s` take the Unicode White_Space set. Python's `\s`
 # and `strip()` take more (U+001C to U+001F), so the set is spelled out.
@@ -73,6 +78,7 @@ class Reading(NamedTuple):
     new_room_description: str | None
     json_error: str | None
     refused: bool
+    objective_done: bool = False
 
     def as_dict(self):
         return self._asdict()
@@ -165,13 +171,21 @@ def characters_of(value):
 
 def room_report_of(parsed):
     if isinstance(parsed, JsonObject):
-        fields = struct_fields(parsed, (CHARACTERS_FIELD, MOVEMENT_FIELD), {CHARACTERS_ALIAS: CHARACTERS_FIELD})
-        return characters_of(fields.get(CHARACTERS_FIELD, [])), movement_of(fields.get(MOVEMENT_FIELD))
+        fields = struct_fields(parsed, ANSWER_FIELDS, {CHARACTERS_ALIAS: CHARACTERS_FIELD})
+        return (
+            characters_of(fields.get(CHARACTERS_FIELD, [])),
+            movement_of(fields.get(MOVEMENT_FIELD)),
+            fields.get(OBJECTIVE_DONE_FIELD) is True,
+        )
     if isinstance(parsed, list):
-        if len(parsed) > 2:
+        if len(parsed) > len(ANSWER_FIELDS):
             raise ShapeError("trailing fields in the answer")
         characters = characters_of(parsed[0]) if parsed else []
-        return characters, movement_of(parsed[1] if len(parsed) > 1 else None)
+        return (
+            characters,
+            movement_of(parsed[1] if len(parsed) > 1 else None),
+            len(parsed) > 2 and parsed[2] is True,
+        )
     raise ShapeError("invalid type, expected struct QuantifierJsonResponse")
 
 
@@ -192,7 +206,7 @@ def read_answer(text, known_character_ids):
     trimmed = engine_sanitized(text or "")
     report, json_error = parse_room_report(trimmed)
     if report is not None:
-        characters, movement = report
+        characters, movement, objective_done = report
         movement_type, destination, new_room_description = movement or (None, None, None)
         return Reading(
             [cid for cid in characters if cid in known_character_ids],
@@ -201,6 +215,7 @@ def read_answer(text, known_character_ids):
             new_room_description,
             None,
             False,
+            objective_done,
         )
     lowered = trimmed.lower()
     found = [cid for cid in known_character_ids if cid.lower() in lowered]

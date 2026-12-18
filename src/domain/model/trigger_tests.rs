@@ -155,3 +155,27 @@ fn test_load_only_trigger_with_region_and_loads_roundtrips() {
         serde_json::from_str(&serde_json::to_string(&trigger).unwrap()).unwrap();
     assert_eq!(roundtrip, trigger);
 }
+
+#[test]
+fn test_after_needs_an_objective() {
+    let mut trigger = Trigger {
+        key: "late".to_string(),
+        character_id: None,
+        requirement: None,
+        narration: None,
+        repeat: false,
+        room_id: None,
+        region_id: None,
+        loads: Default::default(),
+        objective: None,
+        after: Some(2),
+    };
+
+    assert_eq!(
+        trigger.validate_fields(),
+        Err("Trigger 'after' needs an Objective.".to_string())
+    );
+
+    trigger.objective = Some("arrive".to_string());
+    assert_eq!(trigger.validate_fields(), Ok(()));
+}

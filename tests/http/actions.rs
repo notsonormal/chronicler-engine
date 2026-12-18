@@ -133,6 +133,8 @@ async fn test_quantifier_character_fires_trigger_http() {
         room_id: None,
         region_id: None,
         loads: TriggerLoads::default(),
+        objective: None,
+        after: None,
     };
     let data = TestDataBuilder::default_test()
         .characters(vec![character])
@@ -436,6 +438,8 @@ async fn test_trigger_narration_failure_preserves_main_sets_failed_http() {
         room_id: None,
         region_id: None,
         loads: TriggerLoads::default(),
+        objective: None,
+        after: None,
     };
     let data = TestDataBuilder::default_test()
         .characters(vec![character])
@@ -1744,6 +1748,8 @@ async fn test_region_scoped_trigger_fires_in_authored_and_added_rooms_http() {
             room_id: None,
             region_id: Some("valley".to_string()),
             loads: TriggerLoads::default(),
+            objective: None,
+            after: None,
         },
         Trigger {
             key: "valley_echo".to_string(),
@@ -1757,6 +1763,8 @@ async fn test_region_scoped_trigger_fires_in_authored_and_added_rooms_http() {
             room_id: None,
             region_id: Some("valley".to_string()),
             loads: TriggerLoads::default(),
+            objective: None,
+            after: None,
         },
     ];
     let data = TestDataBuilder::default_test()
@@ -1808,6 +1816,8 @@ async fn test_load_only_and_multi_match_triggers_http() {
             room_id: None,
             region_id: None,
             loads: TriggerLoads::default(),
+            objective: None,
+            after: None,
         },
         Trigger {
             key: "first_event".to_string(),
@@ -1821,6 +1831,8 @@ async fn test_load_only_and_multi_match_triggers_http() {
             room_id: None,
             region_id: None,
             loads: TriggerLoads::default(),
+            objective: None,
+            after: None,
         },
         Trigger {
             key: "second_event".to_string(),
@@ -1834,6 +1846,8 @@ async fn test_load_only_and_multi_match_triggers_http() {
             room_id: None,
             region_id: None,
             loads: TriggerLoads::default(),
+            objective: None,
+            after: None,
         },
     ];
     let data = TestDataBuilder::default_test().triggers(triggers).build();
@@ -2044,6 +2058,8 @@ async fn test_trigger_loads_enter_event_narration_prompt_and_hold_on_retrigger_h
             characters: vec!["katryn".to_string()],
             lore: vec!["vault".to_string()],
         },
+        objective: None,
+        after: None,
     };
     let data = TestDataBuilder::default_test()
         .characters(vec![katryn])

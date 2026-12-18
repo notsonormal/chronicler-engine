@@ -13,6 +13,7 @@ fn state() -> SwipeState {
         &HashSet::new(),
         &HashSet::new(),
         &Lorebook::default(),
+        &[],
         "hall",
     )
 }

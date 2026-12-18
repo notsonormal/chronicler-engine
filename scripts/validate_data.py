@@ -275,6 +275,96 @@ def check_world_triggers(
     return errors
 
 
+def check_world_objectives(objectives_file, objectives, triggers_by_key):
+    errors = 0
+    seen_keys = set()
+    for idx, objective in enumerate(objectives):
+        key = objective.get("key")
+        label = f"Objective[{idx}] ('{key}')"
+        if not isinstance(key, str) or not VALID_CARD_KEY.match(key):
+            print(
+                f"FAIL: {objectives_file}\n"
+                f"  Objective[{idx}] has invalid key '{key}' "
+                "(must start with a-z, hold only a-z, 0-9, '_', at most 64 chars)"
+            )
+            errors += 1
+        elif key in seen_keys:
+            print(f"FAIL: {objectives_file}\n  {label} reuses a key within world")
+            errors += 1
+        else:
+            seen_keys.add(key)
+
+        if not str(objective.get("direction") or "").strip():
+            print(f"FAIL: {objectives_file}\n  {label} has a blank direction")
+            errors += 1
+
+        done_when = objective.get("done_when")
+        done_by = objective.get("done_by")
+        is_last = idx == len(objectives) - 1
+        if done_when is not None and done_by is not None:
+            print(
+                f"FAIL: {objectives_file}\n"
+                f"  {label} has both done_when and done_by; it needs exactly one"
+            )
+            errors += 1
+        elif done_when is None and done_by is None and not is_last:
+            print(
+                f"FAIL: {objectives_file}\n"
+                f"  {label} has neither done_when nor done_by; only the last Objective may have none"
+            )
+            errors += 1
+        if done_when is not None and not str(done_when).strip():
+            print(f"FAIL: {objectives_file}\n  {label} has a blank done_when")
+            errors += 1
+        if done_by is not None:
+            trigger = triggers_by_key.get(done_by)
+            if trigger is None:
+                print(f"FAIL: {objectives_file}\n  {label} done_by names unknown Trigger '{done_by}'")
+                errors += 1
+            elif trigger.get("objective") != key:
+                owner = trigger.get("objective")
+                belongs = f"belongs to Objective '{owner}'" if owner else "names no Objective"
+                print(
+                    f"FAIL: {objectives_file}\n"
+                    f"  {label} done_by Trigger '{done_by}' {belongs}; it must name '{key}', "
+                    "or it can fire while another Objective is current and never end this one"
+                )
+                errors += 1
+    return errors
+
+
+def check_objective_references(world_file, objectives, triggers, scenarios):
+    errors = 0
+    objective_keys = {o.get("key") for o in objectives}
+    known = "the World has no Objectives" if not objective_keys else "no Objective has that key"
+    for trigger in triggers:
+        key = trigger.get("key")
+        objective = trigger.get("objective")
+        if objective is not None and objective not in objective_keys:
+            print(
+                f"FAIL: {world_file}\n"
+                f"  Trigger '{key}' names Objective '{objective}', but {known}"
+            )
+            errors += 1
+        if trigger.get("after") is not None and objective is None:
+            print(f"FAIL: {world_file}\n  Trigger '{key}' has 'after' without an Objective")
+            errors += 1
+        if trigger.get("after") is not None and trigger.get("repeat"):
+            print(
+                f"WARN: {world_file}\n"
+                f"  Trigger '{key}' repeats and has 'after', so it fires on every match once reached"
+            )
+    for scenario in scenarios:
+        objective = scenario.get("objective")
+        if objective is not None and objective not in objective_keys:
+            print(
+                f"FAIL: {world_file} Scenario {scenario.get('id')}\n"
+                f"  objective '{objective}' is not an Objective of the World: {known}"
+            )
+            errors += 1
+    return errors
+
+
 def check_world_lorebook(lorebook_file, lorebook, valid_char_ids):
     errors = 0
     char_modes = {}
@@ -444,6 +534,7 @@ def validate_all():
     char_schema = load_json(schemas_dir / "character.schema.json")
     triggers_schema = load_json(schemas_dir / "triggers.schema.json")
     lorebook_schema = load_json(schemas_dir / "lorebook.schema.json")
+    objectives_schema = load_json(schemas_dir / "objectives.schema.json")
     settings_schema = load_json(schemas_dir / "settings.schema.json")
 
     errors = 0
@@ -460,6 +551,9 @@ def validate_all():
         errors += validate_group(seed_dir.glob("worlds/*/map.json"), map_schema, "maps")
         errors += validate_group(seed_dir.glob("worlds/*/triggers.json"), triggers_schema, "triggers")
         errors += validate_group(seed_dir.glob("worlds/*/lorebook.json"), lorebook_schema, "lorebooks")
+        errors += validate_group(
+            seed_dir.glob("worlds/*/objectives.json"), objectives_schema, "objectives"
+        )
         errors += validate_group(
             persona_files(seed_dir), persona_schema(char_schema), "personas"
         )
@@ -581,6 +675,16 @@ def validate_all():
             }
 
             errors += check_scenario_fired_triggers(world_file, scenarios, triggers_by_key)
+
+            objectives_file = world_dir / "objectives.json"
+            objectives_data = load_json(objectives_file) if objectives_file.exists() else []
+            if objectives_file.exists():
+                errors += check_world_objectives(
+                    objectives_file, objectives_data, triggers_by_key
+                )
+            errors += check_objective_references(
+                world_file, objectives_data, triggers_data, scenarios
+            )
 
             if triggers_file.exists():
                 errors += check_world_triggers(

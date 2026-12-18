@@ -21,6 +21,7 @@ use crate::domain::model::map::Room;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::rewrite::DraftOf;
 use crate::domain::model::memory_entry::MemoryEntries;
+use crate::domain::model::objective::Objective;
 use crate::domain::model::settings::{LlmConnection, NarrativePerspective, NarrativeTense};
 use crate::domain::model::state::generation_status::GenerationFailure;
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
@@ -50,6 +51,7 @@ pub struct NarrationValues<'a> {
     pub loaded_entries: &'a LoadedEntries,
     pub held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
     pub authors_note: &'a str,
+    pub objective: Option<&'a Objective>,
 }
 
 /// The reserved cut and the story memory writer calls of one Step must read the same load.
@@ -69,6 +71,7 @@ pub struct NarrationLoad {
     pub loaded_entries: LoadedEntries,
     pub held_by_repeating_triggers: BTreeSet<LoadedEntryKey>,
     pub authors_note: String,
+    pub objective: Option<Objective>,
 }
 
 impl NarrationValues<'_> {
@@ -96,6 +99,7 @@ impl NarrationLoad {
             loaded_entries: &self.loaded_entries,
             held_by_repeating_triggers: &self.held_by_repeating_triggers,
             authors_note: &self.authors_note,
+            objective: self.objective.as_ref(),
         }
     }
 
@@ -332,7 +336,8 @@ impl Narrator {
         .with_card_changes(values.card_changes)
         .with_loaded_entries(loaded_entries)
         .with_held_by_repeating_triggers(values.held_by_repeating_triggers)
-        .with_authors_note(values.authors_note);
+        .with_authors_note(values.authors_note)
+        .with_objective(values.objective);
         let generation = match writing {
             Writing::Generation(generation) => generation,
             Writing::Draft(rewrite) => {
@@ -344,7 +349,9 @@ impl Narrator {
         match generation {
             Generation::Impersonate { .. } => context.with_impersonate(true),
             Generation::Narration { guide } => context.with_guide(guide.clone()),
-            Generation::Event(_) | Generation::TypedInputDraft => context,
+            Generation::Event(_) => context,
+            // A Draft of typed input writes a player attempt, which no direction steers.
+            Generation::TypedInputDraft => context.with_objective(None),
         }
     }
 

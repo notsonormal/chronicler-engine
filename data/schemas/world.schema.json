@@ -55,6 +55,13 @@
             "type": "array",
             "items": { "type": "string", "minLength": 1 },
             "default": []
+          },
+          "objective": {
+            "description": "The key of the Objective that a Game of this Scenario starts at. Every earlier Objective counts as done. The World must have Objectives.",
+            "oneOf": [
+              { "type": "string", "minLength": 1 },
+              { "type": "null" }
+            ]
           }
         },
         "required": ["id", "name", "description", "starting_room_id", "text"],

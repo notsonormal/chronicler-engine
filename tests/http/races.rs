@@ -723,6 +723,7 @@ fn always_on_world_card() -> WorldCard {
             text: WORLD_OPENING_TEXT.to_string(),
             characters_present: vec![],
             fired_triggers: vec![],
+            objective: None,
         }],
         ..Default::default()
     }
@@ -1048,6 +1049,8 @@ fn event_trigger() -> chronicler_engine::domain::model::trigger::Trigger {
         room_id: None,
         region_id: None,
         loads: TriggerLoads::default(),
+        objective: None,
+        after: None,
     }
 }
 

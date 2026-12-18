@@ -122,6 +122,8 @@ impl StubWorlds {
             room_id: Some("entrance_hall".to_string()),
             region_id: None,
             loads: Default::default(),
+            objective: None,
+            after: None,
         };
 
         Self {

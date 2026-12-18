@@ -145,7 +145,7 @@ impl TriggerCatalogue {
         edit: TriggerEdit,
     ) -> Result<(), ApplicationError> {
         self.mutate_trigger(world_key, trigger_key, |triggers, index| {
-            // The editor form holds no Region or load list. The Trigger keeps its own, and a
+            // The editor form holds no Region, load list or Objective condition. The Trigger keeps its own, and a
             // Room the form names replaces the Region, because a Trigger matches by one or the other.
             let stored = &triggers[index];
             let region_id = if edit.room_id.is_some() {
@@ -168,6 +168,8 @@ impl TriggerCatalogue {
                 room_id: edit.room_id,
                 region_id,
                 loads: stored.loads.clone(),
+                objective: stored.objective.clone(),
+                after: stored.after,
             };
             updated
                 .validate_fields()

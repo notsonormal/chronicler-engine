@@ -6,6 +6,7 @@ use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::lorebook::{LoadedEntries, LoadedEntryKey, LoreEntry, Lorebook};
 use crate::domain::model::prompt_preset::{PresetField, PromptPreset};
 use crate::domain::model::memory_entry::MemoryEntry;
+use crate::domain::model::objective::Objective;
 use crate::domain::model::template::TemplateVars;
 use crate::domain::model::world::WorldCard;
 
@@ -76,6 +77,16 @@ pub(crate) fn render_non_blank_layer(open: &str, lead: &str, body: &str, close: 
 pub(crate) fn render_authors_note(authors_note: &str, vars: &TemplateVars) -> String {
     let note = vars.render(authors_note);
     render_non_blank_layer("<AuthorsNote>", "", note.trim(), "</AuthorsNote>")
+}
+
+/// The direction is data of the World's author, so it renders template variables like the
+/// Author's Note and is not sanitized.
+pub(crate) fn render_objective(objective: Option<&Objective>, vars: &TemplateVars) -> String {
+    let Some(objective) = objective else {
+        return String::new();
+    };
+    let direction = vars.render(&objective.direction);
+    render_non_blank_layer("<Objective>", "", direction.trim(), "</Objective>")
 }
 
 pub(crate) fn build_post_history_prompt(preset: &PromptPreset, vars: &TemplateVars) -> String {

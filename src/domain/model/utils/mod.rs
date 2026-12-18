@@ -5,6 +5,7 @@ pub mod card_validation;
 pub mod game_name;
 pub mod game_rules;
 pub(crate) mod name_uniqueness;
+mod objective_rules;
 pub mod opening;
 pub mod scenario_defaults;
 pub mod settings_defaults;
@@ -19,5 +20,7 @@ mod added_rooms_tests;
 mod card_validation_tests;
 #[cfg(test)]
 mod game_rules_tests;
+#[cfg(test)]
+mod objective_rules_tests;
 #[cfg(test)]
 mod opening_tests;

@@ -97,6 +97,8 @@ fn redmist_app_with_games(
         room_id: None,
         region_id: None,
         loads: Default::default(),
+        objective: None,
+        after: None,
     };
 
     // A Trigger that narrates nothing is listed by its key.
@@ -699,6 +701,8 @@ async fn test_character_copy_allowed_targets_key_rules_and_running_game_http() {
         room_id: None,
         region_id: None,
         loads: Default::default(),
+        objective: None,
+        after: None,
     };
     let source_world = WorldCard {
         key: "source_keep".to_string(),

@@ -41,6 +41,7 @@ A World with no Game gets one through
 - World Persona files live at `personas/<world_id>/*.json` inside a seed folder (`data/` or a `--seed-dir` folder). Free Persona files live directly at `personas/*.json`.
 - Character files live at `characters/<group>/*.json` inside a seed folder (`data/` or a `--seed-dir` folder), where `<group>` is the world's `characters_dir` value. When that value is empty, the loader uses the world `id`.
 - World Trigger files live at `worlds/<world_id>/triggers.json` inside a seed folder (`data/` or a `--seed-dir` folder).
+- Optional World Objective files live at `worlds/<world_id>/objectives.json` inside a seed folder: an ordered array of Objectives. A World without the file has none. Like the other World files, it is read only when the World is not yet in the database, so an edit of it never reaches a World that a database already holds.
 - Optional World Lorebook files live at `worlds/<world_id>/lorebook.json` inside a seed folder (`data/` or a `--seed-dir` folder).
 
 ### Seed-only world pointers

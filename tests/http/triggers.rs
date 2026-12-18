@@ -110,6 +110,8 @@ fn two_trigger_world_app() -> (axum::Router, AppState) {
                 room_id: Some("foyer".to_string()),
                 region_id: None,
                 loads: Default::default(),
+                objective: None,
+                after: None,
             },
             Trigger {
                 key: "second_trigger".to_string(),
@@ -126,6 +128,8 @@ fn two_trigger_world_app() -> (axum::Router, AppState) {
                 room_id: None,
                 region_id: None,
                 loads: Default::default(),
+                objective: None,
+                after: None,
             },
         ],
         ..Default::default()
@@ -551,6 +555,8 @@ async fn test_saving_trigger_with_missing_character_or_room_keeps_and_flags_it_h
             room_id: Some("vanished_room".to_string()),
             region_id: None,
             loads: Default::default(),
+            objective: None,
+            after: None,
         }],
         ..Default::default()
     };
@@ -621,6 +627,8 @@ async fn test_edited_one_time_trigger_that_already_fired_does_not_fire_again_htt
         room_id: None,
         region_id: None,
         loads: Default::default(),
+        objective: None,
+        after: None,
     };
     let data = TestDataBuilder::default_test()
         .characters(vec![character])
@@ -719,6 +727,8 @@ async fn test_moving_trigger_changes_which_trigger_fires_http() {
         room_id: None,
         region_id: None,
         loads: Default::default(),
+        objective: None,
+        after: None,
     };
     let second_match = Trigger {
         key: "second_match".to_string(),
@@ -735,6 +745,8 @@ async fn test_moving_trigger_changes_which_trigger_fires_http() {
         room_id: None,
         region_id: None,
         loads: Default::default(),
+        objective: None,
+        after: None,
     };
     let data = TestDataBuilder::default_test()
         .characters(vec![character])
@@ -788,4 +800,69 @@ async fn test_moving_trigger_changes_which_trigger_fires_http() {
         .collect();
     assert_eq!(events.len(), 2);
     assert_eq!(events[1].event_header(), Some("Second Match"));
+}
+
+// [docs/specs/triggers.md] SCENARIO: 9
+#[tokio::test]
+async fn test_editing_a_trigger_keeps_its_objective_and_after_count_http() {
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .skip_seeding(true)
+        .build_with_state();
+    let trigger = Trigger {
+        key: "late_knock".to_string(),
+        character_id: Some("elena".to_string()),
+        requirement: Some(TriggerRequirement {
+            operator: ComparisonOperator::Gte,
+            threshold: 0,
+        }),
+        narration: Some(TriggerNarration {
+            name: "Late knock".to_string(),
+            narration_prompt: "A knock sounds.".to_string(),
+        }),
+        repeat: false,
+        room_id: None,
+        region_id: None,
+        loads: Default::default(),
+        objective: Some("arrive".to_string()),
+        after: Some(2),
+    };
+    let world = WorldCard {
+        key: "manor".to_string(),
+        name: "Manor".to_string(),
+        triggers: vec![trigger.clone()],
+        objectives: vec![chronicler_engine::domain::model::objective::Objective {
+            key: "arrive".to_string(),
+            direction: "The storm presses.".to_string(),
+            done_when: None,
+            done_by: None,
+        }],
+        ..Default::default()
+    };
+    storage
+        .seed_world(&world, &TestMap::single_room("foyer"))
+        .expect("seed manor");
+
+    let body = trigger_form_body(TriggerBody {
+        key: "late_knock",
+        name: "Edited knock",
+        character_id: "elena",
+        operator: "Gte",
+        threshold: "0",
+        room_id: "",
+        repeat: false,
+        narration_prompt: "A louder knock sounds.",
+    });
+    assert_answers_nothing(post_form(&app, "/worlds/manor/triggers/late_knock", &body).await).await;
+
+    let stored = world_triggers(&state, "manor");
+    assert_eq!(stored.len(), 1);
+    assert_eq!(stored[0].objective.as_deref(), Some("arrive"));
+    assert_eq!(stored[0].after, Some(2));
+    assert_eq!(
+        stored[0].narration.as_ref().map(|n| n.name.as_str()),
+        Some("Edited knock"),
+        "test setup: the edit landed"
+    );
 }

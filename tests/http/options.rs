@@ -788,6 +788,8 @@ fn seed_world_with_a_firing_trigger(
         room_id: None,
         region_id: None,
         loads: TriggerLoads::default(),
+        objective: None,
+        after: None,
     }];
     let world_id = storage
         .seed_world(&world, &TestMap::single_room("start"))
@@ -1354,6 +1356,8 @@ async fn test_options_reads_always_on_and_loaded_entries_with_relationship_filte
             characters: vec!["katryn".to_string()],
             lore: vec!["vault".to_string()],
         },
+        objective: None,
+        after: None,
     };
     let world = WorldCard {
         options_always_on: false,
@@ -1407,4 +1411,44 @@ async fn test_options_reads_always_on_and_loaded_entries_with_relationship_filte
     assert!(options_prompt.contains(DRAMATIC_IRONY_CLOSING_LINE));
     assert!(!options_prompt.contains("SILAS_UNLOADED_DESC"));
     assert!(!options_prompt.contains("UNLOADED_TOMB_LORE"));
+}
+
+// [docs/specs/options.md] SCENARIO: 31
+#[tokio::test]
+async fn test_the_options_call_shows_the_direction_of_the_current_objective_http() {
+    use chronicler_engine::domain::model::objective::Objective;
+
+    let model = Arc::new(ScriptedModel::new().options(SET_A));
+    let data = TestDataBuilder::default_test()
+        .objectives(vec![Objective {
+            key: "arrive".to_string(),
+            direction: "The storm presses against the shutters.".to_string(),
+            done_when: None,
+            done_by: None,
+        }])
+        .build();
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .model(Arc::clone(&model))
+        .build_with_state();
+    crate::support::http_fixtures::save_game_settings(&app, &state, |settings| {
+        settings.authors_note = "Keep it dark.".to_string();
+    })
+    .await;
+
+    let resp = post_action(&app, "/options").await;
+    assert!(resp.status().is_success());
+    assert!(wait_settled(&state, 1000).await, "/options should complete");
+
+    let prompt = model
+        .calls()
+        .into_iter()
+        .find(|call| call.role == Role::Options)
+        .expect("the Options call")
+        .user_prompt();
+    let note = prompt.find("</AuthorsNote>").expect("the note shows");
+    let objective = prompt
+        .find("<Objective>\nThe storm presses against the shutters.\n</Objective>")
+        .unwrap_or_else(|| panic!("the direction shows: {prompt}"));
+    assert!(note < objective, "the Objective follows the note: {prompt}");
 }

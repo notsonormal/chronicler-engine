@@ -8,7 +8,7 @@ use crate::application::prompting::builders::lore_placement::{LorePlacer, LoreSc
 use crate::application::prompting::builders::sections::{
     always_on_character_ids, build_post_history_prompt, build_system_prompt, render_authors_note,
     render_characters_present_names, render_loaded_lore_block, render_named_description_layer,
-    render_non_blank_layer, render_persona_block, render_persona_extras_block,
+    render_non_blank_layer, render_objective, render_persona_block, render_persona_extras_block,
     render_world_knowledge_layers, sanitize_for_prompt, WorldKnowledgeLayers, LAYER_SEPARATOR,
     LOADED_LORE_ADDED_HEADER, LOADED_LORE_POST_CUT_HEADER,
 };
@@ -23,6 +23,7 @@ use crate::domain::model::history_cut::HistoryCut;
 use crate::domain::model::lorebook::{LoadedEntries, LoadedEntryKey};
 use crate::domain::model::map::Room;
 use crate::domain::model::memory_entry::MemoryEntries;
+use crate::domain::model::objective::Objective;
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
 use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::rewrite::{ChatLine, DraftOf};
@@ -58,6 +59,8 @@ pub struct PromptContext<'a> {
     pub loaded_entries: &'a LoadedEntries,
     pub held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
     pub authors_note: &'a str,
+    /// The current Objective. It stays blank for a call that must not see a direction.
+    pub objective: Option<&'a Objective>,
     pub rewrite: Option<RewriteBlock<'a>>,
 }
 
@@ -152,6 +155,7 @@ impl PromptAssembler {
             loaded_entries: context.loaded_entries,
             held_by_repeating_triggers: context.held_by_repeating_triggers,
             authors_note: context.authors_note,
+            objective: context.objective,
             rewrite: context.rewrite,
             world_knowledge,
             always_on_ids,
@@ -194,6 +198,7 @@ impl<'a> PromptContext<'a> {
             loaded_entries: LoadedEntries::none(),
             held_by_repeating_triggers: Self::empty_held(),
             authors_note: "",
+            objective: None,
             rewrite: None,
         }
     }
@@ -228,6 +233,11 @@ impl<'a> PromptContext<'a> {
         self
     }
 
+    pub fn with_objective(mut self, objective: Option<&'a Objective>) -> Self {
+        self.objective = objective;
+        self
+    }
+
     pub fn with_guide(mut self, guide: Option<String>) -> Self {
         self.guide = guide;
         self
@@ -237,6 +247,7 @@ impl<'a> PromptContext<'a> {
         self.impersonate = impersonate;
         if impersonate {
             self.guide = None;
+            self.objective = None;
         }
         self
     }
@@ -272,6 +283,7 @@ struct LayerRenderer<'a> {
     loaded_entries: &'a LoadedEntries,
     held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
     authors_note: &'a str,
+    objective: Option<&'a Objective>,
     rewrite: Option<RewriteBlock<'a>>,
     world_knowledge: WorldKnowledgeLayers,
     always_on_ids: BTreeSet<String>,
@@ -656,6 +668,7 @@ impl<'a> LayerRenderer<'a> {
             self.render_game_state_layer(&resolved.template_vars),
             self.render_characters_present_layer(),
             self.render_authors_note_layer(&resolved.template_vars),
+            self.render_objective_layer(&resolved.template_vars),
             resolved.post_history_prompt.as_ref().to_string(),
         ]
     }
@@ -735,6 +748,10 @@ impl<'a> LayerRenderer<'a> {
 
     fn render_authors_note_layer(&self, vars: &TemplateVars) -> String {
         render_authors_note(self.authors_note, vars)
+    }
+
+    fn render_objective_layer(&self, vars: &TemplateVars) -> String {
+        render_objective(self.objective, vars)
     }
 
     fn render_persona_layer(&self, resolved: &ResolvedCards<'_>) -> String {
