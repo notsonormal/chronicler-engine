@@ -60,6 +60,8 @@ The owner opens the dashboard and sees the Game tab of a Death Flag Game. He typ
   - the commands: `go vet ./...`, `go test ./...`, the targeted `go test ./internal/<pkg>`, and the browser tests;
   - how to run the server (`go run ./cmd/chronicler -addr 0.0.0.0:<port>`).
 
+  It also copies the section "Usage limits and long runs" of `chronicler-engine/AGENTS.md`. The new repo's `.pi/settings.json` loads the same `agent-extensions` package as `chronicler-engine/.pi/settings.json`, with at least `rate-limit-wait` and `pi-inline-subagents`.
+
   There is no build script. Commit in the new repo as you go. Push only if the GitHub repo exists.
 - **Copied data:** the Rust repo is not changed. Report a bug that you find in the copied specs in the fit report, and do not fix it in `chronicler-engine`.
 
