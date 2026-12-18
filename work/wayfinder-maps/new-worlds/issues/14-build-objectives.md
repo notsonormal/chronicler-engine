@@ -1,9 +1,9 @@
 # Build Objectives
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: 12 (resolved)
-Plan review: done at `0cdb3504`. The decisions of the last section wait for the owner.
+Plan review: done at `0cdb3504`. The owner decided the last section on 2026-12-18.
 
 ## Question
 
