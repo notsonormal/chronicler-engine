@@ -126,7 +126,7 @@ functions = [
   { name = "Job::write_entries", hash = "15d7b5d89a2216f6" },
   { name = "Job::call_narrator", hash = "db4b0066e016b1cf" },
   { name = "Job::run_writer_calls", hash = "ae5657243790c14b" },
-  { name = "Job::run_writer_call", hash = "8cfeac881c1ec369" },
+  { name = "Job::run_writer_call", hash = "743b94f054326b3c" },
   { name = "Job::write_ahead", hash = "e986799b889ca68d" },
   { name = "Job::write_ahead_of_the_next_cut", hash = "c6c207c2734c4b47" },
   { name = "Job::save_used_draft", hash = "767ea61c1c091d5e" },

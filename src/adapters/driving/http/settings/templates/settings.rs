@@ -263,7 +263,15 @@ impl SettingsTemplate {
         </div>
         <div class="form-group">
             <label for="conn_max_history_tokens">History (tokens)</label>
-            <input type="number" id="conn_max_history_tokens" name="conn_max_history_tokens" value="{{ max_history_tokens }}" min="1" placeholder="Empty uses the default (65,536)" />
+            <input type="number" id="conn_max_history_tokens" name="conn_max_history_tokens" value="{{ max_history_tokens }}" min="1" placeholder="Empty uses the default (24,576)" />
+        </div>
+        <div class="form-group">
+            <label for="conn_max_output_tokens">Max output tokens</label>
+            <input type="number" id="conn_max_output_tokens" name="conn_max_output_tokens" value="{{ max_output_tokens }}" min="1" placeholder="Empty uses the default (32,768)" />
+        </div>
+        <div class="form-group">
+            <label for="conn_call_timeout_secs">Timeout (seconds)</label>
+            <input type="number" id="conn_call_timeout_secs" name="conn_call_timeout_secs" value="{{ call_timeout_secs }}" min="1" placeholder="Empty uses the default (180)" />
         </div>
         <div class="form-group">
             <label for="conn_reasoning_effort">Reasoning effort</label>
@@ -314,6 +322,8 @@ pub struct ConnectionFormTemplate {
     pub model: String,
     pub max_context_tokens: String,
     pub max_history_tokens: String,
+    pub max_output_tokens: String,
+    pub call_timeout_secs: String,
     pub reasoning_effort_options: SafeHtml,
     pub api_key: String,
     pub base_url: String,
@@ -342,6 +352,14 @@ impl ConnectionFormTemplate {
             max_history_tokens: connection
                 .and_then(|conn| conn.max_history_tokens)
                 .map(|tokens| tokens.to_string())
+                .unwrap_or_default(),
+            max_output_tokens: connection
+                .and_then(|conn| conn.max_output_tokens)
+                .map(|tokens| tokens.to_string())
+                .unwrap_or_default(),
+            call_timeout_secs: connection
+                .and_then(|conn| conn.call_timeout_secs)
+                .map(|secs| secs.to_string())
                 .unwrap_or_default(),
             reasoning_effort_options: select_options_html(SelectOptionView::reasoning_efforts(
                 connection.and_then(|conn| conn.reasoning_effort),

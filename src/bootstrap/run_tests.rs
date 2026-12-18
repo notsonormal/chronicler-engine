@@ -195,6 +195,32 @@ fn test_ensure_presets_updates_empty_preset() {
     assert_eq!(found.name, "Updated Name");
     assert_eq!(found.role, Some("New role from file".to_string()));
 }
+
+#[test]
+fn test_ensure_presets_loads_a_preset_file_that_sets_max_tokens_and_ignores_it() {
+    let db_pool = crate::adapters::driven::storage::db::DbPool::new(":memory:").unwrap();
+    let temp_data = tempfile::TempDir::new().unwrap();
+    let storage = Storage::new_sqlite(db_pool.clone());
+    let system_dir = temp_data.path().join("prompt_presets").join("system");
+    std::fs::create_dir_all(&system_dir).unwrap();
+    std::fs::write(
+        system_dir.join("old_preset.json"),
+        serde_json::json!({
+            "id": "old_preset",
+            "name": "Old Preset",
+            "is_default": true,
+            "parameters": {"max_tokens": 900, "temperature": 0.8}
+        })
+        .to_string(),
+    )
+    .unwrap();
+
+    ensure_presets(&storage, temp_data.path()).expect("the max_tokens key is ignored, not refused");
+
+    let found = storage.get_preset("old_preset").unwrap().unwrap();
+    assert_eq!(found.parameters.temperature, Some(0.8));
+}
+
 #[test]
 fn test_ensure_presets_all_fields_mapped() {
     let db_pool = crate::adapters::driven::storage::db::DbPool::new(":memory:").unwrap();
@@ -211,7 +237,6 @@ fn test_ensure_presets_all_fields_mapped() {
         "output_format": "Test format",
         "is_default": true,
         "parameters": {
-            "max_tokens": 700,
             "temperature": 0.8,
             "top_p": 0.9,
             "custom": {"top_k": 40}
@@ -231,7 +256,6 @@ fn test_ensure_presets_all_fields_mapped() {
     assert_eq!(found.output_format, Some("Test format".to_string()));
     assert!(found.is_default);
     assert_eq!(found.preset_type, PresetType::System);
-    assert_eq!(found.parameters.max_tokens, Some(700));
     assert_eq!(found.parameters.temperature, Some(0.8));
     assert_eq!(found.parameters.top_p, Some(0.9));
     assert_eq!(found.parameters.custom["top_k"], serde_json::json!(40));

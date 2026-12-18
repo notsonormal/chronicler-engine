@@ -127,6 +127,26 @@ fn determine_characters_with_room(
     latest_message: &str,
     recorder: &LlmCallRecorder,
 ) -> QuantifierReading {
+    determine_characters_with_settings(
+        state,
+        current_room,
+        character_pool_ids,
+        scene_characters,
+        latest_message,
+        recorder,
+        &crate::domain::model::agent::AgentSettings::default(),
+    )
+}
+
+fn determine_characters_with_settings(
+    state: &mut SwipeState,
+    current_room: &Room,
+    character_pool_ids: &[String],
+    scene_characters: &[CharacterCard],
+    latest_message: &str,
+    recorder: &LlmCallRecorder,
+    settings: &crate::domain::model::agent::AgentSettings,
+) -> QuantifierReading {
     use crate::domain::model::agent::{HookInput, WorldView};
     use crate::domain::model::state::message_types::StoryRow;
     let map = map_with_room(current_room);
@@ -154,12 +174,8 @@ fn determine_characters_with_room(
         world: &world,
         direction: None,
     };
-    determine_characters_present(
-        &input,
-        recorder,
-        &crate::domain::model::agent::AgentSettings::default(),
-    )
-    .expect("test should not fail hook-input resolution")
+    determine_characters_present(&input, recorder, settings)
+        .expect("test should not fail hook-input resolution")
 }
 
 #[test]
@@ -204,6 +220,47 @@ fn test_determine_characters_medium_confidence() {
 
     assert_eq!(result.characters.character_ids, vec!["carla"]);
     assert_eq!(result.characters.confidence, QuantifierConfidence::Medium);
+}
+
+#[test]
+fn test_a_prompt_that_leaves_no_room_in_the_window_sends_no_call_and_keeps_the_characters_present()
+{
+    let mut state = TestSwipeState::in_room("hall");
+    let room = make_room();
+    let model = Arc::new(
+        ScriptedModel::new()
+            .after_narration(analysis_report(&["gabriella"], Some("kitchen")))
+            .optional(),
+    );
+    let recorder = recorder_with(Arc::clone(&model));
+    let mut connection = CallSettings::default().connection;
+    connection.max_context_tokens = Some(300);
+    let settings = crate::domain::model::agent::AgentSettings {
+        call: CallSettings::new(connection, 300),
+        ..Default::default()
+    };
+    let scene_characters = vec![make_character("carla", "Carla")];
+
+    let result = determine_characters_with_settings(
+        &mut state,
+        &room,
+        &["carla".to_string(), "gabriella".to_string()],
+        &scene_characters,
+        "test",
+        recorder.as_ref(),
+        &settings,
+    );
+
+    assert!(
+        model.calls().is_empty(),
+        "a prompt past the window sends no call"
+    );
+    assert_eq!(result.characters.character_ids, vec!["carla"]);
+    assert_eq!(result.characters.confidence, QuantifierConfidence::Low);
+    assert!(
+        result.movement.movement_type.is_none(),
+        "no movement is read"
+    );
 }
 
 #[test]

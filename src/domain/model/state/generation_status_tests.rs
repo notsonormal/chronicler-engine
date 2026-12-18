@@ -1,4 +1,5 @@
 use crate::domain::model::state::generation_status::{GenerationFailure, GenerationFailureKind};
+use crate::domain::model::token_usage::TokenUsage;
 use crate::error::{EngineError, LlmFailure};
 
 fn kind_of(error: EngineError) -> GenerationFailureKind {
@@ -21,8 +22,10 @@ fn test_spent_token_budget_is_its_own_kind() {
     assert_eq!(
         kind_of(EngineError::Llm(LlmFailure::TokenBudgetSpent {
             raw_response: "{}".to_string(),
-            completion_tokens: Some(2048),
-            reasoning_tokens: Some(2041),
+            usage: TokenUsage {
+                completion: Some(2048),
+                reasoning: Some(2041)
+            },
         })),
         GenerationFailureKind::TokenBudgetSpent
     );

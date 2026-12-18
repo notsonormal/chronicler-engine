@@ -447,48 +447,44 @@ pub struct LlmConnection {
     pub base_url: Option<String>,
     #[serde(default)]
     pub single_user_message: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub max_tokens_ceiling: Option<u32>,
+    /// What a call may ask the model to write at most, reasoning included. A guard against a
+    /// runaway reply, not the size of an answer.
+    #[serde(
+        default,
+        alias = "max_tokens_ceiling",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub max_output_tokens: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_context_tokens: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_history_tokens: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning_effort: Option<ReasoningEffort>,
+    /// Seconds a call may take before the engine gives up on it. Chronicler does not stream,
+    /// so a reply arrives only when the model has finished.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub call_timeout_secs: Option<u32>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub provider_order: Vec<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pin_provider_order: bool,
 }
 
-const DEFAULT_RESPONSE_WINDOW_PART: u32 = 4;
+/// Keeps a whole narration prompt near 32,768 tokens. The part of a narration prompt that is not
+/// history (instructions, World and Characters, story memory, game state) measured a median of
+/// 5,465 and a p90 of 7,520 tokens over the 602 newest narration calls (all `deepseek-v4.1-flash`,
+/// trials of 2026-12-16 and 2026-12-17), so 32,768 less 8,192 leaves this value.
+pub const DEFAULT_MAX_HISTORY_TOKENS: u32 = 24_576;
 
-/// Reasoning counts against `max_tokens`, so this matches `DEFAULT_AGENT_MAX_TOKENS`, whose
-/// comment gives the measured low-effort reasoning, to leave room for the answer.
-pub const DEFAULT_MAX_TOKENS: u32 = 6_144;
+/// Providers expect large output limits for reasoning models, and none of the tested providers
+/// refused this one.
+pub const DEFAULT_MAX_OUTPUT_TOKENS: u32 = 32_768;
 
-/// Reasoning counts against `max_tokens`: the largest low-effort completion that finished was
-/// 4,395 tokens (4,270 reasoning), plus 25 % rounded up to a 1,024 multiple.
-pub const DEFAULT_AGENT_MAX_TOKENS: u32 = 6_144;
-
-pub const DEFAULT_MAX_HISTORY_TOKENS: u32 = 65536;
+/// The slowest successful calls in the logs took 94-143 s.
+pub const DEFAULT_CALL_TIMEOUT_SECS: u32 = 180;
 
 impl LlmConnection {
-    pub fn max_tokens_for(&self, requested: u32) -> u32 {
-        self.max_tokens_ceiling
-            .map_or(requested, |ceiling| requested.min(ceiling))
-    }
-
-    /// Caps history-sharing defaults so small context windows keep room for the story.
-    pub fn default_max_tokens_for(&self, preset_type: PresetType) -> u32 {
-        let default = preset_type.default_max_tokens();
-        match preset_type {
-            PresetType::System | PresetType::Impersonate => default
-                .min((self.resolve_max_context_tokens() / DEFAULT_RESPONSE_WINDOW_PART).max(1)),
-            PresetType::Quantifier | PresetType::Options => default,
-        }
-    }
-
     pub fn new(id: impl Into<String>, name: impl Into<String>, provider: LlmBackendType) -> Self {
         Self {
             id: id.into(),
@@ -498,10 +494,11 @@ impl LlmConnection {
             api_key: None,
             base_url: None,
             single_user_message: false,
-            max_tokens_ceiling: None,
+            max_output_tokens: None,
             max_context_tokens: None,
             max_history_tokens: None,
             reasoning_effort: None,
+            call_timeout_secs: None,
             provider_order: Vec::new(),
             pin_provider_order: false,
         }
@@ -577,6 +574,14 @@ impl LlmConnection {
     pub fn resolve_max_history_tokens(&self) -> u32 {
         self.max_history_tokens
             .unwrap_or(DEFAULT_MAX_HISTORY_TOKENS)
+    }
+
+    pub fn resolve_max_output_tokens(&self) -> u32 {
+        self.max_output_tokens.unwrap_or(DEFAULT_MAX_OUTPUT_TOKENS)
+    }
+
+    pub fn resolve_call_timeout_secs(&self) -> u32 {
+        self.call_timeout_secs.unwrap_or(DEFAULT_CALL_TIMEOUT_SECS)
     }
 }
 

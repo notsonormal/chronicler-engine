@@ -129,7 +129,7 @@ The preset of each kind that a Game takes when it starts in a Narrator Mode, or 
 _Avoid_: Active preset
 
 **Response Length**:
-The System Prompt Preset's narration length rule (`Flexible`, `Short`, `Moderate`, or `Long`), distinct from the output token limit (`max_tokens`).
+The System Prompt Preset's narration length rule (`Flexible`, `Short`, `Moderate`, or `Long`), distinct from Max output tokens.
 
 ### Autoplay and the busy state
 
@@ -162,6 +162,10 @@ _Avoid_: Agent (for the Narrator)
 **Connection**:
 A named way to reach one model: its provider, its address and its model. A Connection slot names one Connection. Two slots can name the same Connection.
 _Avoid_: Backend, provider config
+
+**Call timeout**:
+The seconds that one Connection lets a call take, from the request to the last byte of the answer. A call past it fails with its own failure kind. The Connection form labels it Timeout (seconds).
+_Avoid_: Request timeout, deadline
 
 **Connection slot**:
 The setting that names the Connection of one kind of call: Narration, Impersonate, Quantifier or Options. A slot is not a Role, because Impersonate has a slot and no Role. An empty Impersonate or Options slot uses the Narration Connection.
@@ -227,6 +231,14 @@ The Characters in the same Room as the Persona, in one Swipe state.
 _Avoid_: Scene, NPCs in the area, NPCs in the room
 
 ### The prompt
+
+**Max output tokens**:
+The most tokens that a call to one Connection may ask the model to write, reasoning included. A Connection holds one value, and every kind of call starts from it. A call may send a lower output token limit.
+_Avoid_: Max tokens, token ceiling
+
+**Output token limit**:
+The value that one call sends as the most tokens the model may write. It is the smaller of the Max output tokens of the call's Connection and the room that the call's prompt leaves in the context window.
+_Avoid_: Response length
 
 **History space**:
 The tokens of story history that one call may hold when it writes a Narration, an Impersonate Input or an event Narration. It is the smaller of the history size of the call's Connection and the free space in that Connection's context window.

@@ -357,6 +357,10 @@ async fn test_spent_token_budget_clamps_with_its_own_line() {
         "the line must name only a remedy the dashboard offers: {body}"
     );
     assert!(
+        !body.contains("Max output tokens"),
+        "the line must not name a field of the Connection form: {body}"
+    );
+    assert!(
         !body.contains("The engine failed with an internal error."),
         "the general line belongs to failures no kind names: {body}"
     );
@@ -1637,4 +1641,40 @@ async fn test_failed_llm_message_write_preserves_original_job_failure_line() {
             "SaveLlmMessage failure must not replace the original Job failure line: {status}"
         );
     }
+}
+
+// [docs/specs/failure_display.md] SCENARIO: 25
+#[tokio::test]
+async fn test_a_call_past_its_timeout_clamps_with_its_own_line() {
+    let model = Arc::new(ScriptedModel::new().timed_out(Role::Narrator, 180, 181));
+    let (app, state) = app_with_model(Arc::clone(&model));
+
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(
+        wait_settled(&state, 2000).await,
+        "the failing Job should end"
+    );
+    assert!(
+        wait_for_jobs(&state, 2000).await,
+        "the Job should end before the status reads"
+    );
+
+    let body = fetch_busy_status(&app).await;
+    assert!(
+        body.contains(r#"data-status="failed""#),
+        "the status display should show failed: {body}"
+    );
+    assert!(
+        body.contains("The language model took too long to answer."),
+        "a timeout keeps its own line: {body}"
+    );
+    assert!(
+        !body.contains("The language model could not be reached."),
+        "a timeout is not an unreachable model: {body}"
+    );
+    let detail = status_error_message(&body);
+    assert!(
+        detail.contains("181 s") && detail.contains("180 s"),
+        "the disclosure names the elapsed time and the timeout: {detail}"
+    );
 }

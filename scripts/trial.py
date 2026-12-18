@@ -73,7 +73,7 @@ BUDGET_MAX = 100
 BUDGET_DEFAULT = 10
 
 # Mirrors `DEFAULT_MAX_HISTORY_TOKENS` in `src/domain/model/settings.rs`.
-HISTORY_TOKENS_DEFAULT = 65_536
+HISTORY_TOKENS_DEFAULT = 24_576
 # `CHARS_PER_TOKEN` of `src/application/prompting/token_budget.rs`.
 CHARS_PER_TOKEN = 4
 
@@ -691,8 +691,8 @@ def check_connections(conn, setup):
 
 
 def set_history_size(conn, setup):
-    """No route edits one field of a Connection: the edit form would clear the key and the
-    ceiling that it does not hold. The engine reads the settings for each call, so the next
+    """No route edits one field of a Connection: the edit form would clear the key that it
+    does not hold. The engine reads the settings for each call, so the next
     call uses the new size."""
     settings = rows(conn, "select * from settings")[0]
     narrator_ids = {
@@ -1786,7 +1786,7 @@ def setup_lines(pack):
         f'| Narration connection | {narration_connection.get("provider")} '
         f'`{narration_connection.get("model")}` '
         f'reasoning={narration_connection.get("reasoning_effort")} '
-        f'max_tokens_ceiling={narration_connection.get("max_tokens_ceiling")} |'
+        f'max_output_tokens={narration_connection.get("max_output_tokens")} |'
     )
     history_tokens = narration_connection.get("max_history_tokens")
     lines.append(

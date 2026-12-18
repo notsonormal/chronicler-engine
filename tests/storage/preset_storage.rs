@@ -80,12 +80,48 @@ fn test_sqlite_opens_database_holding_preexisting_duplicate_names() {
 }
 
 #[test]
+fn test_a_stored_preset_with_a_max_tokens_key_loads_and_ignores_it() {
+    let pool = DbPool::new(":memory:").expect("in-memory db should open");
+    let storage = Storage::new_sqlite(pool.clone());
+    {
+        let conn = pool.conn();
+        conn.execute(
+            "INSERT INTO prompt_presets
+             (id, name, preset_type, role, instructions, writing_style, output_format, is_default, created_at, updated_at, allowed_modes, parameters)
+             VALUES ('old', 'Old', 'system', NULL, NULL, NULL, NULL, 0, '', '', '[]', ?1)",
+            rusqlite::params![r#"{"max_tokens": 900, "temperature": 0.6}"#],
+        )
+        .expect("test setup: raw insert must succeed");
+    }
+
+    let loaded = storage
+        .get_preset("old")
+        .expect("a row with a max_tokens key reads")
+        .expect("the preset exists");
+
+    assert_eq!(loaded.parameters.temperature, Some(0.6));
+
+    storage.save_preset(&loaded).unwrap();
+    let rewritten: String = pool
+        .conn()
+        .query_row(
+            "SELECT parameters FROM prompt_presets WHERE id = 'old'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(
+        !rewritten.contains("max_tokens"),
+        "a save drops the max_tokens key: {rewritten}"
+    );
+}
+
+#[test]
 fn test_save_preset_roundtrips_the_generation_parameters_and_the_option_count() {
     let storage = create_storage();
     let mut preset = make_system_preset("tuned", "Tuned");
     preset.preset_type = PresetType::Options;
     preset.option_count = Some(5);
-    preset.parameters.max_tokens = Some(700);
     preset.parameters.temperature = Some(0.85);
     preset.parameters.top_p = Some(0.9);
     preset

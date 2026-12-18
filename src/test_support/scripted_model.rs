@@ -6,6 +6,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 use crate::adapters::driven::utils::mock::request_json;
+use crate::application::prompting::token_budget::{message_tokens, SAFETY_MARGIN_TOKENS};
 use crate::application::ports::llm_provider::{CallPurpose, LlmCallFailure, LlmCallResult, LlmProvider};
 use crate::domain::model::agent::Role;
 use crate::domain::model::generation_parameters::CallSettings;
@@ -39,6 +40,16 @@ impl ModelCall {
     pub fn user_prompt(&self) -> String {
         joined_text_of_parts(&self.parts, |role| role != PromptRole::System)
     }
+
+    pub fn assert_asks_for_the_room_left_in(&self, window: u32) {
+        let prompt_tokens =
+            message_tokens(&self.system_prompt()) + message_tokens(&self.user_prompt());
+        assert_eq!(
+            self.settings.max_tokens as usize,
+            window as usize - prompt_tokens - SAFETY_MARGIN_TOKENS as usize,
+            "the call asks for the window less its {prompt_tokens}-token prompt and the safety margin"
+        );
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -53,6 +64,11 @@ enum Reply {
     Failed,
     /// An HTTP status failure from the provider.
     HttpFailure { status: u16, body: String },
+    /// A call that ran past the call timeout of its Connection.
+    TimedOut {
+        timeout_secs: u32,
+        elapsed_secs: u64,
+    },
     /// A panic inside the model call.
     Panic(String),
 }
@@ -165,6 +181,18 @@ impl ScriptedModel {
     }
 
     #[must_use]
+    pub fn timed_out(self, role: Role, timeout_secs: u32, elapsed_secs: u64) -> Self {
+        self.push(
+            role,
+            Reply::TimedOut {
+                timeout_secs,
+                elapsed_secs,
+            },
+        );
+        self
+    }
+
+    #[must_use]
     pub fn fail_with_panic(self, role: Role, message: impl Into<String>) -> Self {
         self.push(role, Reply::Panic(message.into()));
         self
@@ -241,6 +269,7 @@ impl ScriptedModel {
                             Reply::EmptyOnTheWire => "empty on the wire",
                             Reply::Failed => "failed",
                             Reply::HttpFailure { .. } => "http failure",
+                            Reply::TimedOut { .. } => "timed out",
                             Reply::Panic(_) => "panic",
                         };
                         (role.agent_name(), scripted.position, kind)
@@ -381,6 +410,18 @@ impl LlmProvider for ScriptedModel {
                 return Err(LlmCallFailure {
                     raw_request_json: request_json(prompt),
                     ..LlmCallFailure::from(EngineError::Llm(LlmFailure::Http { status, body }))
+                });
+            }
+            Reply::TimedOut {
+                timeout_secs,
+                elapsed_secs,
+            } => {
+                return Err(LlmCallFailure {
+                    raw_request_json: request_json(prompt),
+                    ..LlmCallFailure::from(EngineError::Llm(LlmFailure::Timeout {
+                        timeout_secs,
+                        elapsed_secs,
+                    }))
                 });
             }
             #[allow(clippy::panic)]

@@ -28,6 +28,7 @@ pub mod stored_image;
 pub mod story_window;
 pub mod tail;
 pub mod template;
+pub mod token_usage;
 pub mod trigger;
 pub mod utils;
 pub mod world;

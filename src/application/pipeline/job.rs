@@ -21,9 +21,7 @@ use crate::application::narration::narrator::{
     NarrationLoad, NarrationValues, Narrated, Narrator, Writing,
 };
 use crate::application::prompting::{ReservedCut, RewriteBlock};
-use crate::application::prompting::token_budget::{
-    TokenBudget, MEMORY_WRITER_CALL_TOKENS, MEMORY_WRITER_MAX_TOKENS,
-};
+use crate::application::prompting::token_budget::{TokenBudget, MEMORY_WRITER_CALL_TOKENS};
 use crate::domain::model::agent::{
     AgentSettings, Cast, HookInput, Kind, StoryMemoryHookInput, AGENT_HISTORY_WINDOW,
 };
@@ -777,10 +775,7 @@ impl Job {
         call: &CallPlan,
         land: EntriesLand,
     ) -> Result<Option<MemoryWrite>, JobFailure> {
-        match self
-            .story_memory_writer
-            .run(hook_input, &call.settings, call.budget)
-        {
+        match self.story_memory_writer.run(hook_input, &call.settings) {
             Ok(outcome) => {
                 if let Some(at) = land.saves_at_once() {
                     self.writer
@@ -878,12 +873,8 @@ impl Job {
     /// Story memory has no Connection slot: it uses the Narration slot (`PresetType::System`).
     fn story_memory_call(&self, settings: &AppSettings) -> Result<CallPlan, EngineError> {
         let connection = settings.connection_for(PresetType::System)?;
-        let max_tokens = connection.max_tokens_for(MEMORY_WRITER_MAX_TOKENS);
-        let budget = TokenBudget {
-            max_context_tokens: connection.resolve_max_context_tokens(),
-            max_history_tokens: connection.resolve_max_history_tokens(),
-            max_tokens,
-        };
+        let budget = TokenBudget::of(&connection);
+        let max_tokens = budget.max_output_tokens;
         Ok(CallPlan {
             settings: CallSettings {
                 game: Some(self.writer.game()),
@@ -1164,17 +1155,8 @@ impl Job {
         preset: &PromptPreset,
     ) -> Result<CallPlan, JobFailure> {
         let connection = Self::read(Record::Settings, settings.connection_for(preset_type))?;
-        let max_tokens = connection.max_tokens_for(
-            preset
-                .parameters
-                .max_tokens
-                .unwrap_or_else(|| connection.default_max_tokens_for(preset_type)),
-        );
-        let budget = TokenBudget {
-            max_context_tokens: connection.resolve_max_context_tokens(),
-            max_history_tokens: connection.resolve_max_history_tokens(),
-            max_tokens,
-        };
+        let budget = TokenBudget::of(&connection);
+        let max_tokens = budget.max_output_tokens;
         let mut settings = CallSettings::of(
             connection,
             &preset.parameters,

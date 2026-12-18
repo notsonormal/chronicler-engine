@@ -3,9 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::domain::model::generation_parameters::GenerationParameters;
-use crate::domain::model::settings::{
-    NarratorMode, ResponseLength, DEFAULT_AGENT_MAX_TOKENS, DEFAULT_MAX_TOKENS,
-};
+use crate::domain::model::settings::{NarratorMode, ResponseLength};
 use crate::domain::model::template::TemplateVars;
 use crate::domain::model::utils::settings_defaults;
 use crate::domain::model::utils::xml::{render_global_rules_xml, wrap_xml};
@@ -28,13 +26,6 @@ impl PresetType {
             PresetType::Quantifier => "quantifier",
             PresetType::Impersonate => "impersonate",
             PresetType::Options => "options",
-        }
-    }
-
-    pub fn default_max_tokens(self) -> u32 {
-        match self {
-            PresetType::System | PresetType::Impersonate => DEFAULT_MAX_TOKENS,
-            PresetType::Quantifier | PresetType::Options => DEFAULT_AGENT_MAX_TOKENS,
         }
     }
 }
