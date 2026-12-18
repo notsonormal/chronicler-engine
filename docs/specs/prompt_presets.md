@@ -436,7 +436,7 @@ And the Options slot of the Interactive Fiction bundle is that preset's id
 And the Options slot of the Novel bundle is unchanged
 ```
 
-### The preset parameters at a model call
+### The preset samplers and the Connection limits at a model call
 
 A preset's temperature reaches the model call that the Job makes. The output token
 limit of the call is the Max output tokens of the Connection, not a value of the

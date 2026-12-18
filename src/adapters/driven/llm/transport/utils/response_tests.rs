@@ -1,15 +1,15 @@
 use proptest::prelude::*;
 
 use crate::adapters::driven::llm::transport::utils::response::{handle_response, parse_chat_response};
+use crate::domain::model::token_usage::TokenUsage;
 use crate::error::{EngineError, LlmFailure};
 
-fn token_budget_spend(error: EngineError) -> (String, Option<u64>, Option<u64>) {
+fn token_budget_spend(error: EngineError) -> (String, TokenUsage) {
     match error {
         EngineError::Llm(LlmFailure::TokenBudgetSpent {
             raw_response,
-            completion_tokens,
-            reasoning_tokens,
-        }) => (raw_response, completion_tokens, reasoning_tokens),
+            usage,
+        }) => (raw_response, usage),
         other => panic!("expected TokenBudgetSpent, got: {other:?}"),
     }
 }
@@ -20,10 +20,9 @@ fn test_length_finish_reason_with_usage_but_no_reasoning_details() {
         "choices": [{"message": {"content": ""}, "finish_reason": "length"}],
         "usage": {"completion_tokens": 300}
     }"#;
-    let (_, completion_tokens, reasoning_tokens) =
-        token_budget_spend(parse_chat_response(raw, 1).unwrap_err());
-    assert_eq!(completion_tokens, Some(300));
-    assert_eq!(reasoning_tokens, None);
+    let (_, usage) = token_budget_spend(parse_chat_response(raw, 1).unwrap_err());
+    assert_eq!(usage.completion, Some(300));
+    assert_eq!(usage.reasoning, None);
 }
 
 /// The body that `handle_response` keeps of a failed answer with this body.

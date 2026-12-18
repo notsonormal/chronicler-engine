@@ -1,3 +1,4 @@
+use crate::domain::model::token_usage::TokenUsage;
 use crate::error::{EngineError, LlmFailure, NarrationFailure};
 
 #[test]
@@ -35,16 +36,20 @@ fn test_llm_failure_display_maps_user_facing_messages() {
         (
             EngineError::Llm(LlmFailure::TokenBudgetSpent {
                 raw_response: "{}".to_string(),
-                completion_tokens: Some(2048),
-                reasoning_tokens: Some(2041),
+                usage: TokenUsage {
+                    completion: Some(2048),
+                    reasoning: Some(2041),
+                },
             }),
             "LLM error: LLM returned no answer after spending its whole token budget (2048 completion tokens, 2041 of them reasoning)",
         ),
         (
             EngineError::Llm(LlmFailure::TokenBudgetSpent {
                 raw_response: "{}".to_string(),
-                completion_tokens: None,
-                reasoning_tokens: None,
+                usage: TokenUsage {
+                    completion: None,
+                    reasoning: None,
+                },
             }),
             "LLM error: LLM returned no answer after spending its whole token budget",
         ),
@@ -83,8 +88,10 @@ fn test_llm_failure_display_maps_user_facing_messages() {
 fn test_token_budget_spent_display_counts_the_spend() {
     let err = LlmFailure::TokenBudgetSpent {
         raw_response: "{}".to_string(),
-        completion_tokens: Some(2048),
-        reasoning_tokens: Some(2041),
+        usage: TokenUsage {
+            completion: Some(2048),
+            reasoning: Some(2041),
+        },
     };
     assert_eq!(
         err.to_string(),
@@ -93,8 +100,10 @@ fn test_token_budget_spent_display_counts_the_spend() {
 
     let completion_only = LlmFailure::TokenBudgetSpent {
         raw_response: "{}".to_string(),
-        completion_tokens: Some(300),
-        reasoning_tokens: None,
+        usage: TokenUsage {
+            completion: Some(300),
+            reasoning: None,
+        },
     };
     assert_eq!(
         completion_only.to_string(),
@@ -103,8 +112,10 @@ fn test_token_budget_spent_display_counts_the_spend() {
 
     let unreported = LlmFailure::TokenBudgetSpent {
         raw_response: "{}".to_string(),
-        completion_tokens: None,
-        reasoning_tokens: Some(12),
+        usage: TokenUsage {
+            completion: None,
+            reasoning: Some(12),
+        },
     };
     assert_eq!(
         unreported.to_string(),

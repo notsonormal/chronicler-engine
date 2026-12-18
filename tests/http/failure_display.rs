@@ -357,6 +357,10 @@ async fn test_spent_token_budget_clamps_with_its_own_line() {
         "the line must name only a remedy the dashboard offers: {body}"
     );
     assert!(
+        !body.contains("Max output tokens"),
+        "the line must not name a field of the Connection form: {body}"
+    );
+    assert!(
         !body.contains("The engine failed with an internal error."),
         "the general line belongs to failures no kind names: {body}"
     );

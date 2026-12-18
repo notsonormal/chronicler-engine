@@ -2,9 +2,6 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::application::agents::quantifier::agent::QuantifierAgent;
-use crate::application::prompting::token_budget::{
-    estimate_tokens, MESSAGE_OVERHEAD_TOKENS, SAFETY_MARGIN_TOKENS,
-};
 use crate::application::agents::trait_def::AfterNarrationAgent;
 use crate::domain::model::agent::{AgentSettings, HookInput, WorldView};
 use crate::domain::model::quantifier::QuantifierResult;
@@ -484,16 +481,5 @@ fn test_the_call_asks_for_the_room_its_prompt_leaves_in_the_window() {
         .expect("a parsed answer is a result");
 
     let sent = model.calls().into_iter().next().expect("one call");
-    let prompt_tokens = estimate_tokens(&sent.system_prompt())
-        + estimate_tokens(&sent.user_prompt())
-        + 2 * MESSAGE_OVERHEAD_TOKENS;
-    let asked = sent.settings.max_tokens as usize;
-    assert!(
-        asked < 32_768,
-        "the window, not Max output, limits the call: {asked}"
-    );
-    assert!(
-        prompt_tokens + asked + SAFETY_MARGIN_TOKENS as usize <= window as usize,
-        "the prompt of {prompt_tokens} tokens, the {asked} output tokens and the safety margin fit the window"
-    );
+    sent.assert_asks_for_the_room_left_in(window);
 }

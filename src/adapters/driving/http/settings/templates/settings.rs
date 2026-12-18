@@ -267,11 +267,11 @@ impl SettingsTemplate {
         </div>
         <div class="form-group">
             <label for="conn_max_output_tokens">Max output tokens</label>
-            <input type="number" id="conn_max_output_tokens" name="conn_max_output_tokens" value="{{ max_output_tokens }}" min="1" placeholder="32,768" />
+            <input type="number" id="conn_max_output_tokens" name="conn_max_output_tokens" value="{{ max_output_tokens }}" min="1" placeholder="Empty uses the default (32,768)" />
         </div>
         <div class="form-group">
             <label for="conn_call_timeout_secs">Timeout (seconds)</label>
-            <input type="number" id="conn_call_timeout_secs" name="conn_call_timeout_secs" value="{{ call_timeout_secs }}" min="1" placeholder="180" />
+            <input type="number" id="conn_call_timeout_secs" name="conn_call_timeout_secs" value="{{ call_timeout_secs }}" min="1" placeholder="Empty uses the default (180)" />
         </div>
         <div class="form-group">
             <label for="conn_reasoning_effort">Reasoning effort</label>

@@ -362,6 +362,6 @@ Given a Game whose narrator call runs past the call timeout of its Connection: 1
 When the client POST /action with command="look"
 And the Job ends
 And the client GET /screen?parts=status-display
-Then the status response carries data-status "failed" and the timed-out line, not the line for an unreachable model
+Then the status response carries data-status "failed" and the line "The language model took too long to answer.", not the line for an unreachable model
 And the raw text naming the timeout and the elapsed seconds is reachable only inside the response's disclosure
 ```

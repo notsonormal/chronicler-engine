@@ -6,6 +6,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 use crate::adapters::driven::utils::mock::request_json;
+use crate::application::prompting::token_budget::{message_tokens, SAFETY_MARGIN_TOKENS};
 use crate::application::ports::llm_provider::{CallPurpose, LlmCallFailure, LlmCallResult, LlmProvider};
 use crate::domain::model::agent::Role;
 use crate::domain::model::generation_parameters::CallSettings;
@@ -38,6 +39,18 @@ impl ModelCall {
 
     pub fn user_prompt(&self) -> String {
         joined_text_of_parts(&self.parts, |role| role != PromptRole::System)
+    }
+
+    /// For a call of one system and one user message: the call asks for the room that its prompt
+    /// leaves in `window`, less the safety margin.
+    pub fn assert_asks_for_the_room_left_in(&self, window: u32) {
+        let prompt_tokens =
+            message_tokens(&self.system_prompt()) + message_tokens(&self.user_prompt());
+        assert_eq!(
+            self.settings.max_tokens as usize,
+            window as usize - prompt_tokens - SAFETY_MARGIN_TOKENS as usize,
+            "the call asks for the window less its {prompt_tokens}-token prompt and the safety margin"
+        );
     }
 }
 

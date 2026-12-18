@@ -120,13 +120,13 @@ In the Narrator call, the text is the preset fields, the Author's Note and the W
 
 The prompt system stores presets of four types: system (the narrator voice), quantifier, impersonate and options. A built-in preset is read-only, and a copy of it is editable. Each Game references one preset per type. `PromptPresetService` gives the preset of a Game to the Narrator and to each hook, and every call reads the referenced preset fresh from storage. `PromptPreset::validate` refuses a preset that breaks the rules below. A save and the seed at startup both call it.
 
-A preset carries its generation parameters: the samplers `temperature` and `top_p`, and a free object `custom` for other samplers. `custom` cannot set a key that the engine owns (`max_tokens` is one of them) or that the preset has a field for, and the refusal names the key. A key that the engine writes in the request replaces the same key of `custom`. A preset has no output token limit: a stored preset that still holds `max_tokens` loads, and the engine ignores the key.
+A preset carries its generation parameters: the samplers `temperature` and `top_p`, and a free object `custom` for other samplers. `custom` cannot set a key that the engine owns or that the preset has a field for, and the refusal names the key. A key that the engine writes in the request replaces the same key of `custom`.
 
-The output token limit of a call is the value that the call sends as `max_tokens`. It comes from the Connection. Every call type starts from the Max output tokens of its Connection. This holds for the narrator, the Quantifier, the Options agent and the story memory writer. The Connection holds `max_output_tokens`, or the call uses `DEFAULT_MAX_OUTPUT_TOKENS` when the Connection sets none.
+The output token limit of a call is the value that the call sends as `max_tokens`. Every call type starts from the Max output tokens of its Connection: the narrator, the Quantifier, the Options agent and the story memory writer.
 
-`TokenBudget::response_tokens` and `call_for_prompt` lower it to the room that the prompt leaves in the context window. The room is the window, less the prompt, less a safety margin. The minimum input budget also limits it.
+A call never asks for more than the room that its prompt leaves in the window.
 
-A Narration, an event Narration and an Impersonate Input also reserve room for the answer when they size the history. They reserve the smaller of Max output tokens and a quarter of the window (`OUTPUT_RESERVE_WINDOW_PART`) before the history is filled.
+A Narration reserves room for its answer before it fills the history: the smaller of Max output tokens and a quarter of the window.
 
 An Options preset can set `option_count`, the number of Options. The count must be at least 1, and no other preset type can set it. The count fills the `{{option_count}}` placeholder and caps the Options that the parser keeps. An Options preset with no count uses `DEFAULT_OPTION_COUNT`.
 

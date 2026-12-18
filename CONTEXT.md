@@ -164,7 +164,7 @@ A named way to reach one model: its provider, its address and its model. A Conne
 _Avoid_: Backend, provider config
 
 **Call timeout**:
-The seconds that one Connection lets a call take, from the request to the last byte of the answer. A call past it fails with its own failure kind.
+The seconds that one Connection lets a call take, from the request to the last byte of the answer. A call past it fails with its own failure kind. The Connection form labels it Timeout (seconds).
 _Avoid_: Request timeout, deadline
 
 **Connection slot**:

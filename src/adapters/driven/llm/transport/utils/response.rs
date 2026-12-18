@@ -1,5 +1,6 @@
 //! [DOC: docs/diataxis/reference/narrative/narration_system.md]
 
+use crate::domain::model::token_usage::TokenUsage;
 use crate::error::{EngineError, LlmFailure};
 
 fn missing_message_error(
@@ -24,16 +25,17 @@ fn missing_message_error(
     })
 }
 
-fn token_counts(json_response: &serde_json::Value) -> (Option<u64>, Option<u64>) {
+fn token_usage(json_response: &serde_json::Value) -> TokenUsage {
     let usage = json_response.get("usage");
-    let completion_tokens = usage
-        .and_then(|usage| usage.get("completion_tokens"))
-        .and_then(serde_json::Value::as_u64);
-    let reasoning_tokens = usage
-        .and_then(|usage| usage.get("completion_tokens_details"))
-        .and_then(|details| details.get("reasoning_tokens"))
-        .and_then(serde_json::Value::as_u64);
-    (completion_tokens, reasoning_tokens)
+    TokenUsage {
+        completion: usage
+            .and_then(|usage| usage.get("completion_tokens"))
+            .and_then(serde_json::Value::as_u64),
+        reasoning: usage
+            .and_then(|usage| usage.get("completion_tokens_details"))
+            .and_then(|details| details.get("reasoning_tokens"))
+            .and_then(serde_json::Value::as_u64),
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -41,9 +43,7 @@ pub struct ChatAnswer {
     pub text: String,
     /// A non-empty answer cut at the answer limit is still returned; the caller decides whether it serves.
     pub stopped_at_limit: bool,
-    /// `None` when the provider reported no `usage`.
-    pub completion_tokens: Option<u64>,
-    pub reasoning_tokens: Option<u64>,
+    pub usage: TokenUsage,
 }
 
 pub fn parse_chat_response(raw_response: &str, req_id: u64) -> crate::error::Result<ChatAnswer> {
@@ -83,25 +83,24 @@ pub fn parse_chat_response(raw_response: &str, req_id: u64) -> crate::error::Res
                     "[LLM][req:{req_id}] Extracted content ({} chars)",
                     content.len()
                 );
-                let (completion_tokens, reasoning_tokens) = token_counts(&json_response);
                 return Ok(ChatAnswer {
                     text: content.to_string(),
                     stopped_at_limit: finish_reason == Some("length"),
-                    completion_tokens,
-                    reasoning_tokens,
+                    usage: token_usage(&json_response),
                 });
             }
 
             // `"length"` is its own failure, because only a larger output budget fixes it.
             if finish_reason == Some("length") {
-                let (completion_tokens, reasoning_tokens) = token_counts(&json_response);
+                let usage = token_usage(&json_response);
                 tracing::error!(
-                    "[LLM][req:{req_id}] Token budget spent with no answer (completion_tokens: {completion_tokens:?}, reasoning_tokens: {reasoning_tokens:?})"
+                    "[LLM][req:{req_id}] Token budget spent with no answer (completion_tokens: {:?}, reasoning_tokens: {:?})",
+                    usage.completion,
+                    usage.reasoning
                 );
                 return Err(EngineError::Llm(LlmFailure::TokenBudgetSpent {
                     raw_response: raw_response.to_string(),
-                    completion_tokens,
-                    reasoning_tokens,
+                    usage,
                 }));
             }
 
@@ -131,7 +130,7 @@ pub fn parse_chat_response(raw_response: &str, req_id: u64) -> crate::error::Res
 pub(super) fn transport_failure(
     error: &reqwest::Error,
     url: &str,
-    what: &str,
+    failed_step: &str,
     timeout_secs: u32,
     elapsed: std::time::Duration,
 ) -> LlmFailure {
@@ -143,7 +142,7 @@ pub(super) fn transport_failure(
     } else {
         LlmFailure::Network {
             url: url.to_string(),
-            detail: format!("{what}: {error}"),
+            detail: format!("{failed_step}: {error}"),
         }
     }
 }
@@ -197,9 +196,11 @@ pub fn handle_response(
             "[LLM][req:{req_id}] Failed to read response body after {:.2}s: {e}",
             elapsed.as_secs_f64()
         );
-        tracing::error!(
-            "[LLM][req:{req_id}] This usually means: 1) Overall timeout (body still streaming), 2) Truncated gzip stream, 3) Server closed connection"
-        );
+        if !e.is_timeout() {
+            tracing::error!(
+                "[LLM][req:{req_id}] This usually means: 1) Truncated gzip stream, 2) Server closed connection"
+            );
+        }
         EngineError::Llm(transport_failure(
             &e,
             url,
@@ -222,7 +223,7 @@ pub fn handle_response(
                 "[LLM][req:{req_id}] Success: {} chars in {:.2}s total{}",
                 answer.text.len(),
                 total_time.as_secs_f64(),
-                LlmFailure::token_counts_suffix(answer.completion_tokens, answer.reasoning_tokens)
+                answer.usage
             );
         }
         Err(e) => {

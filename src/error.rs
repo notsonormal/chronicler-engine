@@ -2,6 +2,8 @@
 
 use thiserror::Error;
 
+use crate::domain::model::token_usage::TokenUsage;
+
 #[derive(Error, Debug)]
 pub enum LlmFailure {
     /// The provider answered 200 OK with a blank, null or missing `content`, or the text was blank once
@@ -19,12 +21,11 @@ pub enum LlmFailure {
     /// with an empty `content`). The counts are `None` when the provider reported no `usage`.
     #[error(
         "LLM returned no answer after spending its whole token budget{}",
-        LlmFailure::token_counts_suffix(*completion_tokens, *reasoning_tokens)
+        usage
     )]
     TokenBudgetSpent {
         raw_response: String,
-        completion_tokens: Option<u64>,
-        reasoning_tokens: Option<u64>,
+        usage: TokenUsage,
     },
     /// The provider stopped the answer at the answer limit (finish reason `length`), and a
     /// cut text is never an answer.
@@ -110,19 +111,6 @@ impl LlmFailure {
         match finish_reason {
             Some(reason) => format!(" (finish_reason: {reason})"),
             None => String::new(),
-        }
-    }
-
-    pub(crate) fn token_counts_suffix(
-        completion_tokens: Option<u64>,
-        reasoning_tokens: Option<u64>,
-    ) -> String {
-        match (completion_tokens, reasoning_tokens) {
-            (Some(completion), Some(reasoning)) => {
-                format!(" ({completion} completion tokens, {reasoning} of them reasoning)")
-            }
-            (Some(completion), None) => format!(" ({completion} completion tokens)"),
-            _ => String::new(),
         }
     }
 }

@@ -99,27 +99,26 @@ impl TokenBudget {
     }
 }
 
-/// `call` with the output limit that the room left in the window of its Connection by its own
-/// prompt allows. A prompt that leaves no room for an answer is `ContextOverflow`: no call is
-/// worth sending with a limit of one token.
+/// A prompt that leaves no room for an answer is `ContextOverflow`: no call is worth sending with
+/// a limit of one token.
 pub fn call_for_prompt(
     call: &CallSettings,
     system_prompt: &str,
     user_prompt: &str,
 ) -> Result<CallSettings, EngineError> {
-    let budget = TokenBudget::of(&call.connection);
-    let system_tokens = message_tokens(system_prompt);
-    let user_tokens = message_tokens(user_prompt);
-    let window = budget.max_context_tokens as usize;
-    let most_input = window.saturating_sub(SAFETY_MARGIN_TOKENS as usize);
-    if system_tokens + user_tokens >= most_input {
+    let connection = &call.connection;
+    let prompt_tokens = message_tokens(system_prompt) + message_tokens(user_prompt);
+    let most_prompt = (connection.resolve_max_context_tokens() as usize)
+        .saturating_sub(SAFETY_MARGIN_TOKENS as usize);
+    if prompt_tokens >= most_prompt {
         return Err(EngineError::ContextOverflow {
-            requested: system_tokens + user_tokens,
-            max: most_input,
+            requested: prompt_tokens,
+            max: most_prompt,
         });
     }
+    let room = most_prompt - prompt_tokens;
     Ok(CallSettings {
-        max_tokens: budget.response_tokens(system_tokens, user_tokens)?,
+        max_tokens: room.min(connection.resolve_max_output_tokens() as usize) as u32,
         ..call.clone()
     })
 }

@@ -1,7 +1,8 @@
 use serde_json::{json, Value};
 
 use crate::adapters::driven::llm::transport::{
-    call_chat_completions, ChatCompletionRequest, ChatCompletionsEndpoint,
+    call_chat_completions, ChatCompletionFailure, ChatCompletionRequest, ChatCompletionResult,
+    ChatCompletionsEndpoint,
 };
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::prompt_part::PromptPart;
@@ -188,9 +189,7 @@ fn call_with_timeout(secs: u32) -> CallSettings {
     CallSettings::new(connection, 1024)
 }
 
-fn timeout_of(
-    result: Result<super::super::ChatCompletionResult, super::super::ChatCompletionFailure>,
-) -> (u32, u64) {
+fn timeout_of(result: Result<ChatCompletionResult, ChatCompletionFailure>) -> (u32, u64) {
     match result.map(|_| ()).expect_err("the call must fail").error {
         EngineError::Llm(LlmFailure::Timeout {
             timeout_secs,
