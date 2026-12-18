@@ -19,7 +19,9 @@ When a model is cut off at the token limit and only its reasoning (`<think>…`)
   - Scenario 38.7 of `docs/specs/failure_display.md` changes: "And that line names the model's reasoning and only a remedy the dashboard offers" becomes "And that line says the model's reasoning spent the budget and gives no instruction". Approved.
 - The line lives in `GenerationFailureKind::TokenBudgetSpent` (`src/domain/model/state/generation_status.rs`); its test is `test_spent_token_budget_clamps_with_its_own_line` in `tests/http/failure_display.rs`.
 - The token counts stay in the Details fold.
-- Related: [issue 100](../../../issues/in-progress/100-feature-give-each-call-the-output-room-it-has.md) gives each call the output room it has, under a Max output tokens field on the Connection form.
+- Related: [issue 100](../../../issues/closed/100-feature-give-each-call-the-output-room-it-has.md) gives each call the output room it has, under a Max output tokens field on the Connection form.
+
+- **Narrowed, owner 2026-12-18 (chat):** only the line and the Scenario 38.7 change are built. The detection of an answer cut at the limit with only inline thinking is dropped: no saved answer shows such thinking, and [ticket 21](21-task-remove-the-gemma-thinking-workarounds.md) removes the inline-thinking handling. The wider build stays on branch `uncomplect-audit/20-budget-spent-line-wide`, not merged.
 
 ## Stop and ask before
 
