@@ -80,6 +80,22 @@ Both changes go in this ticket (see Context). Each starts after ticket 14 has fi
 - The four trials ran, and each pack has its `objectives.json`. A short report, a linked asset, compares them with the trials of 2026-12-17, gives the longest stretch with no progress for each, and lists the Objectives that no trial reached.
 - The owner picks the longest acceptable stretch with no progress.
 
+## Decisions (owner, 2026-12-18)
+
+The owner accepted these recommendations of the plan review. The numbers are the review's own.
+
+1. Shorten `rosa`, and move each always-on card's `story:` paragraph out of the card (option b). Where the paragraph goes may change with the answer to the owner's question of 2026-12-18 about what changes when the story moves on.
+2. Reword directions 3 and 17 so that they do not name Dustin or Octal. Split the keyed cards by chapter only if the trials show a leak.
+3. Not yet shown to the owner: the premise line "Let his choices lead. The women and the world press him on." in place of "Do not push {{user}} through it".
+4. Keep both new timed Triggers, `monika_opens_the_door` and `chadwick_attacks`.
+5. A direction may point the way, as the source's hints do (ticket 12, point 9).
+6. Keep both inferred pushes and mark them as inferred.
+7. No Objective for the epilogue.
+8. Objectives 3, 13, 15 and 16 end on a "done when" sentence, not on a Trigger that names one Room.
+9. Event Narrations do not add to the count (ticket 14, decision 2).
+10. A larger token budget for the trial that starts on the second morning. Check the cost first.
+11. The trial setup creates the passive preset in the probe database through the route. It never goes into `data/`.
+
 ## Output
 
 The data on a branch, merged after the owner's approval, the changes to `scripts/trial.py`, and the trial report as a linked asset.

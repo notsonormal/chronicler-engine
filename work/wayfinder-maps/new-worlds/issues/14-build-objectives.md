@@ -95,7 +95,9 @@ An Autoplay Cycle is an Impersonate and a Continue, so it adds one. The opening 
 - `CONTEXT.md` defines Objective, and its Quantifier, Trigger and Scenario entries follow. The specs `objectives.md`, `triggers.md`, `worlds.md` and `options.md` hold the scenarios. The reference docs `storage.md`, `game_flow.md`, `narrative/prompt_system.md`, `narrative/agent_system.md`, `startup.md` and `frontend/dashboard.md` follow. [Notes for writing a World](../assets/notes-for-writing-a-world.md) gains an Objectives section, the new rows in its matrix and fields in sections 2 and 5, and the rule of ticket 12, point 12: a timed Trigger assumes no place. `http_routes.md` does not change, because no route is new.
 - `/code-review` runs and its findings are fixed. The owner approves the merge.
 
-## Decisions for the owner
+## Decisions (owner, 2026-12-18)
+
+The owner accepted the recommendation of each decision below. Decision 9 (b) is not a ticket yet. The map lists it as not yet specified.
 
 **Round 1**
 
