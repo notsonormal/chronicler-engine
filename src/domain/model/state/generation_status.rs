@@ -74,7 +74,7 @@ failure_kinds! {
     /// A request needed a record the engine cannot read.
     MissingData,
     /// The model answered, and the answer was empty on the wire, or empty or only white space once
-    /// the chat-template markers were taken out.
+    /// the line-break tags were taken out.
     EmptyText,
     /// The text was saved, and the game state could not be updated: the game rules
     /// refused it, or the write of the update failed.

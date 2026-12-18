@@ -33,7 +33,7 @@ impl CallPurpose {
 #[derive(Debug)]
 pub struct LlmCallResult {
     /// Clean when the application reads it: the wiring wraps every transport in
-    /// `ProviderWithWorkarounds`, which takes the chat-template markers of the model out.
+    /// `ProviderWithWorkarounds`, which takes the line-break tags of the model out.
     /// A transport gives it raw. `raw_response_json` keeps what the wire carried.
     pub text: String,
     pub stopped_at_limit: bool,

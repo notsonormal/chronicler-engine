@@ -302,57 +302,6 @@ async fn test_a_narration_shows_a_link_only_to_a_web_address() {
     );
 }
 
-fn last_shown_narration_text(story_log: &str) -> String {
-    let document = parse_fragment(story_log);
-    let texts = select_all(&document, ".log-entry .text");
-    element_text(*texts.last().expect("the story log shows a message text"))
-}
-
-// [docs/specs/story_log.md] SCENARIO: 25
-#[tokio::test]
-async fn test_a_shown_narration_carries_no_markers_and_no_thought_text() {
-    let cases = [
-        (
-            "<thought>The player is waiting.</thought>The gate creaks open.",
-            "The gate creaks open.",
-            "The player is waiting.",
-        ),
-        (
-            "<|channel>thought\nA quiet plan.\n<channel|>The door swings wide.",
-            "The door swings wide.",
-            "A quiet plan.",
-        ),
-        (
-            "<channel|>The lantern flickers.",
-            "The lantern flickers.",
-            "",
-        ),
-        (
-            "<|turn>modelThe bells ring.<turn|> Then the wind rises.<|turn> End.",
-            "The bells ring. Then the wind rises. End.",
-            "",
-        ),
-    ];
-    for (narration, expected, thought_text) in cases {
-        let model = Arc::new(ScriptedModel::new().turn(narration));
-        let (app, state, _storage) =
-            app_with_data_and_script(world_data(DESCRIPTION, &[]), Arc::clone(&model));
-
-        act(&app, &state, "look").await;
-
-        let story_log = shown_story_log(&app).await;
-        let shown = last_shown_narration_text(&story_log);
-        assert_eq!(
-            shown, expected,
-            "the shown Narration for {narration:?}: {story_log}"
-        );
-        assert!(
-            thought_text.is_empty() || !shown.contains(thought_text),
-            "the thought text {thought_text:?} must not show: {story_log}"
-        );
-    }
-}
-
 // [docs/specs/story_log.md] SCENARIO: 26
 #[tokio::test]
 async fn test_a_narration_paragraph_that_starts_with_spaces_shows_as_plain_story_text() {

@@ -376,8 +376,8 @@ fn test_empty_narration_records_failed_call_and_returns_empty_text() {
     };
     let empty_answers = [
         (
-            "empty once the markers are taken out",
-            ScriptedModel::new().narration("<thought>hidden only</thought>   "),
+            "empty once the line-break tags are taken out",
+            ScriptedModel::new().narration("<br>   "),
         ),
         (
             "empty on the wire",
