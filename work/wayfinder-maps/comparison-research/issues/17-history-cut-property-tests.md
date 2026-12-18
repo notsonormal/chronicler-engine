@@ -1,7 +1,7 @@
 # Property tests for HistoryCut
 
 Type: task
-Status: open
+Status: resolved
 Blocked by:
 
 Source: the decision of [ticket 07 of the comparison-research map](07-decide-each-idea.md), batch 1 (owner, 2026-11-28). The idea comes from [the full list of candidate ideas](../assets/candidate-ideas.md). Id V-3 (Robert Penner's Law-Driven Development: laws that hold for all inputs, in Rust with `proptest` on pure domain functions).
@@ -19,3 +19,7 @@ These records cover nearby ground. They do not decide this ticket.
 - [Research: the model and property checks](06-vibestack-model-checks.md): found the two stated properties.
 - The [state machines dispositions](../../../_closed/state-machines-next/assets/03-dispositions.md): generated sequences through `GameWriter`.
 - [Save each failing generated case](16-saved-failing-cases-and-seeds.md).
+
+## Answer
+
+Closed with nothing built (owner, 2026-12-18, audit of the tickets of the verification-articles review). No bug was found in `HistoryCut::writer_calls` or `HistoryCut::blocks`. Hand tests and the assert of `434e25d7` cover their shapes, so a property test would guard a fault that has not happened.

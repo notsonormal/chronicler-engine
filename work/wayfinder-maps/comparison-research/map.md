@@ -39,6 +39,19 @@ The first half of the map, now done, decided every one of the 191 candidate idea
 - [A judge from another model family confirms each P1 review finding](issues/18-cross-family-judge-of-review-findings.md) — closed with nothing built on 2026-12-17: the skill it targeted was deleted, and the owner chose not to move the idea.
 - [Browser tests wait on the real event](issues/14-browser-tests-wait-on-events.md) — closed with no code change: all five sleeps are absence checks, which no event can replace without a test hook in production code.
 - [Each new or changed test is seen to fail once](issues/23-each-changed-test-fails-once.md) — closed as not adopted on 2026-12-18: a run on every test costs too much for a rare fault that reviews found. Retro tickets 124 and 147 keep the test that cannot fail.
+- [The review briefs ask the reviewer to look for defects](issues/21-review-briefs-ask-for-defects.md) — done on 2026-12-18: the Standards section of the review checklist asks for each defect (retro ticket 113, option A).
+- [Restore the denies of the destructive git commands](issues/35-restore-the-destructive-git-denies.md) — closed with nothing built on 2026-12-18: The old list of `5142f1d` also denied commands that agents use every day: `git checkout`, `git restore`, `git rm`, `git pull`, `git switch`, `git rebase`.
+- [Say which commands need the owner's approval](issues/36-commit-approval-as-a-command-list.md) — closed with nothing built on 2026-12-18: Already done: `AGENTS.md` (Rules) now says which commits and merges need approval and which do not.
+- [Never weaken a test or a check to make it pass](issues/24-never-weaken-a-test.md) — closed with nothing built on 2026-12-18: One case in three months (retro ticket 124, 2026-11-22), with no repeat.
+- [Extend a journey test first](issues/25-extend-a-journey-test-first.md) — closed with nothing built on 2026-12-18: Mostly in place: `tests/STRATEGY.md` already says that another input of the same rule extends the existing test or gets no end-to-end test.
+- [Malformed input is refused](issues/26-malformed-input-is-refused.md) — closed with nothing built on 2026-12-18: About 8 input bugs since 2026-10-19, each fixed when found, none found by generated input.
+- [Property tests for HistoryCut](issues/17-history-cut-property-tests.md) — closed with nothing built on 2026-12-18: No bug was found in `HistoryCut::writer_calls` or `HistoryCut::blocks`.
+- [Commit trailers name the model and the session](issues/33-commit-trailers-name-model-and-session.md) — closed with nothing built on 2026-12-18: No retro failed to find the session behind a commit; `session_search` finds it.
+- [Run both models on one real item before a role moves](issues/19-compare-models-before-a-role-moves.md) — closed with nothing built on 2026-12-18: The owner already compares models when a move matters (the reviewer replay of 2026-12-16 and 17, and the scout briefs rerun on Haiku and Hy4 on 2026-12-17).
+- [The owner reads the spec and doc diff first](issues/20-owner-reads-spec-and-doc-diff-first.md) — closed with nothing built on 2026-12-18: Its target skills were deleted on 2026-12-17.
+- [Executed evidence kept with the ticket](issues/22-executed-evidence-kept-with-the-ticket.md) — closed with nothing built on 2026-12-18: A conduct rule with no counted problem behind it.
+- [A deterministic Game run](issues/12-deterministic-game-run.md) — closed with nothing built on 2026-12-18: Its one known source of randomness, the Trigger order, is fixed (closed bug 14).
+- [Tests replay recorded LLM answers](issues/15-tests-replay-recorded-llm-answers.md) — closed with nothing built on 2026-12-18: No counted bug where a real model answer broke a reader that hand-written answers passed.
 
 ## Not yet specified
 

@@ -1,7 +1,7 @@
 # Tests replay recorded LLM answers
 
 Type: task
-Status: open
+Status: resolved
 Blocked by:
 
 Source: the decision of [ticket 07 of the comparison-research map](07-decide-each-idea.md), batch 1 (owner, 2026-11-28). The idea comes from [the full list of candidate ideas](../assets/candidate-ideas.md). Id W-22 (Willison's `llm` uses `pytest-recording` with 12 cassette files of real HTTP answers).
@@ -20,3 +20,7 @@ These records cover nearby ground. They do not decide this ticket.
 ## Not yet decided
 
 Which model calls get recorded answers, and where the recordings live.
+
+## Answer
+
+Closed with nothing built (owner, 2026-12-18, audit of the tickets of the verification-articles review). No counted bug where a real model answer broke a reader that hand-written answers passed.

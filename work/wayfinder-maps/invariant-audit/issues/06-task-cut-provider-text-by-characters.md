@@ -1,7 +1,7 @@
 # Cut provider text by characters, not by bytes
 
 Type: task (AFK, decide and do)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -20,6 +20,8 @@ The candidate fixes: the crate lint `clippy::string_slice`, which forbids every 
 - The six end conditions of the map Notes apply.
 
 ## Answer
+
+No lint (owner, 2026-12-18). Both cuts that could panic are fixed: `1fa05a1c` removed the Quantifier cut, and `38ae6aa8` makes `failure_body_head` step back to a character boundary. `clippy::string_slice` would flag only safe cuts, and no new byte cut has caused a panic.
 
 ## Comments
 

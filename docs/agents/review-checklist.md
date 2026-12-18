@@ -18,6 +18,7 @@ Check the diff against each documented standard and the smell baseline below. Re
 
 - (a) each place where the diff breaks a documented standard. Cite the file and the rule.
 - (b) each baseline smell. Name it and quote the hunk.
+- (c) each defect: behaviour that is wrong, whether or not a spec or a standard names it. Give the file:line and why it is wrong.
 
 Keep hard violations of documented standards apart from judgement calls. Skip anything that tooling enforces.
 

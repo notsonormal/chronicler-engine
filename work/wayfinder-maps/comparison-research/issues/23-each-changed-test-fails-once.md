@@ -16,7 +16,7 @@ These records cover nearby ground. They do not decide this ticket.
 
 - [Make the mutation check unconditional for state-repair tests and fixtures](../../retro-issue-bucket/issues/23-unconditional-mutation-check.md): the owner deferred it on 2026-10-25. This decision adopts the idea anyway (owner, 2026-11-28).
 - [Research: the process ideas](04-willison-process-ideas.md): the `tdd` skill was deleted on 2026-11-01 (`087f6a0`), and `CODING_STANDARDS.md` bars reviewers from running tests.
-- [A weakened test passes review](../../retro-issue-bucket/issues/124-a-weakened-test-passes-review.md).
+- A weakened test passes review (retro ticket 124, closed 2026-12-18).
 
 ## Answer
 

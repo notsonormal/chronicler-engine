@@ -1,7 +1,7 @@
 # The same inputs and the same recorded LLM answers give the same Game
 
 Type: task
-Status: open
+Status: resolved
 Blocked by:
 
 Source: the decision of [ticket 07 of the comparison-research map](07-decide-each-idea.md), batch 1 (owner, 2026-11-28). The idea comes from [the full list of candidate ideas](../assets/candidate-ideas.md). Id W-34 (Battle Drones replaced `Math.sin` and `Math.cos` so the simulation is the same on every browser, and seeded its random maps).
@@ -21,3 +21,7 @@ These records cover nearby ground. They do not decide this ticket.
 ## Not yet decided
 
 Which other sources of randomness exist (only the Trigger order is known), and whether a test checks the whole run.
+
+## Answer
+
+Closed with nothing built (owner, 2026-12-18, audit of the tickets of the verification-articles review). Its one known source of randomness, the Trigger order, is fixed (closed bug 14). Reopen it when a trial fault cannot be replayed.
