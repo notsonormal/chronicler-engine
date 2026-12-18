@@ -39,6 +39,7 @@ The first half of the map, now done, decided every one of the 191 candidate idea
 - [A judge from another model family confirms each P1 review finding](issues/18-cross-family-judge-of-review-findings.md) — closed with nothing built on 2026-12-17: the skill it targeted was deleted, and the owner chose not to move the idea.
 - [Browser tests wait on the real event](issues/14-browser-tests-wait-on-events.md) — closed with no code change: all five sleeps are absence checks, which no event can replace without a test hook in production code.
 - [Each new or changed test is seen to fail once](issues/23-each-changed-test-fails-once.md) — closed as not adopted on 2026-12-18: a run on every test costs too much for a rare fault that reviews found. Retro tickets 124 and 147 keep the test that cannot fail.
+- [The review briefs ask the reviewer to look for defects](issues/21-review-briefs-ask-for-defects.md) — done on 2026-12-18: the Standards section of the review checklist asks for each defect (retro ticket 113, option A).
 
 ## Not yet specified
 
