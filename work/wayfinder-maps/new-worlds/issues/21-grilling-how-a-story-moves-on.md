@@ -45,6 +45,13 @@ How does a World's story move to its next part, and what does the narrator get f
 13. **A Scenario names the Objectives that are current at its start.** Every Objective that they need, directly or through others, starts done. Today's single `objective` field becomes a list.
 14. **The build covers** `needs`, the four values of decision 11, a count of Narrations for each current Objective, the Scenario list, and the direction of every current Objective in the `<Objective>` block. An Objective's Region and its one-line name (decision 5) and different endings are designed but not built, because The PK Girl does not use them.
 
+### Round 2: the Quantifier's questions (owner, 2026-12-19)
+
+15. **The Quantifier is asked about each current Objective, and about each waiting Objective that its author marks as able to happen early.** An early "yes" ends that Objective, and the skip rule skips the Objectives that it needs and that have not ended. The PK Girl would mark `the_rescue` ("Cassie is free"), and `the_small_window` drops "or Cassie is already free".
+16. **A "yes" quotes the sentence that shows the outcome.** The engine drops a "yes" whose quote is not in the text that the Quantifier read. The question says that something planned, promised or about to happen is not done. The engine keeps the quote with the ending, and the debug state shows it.
+17. **An Objective ends only in the state of a saved Narration.** A Trigger that ends an Objective ends it in the state of its event Narration, where the engine already marks a one-time Trigger as fired. A failed event call ends nothing.
+18. **The Quantifier check runs now, before round 3.** It uses the eval loop that exists (`scripts/eval/loop.py`, which already replays stored Quantifier calls in several versions and scores them against labels), not a new script. The owner asked that any check in this area run in advance of the build.
+
 **What waits for this ticket.** The data fixes of [the ticket 19 report](../assets/pk-girl-material-trial-report.md) do not go ahead, and neither does its rerun. The coordinator's proposal to move the alarm Trigger is withdrawn, because it only moves a workaround. The question whether the engine may skip an Objective that already happened is part of decision 2.
 
 ## Open questions for the later rounds
