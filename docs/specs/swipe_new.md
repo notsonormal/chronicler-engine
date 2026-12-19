@@ -396,6 +396,50 @@ And the generation status is Idle
 
 ---
 
+#### Scenario 31: A Retry of the opening Narration runs the Quantifier and the game rules, then the Options Step when the toggle is on
+
+```gherkin
+Given a Game whose story log holds only its opening Narration, and the player stands in "room1"
+And a Trigger in its World that fires when the player stands in "room2"
+And a Quantifier backend that moves the player to "room2" and names a Character present for the new Swipe
+And "Generate options after each narration" is on, with an options agent whose response yields set A
+When the client POST /swipe/new on the opening Narration
+And the Game is no longer busy
+Then the opening Narration has 2 Swipes
+And the model received a Quantifier call that read the new Swipe
+And the player stands in "room2" and that Character is present
+And the story log holds an event Narration after the opening Narration
+And the dock renders set A
+
+Given the same Game with "Generate options after each narration" off, and the dock showing set B
+When the client POST /swipe/new on the opening Narration
+And the Game is no longer busy
+Then the model received no Options call
+And the dock renders no options strip
+```
+
+#### Scenario 32: A Retry of an event Narration runs the Quantifier, moves nobody, then runs the Options Step if the toggle is on
+
+```gherkin
+Given a Game whose last Message is an event Narration
+And a Quantifier backend that would move the player to "room3"
+And a Trigger in its World that would fire for the new Swipe
+And "Generate options after each narration" is on, with an options agent whose response yields set A
+When the client POST /swipe/new
+And the Game is no longer busy
+Then the event Narration has 2 Swipes
+And the model received a Quantifier call that read the new Swipe
+And the player has not moved
+And the story log holds no new event Narration
+And the dock renders set A
+
+Given the same Game with "Generate options after each narration" off, and the dock showing set B
+When the client POST /swipe/new
+And the Game is no longer busy
+Then the model received no Options call
+And the dock renders no options strip
+```
+
 ## Properties
 
 These properties hold across every `POST /swipe/new` and are observable

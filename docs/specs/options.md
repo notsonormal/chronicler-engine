@@ -360,3 +360,62 @@ Then the Options prompt holds the always-on Character card without the unloaded 
 And the Options prompt holds the loaded keyed entries inside <LoadedLore>, the secrets header, and the dramatic-irony closing line
 And the Options prompt hides the unloaded keyed entries
 ```
+
+#### Scenario 31: A Save during the Options Step starts and cancels no step, and the Job keeps its settings
+
+```gherkin
+Given a World with the always-on toggle on and an options agent whose response yields set A
+And the Job's Options call is held after its Narration and Quantifier finish
+When the client POST /games/{game_id}/settings with options_always_on="false" and the other settings unchanged
+Then the response status is "200 OK"
+When the held Options call answers
+Then the dock renders set A
+When the client POST /action with command="listen"
+And the Game is no longer busy
+Then the model received no second Options call
+And the dock renders no options strip
+
+Given a Game with "Generate options after each narration" off, and a Job held at its write ahead after the Quantifier
+When the client POST /games/{game_id}/settings with options_always_on="true" and the other settings unchanged
+And the held write ahead ends
+Then the model received no Options call for that Job
+```
+
+#### Scenario 32: A failed Options run after a Narration shows only in the dock and the failure banner, not in the failure line
+
+```gherkin
+Given a world with the always-on toggle on and an options agent whose responses fail to parse
+When the client POST /action with command="look"
+And the Game is no longer busy
+Then the dock shows the Options failure naming the failed Options run
+And the failure banner names the Options agent
+And the status display answers Ready with no failure line
+And the story log holds that Action's Input and its Narration
+
+Given a world with the always-on toggle on and no options agent
+When the client POST /action with command="look"
+And the Game is no longer busy
+Then the dock shows the Options failure saying the options agent is not available
+And the status display answers Ready with no failure line
+```
+
+#### Scenario 33: Late Options show until a newer Narration saves, and a newer set drops them
+
+```gherkin
+Given a World with the always-on toggle on and an options agent
+And the first Job's Options call is held after its Narration and Quantifier finish
+When the client sends a second POST /action with command="listen" whose narrator call is held
+And the held Options call of the first Job answers with set A
+Then the dock renders set A
+When the narrator call of the second Job answers and its Narration saves while its Options call is held
+Then the dock renders no options strip
+When the Options call of the second Job answers with set B
+Then the dock renders set B
+
+Given a World with the always-on toggle on and an options agent
+And the first Job's Options call is held after its Narration and Quantifier finish
+When the client sends a second POST /action with command="/options" that answers set C
+And the held Options call of the first Job answers with set A, or fails, after set C showed
+Then the dock keeps set C and never shows set A
+And the dock shows no Options failure
+```

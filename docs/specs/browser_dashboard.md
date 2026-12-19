@@ -849,3 +849,46 @@ Then #send-control renders #stop-btn with #i-square instead of #submit-btn
 And #more-actions-btn carries disabled and the tooltip explaining it is unavailable while the narrator is writing
 And clicking #more-actions-btn does not open #more-actions-menu
 ```
+
+#### Scenario 70: A failed Job whose failure line cannot be saved still gives the Action back
+
+```gherkin
+Given the player sent "look at the door" and its Job runs
+And the storage fails the write of the failure line
+When the Job fails before its text save
+Then the status display answers Ready with no failure line
+And the Action input holds "look at the door"
+```
+
+#### Scenario 71: The Action that was sent is lost when the Action input holds new text
+
+```gherkin
+Given the player sent "look at the door" and its Job runs
+And the player typed "open the door" into the Action input
+When the Job fails before its text save
+Then the Action input holds "open the door"
+And the Action input does not hold "look at the door"
+
+Given the player sent "look at the door" and its Job runs
+And the player typed "open the door" into the Action input
+When the player presses Stop
+Then the Action input holds "open the door"
+And the Action input does not hold "look at the door"
+```
+
+#### Scenario 72: A failed or stopped /options or /guide Action is given back, also when only its Options call failed
+
+```gherkin
+Given the player sent "/guide the guard turns away" and its Job runs
+When the player presses Stop
+Then the Action input holds "/guide the guard turns away"
+
+Given the player sent "/options" and its Job runs
+When the Job fails before it stores anything, because the read of the settings fails
+Then the Action input holds "/options"
+
+Given the player sent "/options" and its Options call fails
+When the Job ends
+Then the dock shows the Options failure
+And the Action input holds "/options"
+```

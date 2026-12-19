@@ -115,6 +115,26 @@ And the story-log fragment still offers the `.retrigger-btn` control on that Nar
 
 ---
 
+#### Scenario 10: After the event Narration of a Retrigger, the Quantifier runs without a move, then the Options Step runs when the toggle is on
+
+```gherkin
+Given a Game whose current state holds an event record
+And the last Message is a non-event Narration, and the dock shows set A
+And a Quantifier backend that would move the player to "room3"
+And "Generate options after each narration" is on, with an options agent whose response yields set B
+When the client sends POST /retrigger
+And the Game is no longer busy
+Then the model received a Quantifier call that read the new event Narration
+And the player has not moved
+And the dock renders set B
+
+Given the same Game with "Generate options after each narration" off
+When the client sends POST /retrigger
+And the Game is no longer busy
+Then the model received no Options call
+And the dock renders no options strip
+```
+
 ## Properties
 
 These properties hold across every `POST /retrigger` and are observable

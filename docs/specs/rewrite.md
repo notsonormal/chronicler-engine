@@ -578,6 +578,34 @@ Then the response status is 200
 And the `revision` of GET /changes went up
 ```
 
+#### Scenario 45: Using a Draft on the opening Narration runs the Quantifier and the game rules, then the Options Step when the toggle is on
+
+```gherkin
+Given a Game whose story holds only its opening Narration, and the player stands in "room1"
+And a Rewrite chat on the opening Narration with a Draft that moves the scene
+And a Trigger in its World that fires when the player stands in "room2"
+And a Quantifier backend that moves the player to "room2" for the Draft text
+And "Generate options after each narration" is on, with an options agent whose response yields set A
+When the client POST /rewrite/use with that Draft
+And the Game is no longer busy
+Then the opening Narration has 2 Swipes and its active Swipe holds the Draft text
+And the model received a Quantifier call that read the Draft text
+And the player stands in "room2"
+And the story log holds an event Narration after the opening Narration
+And the dock renders set A
+```
+
+#### Scenario 46: A Draft used on a typed Input starts no Job and keeps the failure line
+
+```gherkin
+Given a Game whose last Message is a typed Input "I walk north.", and a chat on that Input whose shown Draft is "I stride north, fast."
+And a later Another Draft request on that chat whose Draft call failed, so the status display carries the failure line of that failure
+When the client POST /rewrite/use with the shown Draft
+Then the Input has 2 Swipes, and its active Swipe's text is "I stride north, fast."
+And the model received no call
+And the status display still carries that failure line
+```
+
 ## Properties
 
 These properties hold across every request of the four routes, and are observable through HTTP.

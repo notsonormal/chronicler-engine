@@ -297,3 +297,17 @@ When the client POST /action with command="look"
 Then the story log shows that paragraph as plain story text
 And the Narration entry holds no code block
 ```
+
+#### Scenario 27: A delete of the last Message clears the failure line, the Options failure and the offered set
+
+```gherkin
+Given a Game whose status display carries a failure line, and whose dock shows set A
+When the client POST /history/delete
+Then the response is 200 with an empty body
+And the status display answers Ready with no failure line
+And the dock renders no options strip
+
+Given a Game whose dock shows an Options failure
+When the client POST /history/delete
+Then the dock shows no Options failure and renders no options strip
+```
