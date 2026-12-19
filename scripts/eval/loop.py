@@ -33,10 +33,24 @@ trial, and ``trial.json`` records the effort that was sent. The trial stops at
     python scripts/eval/loop.py cases labels <set> --marks <marks.jsonl> [--objective ID=SENTENCE]
     python scripts/eval/loop.py cases sheet <set> [--ids c01,c02] [--out <file>]
     python scripts/eval/loop.py cases freeze <set>
+    python scripts/eval/loop.py cases objective-and --parts <and-parts.json> --marks <marks.jsonl> --name <set> --source-commit <sha> ...
+    python scripts/eval/loop.py cases objective-early --from <Quantifier set> --name <set>
+    python scripts/eval/loop.py cases full-story-quantifier --from <Quantifier set> --name <set>
+    python scripts/eval/loop.py ends <trial folder>... --marks <marks.jsonl> [--out <file>]
     python scripts/eval/loop.py cases from-ticket07-reference <ticket-07 evidence folder> --name <set> ...
     python scripts/eval/loop.py cases from-ticket03-reference <ticket-03 evidence folder> --blind-reading <folder> --name <set> ...
     python scripts/eval/loop.py agreement judge-reference-ticket07 --criterion skips_ahead \\
         --model glm-5.3-flash --half tuning --run agreement-skips-base
+
+The ``objective`` kind is the request of the Objective call of decision 29 of ticket 21: the story
+of the narrator, then the Objectives to judge (``objective_request.py``, with the story of
+``full_story.py``). A version of an ``objective`` case can name a form of the question, ``whole``,
+``list`` or ``parts`` (``versions.py``). ``cases objective-and`` and ``cases objective-early``
+build its two case sets (``objective_cases.py``), and ``cases full-story-quantifier`` rebuilds a
+Quantifier set with the full story (``full_story_quantifier.py``); the last two copy the frozen
+labels of their source set, and ``cases freeze`` freezes the copy. ``score`` joins the answers of
+the ``parts`` form (``objective_scoring.py``). ``ends`` reads trials of an ``objective`` set and
+writes the end of each Objective in each version (``objective_ends.py``).
 
 ``agreement`` scores one checker against the frozen reference labels of a judge-reference
 case set and prints its row of judges.md (``agreement.py``); it replays nothing, and it
@@ -78,6 +92,9 @@ import agreement  # noqa: E402
 import case_builders  # noqa: E402
 import case_sets  # noqa: E402
 import evidence  # noqa: E402
+import full_story_quantifier  # noqa: E402
+import objective_cases  # noqa: E402
+import objective_ends  # noqa: E402
 import quantifier_cases  # noqa: E402
 import reference_labels  # noqa: E402
 import replay  # noqa: E402
@@ -85,6 +102,7 @@ import request_staleness  # noqa: E402
 import scoring  # noqa: E402
 import token_use  # noqa: E402
 from errors import EvalError  # noqa: E402
+from full_story import pack_folder_of_case  # noqa: E402
 from files import jsonl_text, read_jsonl, write_jsonl, read_jsonl_if_present, sha256_of_text  # noqa: E402
 import ticket03_reference  # noqa: E402
 import ticket07_reference  # noqa: E402
@@ -415,6 +433,69 @@ def cmd_cases_from_quantifier_packs(args, out=print):
     out(f"{args.name}: {meta['cases']} cases; write labels.jsonl in the set folder, then `cases freeze {args.name}`")
 
 
+AND_DESCRIPTION = (
+    "One case for each Narration and event Narration in the window of each Objective of the PK Girl runs that asks "
+    "an 'and' sentence, for the objective kind; the story of each request is the story of the stored narrator call "
+    "that wrote the Narration."
+)
+EARLY_DESCRIPTION = (
+    "The cases of {source}, for the objective kind: the same ids and labels, the sentence that the stored call asked "
+    "as Objective 1 and 'Cassie is free.' as Objective 2, in the whole form; the story of each request is the story "
+    "of the stored narrator call."
+)
+FULL_STORY_DESCRIPTION = (
+    "The cases of {source} with the full story: the same ids and labels, each request rebuilt from the story of the "
+    "stored narrator call (decision 30 of ticket 21)."
+)
+
+
+def derived_set_source(args, source_set, description):
+    """The source of a set built from another set: its commit and its source, unless the command names them."""
+    args.source_commit = args.source_commit or source_set.meta["source_commit"]
+    args.source_commit_basis = args.source_commit_basis or (
+        f"inherited from {source_set.name}: {source_set.meta['source_commit_basis']}"
+    )
+    return case_set_source(args, args.description or description.format(source=source_set.name), source_set.meta["source"])
+
+
+def cmd_cases_objective_and(args, out=print):
+    cases, windows = objective_cases.build_and_cases(
+        read_jsonl(Path(args.marks).expanduser()), objective_cases.read_parts(args.parts), case_builders.load_pack
+    )
+    source = case_set_source(args, args.description or AND_DESCRIPTION, ", ".join(sorted({folder for folder, _, _ in windows})))
+    meta = case_sets.write_case_set(args.name, objective_cases.OBJECTIVE_KIND, source, cases)
+    out(f"{args.name}: {meta['cases']} cases of {len(windows)} Objectives; run `cases labels {args.name} --marks {args.marks}`, then `cases freeze {args.name}`")
+
+
+def cmd_cases_objective_early(args, out=print):
+    source_set = case_sets.load_case_set(args.source_set)
+    cases = objective_cases.build_early_cases(
+        source_set.cases, case_builders.load_pack, lambda case: pack_folder_of_case(case, source_set.meta["source"])
+    )
+    source = derived_set_source(args, source_set, EARLY_DESCRIPTION)
+    meta = case_sets.write_case_set(args.name, objective_cases.OBJECTIVE_KIND, source, cases)
+    case_sets.copy_labels(source_set, args.name)
+    out(f"{args.name}: {meta['cases']} cases, the labels of {source_set.name} copied; run `cases freeze {args.name}`")
+
+
+def cmd_cases_full_story_quantifier(args, out=print):
+    source_set = case_sets.load_case_set(args.source_set)
+    cases = full_story_quantifier.build_full_story_cases(source_set.cases, source_set.meta["source"], case_builders.load_pack)
+    source = derived_set_source(args, source_set, FULL_STORY_DESCRIPTION)
+    meta = case_sets.write_case_set(args.name, "quantifier", source, cases)
+    case_sets.copy_labels(source_set, args.name)
+    out(f"{args.name}: {meta['cases']} cases, the labels of {source_set.name} copied; run `cases freeze {args.name}`")
+
+
+def cmd_ends(args, out=print):
+    table = objective_ends.end_table(args.folders, read_jsonl(Path(args.marks).expanduser()))
+    if args.out:
+        Path(args.out).expanduser().write_text(table, encoding="utf-8")
+        out(f"table of ends written to {args.out}")
+    else:
+        out(table)
+
+
 def cmd_cases_labels(args, out=print):
     path, labels = quantifier_cases.write_labels_for_set(
         args.name, args.marks, args.objective, getattr(args, "out", None)
@@ -496,6 +577,12 @@ def parser():
     agree.add_argument("--workers", type=int, default=replay.DEFAULT_WORKERS)
     agree.add_argument("--out", help="the run folder; default the evidence folder of the run")
     agree.set_defaults(handler=cmd_agreement)
+
+    ends = commands.add_parser("ends", help="write the end of each Objective in the stored run and in each version of objective trials")
+    ends.add_argument("folders", nargs="+", help="trial folders of an objective case set")
+    ends.add_argument("--marks", required=True, help="the marks JSONL file")
+    ends.add_argument("--out", help="write the table to this file")
+    ends.set_defaults(handler=cmd_ends)
 
     tokens = commands.add_parser("tokens", help="report the reasoning and answer tokens of a trial per call kind")
     tokens.add_argument("folder")
@@ -581,6 +668,27 @@ def parser():
     sheet.add_argument("--ids", help="comma-separated case ids; default every case")
     sheet.add_argument("--out", help="write the sheet to this file")
     sheet.set_defaults(handler=cmd_cases_sheet)
+    objective_and = case_commands.add_parser(
+        "objective-and", help="make the objective case set of the windows of the Objectives that ask an 'and' sentence"
+    )
+    objective_and.add_argument("--parts", required=True, help="the parts file: each 'and' sentence with its endings")
+    objective_and.add_argument("--marks", required=True, help="the marks JSONL file")
+    objective_and.add_argument("--name", required=True)
+    objective_and.add_argument("--source-commit", required=True, help="the commit the runs played")
+    objective_and.add_argument("--source-commit-basis", default="named by the person who made the set")
+    objective_and.add_argument("--description")
+    objective_and.set_defaults(handler=cmd_cases_objective_and)
+    for name, help_text, handler in (
+        ("objective-early", "make an objective case set from a Quantifier set, asking its sentence and 'Cassie is free.'", cmd_cases_objective_early),
+        ("full-story-quantifier", "rebuild a Quantifier set with the full story the narrator saw", cmd_cases_full_story_quantifier),
+    ):
+        derived = case_commands.add_parser(name, help=help_text)
+        derived.add_argument("--from", dest="source_set", required=True, help="the Quantifier case set to build from; its labels are copied")
+        derived.add_argument("--name", required=True)
+        derived.add_argument("--source-commit", help="default: the source commit of the set it is built from")
+        derived.add_argument("--source-commit-basis", help="default: the basis of the set it is built from")
+        derived.add_argument("--description")
+        derived.set_defaults(handler=handler)
     freeze = case_commands.add_parser("freeze", help="freeze the labels of a case set")
     freeze.add_argument("name")
     freeze.set_defaults(handler=cmd_cases_freeze)

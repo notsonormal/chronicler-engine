@@ -25,6 +25,7 @@ written again by the script: a label change after the freeze shows as a hand edi
 
 from __future__ import annotations
 
+import shutil
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -203,6 +204,25 @@ def load_case_set(name):
 
 def list_case_sets():
     return [read_set_meta(folder) for folder in sorted(CASES_ROOT.iterdir()) if (folder / SET_FILE).exists()]
+
+
+def copy_labels(source, name):
+    """Copy the frozen labels of ``source`` (a ``CaseSet``) into the set ``name``, not yet frozen.
+
+    The set keeps the case ids of ``source``. ``set.json`` records where the labels come from, and
+    the labels are frozen by ``freeze_labels`` as any labels are.
+    """
+    folder = existing_set_folder(name)
+    meta = read_set_meta(folder)
+    if meta.get("labels_sha256") or (folder / LABELS_FILE).exists():
+        raise CaseSetError(f"{folder}: it has labels already")
+    case_ids = [case["case_id"] for case in read_cases(folder, meta)]
+    if case_ids != [case["case_id"] for case in source.cases]:
+        raise CaseSetError(f"{name} and {source.name} do not hold the same case ids in the same order")
+    shutil.copyfile(source.folder / LABELS_FILE, folder / LABELS_FILE)
+    meta["labels_copied_from"] = {"set": source.name, "sha256": source.labels_sha256}
+    write_json(folder / SET_FILE, meta)
+    return meta
 
 
 def freeze_labels(name):

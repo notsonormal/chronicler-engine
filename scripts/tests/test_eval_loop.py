@@ -1049,7 +1049,13 @@ class RequestStalenessTests(unittest.TestCase):
             if meta["kind"] == reference_labels.KIND:
                 continue
             for kind in meta["kind"].split("+"):
-                self.assertIn(kind, request_staleness.REQUEST_CODE_PATHS, f"{set_file}: unmapped kind {kind}")
+                if kind not in request_staleness.SCRIPT_BUILT_KINDS:
+                    self.assertIn(kind, request_staleness.REQUEST_CODE_PATHS, f"{set_file}: unmapped kind {kind}")
+
+    def test_a_script_built_kind_has_no_request_code_to_compare(self):
+        staleness = request_staleness.check_request_staleness("objective-set", "72a3c7c8", ["objective"], repo_root=self.repo)
+
+        self.assertEqual((staleness.commits, staleness.error, staleness.warning_lines()), ([], None, []))
 
 
 class RunChecksTests(unittest.TestCase):

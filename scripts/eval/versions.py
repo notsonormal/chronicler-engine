@@ -38,9 +38,24 @@ apply after the preset: an edit can bring the end of a user message of an older 
 up to date (inferred: the user message ends differently in a set recorded before the engine
 changed it). ``trial.json`` records the preset's source and sha256.
 
+A version of an ``objective`` case can name the form of its question instead::
+
+    {"versions": [{"name": "list", "form": "list"}, {"name": "parts", "form": "parts"}]}
+
+``whole`` is the form of ``base``: one Objective with the stored sentence. ``list`` asks one
+Objective whose sentence holds the endings of the stored sentence as lists, and ``parts`` asks one
+Objective for each part of its endings (``objective_request.py``). Only the kinds of
+``FORM_KINDS`` take a form, as only the kinds of ``PRESET_KINDS`` take a preset, and a version
+names a preset or a form, not both. ``trial.json`` records the form, and the scorer joins the
+answers of the ``parts`` form (``objective_scoring.py``). The edits of a version apply after
+its form. ``check_built`` runs on every ``objective`` case in every version, ``base`` included:
+the story messages must be the stored ones, and the ``<Objectives>`` block must hold what the form
+says.
+
 Only a kind named in ``PRESET_KINDS`` can take a preset version:
 
-- ``quantifier``: ``split_quantifier_system`` of ``quantifier.py``.
+- ``quantifier``: ``parse_quantifier_request`` of ``quantifier.py``, which reads the data block in
+  the system message or, in the full-story shape, at the start of the last user message.
 - ``narration``: ``split_narration_system`` and ``split_narration_user``.
 - Any other kind is refused.
 
@@ -53,7 +68,8 @@ tag of a section the preset has, opening and closing, appears once in its slot, 
 variable remains unrendered in a ``System`` preset section, and the data blocks say the same
 thing. For the Quantifier the built data block must hold the same Characters, Rooms and
 sentence of Objective 1 as the stored request; a version may rename the tags, change the
-question and add Objectives. The check does not compare the head with the rendered preset: that holds by
+question and add Objectives. In the full-story shape the story messages, ``<CurrentRoom>``,
+``<PreviousCharactersPresent>``, ``<PlayerInput>`` and ``<LatestMessage>`` must be the stored ones too. The check does not compare the head with the rendered preset: that holds by
 construction, and the engine oracle tests compare it with the head the engine recorded.
 """
 
@@ -68,7 +84,18 @@ from pathlib import Path
 
 from errors import EvalError
 from files import sha256_of_text
-from quantifier import RequestShapeError, parse_quantifier_system
+from full_story import GLOBAL_RULES_BLOCK, GLOBAL_RULES_MARKER
+from full_story_quantifier import FullStoryShapeError, parse_full_story_user
+from objective_request import (
+    FORMS,
+    OBJECTIVE_KIND,
+    WHOLE,
+    ObjectiveRequestError,
+    objectives_for_form,
+    parse_objective_request,
+    replace_objectives,
+)
+from quantifier import RequestShapeError, parse_quantifier_request
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GIT_SOURCE = "git:"
@@ -90,8 +117,6 @@ RESPONSE_LENGTH_PROMPTS = {
 }
 SYSTEM_TEMPLATE_VARS = frozenset({"user", "narrative_perspective", "narrative_tense", "response_length"})
 TEMPLATE_VAR_PATTERN = re.compile(r"\{\{([^{}]*)\}\}")
-GLOBAL_RULES_MARKER = "\n\n<global_rules>\n"
-GLOBAL_RULES_BLOCK = re.compile(r"<global_rules>\n(?:(?!</?global_rules>)[\s\S])*\n</global_rules>")
 NARRATION_BEFORE_ENDINGS = ("</GameState>", "</CharactersPresent>", "</AuthorsNote>")
 SYSTEM_HEAD_BLOCK = re.compile(
     r"(?:<role>\n(?:(?!</?role>)[\s\S])*\n</role>(?:\n\n)?)?"
@@ -141,9 +166,12 @@ class Version:
     name: str
     edits: tuple = ()
     preset: Preset | None = None
+    form: str | None = None
 
     def as_dict(self):
         entry = {"name": self.name}
+        if self.form:
+            entry["form"] = self.form
         if self.preset:
             entry["preset"] = self.preset.source
             entry["preset_sha256"] = self.preset.sha256
@@ -302,35 +330,66 @@ def check_tags_once(tags, text, problems):
                 problems.append(f"{marker} appears {text.count(marker)} times, not once")
 
 
+def final_user_position(case):
+    position = len(case["messages"]) - 1
+    if case["messages"][position]["role"] != "user":
+        raise VersionRefused(f"case {case['case_id']}: its request has no final user message")
+    return position
+
+
 def apply_quantifier_preset(preset, case):
     position = system_position(case)
+    user_position = final_user_position(case)
     try:
-        stored = parse_quantifier_system(case["messages"][position]["content"])
+        stored = parse_quantifier_request(case["messages"][position]["content"], case["messages"][user_position]["content"])
     except RequestShapeError as error:
         raise VersionRefused(f"case {case['case_id']}: {error}") from error
     messages = [dict(message) for message in case["messages"]]
-    messages[position]["content"] = preset.rendered() + "\n\n" + stored.data
-    return messages, {"pos": position, "stored": stored}
+    messages[position]["content"] = preset.rendered() + ("" if stored.in_user_message else "\n\n" + stored.data)
+    return messages, {"pos": position, "user_pos": user_position, "stored": stored, "stored_messages": case["messages"]}
+
+
+def full_story_blocks(messages, user_position):
+    try:
+        return parse_full_story_user(messages[user_position]["content"])
+    except FullStoryShapeError as error:
+        raise VersionRefused(str(error)) from error
 
 
 def check_quantifier_built(preset, case, messages, state):
     built = messages[state["pos"]]["content"]
     problems = []
     check_tags_once(preset.sections(), built, problems)
+    stored = state["stored"]
     try:
-        parsed = parse_quantifier_system(built)
+        parsed = parse_quantifier_request(built, messages[state["user_pos"]]["content"])
     except RequestShapeError as error:
         problems.append(str(error))
     else:
-        stored = state["stored"]
+        if parsed.in_user_message != stored.in_user_message:
+            problems.append("its data block moved between the system message and the user message")
         if parsed.characters != stored.characters:
             problems.append("its data block changed: its Characters changed")
         if parsed.rooms != stored.rooms:
             problems.append("its data block changed: its Rooms changed")
         if parsed.objectives.get("1") != stored.objectives.get("1"):
             problems.append("its data block changed: the sentence of Objective 1 changed")
+    if stored.in_user_message and not problems:
+        problems += changed_full_story_parts(state["stored_messages"], messages, state["user_pos"])
     if problems:
         raise VersionRefused(f"preset {preset.source}, case {case['case_id']}: the built prompt is wrong: {'; '.join(problems)}")
+
+
+def changed_full_story_parts(stored_messages, built_messages, user_position):
+    problems = []
+    if stored_messages[1:user_position] != built_messages[1:user_position]:
+        problems.append("its story messages changed")
+    stored = full_story_blocks(stored_messages, user_position)
+    built = full_story_blocks(built_messages, user_position)
+    for name in ("room", "previous", "player_input", "latest"):
+        if getattr(stored, name) != getattr(built, name):
+            problems.append(f"its {name} block changed")
+    return problems
 
 
 def apply_narration_preset(preset, case):
@@ -405,6 +464,47 @@ PRESET_KINDS = {
 }
 
 
+def apply_objective_form(form, case):
+    try:
+        stored = parse_objective_request(case["messages"])
+        objectives = objectives_for_form(case, form)
+        built_last = replace_objectives(case["messages"][-1]["content"], objectives)
+    except ObjectiveRequestError as error:
+        raise VersionRefused(f"case {case['case_id']}: {error}") from error
+    messages = [dict(message) for message in case["messages"]]
+    messages[-1]["content"] = built_last
+    return messages, {"stored": stored, "objectives": objectives}
+
+
+def check_objective_built(form, case, messages, state):
+    problems = []
+    stored = state["stored"]
+    try:
+        built = parse_objective_request(messages)
+    except ObjectiveRequestError as error:
+        problems.append(str(error))
+    else:
+        if built.global_rules != stored.global_rules:
+            problems.append("its <global_rules> block changed")
+        if built.story_messages != stored.story_messages:
+            problems.append("its story messages changed")
+        if (built.player_input, built.latest) != (stored.player_input, stored.latest):
+            problems.append("its <PlayerInput> or <LatestMessage> changed")
+        if built.objectives != state["objectives"]:
+            problems.append(f"its <Objectives> block does not hold what the {form} form says")
+    if problems:
+        raise VersionRefused(f"form {form}, case {case['case_id']}: the built prompt is wrong: {'; '.join(problems)}")
+
+
+@dataclass(frozen=True)
+class FormKindSpec:
+    apply_form: Callable[..., tuple[list[dict], dict]]
+    check_built: Callable[..., None]
+
+
+FORM_KINDS = {OBJECTIVE_KIND: FormKindSpec(apply_objective_form, check_objective_built)}
+
+
 def with_preset(preset, case):
     kind = case["kind"]
     if kind not in PRESET_KINDS:
@@ -422,8 +522,15 @@ def with_preset(preset, case):
 
 
 def apply_version(version, case):
+    kind = case["kind"]
+    if version.form and kind not in FORM_KINDS:
+        raise VersionRefused(
+            f"case {case['case_id']} is of kind {kind}, which has no forms; a form version takes only {', '.join(FORM_KINDS)}"
+        )
     if version.preset:
         edited, state = with_preset(version.preset, case)
+    elif kind in FORM_KINDS:
+        edited, state = FORM_KINDS[kind].apply_form(version.form or WHOLE, case)
     else:
         edited, state = [dict(m) for m in case["messages"]], None
     case_id = case["case_id"]
@@ -438,7 +545,9 @@ def apply_version(version, case):
             if edit.find in message["content"]:
                 message["content"] = message["content"].replace(edit.find, edit.replace)
     if version.preset:
-        PRESET_KINDS[case["kind"]].check_built(version.preset, case, edited, state)
+        PRESET_KINDS[kind].check_built(version.preset, case, edited, state)
+    elif kind in FORM_KINDS:
+        FORM_KINDS[kind].check_built(version.form or WHOLE, case, edited, state)
     return edited
 
 
@@ -452,9 +561,14 @@ def versions_from(data):
             raise VersionRefused(f"version {name} is named twice, or takes the reserved name base")
         edits = tuple(TextEdit(edit["find"], edit["replace"]) for edit in entry.get("edits", []))
         preset = load_preset(entry["preset"]) if entry.get("preset") else None
-        if (not edits and not preset) or any(not edit.find for edit in edits):
-            raise VersionRefused(f"version {name} needs a preset, or edits with a base text to find")
-        versions.append(Version(name, edits, preset))
+        form = entry.get("form")
+        if form is not None and form not in FORMS:
+            raise VersionRefused(f"version {name} names the form {form!r}, which is not one of {', '.join(FORMS)}")
+        if form and preset:
+            raise VersionRefused(f"version {name} names a preset and a form; a preset takes a quantifier or narration case, a form an objective case")
+        if (not edits and not preset and not form) or any(not edit.find for edit in edits):
+            raise VersionRefused(f"version {name} needs a preset, a form, or edits with a base text to find")
+        versions.append(Version(name, edits, preset, form))
     return versions
 
 

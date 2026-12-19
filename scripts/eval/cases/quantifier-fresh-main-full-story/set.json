@@ -1,0 +1,16 @@
+{
+ "kind": "quantifier",
+ "description": "The cases of quantifier-fresh-main with the full story: the same ids and labels, each request rebuilt from the story of the stored narrator call (decision 30 of ticket 21).",
+ "source": "/home/node/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-04/packs/if-a/trial-1, /home/node/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-04/packs/second-b/trial-1, /home/node/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-04/packs/third-a/trial-1, /home/node/.local/share/chronicler-evidence/prompt-evals-2/p2-ticket-04/packs/third-b/trial-1",
+ "source_commit": "cb364e75",
+ "source_commit_basis": "inherited from quantifier-fresh-main: known: the probe server was built from this worktree, whose engine code is main at cb364e75 (the branch adds only scripts/ and work/ files)",
+ "made_by": "python scripts/eval/loop.py cases full-story-quantifier --from quantifier-fresh-main --name quantifier-fresh-main-full-story",
+ "name": "quantifier-fresh-main-full-story",
+ "cases": 93,
+ "labels_sha256": "ea8e0600bf64bff1145443252ea2e91e3ff63fd32a3cd6462bddc01ae3ff5441",
+ "labels_copied_from": {
+  "set": "quantifier-fresh-main",
+  "sha256": "ea8e0600bf64bff1145443252ea2e91e3ff63fd32a3cd6462bddc01ae3ff5441"
+ },
+ "labels_frozen_at": "2026-12-19T21:52:53Z"
+}
