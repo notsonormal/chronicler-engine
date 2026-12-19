@@ -1,7 +1,7 @@
 # Prototype: run the Harper text check from Go
 
 Type: prototype
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
