@@ -1,7 +1,7 @@
 # Build: write The PK Girl's Objectives and trial them
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by: 14, 16, 17
 
 ## Question
@@ -123,3 +123,26 @@ The trials run as blind playtests of [ticket 17](17-build-blind-playtests.md). T
 ## Output
 
 The data on a branch, merged after the owner's approval, the changes to `scripts/trial.py`, and the trial report as a linked asset.
+
+## Answer
+
+Resolved on 2026-12-19. The data and the trial script are on the branch `new-worlds/integration`, merged from the slice as `4fc051b5`. They reach `main` when the owner approves the merge of that branch.
+
+**What was built**
+- **Objectives.** `data/worlds/the_pk_girl/objectives.json` holds the 18 Objectives of the sketch. Four end on a `done_by` Trigger and the others on a "done when" sentence. Directions 3 and 17 name neither Dustin nor Octal.
+- **Triggers.** Every Trigger names its Objective except the two Saffy scenes, and the old meeting-count conditions are gone. `cassie_taken` and `dinner_knock` name a Region and have a direction for each place. New: the timed `monika_opens_the_door` and `chadwick_attacks`, and the lore-only `laurie_at_ethans_den`, `monika_cooks` and `umbrella_seller_answers`.
+- **First-Message truth (ticket 16).** The always-on cards, Jake Calloway's Persona, `plot_outline` and `rosa` hold only what is true from the first Message. [The World note](../assets/pk-girl-world-note.md) lists where each moved fact went and the candidates for author notes.
+- **The trial script.** `scripts/trial.py` writes `objectives.json` in each pack, a table in `pack.md`, and the longest stretch with no Objective done in `summary.json` and `compare.md`. The code is in the `export_pack` path, so blind packs carry it too.
+
+**Checks.** `validate-data`, the seed tests and `scripts.tests.test_trial` pass. A probe server with a fresh DB opened the three Scenarios with no model call. They start at Objectives 1, 8 and 14, with the lore that the World note expects.
+
+**Known gap.** The Trigger that loads Monika's shelter lore names Objective 7. So it never loads in `the_second_morning`, which starts at Objective 8.
+
+**The trials.** Four blind playtests and one Autoplay run, 50 Cycles each from the mall, two blind runs at a time on two ports. [The trial report](../assets/pk-girl-objectives-trial-report.md) has the results and a story review of each run. In short:
+- The Objectives work only while the story follows the route of the "done when" sentence. No run reached Objectives 6 to 18.
+- In every run the narrator replaced The PK Girl's plot with its own villains and places. Two earlier runs with the full plot outline drifted much less. The inferred cause is that the World gives each part of the story a goal but no material.
+- The kidnapping fired on time in all four blind runs. The Autoplay player left the mall before it, so it never fired.
+
+**Done when.** Every item is met except the last one. The owner picks the longest acceptable stretch with no progress after the rerun of [ticket 19](19-build-the-pk-girl-material-and-trial-again.md) (owner, 2026-12-19).
+
+**What follows (owner, 2026-12-19).** [Ticket 19](19-build-the-pk-girl-material-and-trial-again.md) gives each part of the story its material from the source. It also adds example dialogue, extends `rosa`, and rewrites the "done when" sentences as story points. Then it runs the five runs again with the story review. [Ticket 20](20-grilling-keep-a-loaded-entry-for-the-rest-of-the-game.md) decides whether an author can keep a loaded entry for the rest of the Game.

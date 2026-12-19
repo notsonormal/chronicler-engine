@@ -1,7 +1,7 @@
 # Build: blind playtests with play styles
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by:
 Plan review: done at `6fd980d8`. The owner decided the last section on 2026-12-18.
 
@@ -134,3 +134,23 @@ The ticket adds no engine behaviour and no route, so it needs no spec scenario a
 8. The existing judges score each run with `loop.py score-pack`, and the owner reads `notes.md` and `pack.md`. A judge for "the story ignored the Action" is a later ticket.
 9. Limits per run: $0.50 for the player's calls, 3,000,000 engine tokens.
 10. The operator starts the probe servers, as for `trial.py`. Two runs at once on `wsl`, one on `minipc`, until memory use and `429` counts are measured. Ports 3001 to 3009.
+
+## Answer
+
+Resolved on 2026-12-19. The build is Python only, on the branch `new-worlds/integration`, merged from the slice as `f48f9210`. It reaches `main` when the owner approves the merge of that branch.
+
+**What was built**
+- `scripts/screen_text.py` reads only the parts of `GET /screen` that a person sees: the story log, the visual sidebar and the status display. It skips the Options dock, hidden parts, controls and timestamps.
+- `scripts/blind_playtest.py` plays a Game with four requests only: read the screen, check that the Game is busy, send an Action, and reset a stuck Game. It never reads the database. It writes a normal trial pack through `trial.export_pack`, plus `player.json`, `player_calls.jsonl` and `notes.md`. It refuses a setup with Options always on or more than one repeat.
+- `scripts/blind_styles/` holds the four briefs of decision 6. The Done-when list still says three briefs, from before that decision.
+- `docs/diataxis/reference/trials.md` explains trials, probe servers, reading packs and judges.
+- Tests in `scripts/tests/`. A canary test plants a hidden secret, lore, a Trigger direction and an Option text, and a second test proves that the first fails if one of them leaks.
+
+**Checks.** The build without browser tests passed: 1,450 Python tests, 298 guardrail tests and 1,240 integration tests, with no paid model call.
+
+**The two open items, closed by the trials of [ticket 15](15-build-write-the-pk-girl-objectives.md).** The owner approved the paid runs on 2026-12-18. The Achiever and the Explorer ran at the same time on ports 3003 and 3004, and then the Socialiser and the Killer. Each run had its own database, its own Game and its own pack.
+
+**What the runs showed about the tool** ([the trial report](../assets/pk-girl-objectives-trial-report.md))
+- The players wrote 41 notes, and 40 of them are tagged "fun". Inferred: the cheap player model likes everything, so the notes tell little. A story review of each run by a reviewer replaced them as the reading of quality.
+- `compare.md` names every column `trial-1`, because the blind packs sit in `<style>/trial-1/`. [Ticket 19](19-build-the-pk-girl-material-and-trial-again.md) fixes the column names.
+- A run stops when the narrator returns an empty answer. This happened once, in the first Killer run at Cycle 6. The cause is not known.
