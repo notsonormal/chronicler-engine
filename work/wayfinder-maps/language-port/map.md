@@ -61,6 +61,7 @@ A decision, backed by measurements on `minipc`, on whether to port Chronicler fr
 - **The clean-room design** of the Job and busy state and of storage ([07](issues/07-grilling-decide-the-go-native-design-and-test-strategy.md), decisions 2 and 12): when it runs, and which models write the blind designs (ticket 09).
 - **Docs in the new repo:** docs that explain how the code works are written there for the Go code, not moved from here (owner, 2026-12-18).
 - **Which Worlds may go public:** The PK Girl adapts a free 2002 ADRIFT game by Robert Goodwin (`work/wayfinder-maps/new-worlds/issues/06-research-a-source-dossier-of-the-pk-girl.md`). The repo does not record where Redmist Estate and Death Flag came from. The new repo stays private until the decision, so this waits until then.
+- **Where the work records and the workflow skills live (owner, 2026-12-19).** `work/` and a large part of the workflow skills never move into the Go repo. That repo will be public, and these files are noisy and personal. They may go to a separate private repo, stay in this repo as the archive, or be shared between repos. The owner has not chosen. Open tickets are not migrated as part of the port: the port plan sorts them, and a Go feature ticket is rewritten for Go when its work starts.
 - **This repo after the port:** making it private, and when.
 
 ## Out of scope
