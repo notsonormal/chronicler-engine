@@ -1,7 +1,7 @@
 # Map: Port Chronicler to Go
 
 Labels: wayfinder:map
-Status: open
+Status: closed
 
 ## Destination
 
@@ -54,7 +54,7 @@ A decision, backed by measurements on `minipc`, on whether to port Chronicler fr
 - **The Go-native design and test strategy** ([07](issues/07-grilling-decide-the-go-native-design-and-test-strategy.md)): the inside is redesigned freely and what the player sees stays fixed during the port; streaming and two Games in two tabs come first after it. A clean-room design runs for the Job and busy state and for storage. Rust save databases are not read. Tests take Tear's ideas through `rapid`, `synctest` and Playwright's clock, and each scenario is covered at least once. TLA+ models are written in spec words and tied to the code by trace validation. `golangci-lint` stays, `nilaway` and the `syn` rules go, and the Go repo starts with a short `AGENTS.md`. The text check gets a spike before the port decision ([08](issues/08-prototype-run-harper-from-go.md)).
 - **The text check in Go** ([08](issues/08-prototype-run-harper-from-go.md)): the recommendation is to run `harper-ls` 3.4.0 as a helper process of the Go server. No change to the dashboard or `/action/check`, warm check 6 ms, 175 MB of memory, and it finds the same issue as Rust on 28 of 30 inputs, mostly with better suggestions. `harper.js` in the browser suggests "cable" for "casle" where the specs expect "castle". The owner accepts or rejects this in ticket 04.
 - **The decision** ([04](issues/04-grilling-decide-whether-to-port-to-go.md)): **Chronicler moves to Go.** The owner switches once, when the Go version does everything he uses. Until then he plays on Rust and keeps working on the new-worlds map there; all other open work pauses. During the port, this repo owns `data/`, the specs and the dashboard assets, and the Go repo copies them with a check. The stop rule stays, with the numbers of the fit report. The text check runs `harper-ls` as a helper. Next is the port plan ([09](issues/09-task-write-the-port-plan.md)).
-- **The port plan** ([09](issues/09-task-write-the-port-plan.md), [plan](assets/port-plan.md)): approved by the owner on 2026-12-19. Every spec scenario works in Go before the switch, plus the trial tools through a `chronicler export` command. The clean-room designs come first, then the rework of the first slice, then the parts the owner plays most. The blind designers are GLM, DeepSeek and Opus.
+- **The port plan** ([09](issues/09-task-write-the-port-plan.md), [plan](../../wayfinder-maps/go-port/assets/port-plan.md)): approved by the owner on 2026-12-19. Every spec scenario works in Go before the switch, plus the trial tools through a `chronicler export` command. The clean-room designs come first, then the rework of the first slice, then the parts the owner plays most. The blind designers are GLM, DeepSeek and Opus.
 
 ## Not yet specified
 

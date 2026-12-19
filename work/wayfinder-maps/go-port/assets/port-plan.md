@@ -1,8 +1,8 @@
 # Port plan: Chronicler Engine from Rust to Go
 
-Status: approved by the owner on 2026-12-19. Written for [ticket 09](../issues/09-task-write-the-port-plan.md) on 2026-12-19. Reviewed by the coordinator with `/improve-ai-plan` and `/sharpen` on 2026-12-19: slice T and risk 15 added (the trial and eval tools read the database), and Questions 1 and 3 changed (Autoplay is on the Keep list; the prompt bytes are fixed by ticket 07).
+Status: approved by the owner on 2026-12-19. Written for [ticket 09](../../../_closed/language-port/issues/09-task-write-the-port-plan.md) on 2026-12-19. Reviewed by the coordinator with `/improve-ai-plan` and `/sharpen` on 2026-12-19: slice T and risk 15 added (the trial and eval tools read the database), and Questions 1 and 3 changed (Autoplay is on the Keep list; the prompt bytes are fixed by ticket 07).
 
-Labels: **[K]** known (a path or URL is named), **[I]** inferred (follows from known facts), **[G]** guessed (an estimate or a proposal that no run has tested). Paths that start with `LP/` mean `work/wayfinder-maps/language-port/`. Words follow `CONTEXT.md`.
+Labels: **[K]** known (a path or URL is named), **[I]** inferred (follows from known facts), **[G]** guessed (an estimate or a proposal that no run has tested). Paths that start with `LP/` mean `work/_closed/language-port/`. The [go-port map](../map.md) runs this plan, one ticket per slice. Words follow `CONTEXT.md`.
 
 ## 0. What the plan follows
 
@@ -137,13 +137,14 @@ Paths use `src/` of the Rust repo. "http" is `src/adapters/driving/http/`.
 - **What:** the clean-room design of section 3. It covers the Job, the busy state, the failure line and the failure messages, Autoplay and Draft. Model 1 (Job and busy state) is part of the result.
 - **Spec files that feed it:** `actions`, `failure_display`, `dashboard`, `autoplay`, `rewrite` (the Draft Job), `changes`, `screen` (the busy refusal, the stale Game header) [K, the endpoints of each file].
 - **Open tickets that feed it** (section 5, group i): invariant-audit 03, 10, 13; fable-audit 03; nuance-audit 05.
-- **Done when:** section 3.5.
+- **Done when:** the steps of section 3.2 are done and judged by section 3.4 ([go-port ticket 02](../issues/02-task-design-the-job-and-busy-state.md)).
 
 #### D2 — Design (b): the storage shape
 
 - **What:** the clean-room design of the storage. The Go version builds a database from an empty one by fixed migration steps that never change once shipped. The stored structs are separate from the domain types. The shipped Worlds and presets are read-only resources, and the person's edits are copies [K, ticket 07, decision 3].
 - **Open tickets that feed it** (group i): invariant-audit 07, 08, 11, 12; nuance-audit 02.
-- **Done when:** section 3.5.
+- **It also fixes the format of `chronicler export`** (slice T), because the export is a view of the storage shape.
+- **Done when:** the steps of section 3.3 are done and judged by section 3.4 ([go-port ticket 03](../issues/03-task-design-the-storage-shape.md)).
 
 #### S1 — Rework of the first slice
 
@@ -521,7 +522,7 @@ Ticket 07 drops `build.py`: `go test`, `golangci-lint` and one short script [K, 
 
 ### 6.3 The browser slot
 
-Ticket 07 keeps the browser slot, with its script moved into the Go repo [K, decision 8]. Today `tests/browser/run.py` borrows `scripts/machine_slot.py` of the Rust repo by an absolute path [K, `/workspace/chronicler-engine-go/tests/browser/run.py`, lines 4 to 6 and 19]. In P, the script and the files it needs move into the Go repo as `scripts/machine_slot.py`, and `run.py` reads that copy. Until the switch, both repos must use the same slot lock file, so a Rust agent and a Go agent cannot hold the browser at the same time [I]. The lock path is a value in the script, not a copy of the Rust path [G].
+Ticket 07 keeps the browser slot, with its script moved into the Go repo [K, decision 8]. Today `tests/browser/run.py` borrows `scripts/machine_slot.py` of the Rust repo by an absolute path [K, `/workspace/chronicler-engine-go/tests/browser/run.py`, lines 4 to 6 and 19]. That script has 700 lines with its waiting line, and most of them serve the build slot and the machine profiles [K, `scripts/machine_slot.py`, `scripts/machine_slot_line.py`]. The browser slot has 1 place on both hosts: a `flock` on `<tempdir>/chronicler-engine-browser-slot-<uid>.lock`, or the path in `CHRONICLER_BROWSER_SLOT_LOCK` [K, `scripts/machine_slot.py` lines 113 to 151, `scripts/machine_profile.py`]. So P writes a small `scripts/browser_slot.py` in the Go repo that takes the same `flock` on the same path, and `run.py` uses it. A Rust agent and a Go agent then never hold the browser at the same time [I]. (Coordinator change of 2026-12-19, when the go-port tickets were written: the first draft copied the 700 lines.)
 
 First run on a host: `cd tests/browser && npm ci && npx playwright install chromium-headless-shell` [K, AGENTS.md of the Go repo].
 

@@ -18,11 +18,11 @@ What is the plan that ports all of Chronicler to Go, so that each slice can be s
   - [the Harper spike](../assets/harper-spike/results.md);
   - the 42 spec files in `docs/specs/` (813 scenarios);
   - the Go repo at `/workspace/chronicler-engine-go`, its `docs/design.md` and its `docs/fit-notes.md`.
-- **The open work of this repo.** About 150 open tickets in the open maps of `work/wayfinder-maps/` and 18 issues in `work/issues/pending/` wait while the port runs (ticket 04, decision 2). The [new-worlds](../../new-worlds/map.md) map continues in Rust.
+- **The open work of this repo.** About 150 open tickets in the open maps of `work/wayfinder-maps/` and 18 issues in `work/issues/pending/` wait while the port runs (ticket 04, decision 2). The [new-worlds](../../../wayfinder-maps/new-worlds/map.md) map continues in Rust.
 
 ## Done when
 
-The plan is `assets/port-plan.md`. It holds:
+The plan is `assets/port-plan.md` of this map. (It moved to the [go-port map](../../../wayfinder-maps/go-port/assets/port-plan.md) when the owner approved it.) It holds:
 
 1. **The parity list:** each part of the product that the owner uses, named by its spec files and tabs, for the owner to approve. Each part is marked "before the switch" or "after the switch".
 2. **The slices in order.** Each slice has its specs, the Rust areas it replaces, its done-when, and its expected production lines. The order puts first what the owner can play soonest, after the designs it depends on.
@@ -36,7 +36,7 @@ The coordinator reviews the plan with `/improve-ai-plan` and `/sharpen` before i
 
 ## Answer
 
-The plan is [assets/port-plan.md](../assets/port-plan.md). The owner approved it on 2026-12-19 with one change.
+The plan is [the port plan](../../../wayfinder-maps/go-port/assets/port-plan.md), now in the go-port map. The owner approved it on 2026-12-19 with one change.
 
 - **Parity:** all 813 spec scenarios work in Go before the switch, plus start-up, the Windows `.exe` and the trial and eval tools. The editors stay before the switch.
 - **The order:** setup; the clean-room designs of the Job and busy state, then of storage; the rework of the first slice to both designs; screen sync; Retry and Swipes, Settings, the Games tab and Options; the browser tests of the dashboard shell; story memory, Triggers and Rooms, Prompt Presets, Rewrite, Autoplay, the editors and the text check; the trial tools; the parity close.

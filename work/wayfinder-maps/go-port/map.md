@@ -1,0 +1,36 @@
+# Map: Port Chronicler to Go
+
+Labels: wayfinder:map
+Status: open
+
+## Destination
+
+The owner plays on the Go version and no longer on the Rust version. Every part of the parity list works in Go, and the last test before the switch passes ([port plan](assets/port-plan.md), sections 1 and 8, Question 7). Then the Go repo becomes the main repo, and this repo becomes the private archive. (Owner, 2026-12-19.)
+
+## Notes
+
+- **The plan.** [The port plan](assets/port-plan.md) holds the parity list, the slices, the clean-room designs, the checkpoints, the sort of the open work, the repo setup and the risks. The owner approved it on 2026-12-19. Each ticket of this map is one slice of section 2.4 and names the plan sections it follows. The plan wins over a ticket when they disagree. Fix the ticket.
+- **Where the decisions are.** The [language-port](../../_closed/language-port/map.md) map decided the port: ticket 04 (the switch, the shared files, the stop rule, `harper-ls`), ticket 07 (the Go-native design and test strategy) and ticket 09 (the plan). A slice does not reopen them. A slice that finds one wrong stops and asks the owner.
+- **The repos.** The Go repo is `/workspace/chronicler-engine-go` on `minipc`, with the remote `github.com/notsonormal/chronicler-engine-go` (private until the pre-public check of the plan, section 6.7, passes). Go is at `~/.local/go/bin`. The work records of the port stay in this repo. The Go repo never gets a ticket, a `work/` path or a workflow skill (owner, 2026-12-19).
+- **Branches in the Go repo.** A slice works on a branch in a linked worktree of the Go repo. The coordinator merges it into the Go repo's `main` and pushes, after the slice's done-when and a review pass. This follows the first slice, which the owner let run unattended on the Go `main` (language-port ticket 03).
+- **The shared files.** This repo owns `data/`, `docs/specs/`, `CONTEXT.md`, `VISION.md`, `PRODUCT.md` and the dashboard `assets/` until the switch. Each slice starts with a sync from this repo's `main` (plan, section 6.1). The new-worlds map still changes them in Rust. Its branch `new-worlds/integration` is not synced until it merges into `main`.
+- **The stop rule.** The coordinator measures at the checkpoints of the plan, section 4.2: after ticket 04 (the rework) and after ticket 07 (Settings). When a stop number fires, the port pauses and the coordinator brings the owner the measurement.
+- **Parallel slices.** Tickets 01 to 04 run in order. Later slices may run at the same time when their Blocked by lines allow it and they do not change the same packages. A clean-room design never runs at the same time as a slice that changes Job or storage code (plan, section 3.1).
+- **Overnight runs.** The owner wants work to run while he is away. A slice runs unattended when it needs no owner answer. The stops that need the owner are: the spec sign-off and the gap lists of the clean-room designs (plan, section 3.6), a stop number, and a decision of language-port that looks wrong.
+- **Evidence rules.** Mark each claim known, inferred or guessed. A known claim cites a path at a recorded commit, or a URL with the date it was read.
+- **Ideal final result (owner, 2026-12-19).** Build the best Go version, as if time were unlimited. Agent time is not a cost to the owner.
+
+## Decisions so far
+
+- **The plan** ([language-port 09](../../_closed/language-port/issues/09-task-write-the-port-plan.md)): approved by the owner on 2026-12-19. The blind designers are `opencode-go/glm-5.3-flash`, `opencode-go/deepseek-v4.1-flash` and `anthropic/claude-opus-5-5`.
+
+## Not yet specified
+
+- **Where the work records and the workflow skills live after the switch** (owner, 2026-12-19): a separate private repo, this repo as the archive, or a repo that several projects share. Until the owner decides, a slice brief names its steps in words and does not cite a skill (plan, section 6.6).
+- **Which Worlds may go public:** the repo does not record where Redmist Estate and Death Flag came from. The pre-public check of ticket 19 needs the answer.
+- **This repo after the switch:** making it private, and when.
+
+## Out of scope
+
+- **Features that change what the player sees.** They wait until after the switch (group ii of the plan, section 5). The first of them are streaming the Narration and two Games in two tabs.
+- **Moving tickets into the Go repo.** A group (ii) ticket stays in this tracker and gets a new Go brief when its work starts.
