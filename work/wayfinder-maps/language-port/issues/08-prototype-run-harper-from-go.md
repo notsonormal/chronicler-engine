@@ -1,7 +1,7 @@
 # Prototype: run the Harper text check from Go
 
 Type: prototype
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -21,3 +21,25 @@ Which way of running Harper gives the Go version the same text check as the Rust
 - For each way, the result records: the suggestions against those of `harper-core` 0.25.0 in the Rust server for the same inputs; the time per check; the memory; the start time; what ships beside the Go binary on Linux and Windows; and what changes in the dashboard JS or in the `/action/check` protocol.
 - A recommendation, labelled as one, for the owner to accept in ticket 04.
 - The spike stays in git-ignored folders of the Go repo or in `tmp/`. It changes no tracked file of either repo.
+
+## Answer
+
+Run on 2026-12-19 by a sub-agent. The full report, with every input and result, is [assets/harper-spike/results.md](../assets/harper-spike/results.md).
+
+**Recommendation (for the owner to accept in ticket 04):** way A. The Go server starts `harper-ls` 3.4.0 once, as a helper process that it talks to over stdio, and checks one Action at a time. The helper sits behind the existing text-check port. The dashboard JS, `POST /action/check` and the pop-up stay byte for byte the same.
+
+**The measurements (known, 35 inputs: 30 checked, 5 skipped by the spec rules):**
+
+| | A: `harper-ls` 3.4.0 helper | B: `harper.js` 3.2.0 in the browser |
+|---|---|---|
+| Warm check, median / p90 | 6.3 ms / 20.8 ms | 4.0 ms / 16.6 ms |
+| First check after start | 0.8 s (warm it at server start) | 2.2–3.0 s to load, then 0.1 s |
+| Memory | 175 MB for the helper | about 750 MB for the browser tab |
+| What ships | a 68 MB Linux binary, 16 MB zipped for Windows | 8.5–10.4 MB gzip downloaded by the dashboard |
+| Same issue found as Rust (`harper-core` 0.25.1) | 28 of 30 | 28 of 30 |
+| Same suggestion as Rust | 19 of 30 | 17 of 30 |
+| Changes to the dashboard JS and `/action/check` | none | the check moves into the JS; the Game's ignored names must reach the browser |
+
+**Why the suggestions differ.** The newer Harper usually suggests the better word. Way A gives "guard", "talk", "receive", "coming", "whisper" and "friend" where 0.25.1 gave "gourd", "flak", "relieve", "cumming", "wisher" and "fend". It also finds two grammar errors that 0.25.1 misses ("Their" for "There", and "decides" for "decide"). Way B ships an older Harper: it suggests "cable" for "casle" where the specs expect "castle" (`actions.md` 36 to 43). So way B would fail those spec scenarios, and way A passes them.
+
+**Costs of way A (known):** a second program ships beside the Go binary, and the helper uses 175 MB of memory while it runs. The Rust version links Harper into its own binary. The helper was run only on Linux. The Windows zip was not tried.

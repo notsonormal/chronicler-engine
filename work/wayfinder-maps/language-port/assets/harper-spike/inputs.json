@@ -1,0 +1,356 @@
+{
+  "notes": "Text-check inputs written before running either way. harper_text is the string the Rust server's ActionCheck::issues_of passes to the TextChecker (command trimmed, {{user}} replaced by Persona name). check_runs=false means the Rust server does not call Harper for that scenario (Disabled/failed settings read, or an engine command skipped by ActionCheck::before_send).",
+  "inputs": [
+    {
+      "id": "spec36-engine-guide",
+      "source": "actions.md scenario 36",
+      "command": "/guide look at the casle",
+      "harper_text": "/guide look at the casle",
+      "mode": "spell",
+      "ignored_words": [],
+      "check_runs": false,
+      "reason": "engine command /guide skips text check"
+    },
+    {
+      "id": "spec36-engine-options",
+      "source": "actions.md scenario 36",
+      "command": "/options",
+      "harper_text": "/options",
+      "mode": "spell",
+      "ignored_words": [],
+      "check_runs": false,
+      "reason": "engine command /options skips text check"
+    },
+    {
+      "id": "spec36-engine-options-args",
+      "source": "actions.md scenario 36",
+      "command": "/options look at the casle",
+      "harper_text": "/options look at the casle",
+      "mode": "spell",
+      "ignored_words": [],
+      "check_runs": false,
+      "reason": "engine command /options skips text check"
+    },
+    {
+      "id": "spec36-plain",
+      "source": "actions.md scenario 36",
+      "command": "look at the casle",
+      "harper_text": "look at the casle",
+      "mode": "spell",
+      "ignored_words": [],
+      "check_runs": true
+    },
+    {
+      "id": "spec37-preview",
+      "source": "actions.md scenario 37",
+      "command": "look at the casle",
+      "harper_text": "look at the casle",
+      "mode": "spell",
+      "ignored_words": [],
+      "check_runs": true
+    },
+    {
+      "id": "spec38-ignored-spell",
+      "source": "actions.md scenario 38",
+      "command": "Ask Qorvath about the casle.",
+      "harper_text": "Ask Qorvath about the casle.",
+      "mode": "spell",
+      "ignored_words": [
+        "Vexmoor Reach",
+        "Thrandil",
+        "Qorvath Ilsen",
+        "Brindlemark Hall",
+        "Glimmerfell Hollow"
+      ],
+      "check_runs": true
+    },
+    {
+      "id": "spec38-ignored-spellgrammar",
+      "source": "actions.md scenario 38",
+      "command": "Ask Qorvath about the casle.",
+      "harper_text": "Ask Qorvath about the casle.",
+      "mode": "spell_grammar",
+      "ignored_words": [
+        "Vexmoor Reach",
+        "Thrandil",
+        "Qorvath Ilsen",
+        "Brindlemark Hall",
+        "Glimmerfell Hollow"
+      ],
+      "check_runs": true
+    },
+    {
+      "id": "spec38-names-spell",
+      "source": "actions.md scenario 38",
+      "command": "Vexmoor Reach Thrandil Qorvath Ilsen Brindlemark Hall Glimmerfell Hollow",
+      "harper_text": "Vexmoor Reach Thrandil Qorvath Ilsen Brindlemark Hall Glimmerfell Hollow",
+      "mode": "spell",
+      "ignored_words": [
+        "Vexmoor Reach",
+        "Thrandil",
+        "Qorvath Ilsen",
+        "Brindlemark Hall",
+        "Glimmerfell Hollow"
+      ],
+      "check_runs": true
+    },
+    {
+      "id": "spec38-names-spellgrammar",
+      "source": "actions.md scenario 38",
+      "command": "Vexmoor Reach Thrandil Qorvath Ilsen Brindlemark Hall Glimmerfell Hollow",
+      "harper_text": "Vexmoor Reach Thrandil Qorvath Ilsen Brindlemark Hall Glimmerfell Hollow",
+      "mode": "spell_grammar",
+      "ignored_words": [
+        "Vexmoor Reach",
+        "Thrandil",
+        "Qorvath Ilsen",
+        "Brindlemark Hall",
+        "Glimmerfell Hollow"
+      ],
+      "check_runs": true
+    },
+    {
+      "id": "spec39-user-casle",
+      "source": "actions.md scenario 39",
+      "command": "{{user}} looks at the casle.",
+      "harper_text": "Thrandil looks at the casle.",
+      "mode": "spell",
+      "ignored_words": [
+        "Thrandil"
+      ],
+      "check_runs": true
+    },
+    {
+      "id": "spec39-user-around",
+      "source": "actions.md scenario 39",
+      "command": "{{user}} looks around.",
+      "harper_text": "Thrandil looks around.",
+      "mode": "spell",
+      "ignored_words": [
+        "Thrandil"
+      ],
+      "check_runs": true
+    },
+    {
+      "id": "spec40-persona-engine",
+      "source": "actions.md scenario 40",
+      "command": "{{user}} waves.",
+      "harper_text": "/guide waves.",
+      "mode": "spell",
+      "ignored_words": [
+        "/guide"
+      ],
+      "check_runs": true,
+      "reason": "typed command is not an engine command; check text becomes /guide waves. after {{user}} substitution"
+    },
+    {
+      "id": "spec41-disabled",
+      "source": "actions.md scenario 41",
+      "command": "look at the casle",
+      "harper_text": "look at the casle",
+      "mode": "disabled",
+      "ignored_words": [],
+      "check_runs": false,
+      "reason": "Disabled mode"
+    },
+    {
+      "id": "spec42-settings-failed",
+      "source": "actions.md scenario 42",
+      "command": "look at the casle",
+      "harper_text": "look at the casle",
+      "mode": "disabled",
+      "ignored_words": [],
+      "check_runs": false,
+      "reason": "settings read failed; no check"
+    },
+    {
+      "id": "spec43-confirm",
+      "source": "actions.md scenario 43",
+      "command": "look at the casle",
+      "harper_text": "look at the casle",
+      "mode": "spell",
+      "ignored_words": [],
+      "check_runs": true
+    },
+    {
+      "id": "p01",
+      "source": "player Action: missing letter",
+      "command": "I walk to the casle and look around.",
+      "harper_text": "I walk to the casle and look around.",
+      "mode": "spell",
+      "ignored_words": [],
+      "check_runs": true
+    },
+    {
+      "id": "p02",
+      "source": "player Action: letter reversal",
+      "command": "The gaurd opens the door for me.",
+      "harper_text": "The gaurd opens the door for me.",
+      "mode": "spell",
+      "ignored_words": [],
+      "check_runs": true
+    },
+    {
+      "id": "p03",
+      "source": "player Action: letter reversal",
+      "command": "I tlak to the innkeeper about the rumor.",
+      "harper_text": "I tlak to the innkeeper about the rumor.",
+      "mode": "spell",
+      "ignored_words": [],
+      "check_runs": true
+    },
+    {
+      "id": "p04",
+      "source": "player Action: homophone their/there",
+      "command": "Their is a strange light in the forest.",
+      "harper_text": "Their is a strange light in the forest.",
+      "mode": "spell_grammar",
+      "ignored_words": [],
+      "check_runs": true
+    },
+    {
+      "id": "p05",
+      "source": "player Action: b/d swap",
+      "command": "The bog runs after the ball.",
+      "harper_text": "The bog runs after the ball.",
+      "mode": "spell",
+      "ignored_words": [],
+      "check_runs": true
+    },
+    {
+      "id": "p06",
+      "source": "player Action: homophone threw/through",
+      "command": "The horse runs threw the gate.",
+      "harper_text": "The horse runs threw the gate.",
+      "mode": "spell_grammar",
+      "ignored_words": [],
+      "check_runs": true
+    },
+    {
+      "id": "p07",
+      "source": "player Action: transposition ie/ei",
+      "command": "I recieve the letter from the king.",
+      "harper_text": "I recieve the letter from the king.",
+      "mode": "spell",
+      "ignored_words": [],
+      "check_runs": true
+    },
+    {
+      "id": "p08",
+      "source": "player Action: phonetic should of",
+      "command": "We should of left before the storm.",
+      "harper_text": "We should of left before the storm.",
+      "mode": "spell_grammar",
+      "ignored_words": [],
+      "check_runs": true
+    },
+    {
+      "id": "p09",
+      "source": "player Action: missing letters",
+      "command": "The dragon is comming down the mountian.",
+      "harper_text": "The dragon is comming down the mountian.",
+      "mode": "spell",
+      "ignored_words": [],
+      "check_runs": true
+    },
+    {
+      "id": "p10",
+      "source": "player Action: missing letter",
+      "command": "I search the room for any usefull items.",
+      "harper_text": "I search the room for any usefull items.",
+      "mode": "spell",
+      "ignored_words": [],
+      "check_runs": true
+    },
+    {
+      "id": "p11",
+      "source": "player Action: inserted letter",
+      "command": "I wispher a secret to the old man.",
+      "harper_text": "I wispher a secret to the old man.",
+      "mode": "spell",
+      "ignored_words": [],
+      "check_runs": true
+    },
+    {
+      "id": "p12",
+      "source": "player Action: missing letter",
+      "command": "I try to open the hevy wooden door.",
+      "harper_text": "I try to open the hevy wooden door.",
+      "mode": "spell",
+      "ignored_words": [],
+      "check_runs": true
+    },
+    {
+      "id": "p13",
+      "source": "player Action: reversal + homophone were/where",
+      "command": "I ask the gaurd were the market is.",
+      "harper_text": "I ask the gaurd were the market is.",
+      "mode": "spell_grammar",
+      "ignored_words": [],
+      "check_runs": true
+    },
+    {
+      "id": "p14",
+      "source": "player Action: phonetic night",
+      "command": "The nite is dark and the wind is cold.",
+      "harper_text": "The nite is dark and the wind is cold.",
+      "mode": "grammar",
+      "ignored_words": [],
+      "check_runs": true
+    },
+    {
+      "id": "p15",
+      "source": "player Action: missing letter",
+      "command": "I want to go to the libery to read.",
+      "harper_text": "I want to go to the libery to read.",
+      "mode": "spell",
+      "ignored_words": [],
+      "check_runs": true
+    },
+    {
+      "id": "p16",
+      "source": "player Action: reversal + missing letter",
+      "command": "My freind and I walk trough the town.",
+      "harper_text": "My freind and I walk trough the town.",
+      "mode": "spell",
+      "ignored_words": [],
+      "check_runs": true
+    },
+    {
+      "id": "p17",
+      "source": "player Action: homophone passed/past",
+      "command": "The river flows passed the mill.",
+      "harper_text": "The river flows passed the mill.",
+      "mode": "spell_grammar",
+      "ignored_words": [],
+      "check_runs": true
+    },
+    {
+      "id": "p18",
+      "source": "player Action: subject-verb agreement",
+      "command": "I decides to follow the strange man.",
+      "harper_text": "I decides to follow the strange man.",
+      "mode": "grammar",
+      "ignored_words": [],
+      "check_runs": true
+    },
+    {
+      "id": "p19",
+      "source": "player Action: missing letter",
+      "command": "The cat sat on the windowsil.",
+      "harper_text": "The cat sat on the windowsil.",
+      "mode": "spell",
+      "ignored_words": [],
+      "check_runs": true
+    },
+    {
+      "id": "p20",
+      "source": "player Action: run-together cant/alot + missing letter",
+      "command": "I cant see alot of the drawbrige from here.",
+      "harper_text": "I cant see alot of the drawbrige from here.",
+      "mode": "spell",
+      "ignored_words": [],
+      "check_runs": true
+    }
+  ]
+}
