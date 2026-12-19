@@ -1,7 +1,7 @@
 # Prototype: build the first Go slice in the new repo and measure it
 
 Type: prototype
-Status: claimed
+Status: resolved
 
 ## Question
 
@@ -164,3 +164,28 @@ Time two commands per edit: the targeted `go test` of the edited package, and `g
 - 2026-12-19, stage 4 (browser tests) done: chronicler-engine-go `8ff6eac`. The 10 browser scenarios pass in two runs in a row, 12 s each, with Playwright's pinned headless Chromium, run while holding the browser slot. Left: stages 5–8.
 - 2026-12-19, stage 5 (self-check) done: chronicler-engine-go `4e4d00c` (adds loading `.env`, as Rust's `dotenv` does). The turn, the busy states, the refused second send, a Room move, a failed model call and a restart all work against the real model ([shots](../assets/first-slice-shots/README.md)). The Narrator prompt is the same as Rust's byte for byte. One finding: the story log shows controls outside the slice. Left: stages 6–8.
 - 2026-12-19, stage 6 (review) done: chronicler-engine-go `b986235`. A strong reviewer found 5 important and 8 minor issues, and no critical one. The worst was a panic inside a store write that locked every Game. All are fixed in one round, the out-of-scope story log controls are gone, and the Go prompts are now tested byte for byte against the recorded Rust requests. The coordinator re-ran two mutations: both fail the tests. `go test -count=1 ./...` 6.1 s. Left: stages 7–8.
+- 2026-12-19, stage 7 (measurement and viability) done: no new commit. All four pass numbers pass at 3 copies ([results](../assets/first-slice-results.md)). Left: stage 8.
+- 2026-12-19, stage 8 (results) done: the result files and the Answer below.
+
+## Answer
+
+**Go fits, and the slice passes all four pass numbers on `minipc` with 3 copies at once.** The repo is `/workspace/chronicler-engine-go` (`notsonormal/chronicler-engine-go`), commit `b986235`. Results: [first-slice-results.md](../assets/first-slice-results.md). Fit report: [first-slice-fit-report.md](../assets/first-slice-fit-report.md). Self-check: [first-slice-shots/README.md](../assets/first-slice-shots/README.md).
+
+| Pass number (3 agents at once) | Go slice | Rust today (median, alone) |
+|---|---|---|
+| One targeted test after an edit: median ≤ 5 s | 1.4 s (1 copy: 0.45 s) | 28.6 s |
+| Same, p90 ≤ 15 s | 3.6 s | 168 s |
+| All tests except browser after an edit: median ≤ 30 s | 17.2 s (1 copy: 5.9 s); p90 29.0 s, max 32.4 s | full gate 372 s |
+| Peak memory of the 3 agents ≤ 6 GiB | 0.42 GiB anon growth | about 2 GB for one build |
+
+Known (measured):
+- The slice does one Death Flag turn in Novel mode, Narration then Quantifier, with today's Game tab and its unchanged JS. It has 8.1k production and 7.0k test Go lines in about 40 small packages; the largest production package holds 1,024 lines.
+- 97 server scenarios (all 81 asked for, plus 16) and 10 browser scenarios pass. All tests run in 6 s without the cache; the race detector passes.
+- Against the real model, the Narrator and Quantifier requests equal Rust's byte for byte for the same Game. A test now holds the recorded Rust requests.
+- The Windows `.exe` builds at 23 MB with the assets embedded. The Linux binary answers 34 ms after start and uses 22 MB of memory idle. A build with an empty cache takes about 44 s.
+- The review found a global lock held across store writes, so a panic hung every Game, and a failed Job that did not step the revision. Both are fixed, with tests that fail on the old code.
+
+Inferred and guessed (the risks for ticket 04):
+- **"All tests" grows with the number of test binaries.** Running the tests takes 1.3 s; the rest is building and linking. An edit to a type that every package uses already costs 24.8 s at 3 copies, and its slowest run was 32.4 s. The full port is likely about twice the slice (13k–19k production lines, guessed), and the fit report guesses that the 30 s median fails near twice the present size unless the levers in its section 6 hold. So the checkpoints at 25, 50 and 75 % matter most for this number.
+- **Go's compiler checks less.** It has no exhaustive `switch`, no `Option`, and no forced error check; the race and ordering bugs above were found by review, not by the compiler. Tests and guardrails carry more of the load.
+- **Not proven yet:** the text check (Harper has no Go form), the other tabs, Autoplay, Triggers, story memory, prompt parity on longer stories, and a run on Windows.

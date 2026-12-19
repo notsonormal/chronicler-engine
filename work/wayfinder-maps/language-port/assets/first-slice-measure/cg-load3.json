@@ -1,0 +1,366 @@
+{
+  "project": "chronicler-go",
+  "copies": 3,
+  "kinds": [
+    "domain-type",
+    "http-handler",
+    "template-view",
+    "shared-type"
+  ],
+  "runs": 3,
+  "tag": "cg3",
+  "started_unix": 1797658009.2495048,
+  "ended_unix": 1797658262.826233,
+  "wall_seconds": 253.57672810554504,
+  "idle_mem_bytes": 8384049152,
+  "peak_mem_bytes": 8589910016,
+  "peak_minus_idle_bytes": 205860864,
+  "idle_anon_bytes": 1457717248,
+  "peak_anon_bytes": 1912766464,
+  "anon_growth_bytes": 455049216,
+  "load_before": [
+    3.44970703125,
+    2.7880859375,
+    1.7275390625
+  ],
+  "load_after": [
+    9.95361328125,
+    7.099609375,
+    3.8095703125
+  ],
+  "load_max_during": 11.91162109375,
+  "rustc_before": 0,
+  "rustc_after": 0,
+  "rustc_max_during": 0,
+  "cargo_overlapped": false,
+  "slots_before": "Build slot: free.\nBrowser slot: free.",
+  "slots_after": "Build slot: free.\nBrowser slot: free.",
+  "results": [
+    {
+      "copy": 1,
+      "kind": "domain-type",
+      "run": 1,
+      "attempt": 1,
+      "marker": "qc-cg3-c1-r1-a1-domain-type-14e7c94c79",
+      "targeted_seconds": 0.6460788194090128,
+      "all_seconds": 22.792088508140296
+    },
+    {
+      "copy": 1,
+      "kind": "http-handler",
+      "run": 1,
+      "attempt": 1,
+      "marker": "qc-cg3-c1-r1-a1-http-handler-426f0faec1",
+      "targeted_seconds": 4.822613664902747,
+      "all_seconds": 10.70040048379451
+    },
+    {
+      "copy": 1,
+      "kind": "shared-type",
+      "run": 1,
+      "attempt": 1,
+      "marker": "qc-cg3-c1-r1-a1-shared-type-df05423dfc",
+      "targeted_seconds": 1.7576890620402992,
+      "all_seconds": 24.84348843479529
+    },
+    {
+      "copy": 1,
+      "kind": "template-view",
+      "run": 1,
+      "attempt": 1,
+      "marker": "qc-cg3-c1-r1-a1-template-view-2a7e602bbd",
+      "targeted_seconds": 2.8096756511367857,
+      "all_seconds": 12.918597650248557
+    },
+    {
+      "copy": 1,
+      "kind": "domain-type",
+      "run": 2,
+      "attempt": 1,
+      "marker": "qc-cg3-c1-r2-a1-domain-type-f6aeaa2cdf",
+      "targeted_seconds": 2.0133231496438384,
+      "all_seconds": 21.564018060918897
+    },
+    {
+      "copy": 1,
+      "kind": "http-handler",
+      "run": 2,
+      "attempt": 1,
+      "marker": "qc-cg3-c1-r2-a1-http-handler-eba316d156",
+      "targeted_seconds": 4.895391583908349,
+      "all_seconds": 12.420114199165255
+    },
+    {
+      "copy": 1,
+      "kind": "shared-type",
+      "run": 2,
+      "attempt": 1,
+      "marker": "qc-cg3-c1-r2-a1-shared-type-61c1c040b0",
+      "targeted_seconds": 1.3344844887033105,
+      "all_seconds": 23.698259518947452
+    },
+    {
+      "copy": 1,
+      "kind": "template-view",
+      "run": 2,
+      "attempt": 1,
+      "marker": "qc-cg3-c1-r2-a1-template-view-71996e16bb",
+      "targeted_seconds": 1.1256430759094656,
+      "all_seconds": 13.659540206193924
+    },
+    {
+      "copy": 1,
+      "kind": "domain-type",
+      "run": 3,
+      "attempt": 1,
+      "marker": "qc-cg3-c1-r3-a1-domain-type-dd6ad8aa5c",
+      "targeted_seconds": 1.285627881065011,
+      "all_seconds": 20.630021766759455
+    },
+    {
+      "copy": 1,
+      "kind": "http-handler",
+      "run": 3,
+      "attempt": 1,
+      "marker": "qc-cg3-c1-r3-a1-http-handler-47b52004ce",
+      "targeted_seconds": 3.4350817897357047,
+      "all_seconds": 13.969097819644958
+    },
+    {
+      "copy": 1,
+      "kind": "shared-type",
+      "run": 3,
+      "attempt": 1,
+      "marker": "qc-cg3-c1-r3-a1-shared-type-efc7a86777",
+      "targeted_seconds": 0.7837274186313152,
+      "all_seconds": 23.514041827991605
+    },
+    {
+      "copy": 1,
+      "kind": "template-view",
+      "run": 3,
+      "attempt": 1,
+      "marker": "qc-cg3-c1-r3-a1-template-view-dbff8768ab",
+      "targeted_seconds": 1.1350164781324565,
+      "all_seconds": 13.744286874774843
+    },
+    {
+      "copy": 2,
+      "kind": "domain-type",
+      "run": 1,
+      "attempt": 1,
+      "marker": "qc-cg3-c2-r1-a1-domain-type-847689566c",
+      "targeted_seconds": 0.6518147638998926,
+      "all_seconds": 29.029292355291545
+    },
+    {
+      "copy": 2,
+      "kind": "http-handler",
+      "run": 1,
+      "attempt": 1,
+      "marker": "qc-cg3-c2-r1-a1-http-handler-6f76ff4bb1",
+      "targeted_seconds": 3.7789286817424,
+      "all_seconds": 14.532541326712817
+    },
+    {
+      "copy": 2,
+      "kind": "shared-type",
+      "run": 1,
+      "attempt": 1,
+      "marker": "qc-cg3-c2-r1-a1-shared-type-59ba6a3e22",
+      "targeted_seconds": 1.5026100440882146,
+      "all_seconds": 32.391475547105074
+    },
+    {
+      "copy": 2,
+      "kind": "template-view",
+      "run": 1,
+      "attempt": 1,
+      "marker": "qc-cg3-c2-r1-a1-template-view-7df2fec4dd",
+      "targeted_seconds": 1.7591134631074965,
+      "all_seconds": 14.761754211038351
+    },
+    {
+      "copy": 2,
+      "kind": "domain-type",
+      "run": 2,
+      "attempt": 1,
+      "marker": "qc-cg3-c2-r2-a1-domain-type-fd679adc0",
+      "targeted_seconds": 1.1492947228252888,
+      "all_seconds": 19.9781412249431
+    },
+    {
+      "copy": 2,
+      "kind": "http-handler",
+      "run": 2,
+      "attempt": 1,
+      "marker": "qc-cg3-c2-r2-a1-http-handler-f57279a893",
+      "targeted_seconds": 2.9798336676321924,
+      "all_seconds": 12.277023558039218
+    },
+    {
+      "copy": 2,
+      "kind": "shared-type",
+      "run": 2,
+      "attempt": 1,
+      "marker": "qc-cg3-c2-r2-a1-shared-type-4f41c49593",
+      "targeted_seconds": 1.4288745699450374,
+      "all_seconds": 25.519793648738414
+    },
+    {
+      "copy": 2,
+      "kind": "template-view",
+      "run": 2,
+      "attempt": 1,
+      "marker": "qc-cg3-c2-r2-a1-template-view-26b1889d4e",
+      "targeted_seconds": 1.7697316627018154,
+      "all_seconds": 14.409920279867947
+    },
+    {
+      "copy": 2,
+      "kind": "domain-type",
+      "run": 3,
+      "attempt": 1,
+      "marker": "qc-cg3-c2-r3-a1-domain-type-b900be42c8",
+      "targeted_seconds": 1.0599281308241189,
+      "all_seconds": 22.024505814071745
+    },
+    {
+      "copy": 2,
+      "kind": "http-handler",
+      "run": 3,
+      "attempt": 1,
+      "marker": "qc-cg3-c2-r3-a1-http-handler-6e5d31df0",
+      "targeted_seconds": 2.184257647022605,
+      "all_seconds": 12.345012761186808
+    },
+    {
+      "copy": 2,
+      "kind": "shared-type",
+      "run": 3,
+      "attempt": 1,
+      "marker": "qc-cg3-c2-r3-a1-shared-type-1442c8ba5b",
+      "targeted_seconds": 1.4147592289373279,
+      "all_seconds": 19.51430652104318
+    },
+    {
+      "copy": 2,
+      "kind": "template-view",
+      "run": 3,
+      "attempt": 1,
+      "marker": "qc-cg3-c2-r3-a1-template-view-9ed5132210",
+      "targeted_seconds": 1.3912838180549443,
+      "all_seconds": 14.886698804795742
+    },
+    {
+      "copy": 3,
+      "kind": "domain-type",
+      "run": 1,
+      "attempt": 1,
+      "marker": "qc-cg3-c3-r1-a1-domain-type-159bec9cc6",
+      "targeted_seconds": 0.6603263220749795,
+      "all_seconds": 29.184723161160946
+    },
+    {
+      "copy": 3,
+      "kind": "http-handler",
+      "run": 1,
+      "attempt": 1,
+      "marker": "qc-cg3-c3-r1-a1-http-handler-449acf94e3",
+      "targeted_seconds": 3.60827862797305,
+      "all_seconds": 14.615408363286406
+    },
+    {
+      "copy": 3,
+      "kind": "shared-type",
+      "run": 1,
+      "attempt": 1,
+      "marker": "qc-cg3-c3-r1-a1-shared-type-2cc33d4ad4",
+      "targeted_seconds": 1.243364152032882,
+      "all_seconds": 31.5870507103391
+    },
+    {
+      "copy": 3,
+      "kind": "template-view",
+      "run": 1,
+      "attempt": 1,
+      "marker": "qc-cg3-c3-r1-a1-template-view-fa9b4f636",
+      "targeted_seconds": 1.8857429716736078,
+      "all_seconds": 14.169399060308933
+    },
+    {
+      "copy": 3,
+      "kind": "domain-type",
+      "run": 2,
+      "attempt": 1,
+      "marker": "qc-cg3-c3-r2-a1-domain-type-ec0c8ed376",
+      "targeted_seconds": 1.2931682029739022,
+      "all_seconds": 21.39141418877989
+    },
+    {
+      "copy": 3,
+      "kind": "http-handler",
+      "run": 2,
+      "attempt": 1,
+      "marker": "qc-cg3-c3-r2-a1-http-handler-2ff446d076",
+      "targeted_seconds": 3.0694141942076385,
+      "all_seconds": 11.849418518133461
+    },
+    {
+      "copy": 3,
+      "kind": "shared-type",
+      "run": 2,
+      "attempt": 1,
+      "marker": "qc-cg3-c3-r2-a1-shared-type-31f13d3444",
+      "targeted_seconds": 1.3682702481746674,
+      "all_seconds": 25.762070165015757
+    },
+    {
+      "copy": 3,
+      "kind": "template-view",
+      "run": 2,
+      "attempt": 1,
+      "marker": "qc-cg3-c3-r2-a1-template-view-37bec5d25c",
+      "targeted_seconds": 1.8883257629349828,
+      "all_seconds": 14.180457437876612
+    },
+    {
+      "copy": 3,
+      "kind": "domain-type",
+      "run": 3,
+      "attempt": 1,
+      "marker": "qc-cg3-c3-r3-a1-domain-type-5c8a9001a4",
+      "targeted_seconds": 1.1566301290877163,
+      "all_seconds": 21.400202082004398
+    },
+    {
+      "copy": 3,
+      "kind": "http-handler",
+      "run": 3,
+      "attempt": 1,
+      "marker": "qc-cg3-c3-r3-a1-http-handler-645b0090d7",
+      "targeted_seconds": 2.3916651820763946,
+      "all_seconds": 12.802916626445949
+    },
+    {
+      "copy": 3,
+      "kind": "shared-type",
+      "run": 3,
+      "attempt": 1,
+      "marker": "qc-cg3-c3-r3-a1-shared-type-a10820caf",
+      "targeted_seconds": 1.4049514490179718,
+      "all_seconds": 20.413441588170826
+    },
+    {
+      "copy": 3,
+      "kind": "template-view",
+      "run": 3,
+      "attempt": 1,
+      "marker": "qc-cg3-c3-r3-a1-template-view-239b461f78",
+      "targeted_seconds": 1.4038948938250542,
+      "all_seconds": 13.865446052979678
+    }
+  ],
+  "retries": [],
+  "errors": []
+}
