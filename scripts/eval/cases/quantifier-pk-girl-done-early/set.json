@@ -7,5 +7,6 @@
  "made_by": "python scripts/eval/loop.py cases from-quantifier-packs --selection tmp/pk-girl-done-early-selection.json --name quantifier-pk-girl-done-early --source-commit 72a3c7c8 --source-commit-basis 'known: the ticket 15 runs played new-worlds/integration before 72a3c7c8 and the ticket 19 runs at 72a3c7c8; the system text before the data block is byte-identical in every case (checked: one distinct text across the 416 calls)' --description 'The Quantifier calls of the 9 PK Girl runs that come before the_rescue became current, for the early question; each case keeps its owner entry, pack and sentence.'",
  "name": "quantifier-pk-girl-done-early",
  "cases": 257,
- "labels_sha256": null
+ "labels_sha256": "4cd22452c237ebac484754ef9bf6fb564dd21d8a344f2479f6f04e51d64a7182",
+ "labels_frozen_at": "2026-12-19T19:38:36Z"
 }
