@@ -2112,6 +2112,54 @@ class WaitTests(unittest.TestCase):
         self.assertIn("| Wait of the cut turns, Impersonate (median / largest) | 26.45 s / 26.45 s | - |", text)
 
 
+    def test_compare_names_two_packs_of_the_same_folder_name_apart(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        summary = {
+            "cycles": 1, "entries": 1, "seconds": 60, "tokens_in": 1, "tokens_out": 1,
+            "cached": 0, "failed": 0, "first_cut_call": None, "words_narration": [],
+            "words_input": [], "waits": {},
+        }
+        folders = []
+        for style in ("achiever", "explorer"):
+            folder = Path(directory.name) / style / "trial-1"
+            folder.mkdir(parents=True)
+            (folder / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
+            story = [story_entry(1, f"The {style} story begins.", "Narration")]
+            (folder / "story.json").write_text(json.dumps(story), encoding="utf-8")
+            folders.append(folder)
+
+        text = trial.compare_packs(folders, Path(directory.name) / "compare.md").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("| | achiever/trial-1 | explorer/trial-1 |", text)
+        self.assertIn("**achiever/trial-1** — Narration", text)
+        self.assertIn("**explorer/trial-1** — Narration", text)
+
+    def test_compare_names_packs_of_one_folder_by_their_own_name(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        summary = {
+            "cycles": 1, "entries": 1, "seconds": 60, "tokens_in": 1, "tokens_out": 1,
+            "cached": 0, "failed": 0, "first_cut_call": None, "words_narration": [],
+            "words_input": [], "waits": {},
+        }
+        folders = []
+        for name in ("trial-1", "trial-2"):
+            folder = Path(directory.name) / name
+            folder.mkdir()
+            (folder / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
+            (folder / "story.json").write_text("[]", encoding="utf-8")
+            folders.append(folder)
+
+        text = trial.compare_packs(folders, Path(directory.name) / "compare.md").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("| | trial-1 | trial-2 |", text)
+
+
 class CardChangeTrialTests(unittest.TestCase):
     def make_card_db(self):
         conn = make_db()

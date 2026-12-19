@@ -52,6 +52,7 @@ import argparse
 import contextlib
 import copy
 import json
+import os
 import re
 import sqlite3
 import statistics
@@ -2331,8 +2332,16 @@ def cmd_export(args):
     print(f"Wrote {pack.folder / 'pack.md'}")
 
 
+def pack_names(paths):
+    """Name each pack by its path under the folder that all the packs' parent folders share."""
+    absolute = [Path(os.path.abspath(path)) for path in paths]
+    common = Path(os.path.commonpath([str(path.parent) for path in absolute]))
+    return [path.relative_to(common).as_posix() for path in absolute]
+
+
 def compare_packs(packs, out):
     paths = [Path(pack) for pack in packs]
+    names = pack_names(paths)
     sums = [
         json.loads((path / "summary.json").read_text(encoding="utf-8"))
         for path in paths
@@ -2340,7 +2349,7 @@ def compare_packs(packs, out):
     stories = [read_story(path) for path in paths]
     lines = [
         "# Trials side by side\n",
-        "| | " + " | ".join(path.name for path in paths) + " |",
+        "| | " + " | ".join(names) + " |",
         "|---|" + "---|" * len(paths),
     ]
 
@@ -2411,11 +2420,11 @@ def compare_packs(packs, out):
     longest = max(len(story) for story in stories)
     for index in range(longest):
         lines.append(f"### Entry {index + 1}\n")
-        for pack, story in zip(paths, stories):
+        for name, story in zip(names, stories):
             if index < len(story):
                 entry = story[index]
                 lines.append(
-                    f"**{pack.name}** — {entry_label(entry)} "
+                    f"**{name}** — {entry_label(entry)} "
                     f"({words(entry['text'])} words)\n"
                 )
                 lines.append("> " + entry["text"].strip().replace("\n", "\n> ") + "\n")
