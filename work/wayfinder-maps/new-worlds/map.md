@@ -41,6 +41,8 @@ A written way to choose and build Worlds that are fun to play in Chronicler. It 
 - **Triggers move to the World (2026-12-16).** [Decide where a Trigger lives](../character-and-persona-editor/issues/15-grilling-where-a-trigger-lives.md) moves Triggers from the Character card to the World, each naming one Character. Ticket 08 lets a Trigger load entries, name a Region and name no Character, and lets a Scenario list the Triggers already fired at its start.
 - **Skills.** `/research` for research tickets; `/grilling` and `/domain-modeling` for decisions.
 
+- **The Go port (owner, 2026-12-19).** Chronicler moves to Go ([language-port ticket 04](../language-port/issues/04-grilling-decide-whether-to-port-to-go.md)). This map continues in the Rust repo during the port, and it is the only one that does. An engine change that it makes, such as Objectives, must update its spec in `docs/specs/`. The Go repo copies the specs and `data/` from this repo, so the change reaches the port through that copy.
+
 ## Decisions so far
 
 <!-- the index — one line per closed ticket: enough to judge relevance, then zoom the link for the detail the ticket holds -->
