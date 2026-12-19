@@ -247,7 +247,7 @@ Built on `new-worlds/24-full-story-check` (`84defa6f`, and the case sets with fr
 | One question for each part | 2 | 9 | 2 | 0 | 6 |
 
 - Each late end is late by one Narration.
-- The full story alone does not fix the "and" failure. With the whole sentence, the ticket 15 Socialiser's "Cassie is free and the three kidnappers are down" ended at Message 89 although the kidnappers fled. Both other forms kept it open: "Cassie is free" got "yes" at Message 67 and the kidnappers never did.
+- The ticket 15 Socialiser's "Cassie is free and the three kidnappers are down" counts as early for the whole sentence. The kidnappers ran away and were never knocked down, so the readers marked it never done. The whole sentence said "yes" at Message 89, when the last kidnapper ran off, which is what the author meant (owner, 2026-12-19). Both other forms followed the words: "Cassie is free" got "yes" at Message 67, and the kidnappers never did. Without this case, the whole sentence and the parts differ by one Narration on 4 Objectives, two in each direction.
 - The two early ends left are the same in both forms. In the ticket 19 Achiever run, the chase ends at Message 17, where Laurie says "Ask in the bars by the bridge". The mark is 21, and the answer can be defended (inferred). In the ticket 19 Killer run, the run ends at Message 56, where a captive girl is found in a side room. The guards are still near, so it is wrong, as in ticket 22.
 - On single calls, the wrong "yes" answers of 173 "not done" labels are 10 for the whole sentence, 5 for lists and 8 for parts. The missed "yes" answers of 77 "done" labels are 2, 5 and 2. A difference of a few cases is noise at one repeat.
 
@@ -257,4 +257,4 @@ Built on `new-worlds/24-full-story-check` (`84defa6f`, and the case sets with fr
 
 **Limits.** One repeat. 19 Objectives of one World. The movement cases come from another World, and their labels were written from the short view of the request. Options were not measured.
 
-What the numbers show for the design is in [ticket 21](21-grilling-how-a-story-moves-on.md), under "The full-story check".
+What the numbers show for the design is in [ticket 21](21-grilling-how-a-story-moves-on.md), under "The full-story check". The owner's decisions on them are decisions 32 to 34 of ticket 21.
