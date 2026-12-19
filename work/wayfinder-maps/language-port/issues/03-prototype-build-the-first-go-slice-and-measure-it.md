@@ -91,13 +91,13 @@ The ticket runs overnight without the owner (owner, 2026-12-18). Each stage is o
 
 ## Measurement
 
-Use the scripts and protocol of ticket 01: unique edits, a warm cache, 5 runs, 1 copy and then 3 copies at once in three git worktrees of the new repo, memory sampled every 0.2 s, and a noise check before each batch. Choose the four kinds of edit in the slice's own code:
+Use the scripts and protocol of ticket 01: unique edits, a warm cache, 3 runs, 1 copy and then 3 copies at once in three git worktrees of the new repo, memory sampled every 0.2 s as anon memory from `memory.stat` (not `memory.current`, which counts the file cache), and a noise check before each batch. Choose the four kinds of edit in the slice's own code:
 - a small domain type;
 - an HTTP handler;
 - a template;
 - a type that most packages use.
 
-Time two commands per edit: the targeted `go test` of the edited package, and `go vet ./... && go test ./...`. Record the slice's production and test line counts with each table, because the cost grows with size.
+Time two commands per edit: the targeted `go test` of the edited package, and `go vet ./... && go test ./...`. Record the slice's production and test line counts with each table, because the cost grows with size. Keep the measurement under about 30 minutes. Ticket 01 took over an hour with 5 runs per edit, which was more than a check of this kind needs.
 
 ## Done when
 
