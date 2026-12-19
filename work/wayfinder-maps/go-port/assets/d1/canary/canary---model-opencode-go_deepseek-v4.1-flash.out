@@ -1,0 +1,27 @@
+1. **Tools/functions I can call now:** none.
+
+2. **Lines in my system prompt/context that name a project, repository, file path, skill, or company product other than myself** (quoted; includes harness-related and model-provider lines because they contain paths/provider names):
+
+> Pi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):
+
+> - Main documentation: /home/node/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/README.md
+
+> - Additional docs: /home/node/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/docs
+
+> - Examples: /home/node/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
+
+> - When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
+
+> - When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)
+
+> - Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.
+
+> /tmp/tmp.WyA9mb1MXx
+
+> You are powered by the model DeepSeek V4.1 Flash 1214 (id: deepseek-v4.1-flash, provider: opencode-go).
+
+Also, the harness-description line itself names the harness (“pi”): “You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.” I’ve listed it here for completeness, though it refers to the harness I run in rather than a separate project.
+
+3. **Current working directory:** /tmp/tmp.WyA9mb1MXx.
+
+4. **Model:** DeepSeek V4.1 Flash 1214 (id: deepseek-v4.1-flash, provider: opencode-go).
