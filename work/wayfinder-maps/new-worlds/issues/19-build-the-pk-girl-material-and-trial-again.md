@@ -128,3 +128,7 @@ Give each part of The PK Girl's story the material that the narrator needs to pl
 ## Output
 
 The data and the script change on a branch merged into `new-worlds/integration`, the five story reviews, and the report as a linked asset.
+
+## Trial report (2026-12-19)
+
+The five runs and their story reviews are done. [The trial report](../assets/pk-girl-material-trial-report.md) compares them with ticket 15's runs and lists seven proposals. The ticket stays claimed until the owner picks the longest acceptable stretch with no Objective done.
