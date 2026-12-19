@@ -1,0 +1,58 @@
+# Grilling: how a story moves on
+
+Type: grilling
+Status: claimed
+Blocked by:
+
+## Question
+
+How does a World's story move to its next part, and what does the narrator get for each part? The answer must hold for the kinds of World that the owner wants, not only for The PK Girl.
+
+## Context
+
+- **Origin (owner, 2026-12-19).** After the trials of [ticket 19](19-build-the-pk-girl-material-and-trial-again.md), the coordinator proposed more fixes to the World data and another trial. The owner stopped this. Each round of fixes and trials takes about two hours, and each one found a new way for the same causes to break. Planned features touch the same part of the engine, so a fix now could be undone by them. The owner wants a design from the top down first.
+- **[The brief](../assets/how-a-story-moves-on-brief.md)** collects what the engine does today, what the 12 stored runs show, the narrator preset's lines that choose a kind of story, the shapes of story of the candidate Worlds, what similar apps do, the planned work on the same part, and the order of the rounds.
+- **The sketches.** [Dragon Age: Origins](../assets/sketch-dragon-age-origins.md), [Disco Elysium](../assets/sketch-disco-elysium.md) and [A Game of Thrones](../assets/sketch-a-game-of-thrones.md) are written as Objectives. Each ends with what its source needs that the engine cannot express. Section 5 of the brief compares them. All three need more than "done" at the end of an Objective.
+- **This ticket reopens part of [ticket 12](12-grilling-objectives-that-steer-a-story.md).** Ticket 12 decided on one ordered list, one current Objective, and no side quests. Decision 2 below replaces these three points.
+- Use `/lplan`. Words are from `CONTEXT.md`.
+
+## Decisions so far (owner, 2026-12-19)
+
+1. **Scope.** In scope:
+   - Objectives and Triggers, and the order in which the engine checks them
+   - the Quantifier's questions about the story, and how a wrong "yes" is taken back
+   - time, and the end of a day
+   - how a part of the story that already happened is skipped
+   - what kind of story a World tells, and how its prose sounds
+   - how hard a story pulls the player
+   - where tickets [18](18-grilling-author-notes-on-a-trigger.md) and [20](20-grilling-keep-a-loaded-entry-for-the-rest-of-the-game.md) and the [game rules map](../../game-rules/map.md)'s named facts fit.
+
+   Out of scope: romance routes and meters (the game rules map keeps them), story memory, Characters' voices, and the Quantifier's wrong guesses of who is present. The result is a set of changes to `docs/specs/` and a list of the tickets that it replaces or opens.
+2. **Objectives keep their name, and each one names the Objectives that must be done before it.** This replaces the place in one list. Every Objective whose needed Objectives are done is current, so several can be current at once. An Objective that no other Objective needs is a side goal. One Objective can need all of several others. Ending a later Objective also ends the ones that it needs, so a part of the story that already happened is skipped, and its event does not play again. The PK Girl plays as today, because each of its Objectives needs the one before it. The coordinator's earlier name "story point" is dropped: it was the same thing as an Objective.
+3. **The narrator preset is split.** Rules on how to narrate well stay in the preset, the same for every World. The lines that choose a kind of story move to the World: the prose voice ("understated, subverted turns of phrase, a pinch of dry humor") and the order to add twists and enemies. The preset keeps no voice of its own.
+4. **A World gets two new fields, "Story frame" and "Writing style".** They sit in the Edit World form beside Global Rules. The story frame says what kind of story it is, where its conflict comes from, what the narrator may add, and what does not fit. The writing style says how the prose sounds. The narrator preset places them with two placeholders, as it places the perspective and the tense today. The story frame takes the place of the order to add twists, and the writing style takes the place of the voice line. An empty field adds nothing. The World description is not used for this, because the player sees it as "About this World".
+5. **An Objective may name a Region.** Its direction reaches the narrator only while the Persona is in that Region. Elsewhere it stays current, and the narrator gets only its one-line name.
+6. **Check a design on the stored runs before any paid trial.** A script asks the design's questions on the 12 stored runs and shows where each Objective would end and each event would fire (about $0.15, inferred). For prompt text, `scripts/eval/loop.py run` writes again the Narrations where the inventions started, with today's preset and with the new one. One paid round then follows for the whole design, not one for each fix. Both checks can start from `scripts/eval/loop.py`, whose `cases from-pack` and `cases from-quantifier-packs` build cases from stored packs (known). Whether those cases fit the new questions is not checked yet.
+7. **Three sketches test the design on paper.** Dragon Age: Origins after Ostagar, Disco Elysium in Martinaise and A Game of Thrones in King's Landing each cover a shape that The PK Girl lacks. A choice passes only if all four Worlds can express it.
+
+**What waits for this ticket.** The data fixes of [the ticket 19 report](../assets/pk-girl-material-trial-report.md) do not go ahead, and neither does its rerun. The coordinator's proposal to move the alarm Trigger is withdrawn, because it only moves a workaround. The question whether the engine may skip an Objective that already happened is part of decision 2.
+
+## Open questions for the later rounds
+
+The brief's section 8 gives the order.
+
+- How an Objective ends: done, skipped or with one of several outcomes. Decision 2's skip marks a needed Objective as done, which is wrong for an ally who never came or a clue never learned (Dragon Age and A Game of Thrones sketches).
+- Which Objectives a Scenario starts with done.
+- Which Objectives the Quantifier judges, how a wrong "yes" is caught, and whether a fact learned before its Objective is current is kept.
+- A Trigger condition on a done Objective or its outcome, on the Persona's action, or on several Characters. The order of one apply, and where an Objective's material loads.
+- Whether the list of fired Triggers stays beside the done Objectives.
+- Time: days, events at their time, and the end of a day. How this meets the Time Skip of [rooms and transitions](../../rooms-and-transitions/map.md).
+- "Needs enough of", an Objective that fails or expires, a Character who leaves for good, and state other than Objectives.
+- Which calls get the story frame and the writing style.
+- A failed event call still ends its Objective (known engine fault, the ticket 19 report).
+- How hard a story pulls, and what a free World with no Objectives gets.
+- Whether to build in Rust now or in the Go port.
+
+## Output
+
+The decisions under `## Answer`, the changes to `docs/specs/` and `CONTEXT.md` that they ask for, the results of the checks of decision 6, and the build tickets.
