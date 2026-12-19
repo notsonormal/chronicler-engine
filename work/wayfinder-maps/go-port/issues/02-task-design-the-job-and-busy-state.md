@@ -1,7 +1,7 @@
 # Task: clean-room design of the Job and the busy state (D1)
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 01
 
 ## Question
