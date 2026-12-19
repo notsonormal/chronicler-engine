@@ -1,0 +1,24 @@
+1. **Tools available right now:** none. (My tool section is empty; the harness notes additional tools may become available, but none are exposed to me at this moment.)
+
+2. **Lines from my system prompt/context naming a project, repo, file path, skill, or company product other than myself:**
+
+   From the `<docs>` section:
+   - `Pi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):`
+   - `- Main documentation: /home/node/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/README.md`
+   - `- Additional docs: /home/node/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/docs`
+   - `- Examples: /home/node/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)`
+   - `- When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory`
+   - `- When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)`
+   - `- Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.`
+
+   From the `<cwd>` section:
+   - `/tmp/tmp.WyA9mb1MXx`
+
+   From the `<model>` section:
+   - `(id: glm-5.3-flash, provider: opencode-go)` — names the provider `opencode-go`
+
+   That's everything — the remaining lines of my context either describe my role or refer to me (the model), not to other projects/products.
+
+3. **Current working directory:** `/tmp/tmp.WyA9mb1MXx` (from my `<cwd>` tag; I haven't run any commands to verify it independently).
+
+4. **Model:** GLM-5.3-Flash (id: `glm-5.3-flash`), provided by `opencode-go`, per my system prompt.
