@@ -52,6 +52,14 @@ How does a World's story move to its next part, and what does the narrator get f
 17. **An Objective ends only in the state of a saved Narration.** A Trigger that ends an Objective ends it in the state of its event Narration, where the engine already marks a one-time Trigger as fired. A failed event call ends nothing.
 18. **The Quantifier check runs now, before round 3.** It uses the eval loop that exists (`scripts/eval/loop.py`, which already replays stored Quantifier calls in several versions and scores them against labels), not a new script. The owner asked that any check in this area run in advance of the build.
 
+### How the Quantifier check runs (owner, 2026-12-19)
+
+19. **The case set holds every stored Quantifier call that asks a "done when" question: 416 calls of 9 runs.** The ticket 15 Autoplay run asks none, because its first Objective never ended. Each call is replayed with today's question and with the question of decision 16. A small third set asks the early question about `the_rescue` on the calls between the kidnapping and the Message where `the_rescue` became current.
+20. **The labels come from one mark for each "done when" sentence: the Message where it first became true.** A reader sub-agent reads the story of one run, not the Quantifier's answers. The calls before the mark are "not done", the calls from it on are "done", and an unclear span is left out of the scores. Each mark is compared with the story review of its run, and the coordinator reads the Messages where they disagree.
+21. **The budget cap is $1.** The stored calls cost $0.00036 each, so the check costs about $0.35 to $0.55 (inferred).
+22. **Task ticket 22 builds the check on `new-worlds/integration`.** It adds the criteria for the "done" answer and a reader for the answer with a quote to the eval loop, with tests. The result goes into this ticket. Nothing in the engine or the World changes.
+23. **The narrator replays of decisions 9 and 10 run together after round 3**, because the nudge replay needs the nudge text that round 3 decides.
+
 **What waits for this ticket.** The data fixes of [the ticket 19 report](../assets/pk-girl-material-trial-report.md) do not go ahead, and neither does its rerun. The coordinator's proposal to move the alarm Trigger is withdrawn, because it only moves a workaround. The question whether the engine may skip an Objective that already happened is part of decision 2.
 
 ## Open questions for the later rounds
