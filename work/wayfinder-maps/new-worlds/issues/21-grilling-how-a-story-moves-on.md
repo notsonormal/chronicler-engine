@@ -60,6 +60,12 @@ How does a World's story move to its next part, and what does the narrator get f
 22. **Task ticket 22 builds the check on `new-worlds/integration`.** It adds the criteria for the "done" answer and a reader for the answer with a quote to the eval loop, with tests. The result goes into this ticket. Nothing in the engine or the World changes.
 23. **The narrator replays of decisions 9 and 10 run together after round 3**, because the nudge replay needs the nudge text that round 3 decides.
 
+### One case for the tags of the prompts (owner, 2026-12-19)
+
+24. **Every tag in every prompt uses PascalCase.** 33 of the 43 tags already do. The 10 others change: the preset sections `<role>`, `<instructions>`, `<writing_style>`, `<output_format>` and `<global_rules>`, the Quantifier blocks `<available_rooms>`, `<available_character_ids>`, `<objective>` and `<done_when>`, and the Options answer tag `<suggestion>`. A guardrail test checks every tag that the engine writes.
+25. **The newest history entry gets one name, `<LatestMessage>`.** The narrator prompt calls it `<LastMessage>` today.
+26. **Task ticket 23 makes the change on `new-worlds/integration`, after the check of ticket 22.** Ticket 22 replays the Quantifier calls in a third version with the new names and today's question. The 84 labelled cases of `quantifier-jev-second` replay with the old and the new names. The narrator tags are not measured. The eval loop reads a tag under either name, and the upgrade step writes the new names into the text of copied presets.
+
 **What waits for this ticket.** The data fixes of [the ticket 19 report](../assets/pk-girl-material-trial-report.md) do not go ahead, and neither does its rerun. The coordinator's proposal to move the alarm Trigger is withdrawn, because it only moves a workaround. The question whether the engine may skip an Objective that already happened is part of decision 2.
 
 ## Open questions for the later rounds
