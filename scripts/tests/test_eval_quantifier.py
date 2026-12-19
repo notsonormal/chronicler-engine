@@ -175,8 +175,8 @@ class ReaderEdgeTests(unittest.TestCase):
 
         self.assertIn("duplicate field", result.json_error)
 
-    def test_a_thought_block_and_the_leading_spaces_of_each_line_go_before_the_read(self):
-        text = '<thought>carla? {"no": 1}</thought>\n    {"characters_present":\n      ["louise"]}'
+    def test_the_leading_spaces_of_each_line_go_before_the_read(self):
+        text = '    {"characters_present":\n      ["louise"]}'
 
         result = reading(text)
 

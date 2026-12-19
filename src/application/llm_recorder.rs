@@ -19,8 +19,8 @@ pub type SaveLlmMessageFn = Arc<dyn Fn(&LlmMessage) -> Result<(), EngineError> +
 
 const AGENT_CALL_TRIES: u32 = 2;
 
-/// Sends each call to the Connection in its `CallSettings` and reads no configuration of its own:
-/// the Job that sized the prompt for a Connection is the one that names it.
+/// Holds no Connection of its own: each call's `CallSettings` names the Connection
+/// that the Job sized the prompt for.
 pub struct LlmCallRecorder {
     provider_factory: ProviderFactory,
     save_fn: SaveLlmMessageFn,
@@ -111,8 +111,7 @@ impl LlmCallRecorder {
         self.complete_judged_with(role, call_kind, prompt, settings, judge, |_, _| {})
     }
 
-    /// An answer with no text after the provider took the markers out fails here, before `judge` and
-    /// before the record, so every Role reads the same failed row.
+    /// Empty answers fail before `judge`, so every Role reads the same failed row.
     pub fn complete_judged_with<T>(
         &self,
         role: Role,

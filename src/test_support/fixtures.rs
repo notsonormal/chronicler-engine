@@ -558,7 +558,6 @@ pub fn window_entries(rows: &[StoryRow]) -> Vec<StoryWindowEntry> {
         .collect()
 }
 
-/// Offers a Retrigger whatever the last row's kind.
 pub fn last_controls_of(rows: &[StoryRow]) -> Option<LastMessageControls> {
     let last = rows.last()?;
     let tail = Tail {
@@ -609,9 +608,8 @@ pub fn make_noop_save_fn() -> SaveLlmMessageFn {
     Arc::new(|_message: &LlmMessage| Ok(()))
 }
 
-/// The recorder sends every call to `provider`, whatever Connection the call names. `provider`
-/// plays the model: it sits under the workarounds of the Connection, as a transport does in
-/// production, so a scripted answer with markers reaches the application clean.
+/// `provider` plays the transport and sits under the Connection's workarounds, as in
+/// production, so a scripted answer with line-break tags reaches the application clean.
 pub fn fixed_provider(provider: Arc<dyn LlmProvider>) -> ProviderFactory {
     Arc::new(move |connection: &LlmConnection| {
         Ok(Arc::new(ProviderWithWorkarounds::new(

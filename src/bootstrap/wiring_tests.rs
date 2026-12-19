@@ -62,14 +62,12 @@ fn openrouter_connection_without_key_reports_missing_api_key() {
     );
 }
 
-/// The application reads `LlmCallResult::text` as it comes, so the provider that the wiring builds
-/// for a Connection must hand it text with no chat-template marker and no line-break tag.
 #[test]
 fn the_provider_of_a_connection_answers_with_clean_text_and_keeps_the_raw_body() {
     let endpoint = ChatCompletionsMock::answering(
-        r#"{"choices":[{"message":{"content":"<|channel>thought\nA quiet plan.\n<channel|>The door swings wide.<br>"},"finish_reason":"stop"}]}"#,
+        r#"{"choices":[{"message":{"content":"The door swings wide.<br>"},"finish_reason":"stop"}]}"#,
     );
-    let connection = endpoint.connection(LlmBackendType::Ollama, "gemma4:latest");
+    let connection = endpoint.connection(LlmBackendType::Ollama, "llama3");
     let wired = wired_app(connection.clone(), Arc::new(Storage::new_in_memory()));
     let Ok(provider) = wired.job_deps.narrator.recorder().provider_for(&connection) else {
         panic!("a Connection with a key must resolve");
@@ -86,13 +84,13 @@ fn the_provider_of_a_connection_answers_with_clean_text_and_keeps_the_raw_body()
     assert_eq!(result.text, "The door swings wide.");
     let body = endpoint.received_body();
     let sent_last = body["messages"][1]["content"].as_str().unwrap_or_default();
-    assert!(
-        sent_last.ends_with("<|turn>model\n<|channel>thought\n<channel|>"),
-        "the call to a Gemma 4 model on Ollama closes its thinking channel: {sent_last}"
+    assert_eq!(
+        sent_last, "user",
+        "the prompt goes out as the application built it"
     );
     assert!(
-        result.raw_response_json.contains("<|channel>thought"),
-        "the raw body keeps the markers: {}",
+        result.raw_response_json.contains("<br>"),
+        "the raw body keeps the tag: {}",
         result.raw_response_json
     );
 }

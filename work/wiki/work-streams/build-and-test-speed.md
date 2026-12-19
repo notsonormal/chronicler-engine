@@ -4,6 +4,8 @@ Goal: keep `python build.py` fast and stop parallel agents from blocking or star
 
 ## Where the work lives
 
+- Open map: [Port Chronicler to Go](../../wayfinder-maps/language-port/map.md) (charted 2026-12-18). The owner reopened the language question, because builds stay slow and clash when several agents build at once on one machine. Background: [Language choice for local agents, 2026-12](../reports/language-choice-for-local-agents-2026-12.md).
+
 - Closed map: [Lean and fast integration and browser tests](../../_closed/test-suite-lean/map.md) (charted 2026-12-13, closed 2026-12-17; absorbed issues 20 and 49, shared scope with [Test quality](test-quality.md)). Its final ticket found that on `wsl` (8 CPUs) `browser` wall time is bound by nextest's 3 test threads, not CPU, and that the map's 2026-12-13 baseline numbers came from the 3-CPU `minipc`: compare benchmarks on one host.
 - Open issues: [37](../../issues/pending/37-feature-run-only-the-tests-a-change-can-reach.md) (run only tests reachable from a change) and [43](../../issues/closed/43-chore-named-target-folders-in-the-main-checkout-are-never-pruned.md) (prune named target folders in the main checkout).
 - Closed issues:

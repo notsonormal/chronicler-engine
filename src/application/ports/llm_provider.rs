@@ -10,8 +10,8 @@ use crate::domain::model::prompt_part::PromptPart;
 use crate::domain::model::settings::LlmConnection;
 use crate::error::{EngineError, LlmFailure};
 
-/// What a model call is for. The connection probe is no Role: it has no health, and its label
-/// keeps its session cache apart from every Role's.
+/// The connection probe is not a Role: it has no health, and its label keeps its
+/// session cache apart from every Role's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CallPurpose {
     /// A call of the engine that Role health counts.
@@ -33,7 +33,7 @@ impl CallPurpose {
 #[derive(Debug)]
 pub struct LlmCallResult {
     /// Clean when the application reads it: the wiring wraps every transport in
-    /// `ProviderWithWorkarounds`, which takes the chat-template markers of the model out.
+    /// `ProviderWithWorkarounds`, which takes the line-break tags of the model out.
     /// A transport gives it raw. `raw_response_json` keeps what the wire carried.
     pub text: String,
     pub stopped_at_limit: bool,
@@ -44,7 +44,6 @@ pub struct LlmCallResult {
     pub purpose: CallPurpose,
 }
 
-/// Text with more in it than white space.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NonEmptyText(String);
 
@@ -76,7 +75,6 @@ pub struct LlmAnswer {
 }
 
 impl LlmAnswer {
-    /// An Agent that reads a structured answer refuses a cut one whole, because the cut loses its end.
     pub fn refuse_if_cut_off(&self) -> Result<(), EngineError> {
         if self.stopped_at_limit {
             return Err(LlmFailure::AnswerTooLong {
@@ -119,8 +117,6 @@ impl From<EngineError> for LlmCallFailure {
 }
 
 impl LlmCallResult {
-    /// Reads `text` as it is, already clean. An answer that is blank then is the failure
-    /// `LlmFailure::EmptyResponse`, as an answer that is blank on the wire.
     pub fn into_answer(self) -> Result<LlmAnswer, EngineError> {
         let Some(text) = NonEmptyText::new(self.text) else {
             return Err(LlmFailure::EmptyResponse {
@@ -156,8 +152,7 @@ impl LlmCallResult {
     }
 }
 
-/// Builds a provider for the Connection that one call names. Nothing keeps a provider, so a
-/// Connection edit needs no restart.
+/// Nothing keeps a provider, so a Connection edit needs no restart.
 pub type ProviderFactory =
     Arc<dyn Fn(&LlmConnection) -> Result<Arc<dyn LlmProvider>, EngineError> + Send + Sync>;
 

@@ -70,6 +70,10 @@ Delegate only substantial work: each sub-agent pays again to load the context. A
 
 When you delegate, keep the scope strict, ask for proof of work instead of a summary, and do a one-step review of the diff.
 
+## Usage limits
+
+In `pi`, the `rate-limit-wait` extension waits out the Anthropic 5-hour limit, then sends a message that tells the run to continue. A long wait can compact the context first. It does not wait for the 7-day limit: the run ends there.
+
 ## Prototypes and temporary servers
 
 Serve prototypes and temporary HTML previews on the prototype ports that your global `AGENTS.md` names. It also says how the person opens them.

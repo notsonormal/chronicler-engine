@@ -1,9 +1,10 @@
 """The Quantifier answer reader in Python, and the Quantifier criteria of the eval loop.
 
 ``read_answer`` follows the engine's path for an answer. First ``engine_sanitized`` copies
-``ModelWorkarounds::clean_answer`` of ``src/adapters/driven/llm/model_workarounds.rs``, which the
-model adapter runs on every answer: thought blocks and turn markers go, and so do the leading
-spaces of each line. Then ``read_answer`` copies ``read_answer`` of
+the line trimming of ``ModelWorkarounds::clean_answer`` of
+``src/adapters/driven/llm/model_workarounds.rs``, which the model adapter runs on every answer:
+the leading spaces of each line go. It leaves out the line-break tags that ``clean_answer``
+also takes out, because no fixture answer holds one. Then ``read_answer`` copies ``read_answer`` of
 ``src/application/agents/quantifier/utils/parser.rs``: the JSON shapes first (the whole
 answer, a ```` ```json ```` fence, then the text from the first ``{`` to the last ``}``),
 then a scan of the text for known Character ids. A reading with no Character found by
@@ -58,17 +59,11 @@ MOVEMENT_FIELD = "movement"
 OBJECTIVE_DONE_FIELD = "objective_done"
 ANSWER_FIELDS = (CHARACTERS_FIELD, MOVEMENT_FIELD, OBJECTIVE_DONE_FIELD)
 MOVEMENT_FIELDS = ("type", "destination", "new_room_description")
-# Rust's `trim` and the regex crate's `\s` take the Unicode White_Space set. Python's `\s`
-# and `strip()` take more (U+001C to U+001F), so the set is spelled out.
+# Python's `strip()` also takes U+001C to U+001F, which Rust's `trim` keeps.
 RUST_WHITESPACE = (
     "\t\n\x0b\x0c\r \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008"
     "\u2009\u200a\u2028\u2029\u202f\u205f\u3000"
 )
-RUST_WHITESPACE_CLASS = "[" + re.escape(RUST_WHITESPACE) + "]"
-LEADING_CHANNEL = re.compile(rf"\A{RUST_WHITESPACE_CLASS}*<channel\|>")
-THOUGHT_BLOCK = re.compile(r"<thought>.*?</thought>", re.S)
-CHANNEL_THOUGHT = re.compile(r"<\|channel>thought.*?<channel\|>", re.S)
-TURN_MARKERS = re.compile(r"<\|turn>model|<turn\|>|<\|turn>")
 
 
 class Reading(NamedTuple):
@@ -94,18 +89,14 @@ class JsonObject(list):
 
 
 def rust_lines(text):
-    """Rust's ``str::lines``: a line ends at ``\\n`` or ``\\r\\n``; a lone ``\\r`` stays."""
+    """Rust's ``str::lines``: a lone ``\\r`` is not a line break."""
     parts = text.split("\n")
     lines = [part[:-1] if part.endswith("\r") else part for part in parts[:-1]] + [parts[-1]]
     return lines[:-1] if text.endswith("\n") else lines
 
 
 def engine_sanitized(text):
-    result = LEADING_CHANNEL.sub("", text, count=1)
-    result = THOUGHT_BLOCK.sub("", result)
-    result = CHANNEL_THOUGHT.sub("", result)
-    result = TURN_MARKERS.sub("", result)
-    return "\n".join(line.lstrip(RUST_WHITESPACE) for line in rust_lines(result)).strip(RUST_WHITESPACE)
+    return "\n".join(line.lstrip(RUST_WHITESPACE) for line in rust_lines(text)).strip(RUST_WHITESPACE)
 
 
 def fenced_json(text):
@@ -118,7 +109,6 @@ def fenced_json(text):
 
 
 def json_object_in(text):
-    """The engine's ``sanitize::json_object_in``, unbalanced: a reading must match the Rust one."""
     start = text.find("{")
     end = text.rfind("}")
     if start < 0 or end < start:
@@ -228,7 +218,7 @@ CURRENT_ROOM_PATTERN = re.compile(r"<CurrentRoom>\s*<Name>(.*?)</Name>", re.S)
 
 
 class RequestShapeError(EvalError):
-    """A Quantifier system message whose data block is missing or not the engine's."""
+    pass
 
 
 DATA_BLOCK_MARKER = "\n\n<available_character_ids>\n"
@@ -240,13 +230,7 @@ DATA_BLOCK = re.compile(
 
 
 def split_quantifier_system(text):
-    """The head, up to and with the blank line before the data block, and the data block.
-
-    The data block starts at the last ``<available_character_ids>`` that opens a block
-    after a blank line (the first mention is inside the rules). It must be exactly
-    ``<available_character_ids>...</available_character_ids>``, a blank line,
-    ``<available_rooms>...</available_rooms>`` and a newline, with nothing after it.
-    """
+    """Split at the last ``<available_character_ids>``; the rules mention the tag first."""
     start = text.rfind(DATA_BLOCK_MARKER)
     if start < 0:
         raise RequestShapeError("its system message holds no data block that starts with <available_character_ids>")

@@ -74,6 +74,8 @@ Each of the 29 findings of [the uncomplect audit](assets/REPORT.md) has a verdic
 
 - [Name a token budget spent on reasoning](issues/20-task-name-a-budget-spent-on-reasoning.md) — merged as `b75f7a83`: the line explains and gives no order; inline-thinking detection dropped for ticket 21.
 
+- [Remove the Gemma thinking workarounds](issues/21-task-remove-the-gemma-thinking-workarounds.md) — merged as `9ad8dbc8`: inline-thinking handling and shipped Gemma Connections gone (owner: no handling for untested cases).
+
 ## Not yet specified
 
 - On 2026-12-17 the owner settled the findings that had no ticket: U8, U19 and the rest of F5 became tickets 17, 18 and 19 here; U11 went to fable-audit ticket 02 and issue 84; U12 and U13 went to invariant-audit ticket 11. Nothing else is in the fog.
