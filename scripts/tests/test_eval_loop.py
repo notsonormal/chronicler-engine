@@ -74,6 +74,7 @@ def quantifier_case(case_id, latest):
             "rooms": {"kitchen": "Mansion Kitchen", "guest_wing": "Guest Wing"},
             "known_character_ids": ["carla", "louise"],
             "current_room": "Guest Wing",
+            "objectives": {},
         },
     }
 
@@ -1138,15 +1139,33 @@ class ScoreTests(unittest.TestCase):
         with quiet():
             loop.cmd_run(run_args("set", self.out, repeats=repeats, workers=workers), make_ctx=context_maker(AnsweringProvider(answer)))
 
-    def score(self, modules=(), answer=None, budget=None, out=None):
+    def score(self, modules=(), answer=None, budget=None, out=None, labels=None):
         fake = AnsweringProvider(answer or (lambda payload: chat_response("judge says no", finish="length")))
-        args = argparse.Namespace(folder=str(self.out), criteria=None, workers=1, budget=budget)
+        args = argparse.Namespace(folder=str(self.out), criteria=None, workers=1, budget=budget, labels=labels)
         with quiet():
             report = loop.cmd_score(args, make_ctx=context_maker(fake), out=out or print, checkers=InMemoryCheckers(*modules))
         return report, fake
 
     def results(self):
         return (self.out / scoring.RESULTS_FILE).read_text(encoding="utf-8")
+
+    def test_a_trial_of_an_unfrozen_set_scores_against_a_labels_file(self):
+        self.replay([quantifier_case("c01", "stays"), quantifier_case("c02", "goes to the kitchen")], quantifier_answer, labels=None)
+        labels_path = Path(self.directory.name) / "labels.jsonl"
+        labels_path.write_text(LABELS, encoding="utf-8")
+
+        report, _ = self.score(labels=str(labels_path))
+
+        self.assertTrue(report.results_written)
+        self.assertIn("Movement right, clear cases", self.results())
+
+    def test_a_labels_file_is_refused_when_the_set_has_frozen_labels(self):
+        self.replay([quantifier_case("c01", "stays"), quantifier_case("c02", "goes to the kitchen")], quantifier_answer)
+        labels_path = Path(self.directory.name) / "labels.jsonl"
+        labels_path.write_text(LABELS, encoding="utf-8")
+
+        with self.assertRaisesRegex(loop.LoopError, "has frozen labels"):
+            self.score(labels=str(labels_path))
 
     def test_the_scorer_refuses_an_output_file_whose_rows_differ_from_the_jobs(self):
         self.replay([quantifier_case("c01", "stays"), quantifier_case("c02", "goes to the kitchen")], quantifier_answer)

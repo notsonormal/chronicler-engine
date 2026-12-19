@@ -167,12 +167,7 @@ def frozen_labels(folder, meta):
     return {label["case"]: label for label in read_jsonl(path)}
 
 
-def load_case_set(name):
-    folder = existing_set_folder(name)
-    meta = read_set_meta(folder)
-    if not meta.get("source_commit"):
-        raise CaseSetError(f"{folder}: set.json names no source_commit")
-    labels = frozen_labels(folder, meta)
+def read_cases(folder, meta):
     texts = {row["sha256"]: row["text"] for row in read_jsonl(folder / TEXTS_FILE)}
     for digest, text in texts.items():
         if sha256_of_text(text) != digest:
@@ -186,7 +181,24 @@ def load_case_set(name):
     cases = [with_texts_replaced(stored, "text", "content", text_of) for stored in read_jsonl(folder / CASES_FILE)]
     if len(cases) != meta.get("cases"):
         raise CaseSetError(f"{folder}: set.json counts {meta.get('cases')} cases, {CASES_FILE} has {len(cases)}")
-    return CaseSet(name, folder, meta, cases, labels)
+    return cases
+
+
+def load_case_set_without_labels(name):
+    folder = existing_set_folder(name)
+    meta = read_set_meta(folder)
+    if not meta.get("source_commit"):
+        raise CaseSetError(f"{folder}: set.json names no source_commit")
+    return CaseSet(name, folder, meta, read_cases(folder, meta), {})
+
+
+def load_case_set(name):
+    folder = existing_set_folder(name)
+    meta = read_set_meta(folder)
+    if not meta.get("source_commit"):
+        raise CaseSetError(f"{folder}: set.json names no source_commit")
+    labels = frozen_labels(folder, meta)
+    return CaseSet(name, folder, meta, read_cases(folder, meta), labels)
 
 
 def list_case_sets():

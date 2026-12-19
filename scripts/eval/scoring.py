@@ -61,8 +61,8 @@ from files import (
     write_json,
 )
 from provider import ProviderError
-from quantifier import CRITERIA as QUANTIFIER_CRITERIA
-from quantifier import outcome_of, read_answer
+from quantifier import ALL_CRITERIA, DONE_CRITERIA, QUESTION_NEW, QUESTION_TODAY, QUOTE_KEPT_PLACES, QUOTE_NOWHERE
+from quantifier import DoneReading, RequestShapeError, outcome_of, parse_quantifier_system, read_answer, read_done_answer
 from replay import (
     CUT_OFF,
     DEFAULT_WORKERS,
@@ -203,15 +203,97 @@ def no_answer_problem(text):
     return NO_ANSWER if not (text or "").strip() else None
 
 
-def quantifier_verdicts(case, label, row):
+def request_texts(messages):
+    if not messages:
+        return "", ""
+    system = next((message.get("content", "") for message in messages if message.get("role") == "system"), "")
+    user = next(
+        (message.get("content", "") for message in reversed(messages) if message.get("role") == "user"), ""
+    )
+    return system, user
+
+
+def done_detail(item, reason, row, yes=None, after_quote=None):
+    yes = item is not None if yes is None else yes
+    if after_quote is None:
+        after_quote = yes and item is not None and item.place in QUOTE_KEPT_PLACES
+    return json.dumps(
+        {
+            "answer": "yes" if yes else "no",
+            "quote": item.quote if item else None,
+            "quote_place": item.place if item else QUOTE_NOWHERE,
+            "after_quote_rule": "yes" if after_quote else "no",
+            "response": row.get("text"),
+            "invalid": reason,
+        }
+    )
+
+
+def done_verdicts(case, label, row, messages, reason):
+    system, user = request_texts(messages)
+    try:
+        parsed = parse_quantifier_system(system)
+    except RequestShapeError as error:
+        raise ScoreRefused(f"case {case['case_id']} has a done label and its request cannot be read: {error}") from error
+    asked = set(parsed.objectives)
+    asks_quote = parsed.question == QUESTION_NEW
+    if reason:
+        done_reading = DoneReading((), None)
+        today_reading = None
+    elif parsed.question == QUESTION_NEW:
+        done_reading = read_done_answer(row["text"], user)
+        today_reading = None
+    elif parsed.question == QUESTION_TODAY:
+        done_reading = DoneReading((), None)
+        today_reading = read_answer(row["text"], case["quantifier"]["known_character_ids"])
+    else:
+        done_reading = DoneReading((), None)
+        today_reading = None
+    rows = []
+    for criterion in DONE_CRITERIA:
+        if not criterion.selects(label):
+            continue
+        objective_id = criterion.objective_id
+        if objective_id not in asked:
+            continue
+        if criterion.needs_quote and not asks_quote:
+            continue
+        if parsed.question == QUESTION_TODAY:
+            item = None
+            yes = objective_id == "1" and bool(today_reading and today_reading.objective_done)
+            after_quote = yes
+        else:
+            item = done_reading.item_for(objective_id)
+            yes = item is not None
+            after_quote = yes and item.place in QUOTE_KEPT_PLACES
+        outcome = {
+            "yes": yes,
+            "after_quote": after_quote,
+            "label": label["done"][objective_id],
+        }
+        rows.append(
+            (
+                criterion.name,
+                verdict(
+                    fault=not criterion.right(outcome),
+                    detail=done_detail(item, reason, row, yes=yes, after_quote=after_quote),
+                ),
+            )
+        )
+    return rows
+
+
+def quantifier_verdicts(case, label, row, messages=None):
     reason = invalid_reason(case, row)
+    if "done" in label:
+        return done_verdicts(case, label, row, messages, reason)
     reading = None if reason else read_answer(row["text"], case["quantifier"]["known_character_ids"])
     outcome = outcome_of(case, label, reading)
     detail = f"invalid answer: {reason}" if reason else json.dumps(reading.as_dict())
     return [
         (criterion.name, verdict(fault=not criterion.right(outcome), detail=detail))
-        for criterion in QUANTIFIER_CRITERIA
-        if criterion.selects(label)
+        for criterion in ALL_CRITERIA
+        if criterion.objective_id is None and criterion.selects(label)
     ]
 
 
@@ -336,8 +418,9 @@ def run_checks(folder, pending, ctx, workers=DEFAULT_WORKERS):
     return report
 
 
-def label_verdict_rows(cases, labels, outputs):
+def label_verdict_rows(cases, labels, outputs, requests=None):
     rows = []
+    requests = requests or {}
     for row in outputs:
         case = cases[row["case_id"]]
         label_verdicts = scoring_of(case).label_verdicts
@@ -345,7 +428,7 @@ def label_verdict_rows(cases, labels, outputs):
             continue
         if row["case_id"] not in labels:
             raise ScoreRefused(f"case {row['case_id']} has no label")
-        for criterion, result in label_verdicts(case, labels[row["case_id"]], row):
+        for criterion, result in label_verdicts(case, labels[row["case_id"]], row, requests.get(row["id"])):
             rows.append({"criterion": criterion, "version": row["version"], "repeat": row["repeat"], "case_id": row["case_id"], "verdict": result, "cost": 0.0, "share": FaultShare.RIGHT})
     return rows
 
@@ -680,14 +763,15 @@ def score_trial(folder, trial, jobs, outputs, case_set, ctx, checkers, workers=D
     refuse_changed_case_set(trial, case_set)
     refuse_incomplete(jobs, outputs)
     cases = {case["case_id"]: case for case in case_set.cases}
-    label_rows = label_verdict_rows(cases, case_set.labels, outputs)
+    requests = {job["id"]: job["messages"] for job in jobs}
+    label_rows = label_verdict_rows(cases, case_set.labels, outputs, requests)
     pending = pending_verdicts(checkers, cases, outputs, {job["id"]: job["messages"] for job in jobs})
     report = run_checks(folder, pending, ctx, workers)
     if report.stop or report.failed_at_provider or report.done < report.total:
         return report
     keys = {one.key for one in pending}
     checker_rows = [row for row in read_jsonl_if_present(Path(folder) / VERDICTS_FILE) if row["key"] in keys]
-    judges = {criterion.name: LABEL_JUDGE for criterion in QUANTIFIER_CRITERIA}
+    judges = {criterion.name: LABEL_JUDGE for criterion in ALL_CRITERIA}
     judges.update({checker.criterion: checker.judge for checker in checkers})
     markdown = results_markdown(trial, outputs, label_rows + checker_rows, cases, judges)
     (Path(folder) / RESULTS_FILE).write_text(markdown, encoding="utf-8")
