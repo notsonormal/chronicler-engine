@@ -1,0 +1,99 @@
+# JobBusy: the TLA+ model of the Job and the busy state
+
+`JobBusy.tla` is the spec-level model for `../spec.md`. States are what a spec scenario can observe. Actions are what a person or the model does. Each invariant and temporal property names its requirement (`R<n>` of `spec.md`) and its scenarios in the form `[docs/specs/<file>.md] SCENARIO: <n>`.
+
+## Run TLC
+
+TLC comes from `mise` (it pins java temurin-25 and tla2tools 1.7.4 in `mise.toml` of the Go repo). From the folder of the Go repo:
+
+```bash
+JAR=$(~/.local/bin/mise where http:tla2tools)/tla2tools.jar
+M=/workspace/chronicler-engine/work/wayfinder-maps/go-port/assets/d1/model
+~/.local/bin/mise exec -- java -XX:+UseParallelGC -Xmx4g -cp "$JAR" tlc2.TLC \
+    -workers 3 -terse -config "$M/core.cfg" -metadir /tmp/tlc-core "$M/JobBusy.tla"
+```
+
+Replace `core` with the name of another config. `-metadir` must be outside this folder. The machine had 3 cores and 4 GB for TLC. Run one config at a time: two at once ran out of memory.
+
+## What the model holds
+
+- **7 variables:** `G` (one record per Game: story, Swipes, dock set, Options failure, toggle, failure line, Action box, Rewrite chat, Autoplay run, Cycles), `jb` (one record per accepted Job, numbered by its accept), `late` (stopped Jobs whose model answer is still to come), `health` (the Healthy or Degraded state of the Narrator, the Quantifier, the Options Agent and the Story memory writer), `active` (the active Game), `page` (the Game that the open page shows), `next` (the number of the next accept).
+- **34 actions** (20 by the person, 14 by the model). Person: `Typing`, `PageLoad`, `StaleRefused`, `SendAccept` (typed Action, Continue, `/guide`, `/impersonate`, `/options`), `Accept500`, `Refused`, `StopFails` (a Stop that cannot read the dock), `RetryAccept`, `RetriggerAccept`, `DraftAccept` (a request, Another Draft), `UseAccept`, `UseAcceptFails`, `SwipeSwitch`, `RemoveLastMessage`, `SaveGameSettings`, `StartRun`, `Stop`, `SwitchGame`, `ResetGame`, `RemoveGame`. Model: `WriteOk`, `WriteFails`, `QuantifyOk`, `QuantifyFails`, `EventOk`, `EventFails`, `OptionsDone`, `OptionsMissing`, `WriteAheadDone`, `Panic`, `LateAnswer`, `RunNext`, `RunAcceptFails`, `RunRelease`.
+- The model has **no** code names. A "number" of a Job (its accept number) is only a way to say "the Job that was accepted n-th". A design need not keep it.
+- The failure kinds are grouped: `Call` (an unnamed failure, an empty answer, a timeout, the provider causes), `Empty`, `Room`, `Save`, `Missing`, `Contradiction`, `Event`, `Internal`. `LineLost` is the failure line that cannot be saved (spec gap G2), `StopFail` is the Stop that cannot read the dock (R27a).
+- **Not in the model:** the Trigger Role (R39), the race of two accepts at the same moment (R3), the revision (R41 to R43), the words of a failure line (R37), a request that names no Game (R31a), the status codes. A design checks these in its own tests.
+- **One chat for each Message** is in the model (R21a, rewrite 33): `G.chats` holds one chat state for each Message of the story. A delete of the last Message brings back the chat of the one before it.
+
+## Bounds and constants
+
+| Constant | Meaning |
+|---|---|
+| `Games`, `JobGames` | the Games (2 at most), and the Games on which a Job or a run may start |
+| `MaxJobs` | the most Jobs that one run of the model accepts (2, 3 for `chat.cfg`, `reach-use.base` and `runlive.cfg`) |
+| `MaxMsgs`, `MaxSwipes` | the most Messages in a story, the most Swipes of the last Message |
+| `Budget` | the Budget of an Autoplay run; 0 means no runs |
+| `KindsOn` | which requests the person may send |
+| `Faults` | which failures the model may cause |
+| `WaChoices` | `{FALSE}`, or `{TRUE, FALSE}` when the write ahead after a Narration is in the run |
+| `ToggleInit` | the values of "Generate options after each narration" that a Game may start with, and that a Save may set |
+| `GameOps` | which changes of a Game the person makes: `Switch`, `Reset`, `Delete` |
+
+The model checks a Game with up to 5 Messages and up to 2 Swipes. A bigger `MaxJobs` made some configs run more than 20 minutes (`MaxJobs = 4` in `chat.cfg` ran 14 minutes without finishing), so most configs use 2: two Jobs are what the questions of the busy state need (one Job that holds Send, one Job in the tail, one new accept). `chat.cfg` and the reach checks of a Draft use on an Input use 3 Jobs with fewer other requests.
+
+## The configs
+
+All ran on the same machine, one at a time, on the final model. The state counts do not change when the run is repeated.
+
+| Config | What it checks | States generated | Distinct states | Depth | Time | Result |
+|---|---|---|---|---|---|---|
+| `core.cfg` | One Game: typed Action, Continue, `/impersonate`, `/options`, Retry, Retrigger, a swipe switch, a Save, Stop (also a Stop that cannot read the dock), a Quantifier or event failure, a panic, a late answer, the write ahead with the toggle on or off. | 6,053,786 | 1,120,596 | 19 | 218 s | passes |
+| `options.cfg` | The Options Step with the toggle on, the write ahead, `/impersonate`, Retry, a swipe switch, an `/options` Job that cannot read the settings. A second Job accepted during the tail: a late set dropped, Send and Stop meet the tail. | 1,154,269 | 261,982 | 20 | 46 s | passes |
+| `rewrite.cfg` | The Draft Job, Another Draft, the use of a Draft, Retry, a swipe switch, a delete of the last Message, Stop; a Rewrite chat for each Message; the write ahead after a used Draft. | 3,735,731 | 727,008 | 27 | 161 s | passes |
+| `chat.cfg` | A Draft on a typed Input (reached after a delete of its Narration), the use of a Draft on it (no Job, the failure line stays), and a delete that brings back the chat of the Message before. | 1,513,775 | 352,018 | 35 | 76 s | passes |
+| `autoplay.cfg` | An Autoplay run of up to 2 Cycles (Budget 2): Continue, first Option or Impersonate; Stop; a refused write; a failure that ends the run; an accept that cannot read a record; Retrigger; the lost failure line (`LineLost`). | 812,777 | 151,742 | 20 | 30 s | passes |
+| `rungames.cfg` | An Autoplay run with a Game switch, a reset and a delete of its Game (2 Games, Budget 1, 2 Jobs). | 1,613,181 | 289,759 | 26 | 43 s | passes |
+| `games.cfg` | Two Games: a stale page, a Game switch, a reset and a delete of a Game that a Job holds; a late answer after each; a Job that goes on in a Game that is not active. | 6,051,004 | 837,798 | 27 | 181 s | passes |
+| `live.cfg` | The temporal property `JobsEnd` with weak fairness of every model step. | 345,529 | 103,278 | 19 | 26 s | passes |
+| `runlive.cfg` | The temporal property `RunEnds` (3 Jobs, Budget 1, Continue and Impersonate only). | 245,842 | 55,772 | 28 | 32 s | passes |
+
+All ran on the final model, one at a time (3 workers on 3 cores). `rungames.cfg` and `runlive.cfg` have small bounds because the larger ones (3 Jobs) ran past 15 minutes. The config `core.cfg` is bigger than in the first version because the Stop that fails and the write ahead are in it.
+
+Every config checks the invariants `TypeOK`, `OneFrontJob`, `RunHoldsGame`, `RunJobsOnlyInRun`, `GoneGameHoldsNothing`, `StoryKeepsOpening`, `ReadyMeansNothingHolds`, `NoDoubleAction`, `NoWriteAheadAfterFailure` (R12) and the action properties `InputWithNarration`, `LateOptionsDropped`, `DeleteGivesEarlierChatBack` (R21a), `UseOnInputStartsNoJob` (R21), `FailedWriteAheadShowsNoLine` (R39), `FailureClearedOnlyBy`, `StopLeavesIdle`, `StopClearsOptionsFailure`, `StopGivesActionBack`, `FailedJobGivesActionBack`, `LateAnswerChangesNothing`, `RefusalWritesNothing`, `JobWritesOwnGameOnly`, except `live.cfg` and `runlive.cfg`, which check only `JobsEnd` and `RunEnds`. (Each config lists the properties that apply to it. `TypeOK` also checks that a dock set and a chat are real.)
+
+## Is the model empty? The reach checks
+
+`reach.base`, `reach-wa.base`, `reach-use.base` and `run-reach.sh` run 24 "must fail" checks. Each is an invariant `NR_*` (or an action property: `NR_LateSetDropped`, `NR_EarlierChatBack`, `NR_UseOnInput`) that says "this state never happens". TLC must report a violation and show a trace. All 24 do, so each state is reachable: two live Jobs of one Game, a failure line while a tail runs, an Action given back, a late answer still to come, a run that plays its Cycles, a run that ends on a failure, a used Draft, an event Message, a second Swipe, an offered set, an Options failure, a stale page, a stale page after a reset, a removed Game, a late Options set that the dock drops, a failure line that cannot be saved, an event Narration that the Quantifier read, an Options Step after a failed Job, an `/options` Job that cannot read the settings, a delete that brings back an earlier chat, a Draft used on a typed Input, a write ahead after an Impersonate Job and after a used Draft, and a Degraded Story memory Role. The three action properties are about steps, so they show a trace of a step.
+
+```bash
+export TLC_CMD=<a script that takes "reach/<name>" and runs TLC on reach/<name>.cfg as above>
+model/run-reach.sh                 # all 24
+model/run-reach.sh NR_UseOnInput   # one
+```
+
+All 24 run in 177 s together (3 cores). The reach checks write their traces to `model/reach/` (delete it after the run).
+
+## Does the model catch a mistake? Mutation checks
+
+Eleven single-change mutations of the model. Each one is caught by the invariant or property named here, on the config named here. (The mutations are not kept: apply the change to a copy of the model.)
+
+| Mutation | Config | Caught by |
+|---|---|---|
+| Send is held by a run only, not by a Job | `core` | `OneFrontJob` |
+| A Stop gives no Action back | `core` | `StopGivesActionBack` |
+| A Stop keeps the failure line | `core` | `StopLeavesIdle` |
+| A Stop keeps the Options failure | `options` | `StopClearsOptionsFailure` |
+| A late Options set is not dropped | `options` | `LateOptionsDropped` |
+| A failed Job gives no Action back | `core` | `FailedJobGivesActionBack` |
+| The write ahead runs after a failed Job | `options` | `NoWriteAheadAfterFailure` |
+| A failed write ahead writes a failure line | `options` | `FailedWriteAheadShowsNoLine` |
+| The use of a Draft on a typed Input clears the failure line | `chat` | `UseOnInputStartsNoJob` |
+| A delete of the last Message wipes the chat of the Message before | `chat` | `DeleteGivesEarlierChatBack` |
+| An accept clears the failure line of every Game | `games` | `FailureClearedOnlyBy` |
+
+## What the checks do not prove
+
+- `LateAnswerChangesNothing` and `RefusalWritesNothing` hold because the model defines a late answer and a refusal as steps that write nothing. They restate requirements R29 and R25 as tests for the design. The model cannot check that a design guards its writes.
+- R41 to R43 (the revision) are not in the model. A design checks them in its own tests: every step of the model that changes `G` or `jb` is a write that raises the revision.
+- The bounds are small (2 or 3 Jobs, 2 Games, 5 Messages). A bug that needs more Jobs at once is not found.
+- Two checks need two config runs of a different shape (`chat.cfg` for the Rewrite chats, `rungames.cfg` for a run with a Game change), because one config with every request on is too big for TLC in minutes.
+- No TLC run found two spec scenarios that cannot both hold. The gaps of `spec.md` §6 come from reading the scenarios against each other and from the interleavings that the model reaches.

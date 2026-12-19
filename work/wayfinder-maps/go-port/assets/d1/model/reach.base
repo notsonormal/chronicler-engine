@@ -1,0 +1,15 @@
+\* Base of the reachability checks. run-reach.sh adds one INVARIANT or PROPERTY.
+SPECIFICATION Spec
+CONSTANTS
+    Games = {g1, g2}
+    JobGames = {g1}
+    MaxJobs = 2
+    MaxMsgs = 5
+    MaxSwipes = 2
+    Budget = 2
+    KindsOn = {"typed", "imp", "opts", "Retry", "Retrigger", "Run", "Draft", "DraftAgain", "Use", "Swipe", "Delete", "Save"}
+    Faults = {"Call", "Contradiction", "Event", "Missing", "LineLost", "Memory"}
+    WaChoices = {FALSE}
+    ToggleInit = {TRUE}
+    GameOps = {"Switch", "Reset", "Delete"}
+CHECK_DEADLOCK FALSE

@@ -1,0 +1,15 @@
+\* Base of the reachability check of a Draft use on a typed Input (reached after a delete of its Narration). run-reach.sh adds one PROPERTY.
+SPECIFICATION Spec
+CONSTANTS
+    Games = {g1}
+    JobGames = {g1}
+    MaxJobs = 3
+    MaxMsgs = 4
+    MaxSwipes = 2
+    Budget = 0
+    KindsOn = {"typed", "Delete", "Draft", "Use"}
+    Faults = {"Call"}
+    WaChoices = {FALSE}
+    ToggleInit = {TRUE}
+    GameOps = {}
+CHECK_DEADLOCK FALSE
