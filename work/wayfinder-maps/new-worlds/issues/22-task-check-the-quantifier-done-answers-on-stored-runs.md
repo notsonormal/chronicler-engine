@@ -146,7 +146,7 @@ The check replays stored Quantifier calls of The PK Girl runs in new versions of
 
 ## Answer
 
-Built on `new-worlds/integration` (`202634c6` and `3a1c7b60`, merged as `01a1a657`). The labels were frozen in `b82573f9`. The replay ran on 2026-12-19 with `--repeats 1` on `opencode-go-deepseek-v4.1-flash`, reasoning effort `low`, as in the runs. It cost $0.83 in all, under the $1 cap. The trial folders are in `~/.local/share/chronicler-evidence/new-worlds/done-check/replays/`.
+Built on `new-worlds/integration` (`202634c6` and `3a1c7b60`, merged as `01a1a657`). The labels were frozen in `b82573f9`. The replay ran on 2026-12-19 with `--repeats 1` on `opencode-go-deepseek-v4.1-flash`, reasoning effort `low`, as in the runs. The three replays cost $0.81 in all ($0.52, $0.22 and $0.07), under the $1 cap. The trial folders are in `~/.local/share/chronicler-evidence/new-worlds/done-check/replays/`.
 
 **The marks.** Nine reader sub-agents marked 42 sentences. 38 are "done when" sentences that the runs asked. The other 4 are "Cassie is free." for the ticket 15 runs, which did not ask it. The coordinator checked each mark against the story review of its run. Two marks moved to the later Message of the review, Cassie free at 51 (ticket 15 Achiever) and at 100 (ticket 19 Killer). The labels of `quantifier-pk-girl-done` are 345 "not done", 20 "done" and 51 "unclear".
 
