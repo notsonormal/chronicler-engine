@@ -62,9 +62,9 @@ How does a World's story move to its next part, and what does the narrator get f
 
 ### One case for the tags of the prompts (owner, 2026-12-19)
 
-24. **Every tag in every prompt uses PascalCase.** 33 of the 43 tags already do. The 10 others change: the preset sections `<role>`, `<instructions>`, `<writing_style>`, `<output_format>` and `<global_rules>`, the Quantifier blocks `<available_rooms>`, `<available_character_ids>`, `<objective>` and `<done_when>`, and the Options answer tag `<suggestion>`. A guardrail test checks every tag that the engine writes.
+24. **Every tag in every prompt uses PascalCase.** 33 of the 43 tags already do. The 10 others change: the preset sections `<role>`, `<instructions>`, `<writing_style>`, `<output_format>` and `<global_rules>`, the Quantifier blocks `<available_rooms>`, `<available_character_ids>`, `<objective>` and `<done_when>`, and the Options answer tag `<suggestion>`. A guardrail test checks every tag that the engine writes. *Changed by the owner on 2026-12-19, after ticket 22: no guardrail test.*
 25. **The newest history entry gets one name, `<LatestMessage>`.** The narrator prompt calls it `<LastMessage>` today.
-26. **Task ticket 23 makes the change on `new-worlds/integration`, after the check of ticket 22.** Ticket 22 replays the Quantifier calls in a third version with the new names and today's question. The 84 labelled cases of `quantifier-jev-second` replay with the old and the new names. The narrator tags are not measured. The eval loop reads a tag under either name, and the upgrade step writes the new names into the text of copied presets.
+26. **Task ticket 23 makes the change on `new-worlds/integration`, after the check of ticket 22.** Ticket 22 replays the Quantifier calls in a third version with the new names and today's question. The 84 labelled cases of `quantifier-jev-second` replay with the old and the new names. The narrator tags are not measured. The eval loop reads a tag under either name, and the upgrade step writes the new names into the text of copied presets. *Changed by the owner on 2026-12-19, after ticket 22: ticket 23 goes ahead with no upgrade step, and a database made before it is deleted.*
 
 ### The Quantifier check (ticket 22, 2026-12-19)
 
@@ -121,7 +121,7 @@ The brief's section 8 gives the order.
 - Which calls get the story frame and the writing style.
 - A failed event call still ends its Objective (known engine fault, the ticket 19 report).
 - How hard a story pulls, and what a free World with no Objectives gets.
-- Whether to build in Rust now or in the Go port.
+- ~~Whether to build in Rust now or in the Go port.~~ In Rust now. The new-worlds map goes on while the Go port runs (owner, 2026-12-19).
 
 ## Output
 
