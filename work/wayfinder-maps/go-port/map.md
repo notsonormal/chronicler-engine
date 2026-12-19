@@ -23,6 +23,7 @@ The owner plays on the Go version and no longer on the Rust version. Every part 
 ## Decisions so far
 
 - **The plan** ([language-port 09](../../_closed/language-port/issues/09-task-write-the-port-plan.md)): approved by the owner on 2026-12-19. The blind designers are `opencode-go/glm-5.3-flash`, `opencode-go/deepseek-v4.1-flash` and `anthropic/claude-opus-5-5`.
+- **The repo setup** ([01](issues/01-build-set-up-the-go-repo.md)): done on 2026-12-19, Go `main` at `28936b3`. The gate takes 20 s warm and 179 s cold. A browser flake was a bug in the shared JS ([issue 103](../../issues/pending/103-bug-scroll-anchoring-unpins-the-story-log-while-images-load.md)).
 
 ## Not yet specified
 

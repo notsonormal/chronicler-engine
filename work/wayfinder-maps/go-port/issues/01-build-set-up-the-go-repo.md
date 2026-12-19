@@ -1,7 +1,7 @@
 # Build: set up the Go repo (slice P)
 
 Type: build
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -67,3 +67,18 @@ The script names below are suggestions. Pick other names if they fit the repo be
 
 - The real TLA+ models and the observer calls in the busy state: tickets 02 and 04.
 - `harper-ls` and the release script: ticket 17.
+
+## Answer
+
+Done on 2026-12-19. Merged into the Go repo's `main` as `28936b3` (branch `go-port/01-setup`). The first sync came from Rust `main` at `7bef27a`. No shared file differed.
+
+- **Gate times** (fresh clone in `/tmp`, empty `GOCACHE` and lint cache; then warm): drift check 13 s / 0 s, public check 2 s / 1 s, `gofmt` and `go vet` 40 s / 1 s, `golangci-lint` 18 s / 1 s, `go test -race` 91 s / 3 s, trace validation 1 s / 1 s, browser tests 14 s / 13 s. Total 179 s cold, 20 s warm. The coordinator's own run in the worktree: 22 s, then 4 browser runs in a row green.
+- **Size:** 39 test binaries. 151 new production lines (`shared.go`, `tracelog.go`, `observe.go`) against a guess of 250. The other production changes are lint fixes.
+- **Checks shown:** one changed byte of `CONTEXT.md` fails the drift check, and the restore passes it. The toy model accepts its allowed log and refuses `goes-down.ndjson`. The Go test fails when the refused log is put in place of the allowed one. A browser run waited 11 s for a holder of the slot, and the Rust `machine_slot.py --status` names a Go holder, so both repos see the same lock.
+- **Pre-public check:** the tracked files are clean. `--history` finds 33 hits in old blobs: `docs/design.md` (15), an early `tlc_check.sh` (6, false positives on `$work/`), the old `run.py` and `AGENTS.md` (3), and 6 Rust file names in Go comments. No secret and no commit-message hit. These are for ticket 19, which publishes a clean first commit.
+- **Departures:**
+  - The public check also fails on Rust source file names (`*.rs`), and 11 such comments now say "the Rust repo".
+  - Secrets: `gitleaks` 8.30.1 through `mise`, with no fallback list.
+  - One `//nolint:contextcheck` in `bootstrap`, because shutdown must run after the context is done.
+  - The coordinator made `tests/browser/run.py` stop with the first-run command when `node_modules` is missing. Before that, `npx` installed an unpinned Playwright and failed.
+- **The browser flake:** 5 of the first 9 gate runs failed `browser_story_log.md` 18. The cause is a bug in the shared dashboard JS: Chrome's scroll anchoring fires a `scroll` event while images grow the log, and the handler drops the pin before the images' `load` events can follow. Filed as [issue 103](../../../issues/pending/103-bug-scroll-anchoring-unpins-the-story-log-while-images-load.md) for a fix in the Rust repo. The Go test of scenario 18 now holds the image requests, so it checks only what the scenario says. Scenario 15 waits for the images before it scrolls.
