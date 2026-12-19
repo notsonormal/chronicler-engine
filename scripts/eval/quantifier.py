@@ -296,8 +296,8 @@ def parse_quantifier_tail(tail):
     new = NEW_TAIL.fullmatch(tail)
     if not new:
         raise RequestShapeError(
-            "its data block is not <available_character_ids>..</available_character_ids>, a blank line, "
-            "<available_rooms>..</available_rooms>, and nothing, today's Objective block and question, "
+            "its data block is not <AvailableCharacterIds>..</AvailableCharacterIds>, a blank line, "
+            "<AvailableRooms>..</AvailableRooms>, and nothing, today's Objective block and question, "
             "or the new Objectives block and question after it"
         )
     block = new.group("block")
@@ -322,8 +322,8 @@ def quantifier_data_of(data):
     found = DATA_HEAD.match(data)
     if not found:
         raise RequestShapeError(
-            "its data block is not <available_character_ids>..</available_character_ids>, a blank line, "
-            "<available_rooms>..</available_rooms>, and nothing, today's Objective block and question, "
+            "its data block is not <AvailableCharacterIds>..</AvailableCharacterIds>, a blank line, "
+            "<AvailableRooms>..</AvailableRooms>, and nothing, today's Objective block and question, "
             "or the new Objectives block and question after it"
         )
     characters = tuple((cid, html.unescape(name)) for cid, name in CHARACTER_PATTERN.findall(found.group("characters")))
@@ -335,7 +335,7 @@ def quantifier_data_of(data):
 def parse_quantifier_system(text):
     markers = list(DATA_MARKER.finditer(text))
     if not markers:
-        raise RequestShapeError("its system message holds no data block that starts with <available_character_ids>")
+        raise RequestShapeError("its system message holds no data block that starts with <AvailableCharacterIds>")
     marker = markers[-1]
     head = text[: marker.start() + 2]
     data = text[marker.start() + 2 :]

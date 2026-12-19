@@ -15,7 +15,7 @@ No prompt part holds a Markdown image. The LLM call recorder takes every image o
 
 The prompt is a sequence of ten layers mapped from SillyTavern's Prompt Manager.
 
-A post-history splice of `<writing_style>` and `<output_format>` sits between Layer 7 and Layer 8. It joins the last `user` message too. Every call that `PromptAssembler` builds, including Impersonate and a Draft of an Input, carries a closing sentence on dramatic irony. That sentence ends the prompt after `<PlayerInput>` and `<Guide>`, or stands right before `<Rewrite>` on a Draft call.
+A post-history splice of `<WritingStyle>` and `<OutputFormat>` sits between Layer 7 and Layer 8. It joins the last `user` message too. Every call that `PromptAssembler` builds, including Impersonate and a Draft of an Input, carries a closing sentence on dramatic irony. That sentence ends the prompt after `<PlayerInput>` and `<Guide>`, or stands right before `<Rewrite>` on a Draft call.
 
 Every card list renders in Character id order.
 
@@ -28,7 +28,7 @@ The layers sit in these prompt parts, in this order:
 
 | Layer | Name | SillyTavern Equivalent | Prompt part | Content |
 |-------|------|----------------------|------|---------|
-| 0 | System | Main Prompt | `system` | XML-wrapped `<role>` and `<instructions>` from the Game's system preset, plus `<global_rules>` injected from `world.json` |
+| 0 | System | Main Prompt | `system` | XML-wrapped `<Role>` and `<Instructions>` from the Game's system preset, plus `<GlobalRules>` injected from `world.json` |
 | 1 | Character Cards | Character Description | first `user` | `<CharacterCards>` cards for every always-on Character (after active card changes), including secrets, relationships to always-on Characters, and example dialogue |
 | 2 | Player | Persona Description | first `user` | `<Persona>` Persona card (after active card changes), including `secrets`, `relationships` when non-empty, and `example_dialogue` when set. On an Impersonate generation and a Draft of an Input, `<Persona>` holds **only** non-empty `secrets`, `relationships`, and `example_dialogue` (because the impersonate preset supplies the rest) and is omitted when all three are empty |
 | 3 | World Info | World Info / Lorebook | first `user` | `<WorldLore>` world name, world description, and every always-on lore entry |
@@ -70,7 +70,7 @@ Tags wrap the entries:
 
 - `<ConversationHistory>` opens at the start of the first history entry.
 - `</ConversationHistory>` closes at the end of the second-to-last history entry.
-- `<LastMessage>` and `</LastMessage>` wrap the last history entry.
+- `<LatestMessage>` and `</LatestMessage>` wrap the last history entry.
 
 A history of one entry has the last-message tags only. The tags are not stored. Each call builds them again, so the tags move on the next call.
 
@@ -94,11 +94,11 @@ Once the history passes its space, a share of the history space holds `<StoryMem
 
 | Section | Source | XML Tag | System / User |
 |---------|--------|---------|---------------|
-| **Role** | Preset `role` field | `<role>` | System |
-| **Instructions** | Preset `instructions` field | `<instructions>` | System |
-| **Writing Style** | Preset `writing_style` field | `<writing_style>` | User (post-history splice) |
-| **Global Rules** | `world.json` `global_rules` array | `<global_rules>` | System |
-| **Output Format** | Preset `output_format` field | `<output_format>` | User (post-history splice) |
+| **Role** | Preset `role` field | `<Role>` | System |
+| **Instructions** | Preset `instructions` field | `<Instructions>` | System |
+| **Writing Style** | Preset `writing_style` field | `<WritingStyle>` | User (post-history splice) |
+| **Global Rules** | `world.json` `global_rules` array | `<GlobalRules>` | System |
+| **Output Format** | Preset `output_format` field | `<OutputFormat>` | User (post-history splice) |
 
 ## Single-User-Message Mode
 

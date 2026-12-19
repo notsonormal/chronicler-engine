@@ -160,18 +160,18 @@ impl PromptPreset {
         };
         let mut parts = Vec::new();
         if let Some(role) = self.role.as_deref() {
-            parts.push((PresetField::Role, wrap_xml(&render_text(role), "role")));
+            parts.push((PresetField::Role, wrap_xml(&render_text(role), "Role")));
         }
         if let Some(instructions) = self.instructions.as_deref() {
             parts.push((
                 PresetField::Instructions,
-                wrap_xml(&render_text(instructions), "instructions"),
+                wrap_xml(&render_text(instructions), "Instructions"),
             ));
         }
         if let Some(writing_style) = self.writing_style.as_deref() {
             parts.push((
                 PresetField::WritingStyle,
-                wrap_xml(&render_text(writing_style), "writing_style"),
+                wrap_xml(&render_text(writing_style), "WritingStyle"),
             ));
         }
         if let Some(rules_block) = render_global_rules_xml(global_rules, template_vars) {
@@ -180,7 +180,7 @@ impl PromptPreset {
         if let Some(output_format) = &self.output_format {
             parts.push((
                 PresetField::OutputFormat,
-                wrap_xml(&render_text(output_format), "output_format"),
+                wrap_xml(&render_text(output_format), "OutputFormat"),
             ));
         }
         parts

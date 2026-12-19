@@ -1423,7 +1423,7 @@ async fn test_preset_samplers_and_connection_max_output_set_the_calls_http() {
     let model = Arc::new(
         ScriptedModel::new()
             .turn("You look around.")
-            .options("<suggestion>Search the desk</suggestion>"),
+            .options("<Suggestion>Search the desk</Suggestion>"),
     );
     let (app, state, storage) =
         app_with_script_and_agents(Arc::clone(&model), settings, configured_runner);
@@ -1566,7 +1566,7 @@ async fn run_look_and_options_under(
     let model = Arc::new(
         ScriptedModel::new()
             .turn("You look around.")
-            .options("<suggestion>Search the desk</suggestion>"),
+            .options("<Suggestion>Search the desk</Suggestion>"),
     );
     let (app, state, storage) =
         app_with_script_and_agents(Arc::clone(&model), settings, configured_runner);

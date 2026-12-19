@@ -118,9 +118,9 @@ The wait before each story call in pack.md holds the time of the player's own ca
 
 ## Story Review
 
-The judges score one answer at a time. They cannot see a stalled scene, a villain that the narrator invented, or a Character that vanished. The players' notes say "fun" about almost everything. So a pack gets a **story review**: one `reviewer` sub-agent reads the whole run and writes `story-review.md` next to the pack.
+The judges score one answer at a time. They cannot see a stalled scene, a villain that the narrator invented, or a Character that vanished. The players' notes say "fun" about almost everything. So a pack gets a **story review**: one `reviewer` sub-agent reads the whole run and writes story-review.md next to the pack.
 
-The reviewer reads `pack.md` first, then `story.json` for the stored state of each Message, and `calls.jsonl` for what the narrator saw. It cites Message numbers for every claim, and marks each claim known or inferred. The review has these ten headings:
+The reviewer reads pack.md first, then `story.json` for the stored state of each Message, and `calls.jsonl` for what the narrator saw. It cites Message numbers for every claim, and marks each claim known or inferred. The review has these ten headings:
 
 1. **Story so far.** The plot in 8 to 15 beats with Message ranges. Which beats match the intended story, where invented plot took over, and whether the invention is good or a derailment. Which steps of the source the run reached.
 2. **Momentum.** Stalls, loops, a scene played again, a negotiation that never resolves. Whether each Narration ends with something to act on. Whether tension rises and releases.

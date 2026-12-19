@@ -396,7 +396,7 @@ fn test_the_request_lists_the_added_rooms_after_the_map_rooms_in_id_order() {
 
     let system = model.calls()[0].system_prompt();
     let rooms_block = system
-        .split("<available_rooms>")
+        .split("<AvailableRooms>")
         .nth(1)
         .expect("a Room list");
     let ids: Vec<&str> = rooms_block

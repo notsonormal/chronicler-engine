@@ -292,8 +292,8 @@ struct LayerRenderer<'a> {
 
 const HISTORY_OPEN: &str = "<ConversationHistory>\n";
 const HISTORY_CLOSE: &str = "\n</ConversationHistory>";
-const LAST_MESSAGE_OPEN: &str = "<LastMessage>\n";
-const LAST_MESSAGE_CLOSE: &str = "\n</LastMessage>";
+const LAST_MESSAGE_OPEN: &str = "<LatestMessage>\n";
+const LAST_MESSAGE_CLOSE: &str = "\n</LatestMessage>";
 /// Before-history user part plus worst-case separate after-history part (which joins a trailing user entry).
 const FIXED_USER_PARTS: usize = 2;
 

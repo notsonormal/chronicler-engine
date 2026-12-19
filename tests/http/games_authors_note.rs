@@ -9,8 +9,8 @@ use crate::support::app_wiring::app_with_script;
 use crate::support::http_fixtures::{active_game, save_game_settings};
 use crate::support::http_requests::act;
 
-const SET_A: &str = "<suggestion>Search the desk</suggestion>\
-<suggestion>Question the guard</suggestion><suggestion>Leave the hall</suggestion>";
+const SET_A: &str = "<Suggestion>Search the desk</Suggestion>\
+<Suggestion>Question the guard</Suggestion><Suggestion>Leave the hall</Suggestion>";
 const OPTIONS_QUESTION: &str = "Based on the scene above";
 
 fn calls_of(model: &ScriptedModel, role: Role) -> Vec<ModelCall> {
@@ -81,7 +81,7 @@ async fn test_the_authors_note_shows_near_the_end_of_every_narrator_call_and_of_
         &last_user_part(&impersonate),
         &block,
         "<CharactersPresent>",
-        "<writing_style>",
+        "<WritingStyle>",
     );
 
     save_game_settings(&app, &state, |settings| settings.options_always_on = true).await;
@@ -94,7 +94,7 @@ async fn test_the_authors_note_shows_near_the_end_of_every_narrator_call_and_of_
         &last_user_part(&narration),
         &block,
         "<CharactersPresent>",
-        "<writing_style>",
+        "<WritingStyle>",
     );
     let options = calls_of(&model, Role::Options)
         .pop()

@@ -10,15 +10,18 @@ The story is read from one call of the pack:
 - A Narration or an event Narration: the call that wrote it. A call matches an entry when
   its answer and the entry's text are the same once the white space is joined. A Narration
   comes from a ``narration`` call and an event Narration from an ``event-narration`` call.
-  The Input is the ``<LastMessage>`` block of the call's last user message, and an event
+  The Input is the ``<LatestMessage>`` block of the call's last user message, and an event
   Narration has none.
 - An Input, typed or impersonated: the ``narration`` call of the Narration that answers it,
-  which is the one whose ``<LastMessage>`` holds the Input's text.
+  which is the one whose ``<LatestMessage>`` holds the Input's text.
 
-The ``FullStory`` holds the ``<global_rules>`` block of the call's system message, the first user
+Each renamed tag is read under either its old or its new name: ``<LastMessage>`` or
+``<LatestMessage>``, and ``<global_rules>`` or ``<GlobalRules>``.
+
+The ``FullStory`` holds the ``<GlobalRules>`` block of the call's system message, the first user
 message (Character cards, lore, story memory), the history messages as stored, the player's
 Input and the text of the entry. The history is the messages between the first and the last user
-message; a ``<LastMessage>`` wrapper on its last message (the Narration that fired a Trigger,
+message; a ``<LatestMessage>`` wrapper on its last message (the Narration that fired a Trigger,
 for an event Narration) is removed. The Input is the player's action for a Narration, and none
 for an event Narration or an Input.
 
@@ -41,10 +44,16 @@ from errors import EvalError
 HOME_OF_ANOTHER_MACHINE = "/home/node/"
 WRITING_KINDS = ("narration", "event-narration")
 INPUT_TYPE = "Input"
-GLOBAL_RULES_MARKER = "\n\n<global_rules>\n"
-GLOBAL_RULES_BLOCK = re.compile(r"<global_rules>\n(?:(?!</?global_rules>)[\s\S])*\n</global_rules>")
-LAST_MESSAGE_BLOCK = re.compile(r"<LastMessage>\n([\s\S]*?)\n</LastMessage>")
-LAST_MESSAGE_WRAPPER = re.compile(r"<LastMessage>\n([\s\S]*)\n</LastMessage>")
+GLOBAL_RULES_MARKER = re.compile(r"\n\n<(?:global_rules|GlobalRules)>\n")
+GLOBAL_RULES_BLOCK = re.compile(
+    r"<(?P<tag>global_rules|GlobalRules)>\n(?:(?!</?(?P=tag)>)[\s\S])*\n</(?P=tag)>"
+)
+LAST_MESSAGE_BLOCK = re.compile(
+    r"<(?P<tag>LastMessage|LatestMessage)>\n(?P<text>[\s\S]*?)\n</(?P=tag)>"
+)
+LAST_MESSAGE_WRAPPER = re.compile(
+    r"<(?P<tag>LastMessage|LatestMessage)>\n(?P<text>[\s\S]*)\n</(?P=tag)>"
+)
 
 
 class StoryError(EvalError):
@@ -85,17 +94,18 @@ def pack_folder_of_case(case, set_sources):
 
 
 def last_message_of(call):
-    """The text of ``<LastMessage>`` in the last user message of a narrator call, or None."""
+    """The text of ``<LatestMessage>`` (or ``<LastMessage>``) in the last user message of a narrator call, or None."""
     final = call["messages"][-1]["text"] if call["messages"] else ""
     found = LAST_MESSAGE_BLOCK.search(final)
-    return found.group(1) if found else None
+    return found.group("text") if found else None
 
 
 def global_rules_of(system_text):
-    at = system_text.rfind(GLOBAL_RULES_MARKER)
+    markers = list(GLOBAL_RULES_MARKER.finditer(system_text))
+    at = markers[-1].start() if markers else -1
     block = system_text[at + 2 :] if at >= 0 else ""
     if not GLOBAL_RULES_BLOCK.fullmatch(block):
-        raise StoryError("its system message does not end with a <global_rules> block")
+        raise StoryError("its system message does not end with a <GlobalRules> block")
     return block
 
 
@@ -135,10 +145,10 @@ def story_at(pack, entry_id):
     history = [{"role": message["role"], "content": message["text"]} for message in story_messages[:-1]]
     wrapper = LAST_MESSAGE_WRAPPER.fullmatch(history[-1]["content"]) if len(history) > 1 else None
     if wrapper:
-        history[-1] = {"role": history[-1]["role"], "content": wrapper.group(1)}
+        history[-1] = {"role": history[-1]["role"], "content": wrapper.group("text")}
     player_input = None
     if entry["message_type"] != INPUT_TYPE and call["kind"] == "narration":
         player_input = last_message_of(call)
         if player_input is None:
-            raise StoryError(f"{where}: call {call['id']} holds no <LastMessage> with the player's Input")
+            raise StoryError(f"{where}: call {call['id']} holds no <LatestMessage> with the player's Input")
     return FullStory(entry_id, call["id"], global_rules, tuple(history), player_input, entry["text"])

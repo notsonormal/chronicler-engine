@@ -242,7 +242,7 @@ async fn test_no_image_line_of_the_author_reaches_a_prompt() {
     let model = Arc::new(
         ScriptedModel::new()
             .turn("You look around.")
-            .options("<suggestion>Wait</suggestion><suggestion>Leave</suggestion>"),
+            .options("<Suggestion>Wait</Suggestion><Suggestion>Leave</Suggestion>"),
     );
     let (app, state, storage) = app_with_data_and_script(imaged_world(), Arc::clone(&model));
 

@@ -26,15 +26,15 @@ fn test_assemble_prompt_text_with_all_sections() {
 
     let result = preset.assemble_text(&["Rule 1".into()], None);
 
-    assert!(result.contains("<role>"));
+    assert!(result.contains("<Role>"));
     assert!(result.contains("You are a narrator."));
-    assert!(result.contains("<instructions>"));
+    assert!(result.contains("<Instructions>"));
     assert!(result.contains("Be descriptive."));
-    assert!(result.contains("<writing_style>"));
+    assert!(result.contains("<WritingStyle>"));
     assert!(result.contains("Past tense."));
-    assert!(result.contains("<global_rules>"));
+    assert!(result.contains("<GlobalRules>"));
     assert!(result.contains("- Rule 1"));
-    assert!(result.contains("<output_format>"));
+    assert!(result.contains("<OutputFormat>"));
     assert!(result.contains("No GPTisms."));
 }
 

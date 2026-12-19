@@ -1323,12 +1323,16 @@ def history_block(call):
     text = call["user_prompt"]
     opens = [
         index
-        for index in (text.find("<ConversationHistory>"), text.find("<LastMessage>"))
+        for index in (
+            text.find("<ConversationHistory>"),
+            text.find("<LastMessage>"),
+            text.find("<LatestMessage>"),
+        )
         if index >= 0
     ]
     if not opens:
         return None
-    for closing in ("</LastMessage>", "</ConversationHistory>"):
+    for closing in ("</LatestMessage>", "</LastMessage>", "</ConversationHistory>"):
         end = text.rfind(closing)
         if end >= 0:
             return text[min(opens) : end + len(closing)]

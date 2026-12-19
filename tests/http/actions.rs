@@ -1460,14 +1460,14 @@ async fn test_typed_input_replaces_user_placeholder_and_leaves_other_macros_http
     let history_entry = narrator_call
         .parts
         .iter()
-        .find(|part| part.role == PromptRole::User && part.text.contains("<LastMessage>"))
+        .find(|part| part.role == PromptRole::User && part.text.contains("<LatestMessage>"))
         .expect("the narrator prompt history should carry the Input");
     let last_message = history_entry
         .text
-        .split("<LastMessage>\n")
+        .split("<LatestMessage>\n")
         .nth(1)
-        .and_then(|rest| rest.split("\n</LastMessage>").next())
-        .unwrap_or_else(|| panic!("expected <LastMessage> block: {}", history_entry.text));
+        .and_then(|rest| rest.split("\n</LatestMessage>").next())
+        .unwrap_or_else(|| panic!("expected <LatestMessage> block: {}", history_entry.text));
     assert_eq!(
         last_message, "Julian checks {{persona_background}}.",
         "prompt history must replace {{user}} and leave other macros unexpanded"

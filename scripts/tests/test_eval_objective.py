@@ -108,6 +108,19 @@ class FormTests(unittest.TestCase):
         self.assertTrue(messages[-1]["content"].startswith("<PlayerInput>\nI run.\n</PlayerInput>\n\n<LatestMessage>\nYou run\nto the end.\n"))
         self.assertTrue(messages[-1]["content"].endswith(request.QUESTION))
 
+    def test_a_new_name_global_rules_block_is_read_and_preserved(self):
+        story = full_story.story_at(make_pack(), 3)
+        new_rules = "<GlobalRules>\nStay in the story.\n</GlobalRules>"
+        messages = [
+            {"role": "system", "content": f"{request.INSTRUCTIONS}\n\n{new_rules}"},
+            *request.objective_messages(story, {"1": SENTENCE})[1:],
+        ]
+
+        parsed = request.parse_objective_request(messages)
+
+        self.assertEqual(parsed.global_rules, new_rules)
+        self.assertTrue(messages[0]["content"].startswith(request.INSTRUCTIONS + "\n\n<GlobalRules>"))
+
     def test_an_input_has_no_player_input_block(self):
         self.assertTrue(objective_case(entry_id=2)["messages"][-1]["content"].startswith("<LatestMessage>\nI run.\n"))
 
@@ -182,7 +195,7 @@ class CheckBuiltTests(unittest.TestCase):
         messages = built("list", case)
         messages[0] = {"role": "system", "content": messages[0]["content"].replace("Stay in", "Leave")}
 
-        with self.assertRaisesRegex(versions.VersionRefused, "global_rules"):
+        with self.assertRaisesRegex(versions.VersionRefused, "GlobalRules"):
             self.check(case, messages)
 
 

@@ -12,7 +12,7 @@ const FALLBACK_SYSTEM_PROMPT: &str = "You write pickable next-turn options for {
 story. Offer exactly {{option_count}} distinct, grounded options for what {{user}} can say or \
 do next in the current scene. Write only what {{user}} says, thinks, or does, in \
 {{narrative_perspective}} person and {{narrative_tense}} tense. Output ONLY exactly \
-{{option_count}} `<suggestion>...</suggestion>` blocks, one per option, with no wrapper tags, \
+{{option_count}} `<Suggestion>...</Suggestion>` blocks, one per option, with no wrapper tags, \
 preamble, or extra commentary.";
 
 const CLOSING_LINE: &str = "Based on the scene above, respond with options in the format the \

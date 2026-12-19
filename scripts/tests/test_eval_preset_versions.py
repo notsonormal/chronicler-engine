@@ -214,7 +214,9 @@ class PresetVersionTests(unittest.TestCase):
 
                     self.assertEqual(
                         system,
-                        shipped.preset.rendered() + "\n\n" + stored[stored.rindex("\n\n<available_character_ids>\n") + 2 :],
+                        shipped.preset.rendered(style=versions.OLD)
+                        + "\n\n"
+                        + stored[stored.rindex("\n\n<available_character_ids>\n") + 2 :],
                     )
                     built_count += 1
             self.assertGreater(len(cases), 0)
@@ -222,12 +224,78 @@ class PresetVersionTests(unittest.TestCase):
 
     def test_the_rendered_shipped_preset_is_the_head_of_every_stored_system_message(self):
         rendered = versions.load_preset(SHIPPED).rendered() + "\n\n"
+        old_to_new = [
+            ("role", "Role"),
+            ("instructions", "Instructions"),
+            ("writing_style", "WritingStyle"),
+            ("output_format", "OutputFormat"),
+            ("global_rules", "GlobalRules"),
+            ("available_character_ids", "AvailableCharacterIds"),
+            ("available_rooms", "AvailableRooms"),
+        ]
         cases = case_sets.load_case_set("quantifier-fresh-main").cases
 
         self.assertGreater(len(cases), 0)
         for case in cases:
             with self.subTest(case=case["case_id"]):
-                self.assertTrue(case["messages"][0]["content"].startswith(rendered))
+                stored = case["messages"][0]["content"]
+                for old, new in old_to_new:
+                    stored = stored.replace(f"<{old}>", f"<{new}>").replace(f"</{old}>", f"</{new}>")
+                self.assertTrue(stored.startswith(rendered))
+
+
+    NEW_REQUEST_HEAD = (
+        "<Role>\n    You are an old quantifier.\n</Role>\n\n"
+        "<Instructions>\n    Rules:\n    - Use the exact Character IDs provided in the <AvailableCharacterIds> list.\n"
+        "    - OLD RULE ONLY.\n</Instructions>\n\n"
+        '<OutputFormat>\n    Respond with {"destination": "room_id"}\n</OutputFormat>\n\n'
+    )
+    NEW_REQUEST_DATA = (
+        '<AvailableCharacterIds>\n  <Character id="carla" name="Carla"/>\n</AvailableCharacterIds>\n\n'
+        "<AvailableRooms>\n  <Room id=\"kitchen\" name=\"Mansion Kitchen\"/>\n</AvailableRooms>\n"
+    )
+
+    def test_a_new_name_request_gets_the_preset_rendered_with_new_names(self):
+        case = {
+            "case_id": "n01",
+            "kind": "quantifier",
+            "role": "quantifier",
+            "story": "fixture",
+            "max_tokens": 2048,
+            "messages": [
+                {"role": "system", "content": self.NEW_REQUEST_HEAD + self.NEW_REQUEST_DATA},
+                {"role": "user", "content": "<CurrentRoom>\n  <Name>Mansion Kitchen</Name>\n</CurrentRoom>\n<LatestMessage>He waits.</LatestMessage>" + OLD_TAIL},
+            ],
+        }
+
+        built = versions.apply_version(self.version(), case)
+
+        self.assertEqual(built[0]["content"], NEW_HEAD.replace("role", "Role").replace("instructions", "Instructions").replace("output_format", "OutputFormat") + self.NEW_REQUEST_DATA)
+        self.assertIn("<Role>", built[0]["content"])
+        self.assertNotIn("<role>", built[0]["content"])
+
+    def test_a_new_name_narration_request_gets_new_names_and_keeps_its_global_rules(self):
+        system = (
+            "<Role>\n    Old role.\n</Role>\n\n<Instructions>\n    Old rule.\n</Instructions>\n\n"
+            "<GlobalRules>\n    - Bernard died.\n</GlobalRules>"
+        )
+        user = (
+            f"{NARRATION_SCENE_BEFORE.replace('<LastMessage>', '<LatestMessage>').replace('</LastMessage>', '</LatestMessage>')}\n\n"
+            "<WritingStyle>\n    Old style.\n</WritingStyle>\n\n<OutputFormat>\n    Old format.\n</OutputFormat>"
+        )
+        case = narration_fixture()
+        case["messages"][0]["content"] = system
+        case["messages"][2]["content"] = user
+        self.preset_path.write_text(json.dumps(SYSTEM_PRESET), encoding="utf-8")
+
+        built = versions.apply_version(self.version(), case)
+
+        self.assertTrue(built[0]["content"].startswith("<Role>\n    You are the narrator.\n</Role>\n\n"))
+        self.assertIn("<Instructions>\n    Keep state.\n    - Stay fair.\n</Instructions>", built[0]["content"])
+        self.assertTrue(built[0]["content"].endswith("<GlobalRules>\n    - Bernard died.\n</GlobalRules>"))
+        self.assertIn("<WritingStyle>\n    second-person limited perspective.\n    past tense prose.\n</WritingStyle>", built[2]["content"])
+        self.assertIn("<OutputFormat>\n    Narrate now.", built[2]["content"])
+        self.assertNotIn("<writing_style>", built[2]["content"])
 
 
 class RendererTests(unittest.TestCase):
@@ -239,12 +307,12 @@ class RendererTests(unittest.TestCase):
 
         self.assertEqual(
             text,
-            "<role>\n    r\n</role>\n\n<instructions>\n    i\n</instructions>\n\n"
-            "<writing_style>\n    w\n</writing_style>\n\n<output_format>\n    o\n</output_format>",
+            "<Role>\n    r\n</Role>\n\n<Instructions>\n    i\n</Instructions>\n\n"
+            "<WritingStyle>\n    w\n</WritingStyle>\n\n<OutputFormat>\n    o\n</OutputFormat>",
         )
 
     def test_a_section_that_is_present_but_empty_is_rendered_and_an_absent_one_is_not(self):
-        self.assertEqual(self.render(role="", instructions="i"), "<role>\n\n</role>\n\n<instructions>\n    i\n</instructions>")
+        self.assertEqual(self.render(role="", instructions="i"), "<Role>\n\n</Role>\n\n<Instructions>\n    i\n</Instructions>")
 
     def test_lines_split_as_rust_lines_split(self):
         for text, lines in (

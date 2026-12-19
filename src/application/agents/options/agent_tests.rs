@@ -18,8 +18,8 @@ use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::game::GameId;
 use crate::domain::model::llm_message::{CallKind, LlmMessagesFilter};
 
-const SET_A: &str = "<suggestion>Search the desk</suggestion>\
-<suggestion>Question the guard</suggestion><suggestion>Leave the hall</suggestion>";
+const SET_A: &str = "<Suggestion>Search the desk</Suggestion>\
+<Suggestion>Question the guard</Suggestion><Suggestion>Leave the hall</Suggestion>";
 
 fn options_agent(model: Arc<ScriptedModel>) -> OptionsGeneratorAgent {
     OptionsGeneratorAgent::new(make_test_recorder(model))
@@ -111,7 +111,7 @@ fn test_an_answer_with_no_option_is_read_again() {
     let model = Arc::new(
         ScriptedModel::new()
             .options("The model rambled about the weather.")
-            .options("<suggestion>Search the desk</suggestion>"),
+            .options("<Suggestion>Search the desk</Suggestion>"),
     );
     let world = scene.world();
     let offered = options_agent(Arc::clone(&model))
@@ -225,7 +225,7 @@ fn test_an_answer_with_no_option_is_recorded_with_the_readers_error() {
         errors,
         vec![
             Some(
-                "LLM Error: Failed to parse LLM response as options as `<suggestion>` tags, \
+                "LLM Error: Failed to parse LLM response as options as `<Suggestion>` tags, \
                  a numbered list or `Suggestion N:` lines: the answer has none of these shapes"
             ),
             None,
@@ -427,8 +427,8 @@ fn test_the_call_asks_for_the_room_its_prompt_leaves_in_the_window() {
 fn test_the_option_count_of_the_settings_sets_the_text_and_the_cap() {
     let scene = Scene::new();
     let model = Arc::new(ScriptedModel::new().options(
-        "<suggestion>One</suggestion><suggestion>Two</suggestion>\
-         <suggestion>Three</suggestion><suggestion>Four</suggestion>",
+        "<Suggestion>One</Suggestion><Suggestion>Two</Suggestion>\
+         <Suggestion>Three</Suggestion><Suggestion>Four</Suggestion>",
     ));
     let settings = AgentSettings {
         preset: Some("Offer {{option_count}} moves.".to_string()),
@@ -454,8 +454,8 @@ fn test_the_option_count_of_the_settings_sets_the_text_and_the_cap() {
 fn test_without_an_option_count_the_default_of_three_applies() {
     let scene = Scene::new();
     let model = Arc::new(ScriptedModel::new().options(
-        "<suggestion>One</suggestion><suggestion>Two</suggestion>\
-         <suggestion>Three</suggestion><suggestion>Four</suggestion>",
+        "<Suggestion>One</Suggestion><Suggestion>Two</Suggestion>\
+         <Suggestion>Three</Suggestion><Suggestion>Four</Suggestion>",
     ));
     let settings = AgentSettings {
         preset: Some("Offer {{option_count}} moves.".to_string()),

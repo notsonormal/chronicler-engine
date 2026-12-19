@@ -21,14 +21,16 @@ A version can name a prompt preset instead of edits::
 
 The preset is a file of the repo (or an absolute path), or ``git:<rev>:<path>``. The
 version replaces the stored preset sections with the preset rendered as the engine renders
-it (``assemble_text`` of ``prompt_preset.rs`` with ``wrap_xml``): ``<role>``,
-``<instructions>``, ``<writing_style>`` and ``<output_format>`` in that order, each a
+it (``assemble_text`` of ``prompt_preset.rs`` with ``wrap_xml``): ``<Role>``,
+``<Instructions>``, ``<WritingStyle>`` and ``<OutputFormat>`` in that order, each a
 field that is not ``None``, each line indented four spaces, lines split as Rust's
-``lines()`` splits them, the sections joined by a blank line. A ``Quantifier`` preset
+``lines()`` splits them, the sections joined by a blank line. The reader accepts the old
+lower-case names too; a version that writes sections writes the names the stored request
+uses, so an old request stays old and a new one stays new. A ``Quantifier`` preset
 replaces everything before the data block of the system message, and refuses ``{{``
 anywhere after rendering. A ``System`` preset on a ``narration`` case replaces
-``<role>`` and ``<instructions>`` in the system message (preserving ``<global_rules>``)
-and ``<writing_style>`` and ``<output_format>`` in the final user message (preserving the
+``<Role>`` and ``<Instructions>`` in the system message (preserving ``<GlobalRules>``)
+and ``<WritingStyle>`` and ``<OutputFormat>`` in the final user message (preserving the
 scene layers before them and any ``<PlayerInput>`` or ``<Guide>`` after them), resolving
 ``{{user}}``, ``{{narrative_perspective}}``, ``{{narrative_tense}}`` and
 ``{{response_length}}`` from the case's ``item`` and the preset's ``response_length``.
@@ -102,6 +104,13 @@ GIT_SOURCE = "git:"
 PRESET_SECTIONS = ("role", "instructions", "writing_style", "output_format")
 SYSTEM_PROMPT_SECTIONS = ("role", "instructions")
 POST_HISTORY_SECTIONS = ("writing_style", "output_format")
+OLD, NEW = "old", "new"
+SECTION_TAG_NAMES = {
+    "role": ("role", "Role"),
+    "instructions": ("instructions", "Instructions"),
+    "writing_style": ("writing_style", "WritingStyle"),
+    "output_format": ("output_format", "OutputFormat"),
+}
 PERSPECTIVES = ("second", "third")
 TENSES = ("past", "present")
 NARRATOR_MODES = ("novel", "interactive_fiction")
@@ -118,14 +127,42 @@ RESPONSE_LENGTH_PROMPTS = {
 SYSTEM_TEMPLATE_VARS = frozenset({"user", "narrative_perspective", "narrative_tense", "response_length"})
 TEMPLATE_VAR_PATTERN = re.compile(r"\{\{([^{}]*)\}\}")
 NARRATION_BEFORE_ENDINGS = ("</GameState>", "</CharactersPresent>", "</AuthorsNote>")
+
+
+def tag_alternation(field):
+    return "|".join(SECTION_TAG_NAMES[field])
+
+
+def tag_block(field):
+    names = tag_alternation(field)
+    return rf"<(?:{names})>\n(?:(?!</?(?:{names})>)[\s\S])*\n</(?:{names})>"
+
+
+def tag_of(field, style):
+    style_index = 0 if style == OLD else 1
+    return SECTION_TAG_NAMES[field][style_index]
+
+
+def request_tag_style(*texts):
+    joined = "\n".join(text for text in texts if text)
+    old_found = any(f"<{old}>" in joined for old, _ in SECTION_TAG_NAMES.values())
+    new_found = any(f"<{new}>" in joined for _, new in SECTION_TAG_NAMES.values())
+    if old_found and not new_found:
+        return OLD
+    return NEW
+
+
+def last_section_marker(text, field):
+    names = tag_alternation(field)
+    matches = list(re.finditer(rf"\n\n<(?:{names})>\n", text))
+    return matches[-1].start() if matches else -1
+
+
 SYSTEM_HEAD_BLOCK = re.compile(
-    r"(?:<role>\n(?:(?!</?role>)[\s\S])*\n</role>(?:\n\n)?)?"
-    r"(?:<instructions>\n(?:(?!</?instructions>)[\s\S])*\n</instructions>)?"
+    rf"(?:{tag_block('role')}(?:\n\n)?)?(?:{tag_block('instructions')})?"
 )
 POST_HISTORY_BLOCK = re.compile(
-    r"<writing_style>\n(?:(?!</?writing_style>)[\s\S])*\n</writing_style>"
-    r"(?:\n\n<output_format>\n(?:(?!</?output_format>)[\s\S])*\n</output_format>)?"
-    r"|<output_format>\n(?:(?!</?output_format>)[\s\S])*\n</output_format>"
+    rf"{tag_block('writing_style')}(?:\n\n{tag_block('output_format')})?|{tag_block('output_format')}"
 )
 AFTER_POST_HISTORY = re.compile(
     r"(?:\n\n<PlayerInput>\n(?:(?!</?PlayerInput>)[\s\S])*\n</PlayerInput>)?"
@@ -155,10 +192,12 @@ class Preset:
     def sections(self):
         return [tag for tag in PRESET_SECTIONS if self.content.get(tag) is not None]
 
-    def rendered(self, tags=None, transform=None):
+    def rendered(self, tags=None, transform=None, style=NEW):
         chosen = self.sections() if tags is None else [tag for tag in tags if self.content.get(tag) is not None]
         render = transform or (lambda text: text)
-        return "\n\n".join(wrapped_section(tag, render(self.content[tag])) for tag in chosen)
+        return "\n\n".join(
+            wrapped_section(tag_of(tag, style), render(self.content[tag])) for tag in chosen
+        )
 
 
 @dataclass(frozen=True)
@@ -254,21 +293,22 @@ def load_preset(source):
 
 
 def split_narration_system(text):
-    if GLOBAL_RULES_MARKER in text:
-        pos = text.rfind(GLOBAL_RULES_MARKER)
+    markers = list(GLOBAL_RULES_MARKER.finditer(text))
+    if markers:
+        pos = markers[-1].start()
         head, data = text[:pos], text[pos + 2 :]
         if not GLOBAL_RULES_BLOCK.fullmatch(data):
-            raise RequestShapeError("its system message holds unexpected content around <global_rules>")
+            raise RequestShapeError("its system message holds unexpected content around <GlobalRules>")
     else:
         head, data = text, ""
     if not head or not SYSTEM_HEAD_BLOCK.fullmatch(head):
-        raise RequestShapeError("its system message is not <role> and <instructions> followed only by <global_rules>")
+        raise RequestShapeError("its system message is not <Role> and <Instructions> followed only by <GlobalRules>")
     return head, data
 
 
 def split_narration_user(text):
-    ws = text.rfind("\n\n<writing_style>\n")
-    of = text.rfind("\n\n<output_format>\n")
+    ws = last_section_marker(text, "writing_style")
+    of = last_section_marker(text, "output_format")
     candidates = [pos for pos in (ws, of) if pos >= 0]
     for pos in candidates:
         before = text[:pos]
@@ -282,7 +322,7 @@ def split_narration_user(text):
         if AFTER_POST_HISTORY.fullmatch(after):
             return before, match.group(0), after
     if not candidates:
-        raise RequestShapeError("its user message holds no <writing_style> or <output_format> block")
+        raise RequestShapeError("its user message holds no <WritingStyle> or <OutputFormat> block")
     raise RequestShapeError(
         "its user message does not place post-history rules cleanly between scene layers and any <PlayerInput>/<Guide>"
     )
@@ -344,9 +384,18 @@ def apply_quantifier_preset(preset, case):
         stored = parse_quantifier_request(case["messages"][position]["content"], case["messages"][user_position]["content"])
     except RequestShapeError as error:
         raise VersionRefused(f"case {case['case_id']}: {error}") from error
+    style = request_tag_style(case["messages"][position]["content"], case["messages"][user_position]["content"])
     messages = [dict(message) for message in case["messages"]]
-    messages[position]["content"] = preset.rendered() + ("" if stored.in_user_message else "\n\n" + stored.data)
-    return messages, {"pos": position, "user_pos": user_position, "stored": stored, "stored_messages": case["messages"]}
+    messages[position]["content"] = preset.rendered(style=style) + (
+        "" if stored.in_user_message else "\n\n" + stored.data
+    )
+    return messages, {
+        "pos": position,
+        "user_pos": user_position,
+        "stored": stored,
+        "stored_messages": case["messages"],
+        "style": style,
+    }
 
 
 def full_story_blocks(messages, user_position):
@@ -359,7 +408,8 @@ def full_story_blocks(messages, user_position):
 def check_quantifier_built(preset, case, messages, state):
     built = messages[state["pos"]]["content"]
     problems = []
-    check_tags_once(preset.sections(), built, problems)
+    style = state["style"]
+    check_tags_once([tag_of(field, style) for field in preset.sections()], built, problems)
     stored = state["stored"]
     try:
         parsed = parse_quantifier_request(built, messages[state["user_pos"]]["content"])
@@ -398,13 +448,14 @@ def apply_narration_preset(preset, case):
     if user_pos <= sys_pos or case["messages"][user_pos]["role"] != "user":
         raise VersionRefused(f"case {case['case_id']}: its request has no final user message")
     render = narration_template_vars(preset, case)
+    style = request_tag_style(case["messages"][sys_pos]["content"], case["messages"][user_pos]["content"])
     try:
         _, global_rules = split_narration_system(case["messages"][sys_pos]["content"])
         before, _, after = split_narration_user(case["messages"][user_pos]["content"])
     except RequestShapeError as error:
         raise VersionRefused(f"case {case['case_id']}: {error}") from error
-    sys_head = preset.rendered(SYSTEM_PROMPT_SECTIONS, render)
-    post_head = preset.rendered(POST_HISTORY_SECTIONS, render)
+    sys_head = preset.rendered(SYSTEM_PROMPT_SECTIONS, render, style=style)
+    post_head = preset.rendered(POST_HISTORY_SECTIONS, render, style=style)
     if "{{" in sys_head or "{{" in post_head:
         raise VersionRefused(f"preset {preset.source}, case {case['case_id']}: unrendered template variable `{{{{` remains")
     messages = [dict(message) for message in case["messages"]]
@@ -416,6 +467,7 @@ def apply_narration_preset(preset, case):
         "global_rules": global_rules,
         "before": before,
         "after": after,
+        "style": style,
     }
 
 
@@ -423,8 +475,9 @@ def check_narration_built(preset, case, messages, state):
     built_sys = messages[state["sys_pos"]]["content"]
     built_usr = messages[state["user_pos"]]["content"]
     problems = []
-    sys_tags = [tag for tag in SYSTEM_PROMPT_SECTIONS if preset.content.get(tag) is not None]
-    post_tags = [tag for tag in POST_HISTORY_SECTIONS if preset.content.get(tag) is not None]
+    style = state["style"]
+    sys_tags = [tag_of(tag, style) for tag in SYSTEM_PROMPT_SECTIONS if preset.content.get(tag) is not None]
+    post_tags = [tag_of(tag, style) for tag in POST_HISTORY_SECTIONS if preset.content.get(tag) is not None]
     check_tags_once(sys_tags, built_sys, problems)
     try:
         sys_head, global_rules = split_narration_system(built_sys)
@@ -432,7 +485,7 @@ def check_narration_built(preset, case, messages, state):
         problems.append(str(error))
     else:
         if global_rules != state["global_rules"]:
-            problems.append("its <global_rules> data block changed")
+            problems.append("its <GlobalRules> data block changed")
         if "{{" in sys_head:
             problems.append("unrendered template variable `{{` in system prompt")
     try:
@@ -485,7 +538,7 @@ def check_objective_built(form, case, messages, state):
         problems.append(str(error))
     else:
         if built.global_rules != stored.global_rules:
-            problems.append("its <global_rules> block changed")
+            problems.append("its <GlobalRules> block changed")
         if built.story_messages != stored.story_messages:
             problems.append("its story messages changed")
         if (built.player_input, built.latest) != (stored.player_input, stored.latest):

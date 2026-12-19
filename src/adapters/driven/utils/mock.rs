@@ -3,7 +3,7 @@
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
 
 const PLAYER_INPUT: (&str, &str) = ("<PlayerInput>\n", "\n</PlayerInput>");
-const LAST_MESSAGE: (&str, &str) = ("<LastMessage>\n", "\n</LastMessage>");
+const LAST_MESSAGE: (&str, &str) = ("<LatestMessage>\n", "\n</LatestMessage>");
 
 /// Falls back to the last history message because the engine leaves out the Player
 /// Input block when that message already holds the same text.

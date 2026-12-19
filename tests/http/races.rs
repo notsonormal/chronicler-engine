@@ -1753,9 +1753,9 @@ async fn test_save_game_settings_refuses_autoplay_before_checking_presets() {
 }
 
 const LATE_OPTIONS_A: &str =
-    "<suggestion>Stale Option Alpha</suggestion><suggestion>Stale Option Beta</suggestion>";
+    "<Suggestion>Stale Option Alpha</Suggestion><Suggestion>Stale Option Beta</Suggestion>";
 const FRESH_OPTIONS_B: &str =
-    "<suggestion>Fresh Option One</suggestion><suggestion>Fresh Option Two</suggestion>";
+    "<Suggestion>Fresh Option One</Suggestion><Suggestion>Fresh Option Two</Suggestion>";
 
 async fn wait_for_dock_option(state: &AppState, game: GameId, expected: &str) {
     let found = crate::test_utils::wait_for_condition_async(

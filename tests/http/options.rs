@@ -29,10 +29,10 @@ use crate::support::http_requests::{
     fetch_body, fetch_busy_status, post_action, post_action_check, post_empty, post_form,
     wait_for_jobs, wait_settled, fetch_part,
 };
-const SET_A: &str = "<suggestion>Search the desk</suggestion>\
-<suggestion>Question the guard</suggestion><suggestion>Leave the hall</suggestion>";
-const SET_B: &str = "<suggestion>Open the gate</suggestion>\
-<suggestion>Feed the horse</suggestion><suggestion>Climb the tower</suggestion>";
+const SET_A: &str = "<Suggestion>Search the desk</Suggestion>\
+<Suggestion>Question the guard</Suggestion><Suggestion>Leave the hall</Suggestion>";
+const SET_B: &str = "<Suggestion>Open the gate</Suggestion>\
+<Suggestion>Feed the horse</Suggestion><Suggestion>Climb the tower</Suggestion>";
 const NUMBERED: &str = "1. Search the desk\n2. Question the guard\n3. Leave the hall";
 
 fn always_on_world() -> WorldCard {
@@ -152,8 +152,8 @@ async fn test_the_dock_shows_an_option_like_story_text_and_keeps_its_raw_text_ht
 async fn test_the_options_preset_sets_how_many_options_the_dock_offers_http() {
     let (app, state, storage) =
         app_with_script(ScriptedModel::new().turn("You look around.").options(
-            "<suggestion>Search the desk</suggestion><suggestion>Question the guard</suggestion>\
-             <suggestion>Leave the hall</suggestion><suggestion>Climb the tower</suggestion>",
+            "<Suggestion>Search the desk</Suggestion><Suggestion>Question the guard</Suggestion>\
+             <Suggestion>Leave the hall</Suggestion><Suggestion>Climb the tower</Suggestion>",
         ));
     let mut two_options = TestPromptPreset::options("options_two", "Two Options");
     two_options.option_count = Some(2);

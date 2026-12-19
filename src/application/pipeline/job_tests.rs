@@ -609,8 +609,8 @@ fn trigger_loads_reanchor_after_history_cut_for_one_shot_event_and_repeating_tri
     );
 }
 
-const OPTIONS_ANSWER: &str = "<suggestion>Search the desk</suggestion>\
-<suggestion>Question the guard</suggestion><suggestion>Leave the hall</suggestion>";
+const OPTIONS_ANSWER: &str = "<Suggestion>Search the desk</Suggestion>\
+<Suggestion>Question the guard</Suggestion><Suggestion>Leave the hall</Suggestion>";
 
 fn two_connections_with_the_options_slot_on(options_connection_id: &str) -> AppSettings {
     let connection = |id: &str, model: &str| LlmConnection {
@@ -773,7 +773,7 @@ fn quantifier_and_options_calls_apply_stored_card_changes_over_world_and_persona
     let model = Arc::new(
         ScriptedModel::new()
             .turn("Carla hands over the estate ledger.")
-            .options("<suggestion>Thank Carla</suggestion><suggestion>Inspect the hall</suggestion><suggestion>Wait quietly</suggestion>"),
+            .options("<Suggestion>Thank Carla</Suggestion><Suggestion>Inspect the hall</Suggestion><Suggestion>Wait quietly</Suggestion>"),
     );
     let writer = GameWriter::new(Arc::clone(&storage));
     let recorder = make_test_recorder_with_writer(

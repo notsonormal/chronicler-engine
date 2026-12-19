@@ -60,7 +60,7 @@ fn whitespace_only_override_falls_back() {
     ))
     .build();
 
-    assert!(system.contains("<suggestion>"), "fallback prompt expected");
+    assert!(system.contains("<Suggestion>"), "fallback prompt expected");
 }
 
 #[test]
@@ -113,7 +113,7 @@ fn user_prompt_carries_loaded_character_cards_secrets_and_irony_closing_line() {
     };
     let (system, user) = OptionsPromptBuilder::new(context).build();
 
-    assert!(system.contains("<global_rules>"));
+    assert!(system.contains("<GlobalRules>"));
     assert!(system.contains("Julian is new to the estate."));
     assert!(user.contains("<CharacterCards>"));
     assert!(user.contains("Always-on Character description."));

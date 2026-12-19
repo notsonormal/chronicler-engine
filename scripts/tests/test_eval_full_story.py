@@ -106,7 +106,7 @@ class StoryAtTests(unittest.TestCase):
             full_story.story_at(pack, 6)
 
     def test_a_narration_whose_call_holds_no_input_stops_and_does_not_guess_one(self):
-        with self.assertRaisesRegex(full_story.StoryError, "no <LastMessage>"):
+        with self.assertRaisesRegex(full_story.StoryError, "no <LatestMessage>"):
             full_story.story_at(make_pack(), 1)
 
     def test_a_failed_call_gives_no_story(self):
@@ -120,8 +120,29 @@ class StoryAtTests(unittest.TestCase):
         pack = make_pack()
         pack.calls[1]["messages"][0]["text"] = "You are the narrator."
 
-        with self.assertRaisesRegex(full_story.StoryError, "global_rules"):
+        with self.assertRaisesRegex(full_story.StoryError, "GlobalRules"):
             full_story.story_at(pack, 3)
+
+
+class NewNameStoryTests(unittest.TestCase):
+    NEW_RULES = "<GlobalRules>\nStay in the story.\n</GlobalRules>"
+
+    def new_pack(self):
+        pack = make_pack()
+        for call in pack.calls:
+            call["messages"][0]["text"] = f"You are the narrator.\n\n{self.NEW_RULES}"
+        for call in pack.calls:
+            for message in call["messages"]:
+                message["text"] = message["text"].replace("<LastMessage>", "<LatestMessage>").replace("</LastMessage>", "</LatestMessage>")
+        return pack
+
+    def test_a_new_name_story_reads_the_global_rules_latest_message_and_wrapper(self):
+        story = full_story.story_at(self.new_pack(), 3)
+
+        self.assertEqual((story.call_id, story.player_input, story.latest, story.global_rules), (2, "I run.", "You run\nto the end.", self.NEW_RULES))
+        event = full_story.story_at(self.new_pack(), 4)
+        self.assertEqual((event.call_id, event.player_input), (3, None))
+        self.assertEqual(event.messages[-1], {"role": "assistant", "content": "You run to the end."})
 
 
 class PackPathTests(unittest.TestCase):

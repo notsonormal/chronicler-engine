@@ -363,8 +363,8 @@ fn test_both_card_lists_render_in_character_id_order() {
     for (prompt, open, close) in [
         (
             &call.system_prompt(),
-            "<available_character_ids>",
-            "</available_character_ids>",
+            "<AvailableCharacterIds>",
+            "</AvailableCharacterIds>",
         ),
         (
             &call.user_prompt(),

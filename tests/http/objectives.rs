@@ -160,7 +160,7 @@ async fn test_the_direction_of_the_current_objective_shows_after_the_authors_not
             &call.user_prompt(),
             &block,
             "</AuthorsNote>",
-            "<writing_style>",
+            "<WritingStyle>",
         );
     }
     for call in model.calls() {
@@ -247,7 +247,7 @@ async fn test_the_quantifier_is_asked_only_while_the_objective_has_a_done_when_a
     assert!(
         quantifier
             .system_prompt()
-            .contains(&format!("<done_when>{DONE_WHEN}</done_when>")),
+            .contains(&format!("<DoneWhen>{DONE_WHEN}</DoneWhen>")),
         "{}",
         quantifier.system_prompt()
     );

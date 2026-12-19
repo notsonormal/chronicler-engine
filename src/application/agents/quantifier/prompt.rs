@@ -34,14 +34,14 @@ impl<'a> QuantifierPromptBuilder<'a> {
         if !prompt.is_empty() {
             prompt.push_str("\n\n");
         }
-        prompt.push_str("<available_character_ids>\n");
+        prompt.push_str("<AvailableCharacterIds>\n");
         for character in CharacterCard::in_id_order(self.context.all_known_characters) {
             prompt.push_str(&format!(
                 "  <Character id=\"{}\" name=\"{}\"/>\n",
                 character.id, character.sheet.name
             ));
         }
-        prompt.push_str("</available_character_ids>\n\n<available_rooms>\n");
+        prompt.push_str("</AvailableCharacterIds>\n\n<AvailableRooms>\n");
 
         for room in self.context.all_rooms {
             prompt.push_str(&format!(
@@ -50,7 +50,7 @@ impl<'a> QuantifierPromptBuilder<'a> {
             ));
         }
 
-        prompt.push_str("</available_rooms>\n");
+        prompt.push_str("</AvailableRooms>\n");
 
         if let Some(done_when) = self.context.objective_done_when {
             prompt.push_str(&Self::objective_question(&vars.render(done_when)));
@@ -63,9 +63,9 @@ impl<'a> QuantifierPromptBuilder<'a> {
     /// extra words and no stored preset changes.
     fn objective_question(done_when: &str) -> String {
         format!(
-            "\n<objective>\n  <done_when>{done_when}</done_when>\n</objective>\n\n\
+            "\n<Objective>\n  <DoneWhen>{done_when}</DoneWhen>\n</Objective>\n\n\
              Also add \"objective_done\" to your JSON answer. Set it to true only if what \
-             <done_when> says has happened by the end of <LatestMessage>, and to false \
+             <DoneWhen> says has happened by the end of <LatestMessage>, and to false \
              otherwise.\n"
         )
     }

@@ -8,7 +8,7 @@ use crate::application::ports::llm_provider::LlmAnswer;
 use crate::error::EngineError;
 
 const OPTIONS_FORMAT: &str =
-    "options as `<suggestion>` tags, a numbered list or `Suggestion N:` lines";
+    "options as `<Suggestion>` tags, a numbered list or `Suggestion N:` lines";
 
 /// The patterns are compile-time constants, so an invalid one is a programmer error.
 #[allow(clippy::expect_used)]
@@ -16,9 +16,9 @@ fn compile(pattern: &str) -> Regex {
     Regex::new(pattern).expect("valid regex")
 }
 
-/// `<suggestion>...</suggestion>` tags (the default seed's shape).
+/// `<Suggestion>...</Suggestion>` tags, matched without regard to case.
 static RE_SUGGESTION_TAG: LazyLock<Regex> =
-    LazyLock::new(|| compile(r"(?is)<suggestion>(.*?)</suggestion>"));
+    LazyLock::new(|| compile(r"(?is)<Suggestion>(.*?)</Suggestion>"));
 /// Numbered list lines (`1. text`) (the Roadway seed's shape).
 static RE_NUMBERED_LINE: LazyLock<Regex> =
     LazyLock::new(|| compile(r"(?m)^\s*\d+[.)]\s+(.+?)\s*$"));

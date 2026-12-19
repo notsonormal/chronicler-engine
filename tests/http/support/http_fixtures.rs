@@ -122,8 +122,8 @@ pub fn room_header_of(state: &AppState, message: u64) -> Option<String> {
         .room_header
 }
 
-pub const OFFERED_SET: &str = "<suggestion>Search the desk</suggestion>\
-<suggestion>Question the guard</suggestion><suggestion>Leave the hall</suggestion>";
+pub const OFFERED_SET: &str = "<Suggestion>Search the desk</Suggestion>\
+<Suggestion>Question the guard</Suggestion><Suggestion>Leave the hall</Suggestion>";
 
 pub fn seeded_storage_with_initial_game() -> (Arc<Storage>, String, String, i64) {
     let storage = Arc::new(empty_sqlite_storage());

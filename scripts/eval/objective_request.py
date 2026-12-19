@@ -3,8 +3,8 @@
 The Objective question goes in its own call, which reads the same story as the narrator
 (``full_story.py``). The request is:
 
-- a system message: ``INSTRUCTIONS``, a blank line, then the ``<global_rules>`` block of the
-  narrator's system message;
+- a system message: ``INSTRUCTIONS``, a blank line, then the ``<GlobalRules>`` block of the
+  narrator's system message (also read under its old name ``<global_rules>``);
 - the narrator's first user message and history messages, as stored;
 - a final user message: ``<PlayerInput>`` and a blank line (for a Narration only, not for an event
   Narration or an Input), ``<LatestMessage>`` with the newest message, ``<Objectives>`` and
@@ -35,7 +35,7 @@ import re
 from typing import NamedTuple
 
 from errors import EvalError
-from full_story import GLOBAL_RULES_BLOCK
+from full_story import GLOBAL_RULES_BLOCK, GLOBAL_RULES_MARKER
 
 WHOLE = "whole"
 LIST = "list"
@@ -118,10 +118,11 @@ def parse_objective_request(messages):
     if len(messages) < 3 or messages[0]["role"] != "system" or messages[-1]["role"] != "user":
         raise ObjectiveRequestError("its request is not a system message, the story and a last user message")
     system = messages[0]["content"]
-    at = system.rfind("\n\n<global_rules>\n")
+    markers = list(GLOBAL_RULES_MARKER.finditer(system))
+    at = markers[-1].start() if markers else -1
     rules = system[at + 2 :] if at >= 0 else ""
     if not GLOBAL_RULES_BLOCK.fullmatch(rules):
-        raise ObjectiveRequestError("its system message does not end with a <global_rules> block")
+        raise ObjectiveRequestError("its system message does not end with a <GlobalRules> block")
     found = FINAL_USER.fullmatch(messages[-1]["content"])
     if not found:
         raise ObjectiveRequestError(

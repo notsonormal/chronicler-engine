@@ -112,15 +112,15 @@ impl LlmProvider for MockBackend {
             }
             if purpose == CallPurpose::Role(Role::Options) {
                 // The options agent needs parseable output in the default
-                // seed shape (<suggestion> tags) so browser/E2E runs
+                // seed shape (<Suggestion> tags) so browser/E2E runs
                 // exercise the real generation path. Seeded responses keep
                 // priority for pipeline-level tests.
                 return Ok(self.make_result(
                     purpose,
                     prompt,
-                    "<suggestion>Option one from the mock.</suggestion>\n\
-                     <suggestion>Option two from the mock.</suggestion>\n\
-                     <suggestion>Option three from the mock.</suggestion>",
+                    "<Suggestion>Option one from the mock.</Suggestion>\n\
+                     <Suggestion>Option two from the mock.</Suggestion>\n\
+                     <Suggestion>Option three from the mock.</Suggestion>",
                 ));
             }
             Ok(self.make_result(

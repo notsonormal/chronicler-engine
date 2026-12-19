@@ -1692,6 +1692,29 @@ class PackOfNewRowsTests(unittest.TestCase):
 
         self.assertEqual(pack.calls[0]["cover"]["held"], [1, 2])
 
+    def test_a_new_row_reads_its_history_inside_the_latest_message_tag(self):
+        call = stored_call(
+            5,
+            "narrator",
+            payload=payload_of(
+                ("system", "rules"),
+                ("user", "blocks before"),
+                ("assistant", f"<ConversationHistory>\n{OPENING}"),
+                ("user", f"<LatestMessage>\n{FIRST_INPUT}\n</LatestMessage>\n\n<GameState>"),
+            ),
+            answer=REPLY,
+            created="2026-11-02T10:00:09Z",
+        )
+        story = STORY + [story_entry(4, "A later entry.", "Narration")]
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+
+        pack = trial.load_pack(write_pack_folder(directory.name, [call], story))
+
+        cover = pack.calls[0]["cover"]
+        self.assertEqual(cover["held"], [1, 2])
+        self.assertEqual(cover["dropped"], [3, 4])
+
     def test_a_new_row_with_an_empty_history_holds_no_entry(self):
         call = stored_call(
             5,

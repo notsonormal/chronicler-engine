@@ -17,7 +17,7 @@ Given a Game in a World with the Objectives "arrive", "leave" and "end", and an 
 And a Trigger that fires on the first Action while "arrive" is current
 When the client POST /action with command="look"
 And the Game is no longer busy
-Then the Narration call and the event Narration call hold the direction of "arrive" in an <Objective> block after the </AuthorsNote> block and before <writing_style>
+Then the Narration call and the event Narration call hold the direction of "arrive" in an <Objective> block after the </AuthorsNote> block and before <WritingStyle>
 And no call holds the direction of "leave" or "end"
 And no Quantifier call holds a direction
 ```

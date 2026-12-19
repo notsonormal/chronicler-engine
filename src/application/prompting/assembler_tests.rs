@@ -92,8 +92,8 @@ fn assembled(
 fn entry_text(part: &PromptPart) -> String {
     let text = part.text.as_str();
     let text = text.strip_prefix("<ConversationHistory>\n").unwrap_or(text);
-    let text = text.strip_prefix("<LastMessage>\n").unwrap_or(text);
-    let end = ["\n</ConversationHistory>", "\n</LastMessage>"]
+    let text = text.strip_prefix("<LatestMessage>\n").unwrap_or(text);
+    let end = ["\n</ConversationHistory>", "\n</LatestMessage>"]
         .iter()
         .filter_map(|close| text.find(close))
         .min()
@@ -108,7 +108,7 @@ fn history_parts(prompt: &AssembledPrompt) -> Vec<&PromptPart> {
         .parts
         .iter()
         .skip(2)
-        .filter(|part| part.text.contains("<LastMessage>") || !part.text.contains("<GameState>"))
+        .filter(|part| part.text.contains("<LatestMessage>") || !part.text.contains("<GameState>"))
         .collect()
 }
 
@@ -181,15 +181,15 @@ fn test_every_prompt_layer_renders() {
     let (system, user) = (prompt.system_prompt(), prompt.user_prompt());
 
     assert!(
-        system.contains("<role>") && system.contains("You are a test narrator."),
+        system.contains("<Role>") && system.contains("You are a test narrator."),
         "the preset's role must open the system prompt: {system}"
     );
     assert!(
-        system.contains("<instructions>") && system.contains("Follow the world's rules."),
+        system.contains("<Instructions>") && system.contains("Follow the world's rules."),
         "the preset's instructions must render: {system}"
     );
     assert!(
-        system.contains("<global_rules>"),
+        system.contains("<GlobalRules>"),
         "the global rules belong to the system prompt: {system}"
     );
     for layer in [
@@ -198,10 +198,10 @@ fn test_every_prompt_layer_renders() {
         "<CharactersPresent>",
         "<Persona>",
         "<WorldLore>",
-        "<LastMessage>",
+        "<LatestMessage>",
         "<PlayerInput>",
-        "<writing_style>",
-        "<output_format>",
+        "<WritingStyle>",
+        "<OutputFormat>",
         DRAMATIC_IRONY_CLOSING_LINE,
     ] {
         assert!(
@@ -1160,7 +1160,7 @@ fn test_impersonate_includes_character_cards_and_dramatic_irony_line() {
     let user = prompt.user_prompt();
 
     assert!(
-        system.contains("<global_rules>"),
+        system.contains("<GlobalRules>"),
         "World rules stay in system: {system}"
     );
     assert!(
@@ -1415,7 +1415,7 @@ fn test_redmist_narration_and_impersonate_match_card_probe_irony_and_own_card_la
     let imp_first_user = impersonate.parts[1].text.as_str();
     let imp_last_user = impersonate.parts.last().unwrap().text.as_str();
     assert!(imp_system.contains("Julian Redmist is a relatively attractive man"));
-    assert!(imp_system.contains("<global_rules>"));
+    assert!(imp_system.contains("<GlobalRules>"));
     assert!(imp_first_user.starts_with("<CharacterCards>\n--- Carla ---"));
     assert!(
         imp_first_user.contains(

@@ -4,7 +4,7 @@
   "role": "You write pickable next-action options for the player in an interactive fiction game. Each option is a short action command the player can click for the narrator to carry out.",
   "instructions": "Offer exactly {{option_count}} distinct, grounded actions the player can take next in the current scene. Give the player genuinely different directions — for example, a cautious or cooperative move, a bolder or more confrontational move, and a change of focus or investigation — while staying true to the scene and the world.\n\nState only the player's action or intent. Never write the outcome, another character's reaction, or full story prose.",
   "writing_style": "Write every option as a short, crisp imperative command starting with a verb (for example, \"Ask ...\", \"Search ...\", \"Refuse ...\"). Keep each option to one single sentence under 18 words. Do not start options with \"You\" or \"{{user}}\".",
-  "output_format": "Output ONLY exactly {{option_count}} `<suggestion>...</suggestion>` blocks, one per option, with no wrapper tags, preamble, or extra commentary.",
+  "output_format": "Output ONLY exactly {{option_count}} `<Suggestion>...</Suggestion>` blocks, one per option, with no wrapper tags, preamble, or extra commentary.",
   "allowed_modes": [
     "interactive_fiction"
   ],

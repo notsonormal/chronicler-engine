@@ -2,9 +2,9 @@ use crate::application::agents::options::utils::parser::parse_options;
 
 #[test]
 fn parses_suggestion_tags() {
-    let response = "<suggestion>Search the desk</suggestion>\n\
-                    <suggestion>Question the guard</suggestion>\n\
-                    <suggestion>Leave through the gate</suggestion>";
+    let response = "<Suggestion>Search the desk</Suggestion>\n\
+                    <Suggestion>Question the guard</Suggestion>\n\
+                    <Suggestion>Leave through the gate</Suggestion>";
     assert_eq!(
         parse_options(response, 3),
         vec![
@@ -63,14 +63,14 @@ fn parses_suggestion_tags_case_insensitive_and_multiline() {
 
 #[test]
 fn first_matching_strategy_wins_no_shape_mixing() {
-    let response = "<suggestion>Tag option</suggestion>\n1. Numbered option";
+    let response = "<Suggestion>Tag option</Suggestion>\n1. Numbered option";
     assert_eq!(parse_options(response, 3), vec!["Tag option".to_string()]);
 }
 
 #[test]
 fn trims_to_requested_count() {
-    let response = "<suggestion>One</suggestion><suggestion>Two</suggestion>\
-                    <suggestion>Three</suggestion><suggestion>Four</suggestion>";
+    let response = "<Suggestion>One</Suggestion><Suggestion>Two</Suggestion>\
+                    <Suggestion>Three</Suggestion><Suggestion>Four</Suggestion>";
     assert_eq!(parse_options(response, 3).len(), 3);
     assert_eq!(
         parse_options(response, 3),
@@ -95,13 +95,13 @@ fn unparseable_response_yields_empty() {
 
 #[test]
 fn empty_tag_bodies_are_skipped() {
-    let response = "<suggestion></suggestion><suggestion>  </suggestion>\
-                    <suggestion>Real option</suggestion>";
+    let response = "<Suggestion></Suggestion><Suggestion>  </Suggestion>\
+                    <Suggestion>Real option</Suggestion>";
     assert_eq!(parse_options(response, 3), vec!["Real option".to_string()]);
 }
 
 #[test]
 fn zero_count_still_returns_one_option() {
-    let response = "<suggestion>Only</suggestion>";
+    let response = "<Suggestion>Only</Suggestion>";
     assert_eq!(parse_options(response, 0), vec!["Only".to_string()]);
 }
