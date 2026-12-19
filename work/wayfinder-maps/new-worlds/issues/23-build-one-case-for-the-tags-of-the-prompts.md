@@ -1,7 +1,7 @@
 # Build: one case for the tags of the prompts
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by: [22](22-task-check-the-quantifier-done-answers-on-stored-runs.md)
 
 ## Question
@@ -61,3 +61,23 @@ Make every tag that the engine writes into a prompt use PascalCase, and give the
 
 - **A database made before the change.** Its copies of the built-in presets keep the old names, and nothing warns. The report says this in its first lines, so that the owner deletes his databases after the merge.
 - **A test of a prompt compares a whole prompt with a stored text.** Update the stored text in the same commit, and say in the report which files changed for this reason.
+
+## Answer
+
+Built on `new-worlds/integration` as `769abe23` (2026-12-19). Not yet on `main`.
+
+**What changed.** The engine writes the 11 new names of the table, and no old one. The three built-in presets that named an old tag in their text name the new one. The four readers of `scripts/` that knew only the old names now read both: `versions.py`, `full_story.py`, `objective_request.py` and `trial.py`. A reader that writes preset sections back into a stored request writes the names that the request already uses. Five new Python tests read a request with the new names. The tests with the old names stayed. The frozen case sets did not change. The docs and the specs that named an old tag name the new one. The Rust tests that hold a stored prompt text now hold the new names.
+
+**Checks.** `python build.py --no-browser` passed: 296 guardrail tests and 1,293 integration tests. The search for the old names finds none in `src/` and `data/`. In `docs/`, it finds only `docs/external_applications/marinara_engine.md`, which describes Marinara Engine's own tags. In `scripts/`, it finds the readers of both names, the tests of the old names and the frozen case sets.
+
+**The outside check (known, $0.006 in all).** A probe server on a new database played 2 Cycles of The PK Girl. Its 8 stored calls hold the new names and no old one. `trial.py` read the history of its narrator calls. `full_story.story_at` and the request builder of `objective_request.py` read its Narrations. A replay of 2 frozen cases of `objective-pk-girl-and`, with the old names, was answered.
+
+**Two changes outside the ticket.**
+
+- `test_the_rendered_shipped_preset_is_the_head_of_every_stored_system_message` compares the shipped presets with the frozen requests. It now turns the old names of a frozen request into the new ones before it compares.
+- `docs/diataxis/reference/trials.md` lost two backticks around file names in the Story Review section. The docs check of the gate refused them on `new-worlds/integration` before this ticket.
+
+**What the owner does.** A database made before `769abe23` keeps the old names in its copies of the built-in presets, and nothing warns (owner's choice, 2026-12-19). Delete every such database before the next playtest on this branch, and again after the branch merges into `main`.
+
+**Known gap.** `scripts/trial.py run` has no option for the folder of its pack, and `pk_girl_objectives.json` names a folder that already holds a pack. So a short check run needs a copy of the setup file with another `out`.
+
