@@ -40,7 +40,6 @@ A written way to choose and build Worlds that are fun to play in Chronicler. It 
 - **A lorebook design exists (known).** The owner decided it on 2026-12-05 in [Decide how a Character or a lore entry enters the prompt](../../_closed/long-term-memory-and-state/issues/12-prompt-entry-modes.md): lore entries and keyed Characters, which enter when a key word appears in the Input or the last 2 Messages, and a `secrets` card field that the narrator always sees as dramatic irony. None of it is built. Ticket 08 changed parts of it and added loading by Trigger; [ticket 10](issues/10-build-the-lorebook.md) builds the result.
 - **Triggers move to the World (2026-12-16).** [Decide where a Trigger lives](../character-and-persona-editor/issues/15-grilling-where-a-trigger-lives.md) moves Triggers from the Character card to the World, each naming one Character. Ticket 08 lets a Trigger load entries, name a Region and name no Character, and lets a Scenario list the Triggers already fired at its start.
 - **Skills.** `/research` for research tickets; `/grilling` and `/domain-modeling` for decisions.
-
 - **The Go port (owner, 2026-12-19).** Chronicler moves to Go ([language-port ticket 04](../language-port/issues/04-grilling-decide-whether-to-port-to-go.md)). This map continues in the Rust repo during the port, and it is the only one that does. An engine change that it makes, such as Objectives, must update its spec in `docs/specs/`. The Go repo copies the specs and `data/` from this repo, so the change reaches the port through that copy.
 
 ## Decisions so far
