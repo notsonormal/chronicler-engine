@@ -8,10 +8,10 @@ Written for [ticket 11](../issues/11-build-write-the-pk-girl-world.md), and chan
 |---|---|
 | Map | 10 Regions, 39 Rooms. Room descriptions are the source's text, trimmed to the Room. "Your motorcycle" lines are rewritten as "the motorcycle". The cellar is part of the grey-building Region. |
 | Characters | 12. Laurie, Cassie, Monika always on. The other nine keyed, with key words in `lorebook.json` (first name, full name, source nicknames). Every card is an adult (Aileen 18, Cassie 18, Josie 18, Laurie 21, Ethan 21, Monika 22, Saffy 18, Bengte 22, Katryn 25 to 30). |
-| Lore entries | 10. Always on: `plot_outline` (the premise only), `rosa`. Keyed: `pk_powers` (key words), `rosa_complex` and `chadwick` (loaded by `into_the_valley`. Also key words), `umbrella_seller` (loaded by the plaza Trigger. Also key words). Keyed with no key words, loaded by one Trigger each: `monikas_guests`, `monikas_kitchen`, `laurie_at_ethans_den`, `umbrella_sellers_directions`. |
+| Lore entries | 10 before ticket 19, 27 after it (17 material entries). Always on: `plot_outline` (the premise only), `rosa`. Keyed: `pk_powers` (key words), `rosa_complex` (loaded by `into_the_valley` and `the_valley_road_material`. Key word `Wautomec Valley` only), `chadwick` (loaded by `into_the_valley`. Also key words), `umbrella_seller` (loaded by the plaza Trigger. Also key words). Keyed with no key words, loaded by one Trigger each: `monikas_guests`, `monikas_kitchen`, `laurie_at_ethans_den`, `umbrella_sellers_directions`. |
 | Scenarios | 3: the mall (chapter 1), the morning of day 2 at Monika's (chapter 3), Laurie gone with Ethan hurt (chapter 6, which is turning point 7: its Trigger is already fired at the start). Fired at the start: Scenario 1 none. Scenario 2 `cassie_taken`, `alarm_and_the_shots`, `cellar_rescue`, `saffy_in_the_side_room`. Scenario 3 those four plus `saffy_and_the_drunks`, `card_in_the_crowd`, `dinner_knock`, `octal_at_the_warehouse`, `laurie_gone_ethan_hurt`. | Each Scenario names a starting Objective: `an_evening_at_the_mall`, `ethan_and_rosa`, `where_is_the_base`.
 | Persona | One World Persona, the young man with the motorcycle, written minimally from the source (the source gives him no features). Named Jake Calloway (`jake_calloway.json`), the owner's pick of three proposals (2026-12-17). To change it, edit `name` and rename the file. |
-| Triggers | 18, in the order of the story (array order decides which one narrates when two match on one turn): the owner's ten main-plot turning points, his two Saffy scenes, `into_the_valley` (loads lore, no narration), and the five Triggers of ticket 15 (see below). Every Trigger but the two Saffy scenes names an Objective. |
+| Triggers | 18 before ticket 19, 33 after it (15 `_material` Triggers), in the order of the story (array order decides which one narrates when two match on one turn): the owner's ten main-plot turning points, his two Saffy scenes, `into_the_valley` (loads lore, no narration), and the five Triggers of ticket 15 (see below). Every Trigger but the two Saffy scenes names an Objective. |
 | Objectives | 18, in `objectives.json`, in the order of the story. See the section "The Objectives". |
 
 The relationship routes are text in each woman's card (what she values, what wins or loses her, her quiet ending), from the author's hints in `relationship-scores.md`. No score and no ending (ticket 07, decision 9). The jokes about the game itself are left out.
@@ -23,22 +23,22 @@ The 18 Objectives of `objectives.json` follow the sketch ([assets/pk-girl-object
 | # | Key | Done by | Loaded by the direction |
 |---|---|---|---|
 | 1 | `an_evening_at_the_mall` | Trigger `cassie_taken` | none |
-| 2 | `the_chase` | Quantifier: {{user}} and Laurie have reached Langston Bridge | none |
-| 3 | `the_small_window` | Quantifier: the alarm has sounded in the grey building, or {{user}} and Laurie have reached its cellar without it. The Trigger `alarm_and_the_shots` names it, and does not end it | none |
-| 4 | `the_run` | Quantifier: {{user}} and Laurie have reached the way down to the cellar (the hatchway or the manhole), or are already in the cellar | none |
-| 5 | `the_rescue` | Quantifier: Cassie is free and the three kidnappers are down. `cellar_rescue` names it | none |
-| 6 | `away_from_the_grey_building` | Quantifier: the three have left the grey building and reached Monika's house | none |
-| 7 | `monikas_house` | Quantifier: the night has passed and the second day has begun at Monika's house. `monika_opens_the_door` names it | none |
-| 8 | `ethan_and_rosa` | Quantifier: Ethan has cracked the password of a R.O.S.A. port. `laurie_at_ethans_den` names it | `ethan` |
+| 2 | `the_chase` | Quantifier: {{user}} and Laurie have lost the helicopter and found where to search for it, or they are already in the grey building | none |
+| 3 | `the_small_window` | Quantifier: {{user}} and Laurie have got into the grey building, or Cassie is already free. The Trigger `alarm_and_the_shots` names it, and does not end it | none |
+| 4 | `the_run` | Quantifier: {{user}} and Laurie have got away from the guards and found the way down to where Cassie is held, or Cassie is already free | none |
+| 5 | `the_rescue` | Quantifier: Cassie is free. `cellar_rescue` names it | none |
+| 6 | `away_from_the_grey_building` | Quantifier: {{user}}, Laurie and Cassie have got away from the grey building and are safe with Monika, or the second day has already begun | none |
+| 7 | `monikas_house` | Quantifier: The night has passed and the second day has begun, or Ethan has already started to work on the R.O.S.A. password. `monika_opens_the_door` names it | none |
+| 8 | `ethan_and_rosa` | Quantifier: Ethan has cracked the password of a R.O.S.A. port, or Katryn has already invited {{user}} to meet her. `laurie_at_ethans_den` names it | `ethan` |
 | 9 | `the_card_in_the_plaza` | Trigger `card_in_the_crowd` | none |
-| 10 | `the_cafe` | Quantifier: Katryn has asked {{user}} to meet her that night at the industrial site | `katryn`, `dustin` |
+| 10 | `the_cafe` | Quantifier: Katryn has invited {{user}} to meet her that night, or the meeting at the industrial site has already begun | `katryn`, `dustin` |
 | 11 | `the_evening_at_monikas` | Trigger `dinner_knock`. `monika_cooks` names it | none |
-| 12 | `the_night_meeting` | Quantifier: {{user}} has got out of the warehouse, and Octal is gone. `octal_at_the_warehouse` names it | `katryn` |
-| 13 | `the_empty_chair` | Quantifier: {{user}} has found Ethan hurt in his den and learned that Laurie was taken. `laurie_gone_ethan_hurt` names it | `ethan` |
-| 14 | `where_is_the_base` | Quantifier: the umbrella seller has told {{user}} how to reach the base. `umbrella_seller_answers` names it | `ethan`, `umbrella_seller` |
-| 15 | `the_valley_road` | Quantifier: {{user}} has ridden through the hidden pass and reached the entrance of the complex. `into_the_valley` names it | none |
-| 16 | `the_empty_complex` | Quantifier: {{user}} has found Laurie behind the forcefield, or has reached the control room. `katryn_on_the_monitor` and `laurie_behind_the_forcefield` name it | `katryn` |
-| 17 | `the_switch` | Quantifier: the forcefield is down and Laurie is free. `chadwick_attacks` names it | `katryn`, `chadwick` |
+| 12 | `the_night_meeting` | Quantifier: {{user}} has got out of the trap that Octal set for him, and Octal is gone, or Laurie has already been taken. `octal_at_the_warehouse` names it | `katryn` |
+| 13 | `the_empty_chair` | Quantifier: {{user}} has learned that Laurie was taken, or he already knows where R.O.S.A.'s base is. `laurie_gone_ethan_hurt` names it | `ethan` |
+| 14 | `where_is_the_base` | Quantifier: {{user}} has learned how to reach R.O.S.A.'s base, or he is already on his way there. `umbrella_seller_answers` names it | `ethan`, `umbrella_seller` |
+| 15 | `the_valley_road` | Quantifier: {{user}} has found R.O.S.A.'s base and got in, or he has already found Laurie. `into_the_valley` names it | none |
+| 16 | `the_empty_complex` | Quantifier: {{user}} has found Laurie held captive in the base, or he has already got to the control room. `katryn_on_the_monitor` and `laurie_behind_the_forcefield` name it | `katryn` |
+| 17 | `the_switch` | Quantifier: The forcefield is down and Laurie is free. `chadwick_attacks` names it | `katryn`, `chadwick` |
 | 18 | `the_roof` | Quantifier: Octal is beaten or gone, and {{user}} and Laurie have watched the sun set from the silo. `octal_on_the_roof` names it | `katryn`, `octal`, `rosa_complex` |
 
 After Objective 18 no Objective is current, and the epilogue has no Objective (ticket 15, decision 7). The Objectives that no Quantifier or Trigger can end because a Room is missing are listed under the weak points below.
@@ -206,3 +206,100 @@ These facts are true, and the story may not show them. No author note is written
 Ticket 11: `scripts/validate_data.py` passed, and the full gate passed. A load check on a dev server with a scratch database created a Game with the Persona `nate_brennan`. The three Scenarios start at `mall_front`, `living_room` and `ethans_den`.
 
 Ticket 15: `python build.py validate-data` and `python build.py test-pattern "seed" --test-target lib` pass. `python build.py py-tests scripts.tests.test_trial` and `scripts.tests.test_blind_playtest` pass. The gate without the browser tests (`python build.py --no-browser`) passes, with 298 guardrail tests and 1294 integration tests. The probe check of the three Scenarios is in the readings above. It made no model call: the `llm_messages` table of the probe database held 0 rows afterwards.
+
+## Material, example dialogue and "done when" (ticket 19)
+
+[Ticket 19](../issues/19-build-the-pk-girl-material-and-trial-again.md) gave each part of the story its material, wrote example dialogue from the source, extended `rosa`, rewrote the "done when" sentences and changed `cassie_taken`. The ticket 15 trial showed that the narrator invented its own villains and places when a part had a direction and no material.
+
+### The material entries
+
+Each material entry is a keyed lore entry with no key words. A repeating Trigger `<objective>_material` names only its Objective and loads the entry, with no narration.
+
+The Trigger `monika_cooks` (Objective 11) is an older lore-only Trigger. It now repeats and also loads the park entry. `laurie_at_ethans_den` and `umbrella_seller_answers` repeat too.
+
+Each entry has under 2,000 characters. It holds the places, the people and what they know. It holds the conflict of the source as facts. Examples: the kidnappers' syringe, the alarm and the shots, and Laurie breaking down at the alarm. Others are the machines in the warehouse, Chadwick's pain and Octal's knives.
+
+| # | Objective | Trigger | Entries (characters) | Source lines (decoded text, or the extract) |
+|---|---|---|---|---|
+| 2 | `the_chase` | `the_chase_material` | `ride_to_langston_bridge` (789) | 55720-55960 |
+| 3 | `the_small_window` | `the_small_window_material` | `langston_bridge_bar` (1325), `the_grey_building_foyer` (908) | bar: records l.204354, l.204507, l.204633, l.204772, officer l.204971, foyer: `rooms.md` |
+| 4 | `the_run` | `the_run_material` | `the_alarm_chase` (1178) | `rooms.md` (the grey building), the alarm Narration of `alarm_and_the_shots` |
+| 5 | `the_rescue` | `the_rescue_material` | `the_cellar_fight` (1267) | 185540, 185640, kidnapper record l.205078 |
+| 7 | `monikas_house` | `monikas_house_material` | `monikas_house_layout` (1172) | `rooms.md` (Monika's house), 208942 |
+| 8 | `ethan_and_rosa` | `ethan_and_rosa_material` | `ethans_den_work` (1318) | 188355, 205392, 4645, 40873 |
+| 9 | `the_card_in_the_plaza` | `the_card_in_the_plaza_material` | `the_plaza_crowd` (1048) | `rooms.md` (the plaza), records l.205572, l.205646, l.205801, l.205991, l.206103, l.207000 |
+| 10 | `the_cafe` | `the_cafe_material` | `the_cafe_meeting` (1255) | 118574-118822, 210476-210478 |
+| 11 | `the_evening_at_monikas` | `monika_cooks` | `monikas_kitchen` (1010), `the_park_with_cassie` (1045) | 18570-18601, 191923 |
+| 12 | `the_night_meeting` | `the_night_meeting_material` | `the_warehouse_trap` (1409) | 138569, 138867, 138905, 139730, 139987, 140802 |
+| 13 | `the_empty_chair` | `the_empty_chair_material` | `dawn_after_the_warehouse` (1331) | 210016, 210488-210502 |
+| 14 | `where_is_the_base` | `where_is_the_base_material` | `dustin_and_the_seller` (1295) | 209946, 148826, record l.207000 |
+| 15 | `the_valley_road` | `the_valley_road_material` | `the_valley_approach` (679) | 2404, 148807-148826 |
+| 16 | `the_empty_complex` | `the_empty_complex_material` | `the_complex_lure` (1220) | `rooms.md` R105-R106, R114, 28159, 35206-35290 |
+| 17 | `the_switch` | `the_switch_material` | `the_control_room` (1249) | 3219, 161407, 162516-163586, 207429 |
+| 18 | `the_roof` | `the_roof_material` | `the_roof_duel` (1266) | 3311, 198638-198883, 158850, 165325, 166337 |
+| 1 | `an_evening_at_the_mall` | none | none | The Scenario text is the source's opening, the Rooms are in `map.json`, and `cassie_taken` holds the kidnapping. |
+| 6 | `away_from_the_grey_building` | none | none | The three ride from the alley to Monika's house. No new people or places: the next part has the house. |
+
+### Where `rosa` changed
+
+`rosa` is always on and has 802 characters. It now says who does R.O.S.A.'s work in the city: hired men in dark raincoats, in twos and threes. It says how a captive is moved: a white helicopter. It says where captives are held before the base: a cellar under an ordinary-looking office building that handles shipping for research companies. It names no Character, no base location and no later event. Ticket 15 kept the hideout and its place by Langston Bridge out of `rosa`. The new text keeps the bridge out and the building vague, as decision 5 of ticket 19 asks.
+
+### Where the example dialogue came from
+
+Line numbers are in the decoded text (`pk-girl-decoded.txt`). Each is the line of the topic reply.
+
+| Character | Lines | Source lines |
+|---|---|---|
+| Laurie (6) | Two kept: "Life used to be so simple...", "I do not think we are on terms...". Four new: knitting, college, Monika as a friend, men. The college line has no contraction, as her card asks | 203067, 203091, 203103, 203123, 203163, 203083 |
+| Cassie (5) | Kept as they were | 203879, 203903, 203919, 204031, 204051 |
+| Monika (7) | Three kept: food, boyfriend, absent-minded. Four new: cooking, her grandmother, marriage, her job | 203459, 203495, 203603, 203583, 203607, 203499, 203483 |
+| Saffy (6) | Kept as they were | 205127, 205133, 205221, 188495, 205197, 205209 |
+| Katryn (5) | Kept as they were | 206507, 118574, 118621, 206479, 206563 |
+| Ethan (6) | Three kept: hacker, Laurie, "huggies". Replaced: "Keep looking for her..." (it names the capture of Laurie, which is later than his earliest load). New: the walnut line, "the only woman for me is Laurie", the hardware | 205356, 205360, 205366, 188355, 205380, 205400 |
+| Dustin (6) | Three kept: Stymied, the slime, the library card. Replaced: "It all hinges on the magnets" and "You don't scare me, Skippy" (both name the roof). New: "wrong questions", "Go look for yourself", "Those girls aren't the crux" | 204788, 204796, 204800, 204784, 204824, 204832 |
+| Octal (6) | Kept: his introduction, "Like a rat come to collect the cheese", "The cat will play with the rat". Replaced: "I knew you had a thing for the ratboy". Changed: "Guns are cowardly. I prefer to work with knives." (without "as you know"). New: "It is not your position to ask questions!" and "Adieu, little rat!" | 206857, 138867, 194629, 198638, 198883, 138905 |
+
+Jerrick and Josie are untouched (ticket 13).
+
+### Texts that name Octal and can load before Objective 12
+
+Octal's card loads when the key word `Octal`, `Octalus` or `Defoe` appears. These texts name him and can load before the warehouse:
+
+- `rosa_complex` (key word `Wautomec Valley`, which only the umbrella seller's directions name, at Objective 14): names Octal twice. `into_the_valley` and `the_valley_road_material` load it at Objective 15.
+- `chadwick` (key word `Chadwick`): "a man after Octal's heart".
+- The cards of Dustin (at the bar, Objective 2), Saffy (Objective 5), Ethan (Objective 8) and Katryn (Objective 9) name him in their text.
+
+No Objective direction before Objective 12 names him. No material entry before Objective 12 names him. The entries from Objective 12 on name him, as the source does.
+
+The coordinator's review changed two older entries (ticket 19):
+
+- `pk_powers` can load at the first Message by the key word `PK`. It named Octal, Saffy's and Katryn's powers, the band and the forcefield, the magnets, and a stopped helicopter. It now holds only what is true at the first Message. The later facts stay in `octal.json`, `rosa_complex`, `the_complex_lure` and `the_roof_duel`.
+- `rosa_complex` lost the key words `silo`, `research complex` and `R.O.S.A. complex`. The kidnappers in the cellar speak of a "researching complex" (Objective 5), and Katryn names "the R.O.S.A. research complex" at dawn (Objective 13). Either could load the entry before the umbrella seller tells the way, and the entry says that Laurie is held there.
+
+### Changed "done when" sentences
+
+Fifteen Objectives hold a "done when" sentence. Objectives 1, 9 and 11 end by a Trigger. Thirteen sentences changed. The sentences of Objectives 17 and 18 already were story outcomes.
+
+| # | Before | After |
+|---|---|---|
+| 2 | {{user}} and Laurie have reached Langston Bridge. | {{user}} and Laurie have lost the helicopter and found where to search for it, or they are already in the grey building. |
+| 3 | The alarm has sounded in the grey building, or {{user}} and Laurie have reached its cellar without it. | {{user}} and Laurie have got into the grey building, or Cassie is already free. |
+| 4 | {{user}} and Laurie have reached the way down to the cellar (the hatchway or the manhole), or are already in the cellar. | {{user}} and Laurie have got away from the guards and found the way down to where Cassie is held, or Cassie is already free. |
+| 5 | Cassie is free and the three kidnappers are down. | Cassie is free. |
+| 6 | {{user}}, Laurie and Cassie have left the grey building and reached Monika's house. | {{user}}, Laurie and Cassie have got away from the grey building and are safe with Monika, or the second day has already begun. |
+| 7 | The night has passed and the second day has begun at Monika's house. | The night has passed and the second day has begun, or Ethan has already started to work on the R.O.S.A. password. |
+| 8 | Ethan has cracked the password of a R.O.S.A. port. | Ethan has cracked the password of a R.O.S.A. port, or Katryn has already invited {{user}} to meet her. |
+| 10 | Katryn has asked {{user}} to meet her that night at the industrial site. | Katryn has invited {{user}} to meet her that night, or the meeting at the industrial site has already begun. |
+| 12 | {{user}} has got out of the warehouse at the industrial site, and Octal is gone. | {{user}} has got out of the trap that Octal set for him, and Octal is gone, or Laurie has already been taken. |
+| 13 | {{user}} has found Ethan hurt in his den and learned that Laurie was taken. | {{user}} has learned that Laurie was taken, or he already knows where R.O.S.A.'s base is. |
+| 14 | The umbrella seller has told {{user}} how to reach R.O.S.A.'s base. | {{user}} has learned how to reach R.O.S.A.'s base, or he is already on his way there. |
+| 15 | {{user}} has ridden through the hidden pass and reached the entrance of the R.O.S.A. complex. | {{user}} has found R.O.S.A.'s base and got in, or he has already found Laurie. |
+| 16 | {{user}} has found Laurie held behind the forcefield in the detainment room, or has reached the control room. | {{user}} has found Laurie held captive in the base, or he has already got to the control room. |
+
+### `cassie_taken`
+
+It has no Region. It keeps its Objective and `after: 6`, and it holds no meeting condition (decision 8, confirmed by the owner). Its narration has a version for a place outside the mall. The two men and the helicopter come to where Cassie is, and Laurie finds {{user}} and begs him to follow. It keeps "Do not move {{user}}".
+
+### Checks (ticket 19)
+
+See the end of the ticket. The probe check opened each Scenario on a fresh database with no model call.

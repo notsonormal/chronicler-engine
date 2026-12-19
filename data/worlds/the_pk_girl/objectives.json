@@ -7,37 +7,37 @@
     {
         "key": "the_chase",
         "direction": "Laurie begs {{user}} to follow the helicopter and climbs on behind him. She says that there is no time. The helicopter went west, and Langston Bridge is the only lead.",
-        "done_when": "{{user}} and Laurie have reached Langston Bridge."
+        "done_when": "{{user}} and Laurie have lost the helicopter and found where to search for it, or they are already in the grey building."
     },
     {
         "key": "the_small_window",
         "direction": "Laurie takes any lead and will not rest. The bartender and the regulars of the bar by the bridge can tell {{user}} what they saw if he asks. A large grey office building stands near, and one small window of it is not guarded.",
-        "done_when": "The alarm has sounded in the grey building, or {{user}} and Laurie have reached its cellar without it."
+        "done_when": "{{user}} and Laurie have got into the grey building, or Cassie is already free."
     },
     {
         "key": "the_run",
         "direction": "The grey building is on alert, and guards are close behind. Laurie breaks down and shakes. Then she is sure that Cassie is below, and she pulls {{user}} toward the way down: the hatchway in an office off the copy room, or the manhole in the west alley.",
-        "done_when": "{{user}} and Laurie have reached the way down to the cellar (the hatchway or the manhole), or are already in the cellar."
+        "done_when": "{{user}} and Laurie have got away from the guards and found the way down to where Cassie is held, or Cassie is already free."
     },
     {
         "key": "the_rescue",
         "direction": "Three kidnappers in raincoats hold Cassie in the cellar. Laurie's calm breaks into fury, and she fights for her sister. Cassie's power bends what is aimed at her.",
-        "done_when": "Cassie is free and the three kidnappers are down."
+        "done_when": "Cassie is free."
     },
     {
         "key": "away_from_the_grey_building",
         "direction": "Cassie shakes and wants out. Laurie, bruised from the fight, fears that more kidnappers will come, and she wants her sister away from here. Monika's house is the one place that she trusts.",
-        "done_when": "{{user}}, Laurie and Cassie have left the grey building and reached Monika's house."
+        "done_when": "{{user}}, Laurie and Cassie have got away from the grey building and are safe with Monika, or the second day has already begun."
     },
     {
         "key": "monikas_house",
         "direction": "Monika has been home since the mall and is afraid for her friends, and she feels guilty for having taken Cassie to the parlor. She takes in anyone at her door and asks nothing. She gives Cassie a bed and hopes that {{user}} will stay with them. Laurie cannot sleep. The night is late, and everyone is worn out.",
-        "done_when": "The night has passed and the second day has begun at Monika's house."
+        "done_when": "The night has passed and the second day has begun, or Ethan has already started to work on the R.O.S.A. password."
     },
     {
         "key": "ethan_and_rosa",
         "direction": "It is breakfast at Monika's. Laurie wants Ethan, an old friend who is good with computers, to search for R.O.S.A. She asks {{user}} to take her to him. Ethan will try, but a password stops him.",
-        "done_when": "Ethan has cracked the password of a R.O.S.A. port."
+        "done_when": "Ethan has cracked the password of a R.O.S.A. port, or Katryn has already invited {{user}} to meet her."
     },
     {
         "key": "the_card_in_the_plaza",
@@ -47,7 +47,7 @@
     {
         "key": "the_cafe",
         "direction": "The card asks for a meeting in the cafe, and Katryn waits there. She wants {{user}} alone and presses him to come to the industrial site that night. Dustin sits at the next table and warns {{user}} against her.",
-        "done_when": "Katryn has asked {{user}} to meet her that night at the industrial site."
+        "done_when": "Katryn has invited {{user}} to meet her that night, or the meeting at the industrial site has already begun."
     },
     {
         "key": "the_evening_at_monikas",
@@ -57,27 +57,27 @@
     {
         "key": "the_night_meeting",
         "direction": "Katryn is the one who knocked. She reminds {{user}} of the hour and asks him to come alone to the industrial site tonight. Monika and Laurie fear that she is not what she seems.",
-        "done_when": "{{user}} has got out of the warehouse at the industrial site, and Octal is gone."
+        "done_when": "{{user}} has got out of the trap that Octal set for him, and Octal is gone, or Laurie has already been taken."
     },
     {
         "key": "the_empty_chair",
         "direction": "Dawn is near. Laurie said that she would wait for {{user}} at Ethan's den. Monika and Cassie are tired and uneasy, and they hope that he comes home with news.",
-        "done_when": "{{user}} has found Ethan hurt in his den and learned that Laurie was taken."
+        "done_when": "{{user}} has learned that Laurie was taken, or he already knows where R.O.S.A.'s base is."
     },
     {
         "key": "where_is_the_base",
         "direction": "Ethan begs {{user}} to find Laurie. Nobody knows where R.O.S.A.'s base is. The umbrella seller in the plaza district knows, and he sells each answer for a dollar. He gives the way to the base at his second question.",
-        "done_when": "The umbrella seller has told {{user}} how to reach R.O.S.A.'s base."
+        "done_when": "{{user}} has learned how to reach R.O.S.A.'s base, or he is already on his way there."
     },
     {
         "key": "the_valley_road",
         "direction": "Cassie and Monika wait afraid at Monika's house and want only Laurie back. The seller's way leads down the valley road and east through a hidden pass between the mountains.",
-        "done_when": "{{user}} has ridden through the hidden pass and reached the entrance of the R.O.S.A. complex."
+        "done_when": "{{user}} has found R.O.S.A.'s base and got in, or he has already found Laurie."
     },
     {
         "key": "the_empty_complex",
         "direction": "The staff has scattered, and the way in is too easy. Katryn watches {{user}} and speaks to him, and she says that Laurie is in the building.",
-        "done_when": "{{user}} has found Laurie held behind the forcefield in the detainment room, or has reached the control room."
+        "done_when": "{{user}} has found Laurie held captive in the base, or he has already got to the control room."
     },
     {
         "key": "the_switch",
