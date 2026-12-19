@@ -48,7 +48,7 @@ How does a World's story move to its next part, and what does the narrator get f
 ### Round 2: the Quantifier's questions (owner, 2026-12-19)
 
 15. **The Quantifier is asked about each current Objective, and about each waiting Objective that its author marks as able to happen early.** An early "yes" ends that Objective, and the skip rule skips the Objectives that it needs and that have not ended. The PK Girl would mark `the_rescue` ("Cassie is free"), and `the_small_window` drops "or Cassie is already free".
-16. **A "yes" quotes the sentence that shows the outcome.** The engine drops a "yes" whose quote is not in the text that the Quantifier read. The question says that something planned, promised or about to happen is not done. The engine keeps the quote with the ending, and the debug state shows it.
+16. **A "yes" quotes the sentence that shows the outcome.** The engine drops a "yes" whose quote is not in the text that the Quantifier read. The question says that something planned, promised or still under way is not done. The engine keeps the quote with the ending, and the debug state shows it.
 17. **An Objective ends only in the state of a saved Narration.** A Trigger that ends an Objective ends it in the state of its event Narration, where the engine already marks a one-time Trigger as fired. A failed event call ends nothing.
 18. **The Quantifier check runs now, before round 3.** It uses the eval loop that exists (`scripts/eval/loop.py`, which already replays stored Quantifier calls in several versions and scores them against labels), not a new script. The owner asked that any check in this area run in advance of the build.
 
