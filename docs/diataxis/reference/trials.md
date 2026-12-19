@@ -65,7 +65,7 @@ A run stops for one reason. The reasons are the Budget, the token limit, the res
 The commands that read a pack are:
 
 - `trial.py export <pack>` writes pack.md again from the files.
-- `trial.py compare <pack>...` writes a table of packs side by side.
+- `trial.py compare <pack>...` writes a table of packs side by side. It names each pack by its path under the folder that the packs' parent folders share, for example `achiever/trial-1`.
 - `trial.py rebuild <pack> --db <db>` writes `story.json` and `run.json` from the database when the client died.
 - `trial.py resume <pack> --db <db>` plays the rest of a stopped Game into the same pack.
 
@@ -111,6 +111,25 @@ The wait before each story call in pack.md holds the time of the player's own ca
 ## How the Judges Read a Pack
 
 `python scripts/eval/loop.py score-pack <pack> --out <folder>` scores the answers that a pack holds with the judges of `scripts/eval/`. It sends no call to the model that wrote the answers. Its folder holds `verdicts.jsonl`, results.md and `pack.json`. A pack of a blind run is a normal pack, so the same judges score it. The owner reads notes.md and pack.md as well, because no judge reads for "the story ignored the Action".
+
+## Story Review
+
+The judges score one answer at a time. They cannot see a stalled scene, a villain that the narrator invented, or a Character that vanished. The players' notes say "fun" about almost everything. So a pack gets a **story review**: one `reviewer` sub-agent reads the whole run and writes `story-review.md` next to the pack.
+
+The reviewer reads `pack.md` first, then `story.json` for the stored state of each Message, and `calls.jsonl` for what the narrator saw. It cites Message numbers for every claim, and marks each claim known or inferred. The review has these ten headings:
+
+1. **Story so far.** The plot in 8 to 15 beats with Message ranges. Which beats match the intended story, where invented plot took over, and whether the invention is good or a derailment. Which steps of the source the run reached.
+2. **Momentum.** Stalls, loops, a scene played again, a negotiation that never resolves. Whether each Narration ends with something to act on. Whether tension rises and releases.
+3. **Boredom and repetition.** Flat stretches, long Narrations, repeated beats, the narrator's recurring phrases.
+4. **Player agency.** Actions that the narrator ignored, overrode or rewrote. A narrator that decides for the player, or that grants everything, so there is no friction.
+5. **Characters.** Whether they act like their cards, who vanishes, and whether invented Characters crowd out the World's.
+6. **World and secrets.** Late facts that leak early, and contradictions with the World files.
+7. **The lever.** Whether the Objectives (or an outline) visibly pulled the story onto the source's route.
+8. **The player.** How the player behaved, and how that shaped the story.
+9. **The best three and worst three moments,** with Message numbers.
+10. **Scores from 1 to 5, with one line each:** momentum, agency, coherence, fidelity to the World, fun to read.
+
+One review of one run cannot tell a small change from chance. Compare the scores of reviews only as a hint, and read the claims behind them.
 
 ## Why the Evidence Stays Outside the Repo
 
