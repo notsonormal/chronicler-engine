@@ -1,7 +1,7 @@
 # Build: set up the Go repo (slice P)
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
