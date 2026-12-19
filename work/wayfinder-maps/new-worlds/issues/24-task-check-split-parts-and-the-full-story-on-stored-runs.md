@@ -212,7 +212,7 @@ All with `--repeats 1`, on `opencode-go-deepseek-v4.1-flash` with reasoning effo
 2. `objective-pk-girl-early` in `base`.
 3. `quantifier-fresh-main` and `quantifier-fresh-main-full-story`, each in `base`.
 
-**Cost (inferred).** A full-story call is about 12,500 tokens. With nothing cached it costs about $0.0018, and with the story cached about $0.0004. The three forms of one case share the story, so two of them hit the cache. The expected total is about $0.95: about $0.60, $0.20 and $0.15 for the three steps. With no cache at all it is about $2.20. **The cap is $1.50.** If step 1 alone passes $0.80, the coordinator stops and reports, because the cache does not work as expected.
+**Cost (inferred).** A full-story call is about 12,500 tokens. With nothing cached it costs about $0.0018, and with the story cached about $0.0004. The three forms of one case share the story, so two of them hit the cache. The expected total is about $0.95: about $0.60, $0.20 and $0.15 for the three steps. With no cache at all it is about $2.20. **The cap is $1.50 (owner, 2026-12-19).** If step 1 alone passes $0.80, the coordinator stops and reports, because the cache does not work as expected.
 
 The result goes into the Answer of this ticket and into ticket 21.
 
