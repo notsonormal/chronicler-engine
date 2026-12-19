@@ -93,11 +93,11 @@ From [ticket 03's research](research-scenarios-and-objectives-in-the-family.md) 
 
 ## 8. The order of the rounds
 
-Each round is an `/lplan` round. A choice passes only if The PK Girl and the three sketches can all express it.
+Each round is an `/lplan` round. The build covers what The PK Girl needs. A choice passes if the three sketched Worlds could be added later without undoing it.
 
 1. **Objectives with needs.** The data shape, which Objectives are current, and what the narrator sees in and out of an Objective's Region. How an Objective ends: done, skipped or with one of several outcomes. Which Objectives a Scenario starts with done.
 2. **The Quantifier's questions.** Which Objectives it judges, and how a wrong "yes" is caught and taken back.
-3. **Triggers.** A condition on a done Objective, the order of one apply, where an Objective's material loads, and whether the list of fired Triggers stays.
+3. **Triggers.** A condition on a done Objective, the order of one apply, where an Objective's material loads, and whether the list of fired Triggers stays. The nudge, and how often it shows.
 4. **Time.** Days, events at their time, and the end of a day.
 5. **Beyond done.** "Needs enough of", an Objective that fails or expires, a Character who leaves for good, and state other than Objectives. The game rules map's named facts may carry this state.
 6. **The story frame and the writing style.** Which calls get them, and what an empty field gives.
