@@ -96,6 +96,8 @@ python scripts/blind_playtest.py run scripts/trial_setups/pk_girl.json --style a
 
 The player Connection is read from `data/settings.json`. `--budget` caps the dollar cost of the player's calls. When it is spent, the run stops as `failed`, and the pack is still written.
 
+A blind run also stops as `failed` when an engine call fails in a Cycle whose Narration was saved. The engine does not try a failed call again. A failed event call loses its event, but the Objective that the event ends still ends. A person can use Retrigger on the dashboard, and the blind player cannot. So the run is not a valid trial, and it must run again. `run.json` names the call.
+
 ### Extra Files of a Blind Pack
 
 | File | Content |
@@ -128,6 +130,8 @@ The reviewer reads `pack.md` first, then `story.json` for the stored state of ea
 8. **The player.** How the player behaved, and how that shaped the story.
 9. **The best three and worst three moments,** with Message numbers.
 10. **Scores from 1 to 5, with one line each:** momentum, agency, coherence, fidelity to the World, fun to read.
+
+In a World with Objectives, look for a long stretch with no Objective done. More than 30 Messages (15 Cycles) is a flag for the review, not a failed run (owner, 2026-12-19). The pack's Objectives table shows the longest stretch. The reviewer says whether the story stalled in it, or moved on while the Objective stayed current.
 
 One review of one run cannot tell a small change from chance. Compare the scores of reviews only as a hint, and read the claims behind them.
 

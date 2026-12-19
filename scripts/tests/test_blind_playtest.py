@@ -213,6 +213,8 @@ class FakeEngine:
             insert_entry(self.conn, GAME_ID, "Narration", narration)
             add_narrator_call(self.conn, action, narration)
             add_call(self.conn, "quantifier", game_id=GAME_ID)
+            if outcome == "event_failed":
+                add_call(self.conn, "narrator", error="LLM API returned HTTP 429", completion=0, game_id=GAME_ID)
             if outcome == "new_game":
                 self.conn.execute(
                     """insert into games (world_name, world_key, name, created_at, updated_at)
@@ -484,6 +486,15 @@ class StopTests(unittest.TestCase):
         self.assertEqual(run.run["stop"]["game_failure"], "the narrator failed")
         self.assertIn("saved no Input", run.detail())
         self.assertEqual(run.engine.resets, 0)
+
+    def test_a_failed_engine_call_in_a_played_cycle_stops_the_run_and_names_the_call(self):
+        run = Run(self, cycles=3, outcomes=["ok", "event_failed", "ok"])
+
+        self.assertEqual(run.stop(), "failed")
+        self.assertEqual(run.run["cycles_played"], 2)
+        self.assertEqual(len(run.engine.actions), 2, "no Action is sent after the failed call")
+        self.assertIn("of Cycle 2 failed: LLM API returned HTTP 429", run.detail())
+        self.assertIn("run it again", run.detail())
 
     def test_a_filtered_story_answer_clears_the_failure_and_sends_the_same_action_again(self):
         run = Run(self, cycles=2, outcomes=["filtered", "ok", "ok"])

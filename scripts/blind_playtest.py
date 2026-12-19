@@ -31,7 +31,9 @@ notes in each later call. Nothing reaches the Game or the screen.
 An answer that is cut off, empty, or starts with ``/`` is asked for once more, and then the
 run stops with its pack. The stop reasons are those of ``trial.py``. A spent dollar budget,
 a failing provider and a refused Action stop the run as ``failed``, with the reason in the
-detail of ``run.json``.
+detail of ``run.json``. So does an engine call that fails in a Cycle whose Narration was
+saved: the call can lose an event or a change of state, and the blind player has no request
+that brings it back.
 """
 
 from __future__ import annotations
@@ -272,7 +274,7 @@ def send_action(client, action):
 def play_action(client, conn, setup, state, restarts, action, timeout, clock):
     """Sends the Action and waits for the end of its Job. Returns the stop decision, or `None` when
     the Cycle is played. A Job that fails saves no Input, so the Action is sent again after a
-    `content_filter` and never otherwise."""
+    `content_filter` and never otherwise. A played Cycle with a failed engine call stops the run."""
     while True:
         played = trial.cycles_played(trial.story_rows(conn, client.game_id))
         state.begin_run()
@@ -284,6 +286,8 @@ def play_action(client, conn, setup, state, restarts, action, timeout, clock):
         if state.stopped_by_limit:
             return trial.StopDecision(False, Stop.TOKEN_LIMIT)
         if after > played:
+            if state.run_failed_call is not None:
+                raise RunInterrupted(Stop.FAILED, failed_call_detail(state.run_failed_call, after))
             return None
         finish_reason = trial.restart_reason(state.run_newest_call)
         decision = trial.stop_decision(
@@ -304,6 +308,14 @@ def play_action(client, conn, setup, state, restarts, action, timeout, clock):
         )
         state.failure_line = trial.stored_failure(conn, client.game_id)
         client.reset_busy()
+
+
+def failed_call_detail(call, cycle):
+    return (
+        f'engine call {call["id"]} ({call["agent_name"]}) of Cycle {cycle} failed: '
+        f'{call["error_message"][:200]}. The call can lose an event or a change of state, so the '
+        "run is not a valid trial: run it again"
+    )
 
 
 def play_cycles(client, conn, setup, player, state, restarts, notes, timeout, clock):
