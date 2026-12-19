@@ -371,6 +371,17 @@ class GrammarTests(unittest.TestCase):
                 self.assertEqual(parsed["rooms"], {"library": "Library & Study"})
                 self.assertEqual(parsed["known_character_ids"], ["carla"])
 
+    def test_parse_reports_the_question_of_the_tail(self):
+        for tail, expected in (
+            ("", quantifier.QUESTION_NONE),
+            (old_tail(), quantifier.QUESTION_TODAY),
+            (new_tail(), quantifier.QUESTION_NEW),
+        ):
+            with self.subTest(tail=tail[:30]):
+                parsed = quantifier.parse_quantifier_system(system_text(tail))
+
+                self.assertEqual(parsed.question, expected)
+
     def test_each_refused_request_shape_is_refused(self):
         bad_tails = [
             "\nstale rules\n",
@@ -512,16 +523,52 @@ class DoneCriteriaTests(unittest.TestCase):
         self.assertTrue(any(name.startswith("Objective 2 ") for name in asked))
         self.assertFalse(any(name.startswith("Objective 2 ") for name in not_asked))
 
+    def test_todays_question_reads_objective_done_under_both_tag_names(self):
+        answer = '{"characters_present": [], "objective_done": true}'
+        tag_names = (
+            ("available_character_ids", "available_rooms", "objective", "done_when"),
+            ("AvailableCharacterIds", "AvailableRooms", "Objective", "DoneWhen"),
+        )
+        for character_tag, room_tag, objective_tag, done_tag in tag_names:
+            with self.subTest(character_tag=character_tag):
+                system = system_text(old_tail(objective_tag=objective_tag, done_tag=done_tag), character_tag, room_tag)
+                messages = [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": "<CurrentRoom><Name>Library</Name></CurrentRoom>\n" + USER_TEXT},
+                ]
+                right = verdict_of(self.BASE_CASE, {"case": "c01", "done": {"1": True}}, answer, messages)
+                wrong = verdict_of(self.BASE_CASE, {"case": "c01", "done": {"1": False}}, answer, messages)
+
+                self.assertTrue(all(not fault for fault, _ in right.values()))
+                self.assertTrue(wrong["Objective 1 answer right, clear cases"][0])
+                self.assertTrue(wrong["Objective 1 answer right, not done labels (wrong yes)"][0])
+                self.assertNotIn("Objective 1 answer right after the quote rule", wrong)
+                self.assertEqual(right["Objective 1 answer right, clear cases"][1]["answer"], "yes")
+
     def test_the_quote_rule_does_not_apply_when_the_version_asks_for_no_quote(self):
         label = {"case": "c01", "done": {"1": False}}
-        answer = '{"objectives_done": [{"id": "1", "quote": "not in the text"}]}'
+        new_answer = '{"objectives_done": [{"id": "1", "quote": "not in the text"}]}'
+        old_answer = '{"characters_present": [], "objective_done": true}'
 
-        with_quote = verdict_of(self.BASE_CASE, label, answer, self.messages(new_tail()))
-        without_quote = verdict_of(self.BASE_CASE, label, answer, self.messages(old_tail()))
+        with_quote = verdict_of(self.BASE_CASE, label, new_answer, self.messages(new_tail()))
+        without_quote = verdict_of(self.BASE_CASE, label, old_answer, self.messages(old_tail()))
 
         self.assertIn("Objective 1 answer right after the quote rule", with_quote)
         self.assertNotIn("Objective 1 answer right after the quote rule", without_quote)
-        self.assertIn("Objective 1 answer right, not done labels (wrong yes)", without_quote)
+        self.assertFalse(with_quote["Objective 1 answer right after the quote rule"][0])
+        self.assertTrue(without_quote["Objective 1 answer right, not done labels (wrong yes)"][0])
+
+    def test_a_done_label_with_a_missing_or_unreadable_request_is_refused_naming_the_case(self):
+        answer = '{"characters_present": [], "objective_done": true}'
+        for messages in (
+            None,
+            [],
+            [{"role": "system", "content": "not a data block"}, {"role": "user", "content": "hi"}],
+            [{"role": "user", "content": "no system message"}],
+        ):
+            with self.subTest(messages=messages):
+                with self.assertRaisesRegex(scoring.ScoreRefused, "c01"):
+                    verdict_of(self.BASE_CASE, {"case": "c01", "done": {"1": True}}, answer, messages)
 
     def test_old_room_criteria_ignore_done_labels_and_done_criteria_ignore_room_labels(self):
         messages = self.messages(new_tail())

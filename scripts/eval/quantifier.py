@@ -417,20 +417,26 @@ OBJECTIVE_ITEM = re.compile(
 )
 
 
+QUESTION_NONE = "none"
+QUESTION_TODAY = "objective_done"
+QUESTION_NEW = "objectives_done"
+
+
 class QuantifierSystem(NamedTuple):
     head: str
     data: str
     characters: tuple
     rooms: tuple
     objectives: dict
+    question: str
 
 
 def parse_quantifier_tail(tail):
     if tail == "":
-        return {}
+        return QUESTION_NONE, {}
     old = OLD_TAIL.fullmatch(tail)
     if old:
-        return {"1": old.group("sentence")}
+        return QUESTION_TODAY, {"1": old.group("sentence")}
     new = NEW_TAIL.fullmatch(tail)
     if not new:
         raise RequestShapeError(
@@ -453,7 +459,7 @@ def parse_quantifier_tail(tail):
         objectives[objective_id] = item.group("sentence")
     if position != len(block) or not 1 <= items <= 2:
         raise RequestShapeError("its Objectives block holds something other than one or two Objectives")
-    return objectives
+    return QUESTION_NEW, objectives
 
 
 def parse_quantifier_system(text):
@@ -472,8 +478,8 @@ def parse_quantifier_system(text):
         )
     characters = tuple((cid, html.unescape(name)) for cid, name in CHARACTER_PATTERN.findall(found.group("characters")))
     rooms = tuple((room_id, html.unescape(name)) for room_id, name in ROOM_PATTERN.findall(found.group("rooms")))
-    objectives = parse_quantifier_tail(data[found.end() :])
-    return QuantifierSystem(head, data, characters, rooms, objectives)
+    question, objectives = parse_quantifier_tail(data[found.end() :])
+    return QuantifierSystem(head, data, characters, rooms, objectives, question)
 
 
 def split_quantifier_system(text):

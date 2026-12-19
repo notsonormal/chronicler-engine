@@ -153,6 +153,10 @@ class CandidateBranchTests(unittest.TestCase):
         self.assertEqual([row["narrations_so_far"] for row in rows], [1, 2, 3, 4, 1])
         self.assertEqual([row["latest_message_is"] for row in rows], ["Narration"] * 4 + ["Input"])
 
+    def test_a_pack_under_the_home_folder_is_named_from_the_home_folder(self):
+        self.assertEqual(quantifier_cases.pack_from_home(Path.home() / "packs" / "a" / "trial-1"), "~/packs/a/trial-1")
+        self.assertEqual(quantifier_cases.pack_from_home(Path("/outside/a")), "/outside/a")
+
     def test_a_current_room_that_the_request_does_not_list_is_marked(self):
         with tempfile.TemporaryDirectory() as directory:
             rows = quantifier_cases.candidate_rows(case_builders.load_pack(write_pack(directory, more_calls=[input_call()])))

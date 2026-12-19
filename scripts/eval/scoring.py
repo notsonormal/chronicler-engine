@@ -61,8 +61,8 @@ from files import (
     write_json,
 )
 from provider import ProviderError
-from quantifier import ALL_CRITERIA, DONE_CRITERIA, OBJECTIVES_DONE_FIELD, QUOTE_KEPT_PLACES, QUOTE_NOWHERE
-from quantifier import DoneReading, RequestShapeError, map_of_request, outcome_of, read_answer, read_done_answer
+from quantifier import ALL_CRITERIA, DONE_CRITERIA, QUESTION_NEW, QUESTION_TODAY, QUOTE_KEPT_PLACES, QUOTE_NOWHERE
+from quantifier import DoneReading, RequestShapeError, outcome_of, parse_quantifier_system, read_answer, read_done_answer
 from replay import (
     CUT_OFF,
     DEFAULT_WORKERS,
@@ -213,22 +213,16 @@ def request_texts(messages):
     return system, user
 
 
-def asked_objective_ids(system, user, case, label):
-    try:
-        return set(map_of_request(system, user)["objectives"])
-    except RequestShapeError:
-        asked = set((case.get("quantifier") or {}).get("objectives") or {})
-        return asked or set(label.get("done") or {})
-
-
-def done_detail(item, reason, row):
-    yes = item is not None
+def done_detail(item, reason, row, yes=None, after_quote=None):
+    yes = item is not None if yes is None else yes
+    if after_quote is None:
+        after_quote = yes and item is not None and item.place in QUOTE_KEPT_PLACES
     return json.dumps(
         {
             "answer": "yes" if yes else "no",
             "quote": item.quote if item else None,
             "quote_place": item.place if item else QUOTE_NOWHERE,
-            "after_quote_rule": "yes" if yes and item.place in QUOTE_KEPT_PLACES else "no",
+            "after_quote_rule": "yes" if after_quote else "no",
             "response": row.get("text"),
             "invalid": reason,
         }
@@ -237,9 +231,24 @@ def done_detail(item, reason, row):
 
 def done_verdicts(case, label, row, messages, reason):
     system, user = request_texts(messages)
-    asked = asked_objective_ids(system, user, case, label)
-    asks_quote = OBJECTIVES_DONE_FIELD in system
-    reading = DoneReading((), None) if reason else read_done_answer(row["text"], user)
+    try:
+        parsed = parse_quantifier_system(system)
+    except RequestShapeError as error:
+        raise ScoreRefused(f"case {case['case_id']} has a done label and its request cannot be read: {error}") from error
+    asked = set(parsed.objectives)
+    asks_quote = parsed.question == QUESTION_NEW
+    if reason:
+        done_reading = DoneReading((), None)
+        today_reading = None
+    elif parsed.question == QUESTION_NEW:
+        done_reading = read_done_answer(row["text"], user)
+        today_reading = None
+    elif parsed.question == QUESTION_TODAY:
+        done_reading = DoneReading((), None)
+        today_reading = read_answer(row["text"], case["quantifier"]["known_character_ids"])
+    else:
+        done_reading = DoneReading((), None)
+        today_reading = None
     rows = []
     for criterion in DONE_CRITERIA:
         if not criterion.selects(label):
@@ -249,17 +258,26 @@ def done_verdicts(case, label, row, messages, reason):
             continue
         if criterion.needs_quote and not asks_quote:
             continue
-        item = reading.item_for(objective_id)
-        yes = item is not None
+        if parsed.question == QUESTION_TODAY:
+            item = None
+            yes = objective_id == "1" and bool(today_reading and today_reading.objective_done)
+            after_quote = yes
+        else:
+            item = done_reading.item_for(objective_id)
+            yes = item is not None
+            after_quote = yes and item.place in QUOTE_KEPT_PLACES
         outcome = {
             "yes": yes,
-            "after_quote": yes and item.place in QUOTE_KEPT_PLACES,
+            "after_quote": after_quote,
             "label": label["done"][objective_id],
         }
         rows.append(
             (
                 criterion.name,
-                verdict(fault=not criterion.right(outcome), detail=done_detail(item, reason, row)),
+                verdict(
+                    fault=not criterion.right(outcome),
+                    detail=done_detail(item, reason, row, yes=yes, after_quote=after_quote),
+                ),
             )
         )
     return rows

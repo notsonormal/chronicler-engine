@@ -100,6 +100,16 @@ def added_room_ids(rooms):
     return [room_id for room_id in rooms if room_id.startswith(ADDED_ROOM_PREFIX)]
 
 
+def pack_from_home(path):
+    resolved = Path(path).expanduser().resolve()
+    home = Path.home().resolve()
+    try:
+        relative = resolved.relative_to(home)
+    except ValueError:
+        return str(resolved)
+    return "~" if str(relative) == "." else "~/" + relative.as_posix()
+
+
 def candidate_rows(pack):
     calls = usable_quantifier_calls(pack)
     entries = {entry["id"]: entry for entry in pack.story}
@@ -116,7 +126,7 @@ def candidate_rows(pack):
         owner = entries[call["owner"]]
         rows.append(
             {
-                "pack": str(Path(pack.folder).resolve()),
+                "pack": pack_from_home(pack.folder),
                 "call": call["id"],
                 "narrations_so_far": narrations_so_far[owner["id"]],
                 "latest_message_is": "Input" if owner["message_type"] == "Input" else "Narration",
@@ -162,7 +172,7 @@ def selected_quantifier_case(case_id, pack, call, stratum):
         selection=stratum,
     )
     case["owner_entry"] = call["owner"]
-    case["pack"] = str(Path(pack.folder).expanduser().resolve())
+    case["pack"] = pack_from_home(pack.folder)
     return case
 
 
