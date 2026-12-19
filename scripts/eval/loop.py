@@ -10,6 +10,8 @@ OpenCode Go with the model and the reasoning effort of a Connection. A Connectio
 from ``data/settings.json`` by its id; ``--reasoning-effort`` replaces its effort for the
 trial, and ``trial.json`` records the effort that was sent. The trial stops at
 ``--budget`` dollars (default 2) and reports how far it got; the same command continues it.
+``--repeats`` defaults to 1. Run 3 only when a decision depends on a difference of a few
+cases, because two answers to the same request differ by about that much (owner, 2026-12-19).
 
     python scripts/eval/loop.py run --cases quantifier-issue73 \\
         --connection opencode-go-deepseek-v4.1-flash --reasoning-effort none \\
@@ -113,7 +115,7 @@ import versions as version_files  # noqa: E402
 SETTINGS = EVAL_DIR.parents[1] / "data/settings.json"
 EVIDENCE = evidence.EVIDENCE_ROOT / "prompt-evals"
 DEFAULT_BUDGET = 2.0
-DEFAULT_REPEATS = 3
+DEFAULT_REPEATS = 1
 DEFAULT_AGREEMENT_BUDGET = 0.5
 SUPPORTED_PROVIDER = "OpenCodeGo"
 REASONING_EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh")

@@ -94,6 +94,8 @@ python scripts/blind_playtest.py run scripts/trial_setups/pk_girl.json --style a
     --player-connection <connection id> --budget 0.50
 ```
 
+Choose `--cycles` from the question that the run must answer, not a fixed number (owner, 2026-12-19). One Cycle adds about 2 Messages. In the ticket 19 runs of The PK Girl, the kidnapping ended the first Objective by Message 15 (Cycle 7) in every blind run. The longest stretch with no Objective done started between Messages 22 and 72. It reached the flag of 30 Messages between Messages 52 and 102, which is Cycles 26 to 51. The first history cut came near Messages 75 to 95. So about 10 Cycles show whether an opening works, and a stall or a history cut needs about 50.
+
 The player Connection is read from `data/settings.json`. `--budget` caps the dollar cost of the player's calls. When it is spent, the run stops as `failed`, and the pack is still written.
 
 A blind run also stops as `failed` when an engine call fails in a Cycle whose Narration was saved. The engine does not try a failed call again. A failed event call loses its event, but the Objective that the event ends still ends. A person can use Retrigger on the dashboard, and the blind player cannot. So the run is not a valid trial, and it must run again. `run.json` names the call.
