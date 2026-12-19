@@ -64,7 +64,7 @@ Give each part of The PK Girl's story the material that the narrator needs to pl
    - A sentence names an outcome, never a Room or one route.
    - Any route that reaches this point of the story makes it true.
    - If the story can pass the point by another way, the sentence adds "or" and the later outcome. For example, Objective 3 becomes "{{user}} and Laurie have got into the grey building, or Cassie is already free". Objective 5 becomes "Cassie is free".
-8. **The kidnapping fires anywhere.** `cassie_taken` loses its Region and keeps its Objective and `after: 6`. Its narration gains a version for a place outside the mall: the men and the helicopter come to where Cassie is, and Laurie finds {{user}} and begs him to follow. It keeps "Do not move {{user}}". It has no meeting condition. The owner accepted "once the player has met Laurie", but the trial report, finding 7, shows that the Quantifier marked Laurie as met only at the kidnapping or later in three of the four blind runs. **The owner confirms this change before the rerun.**
+8. **The kidnapping fires anywhere.** `cassie_taken` loses its Region and keeps its Objective and `after: 6`. Its narration gains a version for a place outside the mall: the men and the helicopter come to where Cassie is, and Laurie finds {{user}} and begs him to follow. It keeps "Do not move {{user}}". It has no meeting condition. The owner accepted "once the player has met Laurie", but the trial report, finding 7, shows that the Quantifier marked Laurie as met only at the kidnapping or later in three of the four blind runs. The owner confirmed this on 2026-12-19: no meeting condition.
 9. **`compare.md` names each run.** `compare_packs` in `scripts/trial.py` names each pack by `path.name`, so every blind pack shows as `trial-1`, in the table head and in the story section. It names a pack by its path under the folder that all the packs share (for example `achiever/trial-1`).
 10. **The story review is written down.** `docs/diataxis/reference/trials.md` gains a section "Story review": why it exists (the judges score one answer at a time, and the players' notes say "fun" to everything), the rubric of the trial report, and that a `reviewer` sub-agent reads one pack and writes `story-review.md` next to it.
 
@@ -101,7 +101,7 @@ Give each part of The PK Girl's story the material that the narrator needs to pl
 4. Change `trial.py compare` and its test. Add the section "Story review" to `trials.md`.
 5. Update the World note: a table of the material entries (the Objective, the Trigger, the source lines and the size of each entry), the sources of the example dialogue, the texts that name Octal before Objective 12, and the changed "done when" sentences.
 6. Run the checks. On a probe server with a fresh DB and no model call, open each Scenario and read `GET /debug/state`.
-7. The coordinator reviews the slice and merges it into `new-worlds/integration`. After the owner confirms decision 8, the coordinator runs the five runs and the five story reviews. The setup gets a new `out` folder, `pk-girl-objectives-trials-2`.
+7. The coordinator reviews the slice and merges it into `new-worlds/integration`. The coordinator then runs the five runs and the five story reviews. The setup gets a new `out` folder, `pk-girl-objectives-trials-2`.
 8. Write the report as a linked asset, and compare it with ticket 15's report.
 
 ## Not in scope
