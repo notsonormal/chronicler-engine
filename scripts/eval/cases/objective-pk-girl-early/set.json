@@ -1,0 +1,16 @@
+{
+ "kind": "objective",
+ "description": "The cases of quantifier-pk-girl-done-early, for the objective kind: the same ids and labels, the sentence that the stored call asked as Objective 1 and 'Cassie is free.' as Objective 2, in the whole form; the story of each request is the story of the stored narrator call.",
+ "source": "/home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials-2/achiever/trial-1, /home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials-2/explorer/trial-1, /home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials-2/killer/trial-1, /home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials-2/socialiser/trial-1, /home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials-2/trial-1, /home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials/achiever/trial-1, /home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials/explorer/trial-1, /home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials/killer/trial-1, /home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials/socialiser/trial-1",
+ "source_commit": "72a3c7c8",
+ "source_commit_basis": "inherited from quantifier-pk-girl-done-early: known: the ticket 15 runs played new-worlds/integration before 72a3c7c8 and the ticket 19 runs at 72a3c7c8; the system text before the data block is byte-identical in every case (checked: one distinct text across the 416 calls)",
+ "made_by": "python scripts/eval/loop.py cases objective-early --from quantifier-pk-girl-done-early --name objective-pk-girl-early",
+ "name": "objective-pk-girl-early",
+ "cases": 257,
+ "labels_sha256": "4cd22452c237ebac484754ef9bf6fb564dd21d8a344f2479f6f04e51d64a7182",
+ "labels_copied_from": {
+  "set": "quantifier-pk-girl-done-early",
+  "sha256": "4cd22452c237ebac484754ef9bf6fb564dd21d8a344f2479f6f04e51d64a7182"
+ },
+ "labels_frozen_at": "2026-12-19T21:52:53Z"
+}
