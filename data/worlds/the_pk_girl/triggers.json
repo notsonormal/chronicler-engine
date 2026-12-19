@@ -3,12 +3,34 @@
         "key": "cassie_taken",
         "narration": {
             "name": "The Kidnapping",
-            "narration_prompt": "The kidnapping happens now, in front of {{user}}, and no one can stop it. Do not move {{user}}: bring the kidnapping to him, wherever he stands in Majesty Mall. The three friends Laurie, Monika and Cassie have been together in the mall, cheerfully, and two men in raincoats seize Cassie. In the ice cream parlor, the three have just settled to their ice cream when the men walk in, and {{user}} sees it happen. Anywhere else inside the mall (the entrance, the center, the clothing store or the game center), the men drag Cassie past {{user}} toward the entrance, with Laurie and Monika running after them. At the front, by the motorcycle, the men bring Cassie out of the entrance and across the pavement past him. She screams and fights, shirts fly up in faces around her, and it makes no difference. Monika and Laurie are left in shock. A white helicopter lowers to the front of the mall, takes the men and Cassie aboard and climbs away to the west, shrinking to a tiny dot in the black sky until it is gone. Laurie runs to {{user}} and begs him to follow it on his motorcycle: Cassie is in danger because of her ability, and there is no time. Use the narrator's own words and keep it brief and shocking. The motorcycle has been sabotaged and does not start at first, then starts for Laurie's sake. Laurie climbs on behind {{user}}, and the pursuit begins toward Langston Bridge."
+            "narration_prompt": "The kidnapping happens now, in front of {{user}}, and no one can stop it. Do not move {{user}}: bring the kidnapping to him, wherever he stands. The three friends Laurie, Monika and Cassie have been together, cheerfully, and two men in raincoats seize Cassie. In the Majesty Mall ice cream parlor, the three have just settled to their ice cream when the men walk in, and {{user}} sees it happen. Anywhere else inside the mall (the entrance, the center, the clothing store or the game center), the men drag Cassie past {{user}} toward the entrance, with Laurie and Monika running after them. At the front, by the motorcycle, the men bring Cassie out of the entrance and across the pavement past him. If {{user}} has already left the mall (on the road, in the plaza, anywhere), Cassie is wherever the women are, with him or near him, and the two men come to that place: they seize her in front of him on the pavement, and a white helicopter lowers to the nearest open ground to take them aboard. Wherever it happens, she screams and fights, shirts fly up in faces around her, and it makes no difference. Monika and Laurie are left in shock. The helicopter takes the men and Cassie aboard and climbs away to the west, shrinking to a tiny dot in the black sky until it is gone. Laurie runs to {{user}}, or finds him wherever he is, and begs him to follow it on his motorcycle: Cassie is in danger because of her ability, and there is no time. Use the narrator's own words and keep it brief and shocking. The motorcycle has been sabotaged and does not start at first, then starts for Laurie's sake. Laurie climbs on behind {{user}}, and the pursuit begins toward Langston Bridge."
         },
         "repeat": false,
-        "region_id": "majesty_mall",
         "objective": "an_evening_at_the_mall",
         "after": 6
+    },
+    {
+        "key": "the_chase_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "ride_to_langston_bridge"
+            ]
+        },
+        "objective": "the_chase"
+    },
+    {
+        "key": "the_small_window_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "langston_bridge_bar",
+                "the_grey_building_foyer"
+            ]
+        },
+        "objective": "the_small_window"
     },
     {
         "key": "alarm_and_the_shots",
@@ -19,6 +41,28 @@
         "repeat": false,
         "room_id": "security_check",
         "objective": "the_small_window"
+    },
+    {
+        "key": "the_run_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "the_alarm_chase"
+            ]
+        },
+        "objective": "the_run"
+    },
+    {
+        "key": "the_rescue_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "the_cellar_fight"
+            ]
+        },
+        "objective": "the_rescue"
     },
     {
         "key": "cellar_rescue",
@@ -50,6 +94,17 @@
         }
     },
     {
+        "key": "monikas_house_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "monikas_house_layout"
+            ]
+        },
+        "objective": "monikas_house"
+    },
+    {
         "key": "monika_opens_the_door",
         "narration": {
             "name": "Monika Opens the Door",
@@ -66,9 +121,20 @@
         "after": 3
     },
     {
+        "key": "ethan_and_rosa_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "ethans_den_work"
+            ]
+        },
+        "objective": "ethan_and_rosa"
+    },
+    {
         "key": "laurie_at_ethans_den",
         "narration": null,
-        "repeat": false,
+        "repeat": true,
         "loads": {
             "lore": [
                 "laurie_at_ethans_den"
@@ -96,6 +162,17 @@
         }
     },
     {
+        "key": "the_card_in_the_plaza_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "the_plaza_crowd"
+            ]
+        },
+        "objective": "the_card_in_the_plaza"
+    },
+    {
         "key": "card_in_the_crowd",
         "narration": {
             "name": "A Card in the Crowd",
@@ -114,12 +191,24 @@
         "objective": "the_card_in_the_plaza"
     },
     {
-        "key": "monika_cooks",
+        "key": "the_cafe_material",
         "narration": null,
-        "repeat": false,
+        "repeat": true,
         "loads": {
             "lore": [
-                "monikas_kitchen"
+                "the_cafe_meeting"
+            ]
+        },
+        "objective": "the_cafe"
+    },
+    {
+        "key": "monika_cooks",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "monikas_kitchen",
+                "the_park_with_cassie"
             ]
         },
         "objective": "the_evening_at_monikas"
@@ -134,6 +223,17 @@
         "region_id": "monikas_house",
         "objective": "the_evening_at_monikas",
         "after": 4
+    },
+    {
+        "key": "the_night_meeting_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "the_warehouse_trap"
+            ]
+        },
+        "objective": "the_night_meeting"
     },
     {
         "key": "octal_at_the_warehouse",
@@ -153,6 +253,17 @@
         "objective": "the_night_meeting"
     },
     {
+        "key": "the_empty_chair_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "dawn_after_the_warehouse"
+            ]
+        },
+        "objective": "the_empty_chair"
+    },
+    {
         "key": "laurie_gone_ethan_hurt",
         "narration": {
             "name": "The Empty Chair",
@@ -168,15 +279,37 @@
         "objective": "the_empty_chair"
     },
     {
+        "key": "where_is_the_base_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "dustin_and_the_seller"
+            ]
+        },
+        "objective": "where_is_the_base"
+    },
+    {
         "key": "umbrella_seller_answers",
         "narration": null,
-        "repeat": false,
+        "repeat": true,
         "loads": {
             "lore": [
                 "umbrella_sellers_directions"
             ]
         },
         "objective": "where_is_the_base"
+    },
+    {
+        "key": "the_valley_road_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "the_valley_approach"
+            ]
+        },
+        "objective": "the_valley_road"
     },
     {
         "key": "into_the_valley",
@@ -190,6 +323,17 @@
             ]
         },
         "objective": "the_valley_road"
+    },
+    {
+        "key": "the_empty_complex_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "the_complex_lure"
+            ]
+        },
+        "objective": "the_empty_complex"
     },
     {
         "key": "katryn_on_the_monitor",
@@ -222,6 +366,17 @@
         "objective": "the_empty_complex"
     },
     {
+        "key": "the_switch_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "the_control_room"
+            ]
+        },
+        "objective": "the_switch"
+    },
+    {
         "key": "chadwick_attacks",
         "narration": {
             "name": "Chadwick Attacks",
@@ -231,6 +386,17 @@
         "region_id": "research_complex",
         "objective": "the_switch",
         "after": 3
+    },
+    {
+        "key": "the_roof_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "the_roof_duel"
+            ]
+        },
+        "objective": "the_roof"
     },
     {
         "key": "octal_on_the_roof",
