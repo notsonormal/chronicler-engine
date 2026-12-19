@@ -28,8 +28,8 @@ The plan is `assets/port-plan.md`. It holds:
 2. **The slices in order.** Each slice has its specs, the Rust areas it replaces, its done-when, and its expected production lines. The order puts first what the owner can play soonest, after the designs it depends on.
 3. **The clean-room designs** of the Job and busy state (the TLA+ model in spec words plus the spec scenarios, ticket 07 decisions 5, 11 and 12) and of storage. The plan says where each design runs in the order, which models write the blind designs, and how the judge runs trace validation.
 4. **The checkpoints** at about 25 %, 50 % and 75 %, with the size of 100 % and the stop numbers of ticket 04.
-5. **The sort of the open work:** each open map and pending issue goes to one of three groups: an input to a slice, built in Go after the switch, or closed with the port.
-6. **The repo setup:** the copy of the shared files and its check, the full gate (`go test`, `golangci-lint`, trace validation with TLC, browser tests under the browser slot), the `harper-ls` helper on Linux and Windows, and the short `AGENTS.md`.
+5. **The sort of the open work:** each open map and pending issue goes to one of three groups: an input to a slice, a Go feature after the switch, or closed with the port. No ticket moves into the Go repo: a Go feature ticket stays in the private tracker and is rewritten for Go when its work starts (owner, 2026-12-19).
+6. **The repo setup:** the copy of the shared files and its check, the full gate (`go test`, `golangci-lint`, trace validation with TLC, browser tests under the browser slot), the `harper-ls` helper on Linux and Windows, and the short `AGENTS.md`. The Go repo holds no work records and no workflow skills. A skill it needs is named, with a reason, as a candidate for a shared skill.
 7. **The risks:** for each risk, how it shows and what the port does then.
 
 The coordinator reviews the plan with `/improve-ai-plan` and `/sharpen` before it goes to the owner.
