@@ -152,12 +152,14 @@ Built on `new-worlds/integration` (`202634c6` and `3a1c7b60`, merged as `01a1a65
 
 **Main set, 416 calls, 365 clear.**
 
-| | `base` (today) | `names` | `new` |
-|---|---|---|---|
-| Right, clear cases | 97.8 % | 97.0 % | 97.5 % |
-| Wrong "yes", of 345 | 5 | 6 | 4 |
-| Missed "yes", of 20 | 3 | 5 | 5 |
-| Wrong "yes" that the quote rule removes | – | – | 0 |
+| | Stored answers | `base` (today) | `names` | `new` |
+|---|---|---|---|---|
+| Right, clear cases | 97.3 % | 97.8 % | 97.0 % | 97.5 % |
+| Wrong "yes", of 345 | 6 | 5 | 6 | 4 |
+| Missed "yes", of 20 | 4 | 3 | 5 | 5 |
+| Wrong "yes" that the quote rule removes | – | – | – | 0 |
+
+The stored answers are those that the runs got. They are not part of the replay.
 
 In a Game the first "yes" ends an Objective, so the coordinator also counted the first "yes" for each Objective of each run (38). An Objective ended before its outcome 4 times in `base`, 5 in `names` and 4 in `new`. It never ended although its outcome happened once in `base` and `names`, and never in `new`. The 4 early ends of `new`:
 
