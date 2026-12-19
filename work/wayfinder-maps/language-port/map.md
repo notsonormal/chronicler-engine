@@ -28,7 +28,7 @@ A decision, backed by measurements on `minipc`, on whether to port Chronicler fr
 - **The first slice (owner, 2026-12-18).** One Narration from end to end: start a Game in an existing World, send an Action, and show the Narration in the story log. It covers storage (WAL mode), prompt assembly, a model call against a fake model, an HTML fragment with HTMX, the busy state of the Job, and one guardrail check. There is no streaming: Chronicler does not stream today, and the unchanged dashboard JS cannot show partial text. An easy tab was rejected, because a slice exists to find the problems early.
 - **The Rust repo during the port (owner, 2026-12-18).** Nothing changes until the decision. After a decision to port, the Rust repo gets only bug fixes and gameplay tuning, and new features go into the Go repo.
 - **Overnight runs (owner, 2026-12-18).** The owner wants the work to run while he is away, so that each usage window is used, and wants the coordinator to check the app itself, not wait for him to spot-check it. So tickets 01 and 03 run unattended. Their evidence is screenshots, logs and result files. The owner's time goes to the decisions. Stop rules:
-  - If ticket 01 shows Go at 3 copies missing a pass number by more than 2 times, ticket 03 does not start. The coordinator reports and waits.
+  - If ticket 01 shows Go at 3 copies missing a pass number by more than 2 times, ticket 03 does not start. The coordinator reports and waits. (Overruled on 2026-12-19: see Decisions so far, ticket 01.)
   - If a stage of ticket 03 fails its own check twice, the run stops at that stage and records why.
   - A slice that misses the pass numbers is a result, not a reason to stop: the stages still finish.
 - **Facts about this repo (known, at `c8522946`).**
@@ -39,12 +39,14 @@ A decision, backed by measurements on `minipc`, on whether to port Chronicler fr
 - **The Rust loop today (known, `logs/build_history.txt` on `minipc`, 2026-11-22 to 2026-12-18).** These are wall times of passed runs, slot waits included. `test-pattern`: median 28.6 s, p90 168 s. `clippy`: median 39 s, p90 238 s. Full gate: median 372 s.
 - **The machine (known, 2026-12-18).** Go is not installed on `minipc`, and Node 24 is. The container has no `sudo`, so tools install under the home folder. `ENVIRONMENT.md` describes the host limits and the build and browser slots.
 - **Evidence rules.** Mark each claim known, inferred or guessed. A known claim cites a path at a recorded commit, or a URL with the date it was read.
+- **Ideal final result (owner, 2026-12-19).** Build the best Go version, as if time were unlimited: aim for a 100× better result, not a quick port. Agent time is not a cost to the owner. The Ideal Final Result of TRIZ is the test for each design choice.
 - **Skills.** `/grilling` and `/domain-modeling` for decisions, `/prototype` for the slice, `/research` for outside facts.
 
 ## Decisions so far
 
 <!-- one line per resolved ticket -->
 
+- **The quick outside check** ([01](issues/01-task-install-go-and-run-the-quick-outside-check.md)): PocketBase in Go fails both time numbers at 3 copies (targeted median 21.6 s, all tests median 106 s) and passes memory (1.5 GiB anon growth); Karakeep in TypeScript fails both at 1 copy ([results](assets/quick-check-results.md)). This misses by more than 2 times, so the stop rule said to wait. The owner said on 2026-12-19 to start ticket 03 without him. The coordinator's reason that the miss does not rule Go out (inferred): on a quiet host, one edit in PocketBase's `core` package (22k production and 25k test lines in one package) costs 11 s to compile and 18 s to run its tests. Go's cost per edit follows the size of the edited package and the speed of its tests, so the Go slice is designed for small packages and fast tests, and ticket 03 measures whether that holds.
 - **The new repo and the first slice** ([02](issues/02-grilling-decide-the-new-repo-and-the-first-slice.md)): a private repo, `notsonormal/chronicler-engine-go`, with the specs, the glossary, the vision, the data and the dashboard assets copied across. The slice is one Death Flag turn in Novel mode: Narration, then Quantifier, with today's Game tab unchanged. It must pass 81 server scenarios and 10 browser scenarios.
 
 ## Not yet specified

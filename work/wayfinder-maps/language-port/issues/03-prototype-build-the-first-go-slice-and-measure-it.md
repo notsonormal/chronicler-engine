@@ -1,8 +1,7 @@
 # Prototype: build the first Go slice in the new repo and measure it
 
 Type: prototype
-Status: open
-Blocked by: 01
+Status: claimed
 
 ## Question
 
@@ -17,7 +16,20 @@ Does Go fit Chronicler's code? How does the first slice compare with the pass nu
 5. `CONTEXT.md` (copied to the new repo): use its words in code and docs.
 6. `/workspace/chronicler-engine/CODING_STANDARDS.md`: follow its rules that are not about Rust, such as the rules for names, comments and tests.
 
-Do not start while ticket 01 is still measuring. The builds of this ticket would distort its numbers.
+## Ideal final result
+
+The owner (2026-12-19): build the best Go version, as if time were unlimited. Aim for a 100× better result, not a quick port. Agent time is not a cost to him. Before each design choice, ask what the ideal result would be, then get as close to it as you can. For this slice, the ideal is:
+
+- **An edit is tested in about a second.** Ticket 01 showed what sets Go's cost per edit: the size of the edited package and the speed of its tests. One edit in PocketBase's `core` package (22k production and 25k test lines) costs 11 s to compile and 18 s to test on a quiet host. So:
+  - each package has one purpose and stays small;
+  - the tests of `domain` and `application` run in memory with fakes, in milliseconds;
+  - the tests that need SQLite, HTTP or a real clock live in their adapter packages, use `t.Parallel()`, and never sleep to wait for a state;
+  - a test fails when a package grows past a line budget. Choose the budget, record it in `docs/design.md`, and say why.
+- **No scenario is lost.** A Go test reads the in-scope spec files and fails when a scenario has no test that names it and no entry in the skip list with a reason. Its model is the Rust check `scripts/validate_feature_spec.py` and the tag rule "SCENARIO tags" in `tests/STRATEGY.md`: one tag per test, one test per scenario. Keep that tag form, so that the later slices can reuse the check.
+- **The prompts are the same as Rust's, by proof.** After stage 5 compares them, the Rust prompts for a fixed Game state become fixture files, and a Go test compares against them.
+- **One file runs the game.** The binary embeds `assets/`, and needs only a `data/` folder beside it.
+
+If a choice in this brief stands in the way of a clearly better design, change it. Record the change and the reason in the fit report. The owner's decisions in ticket 02 stay fixed.
 
 ## What the slice does
 
@@ -46,7 +58,7 @@ The owner opens the dashboard and sees the Game tab of a Death Flag Game. He typ
   - `adapters/http`, `adapters/storage` and `adapters/llm`;
   - `bootstrap`.
 
-  `cmd/chronicler/main.go` starts the server. Keep packages small enough that one edit recompiles one package, not the whole slice.
+  `cmd/chronicler/main.go` starts the server. Split these layers into smaller packages where the ideal final result needs it.
 - **Libraries.**
   - HTTP: the standard `net/http` with the method and path patterns of Go 1.22.
   - Templates: the standard `html/template`, embedded with `//go:embed`. This means no code-generation step. A test must parse and run every template, so a template error fails `go test`.
@@ -80,7 +92,7 @@ The owner opens the dashboard and sees the Game tab of a Death Flag Game. He typ
 
 The ticket runs overnight without the owner (owner, 2026-12-18). Each stage is one sub-agent run. Each stage ends with a commit in the new repo and a line in the progress log at the end of this ticket: the stage, the commit and what is left. A run that stops at a usage limit continues from the last line of the log.
 
-1. **Skeleton.** The repo, the copied files, storage with WAL, the seeding of the data, the Game made at first start, and the screen protocol with every part. The guardrail test. Check: the dashboard loads and shows the Death Flag opening.
+1. **Skeleton.** First a short `docs/design.md` in the new repo: the packages, what each one tests and how fast, and how the design gets close to the ideal final result. The coordinator reads it before stage 2. Then the repo, the copied files, storage with WAL, the seeding of the data, the Game made at first start, and the screen protocol with every part. The guardrail test. Check: the dashboard loads and shows the Death Flag opening.
 2. **The turn.** The Job with its two steps, the busy state, prompt assembly, the Quantifier, the game rules, the failure line, and the fake model.
 3. **Server tests.** The 81 scenarios.
 4. **Browser tests.** The 10 scenarios.
@@ -97,7 +109,7 @@ Use the scripts and protocol of ticket 01: unique edits, a warm cache, 3 runs, 1
 - a template;
 - a type that most packages use.
 
-Time two commands per edit: the targeted `go test` of the edited package, and `go vet ./... && go test ./...`. Record the slice's production and test line counts with each table, because the cost grows with size. Keep the measurement under about 30 minutes. Ticket 01 took over an hour with 5 runs per edit, which was more than a check of this kind needs.
+Time two commands per edit: the targeted `go test` of the edited package, and `go vet ./... && go test ./...`. Record the slice's production and test line counts with each table, because the cost grows with size. Also record each package's lines and test time (`go test -json`), and name the slowest packages. Keep the measurement under about 30 minutes. Ticket 01 took over an hour with 5 runs per edit, which was more than a check of this kind needs.
 
 ## Done when
 
