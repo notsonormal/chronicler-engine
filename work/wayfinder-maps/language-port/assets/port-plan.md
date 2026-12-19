@@ -1,6 +1,6 @@
 # Port plan: Chronicler Engine from Rust to Go
 
-Status: draft for the owner, written for [ticket 09](../issues/09-task-write-the-port-plan.md) on 2026-12-19. Reviewed by the coordinator with `/improve-ai-plan` and `/sharpen` on 2026-12-19: slice T and risk 15 added (the trial and eval tools read the database), and Questions 1 and 3 changed (Autoplay is on the Keep list; the prompt bytes are fixed by ticket 07).
+Status: approved by the owner on 2026-12-19. Written for [ticket 09](../issues/09-task-write-the-port-plan.md) on 2026-12-19. Reviewed by the coordinator with `/improve-ai-plan` and `/sharpen` on 2026-12-19: slice T and risk 15 added (the trial and eval tools read the database), and Questions 1 and 3 changed (Autoplay is on the Keep list; the prompt bytes are fixed by ticket 07).
 
 Labels: **[K]** known (a path or URL is named), **[I]** inferred (follows from known facts), **[G]** guessed (an estimate or a proposal that no run has tested). Paths that start with `LP/` mean `work/wayfinder-maps/language-port/`. Words follow `CONTEXT.md`.
 
@@ -308,7 +308,7 @@ Steps 1, 3, 4, 5 and 6 are as in 3.2, with these differences.
 
 **Design (b), by contract and sequence tests [G].** The `storecontract` suite runs on SQLite and on the in-memory store. A migration test builds the database from empty and checks the shape at each step. A `rapid` sequence of saves, edits and deletes runs on both stores and compares them. A design whose stored structs leak into the domain types fails a guardrail.
 
-### 3.5 Which models write and judge [G; a proposal for the owner]
+### 3.5 Which models write and judge [K, owner 2026-12-19]
 
 The October run used `opencode-go/glm-5.3-flash`, `opencode-go/kimi-k2.7-code` and, added by the owner, `anthropic/claude-opus-5-5 --thinking xhigh` [K, ticket 20 Answer].
 
@@ -323,10 +323,10 @@ Proposal:
 | Seat | Model | Why |
 |---|---|---|
 | Designer 1 | `opencode-go/glm-5.3-flash` | The same model as October, so a difference between runs shows in the gap lists [I]. |
-| Designer 2 | `opencode-go/kimi-k3.1-pro` | The current Kimi. The October model is gone from this provider. |
+| Designer 2 | `opencode-go/deepseek-v4.1-flash` (the model of `judge-deepseek`) | Owner, 2026-12-19: not `kimi-k3.1-pro`, which costs too much; use a model of a `judge-*` role. A third family beside GLM and Claude. |
 | Designer 3 | `anthropic/claude-opus-5-5`, thinking `xhigh` | The owner added it in October. It found two conflicts inside the October spec that the other two missed [K, ticket 20 Answer]. |
 | Spec and model writer | `strong-implementer` (`claude-sonnet-5-5`) | The spec is the base of the whole port, so a wrong judgement is expensive. |
-| Spec reviewer | `reviewer` and `judge-deepseek` | Two families read the spec before the blind run. |
+| Spec reviewer | `reviewer` and `judge-hy4-flash` | Two families read the spec before the blind run. Neither is a designer. |
 | Judge of the designs | The tests and TLC first; `judge-sonnet` for the reading step | A judge that is not a designer. |
 | Compile-fix pass | `implementer` | The brief names the files and the single permitted change. |
 
@@ -596,12 +596,12 @@ Each risk says how it shows and what the port does.
 
 ## 8. Questions for the owner
 
-Seven. Each has a recommended answer.
+The owner answered on 2026-12-19: every recommended answer is accepted, except that Designer 2 is `deepseek-v4.1-flash` instead of `kimi-k3.1-pro` (section 3.5). The order of the slices (section 2) and the export for the trial tools (slice T) are accepted as proposed.
 
 1. **Do you use the editors for Worlds, Characters, Personas and Triggers in the dashboard?** The plan puts them before the switch (section 1, row 15). They are 80 scenarios and about 1,420 Go lines (9 % of the total). If you or your agents edit the data files only, slice 13 moves after the switch. *Recommended:* keep them before the switch unless you say you do not use them.
 2. **Slice 1 is already 62 % of the plan's 100 %.** The 25 % and 50 % checkpoints lie inside it. Do you accept the first measurement as those two points (median 17.2 s, max after a shared-type edit 32.4 s, both under the stop numbers), plus one new measurement after S1 and the 75 % measurement after S4 (4.2)? *Recommended:* yes. It keeps all three stop numbers of ticket 04 and adds one cheap measure where the code changes most.
 3. **How do the trial and eval tools read a Game after storage is redesigned?** They read the Rust tables directly today (slice T). *Recommended:* one read-only `chronicler export` command that writes a Game as JSON; the tools read it, and it is also the one-time export of saves. *Alternatives:* D2 keeps the tables that the tools read, which constrains the clean-room design; or the tools' SQL is rewritten for the new tables, which ties them to storage again.
 4. **The history of the Go repo before it goes public.** *Recommended:* run the history scan of 6.7 in S15. If it finds any private string, publish a new history, starting with one clean first commit. Do not rewrite the history of the private clone.
-5. **The models of the blind designs (3.5).** *Recommended:* `glm-5.3-flash`, `kimi-k3.1-pro` and `claude-opus-5-5` as designers; `strong-implementer` for the spec; `judge-sonnet` for the reading step. The cost is three runs of about 10 minutes for each of the two designs [I, from the October times].
+5. **The models of the blind designs (3.5).** *Recommended:* `glm-5.3-flash`, `kimi-k3.1-pro` (owner: replaced by `deepseek-v4.1-flash`) and `claude-opus-5-5` as designers; `strong-implementer` for the spec; `judge-sonnet` for the reading step. The cost is three runs of about 10 minutes for each of the two designs [I, from the October times].
 6. **Is Windows part of parity?** The plan runs the Windows `.exe` with `harper-ls.exe` and the mock model in S14 and S15. It does not run a full session on Windows. *Recommended:* yes to this scope. A full Windows play session is after the switch.
 7. **What is the last test before the switch?** *Recommended:* the skip list holds no spec scenario without an approved reason, the full gate is green, the coordinator's real-model session has evidence, and you play one session of about 30 minutes on Go. After it, the switch.

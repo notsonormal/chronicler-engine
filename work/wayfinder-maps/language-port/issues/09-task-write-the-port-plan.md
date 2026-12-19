@@ -1,7 +1,7 @@
 # Task: write the port plan
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -33,3 +33,17 @@ The plan is `assets/port-plan.md`. It holds:
 7. **The risks:** for each risk, how it shows and what the port does then.
 
 The coordinator reviews the plan with `/improve-ai-plan` and `/sharpen` before it goes to the owner.
+
+## Answer
+
+The plan is [assets/port-plan.md](../assets/port-plan.md). The owner approved it on 2026-12-19 with one change.
+
+- **Parity:** all 813 spec scenarios work in Go before the switch, plus start-up, the Windows `.exe` and the trial and eval tools. The editors stay before the switch.
+- **The order:** setup; the clean-room designs of the Job and busy state, then of storage; the rework of the first slice to both designs; screen sync; Retry and Swipes, Settings, the Games tab and Options; the browser tests of the dashboard shell; story memory, Triggers and Rooms, Prompt Presets, Rewrite, Autoplay, the editors and the text check; the trial tools; the parity close.
+- **The trial and eval tools** read a Game through a read-only `chronicler export` command, not through the database tables. The same command is the one-time export of saves (ticket 07, decision 3).
+- **The blind designers:** `opencode-go/glm-5.3-flash`, `opencode-go/deepseek-v4.1-flash` and `anthropic/claude-opus-5-5`. The owner refused `kimi-k3.1-pro` because it costs too much, and asked for a model of a `judge-*` role.
+- **The checkpoints:** the first-slice measurement counts as the 25 % and 50 % points. One measurement follows the rework, and the 75 % measurement follows the Settings slice. The stop numbers of ticket 04 stay.
+- **Windows:** the parity close runs the `.exe` with `harper-ls.exe` and the mock model. A full Windows session comes after the switch.
+- **The last test:** every scenario is covered or skipped with an approved reason, the full gate is green, the coordinator records a real-model session, and the owner plays about 30 minutes on Go.
+- **Going public:** a scan checks the tracked files and the history. If the history holds a private string, the public repo starts from one clean first commit.
+- **The open work:** of 169 open tickets and issues, 28 are inputs to a slice, 49 are Go features after the switch, and 92 close with the port.
