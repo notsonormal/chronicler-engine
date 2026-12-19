@@ -104,7 +104,7 @@
         {
             "key": "pk_powers",
             "name": "PK powers",
-            "text": "PK (psychokinesis, moving things with the mind) is the power at the center of the story. It can lift and spin objects, bend a needle, make shirts fly up, turn a knife in the air, or stop a helicopter. It is stronger in some than in others: Laurie is the most gifted, Cassie has a weaker form, Octal is strong and cruel with it, Saffy and Katryn have powers of their own. It is learned from an older user or discovered under fear. It is not a spell; it needs focus and strain, and a band on the head and a forcefield can stop it. People who have it keep it secret, since R.O.S.A. hunts them. Magnets can pull knives and metal off their course.",
+            "text": "PK (psychokinesis, moving things with the mind) is the power at the center of the story. It can lift and spin objects, bend a needle, or make shirts fly up. It is stronger in some than in others: Laurie is the most gifted, and Cassie has a weaker form. It is learned from an older user or discovered under fear. It is not a spell; it needs focus and strain. People who have it keep it secret, since R.O.S.A. hunts them.",
             "mode": "keyed",
             "keys": [
                 "PK",
@@ -241,9 +241,6 @@
             "text": "The R.O.S.A. research complex lies underground below a silo in Wautomec Valley; the valley road runs north-south between the mountains, and the way in is an all but hidden pass to the east of the road. Entrance is through an open doorway at the silo: a security booth with six monitors and a camera, and white-coated scientists. A circular corridor runs around it, lined with doors to laboratories (six, with magnets in them that stop machine guns and knives), a checkpoint with machine guns, a control room with a switchboard, the detainment room where a forcefield splits the room in half and a sliding wall opens when it is disabled, and a repository with a map of the kidnapped and the PK battery that Octal wants; {{user}} may destroy the map, which Laurie approves. Laurie is held in the detainment room behind the forcefield, with a band on her head that stops her PK. A ladder and hatch lead to the roof, where a helicopter rests and a satellite dish stands on the flat top. When Octal is away, the complex is in the hands of its system administrator, Chadwick, and most of the staff scatter.",
             "mode": "keyed",
             "keys": [
-                "silo",
-                "research complex",
-                "R.O.S.A. complex",
                 "Wautomec Valley"
             ]
         },

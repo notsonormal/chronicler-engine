@@ -306,7 +306,8 @@
         "repeat": true,
         "loads": {
             "lore": [
-                "the_valley_approach"
+                "the_valley_approach",
+                "rosa_complex"
             ]
         },
         "objective": "the_valley_road"

@@ -8,7 +8,7 @@ Written for [ticket 11](../issues/11-build-write-the-pk-girl-world.md), and chan
 |---|---|
 | Map | 10 Regions, 39 Rooms. Room descriptions are the source's text, trimmed to the Room. "Your motorcycle" lines are rewritten as "the motorcycle". The cellar is part of the grey-building Region. |
 | Characters | 12. Laurie, Cassie, Monika always on. The other nine keyed, with key words in `lorebook.json` (first name, full name, source nicknames). Every card is an adult (Aileen 18, Cassie 18, Josie 18, Laurie 21, Ethan 21, Monika 22, Saffy 18, Bengte 22, Katryn 25 to 30). |
-| Lore entries | 10 before ticket 19, 27 after it (17 material entries). Always on: `plot_outline` (the premise only), `rosa`. Keyed: `pk_powers` (key words), `rosa_complex` and `chadwick` (loaded by `into_the_valley`. Also key words), `umbrella_seller` (loaded by the plaza Trigger. Also key words). Keyed with no key words, loaded by one Trigger each: `monikas_guests`, `monikas_kitchen`, `laurie_at_ethans_den`, `umbrella_sellers_directions`. |
+| Lore entries | 10 before ticket 19, 27 after it (17 material entries). Always on: `plot_outline` (the premise only), `rosa`. Keyed: `pk_powers` (key words), `rosa_complex` (loaded by `into_the_valley` and `the_valley_road_material`. Key word `Wautomec Valley` only), `chadwick` (loaded by `into_the_valley`. Also key words), `umbrella_seller` (loaded by the plaza Trigger. Also key words). Keyed with no key words, loaded by one Trigger each: `monikas_guests`, `monikas_kitchen`, `laurie_at_ethans_den`, `umbrella_sellers_directions`. |
 | Scenarios | 3: the mall (chapter 1), the morning of day 2 at Monika's (chapter 3), Laurie gone with Ethan hurt (chapter 6, which is turning point 7: its Trigger is already fired at the start). Fired at the start: Scenario 1 none. Scenario 2 `cassie_taken`, `alarm_and_the_shots`, `cellar_rescue`, `saffy_in_the_side_room`. Scenario 3 those four plus `saffy_and_the_drunks`, `card_in_the_crowd`, `dinner_knock`, `octal_at_the_warehouse`, `laurie_gone_ethan_hurt`. | Each Scenario names a starting Objective: `an_evening_at_the_mall`, `ethan_and_rosa`, `where_is_the_base`.
 | Persona | One World Persona, the young man with the motorcycle, written minimally from the source (the source gives him no features). Named Jake Calloway (`jake_calloway.json`), the owner's pick of three proposals (2026-12-17). To change it, edit `name` and rename the file. |
 | Triggers | 18 before ticket 19, 33 after it (15 `_material` Triggers), in the order of the story (array order decides which one narrates when two match on one turn): the owner's ten main-plot turning points, his two Saffy scenes, `into_the_valley` (loads lore, no narration), and the five Triggers of ticket 15 (see below). Every Trigger but the two Saffy scenes names an Objective. |
@@ -265,12 +265,16 @@ Jerrick and Josie are untouched (ticket 13).
 
 Octal's card loads when the key word `Octal`, `Octalus` or `Defoe` appears. These texts name him and can load before the warehouse:
 
-- `pk_powers` (key word `PK`, so it can load at the first Message): "Octal is strong and cruel with it".
-- `rosa_complex` (key words `silo`, `research complex`, `R.O.S.A. complex`, `Wautomec Valley`): names Octal twice. `into_the_valley` also loads it at Objective 15.
+- `rosa_complex` (key word `Wautomec Valley`, which only the umbrella seller's directions name, at Objective 14): names Octal twice. `into_the_valley` and `the_valley_road_material` load it at Objective 15.
 - `chadwick` (key word `Chadwick`): "a man after Octal's heart".
 - The cards of Dustin (at the bar, Objective 2), Saffy (Objective 5), Ethan (Objective 8) and Katryn (Objective 9) name him in their text.
 
-No Objective direction before Objective 12 names him. No material entry before Objective 12 names him. The entries from Objective 12 on name him, as the source does. `pk_powers` is old text and is not changed here: the ticket asks only for the list.
+No Objective direction before Objective 12 names him. No material entry before Objective 12 names him. The entries from Objective 12 on name him, as the source does.
+
+The coordinator's review changed two older entries (ticket 19):
+
+- `pk_powers` can load at the first Message by the key word `PK`. It named Octal, Saffy's and Katryn's powers, the band and the forcefield, the magnets, and a stopped helicopter. It now holds only what is true at the first Message. The later facts stay in `octal.json`, `rosa_complex`, `the_complex_lure` and `the_roof_duel`.
+- `rosa_complex` lost the key words `silo`, `research complex` and `R.O.S.A. complex`. The kidnappers in the cellar speak of a "researching complex" (Objective 5), and Katryn names "the R.O.S.A. research complex" at dawn (Objective 13). Either could load the entry before the umbrella seller tells the way, and the entry says that Laurie is held there.
 
 ### Changed "done when" sentences
 
