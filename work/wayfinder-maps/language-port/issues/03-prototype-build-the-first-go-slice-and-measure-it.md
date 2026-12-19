@@ -160,3 +160,4 @@ Time two commands per edit: the targeted `go test` of the edited package, and `g
 <!-- one line per stage: date, stage, new-repo commit, what is left -->
 - 2026-12-19, stage 1 (skeleton) done: chronicler-engine-go `ec97ab9`. 4.7k production and 2.2k test Go lines; `go test -count=1 ./...` 2.5 s, slowest package 0.08 s; 6 of 81 server scenarios tagged. Left: stages 2–8.
 - 2026-12-19, stage 2 (the turn) done: chronicler-engine-go `7b8a8a5`. 7.8k production and 3.8k test Go lines; `go test -count=1 ./...` 4.0 s, slowest package 0.14 s; checked with the mock model over curl. Left: stages 3–8.
+- 2026-12-19, stage 3 (server tests) done: chronicler-engine-go `542a36b`. All 81 scenarios tagged, 16 more as a bonus; 15 test only part of their claim (`docs/fit-notes.md`). Also built `POST /games` and the New Game form, which 24 games scenarios need. `go test -count=1 ./...` 5.2 s. Left: stages 4–8.
