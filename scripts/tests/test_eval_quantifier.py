@@ -416,58 +416,6 @@ USER_TEXT = (
 )
 
 
-class DoneReaderTests(unittest.TestCase):
-    def test_a_right_answer_reads_the_id_and_finds_the_quote_in_the_latest_message(self):
-        reading = quantifier.read_done_answer(
-            '{"characters_present": [], "objectives_done": [{"id": "1", "quote": "dragon sleeps"}]}', USER_TEXT
-        )
-
-        item = reading.item_for("1")
-        self.assertIsNotNone(item)
-        self.assertEqual((item.quote, item.place), ("dragon sleeps", quantifier.QUOTE_LATEST_MESSAGE))
-        self.assertIsNone(reading.json_error)
-
-    def test_a_bad_field_or_bad_item_reads_as_no_yes(self):
-        for text in (
-            '{"characters_present": []}',
-            '{"objectives_done": {"id": "1", "quote": "dragon sleeps"}}',
-            '{"objectives_done": "yes"}',
-            '{"objectives_done": ["not an object", {"quote": "dragon sleeps"}, {"id": null, "quote": "x"}]}',
-            '{"objectives_done": [{"id": []}]}',
-        ):
-            with self.subTest(text=text):
-                self.assertEqual(quantifier.read_done_answer(text, USER_TEXT).objectives, ())
-
-    def test_an_id_as_a_number_is_compared_as_text(self):
-        reading = quantifier.read_done_answer(
-            '{"objectives_done": [{"id": 1, "quote": "dragon sleeps"}]}', USER_TEXT
-        )
-
-        self.assertIsNotNone(reading.item_for("1"))
-        self.assertEqual(reading.item_for("1").id, "1")
-
-    def test_each_place_of_a_quote_is_named_and_quotes_are_normalized(self):
-        answer = lambda quote: json.dumps({"objectives_done": [{"id": "1", "quote": quote}]})
-        cases = (
-            ("THE   DRAGON SLEEPS", quantifier.QUOTE_LATEST_MESSAGE),
-            ("don't move,” and the gate & wall held", quantifier.QUOTE_NARRATOR),
-            ("Jake says he is ready.", quantifier.QUOTE_PERSONA),
-            ("Cassie is free.", quantifier.QUOTE_NOWHERE),
-            ("", quantifier.QUOTE_NOWHERE),
-        )
-        for quote, expected in cases:
-            with self.subTest(quote=quote):
-                reading = quantifier.read_done_answer(answer(quote), USER_TEXT)
-
-                self.assertEqual(reading.item_for("1").place, expected)
-
-    def test_a_text_answer_is_no_json_and_no_yes(self):
-        reading = quantifier.read_done_answer("yes, dragon sleeps", USER_TEXT)
-
-        self.assertEqual(reading.objectives, ())
-        self.assertIsNotNone(reading.json_error)
-
-
 def verdict_of(case, label, text, messages):
     rows = scoring.quantifier_verdicts(
         case, label, {"id": "c01|new|r1", "case_id": "c01", "version": "new", "repeat": 1, "text": text}, messages

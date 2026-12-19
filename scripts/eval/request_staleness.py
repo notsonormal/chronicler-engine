@@ -5,6 +5,10 @@ Each replayed call kind maps to the narrow set of repo paths that build its LLM 
 ``git log --oneline <source_commit>..HEAD -- <paths>`` for the kinds being replayed,
 prints any matching commits as a warning, and records them in ``trial.json`` under
 ``request_code_changed_since_set`` without blocking the run.
+
+A kind in ``SCRIPT_BUILT_KINDS`` has no engine code that builds its request: the script that
+makes the case set writes the request (the ``objective`` kind, ``objective_request.py``). It
+has nothing to compare, so it is neither mapped nor warned about.
 """
 
 from __future__ import annotations
@@ -73,6 +77,9 @@ REQUEST_CODE_PATHS: dict[str, tuple[str, ...]] = {
 }
 
 
+SCRIPT_BUILT_KINDS = frozenset({"objective"})
+
+
 @dataclass(frozen=True)
 class RequestStaleness:
     case_set_name: str
@@ -108,7 +115,7 @@ class RequestStaleness:
 
 
 def paths_for_kinds(kinds) -> tuple[list[str], tuple[str, ...]]:
-    unique_kinds = sorted(set(kinds))
+    unique_kinds = sorted(set(kinds) - SCRIPT_BUILT_KINDS)
     unmapped = tuple(kind for kind in unique_kinds if kind not in REQUEST_CODE_PATHS)
     paths = sorted({path for kind in unique_kinds if kind in REQUEST_CODE_PATHS for path in REQUEST_CODE_PATHS[kind]})
     return paths, unmapped
@@ -122,6 +129,8 @@ def check_request_staleness(
 ) -> RequestStaleness:
     root = repo_root or REPO_ROOT
     unique_kinds = tuple(sorted(set(kinds)))
+    if set(unique_kinds) <= SCRIPT_BUILT_KINDS:
+        return RequestStaleness(case_set_name, source_commit, unique_kinds, commits=[])
     paths, unmapped = paths_for_kinds(unique_kinds)
     if not source_commit:
         return RequestStaleness(

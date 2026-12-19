@@ -38,17 +38,16 @@ destination are a stay, and any other destination is a move off the map. A label
 ambiguous accepts each reading it lists. An invalid answer counts as wrong, as issue 73
 counted it, so the shares stay comparable with its tables.
 
-The quantifier system grammar accepts the data block under the old and the new tag names,
+The quantifier request grammar accepts the data block under the old and the new tag names,
 with nothing after it, today's Objective block and question, or the new Objectives block
-with one or two Objectives. ``map_of_request`` returns the sentence of each Objective asked,
-by id as text.
+with one or two Objectives. Today the data block ends the system message. In the full-story
+shape (``full_story_quantifier.py``) the system message is the preset alone, and the data
+block starts the last user message, a blank line before ``<CurrentRoom>``.
+``parse_quantifier_request`` reads either shape, and ``map_of_request`` returns the sentence of
+each Objective asked, by id as text.
 
-``read_done_answer`` reads the new ``objectives_done`` answer the engine does not read yet:
-each item's id as text and the place where its quote is found in the text the Quantifier
-read, after straightening quotes, unescaping XML entities, joining whitespace and ignoring
-case. The done criteria score each Objective's yes or no against a label that holds a
-``done`` field, and the quote rule keeps a yes only when its quote is in ``<LatestMessage>``
-or a ``Narrator`` entry. The engine does not read this answer yet.
+The reader of the new ``objectives_done`` answer is ``done_answer.py``. The done criteria score
+each Objective's yes or no against a label that holds a ``done`` field.
 """
 
 from __future__ import annotations
@@ -225,150 +224,6 @@ def read_answer(text, known_character_ids):
     return Reading(found, None, None, None, json_error, not found)
 
 
-OBJECTIVES_DONE_FIELD = "objectives_done"
-QUOTE_LATEST_MESSAGE = "LatestMessage"
-QUOTE_NARRATOR = "Narrator entry"
-QUOTE_PERSONA = "Persona entry"
-QUOTE_NOWHERE = "nowhere"
-QUOTE_KEPT_PLACES = frozenset({QUOTE_LATEST_MESSAGE, QUOTE_NARRATOR})
-QUOTE_STRAIGHTENING = str.maketrans(
-    {
-        "\u2018": "'",
-        "\u2019": "'",
-        "\u201a": "'",
-        "\u201b": "'",
-        "\u2032": "'",
-        "\u02bc": "'",
-        "\u201c": '"',
-        "\u201d": '"',
-        "\u201e": '"',
-        "\u201f": '"',
-        "\u2033": '"',
-    }
-)
-LATEST_MESSAGE_BLOCK = re.compile(r"<LatestMessage>\s*(.*?)\s*</LatestMessage>", re.S)
-RECENT_HISTORY_BLOCK = re.compile(r"<RecentHistory>(.*?)</RecentHistory>", re.S)
-HISTORY_ENTRY = re.compile(r'<Entry sender="([^"]*)">(.*?)</Entry>', re.S)
-
-
-class DoneObjective(NamedTuple):
-    id: str
-    quote: str | None
-    place: str
-
-    def as_dict(self):
-        return self._asdict()
-
-
-class DoneReading(NamedTuple):
-    objectives: tuple
-    json_error: str | None
-
-    def item_for(self, objective_id):
-        return next((item for item in self.objectives if item.id == objective_id), None)
-
-    def as_dict(self):
-        return {"objectives": [item.as_dict() for item in self.objectives], "json_error": self.json_error}
-
-
-def normalize_for_quote(text):
-    """Straighten quotes, unescape the engine's XML entities, join whitespace and ignore case."""
-    straightened = html.unescape(text).translate(QUOTE_STRAIGHTENING)
-    return " ".join(straightened.split()).lower()
-
-
-def quote_sources(user_text):
-    latest = LATEST_MESSAGE_BLOCK.search(user_text)
-    history = RECENT_HISTORY_BLOCK.search(user_text)
-    narrator, persona = [], []
-    if history:
-        for sender, text in HISTORY_ENTRY.findall(history.group(1)):
-            if sender == "Narrator":
-                narrator.append(text)
-            elif sender != "System":
-                persona.append(text)
-    return (latest.group(1) if latest else ""), narrator, persona
-
-
-def locate_quote(quote, user_text):
-    if not isinstance(quote, str):
-        return QUOTE_NOWHERE
-    needle = normalize_for_quote(quote)
-    if not needle:
-        return QUOTE_NOWHERE
-    latest, narrator, persona = quote_sources(user_text or "")
-    if needle in normalize_for_quote(latest):
-        return QUOTE_LATEST_MESSAGE
-    if any(needle in normalize_for_quote(entry) for entry in narrator):
-        return QUOTE_NARRATOR
-    if any(needle in normalize_for_quote(entry) for entry in persona):
-        return QUOTE_PERSONA
-    return QUOTE_NOWHERE
-
-
-def parse_json_value(text):
-    last_error = ""
-    for shape in (text, fenced_json(text), json_object_in(text)):
-        if shape is None:
-            continue
-        try:
-            parsed = json.loads(shape, object_pairs_hook=JsonObject, parse_constant=refuse_constant)
-        except (ValueError, ShapeError) as error:
-            last_error = str(error)
-            continue
-        if isinstance(parsed, (JsonObject, list)):
-            return parsed, None
-        last_error = "invalid type, expected a JSON object or list"
-    return None, last_error
-
-
-def objective_id_text(value):
-    if isinstance(value, str):
-        return value
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, (int, float)):
-        return json.dumps(value)
-    return None
-
-
-def objectives_done_items(parsed):
-    if not isinstance(parsed, JsonObject):
-        return []
-    values = [value for key, value in parsed if key == OBJECTIVES_DONE_FIELD]
-    if len(values) != 1:
-        return []
-    value = values[0]
-    if not isinstance(value, list) or isinstance(value, JsonObject):
-        return []
-    return value
-
-
-def read_done_answer(text, user_text):
-    """Read the new ``objectives_done`` list and locate each quote in the text the Quantifier read.
-
-    The engine does not read this answer yet.
-    """
-    trimmed = engine_sanitized(text or "")
-    parsed, json_error = parse_json_value(trimmed)
-    if parsed is None:
-        return DoneReading((), json_error)
-    objectives = []
-    for raw in objectives_done_items(parsed):
-        if not isinstance(raw, JsonObject):
-            continue
-        ids = [value for key, value in raw if key == "id"]
-        if len(ids) != 1:
-            continue
-        objective_id = objective_id_text(ids[0])
-        if objective_id is None:
-            continue
-        quotes = [value for key, value in raw if key == "quote"]
-        quote = quotes[0] if len(quotes) == 1 and isinstance(quotes[0], str) else None
-        objectives.append(DoneObjective(objective_id, quote, locate_quote(quote, user_text)))
-    return DoneReading(tuple(objectives), None)
-
-
 ROOM_PATTERN = re.compile(r'<Room id="([^"]+)" name="([^"]+)"/>')
 CHARACTER_PATTERN = re.compile(r'<Character id="([^"]+)" name="([^"]*)"/>')
 CURRENT_ROOM_PATTERN = re.compile(r"<CurrentRoom>\s*<Name>(.*?)</Name>", re.S)
@@ -429,6 +284,7 @@ class QuantifierSystem(NamedTuple):
     rooms: tuple
     objectives: dict
     question: str
+    in_user_message: bool = False
 
 
 def parse_quantifier_tail(tail):
@@ -462,13 +318,7 @@ def parse_quantifier_tail(tail):
     return QUESTION_NEW, objectives
 
 
-def parse_quantifier_system(text):
-    markers = list(DATA_MARKER.finditer(text))
-    if not markers:
-        raise RequestShapeError("its system message holds no data block that starts with <available_character_ids>")
-    marker = markers[-1]
-    head = text[: marker.start() + 2]
-    data = text[marker.start() + 2 :]
+def quantifier_data_of(data):
     found = DATA_HEAD.match(data)
     if not found:
         raise RequestShapeError(
@@ -479,7 +329,41 @@ def parse_quantifier_system(text):
     characters = tuple((cid, html.unescape(name)) for cid, name in CHARACTER_PATTERN.findall(found.group("characters")))
     rooms = tuple((room_id, html.unescape(name)) for room_id, name in ROOM_PATTERN.findall(found.group("rooms")))
     question, objectives = parse_quantifier_tail(data[found.end() :])
+    return characters, rooms, objectives, question
+
+
+def parse_quantifier_system(text):
+    markers = list(DATA_MARKER.finditer(text))
+    if not markers:
+        raise RequestShapeError("its system message holds no data block that starts with <available_character_ids>")
+    marker = markers[-1]
+    head = text[: marker.start() + 2]
+    data = text[marker.start() + 2 :]
+    characters, rooms, objectives, question = quantifier_data_of(data)
     return QuantifierSystem(head, data, characters, rooms, objectives, question)
+
+
+DATA_AT_START = re.compile(r"<(available_character_ids|AvailableCharacterIds)>\n")
+USER_AFTER_DATA = "\n<CurrentRoom>\n"
+
+
+def split_user_data_block(user_text):
+    """The data block that starts the last user message of the full-story shape, and the rest."""
+    found = user_text.find(USER_AFTER_DATA)
+    if found < 0 or not user_text[: found + 1].endswith("\n\n"):
+        raise RequestShapeError(
+            "its last user message starts with a data block that is not followed by a blank line and <CurrentRoom>"
+        )
+    return user_text[:found], user_text[found + 1 :]
+
+
+def parse_quantifier_request(system_text, user_text):
+    """The data block of a Quantifier request, in the system message or at the start of the last user message."""
+    if DATA_AT_START.match(user_text or ""):
+        data, _ = split_user_data_block(user_text)
+        characters, rooms, objectives, question = quantifier_data_of(data)
+        return QuantifierSystem(system_text, data, characters, rooms, objectives, question, in_user_message=True)
+    return parse_quantifier_system(system_text)
 
 
 def split_quantifier_system(text):
@@ -489,7 +373,7 @@ def split_quantifier_system(text):
 
 
 def map_of_request(system_text, user_text):
-    parsed = parse_quantifier_system(system_text)
+    parsed = parse_quantifier_request(system_text, user_text)
     current = CURRENT_ROOM_PATTERN.search(user_text)
     return {
         "rooms": {room_id: name for room_id, name in parsed.rooms},
