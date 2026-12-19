@@ -2,11 +2,11 @@
 
 Type: grilling
 Status: open
-Blocked by: 01, 03
+Blocked by: —
 
 ## Question
 
-From the quick check, the first slice and its fit report, does Chronicler move to Go?
+From the quick check, the first slice and its fit report, the Go tooling results and the Go-native design, does Chronicler move to Go?
 
 ## Context
 

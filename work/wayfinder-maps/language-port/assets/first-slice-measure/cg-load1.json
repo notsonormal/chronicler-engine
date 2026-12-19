@@ -1,0 +1,150 @@
+{
+  "project": "chronicler-go",
+  "copies": 1,
+  "kinds": [
+    "domain-type",
+    "http-handler",
+    "template-view",
+    "shared-type"
+  ],
+  "runs": 3,
+  "tag": "cg1",
+  "started_unix": 1797657916.0820887,
+  "ended_unix": 1797657997.541304,
+  "wall_seconds": 81.45921540260315,
+  "idle_mem_bytes": 8405766144,
+  "peak_mem_bytes": 8588894208,
+  "peak_minus_idle_bytes": 183128064,
+  "idle_anon_bytes": 1456041984,
+  "peak_anon_bytes": 1625489408,
+  "anon_growth_bytes": 169447424,
+  "load_before": [
+    2.22607421875,
+    2.25439453125,
+    1.4501953125
+  ],
+  "load_after": [
+    4.2421875,
+    2.89794921875,
+    1.74609375
+  ],
+  "load_max_during": 4.2421875,
+  "rustc_before": 0,
+  "rustc_after": 0,
+  "rustc_max_during": 0,
+  "cargo_overlapped": false,
+  "slots_before": "Build slot: free.\nBrowser slot: free.",
+  "slots_after": "Build slot: free.\nBrowser slot: free.",
+  "results": [
+    {
+      "copy": 1,
+      "kind": "domain-type",
+      "run": 1,
+      "attempt": 1,
+      "marker": "qc-cg1-c1-r1-a1-domain-type-adba32dcb0",
+      "targeted_seconds": 0.3047741111367941,
+      "all_seconds": 9.306095640640706
+    },
+    {
+      "copy": 1,
+      "kind": "http-handler",
+      "run": 1,
+      "attempt": 1,
+      "marker": "qc-cg1-c1-r1-a1-http-handler-81ea22fa44",
+      "targeted_seconds": 0.9796172250062227,
+      "all_seconds": 4.862327355891466
+    },
+    {
+      "copy": 1,
+      "kind": "shared-type",
+      "run": 1,
+      "attempt": 1,
+      "marker": "qc-cg1-c1-r1-a1-shared-type-f7a26678b5",
+      "targeted_seconds": 0.3949187002144754,
+      "all_seconds": 9.906362197827548
+    },
+    {
+      "copy": 1,
+      "kind": "template-view",
+      "run": 1,
+      "attempt": 1,
+      "marker": "qc-cg1-c1-r1-a1-template-view-300244bac3",
+      "targeted_seconds": 0.5067111244425178,
+      "all_seconds": 4.5091224438510835
+    },
+    {
+      "copy": 1,
+      "kind": "domain-type",
+      "run": 2,
+      "attempt": 1,
+      "marker": "qc-cg1-c1-r2-a1-domain-type-faac2a27b5",
+      "targeted_seconds": 0.291830494068563,
+      "all_seconds": 6.896323583088815
+    },
+    {
+      "copy": 1,
+      "kind": "http-handler",
+      "run": 2,
+      "attempt": 1,
+      "marker": "qc-cg1-c1-r2-a1-http-handler-25df94b3ea",
+      "targeted_seconds": 0.949693073052913,
+      "all_seconds": 3.811102100647986
+    },
+    {
+      "copy": 1,
+      "kind": "shared-type",
+      "run": 2,
+      "attempt": 1,
+      "marker": "qc-cg1-c1-r2-a1-shared-type-2a9487af6e",
+      "targeted_seconds": 0.38393616676330566,
+      "all_seconds": 7.773482149001211
+    },
+    {
+      "copy": 1,
+      "kind": "template-view",
+      "run": 2,
+      "attempt": 1,
+      "marker": "qc-cg1-c1-r2-a1-template-view-55353b05a5",
+      "targeted_seconds": 0.5972591689787805,
+      "all_seconds": 4.64547340804711
+    },
+    {
+      "copy": 1,
+      "kind": "domain-type",
+      "run": 3,
+      "attempt": 1,
+      "marker": "qc-cg1-c1-r3-a1-domain-type-edb61b6626",
+      "targeted_seconds": 0.29961142828688025,
+      "all_seconds": 6.955187232699245
+    },
+    {
+      "copy": 1,
+      "kind": "http-handler",
+      "run": 3,
+      "attempt": 1,
+      "marker": "qc-cg1-c1-r3-a1-http-handler-e6eec8cff3",
+      "targeted_seconds": 0.9310609921813011,
+      "all_seconds": 3.7911653169430792
+    },
+    {
+      "copy": 1,
+      "kind": "shared-type",
+      "run": 3,
+      "attempt": 1,
+      "marker": "qc-cg1-c1-r3-a1-shared-type-490ec22f26",
+      "targeted_seconds": 0.37013473827391863,
+      "all_seconds": 7.753489934839308
+    },
+    {
+      "copy": 1,
+      "kind": "template-view",
+      "run": 3,
+      "attempt": 1,
+      "marker": "qc-cg1-c1-r3-a1-template-view-7b45fa4fd0",
+      "targeted_seconds": 0.5184126137755811,
+      "all_seconds": 4.429499531630427
+    }
+  ],
+  "retries": [],
+  "errors": []
+}

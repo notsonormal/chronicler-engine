@@ -1,7 +1,7 @@
 # Task: install Go, and run the quick outside check
 
 Type: task (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -61,3 +61,16 @@ Do existing Go and TypeScript projects of Chronicler's size come near the pass n
 - No change to Chronicler's code or build.
 - No Rust measurement: the owner dropped the Rust control on 2026-12-18.
 - No browser tests, and no tuning of the projects to make them faster.
+
+## Answer
+
+Installed Go 1.27.5 under `~/.local/go` from the official tarball (sha256 checked) and pnpm 11.28.9 with `corepack enable --install-directory ~/.local/bin pnpm`; Node is 24.23.0 and Karakeep's lockfile uses TypeScript 7.0.2. The commands are in `assets/quick-check/install_tools.sh` and the results file.
+
+Projects: PocketBase at `7f2773ec234b62d0b80ca47c508397cb3d0da3ea` (59,415 prod / 69,693 test Go lines) and Karakeep at `27bf814dad41e572550b4d0deb9aaaab37f6d0d6` (151,433 prod / 43,107 test TS lines whole repo; measured `@karakeep/trpc` plus its workspace dependencies).
+
+- PocketBase, 3 copies: targeted (pass ≤5 s median, ≤15 s p90) fails at median 21.62 s and p90 83.55 s; all-tests (pass ≤30 s median) fails at median 106.46 s; memory passes at 1.470 GiB anon growth (peak anon 2.802 GiB), with `memory.current` hitting the 8 GiB cap.
+- Karakeep, 1 copy only: already fails both timing targets at 1 copy (targeted median 13.45 s, all-tests median 86.66 s); its 3-copy numbers and 3-copy memory were not measured.
+- PocketBase's 3-copy batch retried 4 flaky `TestNotifyWatcher_*` failures with fresh unique edits; no cargo build overlapped any accepted batch.
+- Deviations: cut by the coordinator for time, 2026-12-19 (Karakeep 1 copy only with 2 runs, no Karakeep 3-copy batch, no repeat batch in step 9); the 1-copy PocketBase anon memory uses the 3-copy batch's anon figure without rerunning; Karakeep's plugins tests were skipped as in its CI because they need an external service.
+
+Full results and caveats: [assets/quick-check-results.md](../assets/quick-check-results.md). Scripts: `assets/quick-check/quick_check.py`, `render_results.py`, `install_tools.sh`.

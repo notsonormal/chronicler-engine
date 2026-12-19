@@ -1,0 +1,1607 @@
+{
+  "results": [
+    {
+      "id": "spec36-plain",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 12,
+          "span_end": 17,
+          "message": "Did you mean to spell `casle` this way?",
+          "suggestion": "castle",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "look at the castle",
+      "diag_ms": 2.416,
+      "total_ms": 3.745,
+      "round": 1
+    },
+    {
+      "id": "spec37-preview",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 12,
+          "span_end": 17,
+          "message": "Did you mean to spell `casle` this way?",
+          "suggestion": "castle",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "look at the castle",
+      "diag_ms": 2.399,
+      "total_ms": 2.999,
+      "round": 1
+    },
+    {
+      "id": "spec38-ignored-spell",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 22,
+          "span_end": 27,
+          "message": "Did you mean to spell `casle` this way?",
+          "suggestion": "castle",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "Ask Qorvath about the castle.",
+      "diag_ms": 19.709,
+      "total_ms": 20.833,
+      "round": 1
+    },
+    {
+      "id": "spec38-ignored-spellgrammar",
+      "mode": "spell_grammar",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 22,
+          "span_end": 27,
+          "message": "Did you mean to spell `casle` this way?",
+          "suggestion": "castle",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "Ask Qorvath about the castle.",
+      "diag_ms": 23.114,
+      "total_ms": 24.907,
+      "round": 1
+    },
+    {
+      "id": "spec38-names-spell",
+      "mode": "spell",
+      "checked": true,
+      "issues": [],
+      "corrected": "Vexmoor Reach Thrandil Qorvath Ilsen Brindlemark Hall Glimmerfell Hollow",
+      "diag_ms": 3.477,
+      "total_ms": 3.484,
+      "round": 1
+    },
+    {
+      "id": "spec38-names-spellgrammar",
+      "mode": "spell_grammar",
+      "checked": true,
+      "issues": [],
+      "corrected": "Vexmoor Reach Thrandil Qorvath Ilsen Brindlemark Hall Glimmerfell Hollow",
+      "diag_ms": 5.511,
+      "total_ms": 5.517,
+      "round": 1
+    },
+    {
+      "id": "spec39-user-casle",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 22,
+          "span_end": 27,
+          "message": "Did you mean to spell `casle` this way?",
+          "suggestion": "castle",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "Thrandil looks at the castle.",
+      "diag_ms": 19.713,
+      "total_ms": 20.701,
+      "round": 1
+    },
+    {
+      "id": "spec39-user-around",
+      "mode": "spell",
+      "checked": true,
+      "issues": [],
+      "corrected": "Thrandil looks around.",
+      "diag_ms": 3.203,
+      "total_ms": 3.208,
+      "round": 1
+    },
+    {
+      "id": "spec40-persona-engine",
+      "mode": "spell",
+      "checked": true,
+      "issues": [],
+      "corrected": "/guide waves.",
+      "diag_ms": 20.041,
+      "total_ms": 20.046,
+      "round": 1
+    },
+    {
+      "id": "spec43-confirm",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 12,
+          "span_end": 17,
+          "message": "Did you mean to spell `casle` this way?",
+          "suggestion": "castle",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "look at the castle",
+      "diag_ms": 20.378,
+      "total_ms": 21.349,
+      "round": 1
+    },
+    {
+      "id": "p01",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 14,
+          "span_end": 19,
+          "message": "Did you mean to spell `casle` this way?",
+          "suggestion": "castle",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I walk to the castle and look around.",
+      "diag_ms": 4.03,
+      "total_ms": 5.117,
+      "round": 1
+    },
+    {
+      "id": "p02",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 4,
+          "span_end": 9,
+          "message": "Did you mean to spell `gaurd` this way?",
+          "suggestion": "guard",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "The guard opens the door for me.",
+      "diag_ms": 5.511,
+      "total_ms": 6.475,
+      "round": 1
+    },
+    {
+      "id": "p03",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 2,
+          "span_end": 6,
+          "message": "Did you mean to spell `tlak` this way?",
+          "suggestion": "talk",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I talk to the innkeeper about the rumor.",
+      "diag_ms": 5.334,
+      "total_ms": 6.442,
+      "round": 1
+    },
+    {
+      "id": "p04",
+      "mode": "spell_grammar",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 0,
+          "span_end": 5,
+          "message": "Did you mean `there`?",
+          "suggestion": "There",
+          "kind": "grammar",
+          "rule": "TheirToThere"
+        }
+      ],
+      "corrected": "There is a strange light in the forest.",
+      "diag_ms": 21.575,
+      "total_ms": 23.306,
+      "round": 1
+    },
+    {
+      "id": "p05",
+      "mode": "spell",
+      "checked": true,
+      "issues": [],
+      "corrected": "The bog runs after the ball.",
+      "diag_ms": 3.311,
+      "total_ms": 3.317,
+      "round": 1
+    },
+    {
+      "id": "p06",
+      "mode": "spell_grammar",
+      "checked": true,
+      "issues": [],
+      "corrected": "The horse runs threw the gate.",
+      "diag_ms": 6.118,
+      "total_ms": 6.123,
+      "round": 1
+    },
+    {
+      "id": "p07",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 2,
+          "span_end": 9,
+          "message": "Did you mean to spell `recieve` this way?",
+          "suggestion": "receive",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I receive the letter from the king.",
+      "diag_ms": 4.965,
+      "total_ms": 5.882,
+      "round": 1
+    },
+    {
+      "id": "p08",
+      "mode": "spell_grammar",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 3,
+          "span_end": 12,
+          "message": "Use `have` rather than `of` here.",
+          "suggestion": "should have",
+          "kind": "grammar",
+          "rule": "ModalOf"
+        }
+      ],
+      "corrected": "We should have left before the storm.",
+      "diag_ms": 5.196,
+      "total_ms": 6.692,
+      "round": 1
+    },
+    {
+      "id": "p09",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 14,
+          "span_end": 21,
+          "message": "Did you mean to spell `comming` this way?",
+          "suggestion": "coming",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        },
+        {
+          "span_start": 31,
+          "span_end": 39,
+          "message": "Did you mean to spell `mountian` this way?",
+          "suggestion": "mountain",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "The dragon is coming down the mountain.",
+      "diag_ms": 6.652,
+      "total_ms": 8.538,
+      "round": 1
+    },
+    {
+      "id": "p10",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 26,
+          "span_end": 33,
+          "message": "Did you mean to spell `usefull` this way?",
+          "suggestion": "useful",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I search the room for any useful items.",
+      "diag_ms": 5.142,
+      "total_ms": 6.082,
+      "round": 1
+    },
+    {
+      "id": "p11",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 2,
+          "span_end": 9,
+          "message": "Did you mean to spell `wispher` this way?",
+          "suggestion": "whisper",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I whisper a secret to the old man.",
+      "diag_ms": 4.473,
+      "total_ms": 5.527,
+      "round": 1
+    },
+    {
+      "id": "p12",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 18,
+          "span_end": 22,
+          "message": "Did you mean to spell `hevy` this way?",
+          "suggestion": "heavy",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I try to open the heavy wooden door.",
+      "diag_ms": 5.607,
+      "total_ms": 6.788,
+      "round": 1
+    },
+    {
+      "id": "p13",
+      "mode": "spell_grammar",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 10,
+          "span_end": 15,
+          "message": "Did you mean to spell `gaurd` this way?",
+          "suggestion": "guard",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I ask the guard were the market is.",
+      "diag_ms": 8.83,
+      "total_ms": 10.819,
+      "round": 1
+    },
+    {
+      "id": "p14",
+      "mode": "grammar",
+      "checked": true,
+      "issues": [],
+      "corrected": "The nite is dark and the wind is cold.",
+      "diag_ms": 21.856,
+      "total_ms": 21.862,
+      "round": 1
+    },
+    {
+      "id": "p15",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 20,
+          "span_end": 26,
+          "message": "Did you mean to spell `libery` this way?",
+          "suggestion": "liberty",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I want to go to the liberty to read.",
+      "diag_ms": 5.35,
+      "total_ms": 6.73,
+      "round": 1
+    },
+    {
+      "id": "p16",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 3,
+          "span_end": 9,
+          "message": "Did you mean to spell `freind` this way?",
+          "suggestion": "friend",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "My friend and I walk trough the town.",
+      "diag_ms": 5.486,
+      "total_ms": 6.463,
+      "round": 1
+    },
+    {
+      "id": "p17",
+      "mode": "spell_grammar",
+      "checked": true,
+      "issues": [],
+      "corrected": "The river flows passed the mill.",
+      "diag_ms": 7.24,
+      "total_ms": 7.247,
+      "round": 1
+    },
+    {
+      "id": "p18",
+      "mode": "grammar",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 2,
+          "span_end": 9,
+          "message": "The form of the verb must agree in grammatical number with the pronoun.",
+          "suggestion": "decide",
+          "kind": "grammar",
+          "rule": "PronounVerbAgreement"
+        }
+      ],
+      "corrected": "I decide to follow the strange man.",
+      "diag_ms": 6.757,
+      "total_ms": 8.684,
+      "round": 1
+    },
+    {
+      "id": "p19",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 19,
+          "span_end": 28,
+          "message": "Did you mean to spell `windowsil` this way?",
+          "suggestion": "windows",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "The cat sat on the windows.",
+      "diag_ms": 5.073,
+      "total_ms": 6.025,
+      "round": 1
+    },
+    {
+      "id": "p20",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 11,
+          "span_end": 15,
+          "message": "Did you mean to spell `alot` this way?",
+          "suggestion": "about",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        },
+        {
+          "span_start": 23,
+          "span_end": 32,
+          "message": "Did you mean to spell `drawbrige` this way?",
+          "suggestion": "drawbridge",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I cant see about of the drawbridge from here.",
+      "diag_ms": 7.84,
+      "total_ms": 9.849,
+      "round": 1
+    },
+    {
+      "id": "spec36-plain",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 12,
+          "span_end": 17,
+          "message": "Did you mean to spell `casle` this way?",
+          "suggestion": "castle",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "look at the castle",
+      "diag_ms": 3.064,
+      "total_ms": 3.792,
+      "round": 2
+    },
+    {
+      "id": "spec37-preview",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 12,
+          "span_end": 17,
+          "message": "Did you mean to spell `casle` this way?",
+          "suggestion": "castle",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "look at the castle",
+      "diag_ms": 2.883,
+      "total_ms": 3.746,
+      "round": 2
+    },
+    {
+      "id": "spec38-ignored-spell",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 22,
+          "span_end": 27,
+          "message": "Did you mean to spell `casle` this way?",
+          "suggestion": "castle",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "Ask Qorvath about the castle.",
+      "diag_ms": 21.276,
+      "total_ms": 22.205,
+      "round": 2
+    },
+    {
+      "id": "spec38-ignored-spellgrammar",
+      "mode": "spell_grammar",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 22,
+          "span_end": 27,
+          "message": "Did you mean to spell `casle` this way?",
+          "suggestion": "castle",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "Ask Qorvath about the castle.",
+      "diag_ms": 27.533,
+      "total_ms": 29.554,
+      "round": 2
+    },
+    {
+      "id": "spec38-names-spell",
+      "mode": "spell",
+      "checked": true,
+      "issues": [],
+      "corrected": "Vexmoor Reach Thrandil Qorvath Ilsen Brindlemark Hall Glimmerfell Hollow",
+      "diag_ms": 3.646,
+      "total_ms": 3.651,
+      "round": 2
+    },
+    {
+      "id": "spec38-names-spellgrammar",
+      "mode": "spell_grammar",
+      "checked": true,
+      "issues": [],
+      "corrected": "Vexmoor Reach Thrandil Qorvath Ilsen Brindlemark Hall Glimmerfell Hollow",
+      "diag_ms": 6.31,
+      "total_ms": 6.316,
+      "round": 2
+    },
+    {
+      "id": "spec39-user-casle",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 22,
+          "span_end": 27,
+          "message": "Did you mean to spell `casle` this way?",
+          "suggestion": "castle",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "Thrandil looks at the castle.",
+      "diag_ms": 21.882,
+      "total_ms": 22.777,
+      "round": 2
+    },
+    {
+      "id": "spec39-user-around",
+      "mode": "spell",
+      "checked": true,
+      "issues": [],
+      "corrected": "Thrandil looks around.",
+      "diag_ms": 2.653,
+      "total_ms": 2.658,
+      "round": 2
+    },
+    {
+      "id": "spec40-persona-engine",
+      "mode": "spell",
+      "checked": true,
+      "issues": [],
+      "corrected": "/guide waves.",
+      "diag_ms": 15.156,
+      "total_ms": 15.162,
+      "round": 2
+    },
+    {
+      "id": "spec43-confirm",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 12,
+          "span_end": 17,
+          "message": "Did you mean to spell `casle` this way?",
+          "suggestion": "castle",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "look at the castle",
+      "diag_ms": 16.653,
+      "total_ms": 17.419,
+      "round": 2
+    },
+    {
+      "id": "p01",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 14,
+          "span_end": 19,
+          "message": "Did you mean to spell `casle` this way?",
+          "suggestion": "castle",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I walk to the castle and look around.",
+      "diag_ms": 3.899,
+      "total_ms": 4.624,
+      "round": 2
+    },
+    {
+      "id": "p02",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 4,
+          "span_end": 9,
+          "message": "Did you mean to spell `gaurd` this way?",
+          "suggestion": "guard",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "The guard opens the door for me.",
+      "diag_ms": 3.668,
+      "total_ms": 4.759,
+      "round": 2
+    },
+    {
+      "id": "p03",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 2,
+          "span_end": 6,
+          "message": "Did you mean to spell `tlak` this way?",
+          "suggestion": "talk",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I talk to the innkeeper about the rumor.",
+      "diag_ms": 3.945,
+      "total_ms": 4.787,
+      "round": 2
+    },
+    {
+      "id": "p04",
+      "mode": "spell_grammar",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 0,
+          "span_end": 5,
+          "message": "Did you mean `there`?",
+          "suggestion": "There",
+          "kind": "grammar",
+          "rule": "TheirToThere"
+        }
+      ],
+      "corrected": "There is a strange light in the forest.",
+      "diag_ms": 16.259,
+      "total_ms": 17.64,
+      "round": 2
+    },
+    {
+      "id": "p05",
+      "mode": "spell",
+      "checked": true,
+      "issues": [],
+      "corrected": "The bog runs after the ball.",
+      "diag_ms": 2.378,
+      "total_ms": 2.383,
+      "round": 2
+    },
+    {
+      "id": "p06",
+      "mode": "spell_grammar",
+      "checked": true,
+      "issues": [],
+      "corrected": "The horse runs threw the gate.",
+      "diag_ms": 4.224,
+      "total_ms": 4.23,
+      "round": 2
+    },
+    {
+      "id": "p07",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 2,
+          "span_end": 9,
+          "message": "Did you mean to spell `recieve` this way?",
+          "suggestion": "receive",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I receive the letter from the king.",
+      "diag_ms": 3.602,
+      "total_ms": 4.368,
+      "round": 2
+    },
+    {
+      "id": "p08",
+      "mode": "spell_grammar",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 3,
+          "span_end": 12,
+          "message": "Use `have` rather than `of` here.",
+          "suggestion": "should have",
+          "kind": "grammar",
+          "rule": "ModalOf"
+        }
+      ],
+      "corrected": "We should have left before the storm.",
+      "diag_ms": 4.72,
+      "total_ms": 5.86,
+      "round": 2
+    },
+    {
+      "id": "p09",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 14,
+          "span_end": 21,
+          "message": "Did you mean to spell `comming` this way?",
+          "suggestion": "coming",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        },
+        {
+          "span_start": 31,
+          "span_end": 39,
+          "message": "Did you mean to spell `mountian` this way?",
+          "suggestion": "mountain",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "The dragon is coming down the mountain.",
+      "diag_ms": 7.621,
+      "total_ms": 10.269,
+      "round": 2
+    },
+    {
+      "id": "p10",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 26,
+          "span_end": 33,
+          "message": "Did you mean to spell `usefull` this way?",
+          "suggestion": "useful",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I search the room for any useful items.",
+      "diag_ms": 4.829,
+      "total_ms": 5.641,
+      "round": 2
+    },
+    {
+      "id": "p11",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 2,
+          "span_end": 9,
+          "message": "Did you mean to spell `wispher` this way?",
+          "suggestion": "whisper",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I whisper a secret to the old man.",
+      "diag_ms": 3.804,
+      "total_ms": 4.594,
+      "round": 2
+    },
+    {
+      "id": "p12",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 18,
+          "span_end": 22,
+          "message": "Did you mean to spell `hevy` this way?",
+          "suggestion": "heavy",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I try to open the heavy wooden door.",
+      "diag_ms": 3.882,
+      "total_ms": 4.754,
+      "round": 2
+    },
+    {
+      "id": "p13",
+      "mode": "spell_grammar",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 10,
+          "span_end": 15,
+          "message": "Did you mean to spell `gaurd` this way?",
+          "suggestion": "guard",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I ask the guard were the market is.",
+      "diag_ms": 6.587,
+      "total_ms": 8.011,
+      "round": 2
+    },
+    {
+      "id": "p14",
+      "mode": "grammar",
+      "checked": true,
+      "issues": [],
+      "corrected": "The nite is dark and the wind is cold.",
+      "diag_ms": 2.515,
+      "total_ms": 2.521,
+      "round": 2
+    },
+    {
+      "id": "p15",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 20,
+          "span_end": 26,
+          "message": "Did you mean to spell `libery` this way?",
+          "suggestion": "liberty",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I want to go to the liberty to read.",
+      "diag_ms": 3.747,
+      "total_ms": 4.605,
+      "round": 2
+    },
+    {
+      "id": "p16",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 3,
+          "span_end": 9,
+          "message": "Did you mean to spell `freind` this way?",
+          "suggestion": "friend",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "My friend and I walk trough the town.",
+      "diag_ms": 3.865,
+      "total_ms": 4.578,
+      "round": 2
+    },
+    {
+      "id": "p17",
+      "mode": "spell_grammar",
+      "checked": true,
+      "issues": [],
+      "corrected": "The river flows passed the mill.",
+      "diag_ms": 4.195,
+      "total_ms": 4.199,
+      "round": 2
+    },
+    {
+      "id": "p18",
+      "mode": "grammar",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 2,
+          "span_end": 9,
+          "message": "The form of the verb must agree in grammatical number with the pronoun.",
+          "suggestion": "decide",
+          "kind": "grammar",
+          "rule": "PronounVerbAgreement"
+        }
+      ],
+      "corrected": "I decide to follow the strange man.",
+      "diag_ms": 2.784,
+      "total_ms": 3.818,
+      "round": 2
+    },
+    {
+      "id": "p19",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 19,
+          "span_end": 28,
+          "message": "Did you mean to spell `windowsil` this way?",
+          "suggestion": "windows",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "The cat sat on the windows.",
+      "diag_ms": 3.76,
+      "total_ms": 4.505,
+      "round": 2
+    },
+    {
+      "id": "p20",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 11,
+          "span_end": 15,
+          "message": "Did you mean to spell `alot` this way?",
+          "suggestion": "about",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        },
+        {
+          "span_start": 23,
+          "span_end": 32,
+          "message": "Did you mean to spell `drawbrige` this way?",
+          "suggestion": "drawbridge",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I cant see about of the drawbridge from here.",
+      "diag_ms": 5.505,
+      "total_ms": 7.434,
+      "round": 2
+    },
+    {
+      "id": "spec36-plain",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 12,
+          "span_end": 17,
+          "message": "Did you mean to spell `casle` this way?",
+          "suggestion": "castle",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "look at the castle",
+      "diag_ms": 2.836,
+      "total_ms": 4.009,
+      "round": 3
+    },
+    {
+      "id": "spec37-preview",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 12,
+          "span_end": 17,
+          "message": "Did you mean to spell `casle` this way?",
+          "suggestion": "castle",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "look at the castle",
+      "diag_ms": 3.528,
+      "total_ms": 4.132,
+      "round": 3
+    },
+    {
+      "id": "spec38-ignored-spell",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 22,
+          "span_end": 27,
+          "message": "Did you mean to spell `casle` this way?",
+          "suggestion": "castle",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "Ask Qorvath about the castle.",
+      "diag_ms": 17.365,
+      "total_ms": 18.175,
+      "round": 3
+    },
+    {
+      "id": "spec38-ignored-spellgrammar",
+      "mode": "spell_grammar",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 22,
+          "span_end": 27,
+          "message": "Did you mean to spell `casle` this way?",
+          "suggestion": "castle",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "Ask Qorvath about the castle.",
+      "diag_ms": 26.225,
+      "total_ms": 27.947,
+      "round": 3
+    },
+    {
+      "id": "spec38-names-spell",
+      "mode": "spell",
+      "checked": true,
+      "issues": [],
+      "corrected": "Vexmoor Reach Thrandil Qorvath Ilsen Brindlemark Hall Glimmerfell Hollow",
+      "diag_ms": 3.486,
+      "total_ms": 3.493,
+      "round": 3
+    },
+    {
+      "id": "spec38-names-spellgrammar",
+      "mode": "spell_grammar",
+      "checked": true,
+      "issues": [],
+      "corrected": "Vexmoor Reach Thrandil Qorvath Ilsen Brindlemark Hall Glimmerfell Hollow",
+      "diag_ms": 5.973,
+      "total_ms": 5.978,
+      "round": 3
+    },
+    {
+      "id": "spec39-user-casle",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 22,
+          "span_end": 27,
+          "message": "Did you mean to spell `casle` this way?",
+          "suggestion": "castle",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "Thrandil looks at the castle.",
+      "diag_ms": 18.228,
+      "total_ms": 19.263,
+      "round": 3
+    },
+    {
+      "id": "spec39-user-around",
+      "mode": "spell",
+      "checked": true,
+      "issues": [],
+      "corrected": "Thrandil looks around.",
+      "diag_ms": 2.579,
+      "total_ms": 2.584,
+      "round": 3
+    },
+    {
+      "id": "spec40-persona-engine",
+      "mode": "spell",
+      "checked": true,
+      "issues": [],
+      "corrected": "/guide waves.",
+      "diag_ms": 17.073,
+      "total_ms": 17.078,
+      "round": 3
+    },
+    {
+      "id": "spec43-confirm",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 12,
+          "span_end": 17,
+          "message": "Did you mean to spell `casle` this way?",
+          "suggestion": "castle",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "look at the castle",
+      "diag_ms": 19.456,
+      "total_ms": 20.533,
+      "round": 3
+    },
+    {
+      "id": "p01",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 14,
+          "span_end": 19,
+          "message": "Did you mean to spell `casle` this way?",
+          "suggestion": "castle",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I walk to the castle and look around.",
+      "diag_ms": 2.924,
+      "total_ms": 3.915,
+      "round": 3
+    },
+    {
+      "id": "p02",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 4,
+          "span_end": 9,
+          "message": "Did you mean to spell `gaurd` this way?",
+          "suggestion": "guard",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "The guard opens the door for me.",
+      "diag_ms": 5.643,
+      "total_ms": 6.69,
+      "round": 3
+    },
+    {
+      "id": "p03",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 2,
+          "span_end": 6,
+          "message": "Did you mean to spell `tlak` this way?",
+          "suggestion": "talk",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I talk to the innkeeper about the rumor.",
+      "diag_ms": 5.099,
+      "total_ms": 6.289,
+      "round": 3
+    },
+    {
+      "id": "p04",
+      "mode": "spell_grammar",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 0,
+          "span_end": 5,
+          "message": "Did you mean `there`?",
+          "suggestion": "There",
+          "kind": "grammar",
+          "rule": "TheirToThere"
+        }
+      ],
+      "corrected": "There is a strange light in the forest.",
+      "diag_ms": 20.952,
+      "total_ms": 22.779,
+      "round": 3
+    },
+    {
+      "id": "p05",
+      "mode": "spell",
+      "checked": true,
+      "issues": [],
+      "corrected": "The bog runs after the ball.",
+      "diag_ms": 3.132,
+      "total_ms": 3.136,
+      "round": 3
+    },
+    {
+      "id": "p06",
+      "mode": "spell_grammar",
+      "checked": true,
+      "issues": [],
+      "corrected": "The horse runs threw the gate.",
+      "diag_ms": 6.085,
+      "total_ms": 6.09,
+      "round": 3
+    },
+    {
+      "id": "p07",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 2,
+          "span_end": 9,
+          "message": "Did you mean to spell `recieve` this way?",
+          "suggestion": "receive",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I receive the letter from the king.",
+      "diag_ms": 5.79,
+      "total_ms": 6.926,
+      "round": 3
+    },
+    {
+      "id": "p08",
+      "mode": "spell_grammar",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 3,
+          "span_end": 12,
+          "message": "Use `have` rather than `of` here.",
+          "suggestion": "should have",
+          "kind": "grammar",
+          "rule": "ModalOf"
+        }
+      ],
+      "corrected": "We should have left before the storm.",
+      "diag_ms": 6.866,
+      "total_ms": 8.527,
+      "round": 3
+    },
+    {
+      "id": "p09",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 14,
+          "span_end": 21,
+          "message": "Did you mean to spell `comming` this way?",
+          "suggestion": "coming",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        },
+        {
+          "span_start": 31,
+          "span_end": 39,
+          "message": "Did you mean to spell `mountian` this way?",
+          "suggestion": "mountain",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "The dragon is coming down the mountain.",
+      "diag_ms": 6.839,
+      "total_ms": 9.27,
+      "round": 3
+    },
+    {
+      "id": "p10",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 26,
+          "span_end": 33,
+          "message": "Did you mean to spell `usefull` this way?",
+          "suggestion": "useful",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I search the room for any useful items.",
+      "diag_ms": 5.591,
+      "total_ms": 6.84,
+      "round": 3
+    },
+    {
+      "id": "p11",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 2,
+          "span_end": 9,
+          "message": "Did you mean to spell `wispher` this way?",
+          "suggestion": "whisper",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I whisper a secret to the old man.",
+      "diag_ms": 4.685,
+      "total_ms": 6.022,
+      "round": 3
+    },
+    {
+      "id": "p12",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 18,
+          "span_end": 22,
+          "message": "Did you mean to spell `hevy` this way?",
+          "suggestion": "heavy",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I try to open the heavy wooden door.",
+      "diag_ms": 8.057,
+      "total_ms": 9.137,
+      "round": 3
+    },
+    {
+      "id": "p13",
+      "mode": "spell_grammar",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 10,
+          "span_end": 15,
+          "message": "Did you mean to spell `gaurd` this way?",
+          "suggestion": "guard",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I ask the guard were the market is.",
+      "diag_ms": 7.276,
+      "total_ms": 8.963,
+      "round": 3
+    },
+    {
+      "id": "p14",
+      "mode": "grammar",
+      "checked": true,
+      "issues": [],
+      "corrected": "The nite is dark and the wind is cold.",
+      "diag_ms": 2.976,
+      "total_ms": 2.981,
+      "round": 3
+    },
+    {
+      "id": "p15",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 20,
+          "span_end": 26,
+          "message": "Did you mean to spell `libery` this way?",
+          "suggestion": "liberty",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I want to go to the liberty to read.",
+      "diag_ms": 4.782,
+      "total_ms": 5.891,
+      "round": 3
+    },
+    {
+      "id": "p16",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 3,
+          "span_end": 9,
+          "message": "Did you mean to spell `freind` this way?",
+          "suggestion": "friend",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "My friend and I walk trough the town.",
+      "diag_ms": 5.07,
+      "total_ms": 6.293,
+      "round": 3
+    },
+    {
+      "id": "p17",
+      "mode": "spell_grammar",
+      "checked": true,
+      "issues": [],
+      "corrected": "The river flows passed the mill.",
+      "diag_ms": 6.508,
+      "total_ms": 6.512,
+      "round": 3
+    },
+    {
+      "id": "p18",
+      "mode": "grammar",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 2,
+          "span_end": 9,
+          "message": "The form of the verb must agree in grammatical number with the pronoun.",
+          "suggestion": "decide",
+          "kind": "grammar",
+          "rule": "PronounVerbAgreement"
+        }
+      ],
+      "corrected": "I decide to follow the strange man.",
+      "diag_ms": 5.464,
+      "total_ms": 6.971,
+      "round": 3
+    },
+    {
+      "id": "p19",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 19,
+          "span_end": 28,
+          "message": "Did you mean to spell `windowsil` this way?",
+          "suggestion": "windows",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "The cat sat on the windows.",
+      "diag_ms": 4.963,
+      "total_ms": 5.975,
+      "round": 3
+    },
+    {
+      "id": "p20",
+      "mode": "spell",
+      "checked": true,
+      "issues": [
+        {
+          "span_start": 11,
+          "span_end": 15,
+          "message": "Did you mean to spell `alot` this way?",
+          "suggestion": "about",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        },
+        {
+          "span_start": 23,
+          "span_end": 32,
+          "message": "Did you mean to spell `drawbrige` this way?",
+          "suggestion": "drawbridge",
+          "kind": "spell",
+          "rule": "SpellCheck"
+        }
+      ],
+      "corrected": "I cant see about of the drawbridge from here.",
+      "diag_ms": 7.523,
+      "total_ms": 9.56,
+      "round": 3
+    },
+    {
+      "id": "spec36-engine-guide",
+      "mode": "spell",
+      "checked": false,
+      "issues": [],
+      "corrected": "/guide look at the casle",
+      "diag_ms": 0,
+      "total_ms": 0
+    },
+    {
+      "id": "spec36-engine-options",
+      "mode": "spell",
+      "checked": false,
+      "issues": [],
+      "corrected": "/options",
+      "diag_ms": 0,
+      "total_ms": 0
+    },
+    {
+      "id": "spec36-engine-options-args",
+      "mode": "spell",
+      "checked": false,
+      "issues": [],
+      "corrected": "/options look at the casle",
+      "diag_ms": 0,
+      "total_ms": 0
+    },
+    {
+      "id": "spec41-disabled",
+      "mode": "disabled",
+      "checked": false,
+      "issues": [],
+      "corrected": "look at the casle",
+      "diag_ms": 0,
+      "total_ms": 0
+    },
+    {
+      "id": "spec42-settings-failed",
+      "mode": "disabled",
+      "checked": false,
+      "issues": [],
+      "corrected": "look at the casle",
+      "diag_ms": 0,
+      "total_ms": 0
+    }
+  ],
+  "summary": {
+    "checked_samples": 90,
+    "diag_ms_max": 27.533,
+    "diag_ms_median": 5.407,
+    "diag_ms_min": 2.378,
+    "diag_ms_p90": 20.041,
+    "first_check_diag_ms": 797.439,
+    "first_check_total_ms": 798.258,
+    "rss_after_runs_kb": 175564,
+    "rss_after_warm_kb": 174664,
+    "startup_ms": 3.554,
+    "total_ms_max": 29.554,
+    "total_ms_median": 6.291,
+    "total_ms_min": 2.383,
+    "total_ms_p90": 20.833
+  }
+}

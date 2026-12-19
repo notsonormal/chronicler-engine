@@ -1,8 +1,7 @@
 # Prototype: build the first Go slice in the new repo and measure it
 
 Type: prototype
-Status: open
-Blocked by: 01
+Status: resolved
 
 ## Question
 
@@ -17,7 +16,20 @@ Does Go fit Chronicler's code? How does the first slice compare with the pass nu
 5. `CONTEXT.md` (copied to the new repo): use its words in code and docs.
 6. `/workspace/chronicler-engine/CODING_STANDARDS.md`: follow its rules that are not about Rust, such as the rules for names, comments and tests.
 
-Do not start while ticket 01 is still measuring. The builds of this ticket would distort its numbers.
+## Ideal final result
+
+The owner (2026-12-19): build the best Go version, as if time were unlimited. Aim for a 100× better result, not a quick port. Agent time is not a cost to him. Before each design choice, ask what the ideal result would be, then get as close to it as you can. For this slice, the ideal is:
+
+- **An edit is tested in about a second.** Ticket 01 showed what sets Go's cost per edit: the size of the edited package and the speed of its tests. One edit in PocketBase's `core` package (22k production and 25k test lines) costs 11 s to compile and 18 s to test on a quiet host. So:
+  - each package has one purpose and stays small;
+  - the tests of `domain` and `application` run in memory with fakes, in milliseconds;
+  - the tests that need SQLite, HTTP or a real clock live in their adapter packages, use `t.Parallel()`, and never sleep to wait for a state;
+  - a test fails when a package grows past a line budget. Choose the budget, record it in `docs/design.md`, and say why.
+- **No scenario is lost.** A Go test reads the in-scope spec files and fails when a scenario has no test that names it and no entry in the skip list with a reason. Its model is the Rust check `scripts/validate_feature_spec.py` and the tag rule "SCENARIO tags" in `tests/STRATEGY.md`: one tag per test, one test per scenario. Keep that tag form, so that the later slices can reuse the check.
+- **The prompts are the same as Rust's, by proof.** After stage 5 compares them, the Rust prompts for a fixed Game state become fixture files, and a Go test compares against them.
+- **One file runs the game.** The binary embeds `assets/`, and needs only a `data/` folder beside it.
+
+If a choice in this brief stands in the way of a clearly better design, change it. Record the change and the reason in the fit report. The owner's decisions in ticket 02 stay fixed.
 
 ## What the slice does
 
@@ -46,7 +58,7 @@ The owner opens the dashboard and sees the Game tab of a Death Flag Game. He typ
   - `adapters/http`, `adapters/storage` and `adapters/llm`;
   - `bootstrap`.
 
-  `cmd/chronicler/main.go` starts the server. Keep packages small enough that one edit recompiles one package, not the whole slice.
+  `cmd/chronicler/main.go` starts the server. Split these layers into smaller packages where the ideal final result needs it.
 - **Libraries.**
   - HTTP: the standard `net/http` with the method and path patterns of Go 1.22.
   - Templates: the standard `html/template`, embedded with `//go:embed`. This means no code-generation step. A test must parse and run every template, so a template error fails `go test`.
@@ -80,7 +92,7 @@ The owner opens the dashboard and sees the Game tab of a Death Flag Game. He typ
 
 The ticket runs overnight without the owner (owner, 2026-12-18). Each stage is one sub-agent run. Each stage ends with a commit in the new repo and a line in the progress log at the end of this ticket: the stage, the commit and what is left. A run that stops at a usage limit continues from the last line of the log.
 
-1. **Skeleton.** The repo, the copied files, storage with WAL, the seeding of the data, the Game made at first start, and the screen protocol with every part. The guardrail test. Check: the dashboard loads and shows the Death Flag opening.
+1. **Skeleton.** First a short `docs/design.md` in the new repo: the packages, what each one tests and how fast, and how the design gets close to the ideal final result. The coordinator reads it before stage 2. Then the repo, the copied files, storage with WAL, the seeding of the data, the Game made at first start, and the screen protocol with every part. The guardrail test. Check: the dashboard loads and shows the Death Flag opening.
 2. **The turn.** The Job with its two steps, the busy state, prompt assembly, the Quantifier, the game rules, the failure line, and the fake model.
 3. **Server tests.** The 81 scenarios.
 4. **Browser tests.** The 10 scenarios.
@@ -97,7 +109,7 @@ Use the scripts and protocol of ticket 01: unique edits, a warm cache, 3 runs, 1
 - a template;
 - a type that most packages use.
 
-Time two commands per edit: the targeted `go test` of the edited package, and `go vet ./... && go test ./...`. Record the slice's production and test line counts with each table, because the cost grows with size. Keep the measurement under about 30 minutes. Ticket 01 took over an hour with 5 runs per edit, which was more than a check of this kind needs.
+Time two commands per edit: the targeted `go test` of the edited package, and `go vet ./... && go test ./...`. Record the slice's production and test line counts with each table, because the cost grows with size. Also record each package's lines and test time (`go test -json`), and name the slowest packages. Keep the measurement under about 30 minutes. Ticket 01 took over an hour with 5 runs per edit, which was more than a check of this kind needs.
 
 ## Done when
 
@@ -146,3 +158,34 @@ Time two commands per edit: the targeted `go test` of the edited package, and `g
 ## Progress log
 
 <!-- one line per stage: date, stage, new-repo commit, what is left -->
+- 2026-12-19, stage 1 (skeleton) done: chronicler-engine-go `ec97ab9`. 4.7k production and 2.2k test Go lines; `go test -count=1 ./...` 2.5 s, slowest package 0.08 s; 6 of 81 server scenarios tagged. Left: stages 2–8.
+- 2026-12-19, stage 2 (the turn) done: chronicler-engine-go `7b8a8a5`. 7.8k production and 3.8k test Go lines; `go test -count=1 ./...` 4.0 s, slowest package 0.14 s; checked with the mock model over curl. Left: stages 3–8.
+- 2026-12-19, stage 3 (server tests) done: chronicler-engine-go `542a36b`. All 81 scenarios tagged, 16 more as a bonus; 15 test only part of their claim (`docs/fit-notes.md`). Also built `POST /games` and the New Game form, which 24 games scenarios need. `go test -count=1 ./...` 5.2 s. Left: stages 4–8.
+- 2026-12-19, stage 4 (browser tests) done: chronicler-engine-go `8ff6eac`. The 10 browser scenarios pass in two runs in a row, 12 s each, with Playwright's pinned headless Chromium, run while holding the browser slot. Left: stages 5–8.
+- 2026-12-19, stage 5 (self-check) done: chronicler-engine-go `4e4d00c` (adds loading `.env`, as Rust's `dotenv` does). The turn, the busy states, the refused second send, a Room move, a failed model call and a restart all work against the real model ([shots](../assets/first-slice-shots/README.md)). The Narrator prompt is the same as Rust's byte for byte. One finding: the story log shows controls outside the slice. Left: stages 6–8.
+- 2026-12-19, stage 6 (review) done: chronicler-engine-go `b986235`. A strong reviewer found 5 important and 8 minor issues, and no critical one. The worst was a panic inside a store write that locked every Game. All are fixed in one round, the out-of-scope story log controls are gone, and the Go prompts are now tested byte for byte against the recorded Rust requests. The coordinator re-ran two mutations: both fail the tests. `go test -count=1 ./...` 6.1 s. Left: stages 7–8.
+- 2026-12-19, stage 7 (measurement and viability) done: no new commit. All four pass numbers pass at 3 copies ([results](../assets/first-slice-results.md)). Left: stage 8.
+- 2026-12-19, stage 8 (results) done: the result files and the Answer below.
+
+## Answer
+
+**Go fits, and the slice passes all four pass numbers on `minipc` with 3 copies at once.** The repo is `/workspace/chronicler-engine-go` (`notsonormal/chronicler-engine-go`), commit `b986235`. Results: [first-slice-results.md](../assets/first-slice-results.md). Fit report: [first-slice-fit-report.md](../assets/first-slice-fit-report.md). Self-check: [first-slice-shots/README.md](../assets/first-slice-shots/README.md).
+
+| Pass number (3 agents at once) | Go slice | Rust today (median, alone) |
+|---|---|---|
+| One targeted test after an edit: median ≤ 5 s | 1.4 s (1 copy: 0.45 s) | 28.6 s |
+| Same, p90 ≤ 15 s | 3.6 s | 168 s |
+| All tests except browser after an edit: median ≤ 30 s | 17.2 s (1 copy: 5.9 s); p90 29.0 s, max 32.4 s | full gate 372 s |
+| Peak memory of the 3 agents ≤ 6 GiB | 0.42 GiB anon growth | about 2 GB for one build |
+
+Known (measured):
+- The slice does one Death Flag turn in Novel mode, Narration then Quantifier, with today's Game tab and its unchanged JS. It has 8.1k production and 7.0k test Go lines in about 40 small packages; the largest production package holds 1,024 lines.
+- 97 server scenarios (all 81 asked for, plus 16) and 10 browser scenarios pass. All tests run in 6 s without the cache; the race detector passes.
+- Against the real model, the Narrator and Quantifier requests equal Rust's byte for byte for the same Game. A test now holds the recorded Rust requests.
+- The Windows `.exe` builds at 23 MB with the assets embedded. The Linux binary answers 34 ms after start and uses 22 MB of memory idle. A build with an empty cache takes about 44 s.
+- The review found a global lock held across store writes, so a panic hung every Game, and a failed Job that did not step the revision. Both are fixed, with tests that fail on the old code.
+
+Inferred and guessed (the risks for ticket 04):
+- **"All tests" grows with the number of test binaries.** Running the tests takes 1.3 s; the rest is building and linking. An edit to a type that every package uses already costs 24.8 s at 3 copies, and its slowest run was 32.4 s. The full port is likely about twice the slice (13k–19k production lines, guessed), and the fit report guesses that the 30 s median fails near twice the present size unless the levers in its section 6 hold. So the checkpoints at 25, 50 and 75 % matter most for this number.
+- **Go's compiler checks less.** It has no exhaustive `switch`, no `Option`, and no forced error check; the race and ordering bugs above were found by review, not by the compiler. Tests and guardrails carry more of the load.
+- **Not proven yet:** the text check (Harper has no Go form), the other tabs, Autoplay, Triggers, story memory, prompt parity on longer stories, and a run on Windows.

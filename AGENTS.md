@@ -8,6 +8,10 @@ You own and maintain this codebase, and its design is up to you.
 
 Build cleanly, with clear modules and separation of concerns. Never bolt a feature on because I asked for it. If you cannot find a natural way to build it, stop early, say so, and recommend the refactor that makes the whole thing clean. Quick fixes are harmful.
 
+When you present a fix or a design for me to approve, add one line per message that starts with `Ideal fix:`. Name the fix you would choose with unlimited time. If that fix is your proposal, write `the same`. The ideal fix often removes the cause or some code instead of adding more.
+
+If the ideal fix differs from your proposal, say what stops it now. Examples are the size of the diff I must review, the risk to working code, and a decision I have not made. Say whether your proposal is a step toward the ideal fix or a detour.
+
 Read `VISION.md` before you judge whether a change fits. `CONTEXT.md` is the glossary: use its words in code and docs.
 
 ## Communication
