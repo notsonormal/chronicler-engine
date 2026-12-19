@@ -8,27 +8,27 @@ python work/_closed/turn-state-model/assets/research-15-leakcheck.py <spec.md> <
 
 ## Output (verbatim)
 
-Run on `spec.md` and every file of `model/` (round 2, final files).
+Run on `spec.md` and every file of `model/` (round 3, final files).
 
 ```
 # identifiers in list: 3346
 file	words	distinct_ids	id_hits	src_paths	id_hits_per_1k_words	examples
-work/wayfinder-maps/go-port/assets/d1/spec.md	8991	1	12	0	1.3	story_memory
-work/wayfinder-maps/go-port/assets/d1/model/JobBusy.tla	7171	1	7	0	1.0	story_memory
-work/wayfinder-maps/go-port/assets/d1/model/autoplay.cfg	85	0	0	0	0.0	
+work/wayfinder-maps/go-port/assets/d1/spec.md	8634	1	12	0	1.4	story_memory
+work/wayfinder-maps/go-port/assets/d1/model/JobBusy.tla	7674	1	7	0	0.9	story_memory
+work/wayfinder-maps/go-port/assets/d1/model/autoplay.cfg	88	0	0	0	0.0	
 work/wayfinder-maps/go-port/assets/d1/model/chat.cfg	103	0	0	0	0.0	
-work/wayfinder-maps/go-port/assets/d1/model/core.cfg	91	0	0	0	0.0	
+work/wayfinder-maps/go-port/assets/d1/model/core.cfg	94	0	0	0	0.0	
 work/wayfinder-maps/go-port/assets/d1/model/games.cfg	89	0	0	0	0.0	
 work/wayfinder-maps/go-port/assets/d1/model/live.cfg	62	0	0	0	0.0	
-work/wayfinder-maps/go-port/assets/d1/model/options.cfg	92	0	0	0	0.0	
-work/wayfinder-maps/go-port/assets/d1/model/rewrite.cfg	88	0	0	0	0.0	
+work/wayfinder-maps/go-port/assets/d1/model/options.cfg	95	0	0	0	0.0	
+work/wayfinder-maps/go-port/assets/d1/model/rewrite.cfg	91	0	0	0	0.0	
 work/wayfinder-maps/go-port/assets/d1/model/rungames.cfg	80	0	0	0	0.0	
 work/wayfinder-maps/go-port/assets/d1/model/runlive.cfg	61	0	0	0	0.0	
-work/wayfinder-maps/go-port/assets/d1/model/README.md	1924	0	0	0	0.0	
+work/wayfinder-maps/go-port/assets/d1/model/README.md	2095	0	0	0	0.0	
 work/wayfinder-maps/go-port/assets/d1/model/reach-use.base	66	0	0	0	0.0	
-work/wayfinder-maps/go-port/assets/d1/model/reach-wa.base	62	0	0	0	0.0	
+work/wayfinder-maps/go-port/assets/d1/model/reach-wa.base	63	0	0	0	0.0	
 work/wayfinder-maps/go-port/assets/d1/model/reach.base	69	0	0	0	0.0	
-work/wayfinder-maps/go-port/assets/d1/model/run-reach.sh	148	0	0	0	0.0	
+work/wayfinder-maps/go-port/assets/d1/model/run-reach.sh	155	0	0	0	0.0	
 ```
 
 ## Reading
@@ -46,3 +46,4 @@ work/wayfinder-maps/go-port/assets/d1/model/run-reach.sh	148	0	0	0	0.0
 
 - Round 2: the package for designers is `spec.md` and `model/` only. `leakcheck.md` and `reviews/` are not part of it.
 - `is_busy` (one hit in round 1 of `spec.md`) was reworded to "the debug read of the busy state". The health key `StoryMemory` of the model was renamed `Memory`.
+- Round 3: the owner's answers (G1 to G15) are requirements; the new scenarios are in `docs/specs/`. The leak check, the `grep` and the word check were run again on the final files: same result (0 `src/` names; only the word `story_memory`, a spec file name).
