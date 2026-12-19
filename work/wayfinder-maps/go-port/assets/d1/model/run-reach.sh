@@ -13,7 +13,9 @@ for spec in \
     NR_LineLost:reach:INVARIANT NR_EventQuantified:reach:INVARIANT NR_OptionsAfterFailure:reach:INVARIANT \
     NR_OptionsMissing:reach:INVARIANT NR_EarlierChatBack:reach:PROPERTY NR_UseOnInput:reach-use:PROPERTY \
     NR_ImpersonateWritesAhead:reach-wa:INVARIANT NR_UseWritesAhead:reach-wa:INVARIANT \
-    NR_StoryMemoryDegraded:reach-wa:INVARIANT ; do
+    NR_StoryMemoryDegraded:reach-wa:INVARIANT NR_OpeningRetryFires:reach:PROPERTY \
+    NR_OptionsCallActionBack:reach:PROPERTY NR_OpeningUseFires:reach-use:PROPERTY \
+    NR_TailPanicAfterAccept:reach-wa:PROPERTY NR_PanicAfterSave:reach-wa:PROPERTY ; do
   IFS=: read -r t base kind <<< "$spec"
   if [ $# -gt 0 ] && [[ " $* " != *" $t "* ]]; then continue; fi
   sed "s/^CHECK_DEADLOCK FALSE\$/CHECK_DEADLOCK FALSE\n$kind $t/" $base.base > reach/$t.cfg

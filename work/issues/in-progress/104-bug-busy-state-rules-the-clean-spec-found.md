@@ -13,3 +13,7 @@ Source: go-port ticket 02, 2026-12-19. The TLA+ model of the Job and busy state 
 ## Done when
 
 Each new scenario of these four rules has a Rust test, and the tests pass. The Go repo gets the scenarios through its copy of the specs.
+
+## Branch
+
+`issue-104/busy-state-gap-scenarios` (worktree `worktrees/issue-104-gaps`). Its first commit adds the 17 new scenarios to `docs/specs/`. They cannot land on `main` alone: `validate_feature_spec.py` fails on a scenario with no test. So the branch adds a Rust test per scenario and fixes the four defects above, then merges with the owner's approval.

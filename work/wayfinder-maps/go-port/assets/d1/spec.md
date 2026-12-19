@@ -1,14 +1,14 @@
 # Spec D1: the Job, the busy state, the failure line
 
-Version 2. Written for a blind design: you get this spec, `model/JobBusy.tla` and a small fixed interface. Nothing else describes today's engine.
+Version 3. Written for a blind design: you get this spec, `model/JobBusy.tla` and a small fixed interface. Nothing else describes today's engine.
 
 ## 0. About this spec
 
 This spec says what a player or an author can observe about the **Job**, the **busy state**, the **failure line** and the failure messages of an interactive fiction engine. The engine tells a story with model calls. This spec does not say how to build it.
 
 - A **requirement** has the form `R<n>`. Each ends with its sources in square brackets, in the form `[actions 26]`: the number of a scenario in a spec file of the engine. The sources are for traceability. You cannot read them.
-- A source that carries `(inferred)` is a reading, not a scenario. A source that carries `(owner)` is a ruling of the product owner that no scenario states yet. A source that carries `(guessed)` is a guess.
-- §6 lists the places where two scenarios disagree, or where the scenarios say nothing about a case that the model reaches. A recommended answer stands beside each. Until the owner answers, build the recommended answer.
+- A source that carries `(new scenario: <file> <number>)` names a scenario that the owner approved and that was added with this spec. A source that carries `(inferred)` is a reading, not a scenario.
+- §6 lists the questions that earlier versions of this spec left open. The owner answered every one, and §6 says in which requirement each answer stands. No question is open.
 - The model `model/JobBusy.tla` checks the rules of §2 to §4 that a state machine can hold. It names the requirement and the scenario of each rule. **Where a scenario states the order of events, the scenario wins and a mismatch is a bug of the model. For an interleaving that no scenario states, the model is the final word.** This text is the final word for the words that the player reads.
 - **HTTP status codes are part of the interface.** This spec names them (400, 409, 500, ...) where a scenario fixes them. A design keeps them. The design chooses everything else about its transport.
 - "Requests" are what the player's page sends. A page shows one Game, and a request names that Game (R31).
@@ -123,13 +123,13 @@ The Job frees Send after step 5 (R24). Steps 6 and 7 are its tail. A Job that en
 
 **R11. A failed event Narration keeps the Narration that fired the Trigger.** No event Message is added. The Job ends with its failure line, "The event narration failed." (R37). The story log still offers Retrigger on the Narration. [actions 21; retrigger 9; swipe_new 21]
 
-**R12. After a failure after the text save, only the Options Step still runs.** The Options Step follows when the toggle is on. The write ahead does not run: a Job that ends with a failure line writes nothing ahead. Send stays held until the Options Step has run, and a new Action is refused with "Still thinking...". The failure line shows on the status display only when no Job holds Send (R36). [options 17, 18, 19, 27; story_memory 25]
+**R12. After a failure after the text save, only the Options Step still runs.** The Options Step follows when the toggle is on. The write ahead does not run: a Job that ends with a failure line writes nothing ahead. Send stays held until the Options Step has run, and a new Action is refused with "Still thinking...". The failure line shows on the status display only when no Job holds Send (R36). [options 17, 18, 19, 27; story_memory 25; (new scenario: dashboard 28)]
 
 ### 2.3 Impersonate, Retry, Retrigger
 
 **R13. An Impersonate Job writes an Input.** The narrator writes the player's Message. The Quantifier then reads it, and a Trigger can fire and answer the Input with an event Narration. The Job then writes ahead when a write ahead is due. It adds no Narration unless a Trigger fires. A failed Impersonate Job stores nothing and gives its Action back. [actions 31, 32; autoplay 23, 31; browser_dashboard 58; swipe_new 24, 30; story_memory 24]
 
-**R14. A Retry adds a Swipe to the last Message.** It does not add a Message. It runs the same Steps as the Job that wrote the Message: the narrator call, the Quantifier and, for a Narration, the event Narration and the Options Step. The Retry of an event Narration writes it again from its stored event record, runs the Quantifier, moves nobody and fires no Trigger. A typed Input has no Retry. [swipe_new 1, 2, 10, 11, 13, 21, 24, 25, 26; story_log 3; story_memory 22]
+**R14. A Retry adds a Swipe to the last Message.** It does not add a Message. It runs the same Steps as the Job that wrote the Message: the narrator call, the Quantifier and, for a Narration, the event Narration and the Options Step. The Retry of an event Narration writes it again from its stored event record and runs the Quantifier. The Quantifier moves nobody and fires no Trigger. The Options Step then follows when the toggle is on, and the saved Narration empties the dock first. A typed Input has no Retry. [swipe_new 1, 2, 10, 11, 13, 21, 24, 25, 26; story_log 3; story_memory 22; (new scenario: swipe_new 32)]
 
 **R15. A failed Retry adds no Swipe.** The Game shows the failure line. A movement that an earlier Swipe made is not rolled back. Two cases keep what the Retry saved:
 - A Retry whose event call failed keeps the new Swipe and the state that its analysis saved.
@@ -137,9 +137,9 @@ The Job frees Send after step 5 (R24). Steps 6 and 7 are its tail. A Job that en
 
 [swipe_new 18, 19, 20, 21, 22, 23]
 
-**R16. The Retry of the opening Narration is not analysed.** The narrator gets the authored opening text of the Scenario that the active Swipe shows. The new Swipe keeps the starting state of the Scenario: no Quantifier call, no Trigger. [swipe_new 9; (owner) the rule that the Quantifier is not called, see gap G5]
+**R16. The Retry of the opening Narration is analysed like any Narration.** The narrator gets the authored opening text of the Scenario that the active Swipe shows. The Quantifier then reads the new Swipe and the game rules run: the player can move, the Characters present can change and a Trigger can fire. A Trigger that fires adds an event Narration after the opening Narration. The Options Step follows when the toggle is on. The saved Narration empties the dock first, also when the toggle is off. [swipe_new 9; (new scenario: swipe_new 31)]
 
-**R17. A Retrigger adds an event Narration.** It writes the event Narration again from the stored event record. It does not move the player. It answers 400 when the Game has no event record, when the last Message is a typed Input, or when the last Message is an event Narration. A failed event call sets the failure line and adds no Message. After the event Narration, the Quantifier reads it, and the Options Step follows when the toggle is on (gap G13). [retrigger 1, 2, 6, 7, 8, 9]
+**R17. A Retrigger adds an event Narration.** It writes the event Narration again from the stored event record. It does not move the player. It answers 400 when the Game has no event record, when the last Message is a typed Input, or when the last Message is an event Narration. A failed event call sets the failure line and adds no Message. After the event Narration, the Quantifier reads it and moves nobody. The Options Step follows when the toggle is on. The saved event Narration empties the dock, so the dock is empty when the toggle is off. [retrigger 1, 2, 6, 7, 8, 9; (new scenario: retrigger 10)]
 
 ### 2.4 Options
 
@@ -153,12 +153,14 @@ The Job frees Send after step 5 (R24). Steps 6 and 7 are its tail. A Job that en
 - An Options Step that fails, or an Options Agent that is missing, after a Narration with the toggle on: the set is empty and the dock shows the Options failure in place of the strip. [options 15, 16]
 - An `/options` Job that fails keeps the previous set and shows the Options failure in its place. [options 6]
 - A swipe switch empties the dock and clears the Options failure. [swipe_switch 2, 5]
+- A delete of the last Message empties the dock and clears the Options failure. [(new scenario: story_log 27)]
+- A Retry of the opening Narration, a Retry of an event Narration, a Retrigger and the use of a Draft each save a Narration, so each empties the dock first and then runs the Options Step when the toggle is on. [(new scenario: swipe_new 31, 32; retrigger 10; rewrite 45)]
 - A Stop makes the dock show the previous set again: it clears the Options failure. [options 3, 6]
 - While a Job holds the Game, the dock's controls are disabled. [dashboard 3]
 
-The Options failure is not the failure line (R35), except for the missing-data line of R18.
+The Options failure is not the failure line (R35), except for the missing-data line of R18. An Options failure after a Narration shows in the dock and in the failure banner only, and the status display stays Ready. [(new scenario: options 32)]
 
-**R19a. Options that arrive late are dropped.** The answer of an Options Step is dropped, whether it holds a set or a failure, when a newer Narration saved after its Job's Narration. The dock keeps the newer set and shows no failure from the dropped answer. The model also drops it when a newer `/options` set arrived (gap G12). [options 25, 26]
+**R19a. Options that arrive late are dropped.** The answer of an Options Step is dropped, whether it holds a set or a failure, when a newer Narration saved after its Job's Narration. The dock keeps the newer set and shows no failure from the dropped answer. A late answer that arrives after a newer `/options` set showed is dropped too. A late answer that arrives after a newer Job was accepted, but before that Job's Narration saved, shows: the dock keeps its set until the newer Narration saves, and that Narration then empties the dock. [options 25, 26; (new scenario: options 33)]
 
 ### 2.5 The Draft Job and the use of a Draft
 
@@ -172,8 +174,8 @@ The Options failure is not the failure line (R35), except for the missing-data l
 - on a Narration it starts a Job: the Quantifier reads the Swipe, a Trigger can fire, the Options Step follows when the toggle is on, and the dock is empty when it is off. The Job then writes ahead when a write ahead is due; the writer sees the Draft, not the earlier Swipe;
 - on an event Narration it starts a Job: the Quantifier reads the Swipe, it moves nobody and fires no Trigger;
 - on an Impersonate Input it starts a Job: the Quantifier reads the Swipe, and a Trigger can fire; the Job writes ahead when due;
-- on a typed Input it starts no Job. It skips the Quantifier, leaves the dock alone and does not clear the failure line (gap G14);
-- on the opening Narration it saves the Draft as the active Swipe, and the next Continue or Impersonate reads it (gap G5).
+- on a typed Input it starts no Job. It skips the Quantifier, leaves the dock alone and keeps the failure line [rewrite 14; (new scenario: rewrite 46)];
+- on the opening Narration it saves the Draft as the active Swipe and starts a Job: the Quantifier reads the Draft, the game rules run and a Trigger can fire, as in the Retry of the opening (R16). The Options Step follows when the toggle is on. The next Continue or Impersonate reads the Draft [rewrite 21; (new scenario: rewrite 45)].
 
 A Stop during the Quantifier keeps the new Swipe. A use that fails before its save adds no Swipe and leaves the Draft unused. A Trigger that fires after a used Draft adds an event Narration, and a request on the used Narration is then refused (R25a). [rewrite 10, 11, 12, 13, 14, 15, 16, 18, 21, 30, 31; story_memory 30, 31, 40; dashboard 4]
 
@@ -209,7 +211,7 @@ What the Cycle stored depends on the Job. A failed Continue or Option Job stores
 - when it ends;
 - never, for an `/options` Job: it holds Send until it ends.
 
-A Job that fails after its text save keeps Send held until its Options Step has run (R12). The Stop button stays beside Send while a tail runs, so the player can cancel it. [dashboard 23; options 27; story_memory 19]
+A Job that fails after its text save keeps Send held until its Options Step has run (R12), and it runs no write ahead. The reason: a new accept clears the failure line, so the Job keeps Send until the line is safe to show. The Stop button stays beside Send while a tail runs, so the player can cancel it. [dashboard 23; options 27; story_memory 19; (new scenario: dashboard 28)]
 
 **R25. A refused request answers 409 with two lines.** The first line is "The Game is busy, so `<the words of the request>`." The second line is "Still thinking...". The refusal writes nothing and starts no Job. The answer carries the revision (R42).
 
@@ -246,9 +248,9 @@ For a request that this table does not list (Retrigger, the start of an Autoplay
 | Stop | accepted | accepted | accepted |
 | Reset, Game switch, Game create, Game delete | accepted | accepted | accepted |
 
-A Draft Job holds Send like a Narration Job. A Save of the Game settings is also refused while a run holds the Game, before its preset checks. The Job reads the settings that it started with: a Save that is accepted during its tail does not change what the Job already did. The story log renders its Edit, Delete and Retry controls disabled during a tail. The active Game cannot be deleted: the request answers 400 "The Game "`<its Display name>`" was not deleted: Cannot delete the active game." A delete of another Game answers success. [actions 30; autoplay 13, 14, 32; screen 3, I.2; story_memory 19; dashboard 23; games 14, 18, 20]
+A Draft Job holds Send like a Narration Job. A Save of the Game settings is also refused while a run holds the Game, before its preset checks. The Job reads the settings that it started with: a Save that is accepted during its tail does not change what the Job already did. A Save during the Options Step starts no step and cancels none: the step answers, and its set shows. The next Job reads the new settings. [(new scenario: options 31)] The story log renders its Edit, Delete and Retry controls disabled during a tail. The active Game cannot be deleted: the request answers 400 "The Game "`<its Display name>`" was not deleted: Cannot delete the active game." A delete of another Game answers success. [(new scenario: options 31); actions 30; autoplay 13, 14, 32; screen 3, I.2; story_memory 19; dashboard 23; games 14, 18, 20]
 
-**R27. A Stop ends every Job and the run of the active Game at once.** The Game is then idle with no failure line. A Stop of an idle Game clears its failure line. What the Job saved before the Stop stays, and nothing else is stored. The answer of a Stop is "reset". [dashboard 4, 16; autoplay 8, 9]
+**R27. A Stop ends every Job and the run of the active Game at once.** The Game is then idle with no failure line. A Stop of an idle Game clears its failure line. What the Job saved before the Stop stays, and nothing else is stored. The answer of a Stop is "reset". A Stop acts on the active Game only. The Job of another Game goes on: the player switches back to that Game and presses Stop there. [dashboard 4, 16; autoplay 8, 9; (new scenario: games 54)]
 
 | Where the Job was held | Records after the Stop |
 |---|---|
@@ -266,9 +268,9 @@ A Draft Job holds Send like a Narration Job. A Save of the Game settings is also
 
 **R27a. A Stop that cannot read the dock answers 500 and the Job goes on.** The first line of the body is "The Generation was not stopped." The status display still shows the Step of the Job. When the Job's model answer arrives, the Job saves its Narration and the Game is idle. (The model shows it as a step that changes nothing.) [dashboard 8]
 
-**R28. A Stop or a failure before the text save gives the Action back.** The Action goes back into the Action box, but only when the box is empty. Text that the player typed meanwhile stays, and the given-back Action is then lost (gap G3). The page keeps the unsaved Action of each Game apart, and a switch to another Game neither drops it nor gives it back on the wrong Game. A screen load that comes before the Stop answers keeps the Action. [browser_dashboard 54, 55, 57, 58, 60, 61]
+**R28. A Stop or a failure before the text save gives the Action back.** The Action goes back into the Action box, but only when the box is empty. Text that the player typed meanwhile stays, and the given-back Action is then lost. The sent Action shows nowhere else. The Action of a `/options` or `/guide` request is given back like any other Action. It is also given back when an `/options` Job fails only in its Options call: the dock then shows the Options failure and the Action comes back. The page keeps the unsaved Action of each Game apart, and a switch to another Game neither drops it nor gives it back on the wrong Game. A screen load that comes before the Stop answers keeps the Action. [browser_dashboard 54, 55, 57, 58, 60, 61; (new scenario: browser_dashboard 71, 72)]
 
-**R29. The late answer of a stopped Job changes nothing.** It stores no text and moves no Role's health. The next Job saves its own text. A reset or a delete of the Game has the same effect on the Job of that Game. A live tail Job's failed call does move the health of its Role. [dashboard 5; failure_display 22; rewrite 29; reset 3]
+**R29. The late answer of a stopped Job changes nothing.** It stores no text and moves no Role's health. The next Job saves its own text. A reset or a delete of the Game has the same effect on the Job of that Game, at every Step: the late answer of a Quantifier call or an Options call leaves the new Game as the reset made it, with no room, no Character, no set and no Options failure from the old Job. A live tail Job's failed call does move the health of its Role. [dashboard 5; failure_display 22; rewrite 29; reset 3; (new scenario: reset 8)]
 
 **R30. A Job writes only to its own Game.** The Job goes on when the player switches the active Game. A reset of the Game while a Job holds it leaves a new Game with its opening Narration only. A delete of a saved Game while a Job holds it answers success, and the Job's end leaves the active Game idle. [games 14, 20; reset 3; autoplay 16]
 
@@ -305,10 +307,10 @@ A read of the status that races with a new accept never answers Ready: a failed 
 - the start of an Autoplay run;
 - a Stop;
 - a swipe switch;
-- a delete of a Message (guessed, see gap G13);
+- a delete of a Message (new scenario: story_log 27);
 - a reset of the Game, or the removal of the Game.
 
-The use of a Draft on a typed Input starts no Job and does not clear the line (gap G14). The end of a Job does not clear it. The end of a Job that succeeds does not clear a line that another Job wrote (gap G1). A swipe switch and a Stop also clear the Options failure. [dashboard 16, 24; swipe_switch 5; autoplay 30; options 3, 6]
+The use of a Draft on a typed Input starts no Job and does not clear the line (R21). The end of a Job does not clear it, and the end of a Job that succeeds does not clear a line that another Job wrote. A failure with a line in the tail of an earlier Job, a panic included, writes its line after a newer Job's accept: the line shows when the newer Job ends, and that end does not clear it. A swipe switch, a delete of a Message and a Stop also clear the Options failure and a delete also empties the dock. [dashboard 16, 24, 25; swipe_switch 5; autoplay 30; options 3, 6; (new scenario: failure_display 26; story_log 27)]
 
 **R36. A line that a failed Job wrote while the Job still holds Send is not shown as "failed".** The status shows the step label until Send is free. Then it shows the failure line. [options 27; dashboard 25]
 
@@ -336,7 +338,7 @@ The use of a Draft on a typed Input starts no Job and does not clear the line (g
 Each of the last nine lines has its own words, and no two are the same line (the words are the design's). 
 A failed request that starts no Job, because its start state or the Game cannot be read, answers 500 with the missing-data line, and the Game shows the same line. [failure_display 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 25; actions 21, 23; rewrite 26; options 23]
 
-**R38. A failure line that cannot be saved leaves the Game idle with no failure line.** The Action is still given back by the client when it never reached its text save. (This is the one allowed silent end: gap G2.) [failure_display 18]
+**R38. A failure line that cannot be saved leaves the Game idle with no failure line.** The Action is still given back by the client when it never reached its text save. This is the one allowed silent end: the engine has nowhere to put the line. [failure_display 18; (new scenario: browser_dashboard 70)]
 
 **R39. A failed call moves the health of its Role.** There are five Roles. The Narrator is Degraded after an error or an empty answer and Healthy after the next good answer. The Quantifier is Degraded when its answer is unusable and Healthy again after a usable reading. The Options Role follows its Options Step. The Trigger Role is Degraded when its newest attempt carries an error. The Story memory Role is Degraded when a story memory writer call fails on both tries.
 
@@ -344,7 +346,7 @@ The failure banner names each Degraded Role with its failure effect, with a dism
 
 A write ahead that fails keeps the Narration, leaves the Game idle and shows no failure line. Only the banner names the Story memory. The next Job writes ahead again from the failed call's first Message. [failure_display 1, 2, 3, 8, 21, 24; dashboard 5; story_memory 23, 26] (The model holds the Story memory Role because the write ahead is a Step. It does not hold the Trigger Role.)
 
-**R40. A panic ends its Job with the internal-error line.** It frees Send and the Game, also inside an Autoplay run. It happens at any Step. What the Job saved before stays. At the Write Step the model shows it as the failure kind "Internal" of that Step. [failure_display 19; (owner) a Job that panics always ends with a line]
+**R40. A panic ends its Job with the internal-error line.** It frees Send and the Game, also inside an Autoplay run. It happens at any Step, also in the tail of a Job. What the Job saved before stays: a panic after the text save keeps the saved text and writes the internal-error line, and the Action is not given back. At the Write Step the model shows it as the failure kind "Internal" of that Step. [failure_display 19; (new scenario: failure_display 27)]
 
 ## 5. Screen sync as far as the busy state shows
 
@@ -354,55 +356,27 @@ A write ahead that fails keeps the Narration, leaves the Game idle and shows no 
 
 **R43. A late answer of a stopped Job and a refusal do not move the revision.** (inferred from R29 and R25: nothing was written.)
 
-## 6. Conflicts and gaps
+## 6. Resolved questions
 
-Each item names the scenarios and a recommended answer for the owner. The model builds the recommended answer. "TLC" says whether a model check found it.
+Earlier versions of this spec listed 15 conflicts and gaps between the scenarios. The owner answered all of them, and the answers are requirements above. No question is open. The table tells you where each answer stands. The model builds every answer except the one for G6.
 
-**G1. A failure line that comes after a newer Job's accept.** `dashboard 24` says that an accept clears the failure line. `dashboard 25` says that a second Job that fails while the first Job's tail runs shows its line at once. The specs say nothing about a failure line that an earlier Job's tail writes after a newer Job's accept (for example a panic in the write ahead of Job A while Job B holds Send).
-Recommended: the line shows. The accept of Job B cleared the old line, and the new line is new information. The end of Job B does not clear it. The model builds this: a Job's end never clears a line.
-
-**G2. A failure line that cannot be saved.** `failure_display 18` says that the Game is then idle with no failure line. The product wants a Job that ends with no records to always show a line (owner ruling: a Job that ends with no records always writes a failure line).
-Recommended: keep scenario 18 for a storage failure of the line itself, since the engine has nowhere to put the line. The player is not left with no word: the Action is given back to the Action box. Mark this as the one allowed silent end. TLC: the fault `LineLost` in the config `autoplay` reaches it (`NR_LineLost`).
-
-**G3. The given-back Action when the box holds new text.** `browser_dashboard 55, 57, 60, 61` keep the text the player typed during the Job and give the Action back only to an empty box. The specs say nothing about the Action that was sent: it is lost.
-Recommended: accept the loss, since the player typed new words. Alternative: keep the sent Action as a second line above the box. The model builds the loss (`StopGivesActionBack`).
-
-**G4. A panic after the text save.** `failure_display 19` says "stores nothing of the Job". The scenario panics in the narrator call. A panic in a later Step has no scenario: the Stop table (`dashboard 4`) and `failure_display 9` keep what the Job saved.
-Recommended: a panic after the text save keeps the saved text, like a contradiction (R9, R40). The text "stores nothing of the Job" in scenario 19 then reads "stores nothing that was not saved already". The model builds this (`Panic`).
-
-**G5. The Retry of the opening Narration, the Retry of an event Narration, and the use of a Draft on the opening.** `swipe_new 9` says only that the narrator call of the opening's Retry shows the Room and the Characters of the Scenario that the player switched to. The owner ruled that the opening is not analysed, no Trigger runs and the new Swipe has the starting state of the Scenario. No scenario states "not analysed". `rewrite 21` (a use on the opening) has no rule for the analysis. `swipe_new 10, 11, 13, 21` say that a Retry of an event Narration runs the Quantifier but say nothing of the Options Step. After a Retry of the opening or of an event Narration, no scenario says whether the dock is emptied.
-Recommended: add a scenario for "not analysed". The Options Step follows the Retry of the opening and the Retry of an event Narration when the toggle is on, because each is a Narration that the model wrote (inferred), and the Narration saved empties the dock first. The use of a Draft on the opening is not analysed, like its Retry. The model builds the first two. The Retry of the opening empties the dock like any saved Narration.
-
-**G6. A cut Narration.** The owner ruled that a Narration that the model cut at its token limit keeps its text and shows a small line under the Swipe, not a failure line: the status stays Ready. No scenario states this. It does not touch the busy state, so the model does not hold it.
-Recommended: add a scenario. Out of scope here.
-
-**G7. A Save of the Game settings that turns the toggle on or off while an Options Step runs.** `actions 30` allows the Save after Send is free. `options 9, 10` say that a changed toggle takes effect at the next Narration. The specs say nothing about the Options Step that runs now.
-Recommended: the Options Step that runs goes on, and its answer shows. This agrees with "the Job reads the settings it started with" (R26). The model builds this: the toggle is read once, when the Quantifier finishes.
-
-**G8. The Stop of a Job of a Game that is not the active Game.** `screen 5` says that a Stop with a stale Game header does not stop the Job of the active Game. `games 14` says that a Job goes on in a Game that is not active. No scenario says how a Job of an inactive Game is stopped.
-Recommended: the player switches back to the Game and presses Stop. No new request. The model builds this (a Stop acts on the active Game only).
-
-**G9. A late answer after a reset.** `reset 3` says that a reset while a Job runs leaves the new Game with its opening only. `dashboard 5` covers a Stop. The late answer after a reset must not change the new Game: the model builds this (`LateAnswerChangesNothing`) and no scenario states it for the Quantifier or the Options Step.
-Recommended: add the case to `reset 3`.
-
-**G10. The Options failure and the failure line.** `options 6, 15, 16` write an Options failure into the dock. `dashboard 25` and `options 27` show a failure line only for the Narration kinds. `options 6` also makes the failure banner name the Options Agent. `options 23` shows an `/options` Job that fails to read the settings and writes the missing-data line.
-Recommended: an Options Agent failure goes to the dock and to the failure banner only. A failure to read a record in an `/options` Job writes the failure line (R18). The model builds both.
-
-**G11. The timing of the early free of Send.** `dashboard 23` says that Send frees after the Quantifier and any Trigger finish *with no failure*. `options 27` and `options 17, 18, 19` say that after a failure Send stays held while Options runs.
-Recommended: keep both. A failed Job holds Send until its Options Step has run, and it runs no write ahead (R12, R24). Reason: the failure line must not be cleared by a new accept while its Job still runs.
-
-**G12. A Job that is accepted during a tail, and the Options set of the Job before it.** `options 25` drops the late set of Job A when Job B's Narration saved first. No scenario says what the dock shows when Job A's Options answer arrives after Job B was accepted and before Job B's Narration saved, or after a newer `/options` set.
-Recommended: the dock shows set A until Job B's Narration saves, since set A is still the newest. Job B's Narration then empties the dock. A late Options answer is dropped when a newer `/options` set is already in the dock. The model builds both.
-
-**G13. What a Retrigger does after its event Narration, and the effect of a delete.**
-(a) `retrigger 1` says nothing about the Quantifier or the Options Step after the event Narration. The model runs the Quantifier, then the Options Step with the toggle on, and the saved event Narration empties the dock. Recommended: keep this, because a Retrigger writes a Narration (inferred).
-(b) `swipe_switch 2, 5` say that a swipe switch empties the dock and clears the failure line and the Options failure. `story_log 1, 2, 3` do not say what a delete does to them. Recommended: a delete clears the failure line, the Options failure and the offered set, like a swipe switch (guessed). The model builds this.
-
-**G14. The use of a Draft on a typed Input and the failure line.** `rewrite 14` says that the use starts no Job and leaves the dock. It does not say whether the failure line stays.
-Recommended: the line stays, because no Job started (R35). The model builds this.
-
-**G15. The given-back Action of an `/options` or `/guide` Job.** `browser_dashboard 54, 57` give the Action back for an Action that failed or stopped before its text save. No scenario says whether `/options` or `/guide` is given back.
-Recommended: give it back, like any Action that stored nothing. The model builds this.
+| Question (old number) | Answer | Where |
+|---|---|---|
+| G1: a failure line that an earlier Job's tail writes after a newer Job's accept | It shows when the newer Job ends. The end of the newer Job does not clear it. | R35, R36 |
+| G2: a failure line that cannot be saved | Keep the silent end. The Action still comes back. | R38 |
+| G3: the given-back Action when the box holds new text | The sent Action is lost. The new text stays. | R28 |
+| G4: a panic after the text save | The saved text stays. The internal-error line shows, also for a panic in the tail. | R40 |
+| G5: the Retry of the opening, the Retry of an event Narration and the use of a Draft on the opening | Each runs the Quantifier. The opening can move the player, change the Characters and fire a Trigger. An event Narration moves nobody and fires no Trigger. The Options Step follows when the toggle is on. | R14, R16, R19, R21 |
+| G6: the note under a Narration that the model cut | Out of scope of this spec. A separate issue covers it. | §7 |
+| G7: a Save of the Game settings during the Options Step | The step goes on and its set shows. The Job keeps the settings it started with. | R26 |
+| G8: a Stop of the Job of a Game that is not active | The player switches back to the Game and presses Stop. | R27 |
+| G9: a late answer after a reset | It changes nothing of the new Game, at every Step. | R29 |
+| G10: the Options failure and the failure line | The Options failure shows in the dock and the failure banner only. A record that cannot be read in an `/options` Job writes the line. | R18, R19 |
+| G11: when Send frees | After no failure, it frees early. A Job that failed keeps Send through its Options Step and writes nothing ahead. | R12, R24 |
+| G12: Options that arrive after a newer accept | They show until a newer Narration saves, and a newer `/options` set drops them. | R19a |
+| G13: the Quantifier and Options after a Retrigger, and the effect of a delete | A Retrigger runs both. A delete clears the failure line, the Options failure and the set. | R17, R19, R35 |
+| G14: a Draft used on a typed Input and the failure line | The line stays. | R21, R35 |
+| G15: the Action of an `/options` or `/guide` request that fails or stops | It comes back, also when only the Options call failed. | R28 |
 
 ## 7. Out of scope
 
@@ -410,7 +384,7 @@ Recommended: give it back, like any Action that stored nothing. The model builds
 - How the Job is built: threads, tasks, mutual exclusion, storage transactions.
 - The writing of the prompts, the story memory writer's content, the Quantifier's reading, the Trigger rules and the rooms. Only their order and their outcome (Healthy or Degraded, fires or not) matter here.
 - The history cut and the story memory entries. The model holds the write ahead as one Step.
-- The notice under a cut Narration (G6).
+- The one-line note under a Narration that the model cut at its token limit. A separate issue covers it, and it does not touch the busy state.
 - A Game that holds two server processes at once, and the order of mutual exclusion in the engine. A second server on the same save is not a case of this spec.
 - Text check of the Action before it is sent.
 - Pruning of call records.
