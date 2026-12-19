@@ -66,6 +66,17 @@ How does a World's story move to its next part, and what does the narrator get f
 25. **The newest history entry gets one name, `<LatestMessage>`.** The narrator prompt calls it `<LastMessage>` today.
 26. **Task ticket 23 makes the change on `new-worlds/integration`, after the check of ticket 22.** Ticket 22 replays the Quantifier calls in a third version with the new names and today's question. The 84 labelled cases of `quantifier-jev-second` replay with the old and the new names. The narrator tags are not measured. The eval loop reads a tag under either name, and the upgrade step writes the new names into the text of copied presets.
 
+### The Quantifier check (ticket 22, 2026-12-19)
+
+[Ticket 22](22-task-check-the-quantifier-done-answers-on-stored-runs.md) replayed the stored Quantifier calls of 9 runs in three versions. The versions are today's question, today's question with the new tag names, and the new question of decisions 15 and 16. The numbers are in its Answer. What they show (known for these runs, one repeat):
+
+- **Today's question is right on 97.8 % of the clear calls, and the new question on 97.5 %.** The new question has 4 wrong "yes" answers and today's has 5. A difference of one or two cases is noise.
+- **The line "something planned, promised or still under way has not happened" did not stop the main wrong "yes".** At Message 15 of two ticket 19 runs, Laurie names where the helicopter goes, and the Quantifier answers that they "have lost the helicopter and found where to search for it".
+- **Three of the four early ends of the new question come from the two sentences that join two steps with "and".** The fourth is "Cassie is free.", answered about two other captive women.
+- **The quote rule of decision 16 removed no wrong "yes".** Every wrong "yes" quoted a sentence that is in the text. The quote still shows why an Objective ended.
+- **The early question of decision 15 works on the Narrations right after the outcome, and only there.** `<RecentHistory>` holds 4 entries. In both runs where Cassie became free while an earlier Objective was current, the early question said "yes" on the Narration of the rescue or before the end of its unclear span. Ten Messages later it seldom says "yes" (12 times of 58).
+- **The new tag names change no answer beyond noise**, for the "done" answers and for the Rooms and Characters of `quantifier-jev-second`. Ticket 23 can go ahead (decision 26).
+
 **What waits for this ticket.** The data fixes of [the ticket 19 report](../assets/pk-girl-material-trial-report.md) do not go ahead, and neither does its rerun. The coordinator's proposal to move the alarm Trigger is withdrawn, because it only moves a workaround. The question whether the engine may skip an Objective that already happened is part of decision 2.
 
 ## Open questions for the later rounds

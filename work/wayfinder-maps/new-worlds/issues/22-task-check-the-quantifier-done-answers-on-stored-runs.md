@@ -1,7 +1,7 @@
 # Task: check the Quantifier's "done" answers on the stored runs
 
 Type: task (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -18,7 +18,7 @@ The check replays stored Quantifier calls of The PK Girl runs in new versions of
   - The check runs now, with the eval loop that exists (18, 19).
   - Every tag of a prompt uses PascalCase (24). Ticket 23 makes that change in the engine after this check, and this check measures the new names first (26).
 - **The runs.** The packs of ticket 15 and ticket 19 in `~/.local/share/chronicler-evidence/new-worlds/`: `pk-girl-objectives-trials/{achiever,explorer,socialiser,killer}/trial-1` and `pk-girl-objectives-trials-2/{achiever,explorer,socialiser,killer}/trial-1` and `pk-girl-objectives-trials-2/trial-1`. Leave out every folder whose name holds `stopped` or `lost`, and `pk-girl-objectives-trials/trial-1`: that Autoplay run never asked a "done when" question, because its first Objective never ended.
-- **The count (known).** These 9 runs hold 416 Quantifier calls that ask a "done when" question. 257 of them come before `the_rescue` became current: their "done when" sentence is that of `the_chase`, `the_small_window` or `the_run`, or one of the two ticket 15 sentences before the cellar.
+- **The count (known).** These 9 runs hold 416 Quantifier calls that ask a "done when" question. 257 of them come before `the_rescue` became current: their "done when" sentence is that of `the_chase`, `the_small_window` or `the_run`, in the wording of ticket 15 or of ticket 19 (six sentences).
 - **The coordinator writes the marks.** A reader sub-agent reads the story of one run, with no Quantifier answer and no Swipe state. For each "done when" sentence that the run asked, and for "Cassie is free.", it marks the first Message where the sentence is true. The coordinator checks each mark against the story review of the run. The marks file is `~/.local/share/chronicler-evidence/new-worlds/done-check/marks.jsonl`. This ticket turns the marks into labels and does not make the marks.
 
 ## What already exists (known, `new-worlds/integration` at `9258ea56`)
@@ -143,3 +143,35 @@ The check replays stored Quantifier calls of The PK Girl runs in new versions of
 - **The model writes `objective_done` in the version `new`.** It reads as no "yes". The detail of the verdict shows the answer, so the coordinator can count these.
 - **A quote is too short to show anything,** for example "Cassie". It still counts as found. The coordinator reads the quotes of the "yes" answers in the details.
 - **The budget runs out.** `run` stops at the cap, and a later run of the same trial continues the jobs that are left.
+
+## Answer
+
+Built on `new-worlds/integration` (`202634c6` and `3a1c7b60`, merged as `01a1a657`). The labels were frozen in `b82573f9`. The replay ran on 2026-12-19 with `--repeats 1` on `opencode-go-deepseek-v4.1-flash`, reasoning effort `low`, as in the runs. It cost $0.83 in all, under the $1 cap. The trial folders are in `~/.local/share/chronicler-evidence/new-worlds/done-check/replays/`.
+
+**The marks.** Nine reader sub-agents marked 42 sentences. 38 are "done when" sentences that the runs asked. The other 4 are "Cassie is free." for the ticket 15 runs, which did not ask it. The coordinator checked each mark against the story review of its run. Two marks moved to the later Message of the review, Cassie free at 51 (ticket 15 Achiever) and at 100 (ticket 19 Killer). The labels of `quantifier-pk-girl-done` are 345 "not done", 20 "done" and 51 "unclear".
+
+**Main set, 416 calls, 365 clear.**
+
+| | `base` (today) | `names` | `new` |
+|---|---|---|---|
+| Right, clear cases | 97.8 % | 97.0 % | 97.5 % |
+| Wrong "yes", of 345 | 5 | 6 | 4 |
+| Missed "yes", of 20 | 3 | 5 | 5 |
+| Wrong "yes" that the quote rule removes | – | – | 0 |
+
+In a Game the first "yes" ends an Objective, so the coordinator also counted the first "yes" for each Objective of each run (38). An Objective ended before its outcome 4 times in `base`, 5 in `names` and 4 in `new`. It never ended although its outcome happened once in `base` and `names`, and never in `new`. The 4 early ends of `new`:
+
+- Ticket 19 Achiever and Socialiser, Message 15. The sentence is "have lost the helicopter and found where to search for it". The helicopter is still in sight, and Laurie says that Langston Bridge is the only way it could go. `base` and `names` say "yes" here too.
+- Ticket 19 Killer, Message 56. The sentence is "have got away from the guards and found the way down to where Cassie is held". A captive girl says where Cassie is, and the guards are still on them.
+- Ticket 19 Killer, Message 62, "Cassie is free.". The quote is about two other captive women.
+
+Every wrong "yes" of `new` quotes a sentence that is in the text. So the quote rule removes none of them.
+
+**Early set, 257 calls before `the_rescue`, version `early`.** "Cassie is free." gets 1 wrong "yes" of 175 (Autoplay Message 22: the quote is Saffy's "I got out."). Cassie became free while an earlier Objective was current in two runs. The early question said "yes" on the first Narration of it in the ticket 15 Killer run (Message 19). In the ticket 15 Achiever run it said "yes" at Message 43, inside the unclear span before the review's 51. Of the 70 "done" labels, only 24.3 % get a "yes". `<RecentHistory>` holds 4 entries. Within 4 Messages of the outcome the answer is "yes" 5 times of 6, and after 10 Messages 12 times of 58. Only the first Narrations after the outcome matter, because the first "yes" ends the Objective.
+
+**Tag names, `quantifier-jev-second`, 84 cases, 55 clear.** Movement right 78.2 % in `base` and 81.8 % in `names`. Characters exact 100 % and 98.2 %. Each change is one or two cases. With three repeats a similar set showed a spread of about 3 points ([fresh-quantifier-cases.md](../../../_closed/prompt-evals-2/assets/fresh-quantifier-cases.md)).
+
+**Limits.** One repeat, and only 20 "done" labels in the main set, so a difference of one or two cases is noise. The check sees one call at a time. It cannot show how the story goes on after an early end.
+
+What the numbers show is in [ticket 21](21-grilling-how-a-story-moves-on.md), under "The Quantifier check".
+
