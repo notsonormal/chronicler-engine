@@ -121,7 +121,7 @@ The brief's section 8 gives the order.
 - Which calls get the story frame and the writing style.
 - A failed event call still ends its Objective (known engine fault, the ticket 19 report).
 - How hard a story pulls, and what a free World with no Objectives gets.
-- Whether to build in Rust now or in the Go port.
+- ~~Whether to build in Rust now or in the Go port.~~ In Rust now. The new-worlds map goes on while the Go port runs (owner, 2026-12-19).
 
 ## Output
 

@@ -1,7 +1,7 @@
 # Build: one case for the tags of the prompts
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: [22](22-task-check-the-quantifier-done-answers-on-stored-runs.md)
 
 ## Question
@@ -11,7 +11,7 @@ Make every tag that the engine writes into a prompt use PascalCase, and give the
 ## Context
 
 - **Decisions.** Ticket 21, decisions 24 to 26 ([ticket 21](21-grilling-how-a-story-moves-on.md)). The owner saw `<done_when>` and `<LatestMessage>` in one Quantifier sentence, and asked for one case everywhere (2026-12-19).
-- **The owner's go-ahead (2026-12-19).** Ticket 22 put the new names one wrong "done" answer over the stop line of this ticket. The owner chose to go ahead. He also chose two cuts. No upgrade step rewrites the stored presets: a database made before this change is deleted. No guardrail test checks the case of the tags.
+- **The owner's go-ahead (2026-12-19).** Ticket 22 put the new names one wrong "done" answer over the stop line of this ticket. The owner chose to go ahead. He also chose two cuts. No upgrade step rewrites the stored presets: a database made before this change is deleted. No guardrail test checks the case of the tags. It is built in Rust now, not held for the Go port (owner, 2026-12-19).
 - **The renames.**
 
   | Today | New | Where the engine writes it |
@@ -47,7 +47,7 @@ Make every tag that the engine writes into a prompt use PascalCase, and give the
 
 - Each reader of step 2 has a test that reads a request with the old names and one with the new names.
 - `rg -n '<(role|instructions|writing_style|output_format|global_rules|available_character_ids|available_rooms|objective|done_when|suggestion|LastMessage)>' src data docs scripts` finds no tag that the engine writes. Each match left is a JSON field, a reader of an old name, a test of an old name, or a history document, and the report lists it.
-- **The outside check.** Replay 2 cases of `quantifier-pk-girl-done` and 2 cases of `objective-pk-girl-and` with `scripts/eval/loop.py run --limit 2` (about $0.01), to show that the readers of step 2 still read the frozen sets.
+- **The outside check, on prompts that the renamed engine really sent.** Start a probe server on its own port and a new database, never the dashboard's. Play 2 Cycles of `scripts/trial_setups/pk_girl_objectives.json` with `scripts/trial.py run --cycles 2`. It makes about 10 engine calls, which cost under $0.02 (inferred from the call prices of ticket 22). Then show three things on that pack. Its stored calls hold the new names and none of the old ones. `scripts/trial.py` reads the history of its narrator calls. `full_story.story_at` and the request builder of `objective_request.py` read its Narrations. Also replay 2 cases of the frozen set `objective-pk-girl-and` with `loop.py run --limit 2` (about $0.01), to show that the old names still read.
 - `python build.py --no-browser` passes.
 
 ## Not in scope
