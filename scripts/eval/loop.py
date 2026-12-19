@@ -29,6 +29,8 @@ trial, and ``trial.json`` records the effort that was sent. The trial stops at
     python scripts/eval/loop.py cases quantifier-candidates <pack folder>... --out <candidates.jsonl>
     python scripts/eval/loop.py cases select <candidates.jsonl> --out <selection.json> --seed <n>
     python scripts/eval/loop.py cases from-quantifier-packs --selection <selection.json> --name <set> --source-commit <sha>
+    python scripts/eval/loop.py cases select <candidates.jsonl> --out <selection.json> --seed <n> --done-when [<sentences.json>]
+    python scripts/eval/loop.py cases labels <set> --marks <marks.jsonl> [--objective ID=SENTENCE]
     python scripts/eval/loop.py cases sheet <set> [--ids c01,c02] [--out <file>]
     python scripts/eval/loop.py cases freeze <set>
     python scripts/eval/loop.py cases from-ticket07-reference <ticket-07 evidence folder> --name <set> ...
@@ -39,6 +41,9 @@ trial, and ``trial.json`` records the effort that was sent. The trial stops at
 ``agreement`` scores one checker against the frozen reference labels of a judge-reference
 case set and prints its row of judges.md (``agreement.py``); it replays nothing, and it
 judges each case ``--repeats`` times (default 3), because one run of a judge is noise.
+
+``score --labels <file>`` scores a smoke trial of a set whose labels are not frozen yet,
+against that labels file instead of the set's own labels.
 
 ``score-pack`` scores the answers a ``scripts/trial.py`` reading pack already holds, of the
 kinds ``--kinds`` names, through the same checkers as a trial: the pack's answers are the
@@ -80,7 +85,7 @@ import request_staleness  # noqa: E402
 import scoring  # noqa: E402
 import token_use  # noqa: E402
 from errors import EvalError  # noqa: E402
-from files import jsonl_text, write_jsonl, read_jsonl_if_present, sha256_of_text  # noqa: E402
+from files import jsonl_text, read_jsonl, write_jsonl, read_jsonl_if_present, sha256_of_text  # noqa: E402
 import ticket03_reference  # noqa: E402
 import ticket07_reference  # noqa: E402
 from provider import OpenCodeGo, read_key  # noqa: E402
@@ -208,6 +213,19 @@ def cmd_score(args, make_ctx=make_context, out=print, checkers=scoring.CHECKERS)
     trial, jobs = replay.read_trial(folder)
     outputs = replay.read_outputs(folder)
     case_set = case_sets.load_case_set(trial["case_set"]["name"])
+    labels_path = getattr(args, "labels", None)
+    if labels_path:
+        if case_set.labels_sha256 or case_set.labels:
+            raise LoopError(f"case set {case_set.name} has frozen labels; drop --labels")
+        labels = {}
+        for row in read_jsonl(Path(labels_path).expanduser()):
+            case_id = row.get("case") if isinstance(row, dict) else None
+            if not isinstance(case_id, str):
+                raise LoopError(f"{labels_path}: every label row needs a case id")
+            if case_id in labels:
+                raise LoopError(f"{labels_path}: case {case_id} has two labels")
+            labels[case_id] = row
+        case_set = case_sets.CaseSet(case_set.name, case_set.folder, case_set.meta, case_set.cases, labels)
     only = set(split_names(args.criteria)) if args.criteria else None
     loaded = scoring.load_checkers(checkers, only)
     budget = args.budget if args.budget is not None else trial["budget"]
@@ -363,14 +381,24 @@ def cmd_cases_quantifier_candidates(args, out=print):
 
 
 def cmd_cases_select(args, out=print):
-    selection = quantifier_cases.write_selection(
-        args.candidates,
-        args.out,
-        args.seed,
-        keyword_cases=args.keyword_cases,
-        random_cases=args.random_cases,
-        keyword_hits=args.keyword_hits,
-    )
+    done_when = getattr(args, "done_when", None)
+    if done_when is not None:
+        sentences_path = None if done_when is True else done_when
+        selection = quantifier_cases.write_selection_rows(
+            quantifier_cases.select_done_when_calls(
+                read_jsonl(Path(args.candidates).expanduser()), sentences_path
+            ),
+            args.out,
+        )
+    else:
+        selection = quantifier_cases.write_selection(
+            args.candidates,
+            args.out,
+            args.seed,
+            keyword_cases=args.keyword_cases,
+            random_cases=args.random_cases,
+            keyword_hits=args.keyword_hits,
+        )
     strata = Counter(row["stratum"] for row in selection)
     out(f"{len(selection)} calls written to {args.out}: " + ", ".join(f"{count} {stratum}" for stratum, count in strata.items()))
 
@@ -385,6 +413,13 @@ def cmd_cases_from_quantifier_packs(args, out=print):
     )
     meta = case_sets.write_case_set(args.name, "quantifier", source, cases)
     out(f"{args.name}: {meta['cases']} cases; write labels.jsonl in the set folder, then `cases freeze {args.name}`")
+
+
+def cmd_cases_labels(args, out=print):
+    path, labels = quantifier_cases.write_labels_for_set(
+        args.name, args.marks, args.objective, getattr(args, "out", None)
+    )
+    out(f"{args.name}: {len(labels)} labels written to {path}")
 
 
 def cmd_cases_sheet(args, out=print):
@@ -434,6 +469,7 @@ def parser():
 
     score = commands.add_parser("score", help="score a finished trial and write results.md")
     score.add_argument("folder")
+    score.add_argument("--labels", help="a labels JSONL file for a set whose labels are not frozen yet, for a smoke replay")
     score.add_argument("--criteria", help="comma-separated criteria; default every checker")
     score.add_argument("--workers", type=int, default=replay.DEFAULT_WORKERS)
     score.add_argument("--budget", type=float, help="raise the trial's budget to finish a stopped scoring pass")
@@ -520,6 +556,7 @@ def parser():
     select.add_argument("candidates", help="the file written by quantifier-candidates")
     select.add_argument("--out", required=True, help="the selection file for from-quantifier-packs")
     select.add_argument("--seed", type=int, required=True)
+    select.add_argument("--done-when", nargs="?", const=True, default=None, metavar="SENTENCES_JSON", help="select every candidate that asks a done-when question, or only those that ask one of the sentences in a JSON list file")
     select.add_argument("--keyword-cases", type=int, default=quantifier_cases.DEFAULT_KEYWORD_CASES)
     select.add_argument("--random-cases", type=int, default=quantifier_cases.DEFAULT_RANDOM_CASES)
     select.add_argument("--keyword-hits", type=int, default=quantifier_cases.DEFAULT_KEYWORD_HITS, help="movement words that put a latest message in the keyword stratum")
@@ -533,6 +570,12 @@ def parser():
     from_quantifier.add_argument("--source-commit-basis", default="named by the person who made the set")
     from_quantifier.add_argument("--description")
     from_quantifier.set_defaults(handler=cmd_cases_from_quantifier_packs)
+    labels = case_commands.add_parser("labels", help="write labels.jsonl of a Quantifier case set from a marks.jsonl file")
+    labels.add_argument("name")
+    labels.add_argument("--marks", required=True, help="the marks JSONL file")
+    labels.add_argument("--objective", action="append", default=[], help="an extra Objective the check asks, as ID=SENTENCE")
+    labels.add_argument("--out", help="write the labels to this file instead of labels.jsonl of the set")
+    labels.set_defaults(handler=cmd_cases_labels)
     sheet = case_commands.add_parser("sheet", help="print the Quantifier cases of a set as a reader labels them")
     sheet.add_argument("name")
     sheet.add_argument("--ids", help="comma-separated case ids; default every case")

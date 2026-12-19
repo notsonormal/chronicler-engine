@@ -50,8 +50,10 @@ A head cut at the first mention keeps a stale copy of the old rules after the ne
 stored messages split into the preset sections and the stored data blocks of the grammar
 the kind names, with nothing stale after them. On the built messages it checks that each
 tag of a section the preset has, opening and closing, appears once in its slot, no template
-variable remains unrendered in a ``System`` preset section, and the stored data blocks are
-unchanged. The check does not compare the head with the rendered preset: that holds by
+variable remains unrendered in a ``System`` preset section, and the data blocks say the same
+thing. For the Quantifier the built data block must hold the same Characters, Rooms and
+sentence of Objective 1 as the stored request; a version may rename the tags, change the
+question and add Objectives. The check does not compare the head with the rendered preset: that holds by
 construction, and the engine oracle tests compare it with the head the engine recorded.
 """
 
@@ -66,7 +68,7 @@ from pathlib import Path
 
 from errors import EvalError
 from files import sha256_of_text
-from quantifier import RequestShapeError, split_quantifier_system
+from quantifier import RequestShapeError, parse_quantifier_system
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GIT_SOURCE = "git:"
@@ -303,12 +305,12 @@ def check_tags_once(tags, text, problems):
 def apply_quantifier_preset(preset, case):
     position = system_position(case)
     try:
-        _, data = split_quantifier_system(case["messages"][position]["content"])
+        stored = parse_quantifier_system(case["messages"][position]["content"])
     except RequestShapeError as error:
         raise VersionRefused(f"case {case['case_id']}: {error}") from error
     messages = [dict(message) for message in case["messages"]]
-    messages[position]["content"] = preset.rendered() + "\n\n" + data
-    return messages, {"pos": position, "data": data}
+    messages[position]["content"] = preset.rendered() + "\n\n" + stored.data
+    return messages, {"pos": position, "stored": stored}
 
 
 def check_quantifier_built(preset, case, messages, state):
@@ -316,12 +318,17 @@ def check_quantifier_built(preset, case, messages, state):
     problems = []
     check_tags_once(preset.sections(), built, problems)
     try:
-        data = split_quantifier_system(built)[1]
+        parsed = parse_quantifier_system(built)
     except RequestShapeError as error:
         problems.append(str(error))
     else:
-        if data != state["data"]:
-            problems.append("its data block changed")
+        stored = state["stored"]
+        if parsed.characters != stored.characters:
+            problems.append("its data block changed: its Characters changed")
+        if parsed.rooms != stored.rooms:
+            problems.append("its data block changed: its Rooms changed")
+        if parsed.objectives.get("1") != stored.objectives.get("1"):
+            problems.append("its data block changed: the sentence of Objective 1 changed")
     if problems:
         raise VersionRefused(f"preset {preset.source}, case {case['case_id']}: the built prompt is wrong: {'; '.join(problems)}")
 

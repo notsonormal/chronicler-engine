@@ -177,6 +177,8 @@ class BuildTests(unittest.TestCase):
         self.assertEqual([case["case_id"] for case in cases], ["c01", "c02"])
         first = cases[0]
         self.assertEqual((first["source_call_id"], first["selection"], first["story"]), (6, "request", "packs/third-a/trial-1"))
+        self.assertEqual(first["pack"], str(folder.resolve()))
+        self.assertIsInstance(first["owner_entry"], int)
         self.assertEqual(first["max_tokens"], 6144)
         self.assertEqual([m["role"] for m in first["messages"]], ["system", "user"])
         self.assertEqual(
@@ -185,6 +187,7 @@ class BuildTests(unittest.TestCase):
                 "rooms": {"kitchen": "Mansion Kitchen", "library": "Library & Study", "added_the_quay": "The Quay"},
                 "known_character_ids": ["carla", "louise"],
                 "current_room": "The Quay",
+                "objectives": {},
             },
         )
         self.assertNotIn(ANSWER_MARKER, json.dumps(cases))
@@ -382,6 +385,200 @@ class CommandTests(unittest.TestCase):
         self.assertIn("## c01", written)
         self.assertIn("## c02", written)
         self.assertNotIn("## c01", shown)
+
+
+def candidate_with_objectives(pack, call, objectives):
+    return {"pack": pack, "call": call, "objectives": objectives}
+
+
+class DoneWhenSelectionTests(unittest.TestCase):
+    def test_the_option_takes_every_done_when_candidate_or_only_the_sentences_of_a_file(self):
+        candidates = [
+            candidate_with_objectives("/p/a", 1, {}),
+            candidate_with_objectives("/p/a", 2, {"1": "First sentence."}),
+            candidate_with_objectives("/p/b", 3, {"1": "Second sentence."}),
+            candidate_with_objectives("/p/b", 4, {}),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            sentences_path = Path(directory) / "sentences.json"
+            sentences_path.write_text(json.dumps(["Second sentence."]), encoding="utf-8")
+
+            every = quantifier_cases.select_done_when_calls(candidates)
+            chosen = quantifier_cases.select_done_when_calls(candidates, sentences_path)
+
+        self.assertEqual([(row["pack"], row["call"]) for row in every], [("/p/a", 2), ("/p/b", 3)])
+        self.assertEqual([(row["pack"], row["call"]) for row in chosen], [("/p/b", 3)])
+        self.assertTrue(all(row["stratum"] == "done-when" for row in every + chosen))
+
+    def test_a_sentences_file_that_matches_nothing_or_is_not_a_list_is_refused(self):
+        candidates = [candidate_with_objectives("/p/a", 2, {"1": "First sentence."})]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sentences.json"
+            for content, message in (
+                (json.dumps(["Other."]), "no candidate asks"),
+                (json.dumps({"sentence": "First"}), "non-empty JSON list"),
+                (json.dumps([]), "non-empty JSON list"),
+            ):
+                with self.subTest(content=content):
+                    path.write_text(content, encoding="utf-8")
+                    with self.assertRaisesRegex(case_sets.CaseSetError, message):
+                        quantifier_cases.select_done_when_calls(candidates, path)
+
+
+def done_label_case(case_id, owner_entry, pack, sentence="First sentence."):
+    return {
+        "case_id": case_id,
+        "kind": "quantifier",
+        "role": "quantifier",
+        "story": "s",
+        "max_tokens": 10,
+        "messages": [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}],
+        "quantifier": {"rooms": {}, "known_character_ids": [], "current_room": None, "objectives": {"1": sentence}},
+        "owner_entry": owner_entry,
+        "pack": pack,
+    }
+
+
+def mark_row(pack, sentence, true_from, unclear=()):
+    return {"pack": pack, "done_when": sentence, "true_from": true_from, "unclear": list(unclear), "note": "x"}
+
+
+class MarksToLabelsTests(unittest.TestCase):
+    def setUp(self):
+        self.pack = str(Path.home() / "packs" / "a" / "trial-1")
+        self.tilde_pack = "~/packs/a/trial-1"
+        self.cases = [
+            done_label_case("c01", 9, self.pack),
+            done_label_case("c02", 10, self.pack),
+            done_label_case("c03", 11, self.pack),
+            done_label_case("c04", 12, self.pack),
+            done_label_case("c05", 15, self.pack, "Never done."),
+        ]
+        self.marks = [
+            mark_row(self.tilde_pack, "First sentence.", 10, [12, 20]),
+            mark_row(self.tilde_pack, "Never done.", None, []),
+        ]
+
+    def test_each_rule_from_marks_to_labels(self):
+        labels = quantifier_cases.labels_from_marks(self.cases, self.marks)
+
+        self.assertEqual(
+            labels,
+            [
+                {"case": "c01", "done": {"1": False}},
+                {"case": "c02", "done": {"1": True}},
+                {"case": "c03", "done": {"1": True}},
+                {"case": "c04", "done": {"1": None}},
+                {"case": "c05", "done": {"1": False}},
+            ],
+        )
+
+    def test_an_extra_objective_is_labelled_with_its_own_mark(self):
+        marks = self.marks + [mark_row(self.pack, "Cassie is free.", 10, [])]
+
+        labels = quantifier_cases.labels_from_marks(self.cases[:2], marks, {"2": "Cassie is free."})
+
+        self.assertEqual(labels[0]["done"], {"1": False, "2": False})
+        self.assertEqual(labels[1]["done"], {"1": True, "2": True})
+
+    def test_a_case_whose_objective_has_no_mark_is_refused_with_the_pack_and_sentence(self):
+        with self.assertRaises(case_sets.CaseSetError) as caught:
+            quantifier_cases.labels_from_marks(self.cases, self.marks[:1])
+
+        self.assertIn(self.pack, str(caught.exception))
+        self.assertIn("Never done.", str(caught.exception))
+
+    def test_a_mark_row_must_hold_its_fields_and_be_unique(self):
+        for row, message in (
+            ({"pack": "p", "done_when": "x", "true_from": 1}, "lacks unclear"),
+            (mark_row("p", "x", "1"), "true_from as a Message id or null"),
+            (mark_row("p", "x", 1, ["1"]), "unclear as a list of Message ids"),
+        ):
+            with self.subTest(row=row), self.assertRaisesRegex(case_sets.CaseSetError, message):
+                quantifier_cases.index_marks([row])
+        with self.assertRaisesRegex(case_sets.CaseSetError, "appears twice"):
+            quantifier_cases.index_marks([mark_row("/p", "x", 1), mark_row("/p/", "x", 2)])
+
+
+class LabelsCommandTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.directory = Path(directory.name)
+        patch = unittest.mock.patch.object(case_sets, "CASES_ROOT", self.directory / "cases")
+        patch.start()
+        self.addCleanup(patch.stop)
+        (self.directory / "cases").mkdir()
+        self.pack = self.directory / "packs" / "a" / "trial-1"
+        self.pack.mkdir(parents=True)
+        case_sets.write_case_set(
+            "done-set",
+            "quantifier",
+            case_sets.CaseSetSource(description="fixture", source="/x", source_commit="abc1234", source_commit_basis="test", made_by=None),
+            [done_label_case("c01", 10, str(self.pack))],
+        )
+
+    def run_loop(self, *argv):
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout), unittest.mock.patch.object(sys, "argv", ["loop.py", *argv]):
+            code = loop.main(list(argv))
+        return code, stdout.getvalue()
+
+    def test_the_command_writes_an_unfrozen_labels_file_from_marks(self):
+        marks = self.directory / "marks.jsonl"
+        marks.write_text(
+            "".join(
+                json.dumps(row) + "\n"
+                for row in (
+                    mark_row(str(self.pack), "First sentence.", 10, []),
+                    mark_row(str(self.pack), "Cassie is free.", 5, []),
+                )
+            ),
+            encoding="utf-8",
+        )
+
+        code, shown = self.run_loop(
+            "cases", "labels", "done-set", "--marks", str(marks), "--objective", "2=Cassie is free."
+        )
+
+        self.assertEqual(code, 0)
+        self.assertIn("1 labels written", shown)
+        folder = case_sets.set_folder("done-set")
+        rows = [json.loads(line) for line in (folder / case_sets.LABELS_FILE).read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(rows, [{"case": "c01", "done": {"1": True, "2": True}}])
+        meta = case_sets.read_set_meta(folder)
+        self.assertIsNone(meta["labels_sha256"])
+        with self.assertRaises(case_sets.LabelsNotFrozen):
+            case_sets.load_case_set("done-set")
+
+    def test_the_command_refuses_a_missing_mark(self):
+        marks = self.directory / "marks.jsonl"
+        marks.write_text(json.dumps(mark_row(str(self.pack), "First sentence.", 10)) + "\n", encoding="utf-8")
+
+        code, _ = self.run_loop("cases", "labels", "done-set", "--marks", str(marks), "--objective", "2=Cassie is free.")
+
+        self.assertEqual(code, 1)
+        self.assertFalse((case_sets.set_folder("done-set") / case_sets.LABELS_FILE).exists())
+
+    def test_the_select_command_writes_a_done_when_selection(self):
+        candidates = self.directory / "candidates.jsonl"
+        candidates.write_text(
+            "".join(
+                json.dumps(row) + "\n"
+                for row in (
+                    {"pack": "/p/a", "call": 1, "objectives": {}},
+                    {"pack": "/p/a", "call": 2, "objectives": {"1": "First sentence."}},
+                )
+            ),
+            encoding="utf-8",
+        )
+        out = self.directory / "selection.json"
+
+        code, shown = self.run_loop("cases", "select", str(candidates), "--out", str(out), "--seed", "1", "--done-when")
+
+        self.assertEqual(code, 0)
+        self.assertIn("1 calls written", shown)
+        self.assertEqual(quantifier_cases.read_selection(out), [{"pack": "/p/a", "call": 2, "stratum": "done-when"}])
 
 
 if __name__ == "__main__":

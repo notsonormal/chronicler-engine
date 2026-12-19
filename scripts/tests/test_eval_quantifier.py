@@ -21,6 +21,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS / "eval"))
 
 import quantifier  # noqa: E402
+import scoring  # noqa: E402
 
 FIXTURE = Path(__file__).parent / "fixtures/eval/quantifier_answers_issue73.jsonl"
 NAME_KEYS_FIXTURE = Path(__file__).parent / "fixtures/eval/added_room_name_keys.jsonl"
@@ -293,7 +294,12 @@ class MapOfRequestTests(unittest.TestCase):
 
         self.assertEqual(
             quantifier.map_of_request(system, user),
-            {"rooms": {"library": "Library & Study"}, "known_character_ids": ["carla"], "current_room": "Guest Wing"},
+            {
+                "rooms": {"library": "Library & Study"},
+                "known_character_ids": ["carla"],
+                "current_room": "Guest Wing",
+                "objectives": {},
+            },
         )
 
     def test_a_system_message_without_the_engines_data_block_is_refused(self):
@@ -301,6 +307,230 @@ class MapOfRequestTests(unittest.TestCase):
             quantifier.map_of_request("no data block here", "")
         with self.assertRaises(quantifier.RequestShapeError):
             quantifier.split_quantifier_system("\n\n<available_character_ids>\n</available_character_ids>\n")
+
+OLD_QUESTION_LINE = (
+    'Also add "objective_done" to your JSON answer. Set it to true only if what <done_when> says has happened '
+    'by the end of <LatestMessage>, and to false otherwise.\n'
+)
+NEW_QUESTION_LINE = (
+    'Also add "objectives_done" to your JSON answer. It is a list with one item for each Objective of <Objectives> '
+    'whose <DoneWhen> has happened by the end of <LatestMessage>. Something that is planned, promised or still under '
+    'way has not happened. Each item gives the id of the Objective and the sentence of <LatestMessage> or '
+    '<RecentHistory> that shows it happened, copied word for word: {"id": "1", "quote": "..."}. '
+    'When no Objective has happened, the list is empty.\n'
+)
+CHARACTER_LINES = '  <Character id="carla" name="Carla"/>\n'
+ROOM_LINES = '  <Room id="library" name="Library &amp; Study"/>\n'
+
+
+def system_text(tail="", character_tag="available_character_ids", room_tag="available_rooms"):
+    return (
+        f"<role>quantifier</role>\n\n"
+        f"<{character_tag}>\n{CHARACTER_LINES}</{character_tag}>\n\n"
+        f"<{room_tag}>\n{ROOM_LINES}</{room_tag}>\n{tail}"
+    )
+
+
+def old_tail(sentence="The dragon is gone.", objective_tag="objective", done_tag="done_when"):
+    return (
+        f"\n<{objective_tag}>\n  <{done_tag}>{sentence}</{done_tag}>\n</{objective_tag}>\n\n"
+        + OLD_QUESTION_LINE.replace("<done_when>", f"<{done_tag}>")
+    )
+
+
+def new_tail(objectives=(("1", "The dragon is gone."),), objective_tag="Objective", done_tag="DoneWhen"):
+    block = "".join(
+        f'  <{objective_tag} id="{oid}">\n    <{done_tag}>{sentence}</{done_tag}>\n  </{objective_tag}>\n'
+        for oid, sentence in objectives
+    )
+    question = NEW_QUESTION_LINE.replace("<DoneWhen>", f"<{done_tag}>")
+    return f"\n<Objectives>\n{block}</Objectives>\n\n" + question
+
+
+class GrammarTests(unittest.TestCase):
+    def test_each_accepted_request_shape_reads_its_objective_sentences(self):
+        shapes = [
+            ("", {}, "available_character_ids", "available_rooms"),
+            (old_tail(), {"1": "The dragon is gone."}, "available_character_ids", "available_rooms"),
+            (old_tail(), {"1": "The dragon is gone."}, "AvailableCharacterIds", "AvailableRooms"),
+            (old_tail(objective_tag="Objective", done_tag="DoneWhen"), {"1": "The dragon is gone."}, "AvailableCharacterIds", "AvailableRooms"),
+            (new_tail(), {"1": "The dragon is gone."}, "AvailableCharacterIds", "AvailableRooms"),
+            (new_tail(objective_tag="objective", done_tag="done_when"), {"1": "The dragon is gone."}, "AvailableCharacterIds", "AvailableRooms"),
+            (
+                new_tail((("1", "First."), ("2", "Cassie is free."))),
+                {"1": "First.", "2": "Cassie is free."},
+                "AvailableCharacterIds",
+                "AvailableRooms",
+            ),
+        ]
+        for tail, objectives, character_tag, room_tag in shapes:
+            with self.subTest(tail=tail[:40], character_tag=character_tag, room_tag=room_tag):
+                parsed = quantifier.map_of_request(system_text(tail, character_tag, room_tag), "<CurrentRoom><Name>Library</Name></CurrentRoom>")
+
+                self.assertEqual(parsed["objectives"], objectives)
+                self.assertEqual(parsed["rooms"], {"library": "Library & Study"})
+                self.assertEqual(parsed["known_character_ids"], ["carla"])
+
+    def test_each_refused_request_shape_is_refused(self):
+        bad_tails = [
+            "\nstale rules\n",
+            old_tail().replace(
+                '\nAlso add "objective_done"', '\nAlso add nothing'
+            ),
+            new_tail((("1", "A."), ("2", "B."), ("3", "C."))),
+            new_tail((("1", "A."), ("1", "B."))),
+            new_tail().replace("</Objectives>", "</Objective>"),
+            "\n<objective>\n  <done_when>No question.</done_when>\n</objective>\n",
+            "\n<Objectives>\n  <Objective id=\"1\">\n    <DoneWhen>A.</DoneWhen>\n  </Objective>\n</Objectives>\n\nWrong question.\n",
+        ]
+        for tail in bad_tails:
+            with self.subTest(tail=tail[:60]):
+                with self.assertRaises(quantifier.RequestShapeError):
+                    quantifier.map_of_request(system_text(tail), "")
+        for text in (
+            "no data block",
+            system_text(character_tag="AvailableCharacterIds").replace("</AvailableCharacterIds>", "</available_character_ids>"),
+            system_text().replace("</available_rooms>\n", "</available_rooms>\n\n"),
+        ):
+            with self.subTest(text=text[:40]), self.assertRaises(quantifier.RequestShapeError):
+                quantifier.map_of_request(text, "")
+
+
+USER_TEXT = (
+    "<RecentHistory>\n"
+    '  <Entry sender="Narrator">The narrator said “Don’t move,” and the gate &amp; wall held.</Entry>\n'
+    '  <Entry sender="Jake">Jake says he is ready.</Entry>\n'
+    "</RecentHistory>\n\n"
+    "<LatestMessage>\n  The dragon sleeps in the hall.\n</LatestMessage>"
+)
+
+
+class DoneReaderTests(unittest.TestCase):
+    def test_a_right_answer_reads_the_id_and_finds_the_quote_in_the_latest_message(self):
+        reading = quantifier.read_done_answer(
+            '{"characters_present": [], "objectives_done": [{"id": "1", "quote": "dragon sleeps"}]}', USER_TEXT
+        )
+
+        item = reading.item_for("1")
+        self.assertIsNotNone(item)
+        self.assertEqual((item.quote, item.place), ("dragon sleeps", quantifier.QUOTE_LATEST_MESSAGE))
+        self.assertIsNone(reading.json_error)
+
+    def test_a_bad_field_or_bad_item_reads_as_no_yes(self):
+        for text in (
+            '{"characters_present": []}',
+            '{"objectives_done": {"id": "1", "quote": "dragon sleeps"}}',
+            '{"objectives_done": "yes"}',
+            '{"objectives_done": ["not an object", {"quote": "dragon sleeps"}, {"id": null, "quote": "x"}]}',
+            '{"objectives_done": [{"id": []}]}',
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(quantifier.read_done_answer(text, USER_TEXT).objectives, ())
+
+    def test_an_id_as_a_number_is_compared_as_text(self):
+        reading = quantifier.read_done_answer(
+            '{"objectives_done": [{"id": 1, "quote": "dragon sleeps"}]}', USER_TEXT
+        )
+
+        self.assertIsNotNone(reading.item_for("1"))
+        self.assertEqual(reading.item_for("1").id, "1")
+
+    def test_each_place_of_a_quote_is_named_and_quotes_are_normalized(self):
+        answer = lambda quote: json.dumps({"objectives_done": [{"id": "1", "quote": quote}]})
+        cases = (
+            ("THE   DRAGON SLEEPS", quantifier.QUOTE_LATEST_MESSAGE),
+            ("don't move,” and the gate & wall held", quantifier.QUOTE_NARRATOR),
+            ("Jake says he is ready.", quantifier.QUOTE_PERSONA),
+            ("Cassie is free.", quantifier.QUOTE_NOWHERE),
+            ("", quantifier.QUOTE_NOWHERE),
+        )
+        for quote, expected in cases:
+            with self.subTest(quote=quote):
+                reading = quantifier.read_done_answer(answer(quote), USER_TEXT)
+
+                self.assertEqual(reading.item_for("1").place, expected)
+
+    def test_a_text_answer_is_no_json_and_no_yes(self):
+        reading = quantifier.read_done_answer("yes, dragon sleeps", USER_TEXT)
+
+        self.assertEqual(reading.objectives, ())
+        self.assertIsNotNone(reading.json_error)
+
+
+def verdict_of(case, label, text, messages):
+    rows = scoring.quantifier_verdicts(
+        case, label, {"id": "c01|new|r1", "case_id": "c01", "version": "new", "repeat": 1, "text": text}, messages
+    )
+    return {name: (row["fault"], json.loads(row["detail"]) if row["detail"].startswith("{") else row["detail"]) for name, row in rows}
+
+
+class DoneCriteriaTests(unittest.TestCase):
+    BASE_CASE = {
+        "case_id": "c01",
+        "kind": "quantifier",
+        "quantifier": {"rooms": {"library": "Library & Study"}, "known_character_ids": ["carla"], "current_room": "Library", "objectives": {"1": "The dragon is gone."}},
+    }
+
+    def messages(self, tail):
+        system = system_text(tail, "AvailableCharacterIds", "AvailableRooms")
+        user = "<CurrentRoom><Name>Library</Name></CurrentRoom>\n" + USER_TEXT
+        return [{"role": "system", "content": system}, {"role": "user", "content": user}]
+
+    def test_each_done_criterion_selects_only_its_labels_and_declares_the_fault(self):
+        yes_latest = '{"objectives_done": [{"id": "1", "quote": "dragon sleeps"}]}'
+        yes_nowhere = '{"objectives_done": [{"id": "1", "quote": "not in the text"}]}'
+        no_answer = '{"objectives_done": []}'
+        new_messages = self.messages(new_tail((("1", "The dragon is gone."), ("2", "Cassie is free."))))
+
+        clear_right = verdict_of(self.BASE_CASE, {"case": "c01", "done": {"1": True}}, yes_latest, new_messages)
+        wrong_yes = verdict_of(self.BASE_CASE, {"case": "c01", "done": {"1": False}}, yes_latest, new_messages)
+        caught = verdict_of(self.BASE_CASE, {"case": "c01", "done": {"1": False}}, yes_nowhere, new_messages)
+        missed = verdict_of(self.BASE_CASE, {"case": "c01", "done": {"1": True}}, no_answer, new_messages)
+        unclear = verdict_of(self.BASE_CASE, {"case": "c01", "done": {"1": None}}, yes_latest, new_messages)
+
+        self.assertTrue(all(not fault for fault, _ in clear_right.values()))
+        self.assertTrue(wrong_yes["Objective 1 answer right, clear cases"][0])
+        self.assertTrue(wrong_yes["Objective 1 answer right, not done labels (wrong yes)"][0])
+        self.assertTrue(wrong_yes["Objective 1 answer right after the quote rule"][0])
+        self.assertTrue(caught["Objective 1 answer right, not done labels (wrong yes)"][0])
+        self.assertFalse(caught["Objective 1 answer right after the quote rule"][0])
+        self.assertTrue(missed["Objective 1 answer right, done labels (missed yes)"][0])
+        self.assertTrue(missed["Objective 1 answer right after the quote rule"][0])
+        self.assertEqual(unclear, {})
+        self.assertEqual(clear_right["Objective 1 answer right, clear cases"][1]["answer"], "yes")
+        self.assertEqual(clear_right["Objective 1 answer right, clear cases"][1]["quote"], "dragon sleeps")
+        self.assertEqual(clear_right["Objective 1 answer right, clear cases"][1]["quote_place"], "LatestMessage")
+
+    def test_objective_two_criteria_apply_only_where_it_was_asked(self):
+        messages = self.messages(new_tail((("1", "First."), ("2", "Cassie is free."))))
+        label = {"case": "c01", "done": {"1": True, "2": False}}
+        answer = '{"objectives_done": [{"id": "1", "quote": "dragon sleeps"}]}'
+
+        asked = verdict_of(self.BASE_CASE, label, answer, messages)
+        not_asked = verdict_of(self.BASE_CASE, label, answer, self.messages(new_tail((("1", "First."),))))
+
+        self.assertTrue(any(name.startswith("Objective 2 ") for name in asked))
+        self.assertFalse(any(name.startswith("Objective 2 ") for name in not_asked))
+
+    def test_the_quote_rule_does_not_apply_when_the_version_asks_for_no_quote(self):
+        label = {"case": "c01", "done": {"1": False}}
+        answer = '{"objectives_done": [{"id": "1", "quote": "not in the text"}]}'
+
+        with_quote = verdict_of(self.BASE_CASE, label, answer, self.messages(new_tail()))
+        without_quote = verdict_of(self.BASE_CASE, label, answer, self.messages(old_tail()))
+
+        self.assertIn("Objective 1 answer right after the quote rule", with_quote)
+        self.assertNotIn("Objective 1 answer right after the quote rule", without_quote)
+        self.assertIn("Objective 1 answer right, not done labels (wrong yes)", without_quote)
+
+    def test_old_room_criteria_ignore_done_labels_and_done_criteria_ignore_room_labels(self):
+        messages = self.messages(new_tail())
+        done_names = verdict_of(self.BASE_CASE, {"case": "c01", "done": {"1": True}}, '{"objectives_done": []}', messages)
+        room_names = verdict_of(self.BASE_CASE, {"case": "c01", "present": ["carla"], "move": "stay", "amb": False}, STAY_ANSWER := '{"characters_present": ["carla"]}', messages)
+
+        self.assertTrue(all(name.startswith("Objective 1 ") for name in done_names))
+        self.assertFalse(any(name.startswith("Objective ") for name in room_names))
+        self.assertIn("Movement right, clear cases", room_names)
 
 
 if __name__ == "__main__":
