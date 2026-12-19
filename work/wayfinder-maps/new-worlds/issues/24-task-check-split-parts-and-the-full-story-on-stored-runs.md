@@ -1,7 +1,7 @@
 # Task: check split parts and the full story on the stored runs
 
 Type: task (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -232,3 +232,29 @@ The result goes into the Answer of this ticket and into ticket 21.
 - **The early "Cassie is free." gets many new wrong "yes" answers from the time before the kidnapping.** That is a result, not a failure. The coordinator reads the quotes.
 - **A "yes" rests on the lore, not on the story.** A loaded lore entry can describe an event before it happens, for example how the cellar fight ends. The quote place shows it. The coordinator counts these "yes" answers apart.
 - **The budget runs out.** `run` stops at the cap, and a later run of the same trial continues the jobs that are left.
+
+## Answer
+
+Built on `new-worlds/24-full-story-check` (`84defa6f`, and the case sets with frozen labels in `93d35c11`), merged into `new-worlds/integration` as `03fc544b`. The replays ran on 2026-12-19 with `--repeats 1` on `opencode-go-deepseek-v4.1-flash`, reasoning effort `low`. They cost $0.41 in all. The three forms cost $0.26, the early question $0.09, and the two movement replays $0.06. The cache worked better than the estimate of $0.95 assumed. The trial folders are in `~/.local/share/chronicler-evidence/new-worlds/done-check/replays/` (`and-forms`, `objective-early`, `fresh-main-4`, `fresh-main-full`), and the table of ends is `and-forms/ends.md`.
+
+**The end of the 19 Objectives with an "and" sentence.** The stored run is today's Quantifier with the last 4 entries. The three forms are the Objective call with the full story.
+
+| | Early | On time | Late | Missed | Right "no" |
+|---|---|---|---|---|---|
+| Stored run | 4 | 7 | 2 | 0 | 6 |
+| Whole sentence | 5 | 9 | 0 | 0 | 5 |
+| Lists in one question | 2 | 9 | 2 | 0 | 6 |
+| One question for each part | 2 | 9 | 2 | 0 | 6 |
+
+- Each late end is late by one Narration.
+- The full story alone does not fix the "and" failure. With the whole sentence, the ticket 15 Socialiser's "Cassie is free and the three kidnappers are down" ended at Message 89 although the kidnappers fled. Both other forms kept it open: "Cassie is free" got "yes" at Message 67 and the kidnappers never did.
+- The two early ends left are the same in both forms. In the ticket 19 Achiever run, the chase ends at Message 17, where Laurie says "Ask in the bars by the bridge". The mark is 21, and the answer can be defended (inferred). In the ticket 19 Killer run, the run ends at Message 56, where a captive girl is found in a side room. The guards are still near, so it is wrong, as in ticket 22.
+- On single calls, the wrong "yes" answers of 173 "not done" labels are 10 for the whole sentence, 5 for lists and 8 for parts. The missed "yes" answers of 77 "done" labels are 2, 5 and 2. A difference of a few cases is noise at one repeat.
+
+**The early question with the full story, 257 calls.** "Cassie is free." was right on all 245 clear calls: 70 of 70 "done" labels and 175 of 175 "not done" labels. With the last 4 entries, ticket 22 got 17 of 70 "done" labels. The time before the kidnapping gave no wrong "yes". Four right "yes" answers quote the story memory, so the quote rule of decision 16 must keep a quote from the story memory. The current Objective's sentence in the same calls was right on 98.1 % of clear calls, against 96.2 % with today's question.
+
+**The Quantifier with the full story, the 93 cases of `quantifier-fresh-main`.** Movement stays at 96.0 % of the clear cases, with two cases better and two worse. Characters exact falls from 98.7 % to 94.7 %, and both right from 96.0 % to 90.7 %. Every new Characters error keeps one Character, Julian's bodyguard Carla, present when the story has put her elsewhere. Examples are "I'll stand on the colonnade and watch the door" and "Carla had taken the pavement". This is known for the cases that the coordinator read.
+
+**Limits.** One repeat. 19 Objectives of one World. The movement cases come from another World, and their labels were written from the short view of the request. Options were not measured.
+
+What the numbers show for the design is in [ticket 21](21-grilling-how-a-story-moves-on.md), under "The full-story check".
