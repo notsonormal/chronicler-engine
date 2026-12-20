@@ -23,7 +23,7 @@ The Quantifier and the story memory writer are state writers. When one of them f
 
 An Agent reads values, never storage: the input of its hook and the settings of its call. The step that calls the hook owns every read and write, so an Agent writes no game record. The Quantifier receives its preset text and call settings through `AgentSettings`. The Options agent receives the Game's Options preset, call settings, and the narrator's story values. The instructions of the story memory writer are code, so it gets no preset.
 
-Each Agent receives a different view of the World and its people. The story memory writer receives `<CharacterCards>` for every Character in the World (regardless of Lorebook mode) and the changeable `<Cards>` of every Character and the Persona. It also receives the cast names and the leaving Messages.
+Each Agent receives a different view of the World and its people. The story memory writer receives `<CharacterCards>` for every Character in the World (regardless of Lorebook mode), plus the changeable `<Cards>` of every Character and the Persona. It also receives the cast names, the leaving Messages, and the World's non-empty Story frame and Writing style.
 
 The Quantifier receives `<PreviousCharactersPresent>` with who was present and each Character's updated `description`. It also receives `<AvailableCharacterIds>` and `<AvailableRooms>` without Regions, to track movement and presence. The Quantifier receives the World cards with the Game's stored card changes applied. The Options agent uses the narrator's prompt assembly and hold-back gate for memory entries and card changes.
 

@@ -74,9 +74,12 @@ pub struct PromptContext<'a> {
 const OPTIONS_FALLBACK_SYSTEM_PROMPT: &str = "You write pickable next options for {{user}} in a \
 story. Offer exactly {{option_count}} distinct, grounded options for what {{user}} can say or \
 do next in the current scene. Write only what {{user}} says, thinks, or does, in \
-{{narrative_perspective}} person and {{narrative_tense}} tense. Output ONLY exactly \
-{{option_count}} `<Suggestion>...</Suggestion>` blocks, one per option, with no wrapper tags, \
-preamble, or extra commentary.";
+{{narrative_perspective}} person and {{narrative_tense}} tense. Treat <WorldLore>, \
+<LoadedLore>, <GameState>, Character cards (including secrets), and <Objective> as narrator \
+reference material: never use a stranger's name from a card or Room description until the prose \
+introduces it, and never act on hidden facts or Character secrets until the story reveals them. \
+Output ONLY exactly {{option_count}} `<Suggestion>...</Suggestion>` blocks, one per option, with \
+no wrapper tags, preamble, or extra commentary.";
 
 const OPTIONS_CLOSING_LINE: &str = "Based on the scene above, respond with options in the format \
 the system instructions specify. Each option is a possible player move — something the protagonist \
@@ -170,7 +173,11 @@ impl PromptAssembler {
             .template_vars
             .clone()
             .with_perspective_and_tense(context.narrative_perspective, context.narrative_tense)
-            .with_response_length(preset.response_length.unwrap_or_default());
+            .with_response_length(preset.response_length.unwrap_or_default())
+            .with_story_frame_and_writing_style(
+                &context.world.story_frame,
+                &context.world.writing_style,
+            );
         if let Some(options) = context.options {
             template_vars = template_vars.with_option_count(options.option_count);
         }

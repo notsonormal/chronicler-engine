@@ -74,7 +74,9 @@ CREATE TABLE worlds (
     options_always_on INTEGER NOT NULL DEFAULT 0,
     triggers TEXT NOT NULL DEFAULT '[]',
     lorebook TEXT NOT NULL DEFAULT '{}',
-    objectives TEXT NOT NULL DEFAULT '[]'
+    objectives TEXT NOT NULL DEFAULT '[]',
+    story_frame TEXT NOT NULL DEFAULT '',
+    writing_style TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE maps (

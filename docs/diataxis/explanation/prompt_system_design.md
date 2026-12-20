@@ -87,6 +87,18 @@ A Draft of typed input omits `<Objective>` for the same reason, since it writes 
 
 Each direction is the author's data, so it renders template variables and `sanitize_for_prompt` leaves it untouched, like the note.
 
+## World Story frame and Writing style
+
+Rules on how to narrate well stay shared in the System preset. Choices about story type and prose voice live on each World as Story frame and Writing style. One shared preset then serves Worlds with different tones. It forces no twists or dry humor onto a World where they clash.
+
+`{{story_frame}}` carries its own lead-in line so an empty Story frame leaves neither a tag nor a dangling instruction. `{{writing_style}}` expands inside `<WritingStyle>` after perspective and tense. The World's voice then shares the post-history section with the other prose rules.
+
+Every call that reads the story receives both fields unless a written reason excludes them. Narrator, Impersonate, Draft, Options, and the story memory writer all receive them. Each call relies on its own role framing to stay inside its job.
+
+The Quantifier is excluded. It reads the latest Message for movement, Characters present, and Objective completion. Adding the narrator's broader context worsened its presence answers without helping movement.
+
+Existing databases keep their stored preset copies with no migration. An edited copy keeps any old twist or voice line. A World's Story frame and Writing style add to those lines until the player edits the copy or starts a new database.
+
 ## Content labels
 
 Each tag names the content of its region, so an author has an edit handle for each section. To change one aspect, an author edits the section that holds it, and the structure around it stays the same.

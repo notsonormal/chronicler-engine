@@ -374,6 +374,8 @@ async fn test_the_new_world_form_holds_the_inputs_that_a_world_create_posts_http
         "name",
         "description",
         "global_rules",
+        "story_frame",
+        "writing_style",
         "default_room_image",
         "map_json",
         "scenarios_json",
@@ -1646,4 +1648,60 @@ async fn test_world_update_preserves_objectives_and_the_objective_of_a_scenario_
     assert_eq!(stored.description, "After edit.");
     assert_eq!(stored.objectives, objectives);
     assert_eq!(stored.scenarios, vec![scenario]);
+}
+
+// [docs/specs/worlds.md] SCENARIO: 26
+#[tokio::test]
+async fn test_world_story_frame_and_writing_style_save_and_display_http() {
+    let (app, state) = if_world_app();
+    let updated = WorldCard {
+        story_frame: "Keep the stakes rising.".to_string(),
+        writing_style: "Plain, understated prose.".to_string(),
+        ..if_world()
+    };
+
+    let resp = post_form(
+        &app,
+        "/worlds/if_world",
+        &world_form_body(&updated, &TestMap::single_room("start")),
+    )
+    .await;
+    assert_answers_nothing(resp).await;
+
+    let (stored, _) = updated_world(&state).await;
+    assert_eq!(stored.story_frame, "Keep the stakes rising.");
+    assert_eq!(stored.writing_style, "Plain, understated prose.");
+
+    let edit_html = fetch_body(&app, "/worlds/if_world/edit").await;
+    assert!(
+        edit_html.contains(r#"<textarea name="story_frame">Keep the stakes rising.</textarea>"#),
+        "the edit form displays the stored story frame: {edit_html}"
+    );
+    assert!(
+        edit_html
+            .contains(r#"<textarea name="writing_style">Plain, understated prose.</textarea>"#),
+        "the edit form displays the stored writing style: {edit_html}"
+    );
+
+    let created = WorldCard {
+        key: "styled_world".to_string(),
+        name: "Styled World".to_string(),
+        story_frame: "Escalate tensions naturally.".to_string(),
+        writing_style: "Dry wit with short sentences.".to_string(),
+        ..Default::default()
+    };
+    let create_resp = post_form(
+        &app,
+        "/worlds",
+        &world_form_body(&created, &TestMap::single_room("start")),
+    )
+    .await;
+    assert_answers_nothing(create_resp).await;
+
+    let stored_created = world_read(&state, "styled_world");
+    assert_eq!(stored_created.story_frame, "Escalate tensions naturally.");
+    assert_eq!(
+        stored_created.writing_style,
+        "Dry wit with short sentences."
+    );
 }

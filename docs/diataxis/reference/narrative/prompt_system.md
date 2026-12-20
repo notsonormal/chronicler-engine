@@ -28,7 +28,7 @@ The layers sit in these prompt parts, in this order:
 
 | Layer | Name | SillyTavern Equivalent | Prompt part | Content |
 |-------|------|----------------------|------|---------|
-| 0 | System | Main Prompt | `system` | XML-wrapped `<Role>` and `<Instructions>` from the call's preset (system, impersonate, or options, with the built-in fallback when an options preset holds no text), plus `<GlobalRules>` injected from `world.json` |
+| 0 | System | Main Prompt | `system` | XML-wrapped `<Role>` and `<Instructions>` from the call's preset (system, impersonate, or options, with the built-in fallback when an options preset holds no text), plus `<GlobalRules>` injected from `world.json`. `{{story_frame}}` expands inside `<Instructions>` to a lead-in line and `<StoryFrame>` when set |
 | 1 | Character Cards | Character Description | first `user` | `<CharacterCards>` cards for every always-on Character (after active card changes), including secrets, relationships to always-on Characters, and example dialogue |
 | 2 | Player | Persona Description | first `user` | `<Persona>` Persona card (after active card changes), including `secrets`, `relationships` when non-empty, and `example_dialogue` when set. On an Impersonate generation and a Draft of an Input, `<Persona>` holds **only** non-empty `secrets`, `relationships`, and `example_dialogue` (because the impersonate preset supplies the rest) and is omitted when all three are empty |
 | 3 | World Info | World Info / Lorebook | first `user` | `<WorldLore>` world name, world description, and every always-on lore entry |
@@ -102,7 +102,7 @@ Once the history passes its space, a share of the history space holds `<StoryMem
 |---------|--------|---------|---------------|
 | **Role** | Preset `role` field | `<Role>` | System |
 | **Instructions** | Preset `instructions` field | `<Instructions>` | System |
-| **Writing Style** | Preset `writing_style` field | `<WritingStyle>` | User (post-history splice) |
+| **Writing Style** | Preset `writing_style` field | `<WritingStyle>` | User (post-history splice). `{{writing_style}}` expands inside it to `<WorldWritingStyle>` when set |
 | **Global Rules** | `world.json` `global_rules` array | `<GlobalRules>` | System |
 | **Output Format** | Preset `output_format` field | `<OutputFormat>` | User (post-history splice) |
 
@@ -118,9 +118,11 @@ For `<PlayerInput>`, `<Request>`, and `<Direction>`, prompt sanitization replace
 
 ## Context Templates
 
-The template engine substitutes template variables into author-controlled text at render time. They hold the player persona's fields and the Game's Perspective and Tense. Narrator calls also fill the System preset's narration length rule, and Options calls fill the option count.
+The template engine substitutes template variables into author-controlled text at render time. They hold the player persona's fields, the Game's Perspective and Tense, and the World's Story frame and Writing style. Narrator calls also fill the System preset's narration length rule, and Options calls fill the option count.
 
-In the Narrator and Options calls, the text covers the preset fields, the Author's Note, and each Objective direction and material entry. It also covers the World, lore entry, Room, Persona, Character, and rule text. In the Quantifier call, it covers the preset text and the present Characters' descriptions. That call always uses third person and past tense.
+An empty Story frame or Writing style expands to nothing and leaves no tag, no lead-in line, and no extra blank line.
+
+In the Narrator, Impersonate, and Options calls, the text covers the preset fields, the Author's Note, and each Objective direction and material entry. It also covers the World, lore entry, Room, Persona, Character, and rule text. The story memory writer also receives the World's Story frame and Writing style when non-empty. In the Quantifier call, it covers the preset text and the present Characters' descriptions. That call always uses third person and past tense, and it omits Story frame and Writing style.
 
 ## Prompt Presets
 

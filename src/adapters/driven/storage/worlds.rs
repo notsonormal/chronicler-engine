@@ -288,6 +288,8 @@ impl Storage {
             world_card.name.clone().into(),
             world_card.description.clone().into(),
             serde_json::to_string(&world_card.global_rules)?.into(),
+            world_card.story_frame.clone().into(),
+            world_card.writing_style.clone().into(),
             serde_json::to_string(&world_card.scenarios)?.into(),
             world_card
                 .default_scenario_id
@@ -392,6 +394,8 @@ const WORLD_COLUMNS: &[&str] = &[
     "name",
     "description",
     "global_rules",
+    "story_frame",
+    "writing_style",
     "scenarios",
     "default_scenario_id",
     "default_room_image",

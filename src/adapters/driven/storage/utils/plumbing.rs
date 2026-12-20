@@ -99,6 +99,10 @@ pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[
         version: 55,
         apply: add_world_objectives_column,
     },
+    MigrationStep {
+        version: 56,
+        apply: add_world_story_frame_and_writing_style_columns,
+    },
 ];
 
 const _: () = {
@@ -323,6 +327,19 @@ fn add_world_objectives_column(conn: &Connection) -> Result<(), EngineError> {
     if !has_column(conn, "worlds", "objectives", CTX)? {
         conn.execute_batch("ALTER TABLE worlds ADD COLUMN objectives TEXT NOT NULL DEFAULT '[]';")
             .db_context(CTX)?;
+    }
+    Ok(())
+}
+
+fn add_world_story_frame_and_writing_style_columns(conn: &Connection) -> Result<(), EngineError> {
+    const CTX: &str = "Migration 56 (add_world_story_frame_and_writing_style_columns) failed";
+    for column in ["story_frame", "writing_style"] {
+        if !has_column(conn, "worlds", column, CTX)? {
+            conn.execute_batch(&format!(
+                "ALTER TABLE worlds ADD COLUMN {column} TEXT NOT NULL DEFAULT '';"
+            ))
+            .db_context(CTX)?;
+        }
     }
     Ok(())
 }

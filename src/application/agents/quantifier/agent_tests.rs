@@ -483,3 +483,32 @@ fn test_the_call_asks_for_the_room_its_prompt_leaves_in_the_window() {
     let sent = model.calls().into_iter().next().expect("one call");
     sent.assert_asks_for_the_room_left_in(window);
 }
+
+#[test]
+fn test_the_quantifier_prompt_omits_world_story_frame_and_writing_style() {
+    use crate::domain::model::template::STORY_FRAME_LEAD_IN;
+
+    let mut turn = Turn::new();
+    turn.world.story_frame = "Unique story frame text.".to_string();
+    turn.world.writing_style = "Unique writing style text.".to_string();
+    let model = Arc::new(ScriptedModel::new().after_narration(r#"{"characters_present": []}"#));
+    let world = turn.world();
+    quantifier(Arc::clone(&model))
+        .run(&turn.input(&world), &settings())
+        .expect("a parsed report is an output");
+
+    let sent = model.calls().into_iter().next().expect("one call");
+    let combined = format!("{}\n{}", sent.system_prompt(), sent.user_prompt());
+    for forbidden in [
+        "Unique story frame text.",
+        "Unique writing style text.",
+        "<StoryFrame>",
+        "<WorldWritingStyle>",
+        STORY_FRAME_LEAD_IN,
+    ] {
+        assert!(
+            !combined.contains(forbidden),
+            "Quantifier prompt must omit {forbidden:?}: {combined}"
+        );
+    }
+}

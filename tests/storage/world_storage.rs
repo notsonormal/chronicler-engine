@@ -58,6 +58,8 @@ fn make_tagged_world(key: &str, tag: &str, variant: bool) -> WorldCard {
         name: format!("{tag} name"),
         description: format!("{tag} description"),
         global_rules: vec![format!("{tag} rule")],
+        story_frame: format!("{tag} story frame"),
+        writing_style: format!("{tag} writing style"),
         scenarios: vec![StartingScenario {
             id: format!("{tag}_scenario"),
             name: format!("{tag} scenario"),
@@ -145,6 +147,8 @@ fn assert_tagged_card(card: &WorldCard, key: &str, tag: &str, variant: bool) {
     assert_eq!(card.name, format!("{tag} name"));
     assert_eq!(card.description, format!("{tag} description"));
     assert_eq!(card.global_rules, vec![format!("{tag} rule")]);
+    assert_eq!(card.story_frame, format!("{tag} story frame"));
+    assert_eq!(card.writing_style, format!("{tag} writing style"));
     assert_eq!(
         card.scenarios.len(),
         1,

@@ -49,6 +49,7 @@ use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::memory_entry::{MemoryEntries, MemoryEntry};
 use crate::domain::model::tail::Tail;
 use crate::domain::model::utils::game_rules;
+use crate::domain::model::world::WorldCard;
 use crate::error::EngineError;
 
 #[derive(Clone)]
@@ -98,6 +99,7 @@ struct WrittenMemory {
 }
 
 struct WriterCutInput<'a> {
+    world: &'a WorldCard,
     previous_entry: Option<&'a MemoryEntry>,
     card_changes: &'a CardChanges,
     characters: &'a [CharacterCard],
@@ -659,6 +661,7 @@ impl Job {
             .map(|row| row.id);
         let initial_changes = planned.card_changes.shown_before(first_kept);
         let cut_input = WriterCutInput {
+            world: planned.world,
             previous_entry: planned.memory_entries.last(),
             card_changes: &initial_changes,
             characters: planned.characters.all_characters,
@@ -783,6 +786,8 @@ impl Job {
                 &cast,
                 &current_cards.characters,
                 &current_cards.persona,
+                &cut_input.world.story_frame,
+                &cut_input.world.writing_style,
                 *leaving,
             );
             let answered = self.run_step(cut_input.land.step(), None, || {
@@ -889,6 +894,7 @@ impl Job {
             .map(|row| row.id);
         let initial_changes = load.card_changes.shown_before(first_kept);
         let cut_input = WriterCutInput {
+            world: &load.world,
             previous_entry: load.memory_entries.last(),
             card_changes: &initial_changes,
             characters: &load.all_characters,

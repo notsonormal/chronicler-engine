@@ -25,8 +25,14 @@ A lasting direction that the player writes for one Game, outside the story. It i
 _Avoid_: Narrator Action, World alteration
 
 **World**:
-A static, authored template: its map of Rooms, its Characters, its Triggers, its Lorebook, its Scenarios and its Objectives. Many Games can share one World.
+A static, authored template with Rooms, Characters, Triggers, a Lorebook, Scenarios, Objectives, a Story frame and a Writing style. Many Games can share one World.
 _Avoid_: Setting, environment
+
+**Story frame**:
+A World field that names the World's kind of story, conflict source, and limits on what the narrator adds. An empty Story frame adds nothing to a prompt.
+
+**Writing style**:
+A World field that says how the story's prose sounds. It fills the Writing Style section of a prompt after perspective and tense, and an empty Writing style adds nothing.
 
 **Scenario**:
 A part of a World: the starting state of a new Game. It has its starting Room, its opening text and the Characters present. It also has the Triggers already fired at the start and the list of Objectives that start current. A scenario of `docs/specs/` is a spec scenario, not this term.

@@ -1847,3 +1847,120 @@ fn test_objective_lifecycle_stream_recovers_active_material_and_drops_ended_afte
             .contains(&LoadedEntryKey::Lore("mat_open".to_string()))
     );
 }
+
+#[test]
+fn test_story_frame_and_writing_style_render_across_narrator_impersonate_and_options() {
+    use crate::application::prompting::OptionsBlock;
+    use crate::domain::model::template::STORY_FRAME_LEAD_IN;
+
+    let mut scene = TestPromptScene::standard();
+    scene.world.story_frame = "Escalate intrigue around {{user}}.".to_string();
+    scene.world.writing_style = "Dry, restrained sentences.".to_string();
+    let budget = TokenBudget {
+        max_context_tokens: MAX_CONTEXT_TOKENS,
+        max_history_tokens: DEFAULT_MAX_HISTORY_TOKENS,
+        max_output_tokens: DEFAULT_MAX_OUTPUT_TOKENS,
+    };
+
+    let cases: Vec<(&str, &str, bool, Option<OptionsBlock<'_>>)> = vec![
+        (
+            "narrator",
+            include_str!("../../../data/prompt_presets/system/default.json"),
+            false,
+            None,
+        ),
+        (
+            "impersonate",
+            include_str!("../../../data/prompt_presets/impersonate/default.json"),
+            true,
+            None,
+        ),
+        (
+            "options",
+            include_str!("../../../data/prompt_presets/options/default.json"),
+            false,
+            Some(OptionsBlock {
+                direction: None,
+                option_count: 3,
+            }),
+        ),
+    ];
+
+    for (label, raw_preset, impersonate, options) in cases {
+        let preset: PromptPreset = serde_json::from_str(raw_preset).unwrap();
+        let mut ctx = scene.prompt_context(&scene.history, "look");
+        if impersonate {
+            ctx = ctx.with_impersonate(true);
+        }
+        if let Some(opts) = options {
+            ctx = ctx.with_options(opts);
+        }
+        let reserved =
+            PromptAssembler.reserve_cut(&ctx, &preset, &scene.world.global_rules, budget);
+        let assembled = PromptAssembler
+            .assemble(&ctx, &preset, &scene.world.global_rules, budget, &reserved)
+            .unwrap();
+        let system = assembled.system_prompt();
+        let user = assembled.user_prompt();
+        assert!(
+            system.contains(STORY_FRAME_LEAD_IN)
+                && system.contains(
+                    "<StoryFrame>\n    Escalate intrigue around Hero.\n    </StoryFrame>"
+                ),
+            "{label} system prompt must contain rendered <StoryFrame>: {system}"
+        );
+        assert!(
+            user.contains("<WritingStyle>")
+                && user.contains("<WorldWritingStyle>\n    Dry, restrained sentences.\n    </WorldWritingStyle>\n</WritingStyle>"),
+            "{label} user prompt must contain <WorldWritingStyle> inside <WritingStyle>: {user}"
+        );
+        if label == "narrator" {
+            let tense_pos = user.find("tense narrative prose.").unwrap();
+            let style_pos = user.find("<WorldWritingStyle>").unwrap();
+            assert!(
+                tense_pos < style_pos,
+                "narrator places <WorldWritingStyle> after tense: {user}"
+            );
+        }
+    }
+
+    let mut empty_scene = TestPromptScene::standard();
+    empty_scene.world.story_frame = String::new();
+    empty_scene.world.writing_style = String::new();
+    let system_preset: PromptPreset = serde_json::from_str(include_str!(
+        "../../../data/prompt_presets/system/default.json"
+    ))
+    .unwrap();
+    let empty_ctx = empty_scene.prompt_context(&empty_scene.history, "look");
+    let empty_cut = PromptAssembler.reserve_cut(
+        &empty_ctx,
+        &system_preset,
+        &empty_scene.world.global_rules,
+        budget,
+    );
+    let empty_assembled = PromptAssembler
+        .assemble(
+            &empty_ctx,
+            &system_preset,
+            &empty_scene.world.global_rules,
+            budget,
+            &empty_cut,
+        )
+        .unwrap();
+    let empty_system = empty_assembled.system_prompt();
+    let empty_user = empty_assembled.user_prompt();
+    assert!(
+        !empty_system.contains("<StoryFrame>")
+            && !empty_system.contains(STORY_FRAME_LEAD_IN)
+            && !empty_system.contains("{{story_frame}}")
+            && !empty_system.contains("    -\n")
+            && !empty_system.contains("Proactively introduce new challenges"),
+        "empty World narrator system prompt omits story frame and twist line: {empty_system}"
+    );
+    assert!(
+        !empty_user.contains("<WorldWritingStyle>")
+            && !empty_user.contains("{{writing_style}}")
+            && !empty_user.contains("subverted turns of phrase"),
+        "empty World narrator user prompt omits writing style and voice line: {empty_user}"
+    );
+}
