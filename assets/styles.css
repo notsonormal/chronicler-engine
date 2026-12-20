@@ -1449,11 +1449,11 @@ body {
     max-width: var(--measure-reading);
 }
 
-.settings-panel input,
+.settings-panel input:not([type="checkbox"]),
 .settings-panel select,
 .settings-panel textarea,
 .llm-messages-panel select,
-#edit-dialog input,
+#edit-dialog input:not([type="checkbox"]),
 #edit-dialog select,
 #edit-dialog textarea {
     background: var(--color-bg-primary);
@@ -1465,11 +1465,11 @@ body {
     font-size: var(--font-size-base);
 }
 
-.settings-panel input:focus,
+.settings-panel input:not([type="checkbox"]):focus,
 .settings-panel select:focus,
 .settings-panel textarea:focus,
 .llm-messages-panel select:focus,
-#edit-dialog input:focus,
+#edit-dialog input:not([type="checkbox"]):focus,
 #edit-dialog select:focus,
 #edit-dialog textarea:focus {
     outline: none;

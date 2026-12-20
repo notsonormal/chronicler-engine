@@ -724,7 +724,7 @@ button.world-tile:hover {
     gap: var(--spacing-sm);
 }
 
-.world-form-container input,
+.world-form-container input:not([type="checkbox"]),
 .world-form-container textarea,
 .world-form-container select {
     background: var(--color-bg-primary);
@@ -736,7 +736,7 @@ button.world-tile:hover {
     font-family: var(--font-family);
 }
 
-.world-form-container input:focus,
+.world-form-container input:not([type="checkbox"]):focus,
 .world-form-container textarea:focus,
 .world-form-container select:focus {
     outline: none;

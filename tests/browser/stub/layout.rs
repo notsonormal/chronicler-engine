@@ -8,7 +8,8 @@ use chronicler_engine::error::EngineError;
 use playwright_rs::{EmulateMediaOptions, ForcedColors, Page, Viewport};
 
 use super::support::{
-    eval_string, measure_action_area, open_settings, wait_for_viewport_width, StubRunner, NOTICE,
+    eval_string, measure_action_area, open_settings, wait_for_viewport_width,
+    wait_until_dialog_closed, StubRunner, NOTICE,
 };
 use super::*;
 
@@ -71,7 +72,10 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
             check_the_notice_toggle_stays_an_inline_control,
         )
         .await;
-    run_pending!(check_the_save_of_an_edit_looks_disabled_while_the_game_is_busy);
+    run_pending!(
+        check_the_save_of_an_edit_looks_disabled_while_the_game_is_busy,
+        check_checkboxes_keep_their_checked_fill_in_dialogs_and_world_forms,
+    );
 }
 
 async fn check_the_story_text_and_the_world_description_keep_one_reading_measure(
@@ -2052,4 +2056,53 @@ async fn check_the_save_of_an_edit_looks_disabled_while_the_game_is_busy(
         "the Save control does not look disabled when the status display shows a failure"
     );
     assert_eq!(hover, "", "an enabled Save has no waiting text");
+}
+
+async fn check_checkboxes_keep_their_checked_fill_in_dialogs_and_world_forms(
+    page: Page,
+    _stub: StubServer,
+) {
+    const CHECK_JS: &str = r#"(sel) => {
+        const probe = document.createElement('span');
+        const box = document.querySelector(sel);
+        probe.style.backgroundColor = getComputedStyle(document.documentElement)
+            .getPropertyValue(box.checked ? '--color-accent-ok' : '--color-bg-primary');
+        document.body.appendChild(probe);
+        const expected = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        const s = getComputedStyle(box);
+        return [box.checked, s.backgroundColor === expected && s.paddingTop === '0px' && s.paddingLeft === '0px'];
+    }"#;
+    let game_box = "#edit-dialog #game-settings-options-always-on".to_string();
+    open_games_tab(&page).await;
+    click_and_settle(&page, "#game-new-open", "#edit-dialog-body").await;
+    let look: (bool, bool) = page.evaluate(CHECK_JS, Some(&game_box)).await.unwrap();
+    assert_eq!(look, (false, true), "unchecked #edit-dialog checkbox");
+    page.keyboard().press("Escape", None).await.unwrap();
+    wait_until_dialog_closed(&page, "Escape closes New Game").await;
+
+    click_and_settle(&page, "#game-settings-open-1", "#edit-dialog-body").await;
+    let look: (bool, bool) = page.evaluate(CHECK_JS, Some(&game_box)).await.unwrap();
+    assert_eq!(look, (true, true), "checked #edit-dialog checkbox");
+    page.keyboard().press("Escape", None).await.unwrap();
+    wait_until_dialog_closed(&page, "Escape closes Game settings").await;
+
+    let world_box = r#".world-form-container input[name="options_always_on"]"#.to_string();
+    open_worlds_tab(&page).await;
+    click_and_settle(
+        &page,
+        "#world-edit-open-redmist_estate",
+        "#edit-dialog-body",
+    )
+    .await;
+    let look: (bool, bool) = page.evaluate(CHECK_JS, Some(&world_box)).await.unwrap();
+    assert_eq!(look, (false, true), "unchecked World checkbox");
+    page.locator(&world_box).await.click(None).await.unwrap();
+    let filled = wait_for_condition_async(Duration::from_secs(2), POLL_INTERVAL, || async {
+        page.evaluate::<String, (bool, bool)>(CHECK_JS, Some(&world_box))
+            .await
+            .is_ok_and(|s| s == (true, true))
+    })
+    .await;
+    assert!(filled, "clicked World checkbox takes --color-accent-ok");
 }
