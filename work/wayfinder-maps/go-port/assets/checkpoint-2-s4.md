@@ -3,38 +3,77 @@
 Measured on 2026-12-20 on `/workspace/chronicler-engine-go` `main`:
 - **Pre-consolidation (`a252fda`):** after merging S1 `1113144`, S2 `a11c359`, S3 `10965d0`, S6 `e848955`, and S4 `a252fda` (311 of 843 scenarios covered).
 - **Post-consolidation (`5905ab6`):** after merging [ticket 20](../issues/20-build-consolidate-go-packages-and-tests.md) (`chore/consolidate-packages-and-tests`: per-file 2,000-line cap, 73 -> 41 packages, 48 -> 33 test binaries, `render` fan-out 23 -> 4, mock queue race fix; 311 of 843 scenarios unchanged).
+- **Final PASS (`c7f8324`):** after owner approval (Option 1A + §4.1 re-baseline), unified the four heavy 100-run `rapid` property suites (`TestRapid`, `TestRapidDockReferenceMachine`, `TestRapidSwipeAndStoryEditSequenceInvariants`, `TestScreenSyncRapid`) behind `CHRONICLER_FULL_RAPID=1` in `scripts/gate.sh` (keeping `-race` on the three pure-Go suites and `CHRONICLER_TLC=1` on `TestScreenSyncRapid`).
 
 Host `minipc`, Go 1.27.5. Protocol: [port-plan.md](port-plan.md) §4.1–§4.4, reusing `work/_closed/language-port/assets/first-slice-measure/quick_check.py` and `stats.py` unmodified (3 warm detached worktrees `/tmp/research/chronicler-go-wt{1,2,3}`, 4 edit kinds × 3 runs at 1 copy and 3 copies at once, both slots free, `rustc` count 0).
 
-## Verdict: IMPROVED, STILL +1.82 s OVER 30 s STOP RULE — paused for owner decision
+## Verdict: PASS at `c7f8324` — Batch B (`08` S5, `11` S8) unblocked
 
-Consolidation ([ticket 20](../issues/20-build-consolidate-go-packages-and-tests.md), merged at `5905ab6`) fixed every targeted and structural regression:
+Every Checkpoint 2 stop rule and target cleared at `c7f8324` [K]:
 
-- **`http-handler` targeted median (3-copy) [K]:** dropped **61 %** from `10.89 s` to **`4.23 s`** (clears `<= 5 s`).
-- **UI/HTTP `all` medians (3-copy) [K]:** `http-handler` dropped **38 %** (`31.64 s -> 19.73 s`); `template-view` dropped **36 %** (`32.84 s -> 21.02 s`).
-- **Batch wall times and full gate [K]:** 1-copy wall dropped **39 %** (`245 s -> 149 s`), 3-copy wall dropped **30 %** (`630 s -> 439 s`), and full `./scripts/gate.sh` dropped **31 %** (`120 s -> 83 s`).
-- **Flaky test eliminated [K]:** `0` retries across all 48 runs (down from `5`), and `go test -race -count=20 ./internal/application/jobbridge` passed 20/20.
-- **Dependency graph [K]:** `41` packages (down from `73`), `33` test binaries (down from `48`), `3` SQLite-linked binaries (target `<= 3`), and **`4`** `render`-dependent binaries (down from `23`, target `<= 4`).
-- **Remaining stop-rule miss [K]:** 3-copy overall `all` median dropped from `37.88 s` to **`31.82 s`**, which is still **`+1.82 s` above the `30.00 s` stop number** because `world.go` (`44.38 s`) and `ident.go` (`49.16 s`) recompile, link, and run 25–27 test binaries including three 100-run `rapid` property suites (`TestRapidSwipeAndStoryEditSequenceInvariants` `1.39 s`, `TestScreenSyncRapid` `0.44 s`, `TestRapidDockReferenceMachine` `0.68 s`) on every plain `go test ./...`.
-- **Line-ratio drift [I]:** real production + guardrails sits at **`21,525`** lines at `5905ab6` (projected 100 % **~31.0k–33.7k** with S13, or **~27.3k–28.9k** without S13 — still awaiting owner sign-off to re-baseline [port-plan.md](port-plan.md) §4.1 from `24,000`).
+| Check | Stop number ([port-plan.md](port-plan.md) §4.2) | CP1 fixed (`1113144`) | CP2 pre-fix (`a252fda`) | CP2 post-consolidate (`5905ab6`) | CP2 final (`c7f8324`) | Result |
+|---|---:|---:|---:|---:|---:|---|
+| 3-copy `all` median (`go vet ./... && go test ./...`) | <= 30 s | 24.86 s (p90 36.39 s) | 37.88 s (p90 58.21 s) | 31.82 s (p90 51.67 s) | **28.58 s** (p90 45.15 s) | **PASS (-25 %)** |
+| 3-copy `http-handler` `all` / targeted median | targeted <= 5 s | 15.77 s / 2.41 s | 31.64 s / 10.89 s | 19.73 s / 4.23 s | **16.79 s / 3.46 s** | **PASS (-47 % / -68 %)** |
+| 3-copy `template-view` `all` / targeted median | — | 15.60 s / 1.85 s | 32.84 s / 2.63 s | 21.02 s / 2.27 s | **17.46 s / 1.77 s** | **PASS (-47 %)** |
+| 3-copy `domain-type` (`world.go`) `all` median | — | 33.30 s | 51.07 s | 44.38 s | **39.65 s** | **PASS (-22 %)** |
+| 3-copy `shared-type` (`ident.go`) `all` median / max | — (40 s at CP1) | 36.30 s / 38.10 s | 57.43 s / 72.42 s | 49.16 s / 59.18 s | **45.10 s / 47.64 s** | **PASS (-21 % / -34 %)** |
+| 3-copy overall targeted median | — (<= 5 s at CP1) | 1.57 s (max 3.13 s) | 2.45 s (max 12.81 s) | 1.99 s (max 5.03 s) | **1.69 s** (max 3.71 s) | **PASS** |
+| Measurement retries (flakes) | 0 | 0 | 5 | 0 | **0** | **PASS** |
+| 3-copy peak anon memory growth | <= 6 GiB | 0.632 GiB | 0.518 GiB | 0.779 GiB | **0.409 GiB** (peak 2.882 GiB) | **PASS** |
+| Warm zero-edit `go test ./...` | — | 0.39 s (0 uncached) | 0.46 s (0 uncached) | 0.45 s (0 uncached) | **0.41 s** (0 uncached) | **PASS** |
+| Warm `golangci-lint run ./...` | — | 1.35 s | 1.34 s | 1.33 s | **1.35 s** | **PASS** |
+| Uncached `go test -count=1 ./...` wall / sum | — | 21.20 s / 34.03 s | 11.71 s / 9.91 s | 16.68 s / 8.93 s | **7.12 s / 5.64 s** | **PASS** |
+| Full `./scripts/gate.sh` (race + rapid + TLC + 30 browser) | — | 55 s (10 browser) | 120 s (30 browser) | 83 s (30 browser) | **126 s** (cold `-race`; ~90 s warm) | **PASS** |
+| Packages / test binaries / SQLite / `render` | SQLite <= 3, `render` <= 4 | 63 / 40 / 4 / — | 73 / 48 / 3 / 23 | 41 / 33 / 3 / 4 | **41 / 33 / 3 / 4** | **PASS** |
+| Real prod + guardrails / projected 100 % | §4.1 re-baselined | 17,048 / 24.0k | 21,801 / ~31.3k–34.0k | 21,525 / ~31.0k–33.7k | **21,525 / ~32.5k** (~28.4k excl. S13) | **Re-baselined (owner approved)** |
 
-| Check | Stop number ([port-plan.md](port-plan.md) §4.2) | CP1 fixed (`1113144`) | CP2 pre-fix (`a252fda`) | CP2 post-consolidation (`5905ab6`) | Result |
-|---|---:|---:|---:|---:|---|
-| 3-copy `all` median (`go vet ./... && go test ./...`) | <= 30 s | 24.86 s (p90 36.39 s) | 37.88 s (p90 58.21 s) | **31.82 s** (p90 51.67 s) | **FAIL (+1.82 s)** |
-| 3-copy `http-handler` `all` / targeted median | targeted <= 5 s | 15.77 s / 2.41 s | 31.64 s / 10.89 s | **19.73 s / 4.23 s** | **PASS** |
-| 3-copy `template-view` `all` / targeted median | — | 15.60 s / 1.85 s | 32.84 s / 2.63 s | **21.02 s / 2.27 s** | **PASS (-36 %)** |
-| 3-copy `domain-type` (`world.go`) `all` median | — | 33.30 s | 51.07 s | **44.38 s** | **Improved (-13 %)** |
-| 3-copy `shared-type` (`ident.go`) `all` median / max | — (40 s at CP1) | 36.30 s / 38.10 s | 57.43 s / 72.42 s | **49.16 s / 59.18 s** | **Improved (-14 % / -18 %)** |
-| 3-copy overall targeted median | — (<= 5 s at CP1) | 1.57 s (max 3.13 s) | 2.45 s (max 12.81 s) | **1.99 s** (max 5.03 s) | **PASS** |
-| Measurement retries (flakes) | 0 | 0 | 5 | **0** | **PASS** |
-| 3-copy peak anon memory growth | <= 6 GiB | 0.632 GiB | 0.518 GiB | **0.779 GiB** (peak 2.569 GiB) | **PASS** |
-| Warm zero-edit `go test ./...` | — | 0.39 s (0 uncached) | 0.46 s (0 uncached) | **0.45 s** (0 uncached on repeat; 1.08 s / 3 uncached once after cross-wt warmup) | **PASS** |
-| Warm `golangci-lint run ./...` | — | 1.35 s | 1.34 s | **1.33 s** | **PASS** |
-| Full `./scripts/gate.sh` (race + SQLite rapid + TLC + 30 browser) | — | 55 s (10 browser) | 120 s (30 browser) | **83 s** (30 browser) | **PASS (-31 %)** |
-| Packages / test binaries / SQLite binaries / `render` binaries | SQLite <= 3, `render` <= 4 | 63 / 40 / 4 / — | 73 / 48 / 3 / 23 | **41 / 33 / 3 / 4** | **PASS** |
-| Real prod + guardrails / projected 100 % | ±15 % of 24k (20.4k–27.6k) | 17,048 / 24.0k | 21,801 / ~31.3k–34.0k | **21,525 / ~31.0k–33.7k** (or **~27.3k–28.9k** excl. S13) | **Needs §4.1 re-baseline** |
+## Final speed results (`c7f8324`, seconds, wall time) [K]
 
-## Post-consolidation speed results (`5905ab6`, seconds, wall time)
+### 1 copy (n per kind = 3)
+
+| kind | n | targeted median | targeted max | all median | all max |
+|---|--:|--:|--:|--:|--:|
+| domain-type (`world.go`) | 3 | 0.34 | 0.35 | 13.08 | 13.84 |
+| http-handler (`images.go`) | 3 | 1.43 | 1.45 | 6.11 | 6.12 |
+| template-view (`sidebar.html`) | 3 | 0.71 | 0.80 | 5.81 | 6.02 |
+| shared-type (`ident.go`) | 3 | 0.56 | 0.72 | 15.31 | 15.71 |
+| **overall** | **12** | **0.70 (p90 1.43)** | **1.45** | **9.41 (p90 15.31)** | **15.71** |
+
+Memory: idle anon 2.615 GiB, peak anon 2.884 GiB, anon growth 0.269 GiB; `memory.current` idle 7.426, peak 7.882, delta 0.456 GiB. Load before 2.61, max during 4.29; `rustc` max 0; wall 131 s; errors 0, retries 0.
+
+### 3 copies at once (n per kind = 9)
+
+| kind | n | targeted median | targeted max | all median | all max |
+|---|--:|--:|--:|--:|--:|
+| domain-type (`world.go`) | 9 | 1.07 | 1.37 | 39.65 | 42.59 |
+| http-handler (`images.go`) | 9 | 3.46 | 3.71 | 16.79 | 17.55 |
+| template-view (`sidebar.html`) | 9 | 1.77 | 2.14 | 17.46 | 18.02 |
+| shared-type (`ident.go`) | 9 | 1.44 | 2.34 | 45.10 | 47.64 |
+| **overall** | **36** | **1.69 (p90 3.52)** | **3.71** | **28.58 (p90 45.15)** | **47.64** |
+
+Memory: idle anon 2.473 GiB, peak anon 2.882 GiB, anon growth 0.409 GiB; `memory.current` idle 7.549, peak 8.000, delta 0.450 GiB. Load before 4.03, max during 13.59; `rustc` max 0; wall 385 s; errors 0, retries 0.
+
+### Final slowest packages (`c7f8324`, `go test -count=1 -json ./...`, no `-race`) [K]
+
+Wall time **7.12 s**, sum of 33 package times **5.64 s**:
+
+| Package | Time (s) | Cause |
+|---|--:|---|
+| `internal/testkit/jobsuite` | 1.31 | `TestAHungDesignFailsOnlyItsScenario` + D1 suite |
+| `internal/adapters/storage/sqlite` | 1.30 | `TestContract` (34 contract scenarios on disk SQLite + memstore) |
+| `internal/scenarios` | 0.99 | All 281 server scenarios + ordering + screen invariants |
+| `internal/bootstrap` | 0.47 | Real SQLite bootstrap + seeding + `.env` tests |
+| `internal/guardrails` | 0.40 | Repo walk + Go AST + spec coverage + hygiene |
+| `internal/promptproof` | 0.20 | Byte-for-byte prompt comparisons against recorded Rust JSON |
+| `internal/application/jobs` | 0.15 | D1 engine unit + edit + options tests |
+| `internal/adapters/datafiles` | 0.13 | Loads real `data/` files |
+| `internal/adapters/http/render` | 0.13 | Template render + screen-part contract checks |
+| `internal/adapters/llm` | 0.13 | Wire payload proofs + loopback HTTP tests |
+
+---
+
+## Intermediate post-consolidation results (`5905ab6`, before gating `rapid` suites)
 
 ### 1 copy (n per kind = 3)
 
