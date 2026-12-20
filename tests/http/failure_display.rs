@@ -1723,7 +1723,7 @@ async fn test_a_failure_line_from_an_earlier_jobs_tail_shows_after_a_newer_job_e
             .turn("First.")
             .fail_with_panic(Role::Options, "the first Options call panics")
             .turn("Second.")
-            .options("<suggestion>Step forward</suggestion>"),
+            .options("<Suggestion>Step forward</Suggestion>"),
     );
     let (app, state) = app_with_options_always_on(&model);
     let game = active_game_of(&state);

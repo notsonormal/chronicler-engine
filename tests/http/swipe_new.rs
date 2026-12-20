@@ -575,7 +575,7 @@ async fn test_event_retry_replaces_event_narration_with_new_swipe_http() {
 }
 
 const OFFERED_A: &str =
-    "<suggestion>Search the desk</suggestion><suggestion>Leave the hall</suggestion>";
+    "<Suggestion>Search the desk</Suggestion><Suggestion>Leave the hall</Suggestion>";
 
 /// The World where Gabriella waits in `room2`, over a Game whose Options toggle is `options_always_on`.
 fn gabriella_app(model: &Arc<ScriptedModel>, options_always_on: bool) -> (axum::Router, AppState) {

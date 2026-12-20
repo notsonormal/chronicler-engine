@@ -411,7 +411,7 @@ async fn test_retrigger_trigger_narration_failure_sets_failed_http() {
 }
 
 const SET_A: &str = "Search the desk";
-const SET_B: &str = "<suggestion>Open the gate</suggestion><suggestion>Feed the horse</suggestion>";
+const SET_B: &str = "<Suggestion>Open the gate</Suggestion><Suggestion>Feed the horse</Suggestion>";
 
 /// A Retrigger after a main Narration whose event Narration failed, with the dock showing set A
 /// and a Quantifier that would move the player to `room2`.

@@ -104,10 +104,10 @@ async fn test_send_accepted_during_options_drops_late_options_behind_newer_narra
     );
 }
 
-const SET_A: &str = "<suggestion>Search the desk</suggestion>\
-<suggestion>Question the guard</suggestion>";
-const SET_B: &str = "<suggestion>Open the gate</suggestion><suggestion>Feed the horse</suggestion>";
-const SET_C: &str = "<suggestion>Set C One</suggestion><suggestion>Set C Two</suggestion>";
+const SET_A: &str = "<Suggestion>Search the desk</Suggestion>\
+<Suggestion>Question the guard</Suggestion>";
+const SET_B: &str = "<Suggestion>Open the gate</Suggestion><Suggestion>Feed the horse</Suggestion>";
+const SET_C: &str = "<Suggestion>Set C One</Suggestion><Suggestion>Set C Two</Suggestion>";
 const WRITER_ENTRY: &str = r#"{"entries": [{"from": 1, "to": 1, "time": "Day 1, evening", "place": "The inn", "took_part": ["Mara"], "others": [], "what_happened": "Mara waited at the gate."}]}"#;
 
 const STARTED_WITH_NOTE: &str = "Keep the room cold.";
@@ -164,7 +164,7 @@ fn options_calls(model: &ScriptedModel) -> usize {
         .count()
 }
 
-// [docs/specs/options.md] SCENARIO: 31
+// [docs/specs/options.md] SCENARIO: 32
 #[tokio::test]
 async fn test_a_save_after_send_frees_changes_nothing_in_the_job_that_started_before_it() {
     // A toggle turned off after Send frees cancels no Options Step, and a Save of the author's
@@ -301,7 +301,7 @@ async fn hold_the_job_once_send_is_free(
     panic!("the Job never freed Send");
 }
 
-// [docs/specs/options.md] SCENARIO: 32
+// [docs/specs/options.md] SCENARIO: 33
 #[tokio::test]
 async fn test_late_options_show_until_a_newer_narration_saves_and_a_newer_set_drops_them() {
     let model = Arc::new(

@@ -365,7 +365,7 @@ async fn test_a_delete_of_the_last_message_clears_the_failure_line_the_options_f
     let (app, state) = app_with_options_always_on(
         ScriptedModel::new()
             .turn("You look around.")
-            .options("<suggestion>Search the desk</suggestion>")
+            .options("<Suggestion>Search the desk</Suggestion>")
             .failed(Role::Narrator),
     )
     .await;
