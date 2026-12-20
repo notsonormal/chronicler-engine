@@ -67,15 +67,15 @@ A third slash command, `/options`, runs the Options agent on demand, with an opt
 
 ## Objectives and the generations
 
-The current Objective of a World touches each generation in two ways. The Quantifier may be asked `objective_done` after it, and it may add to the count of Narrations of the Objective.
+The `current` Objectives of a World touch generations through the Narration count and `done_by` Triggers. A Narration adds 1 to the count of each `current` Objective. When an event Narration from a `done_by` Trigger saves, its Swipe state marks that Objective `done`.
 
-| Generation | Quantifier runs | Asks `objective_done` | Adds to the count |
-|---|---|---|---|
-| Action, Continue, Guide, Autoplay Option | yes | yes | yes |
-| Retry, Rewrite then use | yes, from the state before the Message | yes | once, because the start state is older |
-| Event Narration, Retrigger | yes | yes | no |
-| Impersonate Input | yes | no | no |
-| Draft of typed input, Rewrite Draft call | no | no | no |
+| Generation | Quantifier runs | Adds to the count |
+|---|---|---|
+| Action, Continue, Guide, Autoplay Option | yes | yes |
+| Retry, Rewrite then use | yes, from the state before the Message | once, because the start state is older |
+| Event Narration, Retrigger | yes | no |
+| Impersonate Input | yes | no |
+| Draft of typed input, Rewrite Draft call | no | no |
 
 An Autoplay Cycle is an Impersonate and a Continue, so it adds one. The opening adds none. The count measures the player's turns, so an event Narration belongs to the turn that fired it.
 

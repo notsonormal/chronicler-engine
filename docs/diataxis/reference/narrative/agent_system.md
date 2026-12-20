@@ -7,7 +7,7 @@ title: Agent System
 
 An Agent implements one of the hook traits: `BeforeNarrationAgent`, `AfterNarrationAgent` or `EndOfJobAgent`. `AgentRunner` holds the optional Agents, which `AppSettings` names. The engine works with zero optional Agents.
 
-Three Agents exist. The Quantifier (`QuantifierAgent`) finds the Characters present and any movement destination, and says whether the current Objective is done when it has a "done when" sentence. The Options agent (`OptionsGeneratorAgent`) writes the offered Options. The story memory writer (`StoryMemoryWriter`) writes the memory entries of the story memory. The story memory writer is always on. The wiring builds it next to the Narrator, outside `AppSettings`, and the Job holds it apart from `AgentRunner`.
+Three Agents exist. The Quantifier (`QuantifierAgent`) finds the Characters present and any movement destination. The Options agent (`OptionsGeneratorAgent`) writes the offered Options. The story memory writer (`StoryMemoryWriter`) writes the memory entries of the story memory. The story memory writer is always on. The wiring builds it next to the Narrator, outside `AppSettings`, and the Job holds it apart from `AgentRunner`.
 
 ## Hooks
 
@@ -27,7 +27,7 @@ Each Agent receives a different view of the World and its people. The story memo
 
 The Quantifier receives `<PreviousCharactersPresent>` with who was present and each Character's updated `description`. It also receives `<AvailableCharacterIds>` and `<AvailableRooms>` without Regions, to track movement and presence. The Quantifier receives the World cards with the Game's stored card changes applied. The Options agent uses the narrator's prompt assembly and hold-back gate for memory entries and card changes.
 
-The current Objective reaches the Quantifier in `WorldView` and Options in its hook input. The Quantifier sees only its "done when" sentence. `build_system_prompt` generates that block after the data block. The block is absent for an Impersonate and for an Objective that a Trigger ends. Options sees the direction. The story memory writer sees none.
+Options receives the `current` Objectives in World order in its hook input and sees their directions. The Quantifier tracks only Characters present and movement. The story memory writer reads only cast and history context.
 
 ## Options
 

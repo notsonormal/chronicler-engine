@@ -132,13 +132,7 @@ impl ObjectiveStreamPlacer<'_> {
         acc: &mut StreamAccumulator,
     ) -> bool {
         if let Some(pos) = start_target {
-            let (block, keys) = render_objective_started(
-                self.world,
-                objective,
-                OBJECTIVE_STARTED_HEADER,
-                self.template_vars,
-            );
-            acc.prompted_entries.extend(keys);
+            let block = self.render_and_record_start(objective, OBJECTIVE_STARTED_HEADER, acc);
             acc.per_kept_starts[pos].push(block);
             // Emit an end on the same anchor after its start so material precedes the end status.
             if end_target == Some(pos) {
@@ -153,25 +147,25 @@ impl ObjectiveStreamPlacer<'_> {
             return false;
         }
         if kept_from == 0 {
-            let (block, keys) = render_objective_started(
-                self.world,
-                objective,
-                OBJECTIVE_STARTED_HEADER,
-                self.template_vars,
-            );
-            acc.prompted_entries.extend(keys);
+            let block = self.render_and_record_start(objective, OBJECTIVE_STARTED_HEADER, acc);
             acc.at_opening.push(block);
         } else if state.is_current() && self.has_keyed_material(objective) {
-            let (block, keys) = render_objective_started(
-                self.world,
-                objective,
-                OBJECTIVE_POST_CUT_HEADER,
-                self.template_vars,
-            );
-            acc.prompted_entries.extend(keys);
+            let block = self.render_and_record_start(objective, OBJECTIVE_POST_CUT_HEADER, acc);
             acc.post_cut.push(block);
         }
         false
+    }
+
+    fn render_and_record_start(
+        &self,
+        objective: &Objective,
+        header: &str,
+        acc: &mut StreamAccumulator,
+    ) -> String {
+        let (block, keys) =
+            render_objective_started(self.world, objective, header, self.template_vars);
+        acc.prompted_entries.extend(keys);
+        block
     }
 
     fn anchor_for(

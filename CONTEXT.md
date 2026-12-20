@@ -29,12 +29,25 @@ A static, authored template: its map of Rooms, its Characters, its Triggers, its
 _Avoid_: Setting, environment
 
 **Scenario**:
-A part of a World: the starting state of a new Game. It has its starting Room, its opening text and the Characters present. It also has the Triggers already fired at the start and the Objective that the story starts at. A scenario of `docs/specs/` is a spec scenario, not this term.
+A part of a World: the starting state of a new Game. It has its starting Room, its opening text and the Characters present. It also has the Triggers already fired at the start and the list of Objectives that start current. A scenario of `docs/specs/` is a spec scenario, not this term.
 _Avoid_: Campaign, module
 
 **Objective**:
-One step of the story of a World. A World has an ordered list of them, and one is current in a Game. The narrator sees only the direction of the current one. The direction is pressure from the world and the Characters, never a task for the Persona. The Quantifier says when an Objective is done, or a named Trigger ends it. Then the next one becomes current.
+One beat of the story of a World. Each Objective names its `needs` (the Objectives that must end before it starts) and its `material` (keyed lore entries that load when it becomes current). Every Objective whose `needs` have ended can be current at once. The narrator sees the directions of all current Objectives, in World order. The direction is pressure from the world and the Characters, never a task for the Persona. A named `done_by` Trigger can end an Objective, and an Objective stays ended until a Retry.
 _Avoid_: Quest, goal, mission, chapter
+
+**Needs**:
+The list of Objective keys that an Objective waits on before it becomes `current`. When an Objective becomes `done`, every unended Objective that it needs (directly or through others) becomes `skipped`.
+
+**Material**:
+The list of keyed Lore entry keys on an Objective. Its entries render in `<ObjectiveStarted>` when the Objective becomes current, and return after a history cut only while the Objective stays `current`.
+
+**Objective states**:
+The four states of an Objective in a Swipe state:
+- **`waiting`**: waiting for at least one Objective in its `needs` to end.
+- **`current`**: active now, with a count of Narrations since it started.
+- **`done`**: completed, or assumed completed at a Scenario start.
+- **`skipped`**: passed over without finishing because a later Objective that needed it became `done`.
 
 **Region**:
 A named area of a World's map that groups Rooms. An added Room inherits the Region of the Room the Persona moved from.
@@ -156,7 +169,7 @@ A condition in a World that, when a Game's state meets it, loads entries and can
 _Avoid_: Trigger event, hook, callback
 
 **Quantifier**:
-The Agent that reads the new text of a generation and gives the Quantifier result. The result holds the Characters present and the Persona's destination, with a description when the destination is a new place. While the current Objective has a "done when" sentence, it also says whether that sentence is true.
+The Agent that reads the new text of a generation and gives the Quantifier result. The result holds the Characters present and the Persona's destination, with a description when the destination is a new place.
 _Avoid_: Scorer, evaluator
 
 **Role**:
@@ -251,7 +264,7 @@ _Avoid_: History cap, history limit, history budget
 ### State
 
 **Swipe state**:
-The part of a Game's state that one Swipe holds. It has the Room, added Rooms, Characters present, encounters, fired Triggers, loaded entries, the current Objective with its count of Narrations and any event record. Every Swipe has one.
+The part of a Game's state that one Swipe holds. It has the Room, added Rooms, Characters present, encounters, fired Triggers, loaded entries, the state of every Objective (with its Narration count when `current`) and any event record. Every Swipe has one.
 _Avoid_: Snapshot, save, checkpoint
 
 **Current state**:

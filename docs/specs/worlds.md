@@ -334,12 +334,12 @@ Then the response is a 200 with an empty body
 And the stored World keeps its Triggers and its Lorebook
 ```
 
-#### Scenario 25: A World update keeps its Objectives and the Objective of a Scenario
+#### Scenario 25: A World update keeps its Objectives (with `needs` and `material`) and each Scenario's `objectives` list
 
 ```gherkin
-Given a seeded World with Objectives and a Scenario that names one of them
+Given a seeded World with Objectives carrying `needs` and `material`, and a Scenario whose `objectives` list names starting Objectives
 When the client POST /worlds/{key} with the full World form
 Then the response is a 200 with an empty body
-And the stored World keeps its Objectives
-And its Scenario still names the Objective
+And the stored World keeps its Objectives with their `needs` and `material`
+And its Scenario keeps its `objectives` list
 ```

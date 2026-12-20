@@ -8,7 +8,9 @@ Endpoints:
 - `POST /worlds/:key/triggers/:trigger_key/delete`
 - `POST /worlds/:key/triggers/:trigger_key/move`
 
-Triggers belong to a World. A Trigger that the editor saves names one Character, a meeting count, a narration and a repeat flag, and it can name one Room. The editor cannot set a Region or loads. A World file can set both. An edit keeps the stored loads. It keeps the stored Region unless the form names a Room, because a Trigger matches by one Room or one Region and never both.
+Triggers belong to a World. A Trigger that the editor saves names one Character, a meeting count, a narration and a repeat flag, and it can name one Room. The editor cannot set a Region, loads, an Objective, or an `after` count. A World file can set them. An edit keeps the stored loads, Objective, and `after` count. It keeps the stored Region unless the form names a Room, because a Trigger matches by one Room or one Region and never both.
+
+A Trigger's `objective` condition requires that Objective to be `current`, and `after` counts that Objective's own Narrations. When a `done_by` Trigger carries an event Narration, its Objective ends in the event Narration's Swipe state, so a failed event call ends nothing.
 
 A save answers an empty 200 on success. An invalid input or out-of-bounds move answers a 400 error fragment. A missing World or Trigger answers a 404 error fragment.
 

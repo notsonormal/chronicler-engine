@@ -37,15 +37,7 @@ The model reports which Characters are present now. The engine derives who enter
 
 Presence detection and transition reasoning are different jobs. Presence detection is structured extraction over a fixed schema: the model names the Characters it can see in the scene. Transition reasoning would require the model to track prior state across calls and infer who moved since the last result. This is less reliable than a set diff. The engine computes that diff over two lists it already holds. Asking the model for the harder job would couple observation and inference in the same call.
 
-## The done question in the Quantifier's prompt
-
-When the current Objective has a "done when" sentence, the Quantifier answers one more field, `objective_done`. The question is generated into the Quantifier's System prompt, after its data block, and not stored in the preset. A World without Objectives then sends no extra words, and no stored preset needs a migration.
-
-The question adds no call. The Quantifier already reads the new text of every Narration, and "has this sentence become true" is a small reading of the same text. A second call per Narration would cost a call for each Action of every Game that has an Objective.
-
-The answer is read leniently. Only the JSON value `true` counts, and any other value reads as false. A wrong answer to this one question must never cost the Characters or the movement, which the game rules need.
-
-A missing or failed Quantifier reads as false. An Objective with a "done when" then stays current. One that a Trigger ends still moves. The Quantifier is not asked about an Impersonate, because a player attempt is no outcome.
+The Quantifier handles only scene presence and movement, keeping Objective completion separate from per-turn spatial extraction.
 
 ## Document References
 

@@ -22,8 +22,8 @@ Every card list renders in Character id order.
 The layers sit in these prompt parts, in this order:
 
 1. The system part holds Layer 0.
-2. The first user part holds Layers 1 to 3. Before any history cut, it also holds keyed entries anchored before the first kept Message. After a history cut, it holds `<StoryMemory>` and any post-cut `<LoadedLore>` block.
-3. One prompt part for each history entry holds Layer 4, with any keyed `<LoadedLore>` block anchored at that Message placed right after it.
+2. The first user part holds Layers 1 to 3. Before any history cut, it also holds keyed entries and `<ObjectiveStarted>` blocks anchored at opening. After a history cut, it holds `<StoryMemory>`, any post-cut `<LoadedLore>` block, and post-cut `<ObjectiveStarted>` blocks for active Objectives with keyed material.
+3. One prompt part for each history entry holds Layer 4, with any keyed `<LoadedLore>` block and Objective lifecycle blocks (`<ObjectiveStarted>`, `<ObjectiveEnded>`) anchored at that Message placed right after it.
 4. Layers 5 to 9 and the post-history splice join the last prompt part of the list when it is a `user` part. That part is the last history entry, or the first `user` part when no entry is kept. Otherwise they make one new final `user` part. So the end of the list never has two `user` parts in a row that the blocks made. The assembler does not merge entries of one role. A cut can leave an Input as the first history entry, next to the first `user` part.
 
 | Layer | Name | SillyTavern Equivalent | Prompt part | Content |
@@ -32,10 +32,10 @@ The layers sit in these prompt parts, in this order:
 | 1 | Character Cards | Character Description | first `user` | `<CharacterCards>` cards for every always-on Character (after active card changes), including secrets, relationships to always-on Characters, and example dialogue |
 | 2 | Player | Persona Description | first `user` | `<Persona>` Persona card (after active card changes), including `secrets`, `relationships` when non-empty, and `example_dialogue` when set. On an Impersonate generation and a Draft of an Input, `<Persona>` holds **only** non-empty `secrets`, `relationships`, and `example_dialogue` (because the impersonate preset supplies the rest) and is omitted when all three are empty |
 | 3 | World Info | World Info / Lorebook | first `user` | `<WorldLore>` world name, world description, and every always-on lore entry |
-| 4 | History | Chat History | one prompt part for each entry | The conversation history, wrapped and cut as the History section says, with `<LoadedLore>` blocks anchored after matching Messages |
+| 4 | History | Chat History | one prompt part for each entry | The conversation history, wrapped and cut as the History section says, with `<LoadedLore>`, `<ObjectiveStarted>`, and `<ObjectiveEnded>` blocks anchored after matching Messages |
 | 5 | Game State | Context | last `user` | `<GameState>` current room name and description |
 | 6 | Characters Present | Character Description | last `user` | `<CharactersPresent>` comma-separated names of the Characters in the current Room, in id order, or `nobody` |
-| 7 | Author's Note | Author's Note | last `user` | `<AuthorsNote>` the Author's Note of the Game, then `<Objective>` a plan lead-in and the direction of the current Objective. Each is left out when blank. The `<Objective>` block is also left out on an Impersonate generation, on a Draft of an Input, and when no Objective is current |
+| 7 | Author's Note | Author's Note | last `user` | `<AuthorsNote>` the Author's Note of the Game, then `<Objective>` a plan lead-in and the directions of all `current` Objectives in World order. Each is left out when blank. The `<Objective>` block is also left out on an Impersonate generation, on a Draft of an Input, and when no Objective is `current` |
 | 8 | User Input | User Message | last `user` | `<PlayerInput>` sanitized current player input. Left out when it is blank, or when its text is the last history entry already |
 | 9 | Guide | — | last `user` | Transient guide text on a Guided Generation. Left out otherwise, or when it is blank |
 
@@ -61,6 +61,12 @@ Loaded keyed entries render inside `<LoadedLore>` blocks with a short lead-in li
 Before any history cut, entries anchored before the first kept Message appear in a `<LoadedLore>` block after `<WorldLore>`, with no `<StoryMemory>` block. Entries anchored at or after the first kept Message appear in a `<LoadedLore>` block after their anchor Message.
 
 After a history cut, pre-cut entries appear in a post-cut `<LoadedLore>` block right after `<StoryMemory>`. They appear there when `<Opening>`, a visible memory entry, or a matching repeating Trigger names or holds them. Another pre-cut entry can match a kept Message or active steering text. That entry renders in a `<LoadedLore>` block after the first matching kept Message or the last kept Message. Pre-cut entries that match none of these stay out of that prompt.
+
+## Objective Lifecycle Stream
+
+Objective starts and ends render as append-only blocks in the history stream, in World Objective order. When an Objective becomes `current` at a Message, `<ObjectiveStarted>` appends at that Message with the Objective key and any keyed lore entries in its `material`. When an Objective ends (`done` or `skipped`) at a Message, `<ObjectiveEnded>` appends at that Message with the Objective key and its end status. When one Objective ends at a Message and another starts there, `<ObjectiveEnded>` sits before `<ObjectiveStarted>`. When the same Objective starts and ends at one Message, `<ObjectiveStarted>` sits before `<ObjectiveEnded>`.
+
+When a history cut drops the Message where a `current` Objective started and that Objective has keyed `material`, `<ObjectiveStarted>` returns after `<StoryMemory>` and any post-cut `<LoadedLore>` block. Once an Objective ends, a history cut drops its `<ObjectiveStarted>` block. Objective `material` renders only inside `<ObjectiveStarted>` and never enters `loaded_entries` or `<LoadedLore>`.
 
 ## History
 
@@ -114,7 +120,7 @@ For `<PlayerInput>`, `<Request>`, and `<Direction>`, prompt sanitization replace
 
 The template engine substitutes template variables into author-controlled text at render time. They hold the player persona's fields and the Game's Perspective and Tense. Narrator calls also fill the System preset's narration length rule, and Options calls fill the option count.
 
-In the Narrator and Options calls, the text covers the preset fields, the Author's Note, and the Objective direction. It also covers the World, lore entry, Room, Persona, Character, and rule text. In the Quantifier call, it covers the preset text and the present Characters' descriptions. That call always uses third person and past tense.
+In the Narrator and Options calls, the text covers the preset fields, the Author's Note, and each Objective direction and material entry. It also covers the World, lore entry, Room, Persona, Character, and rule text. In the Quantifier call, it covers the preset text and the present Characters' descriptions. That call always uses third person and past tense.
 
 ## Prompt Presets
 

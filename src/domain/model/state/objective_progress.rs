@@ -78,15 +78,15 @@ impl ObjectiveProgress {
     }
 
     pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        Self(BTreeMap::new())
     }
 
     pub fn get(&self, key: &str) -> Option<&ObjectiveState> {
         self.0.get(key)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (&str, &ObjectiveState)> {
@@ -209,35 +209,29 @@ impl ObjectiveProgress {
         // Mark all newly done Objectives before skipping dependencies so that completing
         // both a dependent and its dependency in the same apply leaves both `Done`.
         for &key in &valid_done {
-            if self.is_ended(key) {
-                continue;
-            }
-            let started_at = self.0.get(key).and_then(ObjectiveState::started_at);
-            self.0.insert(
-                key.to_string(),
-                ObjectiveState::Done {
-                    started_at,
-                    ended_at: Some(current_message),
-                },
-            );
+            self.end_if_active(key, |started_at| ObjectiveState::Done {
+                started_at,
+                ended_at: Some(current_message),
+            });
         }
 
         let to_skip = Self::transitive_needs(objectives, valid_done.iter().copied());
         for key in to_skip {
-            if self.is_ended(key) {
-                continue;
-            }
-            let started_at = self.0.get(key).and_then(ObjectiveState::started_at);
-            self.0.insert(
-                key.to_string(),
-                ObjectiveState::Skipped {
-                    started_at,
-                    ended_at: current_message,
-                },
-            );
+            self.end_if_active(key, |started_at| ObjectiveState::Skipped {
+                started_at,
+                ended_at: current_message,
+            });
         }
 
         self.promote_ready(objectives, current_message)
+    }
+
+    fn end_if_active(&mut self, key: &str, make_state: impl FnOnce(Option<i64>) -> ObjectiveState) {
+        if self.is_ended(key) {
+            return;
+        }
+        let started_at = self.0.get(key).and_then(ObjectiveState::started_at);
+        self.0.insert(key.to_string(), make_state(started_at));
     }
 
     fn promote_ready<'a>(

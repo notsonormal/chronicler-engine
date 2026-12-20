@@ -533,3 +533,53 @@ fn a_delete_of_a_game_removes_its_messages_swipes_rewrites_dock_and_llm_messages
         );
     }
 }
+
+#[test]
+fn loading_a_legacy_single_objective_swipe_state_returns_an_actionable_database_error() {
+    let pool = DbPool::new(":memory:").expect("in-memory db should open");
+    let storage = Storage::new_sqlite(pool.clone());
+    let (game_id, message_id) = game_with_message(&storage, "Legacy", "Opening.", "room1");
+
+    let legacy_json: String = pool
+        .conn()
+        .query_row(
+            "SELECT json_set(state, '$.objective', json('{\"current\":{\"key\":\"a\",\"narrations\":1}}')) \
+             FROM message_swipes WHERE message_id = ?1 AND swipe_index = 0",
+            rusqlite::params![message_id as i64],
+            |row| row.get(0),
+        )
+        .expect("json_set builds legacy swipe state");
+    pool.conn()
+        .execute(
+            "UPDATE message_swipes SET state = ?1 WHERE message_id = ?2 AND swipe_index = 0",
+            rusqlite::params![legacy_json, message_id as i64],
+        )
+        .expect("legacy state writes");
+
+    let Err(window_err) = storage.stories().window(game_id, 10) else {
+        panic!("window must refuse legacy SwipeState");
+    };
+    let swipe_err = storage
+        .stories()
+        .swipe_state(
+            game_id,
+            SwipeAt {
+                message: message_id,
+                swipe: 0,
+            },
+        )
+        .expect_err("swipe_state must refuse legacy SwipeState");
+
+    for err in [window_err, swipe_err] {
+        assert!(
+            matches!(err, EngineError::Database { .. }),
+            "expected EngineError::Database, got {err:?}"
+        );
+        let message = err.to_string();
+        assert!(
+            message.contains("old single-objective swipe state format")
+                && message.contains("start a new database"),
+            "expected clear legacy format error, got: {message}"
+        );
+    }
+}
