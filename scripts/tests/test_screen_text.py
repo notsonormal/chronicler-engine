@@ -65,8 +65,8 @@ def screen(story="", sidebar=EMPTY_SIDEBAR, status=READY, options=""):
     )
 
 
-def read(story="", **parts):
-    return screen_text.read_screen(screen(story, **parts))
+def read(story="", include_options=False, **parts):
+    return screen_text.read_screen(screen(story, **parts), include_options=include_options)
 
 
 class RealScreenTests(unittest.TestCase):
@@ -258,6 +258,81 @@ class StatusTests(unittest.TestCase):
         )
 
         self.assertEqual(read(status=status).text, "Status: The narrator failed.")
+
+
+class OptionsTests(unittest.TestCase):
+    def test_options_dock_shows_the_label_and_numbered_shown_text_without_buttons_forms_or_raw_text(self):
+        options = (
+            '<div class="options-strip">'
+            '<div class="options-label">'
+            '<span>Options — pick one, or type your own</span>'
+            '<form class="options-regen-form" hx-post="/action/check">'
+            '<input type="hidden" name="command" value="/options" />'
+            '<button type="submit" class="mini-btn" title="New options" aria-label="New options">Regen</button>'
+            "</form></div>"
+            '<div class="option-item">'
+            f'<button type="button" class="option-btn" data-raw-text="{OPTION_MARKER}" onclick="useOption(this)">'
+            '<em>Ask</em> the <q>guard</q></button>'
+            '<button type="button" class="mini-btn" title="Edit before send">Edit</button>'
+            "</div>"
+            '<div class="option-item">'
+            '<button type="button" class="option-btn" data-raw-text="/walk north">Walk north</button>'
+            "</div></div>"
+        )
+
+        screen_read = read(entry("narration", "<p>Hello.</p>"), include_options=True, options=options)
+
+        self.assertEqual(
+            screen_read.text,
+            "Hello.\n\n"
+            "Options — pick one, or type your own\n"
+            "1. Ask the \u201cguard\u201d\n"
+            "2. Walk north\n\n"
+            "Status: Ready",
+        )
+        self.assertEqual(
+            screen_read.options,
+            (
+                screen_text.ScreenOption("Ask the \u201cguard\u201d", OPTION_MARKER),
+                screen_text.ScreenOption("Walk north", "/walk north"),
+            ),
+        )
+        self.assertIsNone(screen_read.options_failure)
+        for hidden_text in (OPTION_MARKER, "/walk north", "/options", "New options", "Edit before send", "Regen"):
+            self.assertNotIn(hidden_text, screen_read.text)
+
+    def test_options_failure_shows_only_the_failure_line_without_details(self):
+        options = (
+            '<div class="options-notice" role="status">'
+            '<span class="options-notice-line">Options generation failed</span>'
+            '<details class="options-notice-details" data-keep="open">'
+            "<summary>Details</summary><pre>secret raw error body</pre></details></div>"
+        )
+
+        screen_read = read(entry("narration", "<p>Hello.</p>"), include_options=True, options=options)
+
+        self.assertEqual(screen_read.text, "Hello.\n\nOptions generation failed\n\nStatus: Ready")
+        self.assertEqual(screen_read.options, ())
+        self.assertEqual(screen_read.options_failure, "Options generation failed")
+        self.assertNotIn("Details", screen_read.text)
+        self.assertNotIn("secret raw error body", screen_read.text)
+
+    def test_empty_options_dock_adds_no_section(self):
+        screen_read = read(entry("narration", "<p>Hello.</p>"), include_options=True, options="")
+
+        self.assertEqual(screen_read.text, "Hello.\n\nStatus: Ready")
+        self.assertEqual(screen_read.options, ())
+        self.assertIsNone(screen_read.options_failure)
+
+    def test_reading_with_options_refuses_a_page_missing_options_dock(self):
+        body = (
+            '<template data-part="story-log"></template>'
+            '<template data-part="visual-sidebar"></template>'
+            '<template data-part="status-display"></template>'
+        )
+
+        with self.assertRaisesRegex(screen_text.ScreenError, "options-dock"):
+            screen_text.read_screen(body, include_options=True)
 
 
 if __name__ == "__main__":

@@ -7,10 +7,12 @@ Message ids, tooltips, the swipe and Rewrite controls, the timestamps and the hi
 A closed ``details`` shows its summary only. A ``q`` element shows its curly quotes, as a
 browser does.
 
-Three parts are read: ``story-log``, ``visual-sidebar`` and ``status-display``. The
-``options-dock`` part is not asked for, and the reader ignores it when it comes: the
-player never sees an Option. The Room image has no text, so its ``alt``, which holds the
-Room name, is the one attribute that the reader takes.
+Three parts are always read: ``story-log``, ``visual-sidebar`` and ``status-display``.
+When Options are off, ``options-dock`` is not asked for and ignored when it comes. When
+Options are on, ``options-dock`` is read for its label and the numbered Options (or the
+failure line), while ``data-raw-text`` stays out of the screen text and goes only to the
+harness. The Room image has no text, so its ``alt``, which holds the Room name, is the one
+attribute that enters the text.
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ from dataclasses import dataclass
 from html.parser import HTMLParser
 
 SCREEN_PARTS_READ = ("story-log", "visual-sidebar", "status-display")
+SCREEN_PARTS_WITH_OPTIONS = ("story-log", "visual-sidebar", "options-dock", "status-display")
 
 VOID_TAGS = frozenset({"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"})
 UNREAD_TAGS = frozenset({"button", "svg", "script", "style", "input", "textarea", "select", "img"})
@@ -37,12 +40,20 @@ class ScreenError(Exception):
 
 
 @dataclass(frozen=True)
+class ScreenOption:
+    text: str
+    raw_text: str
+
+
+@dataclass(frozen=True)
 class Screen:
     """``message_count`` counts the Messages of the story log, so the harness can compare it with the
     stored story."""
 
     text: str
     message_count: int
+    options: tuple[ScreenOption, ...] = ()
+    options_failure: str | None = None
 
 
 class Node:
@@ -138,9 +149,13 @@ def flow(node, out):
         out.append("\n\n")
 
 
-def text_of(node):
+def text_of(node, children_only=False):
     out = []
-    flow(node, out)
+    if children_only:
+        for child in node.children:
+            flow(child, out)
+    else:
+        flow(node, out)
     lines = [re.sub(r" +", " ", line).strip() for line in "".join(out).split("\n")]
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
@@ -179,14 +194,48 @@ def sidebar_text(part):
     return "\n".join(lines)
 
 
-def read_screen(body):
-    """The text of one screen, in the order of the page: the story, then the Room and the Characters,
-    then the status line."""
+def options_dock_text(part):
+    notice = part.find("options-notice")
+    if notice is not None:
+        line_node = notice.find("options-notice-line") or notice
+        failure = text_of(line_node)
+        return failure, (), failure
+    strip = part.find("options-strip")
+    if strip is None:
+        return "", (), None
+    options = tuple(
+        ScreenOption(shown, btn.attrs.get("data-raw-text", shown))
+        for btn in strip.find_all("option-btn")
+        for shown in (text_of(btn, children_only=True),)
+    )
+    if not options:
+        return "", (), None
+    label_node = strip.find("options-label")
+    label = text_of(label_node) if label_node is not None else ""
+    lines = [label] if label else []
+    lines.extend(f"{index}. {option.text}" for index, option in enumerate(options, start=1))
+    return "\n".join(lines), options, None
+
+
+def read_screen(body, include_options=False):
+    """The text of one screen, in the order of the page: the story, the Room and the Characters,
+    the Options when read, then the status line."""
     parts = parse_parts(body)
-    missing = [name for name in SCREEN_PARTS_READ if name not in parts]
+    expected = SCREEN_PARTS_WITH_OPTIONS if include_options else SCREEN_PARTS_READ
+    missing = [name for name in expected if name not in parts]
     if missing:
         raise ScreenError(f"the screen answer holds no part {', '.join(missing)}")
     sections, count = story_log_text(parts["story-log"])
     sections.append(sidebar_text(parts["visual-sidebar"]))
+    options, options_failure = (), None
+    if include_options:
+        dock_text, options, options_failure = options_dock_text(parts["options-dock"])
+        if dock_text:
+            sections.append(dock_text)
     sections.append(f"Status: {text_of(parts['status-display'])}")
-    return Screen("\n\n".join(section for section in sections if section), count)
+    return Screen(
+        "\n\n".join(section for section in sections if section),
+        count,
+        options=options,
+        options_failure=options_failure,
+    )
