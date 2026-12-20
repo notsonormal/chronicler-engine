@@ -5,7 +5,6 @@ use std::ops::Range;
 use crate::domain::model::memory_entry::MemoryEntries;
 use crate::domain::model::state::message_types::StoryRow;
 
-/// The share of the history space that the kept history fills after a cut, in percent.
 const KEPT_AFTER_CUT_PERCENT: usize = 75;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,10 +48,8 @@ impl HistoryCut {
         cut
     }
 
-    /// Drops the fewest oldest kept Messages for which `fits` accepts the candidate
-    /// `kept_from`, as one block, or all Messages when none does. `fits` runs once on the
-    /// cut as it is, and when that fails, about log2(Messages) times more, never on the
-    /// cut with no Message kept. It needs: once a `kept_from` fits, every later one fits too.
+    /// Only calls `fits` on non-empty cuts (`kept_from < message_count`), and requires `fits`
+    /// to be monotonic once it returns `true`.
     pub fn drop_until_fits(&mut self, mut fits: impl FnMut(usize) -> bool) {
         let block_start = self.kept_from;
         if block_start >= self.message_count || fits(block_start) {
@@ -118,7 +115,7 @@ impl HistoryCut {
     }
 }
 
-/// The Messages of one story memory writer call, in story order. Never empty.
+/// Non-empty, in story order.
 #[derive(Debug, Clone, Copy)]
 pub struct LeavingMessages<'a>(&'a [StoryRow]);
 
@@ -139,10 +136,8 @@ impl<'a> LeavingMessages<'a> {
         self.0[self.0.len() - 1].id
     }
 
-    /// The writer calls of one cut, oldest first: the dropped Messages no entry covers,
-    /// up to one history space, so no call passes the window. A call holds at most
-    /// `call_limit` tokens and at least one Message, so the story memory moves on.
-    /// `entry_tokens` must be the sizes of `history` that the cut was made from.
+    /// Caps total dropped Messages at `cut.history_space()`, and takes at least one Message
+    /// per call past `call_limit` so story memory always advances.
     pub fn writer_calls(
         history: &'a [StoryRow],
         entry_tokens: &[usize],
@@ -172,8 +167,6 @@ impl<'a> LeavingMessages<'a> {
         calls
     }
 
-    /// The number of leading entries whose tokens sum to at most `limit`, and at least
-    /// one when `tokens` is not empty.
     fn leading_within(tokens: &[usize], limit: usize) -> usize {
         let mut sum = 0;
         tokens

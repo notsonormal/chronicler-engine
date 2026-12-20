@@ -479,8 +479,6 @@ fn options_places_loaded_entries_inline_and_post_cut_only_when_cut_drops_anchor(
     assert!(!no_cut_user.contains("CARLA_REL_TO_UNLOADED"));
     assert!(no_cut_user.contains(DRAMATIC_IRONY_CLOSING_LINE));
 
-    // With a cut dropping Messages 1-3 (leaving 4-6), Mara (anchored at 2, named in memory) moves
-    // under "Still active from earlier in the story:", while the ride entry (anchored at 5) stays inline.
     let memories = MemoryEntries::new(vec![MemoryEntry {
         from: 1,
         to: 3,

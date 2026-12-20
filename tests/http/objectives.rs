@@ -29,7 +29,6 @@ fn objective(key: &str, direction: &str) -> Objective {
     }
 }
 
-/// The Objectives of the story: "arrive" ends by an answer, "leave" by a Trigger, "end" by none.
 fn objectives() -> Vec<Objective> {
     vec![
         Objective {
@@ -44,7 +43,6 @@ fn objectives() -> Vec<Objective> {
     ]
 }
 
-/// A Trigger with no Character and no condition, held to an Objective and a count.
 fn timed_trigger(key: &str, objective: &str, after: Option<u32>, direction: &str) -> Trigger {
     Trigger {
         key: key.to_string(),

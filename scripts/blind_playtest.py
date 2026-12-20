@@ -103,7 +103,7 @@ class BlindError(TrialError):
 
 
 class Refusal(Exception):
-    """An answer of the player that the harness will not use."""
+    pass
 
 
 class ActionChoice(NamedTuple):
@@ -200,9 +200,6 @@ def usage_of_answer(answer):
 
 
 class Player:
-    """The model call of the blind player. It holds no database connection and no HTTP client:
-    its only input is the text that it is given."""
-
     def __init__(self, style, brief, connection, context, calls_path, options_always_on=False):
         self.style = style
         self.brief = brief
@@ -217,8 +214,6 @@ class Player:
         return self.context.spent
 
     def ask(self, kind, cycle, messages, accept):
-        """Asks again once after a failed call, a cut-off answer or a refused answer. A stop of the
-        context (a spent budget, repeated failures) is not asked again."""
         reason = None
         for attempt in range(1, ASK_ATTEMPTS + 1):
             record = {"cycle": cycle, "kind": kind, "attempt": attempt, "messages": messages}
@@ -276,8 +271,6 @@ class Player:
 
 
 def read_player_screen(client, conn, game_id, include_options=False):
-    """The harness checks the screen against the stored story: a markup change that hides the
-    Messages must stop the run, not leave the player on a blank screen."""
     body = client.send_during_run(TrialRequest("GET", screen_path(include_options), None), quiet=True)
     try:
         screen = screen_text.read_screen(body, include_options=include_options)
@@ -313,9 +306,7 @@ def send_action(client, action):
 
 
 def play_action(client, conn, setup, state, restarts, action, timeout, clock):
-    """Sends the Action and waits for the end of its Job. Returns the stop decision, or `None` when
-    the Cycle is played. A Job that fails saves no Input, so the Action is sent again after a
-    `content_filter` and never otherwise. A played Cycle with a failed engine call stops the run."""
+    """A failed Job saves no Input, so resending the Action on retry does not duplicate it."""
     while True:
         played = trial.cycles_played(trial.story_rows(conn, client.game_id))
         state.begin_run()
@@ -360,7 +351,6 @@ def failed_call_detail(call, cycle):
 
 
 def play_cycles(client, conn, setup, player, state, restarts, notes, cycle_options, timeout, clock):
-    """Plays until the Budget or a stop. Returns the stop decision and the detail of an interruption."""
     noted_at = None
     include_options = setup["options_always_on"]
     while True:
@@ -408,8 +398,6 @@ def play_to_the_end(client, conn, setup, player, state, restarts, notes, cycle_o
 
 
 def write_final_note(client, conn, player, notes, played):
-    """The final note needs a screen and a call that can fail after the run has ended: its failure
-    is told in `notes.md` and leaves the stop of the run as it is."""
     try:
         screen = read_player_screen(
             client, conn, client.game_id, include_options=player.options_always_on
@@ -477,7 +465,6 @@ def blind_pack_section(player_json):
 
 
 def write_blind_pack(pack, player_json):
-    """`trial.py export` writes `pack.md` again without this section, so `cmd_export` writes both."""
     trial.export_pack(pack)
     with (Path(pack) / "pack.md").open("a", encoding="utf-8") as handle:
         handle.write(blind_pack_section(player_json))
@@ -537,7 +524,7 @@ def play_blind_trial(client, conn, setup, player, budget, pack, timeout, clock):
 
 
 def load_blind_setup(path, cycles_override):
-    """A blind pack holds one Game, and Options stay off unless the setup sets them on."""
+    """Coerces an unset `options_always_on` (`None`) to `False` so `trial.apply_setup` does not inherit it from the World."""
     setup = trial.load_setup(path, cycles_override=cycles_override)
     if setup["repeats"] != 1:
         raise BlindError("a blind run plays one Game: start the command again for another run")

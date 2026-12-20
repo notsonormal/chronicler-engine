@@ -180,10 +180,6 @@ def add_narrator_call(conn, action, narration):
 
 
 class FakeEngine:
-    """The probe server. One outcome in `outcomes` decides what each Action does; the default is a
-    played Cycle. After the first `GET /screen` the player is playing, and any request outside the
-    four routes of a blind run fails the test."""
-
     def __init__(self, conn, outcomes=(), busy_polls=1, docks=None):
         self.conn = conn
         self.outcomes = list(outcomes)
@@ -280,9 +276,6 @@ def chat_response(text, finish="stop", cost=0.001):
 
 
 class FakeProvider:
-    """`replies` is a list of texts, responses or exceptions, used in order; a call after the list
-    gets the next action of `ACTIONS`, or a note for a note request."""
-
     def __init__(self, replies=(), cost=0.001):
         self.replies = list(replies)
         self.cost = cost
@@ -321,8 +314,6 @@ CONNECTION = {
 
 
 class Run:
-    """One blind run on the fakes, with the pieces a test looks at."""
-
     def __init__(self, test, outcomes=(), replies=(), cycles=3, budget=0.5, cost=0.001, style="achiever", docks=None, **changes):
         self.conn = make_db()
         test.addCleanup(self.conn.close)

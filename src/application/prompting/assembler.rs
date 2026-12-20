@@ -59,7 +59,7 @@ pub struct PromptContext<'a> {
     pub loaded_entries: &'a LoadedEntries,
     pub held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
     pub authors_note: &'a str,
-    /// The current Objective. It stays blank for a call that must not see a direction.
+    /// The current Objective. A call that must not see a direction blanks it.
     pub objective: Option<&'a Objective>,
     pub rewrite: Option<RewriteBlock<'a>>,
     pub options: Option<OptionsBlock<'a>>,
@@ -304,8 +304,6 @@ impl<'a> PromptContext<'a> {
     }
 }
 
-/// The cards as they read before the first kept Message: the card changes of earlier Messages
-/// are applied. With none to apply, it borrows what the renderer built once.
 struct ResolvedCards<'a> {
     all_characters: Cow<'a, [CharacterCard]>,
     persona: Cow<'a, PersonaCard>,

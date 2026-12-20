@@ -1485,8 +1485,6 @@ fn test_card_changes_obey_hold_back_rule_and_reach_impersonate_system_prompt() {
         },
     ]);
 
-    // When #1..#5 are all kept (`first_kept = Some(1)`), write-ahead writer changes (#2, #5)
-    // stay hidden while the person edit (`source_message = None`) shows.
     let full_ctx = scene
         .prompt_context(&scene.history, "walk inside")
         .with_card_changes(&changes);
@@ -1501,7 +1499,6 @@ fn test_card_changes_obey_hold_back_rule_and_reach_impersonate_system_prompt() {
     assert!(!user_before.contains("Hero holds the estate ledger."));
     assert!(!user_before.contains("Test Character counts Hero as an ally."));
 
-    // Keeping only #5 (`first_kept = Some(5)`) shows #2 and person edit while holding #5 back.
     let only_m5_ctx = scene
         .prompt_context(&scene.history[1..], "walk inside")
         .with_card_changes(&changes);
@@ -1513,8 +1510,6 @@ fn test_card_changes_obey_hold_back_rule_and_reach_impersonate_system_prompt() {
     assert!(user_at_cut.contains("Background: Hero holds the estate ledger."));
     assert!(!user_at_cut.contains("Test Character counts Hero as an ally."));
 
-    // Dropping everything (`first_kept = None`) applies all changes, and Impersonate sees the
-    // updated `{{persona_background}}` in system prompt plus Persona relationships in `<Persona>`.
     let mut impersonate_preset = preset.clone();
     impersonate_preset.instructions = Some("Backstory: {{persona_background}}".to_string());
     let empty_ctx = scene

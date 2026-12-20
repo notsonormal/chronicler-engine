@@ -639,9 +639,6 @@ fn two_connections_with_the_options_slot_on(options_connection_id: &str) -> AppS
     }
 }
 
-/// An edit of the Options slot that lands inside the Options Step, after its settings read and
-/// before its model call, must not send the call to a Connection other than the one that sized
-/// its prompt.
 #[test]
 fn a_model_call_is_sent_to_the_connection_that_sized_its_prompt() {
     let storage = Arc::new(Storage::new_in_memory());
@@ -1011,7 +1008,6 @@ fn options_job_reads_story_memory_and_older_history_without_calling_memory_write
         })
         .expect("story and memory entry seed");
 
-    // No StoryMemory reply is scripted, so ScriptedModel panics if Options triggers the writer.
     let model = Arc::new(ScriptedModel::new().options(
         "<Suggestion>Check the counter</Suggestion>\
          <Suggestion>Ask the clerk</Suggestion>\

@@ -47,9 +47,6 @@ class ScreenOption:
 
 @dataclass(frozen=True)
 class Screen:
-    """``message_count`` counts the Messages of the story log, so the harness can compare it with the
-    stored story."""
-
     text: str
     message_count: int
     options: tuple[ScreenOption, ...] = ()
@@ -105,7 +102,6 @@ class TreeBuilder(HTMLParser):
 
 
 def parse_parts(body):
-    """Maps each ``data-part`` name of a ``GET /screen`` answer to the node that holds its markup."""
     builder = TreeBuilder()
     builder.feed(body)
     builder.close()
@@ -218,8 +214,6 @@ def options_dock_text(part):
 
 
 def read_screen(body, include_options=False):
-    """The text of one screen, in the order of the page: the story, the Room and the Characters,
-    the Options when read, then the status line."""
     parts = parse_parts(body)
     expected = SCREEN_PARTS_WITH_OPTIONS if include_options else SCREEN_PARTS_READ
     missing = [name for name in expected if name not in parts]

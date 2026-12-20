@@ -55,7 +55,7 @@ use crate::error::EngineError;
 pub struct JobDeps {
     pub narrator: Arc<Narrator>,
     pub agent_runner: Arc<AgentRunner>,
-    /// Outside the agent config: no setting turns the story memory off.
+    /// Story memory always runs; no setting disables it.
     pub story_memory_writer: Arc<dyn BeforeNarrationAgent>,
     pub storage: Arc<Storage>,
     pub tasks: Arc<JobTasks>,
@@ -72,8 +72,7 @@ pub enum JobEnd {
     EntryMoved,
 }
 
-/// What one model call needs from one reading of the Connection: the prompt budget and the
-/// call settings, which carry that same Connection to the sender.
+/// Sized and sent from one read of the Connection so a concurrent settings edit cannot split them.
 struct CallPlan {
     settings: CallSettings,
     budget: TokenBudget,
@@ -271,7 +270,7 @@ impl Job {
         span.record("step", tracing::field::debug(plan.first_step()));
     }
 
-    /// Earlier step transactions are not rolled back if a later step fails.
+    /// Each step commits its own transaction; later step failures leave earlier commits in place.
     fn run(&self, plan: JobPlan) -> JobEnd {
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match plan {
             JobPlan::Story(plan) => self.run_story(plan),

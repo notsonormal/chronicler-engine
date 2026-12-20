@@ -232,8 +232,7 @@ pub(crate) fn render_character_card_with_partners(
         .relationships
         .iter()
         .filter(|rel| {
-            // Only a line toward a World Character that the call does not show stays hidden. A
-            // line toward the Persona, which a card change can write, has no keyed mode to hide.
+            // Hide only lines toward an unloaded World Character; a Persona relationship (including card changes) has no keyed mode.
             visible_partner_ids.is_none_or(|partners| {
                 partners.contains(&rel.with) || !all_characters.iter().any(|c| c.id == rel.with)
             })
