@@ -233,6 +233,13 @@ impl ScriptedModel {
         inner.calls.clone()
     }
 
+    pub fn calls_of(&self, role: Role) -> Vec<ModelCall> {
+        self.calls()
+            .into_iter()
+            .filter(|call| call.role == role)
+            .collect()
+    }
+
     pub fn reset_script(&self, next: Self) {
         assert!(
             self.hold

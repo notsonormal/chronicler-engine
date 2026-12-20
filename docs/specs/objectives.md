@@ -10,7 +10,7 @@ Endpoints:
 
 ## Scenarios
 
-#### Scenario 1: The direction of the current Objective shows after the Author's Note in a Narration and an event Narration, and a later direction never shows
+#### Scenario 1: The current Objective's direction comes after the Author's Note in a Narration and an event Narration, and no later direction shows
 
 ```gherkin
 Given a Game in a World with the Objectives "arrive", "leave" and "end", and an Author's Note

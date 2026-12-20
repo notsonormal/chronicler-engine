@@ -558,3 +558,21 @@ Given an author edit to the World Character removes text referenced by an earlie
 When the next Action builds the prompt
 Then the stale card change is skipped and later valid card changes still apply
 ```
+
+#### Scenario 44: An Impersonate Job holds Send during its write ahead
+
+An Impersonate Job saves an Input and no Narration. Only a saved Narration frees Send, so the write ahead of an Impersonate Job holds Send, unlike the write ahead of an Action (Scenario 19 of `story_memory.md`).
+
+```gherkin
+Given the Game of Scenario 18 of `docs/specs/story_memory.md`
+And a model whose Persona Input passes the history space once it is in the history
+And the model is held at the story memory writer call
+When the client sends POST /action with command="/impersonate"
+And the Job is at its writer call
+And the client sends POST /action with command="look"
+Then the response status is "409 Conflict" and the body holds "Still thinking"
+And the status display answers "Writing the story memory…"
+When the writer answers and the Job ends
+And the client sends POST /action with command="look"
+Then the Action is accepted
+```

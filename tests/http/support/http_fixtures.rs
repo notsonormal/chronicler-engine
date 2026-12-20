@@ -17,8 +17,8 @@ use chronicler_engine::domain::model::settings::{
 };
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::test_support::{
-    active_game_of, empty_sqlite_storage, test_connection, tx_token, TestCharacter, TestData,
-    TestDataBuilder, TestMap, TestPersona, TestPromptPreset, TestWorld,
+    active_game_of, empty_sqlite_storage, set_game_settings_row, test_connection, tx_token,
+    TestCharacter, TestData, TestDataBuilder, TestMap, TestPersona, TestPromptPreset, TestWorld,
 };
 
 use crate::support::http_requests::{assert_answers_nothing, post_form};
@@ -39,6 +39,12 @@ pub fn keyless_connection(id: &str, name: &str) -> LlmConnection {
         base_url: Some("http://127.0.0.1:9/v1".into()),
         ..test_connection(id, LlmBackendType::OpenCodeGo)
     }
+}
+
+pub fn set_options_always_on(state: &AppState, on: bool) {
+    let mut game = active_game(state);
+    game.settings.options_always_on = on;
+    set_game_settings_row(&state.job_deps.storage, &game);
 }
 
 pub fn active_game(state: &AppState) -> Game {
@@ -90,6 +96,13 @@ pub fn story_of_game(state: &AppState, game: GameId) -> Vec<Message> {
 
 pub fn story_of(state: &AppState) -> Vec<Message> {
     story_of_game(state, active_game_of(state))
+}
+
+pub fn story_types_and_texts(state: &AppState) -> Vec<(MessageType, String)> {
+    story_of(state)
+        .into_iter()
+        .map(|message| (message.message_type.clone(), message.text().to_string()))
+        .collect()
 }
 
 pub async fn create_game_from(
@@ -403,7 +416,6 @@ pub async fn create_game_in(app: &axum::Router, state: &AppState) -> u64 {
     opening[0].id
 }
 
-/// Saves the settings of the active Game through the settings form, after `change`.
 pub async fn save_game_settings(
     app: &axum::Router,
     state: &AppState,

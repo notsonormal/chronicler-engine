@@ -83,6 +83,25 @@ And the confirmation says that the story starts again from the opening
 And the confirmation says that the Display name and the Game settings are kept
 ```
 
+#### Scenario 8: A reset while a Job holds its Quantifier call or its Options call leaves the new Game as the reset made it
+
+```gherkin
+Given a Game whose Job is held at its Quantifier call after it saved its Narration
+And a Quantifier backend that would move the player and name a Character present
+When the client POST /reset
+And the model answer of that Quantifier call arrives after the reset
+Then the new Game's player stands in the Room of its Scenario
+And the new Game's Characters present are those of its Scenario
+And the status display answers Ready
+
+Given a World with the always-on toggle on and an options agent
+And a Game whose Job is held at its Options call after its Narration and Quantifier finish
+When the client POST /reset
+And the model answer of that Options call arrives with set A after the reset
+Then the dock of the new Game renders no options strip
+And the dock shows no Options failure
+```
+
 ## Properties
 
 These properties hold across every `POST /reset` and are observable

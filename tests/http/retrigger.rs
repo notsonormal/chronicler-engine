@@ -7,18 +7,18 @@ use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
-    active_game_of, analysis_report, ScriptedModel, TestAppBuilder, TestCharacter, TestDataBuilder,
-    TestMap, TestTrigger,
+    active_game_of, analysis_report, empty_sqlite_storage, ModelCall, ScriptedModel,
+    TestAppBuilder, TestCharacter, TestDataBuilder, TestMap, TestTrigger,
 };
 
 use crate::support::app_wiring::{
     app_ready_to_retrigger_after_a_failed_event, app_with_a_triggered_character,
 };
 use crate::support::http_assertions::assert_story_log_ends_with_message;
-use crate::support::http_fixtures::story_of;
+use crate::support::http_fixtures::{seed_offered_set, set_options_always_on, story_of};
 use crate::support::http_requests::{
     fetch_status_label, assert_answers_nothing, fetch_busy_status, post_action, wait_settled,
-    post_on_last_message, fetch_part,
+    post_on_last_message, fetch_part, wait_for_jobs,
 };
 
 fn story_log_holds_event_narration(state: &AppState) -> bool {
@@ -248,7 +248,6 @@ async fn test_retrigger_no_event_record_returns_400_http() {
 // [docs/specs/retrigger.md] SCENARIO: 7
 #[tokio::test]
 async fn test_retrigger_last_message_is_a_typed_input_returns_400_http() {
-    // A typed Input copies the state of the Narration before it.
     let character = TestCharacter::named("character_1", "Test Character");
     let trigger =
         TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);
@@ -407,6 +406,100 @@ async fn test_retrigger_trigger_narration_failure_sets_failed_http() {
         &story_log,
         last.id,
         "the main narration must be the last rendered entry",
+    );
+}
+
+const SET_A: &str = "Search the desk";
+const SET_B: &str = "<Suggestion>Open the gate</Suggestion><Suggestion>Feed the horse</Suggestion>";
+
+/// A Retrigger after a main Narration whose event Narration failed, with the dock showing set A
+/// and a Quantifier that would move the player to `room2`.
+async fn retrigger_with_options(options_always_on: bool) -> (AppState, Vec<ModelCall>) {
+    let character = TestCharacter::named("character_1", "Test Character");
+    let trigger =
+        TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("Main narration")
+            .after_narration(analysis_report(&["character_1"], None))
+            .failed(Role::Trigger)
+            .event_narration("The event fires again.")
+            .after_narration(analysis_report(&["character_1"], Some("room2")))
+            .options(SET_B)
+            .optional(),
+    );
+    let storage = Arc::new(empty_sqlite_storage());
+    let data = TestDataBuilder::default_test()
+        .map(TestMap::two_rooms("room_1", "room2"))
+        .characters(vec![character])
+        .trigger(trigger)
+        .build();
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .storage(Arc::clone(&storage))
+        .model(Arc::clone(&model))
+        .build_with_state();
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(wait_settled(&state, 2000).await, "the Action settles");
+    seed_offered_set(&state, &[SET_A]);
+    set_options_always_on(&state, options_always_on);
+
+    let seen = model.calls().len();
+    let resp = post_on_last_message(&app, "/retrigger").await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert!(wait_settled(&state, 2000).await, "the Retrigger settles");
+    assert!(wait_for_jobs(&state, 2000).await, "the Job ends");
+    let calls = model.calls().into_iter().skip(seen).collect();
+    (state, calls)
+}
+
+// [docs/specs/retrigger.md] SCENARIO: 10
+#[tokio::test]
+async fn test_after_a_retriggers_event_narration_the_quantifier_runs_without_a_move_then_options_when_on()
+ {
+    let (state, calls) = retrigger_with_options(true).await;
+    let game = active_game_of(&state);
+    let quantifier = calls
+        .iter()
+        .find(|call| call.role == Role::Quantifier)
+        .expect("the Quantifier ran after the event Narration");
+    assert!(
+        quantifier.user_prompt().contains("The event fires again."),
+        "the Quantifier read the new event Narration: {}",
+        quantifier.user_prompt()
+    );
+    assert_eq!(
+        state
+            .game_view_query
+            .get_debug_state(game)
+            .expect("the debug state reads back")
+            .current_room_id,
+        "room_1",
+        "the player has not moved"
+    );
+    assert_eq!(
+        state
+            .game_view_query
+            .dock(game)
+            .expect("dock reads")
+            .offered,
+        ["Open the gate", "Feed the horse"],
+        "the dock renders set B"
+    );
+
+    let (state, calls) = retrigger_with_options(false).await;
+    assert!(
+        calls.iter().all(|call| call.role != Role::Options),
+        "the model received no Options call"
+    );
+    assert!(
+        state
+            .game_view_query
+            .dock(active_game_of(&state))
+            .expect("dock reads")
+            .offered
+            .is_empty(),
+        "the dock renders no options strip"
     );
 }
 

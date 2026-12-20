@@ -135,14 +135,27 @@ And the event narration message has its new swipe as the active swipe
 And the generation status is Idle
 ```
 
-#### Scenario 11: Event retry does not move the player
+#### Scenario 11: Event retry runs the Quantifier but does not move the player, then runs the Options Step if the toggle is on
 
 ```gherkin
-Given a game state where the last message is an event Narration
+Given a Game whose last Message is an event Narration
 And the Action that fired the event moved the player into "room2"
-When the client sends POST /swipe/new
+And a Quantifier backend that would move the player to "room_1" on the retry
+And a Trigger in its World that would fire for the new Swipe
+And "Generate options after each narration" is on, with an options agent whose response yields set A
+When the client POST /swipe/new
 And the Game is no longer busy
-Then the player is still in "room2" (an event retry applies no movement)
+Then the event Narration has 2 Swipes
+And the model received a Quantifier call that read the new Swipe
+And the player is still in "room2" (an event retry applies no movement)
+And the story log holds no new event Narration
+And the dock renders set A
+
+Given the same Game with "Generate options after each narration" off, and the dock showing an older set
+When the client POST /swipe/new
+And the Game is no longer busy
+Then the model received no Options call
+And the dock renders no options strip
 ```
 
 #### Scenario 12: An event retry after a Retrigger adds a swipe to the retriggered event
@@ -395,6 +408,28 @@ And the generation status is Idle
 ```
 
 ---
+
+#### Scenario 31: A Retry of the opening Narration runs the Quantifier and the game rules, then the Options Step when the toggle is on
+
+```gherkin
+Given a Game whose story log holds only its opening Narration, and the player stands in "room1"
+And a Trigger in its World that fires when the player stands in "room2"
+And a Quantifier backend that moves the player to "room2" and names a Character present for the new Swipe
+And "Generate options after each narration" is on, with an options agent whose response yields set A
+When the client POST /swipe/new on the opening Narration
+And the Game is no longer busy
+Then the opening Narration has 2 Swipes
+And the model received a Quantifier call that read the new Swipe
+And the player stands in "room2" and that Character is present
+And the story log holds an event Narration after the opening Narration
+And the dock renders set A
+
+Given the same Game with "Generate options after each narration" off, and the dock showing set B
+When the client POST /swipe/new on the opening Narration
+And the Game is no longer busy
+Then the model received no Options call
+And the dock renders no options strip
+```
 
 ## Properties
 

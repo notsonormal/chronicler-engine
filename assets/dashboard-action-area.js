@@ -89,12 +89,23 @@ function giveBackAnUnsavedAction() {
     return;
   }
   unsavedActions.delete(game);
-  if (!action.stopped && !statusShows("failed")) return;
   if (lastStoryEntryId() !== action.lastEntryId) return;
+  if (!action.stopped && endedWithItsEffect(action)) return;
   const input = commandInput();
   if (!input || input.value !== "") return;
   input.value = action.text;
   syncCommandDraft();
+}
+
+// A Job that ends without a new story entry has failed even when its failure line was not
+// saved; only a working /options ends that way.
+function endedWithItsEffect(action) {
+  if (statusShows("failed")) return false;
+  const dock = document.getElementById("options-dock");
+  return (
+    /^\s*\/options(\s|$)/i.test(action.text) &&
+    !(dock && dock.querySelector(".options-notice"))
+  );
 }
 
 function endPendingWhenScreenShows(stamp) {
@@ -205,8 +216,7 @@ function writeLiveRegion(id, text) {
   region.textContent = text;
 }
 
-// The page starts at the label of an idle display, so a page that opens during a
-// Job announces the step at its first load, and an idle page announces nothing.
+// Starts at the idle label, so a page that opens during a Job announces its step at the first load.
 let announcedStatusLabel = "Ready";
 
 function announceStatusDisplay() {

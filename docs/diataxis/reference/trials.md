@@ -56,7 +56,9 @@ A pack is the folder `trial-<repeat>/`. A blind playtest writes it as `<out>/<st
 | `objectives.json` | For each Objective of the World: the Message where it became current, the Message where it was done, and its Narrations. Only for a World with Objectives. |
 | pack.md | The report to read first: the setup, the summary, the Objectives, the failures and cuts, the waits, and the story. |
 
-The script reads the Objective of each Message from its Swipe state and the Objectives of the World from `data/worlds/<world>/objectives.json`. An Objective is done at the first Message whose state names a later one. It counts the Narrations of each Objective from the Messages, and marks a count that the state does not confirm. An event Narration is counted in a second number, because the engine does not count it. An Objective that no Message reached shows "not reached", and the Objective that the Game started on shows "start". `summary.json` and `compare` also hold the longest stretch of Messages with no Objective done. `trial.py run`, `trial.py export`, `trial.py rebuild` and `blind_playtest.py` all write this record.
+The script reads the Objective of each Message from its Swipe state and the Objectives of the World from `data/worlds/<world>/objectives.json`. An Objective is done at the first Message whose state names a later one. It counts the Narrations of each Objective from the Messages, and marks a count that the state does not confirm. An event Narration is counted in a second number, because the engine does not count it.
+
+An Objective that no Message reached shows "not reached", and the Objective that the Game started on shows "start". `summary.json` and `compare` also hold the longest stretch of Messages with no Objective done. `trial.py run`, `trial.py export`, `trial.py rebuild` and `blind_playtest.py` all write this record.
 
 The engine keeps only the newest 1,000 LLM messages over all Games. The script copies each new row into `calls.jsonl` while the trial plays, so a long trial does not lose its early calls. The script reads only the rows of its own Game.
 
@@ -82,7 +84,9 @@ The player sees:
 
 The player never sees a Character secret, a Lorebook entry, a Trigger, the prompt, or an Option. `scripts/screen_text.py` turns the answer of `GET /screen` into that text. A blind run keeps Options off, and the player never picks one.
 
-After the setup, the script calls only `GET /screen`, `GET /debug/is_busy`, `POST /action/check` and `POST /status/reset-busy`. It never reads the database for the player. It reads the database for three reasons. It copies the calls. It checks that the screen shows the stored Messages. It stops when a Game appears that it did not make. An Action that starts with `/` is never sent, because a slash command starts an engine call that the player must not have.
+After the setup, the script calls only `GET /screen`, `GET /debug/is_busy`, `POST /action/check` and `POST /status/reset-busy`. It never reads the database for the player. It reads the database for three reasons. It copies the calls. It checks that the screen shows the stored Messages. It stops when a Game appears that it did not make.
+
+An Action that starts with `/` is never sent, because a slash command starts an engine call that the player must not have.
 
 ### Play Styles
 
@@ -94,7 +98,9 @@ python scripts/blind_playtest.py run scripts/trial_setups/pk_girl.json --style a
     --player-connection <connection id> --budget 0.50
 ```
 
-Choose `--cycles` from the question that the run must answer, not a fixed number (owner, 2026-12-19). One Cycle adds about 2 Messages. In the ticket 19 runs of The PK Girl, the kidnapping ended the first Objective by Message 15 (Cycle 7) in every blind run. The longest stretch with no Objective done started between Messages 22 and 72. It reached the flag of 30 Messages between Messages 52 and 102, which is Cycles 26 to 51. The first history cut came near Messages 75 to 95. So about 10 Cycles show whether an opening works, and a stall or a history cut needs about 50.
+Choose `--cycles` from the question that the run must answer, not a fixed number (owner, 2026-12-19). One Cycle adds about 2 Messages. In the ticket 19 runs of The PK Girl, the kidnapping ended the first Objective by Message 15 (Cycle 7) in every blind run. The longest stretch with no Objective done started between Messages 22 and 72. It reached the flag of 30 Messages between Messages 52 and 102, which is Cycles 26 to 51. The first history cut came near Messages 75 to 95.
+
+So about 10 Cycles show whether an opening works, and a stall or a history cut needs about 50.
 
 The player Connection is read from `data/settings.json`. `--budget` caps the dollar cost of the player's calls. When it is spent, the run stops as `failed`, and the pack is still written.
 

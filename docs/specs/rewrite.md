@@ -578,6 +578,55 @@ Then the response status is 200
 And the `revision` of GET /changes went up
 ```
 
+#### Scenario 45: Using a Draft on the opening Narration runs the Quantifier and the game rules, then the Options Step when the toggle is on
+
+```gherkin
+Given a Game whose story holds only its opening Narration, and the player stands in "room_1"
+And a Rewrite chat on the opening Narration with a Draft that moves the scene
+And a Trigger in its World that fires when the player stands in "room2"
+And a Quantifier backend that moves the player to "room2" for the Draft text
+And "Generate options after each narration" is on, with an options agent whose response yields set B
+When the client POST /rewrite/use with that Draft
+And the Game is no longer busy
+Then the opening Narration has 2 Swipes and its active Swipe holds the Draft text
+And the model received a Quantifier call that read the Draft text
+And the player stands in "room2"
+And the story log holds an event Narration after the opening Narration
+And the dock renders set B
+```
+
+#### Scenario 46: A Draft used on a typed Input holds the Game for its write ahead, runs no generation and keeps the failure line
+
+A used Draft on a typed Input saves its text as a Swipe. The Job holds the Game until it ends, because its write ahead may run. No Narrator, Quantifier or Options call runs. The write ahead may call the story memory writer, and it is the only call the Job may make. The Job does not clear the failure line, and a successful write ahead does not clear it.
+
+```gherkin
+Given a Game whose last Message is a typed Input "I walk north.", and a chat on that Input whose shown Draft is D
+And a later request for another Draft on that chat whose Draft call failed, so the status display carries the failure line of that failure
+When the client POST /rewrite/use with the shown Draft
+Then the Game is busy until the Job ends
+And the model received no Narrator call
+And the status display still carries that failure line
+
+Given the same, where D is short, so the next cut needs no entry
+Then the model received no call at all
+
+Given the same, where D fills the history space, so the next cut needs an entry
+Then the status display answers "Writing the story memory…" while the story memory writer call is held
+And the model received one story memory writer call
+```
+
+#### Scenario 47: A use accepts any unused Draft of the chat, not only a Draft of the last request
+
+```gherkin
+Given a Game whose last Narration has a chat with two requests, and the first request has two Drafts
+And the shown Draft of the first request is the newer one
+When the client POST /rewrite/use with the Draft of the first request that is not shown
+Then the use is accepted
+And the Message holds that Draft as its active Swipe
+And the original text stays as the first Swipe
+And the chat marks that Draft as used
+```
+
 ## Properties
 
 These properties hold across every request of the four routes, and are observable through HTTP.

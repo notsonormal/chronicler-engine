@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use axum::http::StatusCode;
+
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::character::Relationship;
@@ -19,15 +21,19 @@ use chronicler_engine::test_support::{
 };
 
 use crate::support::app_wiring::{
-    app_with_model_and_storage, app_with_script, app_with_script_and_agents,
+    app_with_model_and_storage, app_with_script, app_with_script_and_agents, story_near_a_cut_app,
+    NEAR_A_CUT_NARRATION,
 };
-use crate::support::http_assertions::{defined_icons, referenced_icons, status_error_message};
+use crate::support::http_assertions::{
+    assert_still_thinking, defined_icons, referenced_icons, status_error_message,
+};
 use crate::support::http_fixtures::{
-    active_game, game_settings_body, if_world, post_create_game, seed_offered_set, story_of,
+    active_game, game_settings_body, if_world, post_create_game, seed_offered_set,
+    set_options_always_on, story_of, story_types_and_texts,
 };
 use crate::support::http_requests::{
     fetch_body, fetch_busy_status, post_action, post_action_check, post_empty, post_form,
-    wait_for_jobs, wait_settled, fetch_part,
+    response_body, wait_for_jobs, wait_settled, fetch_part,
 };
 const SET_A: &str = "<Suggestion>Search the desk</Suggestion>\
 <Suggestion>Question the guard</Suggestion><Suggestion>Leave the hall</Suggestion>";
@@ -372,6 +378,29 @@ async fn test_on_demand_options_without_an_agent_reports_unavailable_http() {
     assert!(
         dock.contains("Inspect the ledger"),
         "the stop must give the prior set back: {dock}"
+    );
+}
+
+async fn assert_ready_without_a_failure_line(app: &axum::Router) {
+    let status = fetch_busy_status(app).await;
+    assert_eq!(
+        status, r#"<span class="status ready" data-status="idle">Ready</span>"#,
+        "the status display answers Ready with no failure line"
+    );
+}
+
+fn assert_the_story_holds_the_action_and_its_narration(
+    state: &AppState,
+    input: &str,
+    narration: &str,
+) {
+    let story = story_types_and_texts(state);
+    assert!(
+        story.ends_with(&[
+            (MessageType::Input, input.to_string()),
+            (MessageType::Narration, narration.to_string()),
+        ]),
+        "the story log holds the Input and its Narration: {story:?}"
     );
 }
 
@@ -724,6 +753,14 @@ async fn test_failed_always_on_options_run_clears_set_and_reports_http() {
         Some("Options generation failed"),
         "the dock must name the failure: {dock}"
     );
+    assert!(wait_for_jobs(&state, 1000).await);
+    let banner = fetch_part(&app, "failure-banner").await;
+    assert!(
+        banner.contains("Options failed"),
+        "the failure banner names the Options agent: {banner}"
+    );
+    assert_ready_without_a_failure_line(&app).await;
+    assert_the_story_holds_the_action_and_its_narration(&state, "look", "You look around again.");
 }
 
 // [docs/specs/options.md] SCENARIO: 16
@@ -761,6 +798,9 @@ async fn test_always_on_without_an_agent_empties_set_and_reports_http() {
         Some("Options agent is not available"),
         "the dock must name the unavailable agent once: {dock}"
     );
+    assert!(wait_for_jobs(&state, 1000).await);
+    assert_ready_without_a_failure_line(&app).await;
+    assert_the_story_holds_the_action_and_its_narration(&state, "look", "You look around.");
 }
 
 fn seed_world_with_a_firing_trigger(
@@ -858,30 +898,34 @@ async fn options_after_state_save_failed() {
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
     let model = Arc::new(
         ScriptedModel::new()
-            .narration("You look around.")
-            .after_narration(analysis_report(&[], None))
+            .turn(NEAR_A_CUT_NARRATION)
             .options(SET_A),
     );
-    let (app, state, storage) = app_with_model_and_storage(
-        Arc::new(storage),
-        model,
-        AppSettings::default(),
-        configured_runner,
+    let (app, state, _storage, _game) = story_near_a_cut_app(
+        Arc::clone(&model),
+        TestDataBuilder::default_test().build(),
+        storage,
     );
-    storage
-        .seed_world(&always_on_world(), &TestMap::single_room("start"))
-        .expect("seed always-on world");
-    create_game(&app, &state, "always_on_world").await;
+    set_options_always_on(&state, true);
     failures.set_write(
         TxWrite::SetSwipeState,
         TestOverride::internal("the state write failed"),
     );
 
+    let hold_options = model.hold(Role::Options);
     assert!(post_action(&app, "look").await.status().is_success());
     assert!(
-        wait_settled(&state, 2000).await,
-        "the Action should complete"
+        hold_options.wait_started(2000),
+        "the Job reaches its Options call although its state update failed"
     );
+    let refused = post_action(&app, "second").await;
+    assert_eq!(
+        refused.status(),
+        StatusCode::CONFLICT,
+        "the failed Job still holds Send during its Options call"
+    );
+    assert_still_thinking(&response_body(refused).await);
+    hold_options.release();
     assert!(wait_for_jobs(&state, 2000).await, "the Job should end");
 
     assert_eq!(
@@ -899,6 +943,13 @@ async fn options_after_state_save_failed() {
     assert!(
         status.contains("The text was saved, but the game state could not be updated."),
         "the status shows the failure of the state update: {status}"
+    );
+    assert!(
+        model
+            .calls()
+            .iter()
+            .all(|call| call.role != Role::StoryMemory),
+        "the failed Job wrote no memory entries"
     );
 }
 

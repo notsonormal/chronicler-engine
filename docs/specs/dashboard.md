@@ -405,3 +405,18 @@ When the client requests GET /assets/not-a-file.css and GET /not-a-file.css
 Then each response status is 404
 And each response carries Cache-Control "no-cache"
 ```
+
+#### Scenario 28: A stop of an idle Game that cannot read the dock answers 500
+
+```gherkin
+Given a Game with no Job whose last Job failed at its narrator call
+And a storage that rejects the read of the dock record
+When the client POST /status/reset-busy
+Then the response status is "500 Internal Server Error"
+And the first line of the body is "The Generation was not stopped."
+And the status display still answers with the failure line of that Job
+When the storage reads the dock again
+And the client POST /status/reset-busy
+Then the stop answers "reset"
+And the status display answers Ready
+```
