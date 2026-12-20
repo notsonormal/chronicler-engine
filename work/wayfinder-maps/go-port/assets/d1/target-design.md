@@ -10,7 +10,7 @@ S1 starts from the code of design B (package `jobs`), and changes it as this doc
 
 - B is first in the reading. Its accept path is the shortest, its functions are small, and each function cites its requirement.
 - B is 2,209 lines. A is 3,221 lines with the same behaviour, because each request repeats the whole accept.
-- In the first judge run, B failed three scenarios where a read at the accept fails. Rust showed later that B was right: such a read answers 500 and starts no Job (G40). The second judge run, against spec version 4, scores A 146 and B 143 of 156 scenarios. Both miss the same new rules, which the designers never saw (`judging/README.md`). S1 fixes them in B.
+- In the first judge run, B failed three scenarios where a read at the accept fails. Rust showed later that B was right: such a read answers 500 and starts no Job (G40). The second judge run, against spec version 4, scores A and B 147 of 157 scenarios each. Both miss the same new rules, which the designers never saw (`judging/README.md`). S1 fixes them in B.
 - A passed all 137 scenarios of the first run. Its best parts move into B (section 3).
 
 ## 2. The contract stays
