@@ -1,7 +1,7 @@
 # Build: browser shell parity (S7)
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 05, 08, 09
 
 ## Question
