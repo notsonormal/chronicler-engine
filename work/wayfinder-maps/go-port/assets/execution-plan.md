@@ -1,6 +1,6 @@
 # Autonomous Execution Plan: Go Port (Tickets 04 to 19)
 
-Status: draft (2026-12-20; reviewed with `/improve-ai-plan` and `/sharpen` against the Go and Rust repos on 2026-12-20). Companion to [port-plan.md](port-plan.md) (approved 2026-12-19) and [map.md](../map.md). `port-plan.md` stays the authority for parity scope, slice done-when, checkpoints, and open-work sorting; when this plan and `port-plan.md` disagree on scope or done-when, `port-plan.md` wins.
+Status: approved by the owner on 2026-12-20 (Decisions 1A, 2A, 3A, 4A, 5A; reviewed with `/improve-ai-plan` and `/sharpen` against the Go and Rust repos on 2026-12-20). Companion to [port-plan.md](port-plan.md) (approved 2026-12-19) and [map.md](../map.md). `port-plan.md` stays the authority for parity scope, slice done-when, checkpoints, and open-work sorting; when this plan and `port-plan.md` disagree on scope or done-when, `port-plan.md` wins.
 
 Labels: **[K]** known (verified on disk on 2026-12-20), **[I]** inferred, **[G]** guessed.
 
@@ -331,21 +331,10 @@ An autonomous run MUST pause and message the owner if any of these fire:
 
 ---
 
-## 9. Open Decisions for Owner (Before Launching Batch 0 / Batch A)
+## 9. Owner Decisions (Approved 2026-12-20: 1A, 2A, 3A, 4A, 5A)
 
-1. **Batch 0 + Batch A launch:** Approve starting Batch 0 (fix retro `235` & `236`, prune stale worktrees) immediately followed by Batch A (Ticket `04` S1)?
-   - *Option A (Recommended):* Yes — fix `235`/`236` and start S1 right away.
-   - *Option B:* Hold until we adjust the batch/slice structure first.
-2. **Checkpoint 1 behaviour (after S1):** If Checkpoint 1 passes all stop numbers (3-copy median <= 25 s, shared-type max <= 40 s, line drift <= 15%), should an autonomous `/goal` run auto-continue into Wave 2 (`05` S2 + `06` S3) and log the report, or pause for your review even when green?
-   - *Option A (Recommended):* Auto-continue when every stop number is green (and still hard-pause if any stop number or tripwire fires), leaving the full Checkpoint 1 report in `map.md` and `04`'s Answer.
-   - *Option B:* Hard-pause after S1 even when green so you inspect the post-rework Go codebase before Waves 2–7 run unattended.
-3. **S11 (Rewrite) manual play check (`port-plan.md:231`):** `port-plan.md` puts the owner's manual Rewrite-panel use check inside S11, which would block S12 (Autoplay) until you test it manually. Should we defer that manual play check into S15's 30-minute play session so S11 and S12 complete unattended?
-   - *Option A (Recommended):* Defer the manual use check to S15; S11 still proves Rewrite byte-for-byte (`promptproof`), Draft Job trace validation, and all 58 automated scenarios (44 server + 14 browser).
-   - *Option B:* Pause before closing S11 so you test Rewrite manually before S12 starts.
-4. **Non-`work/` Rust repo edits during unattended runs** (Ticket `18` Slice T edits `scripts/trial.py`, `scripts/blind_playtest.py`, `scripts/eval/`; optional `data/prompt_presets/options/roadway_domains.json`; any TLC-discovered `docs/specs/*.md` backfill):
-   - *Option A (Recommended):* Keep all non-`work/` Rust edits on pushed branches in linked Rust worktrees (never commit to Rust `main` unattended) and present them for your merge approval at the next checkpoint / S15.
-   - *Option B:* Pre-approve committing `data/prompt_presets/options/roadway_domains.json` (`"is_default": true`) and/or Slice T `scripts/` to Rust `main` after passing `python build.py` + review.
-5. **New `docs/specs/objectives.md` (8 scenarios merged from `new-worlds`) & S13 (World editors):**
-   - Confirm assigning `docs/specs/objectives.md` to **S9 (Triggers & Rooms)**, and confirm whether **S13 (World editors, ~1,420 Go lines / 80 scenarios)** stays before the switch (last AFK wave, as approved in `port-plan.md` Q1) or moves after the switch.
-   - *Option A (Recommended):* Assign `objectives.md` to S9, and keep S13 before the switch in Wave 7 (last AFK wave).
-   - *Option B:* Assign `objectives.md` to S9, and move S13 after the switch to reach S15 faster.
+1. **Batch 0 + Batch A launch — Approved (1A):** Fix retro `235` & `236`, prune stale worktrees, and start Ticket `04` (S1) immediately.
+2. **Checkpoint 1 behaviour (after S1) — Approved (2A):** Auto-continue into Wave 2 (`05` S2 + `06` S3) when every Checkpoint 1 stop number is green (3-copy median <= 25 s, shared-type max <= 40 s, line drift <= 15%), logging the full report in `map.md` and `04`'s Answer; still hard-pause if any stop number or tripwire fires.
+3. **S11 (Rewrite) manual play check — Approved (3A):** Defer the owner's manual Rewrite-panel use check (`port-plan.md:231`) to S15's 30-minute play session so S11 and S12 complete unattended; S11 still proves Rewrite byte-for-byte (`promptproof`), Draft Job trace validation, and all 58 automated scenarios.
+4. **Non-`work/` Rust repo edits — Approved (4A):** Keep all non-`work/` Rust edits (`scripts/` in Ticket `18` Slice T, optional `data/prompt_presets/options/roadway_domains.json`, any TLC-discovered `docs/specs/*.md` backfill) on pushed branches in linked Rust worktrees and present them for merge approval at the next checkpoint / S15.
+5. **New `docs/specs/objectives.md` & S13 (World editors) — Approved (5A):** Assign `docs/specs/objectives.md` (8 scenarios) to **S9 (Triggers & Rooms)**, and keep **S13 (World editors)** before the switch in Wave 7 (last AFK wave).
