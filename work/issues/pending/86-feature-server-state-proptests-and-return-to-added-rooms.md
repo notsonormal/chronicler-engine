@@ -47,3 +47,7 @@ A return to an added Room makes a new added Room. The Quantifier prompt lists th
 4. `python build.py clippy` and `python build.py validate-docs` pass.
 
 Read each file again first: the line numbers in the evidence date from 2026-11-09.
+
+## Comments
+
+- 2026-12-20 (go-port S6, Go `main` `e848955`): Section 1 (B2 dock sequence tests) addressed in Go via `TestRapidDockReferenceMachine` in `internal/application/jobbridge/dock_rapid_test.go` (100 runs covering all dock transitions). Sections 2 & 3 (encounters & added-Rooms walk-back) remain for Go S9 and the Rust repo.
