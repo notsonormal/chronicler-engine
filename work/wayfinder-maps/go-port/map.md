@@ -26,6 +26,8 @@ The owner plays on the Go version and no longer on the Rust version. Every part 
 - **The plan** ([language-port 09](../../_closed/language-port/issues/09-task-write-the-port-plan.md)): approved by the owner on 2026-12-19. The blind designers are `opencode-go/glm-5.3-flash`, `opencode-go/deepseek-v4.1-flash` and `anthropic/claude-opus-5-5`.
 - **The repo setup** ([01](issues/01-build-set-up-the-go-repo.md)): done on 2026-12-19, Go `main` at `28936b3`. The gate takes 20 s warm and 179 s cold. A browser flake was a bug in the shared JS ([issue 103](../../issues/pending/103-bug-scroll-anchoring-unpins-the-story-log-while-images-load.md)).
 
+- **The Job and the busy state** ([02](issues/02-task-design-the-job-and-busy-state.md)): done on 2026-12-20, Go `main` at `9d3db7d`. The owner approved the target design: Opus's design as the base, with one engine lock. Spec and model live in the Go repo's `models/d1/`, the design in its `docs/design.md` section 7.
+
 ## Not yet specified
 
 - **Where the work records and the workflow skills live after the switch** (owner, 2026-12-19): a separate private repo, this repo as the archive, or a repo that several projects share. Until the owner decides, a slice brief names its steps in words and does not cite a skill (plan, section 6.6).
