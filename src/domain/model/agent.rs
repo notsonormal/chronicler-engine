@@ -15,6 +15,7 @@ use crate::domain::model::objective::Objective;
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense};
 use crate::domain::model::state::generation_status::Step;
 use crate::domain::model::state::message_types::StoryRow;
+use crate::domain::model::state::objective_progress::ObjectiveProgress;
 use crate::domain::model::world::WorldCard;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -205,6 +206,7 @@ pub struct OptionsHookInput<'a> {
     pub held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
     pub authors_note: &'a str,
     pub current_objectives: &'a [Objective],
+    pub objective_progress: &'a ObjectiveProgress,
     pub direction: Option<&'a str>,
 }
 

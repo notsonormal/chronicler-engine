@@ -39,6 +39,7 @@ pub fn generate_options(
     .with_held_by_repeating_triggers(input.held_by_repeating_triggers)
     .with_authors_note(input.authors_note)
     .with_objectives(input.current_objectives)
+    .with_objective_progress(input.objective_progress)
     .with_options(OptionsBlock {
         direction: input.direction,
         option_count,

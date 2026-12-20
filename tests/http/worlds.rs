@@ -208,7 +208,7 @@ async fn test_a_world_update_keeps_the_default_scenario_only_while_the_form_hold
         text: "You arrive.".to_string(),
         characters_present: vec![],
         fired_triggers: vec![],
-        objective: None,
+        objectives: vec![],
     };
     let world = WorldCard {
         key: "scenario_world".to_string(),
@@ -1596,12 +1596,16 @@ async fn test_world_update_preserves_objectives_and_the_objective_of_a_scenario_
             direction: "The storm presses.".to_string(),
             done_when: Some("The Persona sat down.".to_string()),
             done_by: None,
+            needs: vec![],
+            material: vec![],
         },
         Objective {
             key: "leave".to_string(),
             direction: "The door waits.".to_string(),
             done_when: None,
             done_by: None,
+            needs: vec!["arrive".to_string()],
+            material: vec![],
         },
     ];
     let scenario = StartingScenario {
@@ -1612,7 +1616,7 @@ async fn test_world_update_preserves_objectives_and_the_objective_of_a_scenario_
         text: "The inn is quiet.".to_string(),
         characters_present: vec![],
         fired_triggers: vec![],
-        objective: Some("leave".to_string()),
+        objectives: vec!["leave".to_string()],
     };
     let world = WorldCard {
         key: "story_world".to_string(),

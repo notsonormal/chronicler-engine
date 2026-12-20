@@ -2347,14 +2347,41 @@ class CardChangeTrialTests(unittest.TestCase):
         self.assertEqual(pack_md.count("### Card changes"), 1)
 
 
-def objective_entry(entry_id, message_type, objective, event_header=None):
-    """A story entry whose Swipe state names the Objective: `(key, narrations)` or `"done"`."""
-    progress = {"current": {"key": objective[0], "narrations": objective[1]}} if objective != "done" else "done"
+def objectives_map(keys, current_key, narrations, skipped=()):
+    """Build a 4-state `objectives` map for a linear chain of `keys`."""
+    if current_key == "done":
+        return {key: {"state": "skipped" if key in skipped else "done"} for key in keys}
+    current_index = keys.index(current_key)
+    result = {}
+    for index, key in enumerate(keys):
+        if index < current_index:
+            result[key] = {"state": "skipped" if key in skipped else "done"}
+        elif index == current_index:
+            result[key] = {"state": "current", "narrations": narrations, "started_at": 0}
+        else:
+            result[key] = {"state": "waiting"}
+    return result
+
+
+def objective_entry(
+    entry_id,
+    message_type,
+    objective,
+    event_header=None,
+    keys=("meet", "run", "hide", "leave"),
+    state_map=None,
+):
+    """A story entry whose Swipe state carries the 4-state `objectives` map."""
+    if state_map is None:
+        if objective == "done":
+            state_map = objectives_map(keys, "done", 0)
+        else:
+            state_map = objectives_map(keys, objective[0], objective[1])
     return {
         **story_entry(entry_id, f"text {entry_id}", message_type),
         "message_type": message_type,
         "event_header": event_header,
-        "state": json.dumps({"objective": progress}),
+        "state": json.dumps({"objectives": state_map}),
     }
 
 
@@ -2488,6 +2515,50 @@ class ObjectiveRecordTests(unittest.TestCase):
         with mock.patch.object(trial, "WORLDS_DIR", Path(directory.name)):
             self.assertIsNone(trial.objective_record({"world": "none"}, STORY_OF_THREE_OBJECTIVES))
 
+    def test_skipped_and_concurrent_current_objectives_are_recorded(self):
+        story = [
+            objective_entry(
+                1,
+                "Narration",
+                None,
+                state_map={
+                    "meet": {"state": "current", "narrations": 0, "started_at": 0},
+                    "run": {"state": "waiting"},
+                    "side": {"state": "current", "narrations": 0, "started_at": 0},
+                },
+            ),
+            objective_entry(
+                2,
+                "Input",
+                None,
+                state_map={
+                    "meet": {"state": "current", "narrations": 0, "started_at": 0},
+                    "run": {"state": "waiting"},
+                    "side": {"state": "current", "narrations": 0, "started_at": 0},
+                },
+            ),
+            objective_entry(
+                3,
+                "Narration",
+                None,
+                state_map={
+                    "meet": {"state": "skipped", "started_at": 0, "ended_at": 3},
+                    "run": {"state": "done", "ended_at": 3},
+                    "side": {"state": "current", "narrations": 1, "started_at": 0},
+                },
+            ),
+        ]
+
+        rows = self.rows(story, keys=("meet", "run", "side"))
+
+        self.assertEqual(rows["meet"]["status"], "skipped")
+        self.assertEqual(rows["meet"]["done_at"], 3)
+        self.assertEqual(rows["run"]["status"], "done")
+        self.assertEqual(rows["run"]["done_at"], 3)
+        self.assertEqual(rows["side"]["status"], "current")
+        self.assertEqual(rows["side"]["narrations"], 1)
+        self.assertTrue(rows["side"]["count_matches"])
+
 
 class ObjectivePackTests(unittest.TestCase):
     """The record reaches the files that `trial.py export` and a blind run write."""
@@ -2503,7 +2574,16 @@ class ObjectivePackTests(unittest.TestCase):
         ):
             self.conn.execute(
                 "update message_swipes set state = ? where message_id = ?",
-                (json.dumps({"objective": {"current": {"key": objective[0], "narrations": objective[1]}}}), message_id),
+                (
+                    json.dumps(
+                        {
+                            "objectives": objectives_map(
+                                ("meet", "run", "hide"), objective[0], objective[1]
+                            )
+                        }
+                    ),
+                    message_id,
+                ),
             )
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)

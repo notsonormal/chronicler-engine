@@ -741,6 +741,7 @@ impl Job {
             held_by_repeating_triggers: start.held_by_repeating_triggers,
             authors_note: game_settings.authors_note.clone(),
             current_objectives,
+            objective_progress: start.objectives,
         })
     }
 
@@ -1020,6 +1021,7 @@ impl Job {
                 held_by_repeating_triggers: &load.held_by_repeating_triggers,
                 authors_note: &load.authors_note,
                 current_objectives: &load.current_objectives,
+                objective_progress: &load.objective_progress,
                 direction: run.direction(),
             };
 

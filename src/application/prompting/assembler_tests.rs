@@ -1363,6 +1363,8 @@ fn test_redmist_narration_and_impersonate_match_card_probe_irony_and_own_card_la
         rewrite: None,
         options: None,
         current_objectives: &[],
+        objective_progress:
+            crate::domain::model::state::objective_progress::ObjectiveProgress::none(),
     };
 
     let ctx_narration = make_context(false);
@@ -1535,5 +1537,313 @@ fn test_card_changes_obey_hold_back_rule_and_reach_impersonate_system_prompt() {
         imp_prompt.parts[1]
             .text
             .contains("Relationships:\n- Test Character: Hero trusts Test Character completely.")
+    );
+}
+
+fn objective_stream_scene() -> TestPromptScene {
+    use crate::domain::model::lorebook::{EntryMode, LoreEntry, Lorebook};
+    use crate::domain::model::objective::Objective;
+
+    let mut scene = TestPromptScene::standard();
+    scene.world.objectives = vec![
+        Objective {
+            key: "opening_obj".to_string(),
+            direction: "Find the first clue.".to_string(),
+            done_when: None,
+            done_by: None,
+            needs: vec![],
+            material: vec!["mat_open".to_string()],
+        },
+        Objective {
+            key: "mid_obj".to_string(),
+            direction: "Follow the signal.".to_string(),
+            done_when: None,
+            done_by: None,
+            needs: vec!["opening_obj".to_string()],
+            material: vec!["mat_mid".to_string()],
+        },
+        Objective {
+            key: "flash_obj".to_string(),
+            direction: "Cross the bridge.".to_string(),
+            done_when: None,
+            done_by: None,
+            needs: vec!["mid_obj".to_string()],
+            material: vec!["mat_flash".to_string()],
+        },
+        Objective {
+            key: "side_obj".to_string(),
+            direction: "Check the side alley.".to_string(),
+            done_when: None,
+            done_by: None,
+            needs: vec![],
+            material: vec!["mat_side".to_string()],
+        },
+    ];
+    scene.world.lorebook = Lorebook {
+        character_modes: vec![],
+        entries: vec![
+            LoreEntry {
+                key: "mat_open".to_string(),
+                name: "Opening Material".to_string(),
+                text: "Clue sheet for {{user}}.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec![],
+            },
+            LoreEntry {
+                key: "mat_mid".to_string(),
+                name: "Mid Material".to_string(),
+                text: "Radio notes.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec![],
+            },
+            LoreEntry {
+                key: "mat_flash".to_string(),
+                name: "Bridge Material".to_string(),
+                text: "Langston Bridge neon.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec![],
+            },
+            LoreEntry {
+                key: "mat_side".to_string(),
+                name: "Side Material".to_string(),
+                text: "Alley chalk marks.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec![],
+            },
+        ],
+    };
+    scene
+}
+
+#[test]
+fn test_objective_lifecycle_stream_opening_promotion_end_same_message_and_prefix_stability() {
+    use crate::domain::model::lorebook::LoadedEntryKey;
+    use crate::domain::model::state::objective_progress::{ObjectiveProgress, ObjectiveState};
+
+    let scene = objective_stream_scene();
+    let history: Vec<StoryRow> = (1..=6)
+        .map(|id| StoryRow {
+            id,
+            text: format!("Message {id}."),
+            ..default_story_row(if id % 2 == 1 {
+                MessageType::Narration
+            } else {
+                MessageType::Input
+            })
+        })
+        .collect();
+
+    let mut cycle_one_progress = ObjectiveProgress::new();
+    cycle_one_progress.insert(
+        "opening_obj".to_string(),
+        ObjectiveState::Current {
+            narrations: 0,
+            started_at: 0,
+        },
+    );
+    cycle_one_progress.insert(
+        "side_obj".to_string(),
+        ObjectiveState::Current {
+            narrations: 0,
+            started_at: 0,
+        },
+    );
+    let cycle_one_active = cycle_one_progress.current_objectives(&scene.world.objectives);
+    let cycle_one_active_owned: Vec<_> = cycle_one_active.into_iter().cloned().collect();
+    let cycle_one = assembled(
+        &scene,
+        &scene
+            .prompt_context(&history[..3], "Continue.")
+            .with_objective_progress(&cycle_one_progress)
+            .with_objectives(&cycle_one_active_owned),
+        &prompt_preset(),
+    );
+    let cycle_one_user = cycle_one.user_prompt();
+    assert!(
+        cycle_one_user.contains("<ObjectiveStarted>\nObjective: opening_obj\n")
+            && cycle_one_user.contains("--- Opening Material ---\nClue sheet for Hero.")
+    );
+    assert!(
+        cycle_one
+            .prompted_entries
+            .contains(&LoadedEntryKey::Lore("mat_open".to_string()))
+    );
+    assert!(
+        cycle_one_user.find("</ObjectiveStarted>").unwrap()
+            < cycle_one_user.find("<ConversationHistory>").unwrap()
+    );
+    assert!(
+        cycle_one_user.contains(
+            "<Objective>\nWhere the author wants the story to go next. It has not happened unless the story above shows it.\nFind the first clue.\n\nCheck the side alley.\n</Objective>"
+        )
+    );
+
+    let mut cycle_two_progress = ObjectiveProgress::new();
+    cycle_two_progress.insert(
+        "opening_obj".to_string(),
+        ObjectiveState::Skipped {
+            started_at: Some(0),
+            ended_at: 3,
+        },
+    );
+    cycle_two_progress.insert(
+        "mid_obj".to_string(),
+        ObjectiveState::Done {
+            started_at: Some(3),
+            ended_at: Some(5),
+        },
+    );
+    cycle_two_progress.insert(
+        "flash_obj".to_string(),
+        ObjectiveState::Done {
+            started_at: Some(5),
+            ended_at: Some(5),
+        },
+    );
+    cycle_two_progress.insert(
+        "side_obj".to_string(),
+        ObjectiveState::Current {
+            narrations: 2,
+            started_at: 0,
+        },
+    );
+    let cycle_two_active: Vec<_> = cycle_two_progress
+        .current_objectives(&scene.world.objectives)
+        .into_iter()
+        .cloned()
+        .collect();
+    let cycle_two = assembled(
+        &scene,
+        &scene
+            .prompt_context(&history, "Next step.")
+            .with_objective_progress(&cycle_two_progress)
+            .with_objectives(&cycle_two_active),
+        &prompt_preset(),
+    );
+
+    // Prefix stability: the entire pre-history user part stays byte-identical when
+    // opening_obj is skipped and new Objectives start/end later in the history.
+    assert_eq!(cycle_one.parts[1].text, cycle_two.parts[1].text);
+
+    let cycle_two_user = cycle_two.user_prompt();
+    let skipped_pos = cycle_two_user
+        .find("<ObjectiveEnded>\nObjective: opening_obj\nStatus: skipped\n</ObjectiveEnded>")
+        .expect("skipped block emitted at message 3");
+    let mid_start_pos = cycle_two_user
+        .find("<ObjectiveStarted>\nObjective: mid_obj\n")
+        .expect("mid_obj start emitted at message 3");
+    let mid_end_pos = cycle_two_user
+        .find("<ObjectiveEnded>\nObjective: mid_obj\nStatus: done\n</ObjectiveEnded>")
+        .expect("mid_obj end emitted at message 5");
+    let flash_start_pos = cycle_two_user
+        .find("<ObjectiveStarted>\nObjective: flash_obj\n")
+        .expect("flash_obj material emitted even when starting and ending at message 5");
+    let flash_end_pos = cycle_two_user
+        .find("<ObjectiveEnded>\nObjective: flash_obj\nStatus: done\n</ObjectiveEnded>")
+        .expect("flash_obj end emitted at message 5");
+    assert!(skipped_pos < mid_start_pos);
+    assert!(mid_start_pos < mid_end_pos);
+    assert!(mid_end_pos < flash_start_pos);
+    assert!(flash_start_pos < flash_end_pos);
+    assert!(cycle_two_user.contains("--- Bridge Material ---\nLangston Bridge neon."));
+    assert!(
+        cycle_two
+            .prompted_entries
+            .contains(&LoadedEntryKey::Lore("mat_flash".to_string()))
+    );
+    assert!(
+        cycle_two_user.contains(
+            "<Objective>\nWhere the author wants the story to go next. It has not happened unless the story above shows it.\nCheck the side alley.\n</Objective>"
+        )
+    );
+}
+
+#[test]
+fn test_objective_lifecycle_stream_recovers_active_material_and_drops_ended_after_cut() {
+    use crate::domain::model::lorebook::LoadedEntryKey;
+    use crate::domain::model::state::objective_progress::{ObjectiveProgress, ObjectiveState};
+
+    let scene = objective_stream_scene();
+    let history = scene.history_of(1200);
+    let mut progress = ObjectiveProgress::new();
+    progress.insert(
+        "opening_obj".to_string(),
+        ObjectiveState::Done {
+            started_at: Some(0),
+            ended_at: Some(2),
+        },
+    );
+    progress.insert(
+        "mid_obj".to_string(),
+        ObjectiveState::Skipped {
+            started_at: Some(2),
+            ended_at: 3,
+        },
+    );
+    progress.insert(
+        "side_obj".to_string(),
+        ObjectiveState::Current {
+            narrations: 50,
+            started_at: 0,
+        },
+    );
+    let active: Vec<_> = progress
+        .current_objectives(&scene.world.objectives)
+        .into_iter()
+        .cloned()
+        .collect();
+    let memory = innkeeper_scene();
+    let context = scene
+        .prompt_context(&history, "Look ahead.")
+        .with_memory_entries(&memory)
+        .with_objective_progress(&progress)
+        .with_objectives(&active);
+    let prompt = assemble_under(
+        &scene,
+        &context,
+        &prompt_preset(),
+        history_size(CUTTING_HISTORY_TOKENS),
+    )
+    .expect("prompt fits");
+    let first_kept = first_kept_entry(&prompt).expect("history is cut");
+    assert!(
+        first_kept > 3,
+        "cut drops messages 0..=3: first_kept={first_kept}"
+    );
+
+    let before_history = &prompt.parts[1].text;
+    assert!(
+        !before_history.contains("opening_obj") && !before_history.contains("Opening Material"),
+        "ended opening_obj must be dropped after cut: {before_history}"
+    );
+    assert!(
+        !before_history.contains("mid_obj") && !before_history.contains("Mid Material"),
+        "skipped mid_obj must be dropped after cut: {before_history}"
+    );
+    assert!(
+        before_history.contains("<ObjectiveStarted>\nObjective: side_obj\n")
+            && before_history.contains("--- Side Material ---\nAlley chalk marks.")
+            && before_history.contains("Still active from earlier in the story"),
+        "active side_obj material must be re-included after cut: {before_history}"
+    );
+    let mem_pos = before_history
+        .find("<StoryMemory>")
+        .expect("StoryMemory renders");
+    let side_pos = before_history
+        .find("<ObjectiveStarted>\nObjective: side_obj\n")
+        .expect("side_obj re-included");
+    assert!(
+        mem_pos < side_pos,
+        "post-cut ObjectiveStarted follows StoryMemory"
+    );
+    assert!(
+        prompt
+            .prompted_entries
+            .contains(&LoadedEntryKey::Lore("mat_side".to_string()))
+    );
+    assert!(
+        !prompt
+            .prompted_entries
+            .contains(&LoadedEntryKey::Lore("mat_open".to_string()))
     );
 }

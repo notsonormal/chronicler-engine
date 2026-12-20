@@ -1,14 +1,15 @@
 use std::sync::Arc;
 
 use chronicler_engine::adapters::driving::http::AppState;
+use chronicler_engine::application::{DebugObjectiveState, DebugObjectiveView};
 use chronicler_engine::domain::model::agent::Role;
+use chronicler_engine::domain::model::lorebook::{EntryMode, LoreEntry, Lorebook};
 use chronicler_engine::domain::model::objective::Objective;
 use chronicler_engine::domain::model::scenario::StartingScenario;
 use chronicler_engine::domain::model::trigger::{Trigger, TriggerNarration};
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::test_support::{
-    active_game_of, analysis_report, ModelCall, ScriptedModel, TestAppBuilder, TestData,
-    TestDataBuilder, TestWorld,
+    active_game_of, ModelCall, ScriptedModel, TestAppBuilder, TestData, TestDataBuilder, TestWorld,
 };
 
 use crate::support::http_fixtures::{create_game_in, save_game_settings, story_of};
@@ -17,30 +18,56 @@ use crate::support::http_requests::{act, post_empty, post_on_last_message, wait_
 const ARRIVE: &str = "The storm presses against the shutters.";
 const LEAVE: &str = "The innkeeper reaches for the door bolt.";
 const END: &str = "Dawn breaks over the empty road.";
-const DONE_WHEN: &str = "The Persona has sat down by the fire.";
+const ARRIVE_MATERIAL: &str = "Wet coats steam beside the hearth.";
+const LEAVE_MATERIAL: &str = "The iron bolt drags across weathered oak.";
 const QUESTION: &str = "objective_done";
+const OBJECTIVE_LEAD_IN: &str = "Where the author wants the story to go next. It has not happened unless the story above shows it.";
 
-fn objective(key: &str, direction: &str) -> Objective {
+fn objective(key: &str, direction: &str, needs: &[&str], material: &[&str]) -> Objective {
     Objective {
         key: key.to_string(),
         direction: direction.to_string(),
         done_when: None,
         done_by: None,
+        needs: needs.iter().map(|need| (*need).to_string()).collect(),
+        material: material.iter().map(|item| (*item).to_string()).collect(),
     }
 }
 
 fn objectives() -> Vec<Objective> {
     vec![
         Objective {
-            done_when: Some(DONE_WHEN.to_string()),
-            ..objective("arrive", ARRIVE)
+            done_by: Some("knock_done".to_string()),
+            ..objective("arrive", ARRIVE, &[], &["arrive_lore"])
         },
         Objective {
             done_by: Some("bolt_door".to_string()),
-            ..objective("leave", LEAVE)
+            ..objective("leave", LEAVE, &["arrive"], &["leave_lore"])
         },
-        objective("end", END),
+        objective("end", END, &["leave"], &[]),
     ]
+}
+
+fn objective_lorebook() -> Lorebook {
+    Lorebook {
+        character_modes: vec![],
+        entries: vec![
+            LoreEntry {
+                key: "arrive_lore".to_string(),
+                name: "Hearth Room".to_string(),
+                text: ARRIVE_MATERIAL.to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec![],
+            },
+            LoreEntry {
+                key: "leave_lore".to_string(),
+                name: "Iron Bolt".to_string(),
+                text: LEAVE_MATERIAL.to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec![],
+            },
+        ],
+    }
 }
 
 fn timed_trigger(key: &str, objective: &str, after: Option<u32>, direction: &str) -> Trigger {
@@ -62,10 +89,13 @@ fn timed_trigger(key: &str, objective: &str, after: Option<u32>, direction: &str
 }
 
 fn story_data(triggers: Vec<Trigger>) -> TestData {
-    TestDataBuilder::default_test()
-        .objectives(objectives())
-        .triggers(triggers)
-        .build()
+    let world = WorldCard {
+        objectives: objectives(),
+        triggers,
+        lorebook: objective_lorebook(),
+        ..TestWorld::minimal()
+    };
+    TestDataBuilder::default_test().world(world).build()
 }
 
 fn app_over(data: TestData, model: &Arc<ScriptedModel>) -> (axum::Router, AppState) {
@@ -73,13 +103,6 @@ fn app_over(data: TestData, model: &Arc<ScriptedModel>) -> (axum::Router, AppSta
         .data(data)
         .model(Arc::clone(model))
         .build_with_state()
-}
-
-fn report(objective_done: bool) -> String {
-    let mut answer: serde_json::Value =
-        serde_json::from_str(&analysis_report(&["character_1"], None)).expect("a report");
-    answer["objective_done"] = objective_done.into();
-    answer.to_string()
 }
 
 fn calls_of(model: &ScriptedModel, role: Role) -> Vec<ModelCall> {
@@ -90,12 +113,19 @@ fn calls_of(model: &ScriptedModel, role: Role) -> Vec<ModelCall> {
         .collect()
 }
 
-fn current(state: &AppState) -> (Option<String>, Option<u32>) {
-    let debug = state
+fn debug_objectives(state: &AppState) -> Vec<DebugObjectiveView> {
+    state
         .game_view_query
         .get_debug_state(active_game_of(state))
-        .expect("get_debug_state should succeed");
-    (debug.objective, debug.objective_narrations)
+        .expect("get_debug_state should succeed")
+        .objectives
+}
+
+fn objective_view(key: &str, progress: DebugObjectiveState) -> DebugObjectiveView {
+    DebugObjectiveView {
+        key: key.to_string(),
+        progress,
+    }
 }
 
 fn fired(state: &AppState) -> Vec<String> {
@@ -107,8 +137,6 @@ fn fired(state: &AppState) -> Vec<String> {
         .into_iter()
         .collect()
 }
-
-const OBJECTIVE_LEAD_IN: &str = "Where the author wants the story to go next. It has not happened unless the story above shows it.";
 
 fn block_of(direction: &str) -> String {
     format!("<Objective>\n{OBJECTIVE_LEAD_IN}\n{direction}\n</Objective>")
@@ -131,10 +159,12 @@ async fn test_the_direction_of_the_current_objective_shows_after_the_authors_not
  {
     let model = Arc::new(
         ScriptedModel::new()
-            .narration("You look around.")
-            .after_narration(report(false))
+            .turn("You look around.")
             .event_narration("Someone knocks at the door.")
-            .after_narration(report(false)),
+            .after_narration(chronicler_engine::test_support::analysis_report(
+                &["character_1"],
+                None,
+            )),
     );
     let data = story_data(vec![timed_trigger(
         "knock",
@@ -156,16 +186,20 @@ async fn test_the_direction_of_the_current_objective_shows_after_the_authors_not
     let events = calls_of(&model, Role::Trigger);
     assert_eq!(events.len(), 1, "one event Narration call");
     for call in narrations.iter().chain(&events) {
-        assert_between(
-            &call.user_prompt(),
-            &block,
-            "</AuthorsNote>",
-            "<WritingStyle>",
+        let user = call.user_prompt();
+        assert_between(&user, &block, "</AuthorsNote>", "<WritingStyle>");
+        assert!(
+            user.contains("<ObjectiveStarted>\nObjective: arrive\n")
+                && user.contains(ARRIVE_MATERIAL)
+                && user.find("</ObjectiveStarted>").unwrap()
+                    < user.find("<ConversationHistory>").unwrap(),
+            "opening Objective material renders before history: {user}"
         );
     }
     for call in model.calls() {
         let text = format!("{}{}", call.system_prompt(), call.user_prompt());
         assert!(!text.contains(LEAVE) && !text.contains(END), "{text}");
+        assert!(!text.contains(QUESTION), "{text}");
         if call.role == Role::Quantifier {
             assert!(!text.contains(ARRIVE), "{text}");
         }
@@ -178,8 +212,7 @@ async fn test_an_impersonate_shows_no_direction_asks_no_question_and_adds_nothin
  {
     let model = Arc::new(
         ScriptedModel::new()
-            .narration("I sit by the fire.")
-            .after_narration(report(true))
+            .turn("I sit by the fire.")
             .turn("You look around."),
     );
     let (app, state) = app_over(story_data(vec![]), &model);
@@ -200,109 +233,132 @@ async fn test_an_impersonate_shows_no_direction_asks_no_question_and_adds_nothin
         quantifier.system_prompt()
     );
     assert_eq!(
-        current(&state),
-        (Some("arrive".to_string()), Some(0)),
-        "an Impersonate Input neither counts nor ends the Objective"
+        debug_objectives(&state),
+        vec![
+            objective_view("arrive", DebugObjectiveState::Current { narrations: 0 }),
+            objective_view("leave", DebugObjectiveState::Waiting),
+            objective_view("end", DebugObjectiveState::Waiting),
+        ],
+        "an Impersonate Input adds nothing to the count"
     );
 
     act(&app, &state, "look").await;
 
-    assert_eq!(current(&state), (Some("arrive".to_string()), Some(1)));
+    assert_eq!(
+        debug_objectives(&state)[0],
+        objective_view("arrive", DebugObjectiveState::Current { narrations: 1 })
+    );
 }
 
 // [docs/specs/objectives.md] SCENARIO: 3
 #[tokio::test]
-async fn test_the_quantifier_is_asked_only_while_the_objective_has_a_done_when_and_done_moves_on_http()
+async fn test_a_done_by_trigger_with_an_event_ends_the_objective_in_the_event_state_and_emits_lifecycle_blocks_http()
  {
     let model = Arc::new(
         ScriptedModel::new()
-            .narration("You look around.")
-            .after_narration(report(false))
-            .narration("You sit by the fire.")
-            .after_narration(report(true))
-            .narration("You wait.")
-            .after_narration(report(true)),
+            .turn("You listen to the shutters.")
+            .event_narration("A heavy knock rattles the door.")
+            .after_narration(chronicler_engine::test_support::analysis_report(
+                &["character_1"],
+                None,
+            ))
+            .turn("You cross toward the bolt."),
     );
-    let (app, state) = app_over(story_data(vec![]), &model);
+    let data = story_data(vec![timed_trigger(
+        "knock_done",
+        "arrive",
+        None,
+        "A heavy knock rattles the door.",
+    )]);
+    let (app, state) = app_over(data, &model);
 
-    act(&app, &state, "look").await;
-    assert_eq!(current(&state), (Some("arrive".to_string()), Some(1)));
-    act(&app, &state, "sit by the fire").await;
-    assert_eq!(
-        current(&state),
-        (Some("leave".to_string()), Some(0)),
-        "a confirmed done_when makes the next Objective current, with the count at 0"
-    );
-    act(&app, &state, "wait").await;
+    act(&app, &state, "listen").await;
 
-    let questions: Vec<bool> = calls_of(&model, Role::Quantifier)
-        .iter()
-        .map(|call| call.system_prompt().contains(QUESTION))
-        .collect();
+    assert_eq!(fired(&state), ["knock_done"]);
     assert_eq!(
-        questions,
-        [true, true, false],
-        "a done_by Objective asks none"
+        debug_objectives(&state),
+        vec![
+            objective_view("arrive", DebugObjectiveState::Done),
+            objective_view("leave", DebugObjectiveState::Current { narrations: 0 }),
+            objective_view("end", DebugObjectiveState::Waiting),
+        ]
     );
-    let quantifier = calls_of(&model, Role::Quantifier).remove(0);
+    let event = calls_of(&model, Role::Trigger).pop().expect("the event");
     assert!(
-        quantifier
-            .system_prompt()
-            .contains(&format!("<DoneWhen>{DONE_WHEN}</DoneWhen>")),
-        "{}",
-        quantifier.system_prompt()
+        event.user_prompt().contains(&block_of(ARRIVE)),
+        "the event Narration runs before its saved state ends arrive: {}",
+        event.user_prompt()
     );
-    let narrations = calls_of(&model, Role::Narrator);
-    assert!(narrations[1].user_prompt().contains(&block_of(ARRIVE)));
-    assert!(narrations[2].user_prompt().contains(&block_of(LEAVE)));
-    assert!(!narrations[2].user_prompt().contains(ARRIVE));
-    assert_eq!(
-        current(&state),
-        (Some("leave".to_string()), Some(1)),
-        "an answer for a done_by Objective moves nothing"
+
+    act(&app, &state, "cross the room").await;
+
+    let next_narration = calls_of(&model, Role::Narrator)
+        .pop()
+        .expect("next narration");
+    let user = next_narration.user_prompt();
+    assert!(
+        user.contains("<ObjectiveEnded>\nObjective: arrive\nStatus: done\n</ObjectiveEnded>"),
+        "done block renders at event message: {user}"
     );
+    assert!(
+        user.contains("<ObjectiveStarted>\nObjective: leave\n") && user.contains(LEAVE_MATERIAL),
+        "promoted Objective material renders at event message: {user}"
+    );
+    assert!(
+        user.contains(&block_of(LEAVE)),
+        "next direction renders: {user}"
+    );
+    assert!(!user.contains(&block_of(ARRIVE)));
 }
 
 // [docs/specs/objectives.md] SCENARIO: 4
 #[tokio::test]
-async fn test_a_fired_done_by_trigger_ends_the_objective_and_its_event_shows_the_next_direction_http()
- {
+async fn test_a_failed_event_call_for_a_done_by_trigger_leaves_the_objective_current_http() {
     let model = Arc::new(
         ScriptedModel::new()
-            .narration("You sit by the fire.")
-            .after_narration(report(true))
-            .narration("You wait.")
-            .after_narration(report(false))
-            .event_narration("The bolt slides home.")
-            .after_narration(report(false)),
+            .turn("You listen to the shutters.")
+            .failed(Role::Trigger)
+            .turn("You listen again.")
+            .event_narration("A heavy knock rattles the door.")
+            .after_narration(chronicler_engine::test_support::analysis_report(
+                &["character_1"],
+                None,
+            )),
     );
     let data = story_data(vec![timed_trigger(
-        "bolt_door",
-        "leave",
+        "knock_done",
+        "arrive",
         None,
-        "The innkeeper bolts the door.",
+        "A heavy knock rattles the door.",
     )]);
     let (app, state) = app_over(data, &model);
 
-    act(&app, &state, "sit by the fire").await;
-    assert_eq!(
-        (current(&state), fired(&state)),
-        ((Some("leave".to_string()), Some(0)), Vec::<String>::new()),
-        "the Trigger of an Objective that just became current waits for the next Action"
-    );
-    act(&app, &state, "wait").await;
+    act(&app, &state, "listen").await;
 
-    assert_eq!(fired(&state), ["bolt_door"]);
-    assert_eq!(
-        current(&state),
-        (Some("end".to_string()), Some(0)),
-        "the fired Trigger ended the Objective"
-    );
-    let event = calls_of(&model, Role::Trigger).pop().expect("the event");
     assert!(
-        event.user_prompt().contains(&block_of(END)),
-        "the event Narration shows the next direction: {}",
-        event.user_prompt()
+        fired(&state).is_empty(),
+        "failed event did not mark trigger fired"
+    );
+    assert_eq!(
+        debug_objectives(&state),
+        vec![
+            objective_view("arrive", DebugObjectiveState::Current { narrations: 1 }),
+            objective_view("leave", DebugObjectiveState::Waiting),
+            objective_view("end", DebugObjectiveState::Waiting),
+        ],
+        "failed event call ends nothing"
+    );
+
+    act(&app, &state, "listen again").await;
+
+    assert_eq!(fired(&state), ["knock_done"]);
+    assert_eq!(
+        debug_objectives(&state),
+        vec![
+            objective_view("arrive", DebugObjectiveState::Done),
+            objective_view("leave", DebugObjectiveState::Current { narrations: 0 }),
+            objective_view("end", DebugObjectiveState::Waiting),
+        ]
     );
 }
 
@@ -314,15 +370,23 @@ async fn test_a_trigger_with_an_after_count_waits_for_that_many_narrations_of_it
             .turn("You look around.")
             .turn("You look again.")
             .event_narration("A late knock sounds.")
-            .after_narration(report(false)),
+            .after_narration(chronicler_engine::test_support::analysis_report(
+                &["character_1"],
+                None,
+            )),
     );
-    let data = story_data(vec![timed_trigger(
-        "late_knock",
-        "arrive",
-        Some(2),
-        "A knock sounds.",
-    )]);
-    let (app, state) = app_over(data, &model);
+    let world = WorldCard {
+        objectives: vec![
+            objective("branch_a", ARRIVE, &[], &[]),
+            objective("branch_b", LEAVE, &[], &[]),
+        ],
+        triggers: vec![
+            timed_trigger("late_a", "branch_a", Some(2), "A knock sounds."),
+            timed_trigger("never_b", "branch_b", Some(3), "B knocks."),
+        ],
+        ..TestWorld::minimal()
+    };
+    let (app, state) = app_over(TestDataBuilder::default_test().world(world).build(), &model);
     let model_calls = || calls_of(&model, Role::Trigger).len();
 
     act(&app, &state, "look").await;
@@ -330,27 +394,39 @@ async fn test_a_trigger_with_an_after_count_waits_for_that_many_narrations_of_it
     act(&app, &state, "look again").await;
     assert_eq!(
         (fired(&state), model_calls()),
-        (vec!["late_knock".to_string()], 1),
-        "the Trigger fires once the Objective has been current for 2 Narrations"
+        (vec!["late_a".to_string()], 1),
+        "only the Trigger whose Objective reached 2 Narrations fires"
+    );
+    assert_eq!(
+        debug_objectives(&state),
+        vec![
+            objective_view("branch_a", DebugObjectiveState::Current { narrations: 2 }),
+            objective_view("branch_b", DebugObjectiveState::Current { narrations: 2 }),
+        ]
     );
 }
 
 // [docs/specs/objectives.md] SCENARIO: 6
 #[tokio::test]
-async fn test_a_retry_undoes_an_advance_and_counts_its_narration_once_http() {
+async fn test_a_retry_undoes_a_done_by_advance_and_restores_the_prior_objective_state_http() {
+    let mut immediate_knock = timed_trigger("knock_done", "arrive", None, "unused");
+    immediate_knock.narration = None;
     let model = Arc::new(
         ScriptedModel::new()
             .turn("You look around.")
-            .narration("You sit by the fire.")
-            .after_narration(report(true))
-            .narration("You sit by the window.")
-            .after_narration(report(false)),
+            .turn("You wait by the door."),
     );
-    let (app, state) = app_over(story_data(vec![]), &model);
+    let (app, state) = app_over(story_data(vec![immediate_knock]), &model);
 
     act(&app, &state, "look").await;
-    act(&app, &state, "sit by the fire").await;
-    assert_eq!(current(&state), (Some("leave".to_string()), Some(0)));
+    assert_eq!(
+        debug_objectives(&state),
+        vec![
+            objective_view("arrive", DebugObjectiveState::Done),
+            objective_view("leave", DebugObjectiveState::Current { narrations: 0 }),
+            objective_view("end", DebugObjectiveState::Waiting),
+        ]
+    );
 
     assert!(
         post_on_last_message(&app, "/swipe/new")
@@ -360,17 +436,13 @@ async fn test_a_retry_undoes_an_advance_and_counts_its_narration_once_http() {
     );
     assert!(wait_settled(&state, 5000).await, "the Retry settles");
 
-    assert_eq!(
-        current(&state),
-        (Some("arrive".to_string()), Some(2)),
-        "the Retry starts from the state before the Message, so it counts once"
-    );
     let retry = calls_of(&model, Role::Narrator).pop().expect("the Retry");
     assert!(retry.user_prompt().contains(&block_of(ARRIVE)));
+    assert!(!retry.user_prompt().contains(LEAVE_MATERIAL));
 }
 
 fn two_scenario_story() -> TestData {
-    let scenario = |id: &str, objective: Option<&str>| StartingScenario {
+    let scenario = |id: &str, objectives: &[&str]| StartingScenario {
         id: id.to_string(),
         name: id.to_string(),
         description: id.to_string(),
@@ -378,11 +450,12 @@ fn two_scenario_story() -> TestData {
         text: format!("The {id} scenario opens."),
         characters_present: vec![],
         fired_triggers: vec![],
-        objective: objective.map(str::to_string),
+        objectives: objectives.iter().map(|key| (*key).to_string()).collect(),
     };
     let world = WorldCard {
-        scenarios: vec![scenario("first", None), scenario("second", Some("leave"))],
+        scenarios: vec![scenario("first", &[]), scenario("second", &["leave"])],
         objectives: objectives(),
+        lorebook: objective_lorebook(),
         ..TestWorld::minimal()
     };
     TestDataBuilder::default_test().world(world).build()
@@ -390,33 +463,39 @@ fn two_scenario_story() -> TestData {
 
 // [docs/specs/objectives.md] SCENARIO: 7
 #[tokio::test]
-async fn test_a_scenario_swipe_starts_at_its_objective_http() {
+async fn test_a_scenario_swipe_starts_at_its_objectives_and_marks_transitive_needs_done_http() {
     let model = Arc::new(ScriptedModel::new().turn("You wait."));
     let (app, state) = app_over(two_scenario_story(), &model);
     let opening_id = create_game_in(&app, &state).await;
     assert_eq!(
-        current(&state),
-        (Some("arrive".to_string()), Some(0)),
-        "the first Scenario names no Objective, so the first Objective starts"
+        debug_objectives(&state),
+        vec![
+            objective_view("arrive", DebugObjectiveState::Current { narrations: 0 }),
+            objective_view("leave", DebugObjectiveState::Waiting),
+            objective_view("end", DebugObjectiveState::Waiting),
+        ],
+        "the first Scenario names no Objectives, so roots without needs start current"
     );
 
     let response = post_empty(&app, &format!("/message/{opening_id}/swipe/1")).await;
     assert!(response.status().is_success());
+    assert_eq!(story_of(&state)[0].active_swipe_index, 1);
     assert_eq!(
-        story_of(&state)[0].active_swipe_index,
-        1,
-        "test setup: the second Scenario shows"
-    );
-    assert_eq!(
-        current(&state),
-        (Some("leave".to_string()), Some(0)),
-        "the second Scenario starts at its Objective"
+        debug_objectives(&state),
+        vec![
+            objective_view("arrive", DebugObjectiveState::Done),
+            objective_view("leave", DebugObjectiveState::Current { narrations: 0 }),
+            objective_view("end", DebugObjectiveState::Waiting),
+        ],
+        "the second Scenario starts at leave and marks arrive done"
     );
 
     act(&app, &state, "wait").await;
     let narrator = calls_of(&model, Role::Narrator).pop().expect("the call");
-    assert!(narrator.user_prompt().contains(&block_of(LEAVE)));
-    assert!(!narrator.user_prompt().contains(ARRIVE));
+    let user = narrator.user_prompt();
+    assert!(user.contains(&block_of(LEAVE)));
+    assert!(user.contains(LEAVE_MATERIAL));
+    assert!(!user.contains(ARRIVE));
 }
 
 // [docs/specs/objectives.md] SCENARIO: 8
@@ -427,11 +506,14 @@ async fn test_a_world_without_objectives_shows_none_and_adds_no_words_to_any_cal
 
     act(&app, &state, "look").await;
 
-    assert_eq!(current(&state), (None, None));
+    assert!(debug_objectives(&state).is_empty());
     for call in model.calls() {
         let text = format!("{}{}", call.system_prompt(), call.user_prompt());
         assert!(
-            !text.contains("<Objective>") && !text.contains(QUESTION),
+            !text.contains("<Objective>")
+                && !text.contains("<ObjectiveStarted>")
+                && !text.contains("<ObjectiveEnded>")
+                && !text.contains(QUESTION),
             "{text}"
         );
     }

@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 
 use crate::application::prompting::builders::lore_placement::{LorePlacer, LoreScan};
+use crate::application::prompting::builders::objective_stream::ObjectiveStreamPlacer;
 use crate::application::prompting::builders::sections::{
     always_on_character_ids, build_post_history_prompt, build_system_prompt, render_authors_note,
     render_characters_present_names, render_loaded_lore_block, render_named_description_layer,
@@ -29,6 +30,7 @@ use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::rewrite::{ChatLine, DraftOf};
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense};
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
+use crate::domain::model::state::objective_progress::ObjectiveProgress;
 use crate::domain::model::template::TemplateVars;
 use crate::domain::model::world::WorldCard;
 use crate::error::EngineError;
@@ -62,6 +64,9 @@ pub struct PromptContext<'a> {
     /// The current Objectives in the order of the World's list. A call that must not see a
     /// direction leaves it empty.
     pub current_objectives: &'a [Objective],
+    /// Lifecycle state of every Objective, used to render `<ObjectiveStarted>` and
+    /// `<ObjectiveEnded>` inline in the append-only history stream.
+    pub objective_progress: &'a ObjectiveProgress,
     pub rewrite: Option<RewriteBlock<'a>>,
     pub options: Option<OptionsBlock<'a>>,
 }
@@ -201,6 +206,7 @@ impl PromptAssembler {
             held_by_repeating_triggers: context.held_by_repeating_triggers,
             authors_note: context.authors_note,
             current_objectives: context.current_objectives,
+            objective_progress: context.objective_progress,
             rewrite: context.rewrite,
             options: context.options,
             world_knowledge,
@@ -245,6 +251,7 @@ impl<'a> PromptContext<'a> {
             held_by_repeating_triggers: Self::empty_held(),
             authors_note: "",
             current_objectives: &[],
+            objective_progress: ObjectiveProgress::none(),
             rewrite: None,
             options: None,
         }
@@ -287,6 +294,11 @@ impl<'a> PromptContext<'a> {
 
     pub fn with_objectives(mut self, objectives: &'a [Objective]) -> Self {
         self.current_objectives = objectives;
+        self
+    }
+
+    pub fn with_objective_progress(mut self, progress: &'a ObjectiveProgress) -> Self {
+        self.objective_progress = progress;
         self
     }
 
@@ -334,6 +346,7 @@ struct LayerRenderer<'a> {
     held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
     authors_note: &'a str,
     current_objectives: &'a [Objective],
+    objective_progress: &'a ObjectiveProgress,
     rewrite: Option<RewriteBlock<'a>>,
     options: Option<OptionsBlock<'a>>,
     world_knowledge: WorldKnowledgeLayers,
@@ -567,6 +580,13 @@ impl<'a> LayerRenderer<'a> {
             );
         let placements =
             placer.resolve_lore_placements(kept_from, first_kept, &handled_before_kept);
+        let objective_placements = ObjectiveStreamPlacer {
+            world: self.world,
+            history: self.history,
+            progress: self.objective_progress,
+            template_vars: &resolved.template_vars,
+        }
+        .resolve(kept_from, first_kept);
 
         let mut visible_partners = self.always_on_ids.clone();
         let mut before = self.before_layers(&resolved);
@@ -581,6 +601,7 @@ impl<'a> LayerRenderer<'a> {
                 &resolved.template_vars,
             ));
         }
+        before.extend(objective_placements.at_opening);
         before.push(story_memory);
         if !handled_before_kept.is_empty() {
             LorePlacer::extend_visible_partners(&mut visible_partners, &handled_before_kept);
@@ -588,12 +609,26 @@ impl<'a> LayerRenderer<'a> {
         if !post_cut_lore.is_empty() {
             before.push(post_cut_lore);
         }
+        before.extend(objective_placements.post_cut);
         if kept.is_empty() {
             before.push(Self::empty_history_layer(entries.is_empty()));
         }
 
-        let per_kept_blocks =
+        let mut per_kept_blocks =
             placer.render_per_kept_blocks(&placements.per_kept, &mut visible_partners);
+        for (lore_block, objective_block) in per_kept_blocks
+            .iter_mut()
+            .zip(objective_placements.per_kept)
+        {
+            if objective_block.is_empty() {
+                continue;
+            }
+            if lore_block.is_empty() {
+                *lore_block = objective_block;
+            } else {
+                *lore_block = format!("{lore_block}\n{objective_block}");
+            }
+        }
         let mut prompted_entries: BTreeSet<LoadedEntryKey> = placements
             .at_opening
             .iter()
@@ -602,6 +637,7 @@ impl<'a> LayerRenderer<'a> {
             .filter(|key| placer.renders_keyed_entry(key))
             .cloned()
             .collect();
+        prompted_entries.extend(objective_placements.prompted_entries);
         let mut parts = vec![
             PromptPart::system(resolved.system_prompt.as_ref()),
             PromptPart::user(Self::join_layers(before)),

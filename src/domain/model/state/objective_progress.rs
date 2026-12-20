@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::domain::model::objective::Objective;
 
+/// [TRIVIAL_ENUM]
 /// Lifecycle state of one Objective inside a Swipe state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
@@ -71,6 +72,11 @@ impl ObjectiveState {
 pub struct ObjectiveProgress(BTreeMap<String, ObjectiveState>);
 
 impl ObjectiveProgress {
+    pub fn none() -> &'static Self {
+        static EMPTY: ObjectiveProgress = ObjectiveProgress(BTreeMap::new());
+        &EMPTY
+    }
+
     pub fn new() -> Self {
         Self::default()
     }
@@ -104,10 +110,8 @@ impl ObjectiveProgress {
     }
 
     /// Starting state of a new Game at Message 0.
-    /// Every Objective named by the Scenario starts `Current`; every Objective they
-    /// transitively need starts `Done`; all others start `Waiting`.
-    /// When `named` is empty (or names only keys the World lacks), every Objective with
-    /// empty `needs` starts `Current`.
+    /// Named Objectives start `Current` with their transitive `needs` `Done`; an empty
+    /// list starts every Objective without `needs`.
     pub fn starting(objectives: &[Objective], named: &[String]) -> Self {
         let mut progress = Self::new();
         if objectives.is_empty() {
@@ -138,7 +142,7 @@ impl ObjectiveProgress {
             }
         }
 
-        let starting_done = transitive_needs(objectives, starting_current.iter().copied());
+        let starting_done = Self::transitive_needs(objectives, starting_current.iter().copied());
         for objective in objectives {
             let key = objective.key.as_str();
             let state = if starting_current.contains(key) {
@@ -165,17 +169,6 @@ impl ObjectiveProgress {
             .iter()
             .filter(|objective| self.is_current(&objective.key))
             .collect()
-    }
-
-    /// First `Current` entry `(key, narrations)` in map order.
-    /// Temporary helper until Slice B updates `DebugStateView` to report every Objective.
-    pub fn first_current_entry(&self) -> Option<(&str, u32)> {
-        self.0.iter().find_map(|(key, state)| match state {
-            ObjectiveState::Current { narrations, .. } => Some((key.as_str(), *narrations)),
-            ObjectiveState::Waiting
-            | ObjectiveState::Done { .. }
-            | ObjectiveState::Skipped { .. } => None,
-        })
     }
 
     /// Adds 1 to the Narration count of every `Current` Objective.
@@ -229,7 +222,7 @@ impl ObjectiveProgress {
             );
         }
 
-        let to_skip = transitive_needs(objectives, valid_done.iter().copied());
+        let to_skip = Self::transitive_needs(objectives, valid_done.iter().copied());
         for key in to_skip {
             if self.is_ended(key) {
                 continue;
@@ -264,18 +257,10 @@ impl ObjectiveProgress {
                 if !matches!(self.0.get(key), Some(ObjectiveState::Waiting)) {
                     continue;
                 }
-                let all_needs_ended = objective.needs.iter().all(|needed| {
-                    if !known.contains(needed.as_str()) {
-                        tracing::warn!(
-                            objective_key = %key,
-                            needed_key = %needed,
-                            reason = "missing_needed_objective",
-                            "Objective stays waiting: needs an Objective that the World lacks"
-                        );
-                        return false;
-                    }
-                    self.is_ended(needed)
-                });
+                let all_needs_ended = objective
+                    .needs
+                    .iter()
+                    .all(|needed| self.need_ended(key, needed, &known));
                 if all_needs_ended {
                     self.0.insert(
                         objective.key.clone(),
@@ -297,34 +282,47 @@ impl ObjectiveProgress {
             .filter(|objective| promoted_keys.contains(objective.key.as_str()))
             .collect()
     }
-}
 
-/// Every Objective transitively listed in `needs` of `seeds`, excluding `seeds` themselves.
-/// Guarded with a visited set so malformed cyclic data cannot loop.
-fn transitive_needs<'a>(
-    objectives: &'a [Objective],
-    seeds: impl IntoIterator<Item = &'a str>,
-) -> BTreeSet<&'a str> {
-    let by_key: BTreeMap<&str, &Objective> = objectives
-        .iter()
-        .map(|objective| (objective.key.as_str(), objective))
-        .collect();
-    let seed_set: BTreeSet<&str> = seeds.into_iter().collect();
-    let mut stack: Vec<&str> = seed_set.iter().copied().collect();
-    let mut visited: BTreeSet<&str> = BTreeSet::new();
-    while let Some(current) = stack.pop() {
-        let Some(objective) = by_key.get(current) else {
-            continue;
-        };
-        for needed in &objective.needs {
-            let Some((&needed_key, _)) = by_key.get_key_value(needed.as_str()) else {
+    fn need_ended(&self, objective_key: &str, needed: &str, known: &BTreeSet<&str>) -> bool {
+        if !known.contains(needed) {
+            tracing::warn!(
+                objective_key = %objective_key,
+                needed_key = %needed,
+                reason = "missing_needed_objective",
+                "Objective stays waiting: needs an Objective that the World lacks"
+            );
+            return false;
+        }
+        self.is_ended(needed)
+    }
+
+    /// Every Objective transitively listed in `needs` of `seeds`, excluding `seeds` themselves.
+    /// Guarded with a visited set so malformed cyclic data cannot loop.
+    fn transitive_needs<'a>(
+        objectives: &'a [Objective],
+        seeds: impl IntoIterator<Item = &'a str>,
+    ) -> BTreeSet<&'a str> {
+        let by_key: BTreeMap<&str, &Objective> = objectives
+            .iter()
+            .map(|objective| (objective.key.as_str(), objective))
+            .collect();
+        let seed_set: BTreeSet<&str> = seeds.into_iter().collect();
+        let mut stack: Vec<&str> = seed_set.iter().copied().collect();
+        let mut visited: BTreeSet<&str> = BTreeSet::new();
+        while let Some(current) = stack.pop() {
+            let Some(objective) = by_key.get(current) else {
                 continue;
             };
-            if visited.insert(needed_key) {
-                stack.push(needed_key);
+            for needed in &objective.needs {
+                let Some((&needed_key, _)) = by_key.get_key_value(needed.as_str()) else {
+                    continue;
+                };
+                if visited.insert(needed_key) {
+                    stack.push(needed_key);
+                }
             }
         }
+        visited.retain(|key| !seed_set.contains(key));
+        visited
     }
-    visited.retain(|key| !seed_set.contains(key));
-    visited
 }

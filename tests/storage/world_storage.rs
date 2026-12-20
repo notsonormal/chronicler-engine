@@ -66,7 +66,7 @@ fn make_tagged_world(key: &str, tag: &str, variant: bool) -> WorldCard {
             text: format!("{tag} opening"),
             characters_present: vec![],
             fired_triggers: vec![format!("{tag}_trigger")],
-            objective: None,
+            objectives: vec![],
         }],
         default_scenario_id: Some(format!("{tag}_scenario")),
         default_room_image: Some(format!("/images/{tag}.png")),
@@ -134,6 +134,8 @@ fn make_tagged_world(key: &str, tag: &str, variant: bool) -> WorldCard {
             direction: format!("{tag} direction"),
             done_when: variant.then(|| format!("{tag} done when")),
             done_by: (!variant).then(|| format!("{tag}_trigger")),
+            needs: vec![],
+            material: vec![],
         }],
     }
 }
@@ -212,6 +214,8 @@ fn assert_tagged_card(card: &WorldCard, key: &str, tag: &str, variant: bool) {
             direction: format!("{tag} direction"),
             done_when: variant.then(|| format!("{tag} done when")),
             done_by: (!variant).then(|| format!("{tag}_trigger")),
+            needs: vec![],
+            material: vec![],
         }],
         "the Objectives must survive the re-seed, in order"
     );
@@ -678,7 +682,7 @@ fn test_world_bundle_view_resolves_present_ids_in_order_and_skips_missing_with_w
         event_record: None,
         loaded_entries: LoadedEntries::new(),
         held_by_repeating_triggers: BTreeSet::new(),
-        objective: None,
+        objectives: Default::default(),
     };
 
     let mut present_ids = Vec::new();

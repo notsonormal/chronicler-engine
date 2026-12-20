@@ -157,20 +157,25 @@ fn the_direction_of_the_objective_that_a_scenario_starts_at_loads_named_keyed_en
     assert_eq!(opening.swipes[1].state.loaded_entries.get(&vault), Some(0));
     assert_eq!(
         opening.swipes[1].state.loaded_entries.get(&secret_map),
-        Some(0)
+        None,
+        "material renders in <ObjectiveStarted>, not loaded_entries"
     );
     assert_eq!(
         opening.swipes[1].state.objectives.get("first"),
-        Some(&crate::domain::model::state::objective_progress::ObjectiveState::Done {
-            started_at: None,
-            ended_at: None,
-        })
+        Some(
+            &crate::domain::model::state::objective_progress::ObjectiveState::Done {
+                started_at: None,
+                ended_at: None,
+            }
+        )
     );
     assert_eq!(
         opening.swipes[1].state.objectives.get("second"),
-        Some(&crate::domain::model::state::objective_progress::ObjectiveState::Current {
-            narrations: 0,
-            started_at: 0,
-        })
+        Some(
+            &crate::domain::model::state::objective_progress::ObjectiveState::Current {
+                narrations: 0,
+                started_at: 0,
+            }
+        )
     );
 }

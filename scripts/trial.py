@@ -1520,13 +1520,6 @@ def read_story(pack):
     return story
 
 
-class ObjectivePosition(NamedTuple):
-    """`index` is the place in the World's list, and the list length means that all are done."""
-
-    index: int
-    narrations: int | None
-
-
 def world_objective_keys(world_key):
     path = WORLDS_DIR / str(world_key) / "objectives.json"
     if not world_key or not path.is_file():
@@ -1534,14 +1527,14 @@ def world_objective_keys(world_key):
     return [objective["key"] for objective in json.loads(path.read_text(encoding="utf-8"))]
 
 
-def objective_position(entry, keys):
-    progress = (swipe_state(entry) or {}).get("objective")
-    if progress == "done":
-        return ObjectivePosition(len(keys), None)
-    current = progress.get("current") if isinstance(progress, dict) else None
-    if not current or current.get("key") not in keys:
-        return None
-    return ObjectivePosition(keys.index(current["key"]), current.get("narrations"))
+def objective_map(entry):
+    progress = (swipe_state(entry) or {}).get("objectives")
+    return progress if isinstance(progress, dict) else None
+
+
+def objective_state_of(progress_map, key):
+    value = progress_map.get(key) if progress_map else None
+    return value.get("state") if isinstance(value, dict) else None
 
 
 def is_counted_narration(entry):
@@ -1551,6 +1544,7 @@ def is_counted_narration(entry):
 def new_objective_row(key):
     return {
         "key": key,
+        "status": "waiting",
         "became_current": "not reached",
         "done_at": None,
         "done_at_position": None,
@@ -1564,52 +1558,66 @@ def new_objective_row(key):
 def objective_rows(story, keys):
     """One row per Objective of the World, read from the Swipe state of each Message.
 
-    A Narration belongs to the Objective that the Swipe state before it holds, because the
-    engine counts it before the Objective can end. The opening Message is no Narration of any
-    Objective. An event Narration is counted apart, as the engine does not count it.
+    A Narration belongs to every Objective that the Swipe state before it marks `current`,
+    because the engine counts them before any Objective can end. The opening Message is no
+    Narration of any Objective. An event Narration is counted apart, as the engine does not
+    count it.
     """
     rows_by_index = [new_objective_row(key) for key in keys]
-    positions = [objective_position(entry, keys) for entry in story]
+    maps = [objective_map(entry) for entry in story]
     previous = None
     finishing_counted = {}
-    for place, (entry, position) in enumerate(zip(story, positions)):
-        if position is None:
+    for place, (entry, progress_map) in enumerate(zip(story, maps)):
+        if progress_map is None:
             continue
-        if previous is None:
-            for row in rows_by_index[: position.index]:
-                row["became_current"] = "before the start"
-            if position.index < len(keys):
-                rows_by_index[position.index]["became_current"] = "start"
-        else:
-            row = rows_by_index[previous.index]
-            if is_counted_narration(entry):
-                row["narrations"] += 1
-            elif entry.get("event_header"):
-                row["event_narrations"] += 1
-            if position.index != previous.index:
-                row["done_at"] = entry["id"]
-                row["done_at_position"] = place
-                finishing_counted[previous.index] = is_counted_narration(entry)
-                if position.index < len(keys):
-                    rows_by_index[position.index]["became_current"] = entry["id"]
-        if position.narrations is not None:
-            rows_by_index[position.index]["state_narrations"] = position.narrations
-        previous = position
+        for index, key in enumerate(keys):
+            row = rows_by_index[index]
+            curr = progress_map.get(key)
+            curr_state = objective_state_of(progress_map, key)
+            if previous is None:
+                if curr_state == "current":
+                    row["became_current"] = "start"
+                elif curr_state in ("done", "skipped"):
+                    row["became_current"] = "before the start"
+            else:
+                prev_state = objective_state_of(previous, key)
+                if prev_state == "current":
+                    if is_counted_narration(entry):
+                        row["narrations"] += 1
+                    elif entry.get("event_header"):
+                        row["event_narrations"] += 1
+                if curr_state == "current" and prev_state != "current":
+                    row["became_current"] = entry["id"]
+                if curr_state in ("done", "skipped") and prev_state not in ("done", "skipped"):
+                    row["done_at"] = entry["id"]
+                    row["done_at_position"] = place
+                    finishing_counted[index] = prev_state == "current" and is_counted_narration(entry)
+            if curr_state == "current" and isinstance(curr, dict) and curr.get("narrations") is not None:
+                row["state_narrations"] = curr["narrations"]
+            if curr_state is not None:
+                row["status"] = curr_state
+        previous = progress_map
     for index, row in enumerate(rows_by_index):
         if row["state_narrations"] is not None:
             expected = row["narrations"] - (1 if finishing_counted.get(index) else 0)
             row["count_matches"] = expected == row["state_narrations"]
-    return rows_by_index, positions
+    return rows_by_index, maps
 
 
-def longest_stretch(story, positions):
-    """The longest run of Messages in which no Objective was done, or `None` without a state."""
-    known = [place for place, position in enumerate(positions) if position is not None]
+def _ended_keys(progress_map, keys):
+    return {
+        key for key in keys if objective_state_of(progress_map, key) in ("done", "skipped")
+    }
+
+
+def longest_stretch(story, maps, keys):
+    """The longest run of Messages in which no Objective ended, or `None` without a state."""
+    known = [place for place, progress_map in enumerate(maps) if progress_map is not None]
     if not known:
         return None
     boundaries = [known[0]]
     for before, after in zip(known, known[1:]):
-        if positions[after].index != positions[before].index:
+        if _ended_keys(maps[after], keys) != _ended_keys(maps[before], keys):
             boundaries.append(after)
     ends_on_progress = boundaries[-1] == known[-1]
     if not ends_on_progress:
@@ -1635,13 +1643,13 @@ def objective_record(setup, story):
     keys = world_objective_keys(setup.get("world"))
     if not keys:
         return None
-    rows_by_index, positions = objective_rows(story, keys)
-    if all(position is None for position in positions):
+    rows_by_index, maps = objective_rows(story, keys)
+    if all(progress_map is None for progress_map in maps):
         return None
     return {
         "world": setup["world"],
         "objectives": rows_by_index,
-        "longest_stretch": longest_stretch(story, positions),
+        "longest_stretch": longest_stretch(story, maps, keys),
     }
 
 
@@ -1664,11 +1672,12 @@ def objective_lines(pack):
         return []
     lines = [
         "## Objectives\n",
-        "Each Message's Swipe state names the current Objective. An Objective is done at the "
-        "first Message whose state names a later one. Narrations are the Narrations of the "
-        "Objective, counted from the Messages as the engine counts them: an event Narration "
-        "does not add, and its own number is beside it. The opening Message counts for none. "
-        "`differs` marks a count that the Swipe state does not confirm.\n",
+        "Each Message's Swipe state tracks every Objective (`waiting`, `current`, `done`, or "
+        "`skipped`). An Objective ends at the first Message whose state marks it `done` or "
+        "`skipped`. Narrations are the Narrations while the Objective was `current`, counted "
+        "from the Messages as the engine counts them: an event Narration does not add, and its "
+        "own number is beside it. The opening Message counts for none. `differs` marks a count "
+        "that the Swipe state does not confirm.\n",
         "| Objective | Became current | Done at | Narrations | Event Narrations |\n"
         "|---|---|---|---|---|",
     ]

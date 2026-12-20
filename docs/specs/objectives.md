@@ -1,6 +1,10 @@
 # Feature Spec: Objectives
 
-A World can hold an ordered list of Objectives. One is current in a Game at a time. The direction of the current one shows in an `<Objective>` block after the Author's Note, with a plan lead-in. That lead-in states where the author wants the story to go, and that it has not happened unless the story above shows it. The Quantifier decides when an Objective with a "done when" sentence is done, and a Trigger named by `done_by` ends the others. The debug state shows the current Objective's key and its count of Narrations.
+A World can hold Objectives that name the Objectives they need and the lore entries that serve as their material. Every Objective whose needed Objectives have ended can be current at the same time. The Swipe state stores each Objective's state (`waiting`, `current`, `done`, or `skipped`) and a Narration count for each current Objective.
+
+When an Objective becomes current at a Message, `<ObjectiveStarted>` (naming the Objective and its keyed material) appends to the history stream at that Message. When an Objective ends (`done` or `skipped`) at a Message, `<ObjectiveEnded>` appends at that Message. After a history cut, `<ObjectiveStarted>` returns only while its Objective stays current and has keyed material. The directions of all current Objectives show in World order in an `<Objective>` block after the Author's Note under the plan lead-in.
+
+Until the dedicated Objective call exists, only a `done_by` Trigger ends an Objective. A `done_by` Trigger with an event Narration ends its Objective in the event Narration's Swipe state, so a failed event call ends nothing. The debug state lists every Objective in World order with its state and its Narration count when current.
 
 Endpoints:
 - `POST /action`
@@ -13,86 +17,91 @@ Endpoints:
 #### Scenario 1: The current Objective's direction comes after the Author's Note in a Narration and an event Narration, and no later direction shows
 
 ```gherkin
-Given a Game in a World with the Objectives "arrive", "leave" and "end", and an Author's Note
+Given a Game in a World with the Objectives "arrive", "leave" and "end", material on "arrive", and an Author's Note
 And a Trigger that fires on the first Action while "arrive" is current
 When the client POST /action with command="look"
 And the Game is no longer busy
-Then the Narration call and the event Narration call hold the direction of "arrive" after the plan lead-in inside an <Objective> block after the </AuthorsNote> block and before <WritingStyle>
-And no call holds the direction of "leave" or "end"
+Then the Narration call and the event Narration call hold the direction of "arrive" after the plan lead-in inside an <Objective> block after </AuthorsNote> and before <WritingStyle>
+And both calls hold <ObjectiveStarted> with the material of "arrive" before <ConversationHistory>
+And no call holds the direction of "leave" or "end" or asks objective_done
 And no Quantifier call holds a direction
 ```
 
 #### Scenario 2: An Impersonate shows no direction, asks no question, and adds nothing to the count
 
 ```gherkin
-Given a Game in a World whose current Objective has a "done when" sentence
+Given a Game in a World whose current Objective is "arrive"
 When the client POST /action with command="/impersonate"
 And the Game is no longer busy
 Then the Impersonate call holds no <Objective> block and no plan lead-in
 And the Quantifier call after it holds no done question
-And the debug state shows the Objective "arrive" with 0 Narrations, even if the Quantifier answers that it is done
+And the debug state shows "arrive" as current with 0 Narrations, "leave" waiting, and "end" waiting
 When the client POST /action with command="look"
 And the Game is no longer busy
-Then the debug state shows 1 Narration
+Then the debug state shows "arrive" as current with 1 Narration
 ```
 
-#### Scenario 3: The Quantifier is asked only while the current Objective has a "done when", and a confirmed one makes the next current
+#### Scenario 3: A `done_by` Trigger with an event Narration ends its Objective in the event Narration's Swipe state and emits lifecycle blocks
 
 ```gherkin
-Given a Game whose current Objective "arrive" has a "done when" sentence and whose next Objective "leave" has a "done by" Trigger
-When the client POST /action with command="look" and the Quantifier answers that the Objective is not done
-Then the Quantifier call holds the "done when" sentence and asks for objective_done
-And the debug state shows "arrive" with 1 Narration
-When the client POST /action and the Quantifier answers that the Objective is done
-Then the debug state shows "leave" with 0 Narrations
-When the client POST /action
-Then the Narration call holds the direction of "leave" and not that of "arrive"
-And the Quantifier call holds no question
-And the Quantifier's answer that "leave" is done moves nothing
-```
-
-#### Scenario 4: A fired `done_by` Trigger ends the Objective, and its event Narration shows the next direction
-
-```gherkin
-Given a Game whose Objective "leave" has the Trigger "bolt_door" as its "done by"
-When "leave" becomes current by the Quantifier's answer
-Then the Trigger does not fire in that Action
-When the client POST /action
+Given a Game whose Objective "arrive" has the event Trigger "knock_done" as its "done by" and "leave" needs "arrive"
+When the client POST /action with command="listen"
 And the Game is no longer busy
-Then the Trigger "bolt_door" has fired
-And the debug state shows "end" with 0 Narrations
-And the event Narration call holds the direction of "end"
+Then the Trigger "knock_done" has fired
+And the event Narration call still holds the direction of "arrive"
+And the debug state shows "arrive" as done, "leave" as current with 0 Narrations, and "end" waiting
+When the client POST /action with command="cross the room"
+And the Game is no longer busy
+Then the Narration call holds <ObjectiveEnded> for "arrive" with status done
+And the Narration call holds <ObjectiveStarted> for "leave" with its material
+And the Narration call holds the direction of "leave" and not that of "arrive"
+```
+
+#### Scenario 4: A failed event call for a `done_by` Trigger leaves the Objective current
+
+```gherkin
+Given a Game whose Objective "arrive" has the event Trigger "knock_done" as its "done by"
+When the client POST /action with command="listen" and the event Narration call fails
+And the Game is no longer busy
+Then the Trigger "knock_done" has not fired
+And the debug state shows "arrive" as current with 1 Narration and "leave" waiting
+When the client POST /action with command="listen again" and the event Narration succeeds
+And the Game is no longer busy
+Then the Trigger "knock_done" has fired
+And the debug state shows "arrive" as done and "leave" as current with 0 Narrations
 ```
 
 #### Scenario 5: A Trigger with `after` waits for that many Narrations of its Objective
 
 ```gherkin
-Given a Game with a Trigger that names "arrive" and has "after" 2
+Given a Game with two current Objectives "branch_a" and "branch_b"
+And a Trigger that names "branch_a" with "after" 2 and a Trigger that names "branch_b" with "after" 3
 When the client POST /action
-Then the Trigger has not fired and no event Narration was written
+Then neither Trigger has fired and no event Narration was written
 When the client POST /action
-Then the Trigger has fired and an event Narration was written
+Then only the Trigger for "branch_a" has fired and an event Narration was written
+And the debug state shows both "branch_a" and "branch_b" as current with 2 Narrations
 ```
 
-#### Scenario 6: A Retry undoes an advance and counts its Narration once
+#### Scenario 6: A Retry starts from the prior Objective state
 
 ```gherkin
-Given a Game where the second Action made "leave" current, after one Narration of "arrive"
-When the client POST /message/{id}/swipe/new on the last Message and the Quantifier answers that the Objective is not done
-Then the debug state shows "arrive" with 2 Narrations
-And the Retry's Narration call holds the direction of "arrive"
+Given a Game where an immediate `done_by` Trigger ended "arrive" and made "leave" current
+When the client POST /message/{id}/swipe/new on the last Message
+And the Game is no longer busy
+Then the Retry's Narration call holds the direction of "arrive" and not the material of "leave"
 ```
 
-#### Scenario 7: A Scenario Swipe starts at its Objective
+#### Scenario 7: A Scenario Swipe starts at its Objectives and marks needed Objectives done
 
 ```gherkin
-Given a World whose first Scenario names no Objective and whose second Scenario names "leave"
+Given a World whose first Scenario names no Objectives and whose second Scenario names "leave", which needs "arrive"
 When a Game starts
-Then the debug state shows "arrive" with 0 Narrations
+Then the debug state shows "arrive" as current with 0 Narrations and "leave" waiting
 When the client POST /message/{id}/swipe/1
-Then the debug state shows "leave" with 0 Narrations
+Then the debug state shows "arrive" as done and "leave" as current with 0 Narrations
 When the client POST /action
-Then the Narration call holds the direction of "leave"
+Then the Narration call holds the direction and material of "leave" and not the direction of "arrive"
 ```
 
 #### Scenario 8: A World without Objectives shows none and adds no words to any call
@@ -101,6 +110,6 @@ Then the Narration call holds the direction of "leave"
 Given a Game in a World with no Objectives
 When the client POST /action with command="look"
 And the Game is no longer busy
-Then the debug state shows no Objective and no count
-And no call holds an <Objective> block or a done question
+Then the debug state lists no Objectives
+And no call holds <Objective>, <ObjectiveStarted>, <ObjectiveEnded>, or objective_done
 ```

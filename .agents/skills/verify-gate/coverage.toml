@@ -132,8 +132,8 @@ functions = [
   { name = "Job::save_used_draft", hash = "767ea61c1c091d5e" },
   { name = "EntriesLand::saves_at_once", hash = "0f7da5b494a3d813" },
   { name = "Job::run_step", hash = "5d0007e6590fa2c6" },
-  { name = "Job::update_state", hash = "fcbd93d8d1c54d8b" },
-  { name = "Job::options_step", hash = "9c828a90ca20ed18" },
+  { name = "Job::update_state", hash = "116a1ff34beaea71" },
+  { name = "Job::options_step", hash = "5f6d90f2e45b1a9b" },
   { name = "Job::end", hash = "646f1d2649cd15c2" },
 ]
 

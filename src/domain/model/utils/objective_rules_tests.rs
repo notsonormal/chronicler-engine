@@ -83,7 +83,10 @@ fn run_apply(
 }
 
 fn starting_swipe(objectives: &[Objective], scenario_objectives: &[&str]) -> SwipeState {
-    let named: Vec<String> = scenario_objectives.iter().map(|s| (*s).to_string()).collect();
+    let named: Vec<String> = scenario_objectives
+        .iter()
+        .map(|s| (*s).to_string())
+        .collect();
     SwipeState {
         objectives: ObjectiveProgress::starting(objectives, &named),
         ..swipe_in("room_1")
@@ -110,8 +113,14 @@ fn test_starting_state_from_scenario_marks_named_current_and_transitive_needs_do
     let empty_scenario = starting_swipe(&objectives, &[]);
     assert!(empty_scenario.objectives.is_current("a"));
     assert!(empty_scenario.objectives.is_current("side"));
-    assert_eq!(empty_scenario.objectives.get("b"), Some(&ObjectiveState::Waiting));
-    assert_eq!(empty_scenario.objectives.get("c"), Some(&ObjectiveState::Waiting));
+    assert_eq!(
+        empty_scenario.objectives.get("b"),
+        Some(&ObjectiveState::Waiting)
+    );
+    assert_eq!(
+        empty_scenario.objectives.get("c"),
+        Some(&ObjectiveState::Waiting)
+    );
 
     let late_scenario = starting_swipe(&objectives, &["c"]);
     assert_eq!(
@@ -135,7 +144,10 @@ fn test_starting_state_from_scenario_marks_named_current_and_transitive_needs_do
             started_at: 0,
         })
     );
-    assert_eq!(late_scenario.objectives.get("side"), Some(&ObjectiveState::Waiting));
+    assert_eq!(
+        late_scenario.objectives.get("side"),
+        Some(&ObjectiveState::Waiting)
+    );
 }
 
 #[test]
@@ -153,8 +165,16 @@ fn test_only_a_narration_adds_to_the_count_of_each_current_objective() {
     ] {
         let mut swipe = starting_swipe(&story, &[]);
         run_apply(kind, &mut swipe, &[], &deps, 1, 0);
-        assert_eq!(swipe.objectives.current_narrations("a"), Some(expected), "{kind:?}");
-        assert_eq!(swipe.objectives.current_narrations("b"), Some(expected), "{kind:?}");
+        assert_eq!(
+            swipe.objectives.current_narrations("a"),
+            Some(expected),
+            "{kind:?}"
+        );
+        assert_eq!(
+            swipe.objectives.current_narrations("b"),
+            Some(expected),
+            "{kind:?}"
+        );
     }
 }
 
@@ -348,13 +368,23 @@ fn test_ended_objective_never_changes_again_except_by_restoring_earlier_swipe_st
         })
     );
 
-    // Retry restores `before`, undoing the done, the skip, and any material load.
+    // Retry restores `before`, undoing the done, the skip, and the started_at stamp.
     let mut retried = before.clone();
     run_apply(Kind::Narration, &mut retried, &["a"], &deps, 5, 0);
-    assert_eq!(retried.loaded_entries.get(&mat_b), Some(5));
+    assert_eq!(
+        retried.loaded_entries.get(&mat_b),
+        None,
+        "material belongs to <ObjectiveStarted>, not loaded_entries"
+    );
+    assert_eq!(
+        retried.objectives.get("b"),
+        Some(&ObjectiveState::Current {
+            narrations: 0,
+            started_at: 5,
+        })
+    );
     assert!(before.objectives.is_current("a"));
     assert_eq!(before.objectives.get("b"), Some(&ObjectiveState::Waiting));
-    assert_eq!(before.loaded_entries.get(&mat_b), None);
 }
 
 #[test]
@@ -468,7 +498,10 @@ fn test_a_done_by_trigger_with_an_event_ends_nothing_on_the_matching_narration()
     // Matching Narration queues the event Narration, but leaves `b` Current (Decision 17).
     let matching = run_apply(Kind::Narration, &mut swipe, &[], &deps, 5, 0);
     assert_eq!(
-        matching.fired.as_ref().map(|record| record.trigger_key.as_str()),
+        matching
+            .fired
+            .as_ref()
+            .map(|record| record.trigger_key.as_str()),
         Some("t_b")
     );
     assert!(
@@ -524,7 +557,7 @@ fn test_a_done_by_trigger_without_an_event_ends_its_objective_on_the_matching_na
 }
 
 #[test]
-fn test_material_loads_when_objective_starts_even_if_it_ends_on_that_narration() {
+fn test_material_stays_out_of_loaded_entries_and_records_started_at_for_same_turn_end() {
     let story = vec![
         objective("chase", Some("Lost heli."), None, &[], &[]),
         objective(
@@ -550,7 +583,11 @@ fn test_material_loads_when_objective_starts_even_if_it_ends_on_that_narration()
 
     run_apply(Kind::Narration, &mut swipe, &["chase"], &deps, 5, 0);
     let bridge_lore = LoadedEntryKey::Lore("bridge_lore".to_string());
-    assert_eq!(swipe.loaded_entries.get(&bridge_lore), Some(5));
+    assert_eq!(
+        swipe.loaded_entries.get(&bridge_lore),
+        None,
+        "material is rendered in <ObjectiveStarted>, not duplicated in loaded_entries"
+    );
     assert_eq!(
         swipe.objectives.get("bridge"),
         Some(&ObjectiveState::Current {
@@ -559,10 +596,10 @@ fn test_material_loads_when_objective_starts_even_if_it_ends_on_that_narration()
         })
     );
 
-    // Even when `bridge` ends on the very next Narration (its first Narration), its material
-    // was already loaded at Message 5 and `started_at` stays recorded.
+    // Even when `bridge` ends on the very next Narration (its first Narration), `started_at`
+    // stays recorded so `<ObjectiveStarted>` still renders its material at Message 5.
     run_apply(Kind::Narration, &mut swipe, &["bridge"], &deps, 6, 0);
-    assert_eq!(swipe.loaded_entries.get(&bridge_lore), Some(5));
+    assert_eq!(swipe.loaded_entries.get(&bridge_lore), None);
     assert_eq!(
         swipe.objectives.get("bridge"),
         Some(&ObjectiveState::Done {

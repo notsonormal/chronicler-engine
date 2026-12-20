@@ -837,6 +837,8 @@ async fn test_editing_a_trigger_keeps_its_objective_and_after_count_http() {
             direction: "The storm presses.".to_string(),
             done_when: None,
             done_by: None,
+            needs: vec![],
+            material: vec![],
         }],
         ..Default::default()
     };

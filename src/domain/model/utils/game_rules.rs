@@ -40,15 +40,11 @@ pub struct RulesOutcome {
     pub fired: Option<EventRecord>,
 }
 
-/// The Trigger reads `times_met` before the Character events advance it; swapping the
-/// two suppresses every first-encounter Trigger.
+/// Triggers read `times_met` before Character events advance it; swapping suppresses
+/// first-encounter Triggers.
 ///
-/// The Objective steps run in a fixed order: the count (Narration only), any Objectives
-/// completed by `done_objectives` (plus transitive skips and promotions), the Triggers on
-/// the resulting state, and any `done_by` Triggers without an event Narration. A `done_by`
-/// Trigger with an event Narration ends its Objective in the event Narration's Swipe state
-/// instead (Decision 17). A newly promoted Objective's `done_by` Trigger waits for the next
-/// apply.
+/// Objective order: count (Narration only), mark `done_objectives`, evaluate Triggers, then
+/// end `done_by` Triggers without an event Narration. Newly promoted `done_by` Triggers wait.
 pub fn apply(
     mut state: SwipeState,
     result: &QuantifierResult,

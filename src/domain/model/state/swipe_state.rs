@@ -50,16 +50,18 @@ struct SwipeStateWire {
     held_by_repeating_triggers: BTreeSet<LoadedEntryKey>,
     #[serde(default)]
     objectives: ObjectiveProgress,
-    #[serde(default, deserialize_with = "legacy_objective_present")]
+    #[serde(default, deserialize_with = "SwipeStateWire::legacy_objective_present")]
     objective: bool,
 }
 
-fn legacy_objective_present<'de, D>(deserializer: D) -> Result<bool, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    let _ = de::IgnoredAny::deserialize(deserializer)?;
-    Ok(true)
+impl SwipeStateWire {
+    fn legacy_objective_present<'de, D>(deserializer: D) -> Result<bool, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let _ = de::IgnoredAny::deserialize(deserializer)?;
+        Ok(true)
+    }
 }
 
 impl<'de> Deserialize<'de> for SwipeState {

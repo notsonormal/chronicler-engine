@@ -91,7 +91,12 @@ pub(crate) fn render_objective(objectives: &[Objective], vars: &TemplateVars) ->
         .filter(|direction| !direction.is_empty())
         .collect::<Vec<_>>()
         .join("\n\n");
-    render_non_blank_layer("<Objective>", OBJECTIVE_LEAD_IN, &directions, "</Objective>")
+    render_non_blank_layer(
+        "<Objective>",
+        OBJECTIVE_LEAD_IN,
+        &directions,
+        "</Objective>",
+    )
 }
 
 pub(crate) fn build_post_history_prompt(preset: &PromptPreset, vars: &TemplateVars) -> String {
@@ -128,6 +133,49 @@ pub(crate) fn render_memory_entry(entry: &MemoryEntry) -> String {
 pub(crate) const DRAMATIC_IRONY_CLOSING_LINE: &str = "Each Character speaks only from what she has seen or been told in the story. Secrets work as dramatic irony: they shape how their owner acts, as subtext, until the story reveals them.";
 pub(crate) const LOADED_LORE_ADDED_HEADER: &str = "Added to the story here:";
 pub(crate) const LOADED_LORE_POST_CUT_HEADER: &str = "Still active from earlier in the story:";
+pub(crate) const OBJECTIVE_STARTED_HEADER: &str = "Background material for this part of the story (it has not happened unless the story shows it):";
+pub(crate) const OBJECTIVE_POST_CUT_HEADER: &str = "Still active from earlier in the story (background material; it has not happened unless the story shows it):";
+
+/// Renders an `<ObjectiveStarted>` lifecycle entry for `objective`, returning its block and
+/// every keyed lore entry rendered from `objective.material`.
+pub(crate) fn render_objective_started(
+    world: &WorldCard,
+    objective: &Objective,
+    header: &str,
+    vars: &TemplateVars,
+) -> (String, BTreeSet<LoadedEntryKey>) {
+    let mut rendered_keys = BTreeSet::new();
+    let mut sections = Vec::new();
+    for lore_key in &objective.material {
+        let entry_key = LoadedEntryKey::Lore(lore_key.clone());
+        if !world.lorebook.is_keyed_entry(&entry_key) {
+            continue;
+        }
+        let Some(entry) = world.lorebook.entry(lore_key) else {
+            continue;
+        };
+        if rendered_keys.insert(entry_key) {
+            sections.push(render_lore_entry(entry, vars));
+        }
+    }
+    let block = if sections.is_empty() {
+        format!(
+            "<ObjectiveStarted>\nObjective: {}\n</ObjectiveStarted>\n",
+            objective.key
+        )
+    } else {
+        format!(
+            "<ObjectiveStarted>\nObjective: {}\n{header}\n{}\n</ObjectiveStarted>\n",
+            objective.key,
+            sections.join(LAYER_SEPARATOR)
+        )
+    };
+    (block, rendered_keys)
+}
+
+pub(crate) fn render_objective_ended(key: &str, status: &str) -> String {
+    format!("<ObjectiveEnded>\nObjective: {key}\nStatus: {status}\n</ObjectiveEnded>\n")
+}
 
 #[derive(Clone)]
 pub(crate) struct WorldKnowledgeLayers {

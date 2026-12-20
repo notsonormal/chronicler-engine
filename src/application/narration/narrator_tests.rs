@@ -84,6 +84,8 @@ impl Fixture {
                 held_by_repeating_triggers: PromptContext::empty_held(),
                 authors_note: "",
                 current_objectives: &[],
+                objective_progress:
+                    crate::domain::model::state::objective_progress::ObjectiveProgress::none(),
             },
         }
     }

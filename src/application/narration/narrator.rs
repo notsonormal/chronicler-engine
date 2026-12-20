@@ -25,6 +25,7 @@ use crate::domain::model::objective::Objective;
 use crate::domain::model::settings::{LlmConnection, NarrativePerspective, NarrativeTense};
 use crate::domain::model::state::generation_status::GenerationFailure;
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
+use crate::domain::model::state::objective_progress::ObjectiveProgress;
 use crate::domain::model::tail::Tail;
 use crate::domain::model::world::WorldCard;
 use crate::error::EngineError;
@@ -52,6 +53,7 @@ pub struct NarrationValues<'a> {
     pub held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
     pub authors_note: &'a str,
     pub current_objectives: &'a [Objective],
+    pub objective_progress: &'a ObjectiveProgress,
 }
 
 /// The reserved cut and the story memory writer calls of one Step must read the same load.
@@ -72,6 +74,7 @@ pub struct NarrationLoad {
     pub held_by_repeating_triggers: BTreeSet<LoadedEntryKey>,
     pub authors_note: String,
     pub current_objectives: Vec<Objective>,
+    pub objective_progress: ObjectiveProgress,
 }
 
 impl NarrationValues<'_> {
@@ -100,6 +103,7 @@ impl NarrationLoad {
             held_by_repeating_triggers: &self.held_by_repeating_triggers,
             authors_note: &self.authors_note,
             current_objectives: &self.current_objectives,
+            objective_progress: &self.objective_progress,
         }
     }
 
@@ -337,7 +341,8 @@ impl Narrator {
         .with_loaded_entries(loaded_entries)
         .with_held_by_repeating_triggers(values.held_by_repeating_triggers)
         .with_authors_note(values.authors_note)
-        .with_objectives(values.current_objectives);
+        .with_objectives(values.current_objectives)
+        .with_objective_progress(values.objective_progress);
         let generation = match writing {
             Writing::Generation(generation) => generation,
             Writing::Draft(rewrite) => {
