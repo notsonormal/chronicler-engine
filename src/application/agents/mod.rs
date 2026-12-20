@@ -7,6 +7,7 @@ pub mod quantifier;
 pub mod room_context;
 pub mod runner;
 pub mod trait_def;
+pub(crate) mod utils;
 
 pub use runner::AgentRunner;
 pub use trait_def::{AfterNarrationAgent, BeforeNarrationAgent, EndOfJobAgent, ObjectiveCheckAgent};

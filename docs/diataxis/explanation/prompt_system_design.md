@@ -9,9 +9,9 @@ OpenAI-compatible APIs expect the system role to carry instructions and the user
 
 ## Per-call card views
 
-Narration, event Narration, Impersonate, Draft, and Options calls share `PromptAssembler` so voices, relationships, secrets, and timeline cues stay consistent across protagonist replies and offered Actions. Sharing that path also stops a loaded lore entry from sitting under a post-cut heading before a history cut drops its anchor Message.
+Narration, event Narration, Impersonate, Draft, Objective check, and Options calls all share `PromptAssembler`. Voices, relationships, secrets, and timeline cues then stay consistent across protagonist replies, offered Actions, and completion checks. Sharing that path also stops a loaded lore entry from sitting under a post-cut heading before a history cut drops its anchor Message.
 
-Options caps its history cut to Messages covered by stored memory entries and starts no memory writer call. That keeps Options fast in the dock at a history cut without leaving a gap in the story. Story memory writer calls read every World Character card whole so scenes leaving history track every participant across the World regardless of lorebook loading state.
+Options and Objective check calls cap their history cut to Messages covered by stored memory entries and start no memory writer call. That keeps both calls fast at a history cut without leaving a gap in the story. Story memory writer calls read every World Character card whole so scenes leaving history track every participant across the World regardless of lorebook loading state.
 
 ## Prompt order for the provider cache
 
@@ -81,9 +81,9 @@ A direction can describe a later beat, so every call that reads `<Objective>` ne
 
 Only `current` directions show. Showing `waiting` directions would let the narrator hurry to them, and `done` or `skipped` Objectives are already over.
 
-Two calls omit `<Objective>`. The story memory writer records what happened, and a plan in its prompt would read as a fact. An Impersonate writes what the Persona says or does next. A direction is pressure on the world, so it would turn the Persona into a tool of the plot.
+Three calls omit `<Objective>`. The story memory writer records what happened, and a plan in its prompt would read as a fact. An Impersonate writes what the Persona says or does next. A direction is pressure on the world, so it would turn the Persona into a tool of the plot. Objective check judges whether each unended Objective's `done_when` outcome has already happened. Including author directions would blur the line between planned beats and completed events.
 
-A Draft of typed input omits `<Objective>` for the same reason, since it writes a player attempt. Options and a Rewrite of a Narration include it. They offer or write the next step of the story.
+A Draft of typed input omits `<Objective>` for the same reason as Impersonate, since it writes a player attempt. Options and a Rewrite of a Narration include it. They offer or write the next step of the story. Objective check shares the narrator's story prefix for provider prefix caching and places `<ObjectiveCheck>` at the end of the prompt after `<WritingStyle>` and `<OutputFormat>`.
 
 Each direction is the author's data, so it renders template variables and `sanitize_for_prompt` leaves it untouched, like the note.
 
@@ -91,7 +91,7 @@ Each direction is the author's data, so it renders template variables and `sanit
 
 A World pushes a story with three strengths. An Objective direction gives standing pressure for a whole part, a nudge offers one beat, and an event Narration plays a scene that must happen. The `<Nudge>` block stands right after `<Objective>` in the last user message. It outweighs the Character cards above the history while staying under the Author's Note and active Objective directions. Its fixed lead-in sentence asks the narrator to let Characters or the world bring the beat up while letting the player decline it. Putting `<Nudge>` in that fixed post-history layer costs no prefix cache, and the history space counts it.
 
-Impersonate and a Draft of a typed Input omit `<Nudge>` for the same reason they omit `<Objective>`. Both write what the Persona says or tries, so plot pressure would turn the Persona into a tool of the plot. The story memory writer omits `<Nudge>` because it records what already happened. Narration, event Narration, Options, and a Rewrite of a Narration receive due nudges because each shapes what the world and Characters bring up next. Like Objective directions, nudge text is author data, so it renders template variables and `sanitize_for_prompt` leaves it untouched.
+Impersonate and a Draft of a typed Input omit `<Nudge>` for the same reason they omit `<Objective>`. Both write what the Persona says or tries, so plot pressure would turn the Persona into a tool of the plot. The story memory writer omits `<Nudge>` because it records what already happened, and Objective check omits `<Nudge>` so pending beats never read as completed events. Narration, event Narration, Options, and a Rewrite of a Narration receive due nudges because each shapes what the world and Characters bring up next. Like Objective directions, nudge text is author data, so it renders template variables and `sanitize_for_prompt` leaves it untouched.
 
 ## World Story frame and Writing style
 
@@ -99,9 +99,9 @@ Rules on how to narrate well stay shared in the System preset. Choices about sto
 
 `{{story_frame}}` carries its own lead-in line so an empty Story frame leaves neither a tag nor a dangling instruction. `{{writing_style}}` expands inside `<WritingStyle>` after perspective and tense. The World's voice then shares the post-history section with the other prose rules.
 
-Every call that reads the story receives both fields unless a written reason excludes them. Narrator, Impersonate, Draft, Options, and the story memory writer all receive them. Each call relies on its own role framing to stay inside its job.
+Every call that reads the story receives both fields unless a written reason excludes them. Narrator, Impersonate, Draft, Objective check, Options, and the story memory writer all receive them. Each call relies on its own role framing to stay inside its job.
 
-The Quantifier is excluded. It reads the latest Message for movement, Characters present, and Objective completion. Adding the narrator's broader context worsened its presence answers without helping movement.
+The Quantifier is excluded. It reads the latest Message for movement and Characters present. Adding the narrator's broader context worsened its presence answers without helping movement.
 
 Existing databases keep their stored preset copies with no migration. An edited copy keeps any old twist or voice line. A World's Story frame and Writing style add to those lines until the player edits the copy or starts a new database.
 

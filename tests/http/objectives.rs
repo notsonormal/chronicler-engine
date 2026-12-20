@@ -533,6 +533,7 @@ fn done_when_story_data() -> TestData {
     TestDataBuilder::default_test().world(world).build()
 }
 
+// [docs/specs/objectives.md] SCENARIO: 9
 #[tokio::test]
 async fn test_objective_ends_on_check_yes_shows_quote_in_debug_state_and_retry_undoes_it_http() {
     use chronicler_engine::domain::model::llm_message::{CallKind, LlmMessagesFilter};
@@ -613,6 +614,7 @@ async fn test_objective_ends_on_check_yes_shows_quote_in_debug_state_and_retry_u
     );
 }
 
+// [docs/specs/objectives.md] SCENARIO: 10
 #[tokio::test]
 async fn test_impersonate_does_not_call_objective_check_or_end_an_objective_http() {
     let model = Arc::new(ScriptedModel::new().turn("I reach toward the iron door."));

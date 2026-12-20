@@ -12,6 +12,7 @@ Endpoints:
  - `POST /connections/{id}/delete`
  - `POST /connections/set-narrator`
  - `POST /connections/set-quantifier`
+ - `POST /connections/set-objective-check`
  - `GET /debug/backend`
 
 ## Scenarios
@@ -143,6 +144,8 @@ And a following GET /screen?parts=settings renders "spell" selected
 ```
 
 ### Role rows
+
+The Connections panel also renders an optional `Objective check` role row whose select posts to `POST /connections/set-objective-check`. Selecting `"Same as Quantifier"` clears the slot so Objective check uses the Quantifier Connection.
 
 #### Scenario 9: Setting the Narrator from its role row takes effect on the next request
 

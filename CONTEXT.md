@@ -39,7 +39,7 @@ A part of a World: the starting state of a new Game. It has its starting Room, i
 _Avoid_: Campaign, module
 
 **Objective**:
-One beat of the story of a World. Each Objective names its `needs` (the Objectives that must end before it starts) and its `material` (keyed lore entries that load when it becomes current). Every Objective whose `needs` have ended can be current at once. The narrator sees the directions of all current Objectives, in World order. The direction is pressure from the world and the Characters, never a task for the Persona. A named `done_by` Trigger can end an Objective, and an Objective stays ended until a Retry.
+One beat of the story of a World. Each Objective names its `needs` (the Objectives that must end before it starts) and its `material` (keyed lore entries that load when it becomes current). Every Objective whose `needs` have ended can be current at once. The narrator sees the directions of all current Objectives, in World order. The direction is pressure from the world and the Characters, never a task for the Persona. A `done_when` sentence checked by the Objective check or a named `done_by` Trigger can end an Objective, and an Objective stays ended until a Retry.
 _Avoid_: Quest, goal, mission, chapter
 
 **Needs**:
@@ -178,11 +178,14 @@ _Avoid_: Trigger event, hook, callback
 A short note from a Trigger to the narrator saying where the story may go now. Characters or the world may bring it up, and the player may decline it. A Nudge shows once, or every N Narrations with an optional `every` interval while its condition holds. A Trigger holds an event Narration or a Nudge, never both.
 
 **Quantifier**:
-The Agent that reads the new text of a generation and gives the Quantifier result. The result holds the Characters present and the Persona's destination, with a description when the destination is a new place.
+The Agent that reads the new text of a generation for the Characters present and the Persona's destination. It also writes a description for a new place.
 _Avoid_: Scorer, evaluator
 
+**Objective check**:
+The Agent that reads the narrator's story after a Narration, event Narration, or Retrigger. It judges each unended Objective with a `done_when` sentence and quotes the proof.
+
 **Role**:
-A kind of model call that the engine makes, with its own health: Narrator, Quantifier, Options, Trigger or Story memory. Each Agent has a Role, but not every Role belongs to an Agent.
+A kind of model call that the engine makes, with its own health: Narrator, Quantifier, Objective check, Options, Trigger or Story memory. Each Agent has a Role, but not every Role belongs to an Agent.
 _Avoid_: Agent (for the Narrator)
 
 **Connection**:
@@ -194,7 +197,7 @@ The seconds that one Connection lets a call take, from the request to the last b
 _Avoid_: Request timeout, deadline
 
 **Connection slot**:
-The setting that names the Connection of one kind of call: Narration, Impersonate, Quantifier or Options. A slot is not a Role, because Impersonate has a slot and no Role. An empty Impersonate or Options slot uses the Narration Connection.
+The setting that names the Connection of one kind of call: Narration, Impersonate, Quantifier, Objective check or Options. A slot is not a Role, because Impersonate has a slot and no Role. An empty Impersonate or Options slot uses the Narration Connection, and an empty Objective check slot uses the Quantifier Connection.
 _Avoid_: Role connection, backend selector
 
 **LLM message**:
@@ -238,7 +241,7 @@ _Avoid_: Limit, quota, count
 ### Agents and the Game rules
 
 **Agent**:
-An LLM helper that runs at a Hook and gives one kind of result. The Quantifier, the Options Agent and the story memory writer are Agents.
+An LLM helper that runs at a Hook and gives one kind of result. The Quantifier, the Objective check, the Options Agent and the story memory writer are Agents.
 _Avoid_: Bot, assistant, operator
 
 **Hook**:
@@ -246,7 +249,7 @@ A fixed point in a Job where its Agents run, named by its position. The hooks ar
 _Avoid_: Phase, stage, step, analysis hook, Options hook
 
 **State writer**:
-An Agent whose result decides one part of the state that the new Swipe holds: the Swipe state, or the memory entries. When it fails, the Job keeps that part of the previous state. The Quantifier and the story memory writer are state writers.
+An Agent whose result decides one part of the state that the new Swipe holds: the Swipe state, or the memory entries. When it fails, the Job keeps that part of the previous state. The Quantifier, the Objective check and the story memory writer are state writers.
 
 **Game rules**:
 The code that applies the Quantifier result of a generation to its Swipe state: movement, the Characters present, encounters, and which Trigger fires. It makes no model call.

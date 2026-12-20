@@ -10,7 +10,6 @@ use crate::adapters::driving::http::AppState;
 use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::application::generation::gate::{Busy, BusySnapshot};
 use crate::domain::model::game::{DisplayName, Game, GameId, GameSettingsDefaults};
-use crate::domain::model::prompt_preset::PresetType;
 use crate::domain::model::world::WorldCard;
 use crate::error::EngineError;
 
@@ -117,14 +116,7 @@ fn persona_choices(state: &AppState) -> Result<Vec<PersonaChoiceView>, Applicati
 fn presets_and_defaults(
     state: &AppState,
 ) -> Result<(PresetLibraries, GameSettingsDefaults), ApplicationError> {
-    let presets = &state.prompt_preset_service;
-    let libraries = PresetLibraries {
-        system: presets.list_presets(PresetType::System)?,
-        quantifier: presets.list_presets(PresetType::Quantifier)?,
-        objective_check: presets.list_presets(PresetType::ObjectiveCheck)?,
-        impersonate: presets.list_presets(PresetType::Impersonate)?,
-        options: presets.list_presets(PresetType::Options)?,
-    };
+    let libraries = PresetLibraries::load(&state.prompt_preset_service)?;
     Ok((libraries, state.game_catalogue.settings_defaults()?))
 }
 

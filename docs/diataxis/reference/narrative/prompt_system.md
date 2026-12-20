@@ -5,7 +5,7 @@ title: Prompt System
 
 ## Overview
 
-The engine builds a prompt for each Game Master and Options call from the Game's preset and current state. An Impersonate and a Draft of an Input use the impersonate preset. An Options call uses the options preset. Every other generation uses the system preset.
+The engine builds a prompt for each Game Master, Objective check, and Options call from the Game's preset and current state. An Impersonate and a Draft of an Input use the impersonate preset. An Objective check call uses the objective_check preset. An Options call uses the options preset. Every other generation uses the system preset.
 
 The call carries a list of prompt parts. Each prompt part has a role and a text, and it goes to the model as one chat message. The system part holds XML-sectioned instructions. The history goes as one prompt part for each entry. The user parts carry the XML-wrapped game data and the player's input or request. The Quantifier and the story memory writer build their own prompts, apart from this layered stack.
 
@@ -15,7 +15,7 @@ No prompt part holds a Markdown image. The LLM call recorder takes every image o
 
 The prompt is a sequence of ten layers mapped from SillyTavern's Prompt Manager.
 
-A post-history splice of `<WritingStyle>` and `<OutputFormat>` sits between Layer 7 and Layer 8. It joins the last `user` message too. Every call that `PromptAssembler` builds, including Impersonate, a Draft of an Input, and Options, carries a closing sentence on dramatic irony. On a Narration or Impersonate call, that sentence follows `<PlayerInput>` and `<Guide>`. On a Draft call, it sits before `<Rewrite>`. On an Options call, it sits after any `<Direction>` and before the Options closing request.
+A post-history splice of `<WritingStyle>` and `<OutputFormat>` sits between Layer 7 and Layer 8. It joins the last `user` message too. Every Narration, Impersonate, Draft, and Options call that `PromptAssembler` builds carries a closing sentence on dramatic irony. On a Narration or Impersonate call, that sentence follows `<PlayerInput>` and `<Guide>`. On a Draft call, it sits before `<Rewrite>`. On an Options call, it sits after any `<Direction>` and before the Options closing request. On an Objective check call, `<ObjectiveCheck>` sits after the post-history splice in place of Layers 8 and 9 and that closing sentence.
 
 Every card list renders in Character id order.
 
@@ -28,18 +28,18 @@ The layers sit in these prompt parts, in this order:
 
 | Layer | Name | SillyTavern Equivalent | Prompt part | Content |
 |-------|------|----------------------|------|---------|
-| 0 | System | Main Prompt | `system` | XML-wrapped `<Role>` and `<Instructions>` from the call's preset (system, impersonate, or options, with the built-in fallback when an options preset holds no text), plus `<GlobalRules>` injected from `world.json`. `{{story_frame}}` expands inside `<Instructions>` to a lead-in line and `<StoryFrame>` when set |
+| 0 | System | Main Prompt | `system` | XML-wrapped `<Role>` and `<Instructions>` from the call's preset (system, objective_check, impersonate, or options, with the built-in fallback when an options preset holds no text), plus `<GlobalRules>` injected from `world.json`. `{{story_frame}}` expands inside `<Instructions>` to a lead-in line and `<StoryFrame>` when set |
 | 1 | Character Cards | Character Description | first `user` | `<CharacterCards>` cards for every always-on Character (after active card changes), including secrets, relationships to always-on Characters, and example dialogue |
 | 2 | Player | Persona Description | first `user` | `<Persona>` Persona card (after active card changes), including `secrets`, `relationships` when non-empty, and `example_dialogue` when set. On an Impersonate generation and a Draft of an Input, `<Persona>` holds **only** non-empty `secrets`, `relationships`, and `example_dialogue` (because the impersonate preset supplies the rest) and is omitted when all three are empty |
 | 3 | World Info | World Info / Lorebook | first `user` | `<WorldLore>` world name, world description, and every always-on lore entry |
 | 4 | History | Chat History | one prompt part for each entry | The conversation history, wrapped and cut as the History section says, with `<LoadedLore>`, `<ObjectiveStarted>`, and `<ObjectiveEnded>` blocks anchored after matching Messages |
 | 5 | Game State | Context | last `user` | `<GameState>` current room name and description |
 | 6 | Characters Present | Character Description | last `user` | `<CharactersPresent>` comma-separated names of the Characters in the current Room, in id order, or `nobody` |
-| 7 | Author's Note | Author's Note | last `user` | `<AuthorsNote>` the Author's Note of the Game, `<Objective>` a plan lead-in and the directions of all `current` Objectives in World order, then `<Nudge>` a fixed lead-in (`The narrator may let the Characters or the world bring this up, and the player may decline it.`) and the text of each due nudge Trigger. Each block is left out when blank. `<Objective>` and `<Nudge>` show on Narration, event Narration, Options, and Rewrite of a Narration calls. Impersonate, Draft of an Input, and the Quantifier omit both blocks |
+| 7 | Author's Note | Author's Note | last `user` | `<AuthorsNote>` the Author's Note of the Game, `<Objective>` a plan lead-in and the directions of all `current` Objectives in World order, then `<Nudge>` a fixed lead-in (`The narrator may let the Characters or the world bring this up, and the player may decline it.`) and the text of each due nudge Trigger. Each block is left out when blank. `<Objective>` and `<Nudge>` show on Narration, event Narration, Options, and Rewrite of a Narration calls. Impersonate, Draft of an Input, Objective check, and the Quantifier leave both blocks out |
 | 8 | User Input | User Message | last `user` | `<PlayerInput>` sanitized current player input. Left out when it is blank, or when its text is the last history entry already |
 | 9 | Guide | — | last `user` | Transient guide text on a Guided Generation. Left out otherwise, or when it is blank |
 
-The narrator makes the `<PlayerInput>` layer from the kind of the generation (see Narration System). On a Draft call, a `<Rewrite>` layer takes the place of Layers 8 and 9. On an Options call, any `<Direction>` from `/options`, the dramatic-irony sentence, and the Options closing request take the place of Layers 8 and 9.
+The narrator makes the `<PlayerInput>` layer from the kind of the generation (see Narration System). On a Draft call, a `<Rewrite>` layer takes the place of Layers 8 and 9. On an Options call, any `<Direction>` from `/options`, the dramatic-irony sentence, and the Options closing request take the place of Layers 8 and 9. On an Objective check call, `<ObjectiveCheck>` takes the place of Layers 8 and 9, listing each unended Objective that has a `done_when` sentence.
 
 ## Lorebook and Loaded Entries
 
@@ -94,7 +94,7 @@ When Messages exist and the cut keeps none, a marker inside `<ConversationHistor
 
 The `<StoryMemory>` block holds the story memory of the call. It follows Layer 3 in the first `user` part, so it stands before the first history entry and before any post-cut `<LoadedLore>` block. `<Opening>` holds the first Message of the story, and `<MemoryEntries>` holds the memory entries of the Messages that left the history.
 
-Once the history passes its space, a share of the history space holds `<StoryMemory>` and any post-cut `<LoadedLore>` block. That share also covers extra relationship lines added by memory-unlocked keyed Characters on later in-history cards. Oldest memory entries drop first until the combined layers fit that share, while `<Opening>` stays whole. Card changes share the same hold-back gate across `<CharacterCards>`, `<Persona>`, and Persona template variables. Only the memory writer writes card changes today, and a writer change takes effect once its source Message leaves kept history. An Options call never starts a story memory writer call, and it caps its history cut to Messages that stored memory entries already cover.
+Once the history passes its space, a share of the history space holds `<StoryMemory>` and any post-cut `<LoadedLore>` block. That share also covers extra relationship lines added by memory-unlocked keyed Characters on later in-history cards. Oldest memory entries drop first until the combined layers fit that share, while `<Opening>` stays whole. Card changes share the same hold-back gate across `<CharacterCards>`, `<Persona>`, and Persona template variables. Only the memory writer writes card changes today, and a writer change takes effect once its source Message leaves kept history. Options and Objective check calls start no story memory writer call, and each caps its history cut to Messages that stored memory entries already cover.
 
 ## Section Definitions
 
@@ -122,15 +122,15 @@ The template engine substitutes template variables into author-controlled text a
 
 An empty Story frame or Writing style expands to nothing and leaves no tag, no lead-in line, and no extra blank line.
 
-In the Narrator, Impersonate, and Options calls, the text covers the preset fields, the Author's Note, and each Objective direction. It also covers each Objective material entry and each due Trigger nudge. It also covers the World, lore entry, Room, Persona, Character, and rule text. The story memory writer also receives the World's Story frame and Writing style when non-empty. In the Quantifier call, it covers the preset text and the present Characters' descriptions. That call always uses third person and past tense, and it omits Story frame and Writing style.
+In the Narrator, Impersonate, Objective check, and Options calls, the text covers the preset fields, the Author's Note, and each Objective direction. It also covers each Objective `done_when` sentence, each Objective material entry, and each due Trigger nudge. It also covers the World, lore entry, Room, Persona, Character, and rule text. The story memory writer also receives the World's Story frame and Writing style when non-empty. In the Quantifier call, it covers the preset text and the present Characters' descriptions. That call always uses third person and past tense, and it omits Story frame and Writing style.
 
 ## Prompt Presets
 
-The prompt system stores presets of four types: system (the narrator voice), quantifier, impersonate and options. A built-in preset is read-only, and a copy of it is editable. Each Game references one preset per type. `PromptPresetService` gives the preset of a Game to the Narrator and to each hook, and every call reads the referenced preset fresh from storage. `PromptPreset::validate` refuses a preset that breaks the rules below. A save and the seed at startup both call it.
+The prompt system stores presets of five types: system (the narrator voice), quantifier, objective_check, impersonate and options. A built-in preset is read-only, and a copy of it is editable. Each Game references one preset per type. `PromptPresetService` gives the preset of a Game to the Narrator and to each hook, and every call reads the referenced preset fresh from storage. `PromptPreset::validate` refuses a preset that breaks the rules below. A save and the seed at startup both call it.
 
 A preset carries its generation parameters: the samplers `temperature` and `top_p`, and a free object `custom` for other samplers. `custom` cannot set a key that the engine owns or that the preset has a field for, and the refusal names the key. A key that the engine writes in the request replaces the same key of `custom`.
 
-The output token limit of a call is the value that the call sends as `max_tokens`. Every call type starts from the Max output tokens of its Connection: the narrator, the Quantifier, the Options agent and the story memory writer.
+The output token limit of a call is the value that the call sends as `max_tokens`. Each call type starts from the Max output tokens of its Connection. Those calls are the narrator, the Quantifier, the Objective check, the Options agent, and the story memory writer.
 
 A call never asks for more than the room that its prompt leaves in the window.
 

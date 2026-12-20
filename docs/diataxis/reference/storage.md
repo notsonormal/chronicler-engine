@@ -108,6 +108,7 @@ The parts of the map reach these calls:
 
 - **Narrator:** the name and description of the current Room.
 - **Quantifier:** the id and name of every Room, authored and added. It also gets the name, description and navigation text of the current Room.
+- **Objective check:** the name and description of the current Room, like the Narrator.
 - **Options:** the name and description of the current Room, like the Narrator.
 - **Story memory writer:** no part of the map.
 

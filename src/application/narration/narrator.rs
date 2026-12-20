@@ -9,7 +9,7 @@ use crate::application::prompting::token_budget::{TokenBudget, CHARS_PER_TOKEN, 
 use crate::application::prompting::{
     AssembledPrompt, CharacterContext, PromptAssembler, PromptContext, ReservedCut, RewriteBlock,
 };
-use crate::domain::model::agent::{Cast, Kind, Role};
+use crate::domain::model::agent::{Cast, Kind, Role, StoryHookInput};
 use crate::domain::model::card_change::CardChanges;
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::generation::Generation;
@@ -112,6 +112,25 @@ impl NarrationLoad {
 
     pub fn cast(&self) -> Cast {
         self.values(None).cast()
+    }
+
+    pub fn story_hook_input(&self) -> StoryHookInput<'_> {
+        StoryHookInput {
+            world: &self.world,
+            narrative_perspective: self.narrative_perspective,
+            narrative_tense: self.narrative_tense,
+            room: &self.room,
+            all_characters: &self.all_characters,
+            characters_present: &self.characters_present,
+            persona: &self.persona,
+            history: &self.history,
+            memory_entries: &self.memory_entries,
+            card_changes: &self.card_changes,
+            loaded_entries: &self.loaded_entries,
+            held_by_repeating_triggers: &self.held_by_repeating_triggers,
+            authors_note: &self.authors_note,
+            objective_progress: &self.objective_progress,
+        }
     }
 
     pub fn history_with_input(&self, input: Option<&StoryRow>) -> Cow<'_, [StoryRow]> {

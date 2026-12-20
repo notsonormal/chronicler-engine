@@ -201,7 +201,7 @@ pub struct HookInput<'a> {
     pub world: &'a WorldView<'a>,
 }
 
-pub struct OptionsHookInput<'a> {
+pub struct StoryHookInput<'a> {
     pub world: &'a WorldCard,
     pub narrative_perspective: NarrativePerspective,
     pub narrative_tense: NarrativeTense,
@@ -210,34 +210,21 @@ pub struct OptionsHookInput<'a> {
     pub characters_present: &'a [CharacterCard],
     pub persona: &'a PersonaCard,
     pub history: &'a [StoryRow],
-    // jscpd:ignore-start OptionsHookInput mirrors the prompt fields of NarrationValues across the domain boundary
     pub memory_entries: &'a MemoryEntries,
     pub card_changes: &'a CardChanges,
     pub loaded_entries: &'a LoadedEntries,
     pub held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
     pub authors_note: &'a str,
-    pub current_objectives: &'a [Objective],
     pub objective_progress: &'a ObjectiveProgress,
-    pub due_nudges: &'a [String],
-    // jscpd:ignore-end
-    pub direction: Option<&'a str>,
 }
 
-pub struct ObjectiveCheckHookInput<'a> {
-    pub world: &'a WorldCard,
-    pub narrative_perspective: NarrativePerspective,
-    pub narrative_tense: NarrativeTense,
-    pub room: &'a Room,
-    pub all_characters: &'a [CharacterCard],
-    pub characters_present: &'a [CharacterCard],
-    pub persona: &'a PersonaCard,
-    pub history: &'a [StoryRow],
-    pub memory_entries: &'a MemoryEntries,
-    pub card_changes: &'a CardChanges,
-    pub loaded_entries: &'a LoadedEntries,
-    pub held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
-    pub authors_note: &'a str,
-    pub objective_progress: &'a ObjectiveProgress,
+pub type ObjectiveCheckHookInput<'a> = StoryHookInput<'a>;
+
+pub struct OptionsHookInput<'a> {
+    pub story: StoryHookInput<'a>,
+    pub current_objectives: &'a [Objective],
+    pub due_nudges: &'a [String],
+    pub direction: Option<&'a str>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

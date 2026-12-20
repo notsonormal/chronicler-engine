@@ -5,7 +5,7 @@ use super::orchestration::generate_options;
 use crate::application::prompting::builders::sections::DRAMATIC_IRONY_CLOSING_LINE;
 use crate::application::prompting::token_budget::TokenBudget;
 use crate::application::prompting::PromptAssembler;
-use crate::domain::model::agent::OptionsHookInput;
+use crate::domain::model::agent::{OptionsHookInput, StoryHookInput};
 use crate::domain::model::card_change::CardChanges;
 use crate::domain::model::character::{CharacterCard, CharacterSheet, Relationship};
 use crate::domain::model::generation_parameters::CallSettings;
@@ -78,23 +78,25 @@ fn run_options(
     let card_changes = CardChanges::default();
     let held = BTreeSet::new();
     let input = OptionsHookInput {
-        world: &scene.world,
-        narrative_perspective: Default::default(),
-        narrative_tense: Default::default(),
-        room: scene.map.get_room_by_id("room_1").expect("room_1 exists"),
-        all_characters: &scene.characters,
-        characters_present: &scene.present,
-        persona: &scene.persona,
-        history,
-        memory_entries: memories,
-        card_changes: &card_changes,
-        loaded_entries,
-        held_by_repeating_triggers: &held,
-        authors_note,
+        story: StoryHookInput {
+            world: &scene.world,
+            narrative_perspective: Default::default(),
+            narrative_tense: Default::default(),
+            room: scene.map.get_room_by_id("room_1").expect("room_1 exists"),
+            all_characters: &scene.characters,
+            characters_present: &scene.present,
+            persona: &scene.persona,
+            history,
+            memory_entries: memories,
+            card_changes: &card_changes,
+            loaded_entries,
+            held_by_repeating_triggers: &held,
+            authors_note,
+            objective_progress:
+                crate::domain::model::state::objective_progress::ObjectiveProgress::none(),
+        },
         current_objectives: &[],
         due_nudges: &[],
-        objective_progress:
-            crate::domain::model::state::objective_progress::ObjectiveProgress::none(),
         direction,
     };
     generate_options(

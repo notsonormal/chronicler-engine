@@ -44,6 +44,21 @@ pub struct PresetLibraries {
     pub options: Vec<PromptPreset>,
 }
 
+impl PresetLibraries {
+    pub fn load(
+        presets: &crate::application::prompt_preset_service::PromptPresetService,
+    ) -> Result<Self, crate::application::errors::ApplicationError> {
+        use crate::domain::model::prompt_preset::PresetType;
+        Ok(Self {
+            system: presets.list_presets(PresetType::System)?,
+            quantifier: presets.list_presets(PresetType::Quantifier)?,
+            objective_check: presets.list_presets(PresetType::ObjectiveCheck)?,
+            impersonate: presets.list_presets(PresetType::Impersonate)?,
+            options: presets.list_presets(PresetType::Options)?,
+        })
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SelectOptionView {
     pub value: String,

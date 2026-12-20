@@ -4,7 +4,7 @@ A World can hold Objectives that name the Objectives they need and the lore entr
 
 When an Objective becomes current at a Message, `<ObjectiveStarted>` (naming the Objective and its keyed material) appends to the history stream at that Message. When an Objective ends (`done` or `skipped`) at a Message, `<ObjectiveEnded>` appends at that Message. After a history cut, `<ObjectiveStarted>` returns only while its Objective stays current and has keyed material. The directions of all current Objectives show in World order in an `<Objective>` block after the Author's Note under the plan lead-in. Due Trigger nudges follow `<Objective>` in a `<Nudge>` block. When a nudge Trigger names an Objective, its `every` repeat interval counts that Objective's Narrations.
 
-Until the dedicated Objective call exists, only a `done_by` Trigger ends an Objective. A `done_by` Trigger with an event Narration ends its Objective in the event Narration's Swipe state, so a failed event call ends nothing. The debug state lists every Objective in World order with its state and its Narration count when current.
+An Objective ends through its `done_when` sentence (checked by the Objective check call) or through a named `done_by` Trigger. After a Narration, an event Narration, or a Retrigger, the Objective check runs concurrently with the Quantifier. It checks every unended Objective that defines a `done_when` sentence. When Objective check marks an Objective done, the Swipe state stores its `quote` if given. `GET /debug/state` lists every Objective in World order with its state, its Narration count when current, and its `quote` when done. A Retry starts from the prior Swipe state, undoing completion and removing the quote. An Impersonate skips the Objective check call and ends no Objective. A `done_by` Trigger with an event Narration ends its Objective in the event Narration's Swipe state, so a failed event call ends nothing.
 
 Endpoints:
 - `POST /action`
@@ -112,4 +112,27 @@ When the client POST /action with command="look"
 And the Game is no longer busy
 Then the debug state lists no Objectives
 And no call holds <Objective>, <ObjectiveStarted>, <ObjectiveEnded>, or objective_done
+```
+
+#### Scenario 9: An Objective check "yes" ends the Objective with its quote in the debug state, and a Retry undoes it
+
+```gherkin
+Given a Game in a World with an Objective "unlock_door" whose done_when sentence is "The player unlocked the iron door."
+When the client POST /action with command="turn the key" and the Objective check call returns done true with a quote
+And the Game is no longer busy
+Then GET /debug/state reports "unlock_door" as done with that quote
+And an objective_check LLM message row is stored without error
+When the client POST /message/{id}/swipe/new on the last Message and the Objective check call returns done false
+And the Game is no longer busy
+Then GET /debug/state reports "unlock_door" as current with 1 Narration and no quote
+```
+
+#### Scenario 10: An Impersonate skips the Objective check call and leaves done_when Objectives current
+
+```gherkin
+Given a Game in a World with a current Objective "unlock_door" that has a done_when sentence
+When the client POST /action with command="/impersonate"
+And the Game is no longer busy
+Then no Objective check call is made
+And GET /debug/state reports "unlock_door" as current with 0 Narrations
 ```

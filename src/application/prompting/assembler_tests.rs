@@ -2083,4 +2083,32 @@ The hall clock chimes midnight.\n\
         "options prompt includes <Nudge>: {}",
         opt_assembled.user_prompt()
     );
+
+    let check_ctx = scene
+        .prompt_context(&scene.history, "")
+        .with_objectives(std::slice::from_ref(&objective))
+        .with_nudges(&nudges)
+        .with_objective_check(crate::application::prompting::types::ObjectiveCheckBlock {
+            question: "<ObjectiveCheck>\nCheck.\n</ObjectiveCheck>",
+        });
+    let check_cut =
+        PromptAssembler.reserve_cut(&check_ctx, &preset, &scene.world.global_rules, budget);
+    let check_assembled = PromptAssembler
+        .assemble(
+            &check_ctx,
+            &preset,
+            &scene.world.global_rules,
+            budget,
+            &check_cut,
+        )
+        .unwrap();
+    let check_user = check_assembled.user_prompt();
+    assert!(
+        !check_user.contains("<Nudge>") && !check_user.contains("<Objective>"),
+        "objective check clears both Objective and Nudge: {check_user}"
+    );
+    assert!(
+        check_user.contains("<ObjectiveCheck>\nCheck.\n</ObjectiveCheck>"),
+        "objective check question renders: {check_user}"
+    );
 }

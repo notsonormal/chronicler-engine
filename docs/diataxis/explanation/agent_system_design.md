@@ -31,13 +31,15 @@ A failed call adds nothing, and the calls after it wait. Its Messages go to the 
 
 The wiring builds the story memory writer outside `AppSettings` because the seed of the agent configuration adds no entry to an existing database. A writer configured in `AppSettings` would leave every older database with no story memory.
 
-## The quantifier's role
+## The quantifier and the Objective check
 
-The model reports which Characters are present now. The engine derives who entered and who left from a diff of the previous and current results. The Quantifier sees Rooms without Regions. Region membership comes from the map, or from the Room the Persona moved from when an added Room is created.
+The Quantifier reports which Characters are present now and where the Persona moves. The engine derives who entered and who left from a diff of the previous and current results. The Quantifier sees Rooms without Regions. Region membership comes from the map, or from the Room the Persona moved from when an added Room is created.
 
 Presence detection and transition reasoning are different jobs. Presence detection is structured extraction over a fixed schema: the model names the Characters it can see in the scene. Transition reasoning would require the model to track prior state across calls and infer who moved since the last result. This is less reliable than a set diff. The engine computes that diff over two lists it already holds. Asking the model for the harder job would couple observation and inference in the same call.
 
-The Quantifier handles only scene presence and movement, keeping Objective completion separate from per-turn spatial extraction.
+Objective completion detection uses a separate call (`Objective check`) that reads the narrator's story through `PromptAssembler`. It runs concurrently with the Quantifier after each Narration, event Narration, or Retrigger. The Quantifier reads only the last four Messages without World lore, story memory, or Story frame, keeping spatial extraction cheap and focused.
+
+Judging whether a `done_when` outcome has happened requires full story context. The engine gives completion detection its own call and preset, and runs both calls at once. The player waits only for the slower of the two calls. Its Connection slot is optional and falls back to the Quantifier Connection, allowing separate model tuning without requiring a third Connection.
 
 ## Document References
 

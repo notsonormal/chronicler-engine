@@ -1223,6 +1223,8 @@ fn objective_check_runs_after_narration_event_and_retrigger_and_never_after_impe
             loads: TriggerLoads::default(),
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         })
         .build();
     let game_id = data.seed_into(&storage);
@@ -1403,6 +1405,8 @@ fn failure_of_quantifier_or_objective_check_does_not_lose_the_other_answer() {
         loaded_entries: LoadedEntries::new(),
         held_by_repeating_triggers: BTreeSet::new(),
         objectives: ObjectiveProgress::starting(&data.world.objectives, &[]),
+        narration_count: 0,
+        nudge_first_shown: Default::default(),
     };
     storage
         .transaction(game_id, tx_token(), |tx| {

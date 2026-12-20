@@ -24,8 +24,8 @@ use crate::application::narration::narrator::{
 use crate::application::prompting::{ReservedCut, RewriteBlock};
 use crate::application::prompting::token_budget::{TokenBudget, MEMORY_WRITER_CALL_TOKENS};
 use crate::domain::model::agent::{
-    AgentSettings, Cast, HookInput, Kind, ObjectiveCheckHookInput, OptionsHookInput,
-    StoryMemoryHookInput, AGENT_HISTORY_WINDOW,
+    AgentSettings, Cast, HookInput, Kind, OptionsHookInput, StoryMemoryHookInput,
+    AGENT_HISTORY_WINDOW,
 };
 use crate::domain::model::card_change::{CardChange, CardChanges, MemoryWrite};
 use crate::domain::model::character::{CharacterCard, PersonaCard};
@@ -1027,22 +1027,7 @@ impl Job {
             &self.game_settings.presets,
             PresetType::ObjectiveCheck,
         )?;
-        let input = ObjectiveCheckHookInput {
-            world: &load.world,
-            narrative_perspective: load.narrative_perspective,
-            narrative_tense: load.narrative_tense,
-            room: &load.room,
-            all_characters: &load.all_characters,
-            characters_present: &load.characters_present,
-            persona: &load.persona,
-            history: &load.history,
-            memory_entries: &load.memory_entries,
-            card_changes: &load.card_changes,
-            loaded_entries: &load.loaded_entries,
-            held_by_repeating_triggers: &load.held_by_repeating_triggers,
-            authors_note: &load.authors_note,
-            objective_progress: &load.objective_progress,
-        };
+        let input = load.story_hook_input();
         Ok(self
             .agent_runner
             .check_objectives(&input, &preset, &call.settings))
@@ -1099,21 +1084,8 @@ impl Job {
                 &self.game_settings,
             )?;
             let hook_input = OptionsHookInput {
-                world: &load.world,
-                narrative_perspective: load.narrative_perspective,
-                narrative_tense: load.narrative_tense,
-                room: &load.room,
-                all_characters: &load.all_characters,
-                characters_present: &load.characters_present,
-                persona: &load.persona,
-                history: &load.history,
-                memory_entries: &load.memory_entries,
-                card_changes: &load.card_changes,
-                loaded_entries: &load.loaded_entries,
-                held_by_repeating_triggers: &load.held_by_repeating_triggers,
-                authors_note: &load.authors_note,
+                story: load.story_hook_input(),
                 current_objectives: &load.current_objectives,
-                objective_progress: &load.objective_progress,
                 due_nudges: &load.due_nudges,
                 direction: run.direction(),
             };
