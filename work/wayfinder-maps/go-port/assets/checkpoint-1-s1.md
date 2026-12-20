@@ -4,20 +4,48 @@ Measured on 2026-12-20 on `/workspace/chronicler-engine-go` `main` at commit `37
 
 Host `minipc`, Go 1.27.5. Protocol: [port-plan.md](port-plan.md) §4.1–§4.4, reusing `work/_closed/language-port/assets/first-slice-measure/quick_check.py` and `stats.py` (3 warm detached worktrees `/tmp/research/chronicler-go-wt{1,2,3}`, 4 edit kinds × 3 runs at 1 copy and 3 copies at once, both slots free, `rustc` count 0).
 
-## Verdict: PAUSED — all three stop numbers fired
+## Verdict: PASS after test-loop fix (`1113144`) — Wave 2 unblocked
 
-| Check | Stop number ([port-plan.md](port-plan.md) §4.2) | Slice 1 baseline (`b986235`) | Checkpoint 1 (`376ca0a`) | Result |
-|---|---:|---:|---:|---|
-| 3-copy `all` median (`go vet ./... && go test ./...`) | > 25 s | 17.20 s | **56.15 s** (p90 82.16 s) | **FIRED** |
-| 3-copy shared-type (`ident`) `all` max | > 40 s | 32.39 s | **86.73 s** (median 74.54 s) | **FIRED** |
-| Line-count projection shift from 15.9k | > 15 % | 9,836 non-test (`8,076` prod) | **31,065** non-test (`17,048` prod without `internal/testkit/`) | **FIRED** |
-| 3-copy targeted median (healthy check) | <= 5 s | 1.42 s | **2.24 s** (p90 3.98 s, max 6.27 s) | PASS |
-| 3-copy peak anon memory growth | <= 6 GiB | 0.424 GiB | **0.866 GiB** (peak anon 2.525 GiB) | PASS |
-| Warm `golangci-lint run ./...` | — | 4.8–7.5 s (ticket 06) | **1.35 s** (`[1.35, 1.33, 1.35]`) | PASS |
-| Static TLC (`models/*/logs/*.ndjson`, 4 logs) | recorded separately | — | **5.96 s** | Recorded |
-| Full `./scripts/gate.sh` (with Playwright) | — | 20 s warm (before D1/D2/S1) | **38 s** warm (`b61ada1`), **70 s** `--no-browser` cold cache (`376ca0a`, `sqlite -race` 43.3 s) | Recorded |
+Initial run at `376ca0a` tripped all three stop numbers and paused for owner review. After owner approval (2026-12-20, Option 1 + SQLite `TestRapid` split + line-baseline update), commit `1113144` moved TLA+ (TLC) trace validation (`CHRONICLER_TLC=1`, serial `-p 1`) and full 100-run on-disk SQLite differential `TestRapid` (`CHRONICLER_FULL_SQLITE_RAPID=1`, non-`-race`) to dedicated steps inside `scripts/gate.sh`, and moved `jobtlc` scratch files to `os.MkdirTemp`. Re-measurement at `1113144` cleared every stop number:
 
-## Speed results (seconds, wall time)
+| Check | Stop number ([port-plan.md](port-plan.md) §4.2) | Slice 1 baseline (`b986235`) | Initial CP1 (`376ca0a`) | Fixed CP1 (`1113144`) | Result |
+|---|---:|---:|---:|---:|---|
+| 3-copy `all` median (`go vet ./... && go test ./...`) | <= 25 s | 17.20 s | 56.15 s | **24.86 s** (p90 36.39 s) | **PASS** |
+| 3-copy shared-type (`ident`) `all` max | <= 40 s | 32.39 s | 86.73 s | **38.10 s** (median 36.30 s) | **PASS** |
+| 3-copy targeted median | <= 5 s | 1.42 s | 2.24 s | **1.57 s** (p90 2.60 s, max 3.13 s) | **PASS** |
+| 3-copy peak anon memory growth | <= 6 GiB | 0.424 GiB | 0.866 GiB | **0.632 GiB** (peak anon 1.747 GiB) | **PASS** |
+| Warm zero-edit `go test ./...` | — | < 1 s | 17.35 s (2 uncached) | **0.39 s** (0 uncached) | **PASS** |
+| Warm `golangci-lint run ./...` | — | 4.8–7.5 s (ticket 06) | 1.35 s | **1.35 s** | **PASS** |
+| Full `./scripts/gate.sh` (race + SQLite rapid + all TLC + Playwright) | — | 20 s warm (pre-S1) | 70 s (`--no-browser`) | **55 s** (full, with 10/10 browser) | **PASS** |
+| Line baseline (owner re-baselined in §4.1) | ±15 % of 24k prod | 8,076 prod (+1,760 testkit) | 17,048 prod (+14,017 testkit) | **17,048 prod (+14,017 testkit)** | **Re-baselined** |
+
+## Post-fix speed results (`1113144`, seconds, wall time)
+
+### 1 copy (n per kind = 3)
+
+| kind | n | targeted median | targeted max | all median | all max |
+|---|--:|--:|--:|--:|--:|
+| domain-type (`world.go`) | 3 | 0.29 | 0.29 | 10.16 | 10.17 |
+| http-handler (`images.go`) | 3 | 0.96 | 0.97 | 5.19 | 5.28 |
+| template-view (`sidebar.html`) | 3 | 0.57 | 0.58 | 5.04 | 5.21 |
+| shared-type (`ident.go`) | 3 | 0.38 | 0.42 | 12.00 | 12.55 |
+| **overall** | **12** | **0.49 (p90 0.96)** | **0.97** | **7.71 (p90 12.00)** | **12.55** |
+
+Memory: idle anon 1.107 GiB, peak anon 1.427 GiB, anon growth 0.320 GiB; `memory.current` idle 6.863, peak 7.323, delta 0.460 GiB. Load before 1.13, max during 4.94; `rustc` max 0; wall 105 s; errors 0, retries 0.
+
+### 3 copies at once (n per kind = 9)
+
+| kind | n | targeted median | targeted max | all median | all max |
+|---|--:|--:|--:|--:|--:|
+| domain-type (`world.go`) | 9 | 0.93 | 1.39 | 33.30 | 34.07 |
+| http-handler (`images.go`) | 9 | 2.41 | 3.13 | 15.77 | 16.65 |
+| template-view (`sidebar.html`) | 9 | 1.85 | 2.19 | 15.60 | 17.55 |
+| shared-type (`ident.go`) | 9 | 1.48 | 2.01 | 36.30 | 38.10 |
+| **overall** | **36** | **1.57 (p90 2.60)** | **3.13** | **24.86 (p90 36.39)** | **38.10** |
+
+Memory: idle anon 1.115 GiB, peak anon 1.747 GiB, anon growth 0.632 GiB; `memory.current` idle 7.031, peak 8.000, delta 0.969 GiB. Load before 4.48, max during 12.67; `rustc` max 0; wall 328 s; errors 0, retries 0.
+
+## Pre-fix speed results (`376ca0a`, kept for diagnosis history)
 
 ### 1 copy (n per kind = 3)
 
