@@ -35,7 +35,7 @@ The layers sit in these prompt parts, in this order:
 | 4 | History | Chat History | one prompt part for each entry | The conversation history, wrapped and cut as the History section says, with `<LoadedLore>`, `<ObjectiveStarted>`, and `<ObjectiveEnded>` blocks anchored after matching Messages |
 | 5 | Game State | Context | last `user` | `<GameState>` current room name and description |
 | 6 | Characters Present | Character Description | last `user` | `<CharactersPresent>` comma-separated names of the Characters in the current Room, in id order, or `nobody` |
-| 7 | Author's Note | Author's Note | last `user` | `<AuthorsNote>` the Author's Note of the Game, then `<Objective>` a plan lead-in and the directions of all `current` Objectives in World order. Each is left out when blank. The `<Objective>` block is also left out on an Impersonate generation, on a Draft of an Input, and when no Objective is `current` |
+| 7 | Author's Note | Author's Note | last `user` | `<AuthorsNote>` the Author's Note of the Game, `<Objective>` a plan lead-in and the directions of all `current` Objectives in World order, then `<Nudge>` a fixed lead-in (`The narrator may let the Characters or the world bring this up, and the player may decline it.`) and the text of each due nudge Trigger. Each block is left out when blank. `<Objective>` and `<Nudge>` show on Narration, event Narration, Options, and Rewrite of a Narration calls. Impersonate, Draft of an Input, and the Quantifier omit both blocks |
 | 8 | User Input | User Message | last `user` | `<PlayerInput>` sanitized current player input. Left out when it is blank, or when its text is the last history entry already |
 | 9 | Guide | — | last `user` | Transient guide text on a Guided Generation. Left out otherwise, or when it is blank |
 
@@ -122,7 +122,7 @@ The template engine substitutes template variables into author-controlled text a
 
 An empty Story frame or Writing style expands to nothing and leaves no tag, no lead-in line, and no extra blank line.
 
-In the Narrator, Impersonate, and Options calls, the text covers the preset fields, the Author's Note, and each Objective direction and material entry. It also covers the World, lore entry, Room, Persona, Character, and rule text. The story memory writer also receives the World's Story frame and Writing style when non-empty. In the Quantifier call, it covers the preset text and the present Characters' descriptions. That call always uses third person and past tense, and it omits Story frame and Writing style.
+In the Narrator, Impersonate, and Options calls, the text covers the preset fields, the Author's Note, and each Objective direction. It also covers each Objective material entry and each due Trigger nudge. It also covers the World, lore entry, Room, Persona, Character, and rule text. The story memory writer also receives the World's Story frame and Writing style when non-empty. In the Quantifier call, it covers the preset text and the present Characters' descriptions. That call always uses third person and past tense, and it omits Story frame and Writing style.
 
 ## Prompt Presets
 

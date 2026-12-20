@@ -156,23 +156,17 @@ fn make_trigger(
     requirement: TriggerRequirement,
     repeat: bool,
 ) -> Trigger {
-    Trigger {
-        key: key.to_string(),
-        character_id: Some(character_id.to_string()),
-        requirement: Some(requirement),
-        narration: Some(TriggerNarration {
+    Trigger::event(
+        key.to_string(),
+        Some(character_id.to_string()),
+        Some(requirement),
+        TriggerNarration {
             name: "Test Event".to_string(),
             narration_prompt: "Test trigger".to_string(),
-        }),
+        },
         repeat,
-        room_id: None,
-        region_id: None,
-        loads: TriggerLoads::default(),
-        objective: None,
-        after: None,
-        nudge: None,
-        every: None,
-    }
+        None,
+    )
 }
 
 fn make_trigger_with_room(
@@ -182,23 +176,17 @@ fn make_trigger_with_room(
     repeat: bool,
     room_id: &str,
 ) -> Trigger {
-    Trigger {
-        key: key.to_string(),
-        character_id: Some(character_id.to_string()),
-        requirement: Some(requirement),
-        narration: Some(TriggerNarration {
+    Trigger::event(
+        key.to_string(),
+        Some(character_id.to_string()),
+        Some(requirement),
+        TriggerNarration {
             name: "Test Event".to_string(),
             narration_prompt: "Test trigger".to_string(),
-        }),
+        },
         repeat,
-        room_id: Some(room_id.to_string()),
-        region_id: None,
-        loads: TriggerLoads::default(),
-        objective: None,
-        after: None,
-        nudge: None,
-        every: None,
-    }
+        Some(room_id.to_string()),
+    )
 }
 
 fn always_met_trigger(key: &str, character_id: &str, name: &str) -> Trigger {
@@ -235,23 +223,17 @@ fn trigger_shapes() -> impl Strategy<Value = (Trigger, bool)> {
     )
         .prop_map(|(repeat, fired, room_id, (operator, threshold))| {
             (
-                Trigger {
-                    key: "test_event".to_string(),
-                    character_id: Some("gabriella".to_string()),
-                    requirement: Some(requirement(operator, threshold)),
-                    narration: Some(TriggerNarration {
+                Trigger::event(
+                    "test_event".to_string(),
+                    Some("gabriella".to_string()),
+                    Some(requirement(operator, threshold)),
+                    TriggerNarration {
                         name: "Test Event".to_string(),
                         narration_prompt: "Test trigger".to_string(),
-                    }),
+                    },
                     repeat,
-                    room_id: room_id.map(|room_id| room_id.to_string()),
-                    region_id: None,
-                    loads: TriggerLoads::default(),
-                    objective: None,
-                    after: None,
-                    nudge: None,
-                    every: None,
-                },
+                    room_id.map(|room_id| room_id.to_string()),
+                ),
                 fired,
             )
         })

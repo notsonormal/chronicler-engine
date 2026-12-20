@@ -38,7 +38,7 @@ impl TriggerLoads {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct Trigger {
     pub key: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -69,6 +69,25 @@ pub struct Trigger {
 }
 
 impl Trigger {
+    pub fn event(
+        key: String,
+        character_id: Option<String>,
+        requirement: Option<TriggerRequirement>,
+        narration: TriggerNarration,
+        repeat: bool,
+        room_id: Option<String>,
+    ) -> Self {
+        Self {
+            key,
+            character_id,
+            requirement,
+            narration: Some(narration),
+            repeat,
+            room_id,
+            ..Self::default()
+        }
+    }
+
     /// The name of the narration, or the key of a Trigger that narrates nothing.
     pub fn display_name(&self) -> &str {
         self.narration

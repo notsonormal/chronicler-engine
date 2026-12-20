@@ -206,6 +206,7 @@ pub struct OptionsHookInput<'a> {
     pub characters_present: &'a [CharacterCard],
     pub persona: &'a PersonaCard,
     pub history: &'a [StoryRow],
+    // jscpd:ignore-start OptionsHookInput mirrors the prompt fields of NarrationValues across the domain boundary
     pub memory_entries: &'a MemoryEntries,
     pub card_changes: &'a CardChanges,
     pub loaded_entries: &'a LoadedEntries,
@@ -214,6 +215,7 @@ pub struct OptionsHookInput<'a> {
     pub current_objectives: &'a [Objective],
     pub objective_progress: &'a ObjectiveProgress,
     pub due_nudges: &'a [String],
+    // jscpd:ignore-end
     pub direction: Option<&'a str>,
 }
 

@@ -8,7 +8,11 @@ Endpoints:
 - `POST /worlds/:key/triggers/:trigger_key/delete`
 - `POST /worlds/:key/triggers/:trigger_key/move`
 
-Triggers belong to a World. A Trigger that the editor saves names one Character, a meeting count, a narration and a repeat flag, and it can name one Room. The editor cannot set a Region, loads, an Objective, or an `after` count. A World file can set them. An edit keeps the stored loads, Objective, and `after` count. It keeps the stored Region unless the form names a Room, because a Trigger matches by one Room or one Region and never both.
+Triggers belong to a World. A Trigger that the editor saves names one Character, a meeting count, a narration and a repeat flag, and it can name one Room. The editor cannot set a Region, loads, an Objective, an `after` count, a `nudge`, or an `every` interval. A World file can set them.
+
+An edit keeps the stored loads, Objective, `after` count, `nudge`, and `every` interval. When a `nudge` is stored, an edit keeps `narration` empty. It keeps the stored Region unless the form names a Room, because a Trigger matches by one Room or one Region and never both.
+
+A Trigger can hold an event `narration` or a `nudge` with an optional `every` interval (at least 1), never both. A nudge Trigger shows its note in `<Nudge>` after `<Objective>` when a Narration's starting Swipe state matches its condition. Without `every`, it shows once and records its key in the fired Triggers. With `every` N, it shows on the first matching Narration and on every Nth Narration of its Objective (or of the Game when no Objective is named) after that while the condition holds. A Retry starts from the same starting Swipe state and keeps the same nudges. Options receives due nudges. Impersonate and a Draft of an Input omit `<Nudge>`.
 
 A Trigger's `objective` condition requires that Objective to be `current`, and `after` counts that Objective's own Narrations. When a `done_by` Trigger carries an event Narration, its Objective ends in the event Narration's Swipe state, so a failed event call ends nothing.
 
@@ -138,4 +142,37 @@ Given a World with a Trigger that names the Objective "arrive" and has "after" 2
 When the client POST /worlds/{key}/triggers/{trigger_key} with a changed name and direction
 Then the response is a 200 with an empty body
 And the stored Trigger still names "arrive" and still has "after" 2
+```
+
+#### Scenario 10: Editing a nudge Trigger keeps its `nudge` and `every` interval
+
+```gherkin
+Given a World with a Trigger that holds a `nudge`, an `every` interval of 3, an Objective, and an `after` count
+When the client POST /worlds/{key}/triggers/{trigger_key} with changed condition fields and form direction text
+Then the response is a 200 with an empty body
+And the stored Trigger keeps its `nudge`, its `every` interval of 3, its Objective, its `after` count, and no event `narration`
+```
+
+#### Scenario 11: A nudge shows once or every N Narrations, repeats on Retry, reaches Options, and stays out of Impersonate
+
+```gherkin
+Given a Game in a World with a current Objective, a one-shot nudge Trigger without `every`, and a repeating nudge Trigger with `every` 3
+When the client POST /action for Narration 1
+And the Game is no longer busy
+Then the Narrator prompt holds both nudges inside <Nudge> after </Objective> and before <WritingStyle>
+When the client POST /message/{id}/swipe/new to Retry Narration 1
+And the Game is no longer busy
+Then the Retry prompt holds the same <Nudge> block
+When the client POST /action for Narration 2 and again for Narration 3
+And the Game is no longer busy
+Then neither prompt holds <Nudge>
+When the client POST /action with command="/options"
+And the Game is no longer busy
+Then the Options prompt holds the repeating nudge and not the one-shot nudge
+When the client POST /action with command="/impersonate"
+And the Game is no longer busy
+Then the Impersonate prompt holds no <Nudge> and no <Objective>
+When the client POST /action for Narration 4
+And the Game is no longer busy
+Then the Narrator prompt holds the repeating nudge again and not the one-shot nudge
 ```

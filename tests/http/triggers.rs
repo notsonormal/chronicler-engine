@@ -883,6 +883,7 @@ async fn test_editing_a_trigger_keeps_its_objective_and_after_count_http() {
     );
 }
 
+// [docs/specs/triggers.md] SCENARIO: 10
 #[tokio::test]
 async fn test_editing_a_nudge_trigger_keeps_its_nudge_and_every_http() {
     let storage = Arc::new(empty_sqlite_storage());
@@ -955,6 +956,7 @@ async fn test_editing_a_nudge_trigger_keeps_its_nudge_and_every_http() {
     );
 }
 
+// [docs/specs/triggers.md] SCENARIO: 11
 #[tokio::test]
 async fn test_nudge_shows_once_repeats_every_three_retries_and_skips_impersonate_http() {
     use chronicler_engine::domain::model::agent::Role;

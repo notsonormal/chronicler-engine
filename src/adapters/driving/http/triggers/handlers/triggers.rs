@@ -18,9 +18,7 @@ use crate::adapters::driving::http::utils::fragment::rendered_response;
 use crate::adapters::driving::http::utils::response::ok;
 use crate::application::errors::ApplicationError;
 use crate::application::trigger_catalogue::{TriggerEdit, TriggerFormContext, TriggerMoveDirection};
-use crate::domain::model::trigger::{
-    ComparisonOperator, Trigger, TriggerLoads, TriggerNarration, TriggerRequirement,
-};
+use crate::domain::model::trigger::{ComparisonOperator, Trigger, TriggerNarration, TriggerRequirement};
 
 #[derive(Debug, Default, Deserialize)]
 pub struct TriggerForm {
@@ -70,26 +68,20 @@ impl TriggerForm {
         let operator = self.parse_operator()?;
         let threshold = self.parse_threshold()?;
         let room_id = self.optional_room_id();
-        Ok(Trigger {
-            key: self.key,
-            character_id: Some(self.character_id),
-            requirement: Some(TriggerRequirement {
+        Ok(Trigger::event(
+            self.key,
+            Some(self.character_id),
+            Some(TriggerRequirement {
                 operator,
                 threshold,
             }),
-            narration: Some(TriggerNarration {
+            TriggerNarration {
                 name: self.name,
                 narration_prompt: self.narration_prompt,
-            }),
-            repeat: self.repeat,
+            },
+            self.repeat,
             room_id,
-            region_id: None,
-            loads: TriggerLoads::default(),
-            objective: None,
-            after: None,
-            nudge: None,
-            every: None,
-        })
+        ))
     }
 
     fn into_edit(self) -> Result<TriggerEdit, String> {
