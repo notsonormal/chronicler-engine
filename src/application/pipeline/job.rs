@@ -9,6 +9,7 @@ use crate::adapters::driven::storage::worlds::WorldBundle;
 use crate::adapters::driven::storage::stories::STORY_LIMIT;
 use crate::adapters::driven::storage::Storage;
 use crate::application::prompt_preset_service::PromptPresetService;
+use crate::application::agents::objective_check::askable_objectives;
 use crate::application::agents::runner::AgentRunner;
 use crate::application::agents::trait_def::BeforeNarrationAgent;
 use crate::application::generation::gate::{
@@ -23,8 +24,8 @@ use crate::application::narration::narrator::{
 use crate::application::prompting::{ReservedCut, RewriteBlock};
 use crate::application::prompting::token_budget::{TokenBudget, MEMORY_WRITER_CALL_TOKENS};
 use crate::domain::model::agent::{
-    AgentSettings, Cast, HookInput, Kind, OptionsHookInput, StoryMemoryHookInput,
-    AGENT_HISTORY_WINDOW,
+    AgentSettings, Cast, HookInput, Kind, ObjectiveCheckHookInput, OptionsHookInput,
+    StoryMemoryHookInput, AGENT_HISTORY_WINDOW,
 };
 use crate::domain::model::card_change::{CardChange, CardChanges, MemoryWrite};
 use crate::domain::model::character::{CharacterCard, PersonaCard};
@@ -47,6 +48,7 @@ use crate::domain::model::state::generation_status::{
 use crate::domain::model::state::message_types::StoryRow;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::memory_entry::{MemoryEntries, MemoryEntry};
+use crate::domain::model::objective::ObjectiveCheckResult;
 use crate::domain::model::tail::Tail;
 use crate::domain::model::utils::game_rules;
 use crate::domain::model::world::WorldCard;
@@ -435,11 +437,9 @@ impl Job {
         if !order.is_analysed() {
             return Ok(None);
         }
-        let quantified = self.run_step(Step::Quantifying, Some(kind), || {
-            self.analyse(order, at, &text)
-        })?;
+        let (quantified, objective_checked) = self.analyse(order, at, &text)?;
         self.run_step(Step::Quantifying, Some(kind), || {
-            self.update_state(order, saved, &quantified, cut_floor)
+            self.update_state(order, saved, &quantified, &objective_checked, cut_floor)
         })
     }
 
@@ -948,6 +948,50 @@ impl Job {
         order: &GenerationOrder,
         saved: SwipeAt,
         text: &str,
+    ) -> Result<(QuantifierResult, ObjectiveCheckResult), JobFailure> {
+        let kind = order.kind();
+        if !kind.saves_a_narration() {
+            let quantified = self.run_step(Step::Quantifying, Some(kind), || {
+                self.run_quantifier(order, saved, text)
+            })?;
+            return Ok((quantified, ObjectiveCheckResult::default()));
+        }
+        let span = tracing::Span::current();
+        let (quantified, objective_checked) = std::thread::scope(|scope| {
+            let quantifier = scope.spawn(|| {
+                let _entered = span.enter();
+                self.run_step(Step::Quantifying, Some(kind), || {
+                    self.run_quantifier(order, saved, text)
+                })
+            });
+            let objective_check = scope.spawn(|| {
+                let _entered = span.enter();
+                self.run_step(Step::Quantifying, Some(kind), || self.run_objective_check())
+            });
+            let quantified = quantifier
+                .join()
+                .unwrap_or_else(|payload| std::panic::resume_unwind(payload));
+            let objective_checked = objective_check
+                .join()
+                .unwrap_or_else(|payload| std::panic::resume_unwind(payload));
+            (quantified, objective_checked)
+        });
+        let objective_checked = match objective_checked {
+            Ok(result) => result,
+            Err(JobFailure::EntryMoved) => return Err(JobFailure::EntryMoved),
+            Err(error) => {
+                tracing::warn!("Objective check failed, marking no Objectives done: {error:?}");
+                ObjectiveCheckResult::default()
+            }
+        };
+        Ok((quantified?, objective_checked))
+    }
+
+    fn run_quantifier(
+        &self,
+        order: &GenerationOrder,
+        saved: SwipeAt,
+        text: &str,
     ) -> Result<QuantifierResult, JobFailure> {
         let settings = self.hook_settings(PresetType::Quantifier)?;
         let mut bundle = self.world_bundle()?;
@@ -963,11 +1007,48 @@ impl Job {
         Ok(self.agent_runner.after_narration(&hook_input, &settings))
     }
 
+    fn run_objective_check(&self) -> Result<ObjectiveCheckResult, JobFailure> {
+        let tail = self.tail()?;
+        let load = self.load_narration(
+            &GenerationOrder::new_message_after(&tail, Generation::Narration { guide: None }),
+            &self.game_settings,
+        )?;
+        if askable_objectives(&load.world.objectives, &load.objective_progress).is_empty() {
+            return Ok(ObjectiveCheckResult::default());
+        }
+        let app_settings = Self::read(Record::Settings, self.storage.get_settings())?;
+        let (preset, call) = self.preset_and_plan(
+            &app_settings,
+            &self.game_settings.presets,
+            PresetType::ObjectiveCheck,
+        )?;
+        let input = ObjectiveCheckHookInput {
+            world: &load.world,
+            narrative_perspective: load.narrative_perspective,
+            narrative_tense: load.narrative_tense,
+            room: &load.room,
+            all_characters: &load.all_characters,
+            characters_present: &load.characters_present,
+            persona: &load.persona,
+            history: &load.history,
+            memory_entries: &load.memory_entries,
+            card_changes: &load.card_changes,
+            loaded_entries: &load.loaded_entries,
+            held_by_repeating_triggers: &load.held_by_repeating_triggers,
+            authors_note: &load.authors_note,
+            objective_progress: &load.objective_progress,
+        };
+        Ok(self
+            .agent_runner
+            .check_objectives(&input, &preset, &call.settings))
+    }
+
     fn update_state(
         &self,
         order: &GenerationOrder,
         saved: SavedText,
         quantified: &QuantifierResult,
+        objective_checked: &ObjectiveCheckResult,
         cut_floor: Option<CutFloor>,
     ) -> Result<Option<GenerationOrder>, JobFailure> {
         let at = saved.at();
@@ -977,14 +1058,14 @@ impl Job {
         };
         let bundle = self.world_bundle()?;
         let state = self.swipe_state_of(at, Record::SavedState)?;
-        let done_objectives = match &order.generation {
-            Generation::Event(record) => game_rules::objectives_done_by(
+        let mut done_objectives = objective_checked.done.clone();
+        if let Generation::Event(record) = &order.generation {
+            done_objectives.extend(game_rules::objectives_done_by(
                 &state,
                 &record.trigger_key,
                 &bundle.world.objectives,
-            ),
-            _ => Vec::new(),
-        };
+            ));
+        }
         let outcome = game_rules::apply(
             state,
             quantified,

@@ -13,7 +13,7 @@ use chronicler_engine::test_support::{
 };
 
 use crate::support::http_fixtures::{create_game_in, save_game_settings, story_of};
-use crate::support::http_requests::{act, post_empty, post_on_last_message, wait_settled};
+use crate::support::http_requests::{act, fetch_body, post_empty, post_on_last_message, wait_settled};
 
 const ARRIVE: &str = "The storm presses against the shutters.";
 const LEAVE: &str = "The innkeeper reaches for the door bolt.";
@@ -518,4 +518,116 @@ async fn test_a_world_without_objectives_shows_none_and_adds_no_words_to_any_cal
             "{text}"
         );
     }
+}
+
+fn done_when_story_data() -> TestData {
+    let world = WorldCard {
+        objectives: vec![Objective {
+            done_when: Some("The player unlocked the iron door.".to_string()),
+            ..objective("unlock_door", "Press toward the iron door.", &[], &[])
+        }],
+        ..TestWorld::minimal()
+    };
+    TestDataBuilder::default_test().world(world).build()
+}
+
+#[tokio::test]
+async fn test_objective_ends_on_check_yes_shows_quote_in_debug_state_and_retry_undoes_it_http() {
+    use chronicler_engine::domain::model::llm_message::{CallKind, LlmMessagesFilter};
+
+    let quote = "The iron door clicks open at your twist of the key.";
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn(quote)
+            .objective_check(format!(
+                r#"[{{"key":"unlock_door","done":true,"quote":"{quote}"}}]"#
+            ))
+            .turn("The iron door remains shut.")
+            .objective_check(r#"[{"key":"unlock_door","done":false}]"#),
+    );
+    let (app, state) = app_over(done_when_story_data(), &model);
+
+    act(&app, &state, "turn the key").await;
+
+    let debug_json: serde_json::Value =
+        serde_json::from_str(&fetch_body(&app, "/debug/state").await)
+            .expect("/debug/state answers JSON");
+    assert_eq!(
+        debug_json["objectives"],
+        serde_json::json!([
+            {
+                "key": "unlock_door",
+                "state": "done",
+                "quote": quote,
+            }
+        ]),
+        "GET /debug/state reports the ended Objective and its quote"
+    );
+
+    let llm_rows = state
+        .job_deps
+        .storage
+        .list_latest_llm_messages(LlmMessagesFilter::Game(active_game_of(&state)), 10)
+        .expect("llm_messages read");
+    let check_row = llm_rows
+        .iter()
+        .find(|row| row.call_kind == Some(CallKind::ObjectiveCheck))
+        .expect("llm_messages stores objective_check row");
+    assert_eq!(
+        check_row.call_kind.map(CallKind::as_str),
+        Some("objective_check")
+    );
+    assert!(
+        check_row.error_message.is_none(),
+        "objective_check row succeeded: {:?}",
+        check_row.error_message
+    );
+    assert!(
+        !check_row.created_at.to_rfc3339().is_empty(),
+        "objective_check row records created_at"
+    );
+
+    assert!(
+        post_on_last_message(&app, "/swipe/new")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(wait_settled(&state, 5000).await, "the Retry settles");
+
+    let retried_json: serde_json::Value =
+        serde_json::from_str(&fetch_body(&app, "/debug/state").await)
+            .expect("/debug/state answers JSON after retry");
+    assert_eq!(
+        retried_json["objectives"],
+        serde_json::json!([
+            {
+                "key": "unlock_door",
+                "state": "current",
+                "narrations": 1,
+            }
+        ]),
+        "Retry undoes the Objective completion and removes its quote"
+    );
+}
+
+#[tokio::test]
+async fn test_impersonate_does_not_call_objective_check_or_end_an_objective_http() {
+    let model = Arc::new(ScriptedModel::new().turn("I reach toward the iron door."));
+    let (app, state) = app_over(done_when_story_data(), &model);
+
+    act(&app, &state, "/impersonate").await;
+
+    assert!(
+        calls_of(&model, Role::ObjectiveCheck).is_empty(),
+        "Impersonate must not run Objective check"
+    );
+    assert_eq!(
+        debug_objectives(&state),
+        vec![objective_view(
+            "unlock_door",
+            DebugObjectiveState::Current { narrations: 0 }
+        )],
+        "Impersonate leaves done_when Objective current"
+    );
 }

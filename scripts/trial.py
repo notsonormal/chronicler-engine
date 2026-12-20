@@ -120,6 +120,7 @@ CALL_KINDS = {
     "impersonate": CallKind("narrator", True),
     "event-narration": CallKind("trigger", True),
     "quantifier": CallKind("quantifier", False),
+    "objective-check": CallKind("objective_check", False),
     "options": CallKind("options", False),
     "memory": CallKind("memory", False),
 }

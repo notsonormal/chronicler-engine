@@ -481,8 +481,8 @@ async fn test_role_rows_show_each_roles_health() {
     let body = fetch_part(&app, "settings").await;
     assert_eq!(
         body.matches("No calls yet").count(),
-        2,
-        "both role rows must start with no recorded calls: {body}"
+        3,
+        "all three role rows must start with no recorded calls: {body}"
     );
     assert!(!body.contains("subtab-degraded-marker"));
 
