@@ -1,7 +1,7 @@
 # Build: Options and the dock (S6)
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 06
 
 ## Question

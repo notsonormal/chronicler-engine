@@ -20,3 +20,5 @@ The candidate places: a type for Message text that cannot be empty (enforcement 
 - The six end conditions of the map Notes apply.
 
 ## Answer
+
+- 2026-12-20 (go-port S3, Go `main` `10965d0`): Addressed in Go via `story.ValidateEditText` enforced in `jobs.Edit` (returns 400 `"Message text cannot be empty."` with no mutation and dock preserved). Left open here for the Rust repo until the switch.
