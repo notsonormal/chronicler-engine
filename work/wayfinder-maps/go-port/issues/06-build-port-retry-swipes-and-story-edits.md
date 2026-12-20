@@ -1,7 +1,7 @@
 # Build: Retry, Swipes, Impersonate and story edits (S3)
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 04
 
 ## Question

@@ -1,7 +1,7 @@
 # Build: screen sync and the server side of the shell (S2)
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 04
 
 ## Question
