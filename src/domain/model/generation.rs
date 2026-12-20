@@ -339,6 +339,18 @@ pub struct StoryPlan {
     pub options: OptionsRun,
 }
 
+impl StoryPlan {
+    /// The Job uses a Draft on a typed Input: the Draft is the text, and a typed Input has no
+    /// Quantifier reading to run after it.
+    pub fn uses_draft_on_typed_input(&self) -> bool {
+        self.draft.is_some()
+            && self
+                .first
+                .as_ref()
+                .is_some_and(|order| !order.is_analysed())
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct DraftOrder {
     pub message: u64,
@@ -503,14 +515,10 @@ impl JobPlan {
     /// display. The Job still holds the Game, and its write ahead may call the story memory
     /// writer.
     pub fn starts_no_generation(&self) -> bool {
-        matches!(
-            self,
-            Self::Story(StoryPlan {
-                draft: Some(_),
-                first: Some(order),
-                ..
-            }) if !order.is_analysed()
-        )
+        match self {
+            Self::Story(plan) => plan.uses_draft_on_typed_input(),
+            Self::Draft(_) => false,
+        }
     }
 
     /// A used Draft is on screen as soon as its text is saved, so its Job starts at the

@@ -9,6 +9,7 @@ use crate::error::{DatabaseContext, EngineError};
 use crate::domain::model::agent::WorldView;
 use crate::domain::model::card_change::CardChanges;
 use crate::domain::model::character::{CharacterCard, PersonaCard};
+use crate::domain::model::game::Game;
 use crate::domain::model::map::MapDef;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::utils::game_rules::GameWorld;
@@ -125,6 +126,12 @@ impl Storage {
 
     pub fn world_bundle_for(&self, game_id: u64) -> Result<WorldBundle, EngineError> {
         let game = self.require_game(game_id)?;
+        self.world_bundle_of(&game)
+    }
+
+    /// The bundle of the World and Persona that `game` names. A caller that has read the Game
+    /// itself can tell a failed read of the Game from a failed read of the World.
+    pub fn world_bundle_of(&self, game: &Game) -> Result<WorldBundle, EngineError> {
         let world_with_map = self.require_world(&game.world_key)?;
         let persona = self.require_persona(&game.persona_key)?;
         let characters: HashMap<String, CharacterCard> = self

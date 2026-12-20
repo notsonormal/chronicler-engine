@@ -139,6 +139,25 @@ enum TextSource {
     UsedDraft(UsedDraft),
 }
 
+/// Where a Job panicked, for the log line.
+#[derive(Clone, Copy)]
+enum PanicSite {
+    /// In the Steps that save the texts, or in a Draft Job.
+    Steps,
+    /// In the tail steps. `text_saved` tells whether the Job had saved a text before.
+    Tail { text_saved: bool },
+}
+
+impl PanicSite {
+    fn log_line(self) -> &'static str {
+        match self {
+            Self::Steps => "job panicked",
+            Self::Tail { text_saved: true } => "post-narration job work panicked",
+            Self::Tail { text_saved: false } => "job tail panicked before it saved a text",
+        }
+    }
+}
+
 #[derive(Default)]
 struct SavedTexts {
     narration: bool,
@@ -200,7 +219,8 @@ impl CutFloor {
 pub struct Job {
     writer: JobWriter,
     /// The settings of the Game as the accept read them: a Save of the Game settings during
-    /// the Job changes nothing in it.
+    /// the Job changes nothing in it. Whether the Options Step runs is not read from here: the
+    /// plan's `OptionsRun` holds that toggle.
     game_settings: GameSettings,
     narrator: Arc<Narrator>,
     agent_runner: Arc<AgentRunner>,
@@ -288,17 +308,18 @@ impl Job {
             }
         })) {
             Ok(end) => end,
-            Err(payload) => self.end(Some(self.panicked(&*payload))),
+            Err(payload) => self.end(Some(self.panicked(PanicSite::Steps, &*payload))),
         }
     }
 
     /// The text that the Job saved before the panic stays: the line is the only effect.
-    fn panicked(&self, payload: &(dyn std::any::Any + Send)) -> JobFailure {
+    fn panicked(&self, site: PanicSite, payload: &(dyn std::any::Any + Send)) -> JobFailure {
         let message = Self::panic_message(payload);
         tracing::error!(
             job = self.writer.job_id(),
             game = %self.writer.game(),
-            "job panicked: {message}"
+            "{}: {message}",
+            site.log_line()
         );
         JobFailure::Line(GenerationFailure::new(
             GenerationFailureKind::Other,
@@ -339,7 +360,10 @@ impl Job {
         if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             self.run_tail_steps(&options, &saved, &mut failure);
         })) {
-            let panicked = self.panicked(&*payload);
+            let site = PanicSite::Tail {
+                text_saved: saved.last.is_some(),
+            };
+            let panicked = self.panicked(site, &*payload);
             failure.get_or_insert(panicked);
         }
         self.end(failure)
@@ -1104,11 +1128,14 @@ impl Job {
         Self::read(record, result)?.ok_or_else(|| GenerationFailure::missing(record).into())
     }
 
+    /// The Game record is read first, so a failed read of it names the Game, and a failed
+    /// read of its World names the World.
     fn world_bundle(&self) -> Result<WorldBundle, JobFailure> {
-        Self::read(
-            Record::World,
-            self.storage.world_bundle_for(self.writer.game().0),
-        )
+        let game = Self::read(
+            Record::Game,
+            self.storage.require_game(self.writer.game().0),
+        )?;
+        Self::read(Record::World, self.storage.world_bundle_of(&game))
     }
 
     fn tail(&self) -> Result<Tail, JobFailure> {

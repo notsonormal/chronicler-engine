@@ -7,15 +7,15 @@ use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
-    active_game_of, analysis_report, empty_sqlite_storage, set_game_settings_row, ModelCall,
-    ScriptedModel, TestAppBuilder, TestCharacter, TestDataBuilder, TestMap, TestTrigger,
+    active_game_of, analysis_report, empty_sqlite_storage, ModelCall, ScriptedModel,
+    TestAppBuilder, TestCharacter, TestDataBuilder, TestMap, TestTrigger,
 };
 
 use crate::support::app_wiring::{
     app_ready_to_retrigger_after_a_failed_event, app_with_a_triggered_character,
 };
 use crate::support::http_assertions::assert_story_log_ends_with_message;
-use crate::support::http_fixtures::{seed_offered_set, story_of};
+use crate::support::http_fixtures::{seed_offered_set, set_options_always_on, story_of};
 use crate::support::http_requests::{
     fetch_status_label, assert_answers_nothing, fetch_busy_status, post_action, wait_settled,
     post_on_last_message, fetch_part, wait_for_jobs,
@@ -440,18 +440,10 @@ async fn retrigger_with_options(options_always_on: bool) -> (AppState, Vec<Model
         .storage(Arc::clone(&storage))
         .model(Arc::clone(&model))
         .build_with_state();
-    let game = active_game_of(&state);
-
     assert!(post_action(&app, "look").await.status().is_success());
     assert!(wait_settled(&state, 2000).await, "the Action settles");
     seed_offered_set(&state, &[SET_A]);
-    let mut row = state
-        .game_catalogue
-        .game(game)
-        .expect("the Game reads back")
-        .expect("the Game exists");
-    row.settings.options_always_on = options_always_on;
-    set_game_settings_row(&storage, &row);
+    set_options_always_on(&state, options_always_on);
 
     let seen = model.calls().len();
     let resp = post_on_last_message(&app, "/retrigger").await;

@@ -9,8 +9,8 @@ use chronicler_engine::domain::model::settings::AppSettings;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::test_support::{
     active_game_of, analysis_report, analysis_report_of_new_place, configured_runner,
-    empty_sqlite_storage, prompt_block, sent_system_text, sent_user_text, set_game_settings_row,
-    ScriptedModel, TestAppBuilder, TestDataBuilder, TestMap,
+    empty_sqlite_storage, prompt_block, sent_system_text, sent_user_text, ScriptedModel,
+    TestAppBuilder, TestDataBuilder, TestMap,
 };
 
 use crate::support::app_wiring::{
@@ -20,7 +20,7 @@ use crate::support::app_wiring::{
 use crate::support::http_assertions::status_error_message;
 use crate::support::http_fixtures::{
     append_typed_input_with_swipes, break_start_room, create_game_in, room_header_of,
-    seed_offered_set, story_of, two_scenario_data,
+    seed_offered_set, set_options_always_on, story_of, two_scenario_data,
 };
 use crate::support::http_requests::{
     fetch_status_label, fetch_part, assert_answers_nothing, fetch_busy_status, post_action,
@@ -599,27 +599,8 @@ fn gabriella_app(model: &Arc<ScriptedModel>, options_always_on: bool) -> (axum::
         .storage(Arc::clone(&storage))
         .model(Arc::clone(model))
         .build_with_state();
-    set_options_toggle(&state, options_always_on);
+    set_options_always_on(&state, options_always_on);
     (app, state)
-}
-
-fn set_options_toggle(state: &AppState, options_always_on: bool) {
-    let mut row = state
-        .game_catalogue
-        .game(active_game_of(state))
-        .expect("the Game reads back")
-        .expect("the Game exists");
-    row.settings.options_always_on = options_always_on;
-    set_game_settings_row(&state.job_deps.storage, &row);
-}
-
-fn calls_of(model: &ScriptedModel, role: Role) -> Vec<String> {
-    model
-        .calls()
-        .iter()
-        .filter(|call| call.role == role)
-        .map(|call| call.user_prompt())
-        .collect()
 }
 
 fn event_narrations(state: &AppState) -> usize {
@@ -657,9 +638,10 @@ async fn test_a_retry_of_the_opening_narration_runs_the_quantifier_and_the_game_
         "the opening Narration has 2 Swipes"
     );
     assert!(
-        calls_of(&model, Role::Quantifier)
+        model
+            .calls_of(Role::Quantifier)
             .iter()
-            .any(|prompt| prompt.contains("A new opening.")),
+            .any(|call| call.user_prompt().contains("A new opening.")),
         "the Quantifier read the new Swipe"
     );
     let debug = state
@@ -704,7 +686,7 @@ async fn test_a_retry_of_the_opening_narration_runs_the_quantifier_and_the_game_
     assert!(wait_settled(&state, 2000).await);
     assert!(wait_for_jobs(&state, 2000).await);
     assert!(
-        calls_of(&model, Role::Options).is_empty(),
+        model.calls_of(Role::Options).is_empty(),
         "the model received no Options call"
     );
     assert!(
@@ -740,7 +722,7 @@ async fn test_a_retry_of_an_event_narration_runs_the_quantifier_moves_nobody_the
         assert!(wait_for_jobs(&state, 2000).await);
         let events_before = event_narrations(&state);
         assert_eq!(events_before, 1, "the Action fired the Trigger once");
-        set_options_toggle(&state, options_always_on);
+        set_options_always_on(&state, options_always_on);
         seed_offered_set(&state, &["Old option"]);
         let seen = model.calls().len();
 
@@ -769,6 +751,18 @@ async fn test_a_retry_of_an_event_narration_runs_the_quantifier_moves_nobody_the
                 .current_room_id,
             "room2",
             "the player has not moved"
+        );
+        // The Trigger fired for the first Action from the state that this retry restarts from,
+        // and the retry's Quantifier reports its Character present again, so the Trigger would
+        // fire a second event Narration if the retry evaluated Triggers. The only Trigger-role
+        // call is the retry's own call.
+        assert_eq!(
+            calls
+                .iter()
+                .filter(|call| call.role == Role::Trigger)
+                .count(),
+            1,
+            "the retry makes its one event Narration call and fires no further Trigger"
         );
         assert_eq!(
             event_narrations(&state),

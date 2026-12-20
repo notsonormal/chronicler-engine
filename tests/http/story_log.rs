@@ -6,8 +6,8 @@ use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
-    active_game_of, analysis_report, set_game_settings_row, ScriptedModel, TestAppBuilder,
-    TestCharacter, TestDataBuilder, TestPersona, TestTrigger,
+    analysis_report, ScriptedModel, TestAppBuilder, TestCharacter, TestDataBuilder, TestPersona,
+    TestTrigger,
 };
 
 use crate::support::app_wiring::{
@@ -16,7 +16,7 @@ use crate::support::app_wiring::{
 use crate::support::http_assertions::{
     icon_buttons_without_matching_name, svgs_not_hidden_from_assistive_technology,
 };
-use crate::support::http_fixtures::story_of;
+use crate::support::http_fixtures::{set_options_always_on, story_of};
 use crate::support::http_requests::{
     fetch_busy_status, fetch_status_label, assert_answers_nothing, post_action, post_empty,
     post_form, response_body, wait_settled, post_on_last_message, fetch_part,
@@ -328,14 +328,8 @@ async fn app_with_options_always_on(
     axum::Router,
     chronicler_engine::adapters::driving::http::AppState,
 ) {
-    let (app, state, storage) = app_with_script(model);
-    let mut row = state
-        .game_catalogue
-        .game(active_game_of(&state))
-        .expect("the Game reads back")
-        .expect("the Game exists");
-    row.settings.options_always_on = true;
-    set_game_settings_row(&storage, &row);
+    let (app, state, _storage) = app_with_script(model);
+    set_options_always_on(&state, true);
     (app, state)
 }
 

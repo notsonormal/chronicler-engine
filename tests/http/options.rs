@@ -28,7 +28,8 @@ use crate::support::http_assertions::{
     assert_still_thinking, defined_icons, referenced_icons, status_error_message,
 };
 use crate::support::http_fixtures::{
-    active_game, game_settings_body, if_world, post_create_game, seed_offered_set, story_of,
+    active_game, game_settings_body, if_world, post_create_game, seed_offered_set,
+    set_options_always_on, story_of, story_types_and_texts,
 };
 use crate::support::http_requests::{
     fetch_body, fetch_busy_status, post_action, post_action_check, post_empty, post_form,
@@ -393,10 +394,7 @@ fn assert_the_story_holds_the_action_and_its_narration(
     input: &str,
     narration: &str,
 ) {
-    let story: Vec<(MessageType, String)> = story_of(state)
-        .into_iter()
-        .map(|message| (message.message_type.clone(), message.text().to_string()))
-        .collect();
+    let story = story_types_and_texts(state);
     assert!(
         story.ends_with(&[
             (MessageType::Input, input.to_string()),
@@ -903,14 +901,12 @@ async fn options_after_state_save_failed() {
             .turn(NEAR_A_CUT_NARRATION)
             .options(SET_A),
     );
-    let (app, state, storage, game) = story_near_a_cut_app(
+    let (app, state, _storage, _game) = story_near_a_cut_app(
         Arc::clone(&model),
         TestDataBuilder::default_test().build(),
         storage,
     );
-    let mut game_row = active_game(&state);
-    game_row.settings.options_always_on = true;
-    set_game_settings_row(&storage, &game_row);
+    set_options_always_on(&state, true);
     failures.set_write(
         TxWrite::SetSwipeState,
         TestOverride::internal("the state write failed"),
@@ -953,7 +949,7 @@ async fn options_after_state_save_failed() {
             .calls()
             .iter()
             .all(|call| call.role != Role::StoryMemory),
-        "the failed Job wrote no memory entries for {game:?}"
+        "the failed Job wrote no memory entries"
     );
 }
 

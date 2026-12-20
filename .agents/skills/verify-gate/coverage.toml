@@ -116,8 +116,8 @@ path = "src/application/pipeline/job.rs"
 functions = [
   { name = "Job::start", hash = "614565326c257e01" },
   { name = "Job::run_accepted", hash = "072ed25089f48140" },
-  { name = "Job::run_story", hash = "abf46b048d627246" },
-  { name = "Job::run", hash = "e2d79272a06bb3da" },
+  { name = "Job::run_story", hash = "76256cec88921823" },
+  { name = "Job::run", hash = "5dcb971b7f0481db" },
   { name = "Job::generate", hash = "13658ea95348c51a" },
   { name = "Job::narrate", hash = "32a96ecbebb254c2" },
   { name = "Job::write_draft", hash = "79032330f9018b35" },

@@ -13,6 +13,7 @@ use chronicler_engine::test_support::{
     active_game_of, analysis_report, empty_sqlite_storage, ModelHold, ScriptedModel, TestAppBuilder,
 };
 
+use crate::answer_words::error_lines_of;
 use crate::support::app_wiring::{story_at_a_cut_app, TALE_OF_THE_INN_ENTRIES};
 use crate::support::html_structure::{element_text, parse_document, select_all};
 use crate::support::http_assertions::{
@@ -1163,8 +1164,9 @@ async fn test_a_stop_of_an_idle_game_that_cannot_read_the_dock_answers_500() {
 
     assert_eq!(stop.status(), StatusCode::INTERNAL_SERVER_ERROR);
     let stop_body = response_body(stop).await;
-    assert!(
-        stop_body.contains("The Generation was not stopped."),
+    assert_eq!(
+        error_lines_of("POST /status/reset-busy", &stop_body)[0],
+        "The Generation was not stopped.",
         "the first line of the answer is the sentence of the stop, got: {stop_body}"
     );
     assert!(

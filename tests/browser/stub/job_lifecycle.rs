@@ -256,6 +256,7 @@ async fn check_a_failed_or_stopped_options_or_guide_action_is_given_back(
     load_screen_now(&page).await;
     wait_for_status_ready(&page).await;
     load_screen_now(&page).await;
+    wait_for_element_children(&page, "#options-dock .option-item", 3).await;
     assert_eq!(
         read_command_input(&page).await,
         "",

@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use axum::http::StatusCode;
+use chronicler_engine::adapters::driven::storage::StorageCall;
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
@@ -317,7 +318,19 @@ async fn test_a_draft_used_on_a_typed_input_holds_the_game_for_its_write_ahead_a
         let writers = rewrite.calls_of(Role::StoryMemory);
 
         let hold = rewrite.model.hold(Role::StoryMemory);
+        // The write ahead reads the story entries first, so this pause holds a Job that
+        // calls no writer.
+        let pause = rewrite.storage().pause_next(StorageCall::StoriesEntries);
         assert_accepted(rewrite.use_draft(input, draft).await, "POST /rewrite/use").await;
+        assert!(
+            pause.wait_entered(2000),
+            "the Job reaches the read of its write ahead"
+        );
+        assert!(
+            rewrite.state.game_view_query.busy(rewrite.game()).is_some(),
+            "the Job holds the Game before it settles"
+        );
+        pause.release();
         if writes_ahead {
             assert!(hold.wait_started(2000), "the write ahead calls the writer");
             assert_eq!(

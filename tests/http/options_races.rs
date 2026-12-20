@@ -147,23 +147,6 @@ async fn save_options_always_on(app: &axum::Router, state: &AppState, game: Game
     .await;
 }
 
-fn options_prompt(model: &ScriptedModel) -> String {
-    model
-        .calls()
-        .iter()
-        .filter(|call| call.role == Role::Options)
-        .map(|call| format!("{}\n{}", call.system_prompt(), call.user_prompt()))
-        .collect()
-}
-
-fn options_calls(model: &ScriptedModel) -> usize {
-    model
-        .calls()
-        .iter()
-        .filter(|call| call.role == Role::Options)
-        .count()
-}
-
 // [docs/specs/options.md] SCENARIO: 32
 #[tokio::test]
 async fn test_a_save_after_send_frees_changes_nothing_in_the_job_that_started_before_it() {
@@ -196,7 +179,11 @@ async fn test_a_save_after_send_frees_changes_nothing_in_the_job_that_started_be
     held.release();
     assert!(wait_for_jobs(&state, 2000).await, "the Job ends");
 
-    assert_eq!(options_calls(&model), 1, "the Options Step ran once");
+    assert_eq!(
+        model.calls_of(Role::Options).len(),
+        1,
+        "the Options Step ran once"
+    );
     assert_eq!(
         state
             .game_view_query
@@ -206,7 +193,11 @@ async fn test_a_save_after_send_frees_changes_nothing_in_the_job_that_started_be
         ["Search the desk", "Question the guard"],
         "the dock renders set A"
     );
-    let prompt = options_prompt(&model);
+    let prompt: String = model
+        .calls_of(Role::Options)
+        .iter()
+        .map(|call| format!("{}\n{}", call.system_prompt(), call.user_prompt()))
+        .collect();
     assert!(
         prompt.contains(STARTED_WITH_NOTE) && !prompt.contains(SAVED_LATER_NOTE),
         "the Options call carries the author's note the Job started with: {prompt}"
@@ -216,7 +207,7 @@ async fn test_a_save_after_send_frees_changes_nothing_in_the_job_that_started_be
     assert!(wait_settled(&state, 2000).await);
     assert!(wait_for_jobs(&state, 2000).await);
     assert_eq!(
-        options_calls(&model),
+        model.calls_of(Role::Options).len(),
         1,
         "the next Job started with the toggle off: no second Options call"
     );
@@ -253,7 +244,7 @@ async fn a_toggle_turned_on_after_send_frees_starts_no_options_step() {
     held.release();
     assert!(wait_for_jobs(&state, 2000).await, "the Job ends");
     assert_eq!(
-        options_calls(&model),
+        model.calls_of(Role::Options).len(),
         0,
         "the Job started with the toggle off: it starts no Options Step"
     );
@@ -279,10 +270,15 @@ async fn hold_the_job_once_send_is_free(
     mut armed: Vec<CallPause>,
 ) -> CallPause {
     for _ in 0..40 {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         let held = loop {
             if let Some(index) = armed.iter().position(|pause| pause.wait_entered(25)) {
                 break armed.swap_remove(index);
             }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "the Job reached no read within 5 s"
+            );
         };
         for other in &armed {
             other.release();

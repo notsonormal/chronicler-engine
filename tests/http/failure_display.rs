@@ -27,7 +27,8 @@ use crate::support::app_wiring::{
 };
 use crate::support::http_assertions::{llm_call_count, status_error_message};
 use crate::support::http_fixtures::{
-    corrupt_start_state, create_game_from, keyless_connection, mock_connection, story_of,
+    corrupt_start_state, create_game_from, keyless_connection, mock_connection,
+    set_options_always_on, story_of, story_types_and_texts,
 };
 use crate::support::http_requests::{
     fetch_busy_status, fetch_part, fetch_status_label, post_action, post_empty, post_form,
@@ -682,7 +683,7 @@ async fn assert_a_keyless_connection_at_the_default_address_names_its_environmen
 
 // [docs/specs/failure_display.md] SCENARIO: 13
 #[tokio::test]
-async fn an_unreadable_game_record_during_a_narration_call_ends_the_job_with_the_world_line() {
+async fn an_unreadable_game_record_during_a_narration_call_ends_the_job_with_the_game_line() {
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
     let model = Arc::new(ScriptedModel::new().narration("You look around."));
     let hold = model.hold(Role::Narrator);
@@ -715,8 +716,8 @@ async fn an_unreadable_game_record_during_a_narration_call_ends_the_job_with_the
     failures.clear(StorageCall::GetGame);
     let body = fetch_busy_status(&app).await;
     assert!(
-        body.contains("The data for this request is missing: the world."),
-        "the Job finds its World through the Game record, so the line names the world: {body}"
+        body.contains("The data for this request is missing: the game."),
+        "the line names the Game: {body}"
     );
     assert!(
         status_error_message(&body).contains("the game row is unreadable"),
@@ -1228,14 +1229,9 @@ async fn assert_autoplay_job_panic_ends_run_writes_other_failure_line_and_frees_
         "the panic payload appears once, inside the disclosure: {body}"
     );
 
-    let messages = story_of(&state);
     assert_eq!(
-        messages
-            .iter()
-            .skip(1)
-            .map(|message| (message.message_type.clone(), message.text().to_string()))
-            .collect::<Vec<_>>(),
-        vec![(MessageType::Input, "I examine the doorway.".to_string())],
+        story_types_and_texts(&state)[1..],
+        [(MessageType::Input, "I examine the doorway.".to_string())],
         "the completed Impersonate Input stays, and the panicked Continue Job stored nothing"
     );
 }
@@ -1494,13 +1490,7 @@ async fn test_stopped_reset_deleted_job_late_answer_does_not_move_role_health_wh
         configured_runner,
     );
     let game = active_game_of(&state);
-    let mut game_row = state
-        .game_catalogue
-        .game(game)
-        .expect("game reads")
-        .expect("game exists");
-    game_row.settings.options_always_on = true;
-    set_game_settings_row(&storage, &game_row);
+    set_options_always_on(&state, true);
 
     let hold_first_options = tail_model.hold(Role::Options);
     assert!(post_action(&app, "first").await.status().is_success());
@@ -1690,29 +1680,14 @@ fn app_with_options_always_on(
     chronicler_engine::adapters::driving::http::AppState,
 ) {
     let storage = Arc::new(empty_sqlite_storage());
-    let (app, state, storage) = app_with_model_and_storage(
-        Arc::clone(&storage),
+    let (app, state, _storage) = app_with_model_and_storage(
+        storage,
         Arc::clone(model),
         AppSettings::default(),
         configured_runner,
     );
-    let mut game_row = state
-        .game_catalogue
-        .game(active_game_of(&state))
-        .expect("game reads")
-        .expect("game exists");
-    game_row.settings.options_always_on = true;
-    set_game_settings_row(&storage, &game_row);
+    set_options_always_on(&state, true);
     (app, state)
-}
-
-fn input_and_narration_texts(
-    state: &chronicler_engine::adapters::driving::http::AppState,
-) -> Vec<(MessageType, String)> {
-    story_of(state)
-        .into_iter()
-        .map(|message| (message.message_type.clone(), message.text().to_string()))
-        .collect()
 }
 
 // [docs/specs/failure_display.md] SCENARIO: 26
@@ -1780,7 +1755,7 @@ async fn test_a_failure_line_from_an_earlier_jobs_tail_shows_after_a_newer_job_e
         "the end of the second Job does not clear the line of the first: {body}"
     );
     assert_eq!(
-        input_and_narration_texts(&state)[1..],
+        story_types_and_texts(&state)[1..],
         [
             (MessageType::Input, "first".to_string()),
             (MessageType::Narration, "First.".to_string()),
@@ -1830,7 +1805,7 @@ async fn test_a_panic_after_the_text_save_keeps_the_text_and_saves_the_internal_
         "the Game is idle"
     );
     assert_eq!(
-        input_and_narration_texts(&state)[1..],
+        story_types_and_texts(&state)[1..],
         [
             (MessageType::Input, "look around the study".to_string()),
             (MessageType::Narration, "The door opens.".to_string()),
@@ -1843,18 +1818,12 @@ async fn test_a_panic_after_the_text_save_keeps_the_text_and_saves_the_internal_
             .turn(NEAR_A_CUT_NARRATION)
             .fail_with_panic(Role::Options, "the Options call panics"),
     );
-    let (app, state, storage, game) = story_near_a_cut_app(
+    let (app, state, _storage, _game) = story_near_a_cut_app(
         Arc::clone(&model),
         TestDataBuilder::default_test().build(),
         empty_sqlite_storage(),
     );
-    let mut game_row = state
-        .game_catalogue
-        .game(game)
-        .expect("game reads")
-        .expect("game exists");
-    game_row.settings.options_always_on = true;
-    set_game_settings_row(&storage, &game_row);
+    set_options_always_on(&state, true);
 
     assert!(
         post_action(&app, "look around the study")
@@ -1871,7 +1840,7 @@ async fn test_a_panic_after_the_text_save_keeps_the_text_and_saves_the_internal_
             && body.contains("The engine failed with an internal error."),
         "a panic in the Options call saves the internal-error line: {body}"
     );
-    let texts = input_and_narration_texts(&state);
+    let texts = story_types_and_texts(&state);
     assert!(
         texts.ends_with(&[
             (MessageType::Input, "look around the study".to_string()),
@@ -1916,7 +1885,7 @@ async fn test_role_health_survives_a_server_restart() {
     );
     let settings = fetch_part(&restarted, "settings").await;
     assert!(
-        settings.contains("Degraded"),
+        settings.contains(r#"<span class="role-health-slot" id="role-health-narrator"><span class="role-health degraded">Degraded</span>"#),
         "the Narrator row reports Degraded: {settings}"
     );
 }
@@ -1975,7 +1944,7 @@ async fn test_a_failed_save_of_the_event_text_moves_no_role_health() {
         "the status names the failed event narration: {status}"
     );
     assert_eq!(
-        input_and_narration_texts(&state)
+        story_types_and_texts(&state)
             .iter()
             .filter(|(kind, _)| *kind == MessageType::Narration)
             .count(),
