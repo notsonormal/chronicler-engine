@@ -109,7 +109,7 @@ Give each part of The PK Girl's story the material that the narrator needs to pl
 - Engine code. Example dialogue already reaches the prompt.
 - The Quantifier's guesses of who is present (the trial report, finding 7). This is engine work for a later ticket.
 - The label "an example of her voice" on male Characters. This is engine work for a later ticket.
-- Keeping a loaded entry for the rest of the Game ([ticket 20](20-grilling-keep-a-loaded-entry-for-the-rest-of-the-game.md)), and author notes ([ticket 18](18-grilling-author-notes-on-a-trigger.md)).
+- Keeping a loaded entry for the rest of the Game ([ticket 20](20-grilling-keep-a-loaded-entry-for-the-rest-of-the-game.md)), and author notes ([ticket 18](18-grilling-a-card-change-from-a-trigger.md)).
 - Jerrick and Josie ([ticket 13](13-grilling-jerrick-and-josie.md)).
 - A new Objective, or a change of the source's story, the Rooms or the Characters' roles.
 

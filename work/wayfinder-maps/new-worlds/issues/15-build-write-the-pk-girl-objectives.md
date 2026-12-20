@@ -117,7 +117,7 @@ The trials run as blind playtests of [ticket 17](17-build-blind-playtests.md). T
 
 - The always-on cards of Laurie, Cassie and Monika, the always-on lore entries and the Persona hold only what is true from the first Message. The `story:` text in each card's `scenario` field goes, and so does text about a later chapter in `description` and `secrets` (for example Laurie's bruises from the cellar and Monika's scar). The Persona's `scenario` loses the line about the hunt for R.O.S.A.
 - Text that the narrator needs later moves into keyed lore entries that a Trigger loads. A Trigger that names an Objective loads text for that part of the story.
-- A Character fact that the story itself shows is dropped. A fact that the story may not show is listed in the World note as a candidate for an author note ([ticket 18](18-grilling-author-notes-on-a-trigger.md)). This ticket writes no author notes.
+- A Character fact that the story itself shows is dropped. A fact that the story may not show is listed in the World note as a candidate for an author note ([ticket 18](18-grilling-a-card-change-from-a-trigger.md)). This ticket writes no author notes.
 - A direction that points at a secret tends to make the narrator reveal it. Keep secrets out of the directions unless the Objective is meant to bring them out.
 
 ## Output
