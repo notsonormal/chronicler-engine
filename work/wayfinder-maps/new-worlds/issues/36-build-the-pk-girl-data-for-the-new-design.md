@@ -34,7 +34,8 @@ Write The PK Girl's data for the new design. It covers the `needs` and the mater
 6. **The story frame and the writing style.** Start from the drafts of 2026-12-19:
    - Story frame: a thriller about a hidden organization that hunts people with PK. The conflict comes from R.O.S.A. and the men it hires. The narrator may add R.O.S.A. officers, hired men or places that serve its goals, as Octal does. Another conspiracy, a murder mystery, organ trading or a crime with no link to R.O.S.A. does not fit.
    - Writing style: "Light and quick. The humor comes from the Characters' banter, not from the narrator's asides. Action scenes are short and physical."
-7. **The notes for writing a World** ([notes-for-writing-a-world.md](../assets/notes-for-writing-a-world.md)) get the rules this ticket follows: `needs`, material on the Objective, one plain "done when", directions as a situation, and beats as nudges.
+7. **PK powers: secrecy, narrative weight, and reveal aftermath (decision 54).** Update The PK Girl's global rules, `pk_powers` lore, Character cards (`laurie.json`, `cassie.json`, `monika.json`), and the cellar/reunion Objectives or nudges so that: (a) Laurie and Cassie actively avoid using PK powers openly in front of `{{user}}` (at most subtle, ambiguous slips beforehand); (b) any obvious use in front of `{{user}}` carries strong narrative weight and fear of exposure rather than reading as ordinary; and (c) once powers are used obviously in front of `{{user}}` (such as in the cellar fight), Laurie or Cassie initiates an explanation or apology afterward even if `{{user}}` does not confront them directly.
+8. **The notes for writing a World** ([notes-for-writing-a-world.md](../assets/notes-for-writing-a-world.md)) get the rules this ticket follows: `needs`, material on the Objective, one plain "done when", directions as a situation, beats as nudges, and giving secret powers a clear reveal beat and aftermath.
 
 ## Checks
 
