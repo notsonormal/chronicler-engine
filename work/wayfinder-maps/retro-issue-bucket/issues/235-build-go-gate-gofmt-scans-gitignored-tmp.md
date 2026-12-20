@@ -1,8 +1,16 @@
 # Go `scripts/gate.sh` `gofmt -l .` fails on untracked files in git-ignored `tmp/`
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: —
+
+## Answer
+
+Done on 2026-12-20 in Go `main` commit `7426675` (commit `5ceacff`):
+
+- `scripts/gate.sh` now runs `gofmt -l` only on files returned by `git ls-files -z --cached --others --exclude-standard -- '*.go'`, skipping git-ignored paths.
+- `go.mod` adds `ignore ./tmp` (Go 1.27), so `go list ./...`, `go vet ./...`, `go test -race ./...`, and `golangci-lint run ./...` also skip git-ignored `tmp/` scratch files.
+- Verified by running full `./scripts/gate.sh` in a fresh linked worktree with an unformatted `.go` file under `tmp/dirty/bad.go` (passed in 75 s, 0 issues).
 
 ## Question
 

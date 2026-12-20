@@ -1,8 +1,16 @@
 # Linked Go worktrees lack `tests/browser/node_modules`, and `.gitignore` does not ignore a symlinked `node_modules`
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: —
+
+## Answer
+
+Done on 2026-12-20 in Go `main` commit `7426675` (commit `5ceacff`):
+
+- `.gitignore` drops the trailing slash (`node_modules`) so both directories and symlinks are ignored.
+- `tests/browser/run.py` detects linked worktrees via `git rev-parse --path-format=absolute --git-dir` / `--git-common-dir` and symlinks `tests/browser/node_modules` from the main Go checkout when missing.
+- Verified by running full `./scripts/gate.sh` in a fresh linked worktree without pre-existing `node_modules` (10/10 Playwright tests passed, `git status --short` clean).
 
 ## Question
 

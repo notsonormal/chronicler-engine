@@ -1,7 +1,7 @@
 # Build: rework the first slice to the two designs (S1)
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 02, 03
 
 ## Question
