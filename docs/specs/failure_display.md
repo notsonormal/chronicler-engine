@@ -370,7 +370,14 @@ And the raw text naming the timeout and the elapsed seconds is reachable only in
 
 #### Scenario 26: A failure line from an earlier Job's tail shows after a newer Job ends, and that end does not clear it
 
-The rule: a Job that writes a failure line replaces the line on the status display, whichever Job wrote last. The end of a Job that fails nothing clears no line. Only these events clear a line: the accept of a Job that starts a generation, the start of an Autoplay run (`autoplay.md` 30), a Stop, a swipe switch (`swipe_switch.md` 5), a delete of the last Message and a Reset.
+The rule: a Job that writes a failure line replaces the line on the status display, whichever Job wrote last. The end of a Job that fails nothing clears no line. Only six events clear a line:
+
+- the accept of a Job that starts a generation
+- the start of an Autoplay run (`autoplay.md` 30)
+- a Stop
+- a swipe switch (`swipe_switch.md` 5)
+- a delete of the last Message
+- a Reset
 
 So the tail of an earlier Job can end after a newer Job was accepted. Its line then replaces any line that the newer Job wrote. The end of the newer Job does not clear it.
 
