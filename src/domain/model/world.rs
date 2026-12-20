@@ -55,6 +55,7 @@ pub struct WorldCard {
 /// `bootstrap/load.rs`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WorldManifest {
+    // jscpd:ignore-start WorldManifest mirrors the shared WorldCard fields for world.json deserialization
     pub id: String,
     pub name: String,
     pub description: String,
@@ -63,6 +64,7 @@ pub struct WorldManifest {
     pub story_frame: String,
     #[serde(default)]
     pub writing_style: String,
+    // jscpd:ignore-end
     #[serde(default = "world_defaults::default_map_file")]
     pub map_file: String,
     #[serde(default)]

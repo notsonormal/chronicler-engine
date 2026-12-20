@@ -167,7 +167,11 @@ impl PromptAssembler {
             .template_vars
             .clone()
             .with_perspective_and_tense(context.narrative_perspective, context.narrative_tense)
-            .with_response_length(preset.response_length.unwrap_or_default());
+            .with_response_length(preset.response_length.unwrap_or_default())
+            .with_story_frame_and_writing_style(
+                &context.world.story_frame,
+                &context.world.writing_style,
+            );
         if let Some(options) = context.options {
             template_vars = template_vars.with_option_count(options.option_count);
         }

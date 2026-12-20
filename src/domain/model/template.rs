@@ -4,6 +4,7 @@ use crate::domain::model::character::PersonaCard;
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, ResponseLength};
 
 pub const DEFAULT_OPTION_COUNT: u32 = 3;
+pub const STORY_FRAME_LEAD_IN: &str = "Follow this World's story frame:";
 
 #[derive(Debug, Clone)]
 pub struct TemplateVars {
@@ -15,6 +16,8 @@ pub struct TemplateVars {
     pub narrative_tense: String,
     pub option_count: String,
     pub response_length: String,
+    pub story_frame: String,
+    pub writing_style: String,
 }
 
 impl TemplateVars {
@@ -28,6 +31,8 @@ impl TemplateVars {
             narrative_tense: "past".to_string(),
             option_count: DEFAULT_OPTION_COUNT.to_string(),
             response_length: ResponseLength::Flexible.prompt_text().to_string(),
+            story_frame: String::new(),
+            writing_style: String::new(),
         }
     }
 
@@ -60,7 +65,26 @@ impl TemplateVars {
         self
     }
 
+    pub fn with_story_frame_and_writing_style(
+        mut self,
+        story_frame: impl Into<String>,
+        writing_style: impl Into<String>,
+    ) -> Self {
+        self.story_frame = story_frame.into();
+        self.writing_style = writing_style.into();
+        self
+    }
+
     pub fn render(&self, text: &str) -> String {
+        let story_frame = self.render_story_frame_block();
+        let writing_style = self.render_writing_style_block();
+        let with_story_frame = Self::replace_optional_block(text, "{{story_frame}}", &story_frame);
+        let with_world_blocks =
+            Self::replace_optional_block(&with_story_frame, "{{writing_style}}", &writing_style);
+        self.render_base(&with_world_blocks)
+    }
+
+    fn render_base(&self, text: &str) -> String {
         text.replace("{{user}}", &self.user)
             .replace("{{persona_description}}", &self.persona_description)
             .replace("{{persona_personality}}", &self.persona_personality)
@@ -69,6 +93,65 @@ impl TemplateVars {
             .replace("{{narrative_tense}}", &self.narrative_tense)
             .replace("{{option_count}}", &self.option_count)
             .replace("{{response_length}}", &self.response_length)
+    }
+
+    fn render_story_frame_block(&self) -> String {
+        let trimmed = self.story_frame.trim();
+        if trimmed.is_empty() {
+            return String::new();
+        }
+        format!(
+            "{STORY_FRAME_LEAD_IN}\n<StoryFrame>\n{}\n</StoryFrame>",
+            self.render_base(trimmed)
+        )
+    }
+
+    fn render_writing_style_block(&self) -> String {
+        let trimmed = self.writing_style.trim();
+        if trimmed.is_empty() {
+            return String::new();
+        }
+        format!(
+            "<WorldWritingStyle>\n{}\n</WorldWritingStyle>",
+            self.render_base(trimmed)
+        )
+    }
+
+    fn replace_optional_block(text: &str, placeholder: &str, block: &str) -> String {
+        if !text.contains(placeholder) {
+            return text.to_string();
+        }
+        if !block.is_empty() {
+            return text.replace(placeholder, block);
+        }
+        // Drop standalone placeholder lines and any extra blank line created beside them.
+        let mut out: Vec<String> = Vec::new();
+        let mut skip_following_blank = false;
+        let mut removed_trailing_line = false;
+        for line in text.lines() {
+            if line.trim() == placeholder {
+                skip_following_blank = true;
+                removed_trailing_line = true;
+                continue;
+            }
+            if skip_following_blank && line.is_empty() {
+                skip_following_blank = false;
+                continue;
+            }
+            skip_following_blank = false;
+            removed_trailing_line = false;
+            if line.contains(placeholder) {
+                out.push(line.replace(placeholder, ""));
+            } else {
+                out.push(line.to_string());
+            }
+        }
+        if removed_trailing_line {
+            while out.last().is_some_and(String::is_empty) {
+                out.pop();
+            }
+        }
+        out.join("\n")
     }
 
     pub fn replace_user_placeholder(text: &str, persona_name: &str) -> String {

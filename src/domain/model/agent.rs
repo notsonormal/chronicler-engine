@@ -151,6 +151,8 @@ pub struct StoryMemoryHookInput<'a> {
     pub cast: &'a Cast,
     pub characters: &'a [CharacterCard],
     pub persona: &'a PersonaCard,
+    pub story_frame: &'a str,
+    pub writing_style: &'a str,
     leaving: LeavingMessages<'a>,
 }
 
@@ -160,6 +162,8 @@ impl<'a> StoryMemoryHookInput<'a> {
         cast: &'a Cast,
         characters: &'a [CharacterCard],
         persona: &'a PersonaCard,
+        story_frame: &'a str,
+        writing_style: &'a str,
         leaving: LeavingMessages<'a>,
     ) -> Self {
         Self {
@@ -167,6 +171,8 @@ impl<'a> StoryMemoryHookInput<'a> {
             cast,
             characters,
             persona,
+            story_frame,
+            writing_style,
             leaving,
         }
     }
