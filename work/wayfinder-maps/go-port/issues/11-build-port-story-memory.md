@@ -1,7 +1,7 @@
 # Build: story memory and the Lorebook (S8)
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 06
 
 ## Question

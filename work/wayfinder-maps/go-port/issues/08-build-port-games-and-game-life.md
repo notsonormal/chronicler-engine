@@ -1,7 +1,7 @@
 # Build: the Games tab, narrator mode, Reset and the life of a Game (S5)
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 05, 07
 
 ## Question
