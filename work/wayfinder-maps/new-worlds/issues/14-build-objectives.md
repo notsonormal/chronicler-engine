@@ -117,7 +117,7 @@ The owner accepted the recommendation of each decision below. Decision 9 (b) is 
 
 ## Answer
 
-Objectives are built as ticket 14 and ticket 12 designed them, on the branch `new-worlds/14-objectives`. The owner still approves the merge.
+Objectives are built as ticket 14 and ticket 12 designed them, on the branch `new-worlds/14-objectives`. Merged to `main` on 2026-12-20 as `7108bba1`.
 
 **What was built**
 - **Data and storage.** `objectives.json` with its schema, `validate_data.py` checks and tests, seeding in `process_world_dir`, the column `worlds.objectives` (migration step 55 with `has_column`), and the World form and create handler.

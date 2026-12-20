@@ -64,7 +64,7 @@ Make every tag that the engine writes into a prompt use PascalCase, and give the
 
 ## Answer
 
-Built on `new-worlds/integration` as `769abe23` (2026-12-19). Not yet on `main`.
+Built on `new-worlds/integration` as `769abe23` (2026-12-19). Merged to `main` on 2026-12-20 as `7108bba1`.
 
 **What changed.** The engine writes the 11 new names of the table, and no old one. The three built-in presets that named an old tag in their text name the new one. The four readers of `scripts/` that knew only the old names now read both: `versions.py`, `full_story.py`, `objective_request.py` and `trial.py`. A reader that writes preset sections back into a stored request writes the names that the request already uses. Five new Python tests read a request with the new names. The tests with the old names stayed. The frozen case sets did not change. The docs and the specs that named an old tag name the new one. The Rust tests that hold a stored prompt text now hold the new names.
 

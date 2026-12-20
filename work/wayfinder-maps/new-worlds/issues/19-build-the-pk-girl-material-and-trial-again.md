@@ -135,7 +135,7 @@ The five runs and their story reviews are done. [The trial report](../assets/pk-
 
 ## Answer
 
-Resolved on 2026-12-19. The data, the `compare` fix and the "Story review" section are on the branch `new-worlds/integration` (`72a3c7c8`, then `9258ea56`). They reach `main` when the owner approves the merge of that branch.
+Resolved on 2026-12-19. The data, the `compare` fix and the "Story review" section are on the branch `new-worlds/integration` (`72a3c7c8`, then `9258ea56`). They reach `main` when the owner approves the merge of that branch. Merged to `main` on 2026-12-20 as `7108bba1`.
 
 **Results.** The material moved every run further along the source's story. Each run finished 5 or 6 Objectives, against 0 to 4 for ticket 15. The runs reached source steps 7 to 10, against 2 to 10. The average World fidelity score rose from about 2.2 to 3.0. No run reached the second day. [The trial report](../assets/pk-girl-material-trial-report.md) has the tables and eight findings.
 

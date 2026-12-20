@@ -126,7 +126,7 @@ The data on a branch, merged after the owner's approval, the changes to `scripts
 
 ## Answer
 
-Resolved on 2026-12-19. The data and the trial script are on the branch `new-worlds/integration`, merged from the slice as `4fc051b5`. They reach `main` when the owner approves the merge of that branch.
+Resolved on 2026-12-19. The data and the trial script are on the branch `new-worlds/integration`, merged from the slice as `4fc051b5`. They reach `main` when the owner approves the merge of that branch. Merged to `main` on 2026-12-20 as `7108bba1`.
 
 **What was built**
 - **Objectives.** `data/worlds/the_pk_girl/objectives.json` holds the 18 Objectives of the sketch. Four end on a `done_by` Trigger and the others on a "done when" sentence. Directions 3 and 17 name neither Dustin nor Octal.
