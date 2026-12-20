@@ -56,7 +56,7 @@ The evidence is the 10 blind and Autoplay runs of tickets 15 and 19 ([report of 
    - after the history: the direction of every current Objective, and the nudges that are due.
 3. Two calls run at the same time:
    - **The Quantifier** answers where the Persona is and who is present. It reads the last 4 entries, as it does today (d34).
-   - **The Objective call** answers whether the outcome of each current Objective has happened. Which waiting Objectives it also asks about is open (point 2). It reads the narrator's text (d29, d34). A "yes" quotes the sentence that shows the outcome. The debug view shows the quote, and the quote never cancels the "yes" (d33).
+   - **The Objective call** answers whether the outcome of each current Objective has happened. It also asks about every waiting Objective (d43). It reads the narrator's text (d29, d34). A "yes" quotes the sentence that shows the outcome. The debug view shows the quote, and the quote never cancels the "yes" (d33).
 4. The engine updates the Game in one step:
    1. Each Objective with a "yes" ends as done. Each Objective that it needs, and that has not ended, ends as skipped (d2, d11).
    2. Each Objective whose needed Objectives are all done or skipped becomes current, and its material loads (point 3).
@@ -139,7 +139,20 @@ Each point gives the options and a recommendation. A point that The PK Girl does
 6. **The docs.** Each build changes its spec in `docs/specs/` and the words in `CONTEXT.md`.
 7. **One playtest round.** The four blind styles and one Autoplay run from the mall, 50 Cycles each, with a story review of each run. It costs about $0.50 (inferred from ticket 19).
 
-Builds 3 and 4 do not depend on builds 1 and 2. Build 5 needs builds 1 to 4, and the playtest needs all of them.
+The tickets:
+
+| Build | Ticket |
+|---|---|
+| 1 | [32](../issues/32-build-objectives-with-needs.md) |
+| 2 | [33](../issues/33-build-the-objective-call.md) |
+| 3 | [34](../issues/34-build-the-nudge.md) |
+| 4 | [35](../issues/35-build-the-story-frame-and-the-writing-style.md) |
+| 5 | [36](../issues/36-build-the-pk-girl-data-for-the-new-design.md) |
+| 7, the playtest | [37](../issues/37-task-the-playtest-round-of-the-new-design.md) |
+
+ Each build changes its own docs. Four questions come before them ([ticket 21](../issues/21-grilling-how-a-story-moves-on.md), questions A to D).
+
+Build 3 does not depend on build 2, and build 4 does not depend on builds 1 to 3. Build 5 needs builds 1 to 4, and the playtest needs all of them.
 
 ## 6. What does not change
 

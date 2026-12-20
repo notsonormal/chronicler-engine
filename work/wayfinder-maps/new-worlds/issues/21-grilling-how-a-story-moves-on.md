@@ -121,7 +121,38 @@ The owner asked why a model as able as this one gets caught on the words of a se
 43. **The Objective call asks about every Objective that has not ended.** When a later Objective is done, the skip rule of decision 2 ends the Objectives that it needs as skipped. The author marks nothing, so the mark of decision 15 goes: the owner found it made for one case. Each playtest counts the wrong ends (decision 40). If a far Objective ends wrongly, the next step is to ask about the current Objectives and then walk along the `needs`, one step at a time.
 44. **An Objective lists its material, and the material loads when the Objective becomes current.** Material is the lore entries that an author writes for one part of the story, with no key words. The 15 load-only Triggers of The PK Girl go. This fixes the ride to Langston Bridge, which never loaded in 3 runs, because its Objective ended on the Narration where it started.
 
+45. **Options read the narrator's story.** The owner played The PK Girl with Options on, and two sets of Options ran ahead of the story (design point 10). By decision 38, Options get what the narrator gets, and no reason to remove a part is known. [Ticket 25](25-task-check-options-with-the-narrators-text.md) closes without a check. [Ticket 27](27-build-options-read-the-narrators-story.md) builds it.
+46. **A plan that reads as the story is fixed in the shared part of the prompt, not in one call.** The owner's view: the narrator, Impersonate or any other call can read a plan as the story in the same way as Options did. So the fix of design point 10 that changed only the Options prompt is withdrawn. [Ticket 28](28-build-the-objective-block-says-that-it-is-a-plan.md) builds the first step for the demo: the `<Objective>` block says that it is a plan. Where an Objective's material sits is question A below.
+
+### The build tickets (2026-12-20)
+
+The owner approved two tracks on 2026-12-20. The demo track comes first: tickets [27](27-build-options-read-the-narrators-story.md), [28](28-build-the-objective-block-says-that-it-is-a-plan.md), [29](29-task-jake-knows-no-one-at-the-mall.md), [30](30-build-blind-playtests-with-options-on.md) and [31](31-task-the-demo-check.md). The design track builds this ticket's decisions after the demo: tickets [32](32-build-objectives-with-needs.md), [33](33-build-the-objective-call.md), [34](34-build-the-nudge.md), [35](35-build-the-story-frame-and-the-writing-style.md), [36](36-build-the-pk-girl-data-for-the-new-design.md) and [37](37-task-the-playtest-round-of-the-new-design.md).
+
 **No more loops of quick fixes.** The data fixes of [the ticket 19 report](../assets/pk-girl-material-trial-report.md) do not go ahead as quick fixes, and neither does their rerun. A data change or a trial runs when a decided design or a build needs it (owner, 2026-12-19, reworded 2026-12-20). The coordinator's proposal to move the alarm Trigger is withdrawn, because it only moves a workaround. The question whether the engine may skip an Objective that already happened is part of decision 2.
+
+## Questions before the design build (asked 2026-12-20)
+
+The facts behind these questions are from the code at `30231fd3`. Each question gives a recommendation (➡️).
+
+A. **Where does an Objective's material sit in the prompt?** Decision 44 moves the material onto its Objective. Design point 10 shows that material written as a scene can read as the story. Ticket 28 adds a plan sentence to the `<Objective>` block, but loaded material still sits in `<LoadedLore>` where it loaded.
+   - A1: The material of each current Objective goes inside the `<Objective>` block, after its direction, under the same plan sentence. It leaves the prompt when the Objective ends. The return after a history cut is then not needed for material. The block sits after the history, so its text is not cached: about 500 more uncached tokens for each current Objective and each call (inferred).
+   - A2: The material loads into the story where its Objective became current, as lore does today, and it comes back after a cut while its Objective is current. Its heading says that it is background for this part of the story. It stays cached, but it stays in the prompt after its Objective ends, until a history cut.
+   - ➡️ A1. A plan and its material are one thing, and the model gets both under one sentence that says they have not happened. The cost is small next to a narrator prompt of about 14,000 tokens.
+
+B. **What is the World's writing style called, next to the preset field "Writing Style"?** A narrator preset already has a field `writing_style`. It holds the perspective and the tense ("second-person limited perspective", "present tense narrative prose"). Decision 4 names the new World field "Writing style" too.
+   - B1: The World's writing style goes into the preset's Writing Style field through its placeholder, next to the perspective and the tense. The two are one idea: the preset's field says how the prose is written, and the World fills in its part. `CONTEXT.md` says so.
+   - B2: Rename one of the two, for example the World field to "Prose voice".
+   - ➡️ B1. It adds no word, and the placeholder goes where decision 4 says it goes.
+
+C. **Does the story memory writer get the story frame and the writing style?** Decision 41 says every call that reads the story gets both, except the Quantifier. The story memory writer reads the story, but it writes a record of it, not prose. `docs/diataxis/explanation/prompt_system_design.md` already gives it no direction, for this reason.
+   - C1: It gets neither. The reason is written down by decision 38: it writes a record, and a voice or a list of what the narrator may add has no use there.
+   - C2: It gets both, as decision 41 reads.
+   - ➡️ C1.
+
+D. **What happens to an old database when the Swipe state changes shape?** Ticket 32 changes the record of Objectives in each Swipe state, from one current Objective to a value for each Objective. A Game made before the build has the old record. For the tag names of ticket 23, the owner chose a new database over an upgrade step (decision 26 as changed). A World's data also reaches only a new database, because the seed skips a World that the database already has.
+   - D1: No upgrade step. The owner deletes or replaces his database after the build. The engine refuses an old Swipe state with a clear error, and does not guess.
+   - D2: An upgrade step that turns each old record into the new one, as migration step 49 did for an earlier change of the Swipe state.
+   - ➡️ D1. The PK Girl's new data needs a new database anyway, and the Go port replaces the database code later.
 
 ## Open questions for the later rounds
 
