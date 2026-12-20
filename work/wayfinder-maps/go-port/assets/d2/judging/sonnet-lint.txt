@@ -1,0 +1,27 @@
+internal/adapters/storage/chronicle/dbx/dbx.go:106:18: Error return value of `rows.Close` is not checked (errcheck)
+	defer rows.Close()
+	                ^
+internal/adapters/storage/chronicle/sqlite.go:47:15: Error return value of `f.Close` is not checked (errcheck)
+	defer f.Close()
+	             ^
+internal/adapters/storage/chronicle/catalog/images.go:71:6: QF1001: could apply De Morgan's law (staticcheck)
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+		   ^
+internal/adapters/storage/chronicle/ledger/export.go:175:21: S1016: should convert r (type github.com/notsonormal/chronicler-engine-go/internal/application/storespec.Relationship) to github.com/notsonormal/chronicler-engine-go/internal/application/storespec.ExportRelationship instead of using struct literal (staticcheck)
+		out = append(out, sp.ExportRelationship{With: r.With, Static: r.Static})
+		                  ^
+internal/adapters/storage/chronicle/ledger/export.go:199:43: S1016: should convert o (type github.com/notsonormal/chronicler-engine-go/internal/application/storespec.Objective) to github.com/notsonormal/chronicler-engine-go/internal/application/storespec.ExportObjective instead of using struct literal (staticcheck)
+		out.Objectives = append(out.Objectives, sp.ExportObjective{Key: o.Key, Direction: o.Direction, DoneWhen: o.DoneWhen, DoneBy: o.DoneBy})
+		                                        ^
+internal/adapters/storage/chronicle/ledger/export.go:226:23: S1016: should convert r (type github.com/notsonormal/chronicler-engine-go/internal/application/storespec.AddedRoom) to github.com/notsonormal/chronicler-engine-go/internal/application/storespec.ExportAddedRoom instead of using struct literal (staticcheck)
+		out.AddedRooms[k] = sp.ExportAddedRoom{ID: r.ID, Name: r.Name, Description: r.Description, RegionID: r.RegionID}
+		                    ^
+internal/adapters/storage/chronicle/ledger/export.go:229:23: S1016: should convert e (type github.com/notsonormal/chronicler-engine-go/internal/application/storespec.Encounter) to github.com/notsonormal/chronicler-engine-go/internal/application/storespec.ExportEncounter instead of using struct literal (staticcheck)
+		out.Encounters[k] = sp.ExportEncounter{TimesMet: e.TimesMet, CurrentlyMeeting: e.CurrentlyMeeting}
+		                    ^
+internal/adapters/storage/chronicle/ledger/export.go:315:35: S1016: should convert a (type github.com/notsonormal/chronicler-engine-go/internal/application/storespec.Agent) to github.com/notsonormal/chronicler-engine-go/internal/application/storespec.ExportAgent instead of using struct literal (staticcheck)
+		out.Agents = append(out.Agents, sp.ExportAgent{Name: a.Name, AgentType: a.AgentType, Enabled: a.Enabled})
+		                                ^
+8 issues:
+* errcheck: 2
+* staticcheck: 6

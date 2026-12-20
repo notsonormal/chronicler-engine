@@ -1,0 +1,89 @@
+internal/adapters/storage/deepseek/impl/game.go:105:14: Error return value of `rows.Close` is not checked (errcheck)
+			rows.Close()
+			          ^
+internal/adapters/storage/deepseek/impl/game.go:110:14: Error return value of `rows.Close` is not checked (errcheck)
+			rows.Close()
+			          ^
+internal/adapters/storage/deepseek/impl/game.go:116:13: Error return value of `rows.Close` is not checked (errcheck)
+		rows.Close()
+		          ^
+internal/adapters/storage/deepseek/impl/helpers.go:240:18: Error return value of `reqRows.Close` is not checked (errcheck)
+				reqRows.Close()
+				             ^
+internal/adapters/storage/deepseek/impl/helpers.go:246:17: Error return value of `reqRows.Close` is not checked (errcheck)
+			reqRows.Close()
+			             ^
+internal/adapters/storage/deepseek/impl/helpers.go:249:16: Error return value of `reqRows.Close` is not checked (errcheck)
+		reqRows.Close()
+		             ^
+internal/adapters/storage/deepseek/impl/helpers.go:261:17: Error return value of `dRows.Close` is not checked (errcheck)
+					dRows.Close()
+					           ^
+internal/adapters/storage/deepseek/impl/helpers.go:269:16: Error return value of `dRows.Close` is not checked (errcheck)
+				dRows.Close()
+				           ^
+internal/adapters/storage/deepseek/impl/helpers.go:272:15: Error return value of `dRows.Close` is not checked (errcheck)
+			dRows.Close()
+			           ^
+internal/adapters/storage/deepseek/impl/tx_rewrite.go:139:15: Error return value of `prows.Close` is not checked (errcheck)
+			prows.Close()
+			           ^
+internal/adapters/storage/deepseek/impl/tx_rewrite.go:146:14: Error return value of `prows.Close` is not checked (errcheck)
+		prows.Close()
+		           ^
+internal/adapters/storage/deepseek/impl/tx_rewrite.go:149:13: Error return value of `prows.Close` is not checked (errcheck)
+	prows.Close()
+	           ^
+internal/adapters/storage/deepseek/impl/tx_rewrite.go:163:15: Error return value of `mrows.Close` is not checked (errcheck)
+			mrows.Close()
+			           ^
+internal/adapters/storage/deepseek/impl/tx_rewrite.go:169:14: Error return value of `mrows.Close` is not checked (errcheck)
+		mrows.Close()
+		           ^
+internal/adapters/storage/deepseek/impl/tx_rewrite.go:172:13: Error return value of `mrows.Close` is not checked (errcheck)
+	mrows.Close()
+	           ^
+internal/adapters/storage/deepseek/impl/world.go:267:3: ifElseChain: rewrite if-else to switch statement (gocritic)
+		if err == nil {
+		^
+internal/adapters/storage/deepseek/impl/world.go:318:3: ifElseChain: rewrite if-else to switch statement (gocritic)
+		if err == nil {
+		^
+internal/adapters/storage/deepseek/impl/world.go:398:3: ifElseChain: rewrite if-else to switch statement (gocritic)
+		if err == nil {
+		^
+internal/adapters/storage/deepseek/impl/open.go:162:31: context-as-argument: context.Context should be the first parameter of a function (revive)
+func doWrite[T any](s *Store, ctx context.Context, fn func(*sql.Tx) (T, bool, error)) (T, error) {
+                              ^
+internal/adapters/storage/deepseek/impl/tx.go:97:2: redefines-builtin-id: redefinition of the built-in function max (revive)
+	var max sql.NullInt64
+	^
+internal/adapters/storage/deepseek/impl/tx.go:372:2: redefines-builtin-id: redefinition of the built-in function max (revive)
+	var max sql.NullInt64
+	^
+internal/adapters/storage/deepseek/impl/export.go:140:37: S1016: should convert a (type github.com/notsonormal/chronicler-engine-go/internal/application/storespec.Agent) to github.com/notsonormal/chronicler-engine-go/internal/application/storespec.ExportAgent instead of using struct literal (staticcheck)
+		snap.Agents = append(snap.Agents, storespec.ExportAgent{Name: a.Name, AgentType: a.AgentType, Enabled: a.Enabled})
+		                                  ^
+internal/adapters/storage/deepseek/support/export.go:63:23: S1016: should convert o (type github.com/notsonormal/chronicler-engine-go/internal/application/storespec.Objective) to github.com/notsonormal/chronicler-engine-go/internal/application/storespec.ExportObjective instead of using struct literal (staticcheck)
+		objs = append(objs, storespec.ExportObjective{Key: o.Key, Direction: o.Direction, DoneWhen: o.DoneWhen, DoneBy: o.DoneBy})
+		                    ^
+internal/adapters/storage/deepseek/support/export.go:104:21: S1016: should convert r (type github.com/notsonormal/chronicler-engine-go/internal/application/storespec.Relationship) to github.com/notsonormal/chronicler-engine-go/internal/application/storespec.ExportRelationship instead of using struct literal (staticcheck)
+		out = append(out, storespec.ExportRelationship{With: r.With, Static: r.Static})
+		                  ^
+internal/adapters/storage/deepseek/support/export.go:112:14: S1016: should convert v (type github.com/notsonormal/chronicler-engine-go/internal/application/storespec.AddedRoom) to github.com/notsonormal/chronicler-engine-go/internal/application/storespec.ExportAddedRoom instead of using struct literal (staticcheck)
+		rooms[k] = storespec.ExportAddedRoom{ID: v.ID, Name: v.Name, Description: v.Description, RegionID: v.RegionID}
+		           ^
+internal/adapters/storage/deepseek/support/export.go:118:12: S1016: should convert v (type github.com/notsonormal/chronicler-engine-go/internal/application/storespec.Encounter) to github.com/notsonormal/chronicler-engine-go/internal/application/storespec.ExportEncounter instead of using struct literal (staticcheck)
+		enc[k] = storespec.ExportEncounter{TimesMet: v.TimesMet, CurrentlyMeeting: v.CurrentlyMeeting}
+		         ^
+internal/adapters/storage/deepseek/support/export.go:222:9: S1016: should convert s (type github.com/notsonormal/chronicler-engine-go/internal/application/storespec.ConnectionSlots) to github.com/notsonormal/chronicler-engine-go/internal/application/storespec.ExportConnectionSlots instead of using struct literal (staticcheck)
+	return storespec.ExportConnectionSlots{
+	       ^
+internal/adapters/storage/deepseek/support/support.go:135:6: QF1001: could apply De Morgan's law (staticcheck)
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+		   ^
+28 issues:
+* errcheck: 15
+* gocritic: 3
+* revive: 3
+* staticcheck: 7

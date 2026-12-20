@@ -28,6 +28,7 @@ The owner plays on the Go version and no longer on the Rust version. Every part 
 - **The repo setup** ([01](issues/01-build-set-up-the-go-repo.md)): done on 2026-12-19, Go `main` at `28936b3`. The gate takes 20 s warm and 179 s cold. A browser flake was a bug in the shared JS ([issue 103](../../issues/pending/103-bug-scroll-anchoring-unpins-the-story-log-while-images-load.md)).
 
 - **The Job and the busy state** ([02](issues/02-task-design-the-job-and-busy-state.md)): done on 2026-12-20, Go `main` at `9d3db7d`. The owner approved the target design: Opus's design as the base, with one engine lock. Spec and model live in the Go repo's `models/d1/`, the design in its `docs/design.md` section 7.
+- **The storage shape** ([03](issues/03-task-design-the-storage-shape.md)): done on 2026-12-20, Go `main` at `233ab09`. The owner approved the target design and all three escalations: Sonnet's SQLite design as the base (permanent package `internal/adapters/storage/sqlite/` in S1) with cherry-picks from GLM 5.3 and DeepSeek, pure-Go `memstore` for `OpenMemory` (zero SQLite import), skip `DefaultSettings` validation on reopen (`user_version > 0`), and force `IsDefault = true` on all shipped presets at open. Contract (`storespec`), permanent suite (`storesuite`/`storecases`/`storekit`), spec (`docs/storage-spec.md`), and design (`docs/design.md` section 9) are merged into Go `main`.
 
 ## Not yet specified
 
