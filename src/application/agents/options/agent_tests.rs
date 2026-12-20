@@ -186,6 +186,21 @@ fn test_without_a_preset_the_fallback_prompt_renders_its_macros() {
         "the fallback prompt must name what it is: {}",
         call.system_prompt()
     );
+    for required in [
+        "<WorldLore>",
+        "<LoadedLore>",
+        "<GameState>",
+        "<Objective>",
+        "narrator reference material",
+        "stranger",
+        "Character secrets",
+    ] {
+        assert!(
+            call.system_prompt().contains(required),
+            "the fallback prompt must carry knowledge-boundary phrase {required:?}: {}",
+            call.system_prompt()
+        );
+    }
     assert!(
         !call.system_prompt().contains("{{"),
         "no macro may reach the model: {}",

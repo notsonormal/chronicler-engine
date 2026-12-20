@@ -311,3 +311,38 @@ fn system_seeds_render_every_response_length_with_no_unrendered_macro() {
         }
     }
 }
+
+#[test]
+fn options_and_impersonate_seeds_state_the_knowledge_boundary_rule() {
+    let vars = make_vars("second", "present").with_option_count(4);
+    let seeds = OPTIONS_SEEDS.into_iter().chain([
+        ("impersonate/default.json", NOVEL_IMPERSONATE_SEED),
+        ("impersonate/if_default.json", IF_IMPERSONATE_SEED),
+    ]);
+
+    for (name, content) in seeds {
+        let preset = seed_preset(content);
+        let instructions = rendered_field(&preset, &vars, PresetField::Instructions);
+        for required in [
+            "<WorldLore>",
+            "<LoadedLore>",
+            "<GameState>",
+            "<Objective>",
+            "narrator reference material",
+            "Scenario opening",
+            "Persona card",
+            "relationship lines with Julian",
+            "stranger",
+            "Character secrets",
+        ] {
+            assert!(
+                instructions.contains(required),
+                "{name} instructions must carry knowledge-boundary phrase {required:?}: {instructions}"
+            );
+        }
+        assert!(
+            !instructions.contains("Do not act on information"),
+            "{name} should not duplicate the old knowledge-boundary bullet: {instructions}"
+        );
+    }
+}
