@@ -266,6 +266,8 @@ pub fn world_form_body(world: &WorldCard, map: &MapDef) -> String {
         ("name", world.name.clone()),
         ("description", world.description.clone()),
         ("global_rules", world.global_rules.join("\n")),
+        ("story_frame", world.story_frame.clone()),
+        ("writing_style", world.writing_style.clone()),
         ("map_json", map_json),
         ("scenarios_json", scenarios_json),
         ("narrator_mode", world.narrator_mode.as_str().to_string()),

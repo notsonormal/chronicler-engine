@@ -26,6 +26,10 @@ pub struct WorldCard {
     pub description: String,
     pub global_rules: Vec<String>,
     #[serde(default)]
+    pub story_frame: String,
+    #[serde(default)]
+    pub writing_style: String,
+    #[serde(default)]
     pub scenarios: Vec<StartingScenario>,
     #[serde(default)]
     pub triggers: Vec<Trigger>,
@@ -55,6 +59,10 @@ pub struct WorldManifest {
     pub name: String,
     pub description: String,
     pub global_rules: Vec<String>,
+    #[serde(default)]
+    pub story_frame: String,
+    #[serde(default)]
+    pub writing_style: String,
     #[serde(default = "world_defaults::default_map_file")]
     pub map_file: String,
     #[serde(default)]
@@ -95,6 +103,8 @@ impl From<WorldManifest> for WorldCard {
             name: manifest.name,
             description: manifest.description,
             global_rules: manifest.global_rules,
+            story_frame: manifest.story_frame,
+            writing_style: manifest.writing_style,
             scenarios: manifest.scenarios,
             triggers: Vec::new(),
             objectives: Vec::new(),

@@ -10,6 +10,8 @@
         "The Redmist Estate employs a small staff including Lisette (personal maid) and Louise (personal chef), both reassigned to serve Julian.",
         "Islaport is a large coastal city with colonial architecture, a busy harbour, and distinct social classes. The Redmist family is among its most influential."
     ],
+    "story_frame": "Proactively introduce new challenges, dangers, conflicts, twists, or events that fit the narrative's causality.",
+    "writing_style": "Write plain prose that prefers the specific and understated over the dramatic and general, with subverted turns of phrase and a pinch of dry humor.",
     "map_file": "map.json",
     "characters_dir": "redmist_estate",
     "default_room_image": "data/images/Redmist Estate.png",

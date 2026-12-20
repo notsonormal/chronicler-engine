@@ -12,6 +12,8 @@ fn test_world_card_serde() {
     let card: WorldCard = serde_json::from_str(json).unwrap();
     assert_eq!(card.name, "Test World");
     assert_eq!(card.global_rules.len(), 1);
+    assert!(card.story_frame.is_empty());
+    assert!(card.writing_style.is_empty());
 }
 
 #[test]
@@ -49,6 +51,8 @@ fn test_world_manifest_to_card() {
         name: "Test".to_string(),
         description: "Test desc".to_string(),
         global_rules: vec!["rule1".to_string()],
+        story_frame: "Raise the stakes.".to_string(),
+        writing_style: "Dry and plain.".to_string(),
         map_file: "map.json".to_string(),
         characters_dir: String::new(),
         scenarios: vec![],
@@ -64,6 +68,8 @@ fn test_world_manifest_to_card() {
     assert_eq!(card.name, "Test");
     assert_eq!(card.description, "Test desc");
     assert_eq!(card.global_rules.len(), 1);
+    assert_eq!(card.story_frame, "Raise the stakes.");
+    assert_eq!(card.writing_style, "Dry and plain.");
 }
 
 #[test]
@@ -110,6 +116,8 @@ fn a_manifest_without_mode_perspective_and_tense_reads_the_novel_defaults() {
     assert_eq!(manifest.narrator_mode, NarratorMode::Novel);
     assert_eq!(manifest.narrative_perspective, NarrativePerspective::Third);
     assert_eq!(manifest.narrative_tense, NarrativeTense::Past);
+    assert!(manifest.story_frame.is_empty());
+    assert!(manifest.writing_style.is_empty());
     assert!(
         !manifest.options_always_on,
         "a World that omits the key does not show Options after every Narration"

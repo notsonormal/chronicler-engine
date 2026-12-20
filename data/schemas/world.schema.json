@@ -21,6 +21,16 @@
       "items": { "type": "string" },
       "description": "Global prompt rules applied to Narrator, Impersonate, Draft, and Options calls."
     },
+    "story_frame": {
+      "type": "string",
+      "default": "",
+      "description": "Optional direction for what kind of story and challenges this World drives. Empty text adds nothing. An edited preset copy keeps its old lines, so this field adds to them."
+    },
+    "writing_style": {
+      "type": "string",
+      "default": "",
+      "description": "Optional prose voice for this World. Empty text adds nothing. An edited preset copy keeps its old lines, so this field adds to them."
+    },
     "map_file": {
       "type": "string",
       "default": "map.json"
