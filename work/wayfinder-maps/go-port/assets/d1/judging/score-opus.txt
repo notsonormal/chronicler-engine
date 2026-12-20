@@ -1,0 +1,44 @@
+== design: internal/application/jobs
+== lines of code
+   code (no blank lines, no tests): 2209
+   of which comment lines: 118
+   tests of the design itself: 0
+== go vet
+   clean
+== golangci-lint
+   13 findings (first 15; all in /workspace/worktrees/chronicler-engine-go/02-d1-interface/tmp/judge/internal_application_jobs/lint.txt)
+   internal/application/jobs/requests.go:200:9: Function `start->start$1->runJob->protect->protect$1->panicked->panicked$1->endJob->endJob$1` should pass the context parameter (contextcheck)
+   internal/application/jobs/requests.go:245:9: Function `start->start$1->runJob->protect->protect$1->panicked->panicked$1->endJob->endJob$1` should pass the context parameter (contextcheck)
+   internal/application/jobs/requests.go:291:9: Function `start->start$1->runJob->protect->protect$1->panicked->panicked$1->endJob->endJob$1` should pass the context parameter (contextcheck)
+   internal/application/jobs/requests.go:728:10: Function `StartAutoplay$2->runStep->runStep$1->runFails->runFails$1` should pass the context parameter (contextcheck)
+   internal/application/jobs/steps.go:307:11: Error return value of `e.endJob` is not checked (errcheck)
+   internal/application/jobs/steps.go:570:11: Error return value of `e.endJob` is not checked (errcheck)
+   internal/application/jobs/engine.go:219:2: missing cases in expression switch: jobspec.StepOptions, jobspec.StepWriteAhead (exhaustive)
+   internal/application/jobs/engine.go:254:2: missing cases in expression switch: kindOpts, kindRetrigger, kindDraft, kindUse (exhaustive)
+   internal/application/jobs/lines.go:125:2: missing cases in expression switch: jobspec.CallOther (exhaustive)
+   internal/application/jobs/requests.go:23:2: missing cases in expression switch: jobspec.NamesNoGame (exhaustive)
+   internal/application/jobs/requests.go:176:2: missing cases in expression switch: jobspec.Typed, jobspec.Continue, jobspec.Guide (exhaustive)
+   internal/application/jobs/steps.go:240:3: missing cases in expression switch: kindOpts, kindRetry, kindRetrigger, kindDraft, kindUse (exhaustive)
+   internal/application/jobs/steps.go:262:2: missing cases in expression switch: kindOpts, kindRetry, kindRetrigger, kindDraft, kindUse (exhaustive)
+== go test -race: the design's own tests, the suite, the random test (100 runs)
+   scenarios: 134 passed, 3 failed, 0 skipped (of 137)
+     Autoplay: 11 passed, 0 failed
+     Busy: 8 passed, 0 failed
+     Draft: 8 passed, 1 failed
+     Failure: 27 passed, 1 failed
+     Games: 12 passed, 0 failed
+     GivenBack: 7 passed, 0 failed
+     Health: 5 passed, 0 failed
+     OptionsDock: 11 passed, 1 failed
+     RetryRetrigger: 11 passed, 0 failed
+     Revision: 5 passed, 0 failed
+     Send: 7 passed, 0 failed
+     Stop: 22 passed, 0 failed
+   failed scenarios:
+     Draft/use_of_a_draft_on_a_typed_input_starts_no_job_and_keeps_the_line_R21_R35: draft.go:131: /options: want accepted, got 500 failed ["The data for this request is missing: the settings."]
+     Failure/unreadable_story_shows_the_missing_data_line_R8_R9_R37: failure.go:148: Action go: want accepted, got 500 failed ["The data for this request is missing: the story."]
+     OptionsDock/options_action_that_cannot_read_the_settings_writes_the_line_R18_R37: options.go:42: /options: want accepted, got 500 failed ["The data for this request is missing: the settings."]
+   random runs: passed
+   logs refused by TLC: 0
+   race reports: 0
+== files: /workspace/worktrees/chronicler-engine-go/02-d1-interface/tmp/judge/internal_application_jobs/
