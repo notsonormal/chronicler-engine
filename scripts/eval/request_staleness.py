@@ -46,12 +46,14 @@ REQUEST_CODE_PATHS: dict[str, tuple[str, ...]] = {
     ),
     "options": (
         "src/application/agents/options/agent.rs",
-        "src/application/agents/options/prompt.rs",
-        "src/application/agents/options/types.rs",
         "src/application/agents/options/utils/orchestration.rs",
-        "src/application/agents/room_context.rs",
+        "src/application/prompting/assembler.rs",
         "src/application/prompting/builders/sections.rs",
+        "src/application/prompting/builders/story_memory.rs",
         "src/application/prompting/sanitize.rs",
+        "src/application/prompting/token_budget.rs",
+        "src/application/prompting/types.rs",
+        "src/domain/model/history_cut.rs",
         "data/prompt_presets/options/",
     ),
     "memory": (
