@@ -8,27 +8,6 @@
       "single_user_message": false
     },
     {
-      "id": "openrouter-euryale",
-      "name": "openrouter-euryale",
-      "provider": "OpenRouter",
-      "model": "sao10k/l3.3-euryale-70b",
-      "single_user_message": false
-    },
-    {
-      "id": "openrouter-hanami",
-      "name": "openrouter-hanami",
-      "provider": "OpenRouter",
-      "model": "sao10k/l3.1-70b-hanami-x1",
-      "single_user_message": false
-    },
-    {
-      "id": "mistral-nemo",
-      "name": "mistral-nemo",
-      "provider": "OpenRouter",
-      "model": "mistralai/mistral-nemo",
-      "single_user_message": false
-    },
-    {
       "id": "deepseek-v4-flash",
       "name": "deepseek-v4-flash",
       "provider": "OpenRouter",
@@ -42,7 +21,14 @@
       "provider": "OpenCodeGo",
       "model": "deepseek-v4.1-flash",
       "single_user_message": false,
-      "max_context_tokens": 1000000,
+      "reasoning_effort": "low"
+    },
+    {
+      "id": "opencode-go-glm-5.3-flash",
+      "name": "opencode-go-glm-5.3-flash",
+      "provider": "OpenCodeGo",
+      "model": "glm-5.3-flash",
+      "single_user_message": false,
       "reasoning_effort": "low"
     }
   ],
