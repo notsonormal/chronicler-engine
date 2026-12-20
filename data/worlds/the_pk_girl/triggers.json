@@ -1,31 +1,68 @@
 [
     {
         "key": "cassie_taken",
-        "character_id": "cassie",
-        "requirement": {
-            "operator": "Gte",
-            "threshold": 1
-        },
         "narration": {
             "name": "The Kidnapping",
-            "narration_prompt": "The kidnapping happens now, in front of {{user}}, in the ice cream parlor of Majesty Mall, and no one can stop it. The three friends Laurie, Monika and Cassie have just come in together, cheerfully, and settled to their ice cream. Then two men in raincoats walk in, seize Cassie and take her out through the mall's entrance; she screams and fights, shirts fly up in faces around her, and it makes no difference. Monika and Laurie are left in shock. Outside, a white helicopter lowers to the front of the mall, takes the men and Cassie aboard and climbs away to the west, shrinking to a tiny dot in the black sky until it is gone. Laurie runs to {{user}} and begs him to follow it on his motorcycle: Cassie is in danger because of her ability, and there is no time. Use the narrator's own words and keep it brief and shocking. The motorcycle has been sabotaged and does not start at first, then starts for Laurie's sake. Laurie climbs on behind {{user}}, and the pursuit begins toward Langston Bridge."
+            "narration_prompt": "The kidnapping happens now, in front of {{user}}, and no one can stop it. Do not move {{user}}: bring the kidnapping to him, wherever he stands. The three friends Laurie, Monika and Cassie have been together, cheerfully, and two men in raincoats seize Cassie. In the Majesty Mall ice cream parlor, the three have just settled to their ice cream when the men walk in, and {{user}} sees it happen. Anywhere else inside the mall (the entrance, the center, the clothing store or the game center), the men drag Cassie past {{user}} toward the entrance, with Laurie and Monika running after them. At the front, by the motorcycle, the men bring Cassie out of the entrance and across the pavement past him. If {{user}} has already left the mall (on the road, in the plaza, anywhere), Cassie is wherever the women are, with him or near him, and the two men come to that place: they seize her in front of him on the pavement, and a white helicopter lowers to the nearest open ground to take them aboard. Wherever it happens, she screams and fights, shirts fly up in faces around her, and it makes no difference. Monika and Laurie are left in shock. The helicopter takes the men and Cassie aboard and climbs away to the west, shrinking to a tiny dot in the black sky until it is gone. Laurie runs to {{user}}, or finds him wherever he is, and begs him to follow it on his motorcycle: Cassie is in danger because of her ability, and there is no time. Use the narrator's own words and keep it brief and shocking. The motorcycle has been sabotaged and does not start at first, then starts for Laurie's sake. Laurie climbs on behind {{user}}, and the pursuit begins toward Langston Bridge."
         },
         "repeat": false,
-        "room_id": "ice_cream_parlor"
+        "objective": "an_evening_at_the_mall",
+        "after": 6
+    },
+    {
+        "key": "the_chase_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "ride_to_langston_bridge"
+            ]
+        },
+        "objective": "the_chase"
+    },
+    {
+        "key": "the_small_window_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "langston_bridge_bar",
+                "the_grey_building_foyer"
+            ]
+        },
+        "objective": "the_small_window"
     },
     {
         "key": "alarm_and_the_shots",
-        "character_id": "laurie",
-        "requirement": {
-            "operator": "Gte",
-            "threshold": 1
-        },
         "narration": {
             "name": "The Alarm",
             "narration_prompt": "{{user}} and Laurie crawl through the small window and drop to the floor inside the foyer. Laurie lands next to him a moment later. The security officer whirls around in a flash: \"You weasels, how did you get in here!\" Then several things happen in quick succession. The officer begins rushing at them; a banging sound from behind makes him turn his neck (was that the front door slamming shut?), and at that moment he trips over his own chair and stumbles to the ground. While {{user}} is registering all this, Laurie grabs his arm and pulls him toward the hallway: \"Hurry!\" As they dash toward the hall, a loud alarm goes off, ringing throughout the whole building, and gunshots soon accompany it. Further on, bullets ricochet off the ground near their feet; whether they are warning shots is a hypothesis that cannot afford to be tested. Far behind them an officer shouts for them to halt. The two run for their lives."
         },
         "repeat": false,
-        "room_id": "security_check"
+        "room_id": "security_check",
+        "objective": "the_small_window"
+    },
+    {
+        "key": "the_run_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "the_alarm_chase"
+            ]
+        },
+        "objective": "the_run"
+    },
+    {
+        "key": "the_rescue_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "the_cellar_fight"
+            ]
+        },
+        "objective": "the_rescue"
     },
     {
         "key": "cellar_rescue",
@@ -34,7 +71,8 @@
             "narration_prompt": "{{user}} and Laurie come down into the cellar of the grey building and find Cassie held by the three kidnappers in raincoats. She is screaming. One kidnapper says, \"Make her shut up,\" and another pulls out a syringe. Laurie whispers urgently, \"What shall we do?\" As the kidnapper is about to use it, the needle bends sharply by itself and falls to the floor: Cassie's power, and no one's mistake. \"Forget the drug. Do it the old-fashioned way.\" The kidnapper rolls up his sleeves and goes to strike her; the shirts of the men fly up in their faces, to no avail. If {{user}} does nothing, this is the moment to act. Laurie's calm breaks into fury. How the fight ends is up to {{user}}'s deeds and Laurie's power; the three kidnappers go down, and Cassie is free. Cassie will remember afterward that the kidnappers were going to take her on to a 'researching complex'."
         },
         "repeat": false,
-        "room_id": "cellar_main"
+        "region_id": "grey_building",
+        "objective": "the_rescue"
     },
     {
         "key": "saffy_in_the_side_room",
@@ -56,6 +94,55 @@
         }
     },
     {
+        "key": "monikas_house_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "monikas_house_layout"
+            ]
+        },
+        "objective": "monikas_house"
+    },
+    {
+        "key": "monika_opens_the_door",
+        "narration": {
+            "name": "Monika Opens the Door",
+            "narration_prompt": "Monika takes {{user}}, Laurie and Cassie in. Do not move {{user}}: she comes to him. At the front of the house, she opens the door at the sight of the three of them, with Cassie shaking and Laurie bruised, and lets them in. If {{user}} is already inside (the living room, the dining room, the kitchen or the bedroom), she comes to him there and takes the three in just the same, with the gentle fuss of her hospitality. She asks no question that cannot wait until morning. She gives Cassie a bed, offers her house to all of them, and hopes that {{user}} will stay. Keep it warm and brief."
+        },
+        "repeat": false,
+        "region_id": "monikas_house",
+        "loads": {
+            "lore": [
+                "monikas_guests"
+            ]
+        },
+        "objective": "monikas_house",
+        "after": 3
+    },
+    {
+        "key": "ethan_and_rosa_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "ethans_den_work"
+            ]
+        },
+        "objective": "ethan_and_rosa"
+    },
+    {
+        "key": "laurie_at_ethans_den",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "laurie_at_ethans_den"
+            ]
+        },
+        "objective": "ethan_and_rosa"
+    },
+    {
         "key": "saffy_and_the_drunks",
         "character_id": "saffy",
         "requirement": {
@@ -75,12 +162,18 @@
         }
     },
     {
-        "key": "card_in_the_crowd",
-        "character_id": "katryn",
-        "requirement": {
-            "operator": "Eq",
-            "threshold": 0
+        "key": "the_card_in_the_plaza_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "the_plaza_crowd"
+            ]
         },
+        "objective": "the_card_in_the_plaza"
+    },
+    {
+        "key": "card_in_the_crowd",
         "narration": {
             "name": "A Card in the Crowd",
             "narration_prompt": "In the thick of people going to and fro about their own business, it is hardly possible to tell who brushes against {{user}}'s shoulder. He is handed a business card, two by three and a half inches. On the back, in sloppy handwriting, perhaps on purpose, are the words \"Meet me in the cafe.\" He scans the multitude and cannot find who gave it. Then, by chance, a gap opens in the crowd, and he sees a woman watching him from afar: a black leather jacket over a stylish white dress, crystal eyes that bore into the soul while revealing nothing, as if it were her appointed place to observe. She does not look away although she must know that he looks back. The gap closes, and she is gone. Nearby, an old, stooped umbrella seller with a bundle of umbrellas on his back lingers at the edge of the crowd."
@@ -94,29 +187,56 @@
             "lore": [
                 "umbrella_seller"
             ]
-        }
+        },
+        "objective": "the_card_in_the_plaza"
+    },
+    {
+        "key": "the_cafe_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "the_cafe_meeting"
+            ]
+        },
+        "objective": "the_cafe"
+    },
+    {
+        "key": "monika_cooks",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "monikas_kitchen",
+                "the_park_with_cassie"
+            ]
+        },
+        "objective": "the_evening_at_monikas"
     },
     {
         "key": "dinner_knock",
-        "character_id": "katryn",
-        "requirement": {
-            "operator": "Gte",
-            "threshold": 1
-        },
         "narration": {
             "name": "A Knock at the Door",
-            "narration_prompt": "It is dinner at Monika's table on the evening of the second day, and the house is warm and loud with the meal. Cassie takes another bite of her food and says, \"As long as {{user}} stays with us nobody will put their hands on me agai--\" She is interrupted by a knock at the door that startles everyone. \"{{user}}, do you--\" begins Monika. \"Monika, that could be them!\" cautions Laurie. The knock is heard again, slower and more pronounced, and nobody says a word. The women, frozen in apprehension, look blankly at one another and at {{user}}. Even Cassie ceases to shift in her seat. Who is at the door, and whether it is danger, is for {{user}} to find out. End the narration on the knock."
+            "narration_prompt": "It is dinner at Monika's table on the evening of the second day, and the house is warm and loud with the meal. Do not move {{user}}: the knock reaches him where he is. In the dining room, Cassie takes another bite of her food and says, \"As long as {{user}} stays with us nobody will put their hands on me agai--\" and is interrupted by a knock at the door that startles everyone. In the kitchen, Monika is carrying the last dish to the table when the knock sounds from the front door, and her hands go still. In the living room or the bedroom, {{user}} hears the knock from the hall, and the talk at the table stops. At the front of the house, {{user}} is outside the door: behind him steps come up the path from the dark, and a hand knocks at the door beside him. \"{{user}}, do you--\" begins Monika. \"Monika, that could be them!\" cautions Laurie. The knock is heard again, slower and more pronounced, and nobody says a word. The women, frozen in apprehension, look blankly at one another and at {{user}}. Even Cassie ceases to shift in her seat. Who is at the door, and whether it is danger, is for {{user}} to find out. End the narration on the knock."
         },
         "repeat": false,
-        "room_id": "dining_room"
+        "region_id": "monikas_house",
+        "objective": "the_evening_at_monikas",
+        "after": 4
+    },
+    {
+        "key": "the_night_meeting_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "the_warehouse_trap"
+            ]
+        },
+        "objective": "the_night_meeting"
     },
     {
         "key": "octal_at_the_warehouse",
-        "character_id": "octal",
-        "requirement": {
-            "operator": "Eq",
-            "threshold": 0
-        },
         "narration": {
             "name": "The Warehouse",
             "narration_prompt": "The warehouse at the industrial site is dim. As {{user}}'s eyes adjust, a strong male voice speaks from the far end: \"And there you are. Like a rat come to collect the cheese. Yet you will find no cheese here.\" Octal speaks from the ledge above the crates, with Katryn beside him. He gives his name, Octalus Percy Defoe, head of R.O.S.A.: \"an organization dedicated to gaining knowledge of the marvelous supernormal, paranormal powers that lie dormant in our species.\" He taunts. \"Rats, they say, can learn from their mistakes. Yes, even rats can learn to avoid the more imminent danger, to go where the threat of pain is not, be there cheese or no cheese.\" He wants {{user}} to stop looking for Laurie and Cassie. He springs a trap: three monster vehicles, a steam roller, a bulldozer and a rock drill, converge in the aisles of crates with nowhere to run. Someone can get {{user}} out (Katryn, Saffy, or his own wits); the scene should cost him, and should show Katryn's boldness and Octal's contempt. Afterward Octal is gone."
@@ -129,15 +249,22 @@
                 "katryn",
                 "saffy"
             ]
-        }
+        },
+        "objective": "the_night_meeting"
+    },
+    {
+        "key": "the_empty_chair_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "dawn_after_the_warehouse"
+            ]
+        },
+        "objective": "the_empty_chair"
     },
     {
         "key": "laurie_gone_ethan_hurt",
-        "character_id": "octal",
-        "requirement": {
-            "operator": "Gte",
-            "threshold": 1
-        },
         "narration": {
             "name": "The Empty Chair",
             "narration_prompt": "Yes, things are not right. Coming down the stairs into Ethan's den, {{user}} sees the chair by the monitor vacant and knows immediately that something has happened. Ethan lies hurt, a blood-streaked gash on his forehead and another on one shoulder, not fatally serious, but not minor either; at first he does not respond to words, and the fellow cannot be dead, can he? Then he stirs: \"Laurie...oh, Laurie......it's my fault.....\" \"...a man....man with PK powers...just like Laurie...\" \"...don't know.....find her, please!\" Later, bandaged, he is clearer: \"Keep looking for her. Please. That man made off with her. Forced some odd visor thingie onto her head. Make him regret it!\" Laurie is gone, and Cassie and Monika wait afraid at Monika's house."
@@ -148,7 +275,42 @@
             "characters": [
                 "ethan"
             ]
-        }
+        },
+        "objective": "the_empty_chair"
+    },
+    {
+        "key": "where_is_the_base_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "dustin_and_the_seller"
+            ]
+        },
+        "objective": "where_is_the_base"
+    },
+    {
+        "key": "umbrella_seller_answers",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "umbrella_sellers_directions"
+            ]
+        },
+        "objective": "where_is_the_base"
+    },
+    {
+        "key": "the_valley_road_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "the_valley_approach",
+                "rosa_complex"
+            ]
+        },
+        "objective": "the_valley_road"
     },
     {
         "key": "into_the_valley",
@@ -160,7 +322,19 @@
                 "rosa_complex",
                 "chadwick"
             ]
-        }
+        },
+        "objective": "the_valley_road"
+    },
+    {
+        "key": "the_empty_complex_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "the_complex_lure"
+            ]
+        },
+        "objective": "the_empty_complex"
     },
     {
         "key": "katryn_on_the_monitor",
@@ -174,7 +348,8 @@
             "characters": [
                 "katryn"
             ]
-        }
+        },
+        "objective": "the_empty_complex"
     },
     {
         "key": "laurie_behind_the_forcefield",
@@ -188,7 +363,41 @@
             "characters": [
                 "katryn"
             ]
-        }
+        },
+        "objective": "the_empty_complex"
+    },
+    {
+        "key": "the_switch_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "the_control_room"
+            ]
+        },
+        "objective": "the_switch"
+    },
+    {
+        "key": "chadwick_attacks",
+        "narration": {
+            "name": "Chadwick Attacks",
+            "narration_prompt": "Chadwick, the system administrator of the complex, finds {{user}} and attacks him. Do not move {{user}}: Chadwick comes to him where he stands. At the entrance, he steps out of the security booth. In the detainment room, he comes through the sliding wall or the door from the corridor. In the control room, he comes in from the corridor. On the roof, he climbs the ladder to the hatch. He says little before he attacks, and he fights for his leader as one who does whatever he is bid. Katryn steps in. {{user}} may spare Chadwick or finish him, and Katryn notices which. End the scene when Chadwick is down or gone, and leave the switch and Laurie where they are."
+        },
+        "repeat": false,
+        "region_id": "research_complex",
+        "objective": "the_switch",
+        "after": 3
+    },
+    {
+        "key": "the_roof_material",
+        "narration": null,
+        "repeat": true,
+        "loads": {
+            "lore": [
+                "the_roof_duel"
+            ]
+        },
+        "objective": "the_roof"
     },
     {
         "key": "octal_on_the_roof",
@@ -205,6 +414,7 @@
                 "katryn",
                 "saffy"
             ]
-        }
+        },
+        "objective": "the_roof"
     }
 ]

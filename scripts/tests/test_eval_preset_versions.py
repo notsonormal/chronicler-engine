@@ -23,6 +23,7 @@ sys.path.insert(0, str(SCRIPTS / "eval"))
 
 import case_sets  # noqa: E402
 import replay  # noqa: E402
+import quantifier  # noqa: E402
 import versions  # noqa: E402
 
 OLD_HEAD = (
@@ -213,7 +214,9 @@ class PresetVersionTests(unittest.TestCase):
 
                     self.assertEqual(
                         system,
-                        shipped.preset.rendered() + "\n\n" + stored[stored.rindex("\n\n<available_character_ids>\n") + 2 :],
+                        shipped.preset.rendered(style=versions.OLD)
+                        + "\n\n"
+                        + stored[stored.rindex("\n\n<available_character_ids>\n") + 2 :],
                     )
                     built_count += 1
             self.assertGreater(len(cases), 0)
@@ -221,12 +224,78 @@ class PresetVersionTests(unittest.TestCase):
 
     def test_the_rendered_shipped_preset_is_the_head_of_every_stored_system_message(self):
         rendered = versions.load_preset(SHIPPED).rendered() + "\n\n"
+        old_to_new = [
+            ("role", "Role"),
+            ("instructions", "Instructions"),
+            ("writing_style", "WritingStyle"),
+            ("output_format", "OutputFormat"),
+            ("global_rules", "GlobalRules"),
+            ("available_character_ids", "AvailableCharacterIds"),
+            ("available_rooms", "AvailableRooms"),
+        ]
         cases = case_sets.load_case_set("quantifier-fresh-main").cases
 
         self.assertGreater(len(cases), 0)
         for case in cases:
             with self.subTest(case=case["case_id"]):
-                self.assertTrue(case["messages"][0]["content"].startswith(rendered))
+                stored = case["messages"][0]["content"]
+                for old, new in old_to_new:
+                    stored = stored.replace(f"<{old}>", f"<{new}>").replace(f"</{old}>", f"</{new}>")
+                self.assertTrue(stored.startswith(rendered))
+
+
+    NEW_REQUEST_HEAD = (
+        "<Role>\n    You are an old quantifier.\n</Role>\n\n"
+        "<Instructions>\n    Rules:\n    - Use the exact Character IDs provided in the <AvailableCharacterIds> list.\n"
+        "    - OLD RULE ONLY.\n</Instructions>\n\n"
+        '<OutputFormat>\n    Respond with {"destination": "room_id"}\n</OutputFormat>\n\n'
+    )
+    NEW_REQUEST_DATA = (
+        '<AvailableCharacterIds>\n  <Character id="carla" name="Carla"/>\n</AvailableCharacterIds>\n\n'
+        "<AvailableRooms>\n  <Room id=\"kitchen\" name=\"Mansion Kitchen\"/>\n</AvailableRooms>\n"
+    )
+
+    def test_a_new_name_request_gets_the_preset_rendered_with_new_names(self):
+        case = {
+            "case_id": "n01",
+            "kind": "quantifier",
+            "role": "quantifier",
+            "story": "fixture",
+            "max_tokens": 2048,
+            "messages": [
+                {"role": "system", "content": self.NEW_REQUEST_HEAD + self.NEW_REQUEST_DATA},
+                {"role": "user", "content": "<CurrentRoom>\n  <Name>Mansion Kitchen</Name>\n</CurrentRoom>\n<LatestMessage>He waits.</LatestMessage>" + OLD_TAIL},
+            ],
+        }
+
+        built = versions.apply_version(self.version(), case)
+
+        self.assertEqual(built[0]["content"], NEW_HEAD.replace("role", "Role").replace("instructions", "Instructions").replace("output_format", "OutputFormat") + self.NEW_REQUEST_DATA)
+        self.assertIn("<Role>", built[0]["content"])
+        self.assertNotIn("<role>", built[0]["content"])
+
+    def test_a_new_name_narration_request_gets_new_names_and_keeps_its_global_rules(self):
+        system = (
+            "<Role>\n    Old role.\n</Role>\n\n<Instructions>\n    Old rule.\n</Instructions>\n\n"
+            "<GlobalRules>\n    - Bernard died.\n</GlobalRules>"
+        )
+        user = (
+            f"{NARRATION_SCENE_BEFORE.replace('<LastMessage>', '<LatestMessage>').replace('</LastMessage>', '</LatestMessage>')}\n\n"
+            "<WritingStyle>\n    Old style.\n</WritingStyle>\n\n<OutputFormat>\n    Old format.\n</OutputFormat>"
+        )
+        case = narration_fixture()
+        case["messages"][0]["content"] = system
+        case["messages"][2]["content"] = user
+        self.preset_path.write_text(json.dumps(SYSTEM_PRESET), encoding="utf-8")
+
+        built = versions.apply_version(self.version(), case)
+
+        self.assertTrue(built[0]["content"].startswith("<Role>\n    You are the narrator.\n</Role>\n\n"))
+        self.assertIn("<Instructions>\n    Keep state.\n    - Stay fair.\n</Instructions>", built[0]["content"])
+        self.assertTrue(built[0]["content"].endswith("<GlobalRules>\n    - Bernard died.\n</GlobalRules>"))
+        self.assertIn("<WritingStyle>\n    second-person limited perspective.\n    past tense prose.\n</WritingStyle>", built[2]["content"])
+        self.assertIn("<OutputFormat>\n    Narrate now.", built[2]["content"])
+        self.assertNotIn("<writing_style>", built[2]["content"])
 
 
 class RendererTests(unittest.TestCase):
@@ -238,12 +307,12 @@ class RendererTests(unittest.TestCase):
 
         self.assertEqual(
             text,
-            "<role>\n    r\n</role>\n\n<instructions>\n    i\n</instructions>\n\n"
-            "<writing_style>\n    w\n</writing_style>\n\n<output_format>\n    o\n</output_format>",
+            "<Role>\n    r\n</Role>\n\n<Instructions>\n    i\n</Instructions>\n\n"
+            "<WritingStyle>\n    w\n</WritingStyle>\n\n<OutputFormat>\n    o\n</OutputFormat>",
         )
 
     def test_a_section_that_is_present_but_empty_is_rendered_and_an_absent_one_is_not(self):
-        self.assertEqual(self.render(role="", instructions="i"), "<role>\n\n</role>\n\n<instructions>\n    i\n</instructions>")
+        self.assertEqual(self.render(role="", instructions="i"), "<Role>\n\n</Role>\n\n<Instructions>\n    i\n</Instructions>")
 
     def test_lines_split_as_rust_lines_split(self):
         for text, lines in (
@@ -303,6 +372,104 @@ class PresetRefusalTests(unittest.TestCase):
             jobs = replay.build_jobs(case_set, loaded, repeats=1)
 
         self.assertEqual(len(jobs), 2)
+
+
+OLD_QUESTION = (
+    'Also add "objective_done" to your JSON answer. Set it to true only if what <done_when> says has happened '
+    'by the end of <LatestMessage>, and to false otherwise.\n'
+)
+NEW_QUESTION = (
+    'Also add "objectives_done" to your JSON answer. It is a list with one item for each Objective of <Objectives> '
+    'whose <DoneWhen> has happened by the end of <LatestMessage>. Something that is planned, promised or still under '
+    'way has not happened. Each item gives the id of the Objective and the sentence of <LatestMessage> or '
+    '<RecentHistory> that shows it happened, copied word for word: {"id": "1", "quote": "..."}. '
+    'When no Objective has happened, the list is empty.\n'
+)
+SILENT_PRESET = {"preset_type": "Quantifier", "instructions": "Rules.", "output_format": "Respond with JSON."}
+
+
+def objective_tail(sentence="The dragon is gone."):
+    return (
+        f"\n<objective>\n  <done_when>{sentence}</done_when>\n</objective>\n\n" + OLD_QUESTION
+    )
+
+
+def objective_case(rooms=ROOMS[0], sentence="The dragon is gone."):
+    case = fixture_case(1, rooms)
+    case["messages"][0]["content"] += objective_tail(sentence)
+    return case
+
+
+def objective_version(directory, edits):
+    preset_path = Path(directory) / "silent.json"
+    preset_path.write_text(json.dumps(SILENT_PRESET), encoding="utf-8")
+    loaded = versions.versions_from({"versions": [{"name": "new", "preset": str(preset_path), "edits": edits}]})
+    return loaded[1]
+
+
+RENAME_EDITS = [
+    {"find": "<available_character_ids>", "replace": "<AvailableCharacterIds>"},
+    {"find": "</available_character_ids>", "replace": "</AvailableCharacterIds>"},
+    {"find": "<available_rooms>", "replace": "<AvailableRooms>"},
+    {"find": "</available_rooms>", "replace": "</AvailableRooms>"},
+    {"find": "<objective>", "replace": "<Objective>"},
+    {"find": "</objective>", "replace": "</Objective>"},
+    {"find": "<Objective>\n  <done_when>", "replace": "<Objective>\n  <DoneWhen>"},
+    {"find": "</done_when>", "replace": "</DoneWhen>"},
+    {"find": "<done_when> says", "replace": "<DoneWhen> says"},
+]
+NEW_EDITS = RENAME_EDITS + [
+    {
+        "find": "<Objective>\n  <DoneWhen>",
+        "replace": '<Objectives>\n  <Objective id="1">\n    <DoneWhen>',
+    },
+    {
+        "find": '</DoneWhen>\n</Objective>\n\n' + OLD_QUESTION.replace("<done_when>", "<DoneWhen>"),
+        "replace": '</DoneWhen>\n  </Objective>\n</Objectives>\n\n' + NEW_QUESTION,
+    },
+]
+
+
+class ObjectiveCheckBuiltTests(unittest.TestCase):
+    def test_renamed_tags_with_todays_question_pass(self):
+        with tempfile.TemporaryDirectory() as directory:
+            built = versions.apply_version(objective_version(directory, RENAME_EDITS), objective_case())
+
+        parsed = quantifier.parse_quantifier_system(built[0]["content"])
+        self.assertEqual(parsed.objectives, {"1": "The dragon is gone."})
+        self.assertEqual(parsed.rooms, (("kitchen", "Mansion Kitchen"),))
+        self.assertEqual(parsed.characters, (("carla", "Carla"),))
+        self.assertNotIn("<available_rooms>", built[0]["content"])
+        self.assertIn("<DoneWhen>", built[0]["content"])
+
+    def test_a_changed_question_and_a_second_objective_pass(self):
+        with tempfile.TemporaryDirectory() as directory:
+            version = objective_version(directory, NEW_EDITS)
+            built = versions.apply_version(version, objective_case())
+            added = versions.Version(
+                "early",
+                edits=version.edits
+                + (versions.TextEdit("  </Objective>\n</Objectives>", '  </Objective>\n  <Objective id="2">\n    <DoneWhen>Cassie is free.</DoneWhen>\n  </Objective>\n</Objectives>'),),
+                preset=version.preset,
+            )
+            built_with_two = versions.apply_version(added, objective_case())
+
+        parsed = quantifier.parse_quantifier_system(built[0]["content"])
+        self.assertEqual(parsed.objectives, {"1": "The dragon is gone."})
+        self.assertIn("objectives_done", built[0]["content"])
+        two = quantifier.parse_quantifier_system(built_with_two[0]["content"])
+        self.assertEqual(two.objectives, {"1": "The dragon is gone.", "2": "Cassie is free."})
+
+    def test_check_built_refuses_a_changed_room_a_changed_character_or_a_changed_first_sentence(self):
+        cases = [
+            ([{"find": '<Room id="kitchen" name="Mansion Kitchen"/>', "replace": '<Room id="kitchen" name="Kitchen"/>'}], "its Rooms changed"),
+            ([{"find": 'name="Carla"', "replace": 'name="Carla B"'}], "its Characters changed"),
+            ([{"find": "The dragon is gone.", "replace": "The dragon sleeps."}], "the sentence of Objective 1 changed"),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            for edits, message in cases:
+                with self.subTest(edits=edits), self.assertRaisesRegex(versions.VersionRefused, message):
+                    versions.apply_version(objective_version(directory, edits), objective_case())
 
 
 SYSTEM_PRESET = {

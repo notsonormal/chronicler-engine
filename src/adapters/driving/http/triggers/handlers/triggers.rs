@@ -85,6 +85,8 @@ impl TriggerForm {
             room_id,
             region_id: None,
             loads: TriggerLoads::default(),
+            objective: None,
+            after: None,
         })
     }
 

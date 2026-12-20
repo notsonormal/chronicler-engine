@@ -6,14 +6,17 @@ use crate::domain::model::agent::Kind;
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::lorebook::{EntryMode, LoadedEntryKey, Lorebook};
 use crate::domain::model::map::MapDef;
+use crate::domain::model::objective::Objective;
 use crate::domain::model::quantifier::{
     CharacterTransition, CharacterTransitions, CharacterTransitionType, QuantifierResult,
 };
 use crate::domain::model::state::event_record::EventRecord;
+use crate::domain::model::state::objective_progress::ObjectiveProgress;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::template::TemplateVars;
 use crate::domain::model::trigger::Trigger;
 use crate::domain::model::utils::added_rooms::{add_room, room_id_named};
+use crate::domain::model::utils::objective_rules;
 use crate::error::Result;
 #[cfg(feature = "diagnostics")]
 use crate::error::{EngineError, InternalError};
@@ -25,6 +28,7 @@ pub struct GameWorld<'a> {
     pub map: &'a MapDef,
     pub characters: &'a HashMap<String, CharacterCard>,
     pub triggers: &'a [Trigger],
+    pub objectives: &'a [Objective],
     pub lorebook: &'a Lorebook,
     pub persona_name: &'a str,
 }
@@ -38,6 +42,11 @@ pub struct RulesOutcome {
 
 /// The Trigger reads `times_met` before the Character events advance it; swapping the
 /// two suppresses every first-encounter Trigger.
+///
+/// The Objective steps run in a fixed order: the count, the advance that the Quantifier
+/// gives, the Triggers on the new state, and the advance that a fired `done_by` Trigger
+/// gives. The `done_by` Trigger of an Objective that the Quantifier just made current waits
+/// for the next apply, so one apply moves at most one Objective on.
 pub fn apply(
     mut state: SwipeState,
     result: &QuantifierResult,
@@ -61,17 +70,38 @@ pub fn apply(
         .cloned()
         .collect();
 
+    if kind == Kind::Narration {
+        objective_rules::count_narration(&mut state);
+    }
+    let held_back_done_by = advance_on_quantifier_reading(
+        &mut state,
+        result,
+        kind,
+        world,
+        current_message,
+        kept_history_floor,
+    );
+
     let fired = if is_event {
         None
     } else {
-        let matching = evaluate_triggers(&state, world);
-        apply_matching_triggers(
+        let matching = evaluate_triggers(&state, world, held_back_done_by);
+        let fired = apply_matching_triggers(
             &mut state,
             world,
             &matching,
             current_message,
             kept_history_floor,
-        )
+        );
+        advance_on_done_by_trigger(
+            &mut state,
+            &matching,
+            fired.as_ref(),
+            world,
+            current_message,
+            kept_history_floor,
+        );
+        fired
     };
     state.event_record = fired.clone();
 
@@ -80,6 +110,56 @@ pub fn apply(
     assert_state_consistency(&state, world.map, world.characters)?;
 
     Ok(RulesOutcome { state, fired })
+}
+
+/// Impersonate asks no question about an Objective, so its reading never ends one. The
+/// answer of a Quantifier that was not asked is ignored for an Objective with no `done_when`.
+fn advance_on_quantifier_reading<'a>(
+    state: &mut SwipeState,
+    result: &QuantifierResult,
+    kind: Kind,
+    world: &GameWorld<'a>,
+    current_message: i64,
+    kept_history_floor: i64,
+) -> Option<&'a str> {
+    let asked = matches!(kind, Kind::Narration | Kind::Event);
+    let has_done_when = objective_rules::current(state, world)
+        .is_some_and(|objective| objective.done_when.is_some());
+    if !(asked && result.objective_done && has_done_when) {
+        return None;
+    }
+    objective_rules::advance(state, world, current_message, kept_history_floor)
+}
+
+/// The Trigger fires here when it matches, so a `done_by` Trigger that matches but writes no
+/// event Narration this time (another event Trigger came first) keeps its Objective current
+/// until it does.
+fn advance_on_done_by_trigger(
+    state: &mut SwipeState,
+    matching: &[&Trigger],
+    fired_event: Option<&EventRecord>,
+    world: &GameWorld<'_>,
+    current_message: i64,
+    kept_history_floor: i64,
+) {
+    let Some(done_by) =
+        objective_rules::current(state, world).and_then(|objective| objective.done_by.as_deref())
+    else {
+        return;
+    };
+    let Some(trigger) = world.triggers.iter().find(|trigger| trigger.key == done_by) else {
+        tracing::warn!(
+            trigger_key = %done_by,
+            reason = "missing_done_by_trigger",
+            "Objective cannot end: the World has no Trigger with the key of its done_by"
+        );
+        return;
+    };
+    let matched = matching.iter().any(|matched| matched.key == done_by);
+    let writes_event_now = fired_event.is_some_and(|event| event.trigger_key == done_by);
+    if matched && (trigger.narration.is_none() || writes_event_now) {
+        objective_rules::advance(state, world, current_message, kept_history_floor);
+    }
 }
 
 fn apply_movement_if_named(state: &mut SwipeState, result: &QuantifierResult, map: &MapDef) {
@@ -177,7 +257,7 @@ fn resolved_trigger_loads(trigger: &Trigger, world: &GameWorld<'_>) -> Vec<Loade
     keys
 }
 
-fn record_trigger_loads(
+pub(super) fn record_trigger_loads(
     state: &mut SwipeState,
     entries: Vec<LoadedEntryKey>,
     repeat: bool,
@@ -237,11 +317,16 @@ fn apply_character_transitions(state: &mut SwipeState, events: &[CharacterTransi
     }
 }
 
-fn evaluate_triggers<'a>(state: &SwipeState, world: &GameWorld<'a>) -> Vec<&'a Trigger> {
+fn evaluate_triggers<'a>(
+    state: &SwipeState,
+    world: &GameWorld<'a>,
+    held_back_done_by: Option<&str>,
+) -> Vec<&'a Trigger> {
     let current_region_id = state.current_region_id(world.map);
     world
         .triggers
         .iter()
+        .filter(|trigger| held_back_done_by != Some(trigger.key.as_str()))
         .filter(|trigger| trigger_matches(trigger, state, current_region_id, world))
         .collect()
 }
@@ -276,6 +361,9 @@ fn trigger_matches(
         );
         return false;
     }
+    if !matches_objective(trigger, state, world) {
+        return false;
+    }
     if !matches_character_requirement(trigger, state, world, trigger_name) {
         return false;
     }
@@ -286,6 +374,50 @@ fn trigger_matches(
         return false;
     }
     true
+}
+
+fn matches_objective(trigger: &Trigger, state: &SwipeState, world: &GameWorld<'_>) -> bool {
+    let Some(objective_key) = trigger.objective.as_deref() else {
+        if trigger.after.is_some() {
+            tracing::warn!(
+                trigger_key = %trigger.key,
+                reason = "after_without_objective",
+                "Trigger skipped: after needs an Objective"
+            );
+            return false;
+        }
+        return true;
+    };
+    if !world
+        .objectives
+        .iter()
+        .any(|objective| objective.key == objective_key)
+    {
+        tracing::warn!(
+            trigger_key = %trigger.key,
+            objective_key = %objective_key,
+            reason = "missing_objective",
+            "Trigger skipped: the World has no Objective with its key"
+        );
+        return false;
+    }
+    let Some(ObjectiveProgress::Current { key, narrations }) = &state.objective else {
+        tracing::debug!(
+            trigger_key = %trigger.key,
+            reason = "objective_not_current",
+            "Trigger skipped"
+        );
+        return false;
+    };
+    let met = key == objective_key && *narrations >= trigger.after.unwrap_or(0);
+    if !met {
+        tracing::debug!(
+            trigger_key = %trigger.key,
+            reason = "objective_not_reached",
+            "Trigger skipped"
+        );
+    }
+    met
 }
 
 fn matches_character_requirement(

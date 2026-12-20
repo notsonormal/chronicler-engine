@@ -80,7 +80,7 @@ async fn test_a_run_on_a_fresh_game_plays_its_cycles_and_the_game_is_then_idle()
         );
         assert!(
             last.text
-                .starts_with(&format!("<LastMessage>\n{input}\n</LastMessage>")),
+                .starts_with(&format!("<LatestMessage>\n{input}\n</LatestMessage>")),
             "the Continue Job answers the Impersonate Input {input:?} as its last history message, got: {}",
             last.text
         );
@@ -341,8 +341,8 @@ async fn test_a_failed_options_run_writes_its_options_failure_and_the_run_goes_o
     );
 }
 
-const OFFERED_OPTIONS: &str = "<suggestion>Search the desk</suggestion>\
-<suggestion>Question the guard</suggestion><suggestion>Leave the hall</suggestion>";
+const OFFERED_OPTIONS: &str = "<Suggestion>Search the desk</Suggestion>\
+<Suggestion>Question the guard</Suggestion><Suggestion>Leave the hall</Suggestion>";
 const FIRST_OPTION: &str = "Search the desk";
 
 async fn always_on_game(

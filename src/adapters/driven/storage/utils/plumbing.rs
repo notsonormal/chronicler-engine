@@ -95,6 +95,10 @@ pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[
         version: 54,
         apply: create_images_table,
     },
+    MigrationStep {
+        version: 55,
+        apply: add_world_objectives_column,
+    },
 ];
 
 const _: () = {
@@ -310,6 +314,15 @@ fn add_lorebook_and_unprompted_entries_columns(conn: &Connection) -> Result<(), 
             "ALTER TABLE llm_messages ADD COLUMN unprompted_entries TEXT NOT NULL DEFAULT '[]';",
         )
         .db_context(CTX)?;
+    }
+    Ok(())
+}
+
+fn add_world_objectives_column(conn: &Connection) -> Result<(), EngineError> {
+    const CTX: &str = "Migration 55 (add_world_objectives_column) failed";
+    if !has_column(conn, "worlds", "objectives", CTX)? {
+        conn.execute_batch("ALTER TABLE worlds ADD COLUMN objectives TEXT NOT NULL DEFAULT '[]';")
+            .db_context(CTX)?;
     }
     Ok(())
 }

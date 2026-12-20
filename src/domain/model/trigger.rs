@@ -54,6 +54,12 @@ pub struct Trigger {
     pub region_id: Option<String>,
     #[serde(default, skip_serializing_if = "TriggerLoads::is_empty")]
     pub loads: TriggerLoads,
+    /// The Trigger fires only while the Objective with this key is current.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective: Option<String>,
+    /// The Trigger fires only once its Objective has been current for this many Narrations.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after: Option<u32>,
 }
 
 impl Trigger {
@@ -85,6 +91,9 @@ impl Trigger {
             && requirement.threshold == 0
         {
             return Err("Trigger condition 'fewer than 0 times' can never be true.".to_string());
+        }
+        if self.after.is_some() && self.objective.is_none() {
+            return Err("Trigger 'after' needs an Objective.".to_string());
         }
         Ok(())
     }

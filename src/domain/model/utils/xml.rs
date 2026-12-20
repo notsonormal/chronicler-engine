@@ -32,5 +32,5 @@ pub(crate) fn render_global_rules_xml(
         })
         .collect::<Vec<_>>()
         .join("\n");
-    Some(wrap_xml(&rules_text, "global_rules"))
+    Some(wrap_xml(&rules_text, "GlobalRules"))
 }

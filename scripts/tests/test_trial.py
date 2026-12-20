@@ -19,10 +19,12 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
+import blind_playtest  # noqa: E402
 import trial  # noqa: E402
 
 SCHEMA = SCRIPTS.parent / "src/adapters/driven/storage/utils/schema.sql"
@@ -1690,6 +1692,29 @@ class PackOfNewRowsTests(unittest.TestCase):
 
         self.assertEqual(pack.calls[0]["cover"]["held"], [1, 2])
 
+    def test_a_new_row_reads_its_history_inside_the_latest_message_tag(self):
+        call = stored_call(
+            5,
+            "narrator",
+            payload=payload_of(
+                ("system", "rules"),
+                ("user", "blocks before"),
+                ("assistant", f"<ConversationHistory>\n{OPENING}"),
+                ("user", f"<LatestMessage>\n{FIRST_INPUT}\n</LatestMessage>\n\n<GameState>"),
+            ),
+            answer=REPLY,
+            created="2026-11-02T10:00:09Z",
+        )
+        story = STORY + [story_entry(4, "A later entry.", "Narration")]
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+
+        pack = trial.load_pack(write_pack_folder(directory.name, [call], story))
+
+        cover = pack.calls[0]["cover"]
+        self.assertEqual(cover["held"], [1, 2])
+        self.assertEqual(cover["dropped"], [3, 4])
+
     def test_a_new_row_with_an_empty_history_holds_no_entry(self):
         call = stored_call(
             5,
@@ -2110,6 +2135,54 @@ class WaitTests(unittest.TestCase):
         self.assertIn("| Wait of the cut turns, Impersonate (median / largest) | 26.45 s / 26.45 s | - |", text)
 
 
+    def test_compare_names_two_packs_of_the_same_folder_name_apart(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        summary = {
+            "cycles": 1, "entries": 1, "seconds": 60, "tokens_in": 1, "tokens_out": 1,
+            "cached": 0, "failed": 0, "first_cut_call": None, "words_narration": [],
+            "words_input": [], "waits": {},
+        }
+        folders = []
+        for style in ("achiever", "explorer"):
+            folder = Path(directory.name) / style / "trial-1"
+            folder.mkdir(parents=True)
+            (folder / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
+            story = [story_entry(1, f"The {style} story begins.", "Narration")]
+            (folder / "story.json").write_text(json.dumps(story), encoding="utf-8")
+            folders.append(folder)
+
+        text = trial.compare_packs(folders, Path(directory.name) / "compare.md").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("| | achiever/trial-1 | explorer/trial-1 |", text)
+        self.assertIn("**achiever/trial-1** — Narration", text)
+        self.assertIn("**explorer/trial-1** — Narration", text)
+
+    def test_compare_names_packs_of_one_folder_by_their_own_name(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        summary = {
+            "cycles": 1, "entries": 1, "seconds": 60, "tokens_in": 1, "tokens_out": 1,
+            "cached": 0, "failed": 0, "first_cut_call": None, "words_narration": [],
+            "words_input": [], "waits": {},
+        }
+        folders = []
+        for name in ("trial-1", "trial-2"):
+            folder = Path(directory.name) / name
+            folder.mkdir()
+            (folder / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
+            (folder / "story.json").write_text("[]", encoding="utf-8")
+            folders.append(folder)
+
+        text = trial.compare_packs(folders, Path(directory.name) / "compare.md").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("| | trial-1 | trial-2 |", text)
+
+
 class CardChangeTrialTests(unittest.TestCase):
     def make_card_db(self):
         conn = make_db()
@@ -2272,6 +2345,229 @@ class CardChangeTrialTests(unittest.TestCase):
         trial.export_pack(pack_path)
         pack_md = (pack_path / "pack.md").read_text(encoding="utf-8")
         self.assertEqual(pack_md.count("### Card changes"), 1)
+
+
+def objective_entry(entry_id, message_type, objective, event_header=None):
+    """A story entry whose Swipe state names the Objective: `(key, narrations)` or `"done"`."""
+    progress = {"current": {"key": objective[0], "narrations": objective[1]}} if objective != "done" else "done"
+    return {
+        **story_entry(entry_id, f"text {entry_id}", message_type),
+        "message_type": message_type,
+        "event_header": event_header,
+        "state": json.dumps({"objective": progress}),
+    }
+
+
+def write_world_objectives(directory, world, keys):
+    folder = Path(directory) / world
+    folder.mkdir()
+    (folder / "objectives.json").write_text(
+        json.dumps([{"key": key, "direction": "pressure", "done_when": "it happened"} for key in keys]),
+        encoding="utf-8",
+    )
+
+
+STORY_OF_THREE_OBJECTIVES = [
+    objective_entry(1, "Narration", ("meet", 0)),
+    objective_entry(2, "Input", ("meet", 0)),
+    objective_entry(3, "Narration", ("meet", 1)),
+    objective_entry(4, "Input", ("meet", 1)),
+    objective_entry(5, "Narration", ("run", 0)),
+    objective_entry(6, "Narration", ("run", 0), event_header="The Alarm"),
+    objective_entry(7, "Input", ("run", 0)),
+    objective_entry(8, "Narration", ("run", 1)),
+    objective_entry(9, "Input", ("run", 1)),
+    objective_entry(10, "Narration", ("run", 2)),
+    objective_entry(11, "Narration", ("run", 2), event_header="The Cellar"),
+    objective_entry(12, "Input", ("run", 2)),
+    objective_entry(13, "Narration", ("hide", 0)),
+]
+
+
+class ObjectiveRecordTests(unittest.TestCase):
+    def record(self, story, keys=("meet", "run", "hide", "leave")):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        write_world_objectives(directory.name, "w", keys)
+        with mock.patch.object(trial, "WORLDS_DIR", Path(directory.name)):
+            return trial.objective_record({"world": "w"}, story)
+
+    def rows(self, story, **options):
+        return {row["key"]: row for row in self.record(story, **options)["objectives"]}
+
+    def test_an_objective_is_done_at_the_first_message_whose_state_names_a_later_one(self):
+        rows = self.rows(STORY_OF_THREE_OBJECTIVES)
+
+        self.assertEqual(rows["meet"]["became_current"], "start")
+        self.assertEqual(rows["meet"]["done_at"], 5)
+        self.assertEqual(rows["run"]["became_current"], 5)
+        self.assertEqual(rows["run"]["done_at"], 13)
+        self.assertEqual(rows["hide"]["became_current"], 13)
+        self.assertIsNone(rows["hide"]["done_at"])
+
+    def test_the_narrations_are_counted_from_the_messages_and_an_event_narration_apart(self):
+        rows = self.rows(STORY_OF_THREE_OBJECTIVES)
+
+        self.assertEqual(rows["meet"]["narrations"], 2, "Messages 3 and 5; the opening counts for none")
+        self.assertEqual(rows["run"]["narrations"], 3, "Messages 8, 10 and 13, which ends it")
+        self.assertEqual(rows["run"]["event_narrations"], 2)
+        self.assertEqual(rows["meet"]["event_narrations"], 0)
+        self.assertEqual(rows["hide"]["narrations"], 0)
+
+    def test_the_count_that_the_swipe_state_keeps_confirms_it(self):
+        rows = self.rows(STORY_OF_THREE_OBJECTIVES)
+
+        self.assertEqual(rows["meet"]["state_narrations"], 1, "the ending Narration is in no state of it")
+        self.assertTrue(all(row["count_matches"] for row in rows.values() if row["became_current"] != "not reached"))
+
+    def test_a_count_that_the_swipe_state_does_not_confirm_is_marked(self):
+        story = [dict(entry) for entry in STORY_OF_THREE_OBJECTIVES]
+        story[2] = objective_entry(3, "Narration", ("meet", 0))
+        story[3] = objective_entry(4, "Input", ("meet", 0))
+
+        rows = self.rows(story)
+
+        self.assertFalse(rows["meet"]["count_matches"])
+
+    def test_an_objective_that_no_message_reached_shows_not_reached(self):
+        rows = self.rows(STORY_OF_THREE_OBJECTIVES)
+
+        self.assertEqual(rows["leave"]["became_current"], "not reached")
+        summary = trial.objective_summary(self.record(STORY_OF_THREE_OBJECTIVES))
+        self.assertEqual(summary["not_reached"], ["leave"])
+
+    def test_the_objectives_before_the_start_of_a_later_scenario_are_marked(self):
+        story = [
+            objective_entry(1, "Narration", ("hide", 0)),
+            objective_entry(2, "Input", ("hide", 0)),
+            objective_entry(3, "Narration", ("leave", 0)),
+        ]
+
+        rows = self.rows(story)
+
+        self.assertEqual(rows["meet"]["became_current"], "before the start")
+        self.assertEqual(rows["run"]["became_current"], "before the start")
+        self.assertEqual(rows["hide"]["became_current"], "start")
+        self.assertEqual(rows["hide"]["done_at"], 3)
+        self.assertEqual(rows["leave"]["became_current"], 3)
+
+    def test_the_last_objective_done_reads_the_done_state(self):
+        story = [
+            objective_entry(1, "Narration", ("leave", 0)),
+            objective_entry(2, "Input", ("leave", 0)),
+            objective_entry(3, "Narration", "done"),
+        ]
+
+        rows = self.rows(story)
+
+        self.assertEqual(rows["leave"]["done_at"], 3)
+        self.assertEqual(rows["leave"]["narrations"], 1)
+
+    def test_the_longest_stretch_with_no_objective_done_counts_messages_between_two_progress_points(self):
+        stretch = self.record(STORY_OF_THREE_OBJECTIVES)["longest_stretch"]
+
+        self.assertEqual(stretch, {"messages": 8, "from_message": 5, "to_message": 13, "open": False})
+
+    def test_a_stretch_that_runs_to_the_end_of_the_story_is_open(self):
+        story = STORY_OF_THREE_OBJECTIVES[:4] + [
+            objective_entry(5, "Narration", ("meet", 2)),
+            objective_entry(6, "Input", ("meet", 2)),
+            objective_entry(7, "Narration", ("meet", 3)),
+        ]
+
+        stretch = self.record(story)["longest_stretch"]
+
+        self.assertEqual(stretch, {"messages": 6, "from_message": 1, "to_message": 7, "open": True})
+
+    def test_a_story_whose_states_name_no_objective_has_no_record(self):
+        self.assertIsNone(self.record([story_entry(1, "text", "Narration"), story_entry(2, "text", "Input")]))
+
+    def test_a_world_without_objectives_has_no_record(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        with mock.patch.object(trial, "WORLDS_DIR", Path(directory.name)):
+            self.assertIsNone(trial.objective_record({"world": "none"}, STORY_OF_THREE_OBJECTIVES))
+
+
+class ObjectivePackTests(unittest.TestCase):
+    """The record reaches the files that `trial.py export` and a blind run write."""
+
+    def setUp(self):
+        self.conn = make_db()
+        self.addCleanup(self.conn.close)
+        create_game_2(self.conn)
+        play_cycles(self.conn, 3)
+        message_ids = [row["id"] for row in trial.rows(self.conn, "select id from messages where game_id = 2 order by id")]
+        for message_id, objective in zip(
+            message_ids, [("meet", 0), ("meet", 0), ("meet", 1), ("meet", 1), ("run", 0), ("run", 0), ("run", 1)]
+        ):
+            self.conn.execute(
+                "update message_swipes set state = ? where message_id = ?",
+                (json.dumps({"objective": {"current": {"key": objective[0], "narrations": objective[1]}}}), message_id),
+            )
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        write_world_objectives(self.directory.name, "redmist_estate", ["meet", "run", "hide"])
+        patch = mock.patch.object(trial, "WORLDS_DIR", Path(self.directory.name))
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def pack(self, folder):
+        setup = trial.load_setup(write_setup(self.directory.name, cycles=3))
+        folder.mkdir(parents=True)
+        (folder / "setup.json").write_text(
+            json.dumps(trial.setup_snapshot(self.conn, setup, 2)), encoding="utf-8"
+        )
+        trial.rebuild(self.conn, folder)
+        return folder
+
+    def objective_rows(self, pack):
+        return {row["key"]: row for row in json.loads((pack / "objectives.json").read_text(encoding="utf-8"))["objectives"]}
+
+    def test_export_writes_the_record_the_table_and_the_summary(self):
+        pack = self.pack(Path(self.directory.name) / "trial-1")
+        (pack / "objectives.json").unlink()
+
+        trial.cmd_export(argparse.Namespace(pack=str(pack)))
+
+        rows = self.objective_rows(pack)
+        self.assertEqual(rows["meet"]["done_at"], rows["run"]["became_current"])
+        self.assertEqual(rows["hide"]["became_current"], "not reached")
+        report = (pack / "pack.md").read_text(encoding="utf-8")
+        self.assertIn("## Objectives", report)
+        self.assertIn("| `hide` | not reached | - | - | - |", report)
+        summary = json.loads((pack / "summary.json").read_text(encoding="utf-8"))
+        self.assertEqual(summary["objectives"]["not_reached"], ["hide"])
+        compare = trial.compare_packs([pack], pack.parent / "compare.md").read_text(encoding="utf-8")
+        self.assertIn("| Objectives done / not reached | 1 / 1 |", compare)
+        self.assertIn("| Longest stretch with no Objective done (Messages) |", compare)
+
+    def test_a_blind_pack_has_the_record_beside_the_blind_section(self):
+        pack = self.pack(Path(self.directory.name) / "out/achiever/trial-1")
+        (pack / "objectives.json").unlink()
+        player_json = {
+            "style": "achiever",
+            "connection": {"provider": "P", "model": "m", "reasoning_effort": "none"},
+            "budget_dollars": 0.5,
+            "calls": 1,
+            "spent": 0.0,
+        }
+
+        blind_playtest.write_blind_pack(pack, player_json)
+
+        self.assertEqual(self.objective_rows(pack)["meet"]["narrations"], 2)
+        report = (pack / "pack.md").read_text(encoding="utf-8")
+        self.assertIn("## Objectives", report)
+        self.assertIn("## Blind playtest", report)
+
+    def test_a_pack_of_a_world_without_objectives_writes_no_record(self):
+        (Path(self.directory.name) / "redmist_estate/objectives.json").unlink()
+
+        pack = self.pack(Path(self.directory.name) / "trial-1")
+
+        self.assertFalse((pack / "objectives.json").exists())
+        self.assertNotIn("## Objectives", (pack / "pack.md").read_text(encoding="utf-8"))
+        self.assertIsNone(json.loads((pack / "summary.json").read_text(encoding="utf-8"))["objectives"])
 
 
 if __name__ == "__main__":

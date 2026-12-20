@@ -1,0 +1,12 @@
+{
+ "kind": "objective",
+ "description": "One case for each Narration and event Narration in the window of each Objective of the PK Girl runs that asks an 'and' sentence, for the objective kind; the story of each request is the story of the stored narrator call that wrote the Narration.",
+ "source": "/home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials-2/achiever/trial-1, /home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials-2/explorer/trial-1, /home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials-2/killer/trial-1, /home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials-2/socialiser/trial-1, /home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials-2/trial-1, /home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials/socialiser/trial-1",
+ "source_commit": "72a3c7c8",
+ "source_commit_basis": "known: the ticket 15 runs played new-worlds/integration before 72a3c7c8 and the ticket 19 runs at 72a3c7c8",
+ "made_by": "python scripts/eval/loop.py cases objective-and --parts /home/moridin84/.local/share/chronicler-evidence/new-worlds/done-check/and-parts.json --marks /home/moridin84/.local/share/chronicler-evidence/new-worlds/done-check/marks.jsonl --name objective-pk-girl-and --source-commit 72a3c7c8 --source-commit-basis 'known: the ticket 15 runs played new-worlds/integration before 72a3c7c8 and the ticket 19 runs at 72a3c7c8'",
+ "name": "objective-pk-girl-and",
+ "cases": 291,
+ "labels_sha256": "5113c3b9eced7e3d98802895a5f2520cb83e2ae7d0c62d844910a3da0307a453",
+ "labels_frozen_at": "2026-12-19T21:52:53Z"
+}

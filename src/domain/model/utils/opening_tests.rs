@@ -57,6 +57,7 @@ fn scenario_opening_text_loads_named_keyed_entries_at_message_zero() {
             text: "{{user}} and Laurie pass Katryn at the iron gate.".to_string(),
             characters_present: vec!["laurie".to_string()],
             fired_triggers: vec![],
+            objective: None,
         }],
         ..Default::default()
     };
@@ -83,4 +84,54 @@ fn scenario_opening_text_loads_named_keyed_entries_at_message_zero() {
         loaded.get(&LoadedEntryKey::Character("laurie".to_string())),
         None
     );
+}
+
+#[test]
+fn the_direction_of_the_objective_that_a_scenario_starts_at_loads_named_keyed_entries_at_message_zero()
+ {
+    use crate::domain::model::lorebook::{EntryMode, LoadedEntryKey, LoreEntry, Lorebook};
+    use crate::domain::model::objective::Objective;
+    use crate::domain::model::scenario::StartingScenario;
+
+    let objective = |key: &str, direction: &str| Objective {
+        key: key.to_string(),
+        direction: direction.to_string(),
+        done_when: None,
+        done_by: None,
+    };
+    let scenario = |id: &str, objective: Option<&str>| StartingScenario {
+        id: id.to_string(),
+        name: id.to_string(),
+        description: String::new(),
+        starting_room_id: "start".to_string(),
+        text: "The inn is quiet.".to_string(),
+        characters_present: vec![],
+        fired_triggers: vec![],
+        objective: objective.map(str::to_string),
+    };
+    let world = WorldCard {
+        name: "Test World".to_string(),
+        lorebook: Lorebook {
+            character_modes: vec![],
+            entries: vec![LoreEntry {
+                key: "vault".to_string(),
+                name: "Vault".to_string(),
+                text: "Hidden.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec!["vault".to_string()],
+            }],
+        },
+        scenarios: vec![scenario("early", None), scenario("late", Some("second"))],
+        objectives: vec![
+            objective("first", "The storm presses."),
+            objective("second", "The vault hums under the floor."),
+        ],
+        ..Default::default()
+    };
+
+    let opening = opening_message(&world, "Julian", &HashMap::new());
+
+    let vault = LoadedEntryKey::Lore("vault".to_string());
+    assert_eq!(opening.swipes[0].state.loaded_entries.get(&vault), None);
+    assert_eq!(opening.swipes[1].state.loaded_entries.get(&vault), Some(0));
 }

@@ -47,6 +47,7 @@ pub(crate) struct MovementParseResult {
 pub(crate) struct QuantifierReading {
     pub characters: QuantifierParseResult,
     pub movement: MovementParseResult,
+    pub objective_done: bool,
 }
 
 impl QuantifierReading {
@@ -55,6 +56,7 @@ impl QuantifierReading {
             present: self.characters.character_ids,
             destination: self.movement.destination,
             new_room_description: self.movement.new_room_description,
+            objective_done: self.objective_done,
         }
     }
 }
@@ -70,4 +72,7 @@ pub struct QuantifierPromptContext<'a> {
     pub all_rooms: &'a [RoomInfo],
     pub latest_message: &'a str,
     pub quantifier_prompt_override: Option<String>,
+    /// The "done when" sentence of the current Objective. The Quantifier is asked about it
+    /// only when this is set.
+    pub objective_done_when: Option<&'a str>,
 }

@@ -502,11 +502,18 @@ fn restore_summary_columns(conn: &Connection) {
 }
 
 fn drop_v52_columns(conn: &Connection) {
+    drop_objectives_column(conn);
     conn.execute_batch(
         "ALTER TABLE worlds DROP COLUMN lorebook;
          ALTER TABLE llm_messages DROP COLUMN unprompted_entries;",
     )
     .unwrap();
+}
+
+/// A database before step 55 has no `objectives` column, though the fresh schema holds it.
+fn drop_objectives_column(conn: &Connection) {
+    conn.execute_batch("ALTER TABLE worlds DROP COLUMN objectives;")
+        .unwrap();
 }
 
 fn prepare_v46_database(conn: &Connection) {
@@ -828,6 +835,7 @@ fn test_a_v51_database_upgrades_to_v52_and_adds_lorebook_and_unprompted_entries(
 
 fn prepare_v52_database(conn: &Connection) {
     migrate_up_to(conn, MIGRATION_STEPS, 52).unwrap();
+    drop_objectives_column(conn);
 }
 
 #[test]
@@ -847,6 +855,7 @@ const IMAGES_STEP: i32 = 54;
 
 fn prepare_database_before_images(conn: &Connection) {
     migrate_up_to(conn, MIGRATION_STEPS, IMAGES_STEP - 1).unwrap();
+    drop_objectives_column(conn);
 }
 
 #[test]
@@ -859,4 +868,41 @@ fn test_migration_54_creates_images_table_matching_fresh_schema() {
     run_migrations(&conn).unwrap();
 
     assert!(table_names(&conn).contains(&"images".to_string()));
+}
+
+const OBJECTIVES_STEP: i32 = 55;
+
+fn prepare_database_before_objectives(conn: &Connection) {
+    migrate_up_to(conn, MIGRATION_STEPS, OBJECTIVES_STEP - 1).unwrap();
+    drop_objectives_column(conn);
+}
+
+#[test]
+fn test_a_v54_database_upgrades_to_v55_and_gives_each_world_no_objectives() {
+    assert_same_schema_as_fresh(prepare_database_before_objectives);
+    let db_file = tempfile::NamedTempFile::new().unwrap();
+    {
+        let conn = Connection::open(db_file.path()).unwrap();
+        prepare_database_before_objectives(&conn);
+        assert!(!has_column(&conn, "worlds", "objectives"));
+        conn.execute(
+            "INSERT INTO worlds (id, key, name, created_at, updated_at)
+             VALUES (1, 'legacy_world', 'Legacy World', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO maps (world_id, map_data, created_at, updated_at)
+             VALUES (1, '{\"overworld\":{\"id\":\"m\",\"name\":\"M\",\"regions\":[]}}',
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+    }
+
+    let pool = DbPool::new(db_file.path().to_str().unwrap()).unwrap();
+    assert_eq!(user_version(&pool.conn()), LATEST_VERSION);
+    let storage = Storage::new_sqlite(pool);
+    let world = storage.require_world("legacy_world").unwrap();
+    assert!(world.world_card.objectives.is_empty());
 }

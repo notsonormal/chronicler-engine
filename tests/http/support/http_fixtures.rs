@@ -122,8 +122,8 @@ pub fn room_header_of(state: &AppState, message: u64) -> Option<String> {
         .room_header
 }
 
-pub const OFFERED_SET: &str = "<suggestion>Search the desk</suggestion>\
-<suggestion>Question the guard</suggestion><suggestion>Leave the hall</suggestion>";
+pub const OFFERED_SET: &str = "<Suggestion>Search the desk</Suggestion>\
+<Suggestion>Question the guard</Suggestion><Suggestion>Leave the hall</Suggestion>";
 
 pub fn seeded_storage_with_initial_game() -> (Arc<Storage>, String, String, i64) {
     let storage = Arc::new(empty_sqlite_storage());
@@ -367,6 +367,7 @@ pub fn two_scenario_data(default_scenario_id: Option<&str>) -> TestData {
                 text: FIRST_TEXT.to_string(),
                 characters_present: vec!["carla".to_string()],
                 fired_triggers: vec![],
+                objective: None,
             },
             StartingScenario {
                 id: "hall".to_string(),
@@ -376,6 +377,7 @@ pub fn two_scenario_data(default_scenario_id: Option<&str>) -> TestData {
                 text: SECOND_TEXT.to_string(),
                 characters_present: vec!["giles".to_string()],
                 fired_triggers: vec![],
+                objective: None,
             },
         ],
         default_scenario_id: default_scenario_id.map(str::to_string),
@@ -399,4 +401,25 @@ pub async fn create_game_in(app: &axum::Router, state: &AppState) -> u64 {
     let opening = story_of(state);
     assert_eq!(opening.len(), 1, "a new Game holds its opening Message");
     opening[0].id
+}
+
+/// Saves the settings of the active Game through the settings form, after `change`.
+pub async fn save_game_settings(
+    app: &axum::Router,
+    state: &AppState,
+    change: impl FnOnce(&mut GameSettings),
+) {
+    let game = active_game(state);
+    let mut settings = game.settings.clone();
+    change(&mut settings);
+    let response = post_form(
+        app,
+        &format!("/games/{}/settings", game.id),
+        &game_settings_body(&game.display_name, &settings),
+    )
+    .await;
+    assert!(
+        response.status().is_success(),
+        "the Save of the Game settings should succeed"
+    );
 }

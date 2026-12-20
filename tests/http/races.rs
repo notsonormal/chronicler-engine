@@ -723,6 +723,7 @@ fn always_on_world_card() -> WorldCard {
             text: WORLD_OPENING_TEXT.to_string(),
             characters_present: vec![],
             fired_triggers: vec![],
+            objective: None,
         }],
         ..Default::default()
     }
@@ -1048,6 +1049,8 @@ fn event_trigger() -> chronicler_engine::domain::model::trigger::Trigger {
         room_id: None,
         region_id: None,
         loads: TriggerLoads::default(),
+        objective: None,
+        after: None,
     }
 }
 
@@ -1750,9 +1753,9 @@ async fn test_save_game_settings_refuses_autoplay_before_checking_presets() {
 }
 
 const LATE_OPTIONS_A: &str =
-    "<suggestion>Stale Option Alpha</suggestion><suggestion>Stale Option Beta</suggestion>";
+    "<Suggestion>Stale Option Alpha</Suggestion><Suggestion>Stale Option Beta</Suggestion>";
 const FRESH_OPTIONS_B: &str =
-    "<suggestion>Fresh Option One</suggestion><suggestion>Fresh Option Two</suggestion>";
+    "<Suggestion>Fresh Option One</Suggestion><Suggestion>Fresh Option Two</Suggestion>";
 
 async fn wait_for_dock_option(state: &AppState, game: GameId, expected: &str) {
     let found = crate::test_utils::wait_for_condition_async(

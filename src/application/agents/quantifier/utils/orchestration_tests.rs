@@ -46,6 +46,7 @@ fn test_quantifier_retry_on_low_confidence() {
         all_rooms: &[],
         latest_message: "I look around.",
         quantifier_prompt_override: None,
+        objective_done_when: None,
     };
 
     let recorder = make_test_recorder(Arc::new(MockBackend::default().with_prompt_responses(
@@ -80,6 +81,7 @@ fn test_quantifier_no_retry_when_high_confidence() {
         all_rooms: &[],
         latest_message: "I look around.",
         quantifier_prompt_override: None,
+        objective_done_when: None,
     };
 
     let recorder = make_test_recorder(Arc::new(MockBackend::default().with_prompt_responses(
@@ -167,6 +169,7 @@ fn determine_characters_with_settings(
         characters: &characters,
         present: scene_characters.to_vec(),
         loaded_entries: crate::domain::model::lorebook::LoadedEntries::none(),
+        objective: None,
     };
     let input = HookInput {
         text: Some(latest_message),
@@ -332,6 +335,7 @@ fn test_quantifier_retry_on_llm_error() {
         all_rooms: &[],
         latest_message: "I look around.",
         quantifier_prompt_override: None,
+        objective_done_when: None,
     };
 
     let recorder = recorder_with(Arc::new(
@@ -371,6 +375,7 @@ fn test_the_request_lists_the_added_rooms_after_the_map_rooms_in_id_order() {
         characters: &characters,
         present: vec![],
         loaded_entries: crate::domain::model::lorebook::LoadedEntries::none(),
+        objective: None,
     };
     let story: Vec<StoryRow> = Vec::new();
     let input = HookInput {
@@ -391,7 +396,7 @@ fn test_the_request_lists_the_added_rooms_after_the_map_rooms_in_id_order() {
 
     let system = model.calls()[0].system_prompt();
     let rooms_block = system
-        .split("<available_rooms>")
+        .split("<AvailableRooms>")
         .nth(1)
         .expect("a Room list");
     let ids: Vec<&str> = rooms_block
@@ -423,6 +428,7 @@ fn test_cut_quantifier_retries_then_degrades_and_empty_json_list_stays_valid() {
         all_rooms: &[],
         latest_message: "I look around.",
         quantifier_prompt_override: None,
+        objective_done_when: None,
     };
 
     let storage = Arc::new(Storage::new_in_memory());

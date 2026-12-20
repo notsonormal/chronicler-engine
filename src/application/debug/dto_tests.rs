@@ -19,6 +19,8 @@ fn the_debug_state_answers_every_field() {
         fired_triggers: BTreeSet::new(),
         loaded_entries: LoadedEntries::new(),
         held_by_repeating_triggers: BTreeSet::new(),
+        objective: None,
+        objective_narrations: None,
         narration_history_tail: vec![],
         narration_history_length: 0,
         added_rooms: vec![],
@@ -52,6 +54,8 @@ fn the_debug_state_answers_every_field() {
             "model_name",
             "narration_history_length",
             "narration_history_tail",
+            "objective",
+            "objective_narrations",
             "step",
         ],
         "the debug state answers each field that a reader of the endpoint uses"

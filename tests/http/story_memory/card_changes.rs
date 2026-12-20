@@ -223,7 +223,7 @@ async fn test_persona_relationship_reaches_narration_impersonate_and_options() {
         .turn("You look around.")
         .turn("You check the ledger.")
         .turn("I glance at Test Character.")
-        .options("<suggestion>Ask carefully</suggestion><suggestion>Wait</suggestion><suggestion>Leave</suggestion>")
+        .options("<Suggestion>Ask carefully</Suggestion><Suggestion>Wait</Suggestion><Suggestion>Leave</Suggestion>")
         .turn("A fresh game opens.");
 
     let story = StoryApp::new(model, ONE_CUT);

@@ -72,7 +72,7 @@ Each Swipe holds one **Swipe state**. The **current state** is the Swipe state o
 
 - The **start state** of a Message is the Swipe state of the active Swipe of the Message before it. `Tail` derives the start state and the current state.
 - The World writes the first Swipes of the **opening Narration**: one for each Scenario, or one empty Swipe when the World has none. Each holds its opening text and starting Swipe state. Each Scenario seeds its fired Triggers and pre-loads any keyed Character in its starting cast. It also scans its opening text for keyed Lorebook matches. The opening Narration has no Message before it, so its start state comes from a Swipe the World wrote.
-- A Swipe state stores the ids of the Characters present, encounters, fired Trigger keys, loaded keyed entries (with their anchor Message id), and entries held by matching repeating Triggers. The engine resolves those ids against the World in id order and skips any missing id with a warning.
+- A Swipe state stores the ids of the Characters present, encounters, fired Trigger keys, loaded keyed entries (with their anchor Message id), entries held by matching repeating Triggers, and the Objective progress. The engine resolves those ids against the World in id order and skips any missing id with a warning. The Objective progress is the key of the current Objective with its count of Narrations, or "done" after the last one. A state without it has no Objective. An Objective key that the World lacks is skipped with a warning. The debug state (`GET /debug/state`) shows `objective` (the key or null) and `objective_narrations`.
 - A Job or a Game create writes each Swipe's state. While the Game is idle, the player can also change the Room on the active Swipe of the last Message. A player-chosen Room carries onto the start state of a Retry or Rewrite of that Message. A new Message starts in that Room and clears the player-chosen mark. A Quantifier move sets the new Room and clears that mark. A Job writes the **pre-analysis state** at the text save, then the **analysed state** at the state update.
 - A Retry adds a Swipe to the last Message, from the start state of that Message. Only a Message that the model wrote has a Retry. Retry, Swipe switch, or Message delete rolls back loaded entries with the Swipe state.
 - The **memory entries** and **card changes** that a Job writes belong to the Swipe that the Job saves, beside its Swipe state. Only the memory writer writes card changes today. A call reads the memory entries and card changes of the active Swipes before its place. A swipe switch or delete changes them with the Swipe.
@@ -91,6 +91,7 @@ A Scenario sets, for its Swipe:
 - the opening text, which is the text of the Swipe.
 - the Characters present. Each one starts with one meeting and counts as meeting. A keyed Character in the list loads at the opening. A keyed Character or lore entry that the opening text names loads too.
 - the fired Triggers. A non-repeating Trigger in the list never fires in that Game, so its loads never apply.
+- the starting Objective, else the World's first Objective. Every earlier Objective counts as done, and the keyed entries that its direction names load at the opening.
 
 Some parts reach a prompt or the screen:
 
@@ -102,13 +103,13 @@ A Scenario cannot set a meeting count other than one, and it cannot stage a Trig
 
 ## The Game Rules
 
-`game_rules::apply` holds the game rules: movement, the Characters present and the Triggers. The Job calls it once per generation. `game_rules::apply` returns the new Swipe state and the event record of a fired Trigger. A destination names a Room by its id, else by a loose spelling of a Room's name or id (`name_key` in `added_rooms.rs`). Map Rooms come before added Rooms. A destination that names no Room becomes an added Room. The Quantifier gives the added Room its name, and its description when the answer gives one. A later destination that names an added Room moves the player there again.
+`game_rules::apply` holds the game rules: movement, the Characters present, the Objectives and the Triggers. The Job calls it once per generation. `game_rules::apply` returns the new Swipe state and the event record of a fired Trigger. A destination names a Room by its id, else by a loose spelling of a Room's name or id (`name_key` in `added_rooms.rs`). Map Rooms come before added Rooms. A destination that names no Room becomes an added Room. The Quantifier gives the added Room its name, and its description when the answer gives one. A later destination that names an added Room moves the player there again.
 
 `add_room` in `added_rooms.rs` makes every added Room, for the Quantifier and for the player. Each new added Room inherits the Region id of the Room the Persona moved from. The id is `added_` and the words of the name joined by `_`, with `_2`, `_3` and so on on a clash. The player's Room form always makes a new Room, even when the name matches one. The player chose "new" and wrote a description for it. Stored Games keep the ids they have, such as `dynamic_1700000000`, and the Swipe state keeps its rooms under the stored key `dynamic_rooms`.
 
 ### Trigger Evaluation
 
-World Triggers carry an optional encounter condition on one Character, and an optional place condition on one Room or Region (never both). They also carry a list of keyed Characters and lore entries to load, and an optional event Narration direction. The game rules check every Trigger in World order. They skip, with a warning, any Trigger that names a missing Character, Room, or Region, or whose conditions pair invalidly.
+World Triggers carry an optional encounter condition on one Character, and an optional place condition on one Room or Region (never both). They also carry a list of keyed Characters and lore entries to load, and an optional event Narration direction. The game rules check every Trigger in World order. They skip, with a warning, any Trigger that names a missing Character, Room, Region or Objective, or whose conditions pair invalidly. A Trigger can also name an Objective and a count of Narrations (`after`). It then matches only while that Objective is current with at least that count.
 
 Every matching Trigger loads its keyed entries into the Swipe state at the current Message. Any anchor still inside the kept history stays unchanged. When an existing anchor lies outside the kept history, a firing one-shot Trigger re-anchors it at the current Message. A repeating Trigger entering a hold does the same. Matching repeating Triggers hold their entries until a later evaluation no longer matches them. Entries already held across a history cut keep their existing anchor.
 
@@ -116,8 +117,10 @@ Non-repeating load-only Triggers mark themselves fired at once. Only the first m
 
 1. Movement resolves.
 2. The game rules set the Characters present from the Quantifier result.
-3. Trigger requirements read the encounters and the fired Trigger keys on the Swipe state, before the next part of the generation changes them.
-4. Character enter and leave events update `currently_meeting` and `times_met`. `times_met` counts the visits of a Character. A visit starts when the Character joins the Characters present. The Characters present at the Scenario start make the first visit.
+3. The Objective steps run. A Narration adds one to the count. If the Quantifier asked `objective_done` of this generation (a Narration or an event Narration), the current Objective has a "done when" sentence and the answer is true, the next Objective becomes current with a count of 0. The direction of the new Objective loads the keyed entries that it names, at this Message. The `done_by` Trigger of an Objective that just became current waits for the next apply.
+4. Trigger requirements read the encounters, the fired Trigger keys and the Objective on the Swipe state, before the next part of the generation changes them. A Trigger that names an Objective reads the state after step 3.
+5. A fired Trigger that is the `done_by` of the current Objective makes the next Objective current, as step 3 does. A load-only Trigger fires when it matches. An event Trigger fires when it is the first matching one with an event direction. The event Narration that it writes then shows the new direction. The game rules log a warning when the World has no Trigger with the `done_by` key.
+6. Character enter and leave events update `currently_meeting` and `times_met`. `times_met` counts the visits of a Character. A visit starts when the Character joins the Characters present. The Characters present at the Scenario start make the first visit.
 
 ## Document References
 

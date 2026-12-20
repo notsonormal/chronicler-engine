@@ -208,6 +208,7 @@ async fn test_a_world_update_keeps_the_default_scenario_only_while_the_form_hold
         text: "You arrive.".to_string(),
         characters_present: vec![],
         fired_triggers: vec![],
+        objective: None,
     };
     let world = WorldCard {
         key: "scenario_world".to_string(),
@@ -1048,6 +1049,8 @@ async fn test_worlds_preview_renders_each_tree_item_kind_http() {
                 room_id: Some("entrance_hall".to_string()),
                 region_id: None,
                 loads: Default::default(),
+                objective: None,
+                after: None,
             },
             Trigger {
                 key: "carla_check".to_string(),
@@ -1064,6 +1067,8 @@ async fn test_worlds_preview_renders_each_tree_item_kind_http() {
                 room_id: None,
                 region_id: None,
                 loads: Default::default(),
+                objective: None,
+                after: None,
             },
         ],
         ..Default::default()
@@ -1269,6 +1274,8 @@ async fn test_worlds_preview_flags_missing_character_and_room_http() {
                 room_id: None,
                 region_id: None,
                 loads: Default::default(),
+                objective: None,
+                after: None,
             },
             Trigger {
                 key: "missing_room_trig".to_string(),
@@ -1285,6 +1292,8 @@ async fn test_worlds_preview_flags_missing_character_and_room_http() {
                 room_id: Some("lost_room".to_string()),
                 region_id: None,
                 loads: Default::default(),
+                objective: None,
+                after: None,
             },
         ],
         ..Default::default()
@@ -1455,6 +1464,8 @@ async fn test_world_whose_key_holds_colon_can_be_selected_http() {
             room_id: None,
             region_id: None,
             loads: Default::default(),
+            objective: None,
+            after: None,
         }],
         ..Default::default()
     };
@@ -1540,6 +1551,8 @@ async fn test_world_update_preserves_lorebook_and_triggers_http() {
             characters: vec!["katryn".to_string()],
             lore: vec!["rosa_complex".to_string()],
         },
+        objective: None,
+        after: None,
     }];
     let world = WorldCard {
         key: "lore_world".to_string(),
@@ -1570,4 +1583,63 @@ async fn test_world_update_preserves_lorebook_and_triggers_http() {
     assert_eq!(stored.name, "Edited Lore World");
     assert_eq!(stored.triggers, triggers);
     assert_eq!(stored.lorebook, lorebook);
+}
+
+// [docs/specs/worlds.md] SCENARIO: 25
+#[tokio::test]
+async fn test_world_update_preserves_objectives_and_the_objective_of_a_scenario_http() {
+    use chronicler_engine::domain::model::objective::Objective;
+
+    let objectives = vec![
+        Objective {
+            key: "arrive".to_string(),
+            direction: "The storm presses.".to_string(),
+            done_when: Some("The Persona sat down.".to_string()),
+            done_by: None,
+        },
+        Objective {
+            key: "leave".to_string(),
+            direction: "The door waits.".to_string(),
+            done_when: None,
+            done_by: None,
+        },
+    ];
+    let scenario = StartingScenario {
+        id: "late".to_string(),
+        name: "Late".to_string(),
+        description: "Starts at the second Objective.".to_string(),
+        starting_room_id: "start".to_string(),
+        text: "The inn is quiet.".to_string(),
+        characters_present: vec![],
+        fired_triggers: vec![],
+        objective: Some("leave".to_string()),
+    };
+    let world = WorldCard {
+        key: "story_world".to_string(),
+        name: "Story World".to_string(),
+        description: "Before edit.".to_string(),
+        scenarios: vec![scenario.clone()],
+        objectives: objectives.clone(),
+        ..Default::default()
+    };
+    let map = TestMap::single_room("start");
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .build_with_state();
+    storage.seed_world(&world, &map).expect("seed story world");
+
+    let mut edited = world.clone();
+    edited.description = "After edit.".to_string();
+    let resp = post_form(&app, "/worlds/story_world", &world_form_body(&edited, &map)).await;
+    assert_answers_nothing(resp).await;
+
+    let (_, stored, _) = state
+        .world_catalogue
+        .get_world("story_world")
+        .expect("get_world should succeed")
+        .expect("story_world exists");
+    assert_eq!(stored.description, "After edit.");
+    assert_eq!(stored.objectives, objectives);
+    assert_eq!(stored.scenarios, vec![scenario]);
 }
