@@ -1,6 +1,6 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use serde::{de, Deserialize, Deserializer, Serialize};
 
@@ -33,6 +33,13 @@ pub struct SwipeState {
     /// Empty in a World without Objectives.
     #[serde(default, skip_serializing_if = "ObjectiveProgress::is_empty")]
     pub objectives: ObjectiveProgress,
+    /// Narrations completed in this Game before the next Narration starts.
+    #[serde(default, skip_serializing_if = "Self::is_zero")]
+    pub narration_count: u32,
+    /// Starting count (the Objective's Narration count, or `narration_count` when the Trigger
+    /// names no Objective) at which each repeating nudge first showed.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub nudge_first_shown: BTreeMap<String, u32>,
 }
 
 #[derive(Deserialize)]
@@ -50,6 +57,10 @@ struct SwipeStateWire {
     held_by_repeating_triggers: BTreeSet<LoadedEntryKey>,
     #[serde(default)]
     objectives: ObjectiveProgress,
+    #[serde(default)]
+    narration_count: u32,
+    #[serde(default)]
+    nudge_first_shown: BTreeMap<String, u32>,
     #[serde(default, deserialize_with = "SwipeStateWire::legacy_objective_present")]
     objective: bool,
 }
@@ -85,11 +96,17 @@ impl<'de> Deserialize<'de> for SwipeState {
             loaded_entries: wire.loaded_entries,
             held_by_repeating_triggers: wire.held_by_repeating_triggers,
             objectives: wire.objectives,
+            narration_count: wire.narration_count,
+            nudge_first_shown: wire.nudge_first_shown,
         })
     }
 }
 
 impl SwipeState {
+    fn is_zero(value: &u32) -> bool {
+        *value == 0
+    }
+
     pub fn starting(
         scenario: Option<&StartingScenario>,
         known_character_ids: &HashSet<String>,
@@ -112,6 +129,8 @@ impl SwipeState {
                     .map(|scenario| scenario.objectives.as_slice())
                     .unwrap_or(&[]),
             ),
+            narration_count: 0,
+            nudge_first_shown: BTreeMap::new(),
         };
         if let Some(scenario) = scenario {
             state.init_scenario_characters(scenario, known_character_ids, lorebook);

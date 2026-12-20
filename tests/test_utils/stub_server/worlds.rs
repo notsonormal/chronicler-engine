@@ -124,6 +124,8 @@ impl StubWorlds {
             loads: Default::default(),
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         };
 
         Self {

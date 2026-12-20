@@ -830,6 +830,8 @@ fn seed_world_with_a_firing_trigger(
         loads: TriggerLoads::default(),
         objective: None,
         after: None,
+        nudge: None,
+        every: None,
     }];
     let world_id = storage
         .seed_world(&world, &TestMap::single_room("start"))
@@ -1409,6 +1411,8 @@ async fn test_options_reads_always_on_and_loaded_entries_with_relationship_filte
         },
         objective: None,
         after: None,
+        nudge: None,
+        every: None,
     };
     let world = WorldCard {
         options_always_on: false,

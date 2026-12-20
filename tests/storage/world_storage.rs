@@ -108,6 +108,8 @@ fn make_tagged_world(key: &str, tag: &str, variant: bool) -> WorldCard {
             },
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         }],
         lorebook: Lorebook {
             character_modes: vec![CharacterMode {
@@ -687,6 +689,8 @@ fn test_world_bundle_view_resolves_present_ids_in_order_and_skips_missing_with_w
         loaded_entries: LoadedEntries::new(),
         held_by_repeating_triggers: BTreeSet::new(),
         objectives: Default::default(),
+        narration_count: 0,
+        nudge_first_shown: Default::default(),
     };
 
     let mut present_ids = Vec::new();

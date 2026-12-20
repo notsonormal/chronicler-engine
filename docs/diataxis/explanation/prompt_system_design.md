@@ -87,6 +87,12 @@ A Draft of typed input omits `<Objective>` for the same reason, since it writes 
 
 Each direction is the author's data, so it renders template variables and `sanitize_for_prompt` leaves it untouched, like the note.
 
+## The Nudges after the Objectives
+
+A World pushes a story with three strengths. An Objective direction gives standing pressure for a whole part, a nudge offers one beat, and an event Narration plays a scene that must happen. The `<Nudge>` block stands right after `<Objective>` in the last user message. It outweighs the Character cards above the history while staying under the Author's Note and active Objective directions. Its fixed lead-in sentence asks the narrator to let Characters or the world bring the beat up while letting the player decline it. Putting `<Nudge>` in that fixed post-history layer costs no prefix cache, and the history space counts it.
+
+Impersonate and a Draft of a typed Input omit `<Nudge>` for the same reason they omit `<Objective>`. Both write what the Persona says or tries, so plot pressure would turn the Persona into a tool of the plot. The story memory writer omits `<Nudge>` because it records what already happened. Narration, event Narration, Options, and a Rewrite of a Narration receive due nudges because each shapes what the world and Characters bring up next. Like Objective directions, nudge text is author data, so it renders template variables and `sanitize_for_prompt` leaves it untouched.
+
 ## World Story frame and Writing style
 
 Rules on how to narrate well stay shared in the System preset. Choices about story type and prose voice live on each World as Story frame and Writing style. One shared preset then serves Worlds with different tones. It forces no twists or dry humor onto a World where they clash.

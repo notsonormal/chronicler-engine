@@ -106,6 +106,7 @@ impl Scene {
             held_by_repeating_triggers: &self.held,
             authors_note: "",
             current_objectives: &[],
+            due_nudges: &[],
             objective_progress:
                 crate::domain::model::state::objective_progress::ObjectiveProgress::none(),
             direction: None,

@@ -213,6 +213,33 @@ def check_world_triggers(
                 print(f"FAIL: {triggers_file}\n  Trigger[{idx}] ('{key}') has a blank direction")
                 errors += 1
 
+        nudge = trigger.get("nudge")
+        if narration is not None and nudge is not None:
+            print(
+                f"FAIL: {triggers_file}\n"
+                f"  Trigger[{idx}] ('{key}') cannot have both a narration and a nudge"
+            )
+            errors += 1
+        if nudge is not None and not str(nudge).strip():
+            print(f"FAIL: {triggers_file}\n  Trigger[{idx}] ('{key}') has a blank nudge")
+            errors += 1
+
+        every = trigger.get("every")
+        if every is not None:
+            if nudge is None:
+                print(
+                    f"FAIL: {triggers_file}\n"
+                    f"  Trigger[{idx}] ('{key}') has 'every' without a nudge"
+                )
+                errors += 1
+            if isinstance(every, bool) or not isinstance(every, int) or every < 1:
+                print(
+                    f"FAIL: {triggers_file}\n"
+                    f"  Trigger[{idx}] ('{key}') has 'every' less than 1 "
+                    "(must be an integer of at least 1)"
+                )
+                errors += 1
+
         requirement = trigger.get("requirement") or {}
         if requirement.get("operator") == "Lt" and requirement.get("threshold") == 0:
             print(

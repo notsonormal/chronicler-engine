@@ -1205,6 +1205,8 @@ fn event_trigger() -> chronicler_engine::domain::model::trigger::Trigger {
         loads: TriggerLoads::default(),
         objective: None,
         after: None,
+        nudge: None,
+        every: None,
     }
 }
 

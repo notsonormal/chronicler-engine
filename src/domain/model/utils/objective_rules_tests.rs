@@ -41,6 +41,8 @@ fn objective_trigger(key: &str, objective: &str, after: Option<u32>, with_event:
         loads: TriggerLoads::default(),
         objective: Some(objective.to_string()),
         after,
+        nudge: None,
+        every: None,
     }
 }
 

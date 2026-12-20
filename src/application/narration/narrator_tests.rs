@@ -84,6 +84,7 @@ impl Fixture {
                 held_by_repeating_triggers: PromptContext::empty_held(),
                 authors_note: "",
                 current_objectives: &[],
+                due_nudges: &[],
                 objective_progress:
                     crate::domain::model::state::objective_progress::ObjectiveProgress::none(),
             },
@@ -873,5 +874,80 @@ fn test_the_direction_of_the_current_objective_shows_only_in_a_call_that_writes_
         let user = prompt_of(&model).user_prompt();
         assert_eq!(user.contains(&shown), sees_it, "{label}: {user}");
         assert_eq!(user.contains(lead_in), sees_it, "{label}: {user}");
+    }
+}
+
+#[test]
+fn test_only_narration_event_and_narration_rewrite_receive_nudges() {
+    let fixture = Fixture::new();
+    let history = fixture.scene.history.clone();
+    let nudge = "Laurie stifles a yawn.".to_string();
+    let lead_in = "The narrator may let the Characters or the world bring this up, and the player may decline it.";
+    let event_generation = Generation::Event(Box::new(event_record()));
+    let impersonate = Generation::Impersonate { direction: None };
+    let typed_input_draft = Generation::TypedInputDraft;
+    let narration = Generation::Narration { guide: None };
+    let rewrite = |of| RewriteBlock {
+        of,
+        current_text: "The fire crackles.",
+        chat: &[],
+    };
+    let writings = [
+        ("Narration", Writing::Generation(&narration), true),
+        (
+            "event Narration",
+            Writing::Generation(&event_generation),
+            true,
+        ),
+        (
+            "Rewrite of a Narration",
+            Writing::Draft(rewrite(DraftOf::Narration)),
+            true,
+        ),
+        ("Impersonate", Writing::Generation(&impersonate), false),
+        (
+            "Draft of typed input",
+            Writing::Generation(&typed_input_draft),
+            false,
+        ),
+        (
+            "Rewrite of an Input",
+            Writing::Draft(rewrite(DraftOf::Input)),
+            false,
+        ),
+    ];
+
+    for (label, writing, sees_it) in writings {
+        let model = Arc::new(if label == "event Narration" {
+            ScriptedModel::new().event_narration("A knock sounds.")
+        } else {
+            ScriptedModel::new().narration("A quiet reply.")
+        });
+        let mut values = fixture.narration(&history, "I nod.").values;
+        values.due_nudges = std::slice::from_ref(&nudge);
+        let preset = prompt_preset();
+        let narrator = narrator(Arc::clone(&model));
+        let call = CallSettings::of(
+            CallSettings::default().connection,
+            &preset.parameters,
+            500,
+            GameId(7),
+        );
+        let reserved = narrator.reserve_cut(writing, &values, &preset, TokenBudget::fallback());
+        narrator
+            .narrate(
+                writing,
+                &values,
+                &preset,
+                &call,
+                TokenBudget::fallback(),
+                &reserved,
+            )
+            .unwrap_or_else(|_| panic!("{label} writes"));
+
+        let user = prompt_of(&model).user_prompt();
+        assert_eq!(user.contains("<Nudge>"), sees_it, "{label}: {user}");
+        assert_eq!(user.contains(lead_in), sees_it, "{label}: {user}");
+        assert_eq!(user.contains(&nudge), sees_it, "{label}: {user}");
     }
 }

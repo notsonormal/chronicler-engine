@@ -166,6 +166,39 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(self.errors(triggers_schema, with_null_room), [])
         self.assertNotEqual(self.errors(triggers_schema, with_empty_room), [])
 
+        valid_nudge = [
+            {
+                "key": "laurie_tired",
+                "repeat": False,
+                "nudge": "Laurie yawns and asks about bed.",
+                "every": 3,
+                "loads": {"lore": ["sleepy_house"]},
+            }
+        ]
+        self.assertEqual(self.errors(triggers_schema, valid_nudge), [])
+        self.assertEqual(
+            self.errors(
+                triggers_schema,
+                [{k: v for k, v in valid_nudge[0].items() if k != "every"}],
+            ),
+            [],
+        )
+        both_narration_and_nudge = [
+            {
+                **valid_nudge[0],
+                "narration": {"name": "Both", "narration_prompt": "Hi"},
+            }
+        ]
+        every_zero = [{**valid_nudge[0], "every": 0}]
+        every_without_nudge = [
+            {k: v for k, v in valid_nudge[0].items() if k != "nudge"}
+        ]
+        blank_nudge = [{**valid_nudge[0], "nudge": ""}]
+        self.assertNotEqual(self.errors(triggers_schema, both_narration_and_nudge), [])
+        self.assertNotEqual(self.errors(triggers_schema, every_zero), [])
+        self.assertNotEqual(self.errors(triggers_schema, every_without_nudge), [])
+        self.assertNotEqual(self.errors(triggers_schema, blank_nudge), [])
+
     def test_the_lorebook_schema_and_scenario_fired_triggers(self) -> None:
         lorebook_schema = vd.load_json(self.SCHEMAS / "lorebook.schema.json")
         world_schema = vd.load_json(self.SCHEMAS / "world.schema.json")
@@ -299,6 +332,39 @@ class WorldTriggerTests(unittest.TestCase):
         self.assertEqual(errors, 0)
         self.assertIn("WARN:", output.getvalue())
         self.assertIn("missing_hall", output.getvalue())
+
+    def test_nudge_rules_reject_event_conflict_blank_and_bad_every(self) -> None:
+        triggers = [
+            {
+                **self._trigger("both", "gabriella"),
+                "nudge": "Laurie yawns.",
+            },
+            {
+                "key": "blank_nudge",
+                "repeat": False,
+                "nudge": "   ",
+            },
+            {
+                "key": "zero_every",
+                "repeat": False,
+                "nudge": "Laurie yawns.",
+                "every": 0,
+            },
+            {
+                "key": "every_no_nudge",
+                "repeat": False,
+                "every": 2,
+            },
+        ]
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            errors = vd.check_world_triggers(
+                Path("triggers.json"), triggers, {"gabriella"}, set()
+            )
+        self.assertEqual(errors, 4, output.getvalue())
+        self.assertIn("cannot have both a narration and a nudge", output.getvalue())
+        self.assertIn("blank nudge", output.getvalue())
+        self.assertIn("less than 1", output.getvalue())
+        self.assertIn("'every' without a nudge", output.getvalue())
 
     def test_empty_room_id_emits_a_warning_not_an_error(self) -> None:
         triggers = [self._trigger("empty_room", "gabriella", "")]

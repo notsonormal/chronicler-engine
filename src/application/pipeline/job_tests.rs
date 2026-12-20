@@ -53,6 +53,8 @@ fn seed_opening_narration_with_objective(
         loaded_entries: LoadedEntries::new(),
         held_by_repeating_triggers: BTreeSet::new(),
         objectives,
+        narration_count: 0,
+        nudge_first_shown: Default::default(),
     };
     let opening = Message::new(
         MessageType::Narration,
@@ -215,6 +217,8 @@ fn save_text_resolves_real_sqlite_anchors_across_autoincrement_gap_continue_trig
         },
         objective: None,
         after: None,
+        nudge: None,
+        every: None,
     };
     let lorebook = Lorebook {
         character_modes: vec![
@@ -446,6 +450,8 @@ fn trigger_loads_reanchor_after_history_cut_for_one_shot_event_and_repeating_tri
             },
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         },
         Trigger {
             key: "vault_repeat".to_string(),
@@ -461,6 +467,8 @@ fn trigger_loads_reanchor_after_history_cut_for_one_shot_event_and_repeating_tri
             },
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         },
     ];
     let lorebook = Lorebook {
@@ -738,6 +746,8 @@ fn quantifier_and_options_calls_apply_stored_card_changes_over_world_and_persona
         loaded_entries: LoadedEntries::default(),
         held_by_repeating_triggers: BTreeSet::new(),
         objectives: ObjectiveProgress::new(),
+        narration_count: 0,
+        nudge_first_shown: Default::default(),
     };
     let opening = Message::new(
         MessageType::Narration,
@@ -861,6 +871,8 @@ fn test_quantifier_sees_role_change_copied_on_used_draft() {
         loaded_entries: LoadedEntries::default(),
         held_by_repeating_triggers: BTreeSet::new(),
         objectives: ObjectiveProgress::new(),
+        narration_count: 0,
+        nudge_first_shown: Default::default(),
     };
     let opening = Message::new(
         MessageType::Narration,
@@ -964,6 +976,8 @@ fn options_job_reads_story_memory_and_older_history_without_calling_memory_write
         loaded_entries: LoadedEntries::default(),
         held_by_repeating_triggers: BTreeSet::new(),
         objectives: ObjectiveProgress::new(),
+        narration_count: 0,
+        nudge_first_shown: Default::default(),
     };
     storage
         .transaction(game_id, tx_token(), |tx| {
@@ -1084,6 +1098,8 @@ fn test_objective_lead_in_shows_in_narration_event_and_options_and_not_impersona
             loads: TriggerLoads::default(),
             objective: Some("arrive".to_string()),
             after: None,
+            nudge: None,
+            every: None,
         })
         .build();
     let game_id = data.seed_into(&storage);

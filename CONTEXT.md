@@ -137,7 +137,7 @@ _Avoid_: Roleplay as, pose as, pretend
 
 **Guided Generation**:
 A one-time direction from the player, given with `/guide`, that steers what the narrator writes in the next generation.
-_Avoid_: Hint, nudge
+_Avoid_: Hint
 
 **Options**:
 Pre-written Actions that the engine offers to the player to pick from. An optional one-time direction with `/options` steers what kind of Options the engine generates for that call.
@@ -171,8 +171,11 @@ _Avoid_: Busy flag, lock, generating state
 ### Triggers and model calls
 
 **Trigger**:
-A condition in a World that, when a Game's state meets it, loads entries and can cause an event Narration. A Trigger fires once unless it repeats. It can name an Objective and a count of Narrations to wait for. An Objective can name a Trigger that ends it.
+A condition in a World that, when a Game's state meets it, loads entries and can cause an event Narration or show a Nudge. A Trigger fires once unless it repeats. It can name an Objective and a count of Narrations to wait for. An Objective can name a Trigger that ends it.
 _Avoid_: Trigger event, hook, callback
+
+**Nudge**:
+A short note from a Trigger to the narrator saying where the story may go now. Characters or the world may bring it up, and the player may decline it. A Nudge shows once, or every N Narrations with an optional `every` interval while its condition holds. A Trigger holds an event Narration or a Nudge, never both.
 
 **Quantifier**:
 The Agent that reads the new text of a generation and gives the Quantifier result. The result holds the Characters present and the Persona's destination, with a description when the destination is a new place.

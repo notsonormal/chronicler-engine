@@ -54,6 +54,7 @@ pub struct NarrationValues<'a> {
     pub authors_note: &'a str,
     pub current_objectives: &'a [Objective],
     pub objective_progress: &'a ObjectiveProgress,
+    pub due_nudges: &'a [String],
 }
 
 /// The reserved cut and the story memory writer calls of one Step must read the same load.
@@ -75,6 +76,7 @@ pub struct NarrationLoad {
     pub authors_note: String,
     pub current_objectives: Vec<Objective>,
     pub objective_progress: ObjectiveProgress,
+    pub due_nudges: Vec<String>,
 }
 
 impl NarrationValues<'_> {
@@ -104,6 +106,7 @@ impl NarrationLoad {
             authors_note: &self.authors_note,
             current_objectives: &self.current_objectives,
             objective_progress: &self.objective_progress,
+            due_nudges: &self.due_nudges,
         }
     }
 
@@ -342,7 +345,8 @@ impl Narrator {
         .with_held_by_repeating_triggers(values.held_by_repeating_triggers)
         .with_authors_note(values.authors_note)
         .with_objectives(values.current_objectives)
-        .with_objective_progress(values.objective_progress);
+        .with_objective_progress(values.objective_progress)
+        .with_nudges(values.due_nudges);
         let generation = match writing {
             Writing::Generation(generation) => generation,
             Writing::Draft(rewrite) => {
@@ -356,7 +360,7 @@ impl Narrator {
             Generation::Narration { guide } => context.with_guide(guide.clone()),
             Generation::Event(_) => context,
             // A Draft of typed input writes a player attempt, which no direction steers.
-            Generation::TypedInputDraft => context.with_objectives(&[]),
+            Generation::TypedInputDraft => context.with_objectives(&[]).with_nudges(&[]),
         }
     }
 

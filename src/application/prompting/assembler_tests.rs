@@ -1366,6 +1366,7 @@ fn test_redmist_narration_and_impersonate_match_card_probe_irony_and_own_card_la
         current_objectives: &[],
         objective_progress:
             crate::domain::model::state::objective_progress::ObjectiveProgress::none(),
+        nudges: &[],
     };
 
     let ctx_narration = make_context(false);
@@ -1966,5 +1967,120 @@ fn test_story_frame_and_writing_style_render_across_narrator_impersonate_and_opt
             && !empty_user.contains("{{writing_style}}")
             && !empty_user.contains("subverted turns of phrase"),
         "empty World narrator user prompt omits writing style and voice line: {empty_user}"
+    );
+}
+
+#[test]
+fn test_nudge_block_renders_after_objective_with_template_vars_and_omits_when_empty() {
+    let scene = TestPromptScene::standard();
+    let objective = crate::domain::model::objective::Objective {
+        key: "first_night".to_string(),
+        direction: "The night settles over the house.".to_string(),
+        done_when: None,
+        done_by: None,
+        needs: vec![],
+        material: vec![],
+    };
+    let nudges = vec![
+        "Laurie glances at {{user}} and stifles a yawn.".to_string(),
+        "   ".to_string(),
+        "The hall clock chimes midnight.".to_string(),
+    ];
+    let preset: PromptPreset = serde_json::from_str(include_str!(
+        "../../../data/prompt_presets/system/default.json"
+    ))
+    .unwrap();
+    let budget = TokenBudget::fallback();
+
+    let ctx = scene
+        .prompt_context(&scene.history, "talk")
+        .with_objectives(std::slice::from_ref(&objective))
+        .with_nudges(&nudges);
+    let reserved = PromptAssembler.reserve_cut(&ctx, &preset, &scene.world.global_rules, budget);
+    let assembled = PromptAssembler
+        .assemble(&ctx, &preset, &scene.world.global_rules, budget, &reserved)
+        .unwrap();
+    let user = assembled.user_prompt();
+    let expected = "<Nudge>\n\
+The narrator may let the Characters or the world bring this up, and the player may decline it.\n\
+Laurie glances at Hero and stifles a yawn.\n\n\
+The hall clock chimes midnight.\n\
+</Nudge>";
+    let obj_pos = user.find("</Objective>").expect("objective block present");
+    let nudge_pos = user.find(expected).expect("nudge block present");
+    let style_pos = user.find("<WritingStyle>").expect("writing style present");
+    assert!(
+        obj_pos < nudge_pos && nudge_pos < style_pos,
+        "nudge must stand after Objective and before WritingStyle: {user}"
+    );
+
+    let blank_nudges = vec!["   ".to_string()];
+    let empty_ctx = scene
+        .prompt_context(&scene.history, "talk")
+        .with_objectives(std::slice::from_ref(&objective))
+        .with_nudges(&blank_nudges);
+    let empty_cut =
+        PromptAssembler.reserve_cut(&empty_ctx, &preset, &scene.world.global_rules, budget);
+    let empty_assembled = PromptAssembler
+        .assemble(
+            &empty_ctx,
+            &preset,
+            &scene.world.global_rules,
+            budget,
+            &empty_cut,
+        )
+        .unwrap();
+    assert!(
+        !empty_assembled.user_prompt().contains("<Nudge>"),
+        "blank nudges omit the <Nudge> block: {}",
+        empty_assembled.user_prompt()
+    );
+
+    let impersonate_ctx = scene
+        .prompt_context(&scene.history, "talk")
+        .with_objectives(std::slice::from_ref(&objective))
+        .with_nudges(&nudges)
+        .with_impersonate(true);
+    let imp_cut =
+        PromptAssembler.reserve_cut(&impersonate_ctx, &preset, &scene.world.global_rules, budget);
+    let imp_assembled = PromptAssembler
+        .assemble(
+            &impersonate_ctx,
+            &preset,
+            &scene.world.global_rules,
+            budget,
+            &imp_cut,
+        )
+        .unwrap();
+    assert!(
+        !imp_assembled.user_prompt().contains("<Nudge>")
+            && !imp_assembled.user_prompt().contains("<Objective>"),
+        "impersonate clears both Objective and Nudge: {}",
+        imp_assembled.user_prompt()
+    );
+
+    let options_ctx = scene
+        .prompt_context(&scene.history, "")
+        .with_objectives(std::slice::from_ref(&objective))
+        .with_nudges(&nudges)
+        .with_options(crate::application::prompting::types::OptionsBlock {
+            direction: None,
+            option_count: 3,
+        });
+    let opt_cut =
+        PromptAssembler.reserve_cut(&options_ctx, &preset, &scene.world.global_rules, budget);
+    let opt_assembled = PromptAssembler
+        .assemble(
+            &options_ctx,
+            &preset,
+            &scene.world.global_rules,
+            budget,
+            &opt_cut,
+        )
+        .unwrap();
+    assert!(
+        opt_assembled.user_prompt().contains(expected),
+        "options prompt includes <Nudge>: {}",
+        opt_assembled.user_prompt()
     );
 }

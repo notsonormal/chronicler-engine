@@ -16,6 +16,8 @@ use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::template::TemplateVars;
 use crate::domain::model::trigger::Trigger;
 use crate::domain::model::utils::added_rooms::{add_room, room_id_named};
+use crate::domain::model::utils::nudge_rules::nudge_narration_count;
+pub use crate::domain::model::utils::nudge_rules::due_nudges;
 use crate::domain::model::utils::objective_rules;
 use crate::error::Result;
 #[cfg(feature = "diagnostics")]
@@ -56,6 +58,16 @@ pub fn apply(
 ) -> Result<RulesOutcome> {
     let is_event = kind == Kind::Event;
     let previous_character_ids = state.scene.characters_present.clone();
+    // Nudges show against the Narration's starting state, so consume them and anchor their
+    // first showing from that same state before movement, transitions, or counts advance.
+    let due_on_start: Vec<(&Trigger, Option<u32>)> = if kind == Kind::Narration {
+        due_nudges(&state, world)
+            .into_iter()
+            .map(|trigger| (trigger, nudge_narration_count(trigger, &state)))
+            .collect()
+    } else {
+        Vec::new()
+    };
 
     if !is_event {
         apply_movement_if_named(&mut state, result, world.map);
@@ -70,6 +82,7 @@ pub fn apply(
         .collect();
 
     if kind == Kind::Narration {
+        state.narration_count = state.narration_count.saturating_add(1);
         objective_rules::count_narration(&mut state);
     }
     let held_back_done_by = objective_rules::mark_done_and_promote(
@@ -88,6 +101,7 @@ pub fn apply(
             &mut state,
             world,
             &matching,
+            &due_on_start,
             current_message,
             kept_history_floor,
         );
@@ -184,12 +198,36 @@ fn apply_matching_triggers(
     state: &mut SwipeState,
     world: &GameWorld<'_>,
     matching: &[&Trigger],
+    due_on_start: &[(&Trigger, Option<u32>)],
     current_message: i64,
     kept_history_floor: i64,
 ) -> Option<EventRecord> {
     let previously_held = std::mem::take(&mut state.held_by_repeating_triggers);
     let mut new_held = BTreeSet::new();
     let mut fired_event = None;
+
+    for (trigger, start_count) in due_on_start {
+        let loaded = resolved_trigger_loads(trigger, world);
+        record_trigger_loads(
+            state,
+            loaded,
+            trigger.every.is_some(),
+            &previously_held,
+            &mut new_held,
+            current_message,
+            kept_history_floor,
+        );
+        if trigger.every.is_some() {
+            if let Some(count) = *start_count {
+                state
+                    .nudge_first_shown
+                    .entry(trigger.key.clone())
+                    .or_insert(count);
+            }
+        } else {
+            state.fired_triggers.insert(trigger.key.clone());
+        }
+    }
 
     for trigger in matching {
         let loaded = resolved_trigger_loads(trigger, world);
@@ -323,33 +361,33 @@ fn evaluate_triggers<'a>(
     world
         .triggers
         .iter()
+        .filter(|trigger| trigger.nudge.is_none())
         .filter(|trigger| !held_back_done_by.contains(trigger.key.as_str()))
-        .filter(|trigger| trigger_matches(trigger, state, current_region_id, world))
+        .filter(|trigger| {
+            if !trigger.repeat && state.fired_triggers.contains(&trigger.key) {
+                tracing::debug!(
+                    trigger_key = %trigger.key,
+                    character_id = %trigger.character_id.as_deref().unwrap_or(""),
+                    trigger = %trigger.display_name(),
+                    reason = "already_fired",
+                    "Trigger skipped"
+                );
+                return false;
+            }
+            trigger_condition_matches(trigger, state, current_region_id, world)
+        })
         .collect()
 }
 
-fn trigger_matches(
+pub(super) fn trigger_condition_matches(
     trigger: &Trigger,
     state: &SwipeState,
     current_region_id: Option<&str>,
     world: &GameWorld<'_>,
 ) -> bool {
-    let trigger_name = trigger
-        .narration
-        .as_ref()
-        .map_or(trigger.key.as_str(), |n| n.name.as_str());
+    let trigger_name = trigger.display_name();
     let char_label = trigger.character_id.as_deref().unwrap_or("");
 
-    if !trigger.repeat && state.fired_triggers.contains(&trigger.key) {
-        tracing::debug!(
-            trigger_key = %trigger.key,
-            character_id = %char_label,
-            trigger = %trigger_name,
-            reason = "already_fired",
-            "Trigger skipped"
-        );
-        return false;
-    }
     if trigger.room_id.is_some() && trigger.region_id.is_some() {
         tracing::warn!(
             trigger_key = %trigger.key,

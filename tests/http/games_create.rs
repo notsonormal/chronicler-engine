@@ -364,6 +364,8 @@ async fn test_create_game_seeds_scenario_fired_triggers_http() {
             loads: TriggerLoads::default(),
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         }],
         ..TestWorld::minimal()
     };

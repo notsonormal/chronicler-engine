@@ -145,6 +145,8 @@ fn test_delete_character_deletes_owned_card_changes_in_world_keeps_partner_and_o
                 loaded_entries: Default::default(),
                 held_by_repeating_triggers: Default::default(),
                 objectives: Default::default(),
+                narration_count: 0,
+                nudge_first_shown: Default::default(),
             },
         ),
     );

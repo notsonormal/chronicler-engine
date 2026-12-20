@@ -20,9 +20,7 @@ use crate::domain::model::state::message_types::{MessageKind, MessageType, Story
 use crate::domain::model::story_window::StoryWindowEntry;
 use crate::domain::model::tail::{LastMessageControls, Tail};
 use crate::adapters::driven::storage::TxToken;
-use crate::domain::model::trigger::{
-    ComparisonOperator, Trigger, TriggerLoads, TriggerNarration, TriggerRequirement,
-};
+use crate::domain::model::trigger::{ComparisonOperator, Trigger, TriggerNarration, TriggerRequirement};
 use crate::domain::model::scenario::StartingScenario;
 use crate::domain::model::world::{WorldCard, WorldManifest};
 use crate::adapters::driven::storage::Storage;
@@ -170,24 +168,20 @@ impl TestTrigger {
         narration_prompt: String,
         room_id: Option<String>,
     ) -> Trigger {
-        Trigger {
+        Trigger::event(
             key,
-            character_id: Some(character_id.to_string()),
-            requirement: Some(TriggerRequirement {
+            Some(character_id.to_string()),
+            Some(TriggerRequirement {
                 operator: op,
                 threshold: n,
             }),
-            narration: Some(TriggerNarration {
+            TriggerNarration {
                 name: header_name,
                 narration_prompt,
-            }),
-            repeat: false,
+            },
+            false,
             room_id,
-            region_id: None,
-            loads: TriggerLoads::default(),
-            objective: None,
-            after: None,
-        }
+        )
     }
 }
 

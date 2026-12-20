@@ -40,6 +40,7 @@ pub fn generate_options(
     .with_authors_note(input.authors_note)
     .with_objectives(input.current_objectives)
     .with_objective_progress(input.objective_progress)
+    .with_nudges(input.due_nudges)
     .with_options(OptionsBlock {
         direction: input.direction,
         option_count,
