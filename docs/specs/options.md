@@ -367,5 +367,5 @@ And the Options prompt hides the unloaded keyed entries
 Given a Game in a World whose current Objective has a direction, and an Author's Note
 When the client POST /action with command="/options"
 And the Game is no longer busy
-Then the Options call's user prompt holds the direction in an <Objective> block after the </AuthorsNote> block
+Then the Options call's user prompt holds the direction after the plan lead-in inside an <Objective> block after the </AuthorsNote> block
 ```

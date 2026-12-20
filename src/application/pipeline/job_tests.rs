@@ -20,6 +20,7 @@ use crate::domain::model::message::{Maker, Message, Swipe};
 use crate::domain::model::settings::{AppSettings, LlmConnection};
 use crate::domain::model::state::message_types::{MessageKind, MessageType};
 use crate::domain::model::state::movement::MovementState;
+use crate::domain::model::state::objective_progress::ObjectiveProgress;
 use crate::domain::model::state::scene_state::SceneState;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::trigger::{
@@ -32,6 +33,15 @@ use crate::test_support::{
 };
 
 fn seed_opening_narration(storage: &Storage, game_id: GameId, present: &[&str]) {
+    seed_opening_narration_with_objective(storage, game_id, present, None);
+}
+
+fn seed_opening_narration_with_objective(
+    storage: &Storage,
+    game_id: GameId,
+    present: &[&str],
+    objective: Option<ObjectiveProgress>,
+) {
     let opening_state = SwipeState {
         movement: MovementState::at("room_1"),
         scene: SceneState {
@@ -42,7 +52,7 @@ fn seed_opening_narration(storage: &Storage, game_id: GameId, present: &[&str]) 
         event_record: None,
         loaded_entries: LoadedEntries::new(),
         held_by_repeating_triggers: BTreeSet::new(),
-        objective: None,
+        objective,
     };
     let opening = Message::new(
         MessageType::Narration,
@@ -1037,5 +1047,119 @@ fn options_job_reads_story_memory_and_older_history_without_calling_memory_write
     assert!(
         user.contains("History beat 3:") && user.contains("History beat 4:"),
         "Options holds history older than the last 4 and drops nothing uncovered: {user}"
+    );
+}
+
+#[test]
+fn test_objective_lead_in_shows_in_narration_event_and_options_and_not_impersonate() {
+    use crate::domain::model::objective::Objective;
+
+    let pool = DbPool::new(":memory:").expect("in-memory db opens");
+    let storage = Arc::new(Storage::new_sqlite(pool));
+    seed_default_preset(&storage);
+    storage
+        .save_settings(&AppSettings::default())
+        .expect("settings save");
+
+    let direction = "The storm presses against the shutters.";
+    let lead_in = "Where the author wants the story to go next. It has not happened unless the story above shows it.";
+    let expected_block = format!("<Objective>\n{lead_in}\n{direction}\n</Objective>");
+
+    let data = TestDataBuilder::default_test()
+        .objectives(vec![Objective {
+            key: "arrive".to_string(),
+            direction: direction.to_string(),
+            done_when: None,
+            done_by: None,
+        }])
+        .trigger(Trigger {
+            key: "knock".to_string(),
+            character_id: None,
+            requirement: None,
+            narration: Some(TriggerNarration {
+                name: "knock".to_string(),
+                narration_prompt: "Someone knocks at the door.".to_string(),
+            }),
+            repeat: false,
+            room_id: None,
+            region_id: None,
+            loads: TriggerLoads::default(),
+            objective: Some("arrive".to_string()),
+            after: None,
+        })
+        .build();
+    let game_id = data.seed_into(&storage);
+    seed_opening_narration_with_objective(
+        &storage,
+        game_id,
+        &[],
+        ObjectiveProgress::starting(&data.world.objectives, None),
+    );
+
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("You look around.")
+            .after_narration(analysis_report(&[], None))
+            .event_narration("Someone knocks at the door.")
+            .after_narration(analysis_report(&[], None))
+            .options(OPTIONS_ANSWER)
+            .narration("I step toward the door.")
+            .after_narration(analysis_report(&[], None)),
+    );
+    let writer = GameWriter::new(Arc::clone(&storage));
+    let recorder = make_test_recorder_with_writer(
+        Arc::clone(&model) as _,
+        Arc::clone(&storage),
+        writer.clone(),
+    );
+    let deps = make_test_job_deps(
+        Arc::clone(&storage),
+        Arc::clone(&recorder),
+        configured_runner(recorder),
+    );
+
+    let action = writer
+        .accept(game_id, JobRequest::Action("look around".to_string()))
+        .expect("action accepts");
+    assert_eq!(Job::run_accepted(action, &deps), JobEnd::Done);
+
+    let options = writer
+        .accept(game_id, JobRequest::Options(None))
+        .expect("options accepts");
+    assert_eq!(Job::run_accepted(options, &deps), JobEnd::Done);
+
+    let impersonate = writer
+        .accept(game_id, JobRequest::Impersonate(None))
+        .expect("impersonate accepts");
+    assert_eq!(Job::run_accepted(impersonate, &deps), JobEnd::Done);
+
+    let calls = model.calls();
+    let narrator_calls: Vec<_> = calls
+        .iter()
+        .filter(|call| call.role == Role::Narrator)
+        .collect();
+    assert_eq!(narrator_calls.len(), 2, "Narration and Impersonate ran");
+    let narration_prompt = narrator_calls[0].user_prompt();
+    let impersonate_prompt = narrator_calls[1].user_prompt();
+    let event_prompt = calls
+        .iter()
+        .find(|call| call.role == Role::Trigger)
+        .expect("event Narration call")
+        .user_prompt();
+    let options_prompt = calls
+        .iter()
+        .find(|call| call.role == Role::Options)
+        .expect("Options call")
+        .user_prompt();
+
+    assert!(
+        narration_prompt.contains(&expected_block),
+        "{narration_prompt}"
+    );
+    assert!(event_prompt.contains(&expected_block), "{event_prompt}");
+    assert!(options_prompt.contains(&expected_block), "{options_prompt}");
+    assert!(
+        !impersonate_prompt.contains("<Objective>") && !impersonate_prompt.contains(lead_in),
+        "Impersonate must hold neither <Objective> nor its lead-in: {impersonate_prompt}"
     );
 }
