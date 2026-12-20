@@ -625,3 +625,15 @@ These properties hold across every request of the four routes, and are observabl
 - **I.3** Of the four routes, only `POST /rewrite/use` adds a Swipe. It adds exactly one, to the last Message, and makes it active. It changes the text of no Swipe.
 - **I.4** The requests of a Rewrite chat never reach a prompt other than a Draft prompt.
 - **I.5** A refused request adds nothing to the Rewrite chat and starts no Job.
+
+#### Scenario 47: A use accepts any unused Draft of the chat, not only a Draft of the last request
+
+```gherkin
+Given a Game whose last Narration has a chat with two requests, and the first request has two Drafts
+And the shown Draft of the first request is the newer one
+When the client POST /rewrite/use with the Draft of the first request that is not shown
+Then the use is accepted
+And the Message holds that Draft as its active Swipe
+And the original text stays as the first Swipe
+And the chat marks that Draft as used
+```

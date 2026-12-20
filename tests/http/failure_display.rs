@@ -1887,3 +1887,116 @@ async fn test_a_panic_after_the_text_save_keeps_the_text_and_saves_the_internal_
         "the Job wrote no memory entries after its failure"
     );
 }
+
+// [docs/specs/failure_display.md] SCENARIO: 28
+#[tokio::test]
+async fn test_role_health_survives_a_server_restart() {
+    let model = Arc::new(ScriptedModel::new().failed(Role::Narrator));
+    let (app, state) = app_with_model(model);
+    let game = active_game_of(&state);
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(wait_settled(&state, 2000).await);
+    assert!(wait_for_jobs(&state, 2000).await);
+    let banner = fetch_part(&app, "failure-banner").await;
+    assert!(
+        banner.contains("Narrator failed"),
+        "the Narrator is Degraded before the restart: {banner}"
+    );
+
+    let restarted = TestAppBuilder::default_test()
+        .storage(Arc::clone(&state.job_deps.storage))
+        .skip_seeding(true)
+        .active_game(game)
+        .build();
+
+    assert_eq!(
+        fetch_part(&restarted, "failure-banner").await,
+        banner,
+        "the new server shows the banner of the old one"
+    );
+    let settings = fetch_part(&restarted, "settings").await;
+    assert!(
+        settings.contains("Degraded"),
+        "the Narrator row reports Degraded: {settings}"
+    );
+}
+
+// [docs/specs/failure_display.md] SCENARIO: 29
+#[tokio::test]
+async fn test_a_failed_save_of_the_event_text_moves_no_role_health() {
+    use chronicler_engine::domain::model::trigger::ComparisonOperator;
+    use chronicler_engine::test_support::{TestCharacter, TestMap, TestTrigger};
+
+    let (storage, failures) = empty_sqlite_storage().with_test_failures();
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("You examine the guard.")
+            .after_narration(analysis_report(&["character_1"], None))
+            .event_narration("The guard greets you."),
+    );
+    let hold = model.hold(Role::Trigger);
+    let data = TestDataBuilder::default_test()
+        .map(TestMap::single_room("room_1"))
+        .characters(vec![TestCharacter::named("character_1", "Test Character")])
+        .trigger(TestTrigger::times_met(
+            "character_1",
+            "Test Character",
+            ComparisonOperator::Eq,
+            0,
+        ))
+        .build();
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .storage(Arc::new(storage))
+        .model(Arc::clone(&model))
+        .build_with_state();
+
+    assert!(
+        post_action(&app, "examine the character")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(
+        hold.wait_started(2000),
+        "the held event narration call should reach the model"
+    );
+    failures.set_write(
+        TxWrite::InsertMessage,
+        TestOverride::internal("the message write failed"),
+    );
+    hold.release();
+    assert!(wait_settled(&state, 2000).await);
+    assert!(wait_for_jobs(&state, 2000).await);
+
+    let status = fetch_busy_status(&app).await;
+    assert!(
+        status.contains("The event narration failed."),
+        "the status names the failed event narration: {status}"
+    );
+    assert_eq!(
+        input_and_narration_texts(&state)
+            .iter()
+            .filter(|(kind, _)| *kind == MessageType::Narration)
+            .count(),
+        2,
+        "the opening and the main Narration stay, and no event Narration is added"
+    );
+    let health = state
+        .game_view_query
+        .role_health()
+        .expect("role health reads");
+    for role in [Role::Narrator, Role::Quantifier, Role::Trigger] {
+        let of_role = health
+            .iter()
+            .find(|entry| entry.role == role)
+            .expect("the Role has a health entry");
+        assert!(of_role.id.is_some(), "{role:?} recorded a call");
+        assert_eq!(of_role.last_error, None, "{role:?} is not Degraded");
+    }
+    let banner = fetch_part(&app, "failure-banner").await;
+    assert!(
+        !banner.contains("error-disclosure"),
+        "no failure banner: {banner}"
+    );
+}

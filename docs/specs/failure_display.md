@@ -415,3 +415,27 @@ Then the status response carries data-status "failed" and "The engine failed wit
 And the story log holds that Action's Input and its Narration
 And the Job wrote no memory entries
 ```
+
+#### Scenario 28: Role health survives a server restart
+
+```gherkin
+Given a Game whose Narrator call failed
+And the failure banner names the Narrator as Degraded
+When the server starts again over the same storage
+And the client GET /screen?parts=failure-banner
+Then the response is the failure banner that the old server showed
+When the client GET /screen?parts=settings
+Then the Narrator role row reports Degraded
+```
+
+#### Scenario 29: A failed save of the event text after its Narrator call moves no Role's health
+
+```gherkin
+Given a Game whose Narration fires a Trigger, and whose event Narration call is held
+When the storage rejects the write of the event text while the call is held
+And the call answers and the Job ends
+Then the status display carries the line "The event narration failed."
+And the story log holds the Narration and no event Narration
+And the newest recorded call of the Narrator, the Quantifier and the Trigger carries no error
+And GET /screen?parts=failure-banner carries no failure banner
+```

@@ -9,7 +9,7 @@ use chronicler_engine::test_support::{
     TestTrigger,
 };
 
-use super::{assert_accepted, chat_block, current_text_block, Rewrite, DRAFT_ONE, NARRATION};
+use super::{assert_accepted, chat_block, current_text_block, Rewrite, DRAFT_ONE, DRAFT_TWO, NARRATION};
 use crate::answer_words::error_lines_of;
 use crate::support::app_wiring::{story_near_a_cut_app, NEAR_A_CUT_NARRATION};
 use crate::support::http_assertions::assert_still_thinking;
@@ -613,5 +613,44 @@ async fn test_using_a_draft_on_the_opening_saves_and_feeds_continue_and_imperson
     assert!(
         !impersonate_prompt.contains(&original_opening),
         "Impersonate does not send the original opening: {impersonate_prompt}"
+    );
+}
+
+// [docs/specs/rewrite.md] SCENARIO: 47
+#[tokio::test]
+async fn test_a_use_accepts_a_draft_of_an_earlier_request() {
+    let rewrite = Rewrite::after_a_narration(|model| {
+        model
+            .narration(DRAFT_ONE)
+            .narration(DRAFT_TWO)
+            .narration("Draft three.")
+            .after_narration(stays())
+    })
+    .await;
+    let narration = rewrite.last().id;
+    let first = rewrite.draft(narration, "Make it longer", DRAFT_ONE).await;
+    rewrite.ask_again(narration).await;
+    rewrite.ask(narration, "Shorter").await;
+    let chat = rewrite.chat(narration);
+    assert_eq!(
+        chat.requests[0].shown_draft().map(|draft| draft.id),
+        Some(chat.requests[0].drafts[1].id),
+        "the newer Draft of the first request is the shown one"
+    );
+
+    rewrite.use_and_settle(narration, first).await;
+
+    let used = rewrite.message(narration);
+    assert_eq!(used.text(), DRAFT_ONE, "the Draft is the active Swipe");
+    assert_eq!(used.swipes[0].text, NARRATION, "the first Swipe stays");
+    assert_eq!(used.swipes.len(), 2);
+    let drafts = &rewrite.chat(narration).requests[0].drafts;
+    assert_eq!(
+        drafts
+            .iter()
+            .map(|draft| (draft.id == first, draft.used))
+            .collect::<Vec<_>>(),
+        [(true, true), (false, false)],
+        "only that Draft is marked used"
     );
 }
