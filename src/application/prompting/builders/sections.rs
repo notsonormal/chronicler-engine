@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use crate::domain::model::character::{CharacterCard, PersonaCard};
-use crate::domain::model::lorebook::{LoadedEntries, LoadedEntryKey, LoreEntry, Lorebook};
+use crate::domain::model::lorebook::{LoadedEntryKey, LoreEntry, Lorebook};
 use crate::domain::model::prompt_preset::{PresetField, PromptPreset};
 use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::objective::Objective;
@@ -79,6 +79,8 @@ pub(crate) fn render_authors_note(authors_note: &str, vars: &TemplateVars) -> St
     render_non_blank_layer("<AuthorsNote>", "", note.trim(), "</AuthorsNote>")
 }
 
+const OBJECTIVE_LEAD_IN: &str = "Where the author wants the story to go next. It has not happened unless the story above shows it.\n";
+
 /// The direction is data of the World's author, so it renders template variables like the
 /// Author's Note and is not sanitized.
 pub(crate) fn render_objective(objective: Option<&Objective>, vars: &TemplateVars) -> String {
@@ -86,7 +88,12 @@ pub(crate) fn render_objective(objective: Option<&Objective>, vars: &TemplateVar
         return String::new();
     };
     let direction = vars.render(&objective.direction);
-    render_non_blank_layer("<Objective>", "", direction.trim(), "</Objective>")
+    render_non_blank_layer(
+        "<Objective>",
+        OBJECTIVE_LEAD_IN,
+        direction.trim(),
+        "</Objective>",
+    )
 }
 
 pub(crate) fn build_post_history_prompt(preset: &PromptPreset, vars: &TemplateVars) -> String {
@@ -128,37 +135,20 @@ pub(crate) const LOADED_LORE_POST_CUT_HEADER: &str = "Still active from earlier 
 pub(crate) struct WorldKnowledgeLayers {
     pub character_cards: String,
     pub world_lore: String,
-    pub all_loaded_lore: String,
     pub closing_line: &'static str,
 }
 
 pub(crate) fn render_world_knowledge_layers(
     world: &WorldCard,
     all_characters: &[CharacterCard],
-    loaded_entries: &LoadedEntries,
     vars: &TemplateVars,
 ) -> WorldKnowledgeLayers {
     let always_on_ids = always_on_character_ids(all_characters, &world.lorebook);
     let character_cards = render_character_cards_block(all_characters, Some(&always_on_ids), vars);
     let world_lore = render_world_lore_layer(world, vars);
-    let mut visible_partners = always_on_ids;
-    for key in loaded_entries.keys() {
-        if let LoadedEntryKey::Character(id) = key {
-            visible_partners.insert(id.clone());
-        }
-    }
-    let all_loaded_lore = render_loaded_lore_block(
-        world,
-        all_characters,
-        loaded_entries.keys(),
-        &visible_partners,
-        LOADED_LORE_POST_CUT_HEADER,
-        vars,
-    );
     WorldKnowledgeLayers {
         character_cards,
         world_lore,
-        all_loaded_lore,
         closing_line: DRAMATIC_IRONY_CLOSING_LINE,
     }
 }
@@ -242,8 +232,7 @@ pub(crate) fn render_character_card_with_partners(
         .relationships
         .iter()
         .filter(|rel| {
-            // Only a line toward a World Character that the call does not show stays hidden. A
-            // line toward the Persona, which a card change can write, has no keyed mode to hide.
+            // Hide only lines toward an unloaded World Character; a Persona relationship (including card changes) has no keyed mode.
             visible_partner_ids.is_none_or(|partners| {
                 partners.contains(&rel.with) || !all_characters.iter().any(|c| c.id == rel.with)
             })

@@ -48,6 +48,7 @@ CANARIES = {
 }
 RAW_MARKER = "marker-in-data-raw-text"
 OPTION_TEXT = "CANARY-OPTION-TEXT"
+OPTION_RAW_TEXT = "CANARY-OPTION-RAW-TEXT"
 WORLD_DESCRIPTION = "A dim hall of marble."
 
 ALLOWED_AFTER_SETUP = {
@@ -57,6 +58,7 @@ ALLOWED_AFTER_SETUP = {
     ("POST", "/status/reset-busy"),
 }
 SCREEN_PATH = "/screen?parts=story-log,visual-sidebar,status-display"
+SCREEN_PATH_WITH_OPTIONS = "/screen?parts=story-log,visual-sidebar,options-dock,status-display"
 ACHIEVER_BRIEF = (
     "You play story games as an Achiever, in Bartle's sense. You want to get somewhere: solve "
     "what is going on, reach the next part, and come out on top.\n\n"
@@ -102,7 +104,34 @@ def entry_html(entry, first):
     )
 
 
-def screen_html(conn, parts, drop_entries=False):
+def default_options_dock_html():
+    return options_dock_html([(OPTION_TEXT, OPTION_RAW_TEXT)])
+
+
+def options_dock_html(options=None, failure=None):
+    if failure is not None:
+        return (
+            '<div class="options-notice" role="status">'
+            f'<span class="options-notice-line">{failure}</span>'
+            f'<details class="options-notice-details" data-keep="open"><summary>Details</summary><pre>{RAW_MARKER}</pre></details>'
+            "</div>"
+        )
+    if options is None:
+        return default_options_dock_html()
+    if not options:
+        return ""
+    items = "".join(
+        f'<div class="option-item"><button type="button" class="option-btn" data-raw-text="{raw}">{shown}</button></div>'
+        for shown, raw in options
+    )
+    return (
+        '<div class="options-strip">'
+        '<div class="options-label"><span>Options — pick one, or type your own</span></div>'
+        f"{items}</div>"
+    )
+
+
+def screen_html(conn, parts, drop_entries=False, dock_html=None):
     entries = trial.story_rows(conn, GAME_ID)
     log = (
         f'<details class="world-description" open><summary>About this World</summary>'
@@ -119,7 +148,7 @@ def screen_html(conn, parts, drop_entries=False):
             '<div class="image-container character-portrait"><img src="/img/mara.png" alt="Mara" />'
             '<div class="image-label" aria-hidden="true" title="Mara">Mara</div></div></div>'
         ),
-        "options-dock": f'<div class="options-strip"><button class="option-btn">{OPTION_TEXT}</button></div>',
+        "options-dock": default_options_dock_html() if dock_html is None else dock_html,
         "status-display": '<span class="status ready" data-status="idle">Ready</span>',
     }
     return "".join(
@@ -151,20 +180,18 @@ def add_narrator_call(conn, action, narration):
 
 
 class FakeEngine:
-    """The probe server. One outcome in `outcomes` decides what each Action does; the default is a
-    played Cycle. After the first `GET /screen` the player is playing, and any request outside the
-    four routes of a blind run fails the test."""
-
-    def __init__(self, conn, outcomes=(), busy_polls=1):
+    def __init__(self, conn, outcomes=(), busy_polls=1, docks=None):
         self.conn = conn
         self.outcomes = list(outcomes)
         self.busy_polls = busy_polls
+        self.docks = list(docks) if docks is not None else None
         self.busy_left = 0
         self.requests = []
         self.playing = False
         self.actions = []
         self.resets = 0
         self.screens_without_entries = False
+        self.screen_reads = 0
 
     def __call__(self, base, method, path, form=None, headers=None):
         self.requests.append((method, path, form))
@@ -174,7 +201,11 @@ class FakeEngine:
         if self.playing and (method, route) not in ALLOWED_AFTER_SETUP:
             raise AssertionError(f"the blind player's run called {method} {path}")
         if route == "/screen":
-            return 200, screen_html(self.conn, path.split("?")[1], self.screens_without_entries)
+            dock_html = None
+            if self.docks is not None:
+                dock_html = self.docks[self.screen_reads] if self.screen_reads < len(self.docks) else ""
+            self.screen_reads += 1
+            return 200, screen_html(self.conn, path.split("?")[1], self.screens_without_entries, dock_html)
         if route == "/debug/is_busy":
             busy = self.busy_left > 0
             self.busy_left -= 1
@@ -190,6 +221,11 @@ class FakeEngine:
             from test_trial import create_game_2
 
             create_game_2(self.conn)
+            self.conn.execute(
+                "update games set options_always_on = ? where id = ?",
+                (1 if form and form.get("options_always_on") == "true" else 0, GAME_ID),
+            )
+            self.conn.commit()
         return 200, ""
 
     def play_action(self, action):
@@ -240,9 +276,6 @@ def chat_response(text, finish="stop", cost=0.001):
 
 
 class FakeProvider:
-    """`replies` is a list of texts, responses or exceptions, used in order; a call after the list
-    gets the next action of `ACTIONS`, or a note for a note request."""
-
     def __init__(self, replies=(), cost=0.001):
         self.replies = list(replies)
         self.cost = cost
@@ -281,16 +314,14 @@ CONNECTION = {
 
 
 class Run:
-    """One blind run on the fakes, with the pieces a test looks at."""
-
-    def __init__(self, test, outcomes=(), replies=(), cycles=3, budget=0.5, cost=0.001, style="achiever", **changes):
+    def __init__(self, test, outcomes=(), replies=(), cycles=3, budget=0.5, cost=0.001, style="achiever", docks=None, **changes):
         self.conn = make_db()
         test.addCleanup(self.conn.close)
         seed_canaries(self.conn)
         directory = tempfile.TemporaryDirectory()
         test.addCleanup(directory.cleanup)
         self.directory = Path(directory.name)
-        self.engine = FakeEngine(self.conn, outcomes)
+        self.engine = FakeEngine(self.conn, outcomes, docks=docks)
         self.provider = FakeProvider(replies, cost)
         setup_path = write_setup(self.directory, cycles=cycles, out=str(self.directory / "out"), **changes)
         self.setup = blind_playtest.load_blind_setup(setup_path, None)
@@ -301,6 +332,7 @@ class Run:
             CONNECTION,
             TrialContext(self.provider, budget),
             self.pack / "player_calls.jsonl",
+            options_always_on=self.setup["options_always_on"],
         )
         with contextlib.redirect_stdout(io.StringIO()):
             self.run = blind_playtest.play_blind_trial(
@@ -358,9 +390,9 @@ class PayloadTests(unittest.TestCase):
 
         self.assert_no_canary(run.provider.payloads)
 
-    def assert_no_canary(self, payloads):
+    def assert_no_canary(self, payloads, extra=()):
         sent = json.dumps(payloads)
-        for canary in (*CANARIES.values(), OPTION_TEXT, RAW_MARKER):
+        for canary in (*CANARIES.values(), OPTION_TEXT, OPTION_RAW_TEXT, RAW_MARKER, *extra):
             self.assertNotIn(canary, sent)
 
     def test_the_canary_check_fails_when_a_canary_is_added_to_a_payload(self):
@@ -433,7 +465,7 @@ class WhitelistTests(unittest.TestCase):
             self.assertNotIn("client", names)
         self.assertEqual(
             list(inspect.signature(blind_playtest.Player.next_action).parameters),
-            ["self", "cycle", "notes", "screen"],
+            ["self", "cycle", "notes", "screen", "option_count"],
         )
 
     def test_a_blind_run_keeps_options_off_in_the_new_game(self):
@@ -665,9 +697,8 @@ class SetupRefusalTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             return blind_playtest.load_blind_setup(write_setup(directory, **changes), None)
 
-    def test_a_setup_that_asks_for_options_is_refused(self):
-        with self.assertRaisesRegex(blind_playtest.BlindError, "keeps Options off"):
-            self.load(options_always_on=True)
+    def test_a_setup_that_asks_for_options_gets_them_on(self):
+        self.assertIs(self.load(options_always_on=True)["options_always_on"], True)
 
     def test_a_setup_with_more_than_one_repeat_is_refused(self):
         with self.assertRaisesRegex(blind_playtest.BlindError, "one Game"):
@@ -675,6 +706,128 @@ class SetupRefusalTests(unittest.TestCase):
 
     def test_a_setup_that_leaves_options_to_its_world_gets_them_off(self):
         self.assertIs(self.load()["options_always_on"], False)
+
+
+class OptionsTests(unittest.TestCase):
+    def test_a_run_with_options_on_asks_for_options_dock_and_sets_options_always_on(self):
+        run = Run(self, cycles=1, options_always_on=True)
+
+        create = next(form for _, path, form in run.engine.requests if path == "/games")
+        screens = [path for path in run.engine.paths() if path.startswith("/screen")]
+
+        self.assertEqual(create["options_always_on"], "true")
+        self.assertTrue(trial.rows(run.conn, "select options_always_on from games where id = 2")[0]["options_always_on"])
+        self.assertEqual(set(screens), {SCREEN_PATH_WITH_OPTIONS})
+
+    def test_player_sees_shown_text_and_pick_sends_raw_text_without_leaking_canaries(self):
+        docks = [
+            "",
+            options_dock_html([(OPTION_TEXT, OPTION_RAW_TEXT), ("Walk north", "/walk north")]),
+            "",
+        ]
+        run = Run(self, cycles=2, replies=["look around", "Option 1"], options_always_on=True, docks=docks)
+
+        payloads = run.provider.action_payloads()
+        self.assertIn(blind_playtest.OPTIONS_RULE, payloads[0]["messages"][0]["content"])
+        self.assertNotIn(OPTION_TEXT, json.dumps(payloads[0]))
+        self.assertIn(f"Options — pick one, or type your own\n1. {OPTION_TEXT}\n2. Walk north", user_content(payloads[1]))
+        for secret in (*CANARIES.values(), RAW_MARKER):
+            self.assertNotIn(secret, json.dumps(run.provider.payloads))
+        self.assertNotIn(OPTION_RAW_TEXT, json.dumps(payloads[1]))
+        self.assertEqual(run.engine.actions, ["look around", OPTION_RAW_TEXT])
+
+    def test_a_picked_option_whose_raw_text_starts_with_a_slash_is_sent_and_a_typed_slash_is_refused(self):
+        docks = [
+            options_dock_html([("Use slash option", "/custom command")]),
+            "",
+        ]
+        run = Run(
+            self,
+            cycles=2,
+            replies=["Option 1", "/typed command", "look around"],
+            options_always_on=True,
+            docks=docks,
+        )
+
+        self.assertEqual(run.engine.actions, ["/custom command", "look around"])
+        self.assertEqual(run.player_calls()[1]["refused"], "the Action starts with a slash, so the engine would read it as a command")
+
+    def test_an_out_of_range_option_number_is_refused_and_asked_again_once(self):
+        docks = [
+            options_dock_html([(OPTION_TEXT, OPTION_RAW_TEXT)]),
+            "",
+        ]
+        run = Run(self, cycles=1, replies=["Option 2", "Option 1"], options_always_on=True, docks=docks)
+
+        self.assertEqual(run.engine.actions, [OPTION_RAW_TEXT])
+        self.assertEqual(run.provider.action_payloads()[0], run.provider.action_payloads()[1])
+        calls = run.player_calls()
+        self.assertEqual(calls[0]["refused"], "there is no Option 2; the Options are 1 to 1")
+        self.assertIsNone(calls[1]["refused"])
+
+    def test_two_invalid_option_numbers_stop_the_run(self):
+        docks = [options_dock_html([(OPTION_TEXT, OPTION_RAW_TEXT)])]
+        run = Run(self, cycles=2, replies=["Option 3", "Option 0"], options_always_on=True, docks=docks)
+
+        self.assertEqual(run.stop(), "failed")
+        self.assertIn("there is no Option 0", run.detail())
+        self.assertEqual(run.engine.actions, [])
+
+    def test_an_options_failure_shows_its_line_lets_player_type_and_records_the_failure(self):
+        docks = [
+            options_dock_html(failure="Options generation failed"),
+            options_dock_html([(OPTION_TEXT, OPTION_RAW_TEXT)]),
+            "",
+        ]
+        run = Run(self, cycles=2, replies=["Option 1", "look around", "Option 1"], options_always_on=True, docks=docks)
+
+        self.assertIn("Options generation failed", user_content(run.provider.action_payloads()[0]))
+        self.assertNotIn(RAW_MARKER, json.dumps(run.provider.payloads))
+        self.assertEqual(run.player_calls()[0]["refused"], "there are no Options to pick from")
+        self.assertEqual(run.engine.actions, ["look around", OPTION_RAW_TEXT])
+
+        recorded = json.loads((run.pack / "options.json").read_text(encoding="utf-8"))
+        self.assertEqual(
+            recorded,
+            [
+                {"cycle": 1, "options": [], "failure": "Options generation failed", "picked": None},
+                {
+                    "cycle": 2,
+                    "options": [{"number": 1, "text": OPTION_TEXT, "raw_text": OPTION_RAW_TEXT}],
+                    "failure": None,
+                    "picked": 1,
+                },
+            ],
+        )
+
+    def test_the_pack_and_report_record_options_picks(self):
+        docks = [
+            "",
+            options_dock_html([(OPTION_TEXT, OPTION_RAW_TEXT), ("Second", "Raw second")]),
+            options_dock_html([("Third", "Raw third")]),
+            "",
+        ]
+        run = Run(
+            self,
+            cycles=3,
+            replies=["look around", "Option 2", "ask the guard"],
+            options_always_on=True,
+            docks=docks,
+        )
+
+        player_json = json.loads((run.pack / "player.json").read_text(encoding="utf-8"))
+        report = (run.pack / "pack.md").read_text(encoding="utf-8")
+        self.assertTrue(player_json["options_always_on"])
+        self.assertEqual(player_json["actions"], 3)
+        self.assertEqual(player_json["picked_options"], 1)
+        self.assertIn("Options were on, and the player picked an Option for 1 of 3 Actions.", report)
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            blind_playtest.cmd_export(argparse.Namespace(pack=str(run.pack)))
+        self.assertIn(
+            "Options were on, and the player picked an Option for 1 of 3 Actions.",
+            (run.pack / "pack.md").read_text(encoding="utf-8"),
+        )
 
 
 class CommandTests(unittest.TestCase):

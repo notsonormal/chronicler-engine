@@ -2,14 +2,13 @@ use proptest::prelude::*;
 
 use super::sections::{
     render_character_card, render_character_cards_block, render_characters_present_names,
-    render_loaded_lore_block, render_persona_block, render_persona_extras_block,
+    render_loaded_lore_block, render_objective, render_persona_block, render_persona_extras_block,
     render_world_knowledge_layers, sanitize_for_prompt, DRAMATIC_IRONY_CLOSING_LINE,
     LOADED_LORE_ADDED_HEADER,
 };
 use crate::domain::model::character::{CharacterCard, CharacterSheet, PersonaCard, Relationship};
-use crate::domain::model::lorebook::{
-    CharacterMode, EntryMode, LoadedEntries, LoadedEntryKey, LoreEntry, Lorebook,
-};
+use crate::domain::model::lorebook::{CharacterMode, EntryMode, LoadedEntryKey, LoreEntry, Lorebook};
+use crate::domain::model::objective::Objective;
 use crate::domain::model::template::TemplateVars;
 use crate::test_support::fixtures::create_test_world;
 use std::collections::BTreeSet;
@@ -329,12 +328,7 @@ fn test_relationship_filtering_omits_unloaded_partners_and_empty_header() {
         entries: vec![],
     };
     let chars = vec![laurie, octal, solo_always, katryn];
-    let layers = render_world_knowledge_layers(
-        &world,
-        &chars,
-        LoadedEntries::none(),
-        &TemplateVars::new("Julian"),
-    );
+    let layers = render_world_knowledge_layers(&world, &chars, &TemplateVars::new("Julian"));
 
     assert!(layers.character_cards.contains("Octal"));
     assert!(
@@ -413,7 +407,7 @@ fn test_all_keyed_characters_omit_character_cards_and_loaded_lore_sorts_entries(
     let chars = vec![c_b, c_a];
     let vars = TemplateVars::new("Julian");
 
-    let empty_layers = render_world_knowledge_layers(&world, &chars, LoadedEntries::none(), &vars);
+    let empty_layers = render_world_knowledge_layers(&world, &chars, &vars);
     assert!(empty_layers.character_cards.is_empty());
     assert!(
         empty_layers
@@ -421,7 +415,6 @@ fn test_all_keyed_characters_omit_character_cards_and_loaded_lore_sorts_entries(
             .contains("--- City Charter ---\nAlways active for Julian.")
     );
     assert!(!empty_layers.world_lore.contains("Vault"));
-    assert!(empty_layers.all_loaded_lore.is_empty());
 
     let keys = vec![
         LoadedEntryKey::Lore("b_lore".to_string()),
@@ -446,5 +439,30 @@ fn test_all_keyed_characters_omit_character_cards_and_loaded_lore_sorts_entries(
     assert!(
         block.contains("- Bea: Works with Julian and Bea."),
         "{block}"
+    );
+}
+
+#[test]
+fn test_render_objective_renders_lead_in_and_omits_blank_direction() {
+    let vars = TemplateVars::new("Julian");
+    assert_eq!(render_objective(None, &vars), "");
+
+    let blank = Objective {
+        key: "blank".to_string(),
+        direction: "   \n  ".to_string(),
+        done_when: None,
+        done_by: None,
+    };
+    assert_eq!(render_objective(Some(&blank), &vars), "");
+
+    let active = Objective {
+        key: "arrive".to_string(),
+        direction: "  {{user}} faces the storm at the gate.  ".to_string(),
+        done_when: None,
+        done_by: None,
+    };
+    assert_eq!(
+        render_objective(Some(&active), &vars),
+        "<Objective>\nWhere the author wants the story to go next. It has not happened unless the story above shows it.\nJulian faces the storm at the gate.\n</Objective>\n"
     );
 }

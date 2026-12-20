@@ -805,7 +805,9 @@ fn test_the_direction_of_the_current_objective_shows_only_in_a_call_that_writes_
         done_when: None,
         done_by: None,
     };
-    let shown = "<Objective>\nThe storm presses against the shutters.\n</Objective>";
+    let lead_in = "Where the author wants the story to go next. It has not happened unless the story above shows it.";
+    let shown =
+        format!("<Objective>\n{lead_in}\nThe storm presses against the shutters.\n</Objective>");
     let rewrite = |of: DraftOf| RewriteBlock {
         of,
         current_text: "Original text.",
@@ -865,6 +867,7 @@ fn test_the_direction_of_the_current_objective_shows_only_in_a_call_that_writes_
             .unwrap_or_else(|_| panic!("{label} writes"));
 
         let user = prompt_of(&model).user_prompt();
-        assert_eq!(user.contains(shown), sees_it, "{label}: {user}");
+        assert_eq!(user.contains(&shown), sees_it, "{label}: {user}");
+        assert_eq!(user.contains(lead_in), sees_it, "{label}: {user}");
     }
 }

@@ -1,7 +1,7 @@
 # Build: blind playtests with Options on
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: none
 
 ## Question
@@ -56,3 +56,51 @@ Let a blind playtest run with Options on, and let the blind player see the Optio
 - **An Options failure.** The dock shows a failure line instead of Options. The screen text shows that line, the player types its own Action, and the pack records the failure for that Cycle.
 - **Options that arrive late.** If the two idle polls end before the Options step saves, the player sees an old set or none. The outside check shows that each Cycle's Options belong to its newest Narration: the pack's set equals the parsed answer of the newest Options call in `calls.jsonl`.
 - **A raw text that starts with `/`.** `accept_action` refuses a leading `/` from the player. A picked Option sends the raw text without that check, as a click does. Say in the report if an Option ever started with `/`.
+
+## Answer
+
+### Implementation
+
+- **Setup (`scripts/blind_playtest.py`)**: `load_blind_setup` accepts `options_always_on: true` and coerces omitted `options_always_on` (`None`) to `False`, so old setups still keep Options off.
+- **Screen reading (`scripts/screen_text.py`)**: `read_screen(body, include_options=False)` reads `story-log`, `visual-sidebar`, and `status-display` when `include_options` is false (ignoring `options-dock`). When `include_options` is true, `blind_playtest.py` requests `SCREEN_PARTS_WITH_OPTIONS` (`story-log,visual-sidebar,options-dock,status-display`) and `read_screen` reads `options-dock` after the sidebar and before `Status:`: either `.options-notice-line` on failure (omitting `<details>`/`<pre>`) or `.options-label` plus a 1-based numbered list of `button.option-btn` shown text. `data-raw-text` stays out of `Screen.text` and returns only in `Screen.options`.
+- **Option picking (`scripts/blind_playtest.py`)**: When `options_always_on` is true, `player_rules(True)` appends `OPTIONS_RULE` (*"When numbered Options are shown, you may either pick one by answering with Option and its number only (for example, Option 2), or type an Action of your own."*). `Player.next_action` checks `OPTION_PICK_PATTERN` (`^\s*Option\s+#?(-?\d+)\s*[.!]?\s*$`, case-insensitive); an out-of-range number (or a pick when no Options are shown) raises `Refusal` and triggers the second try. When a pick is accepted, the harness sends `screen.options[choice.picked - 1].raw_text` to `POST /action/check`, bypassing `accept_action`'s leading-`/` check, while typed Actions still pass through `accept_action`.
+- **Pack records (`scripts/blind_playtest.py`)**: With Options on, `options.json` records each Cycle's `cycle`, `options` (`number`, `text`, `raw_text`), `failure`, and `picked` (`int` or `null`). `player.json` records `options_always_on`, `rules`, `actions`, and `picked_options`. `blind_pack_section` writes `Options were on, and the player picked an Option for X of Y Actions. Options per Cycle: options.json.` when Options are on, and `The player never picked an Option, and Options were off.` when off.
+- **Story review and tests**: `docs/diataxis/reference/trials.md` documents `options.json`, updates the blind-run Options description, and adds the 11th story-review heading (**Options**). `scripts/tests/test_screen_text.py` and `scripts/tests/test_blind_playtest.py` cover both Options-off and Options-on cases, differing `data-raw-text`, leading-`/` raw picks vs typed `/` refusals, invalid Option numbers, Options failures, and pack/report output.
+
+### Outside check (`~/.local/share/chronicler-evidence/new-worlds/ticket-30-check/socialiser/trial-1/`)
+
+Ran 5 Cycles of `the_pk_girl` (`an_evening_at_the_mall`) in the `socialiser` style on probe port `3064` with `db/chronicler_3064.db` (`70,243` engine tokens; player `$0.0013` in 6 calls; stopped at `budget` with 5 of 5 Cycles played).
+
+1. **Screen text with numbered Options (Cycle 2, `player_calls.jsonl`):**
+
+   ```text
+   Your notes so far: none.
+
+   About this World
+
+   Rittersburg is a mid-sized American city, a metropolis of a sort, with a mall, a river, a bridge, a plaza and a park. It is summer, and the nights are cool but not cold. You are a young man with a motorcycle who stopped at Majesty Mall for the best ice cream in town. In an evening a kidnapping drags you into a hunt for a hidden organization, R.O.S.A., and for the sisters it wants: Laurie, who can move things with her mind, and Cassie, who is learning to. Along the way there are other women whose paths cross yours, and a choice of whom to trust.
+
+   [Majesty Mall: Front]
+   ...
+   You: I swing off the bike and head toward the entrance, glancing around at the people lingering out front and giving a friendly nod to anyone who looks my way. Once inside, I’ll follow the smell of waffle cones toward the ice cream parlor and see who’s behind the counter.
+
+   [Majesty Mall: Ice Cream Parlor]
+   ... (narration #4 ending as the three women head toward Heavenly 21) ...
+
+   Options — pick one, or type your own
+   1. Order your cone first and take a stool near the counter to watch the three arrive.
+   2. Step aside from the line and greet the girl with the white bow as she comes in.
+   3. Ask the shopkeeper which flavor he would pick for someone who has never been here.
+
+   Status: Ready
+   ```
+
+2. **Picks and proposal for [Ticket 31](31-task-the-demo-check.md):** The player never picked an Option (`picked_options: 0` of 5 Actions). In Cycles 2 and 5 it paraphrased shown Options into first-person dialogue instead of answering `Option N`. Because the style briefs end with *"Type what you do or say next, as you would in a chat box."* and `OPTIONS_RULE` presents typing as equally invited, the Socialiser model defaults to writing spoken lines. For ticket 31, update `OPTIONS_RULE` (or the brief/rule when testing Option picks) so the player prefers `Option N` whenever a shown Option fits: *"When numbered Options are shown and one fits what you want to do, answer with Option and its number (for example, Option 2) instead of rewriting it. Only type your own Action when none of the Options fit."*
+
+3. **Pack record (`options.json`) vs `calls.jsonl`:**
+   - Cycle 1: `options: []`, `failure: null`, `picked: null` (before first Narration Job).
+   - Cycle 2: 3 Options, `picked: null`, `failure: null` — exact match to Options call 1 (`id=3`).
+   - Cycle 3: 3 Options, `picked: null`, `failure: null` — exact match to Options call 2 (`id=6`).
+   - Cycle 4: 3 Options, `picked: null`, `failure: null` — exact match to Options call 3 (`id=9`).
+   - Cycle 5: 3 Options, `picked: null`, `failure: null` — exact match to Options call 4 (`id=12`).
+   - Options call 5 (`id=15`) ran after Cycle 5's Narration. No Option arrived late, and none of the 15 Options started with `/`.

@@ -1,7 +1,7 @@
 # Build: Options read the narrator's story
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: none
 
 ## Question
@@ -59,3 +59,40 @@ Make the Options call read the same story as the narrator, and keep only its own
 - **A cut with no memory entry.** If Options read a cut that the story memory does not cover yet, the model sees a gap in the story. Step 2 rules this out, and a test proves it.
 - **A slower dock.** The Options prompt grows from about 1,000 tokens to about 14,000 (inferred from the median narrator prompt of the stored calls). Options calls share their prefix with the Options call before them, so most of it is cached (inferred, not measured). The report gives the prompt tokens, the cached tokens and the time of the Options calls in the outside check.
 - **A late Options run.** Scenarios 25 and 26 of `docs/specs/options.md` drop Options that arrive after a newer Narration. They keep passing.
+
+## Answer
+
+Options now build their prompt through `PromptAssembler` from the same story values as the next Narration (`NarrationLoad`), keeping `AgentRunner::end_of_job`, `OptionsGeneratorAgent`, `Role::Options`, `CallKind::Options`, `read_options`, and the second try through `LlmCallRecorder::complete_and_read`.
+
+### Key choices
+
+- **Shared prompt path.** Added `OptionsBlock<'a>` (`direction`, `option_count`) to `PromptContext` and `OptionsHookInput<'a>` to `src/domain/model/agent.rs`. `EndOfJobAgent::run` and `AgentRunner::end_of_job` take `(&OptionsHookInput, &PromptPreset, &CallSettings)`. Options presets with no text fall back to the built-in Options system instructions (`PromptPreset::has_text`), `<WritingStyle>` and `<OutputFormat>` move to the post-history splice after `<Objective>`, and the closing request keeps no count while `{{option_count}}` renders across preset and `<GlobalRules>` text. `options_step` loads via `load_narration`, so Options also share the card-change hold-back gate.
+- **Step 2 (cut and dock timing).** Chose **Way B**: `options_step` stays before `write_ahead` in `run_tail_steps`, starts no story memory writer call, and caps its cut with `PromptAssembler::reserve_cut_within(..., input.memory_entries.first_uncovered(input.history))` backed by `HistoryCut::clamp_kept_from`. Dock timing stays unchanged on cut turns, no uncovered Message can leave the prompt even after a failed `write_ahead` or a smaller Options Connection window, and `VerifyGate.tla` keeps its modelled order (`Job::options_step` hash recorded after confirming only prompt-data reads changed). Tradeoff: on the single boundary turn where the newest Narration pushes history past `history_space` before `write_ahead` runs, Options keep the previous cut while the next Narration uses the newly written cut.
+- **Removed Options-only code.** Deleted `src/application/agents/options/prompt.rs`, `src/application/agents/options/types.rs`, and `src/application/agents/options/prompt_tests.rs`; removed `WorldKnowledgeLayers::all_loaded_lore`, the unused `loaded_entries` parameter of `render_world_knowledge_layers`, `HookInput::direction`, and the four Options-only fields of `AgentSettings`; made `AgentRoomContext::render_current_room` and `render_recent_history` private while keeping `AgentRoomContext` for the Quantifier.
+- **Tests and docs.** Moved and expanded the Options prompt tests in `src/application/agents/options/utils/orchestration_tests.rs`, added `clamp_kept_from` coverage in `history_cut_tests.rs`, added `options_job_reads_story_memory_and_older_history_without_calling_memory_writer` in `job_tests.rs`, updated `tests/http/options.rs` (Scenario 30 of `docs/specs/options.md`) and `tests/http/games_authors_note.rs`, and updated the prompt, agent, narration, storage, and spec docs.
+
+### Outside check evidence
+
+Run against probe server port `3061` with fresh `db/chronicler_3061.db` using `scripts/trial.py run` (`the_pk_girl`, `jake_calloway`, `an_evening_at_the_mall`, `options_always_on: true`, 10 Cycles, `opencode-go-deepseek-v4.1-flash`, empty Options slot). Evidence: `~/.local/share/chronicler-evidence/new-worlds/ticket-27-check/trial-1/` (34 calls, 173,088 tokens, `$0.01356` list cost; no history cut occurred at `max_history_tokens = 16000`).
+
+- **Options calls (tokens, cache, elapsed from preceding call's `created_at`):**
+  - Call 5: 4,021 prompt, 0 cached (0.0%), 83 out (29 reason), `$0.00065`, 2.51s
+  - Call 8: 4,285 prompt, 3,328 cached (77.7%), 76 out (18 reason), `$0.00020`, 2.63s
+  - Call 11: 4,462 prompt, 3,584 cached (80.3%), 98 out (28 reason), `$0.00020`, 5.91s
+  - Call 14: 4,667 prompt, 3,840 cached (82.3%), 197 out (137 reason), `$0.00025`, 4.55s
+  - Call 17: 4,833 prompt, 3,968 cached (82.1%), 101 out (40 reason), `$0.00020`, 2.84s
+  - Call 22: 5,696 prompt, 4,224 cached (74.2%), 162 out (93 reason), `$0.00033`, 3.69s
+  - Call 25: 6,625 prompt, 4,608 cached (69.6%), 113 out (41 reason), `$0.00038`, 2.94s
+  - Call 28: 7,076 prompt, 5,248 cached (74.2%), 106 out (43 reason), `$0.00035`, 3.13s
+  - Call 31: 7,227 prompt, 6,144 cached (85.0%), 89 out (27 reason), `$0.00023`, 2.99s
+  - Call 34: 7,388 prompt, 6,656 cached (90.1%), 396 out (337 reason), `$0.00037`, 7.68s
+- **1. Story memory and history match next narrator request.** All 9 pairs (5→6, 8→9, 11→12, 14→15, 17→18, 22→23, 25→26, 28→29, 31→32) had `story_memory_equal=True (both_none=True)`. After stripping moving `<ConversationHistory>` / `<LatestMessage>` wrapper tags, 5→6, 8→9, 11→12, 14→15, 17→18, 22→23 (after kidnapping event call 20), 28→29, and 31→32 are exact prefixes with the narrator appending only the next player Input. For 25→26 (after Narration 23), messages `[1..=15]` are byte-for-byte identical, `[16]` and `[17]` differ only in wrapper tags, and `[18]` opens with the identical `<LoadedLore>` block (`The bar by Langston Bridge`) before call 26 appends the new Input.
+- **2. `"The ride to Langston Bridge"` not under `"Still active from earlier in the story:"`.** `"Still active from earlier in the story:"` appeared in 0 calls. `"The ride to Langston Bridge"` did not load in this run; `"The bar by Langston Bridge"` loaded on Narration 23 and sat under `"Added to the story here:"` in Options calls 25, 28, 31, and 34 and Narration 26.
+- **3. Unshown assumptions across the 10 Options sets (judged in [ticket 31](31-task-the-demo-check.md)).**
+  - Calls 8, 11, 28, 31: none spotted.
+  - Call 5 (mall entrance): minor — woman in blue already rose from the bench and turned away.
+  - Call 14 (parlor): `"sister"` not yet stated in story prose (from cards).
+  - Call 17 (parlor): `"Rittersburg"` not yet stated in story prose (from world lore).
+  - Call 22 (after kidnapping event 20): `"the bar by the bridge"` not yet mentioned in story prose (from `<Objective>`).
+  - Call 25 (arriving outside the bar): `"R.O.S.A."` (from `<GlobalRules>`) and `"the grey building"` / `"its dark alleys"` (from `<GameState>` / `<LoadedLore>` / `<Objective>`) not yet in story prose.
+  - Call 34 (in the bar): minor — `"side alleys"` not yet in story prose (from `<GameState>`).

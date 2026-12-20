@@ -1,22 +1,26 @@
-use std::collections::HashMap;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use crate::adapters::driven::storage::Storage;
 use crate::application::agents::options::agent::OptionsGeneratorAgent;
 use crate::application::agents::trait_def::EndOfJobAgent;
-use crate::domain::model::agent::{AgentSettings, HookInput, WorldView};
+use crate::application::prompting::token_budget::{message_tokens, TokenBudget};
+use crate::domain::model::agent::OptionsHookInput;
+use crate::domain::model::card_change::CardChanges;
 use crate::domain::model::character::CharacterCard;
-use crate::domain::model::lorebook::LoadedEntries;
+use crate::domain::model::game::GameId;
+use crate::domain::model::generation_parameters::CallSettings;
+use crate::domain::model::llm_message::{CallKind, LlmMessagesFilter};
+use crate::domain::model::lorebook::{LoadedEntries, LoadedEntryKey};
+use crate::domain::model::memory_entry::MemoryEntries;
+use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::test_support::fixtures::{
-    create_test_world, default_story_row, prompt_block, TestMap, TestCharacter, TestPersona,
+    create_test_world, default_story_row, prompt_block, TestCharacter, TestMap, TestPersona,
 };
 use crate::test_support::{
-    sent_user_text, make_test_recorder, make_test_recorder_with_storage, ScriptedModel,
+    make_test_recorder, make_test_recorder_with_storage, sent_user_text, ScriptedModel,
 };
-use crate::domain::model::generation_parameters::CallSettings;
-use crate::domain::model::game::GameId;
-use crate::domain::model::llm_message::{CallKind, LlmMessagesFilter};
 
 const SET_A: &str = "<Suggestion>Search the desk</Suggestion>\
 <Suggestion>Question the guard</Suggestion><Suggestion>Leave the hall</Suggestion>";
@@ -25,14 +29,32 @@ fn options_agent(model: Arc<ScriptedModel>) -> OptionsGeneratorAgent {
     OptionsGeneratorAgent::new(make_test_recorder(model))
 }
 
+fn empty_options_preset() -> PromptPreset {
+    PromptPreset {
+        preset_type: PresetType::Options,
+        ..Default::default()
+    }
+}
+
+fn preset_with_role(role: &str, option_count: Option<u32>) -> PromptPreset {
+    PromptPreset {
+        role: Some(role.to_string()),
+        preset_type: PresetType::Options,
+        option_count,
+        ..Default::default()
+    }
+}
+
 struct Scene {
     world: crate::domain::model::world::WorldCard,
     map: crate::domain::model::map::MapDef,
     persona: crate::domain::model::character::PersonaCard,
-    added_rooms: HashMap<String, crate::domain::model::map::Room>,
-    characters: HashMap<String, CharacterCard>,
+    all_characters: Vec<CharacterCard>,
     present: Vec<CharacterCard>,
     loaded_entries: LoadedEntries,
+    held: BTreeSet<LoadedEntryKey>,
+    memory_entries: MemoryEntries,
+    card_changes: CardChanges,
     story: Vec<StoryRow>,
 }
 
@@ -41,18 +63,16 @@ impl Scene {
         let map = TestMap::single_room("start");
         let persona = TestPersona::standard();
         let present = vec![TestCharacter::named("character_1", "Test Character")];
-        let characters = present
-            .iter()
-            .map(|character| (character.id.clone(), character.clone()))
-            .collect();
         Self {
             world: create_test_world(),
             map,
             persona,
-            added_rooms: HashMap::new(),
-            characters,
+            all_characters: present.clone(),
             present,
             loaded_entries: LoadedEntries::new(),
+            held: BTreeSet::new(),
+            memory_entries: MemoryEntries::default(),
+            card_changes: CardChanges::default(),
             story: vec![StoryRow {
                 message_type: MessageType::Narration,
                 text: "The innkeeper glances your way.".to_string(),
@@ -62,29 +82,30 @@ impl Scene {
     }
 
     fn with_present(mut self, present: Vec<CharacterCard>) -> Self {
+        self.all_characters = present.clone();
         self.present = present;
         self
     }
 
-    fn world(&self) -> WorldView<'_> {
-        WorldView {
+    fn input(&self) -> OptionsHookInput<'_> {
+        OptionsHookInput {
             world: &self.world,
-            room: self.map.get_room_by_id("start"),
-            added_rooms: &self.added_rooms,
-            map: &self.map,
+            narrative_perspective: Default::default(),
+            narrative_tense: Default::default(),
+            room: self
+                .map
+                .get_room_by_id("start")
+                .expect("single_room map has 'start'"),
+            all_characters: &self.all_characters,
+            characters_present: &self.present,
             persona: &self.persona,
-            characters: &self.characters,
-            present: self.present.clone(),
+            history: &self.story,
+            memory_entries: &self.memory_entries,
+            card_changes: &self.card_changes,
             loaded_entries: &self.loaded_entries,
+            held_by_repeating_triggers: &self.held,
+            authors_note: "",
             objective: None,
-        }
-    }
-
-    fn input<'a>(&'a self, world: &'a WorldView<'a>) -> HookInput<'a> {
-        HookInput {
-            text: Some("You look around the inn."),
-            story: &self.story,
-            world,
             direction: None,
         }
     }
@@ -94,9 +115,12 @@ impl Scene {
 fn test_a_parsed_answer_is_the_offered_set() {
     let scene = Scene::new();
     let model = Arc::new(ScriptedModel::new().options(SET_A));
-    let world = scene.world();
     let offered = options_agent(Arc::clone(&model))
-        .run(&scene.input(&world), &AgentSettings::default())
+        .run(
+            &scene.input(),
+            &empty_options_preset(),
+            &CallSettings::default(),
+        )
         .expect("a parsed answer is an offered set");
 
     assert_eq!(
@@ -113,9 +137,12 @@ fn test_an_answer_with_no_option_is_read_again() {
             .options("The model rambled about the weather.")
             .options("<Suggestion>Search the desk</Suggestion>"),
     );
-    let world = scene.world();
     let offered = options_agent(Arc::clone(&model))
-        .run(&scene.input(&world), &AgentSettings::default())
+        .run(
+            &scene.input(),
+            &empty_options_preset(),
+            &CallSettings::default(),
+        )
         .expect("the second answer is an offered set");
 
     assert_eq!(offered.0, vec!["Search the desk"]);
@@ -125,13 +152,9 @@ fn test_an_answer_with_no_option_is_read_again() {
 fn test_the_settings_preset_reaches_the_prompt() {
     let scene = Scene::new();
     let model = Arc::new(ScriptedModel::new().options(SET_A));
-    let settings = AgentSettings {
-        preset: Some("Offer {{option_count}} bold moves for {{user}}.".to_string()),
-        ..Default::default()
-    };
-    let world = scene.world();
+    let preset = preset_with_role("Offer {{option_count}} bold moves for {{user}}.", None);
     options_agent(Arc::clone(&model))
-        .run(&scene.input(&world), &settings)
+        .run(&scene.input(), &preset, &CallSettings::default())
         .expect("a parsed answer is an offered set");
 
     let call = model.calls().into_iter().next().expect("one call");
@@ -149,15 +172,17 @@ fn test_the_settings_preset_reaches_the_prompt() {
 fn test_without_a_preset_the_fallback_prompt_renders_its_macros() {
     let scene = Scene::new();
     let model = Arc::new(ScriptedModel::new().options(SET_A));
-    let world = scene.world();
     options_agent(Arc::clone(&model))
-        .run(&scene.input(&world), &AgentSettings::default())
+        .run(
+            &scene.input(),
+            &empty_options_preset(),
+            &CallSettings::default(),
+        )
         .expect("a parsed answer is an offered set");
 
     let call = model.calls().into_iter().next().expect("one call");
     assert!(
-        call.system_prompt()
-            .contains("pickable next-turn options for"),
+        call.system_prompt().contains("pickable next options for"),
         "the fallback prompt must name what it is: {}",
         call.system_prompt()
     );
@@ -176,9 +201,12 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
     let agent = OptionsGeneratorAgent::new(recorder);
     let scene = Scene::new();
 
-    let world = scene.world();
     agent
-        .run(&scene.input(&world), &AgentSettings::default())
+        .run(
+            &scene.input(),
+            &empty_options_preset(),
+            &CallSettings::default(),
+        )
         .expect("a parsed answer is an offered set");
 
     let recorded = storage
@@ -188,7 +216,7 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
     assert_eq!(call.agent_name, "options");
     assert_eq!(call.call_kind, Some(CallKind::Options));
     assert!(call.error_message.is_none());
-    assert!(sent_user_text(call).contains("<CurrentRoom>"));
+    assert!(sent_user_text(call).contains("<GameState>"));
 }
 
 #[test]
@@ -203,9 +231,12 @@ fn test_an_answer_with_no_option_is_recorded_with_the_readers_error() {
     let agent = OptionsGeneratorAgent::new(recorder);
     let scene = Scene::new();
 
-    let world = scene.world();
     agent
-        .run(&scene.input(&world), &AgentSettings::default())
+        .run(
+            &scene.input(),
+            &empty_options_preset(),
+            &CallSettings::default(),
+        )
         .expect("the second answer is an offered set");
 
     let mut recorded = storage
@@ -243,9 +274,12 @@ fn test_present_names_render_in_character_id_order() {
     let present = vec![cards[2].clone(), cards[0].clone(), cards[1].clone()];
     let scene = Scene::new().with_present(present);
     let model = Arc::new(ScriptedModel::new().options(SET_A));
-    let world = scene.world();
     options_agent(Arc::clone(&model))
-        .run(&scene.input(&world), &AgentSettings::default())
+        .run(
+            &scene.input(),
+            &empty_options_preset(),
+            &CallSettings::default(),
+        )
         .expect("a parsed answer is an offered set");
 
     let call = model.calls().into_iter().next().expect("one call");
@@ -276,12 +310,15 @@ fn test_a_persona_and_world_render_their_placeholders() {
     scene.persona.sheet.description = "Heir known as {{user}}.".to_string();
     let mut card = TestCharacter::named("character_1", "Test Character");
     card.sheet.description = "Character detail for {{user}}.".to_string();
-    scene.characters.insert(card.id.clone(), card.clone());
+    scene.all_characters = vec![card.clone()];
     scene.present = vec![card];
     let model = Arc::new(ScriptedModel::new().options(SET_A));
-    let world = scene.world();
     options_agent(Arc::clone(&model))
-        .run(&scene.input(&world), &AgentSettings::default())
+        .run(
+            &scene.input(),
+            &empty_options_preset(),
+            &CallSettings::default(),
+        )
         .expect("a parsed answer is an offered set");
 
     let call = model.calls().into_iter().next().expect("one call");
@@ -312,9 +349,12 @@ fn test_a_persona_and_world_render_their_placeholders() {
 fn test_empty_present_renders_nobody_in_options() {
     let scene = Scene::new().with_present(vec![]);
     let model = Arc::new(ScriptedModel::new().options(SET_A));
-    let world = scene.world();
     options_agent(Arc::clone(&model))
-        .run(&scene.input(&world), &AgentSettings::default())
+        .run(
+            &scene.input(),
+            &empty_options_preset(),
+            &CallSettings::default(),
+        )
         .expect("a parsed answer is an offered set");
 
     let call = model.calls().into_iter().next().expect("one call");
@@ -333,14 +373,9 @@ fn test_the_option_count_renders_the_preset_count() {
     let mut scene = Scene::new();
     scene.world.global_rules = vec!["Generate {{option_count}} moves.".to_string()];
     let model = Arc::new(ScriptedModel::new().options(SET_A));
-    let settings = AgentSettings {
-        preset: Some("Offer {{option_count}} moves.".to_string()),
-        option_count: Some(5),
-        ..Default::default()
-    };
-    let world = scene.world();
+    let preset = preset_with_role("Offer {{option_count}} moves.", Some(5));
     options_agent(Arc::clone(&model))
-        .run(&scene.input(&world), &settings)
+        .run(&scene.input(), &preset, &CallSettings::default())
         .expect("a parsed answer is an offered set");
 
     let call = model.calls().into_iter().next().expect("one call");
@@ -355,9 +390,12 @@ fn test_the_option_count_renders_the_preset_count() {
 fn test_the_closing_line_names_no_count() {
     let scene = Scene::new();
     let model = Arc::new(ScriptedModel::new().options(SET_A));
-    let world = scene.world();
     options_agent(Arc::clone(&model))
-        .run(&scene.input(&world), &AgentSettings::default())
+        .run(
+            &scene.input(),
+            &empty_options_preset(),
+            &CallSettings::default(),
+        )
         .expect("a parsed answer is an offered set");
 
     let call = model.calls().into_iter().next().expect("one call");
@@ -389,13 +427,8 @@ fn test_the_call_settings_reach_the_model_call() {
         connection,
         ..CallSettings::default()
     };
-    let settings = AgentSettings {
-        call: call.clone(),
-        ..Default::default()
-    };
-    let world = scene.world();
     options_agent(Arc::clone(&model))
-        .run(&scene.input(&world), &settings)
+        .run(&scene.input(), &empty_options_preset(), &call)
         .expect("a parsed answer is an offered set");
 
     let sent = model.calls().into_iter().next().expect("one call");
@@ -410,17 +443,21 @@ fn test_the_call_asks_for_the_room_its_prompt_leaves_in_the_window() {
     let mut connection = CallSettings::default().connection;
     connection.max_context_tokens = Some(window);
     connection.max_output_tokens = Some(32_768);
-    let settings = AgentSettings {
-        call: CallSettings::new(connection, 32_768),
-        ..Default::default()
-    };
-    let world = scene.world();
+    let call = CallSettings::new(connection.clone(), 32_768);
     options_agent(Arc::clone(&model))
-        .run(&scene.input(&world), &settings)
+        .run(&scene.input(), &empty_options_preset(), &call)
         .expect("a parsed answer is a result");
 
     let sent = model.calls().into_iter().next().expect("one call");
-    sent.assert_asks_for_the_room_left_in(window);
+    let system_tokens = message_tokens(&sent.parts[0].text);
+    let tokens_after_system: usize = sent.parts[1..]
+        .iter()
+        .map(|p| message_tokens(&p.text))
+        .sum();
+    let expected = TokenBudget::of(&connection)
+        .response_tokens(system_tokens, tokens_after_system)
+        .expect("fits in window");
+    assert_eq!(sent.settings.max_tokens, expected);
 }
 
 #[test]
@@ -430,15 +467,10 @@ fn test_the_option_count_of_the_settings_sets_the_text_and_the_cap() {
         "<Suggestion>One</Suggestion><Suggestion>Two</Suggestion>\
          <Suggestion>Three</Suggestion><Suggestion>Four</Suggestion>",
     ));
-    let settings = AgentSettings {
-        preset: Some("Offer {{option_count}} moves.".to_string()),
-        option_count: Some(2),
-        ..Default::default()
-    };
-    let world = scene.world();
+    let preset = preset_with_role("Offer {{option_count}} moves.", Some(2));
 
     let offered = options_agent(Arc::clone(&model))
-        .run(&scene.input(&world), &settings)
+        .run(&scene.input(), &preset, &CallSettings::default())
         .expect("a parsed answer is an offered set");
 
     let call = model.calls().into_iter().next().expect("one call");
@@ -457,14 +489,10 @@ fn test_without_an_option_count_the_default_of_three_applies() {
         "<Suggestion>One</Suggestion><Suggestion>Two</Suggestion>\
          <Suggestion>Three</Suggestion><Suggestion>Four</Suggestion>",
     ));
-    let settings = AgentSettings {
-        preset: Some("Offer {{option_count}} moves.".to_string()),
-        ..Default::default()
-    };
-    let world = scene.world();
+    let preset = preset_with_role("Offer {{option_count}} moves.", None);
 
     let offered = options_agent(Arc::clone(&model))
-        .run(&scene.input(&world), &settings)
+        .run(&scene.input(), &preset, &CallSettings::default())
         .expect("a parsed answer is an offered set");
 
     let call = model.calls().into_iter().next().expect("one call");

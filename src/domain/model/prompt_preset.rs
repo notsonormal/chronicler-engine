@@ -126,6 +126,11 @@ impl PromptPreset {
         self.allowed_modes.contains(&mode)
     }
 
+    pub fn has_system_text(&self) -> bool {
+        let non_blank = |s: &Option<String>| s.as_deref().is_some_and(|t| !t.trim().is_empty());
+        non_blank(&self.role) || non_blank(&self.instructions)
+    }
+
     pub fn preview_text(&self) -> &str {
         self.role
             .as_deref()

@@ -108,7 +108,7 @@ The parts of the map reach these calls:
 
 - **Narrator:** the name and description of the current Room.
 - **Quantifier:** the id and name of every Room, authored and added. It also gets the name, description and navigation text of the current Room.
-- **Options:** the same current Room block as the Quantifier.
+- **Options:** the name and description of the current Room, like the Narrator.
 - **Story memory writer:** no part of the map.
 
 The screen shows the name of the Room, its image (or the default Room image of the World), and its description in the Room picker.

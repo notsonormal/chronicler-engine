@@ -79,10 +79,11 @@ The player sees:
 
 - the "About this World" block,
 - at most the last 50 Messages, with the room and the characters present,
+- the numbered Options or an Options failure line, when Options are on,
 - the status line, and
 - its own short notes.
 
-The player never sees a Character secret, a Lorebook entry, a Trigger, the prompt, or an Option. `scripts/screen_text.py` turns the answer of `GET /screen` into that text. A blind run keeps Options off, and the player never picks one.
+The player never sees a Character secret, a Lorebook entry, a Trigger, or the prompt. `scripts/screen_text.py` turns the answer of `GET /screen` into that text. A blind run keeps Options off unless the setup sets `options_always_on` to true. When Options are on, the player sees the numbered Options on the screen and can pick one by number instead of typing an Action.
 
 After the setup, the script calls only `GET /screen`, `GET /debug/is_busy`, `POST /action/check` and `POST /status/reset-busy`. It never reads the database for the player. It reads the database for three reasons. It copies the calls. It checks that the screen shows the stored Messages. It stops when a Game appears that it did not make.
 
@@ -110,8 +111,9 @@ A blind run also stops as `failed` when an engine call fails in a Cycle whose Na
 
 | File | Content |
 |---|---|
-| `player.json` | The style, its brief, the player Connection, the number of calls and their cost. |
+| `player.json` | The style, its brief, the player Connection, the Options setting, the number of calls and their cost. |
 | `player_calls.jsonl` | Each call of the player, with its full payload and any refused answer. |
+| `options.json` | The Options shown in each Cycle, any failure line, and the pick number. Only when Options are on. |
 | notes.md | The playtester notes. |
 
 Every 5 Cycles, and once at the end, the player writes a short note tagged `lost`, `forced` or `fun`. The notes go only to notes.md, by Cycle. They never reach the Game or the screen. The player reads its own earlier notes in each later call.
@@ -126,7 +128,7 @@ The wait before each story call in pack.md holds the time of the player's own ca
 
 The judges score one answer at a time. They cannot see a stalled scene, a villain that the narrator invented, or a Character that vanished. The players' notes say "fun" about almost everything. So a pack gets a **story review**: one `reviewer` sub-agent reads the whole run and writes story-review.md next to the pack.
 
-The reviewer reads pack.md first, then `story.json` for the stored state of each Message, and `calls.jsonl` for what the narrator saw. It cites Message numbers for every claim, and marks each claim known or inferred. The review has these ten headings:
+The reviewer reads pack.md first, then `story.json` for the stored state of each Message, and `calls.jsonl` for what the narrator saw. It cites Message numbers for every claim, and marks each claim known or inferred. The review has these ten headings, plus an eleventh when Options are on:
 
 1. **Story so far.** The plot in 8 to 15 beats with Message ranges. Which beats match the intended story, where invented plot took over, and whether the invention is good or a derailment. Which steps of the source the run reached.
 2. **Momentum.** Stalls, loops, a scene played again, a negotiation that never resolves. Whether each Narration ends with something to act on. Whether tension rises and releases.
@@ -138,6 +140,7 @@ The reviewer reads pack.md first, then `story.json` for the stored state of each
 8. **The player.** How the player behaved, and how that shaped the story.
 9. **The best three and worst three moments,** with Message numbers.
 10. **Scores from 1 to 5, with one line each:** momentum, agency, coherence, fidelity to the World, fun to read.
+11. **Options** (when Options are on). Read each set against the Narration before it. List each Option that takes for granted something the story has not shown, treats a stranger as known, or offers what the scene does not allow, with the Message number.
 
 In a World with Objectives, look for a long stretch with no Objective done. More than 30 Messages (15 Cycles) is a flag for the review, not a failed run (owner, 2026-12-19). The pack's Objectives table shows the longest stretch. The reviewer says whether the story stalled in it, or moved on while the Objective stayed current.
 

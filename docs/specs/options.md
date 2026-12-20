@@ -359,14 +359,15 @@ Then GET /screen?parts=options-dock renders the new options
 And the Options call's user prompt holds no <Direction> block
 ```
 
-#### Scenario 30: `/options` reads always-on and loaded keyed entries with relationship filtering
+#### Scenario 30: `/options` reads always-on and loaded keyed entries inline with relationship filtering
 
 ```gherkin
 Given a Game whose World holds an always-on Character with a relationship to a keyed Character, a loaded keyed Character, a loaded keyed Lore entry, and an unloaded keyed entry
 When the client sends POST /action with command="/options"
 And the Game is no longer busy
 Then the Options prompt holds the always-on Character card without the unloaded relationship line
-And the Options prompt holds the loaded keyed entries inside <LoadedLore>, the secrets header, and the dramatic-irony closing line
+And the Options prompt holds the loaded keyed entries inside <LoadedLore> with "Added to the story here:" and without "Still active from earlier in the story:"
+And the Options prompt holds the secrets header and the dramatic-irony closing line
 And the Options prompt hides the unloaded keyed entries
 ```
 
@@ -376,7 +377,7 @@ And the Options prompt hides the unloaded keyed entries
 Given a Game in a World whose current Objective has a direction, and an Author's Note
 When the client POST /action with command="/options"
 And the Game is no longer busy
-Then the Options call's user prompt holds the direction in an <Objective> block after the </AuthorsNote> block
+Then the Options call's user prompt holds the direction after the plan lead-in inside an <Objective> block after the </AuthorsNote> block
 ```
 
 #### Scenario 32: A Save after Send frees changes nothing in the Job: it keeps the Game settings it started with

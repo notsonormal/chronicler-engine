@@ -16,7 +16,7 @@ use crate::application::prompting::builders::story_memory::{render_story_memory_
 use crate::application::prompting::token_budget::{
     estimate_tokens, message_tokens, TokenBudget, MESSAGE_OVERHEAD_TOKENS,
 };
-use crate::application::prompting::types::{CharacterContext, RewriteBlock};
+use crate::application::prompting::types::{CharacterContext, OptionsBlock, RewriteBlock};
 use crate::domain::model::card_change::CardChanges;
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::history_cut::HistoryCut;
@@ -59,10 +59,22 @@ pub struct PromptContext<'a> {
     pub loaded_entries: &'a LoadedEntries,
     pub held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
     pub authors_note: &'a str,
-    /// The current Objective. It stays blank for a call that must not see a direction.
+    /// The current Objective. A call that must not see a direction blanks it.
     pub objective: Option<&'a Objective>,
     pub rewrite: Option<RewriteBlock<'a>>,
+    pub options: Option<OptionsBlock<'a>>,
 }
+
+const OPTIONS_FALLBACK_SYSTEM_PROMPT: &str = "You write pickable next options for {{user}} in a \
+story. Offer exactly {{option_count}} distinct, grounded options for what {{user}} can say or \
+do next in the current scene. Write only what {{user}} says, thinks, or does, in \
+{{narrative_perspective}} person and {{narrative_tense}} tense. Output ONLY exactly \
+{{option_count}} `<Suggestion>...</Suggestion>` blocks, one per option, with no wrapper tags, \
+preamble, or extra commentary.";
+
+const OPTIONS_CLOSING_LINE: &str = "Based on the scene above, respond with options in the format \
+the system instructions specify. Each option is a possible player move — something the protagonist \
+could say or do next — not a story outcome or another character's reaction.";
 
 #[derive(Default)]
 pub struct PromptAssembler;
@@ -94,8 +106,10 @@ impl PromptAssembler {
         budget: TokenBudget,
         reserved: &ReservedCut,
     ) -> Result<AssembledPrompt, EngineError> {
+        let preset = Self::preset_for(context, preset);
         let (parts, max_tokens, prompted_entries) =
-            Self::renderer(context, preset, global_rules).render_and_fit(budget, reserved)?;
+            Self::renderer(context, preset.as_ref(), global_rules)
+                .render_and_fit(budget, reserved)?;
         Ok(AssembledPrompt {
             parts,
             max_tokens,
@@ -110,7 +124,35 @@ impl PromptAssembler {
         global_rules: &[String],
         budget: TokenBudget,
     ) -> ReservedCut {
-        Self::renderer(context, preset, global_rules).reserve_cut(budget)
+        let preset = Self::preset_for(context, preset);
+        Self::renderer(context, preset.as_ref(), global_rules).reserve_cut(budget, None)
+    }
+
+    /// Caps `kept_from` so no Message outside story memory coverage leaves the prompt.
+    pub fn reserve_cut_within(
+        &self,
+        context: &PromptContext,
+        preset: &PromptPreset,
+        global_rules: &[String],
+        budget: TokenBudget,
+        max_kept_from: usize,
+    ) -> ReservedCut {
+        let preset = Self::preset_for(context, preset);
+        Self::renderer(context, preset.as_ref(), global_rules)
+            .reserve_cut(budget, Some(max_kept_from))
+    }
+
+    fn preset_for<'a>(
+        context: &PromptContext<'_>,
+        preset: &'a PromptPreset,
+    ) -> Cow<'a, PromptPreset> {
+        if context.options.is_none() || preset.has_system_text() {
+            return Cow::Borrowed(preset);
+        }
+        Cow::Owned(PromptPreset {
+            role: Some(OPTIONS_FALLBACK_SYSTEM_PROMPT.to_string()),
+            ..preset.clone()
+        })
     }
 
     fn renderer<'a>(
@@ -118,18 +160,20 @@ impl PromptAssembler {
         preset: &'a PromptPreset,
         global_rules: &'a [String],
     ) -> LayerRenderer<'a> {
-        let template_vars = context
+        let mut template_vars = context
             .template_vars
             .clone()
             .with_perspective_and_tense(context.narrative_perspective, context.narrative_tense)
             .with_response_length(preset.response_length.unwrap_or_default());
+        if let Some(options) = context.options {
+            template_vars = template_vars.with_option_count(options.option_count);
+        }
 
         let system_prompt = build_system_prompt(preset, global_rules, &template_vars);
         let post_history_prompt = build_post_history_prompt(preset, &template_vars);
         let world_knowledge = render_world_knowledge_layers(
             context.world,
             context.characters.all_characters,
-            context.loaded_entries,
             &template_vars,
         );
         let always_on_ids =
@@ -157,6 +201,7 @@ impl PromptAssembler {
             authors_note: context.authors_note,
             objective: context.objective,
             rewrite: context.rewrite,
+            options: context.options,
             world_knowledge,
             always_on_ids,
             lore_scan,
@@ -200,6 +245,7 @@ impl<'a> PromptContext<'a> {
             authors_note: "",
             objective: None,
             rewrite: None,
+            options: None,
         }
     }
 
@@ -215,6 +261,11 @@ impl<'a> PromptContext<'a> {
 
     pub fn with_rewrite(mut self, rewrite: RewriteBlock<'a>) -> Self {
         self.rewrite = Some(rewrite);
+        self
+    }
+
+    pub fn with_options(mut self, options: OptionsBlock<'a>) -> Self {
+        self.options = Some(options);
         self
     }
 
@@ -253,8 +304,6 @@ impl<'a> PromptContext<'a> {
     }
 }
 
-/// The cards as they read before the first kept Message: the card changes of earlier Messages
-/// are applied. With none to apply, it borrows what the renderer built once.
 struct ResolvedCards<'a> {
     all_characters: Cow<'a, [CharacterCard]>,
     persona: Cow<'a, PersonaCard>,
@@ -285,6 +334,7 @@ struct LayerRenderer<'a> {
     authors_note: &'a str,
     objective: Option<&'a Objective>,
     rewrite: Option<RewriteBlock<'a>>,
+    options: Option<OptionsBlock<'a>>,
     world_knowledge: WorldKnowledgeLayers,
     always_on_ids: BTreeSet<String>,
     lore_scan: LoreScan,
@@ -318,12 +368,7 @@ impl<'a> LayerRenderer<'a> {
         vars.persona_background = applied.persona.sheet.scenario.clone();
         let system_prompt = build_system_prompt(self.preset, self.global_rules, &vars);
         let post_history_prompt = build_post_history_prompt(self.preset, &vars);
-        let world_knowledge = render_world_knowledge_layers(
-            self.world,
-            &applied.characters,
-            self.loaded_entries,
-            &vars,
-        );
+        let world_knowledge = render_world_knowledge_layers(self.world, &applied.characters, &vars);
         ResolvedCards {
             all_characters: Cow::Owned(applied.characters),
             persona: Cow::Owned(applied.persona),
@@ -353,12 +398,12 @@ impl<'a> LayerRenderer<'a> {
         Ok((parts, max_tokens, prompted_entries))
     }
 
-    fn reserve_cut(&self, budget: TokenBudget) -> ReservedCut {
+    fn reserve_cut(&self, budget: TokenBudget, max_kept_from: Option<usize>) -> ReservedCut {
         let initial_kept = self.history.first().map(|row| row.id);
         let initial = self.resolve_cards(initial_kept);
         let system_tokens = message_tokens(&initial.system_prompt);
         let entries = self.render_history_entries();
-        self.cut_of(&initial, &entries, budget, system_tokens)
+        self.cut_of(&initial, &entries, budget, system_tokens, max_kept_from)
     }
 
     fn render_history_entries(&self) -> Vec<PromptPart> {
@@ -374,6 +419,7 @@ impl<'a> LayerRenderer<'a> {
         entries: &[PromptPart],
         budget: TokenBudget,
         system_tokens: usize,
+        max_kept_from: Option<usize>,
     ) -> ReservedCut {
         let fixed_tokens = self.fixed_tokens(initial);
         let unreserved_space = budget.history_space(system_tokens, fixed_tokens);
@@ -383,6 +429,7 @@ impl<'a> LayerRenderer<'a> {
             fixed_tokens,
             system_tokens,
             MemorySpace::NoBlock,
+            max_kept_from,
         );
         // With nothing dropped the history starts at the first Message, so the hold-back
         // keeps every entry out, even one written ahead, and a block would only repeat
@@ -393,7 +440,14 @@ impl<'a> LayerRenderer<'a> {
         // Half: a large window leaves the history its full size, and a small window
         // splits the room, so the history never drops to zero.
         let reserve = MemorySpace::of(unreserved_space / 2);
-        self.cut_with_reserve(entries, budget, fixed_tokens, system_tokens, reserve)
+        self.cut_with_reserve(
+            entries,
+            budget,
+            fixed_tokens,
+            system_tokens,
+            reserve,
+            max_kept_from,
+        )
     }
 
     /// The history keeps priority: the block gets only the room the kept history leaves,
@@ -405,6 +459,7 @@ impl<'a> LayerRenderer<'a> {
         fixed_tokens: usize,
         system_tokens: usize,
         reserve: MemorySpace,
+        max_kept_from: Option<usize>,
     ) -> ReservedCut {
         let entry_tokens: Vec<usize> = entries.iter().map(|e| message_tokens(&e.text)).collect();
         let space = budget.history_space(system_tokens, fixed_tokens + reserve.tokens());
@@ -425,6 +480,9 @@ impl<'a> LayerRenderer<'a> {
                 .saturating_sub(message_tokens(&parts[0].text));
             Self::tokens_after_system(&parts) <= allowed
         });
+        if let Some(limit) = max_kept_from {
+            cut.clamp_kept_from(limit);
+        }
         // Counted in the whole tokens of each part, as the input limit counts them,
         // so the rounding of a part cannot push the list over the limit.
         let room_parts = self
@@ -684,6 +742,13 @@ impl<'a> LayerRenderer<'a> {
             layers.push(self.render_rewrite_layer(rewrite, &resolved.template_vars));
             return layers;
         }
+        if let Some(options) = &self.options {
+            let mut layers = self.fixed_after_layers(resolved);
+            layers.push(Self::render_options_direction(options.direction));
+            layers.push(resolved.world_knowledge.closing_line.to_string());
+            layers.push(OPTIONS_CLOSING_LINE.to_string());
+            return layers;
+        }
         let input_in_history = last_kept.is_some_and(|entry| {
             entry.role == PromptRole::User && entry.text.trim() == self.user_message.trim()
         });
@@ -827,6 +892,16 @@ impl<'a> LayerRenderer<'a> {
             "Take the following into special consideration for your next message: ",
             self.guide.unwrap_or_default().trim(),
             "</Guide>",
+        )
+    }
+
+    fn render_options_direction(direction: Option<&str>) -> String {
+        let sanitized = sanitize_for_prompt(direction.unwrap_or_default().trim());
+        render_non_blank_layer(
+            "<Direction>",
+            "Take the following into special consideration for these options: ",
+            sanitized.trim(),
+            "</Direction>",
         )
     }
 }

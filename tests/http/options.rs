@@ -1455,8 +1455,8 @@ async fn test_options_reads_always_on_and_loaded_entries_with_relationship_filte
         !options_prompt.contains("CARLA_REL_TO_KEYED_KATRYN"),
         "always-on Carla omits relationship to keyed Katryn: {options_prompt}"
     );
-    assert!(options_prompt.contains("<LoadedLore>"));
-    assert!(options_prompt.contains("--- Katryn ---"));
+    assert!(options_prompt.contains("<LoadedLore>\nAdded to the story here:\n--- Katryn ---"));
+    assert!(!options_prompt.contains("Still active from earlier in the story:"));
     assert!(options_prompt.contains("Secrets (dramatic irony): Keyed secret."));
     assert!(options_prompt.contains("--- Obsidian Vault ---\nLoaded keyed vault lore."));
     assert!(options_prompt.contains(DRAMATIC_IRONY_CLOSING_LINE));
@@ -1499,7 +1499,7 @@ async fn test_the_options_call_shows_the_direction_of_the_current_objective_http
         .user_prompt();
     let note = prompt.find("</AuthorsNote>").expect("the note shows");
     let objective = prompt
-        .find("<Objective>\nThe storm presses against the shutters.\n</Objective>")
+        .find("<Objective>\nWhere the author wants the story to go next. It has not happened unless the story above shows it.\nThe storm presses against the shutters.\n</Objective>")
         .unwrap_or_else(|| panic!("the direction shows: {prompt}"));
     assert!(note < objective, "the Objective follows the note: {prompt}");
 }

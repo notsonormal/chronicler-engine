@@ -21,17 +21,19 @@ The Quantifier and the story memory writer are state writers. When one of them f
 
 ## What an Agent gets
 
-An Agent reads values, never storage: the input of its hook and the settings of its call. The step that calls the hook owns every read and write, so an Agent writes no game record. The `AgentSettings` give the preset text, the call settings, the Options count, and the Perspective, Tense and Author's Note of the Game. The calling step fills them from the Game, its preset and the Connection of the hook's slot. The instructions of the story memory writer are code, so it gets no preset.
+An Agent reads values, never storage: the input of its hook and the settings of its call. The step that calls the hook owns every read and write, so an Agent writes no game record. The Quantifier receives its preset text and call settings through `AgentSettings`. The Options agent receives the Game's Options preset, call settings, and the narrator's story values. The instructions of the story memory writer are code, so it gets no preset.
 
-Each Agent receives a different view of the World and its people. The story memory writer receives `<CharacterCards>` for every Character in the World (regardless of Lorebook mode) and the changeable `<Cards>` of every Character and the Persona. It also receives the cast names and the leaving Messages. The Quantifier receives `<PreviousCharactersPresent>` with who was present and each Character's updated `description`. It also receives `<AvailableCharacterIds>` and `<AvailableRooms>` without Regions, to track movement and presence. Options and the Quantifier receive the World cards with the Game's stored card changes applied.
+Each Agent receives a different view of the World and its people. The story memory writer receives `<CharacterCards>` for every Character in the World (regardless of Lorebook mode) and the changeable `<Cards>` of every Character and the Persona. It also receives the cast names and the leaving Messages.
 
-The current Objective reaches the Quantifier and Options in `WorldView`. The Quantifier sees only its "done when" sentence. `build_system_prompt` generates that block after the data block. The block is absent for an Impersonate and for an Objective that a Trigger ends. Options sees the direction. The story memory writer sees none.
+The Quantifier receives `<PreviousCharactersPresent>` with who was present and each Character's updated `description`. It also receives `<AvailableCharacterIds>` and `<AvailableRooms>` without Regions, to track movement and presence. The Quantifier receives the World cards with the Game's stored card changes applied. The Options agent uses the narrator's prompt assembly and hold-back gate for memory entries and card changes.
+
+The current Objective reaches the Quantifier in `WorldView` and Options in its hook input. The Quantifier sees only its "done when" sentence. `build_system_prompt` generates that block after the data block. The block is absent for an Impersonate and for an Objective that a Trigger ends. Options sees the direction. The story memory writer sees none.
 
 ## Options
 
 The offered set of the Options agent lives in the dock record of the Game, apart from the story. "Generate options after each narration" is a setting of the Game. A create copies it from the World, and a reset keeps it.
 
-The system prompt of an Options call carries the Options preset and `<GlobalRules>`. Its user prompt opens with always-on `<CharacterCards>` (showing only always-on relationships), `<Persona>`, `<WorldLore>` (with always-on lore entries), and `<LoadedLore>` (loaded keyed Characters and lore entries with visible relationships). Next come `<CurrentRoom>`, names-only `<CharactersPresent>`, `<RecentHistory>`, `<AuthorsNote>`, and any `<Direction>` from `/options`. The dramatic-irony closing sentence and the closing question end the prompt. The Options user prompt also holds `<Objective>` after `<AuthorsNote>`. Of the three Agents, only the Options agent sees `<AuthorsNote>`, `<WorldLore>`, `<LoadedLore>`, and the Persona's own card.
+An Options call builds its prompt through `PromptAssembler` from the same story values as the next Narration (see Prompt System). Of the three Agents, only the Options agent sees `<AuthorsNote>`, `<WorldLore>`, `<LoadedLore>`, `<StoryMemory>`, and the `<Persona>` card.
 
 ## The second try
 
@@ -40,3 +42,4 @@ The three Agents call the model through `LlmCallRecorder::complete_and_read`, wh
 ## Document References
 
 - [`../../explanation/agent_system_design.md`](../../explanation/agent_system_design.md) — why the agent abstraction is shaped this way.
+- [`prompt_system.md`](prompt_system.md) — the `PromptAssembler` layers, fallback rules, and history cut for Options calls.
