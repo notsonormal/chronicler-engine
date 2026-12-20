@@ -992,11 +992,8 @@ impl Job {
     fn options_step(&self, run: &OptionsRun) -> Result<(), JobFailure> {
         self.run_step(Step::Options, None, || {
             let settings = Self::read(Record::Settings, self.storage.get_settings())?;
-            let (preset, call) = self.preset_and_plan(
-                &settings,
-                &self.game_settings.presets,
-                PresetType::Options,
-            )?;
+            let (preset, call) =
+                self.preset_and_plan(&settings, &self.game_settings.presets, PresetType::Options)?;
             let tail = self.tail()?;
             let target_at = tail.current_at();
             let load = self.load_narration(
