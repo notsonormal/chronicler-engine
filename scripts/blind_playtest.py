@@ -2,8 +2,11 @@
 
 Autoplay is not a fair player: its Impersonate call runs inside the engine and reads the
 prompt material of the narrator. A blind player reads only the screen text that a person
-reads on the Game tab (``scripts/screen_text.py``) and types an Action as a person would.
-It never picks an Option, and a blind run keeps Options off. It never calls a route
+reads on the Game tab (``scripts/screen_text.py``) and answers as a person would.
+A setup leaves Options off by default, or sets ``options_always_on`` to true. With Options
+on, the screen includes the numbered Options (or an Options failure line), and the player
+may pick one by number (for example ``Option 2``) or type an Action of its own; the
+harness sends a picked Option's ``data-raw-text``, as a click does. It never calls a route
 besides ``GET /screen``, ``GET /debug/is_busy``, ``POST /action/check`` and
 ``POST /status/reset-busy``, and it never reads the database. The harness reads the
 database to copy the calls, to check that the screen and the story agree, and to stop when
@@ -17,9 +20,10 @@ a Game it did not make appears.
 The style is one of the four Bartle types of ``scripts/blind_styles/``. A run needs its own
 probe server and database, because ``GET /screen`` reads the active Game of the engine.
 The pack is a trial pack of ``scripts/trial.py``, in ``<out>/<style>/trial-1/``, with
-three more files: ``player.json`` (the style, its brief, the Connection and the cost),
-``player_calls.jsonl`` (each call of the player, with its payload) and ``notes.md`` (the
-playtester notes of the player). ``trial.py export``, ``compare`` and ``rebuild`` read the
+``player.json`` (the style, its brief, the Connection, Options setting and the cost),
+``player_calls.jsonl`` (each call of the player, with its payload), ``notes.md`` (the
+playtester notes of the player) and, when Options are on, ``options.json`` (each Cycle's
+Options, failure line and pick). ``trial.py export``, ``compare`` and ``rebuild`` read the
 pack. ``blind_playtest.py export`` writes ``pack.md`` as ``trial.py export`` does, and adds
 the section that names the style and the player's cost. ``docs/diataxis/reference/trials.md``
 describes trials and blind playtests.
@@ -71,7 +75,6 @@ NOTE_TAGS = ("lost", "forced", "fun")
 # `STORY_WINDOW_LIMIT` of `src/application/games/view_query.rs`: the story log shows no more.
 MAX_SCREEN_MESSAGES = 50
 
-SCREEN_PATH = "/screen?parts=" + ",".join(screen_text.SCREEN_PARTS_READ)
 ACTION_PATH = "/action/check"
 
 PLAYER_RULES = (
@@ -81,6 +84,11 @@ PLAYER_RULES = (
     "with no quotation marks around them, no label and no explanation. Do not start it with "
     "a slash."
 )
+OPTIONS_RULE = (
+    "When numbered Options are shown, you may either pick one by answering with Option and its "
+    "number only (for example, Option 2), or type an Action of your own."
+)
+OPTION_PICK_PATTERN = re.compile(r"^\s*Option\s+#?(-?\d+)\s*[.!]?\s*$", re.IGNORECASE)
 NOTE_REQUEST = (
     "Do not type an Action this time. Write a short playtester note about the story so far, "
     "in one line, and start it with one of these words and a colon. lost: you did not know "
@@ -98,11 +106,25 @@ class Refusal(Exception):
     """An answer of the player that the harness will not use."""
 
 
+class ActionChoice(NamedTuple):
+    action: str | None
+    picked: int | None
+
+
 class Note(NamedTuple):
     cycle: int
     tag: str
     text: str
     final: bool = False
+
+
+def screen_path(options_always_on=False):
+    parts = screen_text.SCREEN_PARTS_WITH_OPTIONS if options_always_on else screen_text.SCREEN_PARTS_READ
+    return "/screen?parts=" + ",".join(parts)
+
+
+def player_rules(options_always_on=False):
+    return f"{PLAYER_RULES} {OPTIONS_RULE}" if options_always_on else PLAYER_RULES
 
 
 def style_names(styles_dir=STYLES_DIR):
@@ -125,15 +147,15 @@ def notes_block(notes):
     return "Your notes so far:\n" + "\n".join(lines)
 
 
-def player_messages(brief, notes, screen):
+def player_messages(brief, notes, screen, options_always_on=False):
     return [
-        {"role": "system", "content": f"{brief}\n\n{PLAYER_RULES}"},
+        {"role": "system", "content": f"{brief}\n\n{player_rules(options_always_on)}"},
         {"role": "user", "content": f"{notes_block(notes)}\n\n{screen}"},
     ]
 
 
-def note_messages(brief, notes, screen):
-    messages = player_messages(brief, notes, screen)
+def note_messages(brief, notes, screen, options_always_on=False):
+    messages = player_messages(brief, notes, screen, options_always_on)
     messages[1]["content"] += f"\n\n{NOTE_REQUEST}"
     return messages
 
@@ -145,6 +167,19 @@ def accept_action(text):
     if action.startswith("/"):
         raise Refusal("the Action starts with a slash, so the engine would read it as a command")
     return action
+
+
+def accept_action_or_option(text, option_count):
+    stripped = text.strip()
+    found = OPTION_PICK_PATTERN.match(stripped)
+    if found is not None:
+        number = int(found.group(1))
+        if 1 <= number <= option_count:
+            return ActionChoice(None, number)
+        if option_count == 0:
+            raise Refusal("there are no Options to pick from")
+        raise Refusal(f"there is no Option {number}; the Options are 1 to {option_count}")
+    return ActionChoice(accept_action(stripped), None)
 
 
 def accept_note(text):
@@ -168,12 +203,13 @@ class Player:
     """The model call of the blind player. It holds no database connection and no HTTP client:
     its only input is the text that it is given."""
 
-    def __init__(self, style, brief, connection, context, calls_path):
+    def __init__(self, style, brief, connection, context, calls_path, options_always_on=False):
         self.style = style
         self.brief = brief
         self.connection = connection
         self.context = context
         self.calls_path = Path(calls_path)
+        self.options_always_on = options_always_on
         self.calls = 0
 
     @property
@@ -222,11 +258,16 @@ class Player:
             f"the player's {kind} of Cycle {cycle} failed {ASK_ATTEMPTS} times in a row: {reason}",
         )
 
-    def next_action(self, cycle, notes, screen):
-        return self.ask("action", cycle, player_messages(self.brief, notes, screen), accept_action)
+    def next_action(self, cycle, notes, screen, option_count=0):
+        messages = player_messages(self.brief, notes, screen, self.options_always_on)
+        if not self.options_always_on:
+            return ActionChoice(self.ask("action", cycle, messages, accept_action), None)
+        return self.ask("action", cycle, messages, lambda text: accept_action_or_option(text, option_count))
 
     def next_note(self, cycle, notes, screen, final=False):
-        tag, text = self.ask("note", cycle, note_messages(self.brief, notes, screen), accept_note)
+        tag, text = self.ask(
+            "note", cycle, note_messages(self.brief, notes, screen, self.options_always_on), accept_note
+        )
         return Note(cycle, tag, text, final)
 
     def _record(self, record):
@@ -234,12 +275,12 @@ class Player:
             handle.write(json.dumps(record) + "\n")
 
 
-def read_player_screen(client, conn, game_id):
+def read_player_screen(client, conn, game_id, include_options=False):
     """The harness checks the screen against the stored story: a markup change that hides the
     Messages must stop the run, not leave the player on a blank screen."""
-    body = client.send_during_run(TrialRequest("GET", SCREEN_PATH, None), quiet=True)
+    body = client.send_during_run(TrialRequest("GET", screen_path(include_options), None), quiet=True)
     try:
-        screen = screen_text.read_screen(body)
+        screen = screen_text.read_screen(body, include_options=include_options)
     except screen_text.ScreenError as error:
         raise RunInterrupted(Stop.FAILED, str(error)) from error
     stored = min(len(trial.story_rows(conn, game_id)), MAX_SCREEN_MESSAGES)
@@ -249,7 +290,7 @@ def read_player_screen(client, conn, game_id):
             f"the screen shows {screen.message_count} Messages and the story holds {stored}: "
             "the markup of the story log may have changed",
         )
-    return screen.text
+    return screen
 
 
 def check_game_is_ours(conn, game_id):
@@ -318,20 +359,35 @@ def failed_call_detail(call, cycle):
     )
 
 
-def play_cycles(client, conn, setup, player, state, restarts, notes, timeout, clock):
+def play_cycles(client, conn, setup, player, state, restarts, notes, cycle_options, timeout, clock):
     """Plays until the Budget or a stop. Returns the stop decision and the detail of an interruption."""
     noted_at = None
+    include_options = setup["options_always_on"]
     while True:
         played = trial.cycles_played(trial.story_rows(conn, client.game_id))
         if played >= setup["cycles"]:
             return trial.StopDecision(False, Stop.BUDGET), None
         check_game_is_ours(conn, client.game_id)
-        screen = read_player_screen(client, conn, client.game_id)
+        screen = read_player_screen(client, conn, client.game_id, include_options=include_options)
         if played and played % NOTE_EVERY == 0 and noted_at != played:
-            notes.append(player.next_note(played, notes, screen))
+            notes.append(player.next_note(played, notes, screen.text))
             noted_at = played
-        action = player.next_action(played + 1, notes, screen)
-        print(f"Cycle {played + 1} of {setup['cycles']}: {action[:100]}")
+        choice = player.next_action(played + 1, notes, screen.text, len(screen.options))
+        action = screen.options[choice.picked - 1].raw_text if choice.picked is not None else choice.action
+        if include_options:
+            cycle_options.append(
+                {
+                    "cycle": played + 1,
+                    "options": [
+                        {"number": index, "text": option.text, "raw_text": option.raw_text}
+                        for index, option in enumerate(screen.options, start=1)
+                    ],
+                    "failure": screen.options_failure,
+                    "picked": choice.picked,
+                }
+            )
+        picked_note = f" (Option {choice.picked})" if choice.picked is not None else ""
+        print(f"Cycle {played + 1} of {setup['cycles']}{picked_note}: {action[:100]}")
         decision = play_action(client, conn, setup, state, restarts, action, timeout, clock)
         if decision is not None:
             detail = None
@@ -340,9 +396,9 @@ def play_cycles(client, conn, setup, player, state, restarts, notes, timeout, cl
             return decision, detail
 
 
-def play_to_the_end(client, conn, setup, player, state, restarts, notes, timeout, clock):
+def play_to_the_end(client, conn, setup, player, state, restarts, notes, cycle_options, timeout, clock):
     try:
-        return play_cycles(client, conn, setup, player, state, restarts, notes, timeout, clock)
+        return play_cycles(client, conn, setup, player, state, restarts, notes, cycle_options, timeout, clock)
     except RunInterrupted as interrupted:
         print(f"Run interrupted: {interrupted}")
         return trial.StopDecision(False, interrupted.stop), str(interrupted)
@@ -355,8 +411,10 @@ def write_final_note(client, conn, player, notes, played):
     """The final note needs a screen and a call that can fail after the run has ended: its failure
     is told in `notes.md` and leaves the stop of the run as it is."""
     try:
-        screen = read_player_screen(client, conn, client.game_id)
-        notes.append(player.next_note(played, notes, screen, final=True))
+        screen = read_player_screen(
+            client, conn, client.game_id, include_options=player.options_always_on
+        )
+        notes.append(player.next_note(played, notes, screen.text, final=True))
         return None
     except (RunInterrupted, TrialStop) as failure:
         return str(failure)
@@ -372,11 +430,11 @@ def notes_markdown(style, game_id, notes, final_failure):
     return "\n".join(lines) + "\n"
 
 
-def player_record(player, budget, setup):
-    return {
+def player_record(player, budget, setup, cycle_options=()):
+    record = {
         "style": player.style,
         "brief": player.brief,
-        "rules": PLAYER_RULES,
+        "rules": player_rules(setup["options_always_on"]),
         "note_request": NOTE_REQUEST,
         "note_every": NOTE_EVERY,
         "connection": player.connection,
@@ -384,9 +442,20 @@ def player_record(player, budget, setup):
         "budget_dollars": budget,
         "options_always_on": setup["options_always_on"],
     }
+    if setup["options_always_on"]:
+        record["actions"] = len(cycle_options)
+        record["picked_options"] = sum(1 for entry in cycle_options if entry["picked"] is not None)
+    return record
 
 
 def blind_pack_section(player_json):
+    if player_json.get("options_always_on"):
+        picked = player_json.get("picked_options", 0)
+        actions = player_json.get("actions")
+        count = f"{picked} of {actions}" if actions is not None else str(picked)
+        options_line = f"- Options were on, and the player picked an Option for {count} Actions. Options per Cycle: `options.json`."
+    else:
+        options_line = "- The player never picked an Option, and Options were off."
     return "\n".join(
         [
             "",
@@ -399,7 +468,7 @@ def blind_pack_section(player_json):
             f'${player_json.get("spent", 0.0):.4f} of ${player_json["budget_dollars"]:.2f}. The '
             "player's calls are in `player_calls.jsonl`. The token and cost tables above count "
             "the engine's calls only.",
-            "- The player never picked an Option, and Options were off.",
+            options_line,
             "- The wait before each story call holds the time of the player's own call. Compare "
             "this run with an Autoplay run by its tokens and cost, not by its waits.",
             "",
@@ -418,8 +487,10 @@ def play_blind_game(client, conn, setup, player, budget, pack, timeout, clock):
     game_id = client.game_id
     state = trial.TrialState(pack / "calls.jsonl", trial.newest_call_id(conn), setup["token_limit"], game_id)
     started = clock.now()
-    restarts, notes = [], []
-    stop, detail = play_to_the_end(client, conn, setup, player, state, restarts, notes, timeout, clock)
+    restarts, notes, cycle_options = [], [], []
+    stop, detail = play_to_the_end(
+        client, conn, setup, player, state, restarts, notes, cycle_options, timeout, clock
+    )
     played = trial.cycles_played(trial.story_rows(conn, game_id))
     final_failure = write_final_note(client, conn, player, notes, played)
     story = trial.game_story(conn, game_id)
@@ -443,7 +514,13 @@ def play_blind_game(client, conn, setup, player, budget, pack, timeout, clock):
     (pack / "story.json").write_text(json.dumps(story, indent=2), encoding="utf-8")
     (pack / "run.json").write_text(json.dumps(run, indent=2), encoding="utf-8")
     (pack / "notes.md").write_text(notes_markdown(player.style, game_id, notes, final_failure), encoding="utf-8")
-    player_json = {**player_record(player, budget, setup), "calls": player.calls, "spent": player.spent}
+    if setup["options_always_on"]:
+        (pack / "options.json").write_text(json.dumps(cycle_options, indent=2), encoding="utf-8")
+    player_json = {
+        **player_record(player, budget, setup, cycle_options),
+        "calls": player.calls,
+        "spent": player.spent,
+    }
     (pack / "player.json").write_text(json.dumps(player_json, indent=2), encoding="utf-8")
     write_blind_pack(pack, player_json)
     return run
@@ -460,13 +537,11 @@ def play_blind_trial(client, conn, setup, player, budget, pack, timeout, clock):
 
 
 def load_blind_setup(path, cycles_override):
-    """Options stay off in a blind run, and a pack holds one Game, so a setup that asks for more is refused."""
+    """A blind pack holds one Game, and Options stay off unless the setup sets them on."""
     setup = trial.load_setup(path, cycles_override=cycles_override)
-    if setup["options_always_on"]:
-        raise BlindError("a blind run keeps Options off, and the setup file sets `options_always_on` to true")
     if setup["repeats"] != 1:
         raise BlindError("a blind run plays one Game: start the command again for another run")
-    setup["options_always_on"] = False
+    setup["options_always_on"] = bool(setup["options_always_on"])
     return setup
 
 
@@ -504,7 +579,14 @@ def cmd_run(
         trial.require_game_column(conn)
         trial.check_connections(conn, setup)
         trial.set_history_size(conn, setup)
-        player = Player(args.style, brief, connection, context, pack / "player_calls.jsonl")
+        player = Player(
+            args.style,
+            brief,
+            connection,
+            context,
+            pack / "player_calls.jsonl",
+            options_always_on=setup["options_always_on"],
+        )
         client = trial.ProbeClient(args.base, transport)
         print(f"Blind run, style {args.style}: {pack}")
         run = play_blind_trial(client, conn, setup, player, args.budget, pack, args.timeout, clock)
