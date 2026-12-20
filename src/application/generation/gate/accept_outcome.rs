@@ -3,6 +3,7 @@
 use crate::application::errors::MissingRecord;
 use crate::application::generation::gate::holder::AutoplayProgress;
 use crate::application::generation::gate::job_writer::JobWriter;
+use crate::domain::model::game::GameSettings;
 use crate::domain::model::generation::{JobPlan, JobRequest};
 use crate::domain::model::state::generation_status::GenerationFailure;
 use crate::domain::model::tail::LastMessageRefusal;
@@ -73,4 +74,6 @@ pub enum AutoplayAccept {
 pub struct AcceptedJob {
     pub writer: JobWriter,
     pub plan: JobPlan,
+    /// The settings of the Game, read in the hold of the accept. The Job keeps them to its end.
+    pub settings: GameSettings,
 }

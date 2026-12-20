@@ -169,7 +169,7 @@ And the status carries the failure line of the new Job
 And the story log holds no Narration of that Action
 ```
 
-#### Scenario 15: A failed always-on Options run empties the offered set and reports the failure
+#### Scenario 15: A failed always-on Options run empties the offered set and shows in the dock and banner only
 
 ```gherkin
 Given a world with the always-on toggle on and an options agent whose first response yields set A and whose later responses fail to parse
@@ -182,6 +182,9 @@ And the Game is no longer busy
 Then the offered set is empty
 And the dock renders no options strip
 And the dock shows the Options failure naming the failed Options run
+And the failure banner names the Options agent
+And the status display answers Ready with no failure line
+And the story log holds that Action's Input and its Narration
 ```
 
 #### Scenario 16: With no options agent, an always-on narration message empties the offered set and reports the agent unavailable
@@ -193,6 +196,8 @@ And the Game is no longer busy
 Then the offered set is empty
 And the dock renders no options strip
 And the dock shows the Options failure saying the options agent is not available
+And the status display answers Ready with no failure line
+And the story log holds that Action's Input and its Narration
 ```
 
 #### Scenario 17: An Options run follows a Narration whose event narration fails
@@ -208,17 +213,21 @@ And the dock shows no Options failure
 And the status names the event narration failure
 ```
 
-#### Scenario 18: An Options run follows a Narration whose state update fails
+#### Scenario 18: An Options run follows a Narration whose state update fails, and the failed Job keeps Send held until it ends
 
 ```gherkin
-Given a world with the always-on toggle on and an options agent
+Given a Game whose story is near a cut, with the always-on toggle on and an options agent
 And storage that fails the write of a state update
-When the client POST /games creates a game from that world
-And the client POST /action with command="look"
+And the Job's Options call is held after its Narration
+When the client POST /action with command="look"
+And the client POST /action again while the Options call stays held
+Then the second POST /action is refused with 409 ("Still thinking...")
+When the held Options call answers
 And the Game is no longer busy
 Then the dock renders a fresh option set
 And the dock shows no Options failure
 And the status carries the contradiction line
+And the Job wrote no memory entries
 ```
 
 #### Scenario 19: An Options run follows a Narration whose event text save fails
@@ -369,4 +378,53 @@ Given a Game in a World whose current Objective has a direction, and an Author's
 When the client POST /action with command="/options"
 And the Game is no longer busy
 Then the Options call's user prompt holds the direction after the plan lead-in inside an <Objective> block after the </AuthorsNote> block
+```
+
+#### Scenario 32: A Save after Send frees changes nothing in the Job: it keeps the Game settings it started with
+
+A Job reads the Game settings once, when it starts. Send frees at the end of its Narration work, and a Save of the Game settings is then accepted. That Save reaches no step of the running Job. The Options run of the Job follows the toggle, and the Options Step uses the author's note, that the Job started with.
+
+```gherkin
+Given a World with the always-on toggle on and an options agent whose response yields set A
+And the Game settings carry the author's note "Keep the room cold."
+And the Job's Quantifier call is held after its Narration
+When the held Quantifier answers, so that Send frees
+And before the Job's Options Step reads anything the client POST /games/{game_id}/settings with options_always_on="false", the author's note "Make the room warm." and the other settings unchanged
+Then the response status is "200 OK"
+When the Job ends
+Then the model received one Options call
+And its prompt carries "Keep the room cold." and not "Make the room warm."
+And the dock renders set A
+When the client POST /action with command="listen"
+And the Game is no longer busy
+Then the model received no second Options call
+And the dock renders no options strip
+
+Given a Game with "Generate options after each narration" off, and a Job held at its Quantifier after a Narration that a write ahead follows
+When the held Quantifier answers, so that Send frees
+And before the write ahead the client POST /games/{game_id}/settings with options_always_on="true" and the other settings unchanged
+Then the response status is "200 OK"
+When the Job ends
+Then the model received no Options call for that Job
+```
+
+#### Scenario 33: Late Options show until a newer Narration saves, and a newer set drops them
+
+```gherkin
+Given a World with the always-on toggle on and an options agent
+And the first Job's Options call is held after its Narration and Quantifier finish
+When the client sends a second POST /action with command="listen" whose narrator call is held
+And the held Options call of the first Job answers with set A
+Then the dock renders set A
+When the narrator call of the second Job answers and its Narration saves while its Options call is held
+Then the dock renders no options strip
+When the Options call of the second Job answers with set B
+Then the dock renders set B
+
+Given a World with the always-on toggle on and an options agent
+And the first Job's Options call is held after its Narration and Quantifier finish
+When the client sends a second POST /action with command="/options" that answers set C
+And the held Options call of the first Job answers with set A, or fails, after set C showed
+Then the dock keeps set C and never shows set A
+And the dock shows no Options failure
 ```

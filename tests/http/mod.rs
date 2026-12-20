@@ -21,6 +21,7 @@ mod llm_messages;
 mod narrator_mode;
 mod objectives;
 mod options;
+mod options_races;
 mod personas;
 mod portrait_uploads;
 mod prompt_presets;

@@ -4,6 +4,8 @@ use super::generation::{
     Generation, GenerationOrder, JobPlan, JobRequest, NextCall, OptionsRun, PlanError, Place,
     StoryEnd, StoryPlan,
 };
+use super::game::{GameSettings, PresetSelection};
+use super::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
 use super::lorebook::LoadedEntries;
 use super::message::{Maker, Message, Swipe, SwipeAt};
 use super::prompt_preset::PresetType;
@@ -73,8 +75,19 @@ fn story_of(tail: Tail) -> StoryEnd {
     }
 }
 
+fn settings_with_options(options_always_on: bool) -> GameSettings {
+    GameSettings {
+        narrator_mode: NarratorMode::Novel,
+        narrative_perspective: NarrativePerspective::Third,
+        narrative_tense: NarrativeTense::Past,
+        presets: PresetSelection::new("system", "quantifier", "impersonate", "options"),
+        options_always_on,
+        authors_note: String::new(),
+    }
+}
+
 fn plan(request: JobRequest, tail: Tail) -> Result<JobPlan, PlanError> {
-    JobPlan::for_request(&request, story_of(tail))
+    JobPlan::for_request(&request, story_of(tail), &settings_with_options(true))
 }
 
 fn first_order(plan: Result<JobPlan, PlanError>) -> GenerationOrder {
@@ -179,6 +192,7 @@ fn plan_options_carries_direction_and_refuses_empty_story() {
             has_text: false,
             chat: RewriteChat::default(),
         },
+        &settings_with_options(true),
     );
     assert_eq!(
         refused,

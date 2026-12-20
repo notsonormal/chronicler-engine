@@ -746,7 +746,7 @@ TheNextWriteAheadCallStarts(j) ==
 
 TheFailureLineIsSaved(j) ==
   /\ job[j].pc = "endfail"
-  /\ IF OwnActive(j)
+  /\ IF OwnAny(j)
        THEN /\ failLine' = [failLine EXCEPT ![job[j].g] = j]
             /\ statusAns' = [statusAns EXCEPT ![job[j].g] = "none"]
             /\ Wrote(j)

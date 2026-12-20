@@ -4,6 +4,7 @@ use chrono::{DateTime, Utc};
 
 use crate::domain::model::action::Action;
 use crate::domain::model::agent::Kind;
+use crate::domain::model::game::GameSettings;
 use crate::domain::model::message::{Maker, Message, Swipe, SwipeAt};
 use crate::domain::model::prompt_preset::PresetType;
 use crate::domain::model::rewrite::{ChatRefusal, DraftOf, RewriteChat, UsedDraft};
@@ -247,7 +248,6 @@ impl JobRequest {
         }
     }
 
-    /// An offered Option goes in as an ordinary Action, the same request a click sends.
     pub fn next_in_autoplay(tail: Option<&Tail>, offered: &[String]) -> Self {
         match (tail, offered.first()) {
             (Some(tail), _) if tail.awaits_narration() => Self::Action(String::new()),
@@ -302,7 +302,10 @@ impl NextCall {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OptionsRun {
-    /// The run follows the Job's last Narration, when the toggle is on.
+    /// The toggle was off when the Job was accepted, so no run follows its Narration. A Save
+    /// of the Game settings during the Job does not change that.
+    Off,
+    /// The toggle was on when the Job was accepted: the run follows the Job's last Narration.
     AfterNarration,
     /// The run is the whole Job: `/options`, with an optional steering direction.
     OnDemand(Option<String>),
@@ -311,19 +314,16 @@ pub enum OptionsRun {
 impl OptionsRun {
     pub fn follows(&self, narration_saved: bool, entry_moved: bool) -> bool {
         match self {
+            Self::Off => false,
             Self::OnDemand(_) => true,
             Self::AfterNarration => narration_saved && !entry_moved,
         }
     }
 
-    pub fn is_after_narration(&self) -> bool {
-        matches!(self, Self::AfterNarration)
-    }
-
     pub fn direction(&self) -> Option<&str> {
         match self {
             Self::OnDemand(direction) => direction.as_deref(),
-            Self::AfterNarration => None,
+            Self::Off | Self::AfterNarration => None,
         }
     }
 }
@@ -336,6 +336,16 @@ pub struct StoryPlan {
     pub draft: Option<UsedDraft>,
     pub first: Option<GenerationOrder>,
     pub options: OptionsRun,
+}
+
+impl StoryPlan {
+    pub fn uses_draft_on_typed_input(&self) -> bool {
+        self.draft.is_some()
+            && self
+                .first
+                .as_ref()
+                .is_some_and(|order| !order.is_analysed())
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -392,7 +402,16 @@ impl From<ChatRefusal> for PlanError {
 }
 
 impl JobPlan {
-    pub fn for_request(request: &JobRequest, story: StoryEnd) -> Result<Self, PlanError> {
+    /// `settings` are the Game's at the accept; the plan freezes the Options toggle from them.
+    pub fn for_request(
+        request: &JobRequest,
+        story: StoryEnd,
+        settings: &GameSettings,
+    ) -> Result<Self, PlanError> {
+        let after_narration = match settings.options_always_on {
+            true => OptionsRun::AfterNarration,
+            false => OptionsRun::Off,
+        };
         let StoryEnd {
             tail,
             has_text,
@@ -412,7 +431,11 @@ impl JobPlan {
                 let tail =
                     tail.ok_or_else(|| PlanError::BadRequest("No input to retry".to_string()))?;
                 tail.require_named(*named)?;
-                Ok(Self::Story(Self::of_one(Self::redo(&tail)?, None)))
+                Ok(Self::Story(Self::of_one(
+                    Self::redo(&tail)?,
+                    None,
+                    after_narration,
+                )))
             }
             JobRequest::Retrigger(named) => {
                 let bad_request = || PlanError::BadRequest("No event record available".to_string());
@@ -422,11 +445,17 @@ impl JobPlan {
                 Ok(Self::Story(Self::of_one(
                     GenerationOrder::event_after(tail.current_at(), record),
                     None,
+                    after_narration,
                 )))
             }
             JobRequest::Action(text) => {
                 let input = (!text.is_empty()).then(|| PendingRow::new(text));
-                Self::narration_like(tail.as_ref(), Generation::Narration { guide: None }, input)
+                Self::narration_like(
+                    tail.as_ref(),
+                    Generation::Narration { guide: None },
+                    input,
+                    after_narration,
+                )
             }
             JobRequest::Guide(guide) if guide.trim().is_empty() => Err(PlanError::BadRequest(
                 "Enter a direction after /guide".to_string(),
@@ -437,6 +466,7 @@ impl JobPlan {
                     guide: Some(guide.clone()),
                 },
                 None,
+                after_narration,
             ),
             JobRequest::Impersonate(direction) => Self::narration_like(
                 tail.as_ref(),
@@ -444,6 +474,7 @@ impl JobPlan {
                     direction: direction.clone(),
                 },
                 None,
+                after_narration,
             ),
             JobRequest::Rewrite { message, request } => {
                 let tail = Tail::of_last_named(tail.as_ref(), *message)?;
@@ -469,9 +500,19 @@ impl JobPlan {
                         id: used.id,
                         text: used.text.clone(),
                     }),
-                    ..Self::of_one(Self::rewrite_order(tail), None)
+                    ..Self::of_one(Self::rewrite_order(tail), None, after_narration)
                 }))
             }
+        }
+    }
+
+    /// No run follows the saved text, so the failure line of an earlier Job stays on the status
+    /// display. The Job still holds the Game, and its write ahead may call the story memory
+    /// writer.
+    pub fn starts_no_generation(&self) -> bool {
+        match self {
+            Self::Story(plan) => plan.uses_draft_on_typed_input(),
+            Self::Draft(_) => false,
         }
     }
 
@@ -506,12 +547,12 @@ impl JobPlan {
         }
     }
 
-    fn of_one(order: GenerationOrder, input: Option<PendingRow>) -> StoryPlan {
+    fn of_one(order: GenerationOrder, input: Option<PendingRow>, options: OptionsRun) -> StoryPlan {
         StoryPlan {
             input,
             draft: None,
             first: Some(order),
-            options: OptionsRun::AfterNarration,
+            options,
         }
     }
 
@@ -519,11 +560,13 @@ impl JobPlan {
         tail: Option<&Tail>,
         generation: Generation,
         input: Option<PendingRow>,
+        options: OptionsRun,
     ) -> Result<Self, PlanError> {
         let tail = tail.ok_or(PlanError::Missing(Record::Story))?;
         Ok(Self::Story(Self::of_one(
             GenerationOrder::new_message_after(tail, generation),
             input,
+            options,
         )))
     }
 

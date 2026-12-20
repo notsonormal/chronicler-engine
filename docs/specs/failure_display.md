@@ -171,7 +171,7 @@ Then the status response carries the missing-key line naming the Connection and 
 And the full raw text is reachable only inside the response's disclosure
 ```
 
-#### Scenario 13: An unreadable Game while the Job chooses a hook preset ends the Job with a failure line
+#### Scenario 13: An unreadable Game record while a Narration call is held ends the Job with a failure line
 
 ```gherkin
 Given a running Job whose Narration call is held
@@ -262,7 +262,7 @@ Then the status display answers Ready with no failure line
 And the story log holds neither that Action's Input nor a Narration of that Action
 ```
 
-#### Scenario 19: A Job panic saves the internal-error failure line, frees the Game, and stores nothing of the Job
+#### Scenario 19: A Job panic saves the internal-error failure line, frees the Game, and keeps what the Job saved before the panic
 
 ```gherkin
 Given a Game whose narrator call panics with an error message
@@ -364,4 +364,76 @@ And the Job ends
 And the client GET /screen?parts=status-display
 Then the status response carries data-status "failed" and the line "The language model took too long to answer.", not the line for an unreachable model
 And the raw text naming the timeout and the elapsed seconds is reachable only inside the response's disclosure
+```
+
+#### Scenario 26: A failure line from an earlier Job's tail shows after a newer Job ends, and that end does not clear it
+
+The rule: a Job that writes a failure line replaces the line on the status display, whichever Job wrote last. The end of a Job that fails nothing clears no line. Only these events clear a line:
+
+- the accept of any Job except the use of a Draft on a typed Input (Scenario 46 of `docs/specs/rewrite.md`)
+- the start of an Autoplay run (`autoplay.md` 30)
+- a Stop
+- a swipe switch (`swipe_switch.md` 5)
+- a delete of the last Message
+- a Reset
+
+So the tail of an earlier Job can end after a newer Job was accepted. Its line then replaces any line that the newer Job wrote. The end of the newer Job does not clear it.
+
+```gherkin
+Given a World with the always-on toggle on and an options agent
+And the first Job's Options call is held after its Narration and Quantifier finish
+And that Options call panics when it is released
+When the client sends a second POST /action with command="listen" while its narrator call is held
+Then the status display shows the step of the second Job
+When the narrator call of the second Job answers and the second Job ends
+And the client GET /screen?parts=status-display
+Then the status response carries data-status "failed" and "The engine failed with an internal error."
+And the story log holds the Input and the Narration of both Jobs
+```
+
+#### Scenario 27: A panic after the text save keeps the saved text and saves the internal-error failure line, also in the tail
+
+```gherkin
+Given a Game whose Quantifier call panics with an error message
+When the client POST /action with command="look"
+And the Job ends
+And the client GET /screen?parts=status-display
+Then the status response carries data-status "failed" and "The engine failed with an internal error."
+And the line does not name the Action
+And the panic message is reachable only inside the response's disclosure
+And the Game is idle
+And the story log holds that Action's Input and its Narration
+
+Given a World with the always-on toggle on and an options agent whose call panics with an error message
+And the story is near a cut, so that a write ahead would have an entry to write
+When the client POST /action with command="look"
+And the Job ends
+And the client GET /screen?parts=status-display
+Then the status response carries data-status "failed" and "The engine failed with an internal error."
+And the story log holds that Action's Input and its Narration
+And the Job wrote no memory entries
+```
+
+#### Scenario 28: Role health survives a server restart
+
+```gherkin
+Given a Game whose Narrator call failed
+And the failure banner names the Narrator as Degraded
+When the server starts again over the same storage
+And the client GET /screen?parts=failure-banner
+Then the response is the failure banner that the old server showed
+When the client GET /screen?parts=settings
+Then the Narrator role row reports Degraded
+```
+
+#### Scenario 29: A failed save of the event text after its Narrator call moves no Role's health
+
+```gherkin
+Given a Game whose Narration fires a Trigger, and whose event Narration call is held
+When the storage rejects the write of the event text while the call is held
+And the call answers and the Job ends
+Then the status display carries the line "The event narration failed."
+And the story log holds the Narration and no event Narration
+And the newest recorded call of the Narrator, the Quantifier and the Trigger carries no error
+And GET /screen?parts=failure-banner carries no failure banner
 ```

@@ -18,6 +18,7 @@ The owner plays on the Go version and no longer on the Rust version. Every part 
 - **Parallel slices.** Tickets 01 to 04 run in order. Later slices may run at the same time when their Blocked by lines allow it and they do not change the same packages. A clean-room design never runs at the same time as a slice that changes Job or storage code (plan, section 3.1).
 - **Overnight runs.** The owner wants work to run while he is away. A slice runs unattended when it needs no owner answer. The stops that need the owner are: the spec sign-off and the gap lists of the clean-room designs (plan, section 3.6), a stop number, and a decision of language-port that looks wrong.
 - **Specs, code and model check each other (owner, 2026-12-19).** A case that the code handles and no spec scenario states is a gap in the specs. Finding such gaps is one purpose of the TLA+ models. For each gap: read what the Rust code does, write it as a scenario in the Rust repo's `docs/specs/`, and fix the model. The owner rules only where the code looks wrong or disagrees with one of his rules.
+- **Tickets stand alone.** A new session, in `pi` or in Antigravity, works from this map, its ticket and the plan, never from an earlier session's history. Before a session ends, it writes what the next ticket needs into that ticket: inputs, lessons, open questions to the owner, and the branches that hold code. Every branch that a later ticket needs is pushed.
 - **Evidence rules.** Mark each claim known, inferred or guessed. A known claim cites a path at a recorded commit, or a URL with the date it was read.
 - **Ideal final result (owner, 2026-12-19).** Build the best Go version, as if time were unlimited. Agent time is not a cost to the owner.
 
@@ -25,6 +26,8 @@ The owner plays on the Go version and no longer on the Rust version. Every part 
 
 - **The plan** ([language-port 09](../../_closed/language-port/issues/09-task-write-the-port-plan.md)): approved by the owner on 2026-12-19. The blind designers are `opencode-go/glm-5.3-flash`, `opencode-go/deepseek-v4.1-flash` and `anthropic/claude-opus-5-5`.
 - **The repo setup** ([01](issues/01-build-set-up-the-go-repo.md)): done on 2026-12-19, Go `main` at `28936b3`. The gate takes 20 s warm and 179 s cold. A browser flake was a bug in the shared JS ([issue 103](../../issues/pending/103-bug-scroll-anchoring-unpins-the-story-log-while-images-load.md)).
+
+- **The Job and the busy state** ([02](issues/02-task-design-the-job-and-busy-state.md)): done on 2026-12-20, Go `main` at `9d3db7d`. The owner approved the target design: Opus's design as the base, with one engine lock. Spec and model live in the Go repo's `models/d1/`, the design in its `docs/design.md` section 7.
 
 ## Not yet specified
 

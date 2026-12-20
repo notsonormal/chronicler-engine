@@ -642,7 +642,7 @@ Then the request carries the header X-Chronicler-Game with the id of Game 2
 
 #### Scenario 54: A failed Job gives the Action back to the Action input
 
-The engine saves a typed Action with its Narration, so a Job that fails before that save stores nothing of the Action (Scenario 20 of `docs/specs/dashboard.md`).
+The engine saves a typed Action with its Narration, so a Job that fails before that save stores nothing of the Action (Scenario 20 of `docs/specs/dashboard.md`). Scenario 72 of `browser_dashboard.md` states the rule of the give-back.
 
 ```gherkin
 Given an idle Game
@@ -659,6 +659,7 @@ Given the player sent "look at the door" and its Job runs
 And the player typed "open the door" into the Action input
 When the Job fails before its text save
 Then the Action input still holds "open the door"
+And the Action input does not hold "look at the door"
 ```
 
 #### Scenario 56: The pending Input row shows the Action, and the saved Messages replace it
@@ -848,4 +849,45 @@ Given a Job runs at its narrator call
 Then #send-control renders #stop-btn with #i-square instead of #submit-btn
 And #more-actions-btn carries disabled and the tooltip explaining it is unavailable while the narrator is writing
 And clicking #more-actions-btn does not open #more-actions-menu
+```
+
+#### Scenario 70: A failed Job whose failure line cannot be saved still gives the Action back
+
+Scenario 72 of `browser_dashboard.md` states the rule of the give-back.
+
+```gherkin
+Given the player sent "look at the door" and its Job runs
+And the storage fails the write of the failure line
+When the Job fails before its text save
+Then the status display answers Ready with no failure line
+And the Action input holds "look at the door"
+```
+
+#### Scenario 71: A Stop gives the sent Action back only into an empty Action input
+
+```gherkin
+Given the player sent "look at the door" and its Job runs
+And the player typed "close the door" into the Action input
+When the player presses Stop
+Then the Action input holds "close the door"
+And the Action input does not hold "look at the door"
+```
+
+#### Scenario 72: A /options Action is given back when its Job or its Options call fails, and not when it works
+
+The rule of the give-back: when a Job ends with no new story entry, the dashboard puts the sent Action back into the Action input. It does so only if the input is empty (Scenario 71 of `browser_dashboard.md`). It gives nothing back when the Job ended with its effect. Only a /options whose Options call works ends that way, and its effect is a set in the dock. A Job that ended on its own with no new entry and no effect has failed. This holds even when its failure line could not be saved (Scenario 70 of `browser_dashboard.md`).
+
+```gherkin
+Given the player sent "/options" and its Job runs
+When the Job fails before it stores anything, because the read of the Settings fails
+Then the Action input holds "/options"
+
+Given the player sent "/options" and its Options call fails
+When the Job ends
+Then the dock shows the Options failure
+And the Action input holds "/options"
+
+Given the player sent "/options" and its Job runs
+When the Job ends and the dock shows no Options failure
+Then the Action input is empty
 ```

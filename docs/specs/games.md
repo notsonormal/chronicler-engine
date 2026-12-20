@@ -666,3 +666,18 @@ Then the response status is "500 Internal Server Error"
 And the body says "The form was not opened." and names the failure
 And the body is not the empty Persona state ("No personas available. Create a persona first.") and holds no dialog form
 ```
+
+#### Scenario 54: A Stop acts on the active Game only, so the Job of another Game goes on
+
+```gherkin
+Given a Game A whose Job is held at its narrator call
+And a Game B created from Game A's World, which is the active Game
+When the client POST /status/reset-busy
+Then the status display answers Ready
+When the client switches back to Game A
+And the client GET /screen?parts=status-display
+Then the status display answers "Generating narration…"
+When the client POST /status/reset-busy
+Then the status display answers Ready with no failure line
+And Game A's story log holds no Message of that Job
+```

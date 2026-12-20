@@ -28,7 +28,7 @@ use crate::domain::model::agent::{
 };
 use crate::domain::model::card_change::{CardChange, CardChanges, MemoryWrite};
 use crate::domain::model::character::{CharacterCard, PersonaCard};
-use crate::domain::model::game::{Game, GameId, GameSettings, PresetSelection};
+use crate::domain::model::game::{GameId, GameSettings, PresetSelection};
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::generation::{
     DraftOrder, Generation, GenerationOrder, JobPlan, JobRequest, NextCall, OptionsRun,
@@ -139,6 +139,25 @@ enum TextSource {
     UsedDraft(UsedDraft),
 }
 
+/// Where a Job panicked, for the log line.
+#[derive(Clone, Copy)]
+enum PanicSite {
+    /// In the Steps that save the texts, or in a Draft Job.
+    Steps,
+    /// In the tail steps. `text_saved` tells whether the Job had saved a text before.
+    Tail { text_saved: bool },
+}
+
+impl PanicSite {
+    fn log_line(self) -> &'static str {
+        match self {
+            Self::Steps => "job panicked",
+            Self::Tail { text_saved: true } => "post-narration job work panicked",
+            Self::Tail { text_saved: false } => "job tail panicked before it saved a text",
+        }
+    }
+}
+
 #[derive(Default)]
 struct SavedTexts {
     narration: bool,
@@ -199,6 +218,9 @@ impl CutFloor {
 
 pub struct Job {
     writer: JobWriter,
+    /// The settings of the Game as the accept read them: a Save of the Game settings during
+    /// the Job changes nothing in it. The plan's `OptionsRun` holds the Options toggle.
+    game_settings: GameSettings,
     narrator: Arc<Narrator>,
     agent_runner: Arc<AgentRunner>,
     story_memory_writer: Arc<dyn BeforeNarrationAgent>,
@@ -225,10 +247,11 @@ impl Job {
         let AcceptedJob {
             writer: job_writer,
             plan,
+            settings,
         } = writer.accept(game, request)?;
         Self::record_on_span(&job_writer, &plan);
         let span = tracing::Span::current();
-        let job = Self::new(job_writer, &deps);
+        let job = Self::new(job_writer, settings, &deps);
         let handle = tokio::task::spawn_blocking(move || {
             let _entered = span.enter();
             job.run(plan);
@@ -248,13 +271,14 @@ impl Job {
     )]
     pub fn run_accepted(accepted: AcceptedJob, deps: &JobDeps) -> JobEnd {
         Self::record_on_span(&accepted.writer, &accepted.plan);
-        let job = Self::new(accepted.writer, deps);
+        let job = Self::new(accepted.writer, accepted.settings, deps);
         job.run(accepted.plan)
     }
 
-    fn new(writer: JobWriter, deps: &JobDeps) -> Self {
+    fn new(writer: JobWriter, game_settings: GameSettings, deps: &JobDeps) -> Self {
         Self {
             writer,
+            game_settings,
             narrator: Arc::clone(&deps.narrator),
             agent_runner: Arc::clone(&deps.agent_runner),
             story_memory_writer: Arc::clone(&deps.story_memory_writer),
@@ -283,19 +307,23 @@ impl Job {
             }
         })) {
             Ok(end) => end,
-            Err(payload) => {
-                let message = Self::panic_message(&*payload);
-                tracing::error!(
-                    job = self.writer.job_id(),
-                    game = %self.writer.game(),
-                    "job panicked: {message}"
-                );
-                self.end(Some(JobFailure::Line(GenerationFailure::new(
-                    GenerationFailureKind::Other,
-                    message,
-                ))))
-            }
+            Err(payload) => self.end(Some(self.panicked(PanicSite::Steps, &*payload))),
         }
+    }
+
+    /// The text that the Job saved before the panic stays: the line is the only effect.
+    fn panicked(&self, site: PanicSite, payload: &(dyn std::any::Any + Send)) -> JobFailure {
+        let message = Self::panic_message(payload);
+        tracing::error!(
+            job = self.writer.job_id(),
+            game = %self.writer.game(),
+            "{}: {message}",
+            site.log_line()
+        );
+        JobFailure::Line(GenerationFailure::new(
+            GenerationFailureKind::Other,
+            message,
+        ))
     }
 
     fn run_story(&self, plan: StoryPlan) -> JobEnd {
@@ -328,19 +356,14 @@ impl Job {
                 failure = Some(JobFailure::EntryMoved);
             }
         }
-        if saved.last.is_some() {
-            if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                self.run_tail_steps(&options, &saved, &mut failure);
-            })) {
-                let message = Self::panic_message(&*payload);
-                tracing::error!(
-                    job = self.writer.job_id(),
-                    game = %self.writer.game(),
-                    "post-narration job work panicked: {message}"
-                );
-            }
-        } else {
+        if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             self.run_tail_steps(&options, &saved, &mut failure);
+        })) {
+            let site = PanicSite::Tail {
+                text_saved: saved.last.is_some(),
+            };
+            let panicked = self.panicked(site, &*payload);
+            failure.get_or_insert(panicked);
         }
         self.end(failure)
     }
@@ -468,8 +491,8 @@ impl Job {
         })
     }
 
-    /// Not wrapped in `run_step`: each writer call is a Step of its own, so a generation with
-    /// nothing to write never shows the story memory line.
+    /// Each writer call is a Step of its own, so a generation with nothing to write never
+    /// shows the story memory line.
     fn write_story_memory(
         &self,
         order: &GenerationOrder,
@@ -512,12 +535,14 @@ impl Job {
         input: Option<&PendingRow>,
         run: impl FnOnce(NarrationStepLoad) -> Result<T, JobFailure>,
     ) -> Result<T, JobFailure> {
-        let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
         let writing = Writing::Generation(&order.generation);
-        let (preset, call) =
-            self.preset_and_plan(&settings, &game.settings.presets, writing.preset_type())?;
-        let load = self.load_narration(order, &game.settings)?;
+        let (preset, call) = self.preset_and_plan(
+            &settings,
+            &self.game_settings.presets,
+            writing.preset_type(),
+        )?;
+        let load = self.load_narration(order, &self.game_settings)?;
         let pending = match input {
             Some(row) => Some(PendingInput::new(row, &self.start_state(order)?)),
             None => None,
@@ -573,9 +598,8 @@ impl Job {
         order: &DraftOrder,
         run: impl FnOnce(NarrationStepLoad) -> Result<T, JobFailure>,
     ) -> Result<T, JobFailure> {
-        let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
-        let mut load = self.load_narration(&order.order, &game.settings)?;
+        let mut load = self.load_narration(&order.order, &self.game_settings)?;
         let rewritten = load.tail.current_at();
         let held = self.memory_entries_of_swipe(rewritten, load.tail.last.id)?;
         load.memory_entries = load.memory_entries.with_written(&held);
@@ -593,8 +617,11 @@ impl Job {
             current_text: load.tail.last.text(),
             chat: &chat_so_far,
         });
-        let (preset, call) =
-            self.preset_and_plan(&settings, &game.settings.presets, writing.preset_type())?;
+        let (preset, call) = self.preset_and_plan(
+            &settings,
+            &self.game_settings.presets,
+            writing.preset_type(),
+        )?;
         run(NarrationStepLoad {
             writing,
             settings: &settings,
@@ -817,16 +844,15 @@ impl Job {
         let Some(first) = candidates.first() else {
             return Ok(());
         };
-        let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
         // Every candidate places a new Message after the same Swipe, so one load serves
         // the plans of them all.
-        let load = self.load_narration(&first.order_after(&tail), &game.settings)?;
+        let load = self.load_narration(&first.order_after(&tail), &self.game_settings)?;
 
         let plan_the_cut = |next: NextCall| -> Result<ReservedCut, JobFailure> {
             let preset_type = next.preset_type();
             let (preset, call) =
-                self.preset_and_plan(&settings, &game.settings.presets, preset_type)?;
+                self.preset_and_plan(&settings, &self.game_settings.presets, preset_type)?;
             let stand_in = next
                 .takes_a_new_input()
                 .then(|| NarrationLoad::stand_in_input(load.tail.last.id + 1));
@@ -910,7 +936,6 @@ impl Job {
             .save_used_draft(order, draft, &scanner, &start, &tail)
     }
 
-    /// Exclude the newly saved Message from `story`: the Quantifier reads it via `HookInput::text`.
     fn analyse(
         &self,
         order: &GenerationOrder,
@@ -965,19 +990,18 @@ impl Job {
     }
 
     fn options_step(&self, run: &OptionsRun) -> Result<(), JobFailure> {
-        if run.is_after_narration() && !self.options_enabled()? {
-            return Ok(());
-        }
         self.run_step(Step::Options, None, || {
-            let game = self.game_row()?;
             let settings = Self::read(Record::Settings, self.storage.get_settings())?;
-            let (preset, call) =
-                self.preset_and_plan(&settings, &game.settings.presets, PresetType::Options)?;
+            let (preset, call) = self.preset_and_plan(
+                &settings,
+                &self.game_settings.presets,
+                PresetType::Options,
+            )?;
             let tail = self.tail()?;
             let target_at = tail.current_at();
             let load = self.load_narration(
                 &GenerationOrder::new_message_after(&tail, Generation::Narration { guide: None }),
-                &game.settings,
+                &self.game_settings,
             )?;
             let hook_input = OptionsHookInput {
                 world: &load.world,
@@ -1118,17 +1142,11 @@ impl Job {
     }
 
     fn world_bundle(&self) -> Result<WorldBundle, JobFailure> {
-        Self::read(
-            Record::World,
-            self.storage.world_bundle_for(self.writer.game().0),
-        )
-    }
-
-    fn game_row(&self) -> Result<Game, JobFailure> {
-        Self::read(
+        let game = Self::read(
             Record::Game,
             self.storage.require_game(self.writer.game().0),
-        )
+        )?;
+        Self::read(Record::World, self.storage.world_bundle_of(&game))
     }
 
     fn tail(&self) -> Result<Tail, JobFailure> {
@@ -1186,15 +1204,10 @@ impl Job {
         Ok(CallPlan { settings, budget })
     }
 
-    fn options_enabled(&self) -> Result<bool, JobFailure> {
-        Ok(self.game_row()?.settings.options_always_on)
-    }
-
     fn hook_settings(&self, preset_type: PresetType) -> Result<AgentSettings, JobFailure> {
-        let game = self.game_row()?;
         let settings = Self::read(Record::Settings, self.storage.get_settings())?;
         let (preset, plan) =
-            self.preset_and_plan(&settings, &game.settings.presets, preset_type)?;
+            self.preset_and_plan(&settings, &self.game_settings.presets, preset_type)?;
         Ok(AgentSettings {
             preset: Some(preset.assemble_text(&[], None)),
             call: plan.settings,

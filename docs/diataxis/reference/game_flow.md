@@ -14,11 +14,17 @@ The TLA+ model of the gate, `.agents/skills/verify-gate/model/`, holds the order
 A free-text Action, `/guide`, `/impersonate`, `/options`, Retry, Retrigger, a Rewrite and the use of a Draft start a Job. An Autoplay run starts plain Jobs one after the other, and it owns the budget and the cycles.
 
 - A Job runs on the Game that its request named, and every write of the Job names that Game.
+- A Job keeps the Game settings it read at its accept. A later Save of the Game settings changes nothing in it.
 - A Job runs at most two generations: the Narration, and the event Narration of a fired Trigger. When Options or **write ahead** follow cleanly after the Quantifier and any fired event, a plain Narration Job frees Send for that tail work. Story-mutating requests and Autoplay runs wait until all active and tail work ends.
 - Late Options (or an Options failure) of an earlier Job never overwrite the dock after a newer Narration saves a newer Swipe or a newer `/options` starts (the Options dock tail fence).
 - Last, a Job that saved a text with no failure line runs the **write ahead**. An in-flight write-ahead entry still lands on its saved Swipe even when Send has been freed and a newer Job starts.
 - A part that fails ends the Job. A failed state writer is the exception: the Job keeps that part of the previous state and continues. Every transaction that landed before the failure stays.
-- A failed active Job saves a **failure line**, and the line stays until the player acts.
+- A failed Job saves a **failure line**, also from its tail after a newer Job was accepted. The end of a newer Job does not clear it. Only these events clear it:
+  - the accept of any Job except the use of a Draft on a typed Input
+  - the start of an Autoplay run
+  - a Stop or a Reset
+  - a swipe switch
+  - a delete of the last Message.
 - A **Draft Job** writes a Draft of the last Message, and no Message, Swipe or Swipe state. It reads the story as a Retry of that Message does.
 - The use of a Draft runs as a Retry whose text is given: the text save, then the parts after it.
 
@@ -28,9 +34,9 @@ A free-text Action, `/guide`, `/impersonate`, `/options`, Retry, Retrigger, a Re
 
 `GameWriter` in `application/generation/gate/` owns the busy-state registry. The registry maps each busy Game to its **holder**: a plain Job holder (an optional active **job entry** plus any superseded tail Jobs) or an Autoplay run. A Game has at most one holder. The holder lives in memory only, so every Game is idle after a start.
 
-The **writer rule** makes `GameWriter` the only code that opens a transaction. `GameWriter::save_game_settings` validates preset selections under the hold alongside Narrator Mode. It refuses while an Autoplay run, a Draft Job, or a Job before Send frees holds the Game. `JobWriter` enforces the **id check** against active-only slots for pre-Quantifier and failure writes, and active-or-tail slots for memory entries and fenced Options. A stop, reset, or delete removes the whole holder, so later saves of both active and tail Jobs fail. `LlmCallRecorder` also drops late LLM message rows for stopped, reset, or deleted Jobs, while live tail Jobs keep recording Role health. Each hold covers one check and its transactions, and ends before an LLM call starts.
+The **writer rule** makes `GameWriter` the only code that opens a transaction. `GameWriter::save_game_settings` validates preset selections under the hold alongside Narrator Mode. It refuses while an Autoplay run, a Draft Job, or a Job before Send frees holds the Game. `JobWriter` enforces the **id check** against active-only slots for pre-Quantifier writes, and active-or-tail slots for failure lines, memory entries and fenced Options. A stop, reset, or delete removes the whole holder, so later saves of both active and tail Jobs fail. `LlmCallRecorder` also drops late LLM message rows for stopped, reset, or deleted Jobs, while live tail Jobs keep recording Role health. Each hold covers one check and its transactions, and ends before an LLM call starts.
 
-`GameWriter::status` and `GameWriter::screen_snapshot` read the registry holder and the Game row inside one hold of the registry. When an active Job ended with a failure line while an earlier tail Job remains, status surfaces the failure line immediately.
+`GameWriter::status` and `GameWriter::screen_snapshot` read the registry holder and the Game row inside one hold of the registry. The status shows the failure line of whichever Job wrote last. When an active Job ended with a failure line while an earlier tail Job remains, status surfaces the failure line immediately.
 
 ## The Active Game
 
@@ -72,7 +78,7 @@ Each Swipe holds one **Swipe state**. The **current state** is the Swipe state o
 
 - The **start state** of a Message is the Swipe state of the active Swipe of the Message before it. `Tail` derives the start state and the current state.
 - The World writes the first Swipes of the **opening Narration**: one for each Scenario, or one empty Swipe when the World has none. Each holds its opening text and starting Swipe state. Each Scenario seeds its fired Triggers and pre-loads any keyed Character in its starting cast. It also scans its opening text for keyed Lorebook matches. The opening Narration has no Message before it, so its start state comes from a Swipe the World wrote.
-- A Swipe state stores the ids of the Characters present, encounters, fired Trigger keys, loaded keyed entries (with their anchor Message id), entries held by matching repeating Triggers, and the Objective progress. The engine resolves those ids against the World in id order and skips any missing id with a warning. The Objective progress is the key of the current Objective with its count of Narrations, or "done" after the last one. A state without it has no Objective. An Objective key that the World lacks is skipped with a warning. The debug state (`GET /debug/state`) shows `objective` (the key or null) and `objective_narrations`.
+- A Swipe state stores the ids of the Characters present, the encounters and the fired Trigger keys. It also stores the loaded keyed entries (with their anchor Message id), the entries held by matching repeating Triggers, and the Objective progress. The engine resolves those ids against the World in id order and skips any missing id with a warning. The Objective progress is the key of the current Objective with its count of Narrations, or "done" after the last one. A state without it has no Objective. An Objective key that the World lacks is skipped with a warning. The debug state (`GET /debug/state`) shows `objective` (the key or null) and `objective_narrations`.
 - A Job or a Game create writes each Swipe's state. While the Game is idle, the player can also change the Room on the active Swipe of the last Message. A player-chosen Room carries onto the start state of a Retry or Rewrite of that Message. A new Message starts in that Room and clears the player-chosen mark. A Quantifier move sets the new Room and clears that mark. A Job writes the **pre-analysis state** at the text save, then the **analysed state** at the state update.
 - A Retry adds a Swipe to the last Message, from the start state of that Message. Only a Message that the model wrote has a Retry. Retry, Swipe switch, or Message delete rolls back loaded entries with the Swipe state.
 - The **memory entries** and **card changes** that a Job writes belong to the Swipe that the Job saves, beside its Swipe state. Only the memory writer writes card changes today. A call reads the memory entries and card changes of the active Swipes before its place. A swipe switch or delete changes them with the Swipe.
@@ -117,7 +123,7 @@ Non-repeating load-only Triggers mark themselves fired at once. Only the first m
 
 1. Movement resolves.
 2. The game rules set the Characters present from the Quantifier result.
-3. The Objective steps run. A Narration adds one to the count. If the Quantifier asked `objective_done` of this generation (a Narration or an event Narration), the current Objective has a "done when" sentence and the answer is true, the next Objective becomes current with a count of 0. The direction of the new Objective loads the keyed entries that it names, at this Message. The `done_by` Trigger of an Objective that just became current waits for the next apply.
+3. The Objective steps run. A Narration adds one to the count. The Quantifier may ask `objective_done` of this generation (a Narration or an event Narration). When it did, the answer is true and the current Objective has a "done when" sentence, the next Objective becomes current. Its count starts at 0. The direction of the new Objective loads the keyed entries that it names, at this Message. The `done_by` Trigger of an Objective that just became current waits for the next apply.
 4. Trigger requirements read the encounters, the fired Trigger keys and the Objective on the Swipe state, before the next part of the generation changes them. A Trigger that names an Objective reads the state after step 3.
 5. A fired Trigger that is the `done_by` of the current Objective makes the next Objective current, as step 3 does. A load-only Trigger fires when it matches. An event Trigger fires when it is the first matching one with an event direction. The event Narration that it writes then shows the new direction. The game rules log a warning when the World has no Trigger with the `done_by` key.
 6. Character enter and leave events update `currently_meeting` and `times_met`. `times_met` counts the visits of a Character. A visit starts when the Character joins the Characters present. The Characters present at the Scenario start make the first visit.

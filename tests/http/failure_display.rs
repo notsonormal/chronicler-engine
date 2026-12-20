@@ -17,15 +17,18 @@ use chronicler_engine::test_support::env_guard::ApiKeyEnvGuard;
 use chronicler_engine::test_support::fixtures::llm_message;
 use chronicler_engine::test_support::{
     analysis_report, configured_runner, test_connection, ScriptedModel, TestAppBuilder,
+    TestDataBuilder,
 };
 use chronicler_engine::test_support::{empty_sqlite_storage, set_game_settings_row};
 
 use crate::support::app_wiring::{
-    app_with_model, app_with_model_and_storage, production_graph_with_a_game,
+    app_with_model, app_with_model_and_storage, production_graph_with_a_game, story_near_a_cut_app,
+    NEAR_A_CUT_NARRATION,
 };
 use crate::support::http_assertions::{llm_call_count, status_error_message};
 use crate::support::http_fixtures::{
-    corrupt_start_state, create_game_from, keyless_connection, mock_connection, story_of,
+    corrupt_start_state, create_game_from, keyless_connection, mock_connection,
+    set_options_always_on, story_of, story_types_and_texts,
 };
 use crate::support::http_requests::{
     fetch_busy_status, fetch_part, fetch_status_label, post_action, post_empty, post_form,
@@ -680,7 +683,7 @@ async fn assert_a_keyless_connection_at_the_default_address_names_its_environmen
 
 // [docs/specs/failure_display.md] SCENARIO: 13
 #[tokio::test]
-async fn preset_game_read_fails() {
+async fn an_unreadable_game_record_during_a_narration_call_ends_the_job_with_the_game_line() {
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
     let model = Arc::new(ScriptedModel::new().narration("You look around."));
     let hold = model.hold(Role::Narrator);
@@ -714,7 +717,7 @@ async fn preset_game_read_fails() {
     let body = fetch_busy_status(&app).await;
     assert!(
         body.contains("The data for this request is missing: the game."),
-        "an unreadable Game row is a failure line that names the Game, not a registry preset: {body}"
+        "the line names the Game: {body}"
     );
     assert!(
         status_error_message(&body).contains("the game row is unreadable"),
@@ -725,7 +728,7 @@ async fn preset_game_read_fails() {
             .calls()
             .iter()
             .all(|call| call.role != Role::Quantifier),
-        "the Quantifier is never asked with a preset the Job could not choose"
+        "the Quantifier is not asked after the read failed"
     );
     let narrations = story_of(&state)
         .iter()
@@ -1226,14 +1229,9 @@ async fn assert_autoplay_job_panic_ends_run_writes_other_failure_line_and_frees_
         "the panic payload appears once, inside the disclosure: {body}"
     );
 
-    let messages = story_of(&state);
     assert_eq!(
-        messages
-            .iter()
-            .skip(1)
-            .map(|message| (message.message_type.clone(), message.text().to_string()))
-            .collect::<Vec<_>>(),
-        vec![(MessageType::Input, "I examine the doorway.".to_string())],
+        story_types_and_texts(&state)[1..],
+        [(MessageType::Input, "I examine the doorway.".to_string())],
         "the completed Impersonate Input stays, and the panicked Continue Job stored nothing"
     );
 }
@@ -1492,13 +1490,7 @@ async fn test_stopped_reset_deleted_job_late_answer_does_not_move_role_health_wh
         configured_runner,
     );
     let game = active_game_of(&state);
-    let mut game_row = state
-        .game_catalogue
-        .game(game)
-        .expect("game reads")
-        .expect("game exists");
-    game_row.settings.options_always_on = true;
-    set_game_settings_row(&storage, &game_row);
+    set_options_always_on(&state, true);
 
     let hold_first_options = tail_model.hold(Role::Options);
     assert!(post_action(&app, "first").await.status().is_success());
@@ -1678,5 +1670,302 @@ async fn test_a_call_past_its_timeout_clamps_with_its_own_line() {
     assert!(
         detail.contains("181 s") && detail.contains("180 s"),
         "the disclosure names the elapsed time and the timeout: {detail}"
+    );
+}
+
+fn app_with_options_always_on(
+    model: &Arc<ScriptedModel>,
+) -> (
+    axum::Router,
+    chronicler_engine::adapters::driving::http::AppState,
+) {
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, state, _storage) = app_with_model_and_storage(
+        storage,
+        Arc::clone(model),
+        AppSettings::default(),
+        configured_runner,
+    );
+    set_options_always_on(&state, true);
+    (app, state)
+}
+
+// [docs/specs/failure_display.md] SCENARIO: 26
+#[tokio::test]
+async fn test_a_failure_line_from_an_earlier_jobs_tail_shows_after_a_newer_job_ends() {
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn("First.")
+            .fail_with_panic(Role::Options, "the first Options call panics")
+            .turn("Second.")
+            .options("<Suggestion>Step forward</Suggestion>"),
+    );
+    let (app, state) = app_with_options_always_on(&model);
+    let game = active_game_of(&state);
+
+    let hold_first_options = model.hold(Role::Options);
+    assert!(post_action(&app, "first").await.status().is_success());
+    assert!(
+        hold_first_options.wait_started(1000),
+        "the first Job holds its Options call after its Narration and Quantifier"
+    );
+    let hold_second_narrator = model.hold(Role::Narrator);
+    assert_eq!(
+        post_action(&app, "listen").await.status(),
+        StatusCode::OK,
+        "the second Action accepts while the first Job is in its tail"
+    );
+    assert!(
+        hold_second_narrator.wait_started(1000),
+        "the second Job holds its narrator call"
+    );
+
+    hold_first_options.release();
+    let line_written = crate::test_utils::wait_for_condition_async(
+        std::time::Duration::from_secs(2),
+        std::time::Duration::from_millis(10),
+        || async {
+            state
+                .game_catalogue
+                .game(game)
+                .ok()
+                .flatten()
+                .is_some_and(|row| row.failure.is_some())
+        },
+    )
+    .await;
+    assert!(
+        line_written,
+        "the panic in the tail of the first Job writes its failure line"
+    );
+    assert_eq!(
+        fetch_status_label(&app).await,
+        "Generating narration…",
+        "the status display shows the step of the second Job, not the line"
+    );
+
+    hold_second_narrator.release();
+    assert!(wait_settled(&state, 2000).await);
+    assert!(wait_for_jobs(&state, 2000).await);
+
+    let body = fetch_busy_status(&app).await;
+    assert!(
+        body.contains(r#"data-status="failed""#)
+            && body.contains("The engine failed with an internal error."),
+        "the end of the second Job does not clear the line of the first: {body}"
+    );
+    assert_eq!(
+        story_types_and_texts(&state)[1..],
+        [
+            (MessageType::Input, "first".to_string()),
+            (MessageType::Narration, "First.".to_string()),
+            (MessageType::Input, "listen".to_string()),
+            (MessageType::Narration, "Second.".to_string()),
+        ],
+        "the story log holds the Input and the Narration of both Jobs"
+    );
+}
+
+// [docs/specs/failure_display.md] SCENARIO: 27
+#[tokio::test]
+async fn test_a_panic_after_the_text_save_keeps_the_text_and_saves_the_internal_error_line() {
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("The door opens.")
+            .fail_with_panic(Role::Quantifier, "the Quantifier panics"),
+    );
+    let (app, state) = app_with_model(Arc::clone(&model));
+    let game = active_game_of(&state);
+
+    assert!(
+        post_action(&app, "look around the study")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(wait_settled(&state, 2000).await);
+    assert!(wait_for_jobs(&state, 2000).await);
+
+    let body = fetch_busy_status(&app).await;
+    assert!(
+        body.contains(r#"data-status="failed""#)
+            && body.contains("The engine failed with an internal error."),
+        "a panic after the text save saves the internal-error line: {body}"
+    );
+    assert!(
+        !body.contains("look around the study"),
+        "the line does not name the Action: {body}"
+    );
+    assert!(
+        status_error_message(&body).contains("the Quantifier panics"),
+        "the panic message is in the disclosure: {body}"
+    );
+    assert!(
+        state.game_view_query.busy(game).is_none(),
+        "the Game is idle"
+    );
+    assert_eq!(
+        story_types_and_texts(&state)[1..],
+        [
+            (MessageType::Input, "look around the study".to_string()),
+            (MessageType::Narration, "The door opens.".to_string()),
+        ],
+        "the story log keeps the Input and the Narration"
+    );
+
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn(NEAR_A_CUT_NARRATION)
+            .fail_with_panic(Role::Options, "the Options call panics"),
+    );
+    let (app, state, _storage, _game) = story_near_a_cut_app(
+        Arc::clone(&model),
+        TestDataBuilder::default_test().build(),
+        empty_sqlite_storage(),
+    );
+    set_options_always_on(&state, true);
+
+    assert!(
+        post_action(&app, "look around the study")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(wait_settled(&state, 2000).await);
+    assert!(wait_for_jobs(&state, 2000).await);
+
+    let body = fetch_busy_status(&app).await;
+    assert!(
+        body.contains(r#"data-status="failed""#)
+            && body.contains("The engine failed with an internal error."),
+        "a panic in the Options call saves the internal-error line: {body}"
+    );
+    let texts = story_types_and_texts(&state);
+    assert!(
+        texts.ends_with(&[
+            (MessageType::Input, "look around the study".to_string()),
+            (MessageType::Narration, NEAR_A_CUT_NARRATION.to_string()),
+        ]),
+        "the story log keeps the Input and the Narration"
+    );
+    assert!(
+        model
+            .calls()
+            .iter()
+            .all(|call| call.role != Role::StoryMemory),
+        "the Job wrote no memory entries after its failure"
+    );
+}
+
+// [docs/specs/failure_display.md] SCENARIO: 28
+#[tokio::test]
+async fn test_role_health_survives_a_server_restart() {
+    let model = Arc::new(ScriptedModel::new().failed(Role::Narrator));
+    let (app, state) = app_with_model(model);
+    let game = active_game_of(&state);
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(wait_settled(&state, 2000).await);
+    assert!(wait_for_jobs(&state, 2000).await);
+    let banner = fetch_part(&app, "failure-banner").await;
+    assert!(
+        banner.contains("Narrator failed"),
+        "the Narrator is Degraded before the restart: {banner}"
+    );
+
+    let restarted = TestAppBuilder::default_test()
+        .storage(Arc::clone(&state.job_deps.storage))
+        .skip_seeding(true)
+        .active_game(game)
+        .build();
+
+    assert_eq!(
+        fetch_part(&restarted, "failure-banner").await,
+        banner,
+        "the new server shows the banner of the old one"
+    );
+    let settings = fetch_part(&restarted, "settings").await;
+    assert!(
+        settings.contains(r#"<span class="role-health-slot" id="role-health-narrator"><span class="role-health degraded">Degraded</span>"#),
+        "the Narrator row reports Degraded: {settings}"
+    );
+}
+
+// [docs/specs/failure_display.md] SCENARIO: 29
+#[tokio::test]
+async fn test_a_failed_save_of_the_event_text_moves_no_role_health() {
+    use chronicler_engine::domain::model::trigger::ComparisonOperator;
+    use chronicler_engine::test_support::{TestCharacter, TestMap, TestTrigger};
+
+    let (storage, failures) = empty_sqlite_storage().with_test_failures();
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("You examine the guard.")
+            .after_narration(analysis_report(&["character_1"], None))
+            .event_narration("The guard greets you."),
+    );
+    let hold = model.hold(Role::Trigger);
+    let data = TestDataBuilder::default_test()
+        .map(TestMap::single_room("room_1"))
+        .characters(vec![TestCharacter::named("character_1", "Test Character")])
+        .trigger(TestTrigger::times_met(
+            "character_1",
+            "Test Character",
+            ComparisonOperator::Eq,
+            0,
+        ))
+        .build();
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .storage(Arc::new(storage))
+        .model(Arc::clone(&model))
+        .build_with_state();
+
+    assert!(
+        post_action(&app, "examine the character")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(
+        hold.wait_started(2000),
+        "the held event narration call should reach the model"
+    );
+    failures.set_write(
+        TxWrite::InsertMessage,
+        TestOverride::internal("the message write failed"),
+    );
+    hold.release();
+    assert!(wait_settled(&state, 2000).await);
+    assert!(wait_for_jobs(&state, 2000).await);
+
+    let status = fetch_busy_status(&app).await;
+    assert!(
+        status.contains("The event narration failed."),
+        "the status names the failed event narration: {status}"
+    );
+    assert_eq!(
+        story_types_and_texts(&state)
+            .iter()
+            .filter(|(kind, _)| *kind == MessageType::Narration)
+            .count(),
+        2,
+        "the opening and the main Narration stay, and no event Narration is added"
+    );
+    let health = state
+        .game_view_query
+        .role_health()
+        .expect("role health reads");
+    for role in [Role::Narrator, Role::Quantifier, Role::Trigger] {
+        let of_role = health
+            .iter()
+            .find(|entry| entry.role == role)
+            .expect("the Role has a health entry");
+        assert!(of_role.id.is_some(), "{role:?} recorded a call");
+        assert_eq!(of_role.last_error, None, "{role:?} is not Degraded");
+    }
+    let banner = fetch_part(&app, "failure-banner").await;
+    assert!(
+        !banner.contains("error-disclosure"),
+        "no failure banner: {banner}"
     );
 }

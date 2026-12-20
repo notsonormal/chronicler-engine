@@ -2,6 +2,8 @@
 
 Version 4. Written for a blind design: you get this spec, `model/JobBusy.tla` and a small fixed interface. Nothing else describes today's engine.
 
+**Archived.** The live copy is `models/d1/spec.md` in the Go repo (2026-12-20).
+
 ## 0. About this spec
 
 This spec says what a player or an author can observe about the **Job**, the **busy state**, the **failure line** and the failure messages of an interactive fiction engine. The engine tells a story with model calls. This spec does not say how to build it.

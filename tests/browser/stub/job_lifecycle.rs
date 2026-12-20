@@ -130,8 +130,132 @@ async fn check_text_typed_during_the_job_stays_after_the_job_fails(
     assert_eq!(
         read_command_input(&page).await,
         "open the door",
-        "the new text that the player typed during the Job stays"
+        "the new text that the player typed during the Job stays, and the sent Action \
+         is not given back"
     );
+}
+
+// [docs/specs/browser_dashboard.md] SCENARIO: 70
+async fn check_a_failed_job_whose_failure_line_cannot_be_saved_still_gives_the_action_back(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    wait_for_screen_current(&page).await;
+    send_action(&page, "look at the door").await;
+    wait_for_pending_row(&page, "the Job of the Action runs").await;
+    wait_for_command_input(&page, "", "the send cleared the Action input").await;
+
+    stub.status_handle().set(StubStatus::Idle);
+    load_screen_now(&page).await;
+
+    wait_for_status_ready(&page).await;
+    assert_eq!(
+        eval_string(
+            &page,
+            "() => String(!!document.querySelector('#status-display [data-status=\"failed\"]'))"
+        )
+        .await,
+        "false",
+        "the status display carries no failure line"
+    );
+    wait_for_command_input(
+        &page,
+        "look at the door",
+        "the Job ended without a new entry, so the Action goes back into the input",
+    )
+    .await;
+}
+
+// [docs/specs/browser_dashboard.md] SCENARIO: 71
+async fn check_the_action_that_was_sent_is_lost_when_a_stop_meets_new_text(
+    page: playwright_rs::Page,
+    _stub: StubServer,
+) {
+    wait_for_screen_current(&page).await;
+    send_action(&page, "look at the door").await;
+    wait_until_visible(&page, "#send-control #stop-btn", Duration::from_secs(5)).await;
+    wait_for_command_input(&page, "", "the send cleared the Action input").await;
+    page.locator("#command-input")
+        .await
+        .fill("close the door", None)
+        .await
+        .unwrap();
+
+    page.locator("#stop-btn").await.click(None).await.unwrap();
+    wait_for_status_ready(&page).await;
+    load_screen_now(&page).await;
+    assert_eq!(
+        read_command_input(&page).await,
+        "close the door",
+        "after a Stop the new text stays and the sent Action is not given back"
+    );
+}
+
+// [docs/specs/browser_dashboard.md] SCENARIO: 72
+async fn check_an_options_action_is_given_back_when_its_job_or_options_call_fails(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    wait_for_screen_current(&page).await;
+
+    send_action(&page, "/options").await;
+    wait_until_visible(&page, "#send-control #stop-btn", Duration::from_secs(5)).await;
+    wait_for_command_input(&page, "", "the send cleared the Action input").await;
+    fail_the_job(&page, &stub).await;
+    wait_for_command_input(
+        &page,
+        "/options",
+        "the /options that failed before it stored anything goes back into the input",
+    )
+    .await;
+    clear_command_input(&page).await;
+
+    send_action(&page, "/options").await;
+    wait_until_visible(&page, "#send-control #stop-btn", Duration::from_secs(5)).await;
+    wait_for_command_input(&page, "", "the send cleared the Action input").await;
+    stub.options_handle().set_failure(true);
+    stub.status_handle().set(StubStatus::Idle);
+    load_screen_now(&page).await;
+    wait_for_status_ready(&page).await;
+    assert_eq!(
+        eval_string(
+            &page,
+            "() => String(!!document.querySelector('#options-dock .options-notice'))"
+        )
+        .await,
+        "true",
+        "the dock shows the Options failure"
+    );
+    wait_for_command_input(
+        &page,
+        "/options",
+        "the /options whose Options call failed goes back into the input",
+    )
+    .await;
+    clear_command_input(&page).await;
+
+    stub.options_handle().set_failure(false);
+    send_action(&page, "/options").await;
+    wait_until_visible(&page, "#send-control #stop-btn", Duration::from_secs(5)).await;
+    wait_for_command_input(&page, "", "the send cleared the Action input").await;
+    stub.status_handle().set(StubStatus::Idle);
+    load_screen_now(&page).await;
+    wait_for_status_ready(&page).await;
+    load_screen_now(&page).await;
+    wait_for_element_children(&page, "#options-dock .option-item", 3).await;
+    assert_eq!(
+        read_command_input(&page).await,
+        "",
+        "a /options that works gives nothing back"
+    );
+}
+
+async fn clear_command_input(page: &playwright_rs::Page) {
+    page.locator("#command-input")
+        .await
+        .fill("", None)
+        .await
+        .unwrap();
 }
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 56
@@ -420,6 +544,24 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_text_typed_during_the_job_stays_after_the_job_fails,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_a_failed_job_whose_failure_line_cannot_be_saved_still_gives_the_action_back,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_the_action_that_was_sent_is_lost_when_a_stop_meets_new_text,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_an_options_action_is_given_back_when_its_job_or_options_call_fails,
         )
         .await;
     runner

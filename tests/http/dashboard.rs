@@ -13,6 +13,7 @@ use chronicler_engine::test_support::{
     active_game_of, analysis_report, empty_sqlite_storage, ModelHold, ScriptedModel, TestAppBuilder,
 };
 
+use crate::answer_words::error_lines_of;
 use crate::support::app_wiring::{story_at_a_cut_app, TALE_OF_THE_INN_ENTRIES};
 use crate::support::html_structure::{element_text, parse_document, select_all};
 use crate::support::http_assertions::{
@@ -1137,4 +1138,45 @@ async fn test_each_asset_answer_asks_the_browser_to_revalidate_and_an_unchanged_
         assert_eq!(response.status(), StatusCode::NOT_FOUND, "GET {uri}");
         assert_asset_asks_the_browser_to_revalidate(&response, uri);
     }
+}
+
+// [docs/specs/dashboard.md] SCENARIO: 28
+#[tokio::test]
+async fn test_a_stop_of_an_idle_game_that_cannot_read_the_dock_answers_500() {
+    let (storage, failures) = empty_sqlite_storage().with_test_failures();
+    let (app, state) = TestAppBuilder::default_test()
+        .model(Arc::new(ScriptedModel::new().failed(Role::Narrator)))
+        .storage(Arc::new(storage))
+        .build_with_state();
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(
+        wait_settled(&state, 1000).await,
+        "the failing Job should end"
+    );
+    assert!(wait_for_jobs(&state, 2000).await, "the Job should end");
+    failures.set(
+        StorageCall::DocksGet,
+        TestOverride::internal("the dock is unreadable"),
+    );
+
+    let stop = post_empty(&app, "/status/reset-busy").await;
+    failures.clear_all();
+
+    assert_eq!(stop.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    let stop_body = response_body(stop).await;
+    assert_eq!(
+        error_lines_of("POST /status/reset-busy", &stop_body)[0],
+        "The Generation was not stopped.",
+        "the first line of the answer is the sentence of the stop, got: {stop_body}"
+    );
+    assert!(
+        fetch_busy_status(&app)
+            .await
+            .contains(r#"data-status="failed""#),
+        "the failure line of the last Job stays"
+    );
+
+    let stop = post_empty(&app, "/status/reset-busy").await;
+    assert_eq!(response_body(stop).await, "reset");
+    assert_eq!(fetch_status_label(&app).await, "Ready");
 }

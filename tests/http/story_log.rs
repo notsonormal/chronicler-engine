@@ -16,10 +16,10 @@ use crate::support::app_wiring::{
 use crate::support::http_assertions::{
     icon_buttons_without_matching_name, svgs_not_hidden_from_assistive_technology,
 };
-use crate::support::http_fixtures::story_of;
+use crate::support::http_fixtures::{set_options_always_on, story_of};
 use crate::support::http_requests::{
-    fetch_status_label, assert_answers_nothing, post_action, post_empty, post_form, response_body,
-    wait_settled, post_on_last_message, fetch_part,
+    fetch_busy_status, fetch_status_label, assert_answers_nothing, post_action, post_empty,
+    post_form, response_body, wait_settled, post_on_last_message, fetch_part,
 };
 
 // [docs/specs/story_log.md] SCENARIO: 1
@@ -320,6 +320,83 @@ async fn test_the_story_log_renders_the_rewrite_control_on_the_last_message_only
             "when Input is last, only that Input (id {id}) carries .rewrite-btn: {markup}"
         );
     }
+}
+
+async fn app_with_options_always_on(
+    model: ScriptedModel,
+) -> (
+    axum::Router,
+    chronicler_engine::adapters::driving::http::AppState,
+) {
+    let (app, state, _storage) = app_with_script(model);
+    set_options_always_on(&state, true);
+    (app, state)
+}
+
+async fn assert_a_delete_leaves_a_ready_game_with_an_empty_dock(
+    app: &axum::Router,
+    state: &chronicler_engine::adapters::driving::http::AppState,
+) {
+    let resp = post_on_last_message(app, "/history/delete").await;
+    assert_answers_nothing(resp).await;
+    assert!(wait_settled(state, 1000).await);
+    assert_eq!(
+        fetch_busy_status(app).await,
+        r#"<span class="status ready" data-status="idle">Ready</span>"#,
+        "the status display answers Ready with no failure line"
+    );
+    let dock = fetch_part(app, "options-dock").await;
+    assert!(
+        !dock.contains("options-strip") && !dock.contains("options-notice"),
+        "the dock renders no options strip and no Options failure: {dock}"
+    );
+}
+
+// [docs/specs/story_log.md] SCENARIO: 27
+#[tokio::test]
+async fn test_a_delete_of_the_last_message_clears_the_failure_line_the_options_failure_and_the_offered_set()
+ {
+    let (app, state) = app_with_options_always_on(
+        ScriptedModel::new()
+            .turn("You look around.")
+            .options("<Suggestion>Search the desk</Suggestion>")
+            .failed(Role::Narrator),
+    )
+    .await;
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(wait_settled(&state, 1000).await);
+    assert!(post_action(&app, "listen").await.status().is_success());
+    assert!(wait_settled(&state, 1000).await);
+    assert!(
+        fetch_busy_status(&app)
+            .await
+            .contains(r#"data-status="failed""#),
+        "the status display carries a failure line"
+    );
+    assert!(
+        fetch_part(&app, "options-dock")
+            .await
+            .contains("Search the desk"),
+        "the dock shows set A"
+    );
+    assert_a_delete_leaves_a_ready_game_with_an_empty_dock(&app, &state).await;
+
+    let (app, state) = app_with_options_always_on(
+        ScriptedModel::new()
+            .turn("You look around.")
+            .options("no parseable options in this response")
+            .options("still nothing parseable here"),
+    )
+    .await;
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(wait_settled(&state, 1000).await);
+    assert!(
+        fetch_part(&app, "options-dock")
+            .await
+            .contains("options-notice"),
+        "the dock shows an Options failure"
+    );
+    assert_a_delete_leaves_a_ready_game_with_an_empty_dock(&app, &state).await;
 }
 
 // [docs/specs/story_log.md] SCENARIO: 11
