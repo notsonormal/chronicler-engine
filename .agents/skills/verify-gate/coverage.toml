@@ -60,11 +60,11 @@ path = "src/application/generation/gate/game_writer/accept.rs"
 functions = [
   { name = "GameWriter::allows_during_send_free", hash = "6e49f523d2d8ffe4" },
   { name = "GameWriter::check_accept_slot", hash = "f911c949949a29d7" },
-  { name = "GameWriter::accept", hash = "4ef12bf5ada24e57" },
+  { name = "GameWriter::accept", hash = "3e9f93279c96a0fc" },
   { name = "GameWriter::accept_for_autoplay", hash = "47d2dbefc7a16718" },
-  { name = "GameWriter::accept_in_autoplay_hold", hash = "fa0c4366a50db984" },
-  { name = "GameWriter::plan_and_start", hash = "8727617327830411" },
-  { name = "GameWriter::accept_in_tx", hash = "3c9cc38cfec49e26" },
+  { name = "GameWriter::accept_in_autoplay_hold", hash = "c570dd7eb4a254b6" },
+  { name = "GameWriter::plan_and_start", hash = "71e475326af04699" },
+  { name = "GameWriter::accept_in_tx", hash = "cd2ff1915e0e4770" },
   { name = "GameWriter::reserve_for_autoplay", hash = "d03ea86be845f699" },
   { name = "GameWriter::end_autoplay", hash = "340f7a4474ace720" },
 ]
@@ -114,8 +114,8 @@ functions = [
 [[files]]
 path = "src/application/pipeline/job.rs"
 functions = [
-  { name = "Job::start", hash = "83aabc7e070d7522" },
-  { name = "Job::run_accepted", hash = "147f26c0e794a772" },
+  { name = "Job::start", hash = "614565326c257e01" },
+  { name = "Job::run_accepted", hash = "072ed25089f48140" },
   { name = "Job::run_story", hash = "abf46b048d627246" },
   { name = "Job::run", hash = "e2d79272a06bb3da" },
   { name = "Job::generate", hash = "13658ea95348c51a" },
@@ -128,7 +128,7 @@ functions = [
   { name = "Job::run_writer_calls", hash = "ae5657243790c14b" },
   { name = "Job::run_writer_call", hash = "743b94f054326b3c" },
   { name = "Job::write_ahead", hash = "e986799b889ca68d" },
-  { name = "Job::write_ahead_of_the_next_cut", hash = "c6c207c2734c4b47" },
+  { name = "Job::write_ahead_of_the_next_cut", hash = "50a01508a0be7bb1" },
   { name = "Job::save_used_draft", hash = "767ea61c1c091d5e" },
   { name = "EntriesLand::saves_at_once", hash = "0f7da5b494a3d813" },
   { name = "Job::run_step", hash = "5d0007e6590fa2c6" },

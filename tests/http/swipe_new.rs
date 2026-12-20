@@ -718,7 +718,7 @@ async fn test_a_retry_of_the_opening_narration_runs_the_quantifier_and_the_game_
     );
 }
 
-// [docs/specs/swipe_new.md] SCENARIO: 32
+// [docs/specs/swipe_new.md] SCENARIO: 11
 #[tokio::test]
 async fn test_a_retry_of_an_event_narration_runs_the_quantifier_moves_nobody_then_options() {
     for options_always_on in [true, false] {
@@ -790,62 +790,6 @@ async fn test_a_retry_of_an_event_narration_runs_the_quantifier_moves_nobody_the
             assert!(offered.is_empty(), "the dock renders no options strip");
         }
     }
-}
-
-// [docs/specs/swipe_new.md] SCENARIO: 11
-#[tokio::test]
-async fn test_event_retry_does_not_move_the_player_http() {
-    use chronicler_engine::domain::model::trigger::ComparisonOperator;
-    use chronicler_engine::test_support::{TestCharacter, TestTrigger};
-
-    // The retry's analysis names "room_1" as a tripwire: an event generation
-    // applies no movement.
-    let character = TestCharacter::named("gabriella", "Gabriella");
-    let trigger =
-        TestTrigger::room_scoped("gabriella", "Gabriella", ComparisonOperator::Eq, 0, "room2");
-    let model = ScriptedModel::new()
-        .narration("You walk into the next room.")
-        .after_narration(analysis_report(&[], Some("room2")))
-        .event_narration("Gabriella is here.")
-        .after_narration(analysis_report(&["gabriella"], None))
-        .event_narration("The event happens again.")
-        .after_narration(analysis_report(&[], Some("room_1")));
-    let (app, state) = app_with_a_triggered_character(
-        TestMap::two_rooms("room_1", "room2"),
-        character,
-        trigger,
-        model,
-    );
-
-    assert!(post_action(&app, "walk north").await.status().is_success());
-    assert!(
-        wait_settled(&state, 2000).await,
-        "the Action that fires the Trigger should complete"
-    );
-
-    let room_before = state
-        .game_view_query
-        .get_debug_state(active_game_of(&state))
-        .expect("get_debug_state should succeed")
-        .current_room_id;
-    assert_eq!(room_before, "room2", "the Action moved the player");
-
-    let resp = post_on_last_message(&app, "/swipe/new").await;
-    assert_eq!(resp.status(), StatusCode::OK);
-    assert!(
-        wait_settled(&state, 2000).await,
-        "event retry should complete"
-    );
-
-    let room_after = state
-        .game_view_query
-        .get_debug_state(active_game_of(&state))
-        .expect("get_debug_state should succeed")
-        .current_room_id;
-    assert_eq!(
-        room_before, room_after,
-        "event retry must not re-run quantifier (room unchanged)"
-    );
 }
 
 // [docs/specs/swipe_new.md] SCENARIO: 17

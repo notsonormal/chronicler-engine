@@ -171,14 +171,16 @@ Then the status response carries the missing-key line naming the Connection and 
 And the full raw text is reachable only inside the response's disclosure
 ```
 
-#### Scenario 13: An unreadable Game while the Job chooses a hook preset ends the Job with a failure line
+#### Scenario 13: An unreadable Game record while a Narration call is held ends the Job with a failure line
+
+The Job reads the Game settings once, at its accept (`options.md` 31), so a later read of the Game record does not choose a preset. The Job still reads the Game record to find its World after the Narration call. That read fails here, and the line names the world.
 
 ```gherkin
 Given a running Job whose Narration call is held
 And the Game's record becomes unreadable while the call is held
 When the call is released and the Job ends
 And the client GET /screen?parts=status-display
-Then the status response carries the missing-data line that names the Game
+Then the status response carries the missing-data line that names the world
 And the raw storage message is in the response's disclosure
 And the Quantifier is not asked
 And the story log holds the Narration of that Action beside the opening
@@ -367,6 +369,10 @@ And the raw text naming the timeout and the elapsed seconds is reachable only in
 ```
 
 #### Scenario 26: A failure line from an earlier Job's tail shows after a newer Job ends, and that end does not clear it
+
+The rule: a Job that writes a failure line replaces the line on the status display, whichever Job wrote last. The end of a Job that fails nothing clears no line. Only four events clear a line. They are the accept of a Job that starts a generation, a Stop, a delete of the last Message and a Reset.
+
+So the tail of an earlier Job can end after a newer Job was accepted. Its line then replaces any line that the newer Job wrote. The end of the newer Job does not clear it.
 
 ```gherkin
 Given a World with the always-on toggle on and an options agent

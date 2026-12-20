@@ -659,6 +659,7 @@ Given the player sent "look at the door" and its Job runs
 And the player typed "open the door" into the Action input
 When the Job fails before its text save
 Then the Action input still holds "open the door"
+And the Action input does not hold "look at the door"
 ```
 
 #### Scenario 56: The pending Input row shows the Action, and the saved Messages replace it
@@ -852,6 +853,8 @@ And clicking #more-actions-btn does not open #more-actions-menu
 
 #### Scenario 70: A failed Job whose failure line cannot be saved still gives the Action back
 
+The dashboard gives the Action back when the Job ended with no new story entry, unless the Job ended with its effect. A /options whose Options call works ends with its effect, a set in the dock, so it gives nothing back (Scenario 72 of `browser_dashboard.md`).
+
 ```gherkin
 Given the player sent "look at the door" and its Job runs
 And the storage fails the write of the failure line
@@ -860,19 +863,13 @@ Then the status display answers Ready with no failure line
 And the Action input holds "look at the door"
 ```
 
-#### Scenario 71: The Action that was sent is lost when the Action input holds new text
+#### Scenario 71: A Stop gives the sent Action back only into an empty Action input
 
 ```gherkin
 Given the player sent "look at the door" and its Job runs
-And the player typed "open the door" into the Action input
-When the Job fails before its text save
-Then the Action input holds "open the door"
-And the Action input does not hold "look at the door"
-
-Given the player sent "look at the door" and its Job runs
-And the player typed "open the door" into the Action input
+And the player typed "close the door" into the Action input
 When the player presses Stop
-Then the Action input holds "open the door"
+Then the Action input holds "close the door"
 And the Action input does not hold "look at the door"
 ```
 
@@ -891,4 +888,8 @@ Given the player sent "/options" and its Options call fails
 When the Job ends
 Then the dock shows the Options failure
 And the Action input holds "/options"
+
+Given the player sent "/options" and its Job runs
+When the Job ends and the dock shows no Options failure
+Then the Action input is empty
 ```

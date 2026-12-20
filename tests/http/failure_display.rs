@@ -682,7 +682,7 @@ async fn assert_a_keyless_connection_at_the_default_address_names_its_environmen
 
 // [docs/specs/failure_display.md] SCENARIO: 13
 #[tokio::test]
-async fn preset_game_read_fails() {
+async fn an_unreadable_game_record_during_a_narration_call_ends_the_job_with_the_world_line() {
     let (storage, failures) = empty_sqlite_storage().with_test_failures();
     let model = Arc::new(ScriptedModel::new().narration("You look around."));
     let hold = model.hold(Role::Narrator);
@@ -715,8 +715,8 @@ async fn preset_game_read_fails() {
     failures.clear(StorageCall::GetGame);
     let body = fetch_busy_status(&app).await;
     assert!(
-        body.contains("The data for this request is missing: the game."),
-        "an unreadable Game row is a failure line that names the Game, not a registry preset: {body}"
+        body.contains("The data for this request is missing: the world."),
+        "the Job finds its World through the Game record, so the line names the world: {body}"
     );
     assert!(
         status_error_message(&body).contains("the game row is unreadable"),
@@ -727,7 +727,7 @@ async fn preset_game_read_fails() {
             .calls()
             .iter()
             .all(|call| call.role != Role::Quantifier),
-        "the Quantifier is never asked with a preset the Job could not choose"
+        "the Quantifier is not asked after the read failed"
     );
     let narrations = story_of(&state)
         .iter()

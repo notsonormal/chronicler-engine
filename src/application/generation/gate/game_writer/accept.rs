@@ -9,7 +9,7 @@ use crate::application::generation::gate::accept_outcome::{
     AcceptedJob, AutoplayAccept, Decision, NotAccepted,
 };
 use crate::application::generation::gate::registry::TxOpener;
-use crate::domain::model::game::{Game, GameId};
+use crate::domain::model::game::{Game, GameId, GameSettings};
 use crate::domain::model::generation::{DraftOrder, JobPlan, JobRequest, StoryEnd};
 use crate::domain::model::state::generation_status::Record;
 
@@ -44,14 +44,14 @@ impl GameWriter {
             let job_id = self.next_job_id();
             let story = self.story_end_or_not_accepted(game, opener)?;
             let fences_tail_options = matches!(request, JobRequest::Options(_));
-            let plan = self.plan_and_start(opener, game, story, request)?;
+            let (plan, settings) = self.plan_and_start(opener, game, story, request)?;
             Holder::accept_job(
                 holders,
                 game,
                 JobEntry::of_plan(job_id, &plan),
                 fences_tail_options,
             );
-            Ok(self.accepted(game, job_id, plan))
+            Ok(self.accepted(game, job_id, plan, settings))
         })
     }
 
@@ -113,15 +113,18 @@ impl GameWriter {
             }
             Decision::Next(progress, request) => (progress, request),
         };
-        let plan = match self.plan_and_start(opener, game, story, request) {
-            Ok(plan) => plan,
+        let (plan, settings) = match self.plan_and_start(opener, game, story, request) {
+            Ok(planned) => planned,
             Err(not_accepted) => return AutoplayAccept::NotAccepted(not_accepted),
         };
         holders.insert(
             game,
             Holder::of_run(run, progress, Some(JobEntry::of_plan(job_id, &plan))),
         );
-        AutoplayAccept::Accepted(Box::new(self.accepted(game, job_id, plan)), progress)
+        AutoplayAccept::Accepted(
+            Box::new(self.accepted(game, job_id, plan, settings)),
+            progress,
+        )
     }
 
     fn plan_and_start(
@@ -130,17 +133,23 @@ impl GameWriter {
         game: GameId,
         story: StoryEnd,
         request: JobRequest,
-    ) -> Result<JobPlan, NotAccepted> {
+    ) -> Result<(JobPlan, GameSettings), NotAccepted> {
         let row = self.require_game_and_persona(game, opener)?;
         let request = request.with_user_placeholder_replaced(&row.persona_name);
-        let plan = JobPlan::for_request(&request, story, row.settings.options_always_on)
+        let plan = JobPlan::for_request(&request, story, &row.settings)
             .map_err(|plan_error| self.plan_refused(game, plan_error, opener))?;
         self.require_start_state(game, &plan, opener)?;
         self.accept_in_tx(game, &plan, opener)?;
-        Ok(plan)
+        Ok((plan, row.settings))
     }
 
-    fn accepted(&self, game: GameId, job_id: u64, plan: JobPlan) -> AcceptedJob {
+    fn accepted(
+        &self,
+        game: GameId,
+        job_id: u64,
+        plan: JobPlan,
+        settings: GameSettings,
+    ) -> AcceptedJob {
         AcceptedJob {
             writer: JobWriter {
                 writer: self.clone(),
@@ -148,6 +157,7 @@ impl GameWriter {
                 id: job_id,
             },
             plan,
+            settings,
         }
     }
 
@@ -211,7 +221,7 @@ impl GameWriter {
     ) -> Result<(), NotAccepted> {
         opener
             .open(game, |tx| {
-                if !plan.calls_no_model() {
+                if !plan.starts_no_generation() {
                     tx.set_game_failure(None)?;
                 }
                 if let JobPlan::Draft(DraftOrder {

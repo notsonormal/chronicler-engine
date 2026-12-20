@@ -4,23 +4,20 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use tower::util::ServiceExt;
 
-use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride, TxWrite};
+use chronicler_engine::adapters::driven::storage::{StorageCall, TestOverride};
 use chronicler_engine::adapters::driving::http::AppState;
 
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::test_support::{
-    active_game_of, analysis_report, empty_sqlite_storage, set_game_settings_row, ModelHold,
-    ScriptedModel, TestAppBuilder, TestDataBuilder,
+    active_game_of, analysis_report, empty_sqlite_storage, ModelHold, ScriptedModel, TestAppBuilder,
 };
 
-use crate::support::app_wiring::{
-    story_at_a_cut_app, story_near_a_cut_app, NEAR_A_CUT_NARRATION, TALE_OF_THE_INN_ENTRIES,
-};
+use crate::support::app_wiring::{story_at_a_cut_app, TALE_OF_THE_INN_ENTRIES};
 use crate::support::html_structure::{element_text, parse_document, select_all};
 use crate::support::http_assertions::{
-    assert_action_controls, assert_still_thinking, defined_icons, fetch_action_controls,
-    pending_row_of, referenced_icons, story_memory_line_of, ActionControlExpectations, StopShown,
+    assert_action_controls, defined_icons, fetch_action_controls, pending_row_of, referenced_icons,
+    story_memory_line_of, ActionControlExpectations, StopShown,
 };
 use crate::support::http_fixtures::{append_typed_input, seed_offered_set, story_of};
 use crate::support::http_requests::{
@@ -1140,69 +1137,4 @@ async fn test_each_asset_answer_asks_the_browser_to_revalidate_and_an_unchanged_
         assert_eq!(response.status(), StatusCode::NOT_FOUND, "GET {uri}");
         assert_asset_asks_the_browser_to_revalidate(&response, uri);
     }
-}
-
-// [docs/specs/dashboard.md] SCENARIO: 28
-#[tokio::test]
-async fn test_a_job_that_fails_after_its_text_save_keeps_send_held_until_its_options_call_ends() {
-    let (storage, failures) = empty_sqlite_storage().with_test_failures();
-    let model = Arc::new(ScriptedModel::new().turn(NEAR_A_CUT_NARRATION).options(
-        "<suggestion>Search the desk</suggestion><suggestion>Leave the hall</suggestion>",
-    ));
-    let (app, state, storage, game) = story_near_a_cut_app(
-        Arc::clone(&model),
-        TestDataBuilder::default_test().build(),
-        storage,
-    );
-    let mut game_row = state
-        .game_catalogue
-        .game(game)
-        .expect("game reads")
-        .expect("game exists");
-    game_row.settings.options_always_on = true;
-    set_game_settings_row(&storage, &game_row);
-    failures.set_write(
-        TxWrite::SetSwipeState,
-        TestOverride::internal("the state write failed"),
-    );
-
-    let hold_options = model.hold(Role::Options);
-    assert!(post_action(&app, "look").await.status().is_success());
-    assert!(
-        hold_options.wait_started(2000),
-        "the Job reaches its Options call although its state update failed"
-    );
-
-    let refused = post_action(&app, "second").await;
-    assert_eq!(
-        refused.status(),
-        StatusCode::CONFLICT,
-        "the failed Job still holds Send during its Options call"
-    );
-    assert_still_thinking(&response_body(refused).await);
-
-    hold_options.release();
-    assert!(wait_for_jobs(&state, 2000).await, "the Job ends");
-
-    assert_eq!(
-        state
-            .game_view_query
-            .dock(game)
-            .expect("dock reads")
-            .offered,
-        ["Search the desk", "Leave the hall"],
-        "the dock renders set A"
-    );
-    let status = fetch_busy_status(&app).await;
-    assert!(
-        status.contains("The text was saved, but the game state could not be updated."),
-        "the status display carries the contradiction line: {status}"
-    );
-    assert!(
-        model
-            .calls()
-            .iter()
-            .all(|call| call.role != Role::StoryMemory),
-        "the failed Job wrote no memory entries"
-    );
 }

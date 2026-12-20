@@ -1,13 +1,17 @@
+use std::sync::Arc;
+
 use axum::http::StatusCode;
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
-    analysis_report, ScriptedModel, TestCharacter, TestDataBuilder, TestMap, TestTrigger,
+    analysis_report, empty_sqlite_storage, ScriptedModel, TestCharacter, TestDataBuilder, TestMap,
+    TestTrigger,
 };
 
 use super::{assert_accepted, chat_block, current_text_block, Rewrite, DRAFT_ONE, NARRATION};
 use crate::answer_words::error_lines_of;
+use crate::support::app_wiring::{story_near_a_cut_app, NEAR_A_CUT_NARRATION};
 use crate::support::http_assertions::assert_still_thinking;
 use crate::support::http_fixtures::{room_header_of, seed_offered_set};
 use crate::support::http_requests::{
@@ -15,6 +19,7 @@ use crate::support::http_requests::{
     response_body,
 };
 
+const WRITER_ENTRY: &str = r#"{"entries": [{"from": 1, "to": 1, "time": "Day 1, evening", "place": "The inn", "took_part": ["Mara"], "others": [], "what_happened": "Mara counted the coins."}]}"#;
 const LONGER: &str = "The old door opens with a long, slow creak.";
 const SET_A: [&str; 3] = ["Search the desk", "Question the guard", "Leave the hall"];
 const SET_B: &str = "<suggestion>Open the gate</suggestion>\
@@ -277,44 +282,79 @@ async fn test_a_draft_used_on_the_opening_narration_runs_the_quantifier_the_rule
 
 // [docs/specs/rewrite.md] SCENARIO: 46
 #[tokio::test]
-async fn test_a_draft_used_on_a_typed_input_starts_no_job_and_keeps_the_failure_line() {
+async fn test_a_draft_used_on_a_typed_input_holds_the_game_for_its_write_ahead_and_keeps_the_failure_line()
+ {
     const STRIDE: &str = "I stride north, fast.";
-    let rewrite = Rewrite::over(
-        two_rooms(),
-        ScriptedModel::new()
-            .turn(NARRATION)
-            .narration(STRIDE)
-            .failed(Role::Narrator),
-    );
-    let input = after_a_typed_input(&rewrite).await;
-    let draft = rewrite.draft(input, "Say it faster", STRIDE).await;
-    rewrite.ask_again(input).await;
-    let line = fetch_busy_status(&rewrite.app).await;
-    assert!(
-        line.contains(r#"data-status="failed""#),
-        "the failed Another Draft request leaves a failure line: {line}"
-    );
-    let calls = rewrite.model.calls().len();
+    // A Draft that fills the history space of a story near a cut, so the write ahead of the
+    // next Narration needs an entry.
+    let long_draft = format!("{NEAR_A_CUT_NARRATION} {NEAR_A_CUT_NARRATION}");
+    for (draft_text, writes_ahead) in [(STRIDE, false), (long_draft.as_str(), true)] {
+        let model = Arc::new(
+            ScriptedModel::new()
+                .turn(NARRATION)
+                .narration(draft_text)
+                .failed(Role::Narrator)
+                .story_memory(WRITER_ENTRY)
+                .story_memory(WRITER_ENTRY)
+                .optional()
+                .story_memory(WRITER_ENTRY)
+                .optional()
+                .story_memory(WRITER_ENTRY)
+                .optional(),
+        );
+        let (app, state, _storage, _game) =
+            story_near_a_cut_app(Arc::clone(&model), two_rooms(), empty_sqlite_storage());
+        let rewrite = Rewrite { app, state, model };
+        let input = after_a_typed_input(&rewrite).await;
+        let draft = rewrite.draft(input, "Say it faster", draft_text).await;
+        rewrite.ask_again(input).await;
+        let line = fetch_busy_status(&rewrite.app).await;
+        assert!(
+            line.contains(r#"data-status="failed""#),
+            "the failed Another Draft request leaves a failure line: {line}"
+        );
+        let calls = rewrite.model.calls().len();
+        let writers = rewrite.calls_of(Role::StoryMemory);
 
-    rewrite.use_and_settle(input, draft).await;
+        let hold = rewrite.model.hold(Role::StoryMemory);
+        assert_accepted(rewrite.use_draft(input, draft).await, "POST /rewrite/use").await;
+        if writes_ahead {
+            assert!(hold.wait_started(2000), "the write ahead calls the writer");
+            assert_eq!(
+                fetch_status_label(&rewrite.app).await,
+                "Writing the story memory…",
+                "the Job holds the Game for its write ahead"
+            );
+            hold.release();
+        }
+        rewrite.settle().await;
 
-    let after = rewrite.message(input);
-    assert_eq!(after.swipes.len(), 2, "the Input has 2 Swipes");
-    assert_eq!(
-        after.text(),
-        STRIDE,
-        "its active Swipe holds the Draft text"
-    );
-    assert_eq!(
-        rewrite.model.calls().len(),
-        calls,
-        "the model received no call"
-    );
-    assert_eq!(
-        fetch_busy_status(&rewrite.app).await,
-        line,
-        "the status display still carries that failure line"
-    );
+        let after = rewrite.message(input);
+        assert_eq!(after.swipes.len(), 2, "the Input has 2 Swipes");
+        assert_eq!(after.text(), draft_text, "its active Swipe holds the Draft");
+        let new_calls: Vec<Role> = rewrite.model.calls()[calls..]
+            .iter()
+            .map(|call| call.role)
+            .collect();
+        assert_eq!(
+            new_calls,
+            if writes_ahead {
+                vec![Role::StoryMemory]
+            } else {
+                vec![]
+            },
+            "the Job calls no narrator, Quantifier or Options: at most the writer"
+        );
+        assert_eq!(
+            rewrite.calls_of(Role::StoryMemory),
+            writers + usize::from(writes_ahead)
+        );
+        assert_eq!(
+            fetch_busy_status(&rewrite.app).await,
+            line,
+            "the status display still carries that failure line"
+        );
+    }
 }
 
 // [docs/specs/rewrite.md] SCENARIO: 15

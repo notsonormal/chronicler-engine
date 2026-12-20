@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use axum::http::StatusCode;
 
-use chronicler_engine::adapters::driven::storage::StorageCall;
+use chronicler_engine::adapters::driven::storage::{CallPause, Storage, StorageCall};
 use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::game::{GameId, GameSettings};
@@ -110,23 +110,27 @@ const SET_B: &str = "<suggestion>Open the gate</suggestion><suggestion>Feed the 
 const SET_C: &str = "<suggestion>Set C One</suggestion><suggestion>Set C Two</suggestion>";
 const WRITER_ENTRY: &str = r#"{"entries": [{"from": 1, "to": 1, "time": "Day 1, evening", "place": "The inn", "took_part": ["Mara"], "others": [], "what_happened": "Mara waited at the gate."}]}"#;
 
-/// The Save of the Game settings with only the Options toggle changed.
-async fn save_options_always_on(app: &axum::Router, state: &AppState, game: GameId, on: bool) {
+const STARTED_WITH_NOTE: &str = "Keep the room cold.";
+const SAVED_LATER_NOTE: &str = "Make the room warm.";
+
+/// The Save of the Game settings with the change that `change` makes to the stored ones.
+async fn save_game_settings_with(
+    app: &axum::Router,
+    state: &AppState,
+    game: GameId,
+    change: impl FnOnce(&mut GameSettings),
+) {
     let row = state
         .game_catalogue
         .game(game)
         .expect("the Game reads back")
         .expect("the Game exists");
+    let mut settings = row.settings.clone();
+    change(&mut settings);
     let saved = post_form(
         app,
         &format!("/games/{}/settings", game.0),
-        &game_settings_body(
-            &row.display_name,
-            &GameSettings {
-                options_always_on: on,
-                ..row.settings.clone()
-            },
-        ),
+        &game_settings_body(&row.display_name, &settings),
     )
     .await;
     assert_eq!(
@@ -134,6 +138,22 @@ async fn save_options_always_on(app: &axum::Router, state: &AppState, game: Game
         StatusCode::OK,
         "the Save of the Game settings accepts"
     );
+}
+
+async fn save_options_always_on(app: &axum::Router, state: &AppState, game: GameId, on: bool) {
+    save_game_settings_with(app, state, game, |settings| {
+        settings.options_always_on = on;
+    })
+    .await;
+}
+
+fn options_prompt(model: &ScriptedModel) -> String {
+    model
+        .calls()
+        .iter()
+        .filter(|call| call.role == Role::Options)
+        .map(|call| format!("{}\n{}", call.system_prompt(), call.user_prompt()))
+        .collect()
 }
 
 fn options_calls(model: &ScriptedModel) -> usize {
@@ -146,8 +166,9 @@ fn options_calls(model: &ScriptedModel) -> usize {
 
 // [docs/specs/options.md] SCENARIO: 31
 #[tokio::test]
-async fn test_a_save_during_the_options_step_starts_and_cancels_no_step_and_the_job_keeps_its_settings()
- {
+async fn test_a_save_after_send_frees_changes_nothing_in_the_job_that_started_before_it() {
+    // A toggle turned off after Send frees cancels no Options Step, and a Save of the author's
+    // note reaches no step of the Job.
     let model = Arc::new(
         ScriptedModel::new()
             .turn(GAME_A_NARRATION)
@@ -156,17 +177,26 @@ async fn test_a_save_during_the_options_step_starts_and_cancels_no_step_and_the_
     );
     let (app, state, storage) = app_with_script(Arc::clone(&model));
     let game = active_game_on_an_always_on_world(&app, &state, &storage, false).await;
+    save_game_settings_with(&app, &state, game, |settings| {
+        settings.authors_note = STARTED_WITH_NOTE.to_string();
+    })
+    .await;
 
-    let hold_options = model.hold(Role::Options);
+    let hold_quantifier = model.hold(Role::Quantifier);
     assert!(post_action(&app, "look").await.status().is_success());
-    assert!(
-        hold_options.wait_started(1000),
-        "the Job reaches its Options call after its Narration and Quantifier"
-    );
-    save_options_always_on(&app, &state, game, false).await;
-    hold_options.release();
-    assert!(hold_options.wait_taken(1000), "the Options call answers");
+    assert!(hold_quantifier.wait_started(1000));
+    let armed = arm_the_reads(&storage);
+    hold_quantifier.release();
+    let held = hold_the_job_once_send_is_free(&storage, &state, game, armed).await;
+    save_game_settings_with(&app, &state, game, |settings| {
+        settings.options_always_on = false;
+        settings.authors_note = SAVED_LATER_NOTE.to_string();
+    })
+    .await;
+    held.release();
     assert!(wait_for_jobs(&state, 2000).await, "the Job ends");
+
+    assert_eq!(options_calls(&model), 1, "the Options Step ran once");
     assert_eq!(
         state
             .game_view_query
@@ -174,7 +204,12 @@ async fn test_a_save_during_the_options_step_starts_and_cancels_no_step_and_the_
             .expect("dock reads")
             .offered,
         ["Search the desk", "Question the guard"],
-        "the Save did not cancel the Options Step of the Job: the dock renders set A"
+        "the dock renders set A"
+    );
+    let prompt = options_prompt(&model);
+    assert!(
+        prompt.contains(STARTED_WITH_NOTE) && !prompt.contains(SAVED_LATER_NOTE),
+        "the Options call carries the author's note the Job started with: {prompt}"
     );
 
     assert!(post_action(&app, "listen").await.status().is_success());
@@ -183,7 +218,7 @@ async fn test_a_save_during_the_options_step_starts_and_cancels_no_step_and_the_
     assert_eq!(
         options_calls(&model),
         1,
-        "the model received no second Options call"
+        "the next Job started with the toggle off: no second Options call"
     );
     assert!(
         !fetch_part(&app, "options-dock")
@@ -192,81 +227,81 @@ async fn test_a_save_during_the_options_step_starts_and_cancels_no_step_and_the_
         "the dock renders no options strip"
     );
 
+    a_toggle_turned_on_after_send_frees_starts_no_options_step().await;
+}
+
+/// The Job that started with the toggle off frees Send for its write ahead, so the Save of the
+/// toggle is accepted before the write ahead.
+async fn a_toggle_turned_on_after_send_frees_starts_no_options_step() {
     let model = Arc::new(
         ScriptedModel::new()
             .turn(NEAR_A_CUT_NARRATION)
             .story_memory(WRITER_ENTRY),
     );
-    let (app, state, _storage, game) = story_near_a_cut_app(
+    let (app, state, storage, game) = story_near_a_cut_app(
         Arc::clone(&model),
         TestDataBuilder::default_test().build(),
         empty_sqlite_storage(),
     );
-    let hold_writer = model.hold(Role::StoryMemory);
+    let hold_quantifier = model.hold(Role::Quantifier);
     assert!(post_action(&app, "look").await.status().is_success());
-    assert!(
-        hold_writer.wait_started(1000),
-        "the Job holds at its write ahead after the Quantifier"
-    );
+    assert!(hold_quantifier.wait_started(1000));
+    let armed = arm_the_reads(&storage);
+    hold_quantifier.release();
+    let held = hold_the_job_once_send_is_free(&storage, &state, game, armed).await;
     save_options_always_on(&app, &state, game, true).await;
-    hold_writer.release();
+    held.release();
     assert!(wait_for_jobs(&state, 2000).await, "the Job ends");
     assert_eq!(
         options_calls(&model),
         0,
-        "the model received no Options call for that Job"
+        "the Job started with the toggle off: it starts no Options Step"
     );
-    assert_a_save_when_send_is_freed_cannot_cancel_the_options_step().await;
 }
 
-/// The window between the freeing of Send and the start of the Options Step holds no model
-/// call, so the test holds the read of the Game that starts the step.
-async fn assert_a_save_when_send_is_freed_cannot_cancel_the_options_step() {
-    let model = Arc::new(ScriptedModel::new().turn(GAME_A_NARRATION).options(SET_A));
-    let (app, state, storage) = app_with_script(Arc::clone(&model));
-    let game = active_game_on_an_always_on_world(&app, &state, &storage, false).await;
+/// The Job reads the Game row (or the settings) first when it starts a step that follows its
+/// Quantifier. A pause on each read holds the Job before that read, whichever of the two the
+/// step makes first.
+fn arm_the_reads(storage: &Storage) -> Vec<CallPause> {
+    [StorageCall::GetGame, StorageCall::GetSettings]
+        .into_iter()
+        .map(|call| storage.pause_next(call))
+        .collect()
+}
 
-    let hold_quantifier = model.hold(Role::Quantifier);
-    assert!(post_action(&app, "look").await.status().is_success());
-    assert!(hold_quantifier.wait_started(1000));
-    let mut pause = storage.pause_next(StorageCall::GetGame);
-    hold_quantifier.release();
-    // The Job reads the Game several times before it frees Send. Each pause is held while the
-    // next one is armed, so the Job stops at its first read of the Game after Send is free.
-    let mut reads = 0;
-    loop {
-        assert!(
-            pause.wait_entered(2000),
-            "the Job reads the Game after its Quantifier call"
-        );
-        reads += 1;
+/// Holds the Job at its first read after Send is free. Each read before that frees its pause
+/// and arms the next, so the Job never passes a read unpaused. Returns the pause that holds
+/// the Job. The other pause is released, so the Save of the settings does not wait on it.
+async fn hold_the_job_once_send_is_free(
+    storage: &Storage,
+    state: &AppState,
+    game: GameId,
+    mut armed: Vec<CallPause>,
+) -> CallPause {
+    for _ in 0..40 {
+        let held = loop {
+            if let Some(index) = armed.iter().position(|pause| pause.wait_entered(25)) {
+                break armed.swap_remove(index);
+            }
+        };
+        for other in &armed {
+            other.release();
+        }
         if state
             .game_view_query
             .busy(game)
             .is_some_and(|busy| busy.is_send_free())
         {
-            break;
+            return held;
         }
-        assert!(reads < 20, "the Job never freed Send");
-        let next = storage.pause_next(StorageCall::GetGame);
-        pause.release();
-        pause = next;
+        let next = arm_the_reads(storage);
+        held.release();
+        armed = next;
     }
-    save_options_always_on(&app, &state, game, false).await;
-    pause.release();
-    assert!(wait_for_jobs(&state, 2000).await, "the Job ends");
-    assert_eq!(
-        state
-            .game_view_query
-            .dock(game)
-            .expect("dock reads")
-            .offered,
-        ["Search the desk", "Question the guard"],
-        "the Job kept the toggle it started with: the dock renders set A"
-    );
+    panic!("the Job never freed Send");
 }
 
-// [docs/specs/options.md] SCENARIO: 33
+// [docs/specs/options.md] SCENARIO: 32
 #[tokio::test]
 async fn test_late_options_show_until_a_newer_narration_saves_and_a_newer_set_drops_them() {
     let model = Arc::new(

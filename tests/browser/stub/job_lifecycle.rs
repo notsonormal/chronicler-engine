@@ -130,7 +130,8 @@ async fn check_text_typed_during_the_job_stays_after_the_job_fails(
     assert_eq!(
         read_command_input(&page).await,
         "open the door",
-        "the new text that the player typed during the Job stays"
+        "the new text that the player typed during the Job stays, and the sent Action \
+         is not given back"
     );
 }
 
@@ -166,30 +167,12 @@ async fn check_a_failed_job_whose_failure_line_cannot_be_saved_still_gives_the_a
 }
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 71
-async fn check_the_action_that_was_sent_is_lost_when_the_action_input_holds_new_text(
+async fn check_the_action_that_was_sent_is_lost_when_a_stop_meets_new_text(
     page: playwright_rs::Page,
-    stub: StubServer,
+    _stub: StubServer,
 ) {
     wait_for_screen_current(&page).await;
     send_action(&page, "look at the door").await;
-    wait_for_pending_row(&page, "the Job of the Action runs").await;
-    wait_for_command_input(&page, "", "the send cleared the Action input").await;
-    page.locator("#command-input")
-        .await
-        .fill("open the door", None)
-        .await
-        .unwrap();
-
-    fail_the_job(&page, &stub).await;
-    load_screen_now(&page).await;
-    assert_eq!(
-        read_command_input(&page).await,
-        "open the door",
-        "after a failed Job the new text stays and the sent Action is not given back"
-    );
-
-    // The input holds the new text, so the player sends it, and the Stop of its Job comes next.
-    send_action(&page, "open the door").await;
     wait_until_visible(&page, "#send-control #stop-btn", Duration::from_secs(5)).await;
     wait_for_command_input(&page, "", "the send cleared the Action input").await;
     page.locator("#command-input")
@@ -585,7 +568,7 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
-            check_the_action_that_was_sent_is_lost_when_the_action_input_holds_new_text,
+            check_the_action_that_was_sent_is_lost_when_a_stop_meets_new_text,
         )
         .await;
     runner

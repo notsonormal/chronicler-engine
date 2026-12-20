@@ -405,17 +405,3 @@ When the client requests GET /assets/not-a-file.css and GET /not-a-file.css
 Then each response status is 404
 And each response carries Cache-Control "no-cache"
 ```
-
-#### Scenario 28: A Job that fails after its text save keeps Send held until its Options call ends, and writes no memory entries
-
-```gherkin
-Given a World with the always-on toggle on and an options agent
-And storage that fails the write of a state update
-And the Job's Options call is held after its Narration
-When the client sends a second POST /action while the Options call stays held
-Then the second POST /action is refused with 409 ("Still thinking...")
-When the held Options call answers with set A
-Then the dock renders set A
-And the status display carries the contradiction line
-And the Job wrote no memory entries
-```

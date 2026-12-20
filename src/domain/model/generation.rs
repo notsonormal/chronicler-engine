@@ -4,6 +4,7 @@ use chrono::{DateTime, Utc};
 
 use crate::domain::model::action::Action;
 use crate::domain::model::agent::Kind;
+use crate::domain::model::game::GameSettings;
 use crate::domain::model::message::{Maker, Message, Swipe, SwipeAt};
 use crate::domain::model::prompt_preset::PresetType;
 use crate::domain::model::rewrite::{ChatRefusal, DraftOf, RewriteChat, UsedDraft};
@@ -392,13 +393,14 @@ impl From<ChatRefusal> for PlanError {
 }
 
 impl JobPlan {
-    /// `options_always_on` is the Game's toggle at the accept: the plan keeps that reading.
+    /// `settings` are those of the Game at the accept: the plan keeps the reading of the Options
+    /// toggle.
     pub fn for_request(
         request: &JobRequest,
         story: StoryEnd,
-        options_always_on: bool,
+        settings: &GameSettings,
     ) -> Result<Self, PlanError> {
-        let after_narration = match options_always_on {
+        let after_narration = match settings.options_always_on {
             true => OptionsRun::AfterNarration,
             false => OptionsRun::Off,
         };
@@ -496,9 +498,11 @@ impl JobPlan {
         }
     }
 
-    /// A used Draft on a typed Input only saves its text as a Swipe. No model call runs, so
-    /// the failure line of an earlier call stays on the status display.
-    pub fn calls_no_model(&self) -> bool {
+    /// A used Draft on a typed Input only saves its text as a Swipe: no Narration, Quantifier
+    /// or Options run follows it, so the failure line of an earlier Job stays on the status
+    /// display. The Job still holds the Game, and its write ahead may call the story memory
+    /// writer.
+    pub fn starts_no_generation(&self) -> bool {
         matches!(
             self,
             Self::Story(StoryPlan {
