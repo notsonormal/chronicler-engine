@@ -203,6 +203,7 @@ impl ObjectiveProgress {
                 }
                 exists
             })
+            .filter(|key| !self.is_ended(key))
             .map(String::as_str)
             .collect();
 

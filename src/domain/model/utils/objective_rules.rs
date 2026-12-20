@@ -36,13 +36,14 @@ pub(super) fn record_objective_start_loads(
     current_message: i64,
     kept_history_floor: i64,
 ) {
-    let keys: BTreeSet<LoadedEntryKey> = lorebook.matching_keyed_entries(
+    let mut keys: BTreeSet<LoadedEntryKey> = lorebook.matching_keyed_entries(
         characters
             .iter()
             .map(|(id, card)| (id.as_str(), card.sheet.name.as_str())),
         &objective.direction,
     );
     for lore_key in &objective.material {
+        keys.remove(&LoadedEntryKey::Lore(lore_key.clone()));
         if lorebook.entry(lore_key).is_none() {
             tracing::warn!(
                 objective_key = %objective.key,
