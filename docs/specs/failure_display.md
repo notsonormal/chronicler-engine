@@ -173,7 +173,7 @@ And the full raw text is reachable only inside the response's disclosure
 
 #### Scenario 13: An unreadable Game record while a Narration call is held ends the Job with a failure line
 
-The Job reads the Game settings once, at its accept (`options.md` 31), so a later read of the Game record does not choose a preset. The Job still reads the Game record to find its World after the Narration call. That read fails here, and the line names the world.
+The Job reads the Game settings once, at its accept (`options.md` 32), so a later read of the Game record does not choose a preset. The Job still reads the Game record to find its World after the Narration call. That read fails here, and the line names the world.
 
 ```gherkin
 Given a running Job whose Narration call is held
