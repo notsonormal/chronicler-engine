@@ -14,6 +14,7 @@ How does a World's story move to its next part, and what does the narrator get f
 - **[The brief](../assets/how-a-story-moves-on-brief.md)** collects what the engine does today, what the 12 stored runs show, the narrator preset's lines that choose a kind of story, the shapes of story of the candidate Worlds, what similar apps do, the planned work on the same part, and the order of the rounds.
 - **The sketches.** [Dragon Age: Origins](../assets/sketch-dragon-age-origins.md), [Disco Elysium](../assets/sketch-disco-elysium.md) and [A Game of Thrones](../assets/sketch-a-game-of-thrones.md) are written as Objectives. Each ends with what its source needs that the engine cannot express. Section 5 of the brief compares them. All three need more than "done" at the end of an Objective.
 - **This ticket reopens part of [ticket 12](12-grilling-objectives-that-steer-a-story.md).** Ticket 12 decided on one ordered list, one current Objective, and no side quests. Decision 2 below replaces these three points.
+- **[The whole design](../assets/how-a-story-moves-on-design.md)** (draft, 2026-12-20) puts the decisions below in one picture, and lists every open point with a recommendation, for the owner to decide in one pass.
 - Use `/lplan`. Words are from `CONTEXT.md`.
 
 ## Decisions so far (owner, 2026-12-19)
@@ -105,7 +106,7 @@ The owner asked why a model as able as this one gets caught on the words of a se
 33. **The call still quotes the sentence that shows the outcome, but the engine never drops a "yes" because of the quote.** The quote stays for the debug state, so that a person can see why an Objective ended. The drop of decision 16 goes. In ticket 22 it dropped no wrong "yes". In ticket 24 it dropped 1 wrong "yes" and 16 right ones, mostly because a quote was not word for word.
 34. **Only the Objective call reads the narrator's text.** The Quantifier keeps what it reads today, because the narrator's text made its Characters present worse and did not help its movement. Options keep what they read today until [ticket 25](25-task-check-options-with-the-narrators-text.md) measures them. The code that builds the narrator's text is built for the Objective call, and its order of decision 30 applies there: the call's own instructions first, the question after the history.
 
-**What waits for this ticket.** The data fixes of [the ticket 19 report](../assets/pk-girl-material-trial-report.md) do not go ahead, and neither does its rerun. The coordinator's proposal to move the alarm Trigger is withdrawn, because it only moves a workaround. The question whether the engine may skip an Objective that already happened is part of decision 2.
+**No more loops of quick fixes.** The data fixes of [the ticket 19 report](../assets/pk-girl-material-trial-report.md) do not go ahead as quick fixes, and neither does their rerun. A data change or a trial runs when a decided design or a build needs it (owner, 2026-12-19, reworded 2026-12-20). The coordinator's proposal to move the alarm Trigger is withdrawn, because it only moves a workaround. The question whether the engine may skip an Objective that already happened is part of decision 2.
 
 ## Open questions for the later rounds
 
