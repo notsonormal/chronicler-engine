@@ -18,7 +18,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **Evidence is re-checked, not trusted.** A finding is a hypothesis, and the tree moves. Re-check the cited `file:line` before deciding.
 - **Concurrency.** Other efforts edit this checkout at the same time. The user decides the scope of each commit.
 - **Skills.** `/grilling` and `/domain-modeling` for every ticket. `/writing-for-agents` for any skill or `AGENTS.md` edit. `/code-review` for an implementation ticket.
-- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 234. Numbers are never reused or reordered.
+- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 236. Numbers are never reused or reordered.
 - **Audit.** [`audit.md`](./audit.md) (2026-10-25) sorts the open tickets by whether the fix changes what the next agent does. [`audit-2026-12-15.md`](./audit-2026-12-15.md) (2026-12-15) holds the ten groups the owner chose and the closes.
 
 ## Decisions so far
@@ -267,3 +267,5 @@ Each ticket names its source session in its Context. Source evidence for 23: [`a
 - [228 — Vale errors reached main through a merge whose gate was reported green](./issues/228-grilling-vale-errors-reached-main-through-a-green-gate.md)
 - [233 — a message that continues a sub-agent is lost when the sub-agent compacts](./issues/233-build-a-continue-message-to-a-sub-agent-is-lost-at-compaction.md)
 - [234 — worktree subagents in Antigravity default to the main checkout working directory](./issues/234-grilling-worktree-subagents-default-to-main-checkout-cwd.md)
+- [235 — Go `scripts/gate.sh` `gofmt -l .` fails on untracked files in git-ignored `tmp/`](./issues/235-build-go-gate-gofmt-scans-gitignored-tmp.md)
+- [236 — Linked Go worktrees lack `tests/browser/node_modules`, and `.gitignore` does not ignore a symlinked `node_modules`](./issues/236-build-go-worktrees-link-browser-node-modules.md)
