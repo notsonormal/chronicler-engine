@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "World Objectives",
+  "description": "Ordered list of Objectives belonging to a World in Chronicler Engine. The first is current when a Game starts, unless its Scenario names another.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "key": {
+        "description": "A lowercase word, with digits and underscores after the first character.",
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "direction": {
+        "description": "What the narrator sees while the Objective is current: pressure from the world and the Characters, never a task for the Persona.",
+        "type": "string",
+        "minLength": 1
+      },
+      "done_when": {
+        "description": "A sentence in the past tense that the Quantifier confirms or denies after a Narration. Exclusive with done_by.",
+        "type": "string",
+        "minLength": 1
+      },
+      "done_by": {
+        "description": "The key of a Trigger whose firing ends the Objective. Exclusive with done_when.",
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": ["key", "direction"],
+    "additionalProperties": false
+  }
+}

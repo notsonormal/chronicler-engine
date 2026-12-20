@@ -21,8 +21,8 @@ const QUANTIFIER_MODEL: &str = "fake-quantifier";
 /// The Quantifier report of a scene where nobody is present and nobody moves.
 const NOBODY_PRESENT: &str = r#"{"characters_present": [], "movement": null}"#;
 
-const OPTIONS_ANSWER: &str = "<suggestion>Look around.</suggestion>\
-<suggestion>Wait a moment.</suggestion><suggestion>Walk on.</suggestion>";
+const OPTIONS_ANSWER: &str = "<Suggestion>Look around.</Suggestion>\
+<Suggestion>Wait a moment.</Suggestion><Suggestion>Walk on.</Suggestion>";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FakeCall {
@@ -40,7 +40,7 @@ impl FakeCall {
             FakeCall::Quantifier
         } else if prompt.contains("<Rewrite>") {
             FakeCall::Draft
-        } else if prompt.contains("<suggestion>") {
+        } else if prompt.contains("<Suggestion>") {
             FakeCall::Options
         } else {
             FakeCall::Narration

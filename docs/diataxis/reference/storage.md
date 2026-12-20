@@ -86,7 +86,7 @@ The tables form three logical clusters:
 
 ### World catalogue cluster
 
-- **`worlds`** — world definitions, identified by a unique `key`, their ordered Triggers, and their Lorebook. Root of the world catalogue: `maps`, `characters` and World Personas belong to a world.
+- **`worlds`** — world definitions, identified by a unique `key`, their ordered Triggers, their Lorebook, and their ordered Objectives (the JSON column `objectives`, `'[]'` for a World with none, added by migration step 55). Root of the world catalogue: `maps`, `characters` and World Personas belong to a world.
 - **`maps`** — map data per world. See [The map and its Regions](#the-map-and-its-regions).
 - **`characters`** — Character definitions per world. Each Character has a unique `key` within its world. Deleting a Character works while Games of that World exist and keeps Triggers and other Characters' relationships in place.
 - **`personas`** — the Personas, identified by a unique `key`. A World Persona carries a foreign key to its World that cascades on delete, and a free Persona has none. Deleting a Persona is refused while any Game uses it, naming those Games.

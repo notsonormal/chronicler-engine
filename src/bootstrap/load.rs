@@ -6,6 +6,7 @@ use crate::error::EngineError;
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::lorebook::Lorebook;
 use crate::domain::model::map::MapDef;
+use crate::domain::model::objective::Objective;
 use crate::domain::model::trigger::Trigger;
 use crate::domain::model::world::{WorldCard, WorldManifest};
 use crate::adapters::driven::storage::{DeletedSeedKey, Storage};
@@ -120,6 +121,12 @@ fn process_world_dir(
             if triggers_path.exists() {
                 if let Some(triggers) = read_seed_file::<Vec<Trigger>>(&triggers_path) {
                     world_card.triggers = triggers;
+                }
+            }
+            let objectives_path = world_dir.join("objectives.json");
+            if objectives_path.exists() {
+                if let Some(objectives) = read_seed_file::<Vec<Objective>>(&objectives_path) {
+                    world_card.objectives = objectives;
                 }
             }
             let lorebook_path = world_dir.join("lorebook.json");

@@ -79,7 +79,7 @@ async fn test_the_draft_prompt_shows_the_story_as_a_retry_and_ends_with_the_clos
     );
     let last = call.parts.last().expect("the call has parts");
     assert_eq!(
-        between(&last.text, "<LastMessage>\n", "\n</LastMessage>"),
+        between(&last.text, "<LatestMessage>\n", "\n</LatestMessage>"),
         "open the door",
         "the history ends with the Input: {prompt}"
     );

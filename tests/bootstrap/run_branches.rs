@@ -407,3 +407,57 @@ fn test_run_keeps_deleted_seeded_world_deleted_across_restarts_and_seeds_new_wor
         "new World seed file must be seeded after restart"
     );
 }
+
+#[test]
+fn test_run_seeds_the_objectives_of_a_world_from_its_objectives_file() {
+    let boot_world = first_available_world_key().expect("shipped worlds exist in data/worlds/");
+    let seed_dir = tempfile::tempdir().expect("temp seed dir");
+    write_bootstrap_seed_world(seed_dir.path(), "boot_story_world", "Boot Story");
+    write_bootstrap_seed_world(seed_dir.path(), "boot_plain_world", "Boot Plain");
+    std::fs::write(
+        seed_dir.path().join("worlds/boot_story_world/objectives.json"),
+        r#"[{"key": "arrive", "direction": "The storm presses.", "done_when": "The Persona sat down."},
+            {"key": "leave", "direction": "The door waits."}]"#,
+    )
+    .expect("write objectives.json");
+
+    let db_dir = tempfile::tempdir().expect("temp db dir");
+    let (listener, port) = held_port();
+    let args = Args {
+        world: boot_world,
+        persona: "__fallback__".to_string(),
+        list_worlds: false,
+        port,
+        host: IpAddr::V4(Ipv4Addr::LOCALHOST),
+        db: db_dir.path().join("objectives.db"),
+        seed_dirs: vec![seed_dir.path().to_path_buf()],
+    };
+    let db_path = args.database_path();
+    run(args).expect_err("held listener must stop the boot at bind");
+    drop(listener);
+
+    let storage = Storage::new_sqlite(
+        DbPool::new(db_path.to_str().expect("UTF-8 path")).expect("open DB after boot"),
+    );
+    let story = storage
+        .get_world("boot_story_world")
+        .unwrap()
+        .expect("the story World is seeded")
+        .world_card;
+    let keys: Vec<&str> = story.objectives.iter().map(|o| o.key.as_str()).collect();
+    assert_eq!(keys, ["arrive", "leave"]);
+    assert_eq!(
+        story.objectives[0].done_when.as_deref(),
+        Some("The Persona sat down.")
+    );
+    assert_eq!(story.objectives[1].done_when, None);
+    let plain = storage
+        .get_world("boot_plain_world")
+        .unwrap()
+        .expect("the plain World is seeded")
+        .world_card;
+    assert!(
+        plain.objectives.is_empty(),
+        "a World without the file plays as today"
+    );
+}

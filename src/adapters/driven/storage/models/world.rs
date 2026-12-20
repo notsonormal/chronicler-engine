@@ -1,6 +1,7 @@
 //! [DOC: docs/diataxis/reference/storage.md]
 
 use crate::domain::model::lorebook::Lorebook;
+use crate::domain::model::objective::Objective;
 use crate::domain::model::scenario::StartingScenario;
 use crate::domain::model::trigger::Trigger;
 use crate::domain::model::world::WorldCard;
@@ -15,6 +16,7 @@ pub struct DbWorld {
     pub scenarios: Json<Vec<StartingScenario>>,
     pub triggers: Json<Vec<Trigger>>,
     pub lorebook: Json<Lorebook>,
+    pub objectives: Json<Vec<Objective>>,
     pub default_scenario_id: Option<String>,
     pub default_room_image: Option<String>,
     pub narrator_mode: String,
@@ -36,6 +38,7 @@ impl DbWorld {
             scenarios: row.get("scenarios")?,
             triggers: row.get("triggers")?,
             lorebook: row.get("lorebook")?,
+            objectives: row.get("objectives")?,
             default_scenario_id: row.get("default_scenario_id")?,
             default_room_image: row.get("default_room_image")?,
             narrator_mode: row.get("narrator_mode")?,
@@ -56,6 +59,7 @@ impl DbWorld {
             scenarios: self.scenarios.0,
             triggers: self.triggers.0,
             lorebook: self.lorebook.0,
+            objectives: self.objectives.0,
             default_scenario_id: self.default_scenario_id.filter(|s| !s.is_empty()),
             default_room_image: self.default_room_image.filter(|s| !s.is_empty()),
             narrator_mode: crate::domain::model::settings::NarratorMode::parse_or_default(

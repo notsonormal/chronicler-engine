@@ -35,6 +35,7 @@ Rules:
         all_rooms: &[],
         latest_message: "I walk into the entrance hall.",
         quantifier_prompt_override: Some(override_text.to_string()),
+        objective_done_when: None,
     };
 
     let builder = QuantifierPromptBuilder::new(&context);
@@ -69,6 +70,7 @@ fn system_prompt_with(override_text: Option<&str>) -> String {
         all_rooms: &[],
         latest_message: "I look around.",
         quantifier_prompt_override: override_text.map(str::to_string),
+        objective_done_when: None,
     };
     QuantifierPromptBuilder::new(&context).build().0
 }
@@ -79,8 +81,8 @@ fn test_a_prompt_without_an_override_starts_with_the_character_list() {
 
     assert_eq!(
         system,
-        "<available_character_ids>\n  <Character id=\"carla\" name=\"Carla\"/>\n</available_character_ids>\n\n\
-         <available_rooms>\n</available_rooms>\n"
+        "<AvailableCharacterIds>\n  <Character id=\"carla\" name=\"Carla\"/>\n</AvailableCharacterIds>\n\n\
+         <AvailableRooms>\n</AvailableRooms>\n"
     );
 }
 
@@ -108,12 +110,13 @@ fn test_the_room_list_holds_the_rooms_in_the_order_given() {
         all_rooms: &rooms,
         latest_message: "I look around.",
         quantifier_prompt_override: None,
+        objective_done_when: None,
     };
 
     let system = QuantifierPromptBuilder::new(&context).build().0;
 
     assert!(system.ends_with(
-        "<available_rooms>\n  <Room id=\"hall\" name=\"Hall\"/>\n  \
-         <Room id=\"added_widows_counter\" name=\"The Widow's Counter\"/>\n</available_rooms>\n"
+        "<AvailableRooms>\n  <Room id=\"hall\" name=\"Hall\"/>\n  \
+         <Room id=\"added_widows_counter\" name=\"The Widow's Counter\"/>\n</AvailableRooms>\n"
     ));
 }

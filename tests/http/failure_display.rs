@@ -1484,7 +1484,7 @@ async fn test_stopped_reset_deleted_job_late_answer_does_not_move_role_health_wh
             .failed(Role::Options)
             .failed(Role::Options)
             .turn("Second.")
-            .options("<suggestion>Step forward</suggestion>"),
+            .options("<Suggestion>Step forward</Suggestion>"),
     );
     let storage = Arc::new(empty_sqlite_storage());
     let (app, state, storage) = app_with_model_and_storage(

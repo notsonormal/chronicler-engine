@@ -27,7 +27,7 @@ After a history cut, `<LoadedLore>` brings back entries named in `<Opening>`, vi
 
 The history cut drops Messages in blocks. A cut that moved on every call would end the cache at the history. A cut in blocks holds the history start still between two cuts while the history space stays the same.
 
-The history tags cost a little of the cache. `</ConversationHistory>` and `<LastMessage>` move to a newer message on each call. So the cache ends at about the last two old messages. The engine accepts this cost to keep the Marinara Engine format.
+The history tags cost a little of the cache. `</ConversationHistory>` and `<LatestMessage>` move to a newer message on each call. So the cache ends at about the last two old messages. The engine accepts this cost to keep the Marinara Engine format.
 
 The history space leaves out the `<PlayerInput>` layer and the Guide. The Input changes on every call, and the Guide shows only on a Guided Generation. A space that depended on them would move the history start on every call. A reserve for them keeps the history start still on an ordinary Input.
 
@@ -53,7 +53,7 @@ The blocks that change after the history join the last history entry when that e
 
 ## The end of the last user message
 
-The `<writing_style>` and `<output_format>` sections come after the story data and before `<PlayerInput>`, in the last user message. LLMs show a strong recency bias, a property of current models: content closer to the generation point carries more weight. Prose constraints and structural rules get that weight at the end of the prompt. In the system message at the top, the same content carries less weight.
+The `<WritingStyle>` and `<OutputFormat>` sections come after the story data and before `<PlayerInput>`, in the last user message. LLMs show a strong recency bias, a property of current models: content closer to the generation point carries more weight. Prose constraints and structural rules get that weight at the end of the prompt. In the system message at the top, the same content carries less weight.
 
 An empty block near the end of the prompt reads as an empty instruction at the point where the model starts to write. So `<PlayerInput>` and the Guide render only when they have content. `<PlayerInput>` also stays out when the last history entry is that Input, so the model does not read the Input twice.
 
@@ -61,13 +61,25 @@ An empty block near the end of the prompt reads as an empty instruction at the p
 
 The Author's Note changes the World for one Game, for example "nobody in this world can lie". It is a Game setting, not a preset or a World field. So the player can try a new change in each Game, without a copy of a preset or an edit of the World.
 
-The Character cards above the history describe each Character as in the original World. The Author's Note must outweigh those cards. So the note stands after `<CharactersPresent>` and before `<writing_style>`, in the last user message. Recency gives it more weight there than in the system message or above the history.
+The Character cards above the history describe each Character as in the original World. The Author's Note must outweigh those cards. So the note stands after `<CharactersPresent>` and before `<WritingStyle>`, in the last user message. Recency gives it more weight there than in the system message or above the history.
 
 A trial in issue 59 supports this place. It sent the same changes to the World in two places. As the note, 16 of 24 answers clearly showed the changed World. In the system preset, 8 of 24 did.
 
 SillyTavern puts its Author's Note inside the history by default, at a depth of some messages from the end. The engine chose one fixed place after the history instead. A note inside the history moves to a newer message on each call, so the provider cache would end at it. After the history, the note stands in the part of the prompt that changes on every call, so it costs no cache. The history space counts the note, so an edit of its length can move the history start once.
 
 The note is the player's own configuration, like a preset. So it renders template variables, and `sanitize_for_prompt` does not filter it.
+
+## The Objective after the Author's Note
+
+A World can give the narrator the direction of its current Objective. The direction is pressure from the world and the Characters that steers the story towards its next step. The `<Objective>` block stands after `<AuthorsNote>` in the same last user message. It stands there for the reason the note does: the Character cards above the history must not outweigh it. The note comes first, because the player's own change of the World outranks the author's plan for the story. The block is a fixed layer after the history, so it costs no cache and the history space counts it.
+
+Only the current direction shows. A later one would let the narrator hurry to it, and an earlier one is over.
+
+Two calls see no direction. The story memory writer records what happened, and a plan in its prompt would read as a fact. An Impersonate writes what the Persona says or does next. A direction is pressure on the world, so it would turn the Persona into a tool of the plot.
+
+A Draft of typed input sees none for the same reason, since it writes a player attempt. Options and a Rewrite of a Narration see it. They offer or write the next step of the story.
+
+The direction is the author's data, so it renders template variables and `sanitize_for_prompt` does not filter it, like the note.
 
 ## Content labels
 

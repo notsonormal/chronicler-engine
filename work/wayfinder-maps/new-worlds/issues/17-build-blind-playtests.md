@@ -137,7 +137,7 @@ The ticket adds no engine behaviour and no route, so it needs no spec scenario a
 
 ## Answer
 
-Resolved on 2026-12-19. The build is Python only, on the branch `new-worlds/integration`, merged from the slice as `f48f9210`. It reaches `main` when the owner approves the merge of that branch.
+Resolved on 2026-12-19. The build is Python only, on the branch `new-worlds/integration`, merged from the slice as `f48f9210`. It reaches `main` when the owner approves the merge of that branch. Merged to `main` on 2026-12-20 as `7108bba1`.
 
 **What was built**
 - `scripts/screen_text.py` reads only the parts of `GET /screen` that a person sees: the story log, the visual sidebar and the status display. It skips the Options dock, hidden parts, controls and timestamps.

@@ -1,0 +1,12 @@
+{
+ "kind": "quantifier",
+ "description": "Every Quantifier call of the 9 PK Girl runs of tickets 15 and 19 that asks a done when question; each case keeps its owner entry, pack and sentence.",
+ "source": "/home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials-2/achiever/trial-1, /home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials-2/explorer/trial-1, /home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials-2/killer/trial-1, /home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials-2/socialiser/trial-1, /home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials-2/trial-1, /home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials/achiever/trial-1, /home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials/explorer/trial-1, /home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials/killer/trial-1, /home/moridin84/.local/share/chronicler-evidence/new-worlds/pk-girl-objectives-trials/socialiser/trial-1",
+ "source_commit": "72a3c7c8",
+ "source_commit_basis": "known: the ticket 15 runs played new-worlds/integration before 72a3c7c8 and the ticket 19 runs at 72a3c7c8; the system text before the data block is byte-identical in every case (checked: one distinct text across the 416 calls)",
+ "made_by": "python scripts/eval/loop.py cases from-quantifier-packs --selection tmp/pk-girl-done-selection.json --name quantifier-pk-girl-done --source-commit 72a3c7c8 --source-commit-basis 'known: the ticket 15 runs played new-worlds/integration before 72a3c7c8 and the ticket 19 runs at 72a3c7c8; the system text before the data block is byte-identical in every case (checked: one distinct text across the 416 calls)' --description 'Every Quantifier call of the 9 PK Girl runs of tickets 15 and 19 that asks a done when question; each case keeps its owner entry, pack and sentence.'",
+ "name": "quantifier-pk-girl-done",
+ "cases": 416,
+ "labels_sha256": "997fad72e88a6d7697e31c310e8813fb33a25aeed0c41bb512c02e105408d103",
+ "labels_frozen_at": "2026-12-19T19:38:36Z"
+}

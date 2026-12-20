@@ -84,7 +84,7 @@ FreshGame(t) == [story |-> <<"Narr">>, swipes |-> 1, analysed |-> TRUE, evCtx |-
 NoJob == [st |-> "new", g |-> "none", kind |-> "Act", step |-> "Write",
           inp |-> FALSE, fromBox |-> FALSE, saved |-> FALSE, narr |-> FALSE,
           fail |-> "none", run |-> FALSE, wa |-> FALSE, tgt |-> "Narr",
-          op |-> FALSE, fire |-> FALSE, ev |-> FALSE]
+          fire |-> FALSE, ev |-> FALSE]
 
 (***************************************************************************)
 (* Reading the busy state                                                   *)
@@ -93,9 +93,15 @@ Live(s)   == jb[s].st = "live"
 Jobs(g)   == {s \in Stamps : Live(s) /\ jb[s].g = g}
 \* Send is held while a Job has not freed it, also when the Job has failed
 \* and only its tail still runs. [docs/specs/options.md] SCENARIO: 27
+\* Send frees early only after a Narration was saved (R24). A Job whose last write is an Input
+\* (an Impersonate Job, the use of a Draft on an Impersonate Input or on a typed Input) never
+\* frees it early: it holds Send through its write ahead. A Job that saved an event Narration
+\* has saved a Narration.
+\* [docs/specs/rewrite.md] SCENARIO: 46  (new scenario: story_memory 44)
 HoldsSend(j) == \/ j.step \in {"Write", "Quantify", "Event"}
              \/ j.kind = "Opts"
              \/ j.fail # "none"
+             \/ (j.step = "WriteAhead" /\ ~j.narr)
 Front(g)  == {s \in Jobs(g) : HoldsSend(jb[s])}
 TailJobs(g)   == Jobs(g) \ Front(g)
 RunOn(g)  == G[g].run = "on"
@@ -136,10 +142,10 @@ Init == \* the toggle of each Game starts either way
 (***************************************************************************)
 (* Helpers for Jobs                                                         *)
 (***************************************************************************)
-MkJob(g, kind, step, inp, fromBox, isRun, tgt, op, fire, ev, wa) ==
+MkJob(g, kind, step, inp, fromBox, isRun, tgt, fire, ev, wa) ==
     [NoJob EXCEPT !.st = "live", !.g = g, !.kind = kind, !.step = step,
                   !.inp = inp, !.fromBox = fromBox, !.run = isRun, !.tgt = tgt,
-                  !.op = op, !.fire = fire, !.ev = ev, !.wa = wa]
+                  !.fire = fire, !.ev = ev, !.wa = wa]
 
 \* A Job that has no step left: its end writes the failure line and the Action box.
 Done == "Done"
@@ -218,11 +224,11 @@ AddLen(v) == CASE v = "typed" -> 3 [] v = "cont" -> 2 [] v = "guide" -> 2
 \* [docs/specs/actions.md] SCENARIO: 1, 4, 26, 31, 33  [docs/specs/dashboard.md] SCENARIO: 23
 SendAccept(g, v) ==
     LET boxNeeded == v # "cont"
-        j == CASE v = "typed" -> MkJob(g, "Act", "Write", TRUE, TRUE, FALSE, "Narr", FALSE, TRUE, FALSE, FALSE)
-          [] v = "cont"  -> MkJob(g, "Act", "Write", FALSE, FALSE, FALSE, "Narr", FALSE, TRUE, FALSE, FALSE)
-          [] v = "guide" -> MkJob(g, "Act", "Write", FALSE, TRUE, FALSE, "Narr", FALSE, TRUE, FALSE, FALSE)
-          [] v = "imp"   -> MkJob(g, "Imp", "Write", FALSE, TRUE, FALSE, "Narr", FALSE, TRUE, FALSE, FALSE)
-          [] OTHER       -> MkJob(g, "Opts", "Options", FALSE, TRUE, FALSE, "Narr", FALSE, FALSE, FALSE, FALSE)
+        j == CASE v = "typed" -> MkJob(g, "Act", "Write", TRUE, TRUE, FALSE, "Narr", TRUE, FALSE, FALSE)
+          [] v = "cont"  -> MkJob(g, "Act", "Write", FALSE, FALSE, FALSE, "Narr", TRUE, FALSE, FALSE)
+          [] v = "guide" -> MkJob(g, "Act", "Write", FALSE, TRUE, FALSE, "Narr", TRUE, FALSE, FALSE)
+          [] v = "imp"   -> MkJob(g, "Imp", "Write", FALSE, TRUE, FALSE, "Narr", TRUE, FALSE, FALSE)
+          [] OTHER       -> MkJob(g, "Opts", "Options", FALSE, TRUE, FALSE, "Narr", FALSE, FALSE, FALSE)
     IN
     /\ v \in KindsOn
     /\ PageReq(g) /\ g \in JobGames
@@ -258,12 +264,13 @@ Refused ==
     /\ UNCHANGED <<G, jb, late, health, active, page, next>>
 
 \* Retry: redo the last generation as a new Swipe. A Message that the model wrote only.
-\* [docs/specs/swipe_new.md] SCENARIO: 1, 9, 10, 18, 19, 25, 26
+\* The Retry of the opening Narration is analysed like any Narration: the Quantifier
+\* can move the player and a Trigger can fire. The Retry of an event Narration fires no Trigger.
+\* [docs/specs/swipe_new.md] SCENARIO: 1, 9, 10, 18, 19, 25, 26, 31, 32
 RetryAccept(g) ==
     LET lk == Last(g)
-        op == Len(G[g].story) = 1
         step == IF lk = "Event" THEN "Event" ELSE "Write"
-        fire == lk \in {"Narr", "Imp"} /\ ~op
+        fire == lk \in {"Narr", "Imp"}
     IN
     /\ "Retry" \in KindsOn
     /\ PageReq(g) /\ g \in JobGames
@@ -273,13 +280,15 @@ RetryAccept(g) ==
     /\ G[g].swipes < MaxSwipes
     /\ Len(G[g].story) + 1 <= MaxMsgs
     /\ \E wa \in WaChoices :
-         jb' = [jb EXCEPT ![next] = MkJob(g, "Retry", step, FALSE, FALSE, FALSE, lk, op, fire, FALSE, wa)]
+         jb' = [jb EXCEPT ![next] = MkJob(g, "Retry", step, FALSE, FALSE, FALSE, lk, fire, FALSE, wa)]
     /\ G' = [G EXCEPT ![g].failure = "none"]
     /\ next' = next + 1
     /\ UNCHANGED <<late, health, active, page>>
 
 \* Retrigger: write the event Narration again from the stored event record.
-\* [docs/specs/retrigger.md] SCENARIO: 1, 6, 7, 8, 9
+\* After its event Narration the Quantifier runs and moves nobody; the Options Step follows when
+\* the toggle is on.
+\* [docs/specs/retrigger.md] SCENARIO: 1, 6, 7, 8, 9, 10
 RetriggerAccept(g) ==
     /\ "Retrigger" \in KindsOn
     /\ PageReq(g) /\ g \in JobGames
@@ -288,12 +297,14 @@ RetriggerAccept(g) ==
     /\ G[g].evCtx /\ Last(g) \in {"Narr", "Imp"}
     /\ Len(G[g].story) + 1 <= MaxMsgs
     /\ \E wa \in WaChoices :
-         jb' = [jb EXCEPT ![next] = MkJob(g, "Retrigger", "Event", FALSE, FALSE, FALSE, Last(g), FALSE, FALSE, TRUE, wa)]
+         jb' = [jb EXCEPT ![next] = MkJob(g, "Retrigger", "Event", FALSE, FALSE, FALSE, Last(g), FALSE, TRUE, wa)]
     /\ G' = [G EXCEPT ![g].failure = "none"]
     /\ next' = next + 1
     /\ UNCHANGED <<late, health, active, page>>
 
 \* A Draft Job: a request in the Rewrite chat, or "Another Draft" for the last request.
+\* A new request does not take an unused Draft of the chat away: until the new Draft is written, the chat
+\* still holds the unused Draft, and a failed or stopped Draft Job leaves it usable (R20b, R21).
 \* [docs/specs/rewrite.md] SCENARIO: 1, 22, 23, 27, 29, 42, 43  [docs/specs/dashboard.md] SCENARIO: 22
 DraftAccept(g, again) ==
     /\ (IF again THEN "DraftAgain" ELSE "Draft") \in KindsOn
@@ -301,37 +312,43 @@ DraftAccept(g, again) ==
     /\ ~Busy(g)
     /\ next <= MaxJobs
     /\ again => Chat(g) # "none"
-    /\ jb' = [jb EXCEPT ![next] = MkJob(g, "Draft", "Write", FALSE, FALSE, FALSE, Last(g), FALSE, FALSE, FALSE, FALSE)]
+    /\ jb' = [jb EXCEPT ![next] = MkJob(g, "Draft", "Write", FALSE, FALSE, FALSE, Last(g), FALSE, FALSE, FALSE)]
     /\ G' = [G EXCEPT ![g] = SetChat([G[g] EXCEPT !.failure = "none"],
-                                      IF again /\ Chat(g) \in {"draft", "used"} THEN Chat(g) ELSE "noDraft")]
+                                      IF Chat(g) = "draft" \/ (again /\ Chat(g) = "used")
+                                      THEN Chat(g) ELSE "noDraft")]
     /\ next' = next + 1
     /\ UNCHANGED <<late, health, active, page>>
 
 \* Use a Draft: it becomes the active Swipe at once; the analysis follows.
-\* [docs/specs/rewrite.md] SCENARIO: 10, 11, 12, 13, 14, 16, 20, 30, 31  [docs/specs/dashboard.md] SCENARIO: 4
+\* On the opening Narration it is analysed like a Retry of the opening.
+\* On a typed Input it starts no generation: no Narrator, Quantifier or Options call, and the
+\* failure line and the dock stay. Its Job still holds the Game, Send included, until it ends,
+\* because its write ahead may run; it is a Job at its write ahead (R21).
+\* [docs/specs/rewrite.md] SCENARIO: 10, 11, 12, 13, 14, 16, 20, 30, 31, 45, 46  [docs/specs/dashboard.md] SCENARIO: 4
 UseAccept(g) ==
     LET lk == Last(g)
         isIn == lk = "Input"
         gets == lk \in {"Narr", "Event"}
-        \* a use on a typed Input starts no Job: it leaves the failure line alone
+        \* a use on a typed Input starts no generation: it leaves the failure line and the dock alone
         g1 == SetChat([G[g] EXCEPT !.failure = IF isIn THEN @ ELSE "none", !.swipes = @ + 1,
                                    !.analysed = IF isIn THEN @ ELSE FALSE, !.evCtx = FALSE], "used")
         g2 == IF gets THEN NarrationSaved(g1, next) ELSE g1
-        j == [MkJob(g, "Use", "Quantify", FALSE, FALSE, FALSE, lk, FALSE, lk \in {"Narr", "Imp"}, lk = "Event", FALSE)
+        j == [MkJob(g, "Use", IF isIn THEN "WriteAhead" ELSE "Quantify", FALSE, FALSE, FALSE, lk,
+                    lk \in {"Narr", "Imp"}, lk = "Event", FALSE)
                  EXCEPT !.narr = gets, !.saved = TRUE]
     IN
     /\ "Use" \in KindsOn
     /\ PageReq(g) /\ g \in JobGames
     /\ ~Busy(g)
-    /\ isIn \/ next <= MaxJobs      \* a use on a typed Input starts no Job
     /\ Chat(g) = "draft"
     /\ G[g].swipes < MaxSwipes
     /\ \E wa \in WaChoices :
-         IF isIn
-         THEN /\ jb' = jb             \* a typed Input: no analysis, no Job beyond the save
+         IF isIn /\ ~wa
+         THEN /\ jb' = jb             \* a typed Input, nothing to write ahead: the Job ends at once
               /\ G' = [G EXCEPT ![g] = g2]
               /\ next' = next
-         ELSE /\ jb' = [jb EXCEPT ![next] = [j EXCEPT !.wa = wa]]
+         ELSE /\ next <= MaxJobs
+              /\ jb' = [jb EXCEPT ![next] = [j EXCEPT !.wa = wa]]
               /\ G' = [G EXCEPT ![g] = g2]
               /\ next' = next + 1
     /\ UNCHANGED <<late, health, active, page>>
@@ -360,7 +377,8 @@ SwipeSwitch(g) ==
     /\ UNCHANGED <<jb, late, health, active, page, next>>
 
 \* Delete the last Message (never the only one).
-\* [docs/specs/story_log.md] SCENARIO: 1, 2, 3, 9  [docs/specs/rewrite.md] SCENARIO: 33
+\* It clears the failure line, the Options failure and the offered set.
+\* [docs/specs/story_log.md] SCENARIO: 1, 2, 3, 9, 27  [docs/specs/rewrite.md] SCENARIO: 33
 RemoveLastMessage(g) ==
     /\ "Delete" \in KindsOn
     /\ PageReq(g) /\ g \in JobGames
@@ -374,8 +392,12 @@ RemoveLastMessage(g) ==
                         ![g].failure = "none", ![g].dockSet = 0, ![g].dockFail = FALSE]
     /\ UNCHANGED <<jb, late, health, active, page, next>>
 
-\* Save of the Game settings: refused while a Job holds Send or a run holds the Game.
-\* [docs/specs/actions.md] SCENARIO: 30  [docs/specs/autoplay.md] SCENARIO: 14, 22, 32
+\* Save of the Game settings: refused while a Job holds Send or a run holds the Game. The busy
+\* refusal comes before every other check (R25, R26). A Save during the tail starts and cancels
+\* no step, and reaches no step of the Job: a Job reads the settings once, at its accept. The
+\* model reads the toggle when the front steps end; Send is held until then and a Save is
+\* refused, so that is the toggle of the accept.
+\* [docs/specs/actions.md] SCENARIO: 30  [docs/specs/options.md] SCENARIO: 31  [docs/specs/autoplay.md] SCENARIO: 14, 22, 32
 SaveGameSettings(g) ==
     /\ "Save" \in KindsOn
     /\ G[g].exists
@@ -398,9 +420,9 @@ StartRun(g) ==
 RunNext(g) ==
     LET lk == Last(g)
         v == IF lk \in {"Input", "Imp"} THEN "cont" ELSE IF G[g].dockSet # 0 THEN "opt" ELSE "imp"
-        j == CASE v = "cont" -> MkJob(g, "Act", "Write", FALSE, FALSE, TRUE, "Narr", FALSE, TRUE, FALSE, FALSE)
-          [] v = "opt"  -> MkJob(g, "Act", "Write", TRUE, FALSE, TRUE, "Narr", FALSE, TRUE, FALSE, FALSE)
-          [] OTHER      -> MkJob(g, "Imp", "Write", FALSE, FALSE, TRUE, "Narr", FALSE, TRUE, FALSE, FALSE)
+        j == CASE v = "cont" -> MkJob(g, "Act", "Write", FALSE, FALSE, TRUE, "Narr", TRUE, FALSE, FALSE)
+          [] v = "opt"  -> MkJob(g, "Act", "Write", TRUE, FALSE, TRUE, "Narr", TRUE, FALSE, FALSE)
+          [] OTHER      -> MkJob(g, "Imp", "Write", FALSE, FALSE, TRUE, "Narr", TRUE, FALSE, FALSE)
         add == IF v = "opt" THEN 3 ELSE 2
     IN
     /\ RunOn(g) /\ Jobs(g) = {}
@@ -433,7 +455,8 @@ RunRelease(g) ==
 \* It gives back an Action whose text the Job has not saved, when the box is empty.
 \* It clears a failure line and the Options failure.
 \* [docs/specs/dashboard.md] SCENARIO: 4, 16, 22, 23  [docs/specs/autoplay.md] SCENARIO: 8, 9
-\* [docs/specs/browser_dashboard.md] SCENARIO: 57, 61  [docs/specs/screen.md] SCENARIO: 5
+\* [docs/specs/browser_dashboard.md] SCENARIO: 57, 61, 72  [docs/specs/screen.md] SCENARIO: 5
+\* [docs/specs/games.md] SCENARIO: 54
 StopOn(g) ==
     /\ PageReq(g)
     /\ LET js == Jobs(g)
@@ -447,16 +470,17 @@ StopOn(g) ==
 
 Stop == \E g \in Games : StopOn(g)
 
-\* A Stop that cannot read the dock answers 500 and leaves the Job running.
+\* A Stop reads the dock first. When it cannot, it answers 500 and leaves the Game and any
+\* Job as they were: also on an idle Game (R27a).
 \* It writes nothing: the model shows it as a step that changes no variable.
 \* [docs/specs/dashboard.md] SCENARIO: 8
 StopFails ==
     /\ "StopFail" \in Faults
-    /\ \E g \in Games : PageReq(g) /\ Busy(g)
+    /\ \E g \in Games : PageReq(g)
     /\ UNCHANGED <<G, jb, late, health, active, page, next>>
 
 \* The person changes the Game: switch, reset, delete a Game that is not active.
-\* [docs/specs/games.md] SCENARIO: 14, 20  [docs/specs/reset.md] SCENARIO: 3
+\* [docs/specs/games.md] SCENARIO: 14, 20  [docs/specs/reset.md] SCENARIO: 3, 8
 \* [docs/specs/autoplay.md] SCENARIO: 16, 17, 18
 SwitchGame ==
     /\ "Switch" \in GameOps
@@ -513,10 +537,7 @@ WriteOk(s) ==
              LET base == [ng EXCEPT !.swipes = @ + 1, !.analysed = FALSE, !.evCtx = FALSE]
                  g1 == IF j.tgt = "Narr" THEN NarrationSaved(base, s) ELSE base
                  j1 == [j EXCEPT !.saved = TRUE, !.narr = (j.tgt = "Narr")]
-                 \* a Retry of the opening is not analysed: gap G6
-             IN IF j.op
-                THEN Settle(s, AfterFront(j1, g1), g1, FALSE)
-                ELSE Settle(s, [j1 EXCEPT !.step = "Quantify"], g1, FALSE)
+             IN Settle(s, [j1 EXCEPT !.step = "Quantify"], g1, FALSE)
          [] OTHER \* a Draft
              -> Settle(s, [j EXCEPT !.step = Done],
                        SetChat(ng, "draft"), FALSE)
@@ -577,11 +598,14 @@ EventOk(s) ==
                                  !.analysed = FALSE, !.evCtx = FALSE]
            g1 == NarrationSaved(base, s)
        IN Settle(s, [j EXCEPT !.step = "Quantify", !.ev = TRUE, !.narr = TRUE, !.saved = TRUE], g1, FALSE)
-    /\ SetHealth("Narrator", "ok")
+    /\ UNCHANGED health   \* the event call is the Trigger Role, which the model does not hold (R39)
     /\ UNCHANGED <<late, active, page, next>>
 
 \* The event narrator call fails or its save fails. The Narration that fired the Trigger
-\* stays, no Message is added, and the story log still offers Retrigger on it.
+\* stays, no Message is added, and the story log still offers Retrigger on it. The Options Step
+\* still runs when the toggle is on; no write ahead runs. A failed event Step moves the health
+\* of no Role the model holds: the event call is the Trigger Role (R11, R39), and a failed save
+\* is no model call. The Narrator is not Degraded.
 \* [docs/specs/actions.md] SCENARIO: 21  [docs/specs/retrigger.md] SCENARIO: 9
 \* [docs/specs/swipe_new.md] SCENARIO: 21, 23  [docs/specs/options.md] SCENARIO: 17, 19, 27
 EventFails(s) ==
@@ -589,17 +613,20 @@ EventFails(s) ==
     /\ Live(s) /\ j.step = "Event" /\ "Event" \in Faults
     /\ LET j1 == [j EXCEPT !.fail = "Event"]
        IN \E lost \in LostChoices(j1) : Settle(s, AfterFront(j1, ng), ng, lost)
-    /\ SetHealth("Narrator", "bad")
+    /\ UNCHANGED health
     /\ UNCHANGED <<late, active, page, next>>
 
 \* The Options call answers or fails. A late answer behind a newer Narration or a newer set is dropped.
-\* [docs/specs/options.md] SCENARIO: 1, 6, 15, 16, 25, 26  [docs/specs/autoplay.md] SCENARIO: 5
+\* An /options Job whose Options call fails shows the Options failure and gives its Action back.
+\* [docs/specs/options.md] SCENARIO: 1, 6, 15, 16, 25, 26, 33  [docs/specs/autoplay.md] SCENARIO: 5
+\* [docs/specs/browser_dashboard.md] SCENARIO: 72
 OptionsDone(s, ok) ==
     LET j == jb[s] g == j.g ng == G[g]
         stale == ng.narr > s \/ ng.dockSet > s
         g1 == IF j.kind = "Opts"
               THEN IF ok THEN [ng EXCEPT !.dockSet = s, !.dockFail = FALSE]
-                   ELSE [ng EXCEPT !.dockFail = TRUE]
+                   ELSE [ng EXCEPT !.dockFail = TRUE,
+                                   !.box = IF @ = "empty" THEN "sent" ELSE @]   \* the Action comes back
               ELSE IF stale THEN ng
                    ELSE IF ok THEN [ng EXCEPT !.dockSet = s, !.dockFail = FALSE]
                    ELSE [ng EXCEPT !.dockSet = 0, !.dockFail = TRUE]
@@ -611,7 +638,8 @@ OptionsDone(s, ok) ==
     /\ SetHealth("Options", IF ok THEN "ok" ELSE "bad")
     /\ UNCHANGED <<late, active, page, next>>
 
-\* An /options Job whose read of the settings fails ends with the missing-data line. The
+\* An /options Job whose Options Step cannot resolve the settings ends with the missing-data
+\* line (a read that fails at the accept is Accept500, with no Job; G40). The
 \* previous set stays. The Options failure of the dock is not written.
 \* [docs/specs/options.md] SCENARIO: 23
 OptionsMissing(s) ==
@@ -634,8 +662,9 @@ WriteAheadDone(s, ok) ==
     /\ UNCHANGED <<late, active, page, next>>
 
 \* A panic ends a Job at any step with the internal-error line. What the Job saved before stays.
-\* A panic at the Write step is the failure kind "Internal" of WriteFails.
-\* [docs/specs/failure_display.md] SCENARIO: 19
+\* A panic at the Write step is the failure kind "Internal" of WriteFails. A panic in the tail
+\* writes its line even when a newer Job was accepted meanwhile.
+\* [docs/specs/failure_display.md] SCENARIO: 19, 26, 27
 Panic(s) ==
     LET j == jb[s] IN
     /\ "Internal" \in Faults
@@ -647,7 +676,7 @@ Panic(s) ==
 \* The answer of a model call of a Job that a Stop, a reset or a delete ended comes late.
 \* It changes nothing, and it does not move the health of a Role.
 \* [docs/specs/dashboard.md] SCENARIO: 5  [docs/specs/failure_display.md] SCENARIO: 22
-\* [docs/specs/rewrite.md] SCENARIO: 29  [docs/specs/reset.md] SCENARIO: 3
+\* [docs/specs/rewrite.md] SCENARIO: 29  [docs/specs/reset.md] SCENARIO: 3, 8
 LateAnswer(s) ==
     /\ s \in late
     /\ late' = late \ {s}
@@ -667,9 +696,9 @@ AnyStep  ==
          \/ \E ok \in BOOLEAN : WriteAheadDone(s, ok)
          \/ Panic(s)
 AnyRemoveMsg == \E g \in Games : RemoveLastMessage(g)
-\* What clears the failure line of one Game (R35): the accept of a request that starts a Job,
-\* the start of a run, a swipe switch, a delete of a Message. Stop, reset and removal of the
-\* Game also clear it (StopOn, ResetOn, RemoveOn).
+\* What clears the failure line of one Game (R35): the accept of a request that starts a generation,
+\* the start of a run, a swipe switch, a delete of the last Message. Stop and reset also clear it
+\* (StopOn, ResetOn). The use of a Draft on a typed Input is in this list but clears nothing.
 NewWorkOn(g) ==
     \/ \E v \in SendVariants : SendAccept(g, v)
     \/ RetryAccept(g) \/ RetriggerAccept(g)
@@ -746,6 +775,11 @@ RunJobsOnlyInRun == \A s \in Stamps : (Live(s) /\ jb[s].run) => RunOn(jb[s].g)
 \* R23c, R30: a Game that is gone holds no Job and no run. [docs/specs/autoplay.md] SCENARIO: 18
 GoneGameHoldsNothing == \A g \in Games : ~G[g].exists => (Jobs(g) = {} /\ G[g].run = "off")
 
+\* R24: Send frees early only after a Narration was saved. A live Job that does not hold Send
+\* has saved a Narration (or failed, or is an /options Job, which hold Send anyway).
+\* (new scenario: story_memory 44)
+EarlyFreeNeedsNarration == \A s \in Stamps : (Live(s) /\ ~HoldsSend(jb[s])) => jb[s].narr
+
 \* R5a: the story of a Game is never empty, and starts with its opening Narration.
 \* [docs/specs/story_log.md] SCENARIO: 9
 StoryKeepsOpening == \A g \in Games : G[g].story[1] = "Narr"
@@ -771,12 +805,34 @@ DeleteGivesEarlierChatBack ==
 \* [docs/specs/story_memory.md] SCENARIO: 25
 NoWriteAheadAfterFailure == \A s \in Stamps : jb[s].step = "WriteAhead" => jb[s].fail = "none"
 
-\* R21: the use of a Draft on a typed Input starts no Job and leaves the failure line and the dock.
-\* [docs/specs/rewrite.md] SCENARIO: 14
-UseOnInputStartsNoJob ==
+\* R21: the use of a Draft on a typed Input starts no generation. It leaves the failure line and
+\* the dock. A Job that it starts is a Job at its write ahead, and it holds Send until it ends.
+\* [docs/specs/rewrite.md] SCENARIO: 14, 46
+UseOnInputStartsNoGeneration ==
     [][\A g \in Games : (UseAccept(g) /\ Last(g) = "Input") =>
-         (jb' = jb /\ next' = next /\ G'[g].failure = G[g].failure
-          /\ G'[g].dockSet = G[g].dockSet /\ G'[g].dockFail = G[g].dockFail)]_vars
+         (G'[g].failure = G[g].failure
+          /\ G'[g].dockSet = G[g].dockSet /\ G'[g].dockFail = G[g].dockFail
+          /\ (next' = next
+              \/ (next' = next + 1 /\ jb'[next].kind = "Use" /\ jb'[next].step = "WriteAhead"
+                  /\ HoldsSend(jb'[next]))))]_vars
+
+\* R11, R39: a failed event Step moves the health of no Role (the Trigger Role is not held), and
+\* a good one does not move the Narrator.
+\* [docs/specs/actions.md] SCENARIO: 21  [docs/specs/failure_display.md] SCENARIO: 3, 24
+EventStepMovesNoRole ==
+    [][\A s \in Stamps : (EventOk(s) \/ EventFails(s)) => health' = health]_vars
+
+\* R26: a Save of the Game settings is never accepted while a Job holds Send or a run holds the Game.
+\* [docs/specs/autoplay.md] SCENARIO: 14  [docs/specs/actions.md] SCENARIO: 30
+SaveRefusedWhileSendHeld ==
+    [][\A g \in Games :
+         (G[g].exists /\ G'[g].exists /\ G'[g].toggle # G[g].toggle) => ~SendHeld(g)]_vars
+
+\* R20b, R21: a new request keeps an unused Draft of the chat usable until a new Draft is written.
+\* [docs/specs/rewrite.md] SCENARIO: 20, 24, 25
+NewRequestKeepsUnusedDraft ==
+    [][\A g \in Games : (\E again \in BOOLEAN : DraftAccept(g, again) /\ Chat(g) = "draft")
+         => G'[g].chats[Len(G'[g].story)] = "draft"]_vars
 
 \* R39: a write ahead that fails keeps the Narration and shows no failure line.
 \* [docs/specs/story_memory.md] SCENARIO: 23, 26
@@ -802,13 +858,15 @@ LateOptionsDropped ==
          (G'[g].dockSet # G[g].dockSet /\ G'[g].dockSet # 0)
             => (G'[g].dockSet >= G'[g].narr)]_vars
 
-\* R35: a failure line is cleared only by new work, a Stop, a swipe switch, a delete,
-\* the start of a run, a reset, or the removal of the Game.
+\* R35: the failure line of a Game is cleared by six events only: the accept of a Job that starts a
+\* generation, the start of a run, a Stop, a swipe switch, a delete of the last Message and a reset.
+\* (A removed Game has no line to clear.) The use of a Draft on a typed Input does not clear it.
 \* [docs/specs/swipe_switch.md] SCENARIO: 5  [docs/specs/dashboard.md] SCENARIO: 16
+\* [docs/specs/failure_display.md] SCENARIO: 26
 FailureClearedOnlyBy ==
     [][\A g \in Games :
-         (G[g].failure # "none" /\ G'[g].failure = "none")
-            => (NewWorkOn(g) \/ StopOn(g) \/ ResetOn(g) \/ RemoveOn(g))]_vars
+         (G[g].failure # "none" /\ G'[g].failure = "none" /\ G'[g].exists)
+            => (NewWorkOn(g) \/ StopOn(g) \/ ResetOn(g))]_vars
 
 \* R27: a Stop leaves the Game idle with no failure line.
 \* [docs/specs/dashboard.md] SCENARIO: 4, 16  [docs/specs/autoplay.md] SCENARIO: 8, 9
@@ -839,6 +897,33 @@ FailedJobGivesActionBack ==
          (jb[s].st = "live" /\ jb'[s].st = "done" /\ jb'[s].fail # "none"
             /\ jb[s].fromBox /\ ~jb[s].saved)
            => (G'[jb[s].g].box = (IF G[jb[s].g].box = "empty" THEN "sent" ELSE G[jb[s].g].box))]_vars
+
+\* R35, R40: a panic, in the tail of a Job too, keeps the saved text and writes the
+\* internal-error line. The newer Job's end does not clear it (FailureClearedOnlyBy).
+\* [docs/specs/failure_display.md] SCENARIO: 19, 26, 27
+PanicKeepsTextWritesLine ==
+    [][\A s \in Stamps : Panic(s) =>
+         (G'[jb[s].g].story = G[jb[s].g].story
+          /\ (G'[jb[s].g].failure = "Internal" \/ "LineLost" \in Faults))]_vars
+
+\* R16, R21: the Retry of the opening Narration and the use of a Draft on it are analysed:
+\* the Quantifier reads the new Swipe, so a Trigger can fire.
+\* [docs/specs/swipe_new.md] SCENARIO: 31  [docs/specs/rewrite.md] SCENARIO: 45
+OpeningIsAnalysed ==
+    [][\A g \in Games :
+         /\ (Len(G[g].story) = 1 /\ (RetryAccept(g) \/ UseAccept(g)))
+               => (jb'[next].fire /\ jb'[next].tgt = "Narr")
+         /\ \A s \in Stamps :
+              (jb[s].kind = "Retry" /\ Len(G[g].story) = 1 /\ jb[s].g = g /\ WriteOk(s))
+                 => jb'[s].step = "Quantify"]_vars
+
+\* R28: an /options Job whose Options call fails shows the Options failure and gives its Action
+\* back, unless the person typed other text meanwhile.
+\* [docs/specs/browser_dashboard.md] SCENARIO: 72
+OptionsCallFailureGivesActionBack ==
+    [][\A s \in Stamps :
+         (OptionsDone(s, FALSE) /\ jb[s].kind = "Opts" /\ G[jb[s].g].box = "empty")
+            => (G'[jb[s].g].box = "sent" /\ G'[jb[s].g].dockFail)]_vars
 
 \* R29: a late answer of a stopped Job changes nothing and does not move a Role's health.
 \* A design rule: the model builds it in, so TLC cannot find a violation.
@@ -916,6 +1001,33 @@ NR_EarlierChatBack ==
          /\ \E i \in 1 .. (Len(G[g].chats) - 1) : G[g].chats[i] # "none")]_vars
 \* a use of a Draft on a typed Input [docs/specs/rewrite.md] SCENARIO: 14
 NR_UseOnInput == [][\A g \in Games : ~(UseAccept(g) /\ Last(g) = "Input")]_vars
+\* a use of a Draft on a typed Input starts a Job for its write ahead [docs/specs/rewrite.md] SCENARIO: 46
+NR_UseOnInputWritesAhead ==
+    [][\A g \in Games : ~(UseAccept(g) /\ Last(g) = "Input" /\ next' = next + 1)]_vars
+\* a new request over an unused Draft [docs/specs/rewrite.md] SCENARIO: 24
+NR_RequestOverDraft ==
+    [][\A g \in Games : ~(DraftAccept(g, FALSE) /\ Chat(g) = "draft")]_vars
+\* a Stop that cannot read the dock on an idle Game [docs/specs/dashboard.md] SCENARIO: 8
+NR_StopFailsOnIdle == ~(ENABLED StopFails /\ \A g \in Games : ~Busy(g))
+
+\* the Retry of the opening Narration fires a Trigger [docs/specs/swipe_new.md] SCENARIO: 31
+NR_OpeningRetryFires ==
+    [][\A s \in Stamps : ~(jb[s].kind = "Retry" /\ jb[s].tgt = "Narr" /\ Len(G[jb[s].g].story) = 1
+                            /\ \E d \in BOOLEAN : QuantifyOk(s, TRUE, d))]_vars
+\* the use of a Draft on the opening Narration fires a Trigger [docs/specs/rewrite.md] SCENARIO: 45
+NR_OpeningUseFires ==
+    [][\A s \in Stamps : ~(jb[s].kind = "Use" /\ Len(G[jb[s].g].story) = 1
+                            /\ \E d \in BOOLEAN : QuantifyOk(s, TRUE, d))]_vars
+\* an /options Job whose Options call fails gives its Action back [docs/specs/browser_dashboard.md] SCENARIO: 72
+NR_OptionsCallActionBack ==
+    [][\A s \in Stamps : ~(OptionsDone(s, FALSE) /\ jb[s].kind = "Opts" /\ G'[jb[s].g].box = "sent")]_vars
+\* a panic in the tail of a Job after a newer Job of its Game was accepted
+\* [docs/specs/failure_display.md] SCENARIO: 26
+NR_TailPanicAfterAccept ==
+    [][\A s \in Stamps : ~(Panic(s) /\ jb[s].step \in {"Options", "WriteAhead"}
+                            /\ \E t \in Stamps : t > s /\ Live(t) /\ jb[t].g = jb[s].g)]_vars
+\* a panic after the text save [docs/specs/failure_display.md] SCENARIO: 27
+NR_PanicAfterSave == [][\A s \in Stamps : ~(Panic(s) /\ jb[s].saved)]_vars
 
 (***************************************************************************)
 (* Temporal properties                                                      *)

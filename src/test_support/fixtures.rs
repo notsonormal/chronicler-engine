@@ -185,6 +185,8 @@ impl TestTrigger {
             room_id,
             region_id: None,
             loads: TriggerLoads::default(),
+            objective: None,
+            after: None,
         }
     }
 }
@@ -248,6 +250,7 @@ impl TestSwipeState {
             &std::collections::HashSet::new(),
             &std::collections::HashSet::new(),
             &Lorebook::default(),
+            &[],
             room_id,
         )
     }
@@ -435,6 +438,7 @@ pub fn create_test_world_with_scenario() -> WorldCard {
             text: "You wake up in a cozy room.".to_string(),
             characters_present: vec![],
             fired_triggers: vec![],
+            objective: None,
         }],
         ..Default::default()
     }

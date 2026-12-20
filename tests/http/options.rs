@@ -34,10 +34,10 @@ use crate::support::http_requests::{
     fetch_body, fetch_busy_status, post_action, post_action_check, post_empty, post_form,
     response_body, wait_for_jobs, wait_settled, fetch_part,
 };
-const SET_A: &str = "<suggestion>Search the desk</suggestion>\
-<suggestion>Question the guard</suggestion><suggestion>Leave the hall</suggestion>";
-const SET_B: &str = "<suggestion>Open the gate</suggestion>\
-<suggestion>Feed the horse</suggestion><suggestion>Climb the tower</suggestion>";
+const SET_A: &str = "<Suggestion>Search the desk</Suggestion>\
+<Suggestion>Question the guard</Suggestion><Suggestion>Leave the hall</Suggestion>";
+const SET_B: &str = "<Suggestion>Open the gate</Suggestion>\
+<Suggestion>Feed the horse</Suggestion><Suggestion>Climb the tower</Suggestion>";
 const NUMBERED: &str = "1. Search the desk\n2. Question the guard\n3. Leave the hall";
 
 fn always_on_world() -> WorldCard {
@@ -157,8 +157,8 @@ async fn test_the_dock_shows_an_option_like_story_text_and_keeps_its_raw_text_ht
 async fn test_the_options_preset_sets_how_many_options_the_dock_offers_http() {
     let (app, state, storage) =
         app_with_script(ScriptedModel::new().turn("You look around.").options(
-            "<suggestion>Search the desk</suggestion><suggestion>Question the guard</suggestion>\
-             <suggestion>Leave the hall</suggestion><suggestion>Climb the tower</suggestion>",
+            "<Suggestion>Search the desk</Suggestion><Suggestion>Question the guard</Suggestion>\
+             <Suggestion>Leave the hall</Suggestion><Suggestion>Climb the tower</Suggestion>",
         ));
     let mut two_options = TestPromptPreset::options("options_two", "Two Options");
     two_options.option_count = Some(2);
@@ -830,6 +830,8 @@ fn seed_world_with_a_firing_trigger(
         room_id: None,
         region_id: None,
         loads: TriggerLoads::default(),
+        objective: None,
+        after: None,
     }];
     let world_id = storage
         .seed_world(&world, &TestMap::single_room("start"))
@@ -1409,6 +1411,8 @@ async fn test_options_reads_always_on_and_loaded_entries_with_relationship_filte
             characters: vec!["katryn".to_string()],
             lore: vec!["vault".to_string()],
         },
+        objective: None,
+        after: None,
     };
     let world = WorldCard {
         options_always_on: false,
@@ -1462,4 +1466,44 @@ async fn test_options_reads_always_on_and_loaded_entries_with_relationship_filte
     assert!(options_prompt.contains(DRAMATIC_IRONY_CLOSING_LINE));
     assert!(!options_prompt.contains("SILAS_UNLOADED_DESC"));
     assert!(!options_prompt.contains("UNLOADED_TOMB_LORE"));
+}
+
+// [docs/specs/options.md] SCENARIO: 31
+#[tokio::test]
+async fn test_the_options_call_shows_the_direction_of_the_current_objective_http() {
+    use chronicler_engine::domain::model::objective::Objective;
+
+    let model = Arc::new(ScriptedModel::new().options(SET_A));
+    let data = TestDataBuilder::default_test()
+        .objectives(vec![Objective {
+            key: "arrive".to_string(),
+            direction: "The storm presses against the shutters.".to_string(),
+            done_when: None,
+            done_by: None,
+        }])
+        .build();
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .model(Arc::clone(&model))
+        .build_with_state();
+    crate::support::http_fixtures::save_game_settings(&app, &state, |settings| {
+        settings.authors_note = "Keep it dark.".to_string();
+    })
+    .await;
+
+    let resp = post_action(&app, "/options").await;
+    assert!(resp.status().is_success());
+    assert!(wait_settled(&state, 1000).await, "/options should complete");
+
+    let prompt = model
+        .calls()
+        .into_iter()
+        .find(|call| call.role == Role::Options)
+        .expect("the Options call")
+        .user_prompt();
+    let note = prompt.find("</AuthorsNote>").expect("the note shows");
+    let objective = prompt
+        .find("<Objective>\nThe storm presses against the shutters.\n</Objective>")
+        .unwrap_or_else(|| panic!("the direction shows: {prompt}"));
+    assert!(note < objective, "the Objective follows the note: {prompt}");
 }

@@ -34,14 +34,14 @@ impl<'a> QuantifierPromptBuilder<'a> {
         if !prompt.is_empty() {
             prompt.push_str("\n\n");
         }
-        prompt.push_str("<available_character_ids>\n");
+        prompt.push_str("<AvailableCharacterIds>\n");
         for character in CharacterCard::in_id_order(self.context.all_known_characters) {
             prompt.push_str(&format!(
                 "  <Character id=\"{}\" name=\"{}\"/>\n",
                 character.id, character.sheet.name
             ));
         }
-        prompt.push_str("</available_character_ids>\n\n<available_rooms>\n");
+        prompt.push_str("</AvailableCharacterIds>\n\n<AvailableRooms>\n");
 
         for room in self.context.all_rooms {
             prompt.push_str(&format!(
@@ -50,9 +50,24 @@ impl<'a> QuantifierPromptBuilder<'a> {
             ));
         }
 
-        prompt.push_str("</available_rooms>\n");
+        prompt.push_str("</AvailableRooms>\n");
+
+        if let Some(done_when) = self.context.objective_done_when {
+            prompt.push_str(&Self::objective_question(&vars.render(done_when)));
+        }
 
         prompt
+    }
+
+    /// Generated here and not stored in the preset, so a World without Objectives sends no
+    /// extra words and no stored preset changes.
+    fn objective_question(done_when: &str) -> String {
+        format!(
+            "\n<Objective>\n  <DoneWhen>{done_when}</DoneWhen>\n</Objective>\n\n\
+             Also add \"objective_done\" to your JSON answer. Set it to true only if what \
+             <DoneWhen> says has happened by the end of <LatestMessage>, and to false \
+             otherwise.\n"
+        )
     }
 
     fn build_user_prompt(&self, vars: &TemplateVars) -> String {

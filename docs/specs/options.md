@@ -370,7 +370,16 @@ And the Options prompt holds the loaded keyed entries inside <LoadedLore>, the s
 And the Options prompt hides the unloaded keyed entries
 ```
 
-#### Scenario 31: A Save after Send frees changes nothing in the Job: it keeps the Game settings it started with
+#### Scenario 31: The Options call shows the direction of the current Objective after the Author's Note
+
+```gherkin
+Given a Game in a World whose current Objective has a direction, and an Author's Note
+When the client POST /action with command="/options"
+And the Game is no longer busy
+Then the Options call's user prompt holds the direction in an <Objective> block after the </AuthorsNote> block
+```
+
+#### Scenario 32: A Save after Send frees changes nothing in the Job: it keeps the Game settings it started with
 
 A Job reads the Game settings once, when it starts. Send frees at the end of its Narration work, and a Save of the Game settings is then accepted. That Save reaches no step of the running Job. The Options Step and the write ahead keep the toggle, the author's note, the presets, the perspective and the tense that the Job started with.
 
@@ -398,7 +407,7 @@ When the Job ends
 Then the model received no Options call for that Job
 ```
 
-#### Scenario 32: Late Options show until a newer Narration saves, and a newer set drops them
+#### Scenario 33: Late Options show until a newer Narration saves, and a newer set drops them
 
 ```gherkin
 Given a World with the always-on toggle on and an options agent

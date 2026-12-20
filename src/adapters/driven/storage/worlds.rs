@@ -38,6 +38,7 @@ impl WorldBundle {
             map: &self.map,
             characters: &self.characters,
             triggers: &self.world.triggers,
+            objectives: &self.world.objectives,
             lorebook: &self.world.lorebook,
             persona_name: &self.persona.sheet.name,
         }
@@ -81,6 +82,10 @@ impl WorldBundle {
             characters: &self.characters,
             present,
             loaded_entries: &state.loaded_entries,
+            objective: state
+                .objective
+                .as_ref()
+                .and_then(|progress| progress.current(&self.world.objectives)),
         }
     }
 }
@@ -298,6 +303,7 @@ impl Storage {
             (world_card.options_always_on as i64).into(),
             serde_json::to_string(&world_card.triggers)?.into(),
             serde_json::to_string(&world_card.lorebook)?.into(),
+            serde_json::to_string(&world_card.objectives)?.into(),
         ])
     }
 
@@ -393,6 +399,7 @@ const WORLD_COLUMNS: &[&str] = &[
     "options_always_on",
     "triggers",
     "lorebook",
+    "objectives",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

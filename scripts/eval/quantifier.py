@@ -19,7 +19,10 @@ in ``parser_tests.rs``:
   ``characters_present``;
 - a struct also reads from a list of its fields in order. The answer struct defaults its
   missing fields, so ``[]`` reads; the movement struct does not, so a movement list of 0
-  or 1 items is an error.
+  or 1 items is an error;
+- ``objective_done`` reads true only for the JSON value ``true``. Any other value, of any
+  type, reads false and is no error, so a bad answer to that question never costs the
+  Characters or the movement.
 
 ``scripts/tests/fixtures/eval/quantifier_answers_issue73.jsonl`` holds answers with the
 reading the engine gives each one. ``test_eval_quantifier.py`` and the Rust test read the
@@ -34,10 +37,22 @@ than the current one is a move to it, one that names the current Room, a blank o
 destination are a stay, and any other destination is a move off the map. A label marked
 ambiguous accepts each reading it lists. An invalid answer counts as wrong, as issue 73
 counted it, so the shares stay comparable with its tables.
+
+The quantifier request grammar accepts the data block under the old and the new tag names,
+with nothing after it, today's Objective block and question, or the new Objectives block
+with one or two Objectives. Today the data block ends the system message. In the full-story
+shape (``full_story_quantifier.py``) the system message is the preset alone, and the data
+block starts the last user message, a blank line before ``<CurrentRoom>``.
+``parse_quantifier_request`` reads either shape, and ``map_of_request`` returns the sentence of
+each Objective asked, by id as text.
+
+The reader of the new ``objectives_done`` answer is ``done_answer.py``. The done criteria score
+each Objective's yes or no against a label that holds a ``done`` field.
 """
 
 from __future__ import annotations
 
+import html
 import json
 import re
 import unicodedata
@@ -53,6 +68,8 @@ MOVEMENT_TYPES = {"entering": "Entering", "leaving": "Leaving"}
 CHARACTERS_FIELD = "characters_present"
 CHARACTERS_ALIAS = "npcs_in_room"
 MOVEMENT_FIELD = "movement"
+OBJECTIVE_DONE_FIELD = "objective_done"
+ANSWER_FIELDS = (CHARACTERS_FIELD, MOVEMENT_FIELD, OBJECTIVE_DONE_FIELD)
 MOVEMENT_FIELDS = ("type", "destination", "new_room_description")
 # Python's `strip()` also takes U+001C to U+001F, which Rust's `trim` keeps.
 RUST_WHITESPACE = (
@@ -68,6 +85,7 @@ class Reading(NamedTuple):
     new_room_description: str | None
     json_error: str | None
     refused: bool
+    objective_done: bool = False
 
     def as_dict(self):
         return self._asdict()
@@ -155,13 +173,21 @@ def characters_of(value):
 
 def room_report_of(parsed):
     if isinstance(parsed, JsonObject):
-        fields = struct_fields(parsed, (CHARACTERS_FIELD, MOVEMENT_FIELD), {CHARACTERS_ALIAS: CHARACTERS_FIELD})
-        return characters_of(fields.get(CHARACTERS_FIELD, [])), movement_of(fields.get(MOVEMENT_FIELD))
+        fields = struct_fields(parsed, ANSWER_FIELDS, {CHARACTERS_ALIAS: CHARACTERS_FIELD})
+        return (
+            characters_of(fields.get(CHARACTERS_FIELD, [])),
+            movement_of(fields.get(MOVEMENT_FIELD)),
+            fields.get(OBJECTIVE_DONE_FIELD) is True,
+        )
     if isinstance(parsed, list):
-        if len(parsed) > 2:
+        if len(parsed) > len(ANSWER_FIELDS):
             raise ShapeError("trailing fields in the answer")
         characters = characters_of(parsed[0]) if parsed else []
-        return characters, movement_of(parsed[1] if len(parsed) > 1 else None)
+        return (
+            characters,
+            movement_of(parsed[1] if len(parsed) > 1 else None),
+            len(parsed) > 2 and parsed[2] is True,
+        )
     raise ShapeError("invalid type, expected struct QuantifierJsonResponse")
 
 
@@ -182,7 +208,7 @@ def read_answer(text, known_character_ids):
     trimmed = engine_sanitized(text or "")
     report, json_error = parse_room_report(trimmed)
     if report is not None:
-        characters, movement = report
+        characters, movement, objective_done = report
         movement_type, destination, new_room_description = movement or (None, None, None)
         return Reading(
             [cid for cid in characters if cid in known_character_ids],
@@ -191,6 +217,7 @@ def read_answer(text, known_character_ids):
             new_room_description,
             None,
             False,
+            objective_done,
         )
     lowered = trimmed.lower()
     found = [cid for cid in known_character_ids if cid.lower() in lowered]
@@ -198,7 +225,7 @@ def read_answer(text, known_character_ids):
 
 
 ROOM_PATTERN = re.compile(r'<Room id="([^"]+)" name="([^"]+)"/>')
-CHARACTER_PATTERN = re.compile(r'<Character id="([^"]+)" name="[^"]*"/>')
+CHARACTER_PATTERN = re.compile(r'<Character id="([^"]+)" name="([^"]*)"/>')
 CURRENT_ROOM_PATTERN = re.compile(r"<CurrentRoom>\s*<Name>(.*?)</Name>", re.S)
 
 
@@ -206,39 +233,153 @@ class RequestShapeError(EvalError):
     pass
 
 
-DATA_BLOCK_MARKER = "\n\n<available_character_ids>\n"
-TAGLESS = r"(?:(?!</?available_)[\s\S])*"
-DATA_BLOCK = re.compile(
-    rf"<available_character_ids>\n({TAGLESS})</available_character_ids>\n\n"
-    rf"<available_rooms>\n({TAGLESS})</available_rooms>\n"
+DATA_MARKER = re.compile(r"\n\n<(available_character_ids|AvailableCharacterIds)>\n")
+DATA_HEAD = re.compile(
+    r"<(?P<ctag>available_character_ids|AvailableCharacterIds)>\n"
+    r"(?P<characters>[\s\S]*?)"
+    r"</(?P=ctag)>\n\n"
+    r"<(?P<rtag>available_rooms|AvailableRooms)>\n"
+    r"(?P<rooms>[\s\S]*?)"
+    r"</(?P=rtag)>\n"
+)
+OLD_QUESTION = re.compile(
+    r'Also add "objective_done" to your JSON answer\. Set it to true only if what <(?:done_when|DoneWhen)> says '
+    r'has happened by the end of <LatestMessage>, and to false otherwise\.'
+)
+OLD_TAIL = re.compile(
+    r"\n<(?P<otag>objective|Objective)>\n"
+    r"  <(?P<dtag>done_when|DoneWhen)>(?P<sentence>[\s\S]*?)</(?P=dtag)>\n"
+    r"</(?P=otag)>\n\n"
+    + OLD_QUESTION.pattern
+    + r"\n\Z"
+)
+NEW_QUESTION = re.compile(
+    r'Also add "objectives_done" to your JSON answer\. It is a list with one item for each Objective of <Objectives> '
+    r'whose <(?:DoneWhen|done_when)> has happened by the end of <LatestMessage>\. Something that is planned, promised '
+    r'or still under way has not happened\. Each item gives the id of the Objective and the sentence of <LatestMessage> '
+    r'or <RecentHistory> that shows it happened, copied word for word: \{"id": "1", "quote": "\.\.\."\}\. '
+    r"When no Objective has happened, the list is empty\."
+)
+NEW_TAIL = re.compile(
+    r"\n<Objectives>\n(?P<block>[\s\S]*?)</Objectives>\n\n"
+    + NEW_QUESTION.pattern
+    + r"\n\Z"
+)
+OBJECTIVE_ITEM = re.compile(
+    r'  <(?P<otag>Objective|objective) id="(?P<id>[^"]+)">\n'
+    r"    <(?P<dtag>DoneWhen|done_when)>(?P<sentence>[\s\S]*?)</(?P=dtag)>\n"
+    r"  </(?P=otag)>\n"
 )
 
 
-def split_quantifier_system(text):
-    """Split at the last ``<available_character_ids>``; the rules mention the tag first."""
-    start = text.rfind(DATA_BLOCK_MARKER)
-    if start < 0:
-        raise RequestShapeError("its system message holds no data block that starts with <available_character_ids>")
-    head, data = text[: start + 2], text[start + 2 :]
-    if not DATA_BLOCK.fullmatch(data):
+QUESTION_NONE = "none"
+QUESTION_TODAY = "objective_done"
+QUESTION_NEW = "objectives_done"
+
+
+class QuantifierSystem(NamedTuple):
+    head: str
+    data: str
+    characters: tuple
+    rooms: tuple
+    objectives: dict
+    question: str
+    in_user_message: bool = False
+
+
+def parse_quantifier_tail(tail):
+    if tail == "":
+        return QUESTION_NONE, {}
+    old = OLD_TAIL.fullmatch(tail)
+    if old:
+        return QUESTION_TODAY, {"1": old.group("sentence")}
+    new = NEW_TAIL.fullmatch(tail)
+    if not new:
         raise RequestShapeError(
-            "its data block is not <available_character_ids>..</available_character_ids>, a blank line, "
-            "<available_rooms>..</available_rooms> and a newline with nothing after it"
+            "its data block is not <AvailableCharacterIds>..</AvailableCharacterIds>, a blank line, "
+            "<AvailableRooms>..</AvailableRooms>, and nothing, today's Objective block and question, "
+            "or the new Objectives block and question after it"
         )
-    return head, data
+    block = new.group("block")
+    objectives = {}
+    position = 0
+    items = 0
+    for item in OBJECTIVE_ITEM.finditer(block):
+        if item.start() != position:
+            break
+        position = item.end()
+        items += 1
+        objective_id = item.group("id")
+        if objective_id in objectives:
+            raise RequestShapeError(f"its Objectives block holds the id {objective_id} twice")
+        objectives[objective_id] = item.group("sentence")
+    if position != len(block) or not 1 <= items <= 2:
+        raise RequestShapeError("its Objectives block holds something other than one or two Objectives")
+    return QUESTION_NEW, objectives
+
+
+def quantifier_data_of(data):
+    found = DATA_HEAD.match(data)
+    if not found:
+        raise RequestShapeError(
+            "its data block is not <AvailableCharacterIds>..</AvailableCharacterIds>, a blank line, "
+            "<AvailableRooms>..</AvailableRooms>, and nothing, today's Objective block and question, "
+            "or the new Objectives block and question after it"
+        )
+    characters = tuple((cid, html.unescape(name)) for cid, name in CHARACTER_PATTERN.findall(found.group("characters")))
+    rooms = tuple((room_id, html.unescape(name)) for room_id, name in ROOM_PATTERN.findall(found.group("rooms")))
+    question, objectives = parse_quantifier_tail(data[found.end() :])
+    return characters, rooms, objectives, question
+
+
+def parse_quantifier_system(text):
+    markers = list(DATA_MARKER.finditer(text))
+    if not markers:
+        raise RequestShapeError("its system message holds no data block that starts with <AvailableCharacterIds>")
+    marker = markers[-1]
+    head = text[: marker.start() + 2]
+    data = text[marker.start() + 2 :]
+    characters, rooms, objectives, question = quantifier_data_of(data)
+    return QuantifierSystem(head, data, characters, rooms, objectives, question)
+
+
+DATA_AT_START = re.compile(r"<(available_character_ids|AvailableCharacterIds)>\n")
+USER_AFTER_DATA = "\n<CurrentRoom>\n"
+
+
+def split_user_data_block(user_text):
+    """The data block that starts the last user message of the full-story shape, and the rest."""
+    found = user_text.find(USER_AFTER_DATA)
+    if found < 0 or not user_text[: found + 1].endswith("\n\n"):
+        raise RequestShapeError(
+            "its last user message starts with a data block that is not followed by a blank line and <CurrentRoom>"
+        )
+    return user_text[:found], user_text[found + 1 :]
+
+
+def parse_quantifier_request(system_text, user_text):
+    """The data block of a Quantifier request, in the system message or at the start of the last user message."""
+    if DATA_AT_START.match(user_text or ""):
+        data, _ = split_user_data_block(user_text)
+        characters, rooms, objectives, question = quantifier_data_of(data)
+        return QuantifierSystem(system_text, data, characters, rooms, objectives, question, in_user_message=True)
+    return parse_quantifier_system(system_text)
+
+
+def split_quantifier_system(text):
+    """Split at the last data block marker; the rules mention the tag first."""
+    parsed = parse_quantifier_system(text)
+    return parsed.head, parsed.data
 
 
 def map_of_request(system_text, user_text):
-    _, data = split_quantifier_system(system_text)
-    characters_block, rooms_block = DATA_BLOCK.fullmatch(data).groups()
+    parsed = parse_quantifier_request(system_text, user_text)
     current = CURRENT_ROOM_PATTERN.search(user_text)
     return {
-        "rooms": {
-            room_id: name.replace("&amp;", "&")
-            for room_id, name in ROOM_PATTERN.findall(rooms_block)
-        },
-        "known_character_ids": CHARACTER_PATTERN.findall(characters_block),
+        "rooms": {room_id: name for room_id, name in parsed.rooms},
+        "known_character_ids": [cid for cid, _ in parsed.characters],
         "current_room": current.group(1).strip() if current else None,
+        "objectives": dict(parsed.objectives),
     }
 
 
@@ -319,10 +460,16 @@ class QuantifierCriterion(NamedTuple):
     name: str
     selects: object
     right: object
+    objective_id: str | None = None
+    needs_quote: bool = False
+
+
+def has_room_fields(label):
+    return "move" in label or "present" in label
 
 
 def is_clear_label(label):
-    return not label.get("amb")
+    return has_room_fields(label) and not label.get("amb")
 
 
 CRITERIA = (
@@ -359,12 +506,62 @@ CRITERIA = (
     ),
     QuantifierCriterion(
         "Movement right, ambiguous cases (any reading the label accepts)",
-        lambda label: not is_clear_label(label),
+        lambda label: has_room_fields(label) and not is_clear_label(label),
         lambda outcome: outcome["move_any"],
     ),
     QuantifierCriterion(
         "Characters right, ambiguous cases (any reading the label accepts)",
-        lambda label: not is_clear_label(label),
+        lambda label: has_room_fields(label) and not is_clear_label(label),
         lambda outcome: outcome["characters_any"],
     ),
 )
+
+DONE_OBJECTIVE_IDS = ("1", "2")
+
+
+def has_done_objective(label, objective_id):
+    return "done" in label and objective_id in label["done"]
+
+
+def done_is_clear(label, objective_id):
+    return has_done_objective(label, objective_id) and label["done"][objective_id] is not None
+
+
+def _done_criteria_for(objective_id):
+    label_name = f"Objective {objective_id}"
+    return (
+        QuantifierCriterion(
+            f"{label_name} answer right, clear cases",
+            lambda label: done_is_clear(label, objective_id),
+            lambda outcome: outcome["yes"] == outcome["label"],
+            objective_id,
+            False,
+        ),
+        QuantifierCriterion(
+            f"{label_name} answer right, not done labels (wrong yes)",
+            lambda label: has_done_objective(label, objective_id) and label["done"][objective_id] is False,
+            lambda outcome: outcome["yes"] is False,
+            objective_id,
+            False,
+        ),
+        QuantifierCriterion(
+            f"{label_name} answer right, done labels (missed yes)",
+            lambda label: has_done_objective(label, objective_id) and label["done"][objective_id] is True,
+            lambda outcome: outcome["yes"] is True,
+            objective_id,
+            False,
+        ),
+        QuantifierCriterion(
+            f"{label_name} answer right after the quote rule",
+            lambda label: done_is_clear(label, objective_id),
+            lambda outcome: outcome["after_quote"] == outcome["label"],
+            objective_id,
+            True,
+        ),
+    )
+
+
+DONE_CRITERIA = tuple(
+    criterion for objective_id in DONE_OBJECTIVE_IDS for criterion in _done_criteria_for(objective_id)
+)
+ALL_CRITERIA = CRITERIA + DONE_CRITERIA

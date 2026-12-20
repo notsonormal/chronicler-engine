@@ -133,6 +133,8 @@ async fn test_quantifier_character_fires_trigger_http() {
         room_id: None,
         region_id: None,
         loads: TriggerLoads::default(),
+        objective: None,
+        after: None,
     };
     let data = TestDataBuilder::default_test()
         .characters(vec![character])
@@ -436,6 +438,8 @@ async fn test_trigger_narration_failure_preserves_main_sets_failed_http() {
         room_id: None,
         region_id: None,
         loads: TriggerLoads::default(),
+        objective: None,
+        after: None,
     };
     let data = TestDataBuilder::default_test()
         .characters(vec![character])
@@ -1456,14 +1460,14 @@ async fn test_typed_input_replaces_user_placeholder_and_leaves_other_macros_http
     let history_entry = narrator_call
         .parts
         .iter()
-        .find(|part| part.role == PromptRole::User && part.text.contains("<LastMessage>"))
+        .find(|part| part.role == PromptRole::User && part.text.contains("<LatestMessage>"))
         .expect("the narrator prompt history should carry the Input");
     let last_message = history_entry
         .text
-        .split("<LastMessage>\n")
+        .split("<LatestMessage>\n")
         .nth(1)
-        .and_then(|rest| rest.split("\n</LastMessage>").next())
-        .unwrap_or_else(|| panic!("expected <LastMessage> block: {}", history_entry.text));
+        .and_then(|rest| rest.split("\n</LatestMessage>").next())
+        .unwrap_or_else(|| panic!("expected <LatestMessage> block: {}", history_entry.text));
     assert_eq!(
         last_message, "Julian checks {{persona_background}}.",
         "prompt history must replace {{user}} and leave other macros unexpanded"
@@ -1744,6 +1748,8 @@ async fn test_region_scoped_trigger_fires_in_authored_and_added_rooms_http() {
             room_id: None,
             region_id: Some("valley".to_string()),
             loads: TriggerLoads::default(),
+            objective: None,
+            after: None,
         },
         Trigger {
             key: "valley_echo".to_string(),
@@ -1757,6 +1763,8 @@ async fn test_region_scoped_trigger_fires_in_authored_and_added_rooms_http() {
             room_id: None,
             region_id: Some("valley".to_string()),
             loads: TriggerLoads::default(),
+            objective: None,
+            after: None,
         },
     ];
     let data = TestDataBuilder::default_test()
@@ -1808,6 +1816,8 @@ async fn test_load_only_and_multi_match_triggers_http() {
             room_id: None,
             region_id: None,
             loads: TriggerLoads::default(),
+            objective: None,
+            after: None,
         },
         Trigger {
             key: "first_event".to_string(),
@@ -1821,6 +1831,8 @@ async fn test_load_only_and_multi_match_triggers_http() {
             room_id: None,
             region_id: None,
             loads: TriggerLoads::default(),
+            objective: None,
+            after: None,
         },
         Trigger {
             key: "second_event".to_string(),
@@ -1834,6 +1846,8 @@ async fn test_load_only_and_multi_match_triggers_http() {
             room_id: None,
             region_id: None,
             loads: TriggerLoads::default(),
+            objective: None,
+            after: None,
         },
     ];
     let data = TestDataBuilder::default_test().triggers(triggers).build();
@@ -2044,6 +2058,8 @@ async fn test_trigger_loads_enter_event_narration_prompt_and_hold_on_retrigger_h
             characters: vec!["katryn".to_string()],
             lore: vec!["vault".to_string()],
         },
+        objective: None,
+        after: None,
     };
     let data = TestDataBuilder::default_test()
         .characters(vec![katryn])

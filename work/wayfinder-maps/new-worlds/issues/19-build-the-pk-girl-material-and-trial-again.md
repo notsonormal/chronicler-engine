@@ -109,7 +109,7 @@ Give each part of The PK Girl's story the material that the narrator needs to pl
 - Engine code. Example dialogue already reaches the prompt.
 - The Quantifier's guesses of who is present (the trial report, finding 7). This is engine work for a later ticket.
 - The label "an example of her voice" on male Characters. This is engine work for a later ticket.
-- Keeping a loaded entry for the rest of the Game ([ticket 20](20-grilling-keep-a-loaded-entry-for-the-rest-of-the-game.md)), and author notes ([ticket 18](18-grilling-author-notes-on-a-trigger.md)).
+- Keeping a loaded entry for the rest of the Game ([ticket 20](20-grilling-keep-a-loaded-entry-for-the-rest-of-the-game.md)), and author notes ([ticket 18](18-grilling-a-card-change-from-a-trigger.md)).
 - Jerrick and Josie ([ticket 13](13-grilling-jerrick-and-josie.md)).
 - A new Objective, or a change of the source's story, the Rooms or the Characters' roles.
 
@@ -135,11 +135,11 @@ The five runs and their story reviews are done. [The trial report](../assets/pk-
 
 ## Answer
 
-Resolved on 2026-12-19. The data, the `compare` fix and the "Story review" section are on the branch `new-worlds/integration` (`72a3c7c8`, then `9258ea56`). They reach `main` when the owner approves the merge of that branch.
+Resolved on 2026-12-19. The data, the `compare` fix and the "Story review" section are on the branch `new-worlds/integration` (`72a3c7c8`, then `9258ea56`). They reach `main` when the owner approves the merge of that branch. Merged to `main` on 2026-12-20 as `7108bba1`.
 
 **Results.** The material moved every run further along the source's story. Each run finished 5 or 6 Objectives, against 0 to 4 for ticket 15. The runs reached source steps 7 to 10, against 2 to 10. The average World fidelity score rose from about 2.2 to 3.0. No run reached the second day. [The trial report](../assets/pk-girl-material-trial-report.md) has the tables and eight findings.
 
 **Owner decisions (2026-12-19).**
 - **The longest acceptable stretch.** In a World with Objectives, more than 30 Messages (15 Cycles) with no Objective done is a flag for the story review, not a failed run. `trials.md` says so.
 - **A failed engine call stops a blind run.** The first Killer run lost its kidnapping to an HTTP 429 answer, and its Objective still ended. `scripts/blind_playtest.py` now stops a run as `failed` when an engine call fails in a played Cycle, with a test (`9258ea56`).
-- **No more fix-and-trial rounds.** The report's data fixes do not go ahead. Each round of fixes found a new way for the same causes to break, and the causes are in how the engine records progress in a story. The owner wants a design from the top down first: when a story moves to its next part, and what the narrator gets for that part. The data fixes, the rerun and the question of skipping an Objective that already happened wait for that design.
+- **No more fix-and-trial rounds.** The report's data fixes do not go ahead. Each round of fixes found a new way for the same causes to break, and the causes are in how the engine records progress in a story. The owner wants a design from the top down first: when a story moves to its next part, and what the narrator gets for that part. So there are no more loops of quick data fixes and trials. A data change or a trial runs when a decided design or a build needs it (owner, 2026-12-19, reworded 2026-12-20). The skip question went to that design.

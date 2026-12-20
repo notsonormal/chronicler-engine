@@ -8,7 +8,7 @@ CONSTANTS
     MaxSwipes = 2
     Budget = 0
     KindsOn = {"typed", "imp", "Draft", "Use", "Retry"}
-    Faults = {"Call", "Memory"}
+    Faults = {"Call", "Memory", "Internal"}
     WaChoices = {TRUE, FALSE}
     ToggleInit = {TRUE, FALSE}
     GameOps = {}

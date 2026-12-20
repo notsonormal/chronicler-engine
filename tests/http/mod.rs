@@ -19,6 +19,7 @@ mod games_settings;
 mod games_switch;
 mod llm_messages;
 mod narrator_mode;
+mod objectives;
 mod options;
 mod options_races;
 mod personas;

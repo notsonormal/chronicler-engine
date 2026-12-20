@@ -1,7 +1,7 @@
 # Build Objectives
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by: 12 (resolved)
 Plan review: done at `0cdb3504`. The owner decided the last section on 2026-12-18.
 
@@ -93,6 +93,7 @@ An Autoplay Cycle is an Impersonate and a Continue, so it adds one. The opening 
 
 - The wiring above is built, with its tests. `python build.py` passes, and `/verify-gate` passes if a listed function changed.
 - `CONTEXT.md` defines Objective, and its Quantifier, Trigger and Scenario entries follow. The specs `objectives.md`, `triggers.md`, `worlds.md` and `options.md` hold the scenarios. The reference docs `storage.md`, `game_flow.md`, `narrative/prompt_system.md`, `narrative/agent_system.md`, `startup.md` and `frontend/dashboard.md` follow. [Notes for writing a World](../assets/notes-for-writing-a-world.md) gains an Objectives section, the new rows in its matrix and fields in sections 2 and 5, and the rule of ticket 12, point 12: a timed Trigger assumes no place. `http_routes.md` does not change, because no route is new.
+- From the docs audit of 2026-12-18: `prompt_system_design.md` says why `<Objective>` sits after `<AuthorsNote>` and why the memory writer and Impersonate see no direction. `agent_system_design.md` says why the done question is generated into the Quantifier's System prompt and adds no call. `narrative/narration_system.md` holds the table of which generations ask `objective_done` and which add to the count. `docs/specs/actions.md` changes only if the order of Trigger evaluation inside `apply` changes for a scenario of it. It did not: the Objective steps come before the Triggers, and no scenario of `actions.md` holds an Objective.
 - `/code-review` runs and its findings are fixed. The owner approves the merge.
 
 ## Decisions (owner, 2026-12-18)
@@ -113,3 +114,44 @@ The owner accepted the recommendation of each decision below. Decision 9 (b) is 
 
 8. **Storage.** (a) A new column, migration 55. (b) A key inside an existing JSON column. Recommend (a). It matches `triggers` and `lorebook`.
 9. **How ticket 15's data reaches an existing database.** The seed skips a World that exists, a World with Games cannot be deleted, and a deleted one does not seed again. So no edit of `triggers.json`, `world.json` or `objectives.json` reaches an old database. (a) Play on a fresh database. (b) A separate ticket that refreshes a seeded World from its files. (c) A one-time fill of only the empty `objectives` column. (c) does not carry the new Trigger fields, so it is not enough. Recommend (b) before ticket 15 is played, and (a) until then.
+
+## Answer
+
+Objectives are built as ticket 14 and ticket 12 designed them, on the branch `new-worlds/14-objectives`. Merged to `main` on 2026-12-20 as `7108bba1`.
+
+**What was built**
+- **Data and storage.** `objectives.json` with its schema, `validate_data.py` checks and tests, seeding in `process_world_dir`, the column `worlds.objectives` (migration step 55 with `has_column`), and the World form and create handler.
+- **Model.** `Objective`, `ObjectiveProgress` in the Swipe state (a state without it means none), `Trigger.objective` and `after` (`validate_fields` refuses `after` alone), and `StartingScenario.objective`. The Trigger editor and the World form keep the new fields.
+- **Game rules.** `game_rules::apply` runs the Objective steps in the order of decision 3, and `objective_rules.rs` holds them. A new direction loads the keyed entries it names (decision 5), and so does a Scenario start.
+- **Prompts.** `<Objective>` after `<AuthorsNote>` for a Narration, an event Narration, a Rewrite of a Narration and Options. Impersonate, a Draft of typed input and the memory writer see none.
+- **Quantifier.** A generated block asks `objective_done` only for an Objective with a "done when" after a Narration or an event Narration. A wrong type reads as false. `scripts/eval/quantifier.py` and its fixture follow.
+- **Debug view.** `objective` and `objective_narrations`.
+- **No seeded Objectives.** The seeded Worlds and `tests/data` hold no `objectives.json`.
+
+**Checks.** The full `python build.py` passes: 296 guardrail tests, 1270 integration tests (lib, http, storage and bootstrap) and 13 browser tests, plus the Python tests, Vale and the data checks. `/verify-gate` did not run, because no function of `coverage.toml` changed (`python scripts/verify_coverage.py check` agrees). Spec scenarios: `objectives.md` 1 to 8, `options.md` 31, `triggers.md` 9, `worlds.md` 25.
+
+**Code review.** `/code-review` ran against the merge-base with two `strong-reviewer` runs. Fixed:
+- A `done_by` event Trigger that matched but lost to an earlier event Trigger ended its Objective, so its own event could never fire. It now ends the Objective only in the apply where it fires. This refines decision 4 (a); the game rules still decide it in one place.
+- A `done_by` Trigger with no `objective` could fire early and then never end its Objective. `validate_data.py` now fails it.
+- A missing `done_by` Trigger and a Trigger that names an Objective the World lacks now log a warning.
+- Added tests: the prompt seam cases (typed-input Draft and Rewrite), direction loading at the opening, and `Trigger::validate_fields`.
+- Not changed: four places apply "no direction for a player attempt", because each reads a different fact (a prompt flag, a Draft, a Quantifier question). Opening and `apply` load a direction with different anchor rules.
+
+**Departures from the ticket**
+- The order, advance and last-Objective unit tests are in `objective_rules_tests.rs`, not `game_rules_tests.rs`, which would pass the 2000-line limit.
+- `docs/specs/actions.md` is unchanged: the Objective steps come before the Triggers, and no scenario of it holds an Objective.
+
+**Commits**
+
+```
+177de641 feat(objectives): model, game rules, prompt layer, Quantifier question, storage column (slice 1)
+197e9ff8 feat(objectives): schema, validate_data checks, debug view, typed-input Draft blank
+b1a8e6aa test(objectives): migration 55 test and pre-55 schema preparation
+1fc7b3ba test(objectives): spec and tier 1 scenarios
+26a4455c test(objectives): Options, Trigger edit and World update scenarios
+d8dbadd3 feat(objectives): eval reader and fixture read objective_done; apply ignores a Trigger of an unknown Objective
+78a26930 test(objectives): storage round trip, bootstrap seed and parser cases
+4f1ecfdf docs(objectives): CONTEXT, reference, explanation, notes for writing a World
+447d3466 docs(objectives): prose fixes; move Objective rule tests to their own file
+d56cd4d1 fix(objectives): code-review findings (done_by fires with its event, missing-Trigger logs, seam tests)
+```

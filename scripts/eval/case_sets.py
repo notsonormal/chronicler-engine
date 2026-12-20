@@ -25,6 +25,7 @@ written again by the script: a label change after the freeze shows as a hand edi
 
 from __future__ import annotations
 
+import shutil
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -167,12 +168,7 @@ def frozen_labels(folder, meta):
     return {label["case"]: label for label in read_jsonl(path)}
 
 
-def load_case_set(name):
-    folder = existing_set_folder(name)
-    meta = read_set_meta(folder)
-    if not meta.get("source_commit"):
-        raise CaseSetError(f"{folder}: set.json names no source_commit")
-    labels = frozen_labels(folder, meta)
+def read_cases(folder, meta):
     texts = {row["sha256"]: row["text"] for row in read_jsonl(folder / TEXTS_FILE)}
     for digest, text in texts.items():
         if sha256_of_text(text) != digest:
@@ -186,11 +182,47 @@ def load_case_set(name):
     cases = [with_texts_replaced(stored, "text", "content", text_of) for stored in read_jsonl(folder / CASES_FILE)]
     if len(cases) != meta.get("cases"):
         raise CaseSetError(f"{folder}: set.json counts {meta.get('cases')} cases, {CASES_FILE} has {len(cases)}")
-    return CaseSet(name, folder, meta, cases, labels)
+    return cases
+
+
+def load_case_set_without_labels(name):
+    folder = existing_set_folder(name)
+    meta = read_set_meta(folder)
+    if not meta.get("source_commit"):
+        raise CaseSetError(f"{folder}: set.json names no source_commit")
+    return CaseSet(name, folder, meta, read_cases(folder, meta), {})
+
+
+def load_case_set(name):
+    folder = existing_set_folder(name)
+    meta = read_set_meta(folder)
+    if not meta.get("source_commit"):
+        raise CaseSetError(f"{folder}: set.json names no source_commit")
+    labels = frozen_labels(folder, meta)
+    return CaseSet(name, folder, meta, read_cases(folder, meta), labels)
 
 
 def list_case_sets():
     return [read_set_meta(folder) for folder in sorted(CASES_ROOT.iterdir()) if (folder / SET_FILE).exists()]
+
+
+def copy_labels(source, name):
+    """Copy the frozen labels of ``source`` (a ``CaseSet``) into the set ``name``, not yet frozen.
+
+    The set keeps the case ids of ``source``. ``set.json`` records where the labels come from, and
+    the labels are frozen by ``freeze_labels`` as any labels are.
+    """
+    folder = existing_set_folder(name)
+    meta = read_set_meta(folder)
+    if meta.get("labels_sha256") or (folder / LABELS_FILE).exists():
+        raise CaseSetError(f"{folder}: it has labels already")
+    case_ids = [case["case_id"] for case in read_cases(folder, meta)]
+    if case_ids != [case["case_id"] for case in source.cases]:
+        raise CaseSetError(f"{name} and {source.name} do not hold the same case ids in the same order")
+    shutil.copyfile(source.folder / LABELS_FILE, folder / LABELS_FILE)
+    meta["labels_copied_from"] = {"set": source.name, "sha256": source.labels_sha256}
+    write_json(folder / SET_FILE, meta)
+    return meta
 
 
 def freeze_labels(name):

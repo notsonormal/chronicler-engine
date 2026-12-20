@@ -29,6 +29,10 @@ pub struct DebugStateView {
     pub fired_triggers: BTreeSet<String>,
     pub loaded_entries: LoadedEntries,
     pub held_by_repeating_triggers: BTreeSet<LoadedEntryKey>,
+    /// The key of the current Objective, `None` when none is current.
+    pub objective: Option<String>,
+    /// The Narrations since the current Objective became current.
+    pub objective_narrations: Option<u32>,
     pub narration_history_tail: Vec<StoryRow>,
     pub narration_history_length: usize,
     pub added_rooms: Vec<String>,

@@ -35,6 +35,7 @@ async fn test_create_game_handler() {
             text: "Welcome to the test world!".to_string(),
             characters_present: vec![],
             fired_triggers: vec![],
+            objective: None,
         },
     ];
     let mut map = TestMap::single_room("start");
@@ -347,6 +348,7 @@ async fn test_create_game_seeds_scenario_fired_triggers_http() {
             text: "You wake up.".to_string(),
             characters_present: vec![],
             fired_triggers: vec!["ch1_intro".to_string()],
+            objective: None,
         }],
         triggers: vec![Trigger {
             key: "ch1_intro".to_string(),
@@ -360,6 +362,8 @@ async fn test_create_game_seeds_scenario_fired_triggers_http() {
             room_id: None,
             region_id: None,
             loads: TriggerLoads::default(),
+            objective: None,
+            after: None,
         }],
         ..TestWorld::minimal()
     };

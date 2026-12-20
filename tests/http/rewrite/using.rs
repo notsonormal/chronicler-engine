@@ -22,8 +22,8 @@ use crate::support::http_requests::{
 const WRITER_ENTRY: &str = r#"{"entries": [{"from": 1, "to": 1, "time": "Day 1, evening", "place": "The inn", "took_part": ["Mara"], "others": [], "what_happened": "Mara counted the coins."}]}"#;
 const LONGER: &str = "The old door opens with a long, slow creak.";
 const SET_A: [&str; 3] = ["Search the desk", "Question the guard", "Leave the hall"];
-const SET_B: &str = "<suggestion>Open the gate</suggestion>\
-<suggestion>Feed the horse</suggestion><suggestion>Climb the tower</suggestion>";
+const SET_B: &str = "<Suggestion>Open the gate</Suggestion>\
+<Suggestion>Feed the horse</Suggestion><Suggestion>Climb the tower</Suggestion>";
 
 fn stays() -> String {
     analysis_report(&[], None)
@@ -590,8 +590,8 @@ async fn test_using_a_draft_on_the_opening_saves_and_feeds_continue_and_imperson
         .expect("the Continue narrator call");
     let continue_prompt = super::whole_prompt(&continue_call);
     assert!(
-        continue_prompt.contains(&format!("<LastMessage>\n{NEW_OPENING}\n</LastMessage>")),
-        "Continue reads the rewritten opening in <LastMessage>: {continue_prompt}"
+        continue_prompt.contains(&format!("<LatestMessage>\n{NEW_OPENING}\n</LatestMessage>")),
+        "Continue reads the rewritten opening in <LatestMessage>: {continue_prompt}"
     );
     assert!(
         !continue_prompt.contains(&original_opening),

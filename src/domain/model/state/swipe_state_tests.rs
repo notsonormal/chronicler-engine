@@ -14,6 +14,7 @@ fn scenario_with(characters: &[&str]) -> StartingScenario {
         text: "The gate opens.".to_string(),
         characters_present: characters.iter().map(|id| id.to_string()).collect(),
         fired_triggers: vec![],
+        objective: None,
     }
 }
 
@@ -30,6 +31,7 @@ fn starting_state_marks_each_starting_character_met_once_and_met_now() {
         &character_ids(&["character_1", "character_2"]),
         &HashSet::new(),
         &Lorebook::default(),
+        &[],
         "room1",
     );
 
@@ -57,6 +59,7 @@ fn a_room_the_player_creates_gets_its_id_from_the_name_and_is_new_even_when_the_
         &HashSet::new(),
         &HashSet::new(),
         &Lorebook::default(),
+        &[],
         "room1",
     );
     let create = |state: &mut SwipeState, name: &str| {
@@ -110,6 +113,7 @@ fn starting_state_seeds_fired_triggers_and_preloads_keyed_scenario_characters() 
             &character_ids(&["laurie", "ethan"]),
             &known_triggers,
             &lorebook,
+            &[],
             "room1",
         ));
     });
@@ -156,6 +160,7 @@ fn added_room_from_player_choice_inherits_starting_room_region() {
         &HashSet::new(),
         &HashSet::new(),
         &Lorebook::default(),
+        &[],
         "road",
     );
 

@@ -2,7 +2,7 @@
 
 use crate::application::agents::options::types::OptionsPromptContext;
 use crate::application::prompting::builders::sections::{
-    render_authors_note, render_characters_present_names, render_non_blank_layer,
+    render_authors_note, render_characters_present_names, render_non_blank_layer, render_objective,
     render_persona_block, render_world_knowledge_layers, sanitize_for_prompt, LAYER_SEPARATOR,
 };
 use crate::domain::model::template::TemplateVars;
@@ -12,7 +12,7 @@ const FALLBACK_SYSTEM_PROMPT: &str = "You write pickable next-turn options for {
 story. Offer exactly {{option_count}} distinct, grounded options for what {{user}} can say or \
 do next in the current scene. Write only what {{user}} says, thinks, or does, in \
 {{narrative_perspective}} person and {{narrative_tense}} tense. Output ONLY exactly \
-{{option_count}} `<suggestion>...</suggestion>` blocks, one per option, with no wrapper tags, \
+{{option_count}} `<Suggestion>...</Suggestion>` blocks, one per option, with no wrapper tags, \
 preamble, or extra commentary.";
 
 const CLOSING_LINE: &str = "Based on the scene above, respond with options in the format the \
@@ -78,6 +78,7 @@ impl<'a> OptionsPromptBuilder<'a> {
             render_characters_present_names(room_context.characters_present),
             room_context.render_recent_history(),
             render_authors_note(self.context.authors_note, vars),
+            render_objective(self.context.objective, vars),
             self.render_direction(),
             knowledge.closing_line.to_string(),
         ];

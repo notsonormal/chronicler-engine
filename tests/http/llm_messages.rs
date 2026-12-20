@@ -538,7 +538,7 @@ async fn test_every_call_records_its_call_kind_and_shows_it_on_its_row_http() {
             .narration("I step closer.")
             .after_narration(analysis_report(&["character_1"], None))
             .options(
-                "<suggestion>Ask about the chime</suggestion><suggestion>Step back</suggestion>",
+                "<Suggestion>Ask about the chime</Suggestion><Suggestion>Step back</Suggestion>",
             )
             .narration("A draft revision."),
     );
@@ -973,7 +973,7 @@ async fn test_non_narration_calls_record_no_unprompted_entries_http() {
         .build();
     let model = Arc::new(
         ScriptedModel::new()
-            .options("<suggestion>Ask Katryn about the vault</suggestion>")
+            .options("<Suggestion>Ask Katryn about the vault</Suggestion>")
             .narration("I glance at Katryn beside the vault.")
             .after_narration(analysis_report_of_new_place(
                 "vault",
