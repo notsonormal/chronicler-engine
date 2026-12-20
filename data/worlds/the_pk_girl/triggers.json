@@ -211,7 +211,7 @@
         "key": "laurie_gone_ethan_hurt",
         "narration": {
             "name": "The Empty Chair",
-            "narration_prompt": "Yes, things are not right. Coming down the stairs into Ethan's den, {{user}} sees the chair by the monitor vacant and know immediately that something has happened. Ethan lies hurt, a blood-streaked gash on his forehead and another on one shoulder, not fatally serious, but not minor either; at first he does not respond to words, and the fellow cannot be dead, can he? Then he stirs: \"Laurie...oh, Laurie......it's my fault.....\" \"...a man....man with PK powers...just like Laurie...\" \"...don't know.....find her, please!\" Later, bandaged, he is clearer: \"Keep looking for her. Please. That man made off with her. Forced some odd visor thingie onto her head. Make him regret it!\" Laurie is gone, and Cassie and Monika wait afraid at Monika's house."
+            "narration_prompt": "Yes, things are not right. Coming down the stairs into Ethan's den, {{user}} sees the chair by the monitor vacant and knows immediately that something has happened. Ethan lies hurt, a blood-streaked gash on his forehead and another on one shoulder, not fatally serious, but not minor either; at first he does not respond to words, and the fellow cannot be dead, can he? Then he stirs: \"Laurie...oh, Laurie......it's my fault.....\" \"...a man....man with PK powers...just like Laurie...\" \"...don't know.....find her, please!\" Later, bandaged, he is clearer: \"Keep looking for her. Please. That man made off with her. Forced some odd visor thingie onto her head. Make him regret it!\" Laurie is gone, and Cassie and Monika wait afraid at Monika's house."
         },
         "repeat": false,
         "room_id": "ethans_den",
