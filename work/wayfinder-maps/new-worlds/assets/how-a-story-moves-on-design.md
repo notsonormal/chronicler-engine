@@ -116,6 +116,17 @@ Each point gives the options and a recommendation. A point that The PK Girl does
 
 9. **The checks before the build.** *Decided (owner, 2026-12-20, d37): A.* The rule check and the two narrator replays of decision 6 are dropped. The tests of the build prove the rules. The playtest round shows the nudges and the directions in a whole story.
 
+10. **Every prompt tells the plan from the story.** The owner played The PK Girl on `main` on 2026-12-20, and Options ran ahead of the story twice (known, from his database in `~/.local/share/chronicler-evidence/new-worlds/owner-play-2026-12-20/`):
+    - **During the kidnapping**, Options offered "Rev the engine and ride west with Laurie toward Langston Bridge", while the men were still dragging Cassie through the parlor. The words come from the direction of `the_chase`: "Laurie begs Jake Calloway to follow the helicopter and climbs on behind him." The engine made `the_chase` current one Narration before the kidnapping, so the kidnapping's own prompt had that direction too (the order of d17 changes this).
+    - **One Narration later**, still in the parlor, Options offered the road past the grey office building, the dingy bar by the roadside, and the dark alleys. The words come from the material entry "The ride to Langston Bridge", which tells the whole ride as a scene. It had loaded on that Narration, and the narrator had not seen it yet. The Options prompt put it under the heading "Still active from earlier in the story:". That heading is the narrator's heading for entries after a history cut (`LOADED_LORE_POST_CUT_HEADER`), and it tells the model that the ride already happened.
+
+    The narrator got the same direction and did not run ahead. Three parts let a plan read as the story:
+    - A: **The headings are wrong** (code). Options list every loaded entry under a heading that says it happened earlier. Each block needs a heading that says what it is. Lore is background. A direction says where the story should go and has not happened.
+    - B: **The author's text is written as a scene** (data). The direction of `the_chase` is a beat. Decision 10 already says that a direction states the standing situation. The material of ticket 19 tells each part as a scene that plays out. Material should state facts: the places, the people and what they know.
+    - C: **Options are not told that a block can describe what has not happened.** Their instructions ask for actions "in the current scene". The same prompt then gives them two blocks that describe a later scene.
+
+    ➡️ A, B and C. A and C are small changes to the prompts of Options. B is a rule in the notes for writing a World, and The PK Girl's directions and material are rewritten when its data next changes.
+
 ## 5. The build
 
 1. **Objectives with needs.** `needs`, the four states, the skip rule, several current Objectives, the Scenario list, the material list and its return after a cut (d2, d11 to d14, point 3). The Quantifier loses its "done" question.
