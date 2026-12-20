@@ -1,7 +1,7 @@
 # Task: check Options with the narrator's text
 
 Type: task (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -36,3 +36,7 @@ The plan is written when the ticket is picked up, and it then gets the self-revi
 
 - Changes to engine code or to World data.
 - The Quantifier and the Objective call, which ticket 24 measured.
+
+## Answer
+
+Closed without a check (owner, 2026-12-20, [ticket 21](21-grilling-how-a-story-moves-on.md) decision 45). The owner played The PK Girl with Options on, and two sets of Options ran ahead of the story. By decision 38, Options get what the narrator gets unless a written reason removes a part, and no such reason is known. [Ticket 27](27-build-options-read-the-narrators-story.md) builds it, and [ticket 31](31-task-the-demo-check.md) checks it in play.
