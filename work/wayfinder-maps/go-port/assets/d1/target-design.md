@@ -43,7 +43,7 @@ Four changes to the contract:
 2. `lockLive` takes the lock. If the Job is dead, it reports `LateAnswer` once and stops.
 3. The step commits and reports under the lock.
 
-The last write of a Job and its failure line go in one `Update` (B's `endJob`). Each step runs inside a panic guard that writes the internal-error line, in the tail too (R40, failure_display 27). A Job keeps the settings it started with for every step (options 31).
+The last write of a Job and its failure line go in one `Update` (B's `endJob`). Each step runs inside a panic guard that writes the internal-error line, in the tail too (R40, failure_display 27). A Job keeps the settings it started with for every step (options 32).
 
 **One `kill`.** Stop, Reset and the removal of a Game call one function. It marks the Jobs of the Game dead, cancels their context, drops the run, and keeps the Action to give back. A copies this loop three times.
 
