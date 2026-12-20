@@ -20,3 +20,7 @@ What does the owner intend at these four HTTP sites?
 - For each site that touches another map, record whether this map or the other map makes the change (map Notes, "Other maps").
 - The answer graduates one task ticket per site (or per group of sites that one change closes). Each task blocks [Run the closing repeat probe](08-task-closing-repeat-probe.md).
 - Four sites may not fit one session. If the session runs long, resolve N01 and N03 (they share the refusal question) and split N09 and N11 into a new grilling ticket.
+
+## Comments
+
+- 2026-12-20 (go-port S2, Go `main` `a11c359`): Addressed in Go shell routes via explicit `ScopeGameBound`/`ScopeGlobal` registration (`server.Routes()`), uniform `httpkit` refusal/405/415 helpers, and `html/template` escaping. Form-level 400 enforcement continues in S4/S10/S13. Left open here for the Rust repo until the switch.
