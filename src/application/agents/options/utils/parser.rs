@@ -16,9 +16,9 @@ fn compile(pattern: &str) -> Regex {
     Regex::new(pattern).expect("valid regex")
 }
 
-/// `<Suggestion>...</Suggestion>` tags, matched without regard to case.
-static RE_SUGGESTION_TAG: LazyLock<Regex> =
-    LazyLock::new(|| compile(r"(?is)<Suggestion>(.*?)</Suggestion>"));
+// Matched separately because models sometimes omit inner or trailing `</Suggestion>` tags.
+static RE_SUGGESTION_OPEN: LazyLock<Regex> = LazyLock::new(|| compile(r"(?i)<Suggestion>"));
+static RE_SUGGESTION_CLOSE: LazyLock<Regex> = LazyLock::new(|| compile(r"(?i)</Suggestion>"));
 /// Numbered list lines (`1. text`) (the Roadway seed's shape).
 static RE_NUMBERED_LINE: LazyLock<Regex> =
     LazyLock::new(|| compile(r"(?m)^\s*\d+[.)]\s+(.+?)\s*$"));
@@ -26,10 +26,38 @@ static RE_NUMBERED_LINE: LazyLock<Regex> =
 static RE_SUGGESTION_PREFIX: LazyLock<Regex> =
     LazyLock::new(|| compile(r"(?im)suggestion\s+\d+\s*:\s*(.+?)\s*$"));
 
+fn parse_suggestion_tags(response: &str, take: usize) -> Vec<String> {
+    let opens: Vec<_> = RE_SUGGESTION_OPEN.find_iter(response).collect();
+    if opens.len() == 1 && !RE_SUGGESTION_CLOSE.is_match(&response[opens[0].end()..]) {
+        return Vec::new();
+    }
+    opens
+        .iter()
+        .enumerate()
+        .filter_map(|(index, open)| {
+            let end = opens
+                .get(index + 1)
+                .map_or(response.len(), |next| next.start());
+            let body = &response[open.end()..end];
+            let body = match RE_SUGGESTION_CLOSE.find(body) {
+                Some(close) => &body[..close.start()],
+                None => body,
+            };
+            let trimmed = body.trim();
+            (!trimmed.is_empty()).then(|| trimmed.to_string())
+        })
+        .take(take)
+        .collect()
+}
+
 /// The first shape that yields any item wins, so one answer never mixes shapes.
 pub fn parse_options(response: &str, count: u32) -> Vec<String> {
     let take = count.max(1) as usize;
-    for regex in [&RE_SUGGESTION_TAG, &RE_NUMBERED_LINE, &RE_SUGGESTION_PREFIX] {
+    let tagged = parse_suggestion_tags(response, take);
+    if !tagged.is_empty() {
+        return tagged;
+    }
+    for regex in [&RE_NUMBERED_LINE, &RE_SUGGESTION_PREFIX] {
         let items: Vec<String> = regex
             .captures_iter(response)
             .filter_map(|captures| captures.get(1).map(|m| m.as_str().trim().to_string()))

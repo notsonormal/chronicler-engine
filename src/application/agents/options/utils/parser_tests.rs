@@ -105,3 +105,44 @@ fn zero_count_still_returns_one_option() {
     let response = "<Suggestion>Only</Suggestion>";
     assert_eq!(parse_options(response, 0), vec!["Only".to_string()]);
 }
+
+#[test]
+fn splits_suggestion_tags_when_inner_closing_tags_are_omitted() {
+    let response = "<Suggestion>Strike up a conversation with the girl in the white bow.\n\
+                    <Suggestion>Take a seat by the fountain and watch.\n\
+                    <Suggestion>Ask at the parlor counter about the regulars.</Suggestion>\n\
+                    Trailing commentary";
+    assert_eq!(
+        parse_options(response, 3),
+        vec![
+            "Strike up a conversation with the girl in the white bow.".to_string(),
+            "Take a seat by the fountain and watch.".to_string(),
+            "Ask at the parlor counter about the regulars.".to_string(),
+        ]
+    );
+}
+
+#[test]
+fn splits_suggestion_tags_when_all_closing_tags_are_omitted() {
+    let response = "Here are your choices:\n\
+                    <Suggestion>First option\n\
+                    <Suggestion>Second option\n\
+                    <Suggestion>Third option";
+    assert_eq!(
+        parse_options(response, 3),
+        vec![
+            "First option".to_string(),
+            "Second option".to_string(),
+            "Third option".to_string(),
+        ]
+    );
+}
+
+#[test]
+fn lone_unclosed_suggestion_tag_falls_back_to_numbered_list() {
+    let response = "Use <Suggestion> tags:\n1. Left\n2. Right";
+    assert_eq!(
+        parse_options(response, 3),
+        vec!["Left".to_string(), "Right".to_string()]
+    );
+}
