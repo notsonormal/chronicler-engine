@@ -51,7 +51,7 @@ with a scenario or the spec contradicts itself.
 ### 6. No Options Agent vs other Options failures; is an empty set a failure?
 
 - **Rust.** `AgentRunner::end_of_job` returns `Ok(None)` when no Agent is configured, and `Err` when the Agent fails (`src/application/agents/runner.rs:73-88`). `Job::options_step` maps them to two distinct `OptionsResult::Unavailable` reasons — "Options agent is not available" and "Options generation failed" — and `JobWriter::save_options` writes them into the dock (`job.rs:965-1000`; `gate/job_writer.rs:297-330`). An answer with no parseable option is an error: `read_options` refuses an empty parse (`src/application/agents/options/utils/parser.rs:47-52`), so an empty set never succeeds as a set; it becomes an Options failure with an empty dock.
-- **Scenario.** `options 3` (missing agent, old set kept until Stop), `options 15/16/32`; R18/R19.
+- **Scenario.** `options 3` (missing agent, old set kept until Stop), `options 15/16/33`; R18/R19.
 - **Class.** In D1: the Job's Options outcome and dock/failure-line distinction; the Agent itself is a port.
 - **Requirement.** "The Options Step reports a missing Options Agent separately from a failed Options call. A failed or empty Options answer empties the set and shows the Options failure in the dock and banner, with the status Ready."
 - **BUG? No.** Rust distinguishes the two; blind design C used the missing-key line for this, which is wrong.
@@ -177,14 +177,14 @@ new scenarios in each case.
 
 - **R9 table:** "the World, at the first step | the world | none of the Job" — and only "the start state, after the narrator call | the start state | none of the Job" covers a post-call read.
 - **R37:** "The record is the game, the persona, the start state, the settings, the story, the saved state, the world, or the preset (the line names it)".
-- **`failure_display 13` (new text):** "The Job reads the Game settings once, at its accept (`options.md` 31), so a later read of the Game record does not choose a preset. The Job still reads the Game record to find its World after the Narration call. That read fails here, and the line names the world." Then: "Then the status response carries the missing-data line that names the world … And the story log holds the Narration of that Action beside the opening".
+- **`failure_display 13` (new text):** "The Job reads the Game settings once, at its accept (`options.md` 32), so a later read of the Game record does not choose a preset. The Job still reads the Game record to find its World after the Narration call. That read fails here, and the line names the world." Then: "Then the status response carries the missing-data line that names the world … And the story log holds the Narration of that Action beside the opening".
 - Rust: `Job::world_bundle` uses `Record::World` (`job.rs:1101-1109`, called from `load_narration` at `job.rs:680-690` and `room_check` at `job.rs:435-440`); the settings used for presets were captured at accept in `Job::game_settings` (`job.rs:200-208`). Fix R9's table: add "the world, after the narrator call | the world | the Input and the Narration".
 
-### C. R26 (and §7) vs `options 31`
+### C. R26 (and §7) vs `options 32`
 
 - **R26:** "The Job reads the settings that it started with: a Save that is accepted during its tail does not change what the Job already did. A Save during the Options Step starts no step and cancels none: the step answers, and its set shows. The next Job reads the new settings."
 - **§7:** "The writing of the prompts … Only their order and their outcome … matter here."
-- **`options 31`:** "A Job reads the Game settings once, when it starts … That Save reaches no step of the running Job. The Options Step and the write ahead keep the toggle, the author's note, the presets, the perspective and the tense that the Job started with." Then: "Then the model received one Options call / And its prompt carries 'Keep the room cold.' and not 'Make the room warm.'" plus the write-ahead/toggle-off case.
+- **`options 32`:** "A Job reads the Game settings once, when it starts … That Save reaches no step of the running Job. The Options Step and the write ahead keep the toggle, the author's note, the presets, the perspective and the tense that the Job started with." Then: "Then the model received one Options call / And its prompt carries 'Keep the room cold.' and not 'Make the room warm.'" plus the write-ahead/toggle-off case.
 - Rust: `Job::game_settings` is captured from `AcceptedJob.settings` (`job.rs:200-208, 259-266`; accept reads the Game row at `accept.rs:130-145`), and `hook_settings`/`load_narration` use that copy for author's note, perspective, tense and presets (`job.rs:680-710, 1010-1030`). Fix R26 to say the Save reaches **no step** of the Job, including steps not yet run, and remove §7's blanket exclusion of prompt *content* for the Game settings the Job keeps.
 
 ### D. R35 vs `failure_display 26`
@@ -196,7 +196,7 @@ new scenarios in each case.
 ## Other new scenarios checked and found consistent
 
 `browser_dashboard 70/71/72` (R28/R38), `failure_display 19/27` (R40), `games 54` (R27),
-`options 15/16/18/32` (R19/R12/R19a), `reset 8` (R29), `retrigger 10` (R17), `story_log 27`
+`options 15/16/18/33` (R19/R12/R19a), `reset 8` (R29), `retrigger 10` (R17), `story_log 27`
 (R35), `swipe_new 11/31` (R14/R16), `rewrite 45` (R21), `failure_display 13` (B above).
 
 Ideal fix: the same — align those four stale D1 sentences with the new scenarios and name the four ports for the out-of-D1 answers.
