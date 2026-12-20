@@ -19,7 +19,7 @@ A free-text Action, `/guide`, `/impersonate`, `/options`, Retry, Retrigger, a Re
 - Late Options (or an Options failure) of an earlier Job never overwrite the dock after a newer Narration saves a newer Swipe or a newer `/options` starts (the Options dock tail fence).
 - Last, a Job that saved a text with no failure line runs the **write ahead**. An in-flight write-ahead entry still lands on its saved Swipe even when Send has been freed and a newer Job starts.
 - A part that fails ends the Job. A failed state writer is the exception: the Job keeps that part of the previous state and continues. Every transaction that landed before the failure stays.
-- A failed Job saves a **failure line**, also from its tail after a newer Job was accepted. The end of a newer Job does not clear it. The events that clear a line are those of Scenario 26 of `docs/specs/failure_display.md`.
+- A failed Job saves a **failure line**, also from its tail after a newer Job was accepted. The end of a newer Job does not clear it. Only these events clear it: the accept of any Job except the use of a Draft on a typed Input, the start of an Autoplay run, a Stop, a swipe switch, a delete of the last Message, and a Reset.
 - A **Draft Job** writes a Draft of the last Message, and no Message, Swipe or Swipe state. It reads the story as a Retry of that Message does.
 - The use of a Draft runs as a Retry whose text is given: the text save, then the parts after it.
 
