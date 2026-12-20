@@ -661,6 +661,33 @@ class NarrationPresetVersionTests(unittest.TestCase):
                     self.assertNotIn("{{", built[-1]["content"])
                     self.assertIn(f"{case['item']['perspective']}-person limited perspective", built[-1]["content"])
 
+    def test_story_frame_and_writing_style_render_or_vanish_cleanly(self):
+        novel = versions.versions_from({"versions": [{"name": "novel", "preset": "data/prompt_presets/system/default.json"}]})[1]
+        base_case = case_sets.load_case_set("narration-second-low").cases[0]
+
+        empty_built = versions.apply_version(novel, base_case)
+        self.assertNotIn("<StoryFrame>", empty_built[0]["content"])
+        self.assertNotIn("Follow this World's story frame:", empty_built[0]["content"])
+        self.assertNotIn("<WorldWritingStyle>", empty_built[-1]["content"])
+
+        rich_case = {
+            **base_case,
+            "item": {
+                **base_case["item"],
+                "story_frame": "Escalate intrigue around {{user}}.",
+                "writing_style": "Dry, understated prose.",
+            },
+        }
+        rich_built = versions.apply_version(novel, rich_case)
+        self.assertIn(
+            "Follow this World's story frame:\n    <StoryFrame>\n    Escalate intrigue around Julian.\n    </StoryFrame>",
+            rich_built[0]["content"],
+        )
+        self.assertIn(
+            "<WorldWritingStyle>\n    Dry, understated prose.\n    </WorldWritingStyle>",
+            rich_built[-1]["content"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

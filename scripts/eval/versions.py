@@ -32,8 +32,9 @@ anywhere after rendering. A ``System`` preset on a ``narration`` case replaces
 ``<Role>`` and ``<Instructions>`` in the system message (preserving ``<GlobalRules>``)
 and ``<WritingStyle>`` and ``<OutputFormat>`` in the final user message (preserving the
 scene layers before them and any ``<PlayerInput>`` or ``<Guide>`` after them), resolving
-``{{user}}``, ``{{narrative_perspective}}``, ``{{narrative_tense}}`` and
-``{{response_length}}`` from the case's ``item`` and the preset's ``response_length``.
+``{{user}}``, ``{{narrative_perspective}}``, ``{{narrative_tense}}``, ``{{response_length}}``,
+``{{story_frame}}`` and ``{{writing_style}}`` from the case's ``item`` and the preset's
+``response_length``.
 The preset's ``preset_type`` must be the type the kind of call takes (``Quantifier`` for
 ``quantifier``, ``System`` for ``narration``). The version's ``edits``, if it has any,
 apply after the preset: an edit can bring the end of a user message of an older case set
@@ -124,7 +125,10 @@ RESPONSE_LENGTH_PROMPTS = {
     "moderate": "Keep your response length between 150\u2013300 words.",
     "long": "Keep your response length above 300 words.",
 }
-SYSTEM_TEMPLATE_VARS = frozenset({"user", "narrative_perspective", "narrative_tense", "response_length"})
+SYSTEM_TEMPLATE_VARS = frozenset(
+    {"user", "narrative_perspective", "narrative_tense", "response_length", "story_frame", "writing_style"}
+)
+STORY_FRAME_LEAD_IN = "Follow this World's story frame:"
 TEMPLATE_VAR_PATTERN = re.compile(r"\{\{([^{}]*)\}\}")
 NARRATION_BEFORE_ENDINGS = ("</GameState>", "</CharactersPresent>", "</AuthorsNote>")
 
@@ -328,6 +332,32 @@ def split_narration_user(text):
     )
 
 
+def replace_optional_block(text, placeholder, block):
+    """Mirrors ``TemplateVars::replace_optional_block`` in ``src/domain/model/template.rs``."""
+    if placeholder not in text:
+        return text
+    if block:
+        return text.replace(placeholder, block)
+    out = []
+    skip_following_blank = False
+    removed_trailing_line = False
+    for line in rust_lines(text):
+        if line.strip() == placeholder:
+            skip_following_blank = True
+            removed_trailing_line = True
+            continue
+        if skip_following_blank and line == "":
+            skip_following_blank = False
+            continue
+        skip_following_blank = False
+        removed_trailing_line = False
+        out.append(line.replace(placeholder, "") if placeholder in line else line)
+    if removed_trailing_line:
+        while out and out[-1] == "":
+            out.pop()
+    return "\n".join(out)
+
+
 def narration_template_vars(preset, case):
     item = case.get("item")
     if not isinstance(item, dict):
@@ -344,14 +374,36 @@ def narration_template_vars(preset, case):
             f"preset {preset.source} allows modes {allowed}; case {case['case_id']} is {mode!r}"
         )
     length_prompt = RESPONSE_LENGTH_PROMPTS[preset.content.get("response_length") or "flexible"]
+    story_frame_raw = item.get("story_frame") or ""
+    writing_style_raw = item.get("writing_style") or ""
+    if not isinstance(story_frame_raw, str) or not isinstance(writing_style_raw, str):
+        raise VersionRefused(f"case {case['case_id']}: story_frame and writing_style must be text")
 
-    def render(text):
+    def render_base(text):
         return (
             text.replace("{{user}}", persona)
             .replace("{{narrative_perspective}}", perspective)
             .replace("{{narrative_tense}}", tense)
             .replace("{{response_length}}", length_prompt)
         )
+
+    story_frame_trimmed = story_frame_raw.strip()
+    story_frame_block = (
+        f"{STORY_FRAME_LEAD_IN}\n<StoryFrame>\n{render_base(story_frame_trimmed)}\n</StoryFrame>"
+        if story_frame_trimmed
+        else ""
+    )
+    writing_style_trimmed = writing_style_raw.strip()
+    writing_style_block = (
+        f"<WorldWritingStyle>\n{render_base(writing_style_trimmed)}\n</WorldWritingStyle>"
+        if writing_style_trimmed
+        else ""
+    )
+
+    def render(text):
+        with_story_frame = replace_optional_block(text, "{{story_frame}}", story_frame_block)
+        with_world_blocks = replace_optional_block(with_story_frame, "{{writing_style}}", writing_style_block)
+        return render_base(with_world_blocks)
 
     return render
 
