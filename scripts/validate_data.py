@@ -275,9 +275,45 @@ def check_world_triggers(
     return errors
 
 
-def check_world_objectives(objectives_file, objectives, triggers_by_key):
+def _find_needs_cycles(objectives):
+    by_key = {
+        o["key"]: o
+        for o in objectives
+        if isinstance(o.get("key"), str)
+    }
+    state = {}  # 0/absent = unvisited, 1 = visiting, 2 = visited
+    path = []
+    cycles = []
+
+    def dfs(key):
+        state[key] = 1
+        path.append(key)
+        for needed in by_key[key].get("needs", []):
+            if needed not in by_key:
+                continue
+            status = state.get(needed, 0)
+            if status == 1:
+                cycle_start = path.index(needed)
+                cycles.append(path[cycle_start:] + [needed])
+            elif status == 0:
+                dfs(needed)
+        path.pop()
+        state[key] = 2
+
+    for key in by_key:
+        if state.get(key, 0) == 0:
+            dfs(key)
+    return cycles
+
+
+def check_world_objectives(objectives_file, objectives, triggers_by_key, lore_modes=None):
     errors = 0
     seen_keys = set()
+    all_keys = {
+        o["key"]
+        for o in objectives
+        if isinstance(o.get("key"), str) and VALID_CARD_KEY.match(o["key"])
+    }
     for idx, objective in enumerate(objectives):
         key = objective.get("key")
         label = f"Objective[{idx}] ('{key}')"
@@ -330,6 +366,35 @@ def check_world_objectives(objectives_file, objectives, triggers_by_key):
                     "or it can fire while another Objective is current and never end this one"
                 )
                 errors += 1
+
+        for needed in objective.get("needs", []):
+            if needed not in all_keys:
+                print(
+                    f"FAIL: {objectives_file}\n"
+                    f"  {label} needs unknown Objective '{needed}'"
+                )
+                errors += 1
+
+        for lore_key in objective.get("material", []):
+            if lore_modes is not None:
+                if lore_key not in lore_modes:
+                    print(
+                        f"FAIL: {objectives_file}\n"
+                        f"  {label} material names unknown lore entry '{lore_key}'"
+                    )
+                    errors += 1
+                elif lore_modes[lore_key] == "always_on":
+                    print(
+                        f"WARN: {objectives_file}\n"
+                        f"  {label} material names always_on lore entry '{lore_key}'"
+                    )
+
+    for cycle in _find_needs_cycles(objectives):
+        print(
+            f"FAIL: {objectives_file}\n"
+            f"  Objective needs cycle: {' -> '.join(cycle)}"
+        )
+        errors += 1
     return errors
 
 
@@ -355,13 +420,13 @@ def check_objective_references(world_file, objectives, triggers, scenarios):
                 f"  Trigger '{key}' repeats and has 'after', so it fires on every match once reached"
             )
     for scenario in scenarios:
-        objective = scenario.get("objective")
-        if objective is not None and objective not in objective_keys:
-            print(
-                f"FAIL: {world_file} Scenario {scenario.get('id')}\n"
-                f"  objective '{objective}' is not an Objective of the World: {known}"
-            )
-            errors += 1
+        for objective in scenario.get("objectives", []):
+            if objective not in objective_keys:
+                print(
+                    f"FAIL: {world_file} Scenario {scenario.get('id')}\n"
+                    f"  objectives entry '{objective}' is not an Objective of the World: {known}"
+                )
+                errors += 1
     return errors
 
 
@@ -415,13 +480,17 @@ def check_scenario_fired_triggers(world_file, scenarios, triggers_by_key):
     return errors
 
 
-def check_unreachable_keyed_entries(lorebook_file, lorebook, triggers, char_names=None):
+def check_unreachable_keyed_entries(
+    lorebook_file, lorebook, triggers, char_names=None, objectives=None
+):
     loaded_chars = set()
     loaded_lore = set()
     for trigger in triggers:
         loads = trigger.get("loads") or {}
         loaded_chars.update(loads.get("characters", []))
         loaded_lore.update(loads.get("lore", []))
+    for objective in objectives or []:
+        loaded_lore.update(objective.get("material", []))
 
     for entry in lorebook.get("entries", []):
         if entry.get("mode") != "keyed":
@@ -680,7 +749,7 @@ def validate_all():
             objectives_data = load_json(objectives_file) if objectives_file.exists() else []
             if objectives_file.exists():
                 errors += check_world_objectives(
-                    objectives_file, objectives_data, triggers_by_key
+                    objectives_file, objectives_data, triggers_by_key, lore_modes=lore_modes
                 )
             errors += check_objective_references(
                 world_file, objectives_data, triggers_data, scenarios
@@ -699,7 +768,11 @@ def validate_all():
 
             if lorebook_file.exists():
                 check_unreachable_keyed_entries(
-                    lorebook_file, lorebook_data, triggers_data, char_names=char_names
+                    lorebook_file,
+                    lorebook_data,
+                    triggers_data,
+                    char_names=char_names,
+                    objectives=objectives_data,
                 )
 
         for char_file in persona_files(seed_dir):

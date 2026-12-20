@@ -9,10 +9,6 @@ pub struct QuantifierResult {
     pub destination: Option<String>,
     /// Read only when the destination matches no map Room and no added Room.
     pub new_room_description: Option<String>,
-    /// The Quantifier's answer to the "done when" question. The Quantifier is asked it only
-    /// when the current Objective has a "done when" and the generation is a Narration or an
-    /// event Narration, and a reading that gave no answer is `false`.
-    pub objective_done: bool,
 }
 
 impl QuantifierResult {
@@ -25,7 +21,6 @@ impl QuantifierResult {
                 .collect(),
             destination: None,
             new_room_description: None,
-            objective_done: false,
         }
     }
 }

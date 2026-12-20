@@ -715,7 +715,7 @@ impl Job {
             .room
             .cloned()
             .ok_or_else(|| Self::invalid_room(&start.movement.current_room_id))?;
-        let objective = view.objective.cloned();
+        let current_objectives: Vec<_> = view.current_objectives.into_iter().cloned().collect();
         let characters_present = view.present;
         let tail = self.tail()?;
         let before = match order.place {
@@ -740,7 +740,7 @@ impl Job {
             loaded_entries: start.loaded_entries,
             held_by_repeating_triggers: start.held_by_repeating_triggers,
             authors_note: game_settings.authors_note.clone(),
-            objective,
+            current_objectives,
         })
     }
 
@@ -947,11 +947,7 @@ impl Job {
         bundle.apply_card_changes(&self.card_changes_before(None)?);
         let start = self.start_state(order)?;
         let history = self.window_before(Some(saved.message), AGENT_HISTORY_WINDOW)?;
-        let mut world = bundle.view(&start);
-        if order.kind() == Kind::Impersonate {
-            // A player attempt is no outcome, so the Quantifier is not asked about the Objective.
-            world.objective = None;
-        }
+        let world = bundle.view(&start);
         let hook_input = HookInput {
             text: Some(text),
             story: &history,
@@ -974,9 +970,18 @@ impl Job {
         };
         let bundle = self.world_bundle()?;
         let state = self.swipe_state_of(at, Record::SavedState)?;
+        let done_objectives = match &order.generation {
+            Generation::Event(record) => game_rules::objectives_done_by(
+                &state,
+                &record.trigger_key,
+                &bundle.world.objectives,
+            ),
+            _ => Vec::new(),
+        };
         let outcome = game_rules::apply(
             state,
             quantified,
+            &done_objectives,
             &bundle.game_world(),
             order.kind(),
             at.message as i64,
@@ -1014,7 +1019,7 @@ impl Job {
                 loaded_entries: &load.loaded_entries,
                 held_by_repeating_triggers: &load.held_by_repeating_triggers,
                 authors_note: &load.authors_note,
-                objective: load.objective.as_ref(),
+                current_objectives: &load.current_objectives,
                 direction: run.direction(),
             };
 

@@ -85,7 +85,7 @@ impl Turn {
             characters: &self.characters,
             present: self.present.clone(),
             loaded_entries: crate::domain::model::lorebook::LoadedEntries::none(),
-            objective: None,
+            current_objectives: vec![],
         }
     }
 
@@ -119,7 +119,6 @@ fn test_the_agent_returns_a_quantifier_result() {
             present: vec![CHARACTER_ID.to_string()],
             destination: Some("room2".to_string()),
             new_room_description: None,
-            objective_done: false,
         }
     );
 }
@@ -236,7 +235,6 @@ fn test_a_low_confidence_answer_is_read_again() {
             present: vec![],
             destination: Some("room2".to_string()),
             new_room_description: None,
-            objective_done: false,
         },
         "the second answer wins"
     );

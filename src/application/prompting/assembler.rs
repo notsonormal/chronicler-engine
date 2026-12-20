@@ -59,8 +59,9 @@ pub struct PromptContext<'a> {
     pub loaded_entries: &'a LoadedEntries,
     pub held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
     pub authors_note: &'a str,
-    /// The current Objective. A call that must not see a direction blanks it.
-    pub objective: Option<&'a Objective>,
+    /// The current Objectives in the order of the World's list. A call that must not see a
+    /// direction leaves it empty.
+    pub current_objectives: &'a [Objective],
     pub rewrite: Option<RewriteBlock<'a>>,
     pub options: Option<OptionsBlock<'a>>,
 }
@@ -199,7 +200,7 @@ impl PromptAssembler {
             loaded_entries: context.loaded_entries,
             held_by_repeating_triggers: context.held_by_repeating_triggers,
             authors_note: context.authors_note,
-            objective: context.objective,
+            current_objectives: context.current_objectives,
             rewrite: context.rewrite,
             options: context.options,
             world_knowledge,
@@ -243,7 +244,7 @@ impl<'a> PromptContext<'a> {
             loaded_entries: LoadedEntries::none(),
             held_by_repeating_triggers: Self::empty_held(),
             authors_note: "",
-            objective: None,
+            current_objectives: &[],
             rewrite: None,
             options: None,
         }
@@ -284,8 +285,8 @@ impl<'a> PromptContext<'a> {
         self
     }
 
-    pub fn with_objective(mut self, objective: Option<&'a Objective>) -> Self {
-        self.objective = objective;
+    pub fn with_objectives(mut self, objectives: &'a [Objective]) -> Self {
+        self.current_objectives = objectives;
         self
     }
 
@@ -298,7 +299,7 @@ impl<'a> PromptContext<'a> {
         self.impersonate = impersonate;
         if impersonate {
             self.guide = None;
-            self.objective = None;
+            self.current_objectives = &[];
         }
         self
     }
@@ -332,7 +333,7 @@ struct LayerRenderer<'a> {
     loaded_entries: &'a LoadedEntries,
     held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
     authors_note: &'a str,
-    objective: Option<&'a Objective>,
+    current_objectives: &'a [Objective],
     rewrite: Option<RewriteBlock<'a>>,
     options: Option<OptionsBlock<'a>>,
     world_knowledge: WorldKnowledgeLayers,
@@ -816,7 +817,7 @@ impl<'a> LayerRenderer<'a> {
     }
 
     fn render_objective_layer(&self, vars: &TemplateVars) -> String {
-        render_objective(self.objective, vars)
+        render_objective(self.current_objectives, vars)
     }
 
     fn render_persona_layer(&self, resolved: &ResolvedCards<'_>) -> String {

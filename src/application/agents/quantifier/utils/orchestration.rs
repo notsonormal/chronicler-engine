@@ -56,9 +56,6 @@ pub(crate) fn determine_characters_present(
         all_rooms: &all_rooms,
         latest_message: text,
         quantifier_prompt_override: settings.preset.clone(),
-        objective_done_when: world
-            .objective
-            .and_then(|objective| objective.done_when.as_deref()),
     };
 
     let result = quantify_room_with_llm_call(&context, recorder, &settings.call);
@@ -145,7 +142,6 @@ pub(crate) fn process_quantifier_result(
                     confidence: result.characters.confidence,
                 },
                 movement: result.movement,
-                objective_done: result.objective_done,
             }
         }
         QuantifierConfidence::Low => {
@@ -167,6 +163,5 @@ fn static_character_result(
             confidence: QuantifierConfidence::Low,
         },
         movement,
-        objective_done: false,
     }
 }

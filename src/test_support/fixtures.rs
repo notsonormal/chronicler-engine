@@ -438,7 +438,7 @@ pub fn create_test_world_with_scenario() -> WorldCard {
             text: "You wake up in a cozy room.".to_string(),
             characters_present: vec![],
             fired_triggers: vec![],
-            objective: None,
+            objectives: vec![],
         }],
         ..Default::default()
     }

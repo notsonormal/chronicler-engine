@@ -14,7 +14,7 @@ fn scenario_with(characters: &[&str]) -> StartingScenario {
         text: "The gate opens.".to_string(),
         characters_present: characters.iter().map(|id| id.to_string()).collect(),
         fired_triggers: vec![],
-        objective: None,
+        objectives: vec![],
     }
 }
 
@@ -197,4 +197,50 @@ fn added_room_from_player_choice_inherits_starting_room_region() {
         Some("valley"),
         "adding a second Room from an added Room inherits its Region too"
     );
+}
+
+#[test]
+fn deserializing_legacy_single_objective_swipe_state_fails_with_new_database_message() {
+    let base = SwipeState::starting(
+        None,
+        &HashSet::new(),
+        &HashSet::new(),
+        &Lorebook::default(),
+        &[],
+        "room1",
+    );
+    for legacy in [
+        serde_json::json!({ "current": { "key": "a", "narrations": 2 } }),
+        serde_json::json!("done"),
+        serde_json::Value::Null,
+    ] {
+        let mut value = serde_json::to_value(&base).unwrap();
+        value
+            .as_object_mut()
+            .unwrap()
+            .insert("objective".to_string(), legacy.clone());
+        let json = serde_json::to_string(&value).unwrap();
+        let err = serde_json::from_str::<SwipeState>(&json)
+            .expect_err("legacy single-objective SwipeState must be refused");
+        let message = err.to_string();
+        assert!(
+            message.contains("start a new database"),
+            "expected actionable new-database error for {legacy}, got: {message}"
+        );
+    }
+}
+
+#[test]
+fn swipe_state_without_objectives_roundtrips_cleanly() {
+    let state = SwipeState::starting(
+        None,
+        &HashSet::new(),
+        &HashSet::new(),
+        &Lorebook::default(),
+        &[],
+        "room1",
+    );
+    let json = serde_json::to_string(&state).unwrap();
+    let decoded: SwipeState = serde_json::from_str(&json).unwrap();
+    assert_eq!(decoded, state);
 }

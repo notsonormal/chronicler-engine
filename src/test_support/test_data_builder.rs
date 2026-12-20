@@ -34,7 +34,7 @@ impl TestDataBuilder {
                     .to_string(),
                 characters_present: vec!["character_1".to_string()],
                 fired_triggers: vec![],
-                objective: None,
+                objectives: vec![],
             }],
             ..Default::default()
         };
@@ -150,7 +150,7 @@ impl TestDataBuilder {
 
     /// The Objective that a Game of the first Scenario starts at.
     pub fn starting_objective(mut self, key: &str) -> Self {
-        self.world.scenarios[0].objective = Some(key.to_string());
+        self.world.scenarios[0].objectives = vec![key.to_string()];
         self
     }
 

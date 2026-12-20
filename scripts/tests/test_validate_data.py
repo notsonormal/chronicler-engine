@@ -460,15 +460,28 @@ class ObjectiveValidationTests(unittest.TestCase):
     @staticmethod
     def _objectives(*extra: dict) -> list[dict]:
         return [
-            {"key": "arrive", "direction": "Pressure.", "done_when": "The Persona arrived."},
-            {"key": "leave", "direction": "More pressure.", "done_by": "door_closes"},
+            {
+                "key": "arrive",
+                "direction": "Pressure.",
+                "done_when": "The Persona arrived.",
+                "needs": [],
+                "material": [],
+            },
+            {
+                "key": "leave",
+                "direction": "More pressure.",
+                "done_by": "door_closes",
+                "needs": ["arrive"],
+            },
             *extra,
         ]
 
-    def check(self, objectives, triggers_by_key=None) -> tuple[int, str]:
+    def check(self, objectives, triggers_by_key=None, lore_modes=None) -> tuple[int, str]:
         triggers = {"door_closes": {"key": "door_closes", "objective": "leave"}, **(triggers_by_key or {})}
         with contextlib.redirect_stdout(io.StringIO()) as output:
-            errors = vd.check_world_objectives(Path("objectives.json"), objectives, triggers)
+            errors = vd.check_world_objectives(
+                Path("objectives.json"), objectives, triggers, lore_modes=lore_modes
+            )
         return errors, output.getvalue()
 
     def test_a_valid_list_passes_and_the_last_may_have_no_way_to_be_done(self) -> None:
@@ -510,6 +523,40 @@ class ObjectiveValidationTests(unittest.TestCase):
         self.assertEqual(errors, 1)
         self.assertIn("unknown Trigger 'nothing'", out)
 
+    def test_needs_unknown_key_and_cycles_fail(self) -> None:
+        missing = [{"key": "a", "direction": "x", "needs": ["ghost"]}]
+        errors, out = self.check(missing)
+        self.assertEqual(errors, 1)
+        self.assertIn("needs unknown Objective 'ghost'", out)
+
+        self_loop = [{"key": "a", "direction": "x", "needs": ["a"]}]
+        errors, out = self.check(self_loop)
+        self.assertEqual(errors, 1)
+        self.assertIn("cycle", out)
+
+        two_step = [
+            {"key": "a", "direction": "x", "done_when": "a", "needs": ["b"]},
+            {"key": "b", "direction": "y", "done_when": "b", "needs": ["a"]},
+        ]
+        errors, out = self.check(two_step)
+        self.assertEqual(errors, 1)
+        self.assertIn("a -> b -> a", out)
+
+    def test_material_checks_lore_keys_and_warns_on_always_on(self) -> None:
+        objectives = [
+            {
+                "key": "a",
+                "direction": "x",
+                "material": ["missing_lore", "always_lore", "keyed_lore"],
+            }
+        ]
+        lore_modes = {"always_lore": "always_on", "keyed_lore": "keyed"}
+        errors, out = self.check(objectives, lore_modes=lore_modes)
+        self.assertEqual(errors, 1)
+        self.assertIn("unknown lore entry 'missing_lore'", out)
+        self.assertIn("WARN:", out)
+        self.assertIn("always_lore", out)
+
     def check_references(self, objectives, triggers, scenarios) -> tuple[int, str]:
         with contextlib.redirect_stdout(io.StringIO()) as output:
             errors = vd.check_objective_references(Path("world.json"), objectives, triggers, scenarios)
@@ -518,13 +565,13 @@ class ObjectiveValidationTests(unittest.TestCase):
     def test_a_trigger_or_scenario_objective_that_the_world_lacks_fails(self) -> None:
         objectives = [{"key": "arrive"}]
         triggers = [{"key": "t", "objective": "gone"}, {"key": "u", "objective": "arrive"}]
-        scenarios = [{"id": "s1", "objective": "gone"}, {"id": "s2", "objective": "arrive"}]
+        scenarios = [{"id": "s1", "objectives": ["gone", "arrive"]}, {"id": "s2", "objectives": ["arrive"]}]
         errors, out = self.check_references(objectives, triggers, scenarios)
         self.assertEqual(errors, 2)
         self.assertIn("Trigger 't' names Objective 'gone'", out)
         self.assertIn("Scenario s1", out)
         errors, out = self.check_references([], triggers[:1], scenarios[:1])
-        self.assertEqual(errors, 2)
+        self.assertEqual(errors, 3)
         self.assertIn("the World has no Objectives", out)
 
     def test_after_needs_an_objective_and_a_repeating_one_warns(self) -> None:
@@ -537,18 +584,55 @@ class ObjectiveValidationTests(unittest.TestCase):
         self.assertEqual(errors, 0)
         self.assertIn("WARN:", out)
 
+    def test_material_marks_keyed_lore_entry_as_reachable(self) -> None:
+        lorebook = {
+            "entries": [
+                {"key": "mat", "name": "Mat", "text": "Text", "mode": "keyed", "keys": []}
+            ]
+        }
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            vd.check_unreachable_keyed_entries(
+                Path("lorebook.json"),
+                lorebook,
+                [],
+                objectives=[{"key": "a", "material": ["mat"]}],
+            )
+        self.assertEqual(output.getvalue(), "")
+
     def test_the_schemas_accept_the_new_fields_and_refuse_a_wrong_shape(self) -> None:
         objectives = vd.load_json(self.SCHEMAS / "objectives.schema.json")
+        world = vd.load_json(self.SCHEMAS / "world.schema.json")
         validator = vd.jsonschema.Draft7Validator
         self.assertEqual(list(validator(objectives).iter_errors(self._objectives())), [])
         extra = [{"key": "a", "direction": "x", "hint": "y"}]
         self.assertNotEqual(list(validator(objectives).iter_errors(extra)), [])
+        bad_needs = [{"key": "a", "direction": "x", "needs": "arrive"}]
+        self.assertNotEqual(list(validator(objectives).iter_errors(bad_needs)), [])
         triggers = vd.load_json(self.SCHEMAS / "triggers.schema.json")
         timed = [{"key": "t", "repeat": False, "objective": "arrive", "after": 3}]
         self.assertEqual(list(validator(triggers).iter_errors(timed)), [])
         self.assertNotEqual(
             list(validator(triggers).iter_errors([{**timed[0], "after": -1}])), []
         )
+        world_doc = {
+            "id": "w",
+            "name": "W",
+            "description": "d",
+            "global_rules": [],
+            "scenarios": [
+                {
+                    "id": "s",
+                    "name": "S",
+                    "description": "d",
+                    "starting_room_id": "r",
+                    "text": "t",
+                    "objectives": ["arrive"],
+                }
+            ],
+        }
+        self.assertEqual(list(validator(world).iter_errors(world_doc)), [])
+        old_world = {**world_doc, "scenarios": [{**world_doc["scenarios"][0], "objective": "arrive"}]}
+        self.assertNotEqual(list(validator(world).iter_errors(old_world)), [])
 
 
 class PersonaFolderTests(unittest.TestCase):

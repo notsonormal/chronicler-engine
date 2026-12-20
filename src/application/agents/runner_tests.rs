@@ -58,7 +58,7 @@ fn test_runner_from_configs_keeps_one_agent_per_hook() {
         characters: &characters,
         present,
         loaded_entries: crate::domain::model::lorebook::LoadedEntries::none(),
-        objective: None,
+        current_objectives: vec![],
     };
     let input = HookInput {
         text: Some("You look around."),

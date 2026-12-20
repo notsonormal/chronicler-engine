@@ -27,7 +27,7 @@ fn state_in(room: &str, event_record: Option<EventRecord>) -> SwipeState {
         event_record,
         loaded_entries: LoadedEntries::new(),
         held_by_repeating_triggers: BTreeSet::new(),
-        objective: None,
+        objectives: crate::domain::model::state::objective_progress::ObjectiveProgress::new(),
     }
 }
 

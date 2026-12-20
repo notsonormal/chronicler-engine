@@ -38,7 +38,7 @@ pub fn generate_options(
     .with_loaded_entries(input.loaded_entries)
     .with_held_by_repeating_triggers(input.held_by_repeating_triggers)
     .with_authors_note(input.authors_note)
-    .with_objective(input.objective)
+    .with_objectives(input.current_objectives)
     .with_options(OptionsBlock {
         direction: input.direction,
         option_count,

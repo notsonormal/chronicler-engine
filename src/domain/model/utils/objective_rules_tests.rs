@@ -1,46 +1,37 @@
 use crate::domain::model::agent::Kind;
-use crate::domain::model::lorebook::Lorebook;
+use crate::domain::model::lorebook::{EntryMode, LoadedEntryKey, LoreEntry, Lorebook};
 use crate::domain::model::objective::Objective;
-use crate::domain::model::quantifier::QuantifierResult;
-use crate::domain::model::state::objective_progress::ObjectiveProgress;
+use crate::domain::model::state::objective_progress::{ObjectiveProgress, ObjectiveState};
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::trigger::{Trigger, TriggerLoads, TriggerNarration};
+use crate::domain::model::utils::game_rules::{apply, objectives_done_by, GameWorld, RulesOutcome};
 use crate::test_support::*;
 
-use super::game_rules_tests::{
-    quantifier, rule_step, rule_step_at, rule_step_of, rules_deps_with_triggers, swipe_in,
-    RulesDeps,
-};
+use super::game_rules_tests::{quantifier, rules_deps_with_triggers, swipe_in, RulesDeps};
 
-// The order of the Objective steps inside `apply` is the rule of the design: the count, the
-// advance that the Quantifier gives, the Triggers on the new state, and the advance that a
-// fired `done_by` Trigger gives. No spec scenario sees the order of the steps inside one apply.
-
-fn objective(key: &str, done_when: Option<&str>, done_by: Option<&str>) -> Objective {
+fn objective(
+    key: &str,
+    done_when: Option<&str>,
+    done_by: Option<&str>,
+    needs: &[&str],
+    material: &[&str],
+) -> Objective {
     Objective {
         key: key.to_string(),
         direction: format!("Direction of {key}."),
         done_when: done_when.map(str::to_string),
         done_by: done_by.map(str::to_string),
+        needs: needs.iter().map(|s| (*s).to_string()).collect(),
+        material: material.iter().map(|s| (*s).to_string()).collect(),
     }
 }
 
-fn at_objective(key: &str, narrations: u32) -> SwipeState {
-    SwipeState {
-        objective: Some(ObjectiveProgress::Current {
-            key: key.to_string(),
-            narrations,
-        }),
-        ..swipe_in("room_1")
-    }
-}
-
-fn objective_trigger(key: &str, objective: &str, after: Option<u32>) -> Trigger {
+fn objective_trigger(key: &str, objective: &str, after: Option<u32>, with_event: bool) -> Trigger {
     Trigger {
         key: key.to_string(),
         character_id: None,
         requirement: None,
-        narration: Some(TriggerNarration {
+        narration: with_event.then(|| TriggerNarration {
             name: key.to_string(),
             narration_prompt: "A direction.".to_string(),
         }),
@@ -60,200 +51,529 @@ fn objective_deps(objectives: Vec<Objective>, triggers: Vec<Trigger>) -> RulesDe
     }
 }
 
-fn done() -> QuantifierResult {
-    QuantifierResult {
-        objective_done: true,
-        ..quantifier(&[], None)
-    }
+fn run_apply(
+    kind: Kind,
+    swipe: &mut SwipeState,
+    done_objectives: &[&str],
+    deps: &RulesDeps,
+    current_message: i64,
+    kept_history_floor: i64,
+) -> RulesOutcome {
+    let world = GameWorld {
+        map: &deps.map,
+        characters: &deps.characters,
+        triggers: &deps.triggers,
+        lorebook: &deps.lorebook,
+        persona_name: &deps.persona.sheet.name,
+        objectives: &deps.objectives,
+    };
+    let done: Vec<String> = done_objectives.iter().map(|k| (*k).to_string()).collect();
+    let outcome = apply(
+        swipe.clone(),
+        &quantifier(&[], None),
+        &done,
+        &world,
+        kind,
+        current_message,
+        kept_history_floor,
+    )
+    .expect("apply succeeds");
+    *swipe = outcome.state.clone();
+    outcome
 }
 
-fn progress(swipe: &SwipeState) -> Option<(&str, u32)> {
-    match swipe.objective.as_ref()? {
-        ObjectiveProgress::Current { key, narrations } => Some((key.as_str(), *narrations)),
-        ObjectiveProgress::Done => None,
+fn starting_swipe(objectives: &[Objective], scenario_objectives: &[&str]) -> SwipeState {
+    let named: Vec<String> = scenario_objectives.iter().map(|s| (*s).to_string()).collect();
+    SwipeState {
+        objectives: ObjectiveProgress::starting(objectives, &named),
+        ..swipe_in("room_1")
     }
 }
 
 fn story_of_three() -> Vec<Objective> {
     vec![
-        objective("a", Some("A happened."), None),
-        objective("b", None, Some("t_b")),
-        objective("c", Some("C happened."), None),
+        objective("a", Some("A happened."), None, &[], &[]),
+        objective("b", None, Some("t_b"), &["a"], &[]),
+        objective("c", Some("C happened."), None, &["b"], &[]),
     ]
 }
 
 #[test]
-fn test_only_a_narration_adds_to_the_count() {
-    let deps = objective_deps(story_of_three(), vec![]);
-    for (kind, expected) in [
-        (Kind::Narration, 3),
-        (Kind::Event, 2),
-        (Kind::Impersonate, 2),
-        (Kind::Draft, 2),
-    ] {
-        let mut swipe = at_objective("a", 2);
-        rule_step_of(kind, &mut swipe, &quantifier(&[], None), &deps).unwrap();
-        assert_eq!(progress(&swipe), Some(("a", expected)), "{kind:?}");
-    }
-}
-
-#[test]
-fn test_a_done_answer_moves_to_the_next_objective_and_restarts_the_count() {
-    let deps = objective_deps(story_of_three(), vec![]);
-    let mut swipe = at_objective("a", 4);
-
-    rule_step(&mut swipe, &done(), &deps).unwrap();
-
-    assert_eq!(progress(&swipe), Some(("b", 0)));
-}
-
-#[test]
-fn test_a_done_answer_is_ignored_when_the_objective_has_no_done_when_or_the_call_asks_none() {
-    let deps = objective_deps(story_of_three(), vec![]);
-    let mut swipe = at_objective("b", 0);
-    rule_step(&mut swipe, &done(), &deps).unwrap();
-    assert_eq!(progress(&swipe), Some(("b", 1)), "a done_by Objective");
-
-    for kind in [Kind::Impersonate, Kind::Draft] {
-        let mut swipe = at_objective("a", 0);
-        rule_step_of(kind, &mut swipe, &done(), &deps).unwrap();
-        assert_eq!(
-            progress(&swipe),
-            Some(("a", 0)),
-            "{kind:?} asks no question"
-        );
-    }
-    let mut swipe = at_objective("a", 0);
-    rule_step_of(Kind::Event, &mut swipe, &done(), &deps).unwrap();
-    assert_eq!(progress(&swipe), Some(("b", 0)), "an event Narration asks");
-}
-
-#[test]
-fn test_one_apply_moves_at_most_one_objective_per_kind_of_advance() {
-    let story = vec![
-        objective("a", Some("A happened."), None),
-        objective("b", Some("B happened."), None),
-        objective("c", None, None),
+fn test_starting_state_from_scenario_marks_named_current_and_transitive_needs_done() {
+    let objectives = vec![
+        objective("a", Some("A."), None, &[], &[]),
+        objective("b", Some("B."), None, &["a"], &[]),
+        objective("c", Some("C."), None, &["b"], &[]),
+        objective("side", Some("Side."), None, &[], &[]),
     ];
-    let deps = objective_deps(story, vec![]);
-    let mut swipe = at_objective("a", 0);
 
-    rule_step(&mut swipe, &done(), &deps).unwrap();
+    let empty_scenario = starting_swipe(&objectives, &[]);
+    assert!(empty_scenario.objectives.is_current("a"));
+    assert!(empty_scenario.objectives.is_current("side"));
+    assert_eq!(empty_scenario.objectives.get("b"), Some(&ObjectiveState::Waiting));
+    assert_eq!(empty_scenario.objectives.get("c"), Some(&ObjectiveState::Waiting));
 
-    assert_eq!(progress(&swipe), Some(("b", 0)), "a does not run on to c");
+    let late_scenario = starting_swipe(&objectives, &["c"]);
+    assert_eq!(
+        late_scenario.objectives.get("a"),
+        Some(&ObjectiveState::Done {
+            started_at: None,
+            ended_at: None,
+        })
+    );
+    assert_eq!(
+        late_scenario.objectives.get("b"),
+        Some(&ObjectiveState::Done {
+            started_at: None,
+            ended_at: None,
+        })
+    );
+    assert_eq!(
+        late_scenario.objectives.get("c"),
+        Some(&ObjectiveState::Current {
+            narrations: 0,
+            started_at: 0,
+        })
+    );
+    assert_eq!(late_scenario.objectives.get("side"), Some(&ObjectiveState::Waiting));
+}
+
+#[test]
+fn test_only_a_narration_adds_to_the_count_of_each_current_objective() {
+    let story = vec![
+        objective("a", Some("A."), None, &[], &[]),
+        objective("b", Some("B."), None, &[], &[]),
+    ];
+    let deps = objective_deps(story.clone(), vec![]);
+    for (kind, expected) in [
+        (Kind::Narration, 1),
+        (Kind::Event, 0),
+        (Kind::Impersonate, 0),
+        (Kind::Draft, 0),
+    ] {
+        let mut swipe = starting_swipe(&story, &[]);
+        run_apply(kind, &mut swipe, &[], &deps, 1, 0);
+        assert_eq!(swipe.objectives.current_narrations("a"), Some(expected), "{kind:?}");
+        assert_eq!(swipe.objectives.current_narrations("b"), Some(expected), "{kind:?}");
+    }
+}
+
+#[test]
+fn test_a_done_objective_skips_every_needed_objective_through_two_steps() {
+    let story = vec![
+        objective("a", Some("A."), None, &[], &[]),
+        objective("b", Some("B."), None, &["a"], &[]),
+        objective("c", Some("C."), None, &["b"], &[]),
+        objective("d", Some("D."), None, &["c"], &[]),
+    ];
+    let deps = objective_deps(story.clone(), vec![]);
+    let mut swipe = starting_swipe(&story, &[]);
+
+    run_apply(Kind::Narration, &mut swipe, &["c"], &deps, 4, 0);
+
+    assert_eq!(
+        swipe.objectives.get("c"),
+        Some(&ObjectiveState::Done {
+            started_at: None,
+            ended_at: Some(4),
+        })
+    );
+    assert_eq!(
+        swipe.objectives.get("b"),
+        Some(&ObjectiveState::Skipped {
+            started_at: None,
+            ended_at: 4,
+        })
+    );
+    assert_eq!(
+        swipe.objectives.get("a"),
+        Some(&ObjectiveState::Skipped {
+            started_at: Some(0),
+            ended_at: 4,
+        })
+    );
+    assert_eq!(
+        swipe.objectives.get("d"),
+        Some(&ObjectiveState::Current {
+            narrations: 0,
+            started_at: 4,
+        })
+    );
+}
+
+#[test]
+fn test_two_objectives_become_current_at_once_when_they_need_the_same_done_objective() {
+    let story = vec![
+        objective("root", Some("Root."), None, &[], &[]),
+        objective("left", Some("Left."), None, &["root"], &[]),
+        objective("right", Some("Right."), None, &["root"], &[]),
+    ];
+    let deps = objective_deps(story.clone(), vec![]);
+    let mut swipe = starting_swipe(&story, &[]);
+
+    run_apply(Kind::Narration, &mut swipe, &["root"], &deps, 2, 0);
+
+    assert!(swipe.objectives.is_ended("root"));
+    assert_eq!(
+        swipe.objectives.get("left"),
+        Some(&ObjectiveState::Current {
+            narrations: 0,
+            started_at: 2,
+        })
+    );
+    assert_eq!(
+        swipe.objectives.get("right"),
+        Some(&ObjectiveState::Current {
+            narrations: 0,
+            started_at: 2,
+        })
+    );
+}
+
+#[test]
+fn test_an_objective_that_needs_two_others_waits_until_both_have_ended() {
+    let story = vec![
+        objective("left", Some("Left."), None, &[], &[]),
+        objective("right", Some("Right."), None, &[], &[]),
+        objective("join", Some("Join."), None, &["left", "right"], &[]),
+    ];
+    let deps = objective_deps(story.clone(), vec![]);
+    let mut swipe = starting_swipe(&story, &[]);
+
+    run_apply(Kind::Narration, &mut swipe, &["left"], &deps, 1, 0);
+    assert_eq!(
+        swipe.objectives.get("join"),
+        Some(&ObjectiveState::Waiting),
+        "join must wait while right is still current"
+    );
+
+    run_apply(Kind::Narration, &mut swipe, &["right"], &deps, 2, 0);
+    assert_eq!(
+        swipe.objectives.get("join"),
+        Some(&ObjectiveState::Current {
+            narrations: 0,
+            started_at: 2,
+        }),
+        "join becomes current once both needs have ended"
+    );
+}
+
+#[test]
+fn test_completing_both_a_dependent_and_its_dependency_in_one_apply_leaves_both_done() {
+    let story = vec![
+        objective("a", Some("A."), None, &[], &[]),
+        objective("b", Some("B."), None, &["a"], &[]),
+    ];
+    let deps = objective_deps(story.clone(), vec![]);
+    let mut swipe = starting_swipe(&story, &[]);
+
+    run_apply(Kind::Narration, &mut swipe, &["b", "a"], &deps, 3, 0);
+
+    assert_eq!(
+        swipe.objectives.get("a"),
+        Some(&ObjectiveState::Done {
+            started_at: Some(0),
+            ended_at: Some(3),
+        })
+    );
+    assert_eq!(
+        swipe.objectives.get("b"),
+        Some(&ObjectiveState::Done {
+            started_at: None,
+            ended_at: Some(3),
+        })
+    );
+}
+
+#[test]
+fn test_ended_objective_never_changes_again_except_by_restoring_earlier_swipe_state() {
+    let story = vec![
+        objective("a", Some("A."), None, &[], &["mat_a"]),
+        objective("b", Some("B."), None, &["a"], &["mat_b"]),
+    ];
+    let mut deps = objective_deps(story.clone(), vec![]);
+    deps.lorebook = Lorebook {
+        character_modes: vec![],
+        entries: vec![
+            LoreEntry {
+                key: "mat_a".to_string(),
+                name: "Mat A".to_string(),
+                text: "A.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec![],
+            },
+            LoreEntry {
+                key: "mat_b".to_string(),
+                name: "Mat B".to_string(),
+                text: "B.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec![],
+            },
+        ],
+    };
+    let before = starting_swipe(&story, &[]);
+    let mut after = before.clone();
+
+    run_apply(Kind::Narration, &mut after, &["b"], &deps, 5, 0);
+    let mat_b = LoadedEntryKey::Lore("mat_b".to_string());
+    assert_eq!(
+        after.objectives.get("a"),
+        Some(&ObjectiveState::Skipped {
+            started_at: Some(0),
+            ended_at: 5,
+        })
+    );
+    assert_eq!(
+        after.objectives.get("b"),
+        Some(&ObjectiveState::Done {
+            started_at: None,
+            ended_at: Some(5),
+        })
+    );
+
+    // Calling apply again cannot turn Skipped `a` into Done or change `ended_at`.
+    run_apply(Kind::Narration, &mut after, &["a", "b"], &deps, 6, 0);
+    assert_eq!(
+        after.objectives.get("a"),
+        Some(&ObjectiveState::Skipped {
+            started_at: Some(0),
+            ended_at: 5,
+        })
+    );
+    assert_eq!(
+        after.objectives.get("b"),
+        Some(&ObjectiveState::Done {
+            started_at: None,
+            ended_at: Some(5),
+        })
+    );
+
+    // Retry restores `before`, undoing the done, the skip, and any material load.
+    let mut retried = before.clone();
+    run_apply(Kind::Narration, &mut retried, &["a"], &deps, 5, 0);
+    assert_eq!(retried.loaded_entries.get(&mat_b), Some(5));
+    assert!(before.objectives.is_current("a"));
+    assert_eq!(before.objectives.get("b"), Some(&ObjectiveState::Waiting));
+    assert_eq!(before.loaded_entries.get(&mat_b), None);
 }
 
 #[test]
 fn test_the_done_by_trigger_of_an_objective_that_just_became_current_waits_for_the_next_apply() {
-    let triggers = vec![objective_trigger("t_b", "b", None)];
+    let triggers = vec![objective_trigger("t_b", "b", None, false)];
     let deps = objective_deps(story_of_three(), triggers);
-    let mut swipe = at_objective("a", 0);
+    let mut swipe = starting_swipe(&deps.objectives, &[]);
 
-    let first = rule_step(&mut swipe, &done(), &deps).unwrap();
+    let first = run_apply(Kind::Narration, &mut swipe, &["a"], &deps, 1, 0);
     assert!(first.fired.is_none(), "held back in the apply that began b");
-    assert_eq!(progress(&swipe), Some(("b", 0)));
+    assert!(swipe.objectives.is_current("b"));
 
-    let second = rule_step(&mut swipe, &quantifier(&[], None), &deps).unwrap();
-    assert_eq!(
-        second.fired.map(|record| record.trigger_key),
-        Some("t_b".to_string())
-    );
-    assert_eq!(
-        progress(&swipe),
-        Some(("c", 0)),
-        "the fired Trigger ended b"
-    );
+    let second = run_apply(Kind::Narration, &mut swipe, &[], &deps, 2, 0);
+    assert!(second.fired.is_none(), "no event trigger");
+    assert!(swipe.objectives.is_ended("b"));
+    assert!(swipe.objectives.is_current("c"));
 }
 
 #[test]
 fn test_a_trigger_of_the_new_objective_that_is_not_the_done_by_fires_in_the_same_apply() {
-    let triggers = vec![objective_trigger("load_only", "b", None)];
+    let triggers = vec![objective_trigger("load_only", "b", None, true)];
     let deps = objective_deps(story_of_three(), triggers);
-    let mut swipe = at_objective("a", 0);
+    let mut swipe = starting_swipe(&deps.objectives, &[]);
 
-    let outcome = rule_step(&mut swipe, &done(), &deps).unwrap();
+    let outcome = run_apply(Kind::Narration, &mut swipe, &["a"], &deps, 1, 0);
 
     assert_eq!(
         outcome.fired.map(|record| record.trigger_key),
-        Some("load_only".to_string()),
-        "the Triggers read the state after the Quantifier's advance"
+        Some("load_only".to_string())
     );
 }
 
 #[test]
-fn test_the_count_includes_the_narration_of_the_apply_before_an_after_trigger_reads_it() {
-    let triggers = vec![objective_trigger("late", "a", Some(2))];
-    let deps = objective_deps(story_of_three(), triggers);
-    let mut swipe = at_objective("a", 0);
+fn test_each_current_objective_keeps_its_own_narration_count_for_after() {
+    let story = vec![
+        objective("a", Some("A."), None, &[], &[]),
+        objective("b", Some("B."), None, &[], &[]),
+    ];
+    let triggers = vec![
+        objective_trigger("late_a", "a", Some(2), true),
+        objective_trigger("early_b", "b", Some(1), true),
+    ];
+    let deps = objective_deps(story.clone(), triggers);
+    let mut swipe = starting_swipe(&story, &[]);
+    swipe.objectives.insert(
+        "a".to_string(),
+        ObjectiveState::Current {
+            narrations: 0,
+            started_at: 0,
+        },
+    );
+    swipe.objectives.insert(
+        "b".to_string(),
+        ObjectiveState::Current {
+            narrations: 0,
+            started_at: 0,
+        },
+    );
 
-    let first = rule_step(&mut swipe, &quantifier(&[], None), &deps).unwrap();
-    assert!(first.fired.is_none(), "1 Narration is short of 2");
-    let second = rule_step(&mut swipe, &quantifier(&[], None), &deps).unwrap();
-    assert!(second.fired.is_some(), "the second Narration reaches 2");
+    let first = run_apply(Kind::Narration, &mut swipe, &[], &deps, 1, 0);
+    assert_eq!(
+        first.fired.map(|record| record.trigger_key),
+        Some("early_b".to_string())
+    );
+    swipe.fired_triggers.insert("early_b".to_string());
+
+    let second = run_apply(Kind::Narration, &mut swipe, &[], &deps, 2, 0);
+    assert_eq!(
+        second.fired.map(|record| record.trigger_key),
+        Some("late_a".to_string())
+    );
 }
 
 #[test]
-fn test_a_trigger_of_another_or_no_current_objective_does_not_match() {
+fn test_a_trigger_of_a_waiting_done_or_skipped_objective_does_not_match() {
     let triggers = vec![
-        objective_trigger("of_b", "b", None),
-        objective_trigger("of_missing", "gone", None),
+        objective_trigger("of_a", "a", None, true),
+        objective_trigger("of_b", "b", None, true),
+        objective_trigger("of_missing", "gone", None, true),
     ];
-    let deps = objective_deps(story_of_three(), triggers.clone());
+    let deps = objective_deps(story_of_three(), triggers);
+    let mut swipe = starting_swipe(&deps.objectives, &[]);
+    swipe.objectives.insert(
+        "a".to_string(),
+        ObjectiveState::Skipped {
+            started_at: Some(0),
+            ended_at: 1,
+        },
+    );
+    swipe.objectives.insert(
+        "b".to_string(),
+        ObjectiveState::Done {
+            started_at: None,
+            ended_at: Some(1),
+        },
+    );
 
-    let mut swipe = at_objective("a", 0);
     assert!(
-        rule_step(&mut swipe, &quantifier(&[], None), &deps)
-            .unwrap()
+        run_apply(Kind::Narration, &mut swipe, &[], &deps, 2, 0)
             .fired
             .is_none()
     );
-
-    let mut done_swipe = SwipeState {
-        objective: Some(ObjectiveProgress::Done),
-        ..swipe_in("room_1")
-    };
-    let mut no_objective = swipe_in("room_1");
-    for swipe in [&mut done_swipe, &mut no_objective] {
-        assert!(
-            rule_step(swipe, &quantifier(&[], None), &deps)
-                .unwrap()
-                .fired
-                .is_none()
-        );
-    }
 }
 
 #[test]
-fn test_the_last_objective_done_leaves_none_current() {
-    let deps = objective_deps(story_of_three(), vec![]);
-    let mut swipe = at_objective("c", 3);
+fn test_a_done_by_trigger_with_an_event_ends_nothing_on_the_matching_narration() {
+    let triggers = vec![objective_trigger("t_b", "b", None, true)];
+    let deps = objective_deps(story_of_three(), triggers);
+    let mut swipe = starting_swipe(&deps.objectives, &["b"]);
 
-    rule_step(&mut swipe, &done(), &deps).unwrap();
-
-    assert_eq!(swipe.objective, Some(ObjectiveProgress::Done));
-    rule_step(&mut swipe, &done(), &deps).unwrap();
+    // Matching Narration queues the event Narration, but leaves `b` Current (Decision 17).
+    let matching = run_apply(Kind::Narration, &mut swipe, &[], &deps, 5, 0);
     assert_eq!(
-        swipe.objective,
-        Some(ObjectiveProgress::Done),
-        "done stays done"
+        matching.fired.as_ref().map(|record| record.trigger_key.as_str()),
+        Some("t_b")
+    );
+    assert!(
+        swipe.objectives.is_current("b"),
+        "if the event call fails, `b` stays current so the Trigger can fire again or be Retriggered"
+    );
+    assert_eq!(swipe.objectives.get("c"), Some(&ObjectiveState::Waiting));
+
+    // When the event Narration succeeds and saves, its state ends `b` and promotes `c`.
+    let event_done = objectives_done_by(&swipe, "t_b", &deps.objectives);
+    assert_eq!(event_done, vec!["b".to_string()]);
+    let done_refs: Vec<&str> = event_done.iter().map(String::as_str).collect();
+    run_apply(Kind::Event, &mut swipe, &done_refs, &deps, 6, 0);
+    assert_eq!(
+        swipe.objectives.get("b"),
+        Some(&ObjectiveState::Done {
+            started_at: Some(0),
+            ended_at: Some(6),
+        })
+    );
+    assert_eq!(
+        swipe.objectives.get("c"),
+        Some(&ObjectiveState::Current {
+            narrations: 0,
+            started_at: 6,
+        })
     );
 }
 
 #[test]
-fn test_a_state_that_names_an_objective_the_world_lacks_moves_nothing_and_fires_nothing() {
-    let deps = objective_deps(story_of_three(), vec![objective_trigger("t", "gone", None)]);
-    let mut swipe = at_objective("gone", 1);
+fn test_a_done_by_trigger_without_an_event_ends_its_objective_on_the_matching_narration() {
+    let triggers = vec![objective_trigger("t_b", "b", None, false)];
+    let deps = objective_deps(story_of_three(), triggers);
+    let mut swipe = starting_swipe(&deps.objectives, &["b"]);
 
-    let outcome = rule_step(&mut swipe, &done(), &deps).unwrap();
+    let outcome = run_apply(Kind::Narration, &mut swipe, &[], &deps, 3, 0);
 
     assert!(outcome.fired.is_none());
-    assert_eq!(progress(&swipe), Some(("gone", 2)), "the count still runs");
+    assert_eq!(
+        swipe.objectives.get("b"),
+        Some(&ObjectiveState::Done {
+            started_at: Some(0),
+            ended_at: Some(3),
+        })
+    );
+    assert_eq!(
+        swipe.objectives.get("c"),
+        Some(&ObjectiveState::Current {
+            narrations: 0,
+            started_at: 3,
+        })
+    );
+}
+
+#[test]
+fn test_material_loads_when_objective_starts_even_if_it_ends_on_that_narration() {
+    let story = vec![
+        objective("chase", Some("Lost heli."), None, &[], &[]),
+        objective(
+            "bridge",
+            Some("Found bar."),
+            None,
+            &["chase"],
+            &["bridge_lore"],
+        ),
+    ];
+    let mut deps = objective_deps(story.clone(), vec![]);
+    deps.lorebook = Lorebook {
+        character_modes: vec![],
+        entries: vec![LoreEntry {
+            key: "bridge_lore".to_string(),
+            name: "Langston Bridge".to_string(),
+            text: "A bar sits near the bridge.".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec![],
+        }],
+    };
+    let mut swipe = starting_swipe(&story, &[]);
+
+    run_apply(Kind::Narration, &mut swipe, &["chase"], &deps, 5, 0);
+    let bridge_lore = LoadedEntryKey::Lore("bridge_lore".to_string());
+    assert_eq!(swipe.loaded_entries.get(&bridge_lore), Some(5));
+    assert_eq!(
+        swipe.objectives.get("bridge"),
+        Some(&ObjectiveState::Current {
+            narrations: 0,
+            started_at: 5,
+        })
+    );
+
+    // Even when `bridge` ends on the very next Narration (its first Narration), its material
+    // was already loaded at Message 5 and `started_at` stays recorded.
+    run_apply(Kind::Narration, &mut swipe, &["bridge"], &deps, 6, 0);
+    assert_eq!(swipe.loaded_entries.get(&bridge_lore), Some(5));
+    assert_eq!(
+        swipe.objectives.get("bridge"),
+        Some(&ObjectiveState::Done {
+            started_at: Some(5),
+            ended_at: Some(6),
+        })
+    );
 }
 
 #[test]
 fn test_a_new_direction_loads_the_keyed_entries_that_it_names_at_the_message_that_ended_the_last() {
-    use crate::domain::model::lorebook::{EntryMode, LoadedEntryKey, LoreEntry};
-
     let mut deps = objective_deps(story_of_three(), vec![]);
     deps.objectives[1].direction = "The vault hums under the floor.".to_string();
     deps.lorebook = Lorebook {
@@ -266,9 +586,9 @@ fn test_a_new_direction_loads_the_keyed_entries_that_it_names_at_the_message_tha
             keys: vec!["vault".to_string()],
         }],
     };
-    let mut swipe = at_objective("a", 0);
+    let mut swipe = starting_swipe(&deps.objectives, &[]);
 
-    rule_step_at(Kind::Narration, &mut swipe, &done(), &deps, 7).unwrap();
+    run_apply(Kind::Narration, &mut swipe, &["a"], &deps, 7, 0);
 
     assert_eq!(
         swipe
@@ -279,44 +599,32 @@ fn test_a_new_direction_loads_the_keyed_entries_that_it_names_at_the_message_tha
 }
 
 #[test]
-fn test_a_done_by_trigger_that_loses_to_an_earlier_event_trigger_keeps_its_objective_current() {
-    let triggers = vec![
-        objective_trigger("first", "b", None),
-        objective_trigger("t_b", "b", None),
-    ];
-    let deps = objective_deps(story_of_three(), triggers);
-    let mut swipe = at_objective("b", 0);
-
-    let first = rule_step(&mut swipe, &quantifier(&[], None), &deps).unwrap();
-    assert_eq!(
-        first.fired.map(|record| record.trigger_key),
-        Some("first".to_string())
+fn test_a_state_that_names_an_objective_the_world_lacks_moves_nothing_and_fires_nothing() {
+    let deps = objective_deps(
+        story_of_three(),
+        vec![objective_trigger("t", "gone", None, true)],
     );
-    assert_eq!(
-        progress(&swipe),
-        Some(("b", 1)),
-        "the done_by Trigger wrote no event yet"
+    let mut swipe = swipe_in("room_1");
+    swipe.objectives.insert(
+        "gone".to_string(),
+        ObjectiveState::Current {
+            narrations: 1,
+            started_at: 0,
+        },
     );
 
-    swipe.fired_triggers.insert("first".to_string());
-    let second = rule_step(&mut swipe, &quantifier(&[], None), &deps).unwrap();
-    assert_eq!(
-        second.fired.map(|record| record.trigger_key),
-        Some("t_b".to_string())
-    );
-    assert_eq!(
-        progress(&swipe),
-        Some(("c", 0)),
-        "its own event ends the Objective"
-    );
+    let outcome = run_apply(Kind::Narration, &mut swipe, &["gone"], &deps, 2, 0);
+
+    assert!(outcome.fired.is_none());
+    assert_eq!(swipe.objectives.current_narrations("gone"), Some(2));
 }
 
 #[test]
 fn test_an_objective_whose_done_by_trigger_the_world_lacks_never_ends() {
     let deps = objective_deps(story_of_three(), vec![]);
-    let mut swipe = at_objective("b", 0);
+    let mut swipe = starting_swipe(&deps.objectives, &["b"]);
 
-    rule_step(&mut swipe, &quantifier(&[], None), &deps).unwrap();
+    run_apply(Kind::Narration, &mut swipe, &[], &deps, 1, 0);
 
-    assert_eq!(progress(&swipe), Some(("b", 1)));
+    assert_eq!(swipe.objectives.current_narrations("b"), Some(1));
 }

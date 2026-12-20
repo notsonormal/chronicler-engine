@@ -105,7 +105,7 @@ impl Scene {
             loaded_entries: &self.loaded_entries,
             held_by_repeating_triggers: &self.held,
             authors_note: "",
-            objective: None,
+            current_objectives: &[],
             direction: None,
         }
     }

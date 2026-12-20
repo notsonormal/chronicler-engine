@@ -16,7 +16,6 @@ use crate::domain::model::game::GameId;
 use crate::domain::model::llm_message::{LlmMessage, LlmMessagesFilter};
 use crate::domain::model::message::Message;
 use crate::domain::model::rewrite::RewriteChat;
-use crate::domain::model::state::objective_progress::ObjectiveProgress;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::story_window::{StoryWindow, StoryWindowEntry};
 use crate::domain::model::tail::Tail;
@@ -186,14 +185,13 @@ impl GameViewQuery {
             loaded_entries: state.loaded_entries.clone(),
             held_by_repeating_triggers: state.held_by_repeating_triggers.clone(),
             objective: state
-                .objective
-                .as_ref()
-                .and_then(ObjectiveProgress::current_key)
-                .map(str::to_string),
+                .objectives
+                .first_current_entry()
+                .map(|(key, _)| key.to_string()),
             objective_narrations: state
-                .objective
-                .as_ref()
-                .and_then(ObjectiveProgress::narrations),
+                .objectives
+                .first_current_entry()
+                .map(|(_, narrations)| narrations),
             narration_history_tail: history_tail,
             narration_history_length: count,
             added_rooms: state.movement.added_rooms.keys().cloned().collect(),

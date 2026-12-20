@@ -19,24 +19,11 @@ struct QuantifierJsonResponse {
     characters_present: Vec<String>,
     #[serde(default)]
     movement: Option<MovementJson>,
-    /// A wrong type reads as false, so a bad answer to this question never costs the
-    /// Characters or the movement.
-    #[serde(default, deserialize_with = "bool_or_false")]
-    objective_done: bool,
-}
-
-fn bool_or_false<'de, D>(deserializer: D) -> Result<bool, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let value = serde_json::Value::deserialize(deserializer)?;
-    Ok(value.as_bool().unwrap_or(false))
 }
 
 struct JsonReport {
     character_ids: Vec<String>,
     movement: Option<MovementJson>,
-    objective_done: bool,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -90,7 +77,6 @@ fn try_parse_json_full(response: &str) -> Result<JsonReport, String> {
                 return Ok(JsonReport {
                     character_ids: parsed.characters_present,
                     movement: parsed.movement,
-                    objective_done: parsed.objective_done,
                 });
             }
             Err(e) => {
@@ -163,7 +149,6 @@ pub(crate) fn read_answer(
         Ok(JsonReport {
             character_ids,
             movement: movement_json,
-            objective_done,
         }) => {
             let valid_ids = known_ids_among(character_ids, known_character_ids);
             tracing::debug!(
@@ -188,7 +173,6 @@ pub(crate) fn read_answer(
                     confidence: QuantifierConfidence::High,
                 },
                 movement: movement.unwrap_or_default(),
-                objective_done,
             };
             return (reading, None);
         }
@@ -206,7 +190,6 @@ pub(crate) fn read_answer(
     let reading = QuantifierReading {
         characters,
         movement: MovementParseResult::default(),
-        objective_done: false,
     };
     (reading, Some(json_error))
 }

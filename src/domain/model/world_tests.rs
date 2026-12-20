@@ -76,7 +76,7 @@ fn test_starting_scenario_serde_roundtrip() {
         text: "".to_string(),
         characters_present: vec![],
         fired_triggers: vec![],
-        objective: None,
+        objectives: vec![],
     };
 
     let json = serde_json::to_string(&scenario).unwrap();

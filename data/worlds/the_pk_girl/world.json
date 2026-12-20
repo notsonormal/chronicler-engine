@@ -21,7 +21,7 @@
             "starting_room_id": "mall_front",
             "text": "The tires of your motorcycle roll to a halt on pavement. As you switch off the engine, the hum decreases to a terminal choke that is replaced without interval by the sound of conversation and carefree laughter. Around you people are moving to and from an open double doorway up a ways to the north: the inviting entrance to Majesty Mall.\n\nIt is relatively early in the evening; the air is cool but not cold, and the night is not yet dark. This is that time when friends are wont to meet together and pursue wholesome recreation in and around the grounds of the mall. Having an atmosphere conducive to pleasant joviality, Majesty Mall has always been a popular hangout, especially among the youth of Rittersburg City. Your particular reason for stopping in tonight is to sample again the ice cream served by the best ice cream parlor in town. You came alone, and you know nobody here.",
             "characters": [],
-            "objective": "an_evening_at_the_mall"
+            "objectives": ["an_evening_at_the_mall"]
         },
         {
             "id": "the_second_morning",
@@ -40,7 +40,7 @@
                 "cellar_rescue",
                 "saffy_in_the_side_room"
             ],
-            "objective": "ethan_and_rosa"
+            "objectives": ["ethan_and_rosa"]
         },
         {
             "id": "laurie_is_gone",
@@ -62,7 +62,7 @@
                 "octal_at_the_warehouse",
                 "laurie_gone_ethan_hurt"
             ],
-            "objective": "where_is_the_base"
+            "objectives": ["where_is_the_base"]
         }
     ],
     "default_scenario_id": "an_evening_at_the_mall",

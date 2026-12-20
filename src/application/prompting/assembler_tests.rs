@@ -1362,7 +1362,7 @@ fn test_redmist_narration_and_impersonate_match_card_probe_irony_and_own_card_la
         authors_note: "",
         rewrite: None,
         options: None,
-        objective: None,
+        current_objectives: &[],
     };
 
     let ctx_narration = make_context(false);

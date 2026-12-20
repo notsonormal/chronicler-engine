@@ -8,6 +8,7 @@ use crate::domain::model::scenario::StartingScenario;
 use crate::domain::model::state::message_types::{MessageKind, MessageType};
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::template::TemplateVars;
+use crate::domain::model::utils::objective_rules::record_objective_start_loads;
 use crate::domain::model::world::WorldCard;
 
 const DEFAULT_START_ROOM_ID: &str = "start";
@@ -86,28 +87,17 @@ fn opening_swipe(
     Swipe::new(text, Maker::WorldOpening, state)
 }
 
-/// An Objective that the Game starts at loads the entries that its direction names at Message 0,
-/// as an Objective that becomes current does later.
+/// Every Objective that the Game starts at loads its `material` and the entries that its
+/// direction names at Message 0, as an Objective that becomes current does later.
 fn record_direction_loads(
     state: &mut SwipeState,
     world: &WorldCard,
     characters: &HashMap<String, CharacterCard>,
 ) {
-    let Some(objective) = state
-        .objective
-        .as_ref()
-        .and_then(|progress| progress.current(&world.objectives))
-    else {
-        return;
-    };
-    world.lorebook.record_matches_at(
-        characters
-            .iter()
-            .map(|(id, card)| (id.as_str(), card.sheet.name.as_str())),
-        &objective.direction,
-        0,
-        &mut state.loaded_entries,
-    );
+    let current = state.objectives.current_objectives(&world.objectives);
+    for objective in current {
+        record_objective_start_loads(state, objective, &world.lorebook, characters, 0, 0);
+    }
 }
 
 pub fn shown_world_description(world: &WorldCard, persona_name: &str) -> Option<String> {

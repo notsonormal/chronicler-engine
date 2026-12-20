@@ -91,7 +91,7 @@ fn run_options(
         loaded_entries,
         held_by_repeating_triggers: &held,
         authors_note,
-        objective: None,
+        current_objectives: &[],
         direction,
     };
     generate_options(

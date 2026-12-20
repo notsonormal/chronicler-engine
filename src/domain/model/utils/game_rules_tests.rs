@@ -83,7 +83,7 @@ fn swipe_with_fired(
         fired_triggers,
         loaded_entries: LoadedEntries::new(),
         held_by_repeating_triggers: BTreeSet::new(),
-        objective: None,
+        objectives: crate::domain::model::state::objective_progress::ObjectiveProgress::new(),
     }
 }
 
@@ -102,7 +102,6 @@ pub(super) fn quantifier(character_ids: &[&str], destination: Option<&str>) -> Q
         present: character_ids.iter().map(|id| id.to_string()).collect(),
         destination: destination.map(str::to_string),
         new_room_description: None,
-        objective_done: false,
     }
 }
 
@@ -127,7 +126,7 @@ pub(super) fn rule_step_of(
         persona_name: &deps.persona.sheet.name,
         objectives: &deps.objectives,
     };
-    let outcome = apply(swipe.clone(), result, &world, kind, 0, 0)?;
+    let outcome = apply(swipe.clone(), result, &[], &world, kind, 0, 0)?;
     *swipe = outcome.state.clone();
     Ok(outcome)
 }
@@ -1387,6 +1386,7 @@ fn rule_step_at_floor(
     let outcome = apply(
         swipe.clone(),
         result,
+        &[],
         &world,
         kind,
         message_id,

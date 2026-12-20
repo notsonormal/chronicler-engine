@@ -83,10 +83,7 @@ impl WorldBundle {
             characters: &self.characters,
             present,
             loaded_entries: &state.loaded_entries,
-            objective: state
-                .objective
-                .as_ref()
-                .and_then(|progress| progress.current(&self.world.objectives)),
+            current_objectives: state.objectives.current_objectives(&self.world.objectives),
         }
     }
 }

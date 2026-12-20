@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeSet, HashSet};
 
-use serde::{Deserialize, Serialize};
+use serde::{de, Deserialize, Deserializer, Serialize};
 
 use crate::domain::model::lorebook::{LoadedEntries, LoadedEntryKey, Lorebook};
 use crate::domain::model::map::{MapDef, Room};
@@ -17,7 +17,7 @@ use super::objective_progress::ObjectiveProgress;
 use super::scene_state::SceneState;
 use super::event_record::EventRecord;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SwipeState {
     pub movement: MovementState,
     pub scene: SceneState,
@@ -30,9 +30,61 @@ pub struct SwipeState {
     pub loaded_entries: LoadedEntries,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub held_by_repeating_triggers: BTreeSet<LoadedEntryKey>,
-    /// `None` in a World without Objectives.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub objective: Option<ObjectiveProgress>,
+    /// Empty in a World without Objectives.
+    #[serde(default, skip_serializing_if = "ObjectiveProgress::is_empty")]
+    pub objectives: ObjectiveProgress,
+}
+
+#[derive(Deserialize)]
+struct SwipeStateWire {
+    movement: MovementState,
+    scene: SceneState,
+    encounters: Encounters,
+    #[serde(default)]
+    fired_triggers: BTreeSet<String>,
+    #[serde(default)]
+    event_record: Option<EventRecord>,
+    #[serde(default)]
+    loaded_entries: LoadedEntries,
+    #[serde(default)]
+    held_by_repeating_triggers: BTreeSet<LoadedEntryKey>,
+    #[serde(default)]
+    objectives: ObjectiveProgress,
+    #[serde(default, deserialize_with = "legacy_objective_present")]
+    objective: bool,
+}
+
+fn legacy_objective_present<'de, D>(deserializer: D) -> Result<bool, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let _ = de::IgnoredAny::deserialize(deserializer)?;
+    Ok(true)
+}
+
+impl<'de> Deserialize<'de> for SwipeState {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let wire = SwipeStateWire::deserialize(deserializer)?;
+        if wire.objective {
+            return Err(de::Error::custom(
+                "This database uses the old single-objective swipe state format (`objective`). \
+                 There is no automatic upgrade step; please start a new database.",
+            ));
+        }
+        Ok(Self {
+            movement: wire.movement,
+            scene: wire.scene,
+            encounters: wire.encounters,
+            fired_triggers: wire.fired_triggers,
+            event_record: wire.event_record,
+            loaded_entries: wire.loaded_entries,
+            held_by_repeating_triggers: wire.held_by_repeating_triggers,
+            objectives: wire.objectives,
+        })
+    }
 }
 
 impl SwipeState {
@@ -52,9 +104,11 @@ impl SwipeState {
             event_record: None,
             loaded_entries: LoadedEntries::new(),
             held_by_repeating_triggers: BTreeSet::new(),
-            objective: ObjectiveProgress::starting(
+            objectives: ObjectiveProgress::starting(
                 objectives,
-                scenario.and_then(|scenario| scenario.objective.as_deref()),
+                scenario
+                    .map(|scenario| scenario.objectives.as_slice())
+                    .unwrap_or(&[]),
             ),
         };
         if let Some(scenario) = scenario {

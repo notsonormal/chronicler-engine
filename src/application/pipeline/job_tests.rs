@@ -33,14 +33,14 @@ use crate::test_support::{
 };
 
 fn seed_opening_narration(storage: &Storage, game_id: GameId, present: &[&str]) {
-    seed_opening_narration_with_objective(storage, game_id, present, None);
+    seed_opening_narration_with_objective(storage, game_id, present, ObjectiveProgress::new());
 }
 
 fn seed_opening_narration_with_objective(
     storage: &Storage,
     game_id: GameId,
     present: &[&str],
-    objective: Option<ObjectiveProgress>,
+    objectives: ObjectiveProgress,
 ) {
     let opening_state = SwipeState {
         movement: MovementState::at("room_1"),
@@ -52,7 +52,7 @@ fn seed_opening_narration_with_objective(
         event_record: None,
         loaded_entries: LoadedEntries::new(),
         held_by_repeating_triggers: BTreeSet::new(),
-        objective,
+        objectives,
     };
     let opening = Message::new(
         MessageType::Narration,
@@ -737,7 +737,7 @@ fn quantifier_and_options_calls_apply_stored_card_changes_over_world_and_persona
         event_record: None,
         loaded_entries: LoadedEntries::default(),
         held_by_repeating_triggers: BTreeSet::new(),
-        objective: None,
+        objectives: ObjectiveProgress::new(),
     };
     let opening = Message::new(
         MessageType::Narration,
@@ -860,7 +860,7 @@ fn test_quantifier_sees_role_change_copied_on_used_draft() {
         event_record: None,
         loaded_entries: LoadedEntries::default(),
         held_by_repeating_triggers: BTreeSet::new(),
-        objective: None,
+        objectives: ObjectiveProgress::new(),
     };
     let opening = Message::new(
         MessageType::Narration,
@@ -963,7 +963,7 @@ fn options_job_reads_story_memory_and_older_history_without_calling_memory_write
         event_record: None,
         loaded_entries: LoadedEntries::default(),
         held_by_repeating_triggers: BTreeSet::new(),
-        objective: None,
+        objectives: ObjectiveProgress::new(),
     };
     storage
         .transaction(game_id, tx_token(), |tx| {
@@ -1067,6 +1067,8 @@ fn test_objective_lead_in_shows_in_narration_event_and_options_and_not_impersona
             direction: direction.to_string(),
             done_when: None,
             done_by: None,
+            needs: vec![],
+            material: vec![],
         }])
         .trigger(Trigger {
             key: "knock".to_string(),
@@ -1089,7 +1091,7 @@ fn test_objective_lead_in_shows_in_narration_event_and_options_and_not_impersona
         &storage,
         game_id,
         &[],
-        ObjectiveProgress::starting(&data.world.objectives, None),
+        ObjectiveProgress::starting(&data.world.objectives, &[]),
     );
 
     let model = Arc::new(

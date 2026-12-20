@@ -51,7 +51,7 @@ pub struct NarrationValues<'a> {
     pub loaded_entries: &'a LoadedEntries,
     pub held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
     pub authors_note: &'a str,
-    pub objective: Option<&'a Objective>,
+    pub current_objectives: &'a [Objective],
 }
 
 /// The reserved cut and the story memory writer calls of one Step must read the same load.
@@ -71,7 +71,7 @@ pub struct NarrationLoad {
     pub loaded_entries: LoadedEntries,
     pub held_by_repeating_triggers: BTreeSet<LoadedEntryKey>,
     pub authors_note: String,
-    pub objective: Option<Objective>,
+    pub current_objectives: Vec<Objective>,
 }
 
 impl NarrationValues<'_> {
@@ -99,7 +99,7 @@ impl NarrationLoad {
             loaded_entries: &self.loaded_entries,
             held_by_repeating_triggers: &self.held_by_repeating_triggers,
             authors_note: &self.authors_note,
-            objective: self.objective.as_ref(),
+            current_objectives: &self.current_objectives,
         }
     }
 
@@ -337,7 +337,7 @@ impl Narrator {
         .with_loaded_entries(loaded_entries)
         .with_held_by_repeating_triggers(values.held_by_repeating_triggers)
         .with_authors_note(values.authors_note)
-        .with_objective(values.objective);
+        .with_objectives(values.current_objectives);
         let generation = match writing {
             Writing::Generation(generation) => generation,
             Writing::Draft(rewrite) => {
@@ -351,7 +351,7 @@ impl Narrator {
             Generation::Narration { guide } => context.with_guide(guide.clone()),
             Generation::Event(_) => context,
             // A Draft of typed input writes a player attempt, which no direction steers.
-            Generation::TypedInputDraft => context.with_objective(None),
+            Generation::TypedInputDraft => context.with_objectives(&[]),
         }
     }
 

@@ -83,7 +83,7 @@ impl Fixture {
                 loaded_entries: LoadedEntries::none(),
                 held_by_repeating_triggers: PromptContext::empty_held(),
                 authors_note: "",
-                objective: None,
+                current_objectives: &[],
             },
         }
     }
@@ -804,6 +804,8 @@ fn test_the_direction_of_the_current_objective_shows_only_in_a_call_that_writes_
         direction: "The storm presses against the shutters.".to_string(),
         done_when: None,
         done_by: None,
+        needs: vec![],
+        material: vec![],
     };
     let lead_in = "Where the author wants the story to go next. It has not happened unless the story above shows it.";
     let shown =
@@ -845,7 +847,7 @@ fn test_the_direction_of_the_current_objective_shows_only_in_a_call_that_writes_
             ScriptedModel::new().narration("You look around.")
         });
         let mut values = fixture.narration(&history, "I look.").values;
-        values.objective = Some(&objective);
+        values.current_objectives = std::slice::from_ref(&objective);
         let preset = prompt_preset();
         let narrator = narrator(Arc::clone(&model));
         let call = CallSettings::of(
