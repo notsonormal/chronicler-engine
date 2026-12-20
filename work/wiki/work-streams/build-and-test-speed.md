@@ -4,7 +4,7 @@ Goal: keep `python build.py` fast and stop parallel agents from blocking or star
 
 ## Where the work lives
 
-- Open map: [Port Chronicler to Go](../../wayfinder-maps/go-port/map.md) (execution map; ticket 01 setup and ticket 02 D1 Job/busy-state design resolved on 2026-12-19/20; ticket 03 D2 storage design claimed on 2026-12-20).
+- Open map: [Port Chronicler to Go](../../wayfinder-maps/go-port/map.md) (execution map; tickets 01 setup, 02 D1 Job/busy-state design, and 03 D2 storage design resolved on 2026-12-19/20; Go `CODING_STANDARDS.md` and domain naming cleanup merged to Go `main` at `5b45a73`; [autonomous execution plan](../../wayfinder-maps/go-port/assets/execution-plan.md) drafted for tickets 04 to 19).
 - Closed map: [Decide whether to port to Go (`language-port`)](../../_closed/language-port/map.md) (charted 2026-12-18, closed 2026-12-19 after approving the Go port plan). Background: [Language choice for local agents, 2026-12](../reports/language-choice-for-local-agents-2026-12.md).
 
 - Closed map: [Lean and fast integration and browser tests](../../_closed/test-suite-lean/map.md) (charted 2026-12-13, closed 2026-12-17; absorbed issues 20 and 49, shared scope with [Test quality](test-quality.md)). Its final ticket found that on `wsl` (8 CPUs) `browser` wall time is bound by nextest's 3 test threads, not CPU, and that the map's 2026-12-13 baseline numbers came from the 3-CPU `minipc`: compare benchmarks on one host.
