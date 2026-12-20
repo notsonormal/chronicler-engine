@@ -1448,7 +1448,7 @@ async fn test_the_options_call_shows_the_direction_of_the_current_objective_http
         .user_prompt();
     let note = prompt.find("</AuthorsNote>").expect("the note shows");
     let objective = prompt
-        .find("<Objective>\nThe storm presses against the shutters.\n</Objective>")
+        .find("<Objective>\nWhere the author wants the story to go next. It has not happened unless the story above shows it.\nThe storm presses against the shutters.\n</Objective>")
         .unwrap_or_else(|| panic!("the direction shows: {prompt}"));
     assert!(note < objective, "the Objective follows the note: {prompt}");
 }

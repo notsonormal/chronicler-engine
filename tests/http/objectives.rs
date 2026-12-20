@@ -110,8 +110,10 @@ fn fired(state: &AppState) -> Vec<String> {
         .collect()
 }
 
+const OBJECTIVE_LEAD_IN: &str = "Where the author wants the story to go next. It has not happened unless the story above shows it.";
+
 fn block_of(direction: &str) -> String {
-    format!("<Objective>\n{direction}\n</Objective>")
+    format!("<Objective>\n{OBJECTIVE_LEAD_IN}\n{direction}\n</Objective>")
 }
 
 fn assert_between(text: &str, block: &str, before: &str, after: &str) {
@@ -188,7 +190,8 @@ async fn test_an_impersonate_shows_no_direction_asks_no_question_and_adds_nothin
 
     let impersonate = calls_of(&model, Role::Narrator).pop().expect("the call");
     assert!(
-        !impersonate.user_prompt().contains("<Objective>"),
+        !impersonate.user_prompt().contains("<Objective>")
+            && !impersonate.user_prompt().contains(OBJECTIVE_LEAD_IN),
         "{}",
         impersonate.user_prompt()
     );

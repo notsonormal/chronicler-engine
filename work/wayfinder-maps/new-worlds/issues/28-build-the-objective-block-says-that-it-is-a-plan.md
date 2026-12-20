@@ -1,7 +1,7 @@
 # Build: the Objective block says that it is a plan
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: none
 
 ## Question
@@ -43,3 +43,43 @@ Make the `<Objective>` block say what it is: where the author wants the story to
 
 - **The narrator stops following the direction.** "It has not happened" could make the narrator push less. The outside check shows one event Narration. Ticket 31 and the owner's play show more. If the narrator ignores the direction, the report of ticket 31 says so.
 - **A test compares a whole prompt with a stored text.** Update the stored text in the same commit, and name the file in the report.
+
+## Answer
+
+`render_objective` in `src/application/prompting/builders/sections.rs` now places a fixed lead-in inside the `<Objective>` block before the rendered direction (`OBJECTIVE_LEAD_IN`, followed by `\n` and the trimmed direction):
+
+`Where the author wants the story to go next. It has not happened unless the story above shows it.`
+
+Because `render_non_blank_layer` still skips blank bodies, a missing or whitespace-only direction emits no `<Objective>` block.
+
+### Changed files
+
+- `src/application/prompting/builders/sections.rs` — added `OBJECTIVE_LEAD_IN` and passed it to `render_non_blank_layer` in `render_objective`.
+- `src/application/prompting/builders/sections_tests.rs` — added `test_render_objective_renders_lead_in_and_omits_blank_direction`.
+- `src/application/narration/narrator_tests.rs` — updated `shown` in `test_the_direction_of_the_current_objective_shows_only_in_a_call_that_writes_the_story` and checked the lead-in presence/absence across all 6 writing kinds.
+- `src/application/pipeline/job_tests.rs` — added `test_objective_lead_in_shows_in_narration_event_and_options_and_not_impersonate` and `seed_opening_narration_with_objective`.
+- `tests/http/objectives.rs` — updated `block_of` and asserted Impersonate omits the lead-in in Scenario 2.
+- `tests/http/options.rs` — updated Scenario 31 (`test_the_options_call_shows_the_direction_of_the_current_objective_http`).
+- `docs/specs/objectives.md` — updated line 3 and Scenarios 1 and 2.
+- `docs/specs/options.md` — updated Scenario 31.
+- `docs/diataxis/explanation/prompt_system_design.md` — updated "The Objective after the Author's Note".
+- `docs/diataxis/reference/narrative/prompt_system.md` — updated Layer 7 to note the plan lead-in before the direction.
+
+### Outside check evidence
+
+Run against probe server port `3063` with fresh `db/chronicler_3063.db` using `scripts/trial.py run` (`the_pk_girl`, `jake_calloway`, `an_evening_at_the_mall`, 8 Cycles, `opencode-go-deepseek-v4.1-flash`, `options_always_on: false`). Evidence: `~/.local/share/chronicler-evidence/new-worlds/ticket-28-check/trial-1/` (141,349 tokens total; kidnapping event Narration is `calls/00025-event-narration.md`).
+
+- **`<Objective>` block of `calls/00025-event-narration.md`:**
+
+```xml
+<Objective>
+Where the author wants the story to go next. It has not happened unless the story above shows it.
+Laurie begs Jake Calloway to follow the helicopter and climbs on behind him. She says that there is no time. The helicopter went west, and Langston Bridge is the only lead.
+</Objective>
+```
+
+- **Last paragraph of `calls/00025-event-narration.md`:**
+
+> They haul her toward the exit, her shoes dragging, and Cassie's hands open and close on nothing. Laurie is already moving, and she is not screaming. The glass door of the ice cream case cracks clean across as she passes it, and nobody hearing it has time to wonder why.
+
+- **Ride under way?** No. The men are still hauling Cassie toward the parlor exit while Laurie follows them; Jake and Laurie have not yet gone outside or mounted the motorcycle.

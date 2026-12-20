@@ -73,6 +73,8 @@ The note is the player's own configuration, like a preset. So it renders templat
 
 A World can give the narrator the direction of its current Objective. The direction is pressure from the world and the Characters that steers the story towards its next step. The `<Objective>` block stands after `<AuthorsNote>` in the same last user message. It stands there for the reason the note does: the Character cards above the history must not outweigh it. The note comes first, because the player's own change of the World outranks the author's plan for the story. The block is a fixed layer after the history, so it costs no cache and the history space counts it.
 
+The block opens with a fixed lead-in. It tells the model that the direction is where the author wants the story to go next. It adds that the direction has not happened unless the story above shows it. A direction can describe a later beat, so every call that reads the block needs that warning not to run ahead of the story. The lead-in names no call, because a Rewrite of a Narration reads "the story above" too.
+
 Only the current direction shows. A later one would let the narrator hurry to it, and an earlier one is over.
 
 Two calls see no direction. The story memory writer records what happened, and a plan in its prompt would read as a fact. An Impersonate writes what the Persona says or does next. A direction is pressure on the world, so it would turn the Persona into a tool of the plot.

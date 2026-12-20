@@ -2,12 +2,13 @@ use proptest::prelude::*;
 
 use super::sections::{
     render_character_card, render_character_cards_block, render_characters_present_names,
-    render_loaded_lore_block, render_persona_block, render_persona_extras_block,
+    render_loaded_lore_block, render_objective, render_persona_block, render_persona_extras_block,
     render_world_knowledge_layers, sanitize_for_prompt, DRAMATIC_IRONY_CLOSING_LINE,
     LOADED_LORE_ADDED_HEADER,
 };
 use crate::domain::model::character::{CharacterCard, CharacterSheet, PersonaCard, Relationship};
 use crate::domain::model::lorebook::{CharacterMode, EntryMode, LoadedEntryKey, LoreEntry, Lorebook};
+use crate::domain::model::objective::Objective;
 use crate::domain::model::template::TemplateVars;
 use crate::test_support::fixtures::create_test_world;
 use std::collections::BTreeSet;
@@ -438,5 +439,30 @@ fn test_all_keyed_characters_omit_character_cards_and_loaded_lore_sorts_entries(
     assert!(
         block.contains("- Bea: Works with Julian and Bea."),
         "{block}"
+    );
+}
+
+#[test]
+fn test_render_objective_renders_lead_in_and_omits_blank_direction() {
+    let vars = TemplateVars::new("Julian");
+    assert_eq!(render_objective(None, &vars), "");
+
+    let blank = Objective {
+        key: "blank".to_string(),
+        direction: "   \n  ".to_string(),
+        done_when: None,
+        done_by: None,
+    };
+    assert_eq!(render_objective(Some(&blank), &vars), "");
+
+    let active = Objective {
+        key: "arrive".to_string(),
+        direction: "  {{user}} faces the storm at the gate.  ".to_string(),
+        done_when: None,
+        done_by: None,
+    };
+    assert_eq!(
+        render_objective(Some(&active), &vars),
+        "<Objective>\nWhere the author wants the story to go next. It has not happened unless the story above shows it.\nJulian faces the storm at the gate.\n</Objective>\n"
     );
 }

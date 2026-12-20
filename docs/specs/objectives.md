@@ -1,6 +1,6 @@
 # Feature Spec: Objectives
 
-A World can hold an ordered list of Objectives. One is current in a Game at a time. The narrator sees the direction of the current one, in a `<Objective>` block that stands after the Author's Note. The Quantifier decides when an Objective with a "done when" sentence is done, and a Trigger named by `done_by` ends the others. The debug state shows the current Objective's key and its count of Narrations.
+A World can hold an ordered list of Objectives. One is current in a Game at a time. The direction of the current one shows in a `<Objective>` block after the Author's Note, with a plan lead-in. That lead-in states where the author wants the story to go, and that it has not happened unless the story above shows it. The Quantifier decides when an Objective with a "done when" sentence is done, and a Trigger named by `done_by` ends the others. The debug state shows the current Objective's key and its count of Narrations.
 
 Endpoints:
 - `POST /action`
@@ -17,7 +17,7 @@ Given a Game in a World with the Objectives "arrive", "leave" and "end", and an 
 And a Trigger that fires on the first Action while "arrive" is current
 When the client POST /action with command="look"
 And the Game is no longer busy
-Then the Narration call and the event Narration call hold the direction of "arrive" in an <Objective> block after the </AuthorsNote> block and before <WritingStyle>
+Then the Narration call and the event Narration call hold the direction of "arrive" after the plan lead-in inside an <Objective> block after the </AuthorsNote> block and before <WritingStyle>
 And no call holds the direction of "leave" or "end"
 And no Quantifier call holds a direction
 ```
@@ -28,7 +28,7 @@ And no Quantifier call holds a direction
 Given a Game in a World whose current Objective has a "done when" sentence
 When the client POST /action with command="/impersonate"
 And the Game is no longer busy
-Then the Impersonate call holds no <Objective> block
+Then the Impersonate call holds no <Objective> block and no plan lead-in
 And the Quantifier call after it holds no done question
 And the debug state shows the Objective "arrive" with 0 Narrations, even if the Quantifier answers that it is done
 When the client POST /action with command="look"

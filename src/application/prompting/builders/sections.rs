@@ -79,6 +79,8 @@ pub(crate) fn render_authors_note(authors_note: &str, vars: &TemplateVars) -> St
     render_non_blank_layer("<AuthorsNote>", "", note.trim(), "</AuthorsNote>")
 }
 
+const OBJECTIVE_LEAD_IN: &str = "Where the author wants the story to go next. It has not happened unless the story above shows it.\n";
+
 /// The direction is data of the World's author, so it renders template variables like the
 /// Author's Note and is not sanitized.
 pub(crate) fn render_objective(objective: Option<&Objective>, vars: &TemplateVars) -> String {
@@ -86,7 +88,12 @@ pub(crate) fn render_objective(objective: Option<&Objective>, vars: &TemplateVar
         return String::new();
     };
     let direction = vars.render(&objective.direction);
-    render_non_blank_layer("<Objective>", "", direction.trim(), "</Objective>")
+    render_non_blank_layer(
+        "<Objective>",
+        OBJECTIVE_LEAD_IN,
+        direction.trim(),
+        "</Objective>",
+    )
 }
 
 pub(crate) fn build_post_history_prompt(preset: &PromptPreset, vars: &TemplateVars) -> String {

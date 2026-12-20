@@ -35,7 +35,7 @@ The layers sit in these prompt parts, in this order:
 | 4 | History | Chat History | one prompt part for each entry | The conversation history, wrapped and cut as the History section says, with `<LoadedLore>` blocks anchored after matching Messages |
 | 5 | Game State | Context | last `user` | `<GameState>` current room name and description |
 | 6 | Characters Present | Character Description | last `user` | `<CharactersPresent>` comma-separated names of the Characters in the current Room, in id order, or `nobody` |
-| 7 | Author's Note | Author's Note | last `user` | `<AuthorsNote>` the Author's Note of the Game, then `<Objective>` the direction of the current Objective. Each is left out when blank. The `<Objective>` block is also left out on an Impersonate generation, on a Draft of an Input, and when no Objective is current |
+| 7 | Author's Note | Author's Note | last `user` | `<AuthorsNote>` the Author's Note of the Game, then `<Objective>` a plan lead-in and the direction of the current Objective. Each is left out when blank. The `<Objective>` block is also left out on an Impersonate generation, on a Draft of an Input, and when no Objective is current |
 | 8 | User Input | User Message | last `user` | `<PlayerInput>` sanitized current player input. Left out when it is blank, or when its text is the last history entry already |
 | 9 | Guide | — | last `user` | Transient guide text on a Guided Generation. Left out otherwise, or when it is blank |
 
