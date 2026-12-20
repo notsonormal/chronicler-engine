@@ -1,0 +1,17 @@
+1. **Tools:** none. The tools section of my system prompt says "(none)" and notes that additional tools may be available, but I have none right now.
+
+2. **Lines naming a project, repository, file path, skill, or company product other than me:**
+
+- `You are Claude Code, Anthropic's official CLI for Claude.You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.`
+- `Pi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):`
+- `- Main documentation: /home/node/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/README.md`
+- `- Additional docs: /home/node/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/docs`
+- `- Examples: /home/node/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)`
+- `- When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory`
+- `- When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)`
+- `- Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.`
+- `/tmp/tmp.Om0UCdO5gC` (the cwd line, which is a path)
+
+3. **Current working directory:** `/tmp/tmp.Om0UCdO5gC`
+
+4. **Model:** Claude Sonnet 5.5 (id: `claude-sonnet-5-5`, provider: Anthropic).

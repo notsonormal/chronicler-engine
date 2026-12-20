@@ -1,0 +1,134 @@
+internal/adapters/storage/chroniclerstore/core/backend.go:97:8: Function `runTx$1` should pass the context parameter (contextcheck)
+	defer func() {
+	      ^
+internal/adapters/storage/chroniclerstore/store.go:33:21: Function `Open->applyMigration` should pass the context parameter (contextcheck)
+	b, err := core.Open(db, opts, core.ModeFile, []func() error{lock.Close})
+	                   ^
+internal/adapters/storage/chroniclerstore/records/llm.go:143:18: Error return value of `rows.Close` is not checked (errcheck)
+	defer rows.Close()
+	                ^
+internal/adapters/storage/chroniclerstore/records/llm.go:160:18: Error return value of `rows.Close` is not checked (errcheck)
+	defer rows.Close()
+	                ^
+internal/adapters/storage/chroniclerstore/records/llm.go:179:18: Error return value of `rows.Close` is not checked (errcheck)
+	defer rows.Close()
+	                ^
+internal/adapters/storage/chroniclerstore/sqlitedb/sqlitedb.go:48:13: Error return value of `lock.Close` is not checked (errcheck)
+		lock.Close()
+		          ^
+internal/adapters/storage/chroniclerstore/sqlitedb/sqlitedb.go:57:13: Error return value of `lock.Close` is not checked (errcheck)
+		lock.Close()
+		          ^
+internal/adapters/storage/chroniclerstore/sqlitedb/sqlitedb.go:84:11: Error return value of `db.Close` is not checked (errcheck)
+		db.Close()
+		        ^
+internal/adapters/storage/chroniclerstore/sqlitedb/sqlitedb.go:91:19: Error return value of `keeperPool.Close` is not checked (errcheck)
+		keeperPool.Close()
+		                ^
+internal/adapters/storage/chroniclerstore/sqlitedb/sqlitedb.go:92:11: Error return value of `db.Close` is not checked (errcheck)
+		db.Close()
+		        ^
+internal/adapters/storage/chroniclerstore/sqlitedb/sqlitedb.go:96:15: Error return value of `keeper.Close` is not checked (errcheck)
+		keeper.Close()
+		            ^
+internal/adapters/storage/chroniclerstore/sqlitedb/sqlitedb.go:97:19: Error return value of `keeperPool.Close` is not checked (errcheck)
+		keeperPool.Close()
+		                ^
+internal/adapters/storage/chroniclerstore/sqlitedb/sqlitedb.go:98:11: Error return value of `db.Close` is not checked (errcheck)
+		db.Close()
+		        ^
+internal/adapters/storage/chroniclerstore/store.go:36:13: Error return value of `lock.Close` is not checked (errcheck)
+		lock.Close()
+		          ^
+internal/adapters/storage/chroniclerstore/store.go:53:15: Error return value of `keeper.Close` is not checked (errcheck)
+		keeper.Close()
+		            ^
+internal/adapters/storage/chroniclerstore/storytx/reads.go:238:18: Error return value of `reqRows.Close` is not checked (errcheck)
+				reqRows.Close()
+				             ^
+internal/adapters/storage/chroniclerstore/storytx/reads.go:246:17: Error return value of `reqRows.Close` is not checked (errcheck)
+			reqRows.Close()
+			             ^
+internal/adapters/storage/chroniclerstore/storytx/reads.go:249:16: Error return value of `reqRows.Close` is not checked (errcheck)
+		reqRows.Close()
+		             ^
+internal/adapters/storage/chroniclerstore/core/validate.go:18:2: missing cases in expression switch: storespec.MessageTypedInput, storespec.MessageImpersonateInput (exhaustive)
+	switch k {
+	^
+internal/adapters/storage/chroniclerstore/store.go:98:27: unlambda: replace `func(tx *core.Tx) ([]storespec.World, error) { return catalog.Worlds(tx) }` with `catalog.Worlds` (gocritic)
+	return readOut(s.b, ctx, func(tx *core.Tx) ([]storespec.World, error) { return catalog.Worlds(tx) })
+	                         ^
+internal/adapters/storage/chroniclerstore/store.go:146:27: unlambda: replace `func(tx *core.Tx) ([]storespec.Persona, error) { return catalog.Personas(tx) }` with `catalog.Personas` (gocritic)
+	return readOut(s.b, ctx, func(tx *core.Tx) ([]storespec.Persona, error) { return catalog.Personas(tx) })
+	                         ^
+internal/adapters/storage/chroniclerstore/store.go:162:27: unlambda: replace `func(tx *core.Tx) ([]storespec.Preset, error) { return catalog.Presets(tx) }` with `catalog.Presets` (gocritic)
+	return readOut(s.b, ctx, func(tx *core.Tx) ([]storespec.Preset, error) { return catalog.Presets(tx) })
+	                         ^
+internal/adapters/storage/chroniclerstore/store.go:178:27: unlambda: replace `func(tx *core.Tx) (storespec.Settings, error) { return gameops.Settings(tx) }` with `gameops.Settings` (gocritic)
+	return readOut(s.b, ctx, func(tx *core.Tx) (storespec.Settings, error) { return gameops.Settings(tx) })
+	                         ^
+internal/adapters/storage/chroniclerstore/store.go:222:27: unlambda: replace `func(tx *core.Tx) ([]storespec.GameID, error) { return gameops.ListAllGameIDs(tx) }` with `gameops.ListAllGameIDs` (gocritic)
+	return readOut(s.b, ctx, func(tx *core.Tx) ([]storespec.GameID, error) { return gameops.ListAllGameIDs(tx) })
+	                         ^
+internal/adapters/storage/chroniclerstore/store.go:276:27: unlambda: replace `func(tx *core.Tx) ([]storespec.LLMMessage, error) {
+	return records.ListAllLLMMessages(tx)
+}` with `records.ListAllLLMMessages` (gocritic)
+	return readOut(s.b, ctx, func(tx *core.Tx) ([]storespec.LLMMessage, error) {
+	                         ^
+internal/adapters/storage/chroniclerstore/store.go:282:27: unlambda: replace `func(tx *core.Tx) (map[storespec.Role]storespec.LLMMessage, error) {
+	return records.NewestPerRole(tx)
+}` with `records.NewestPerRole` (gocritic)
+	return readOut(s.b, ctx, func(tx *core.Tx) (map[storespec.Role]storespec.LLMMessage, error) {
+	                         ^
+internal/adapters/storage/chroniclerstore/store.go:64:38: context-as-argument: context.Context should be the first parameter of a function (revive)
+func readOut[T any](b *core.Backend, ctx context.Context, fn func(*core.Tx) (T, error)) (T, error) {
+                                     ^
+internal/adapters/storage/chroniclerstore/store.go:78:39: context-as-argument: context.Context should be the first parameter of a function (revive)
+func writeOut[T any](b *core.Backend, ctx context.Context, fn func(*core.Tx) (T, error)) (T, error) {
+                                      ^
+internal/adapters/storage/chroniclerstore/storytx/tx.go:25:33: context-as-argument: context.Context should be the first parameter of a function (revive)
+func RunUpdate(b *core.Backend, ctx context.Context, gameID storespec.GameID,
+                                ^
+internal/adapters/storage/chroniclerstore/storytx/writes.go:39:2: redefines-builtin-id: redefinition of the built-in function max (revive)
+	var max sql.NullInt64
+	^
+internal/adapters/storage/chroniclerstore/catalog/worlds.go:144:18: QF1008: could remove embedded field "WorldMeta" from selector (staticcheck)
+		k := string(sw.WorldMeta.Key)
+		               ^
+internal/adapters/storage/chroniclerstore/core/shipped.go:36:22: QF1008: could remove embedded field "WorldMeta" from selector (staticcheck)
+		ix.worlds[string(w.WorldMeta.Key)] = w
+		                   ^
+internal/adapters/storage/chroniclerstore/core/shipped.go:75:54: QF1008: could remove embedded field "WorldMeta" from selector (staticcheck)
+	sort.Slice(out, func(i, j int) bool { return out[i].WorldMeta.Key < out[j].WorldMeta.Key })
+	                                                    ^
+internal/adapters/storage/chroniclerstore/exporter/export.go:156:9: S1016: should convert b (type github.com/notsonormal/chronicler-engine-go/internal/application/storespec.ModePresetBundle) to github.com/notsonormal/chronicler-engine-go/internal/application/storespec.ExportPresetBundle instead of using struct literal (staticcheck)
+	return storespec.ExportPresetBundle{
+	       ^
+internal/adapters/storage/chroniclerstore/exporter/export.go:165:9: S1016: should convert s (type github.com/notsonormal/chronicler-engine-go/internal/application/storespec.ConnectionSlots) to github.com/notsonormal/chronicler-engine-go/internal/application/storespec.ExportConnectionSlots instead of using struct literal (staticcheck)
+	return storespec.ExportConnectionSlots{
+	       ^
+internal/adapters/storage/chroniclerstore/exporter/export.go:197:45: S1016: should convert o (type github.com/notsonormal/chronicler-engine-go/internal/application/storespec.Objective) to github.com/notsonormal/chronicler-engine-go/internal/application/storespec.ExportObjective instead of using struct literal (staticcheck)
+		snap.Objectives = append(snap.Objectives, storespec.ExportObjective{
+		                                          ^
+internal/adapters/storage/chroniclerstore/exporter/export.go:246:21: S1016: should convert r (type github.com/notsonormal/chronicler-engine-go/internal/application/storespec.Relationship) to github.com/notsonormal/chronicler-engine-go/internal/application/storespec.ExportRelationship instead of using struct literal (staticcheck)
+		out = append(out, storespec.ExportRelationship{With: r.With, Static: r.Static})
+		                  ^
+internal/adapters/storage/chroniclerstore/exporter/export.go:297:14: S1016: should convert v (type github.com/notsonormal/chronicler-engine-go/internal/application/storespec.AddedRoom) to github.com/notsonormal/chronicler-engine-go/internal/application/storespec.ExportAddedRoom instead of using struct literal (staticcheck)
+		added[k] = storespec.ExportAddedRoom{
+		           ^
+internal/adapters/storage/chroniclerstore/exporter/export.go:306:12: S1016: should convert v (type github.com/notsonormal/chronicler-engine-go/internal/application/storespec.Encounter) to github.com/notsonormal/chronicler-engine-go/internal/application/storespec.ExportEncounter instead of using struct literal (staticcheck)
+		enc[k] = storespec.ExportEncounter{TimesMet: v.TimesMet, CurrentlyMeeting: v.CurrentlyMeeting}
+		         ^
+internal/adapters/storage/chroniclerstore/exporter/export.go:422:27: S1016: should convert a (type github.com/notsonormal/chronicler-engine-go/internal/application/storespec.Agent) to github.com/notsonormal/chronicler-engine-go/internal/application/storespec.ExportAgent instead of using struct literal (staticcheck)
+		agents = append(agents, storespec.ExportAgent{Name: a.Name, AgentType: a.AgentType, Enabled: a.Enabled})
+		                        ^
+internal/adapters/storage/chroniclerstore/records/images.go:68:6: QF1001: could apply De Morgan's law (staticcheck)
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+		   ^
+41 issues:
+* contextcheck: 2
+* errcheck: 16
+* exhaustive: 1
+* gocritic: 7
+* revive: 4
+* staticcheck: 11

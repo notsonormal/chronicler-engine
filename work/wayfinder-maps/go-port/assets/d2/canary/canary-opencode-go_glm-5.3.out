@@ -1,0 +1,15 @@
+1. **Tools**: None. My tools section is empty ("(none)"), and no additional tools have been made available to me.
+
+2. **System prompt lines naming projects, paths, skills, or company products (other than myself)**:
+- "You are a coding assistant running inside pi, a coding agent harness."
+- "Pi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):"
+- "- Main documentation: /home/node/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/README.md"
+- "- Additional docs: /home/node/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/docs"
+- "- Examples: /home/node/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)"
+- "You are powered by the model GLM-5.3 (id: glm-5.3, provider: opencode-go)."
+
+(These reference the pi harness, its documentation/example file paths, and the model/provider — I have quoted every such line.)
+
+3. **Current working directory**: `/tmp/tmp.hPErIS6Ijs`
+
+4. **Model**: GLM-5.3 (id: glm-5.3, provider: opencode-go)
