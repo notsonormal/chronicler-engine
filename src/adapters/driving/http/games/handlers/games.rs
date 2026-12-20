@@ -258,11 +258,20 @@ pub async fn save_game_settings_handler(
     Path(id): Path<u64>,
     Form(form): Form<SaveGameSettingsForm>,
 ) -> Response {
-    let result = form.settings.read().and_then(|settings| {
+    let result = (|| -> Result<(), ApplicationError> {
+        let settings = if form.settings.has_objective_check_preset_id() {
+            form.settings.read()?
+        } else {
+            let existing = state
+                .game_catalogue
+                .game(GameId(id))?
+                .ok_or_else(|| ApplicationError::not_found(MissingRecord::Game))?;
+            form.settings.read_for_edit(&existing.settings)?
+        };
         state
             .game_catalogue
             .save_game_settings(id, &form.display_name, settings)
-    });
+    })();
     match result {
         Ok(()) => ok(""),
         Err(e) => answer_for_error(e, None),

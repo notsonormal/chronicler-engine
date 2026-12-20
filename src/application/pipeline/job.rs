@@ -971,6 +971,7 @@ impl Job {
             });
             let objective_check = scope.spawn(|| {
                 let _entered = span.enter();
+                // Both concurrent analysis threads report Step::Quantifying to avoid Holder::set_step status flicker.
                 self.run_step(Step::Quantifying, Some(kind), || self.run_objective_check())
             });
             let quantified = quantifier

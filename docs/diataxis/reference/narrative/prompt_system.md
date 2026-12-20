@@ -122,7 +122,9 @@ The template engine substitutes template variables into author-controlled text a
 
 An empty Story frame or Writing style expands to nothing and leaves no tag, no lead-in line, and no extra blank line.
 
-In the Narrator, Impersonate, Objective check, and Options calls, the text covers the preset fields, the Author's Note, and each Objective direction. It also covers each Objective `done_when` sentence, each Objective material entry, and each due Trigger nudge. It also covers the World, lore entry, Room, Persona, Character, and rule text. The story memory writer also receives the World's Story frame and Writing style when non-empty. In the Quantifier call, it covers the preset text and the present Characters' descriptions. That call always uses third person and past tense, and it omits Story frame and Writing style.
+In the Narrator, Impersonate, Objective check, and Options calls, the text covers the preset fields, the Author's Note, and each Objective material entry. It also covers the World, lore entry, Room, Persona, Character, and rule text. The Narrator and Options calls also cover each Objective direction and each due Trigger nudge. Objective check receives each Objective `done_when` sentence and omits Objective directions and Trigger nudges.
+
+The story memory writer also receives the World's Story frame and Writing style when non-empty. In the Quantifier call, it covers the preset text and the present Characters' descriptions. That call always uses third person and past tense, and it omits Story frame and Writing style.
 
 ## Prompt Presets
 

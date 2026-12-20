@@ -1031,3 +1031,21 @@ fn test_a_v56_database_upgrades_to_v57_with_objective_check_columns_agent_and_se
         crate::domain::model::prompt_preset::PresetType::ObjectiveCheck
     );
 }
+
+#[test]
+fn test_migration_57_fails_on_corrupt_settings_agents_json() {
+    let conn = Connection::open_in_memory().unwrap();
+    prepare_database_before_objective_check(&conn);
+    conn.execute(
+        "INSERT INTO settings (id, connections, narration_connection_id, quantifier_connection_id, text_check, agents, mode_preset_registry, created_at, updated_at)
+         VALUES (1, '[]', 'c1', 'c1', '{\"mode\":\"Disabled\"}', '{not-json', '[]', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        [],
+    )
+    .unwrap();
+
+    let err = run_migrations(&conn).unwrap_err();
+    assert!(
+        err.to_string().contains("Migration 57"),
+        "expected Migration 57 failure on corrupt agents JSON, got: {err}"
+    );
+}

@@ -2111,4 +2111,28 @@ The hall clock chimes midnight.\n\
         check_user.contains("<ObjectiveCheck>\nCheck.\n</ObjectiveCheck>"),
         "objective check question renders: {check_user}"
     );
+
+    let reordered_ctx = scene
+        .prompt_context(&scene.history, "")
+        .with_objective_check(crate::application::prompting::types::ObjectiveCheckBlock {
+            question: "<ObjectiveCheck>\nCheck.\n</ObjectiveCheck>",
+        })
+        .with_objectives(std::slice::from_ref(&objective))
+        .with_nudges(&nudges);
+    let reordered_cut =
+        PromptAssembler.reserve_cut(&reordered_ctx, &preset, &scene.world.global_rules, budget);
+    let reordered_assembled = PromptAssembler
+        .assemble(
+            &reordered_ctx,
+            &preset,
+            &scene.world.global_rules,
+            budget,
+            &reordered_cut,
+        )
+        .unwrap();
+    let reordered_user = reordered_assembled.user_prompt();
+    assert!(
+        !reordered_user.contains("<Nudge>") && !reordered_user.contains("<Objective>"),
+        "fixed_after_layers gates Objective and Nudge regardless of builder order: {reordered_user}"
+    );
 }

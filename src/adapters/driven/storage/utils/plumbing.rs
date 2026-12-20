@@ -382,14 +382,14 @@ fn ensure_objective_check_agent_config(
     use super::json_column::Json;
     use crate::domain::model::agent::AgentConfig;
 
-    let existing: Option<Json<Vec<AgentConfig>>> = conn
-        .query_row("SELECT agents FROM settings WHERE id = 1", [], |row| {
-            row.get(0)
-        })
-        .ok();
-    let Some(Json(mut configs)) = existing else {
-        return Ok(());
-    };
+    let Json(mut configs) =
+        match conn.query_row("SELECT agents FROM settings WHERE id = 1", [], |row| {
+            row.get::<_, Json<Vec<AgentConfig>>>(0)
+        }) {
+            Ok(configs) => configs,
+            Err(rusqlite::Error::QueryReturnedNoRows) => return Ok(()),
+            Err(e) => return Err(e).db_context(ctx),
+        };
     if configs.is_empty()
         || configs
             .iter()

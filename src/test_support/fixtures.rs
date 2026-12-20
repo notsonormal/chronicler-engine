@@ -290,6 +290,13 @@ impl TestPromptPreset {
         }
     }
 
+    pub fn objective_check(id: &str, name: &str) -> PromptPreset {
+        PromptPreset {
+            preset_type: PresetType::ObjectiveCheck,
+            ..Self::system(id, name)
+        }
+    }
+
     pub fn impersonate(id: &str, name: &str) -> PromptPreset {
         PromptPreset {
             preset_type: PresetType::Impersonate,

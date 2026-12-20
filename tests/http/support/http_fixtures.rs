@@ -55,13 +55,14 @@ pub fn active_game(state: &AppState) -> Game {
         .expect("a Game is active")
 }
 
-/// Four presets that are neither the presets of either Narrator Mode nor the active Options
+/// Five presets that are neither the presets of either Narrator Mode nor the active Options
 /// preset, so a Game that holds them can only have taken them from a form. Each allows both
 /// Narrator Modes.
 pub fn seed_chosen_presets(state: &AppState) -> PresetSelection {
     for preset in [
         TestPromptPreset::system("system_chosen", "Chosen System"),
         TestPromptPreset::quantifier("quantifier_chosen", "Chosen Quantifier"),
+        TestPromptPreset::objective_check("objective_check_chosen", "Chosen Objective Check"),
         TestPromptPreset::impersonate("impersonate_chosen", "Chosen Impersonate"),
         TestPromptPreset::options("options_chosen", "Chosen Options"),
     ] {
@@ -73,7 +74,7 @@ pub fn seed_chosen_presets(state: &AppState) -> PresetSelection {
     PresetSelection::new(
         "system_chosen",
         "quantifier_chosen",
-        "objective_check_default",
+        "objective_check_chosen",
         "impersonate_chosen",
         "options_chosen",
     )

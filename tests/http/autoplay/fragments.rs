@@ -363,6 +363,7 @@ fn assert_settings_form(form: &str, held: bool, label: &str) {
         "game-settings-options-always-on",
         "game-settings-system",
         "game-settings-quantifier",
+        "game-settings-objective-check",
         "game-settings-impersonate",
         "game-settings-options",
     ] {

@@ -80,6 +80,7 @@ struct GameSettingsFieldsView {
     authors_note: String,
     system_options: Vec<PresetOptionView>,
     quantifier_options: Vec<PresetOptionView>,
+    objective_check_options: Vec<PresetOptionView>,
     impersonate_options: Vec<PresetOptionView>,
     options_options: Vec<PresetOptionView>,
 }
@@ -104,6 +105,11 @@ impl GameSettingsFieldsView {
                 &libraries.quantifier,
                 mode,
                 &presets.quantifier_id,
+            ),
+            objective_check_options: PresetOptionView::mode_tagged(
+                &libraries.objective_check,
+                mode,
+                &presets.objective_check_id,
             ),
             impersonate_options: PresetOptionView::mode_tagged(
                 &libraries.impersonate,
@@ -344,6 +350,10 @@ pub enum GameSettingsFormKind {
                 <div class="form-group">
                     <label for="game-settings-quantifier">Quantifier</label>
                     <select id="game-settings-quantifier" name="quantifier_preset_id" data-mode-tagged>{{ preset_options(fields.quantifier_options) }}</select>
+                </div>
+                <div class="form-group">
+                    <label for="game-settings-objective-check">Objective check</label>
+                    <select id="game-settings-objective-check" name="objective_check_preset_id" data-mode-tagged>{{ preset_options(fields.objective_check_options) }}</select>
                 </div>
                 <div class="form-group">
                     <label for="game-settings-impersonate">Impersonate</label>

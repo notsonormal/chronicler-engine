@@ -53,7 +53,26 @@ impl From<&GameSettings> for GameSettingsFields {
 }
 
 impl GameSettingsFields {
+    pub fn has_objective_check_preset_id(&self) -> bool {
+        self.objective_check_preset_id
+            .as_deref()
+            .is_some_and(|id| !id.trim().is_empty())
+    }
+
     pub fn read(self) -> Result<GameSettings, ApplicationError> {
+        self.read_with_objective_check_fallback(
+            settings_defaults::default_active_objective_check_prompt_preset_id(),
+        )
+    }
+
+    pub fn read_for_edit(self, existing: &GameSettings) -> Result<GameSettings, ApplicationError> {
+        self.read_with_objective_check_fallback(existing.presets.objective_check_id.clone())
+    }
+
+    fn read_with_objective_check_fallback(
+        self,
+        fallback_objective_check_id: String,
+    ) -> Result<GameSettings, ApplicationError> {
         let incomplete = || ApplicationError::invalid("The Game settings are incomplete");
         let parse_failure = |e: String| ApplicationError::invalid(e);
         let narrator_mode = NarratorMode::from_str(&self.narrator_mode.ok_or_else(incomplete)?)
@@ -69,7 +88,7 @@ impl GameSettingsFields {
             self.quantifier_preset_id.ok_or_else(incomplete)?,
             self.objective_check_preset_id
                 .filter(|id| !id.trim().is_empty())
-                .unwrap_or_else(settings_defaults::default_active_objective_check_prompt_preset_id),
+                .unwrap_or(fallback_objective_check_id),
             self.impersonate_preset_id.ok_or_else(incomplete)?,
             self.options_preset_id.ok_or_else(incomplete)?,
         );
@@ -97,6 +116,7 @@ pub struct ModeDefaultFields {
     pub narrative_perspective: &'static str,
     pub system_preset_id: String,
     pub quantifier_preset_id: String,
+    pub objective_check_preset_id: String,
     pub impersonate_preset_id: String,
     pub options_preset_id: String,
 }
@@ -108,6 +128,7 @@ impl ModeDefaultFields {
             narrative_perspective: mode.default_perspective().as_str(),
             system_preset_id: bundle.system_prompt_preset_id,
             quantifier_preset_id: bundle.quantifier_prompt_preset_id,
+            objective_check_preset_id: bundle.objective_check_prompt_preset_id,
             impersonate_preset_id: bundle.impersonate_prompt_preset_id,
             options_preset_id: bundle.options_prompt_preset_id,
         }

@@ -791,12 +791,21 @@ impl<'a> LayerRenderer<'a> {
     }
 
     fn fixed_after_layers(&self, resolved: &ResolvedCards<'_>) -> Vec<String> {
+        let include_directions = self.objective_check.is_none();
         vec![
             self.render_game_state_layer(&resolved.template_vars),
             self.render_characters_present_layer(),
             self.render_authors_note_layer(&resolved.template_vars),
-            self.render_objective_layer(&resolved.template_vars),
-            self.render_nudge_layer(&resolved.template_vars),
+            if include_directions {
+                self.render_objective_layer(&resolved.template_vars)
+            } else {
+                String::new()
+            },
+            if include_directions {
+                self.render_nudge_layer(&resolved.template_vars)
+            } else {
+                String::new()
+            },
             resolved.post_history_prompt.as_ref().to_string(),
         ]
     }

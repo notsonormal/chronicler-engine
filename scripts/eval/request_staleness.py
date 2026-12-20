@@ -48,6 +48,7 @@ REQUEST_CODE_PATHS: dict[str, tuple[str, ...]] = {
         "src/application/agents/objective_check/agent.rs",
         "src/application/agents/objective_check/utils/orchestration.rs",
         "src/application/agents/objective_check/utils/prompt.rs",
+        "src/application/agents/utils/story_prompt.rs",
         "src/application/prompting/assembler.rs",
         "src/application/prompting/builders/sections.rs",
         "src/application/prompting/builders/story_memory.rs",
@@ -60,6 +61,7 @@ REQUEST_CODE_PATHS: dict[str, tuple[str, ...]] = {
     "options": (
         "src/application/agents/options/agent.rs",
         "src/application/agents/options/utils/orchestration.rs",
+        "src/application/agents/utils/story_prompt.rs",
         "src/application/prompting/assembler.rs",
         "src/application/prompting/builders/sections.rs",
         "src/application/prompting/builders/story_memory.rs",
