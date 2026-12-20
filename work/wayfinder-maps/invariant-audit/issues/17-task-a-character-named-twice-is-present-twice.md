@@ -33,3 +33,5 @@ A model can write this answer at any time, so this is real play (inferred). The 
 - The six end conditions of the map Notes apply.
 
 ## Answer
+
+**Go port note (2026-12-20):** Closed for Go in [go-port ticket 04](../../go-port/issues/04-build-rework-the-first-slice.md) (S1, Go `main` `fa87eed`): `quantifier.Read` and `rules.Apply` deduplicate `CharactersPresent`, with unit tests verifying a repeated Character id increments `times_met` once. Rust remains untouched until the switch.

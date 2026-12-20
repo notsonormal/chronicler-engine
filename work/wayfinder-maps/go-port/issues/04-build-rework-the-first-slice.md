@@ -1,7 +1,7 @@
 # Build: rework the first slice to the two designs (S1)
 
 Type: build
-Status: claimed
+Status: resolved
 Blocked by: 02, 03
 
 ## Question
@@ -25,3 +25,38 @@ Does the Go version do what slice S1 of the port plan covers?
 ## Done when
 
 The done-when of block S1 and of section 2.3 hold. The Answer records the scenarios covered and skipped, the Go lines added against the guess, the gate time, and each group (i) ticket read with what became of it.
+
+## Answer
+
+Done on 2026-12-20 in `/workspace/chronicler-engine-go` `main`: merged S1 at `fa87eed` (`slice/s1-rework`, tip `b61ada1`), followed by `376ca0a` fixing a deterministic select race in `jobbridge_test.go`. Finished worktrees (`s1-rework`, `02-judge-opus`, `03-judge-sonnet`, `03-judge-glm`, `03-judge-deepseek`) removed; D1/D2 reference branches remain pushed on `origin`.
+
+### What landed
+
+- **Shared-file sync & prompt proof (`6d9941a`):** Synced 167 shared files from Rust `0ca44729` (843 declared scenarios across 43 specs), switched Narration/Quantifier XML tags to PascalCase (`<Role>`, `<Instructions>`, `<WritingStyle>`, `<GlobalRules>`, `<OutputFormat>`, `<LatestMessage>`, `<AvailableCharacterIds>`, `<AvailableRooms>`), regenerated Death Flag Rust fixtures from Rust `HEAD`, and verified `internal/promptproof` byte-for-byte. Shipped `data/prompt_presets/options/roadway_domains.json` stayed byte-identical to Rust `0ca44729` (`shared.lock` clean), with `datafiles.LoadShipped` forcing `IsDefault = true` on shipped presets per the D2 owner decision.
+- **D2 storage & pure-Go `memstore` (`d255c26`, `e09cb9e`, `72956e1`):** Built `internal/adapters/storage/sqlite/` (`schema`, `dbx`, `catalog`, `play`, `ledger`) from Sonnet's base plus GLM/DeepSeek cherry-picks and all 10 `d2/target-design.md` §4 fixes (including read-only `-wal` `user_version` probe). Built pure-Go `internal/testkit/memstore` with zero `modernc.org/sqlite` or `database/sql` imports. Unified domain and storage types into `internal/domain/*` and `internal/application/ports`, retiring `internal/application/storespec` and `scripts/judge_d2*`. Proven with 34/34 `storesuite` tests (88 subtests), AST separation check, and 100/100 SQLite-vs-`memstore` `rapid` differential sequences.
+- **D1 Job engine & trace validation (`aef4419`, `aed3093`, `b61ada1`):** Built `internal/application/jobs` (Design B base with single engine lock, Store-backed health, full settings snapshot, draft slot, shared `*revision.Ledger`, `RecordGame` alignment) and `internal/application/jobbridge` (per-Job isolated pending call/reading state). Proved 149 scenario traces + 100 `rapid` sequence traces through `models/d1/JobBusy.tla` via TLC (0 refused) plus 4 static traces in `./scripts/gate.sh`.
+- **Legacy retirement & guardrails (`8ad80a7`):** Deleted legacy `busy/`, `job/`, `sqlitedb/`, `catalogue/`, `stories/`, `storecontract/`, old `memstore`/`savetext`, and `scripts/judge_d1*` (`-3,961` lines). Restricted `modernc.org/sqlite` in `internal/guardrails/imports.go` to `internal/adapters/storage/sqlite` and `internal/testkit/storesuite` (with `internal/bootstrap` as sole prod importer of `sqlite`).
+- **`docs/fit-notes.md`:** Updated existing §1–§4 rows to match the reworked `jobs`, `jobbridge`, `sqlite`, and scenario counts; no new spec-vs-Rust disagreements were introduced.
+
+### Scenarios covered and skipped [K, `376ca0a`]
+
+- **Declared after sync (`0ca44729`):** **843** across 43 spec files (624 server, 219 browser; up from 813 / 42 with `docs/specs/objectives.md` and new scenarios).
+- **Covered:** **111** total — **101** server scenarios (97 from Slice 1 plus `failure_display` 2, 23, 27, 28) + **10** browser scenarios in `tests/browser/`.
+- **Skipped with written reasons (`internal/guardrails/skips.go`):** **732**. Note: `failure_display` Scenario 4 ("a missing API key is cleared when the key is set in Settings") remains honestly skipped (`"later slice: the Settings panel"`) because Settings editing lands in S4 (`ticket 07`).
+
+### Lines, binaries, and gate time [K, `376ca0a`]
+
+- **Go non-test lines (`packages.md` definition):** **31,065** (`17,048` excluding `internal/testkit/`; `14,017` in `internal/testkit/*`; `1,105` in `internal/guardrails`) vs Slice 1's 9,836 and the plan's +600 S1 guess / 15,900 100 % estimate. `_test.go` lines: **8,041**. Templates: **124**.
+- **Test binaries:** `40` total; **`4` link `modernc.org/sqlite`** (`cmd/chronicler`, `internal/adapters/storage/sqlite`, `internal/bootstrap`, `internal/testkit/storesuite`).
+- **Package line-budget watch items for Wave 2+:** `internal/application/jobs` is at 1,998/2,000 lines and `internal/adapters/storage/sqlite/catalog` is at 1,967/2,000 lines.
+- **Gate time:** Full `./scripts/gate.sh` (including 10/10 Playwright browser tests) passed in **38 s** warm at `b61ada1`; `./scripts/gate.sh --no-browser` passed in **70 s** uncached at `376ca0a` (`sqlite -race` 43.3 s, `jobs -race` 14.3 s, `golangci-lint` 2 s, static TLC 6 s).
+
+### Group (i) tickets read and closed for Go
+
+- **[pending 52](../../../issues/pending/52-chore-the-domain-code-reads-the-clock.md):** Closed for Go in S1 — added a guardrail in `internal/guardrails/hygiene.go` forbidding `time.Now` in `internal/domain/` production files; all domain code accepts time as input. Note added on the ticket (Rust untouched until switch).
+- **[invariant-audit 17](../../invariant-audit/issues/17-task-a-character-named-twice-is-present-twice.md):** Closed for Go in S1 — deduplicated `CharactersPresent` in both `quantifier.Read` and `rules.Apply` with unit tests proving repeated Character ids increment `times_met` once. Note added on the ticket.
+- **[invariant-audit 18](../../invariant-audit/issues/18-task-one-clean-pass-leaves-a-turn-marker.md):** Closed for Go in S1 — made `calls.CleanAnswer` loop to a fixed point so nested/adjacent markers (`<thought>x</thought><channel|>text`, `<channel|><channel|>`) strip in one call and stay idempotent, with unit + `rapid` property tests. Note added on the ticket.
+
+### Checkpoint 1 result (PAUSED before Wave 2)
+
+Full measurement and root-cause diagnosis in [checkpoint-1-s1.md](../assets/checkpoint-1-s1.md). All three stop numbers fired: 3-copy `all` median **56.15 s** (stop > 25 s), 3-copy `shared-type` max **86.73 s** (stop > 40 s), and non-test Go lines **31,065** (`17,048` without `internal/testkit/`) vs 15.9k (> 15 % shift). Root cause of the speed regression is Java TLC running inside `go test ./...` while writing PID-named files under `tmp/judge/` (defeating Go's test cache) plus 100 on-disk SQLite `rapid` sequences in `sqlite_test.go`; targeted edits (2.24 s median at 3 copies) and scenario tests (0.70 s total) remain fast. Paused per Decision 2A for owner review before starting Wave 2 (`05` S2, `06` S3).
