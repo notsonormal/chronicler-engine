@@ -21,9 +21,9 @@ use chronicler_engine::test_support::{
 };
 
 use crate::support::app_wiring::{
-    app_with_model, app_with_script, pad_story, story_connection, CUTTING_PADDING, CUTTING_WINDOW,
-    INPUT_SHORTER_THAN_THE_STAND_IN, NEAR_A_CUT_HISTORY_TOKENS, NEAR_A_CUT_NARRATION,
-    TALE_OF_THE_INN_ENTRIES,
+    app_with_data_and_script, app_with_model, app_with_script, pad_story, story_connection,
+    CUTTING_PADDING, CUTTING_WINDOW, INPUT_SHORTER_THAN_THE_STAND_IN, NEAR_A_CUT_HISTORY_TOKENS,
+    NEAR_A_CUT_NARRATION, TALE_OF_THE_INN_ENTRIES,
 };
 use crate::support::http_assertions::{assert_still_thinking, llm_call_count, STILL_THINKING};
 use crate::support::http_fixtures::{
@@ -228,6 +228,160 @@ async fn test_reset_while_job_runs_keeps_only_the_new_game_opening() {
     );
 }
 
+// [docs/specs/reset.md] SCENARIO: 8
+#[tokio::test]
+async fn test_a_reset_while_a_job_holds_its_quantifier_or_options_call_leaves_the_new_game_as_the_reset_made_it()
+ {
+    let data = TestDataBuilder::default_test()
+        .map(TestMap::two_rooms(STARTING_ROOM, MOVED_ROOM))
+        .characters(vec![
+            triggered_character(),
+            chronicler_engine::test_support::TestCharacter::named("stranger", "Stranger"),
+        ])
+        .build();
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration(MAIN_NARRATION)
+            .after_narration(analysis_report(&["stranger"], Some(MOVED_ROOM))),
+    );
+    let hold_quantifier = model.hold(Role::Quantifier);
+    let (app, state, _storage) = app_with_data_and_script(data, Arc::clone(&model));
+    let before = state
+        .game_view_query
+        .get_debug_state(active_game_of(&state))
+        .expect("the debug state reads back");
+    assert!(
+        !before.characters_present.contains(&"stranger".to_string()),
+        "the Scenario does not name the Character of the late answer: {:?}",
+        before.characters_present
+    );
+
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(
+        hold_quantifier.wait_started(1000),
+        "the Job reaches its Quantifier call after it saved its Narration"
+    );
+    let reset = post_empty(&app, "/reset").await;
+    assert!(reset.status().is_success(), "the reset accepts");
+    hold_quantifier.release();
+    assert!(
+        hold_quantifier.wait_taken(1000),
+        "the Quantifier call takes its answer after the reset"
+    );
+    assert!(wait_for_jobs(&state, 2000).await, "the Job ends");
+
+    let after = state
+        .game_view_query
+        .get_debug_state(active_game_of(&state))
+        .expect("the debug state reads back");
+    assert_eq!(
+        after.current_room_id, STARTING_ROOM,
+        "the new Game's player stands in the Room of its Scenario"
+    );
+    assert_eq!(
+        after.characters_present, before.characters_present,
+        "the new Game's Characters present are those of its Scenario"
+    );
+    assert_eq!(fetch_status_label(&app).await, "Ready");
+
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn(GAME_A_NARRATION)
+            .options(LATE_OPTIONS_A),
+    );
+    let hold_options = model.hold(Role::Options);
+    let (app, state, storage) = app_with_script(Arc::clone(&model));
+    active_game_on_an_always_on_world(&app, &state, &storage, false).await;
+
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(
+        hold_options.wait_started(1000),
+        "the Job reaches its Options call after its Narration and Quantifier"
+    );
+    assert!(post_empty(&app, "/reset").await.status().is_success());
+    hold_options.release();
+    assert!(
+        hold_options.wait_taken(1000),
+        "the Options call takes set A after the reset"
+    );
+    assert!(wait_for_jobs(&state, 2000).await, "the Job ends");
+
+    let dock = state
+        .game_view_query
+        .dock(active_game_of(&state))
+        .expect("the dock reads back");
+    assert!(
+        dock.offered.is_empty() && dock.failure.is_none(),
+        "the dock of the new Game shows no strip and no Options failure: {dock:?}"
+    );
+    let dock_part = fetch_part(&app, "options-dock").await;
+    assert!(
+        !dock_part.contains("options-strip") && !dock_part.contains("options-notice"),
+        "the rendered dock is empty: {dock_part}"
+    );
+}
+
+// [docs/specs/games.md] SCENARIO: 54
+#[tokio::test]
+async fn test_a_stop_acts_on_the_active_game_only_so_the_job_of_another_game_goes_on() {
+    let model = Arc::new(ScriptedModel::new().narration(GAME_A_NARRATION));
+    let hold_a = model.hold(Role::Narrator);
+    let (app, state, storage) = app_with_script(Arc::clone(&model));
+    let game_a = active_game_of(&state);
+
+    assert!(post_action(&app, "look on A").await.status().is_success());
+    assert!(
+        hold_a.wait_started(1000),
+        "Game A's Job reaches its narrator call"
+    );
+    create_game_from(&app, &state, &storage, game_a, "test").await;
+
+    assert!(
+        post_empty(&app, "/status/reset-busy")
+            .await
+            .status()
+            .is_success()
+    );
+    assert_eq!(
+        fetch_status_label(&app).await,
+        "Ready",
+        "the Stop of Game B answers Ready"
+    );
+
+    let switch_back = post_empty(&app, &format!("/games/{}/switch", game_a.0)).await;
+    assert!(switch_back.status().is_success(), "the switch back accepts");
+    assert_eq!(
+        fetch_status_label(&app).await,
+        "Generating narration…",
+        "the Stop of Game B left the Job of Game A running"
+    );
+
+    assert!(
+        post_empty(&app, "/status/reset-busy")
+            .await
+            .status()
+            .is_success()
+    );
+    assert_eq!(fetch_status_label(&app).await, "Ready");
+    assert!(
+        !fetch_busy_status(&app)
+            .await
+            .contains("data-status=\"failed\""),
+        "the Stop leaves no failure line"
+    );
+
+    hold_a.release();
+    assert!(wait_for_jobs(&state, 2000).await, "the stopped Job ends");
+    assert!(
+        texts_of(&state, game_a, MessageType::Input).is_empty(),
+        "Game A's story log holds no Input of that Job"
+    );
+    assert!(
+        !texts_of(&state, game_a, MessageType::Narration).contains(&GAME_A_NARRATION.to_string()),
+        "Game A's story log holds no Narration of that Job"
+    );
+}
+
 // [docs/specs/games.md] SCENARIO: 14
 #[tokio::test]
 async fn test_a_job_goes_on_for_its_own_game_while_another_game_is_active() {
@@ -289,9 +443,9 @@ async fn test_a_job_goes_on_for_its_own_game_while_another_game_is_active() {
     );
 }
 
-const GAME_A_NARRATION: &str = "Game A's narration.";
-const GAME_B_NARRATION: &str = "Game B's narration.";
-const MAIN_NARRATION: &str = "The main narration.";
+pub(super) const GAME_A_NARRATION: &str = "Game A's narration.";
+pub(super) const GAME_B_NARRATION: &str = "Game B's narration.";
+pub(super) const MAIN_NARRATION: &str = "The main narration.";
 const EVENT_NARRATION: &str = "The Character greets you warmly.";
 const SECOND_PRESET_TEXT: &str = "SecondPresetMarker";
 
@@ -1397,7 +1551,7 @@ async fn assert_the_held_writer_call_left_no_memory_entry(start: &StopJob, label
         "{label}: the writer of the next cut has no previous entry: {next}"
     );
 }
-async fn active_game_on_an_always_on_world(
+pub(super) async fn active_game_on_an_always_on_world(
     app: &axum::Router,
     state: &AppState,
     storage: &Arc<Storage>,
@@ -1749,189 +1903,7 @@ async fn test_save_game_settings_refuses_autoplay_before_checking_presets() {
     assert_still_thinking(&body);
 }
 
-const LATE_OPTIONS_A: &str =
+pub(super) const LATE_OPTIONS_A: &str =
     "<suggestion>Stale Option Alpha</suggestion><suggestion>Stale Option Beta</suggestion>";
-const FRESH_OPTIONS_B: &str =
+pub(super) const FRESH_OPTIONS_B: &str =
     "<suggestion>Fresh Option One</suggestion><suggestion>Fresh Option Two</suggestion>";
-
-async fn wait_for_dock_option(state: &AppState, game: GameId, expected: &str) {
-    let found = crate::test_utils::wait_for_condition_async(
-        std::time::Duration::from_secs(2),
-        std::time::Duration::from_millis(10),
-        || async {
-            state
-                .game_view_query
-                .dock(game)
-                .expect("dock reads")
-                .offered
-                .iter()
-                .any(|opt| opt == expected)
-        },
-    )
-    .await;
-    assert!(found, "timed out waiting for dock to show {expected:?}");
-}
-
-// [docs/specs/options.md] SCENARIO: 25
-#[tokio::test]
-async fn test_send_accepted_during_options_drops_late_options_behind_newer_narration() {
-    let model = Arc::new(
-        ScriptedModel::new()
-            .turn(GAME_A_NARRATION)
-            .options(FRESH_OPTIONS_B)
-            .turn(GAME_B_NARRATION)
-            .options(LATE_OPTIONS_A),
-    );
-    let (app, state, storage) = app_with_script(Arc::clone(&model));
-    let game = active_game_on_an_always_on_world(&app, &state, &storage, false).await;
-
-    let hold_first_options = model.hold(Role::Options);
-    assert!(
-        post_action(&app, "look").await.status().is_success(),
-        "the first Action accepts"
-    );
-    assert!(
-        hold_first_options.wait_started(1000),
-        "the first Job reaches end-of-Job Options"
-    );
-
-    let hold_second_options = model.hold(Role::Options);
-    let second = post_action(&app, "listen").await;
-    assert_eq!(
-        second.status(),
-        StatusCode::OK,
-        "the second Action is accepted while the first Job's Options run"
-    );
-    assert!(
-        hold_second_options.wait_started(1000),
-        "the second Job saves its Narration and reaches Options"
-    );
-
-    // ScriptedModel replies are FIFO, so releasing the second Job first hands it `FRESH_OPTIONS_B`.
-    hold_second_options.release();
-    assert!(
-        hold_second_options.wait_taken(1000),
-        "the second Job takes FRESH_OPTIONS_B"
-    );
-    wait_for_dock_option(&state, game, "Fresh Option One").await;
-
-    hold_first_options.release();
-    assert!(
-        hold_first_options.wait_taken(1000),
-        "the first Job takes LATE_OPTIONS_A"
-    );
-    assert!(wait_for_jobs(&state, 2000).await, "both Jobs settle");
-
-    let dock = state.game_view_query.dock(game).expect("dock reads");
-    assert_eq!(
-        dock.offered,
-        vec![
-            "Fresh Option One".to_string(),
-            "Fresh Option Two".to_string()
-        ],
-        "the tail fence keeps set B and drops late set A: {dock:?}"
-    );
-}
-
-// [docs/specs/options.md] SCENARIO: 26
-#[tokio::test]
-async fn test_late_options_failure_behind_newer_narration_leaves_newer_dock_untouched() {
-    let model = Arc::new(
-        ScriptedModel::new()
-            .turn(GAME_A_NARRATION)
-            .options(FRESH_OPTIONS_B)
-            .turn(GAME_B_NARRATION)
-            .failed(Role::Options)
-            .failed(Role::Options),
-    );
-    let (app, state, storage) = app_with_script(Arc::clone(&model));
-    let game = active_game_on_an_always_on_world(&app, &state, &storage, false).await;
-
-    let hold_first_options = model.hold(Role::Options);
-    assert!(post_action(&app, "look").await.status().is_success());
-    assert!(hold_first_options.wait_started(1000));
-
-    let hold_second_options = model.hold(Role::Options);
-    let second = post_action(&app, "listen").await;
-    assert_eq!(second.status(), StatusCode::OK);
-    assert!(hold_second_options.wait_started(1000));
-
-    hold_second_options.release();
-    assert!(hold_second_options.wait_taken(1000));
-    wait_for_dock_option(&state, game, "Fresh Option One").await;
-
-    hold_first_options.release();
-    assert!(hold_first_options.wait_taken(1000));
-    assert!(wait_for_jobs(&state, 2000).await, "both Jobs settle");
-
-    let dock = state.game_view_query.dock(game).expect("dock reads");
-    assert!(
-        dock.failure.is_none(),
-        "late Options failure must not write over newer Swipe's dock: {dock:?}"
-    );
-    assert_eq!(
-        dock.offered,
-        vec![
-            "Fresh Option One".to_string(),
-            "Fresh Option Two".to_string()
-        ]
-    );
-}
-
-// [docs/specs/options.md] SCENARIO: 27
-#[tokio::test]
-async fn test_event_narration_failure_keeps_send_locked_during_options_and_keeps_failure_line() {
-    let model = Arc::new(
-        ScriptedModel::new()
-            .narration(MAIN_NARRATION)
-            .after_narration(analysis_report(&["character_1"], None))
-            .failed(Role::Trigger)
-            .options(FRESH_OPTIONS_B),
-    );
-    let (app, state, storage) = app_with_script(Arc::clone(&model));
-    let game = active_game_on_an_always_on_world(&app, &state, &storage, true).await;
-
-    let hold_options = model.hold(Role::Options);
-    assert!(
-        post_action(&app, "examine the guard")
-            .await
-            .status()
-            .is_success()
-    );
-    assert!(
-        hold_options.wait_started(1000),
-        "Options still runs after Trigger event narration failed"
-    );
-
-    let send_during_options = fetch_part(&app, "send-control").await;
-    assert!(
-        !send_during_options.contains("submit-btn")
-            && send_during_options.contains(r#"id="stop-btn""#),
-        "Stop keeps replacing Send while failed event Job runs Options: {send_during_options}"
-    );
-    let refused = post_action(&app, "second").await;
-    assert_eq!(
-        refused.status(),
-        StatusCode::CONFLICT,
-        "second Action must be refused while event failure Job runs Options"
-    );
-    assert_still_thinking(&response_body(refused).await);
-
-    hold_options.release();
-    assert!(wait_for_jobs(&state, 2000).await, "Job settles");
-
-    let dock = state.game_view_query.dock(game).expect("dock reads");
-    assert_eq!(
-        dock.offered,
-        vec![
-            "Fresh Option One".to_string(),
-            "Fresh Option Two".to_string()
-        ],
-        "Options still saved for primary Narration: {dock:?}"
-    );
-    let status = fetch_busy_status(&app).await;
-    assert!(
-        status.contains("The event narration failed."),
-        "event failure line must not be dropped: {status}"
-    );
-}

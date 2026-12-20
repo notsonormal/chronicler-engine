@@ -11,7 +11,8 @@ use crate::answer_words::error_lines_of;
 use crate::support::http_assertions::assert_still_thinking;
 use crate::support::http_fixtures::{room_header_of, seed_offered_set};
 use crate::support::http_requests::{
-    fetch_part, fetch_status_label, post_action, post_empty, post_form, response_body,
+    fetch_busy_status, fetch_part, fetch_status_label, post_action, post_empty, post_form,
+    response_body,
 };
 
 const LONGER: &str = "The old door opens with a long, slow creak.";
@@ -209,6 +210,111 @@ async fn test_a_draft_used_on_a_typed_input_skips_the_quantifier_and_leaves_the_
     assert_eq!(rewrite.calls_of(Role::Options), 0);
     assert_eq!(rewrite.room(), "room_1", "the player has not moved");
     assert_dock_holds(&fetch_part(&rewrite.app, "options-dock").await, &SET_A);
+}
+
+// [docs/specs/rewrite.md] SCENARIO: 45
+#[tokio::test]
+async fn test_a_draft_used_on_the_opening_narration_runs_the_quantifier_the_rules_then_options() {
+    const MOVING: &str = "You hurry into the next room.";
+    let data = TestDataBuilder::default_test()
+        .map(TestMap::two_rooms("room_1", "room2"))
+        .characters(vec![TestCharacter::named("gabriella", "Gabriella")])
+        .trigger(TestTrigger::room_scoped(
+            "gabriella",
+            "Gabriella",
+            ComparisonOperator::Eq,
+            0,
+            "room2",
+        ))
+        .build();
+    let rewrite = Rewrite::over(
+        data,
+        ScriptedModel::new()
+            .narration(MOVING)
+            .after_narration(moves_to("room2"))
+            .event_narration("Gabriella is here.")
+            .after_narration(analysis_report(&["gabriella"], None))
+            .options(SET_B),
+    );
+    rewrite
+        .save_game_settings(|settings| settings.options_always_on = true)
+        .await;
+    let opening = rewrite.last();
+    assert_eq!(rewrite.story().len(), 1, "the story holds only the opening");
+    assert_eq!(rewrite.room(), "room_1");
+    let draft = rewrite.draft(opening.id, "Make it move", MOVING).await;
+
+    rewrite.use_and_settle(opening.id, draft).await;
+
+    let after = rewrite.message(opening.id);
+    assert_eq!(after.swipes.len(), 2, "the opening Narration has 2 Swipes");
+    assert_eq!(
+        after.text(),
+        MOVING,
+        "the active Swipe holds the Draft text"
+    );
+    assert!(
+        rewrite
+            .model
+            .calls()
+            .iter()
+            .any(|call| call.role == Role::Quantifier && call.user_prompt().contains(MOVING)),
+        "the Quantifier read the Draft text"
+    );
+    assert_eq!(rewrite.room(), "room2", "the player stands in room2");
+    let story = rewrite.story();
+    assert!(
+        story[1..]
+            .iter()
+            .any(|message| message.event_header().is_some()),
+        "the story log holds an event Narration after the opening Narration"
+    );
+    assert_dock_holds(
+        &fetch_part(&rewrite.app, "options-dock").await,
+        &["Open the gate", "Feed the horse"],
+    );
+}
+
+// [docs/specs/rewrite.md] SCENARIO: 46
+#[tokio::test]
+async fn test_a_draft_used_on_a_typed_input_starts_no_job_and_keeps_the_failure_line() {
+    const STRIDE: &str = "I stride north, fast.";
+    let rewrite = Rewrite::over(
+        two_rooms(),
+        ScriptedModel::new()
+            .turn(NARRATION)
+            .narration(STRIDE)
+            .failed(Role::Narrator),
+    );
+    let input = after_a_typed_input(&rewrite).await;
+    let draft = rewrite.draft(input, "Say it faster", STRIDE).await;
+    rewrite.ask_again(input).await;
+    let line = fetch_busy_status(&rewrite.app).await;
+    assert!(
+        line.contains(r#"data-status="failed""#),
+        "the failed Another Draft request leaves a failure line: {line}"
+    );
+    let calls = rewrite.model.calls().len();
+
+    rewrite.use_and_settle(input, draft).await;
+
+    let after = rewrite.message(input);
+    assert_eq!(after.swipes.len(), 2, "the Input has 2 Swipes");
+    assert_eq!(
+        after.text(),
+        STRIDE,
+        "its active Swipe holds the Draft text"
+    );
+    assert_eq!(
+        rewrite.model.calls().len(),
+        calls,
+        "the model received no call"
+    );
+    assert_eq!(
+        fetch_busy_status(&rewrite.app).await,
+        line,
+        "the status display still carries that failure line"
+    );
 }
 
 // [docs/specs/rewrite.md] SCENARIO: 15

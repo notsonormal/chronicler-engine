@@ -283,19 +283,22 @@ impl Job {
             }
         })) {
             Ok(end) => end,
-            Err(payload) => {
-                let message = Self::panic_message(&*payload);
-                tracing::error!(
-                    job = self.writer.job_id(),
-                    game = %self.writer.game(),
-                    "job panicked: {message}"
-                );
-                self.end(Some(JobFailure::Line(GenerationFailure::new(
-                    GenerationFailureKind::Other,
-                    message,
-                ))))
-            }
+            Err(payload) => self.end(Some(self.panicked(&*payload))),
         }
+    }
+
+    /// The text that the Job saved before the panic stays: the line is the only effect.
+    fn panicked(&self, payload: &(dyn std::any::Any + Send)) -> JobFailure {
+        let message = Self::panic_message(payload);
+        tracing::error!(
+            job = self.writer.job_id(),
+            game = %self.writer.game(),
+            "job panicked: {message}"
+        );
+        JobFailure::Line(GenerationFailure::new(
+            GenerationFailureKind::Other,
+            message,
+        ))
     }
 
     fn run_story(&self, plan: StoryPlan) -> JobEnd {
@@ -328,19 +331,11 @@ impl Job {
                 failure = Some(JobFailure::EntryMoved);
             }
         }
-        if saved.last.is_some() {
-            if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                self.run_tail_steps(&options, &saved, &mut failure);
-            })) {
-                let message = Self::panic_message(&*payload);
-                tracing::error!(
-                    job = self.writer.job_id(),
-                    game = %self.writer.game(),
-                    "post-narration job work panicked: {message}"
-                );
-            }
-        } else {
+        if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             self.run_tail_steps(&options, &saved, &mut failure);
+        })) {
+            let panicked = self.panicked(&*payload);
+            failure.get_or_insert(panicked);
         }
         self.end(failure)
     }
@@ -960,9 +955,6 @@ impl Job {
     }
 
     fn options_step(&self, run: &OptionsRun) -> Result<(), JobFailure> {
-        if run.is_after_narration() && !self.options_enabled()? {
-            return Ok(());
-        }
         self.run_step(Step::Options, None, || {
             let settings = self.hook_settings(PresetType::Options)?;
             let mut bundle = self.world_bundle()?;
@@ -1165,10 +1157,6 @@ impl Job {
         );
         settings.job = Some(self.writer.job_id());
         Ok(CallPlan { settings, budget })
-    }
-
-    fn options_enabled(&self) -> Result<bool, JobFailure> {
-        Ok(self.game_row()?.settings.options_always_on)
     }
 
     fn hook_settings(&self, preset_type: PresetType) -> Result<AgentSettings, JobFailure> {

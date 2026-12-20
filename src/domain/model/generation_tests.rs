@@ -73,7 +73,7 @@ fn story_of(tail: Tail) -> StoryEnd {
 }
 
 fn plan(request: JobRequest, tail: Tail) -> Result<JobPlan, PlanError> {
-    JobPlan::for_request(&request, story_of(tail))
+    JobPlan::for_request(&request, story_of(tail), true)
 }
 
 fn first_order(plan: Result<JobPlan, PlanError>) -> GenerationOrder {
@@ -178,6 +178,7 @@ fn plan_options_carries_direction_and_refuses_empty_story() {
             has_text: false,
             chat: RewriteChat::default(),
         },
+        true,
     );
     assert_eq!(
         refused,

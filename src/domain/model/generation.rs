@@ -302,7 +302,10 @@ impl NextCall {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OptionsRun {
-    /// The run follows the Job's last Narration, when the toggle is on.
+    /// The toggle was off when the Job was accepted, so no run follows its Narration. A Save
+    /// of the Game settings during the Job does not change that.
+    Off,
+    /// The toggle was on when the Job was accepted: the run follows the Job's last Narration.
     AfterNarration,
     /// The run is the whole Job: `/options`, with an optional steering direction.
     OnDemand(Option<String>),
@@ -311,19 +314,16 @@ pub enum OptionsRun {
 impl OptionsRun {
     pub fn follows(&self, narration_saved: bool, entry_moved: bool) -> bool {
         match self {
+            Self::Off => false,
             Self::OnDemand(_) => true,
             Self::AfterNarration => narration_saved && !entry_moved,
         }
     }
 
-    pub fn is_after_narration(&self) -> bool {
-        matches!(self, Self::AfterNarration)
-    }
-
     pub fn direction(&self) -> Option<&str> {
         match self {
             Self::OnDemand(direction) => direction.as_deref(),
-            Self::AfterNarration => None,
+            Self::Off | Self::AfterNarration => None,
         }
     }
 }
@@ -392,7 +392,16 @@ impl From<ChatRefusal> for PlanError {
 }
 
 impl JobPlan {
-    pub fn for_request(request: &JobRequest, story: StoryEnd) -> Result<Self, PlanError> {
+    /// `options_always_on` is the Game's toggle at the accept: the plan keeps that reading.
+    pub fn for_request(
+        request: &JobRequest,
+        story: StoryEnd,
+        options_always_on: bool,
+    ) -> Result<Self, PlanError> {
+        let after_narration = match options_always_on {
+            true => OptionsRun::AfterNarration,
+            false => OptionsRun::Off,
+        };
         let StoryEnd {
             tail,
             has_text,
@@ -412,7 +421,11 @@ impl JobPlan {
                 let tail =
                     tail.ok_or_else(|| PlanError::BadRequest("No input to retry".to_string()))?;
                 tail.require_named(*named)?;
-                Ok(Self::Story(Self::of_one(Self::redo(&tail)?, None)))
+                Ok(Self::Story(Self::of_one(
+                    Self::redo(&tail)?,
+                    None,
+                    after_narration,
+                )))
             }
             JobRequest::Retrigger(named) => {
                 let bad_request = || PlanError::BadRequest("No event record available".to_string());
@@ -422,11 +435,17 @@ impl JobPlan {
                 Ok(Self::Story(Self::of_one(
                     GenerationOrder::event_after(tail.current_at(), record),
                     None,
+                    after_narration,
                 )))
             }
             JobRequest::Action(text) => {
                 let input = (!text.is_empty()).then(|| PendingRow::new(text));
-                Self::narration_like(tail.as_ref(), Generation::Narration { guide: None }, input)
+                Self::narration_like(
+                    tail.as_ref(),
+                    Generation::Narration { guide: None },
+                    input,
+                    after_narration,
+                )
             }
             JobRequest::Guide(guide) if guide.trim().is_empty() => Err(PlanError::BadRequest(
                 "Enter a direction after /guide".to_string(),
@@ -437,6 +456,7 @@ impl JobPlan {
                     guide: Some(guide.clone()),
                 },
                 None,
+                after_narration,
             ),
             JobRequest::Impersonate(direction) => Self::narration_like(
                 tail.as_ref(),
@@ -444,6 +464,7 @@ impl JobPlan {
                     direction: direction.clone(),
                 },
                 None,
+                after_narration,
             ),
             JobRequest::Rewrite { message, request } => {
                 let tail = Tail::of_last_named(tail.as_ref(), *message)?;
@@ -469,10 +490,23 @@ impl JobPlan {
                         id: used.id,
                         text: used.text.clone(),
                     }),
-                    ..Self::of_one(Self::rewrite_order(tail), None)
+                    ..Self::of_one(Self::rewrite_order(tail), None, after_narration)
                 }))
             }
         }
+    }
+
+    /// A used Draft on a typed Input only saves its text as a Swipe. No model call runs, so
+    /// the failure line of an earlier call stays on the status display.
+    pub fn calls_no_model(&self) -> bool {
+        matches!(
+            self,
+            Self::Story(StoryPlan {
+                draft: Some(_),
+                first: Some(order),
+                ..
+            }) if !order.is_analysed()
+        )
     }
 
     /// A used Draft is on screen as soon as its text is saved, so its Job starts at the
@@ -506,12 +540,12 @@ impl JobPlan {
         }
     }
 
-    fn of_one(order: GenerationOrder, input: Option<PendingRow>) -> StoryPlan {
+    fn of_one(order: GenerationOrder, input: Option<PendingRow>, options: OptionsRun) -> StoryPlan {
         StoryPlan {
             input,
             draft: None,
             first: Some(order),
-            options: OptionsRun::AfterNarration,
+            options,
         }
     }
 
@@ -519,11 +553,13 @@ impl JobPlan {
         tail: Option<&Tail>,
         generation: Generation,
         input: Option<PendingRow>,
+        options: OptionsRun,
     ) -> Result<Self, PlanError> {
         let tail = tail.ok_or(PlanError::Missing(Record::Story))?;
         Ok(Self::Story(Self::of_one(
             GenerationOrder::new_message_after(tail, generation),
             input,
+            options,
         )))
     }
 

@@ -89,12 +89,23 @@ function giveBackAnUnsavedAction() {
     return;
   }
   unsavedActions.delete(game);
-  if (!action.stopped && !statusShows("failed")) return;
   if (lastStoryEntryId() !== action.lastEntryId) return;
+  if (!action.stopped && endedWithItsEffect(action)) return;
   const input = commandInput();
   if (!input || input.value !== "") return;
   input.value = action.text;
   syncCommandDraft();
+}
+
+// A Job that ended on its own without a new story entry has failed, even when its failure
+// line could not be saved. Only /options ends that way when it works: its set is the effect.
+function endedWithItsEffect(action) {
+  if (statusShows("failed")) return false;
+  const dock = document.getElementById("options-dock");
+  return (
+    /^\s*\/options(\s|$)/i.test(action.text) &&
+    !(dock && dock.querySelector(".options-notice"))
+  );
 }
 
 function endPendingWhenScreenShows(stamp) {

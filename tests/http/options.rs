@@ -375,6 +375,85 @@ async fn test_on_demand_options_without_an_agent_reports_unavailable_http() {
     );
 }
 
+// [docs/specs/options.md] SCENARIO: 32
+#[tokio::test]
+async fn test_a_failed_options_run_after_a_narration_shows_only_in_the_dock_and_the_banner_http() {
+    let (app, state, storage) = app_with_script(
+        ScriptedModel::new()
+            .turn("You look around.")
+            .options("no parseable options in this response")
+            .options("still nothing parseable here"),
+    );
+    storage
+        .seed_world(&always_on_world(), &TestMap::single_room("start"))
+        .expect("seed always-on world");
+    create_game(&app, &state, "always_on_world").await;
+
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(wait_settled(&state, 1000).await);
+    assert!(wait_for_jobs(&state, 1000).await);
+
+    assert_eq!(
+        dock_options_failure(&app).await.as_deref(),
+        Some("Options generation failed"),
+        "the dock names the failed Options run"
+    );
+    let banner = fetch_part(&app, "failure-banner").await;
+    assert!(
+        banner.contains("Options failed"),
+        "the failure banner names the Options agent: {banner}"
+    );
+    assert_ready_without_a_failure_line(&app).await;
+    assert_the_story_holds_the_action_and_its_narration(&state, "look", "You look around.");
+
+    let (app, state, storage) = app_with_script_and_agents(
+        ScriptedModel::new().turn("You look around."),
+        AppSettings::default(),
+        |recorder| configured_runner_without(recorder, "options"),
+    );
+    storage
+        .seed_world(&always_on_world(), &TestMap::single_room("start"))
+        .expect("seed always-on world");
+    create_game(&app, &state, "always_on_world").await;
+
+    assert!(post_action(&app, "look").await.status().is_success());
+    assert!(wait_settled(&state, 1000).await);
+    assert!(wait_for_jobs(&state, 1000).await);
+
+    assert_eq!(
+        dock_options_failure(&app).await.as_deref(),
+        Some("Options agent is not available"),
+        "the dock says the options agent is not available"
+    );
+    assert_ready_without_a_failure_line(&app).await;
+}
+
+async fn assert_ready_without_a_failure_line(app: &axum::Router) {
+    let status = fetch_busy_status(app).await;
+    assert_eq!(
+        status, r#"<span class="status ready" data-status="idle">Ready</span>"#,
+        "the status display answers Ready with no failure line"
+    );
+}
+
+fn assert_the_story_holds_the_action_and_its_narration(
+    state: &AppState,
+    input: &str,
+    narration: &str,
+) {
+    let story: Vec<(MessageType, String)> = story_of(state)
+        .into_iter()
+        .map(|message| (message.message_type.clone(), message.text().to_string()))
+        .collect();
+    assert!(
+        story.ends_with(&[
+            (MessageType::Input, input.to_string()),
+            (MessageType::Narration, narration.to_string()),
+        ]),
+        "the story log holds the Input and its Narration: {story:?}"
+    );
+}
+
 // [docs/specs/options.md] SCENARIO: 8
 #[tokio::test]
 async fn test_always_on_generates_after_narration_turn_http() {

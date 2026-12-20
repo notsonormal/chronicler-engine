@@ -286,8 +286,10 @@ impl JobWriter {
         })
     }
 
+    /// A Job in the tail writes its line too: a newer Job has taken the active slot, and
+    /// the line of the earlier one still belongs on the status display.
     pub fn save_failure(&self, failure: GenerationFailure) -> Result<(), JobFailure> {
-        self.hold_active(|_entry, opener| {
+        self.hold_any(|_holder, opener| {
             Self::in_tx(opener, self.game, |tx| tx.set_game_failure(Some(&failure)))
         })
     }

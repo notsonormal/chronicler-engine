@@ -9,8 +9,8 @@ use chronicler_engine::domain::model::settings::AppSettings;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::test_support::{
     active_game_of, analysis_report, analysis_report_of_new_place, configured_runner,
-    empty_sqlite_storage, prompt_block, sent_system_text, sent_user_text, ScriptedModel,
-    TestAppBuilder, TestDataBuilder, TestMap,
+    empty_sqlite_storage, prompt_block, sent_system_text, sent_user_text, set_game_settings_row,
+    ScriptedModel, TestAppBuilder, TestDataBuilder, TestMap,
 };
 
 use crate::support::app_wiring::{
@@ -19,12 +19,13 @@ use crate::support::app_wiring::{
 };
 use crate::support::http_assertions::status_error_message;
 use crate::support::http_fixtures::{
-    append_typed_input_with_swipes, break_start_room, create_game_in, room_header_of, story_of,
-    two_scenario_data,
+    append_typed_input_with_swipes, break_start_room, create_game_in, room_header_of,
+    seed_offered_set, story_of, two_scenario_data,
 };
 use crate::support::http_requests::{
     fetch_status_label, fetch_part, assert_answers_nothing, fetch_busy_status, post_action,
-    post_empty, post_form, wait_settled, post_on_last_message, response_body,
+    post_empty, post_form, wait_for_jobs, wait_settled, post_on_last_message, post_on_message,
+    response_body,
 };
 
 fn newest_swipes(state: &AppState, message_type: MessageType) -> usize {
@@ -571,6 +572,224 @@ async fn test_event_retry_replaces_event_narration_with_new_swipe_http() {
         "Ready",
         "event retry should finish in the Idle state"
     );
+}
+
+const OFFERED_A: &str =
+    "<suggestion>Search the desk</suggestion><suggestion>Leave the hall</suggestion>";
+
+/// The World where Gabriella waits in `room2`, over a Game whose Options toggle is `options_always_on`.
+fn gabriella_app(model: &Arc<ScriptedModel>, options_always_on: bool) -> (axum::Router, AppState) {
+    use chronicler_engine::domain::model::trigger::ComparisonOperator;
+    use chronicler_engine::test_support::{TestCharacter, TestTrigger};
+
+    let storage = Arc::new(empty_sqlite_storage());
+    let data = TestDataBuilder::default_test()
+        .map(TestMap::two_rooms("room_1", "room2"))
+        .characters(vec![TestCharacter::named("gabriella", "Gabriella")])
+        .trigger(TestTrigger::room_scoped(
+            "gabriella",
+            "Gabriella",
+            ComparisonOperator::Eq,
+            0,
+            "room2",
+        ))
+        .build();
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .storage(Arc::clone(&storage))
+        .model(Arc::clone(model))
+        .build_with_state();
+    set_options_toggle(&state, options_always_on);
+    (app, state)
+}
+
+fn set_options_toggle(state: &AppState, options_always_on: bool) {
+    let mut row = state
+        .game_catalogue
+        .game(active_game_of(state))
+        .expect("the Game reads back")
+        .expect("the Game exists");
+    row.settings.options_always_on = options_always_on;
+    set_game_settings_row(&state.job_deps.storage, &row);
+}
+
+fn calls_of(model: &ScriptedModel, role: Role) -> Vec<String> {
+    model
+        .calls()
+        .iter()
+        .filter(|call| call.role == role)
+        .map(|call| call.user_prompt())
+        .collect()
+}
+
+fn event_narrations(state: &AppState) -> usize {
+    story_of(state)
+        .iter()
+        .filter(|message| message.event_header().is_some())
+        .count()
+}
+
+// [docs/specs/swipe_new.md] SCENARIO: 31
+#[tokio::test]
+async fn test_a_retry_of_the_opening_narration_runs_the_quantifier_and_the_game_rules_then_options()
+{
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("A new opening.")
+            .after_narration(analysis_report(&["gabriella"], Some("room2")))
+            .event_narration("Gabriella is here.")
+            .after_narration(analysis_report(&["gabriella"], None))
+            .options(OFFERED_A),
+    );
+    let (app, state) = gabriella_app(&model, true);
+    let game = active_game_of(&state);
+    let opening = story_of(&state)[0].id;
+
+    let resp = post_on_message(&app, "/swipe/new", opening).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert!(wait_settled(&state, 2000).await, "the retry settles");
+    assert!(wait_for_jobs(&state, 2000).await, "the Job ends");
+
+    let story = story_of(&state);
+    assert_eq!(
+        story[0].swipes.len(),
+        2,
+        "the opening Narration has 2 Swipes"
+    );
+    assert!(
+        calls_of(&model, Role::Quantifier)
+            .iter()
+            .any(|prompt| prompt.contains("A new opening.")),
+        "the Quantifier read the new Swipe"
+    );
+    let debug = state
+        .game_view_query
+        .get_debug_state(game)
+        .expect("the debug state reads back");
+    assert_eq!(debug.current_room_id, "room2", "the player stands in room2");
+    assert!(
+        debug.characters_present.contains(&"gabriella".to_string()),
+        "the Character is present: {:?}",
+        debug.characters_present
+    );
+    assert!(
+        story[1..]
+            .iter()
+            .any(|message| message.event_header().is_some()),
+        "the story log holds an event Narration after the opening Narration"
+    );
+    assert_eq!(
+        state
+            .game_view_query
+            .dock(game)
+            .expect("dock reads")
+            .offered,
+        ["Search the desk", "Leave the hall"],
+        "the dock renders set A"
+    );
+
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("A new opening.")
+            .after_narration(analysis_report(&["gabriella"], Some("room2")))
+            .event_narration("Gabriella is here.")
+            .after_narration(analysis_report(&["gabriella"], None)),
+    );
+    let (app, state) = gabriella_app(&model, false);
+    seed_offered_set(&state, &["Old option"]);
+    let opening = story_of(&state)[0].id;
+
+    let resp = post_on_message(&app, "/swipe/new", opening).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert!(wait_settled(&state, 2000).await);
+    assert!(wait_for_jobs(&state, 2000).await);
+    assert!(
+        calls_of(&model, Role::Options).is_empty(),
+        "the model received no Options call"
+    );
+    assert!(
+        state
+            .game_view_query
+            .dock(active_game_of(&state))
+            .expect("dock reads")
+            .offered
+            .is_empty(),
+        "the dock renders no options strip"
+    );
+}
+
+// [docs/specs/swipe_new.md] SCENARIO: 32
+#[tokio::test]
+async fn test_a_retry_of_an_event_narration_runs_the_quantifier_moves_nobody_then_options() {
+    for options_always_on in [true, false] {
+        let model = Arc::new(
+            ScriptedModel::new()
+                .narration("You walk into the next room.")
+                .after_narration(analysis_report(&[], Some("room2")))
+                .event_narration("Gabriella is here.")
+                .after_narration(analysis_report(&["gabriella"], None))
+                .event_narration("Gabriella is here, again.")
+                .after_narration(analysis_report(&["gabriella"], Some("room_1")))
+                .options(OFFERED_A)
+                .optional(),
+        );
+        let (app, state) = gabriella_app(&model, false);
+        let game = active_game_of(&state);
+        assert!(post_action(&app, "walk north").await.status().is_success());
+        assert!(wait_settled(&state, 2000).await);
+        assert!(wait_for_jobs(&state, 2000).await);
+        let events_before = event_narrations(&state);
+        assert_eq!(events_before, 1, "the Action fired the Trigger once");
+        set_options_toggle(&state, options_always_on);
+        seed_offered_set(&state, &["Old option"]);
+        let seen = model.calls().len();
+
+        let resp = post_on_last_message(&app, "/swipe/new").await;
+        assert_eq!(resp.status(), StatusCode::OK);
+        assert!(wait_settled(&state, 2000).await);
+        assert!(wait_for_jobs(&state, 2000).await);
+
+        let story = story_of(&state);
+        let event = story
+            .iter()
+            .find(|message| message.event_header().is_some())
+            .expect("the event Narration");
+        assert_eq!(event.swipes.len(), 2, "the event Narration has 2 Swipes");
+        let calls: Vec<_> = model.calls().into_iter().skip(seen).collect();
+        assert!(
+            calls.iter().any(|call| call.role == Role::Quantifier
+                && call.user_prompt().contains("Gabriella is here, again.")),
+            "the Quantifier read the new Swipe"
+        );
+        assert_eq!(
+            state
+                .game_view_query
+                .get_debug_state(game)
+                .expect("the debug state reads back")
+                .current_room_id,
+            "room2",
+            "the player has not moved"
+        );
+        assert_eq!(
+            event_narrations(&state),
+            events_before,
+            "the story log holds no new event Narration"
+        );
+        let offered = state
+            .game_view_query
+            .dock(game)
+            .expect("dock reads")
+            .offered;
+        if options_always_on {
+            assert_eq!(offered, ["Search the desk", "Leave the hall"], "set A");
+        } else {
+            assert!(
+                calls.iter().all(|call| call.role != Role::Options),
+                "the model received no Options call"
+            );
+            assert!(offered.is_empty(), "the dock renders no options strip");
+        }
+    }
 }
 
 // [docs/specs/swipe_new.md] SCENARIO: 11

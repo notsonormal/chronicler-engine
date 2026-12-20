@@ -133,7 +133,7 @@ impl GameWriter {
     ) -> Result<JobPlan, NotAccepted> {
         let row = self.require_game_and_persona(game, opener)?;
         let request = request.with_user_placeholder_replaced(&row.persona_name);
-        let plan = JobPlan::for_request(&request, story)
+        let plan = JobPlan::for_request(&request, story, row.settings.options_always_on)
             .map_err(|plan_error| self.plan_refused(game, plan_error, opener))?;
         self.require_start_state(game, &plan, opener)?;
         self.accept_in_tx(game, &plan, opener)?;
@@ -211,7 +211,9 @@ impl GameWriter {
     ) -> Result<(), NotAccepted> {
         opener
             .open(game, |tx| {
-                tx.set_game_failure(None)?;
+                if !plan.calls_no_model() {
+                    tx.set_game_failure(None)?;
+                }
                 if let JobPlan::Draft(DraftOrder {
                     message,
                     request: Some(text),
