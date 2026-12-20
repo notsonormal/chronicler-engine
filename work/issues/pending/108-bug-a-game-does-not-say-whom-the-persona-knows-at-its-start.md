@@ -22,3 +22,11 @@ He used `/options` early in a Game of The PK Girl. One suggestion was "Greet Mon
 - Whether the same gap affects the narrator, Impersonate and the Draft of typed input, and not only Options.
 
 The owner's view (2026-12-20): give each call the information, and make clear what the call may say, instead of hiding information from it.
+
+## Direction recorded after the demo check (owner, 2026-12-20)
+
+Recorded as decision 51 of [ticket 21](../../wayfinder-maps/new-worlds/issues/21-grilling-how-a-story-moves-on.md):
+
+- **Do not strip names from Room descriptions or lore** (such as Gene and Samson in the `bar` Room of The PK Girl), because the narrator needs them as reference.
+- **Do not put "does not know X" in static World settings or static cards**, because that creates two competing facts once characters meet in the story. State whom `{{user}}` knows at the start in the **Scenario opening**, which later Messages naturally supersede.
+- **Add one shared knowledge-boundary rule to the Options and Impersonate presets:** `<WorldLore>`, `<LoadedLore>`, `<GameState>`, Character cards and `<Objective>` are narrator reference material. Assume `{{user}}` does not know a person, place or hidden fact unless the Scenario opening, `{{user}}`'s Persona card, a relationship line with `{{user}}`, or earlier story Messages establish it. Never use a stranger's name from a card or Room description until the story introduces it.
