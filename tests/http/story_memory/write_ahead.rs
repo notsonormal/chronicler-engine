@@ -7,7 +7,8 @@ use crate::support::app_wiring::{
     NEAR_A_CUT_NARRATION,
 };
 use crate::support::http_assertions::{assert_controls, story_changing_controls, story_memory_line_of};
-use crate::support::http_requests::{fetch_busy_status, fetch_status_label, post_form};
+use crate::support::http_assertions::assert_still_thinking;
+use crate::support::http_requests::{fetch_busy_status, fetch_status_label, post_form, response_body};
 
 pub(super) const INPUT_LONGER_THAN_THE_STAND_IN: &str = "I stand up so that the whole room can hear me, \
 and I tell the caravan master that his drivers will not take the wagons into the marsh \
@@ -492,6 +493,47 @@ async fn test_the_job_of_an_impersonate_writes_ahead_for_the_narration_that_answ
             .is_some_and(|block| block.contains(FIRST_ENTRY)),
         "the Continue's narrator call shows the entry written ahead"
     );
+}
+
+// [docs/specs/story_memory.md] SCENARIO: 44
+#[tokio::test]
+async fn test_an_impersonate_job_holds_send_during_its_write_ahead() {
+    let story = StoryApp::near_a_cut(
+        ScriptedModel::new()
+            .narration(INPUT_LONGER_THAN_THE_STAND_IN)
+            .after_narration(analysis_report(&[], None))
+            .story_memory(scene(FIRST_ENTRY))
+            .turn("The room falls silent."),
+    );
+    let hold = story.model.hold(Role::StoryMemory);
+    assert!(
+        post_action(&story.app, "/impersonate")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(
+        hold.wait_started(2000),
+        "the Job reaches the writer call after the Input"
+    );
+
+    let refused = post_action(&story.app, "look").await;
+
+    assert_eq!(refused.status(), StatusCode::CONFLICT);
+    assert_still_thinking(&response_body(refused).await);
+    assert_eq!(
+        fetch_status_label(&story.app).await,
+        "Writing the story memory…",
+        "the status display names the write"
+    );
+
+    hold.release();
+    story.settle().await;
+    assert!(
+        post_action(&story.app, "look").await.status().is_success(),
+        "Send is free once the Job ends"
+    );
+    story.settle().await;
 }
 
 // [docs/specs/story_memory.md] SCENARIO: 25
