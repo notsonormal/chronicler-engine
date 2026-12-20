@@ -5,11 +5,13 @@
     "global_rules": [
         "Rittersburg is a modern American city. The story is a thriller with romance, humor and some violence. It takes place over about three days in the summer, from an evening at Majesty Mall to a sunset at the end of the story, with an epilogue one week later.",
         "Everyone in the story is an adult: Laurie 21, Cassie 18, Monika 22, Ethan 21, Josie 18, Aileen 18, Saffy 18, Bengte 22, Katryn 25 to 30. The story has romance routes, which develop slowly through what {{user}} does and says, and never by default; keep intimate scenes non-explicit.",
-        "PK (psychokinesis) is real in this world and is kept secret by those who have it. R.O.S.A. kidnaps people who have it.",
+        "PK (psychokinesis) is real in this world and is deeply hidden. Bearers actively avoid using it openly in front of {{user}} or strangers; before a forced reveal, only subtle, ambiguous slips escape under sudden fear. An obvious use of PK in front of {{user}} is a shocking break in secrecy, never an ordinary event. After an obvious use, the bearer feels compelled to explain, apologize, or ask {{user}} to keep the secret even if {{user}} does not confront her. R.O.S.A. kidnaps people who have PK.",
         "{{user}} rides a motorcycle. It cannot run out of gas, and it takes him between the places of the city.",
         "The characters have their own goals and voices. A character never knows what only the narrator knows, and a character's secrets stay hers until she has a reason to tell them.",
         "Do not make jokes about the story being a game, a film or a text adventure."
     ],
+    "story_frame": "This is a thriller about a hidden organization, R.O.S.A., that hunts people with psychokinetic (PK) powers. The conflict comes from R.O.S.A. and the men it hires. You may add R.O.S.A. officers, hired men, or places that serve R.O.S.A.'s goals, as Octal does. Another conspiracy, a murder mystery, organ trading, or a crime with no link to R.O.S.A. does not fit.",
+    "writing_style": "Light and quick. The humor comes from the Characters' banter, not from the narrator's asides. Action scenes are short and physical.",
     "map_file": "map.json",
     "characters_dir": "the_pk_girl",
     "default_room_image": null,
