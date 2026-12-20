@@ -1,30 +1,116 @@
 # Checkpoint 2 (75 % measure): after Slice S4
 
-Measured on 2026-12-20 on `/workspace/chronicler-engine-go` `main` at commit `a252fda` (after merging S1 `1113144`, S2 `a11c359`, S3 `10965d0`, S6 `e848955`, and S4 `a252fda`; 311 of 843 scenarios covered).
+Measured on 2026-12-20 on `/workspace/chronicler-engine-go` `main`:
+- **Pre-consolidation (`a252fda`):** after merging S1 `1113144`, S2 `a11c359`, S3 `10965d0`, S6 `e848955`, and S4 `a252fda` (311 of 843 scenarios covered).
+- **Post-consolidation (`5905ab6`):** after merging [ticket 20](../issues/20-build-consolidate-go-packages-and-tests.md) (`chore/consolidate-packages-and-tests`: per-file 2,000-line cap, 73 -> 41 packages, 48 -> 33 test binaries, `render` fan-out 23 -> 4, mock queue race fix; 311 of 843 scenarios unchanged).
 
-Host `minipc`, Go 1.27.5. Protocol: [port-plan.md](port-plan.md) §4.1–§4.4, reusing `work/_closed/language-port/assets/first-slice-measure/quick_check.py` and `stats.py` (3 warm detached worktrees `/tmp/research/chronicler-go-wt{1,2,3}`, 4 edit kinds × 3 runs at 1 copy and 3 copies at once, both slots free, `rustc` count 0).
+Host `minipc`, Go 1.27.5. Protocol: [port-plan.md](port-plan.md) §4.1–§4.4, reusing `work/_closed/language-port/assets/first-slice-measure/quick_check.py` and `stats.py` unmodified (3 warm detached worktrees `/tmp/research/chronicler-go-wt{1,2,3}`, 4 edit kinds × 3 runs at 1 copy and 3 copies at once, both slots free, `rustc` count 0).
 
-## Verdict: TRIPPED — paused for owner decision
+## Verdict: IMPROVED, STILL +1.82 s OVER 30 s STOP RULE — paused for owner decision
 
-Both Checkpoint 2 stop rules fired ([port-plan.md](port-plan.md) §4.1–§4.2, [execution-plan.md](execution-plan.md) §5):
+Consolidation ([ticket 20](../issues/20-build-consolidate-go-packages-and-tests.md), merged at `5905ab6`) fixed every targeted and structural regression:
+
+- **`http-handler` targeted median (3-copy) [K]:** dropped **61 %** from `10.89 s` to **`4.23 s`** (clears `<= 5 s`).
+- **UI/HTTP `all` medians (3-copy) [K]:** `http-handler` dropped **38 %** (`31.64 s -> 19.73 s`); `template-view` dropped **36 %** (`32.84 s -> 21.02 s`).
+- **Batch wall times and full gate [K]:** 1-copy wall dropped **39 %** (`245 s -> 149 s`), 3-copy wall dropped **30 %** (`630 s -> 439 s`), and full `./scripts/gate.sh` dropped **31 %** (`120 s -> 83 s`).
+- **Flaky test eliminated [K]:** `0` retries across all 48 runs (down from `5`), and `go test -race -count=20 ./internal/application/jobbridge` passed 20/20.
+- **Dependency graph [K]:** `41` packages (down from `73`), `33` test binaries (down from `48`), `3` SQLite-linked binaries (target `<= 3`), and **`4`** `render`-dependent binaries (down from `23`, target `<= 4`).
+- **Remaining stop-rule miss [K]:** 3-copy overall `all` median dropped from `37.88 s` to **`31.82 s`**, which is still **`+1.82 s` above the `30.00 s` stop number** because `world.go` (`44.38 s`) and `ident.go` (`49.16 s`) recompile, link, and run 25–27 test binaries including three 100-run `rapid` property suites (`TestRapidSwipeAndStoryEditSequenceInvariants` `1.39 s`, `TestScreenSyncRapid` `0.44 s`, `TestRapidDockReferenceMachine` `0.68 s`) on every plain `go test ./...`.
+- **Line-ratio drift [I]:** real production + guardrails sits at **`21,525`** lines at `5905ab6` (projected 100 % **~31.0k–33.7k** with S13, or **~27.3k–28.9k** without S13 — still awaiting owner sign-off to re-baseline [port-plan.md](port-plan.md) §4.1 from `24,000`).
+
+| Check | Stop number ([port-plan.md](port-plan.md) §4.2) | CP1 fixed (`1113144`) | CP2 pre-fix (`a252fda`) | CP2 post-consolidation (`5905ab6`) | Result |
+|---|---:|---:|---:|---:|---|
+| 3-copy `all` median (`go vet ./... && go test ./...`) | <= 30 s | 24.86 s (p90 36.39 s) | 37.88 s (p90 58.21 s) | **31.82 s** (p90 51.67 s) | **FAIL (+1.82 s)** |
+| 3-copy `http-handler` `all` / targeted median | targeted <= 5 s | 15.77 s / 2.41 s | 31.64 s / 10.89 s | **19.73 s / 4.23 s** | **PASS** |
+| 3-copy `template-view` `all` / targeted median | — | 15.60 s / 1.85 s | 32.84 s / 2.63 s | **21.02 s / 2.27 s** | **PASS (-36 %)** |
+| 3-copy `domain-type` (`world.go`) `all` median | — | 33.30 s | 51.07 s | **44.38 s** | **Improved (-13 %)** |
+| 3-copy `shared-type` (`ident.go`) `all` median / max | — (40 s at CP1) | 36.30 s / 38.10 s | 57.43 s / 72.42 s | **49.16 s / 59.18 s** | **Improved (-14 % / -18 %)** |
+| 3-copy overall targeted median | — (<= 5 s at CP1) | 1.57 s (max 3.13 s) | 2.45 s (max 12.81 s) | **1.99 s** (max 5.03 s) | **PASS** |
+| Measurement retries (flakes) | 0 | 0 | 5 | **0** | **PASS** |
+| 3-copy peak anon memory growth | <= 6 GiB | 0.632 GiB | 0.518 GiB | **0.779 GiB** (peak 2.569 GiB) | **PASS** |
+| Warm zero-edit `go test ./...` | — | 0.39 s (0 uncached) | 0.46 s (0 uncached) | **0.45 s** (0 uncached on repeat; 1.08 s / 3 uncached once after cross-wt warmup) | **PASS** |
+| Warm `golangci-lint run ./...` | — | 1.35 s | 1.34 s | **1.33 s** | **PASS** |
+| Full `./scripts/gate.sh` (race + SQLite rapid + TLC + 30 browser) | — | 55 s (10 browser) | 120 s (30 browser) | **83 s** (30 browser) | **PASS (-31 %)** |
+| Packages / test binaries / SQLite binaries / `render` binaries | SQLite <= 3, `render` <= 4 | 63 / 40 / 4 / — | 73 / 48 / 3 / 23 | **41 / 33 / 3 / 4** | **PASS** |
+| Real prod + guardrails / projected 100 % | ±15 % of 24k (20.4k–27.6k) | 17,048 / 24.0k | 21,801 / ~31.3k–34.0k | **21,525 / ~31.0k–33.7k** (or **~27.3k–28.9k** excl. S13) | **Needs §4.1 re-baseline** |
+
+## Post-consolidation speed results (`5905ab6`, seconds, wall time)
+
+### 1 copy (n per kind = 3)
+
+| kind | n | targeted median | targeted max | all median | all max |
+|---|--:|--:|--:|--:|--:|
+| domain-type (`world.go`) | 3 | 0.34 | 0.36 | 14.31 | 16.62 |
+| http-handler (`images.go`) | 3 | 1.42 | 1.44 | 7.21 | 7.27 |
+| template-view (`sidebar.html`) | 3 | 0.72 | 0.76 | 7.22 | 7.43 |
+| shared-type (`ident.go`) | 3 | 0.50 | 0.54 | 15.79 | 19.02 |
+| **overall** | **12** | **0.63 (p90 1.42)** | **1.44** | **10.77 (p90 16.62)** | **19.02** |
+
+Memory: idle anon 1.784 GiB, peak anon 2.109 GiB, anon growth 0.325 GiB; `memory.current` idle 7.533, peak 8.000, delta 0.467 GiB. Load before 3.27, max during 4.47; `rustc` max 0; wall 149 s; errors 0, retries 0.
+
+### 3 copies at once (n per kind = 9)
+
+| kind | n | targeted median | targeted max | all median | all max |
+|---|--:|--:|--:|--:|--:|
+| domain-type (`world.go`) | 9 | 0.92 | 1.76 | 44.38 | 52.04 |
+| http-handler (`images.go`) | 9 | 4.23 | 5.03 | 19.73 | 21.80 |
+| template-view (`sidebar.html`) | 9 | 2.27 | 2.83 | 21.02 | 22.67 |
+| shared-type (`ident.go`) | 9 | 1.72 | 2.33 | 49.16 | 59.18 |
+| **overall** | **36** | **1.99 (p90 4.38)** | **5.03** | **31.82 (p90 51.67)** | **59.18** |
+
+Memory: idle anon 1.790 GiB, peak anon 2.569 GiB, anon growth 0.779 GiB; `memory.current` idle 7.684, peak 8.000, delta 0.316 GiB. Load before 3.94, max during 14.12; `rustc` max 0; wall 439 s; errors 0, retries 0.
+
+### Why 3-copy overall median landed at 31.82 s (`+1.82 s` over 30 s) [K]
+
+1. **Bimodal 18/18 split:** The 18 UI/HTTP samples (`http-handler` + `template-view`) sit at `18.41–22.67 s`, while the 18 core-domain samples (`world.go` + `ident.go`) sit at `40.97–59.18 s`. The 36-sample median is literally `(22.67 + 40.97) / 2 = 31.82 s`.
+2. **Core-domain fan-out (`world.go` -> 25 binaries, `ident.go` -> 27 binaries) under 1-copy vs 3-copy CPU saturation:**
+   - Single-copy profile at `5905ab6`:
+     - `world.go`: `go vet` `4.14–5.50 s` + `go test` `9.49 s` = `13.62 s` (`go test -vet=off` `11.96 s`, `./scripts/changed.sh` `12.47 s`, `go build ./...` `3.43 s`).
+     - `ident.go`: `go vet` `4.98–6.51 s` + `go test` `10.66 s` = `15.65 s` (`go test -vet=off` `13.14 s`, `./scripts/changed.sh` `13.25 s`).
+     - `images.go`: `go vet` `1.32–1.51 s` + `go test` `6.57 s` = `7.89 s` (`go test -vet=off` `5.83 s`, `./scripts/changed.sh` `5.62 s`).
+     - `sidebar.html`: `go test ./...` `6.26 s` (`go test -vet=off` `6.28 s`, `./scripts/changed.sh` `6.17 s`).
+   - Three copies saturating 4 vCPUs multiply single-copy time by ~3× (`14.31 s -> 44.38 s`, `15.79 s -> 49.16 s`).
+3. **Three 100-run `rapid` property suites still execute inside plain `go test ./...`:**
+   - `internal/scenarios`: `2.12 s` total, of which **`1.83 s` (86 %)** is two `rapid` suites (`TestRapidSwipeAndStoryEditSequenceInvariants` `1.39 s` + `TestScreenSyncRapid` `0.44 s`) while all 281 scenario tests finish in `~0.29 s`.
+   - `internal/application/jobbridge`: `0.69 s` total (`TestRapidDockReferenceMachine` `0.68 s`).
+   - Together those 3 `rapid` suites add **`~2.5 s`** per single-copy `world.go`/`ident.go` run (`~7.5 s` CPU across 3 copies) and **`~1.83 s`** per `images.go`/`sidebar.html` run (`~5.5 s` across 3 copies). Unlike SQLite's `TestRapid` (which CP1 moved behind `CHRONICLER_FULL_SQLITE_RAPID=1` in `scripts/gate.sh`), these three still run 100 iterations on every edit.
+
+### Post-consolidation slowest packages (`5905ab6`, `go test -count=1 -json ./...`, no `-race`) [K]
+
+Wall time **16.68 s**, sum of 33 package times **8.93 s** (down from 9.91 s across 48 packages at `a252fda`):
+
+| Package | Time (s) | Cause |
+|---|--:|---|
+| `internal/scenarios` | 2.12 | `TestRapidSwipeAndStoryEditSequenceInvariants` `1.39 s` + `TestScreenSyncRapid` `0.44 s` + 281 scenario tests (`~0.29 s`) |
+| `internal/adapters/storage/sqlite` | 1.78 | `TestContract` `1.76 s` (34 contract scenarios on disk SQLite + memstore) |
+| `internal/testkit/jobsuite` | 1.31 | `TestAHungDesignFailsOnlyItsScenario` `1.30 s` + D1 suite |
+| `internal/adapters/datafiles` | 0.72 | Reads real `data/` files and images twice |
+| `internal/application/jobbridge` | 0.69 | `TestRapidDockReferenceMachine` `0.68 s` (100 `rapid` sequences) |
+| `internal/bootstrap` | 0.50 | Real SQLite bootstrap + seeding + `.env` tests |
+| `internal/guardrails` | 0.38 | Repo walk + Go AST + spec coverage + hygiene |
+| `internal/promptproof` | 0.38 | Byte-for-byte prompt comparisons against recorded Rust JSON |
+| `internal/adapters/http/render` | 0.23 | Template render + screen-part contract checks |
+| `internal/application/jobs` | 0.16 | D1 engine unit + edit + options tests |
+
+### Post-consolidation line counts (`5905ab6`) [K]
+
+- **Pure production:** `20,202` (-64 vs `a252fda`)
+- **`internal/guardrails` (non-test):** `1,323` (-212 vs `a252fda`, route & screen-part checks moved into `server`/`render` `*_test.go`)
+- **Real production + guardrails:** `21,525` (-276 vs `a252fda`)
+- **`internal/testkit/*` (non-test):** `14,130` (-82 vs `a252fda`)
+- **All non-test Go:** `35,655` (-358 vs `a252fda`)
+- **`*_test.go`:** `20,784` (+407 vs `a252fda`)
+- **Template `.html`:** `375` (unchanged)
+
+---
+
+## Pre-consolidation speed results (`a252fda`, kept for diagnosis history)
+
+Initial run at `a252fda` tripped both Checkpoint 2 stop rules and caught the mock queue race (`TestRapidDockReferenceMachine`, 5 retries):
 
 1. **Speed stop number tripped [K]:** 3-copy `all` median reached **37.88 s** (stop number: **<= 30 s**). `http-handler` targeted median reached **10.89 s** (up from 2.41 s at CP1).
 2. **Line-ratio drift tripped [I]:** Real production + guardrails grew **+4,753 lines** across S2, S3, S6, and S4 (vs 1,330 guessed in `port-plan.md` §2.4), pushing the projected 100 % real-production total to **~31k–34k** (midpoint **~32.5k**, +35 % above the 24,000 baseline; ±15 % band is 20.4k–27.6k).
 3. **Flaky test caught during measurement [K]:** `quick_check.py` hit 5 retries (3 in 1-copy, 2 in 3-copy), all from `TestRapidDockReferenceMachine` in `internal/application/jobbridge/dock_rapid_test.go`.
-
-| Check | Stop number ([port-plan.md](port-plan.md) §4.2) | Slice 1 (`b986235`) | CP1 fixed (`1113144`) | CP2 (`a252fda`) | Result |
-|---|---:|---:|---:|---:|---|
-| 3-copy `all` median (`go vet ./... && go test ./...`) | <= 30 s | 17.20 s | 24.86 s (p90 36.39 s) | **37.88 s** (p90 58.21 s) | **FAIL (> 30 s)** |
-| 3-copy `shared-type` (`ident`) `all` max | — (40 s at CP1) | 32.39 s | 38.10 s (med 36.30 s) | **72.42 s** (med 57.43 s) | **Regressed (+90 %)** |
-| 3-copy targeted median | — (<= 5 s at CP1) | 1.42 s | 1.57 s (max 3.13 s) | **2.45 s** (`http-handler` med **10.89 s**, max **12.81 s**) | **Regressed on `server`** |
-| 3-copy peak anon memory growth | <= 6 GiB | 0.424 GiB | 0.632 GiB | **0.518 GiB** (peak anon 2.198 GiB) | **PASS** |
-| Warm zero-edit `go test ./...` | — | < 1 s | 0.39 s (0 uncached) | **0.46 s** (0 uncached on repeat; 2.39 s / 4 uncached once right after cross-wt warmup) | **PASS** |
-| Warm `golangci-lint run ./...` | — | 4.8–7.5 s | 1.35 s | **1.34 s** | **PASS** |
-| Full `./scripts/gate.sh` (race + SQLite rapid + TLC + Playwright) | — | 20 s warm (pre-S1) | 55 s (10 browser) | **120 s** (30 browser) | **Info** |
-| Test binaries / SQLite-linked binaries | keep low (Levers 1, 3) | 37 / 4 | 40 / 4 | **48 / 3** | **Lever 1 improved; Lever 3 unused** |
-| Projected 100 % real prod + guardrails | ±15 % of 24k (20.4k–27.6k) | 15.9k (orig.) | 24.0k (re-baselined) | **~31.3k–34.0k** (or **~27.6k–29.2k** excl. S13) | **FAIL (> +15 %)** |
-
-## Speed results (`a252fda`, seconds, wall time)
 
 ### 1 copy (n per kind = 3)
 

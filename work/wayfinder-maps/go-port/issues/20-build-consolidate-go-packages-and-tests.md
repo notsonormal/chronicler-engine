@@ -118,4 +118,27 @@ Does consolidating the artificial Go package splits, collapsing `internal/testki
 
 ## Answer
 
-_(Pending execution.)_
+**Code consolidation completed and merged to Go `main` at `5905ab6` (2026-12-20); Checkpoint 2 re-measurement improved sharply across the board with 0 retries, but 3-copy overall `all` median landed at `31.82 s` (`+1.82 s` above the `30 s` stop number) — paused for owner decision before closing this ticket and unlocking Batch B.**
+
+### What merged at `5905ab6` [K]
+
+1. **Sub-slice 20.1 (`607e396`):** Replaced per-package line caps with `MaxFileLines = 2000` per `.go` file; folded `internal/application/joblines` into `internal/application/jobs/lines.go` (moving `NoSuchSwipe` to `jobspec.LineNoSuchSwipe`); folded `internal/adapters/storage/sqlite/{schema,dbx,catalog,play,ledger}` into 1 `package sqlite` (exporting only `OpenSQLite`, `Migrations`); fixed the `internal/adapters/llm/mock/mock.go` `Complete` queue-steal race under one `m.mu` lock and proved `go test -race -count=20 ./internal/application/jobbridge` 20/20 PASS.
+2. **Sub-slice 20.2 (`70acf8a`):** Collapsed `internal/testkit/*` from 18 packages to 5 (`memstore`, `storesuite`, `jobsuite`, `tlc`, `harness`) with pure-Go fixtures in `memstore` (zero SQLite leak); moved route guard into `internal/adapters/http/server/routes_guard_test.go` and screen-part contract into `internal/adapters/http/render/contract_test.go`; decoupled `games`, `views`, and `promptproof` from `harness`; tightened `internal/guardrails/imports.go`.
+3. **Sub-slice 20.3 (`db02bb8`):** Consolidated all 13 `internal/scenarios/*` packages plus `internal/ordering`, `server/swipes_rapid_test.go`, and `screentlc` tests into 1 `internal/scenarios` package (`package scenarios_test`, `invariants_*_test.go` exemption in `speccov.go`); updated `scripts/gate.sh` TLC targets and `docs/design.md`.
+4. **Review and polish (`a850c82`, merged at `5905ab6`):** `strong-reviewer` returned Ready to merge (0 Must-fix, 3 Should-fix + minor Nits); all findings fixed (`docs/design.md`, `AGENTS.md`, `scripts/tlc_check.sh`, `jobsuite` comments, negative invariant-filename tests in `speccov_test.go`) and re-gated cleanly (`./scripts/gate.sh` passed in `83 s`, 311/843 scenarios, 7/7 TLC tests, 30/30 Playwright tests).
+
+### Outside check — Checkpoint 2 re-measurement at `5905ab6` ([checkpoint-2-s4.md](../assets/checkpoint-2-s4.md)) [K]
+
+| Metric | Pre-fix (`a252fda`) | Post-consolidation (`5905ab6`) | Target | Result |
+|---|---:|---:|---:|---|
+| Packages / test binaries | 73 / 48 | **41 / 33** | ~41 / ~33 | **PASS** |
+| SQLite-linked / `render`-dependent test binaries | 3 / 23 | **3 / 4** | <= 3 / <= 4 | **PASS** |
+| Full `./scripts/gate.sh` | 120 s | **83 s** | — | **PASS (-31 %)** |
+| Retries (flakes) across all 48 runs | 5 | **0** | 0 | **PASS** |
+| 3-copy `http-handler` targeted median | 10.89 s | **4.23 s** | <= 5 s | **PASS (-61 %)** |
+| 3-copy `http-handler` / `template-view` `all` median | 31.64 s / 32.84 s | **19.73 s / 21.02 s** | — | **PASS (-38 % / -36 %)** |
+| 3-copy `domain-type` / `shared-type` `all` median | 51.07 s / 57.43 s | **44.38 s / 49.16 s** | — | **Improved (-13 % / -14 %)** |
+| 3-copy overall `all` median | 37.88 s | **31.82 s** | <= 30 s | **FAIL (+1.82 s)** |
+| 1-copy / 3-copy total batch wall | 245 s / 630 s | **149 s / 439 s** | — | **Improved (-39 % / -30 %)** |
+
+**Why overall 3-copy median is `31.82 s`:** The 18 UI/HTTP samples (`18.41–22.67 s`) and 18 core-domain samples (`40.97–59.18 s`) put the midpoint at `(22.67 + 40.97) / 2 = 31.82 s`. Inside plain `go test ./...`, three 100-run `rapid` property suites (`TestRapidSwipeAndStoryEditSequenceInvariants` `1.39 s` + `TestScreenSyncRapid` `0.44 s` in `internal/scenarios`, and `TestRapidDockReferenceMachine` `0.68 s` in `internal/application/jobbridge`) still add `~2.5 s` per single-copy core-domain run (`~7.5 s` across 3 copies on 4 vCPUs) and `~1.83 s` per UI/HTTP run (`~5.5 s` across 3 copies). Pausing for owner direction before closing this ticket or starting Batch B (`08`, `11`).
