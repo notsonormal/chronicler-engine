@@ -8,7 +8,7 @@ CONSTANTS
     MaxSwipes = 2
     Budget = 2
     KindsOn = {"typed", "imp", "opts", "Retry", "Retrigger", "Run", "Draft", "DraftAgain", "Use", "Swipe", "Delete", "Save"}
-    Faults = {"Call", "Contradiction", "Event", "Missing", "LineLost", "Memory"}
+    Faults = {"Call", "Contradiction", "Event", "Missing", "LineLost", "Memory", "StopFail"}
     WaChoices = {FALSE}
     ToggleInit = {TRUE}
     GameOps = {"Switch", "Reset", "Delete"}

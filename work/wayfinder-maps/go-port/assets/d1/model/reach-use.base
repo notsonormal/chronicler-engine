@@ -9,7 +9,7 @@ CONSTANTS
     Budget = 0
     KindsOn = {"typed", "Delete", "Draft", "Use"}
     Faults = {"Call"}
-    WaChoices = {FALSE}
+    WaChoices = {TRUE, FALSE}
     ToggleInit = {TRUE}
     GameOps = {}
 CHECK_DEADLOCK FALSE
