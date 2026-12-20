@@ -10,17 +10,18 @@ S1 starts from the code of design B (package `jobs`), and changes it as this doc
 
 - B is first in the reading. Its accept path is the shortest, its functions are small, and each function cites its requirement.
 - B is 2,209 lines. A is 3,221 lines with the same behaviour, because each request repeats the whole accept.
-- B fails three scenarios. In each one, a read at the accept fails (the settings of an `/options` Action, the story of a typed Action) and B answers 500. The spec wants the request accepted, and the Job ends at once with the missing-data line (R9, R18). Only an unreadable start state answers 500 (R20, R37). The reads stay at the accept, because the Job keeps the settings it read there (options 31). Only what B does with a failed read changes.
-- A passes all 137 scenarios. Its best parts move into B (section 3).
+- In the first judge run, B failed three scenarios where a read at the accept fails. Rust showed later that B was right: such a read answers 500 and starts no Job (G40). The second judge run, against spec version 4, scores A 146 and B 143 of 156 scenarios. Both miss the same new rules, which the designers never saw (`judging/README.md`). S1 fixes them in B.
+- A passed all 137 scenarios of the first run. Its best parts move into B (section 3).
 
 ## 2. The contract stays
 
 `internal/application/jobspec` stays the contract of the engine. The HTTP adapter and the test suite import it, never the implementation. The package `jobsuite`, with `rapid` sequences and trace validation by TLC, becomes the permanent test suite of the engine. Each test of a scenario keeps its `SCENARIO` tag.
 
-Three changes to the contract:
+Four changes to the contract:
 
 - **`Call` carries what the call is about, not a text.** Today `Call` is a Game and an opaque `Input` string, and B builds prompt text such as `"retry <id>"` inside the engine. The new `Call` names the Game, the Message or Action it acts on, and the settings that the Job started with. The text of a prompt is never built in the engine (spec section 7).
 - **A story-memory port.** The engine asks it two questions: is a write ahead due after this step, and must the history be cut before this call. Rust decides both from the cut of the next call (`gap-scout-2.md`, rows 2 and 3). B's own cut with its invented constants goes. The spec's section 5a lists all seven questions that the engine puts to other parts.
+- **Two small fixes found by the second judge run.** A `*CallError` of the missing-key kind carries the display name or identifier of its Connection, so the engine can write the line of section 5a, Q7. The comment on `ActUseAccept` says that a use of a Draft on a typed Input has a Job when its write ahead may run (G35).
 - **The engine moves the shared revision.** Other writers move the revision too: the Games service bumps the one `revision.Ledger` after it creates a Game (`internal/application/games/games.go:47`), and later slices add the Settings and the editors. The Store also bumps it after each commit, through the commit hook of slice 1, so no writer can forget. So `Deps` gets the `Ledger`, and `Engine.Revision()` reads it. The engine does not keep a counter of its own.
 
 ## 3. The shape

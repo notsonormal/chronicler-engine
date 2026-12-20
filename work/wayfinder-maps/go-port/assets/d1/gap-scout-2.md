@@ -200,3 +200,56 @@ new scenarios in each case.
 (R35), `swipe_new 11/31` (R14/R16), `rewrite 45` (R21), `failure_display 13` (B above).
 
 Ideal fix: the same — align those four stale D1 sentences with the new scenarios and name the four ports for the out-of-D1 answers.
+
+## Follow-up: reads that fail at the accept vs inside a Step
+
+### 1. `/options` with unreadable Game settings at the accept
+
+**Rust: 500 with "The data for this request is missing: the game." No Job is accepted.** The
+Game settings are columns of the game row, so a broken read of them fails `Storage::get_game`;
+`GameWriter::game_or_not_accepted` (`src/application/generation/gate/game_writer.rs:189-195`)
+maps an error to `unreadable(game, Record::Game)`, called from
+`require_game_and_persona` (`src/application/generation/gate/game_writer/accept.rs:188-194`) via
+`plan_and_start` (`accept.rs:130-145`). `not_accepted_with_failure`
+(`game_writer.rs:199-211`) writes the line into the Game and returns `NotAccepted::Failed`;
+the HTTP mapper turns that into 500 with `failure.line()`
+(`src/adapters/driving/http/utils/error.rs:58-65`), and `Record::Game.name()` is "the game"
+(`src/domain/model/state/generation_status.rs:107-122`). The Job's `game_settings` copy is only
+made after this read succeeds (`accept.rs:216-231`, `job.rs:200-208, 259-266`). **Scenario/R text:**
+R37 last paragraph pins the 500 for an unreadable Game; `actions 23` pins the same shape for the
+Persona record. There is no scenario that makes the Game *settings* line appear at the accept.
+
+**Where options 23's settings line comes from — confirmed, it is the Options Step.** The scenario
+(`docs/specs/options.md:281-290`) breaks the stored settings by naming an Options Connection that
+is not in the connections list, so the request is accepted and the failure happens in
+`Job::options_step` (`job.rs:965-971`). Its `hook_settings(PresetType::Options)` reads
+`storage.get_settings()` under `Record::Settings` (`job.rs:1163-1168`), and `preset_and_plan` →
+`call_plan` resolves the slot via `settings.connection_for(preset_type)` (`job.rs:1130-1156`),
+also under `Record::Settings`. `AppSettings::connection_for` raises a Config error naming the
+missing Connection (`src/domain/model/settings.rs:710-715`); `GenerationFailure::unreadable`
+builds "The data for this request is missing: the settings." with that raw text in the
+disclosure (`generation_status.rs:148-155`). The Job ends with that line
+(`Job::run_story` → `Job::end`, `job.rs:309-370, 1056-1075`). So the line is a **Step** failure,
+not a failed accept. (A broken global settings read is never an accept read in Rust at all.)
+
+### 2. Typed Action with unreadable Messages at the accept
+
+**Rust: 500 with "The data for this request is missing: the story." No Job.** `accept` calls
+`story_end_or_not_accepted` before planning (`accept.rs:37-52`); that calls
+`tail_or_not_accepted`, whose `stories().tail(game)` error maps to `Record::Story`
+(`game_writer.rs:178-187`), and `story_has_text` errors the same way (`game_writer.rs:263-270`).
+The line and 500 come from `not_accepted_with_failure` and the HTTP mapper as above. Pinned by
+R37 last paragraph and R9's record table; `actions 23` pins the equivalent persona case.
+
+**The start state is the same kind of accept failure, with a different record name.** After the
+plan is built, `require_start_state` checks `stories().swipe_state`; a missing row or a read error
+becomes `Record::StartState` (`accept.rs:200-214`) → 500 with "…the start state." Scenario
+`failure_display 15` pins exactly this ("the response is 500 … names the start state … story log
+is unchanged"). A start-state read that fails *inside* a Step is different: `failure_display 14`
+row 2 keeps the opening only, and R9's table names "the start state" with none of the Job saved.
+
+### Requirement sentences for R18, R9 and R37
+
+- **R18:** "An `/options` request whose Game record cannot be read answers 500 with the missing-data line naming the game and starts no Job; only a failure to resolve the settings inside its Options Step ends an accepted Job with the missing-data line naming the settings."
+- **R9:** "A read that fails before a Job is accepted writes nothing of the request and shows its line on a Game that stays idle; a read that fails inside a Step ends the Job with that line and keeps whatever earlier Steps saved, naming the record that Step read."
+- **R37:** "The missing-data line names the record the failed read actually used — the game, persona, story or start state at the accept, or the settings, story, start state, saved state or world inside a Step; an accept failure answers 500 with no Job, while a Step failure ends the Job with the line."

@@ -30,6 +30,8 @@ The answers G16 to G39 of `spec.md` §6 changed the model in seven places. The o
 | G39 (R24, new scenario: story_memory 44): Send frees early only after a Narration was saved | `HoldsSend` also holds Send for a Job at its write ahead that saved no Narration (an Impersonate Job, a used Draft on an Impersonate Input or on a typed Input). It replaces the disjunct for the typed Input. | invariant `EarlyFreeNeedsNarration` |
 | G33 (R27a): a Stop that cannot read the dock on an idle Game | `StopFails` no longer needs a Job. It still changes no variable. | reach check `NR_StopFailsOnIdle` (`ENABLED`) |
 
+G40 (R9, R18, R37) has no effect on the model: `Accept500` already is the read that fails at the accept (500, no Job, the Action box keeps its text) and `OptionsMissing` already is the read that fails inside the Options Step (the Job ends with the line). The model holds no record name, so the name of the record is not a state. Only a comment of `OptionsMissing` changed (the Go copy needs no change).
+
 G37 (R26) has no visible effect in the model: a Job reads the toggle when its front steps end, and a Save is refused until then, so the toggle that it reads is the toggle of its accept.
 
 ## Run TLC

@@ -638,7 +638,8 @@ OptionsDone(s, ok) ==
     /\ SetHealth("Options", IF ok THEN "ok" ELSE "bad")
     /\ UNCHANGED <<late, active, page, next>>
 
-\* An /options Job whose read of the settings fails ends with the missing-data line. The
+\* An /options Job whose Options Step cannot resolve the settings ends with the missing-data
+\* line (a read that fails at the accept is Accept500, with no Job; G40). The
 \* previous set stays. The Options failure of the dock is not written.
 \* [docs/specs/options.md] SCENARIO: 23
 OptionsMissing(s) ==
