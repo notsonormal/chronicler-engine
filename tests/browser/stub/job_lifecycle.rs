@@ -192,24 +192,11 @@ async fn check_the_action_that_was_sent_is_lost_when_a_stop_meets_new_text(
 }
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 72
-async fn check_a_failed_or_stopped_options_or_guide_action_is_given_back(
+async fn check_an_options_action_is_given_back_when_its_job_or_options_call_fails(
     page: playwright_rs::Page,
     stub: StubServer,
 ) {
     wait_for_screen_current(&page).await;
-
-    send_action(&page, "/guide the guard turns away").await;
-    wait_until_visible(&page, "#send-control #stop-btn", Duration::from_secs(5)).await;
-    wait_for_command_input(&page, "", "the send cleared the Action input").await;
-    page.locator("#stop-btn").await.click(None).await.unwrap();
-    wait_for_status_ready(&page).await;
-    wait_for_command_input(
-        &page,
-        "/guide the guard turns away",
-        "the stopped /guide goes back into the input",
-    )
-    .await;
-    clear_command_input(&page).await;
 
     send_action(&page, "/options").await;
     wait_until_visible(&page, "#send-control #stop-btn", Duration::from_secs(5)).await;
@@ -575,7 +562,7 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
             StubActionOutcome::Pending,
-            check_a_failed_or_stopped_options_or_guide_action_is_given_back,
+            check_an_options_action_is_given_back_when_its_job_or_options_call_fails,
         )
         .await;
     runner

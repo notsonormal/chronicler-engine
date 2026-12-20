@@ -381,7 +381,7 @@ Then the Options call's user prompt holds the direction in an <Objective> block 
 
 #### Scenario 32: A Save after Send frees changes nothing in the Job: it keeps the Game settings it started with
 
-A Job reads the Game settings once, when it starts. Send frees at the end of its Narration work, and a Save of the Game settings is then accepted. That Save reaches no step of the running Job. The Options Step and the write ahead keep the toggle, the author's note, the presets, the perspective and the tense that the Job started with.
+A Job reads the Game settings once, when it starts. Send frees at the end of its Narration work, and a Save of the Game settings is then accepted. That Save reaches no step of the running Job. The Options run of the Job follows the toggle, and the Options Step uses the author's note, that the Job started with.
 
 ```gherkin
 Given a World with the always-on toggle on and an options agent whose response yields set A

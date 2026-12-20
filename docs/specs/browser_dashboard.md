@@ -642,7 +642,7 @@ Then the request carries the header X-Chronicler-Game with the id of Game 2
 
 #### Scenario 54: A failed Job gives the Action back to the Action input
 
-The engine saves a typed Action with its Narration, so a Job that fails before that save stores nothing of the Action (Scenario 20 of `docs/specs/dashboard.md`).
+The engine saves a typed Action with its Narration, so a Job that fails before that save stores nothing of the Action (Scenario 20 of `docs/specs/dashboard.md`). Scenario 72 of `browser_dashboard.md` states the rule of the give-back.
 
 ```gherkin
 Given an idle Game
@@ -853,7 +853,7 @@ And clicking #more-actions-btn does not open #more-actions-menu
 
 #### Scenario 70: A failed Job whose failure line cannot be saved still gives the Action back
 
-The dashboard gives the Action back when the Job ended with no new story entry, unless the Job ended with its effect. A /options whose Options call works ends with its effect, a set in the dock, so it gives nothing back (Scenario 72 of `browser_dashboard.md`).
+Scenario 72 of `browser_dashboard.md` states the rule of the give-back.
 
 ```gherkin
 Given the player sent "look at the door" and its Job runs
@@ -873,15 +873,13 @@ Then the Action input holds "close the door"
 And the Action input does not hold "look at the door"
 ```
 
-#### Scenario 72: A failed or stopped /options or /guide Action is given back, also when only its Options call failed
+#### Scenario 72: A /options Action is given back when its Job or its Options call fails, and not when it works
+
+The rule of the give-back: when a Job ends with no new story entry, the dashboard puts the sent Action back into the Action input. It does so only if the input is empty (Scenario 71 of `browser_dashboard.md`). It gives nothing back when the Job ended with its effect. Only a /options whose Options call works ends that way, and its effect is a set in the dock. A Job that ended on its own with no new entry and no effect has failed. This holds even when its failure line could not be saved (Scenario 70 of `browser_dashboard.md`).
 
 ```gherkin
-Given the player sent "/guide the guard turns away" and its Job runs
-When the player presses Stop
-Then the Action input holds "/guide the guard turns away"
-
 Given the player sent "/options" and its Job runs
-When the Job fails before it stores anything, because the read of the settings fails
+When the Job fails before it stores anything, because the read of the Settings fails
 Then the Action input holds "/options"
 
 Given the player sent "/options" and its Options call fails

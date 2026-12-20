@@ -262,7 +262,7 @@ Then the status display answers Ready with no failure line
 And the story log holds neither that Action's Input nor a Narration of that Action
 ```
 
-#### Scenario 19: A Job panic saves the internal-error failure line, frees the Game, and stores nothing that was not saved already
+#### Scenario 19: A Job panic saves the internal-error failure line, frees the Game, and keeps what the Job saved before the panic
 
 ```gherkin
 Given a Game whose narrator call panics with an error message
@@ -368,9 +368,9 @@ And the raw text naming the timeout and the elapsed seconds is reachable only in
 
 #### Scenario 26: A failure line from an earlier Job's tail shows after a newer Job ends, and that end does not clear it
 
-The rule: a Job that writes a failure line replaces the line on the status display, whichever Job wrote last. The end of a Job that fails nothing clears no line. Only six events clear a line:
+The rule: a Job that writes a failure line replaces the line on the status display, whichever Job wrote last. The end of a Job that fails nothing clears no line. Only these events clear a line:
 
-- the accept of a Job that starts a generation
+- the accept of any Job except the use of a Draft on a typed Input (Scenario 46 of `docs/specs/rewrite.md`)
 - the start of an Autoplay run (`autoplay.md` 30)
 - a Stop
 - a swipe switch (`swipe_switch.md` 5)
@@ -384,7 +384,6 @@ Given a World with the always-on toggle on and an options agent
 And the first Job's Options call is held after its Narration and Quantifier finish
 And that Options call panics when it is released
 When the client sends a second POST /action with command="listen" while its narrator call is held
-And the held Options call of the first Job panics
 Then the status display shows the step of the second Job
 When the narrator call of the second Job answers and the second Job ends
 And the client GET /screen?parts=status-display
@@ -406,6 +405,7 @@ And the Game is idle
 And the story log holds that Action's Input and its Narration
 
 Given a World with the always-on toggle on and an options agent whose call panics with an error message
+And the story is near a cut, so that a write ahead would have an entry to write
 When the client POST /action with command="look"
 And the Job ends
 And the client GET /screen?parts=status-display

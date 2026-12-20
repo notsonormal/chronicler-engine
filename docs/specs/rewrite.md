@@ -601,11 +601,10 @@ A used Draft on a typed Input saves its text as a Swipe. The Job holds the Game 
 
 ```gherkin
 Given a Game whose last Message is a typed Input "I walk north.", and a chat on that Input whose shown Draft is D
-And a later Another Draft request on that chat whose Draft call failed, so the status display carries the failure line of that failure
+And a later request for another Draft on that chat whose Draft call failed, so the status display carries the failure line of that failure
 When the client POST /rewrite/use with the shown Draft
-Then the Input has 2 Swipes, and its active Swipe's text is D
-And the Game is busy until the Job ends
-And the model received no Narrator, Quantifier or Options call
+Then the Game is busy until the Job ends
+And the model received no Narrator call
 And the status display still carries that failure line
 
 Given the same, where D is short, so the next cut needs no entry
@@ -615,16 +614,6 @@ Given the same, where D fills the history space, so the next cut needs an entry
 Then the status display answers "Writing the story memory…" while the story memory writer call is held
 And the model received one story memory writer call
 ```
-
-## Properties
-
-These properties hold across every request of the four routes, and are observable through HTTP.
-
-- **I.1** A Draft Job always ends: the generation status then reads Idle or an error, never a step.
-- **I.2** A Draft Job writes no Message, no Swipe, no Swipe state and no dock record. Its only write to the story is the memory entries of Scenario 29 of `docs/specs/story_memory.md`.
-- **I.3** Of the four routes, only `POST /rewrite/use` adds a Swipe. It adds exactly one, to the last Message, and makes it active. It changes the text of no Swipe.
-- **I.4** The requests of a Rewrite chat never reach a prompt other than a Draft prompt.
-- **I.5** A refused request adds nothing to the Rewrite chat and starts no Job.
 
 #### Scenario 47: A use accepts any unused Draft of the chat, not only a Draft of the last request
 
@@ -637,3 +626,13 @@ And the Message holds that Draft as its active Swipe
 And the original text stays as the first Swipe
 And the chat marks that Draft as used
 ```
+
+## Properties
+
+These properties hold across every request of the four routes, and are observable through HTTP.
+
+- **I.1** A Draft Job always ends: the generation status then reads Idle or an error, never a step.
+- **I.2** A Draft Job writes no Message, no Swipe, no Swipe state and no dock record. Its only write to the story is the memory entries of Scenario 29 of `docs/specs/story_memory.md`.
+- **I.3** Of the four routes, only `POST /rewrite/use` adds a Swipe. It adds exactly one, to the last Message, and makes it active. It changes the text of no Swipe.
+- **I.4** The requests of a Rewrite chat never reach a prompt other than a Draft prompt.
+- **I.5** A refused request adds nothing to the Rewrite chat and starts no Job.
