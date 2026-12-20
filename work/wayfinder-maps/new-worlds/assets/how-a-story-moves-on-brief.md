@@ -88,7 +88,7 @@ From [ticket 03's research](research-scenarios-and-objectives-in-the-family.md) 
 
 - **The [game rules map](../../game-rules/map.md)** (paused during the Go port): named facts in the Swipe state, typed questions to the Quantifier, and one "when / then" shape for Triggers, endings and meters. Romance meters stay there.
 - **[Rooms and transitions](../../rooms-and-transitions/map.md), tickets 02 and 03** (paused): a Scene Transition or Time Skip that the player starts.
-- **New-worlds tickets** [18](../issues/18-grilling-author-notes-on-a-trigger.md) (author notes on a Trigger), [20](../issues/20-grilling-keep-a-loaded-entry-for-the-rest-of-the-game.md) (keep a loaded entry) and [09](../issues/09-grilling-a-narration-that-names-an-entry-not-in-its-prompt.md) (a Narration that names an entry not in its prompt).
+- **New-worlds tickets** [18](../issues/18-grilling-a-card-change-from-a-trigger.md) (a card change from a Trigger), [20](../issues/20-grilling-keep-a-loaded-entry-for-the-rest-of-the-game.md) (keep a loaded entry) and [09](../issues/09-grilling-a-narration-that-names-an-entry-not-in-its-prompt.md) (a Narration that names an entry not in its prompt).
 - **The Go port.** This map is the only work that continues in Rust. Its changes reach the Go repo through `docs/specs/`.
 
 ## 8. The order of the rounds

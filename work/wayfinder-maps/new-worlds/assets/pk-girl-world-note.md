@@ -189,9 +189,9 @@ Always-on text holds only what is true from the first Message (ticket 16). The n
 | Monika, `example_dialogue` and the relationship with Cassie | "I feel bad for having brought Cassie to the mall that night...", "Yes, for dinner I'm making chicken fajitas", "whom she took to the parlor the night of the kidnapping" | The first: `monikas_guests`. The second: `monikas_kitchen`. The third: dropped (the story shows it) |
 | Persona, `scenario` and `example_dialogue` | "On an evening that begins like any other he is pulled into the kidnapping of Cassie Hemmings, and into a hunt for the organization called R.O.S.A." and "Cassie's in trouble. We follow that helicopter, now." | Dropped (the story shows both) |
 
-## Facts left for author notes (ticket 18)
+## Facts left for a card change from a Trigger (ticket 18)
 
-These facts are true, and the story may not show them. No author note is written (ticket 15). Each is a candidate for [ticket 18](../issues/18-grilling-author-notes-on-a-trigger.md):
+These facts are true, and the story may not show them. No such card change is written (ticket 15). Each is a candidate for [ticket 18](../issues/18-grilling-a-card-change-from-a-trigger.md):
 
 - Laurie half believes that all the harm is her fault (her `secrets`).
 - Laurie does not know what R.O.S.A. really is until Katryn tells her (her `secrets`).
