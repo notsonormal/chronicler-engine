@@ -9,9 +9,9 @@ OpenAI-compatible APIs expect the system role to carry instructions and the user
 
 ## Per-call card views
 
-Narration, event Narration, Impersonate, Draft, and Options calls all pass through `PromptAssembler`. They receive always-on Character cards, always-on lore entries, story memory, and chat-message history after the cut. They also place loaded keyed entries where they loaded. Card changes follow the same hold-back gate across all of these calls. Unloaded keyed entries stay out of the prompt. Sharing the narrator's prompt path keeps voices, relationships, secrets, and timeline cues consistent across protagonist replies and offered Actions. It also stops a loaded lore entry from sitting under a post-cut heading before a history cut actually dropped its anchor Message.
+Narration, event Narration, Impersonate, Draft, and Options calls share `PromptAssembler` so voices, relationships, secrets, and timeline cues stay consistent across protagonist replies and offered Actions. Sharing that path also stops a loaded lore entry from sitting under a post-cut heading before a history cut drops its anchor Message.
 
-Options receives the full `<Persona>` card, while Impersonate uses the impersonate preset plus the Persona's non-empty fields. Options also caps its history cut to Messages that stored memory entries already cover and starts no memory writer call. That lets Options stay fast in the dock on cut turns without leaving a gap in the story. Story memory writer calls keep reading every World Character card whole. That lets scenes leaving history track every participant across the World regardless of lorebook loading state.
+Options caps its history cut to Messages covered by stored memory entries and starts no memory writer call. That keeps Options fast in the dock at a history cut without leaving a gap in the story. Story memory writer calls read every World Character card whole so scenes leaving history track every participant across the World regardless of lorebook loading state.
 
 ## Prompt order for the provider cache
 
@@ -73,7 +73,7 @@ The note is the player's own configuration, like a preset. So it renders templat
 
 A World can give the narrator the direction of its current Objective. The direction is pressure from the world and the Characters that steers the story towards its next step. The `<Objective>` block stands after `<AuthorsNote>` in the same last user message. It stands there for the reason the note does: the Character cards above the history must not outweigh it. The note comes first, because the player's own change of the World outranks the author's plan for the story. The block is a fixed layer after the history, so it costs no cache and the history space counts it.
 
-The block opens with a fixed lead-in. It tells the model that the direction is where the author wants the story to go next. It adds that the direction has not happened unless the story above shows it. A direction can describe a later beat, so every call that reads the block needs that warning not to run ahead of the story. The lead-in names no call, because a Rewrite of a Narration reads "the story above" too.
+A direction can describe a later beat, so every call that reads `<Objective>` needs a warning not to run ahead of the story. The plan lead-in names no call, because a Rewrite of a Narration reads "the story above" too.
 
 Only the current direction shows. A later one would let the narrator hurry to it, and an earlier one is over.
 

@@ -81,7 +81,7 @@ The player sees:
 - the status line, and
 - its own short notes.
 
-The player never sees a Character secret, a Lorebook entry, a Trigger, or the prompt. `scripts/screen_text.py` turns the answer of `GET /screen` into that text. A blind run keeps Options off unless the setup sets `options_always_on` to true. When Options are on, the player sees the numbered Options after the story and can pick one by number instead of typing an Action.
+The player never sees a Character secret, a Lorebook entry, a Trigger, or the prompt. `scripts/screen_text.py` turns the answer of `GET /screen` into that text. A blind run keeps Options off unless the setup sets `options_always_on` to true. When Options are on, the player sees the numbered Options on the screen and can pick one by number instead of typing an Action.
 
 After the setup, the script calls only `GET /screen`, `GET /debug/is_busy`, `POST /action/check` and `POST /status/reset-busy`. It never reads the database for the player. It reads the database for three reasons. It copies the calls. It checks that the screen shows the stored Messages. It stops when a Game appears that it did not make. An Action that starts with `/` is never sent, because a slash command starts an engine call that the player must not have.
 
@@ -105,7 +105,7 @@ A blind run also stops as `failed` when an engine call fails in a Cycle whose Na
 
 | File | Content |
 |---|---|
-| `player.json` | The style, its brief, the player Connection, Options setting, the number of calls and their cost. |
+| `player.json` | The style, its brief, the player Connection, the Options setting, the number of calls and their cost. |
 | `player_calls.jsonl` | Each call of the player, with its full payload and any refused answer. |
 | `options.json` | The Options shown in each Cycle, any failure line, and the pick number. Only when Options are on. |
 | notes.md | The playtester notes. |

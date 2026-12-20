@@ -1,6 +1,6 @@
 # Feature Spec: Objectives
 
-A World can hold an ordered list of Objectives. One is current in a Game at a time. The direction of the current one shows in a `<Objective>` block after the Author's Note, with a plan lead-in. That lead-in states where the author wants the story to go, and that it has not happened unless the story above shows it. The Quantifier decides when an Objective with a "done when" sentence is done, and a Trigger named by `done_by` ends the others. The debug state shows the current Objective's key and its count of Narrations.
+A World can hold an ordered list of Objectives. One is current in a Game at a time. The direction of the current one shows in an `<Objective>` block after the Author's Note, with a plan lead-in. That lead-in states where the author wants the story to go, and that it has not happened unless the story above shows it. The Quantifier decides when an Objective with a "done when" sentence is done, and a Trigger named by `done_by` ends the others. The debug state shows the current Objective's key and its count of Narrations.
 
 Endpoints:
 - `POST /action`

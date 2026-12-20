@@ -31,10 +31,6 @@ A failed call adds nothing, and the calls after it wait. Its Messages go to the 
 
 The wiring builds the story memory writer outside `AppSettings` because the seed of the agent configuration adds no entry to an existing database. A writer configured in `AppSettings` would leave every older database with no story memory.
 
-## The Options view
-
-The Options Agent reads the narrator's story through `PromptAssembler`: `<StoryMemory>`, kept history, `<GameState>`, active Character cards, lore entries, secrets, and the dramatic-irony closing line. Sharing that path keeps offered Actions faithful to the story's timeline and active lore without exposing unloaded keyed entries.
-
 ## The quantifier's role
 
 The model reports which Characters are present now. The engine derives who entered and who left from a diff of the previous and current results. The Quantifier sees Rooms without Regions. Region membership comes from the map, or from the Room the Persona moved from when an added Room is created.
@@ -54,4 +50,3 @@ A missing or failed Quantifier reads as false. An Objective with a "done when" t
 ## Document References
 
 - [`../reference/narrative/agent_system.md`](../reference/narrative/agent_system.md) — the hooks, the Agents and what each one gets.
-- [`prompt_system_design.md`](prompt_system_design.md) — why Options shares the narrator's prompt path.

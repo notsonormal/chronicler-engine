@@ -357,7 +357,8 @@ Given a Game whose World holds an always-on Character with a relationship to a k
 When the client sends POST /action with command="/options"
 And the Game is no longer busy
 Then the Options prompt holds the always-on Character card without the unloaded relationship line
-And the Options prompt holds the loaded keyed entries inside <LoadedLore> with "Added to the story here:" and without "Still active from earlier in the story:", the secrets header, and the dramatic-irony closing line
+And the Options prompt holds the loaded keyed entries inside <LoadedLore> with "Added to the story here:" and without "Still active from earlier in the story:"
+And the Options prompt holds the secrets header and the dramatic-irony closing line
 And the Options prompt hides the unloaded keyed entries
 ```
 

@@ -182,8 +182,7 @@ fn test_without_a_preset_the_fallback_prompt_renders_its_macros() {
 
     let call = model.calls().into_iter().next().expect("one call");
     assert!(
-        call.system_prompt()
-            .contains("pickable next-turn options for"),
+        call.system_prompt().contains("pickable next options for"),
         "the fallback prompt must name what it is: {}",
         call.system_prompt()
     );

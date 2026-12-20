@@ -135,6 +135,43 @@ fn options_whitespace_only_preset_falls_back() {
 }
 
 #[test]
+fn options_partial_preset_without_system_text_falls_back_and_keeps_output_format() {
+    let scene = TestPromptScene::standard();
+    let preset = PromptPreset {
+        role: Some("   ".to_string()),
+        instructions: None,
+        writing_style: None,
+        output_format: Some("Keep each option to one sentence for {{user}}.".to_string()),
+        preset_type: PresetType::Options,
+        ..Default::default()
+    };
+    let call = run_options(
+        &scene,
+        &[],
+        MemoryEntries::none(),
+        LoadedEntries::none(),
+        "",
+        None,
+        &preset,
+        TokenBudget::fallback(),
+    );
+
+    assert!(
+        call.system_prompt().contains("<Suggestion>"),
+        "fallback prompt expected in system part: {}",
+        call.system_prompt()
+    );
+    let post_history = &call.parts.last().expect("post-history user part").text;
+    assert!(
+        post_history.contains(&format!(
+            "<OutputFormat>\n    Keep each option to one sentence for {}.\n</OutputFormat>",
+            scene.persona.sheet.name
+        )),
+        "preset output_format expected in post-history user part: {post_history}"
+    );
+}
+
+#[test]
 fn options_user_prompt_carries_cards_secrets_history_and_irony_closing_line() {
     let mut scene = TestPromptScene::standard();
     scene.world.global_rules = vec!["{{user}} is new to the estate.".to_string()];

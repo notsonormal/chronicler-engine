@@ -65,7 +65,7 @@ pub struct PromptContext<'a> {
     pub options: Option<OptionsBlock<'a>>,
 }
 
-const OPTIONS_FALLBACK_SYSTEM_PROMPT: &str = "You write pickable next-turn options for {{user}} in a \
+const OPTIONS_FALLBACK_SYSTEM_PROMPT: &str = "You write pickable next options for {{user}} in a \
 story. Offer exactly {{option_count}} distinct, grounded options for what {{user}} can say or \
 do next in the current scene. Write only what {{user}} says, thinks, or does, in \
 {{narrative_perspective}} person and {{narrative_tense}} tense. Output ONLY exactly \
@@ -146,7 +146,7 @@ impl PromptAssembler {
         context: &PromptContext<'_>,
         preset: &'a PromptPreset,
     ) -> Cow<'a, PromptPreset> {
-        if context.options.is_none() || preset.has_text() {
+        if context.options.is_none() || preset.has_system_text() {
             return Cow::Borrowed(preset);
         }
         Cow::Owned(PromptPreset {

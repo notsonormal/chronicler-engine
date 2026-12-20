@@ -105,13 +105,7 @@ def entry_html(entry, first):
 
 
 def default_options_dock_html():
-    return (
-        '<div class="options-strip">'
-        '<div class="options-label"><span>Options — pick one, or type your own</span></div>'
-        '<div class="option-item">'
-        f'<button type="button" class="option-btn" data-raw-text="{OPTION_RAW_TEXT}">{OPTION_TEXT}</button>'
-        "</div></div>"
-    )
+    return options_dock_html([(OPTION_TEXT, OPTION_RAW_TEXT)])
 
 
 def options_dock_html(options=None, failure=None):
