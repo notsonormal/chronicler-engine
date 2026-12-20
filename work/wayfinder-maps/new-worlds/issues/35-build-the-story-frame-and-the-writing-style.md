@@ -2,7 +2,7 @@
 
 Type: build (AFK)
 Status: open
-Blocked by: [21](21-grilling-how-a-story-moves-on.md) (questions B and C), [27](27-build-options-read-the-narrators-story.md), [31](31-task-the-demo-check.md)
+Blocked by: none (decisions 48–50 resolved; [tickets 27](27-build-options-read-the-narrators-story.md) and [31](31-task-the-demo-check.md) merged)
 
 ## Question
 
@@ -10,7 +10,7 @@ Give each World two new fields, "Story frame" and "Writing style". Move the two 
 
 ## Context
 
-- **Decisions of [ticket 21](21-grilling-how-a-story-moves-on.md)** that this ticket builds: 3 (the preset is split), 4 (two World fields, placed by two placeholders, an empty field adds nothing), 38 (every call that reads the story gets what the narrator gets, unless a written reason removes a part), 41 (both fields go to every call that reads the story, except the Quantifier), and the answers to questions B (the name next to the preset's Writing Style) and C (the story memory writer).
+- **Decisions of [ticket 21](21-grilling-how-a-story-moves-on.md)** that this ticket builds: 3 (the preset is split), 4 (two World fields, placed by two placeholders, an empty field adds nothing), 38 (every call that reads the story gets what the narrator gets, unless a written reason removes a part), 41 (both fields go to every call that reads the story, except the Quantifier), 48 (`writing_style` expands inside the preset's `<WritingStyle>` block after perspective and tense), 49 (the story memory writer gets both), and 50 (no old-database preset-copy migration).
 - **The owner's split of 2026-12-19.** The shared preset keeps how to narrate well: the player's input is an attempt, a contradiction with the state fails, the Characters know only what they saw or were told, time moves, the dialogue rules, no GPTisms, no generic sentence shapes. The voice ("the specific and understated over the dramatic and general, with subverted turns of phrase and a pinch of dry humor") moves to the writing style. The order to add twists and enemies moves to the story frame, and the preset keeps one line that points at the frame. The lines "challenging but fair", "no plot armor", "abandon positive bias" and "resist steering toward comfort" stay in the preset. The reason: both moved lines clash with some Worlds, and no trial measured them for fit.
 - **The branch.** This ticket does not depend on tickets 32 to 34. Build it on a branch from `new-worlds/integration`, and merge back into it.
 
@@ -27,12 +27,12 @@ Give each World two new fields, "Story frame" and "Writing style". Move the two 
 
 ## The build
 
-1. **The World fields.** `story_frame` and the World's writing style, each a text that may be empty, in `world.json`, the schema, the types, a new migration step and `schema.sql`, and the New and Edit World forms beside Global Rules. Name the second field as the owner's answer to question B says.
+1. **The World fields (decision 48).** Add `story_frame` and `writing_style`, each a text that may be empty, in `world.json`, the schema, the types, a new migration step and `schema.sql`, and the New and Edit World forms beside Global Rules.
 2. **The placeholders.** Two new placeholders. Each one becomes its text in a PascalCase tag, or nothing when the field is empty, so an empty field adds nothing (decision 4). The story frame's placeholder also carries the one line that points at it, so that line goes away with an empty frame.
-3. **The narrator presets.** In `system/default.json` and `system/if_default.json`, the twist line becomes the story frame's placeholder. The voice part of the `output_format` sentence goes, and the anti-slop rule stays. The writing style's placeholder goes where the answer to question B says. With B1, it goes into the preset's Writing Style field after the perspective and the tense.
-4. **The other calls.** Add both placeholders to the Impersonate presets and the Options presets, and to the Objective call's preset when [ticket 33](33-build-the-objective-call.md) exists. The Quantifier gets neither. The story memory writer follows the answer to question C. Write the reason for each call that gets neither in `docs/diataxis/explanation/prompt_system_design.md` (decision 38).
+3. **The narrator presets (decision 48).** In `system/default.json` and `system/if_default.json`, the twist line becomes the story frame's placeholder. The voice part of the `output_format` sentence goes, and the anti-slop rule stays. The `writing_style` placeholder goes inside the preset's Writing Style field after perspective and tense, adding nothing when empty.
+4. **The other calls (decision 49).** Add both placeholders to the Impersonate presets, the Options presets, and the story memory writer (and to the Objective call's preset when [ticket 33](33-build-the-objective-call.md) exists). Only the Quantifier gets neither. Write the reason for the Quantifier in `docs/diataxis/explanation/prompt_system_design.md` (decision 38).
 5. **The shipped Worlds keep their sound.** Redmist Estate and Death Flag get the moved lines in their new fields: the twist line as their story frame, the voice as their writing style. Then they play as before. The PK Girl's texts are [ticket 36](36-build-the-pk-girl-data-for-the-new-design.md).
-6. **Old databases.** Follow the answer to question D of ticket 21. With D1, a database made before this ticket keeps its old preset copies, and the owner starts a new one.
+6. **Old databases (decision 50).** No preset-copy migration. A database made before this ticket keeps its untouched preset copies, and the owner starts a new database after the build.
 7. **The docs.** `docs/specs/worlds.md` (Scenario 5 lists the form's inputs), `docs/specs/browser_worlds.md`, `docs/specs/prompt_presets.md`, `docs/diataxis/reference/narrative/prompt_system.md` (the table of what each layer holds), `docs/diataxis/reference/storage.md`, `docs/diataxis/reference/startup.md`, `prompt_system_design.md`, and `CONTEXT.md` (World, and the two new words).
 
 ## Checks

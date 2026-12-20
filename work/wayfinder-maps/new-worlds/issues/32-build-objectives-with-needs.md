@@ -2,7 +2,7 @@
 
 Type: build (AFK)
 Status: open
-Blocked by: [21](21-grilling-how-a-story-moves-on.md) (questions A and D), [31](31-task-the-demo-check.md)
+Blocked by: none (decisions 47 and 50 resolved; [ticket 31](31-task-the-demo-check.md) merged)
 
 ## Question
 
@@ -10,7 +10,7 @@ Replace the one ordered list of Objectives, with one current at a time, by Objec
 
 ## Context
 
-- **Decisions of [ticket 21](21-grilling-how-a-story-moves-on.md)** that this ticket builds: 2 (needs and the skip rule), 11 (four states), 12 (`needs`, the order of the list), 13 (the Scenario list), 14 (what the build covers), 17 (an Objective ends only in the state of a saved Narration), 40 (an ended Objective stays ended), 44 (the material list), and the answers to questions A (where material sits) and D (old databases).
+- **Decisions of [ticket 21](21-grilling-how-a-story-moves-on.md)** that this ticket builds: 2 (needs and the skip rule), 11 (four states), 12 (`needs`, the order of the list), 13 (the Scenario list), 14 (what the build covers), 17 (an Objective ends only in the state of a saved Narration), 40 (an ended Objective stays ended), 44 (the material list), 47 (append-only `<ObjectiveStarted>` / `<ObjectiveEnded>` lifecycle stream + post-cut re-inclusion for active Objectives), and 50 (no old-database upgrade step).
 - **Why (known).** In the ticket 15 and 19 runs, an Objective stayed current when the story took another route, and the material of an Objective that ended on its first Narration never loaded (the ride to Langston Bridge, 3 of 5 runs). See section 2 of the design.
 - **The branch.** The design track builds on `new-worlds/integration`, made again from `main` after the demo. Each ticket of it gets its own branch from there and merges back. `main` gets the design track after the playtest round ([ticket 37](37-task-the-playtest-round-of-the-new-design.md)).
 - **Between this ticket and [ticket 33](33-build-the-objective-call.md),** only a `done_by` Trigger can end an Objective on the branch. This ticket removes the Quantifier's "done" question, and ticket 33 adds the call that replaces it.
@@ -39,11 +39,11 @@ Replace the one ordered list of Objectives, with one current at a time, by Objec
    - Only a Narration adds 1 to the count of each current Objective, as today.
 3. **A `done_by` end follows decision 17.** The Objective ends in the state of the event Narration that the Trigger writes. A failed event call ends nothing, and the Trigger can fire again on the next Narration, or the player uses Retrigger. A `done_by` Trigger with no event Narration ends its Objective in the state of the Narration that matched it, as today.
 4. **Triggers.** A Trigger's `objective` condition means "this Objective is current". Its `after` counts that Objective's own Narrations. The other conditions stay.
-5. **Material.** When an Objective becomes current, its material loads. Place it as the owner's answer to question A says. With answer A1, the material of each current Objective goes inside the `<Objective>` block after its direction, and it leaves the prompt when the Objective ends. The return after a history cut then does not cover it. With answer A2, the material loads where the Objective became current, and `post_cut_keys` brings it back while its Objective is current.
+5. **Material and lifecycle stream (decision 47).** Keep history append-only so prompt caching stays intact. When an Objective becomes current at a Message, append `<ObjectiveStarted>` (naming the Objective and its material) at that Message. When an Objective ends (`done` or `skipped`) at a Message, append `<ObjectiveEnded>` (naming the Objective and its end status) at that Message. Keep the active `<Objective>` direction block after the history for recency. On a history cut, re-include an active Objective's material if its `<ObjectiveStarted>` left the history; once ended, a cut drops it.
 6. **The prompt.** The `<Objective>` block holds the direction of every current Objective, in the order of the World's list, under the plan sentence of [ticket 28](28-build-the-objective-block-says-that-it-is-a-plan.md). The calls that get the block stay the same.
 7. **The Quantifier loses its "done" question.** Remove `objective_question`, `objective_done` and their tests. The Quantifier keeps movement and the Characters present.
 8. **The PK Girl keeps working.** Add `needs` to its Objectives so that each one needs the one before it, and change its three Scenarios to the `objectives` list. Do not change its texts or Triggers here: that is [ticket 36](36-build-the-pk-girl-data-for-the-new-design.md).
-9. **Old databases.** Follow the owner's answer to question D. With answer D1, an old Swipe state is refused with an error that says to start a new database, and nothing guesses.
+9. **Old databases (decision 50).** No upgrade step. Refuse an old Swipe state shape with a clear error telling the player to start a new database, and never guess.
 10. **The debug state** shows each Objective with its state, and the count of each current one. Change `dto.rs`, `view_query.rs` and their tests.
 11. **The docs.** `docs/specs/objectives.md` (all Scenarios), `docs/specs/worlds.md` Scenario 25, `docs/specs/triggers.md` Scenario 9, `docs/diataxis/reference/game_flow.md`, `narration_system.md`, `prompt_system.md`, `agent_system.md`, `docs/diataxis/explanation/prompt_system_design.md` and `agent_system_design.md`, and `CONTEXT.md` (Objective, Scenario, Swipe state, and the new words: needs, waiting, current, done, skipped, material).
 
