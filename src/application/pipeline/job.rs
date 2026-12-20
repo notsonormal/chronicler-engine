@@ -719,6 +719,10 @@ impl Job {
             .cloned()
             .ok_or_else(|| Self::invalid_room(&start.movement.current_room_id))?;
         let current_objectives: Vec<_> = view.current_objectives.into_iter().cloned().collect();
+        let due_nudges: Vec<String> = game_rules::due_nudges(&start, &bundle.game_world())
+            .into_iter()
+            .filter_map(|trigger| trigger.nudge.clone())
+            .collect();
         let characters_present = view.present;
         let tail = self.tail()?;
         let before = match order.place {
@@ -745,6 +749,7 @@ impl Job {
             authors_note: game_settings.authors_note.clone(),
             current_objectives,
             objective_progress: start.objectives,
+            due_nudges,
         })
     }
 
@@ -1028,6 +1033,7 @@ impl Job {
                 authors_note: &load.authors_note,
                 current_objectives: &load.current_objectives,
                 objective_progress: &load.objective_progress,
+                due_nudges: &load.due_nudges,
                 direction: run.direction(),
             };
 

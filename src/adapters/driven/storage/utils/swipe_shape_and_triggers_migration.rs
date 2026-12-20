@@ -120,6 +120,8 @@ fn move_character_triggers_to_worlds(conn: &Connection) -> Result<(), EngineErro
                     loads: TriggerLoads::default(),
                     objective: None,
                     after: None,
+                    nudge: None,
+                    every: None,
                 });
             }
         }

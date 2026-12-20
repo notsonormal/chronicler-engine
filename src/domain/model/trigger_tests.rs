@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 
 use crate::domain::model::trigger::{
-    ComparisonOperator, Encounters, Trigger, TriggerNarration, TriggerRequirement,
+    ComparisonOperator, Encounters, Trigger, TriggerLoads, TriggerNarration, TriggerRequirement,
 };
 
 #[test]
@@ -169,6 +169,8 @@ fn test_after_needs_an_objective() {
         loads: Default::default(),
         objective: None,
         after: Some(2),
+        nudge: None,
+        every: None,
     };
 
     assert_eq!(
@@ -178,4 +180,60 @@ fn test_after_needs_an_objective() {
 
     trigger.objective = Some("arrive".to_string());
     assert_eq!(trigger.validate_fields(), Ok(()));
+}
+
+#[test]
+fn test_nudge_validation_and_roundtrip() {
+    let base_nudge = Trigger {
+        key: "laurie_tired".to_string(),
+        character_id: None,
+        requirement: None,
+        narration: None,
+        repeat: false,
+        room_id: Some("living_room".to_string()),
+        region_id: None,
+        loads: TriggerLoads {
+            characters: vec![],
+            lore: vec!["sleepy_house".to_string()],
+        },
+        objective: Some("first_night".to_string()),
+        after: Some(2),
+        nudge: Some("Laurie yawns and asks about bed.".to_string()),
+        every: Some(3),
+    };
+    assert_eq!(base_nudge.validate_fields(), Ok(()));
+    let roundtrip: Trigger =
+        serde_json::from_str(&serde_json::to_string(&base_nudge).unwrap()).unwrap();
+    assert_eq!(roundtrip, base_nudge);
+
+    let mut both = base_nudge.clone();
+    both.narration = Some(TriggerNarration {
+        name: "Conflict".to_string(),
+        narration_prompt: "Event text.".to_string(),
+    });
+    assert_eq!(
+        both.validate_fields(),
+        Err("Trigger cannot have both a narration and a nudge.".to_string())
+    );
+
+    let mut blank = base_nudge.clone();
+    blank.nudge = Some("   ".to_string());
+    assert_eq!(
+        blank.validate_fields(),
+        Err("Trigger nudge cannot be empty.".to_string())
+    );
+
+    let mut zero_every = base_nudge.clone();
+    zero_every.every = Some(0);
+    assert_eq!(
+        zero_every.validate_fields(),
+        Err("Trigger 'every' must be at least 1.".to_string())
+    );
+
+    let mut every_without_nudge = base_nudge.clone();
+    every_without_nudge.nudge = None;
+    assert_eq!(
+        every_without_nudge.validate_fields(),
+        Err("Trigger 'every' needs a nudge.".to_string())
+    );
 }

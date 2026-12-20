@@ -84,6 +84,8 @@ fn swipe_with_fired(
         loaded_entries: LoadedEntries::new(),
         held_by_repeating_triggers: BTreeSet::new(),
         objectives: crate::domain::model::state::objective_progress::ObjectiveProgress::new(),
+        narration_count: 0,
+        nudge_first_shown: Default::default(),
     }
 }
 
@@ -168,6 +170,8 @@ fn make_trigger(
         loads: TriggerLoads::default(),
         objective: None,
         after: None,
+        nudge: None,
+        every: None,
     }
 }
 
@@ -192,6 +196,8 @@ fn make_trigger_with_room(
         loads: TriggerLoads::default(),
         objective: None,
         after: None,
+        nudge: None,
+        every: None,
     }
 }
 
@@ -243,6 +249,8 @@ fn trigger_shapes() -> impl Strategy<Value = (Trigger, bool)> {
                     loads: TriggerLoads::default(),
                     objective: None,
                     after: None,
+                    nudge: None,
+                    every: None,
                 },
                 fired,
             )
@@ -1453,6 +1461,8 @@ fn test_region_scoped_trigger_fires_in_authored_and_added_rooms_of_its_region() 
             },
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         }],
     );
     deps.lorebook = keyed_lorebook(&["katryn"], &["rosa_complex"]);
@@ -1544,6 +1554,8 @@ fn test_load_only_trigger_loads_entries_and_marks_one_shot_fired_without_event()
             },
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         }],
     );
     deps.lorebook = keyed_lorebook(&["chadwick"], &["rosa_complex"]);
@@ -1601,6 +1613,8 @@ fn test_multi_trigger_loads_all_matching_and_fires_only_first_event() {
                 },
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
             Trigger {
                 key: "first_event".to_string(),
@@ -1619,6 +1633,8 @@ fn test_multi_trigger_loads_all_matching_and_fires_only_first_event() {
                 },
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
             Trigger {
                 key: "second_event".to_string(),
@@ -1637,6 +1653,8 @@ fn test_multi_trigger_loads_all_matching_and_fires_only_first_event() {
                 },
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
             Trigger {
                 key: "repeat_holder".to_string(),
@@ -1652,6 +1670,8 @@ fn test_multi_trigger_loads_all_matching_and_fires_only_first_event() {
                 },
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
         ],
     );
@@ -1744,6 +1764,8 @@ fn test_repeating_trigger_updates_hold_and_keeps_existing_anchor() {
             },
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         }],
     );
     deps.lorebook = keyed_lorebook(&["katryn"], &["rosa_complex"]);
@@ -1820,6 +1842,8 @@ fn test_repeating_trigger_keeps_earlier_anchor_when_inside_kept_history() {
             },
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         }],
     );
     deps.lorebook = keyed_lorebook(&["katryn"], &["rosa_complex"]);
@@ -1871,6 +1895,8 @@ fn test_one_shot_trigger_reanchors_only_entries_outside_kept_history() {
             },
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         }],
     );
     deps.lorebook = keyed_lorebook(&["katryn", "octal"], &["rosa_complex"]);
@@ -1929,6 +1955,8 @@ fn test_repeating_trigger_reanchors_on_hold_entry_after_cut_and_keeps_held_acros
             },
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         }],
     );
     deps.lorebook = keyed_lorebook(&["katryn", "octal"], &["rosa_complex"]);
@@ -2013,6 +2041,8 @@ fn test_trigger_warns_and_skips_missing_references_and_skips_always_on_loads() {
                 loads: TriggerLoads::default(),
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
             Trigger {
                 key: "unpaired_trigger".to_string(),
@@ -2025,6 +2055,8 @@ fn test_trigger_warns_and_skips_missing_references_and_skips_always_on_loads() {
                 loads: TriggerLoads::default(),
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
             Trigger {
                 key: "already_fired_stale".to_string(),
@@ -2037,6 +2069,8 @@ fn test_trigger_warns_and_skips_missing_references_and_skips_always_on_loads() {
                 loads: TriggerLoads::default(),
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
             Trigger {
                 key: "both_places".to_string(),
@@ -2049,6 +2083,8 @@ fn test_trigger_warns_and_skips_missing_references_and_skips_always_on_loads() {
                 loads: TriggerLoads::default(),
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
             Trigger {
                 key: "loads_mixed".to_string(),
@@ -2068,6 +2104,8 @@ fn test_trigger_warns_and_skips_missing_references_and_skips_always_on_loads() {
                 },
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
         ],
     );

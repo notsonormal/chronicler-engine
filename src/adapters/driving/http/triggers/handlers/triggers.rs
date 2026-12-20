@@ -87,6 +87,8 @@ impl TriggerForm {
             loads: TriggerLoads::default(),
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         })
     }
 

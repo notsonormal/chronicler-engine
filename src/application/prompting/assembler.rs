@@ -9,9 +9,9 @@ use crate::application::prompting::builders::objective_stream::ObjectiveStreamPl
 use crate::application::prompting::builders::sections::{
     always_on_character_ids, build_post_history_prompt, build_system_prompt, render_authors_note,
     render_characters_present_names, render_loaded_lore_block, render_named_description_layer,
-    render_non_blank_layer, render_objective, render_persona_block, render_persona_extras_block,
-    render_world_knowledge_layers, sanitize_for_prompt, WorldKnowledgeLayers, LAYER_SEPARATOR,
-    LOADED_LORE_ADDED_HEADER, LOADED_LORE_POST_CUT_HEADER,
+    render_non_blank_layer, render_nudge, render_objective, render_persona_block,
+    render_persona_extras_block, render_world_knowledge_layers, sanitize_for_prompt,
+    WorldKnowledgeLayers, LAYER_SEPARATOR, LOADED_LORE_ADDED_HEADER, LOADED_LORE_POST_CUT_HEADER,
 };
 use crate::application::prompting::builders::story_memory::{render_story_memory_fit, MemorySpace};
 use crate::application::prompting::token_budget::{
@@ -67,6 +67,9 @@ pub struct PromptContext<'a> {
     /// Lifecycle state of every Objective, used to render `<ObjectiveStarted>` and
     /// `<ObjectiveEnded>` inline in the append-only history stream.
     pub objective_progress: &'a ObjectiveProgress,
+    /// Due nudge texts in the order of the World's Triggers. A call that must not see a
+    /// direction leaves it empty.
+    pub nudges: &'a [String],
     pub rewrite: Option<RewriteBlock<'a>>,
     pub options: Option<OptionsBlock<'a>>,
 }
@@ -214,6 +217,7 @@ impl PromptAssembler {
             authors_note: context.authors_note,
             current_objectives: context.current_objectives,
             objective_progress: context.objective_progress,
+            nudges: context.nudges,
             rewrite: context.rewrite,
             options: context.options,
             world_knowledge,
@@ -259,6 +263,7 @@ impl<'a> PromptContext<'a> {
             authors_note: "",
             current_objectives: &[],
             objective_progress: ObjectiveProgress::none(),
+            nudges: &[],
             rewrite: None,
             options: None,
         }
@@ -309,6 +314,11 @@ impl<'a> PromptContext<'a> {
         self
     }
 
+    pub fn with_nudges(mut self, nudges: &'a [String]) -> Self {
+        self.nudges = nudges;
+        self
+    }
+
     pub fn with_guide(mut self, guide: Option<String>) -> Self {
         self.guide = guide;
         self
@@ -319,6 +329,7 @@ impl<'a> PromptContext<'a> {
         if impersonate {
             self.guide = None;
             self.current_objectives = &[];
+            self.nudges = &[];
         }
         self
     }
@@ -354,6 +365,7 @@ struct LayerRenderer<'a> {
     authors_note: &'a str,
     current_objectives: &'a [Objective],
     objective_progress: &'a ObjectiveProgress,
+    nudges: &'a [String],
     rewrite: Option<RewriteBlock<'a>>,
     options: Option<OptionsBlock<'a>>,
     world_knowledge: WorldKnowledgeLayers,
@@ -771,6 +783,7 @@ impl<'a> LayerRenderer<'a> {
             self.render_characters_present_layer(),
             self.render_authors_note_layer(&resolved.template_vars),
             self.render_objective_layer(&resolved.template_vars),
+            self.render_nudge_layer(&resolved.template_vars),
             resolved.post_history_prompt.as_ref().to_string(),
         ]
     }
@@ -861,6 +874,10 @@ impl<'a> LayerRenderer<'a> {
 
     fn render_objective_layer(&self, vars: &TemplateVars) -> String {
         render_objective(self.current_objectives, vars)
+    }
+
+    fn render_nudge_layer(&self, vars: &TemplateVars) -> String {
+        render_nudge(self.nudges, vars)
     }
 
     fn render_persona_layer(&self, resolved: &ResolvedCards<'_>) -> String {

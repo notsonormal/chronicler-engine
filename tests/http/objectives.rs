@@ -85,6 +85,8 @@ fn timed_trigger(key: &str, objective: &str, after: Option<u32>, direction: &str
         loads: Default::default(),
         objective: Some(objective.to_string()),
         after,
+        nudge: None,
+        every: None,
     }
 }
 

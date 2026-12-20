@@ -213,6 +213,7 @@ pub struct OptionsHookInput<'a> {
     pub authors_note: &'a str,
     pub current_objectives: &'a [Objective],
     pub objective_progress: &'a ObjectiveProgress,
+    pub due_nudges: &'a [String],
     pub direction: Option<&'a str>,
 }
 

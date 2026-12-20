@@ -28,6 +28,8 @@ fn state_in(room: &str, event_record: Option<EventRecord>) -> SwipeState {
         loaded_entries: LoadedEntries::new(),
         held_by_repeating_triggers: BTreeSet::new(),
         objectives: crate::domain::model::state::objective_progress::ObjectiveProgress::new(),
+        narration_count: 0,
+        nudge_first_shown: Default::default(),
     }
 }
 

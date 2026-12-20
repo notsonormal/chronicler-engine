@@ -1053,6 +1053,8 @@ async fn test_worlds_preview_renders_each_tree_item_kind_http() {
                 loads: Default::default(),
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
             Trigger {
                 key: "carla_check".to_string(),
@@ -1071,6 +1073,8 @@ async fn test_worlds_preview_renders_each_tree_item_kind_http() {
                 loads: Default::default(),
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
         ],
         ..Default::default()
@@ -1278,6 +1282,8 @@ async fn test_worlds_preview_flags_missing_character_and_room_http() {
                 loads: Default::default(),
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
             Trigger {
                 key: "missing_room_trig".to_string(),
@@ -1296,6 +1302,8 @@ async fn test_worlds_preview_flags_missing_character_and_room_http() {
                 loads: Default::default(),
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
         ],
         ..Default::default()
@@ -1468,6 +1476,8 @@ async fn test_world_whose_key_holds_colon_can_be_selected_http() {
             loads: Default::default(),
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         }],
         ..Default::default()
     };
@@ -1555,6 +1565,8 @@ async fn test_world_update_preserves_lorebook_and_triggers_http() {
         },
         objective: None,
         after: None,
+        nudge: None,
+        every: None,
     }];
     let world = WorldCard {
         key: "lore_world".to_string(),

@@ -99,6 +99,21 @@ pub(crate) fn render_objective(objectives: &[Objective], vars: &TemplateVars) ->
     )
 }
 
+const NUDGE_LEAD_IN: &str = "The narrator may let the Characters or the world bring this up, and the player may decline it.\n";
+
+/// Nudges are author data from World Triggers, so they render template variables like
+/// `<Objective>` and are not sanitized.
+pub(crate) fn render_nudge(nudges: &[String], vars: &TemplateVars) -> String {
+    let body = nudges
+        .iter()
+        .map(|nudge| vars.render(nudge))
+        .map(|nudge| nudge.trim().to_string())
+        .filter(|nudge| !nudge.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    render_non_blank_layer("<Nudge>", NUDGE_LEAD_IN, &body, "</Nudge>")
+}
+
 pub(crate) fn build_post_history_prompt(preset: &PromptPreset, vars: &TemplateVars) -> String {
     preset
         .render_field_parts(&[], Some(vars))
