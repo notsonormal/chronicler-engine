@@ -1,0 +1,38 @@
+== design: internal/application/jobengine
+== lines of code
+   code (no blank lines, no tests): 3221
+   of which comment lines: 1
+   tests of the design itself: 0
+== go vet
+   clean
+== golangci-lint
+   11 findings (first 15; all in /workspace/worktrees/chronicler-engine-go/02-d1-interface/tmp/judge/internal_application_jobengine/lint.txt)
+   internal/application/jobengine/engine.go:237:3: missing cases in expression switch: kindAct, kindRetrigger, kindUse, kindOptions (exhaustive)
+   internal/application/jobengine/job.go:189:2: missing cases in expression switch: kindRetry, kindRetrigger, kindDraft, kindUse, kindOptions (exhaustive)
+   internal/application/jobengine/job.go:291:3: missing cases in expression switch: kindRetrigger, kindUse, kindOptions (exhaustive)
+   internal/application/jobengine/job.go:348:3: missing cases in expression switch: kindRetrigger, kindDraft, kindUse, kindOptions (exhaustive)
+   internal/application/jobengine/requests.go:178:2: missing cases in expression switch: jobspec.NamesNothing (exhaustive)
+   internal/application/jobengine/job.go:562:2: ifElseChain: rewrite if-else to switch statement (gocritic)
+   internal/application/jobengine/job.go:938:4: ifElseChain: rewrite if-else to switch statement (gocritic)
+   internal/application/jobengine/autoplay.go:100:3: ineffectual assignment to action (ineffassign)
+   internal/application/jobengine/engine.go:290:3: redefines-builtin-id: redefinition of the built-in type any (revive)
+   internal/application/jobengine/engine.go:299:6: redefines-builtin-id: redefinition of the built-in type any (revive)
+   internal/application/jobengine/engine.go:194:18: func (*engine).anyLiveJobLocked is unused (unused)
+== go test -race: the design's own tests, the suite, the random test (100 runs)
+   scenarios: 137 passed, 0 failed, 0 skipped (of 137)
+     Autoplay: 11 passed, 0 failed
+     Busy: 8 passed, 0 failed
+     Draft: 9 passed, 0 failed
+     Failure: 28 passed, 0 failed
+     Games: 12 passed, 0 failed
+     GivenBack: 7 passed, 0 failed
+     Health: 5 passed, 0 failed
+     OptionsDock: 12 passed, 0 failed
+     RetryRetrigger: 11 passed, 0 failed
+     Revision: 5 passed, 0 failed
+     Send: 7 passed, 0 failed
+     Stop: 22 passed, 0 failed
+   random runs: passed
+   logs refused by TLC: 0
+   race reports: 0
+== files: /workspace/worktrees/chronicler-engine-go/02-d1-interface/tmp/judge/internal_application_jobengine/

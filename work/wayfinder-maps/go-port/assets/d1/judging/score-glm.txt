@@ -1,0 +1,95 @@
+== design: internal/application/jobbusy
+== lines of code
+   code (no blank lines, no tests): 1691
+   of which comment lines: 97
+   tests of the design itself: 0
+== go vet
+   clean
+== golangci-lint
+   24 findings (first 15; all in /workspace/worktrees/chronicler-engine-go/02-d1-interface/tmp/judge/internal_application_jobbusy/lint.txt)
+   internal/application/jobbusy/engine.go:235:5: Function `startJob$2->runSteps->stepOnce->stepOnce$1->stepOnce$1$1->endJobUnderLock->endJobUnderLock$1` should pass the context parameter (contextcheck)
+   internal/application/jobbusy/engine.go:474:18: Function `refreshStory` should pass the context parameter (contextcheck)
+   internal/application/jobbusy/engine.go:478:18: Function `refreshStory` should pass the context parameter (contextcheck)
+   internal/application/jobbusy/engine.go:560:23: Function `StartAutoplay$1->startLoop` should pass the context parameter (contextcheck)
+   internal/application/jobbusy/hub.go:211:16: Function `runSteps->stepOnce->stepOnce$1->stepOnce$1$1->endJobUnderLock->endJobUnderLock$1` should pass the context parameter (contextcheck)
+   internal/application/jobbusy/job.go:598:16: Function `stepEvent$1$1->endJobUnderLock->endJobUnderLock$1` should pass the context parameter (contextcheck)
+   internal/application/jobbusy/engine.go:501:15: type assertion on error will fail on wrapped errors. Use errors.As to check for specific errors (errorlint)
+   internal/application/jobbusy/job.go:241:13: type assertion on error will fail on wrapped errors. Use errors.As to check for specific errors (errorlint)
+   internal/application/jobbusy/job.go:608:13: type assertion on error will fail on wrapped errors. Use errors.As to check for specific errors (errorlint)
+   internal/application/jobbusy/engine.go:78:2: missing cases in expression switch: jobspec.NamesNothing (exhaustive)
+   internal/application/jobbusy/engine.go:107:2: missing cases in expression switch: jobspec.RequestStop (exhaustive)
+   internal/application/jobbusy/engine.go:218:2: missing cases in expression switch: jkRunJob (exhaustive)
+   internal/application/jobbusy/engine.go:472:3: missing cases in expression switch: jobspec.RequestAction, jobspec.RequestRetry, jobspec.RequestRetrigger, jobspec.RequestRewrite, jobspec.RequestAnotherDraft, jobspec.RequestDraftShow, jobspec.RequestDraftUse, jobspec.RequestEdit, jobspec.RequestChangeRoom, jobspec.RequestSaveGameSettings, jobspec.RequestStartAutoplay, jobspec.RequestStop, jobspec.RequestReset (exhaustive)
+   internal/application/jobbusy/job.go:67:2: missing cases in expression switch: jobspec.Continue (exhaustive)
+   internal/application/jobbusy/job.go:332:3: missing cases in expression switch: jkAct, jkRetrigger, jkRunJob (exhaustive)
+== go test -race: the design's own tests, the suite, the random test (100 runs)
+   scenarios: 45 passed, 92 failed, 0 skipped (of 137)
+     Autoplay: 3 passed, 8 failed
+     Busy: 3 passed, 5 failed
+     Draft: 0 passed, 9 failed
+     Failure: 10 passed, 18 failed
+     Games: 3 passed, 9 failed
+     GivenBack: 3 passed, 4 failed
+     Health: 3 passed, 2 failed
+     OptionsDock: 0 passed, 12 failed
+     RetryRetrigger: 6 passed, 5 failed
+     Revision: 3 passed, 2 failed
+     Send: 1 passed, 6 failed
+     Stop: 10 passed, 12 failed
+   failed scenarios:
+     Autoplay/a_failed_job_ends_the_run_and_keeps_its_line_R23a_R28: autoplay.go:87: status of g1: want failed "Too many requests. Wait a moment and try again.", got failed "The engine failed with an internal error." (busy false, send held false)
+     Autoplay/a_failed_options_step_does_not_end_the_run_R23a_R19: autoplay.go:104: story of g1: want "Narr Imp Narr Imp Narr Imp Narr", got "Narr Imp"
+     Autoplay/a_failed_quantifier_does_not_end_the_run_R10_R23a: autoplay.go:96: story of g1: want "Narr Imp Narr Imp Narr", got "Narr Imp Imp"
+     Autoplay/a_reset_ends_the_run_R23c_R29_R30: suite.go:87: hung: the scenario did not end within 20s; last Observer step (3 so far): RunNext {game=g1, job=job-179, writeAhead=true}
+     Autoplay/a_run_survives_a_game_switch_R23c_R30: autoplay.go:138: story of g1: want "Narr Imp Narr Imp Narr Imp Narr", got "Narr Imp"
+     Autoplay/a_stop_ends_the_run_and_the_late_answer_releases_no_later_run_R23b_R27_R29: autoplay.go:127: story of g1: want "Narr Imp Narr Imp Narr", got "Narr Imp"
+     Autoplay/run_plays_its_budget_and_holds_the_game_R22_R23_R23d_R32a_R33a: autoplay.go:31: status of g1: want autoplay "Autoplay: cycle 1/2 Generating narration…", got failed "The engine failed with an internal error." (busy false, send held false)
+     Autoplay/run_starts_the_first_offered_option_as_an_action_R23: autoplay.go:70: /options: want accepted, got 400 invalid ["The Options were not generated: The story has no text."]
+     Busy/a_request_for_an_older_message_is_refused_R25a: send.go:217: Retry with no Message: want refused 400 no-message, got accepted
+     Busy/after_a_reset_the_page_names_no_game_R31: suite.go:87: hung: the scenario did not end within 20s; last Observer step (1 so far): Start {active=g1, games=[g1 g3], toggles=[false false]}
+     Busy/no_active_game_R31b_R32: send.go:282: Send: want refused 400 no-game, got accepted
+     Busy/stale_page_is_refused_R31_R42: send.go:233: Action of a stale page: line 1 is "The active Game changed, so the request was not done.", want "The active Game changed, so the Action was not sent."
+     Busy/tail_accepts_actions_and_saves_only_R12_R24_R26_R32: send.go:164: status of g1: want thinking "Generating options…", got failed "The engine failed with an internal error." (busy false, send held false)
+     Draft/a_failed_or_empty_draft_keeps_the_request_and_writes_no_draft_R20_R20a: draft.go:64: after a failed Draft: 0 requests, 0 Drafts, want 1 and 0
+     Draft/a_rewrite_chat_belongs_to_its_message_R21a: suite.go:87: hung: the scenario did not end within 20s; last Observer step (8830 so far): WriteOk {job=job-167}
+     Draft/a_rewrite_that_cannot_read_the_start_state_answers_500_R20_R37: suite.go:91: the Observer contract: step 2: Accept500: the field "lineSaved" is not defined
+     Draft/rewrite_writes_a_draft_into_the_chat_and_the_story_stays_R1_R20_R7: suite.go:87: hung: the scenario did not end within 20s; last Observer step (8751 so far): WriteOk {job=job-155}
+     Draft/use_of_a_draft_on_a_narration_makes_a_swipe_and_a_job_R21_R19: suite.go:87: hung: the scenario did not end within 20s; last Observer step (8576 so far): WriteOk {job=job-160}
+     Draft/use_of_a_draft_on_a_typed_input_starts_no_job_and_keeps_the_line_R21_R35: draft.go:127: delete: want accepted, got 400 invalid ["The delete was not done: The opening Narration cannot be deleted."]
+     Draft/use_of_a_draft_on_the_opening_narration_R21: suite.go:87: hung: the scenario did not end within 20s; last Observer step (8869 so far): WriteOk {job=job-161}
+     Draft/use_of_a_draft_that_fails_before_its_save_adds_no_swipe_R21: suite.go:87: hung: the scenario did not end within 20s; last Observer step (8745 so far): WriteOk {job=job-165}
+     Draft/what_is_refused_for_a_rewrite_R20b: suite.go:87: hung: the scenario did not end within 20s; last Observer step (8805 so far): WriteOk {job=job-156}
+     Failure/a_failure_line_of_an_earlier_tail_shows_after_a_newer_job_R35_R36_G1: failure.go:294: want one held Options call, got 0
+     Failure/empty_answer_stores_nothing_R8_R37_R39: failure.go:54: health of Narrator: want degraded, got "healthy"
+     Failure/failed_event_narration_keeps_the_narration_R11_R17_R37: failure.go:206: status of g1: want failed "The event narration failed.", got failed "The engine failed with an internal error." (busy false, send held false)
+     Failure/failure_after_the_text_save_keeps_the_text_and_send_until_options_ran_R9_R12_R24_R36: failure.go:175: status of g1: want thinking "Generating options…", got failed "The state update contradicts the World." (busy false, send held false)
+     Failure/failure_line_is_cleared_by_a_delete_R35: failure.go:329: a_delete: want accepted, got 400 invalid ["The delete was not done: The opening Narration cannot be deleted."]
+     Failure/failure_line_is_cleared_by_a_start_of_a_run_R35: failure.go:331: failure line of g1: want none, got "The engine failed with an internal error."
+     Failure/failure_line_is_cleared_by_an_accepted_action_R35: failure.go:331: failure line of g1: want none, got "The engine failed with an internal error."
+     Failure/failure_line_that_cannot_be_saved_is_a_silent_end_R38: failure.go:251: given-back Action of g1: want {Kind:typed Text:go}, got {Kind: Text:} (false)
+     ... and 62 more (--verbose lists all)
+   random runs: FAILED TestRapid/Progress, TestRapid/Sequences
+         === RUN   TestRapid/Progress
+         rapid.go:56: no run of the random test had a request accepted: it proves nothing
+         --- FAIL: TestRapid/Progress (0.00s)
+         === RUN   TestRapid/Sequences
+         ==================
+         WARNING: DATA RACE
+         Read at 0x00c00027b0f8 by goroutine 1038:
+         pgregory.net/rapid.(*shrinker).accept()
+         /home/node/go/pkg/mod/pgregory.net/rapid@v1.3.0/shrink.go:272 +0x8dd
+         github.com/notsonormal/chronicler-engine-go/internal/testkit/jobsuite.Rapid.func1.1()
+         /workspace/worktrees/chronicler-engine-go/02-d1-interface/internal/testkit/jobsuite/rapid.go:47 +0x38c
+         pgregory.net/rapid.checkOnce()
+         /home/node/go/pkg/mod/pgregory.net/rapid@v1.3.0/engine.go:458 +0x130
+         pgregory.net/rapid.(*shrinker).accept()
+         /home/node/go/pkg/mod/pgregory.net/rapid@v1.3.0/shrink.go:271 +0x8b7
+   logs refused by TLC: 6
+     TLC refused the log of Autoplay/a_failed_quantifier_does_not_end_the_run at step 11 ({"step":"RunRelease","fields":{"game":"g1"}}): see /workspace/worktrees/chronicler-engine-go/02-d1-interface/tmp/judge/suite-2848123/Autoplay_a_failed_quantifier_does_not_end_the_run.ndjson
+     TLC refused the log of Busy/tail_accepts_actions_and_saves_only at step 16 ({"step":"WriteAheadDone","fields":{"job":"job-13","ok":true}}): see /workspace/worktrees/chronicler-engine-go/02-d1-interface/tmp/judge/suite-2848123/Busy_tail_accepts_actions_and_saves_only.ndjson
+     TLC refused the log of Failure/failure_after_the_text_save_keeps_the_text_and_send_until_options_ran at step 7 ({"step":"SendAccept","fields":{"game":"g1","job":"job-91","kind":"typed","writeAhead":true}}): see /workspace/worktrees/chronicler-engine-go/02-d1-interface/tmp/judge/suite-2848123/Failure_failure_after_the_text_save_keeps_the_text_and_send_until_options_ran.ndjson
+     TLC refused the log of Failure/panic_in_the_write_step at step 4 ({"step":"Panic","fields":{"job":"job-95","lineSaved":true}}): see /workspace/worktrees/chronicler-engine-go/02-d1-interface/tmp/judge/suite-2848123/Failure_panic_in_the_write_step.ndjson
+     TLC refused the log of OptionsDock/swipe_switch_and_delete_empty_the_dock_and_clear_the_failure at step 9 ({"step":"WriteAheadDone","fields":{"job":"job-133","ok":true}}): see /workspace/worktrees/chronicler-engine-go/02-d1-interface/tmp/judge/suite-2848123/OptionsDock_swipe_switch_and_delete_empty_the_dock_and_clear_the_failure.ndjson
+     TLC refused the log of RetryRetrigger/retry_of_the_opening_with_the_toggle_on_offers_options at step 5 ({"step":"WriteAheadDone","fields":{"job":"job-147","ok":true}}): see /workspace/worktrees/chronicler-engine-go/02-d1-interface/tmp/judge/suite-2848123/RetryRetrigger_retry_of_the_opening_with_the_toggle_on_offers_options.ndjson
+   race reports: 7
+== files: /workspace/worktrees/chronicler-engine-go/02-d1-interface/tmp/judge/internal_application_jobbusy/
