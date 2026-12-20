@@ -100,9 +100,9 @@ async fn test_the_authors_note_shows_near_the_end_of_every_narrator_call_and_of_
         .pop()
         .expect("the Options call");
     assert_note_between(
-        &options.user_prompt(),
+        &last_user_part(&options),
         &block,
-        "</RecentHistory>",
+        "<CharactersPresent>",
         OPTIONS_QUESTION,
     );
     let quantifier_calls = calls_of(&model, Role::Quantifier);

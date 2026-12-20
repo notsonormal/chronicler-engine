@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use crate::domain::model::character::{CharacterCard, PersonaCard};
-use crate::domain::model::lorebook::{LoadedEntries, LoadedEntryKey, LoreEntry, Lorebook};
+use crate::domain::model::lorebook::{LoadedEntryKey, LoreEntry, Lorebook};
 use crate::domain::model::prompt_preset::{PresetField, PromptPreset};
 use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::objective::Objective;
@@ -128,37 +128,20 @@ pub(crate) const LOADED_LORE_POST_CUT_HEADER: &str = "Still active from earlier 
 pub(crate) struct WorldKnowledgeLayers {
     pub character_cards: String,
     pub world_lore: String,
-    pub all_loaded_lore: String,
     pub closing_line: &'static str,
 }
 
 pub(crate) fn render_world_knowledge_layers(
     world: &WorldCard,
     all_characters: &[CharacterCard],
-    loaded_entries: &LoadedEntries,
     vars: &TemplateVars,
 ) -> WorldKnowledgeLayers {
     let always_on_ids = always_on_character_ids(all_characters, &world.lorebook);
     let character_cards = render_character_cards_block(all_characters, Some(&always_on_ids), vars);
     let world_lore = render_world_lore_layer(world, vars);
-    let mut visible_partners = always_on_ids;
-    for key in loaded_entries.keys() {
-        if let LoadedEntryKey::Character(id) = key {
-            visible_partners.insert(id.clone());
-        }
-    }
-    let all_loaded_lore = render_loaded_lore_block(
-        world,
-        all_characters,
-        loaded_entries.keys(),
-        &visible_partners,
-        LOADED_LORE_POST_CUT_HEADER,
-        vars,
-    );
     WorldKnowledgeLayers {
         character_cards,
         world_lore,
-        all_loaded_lore,
         closing_line: DRAMATIC_IRONY_CLOSING_LINE,
     }
 }

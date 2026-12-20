@@ -133,7 +133,7 @@ functions = [
   { name = "EntriesLand::saves_at_once", hash = "0f7da5b494a3d813" },
   { name = "Job::run_step", hash = "5d0007e6590fa2c6" },
   { name = "Job::update_state", hash = "fcbd93d8d1c54d8b" },
-  { name = "Job::options_step", hash = "debb970f588476c2" },
+  { name = "Job::options_step", hash = "fcf7dfcb1897da9b" },
   { name = "Job::end", hash = "646f1d2649cd15c2" },
 ]
 

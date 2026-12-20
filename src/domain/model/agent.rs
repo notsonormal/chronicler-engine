@@ -1,16 +1,17 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use serde::{Deserialize, Serialize};
 
+use crate::domain::model::card_change::CardChanges;
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::history_cut::LeavingMessages;
-use crate::domain::model::lorebook::LoadedEntries;
+use crate::domain::model::lorebook::{LoadedEntries, LoadedEntryKey};
 use crate::domain::model::map::{MapDef, Room};
+use crate::domain::model::memory_entry::{MemoryEntries, MemoryEntry};
 use crate::domain::model::objective::Objective;
-use crate::domain::model::memory_entry::MemoryEntry;
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense};
 use crate::domain::model::state::generation_status::Step;
 use crate::domain::model::state::message_types::StoryRow;
@@ -187,6 +188,23 @@ pub struct HookInput<'a> {
     pub text: Option<&'a str>,
     pub story: &'a [StoryRow],
     pub world: &'a WorldView<'a>,
+}
+
+pub struct OptionsHookInput<'a> {
+    pub world: &'a WorldCard,
+    pub narrative_perspective: NarrativePerspective,
+    pub narrative_tense: NarrativeTense,
+    pub room: &'a Room,
+    pub all_characters: &'a [CharacterCard],
+    pub characters_present: &'a [CharacterCard],
+    pub persona: &'a PersonaCard,
+    pub history: &'a [StoryRow],
+    pub memory_entries: &'a MemoryEntries,
+    pub card_changes: &'a CardChanges,
+    pub loaded_entries: &'a LoadedEntries,
+    pub held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
+    pub authors_note: &'a str,
+    pub objective: Option<&'a Objective>,
     pub direction: Option<&'a str>,
 }
 
@@ -195,10 +213,6 @@ pub struct HookInput<'a> {
 pub struct AgentSettings {
     pub preset: Option<String>,
     pub call: CallSettings,
-    pub option_count: Option<u32>,
-    pub authors_note: String,
-    pub narrative_perspective: NarrativePerspective,
-    pub narrative_tense: NarrativeTense,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

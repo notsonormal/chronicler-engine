@@ -23,15 +23,16 @@ use crate::application::narration::narrator::{
 use crate::application::prompting::{ReservedCut, RewriteBlock};
 use crate::application::prompting::token_budget::{TokenBudget, MEMORY_WRITER_CALL_TOKENS};
 use crate::domain::model::agent::{
-    AgentSettings, Cast, HookInput, Kind, StoryMemoryHookInput, AGENT_HISTORY_WINDOW,
+    AgentSettings, Cast, HookInput, Kind, OptionsHookInput, StoryMemoryHookInput,
+    AGENT_HISTORY_WINDOW,
 };
 use crate::domain::model::card_change::{CardChange, CardChanges, MemoryWrite};
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::game::{Game, GameId, GameSettings, PresetSelection};
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::generation::{
-    DraftOrder, GenerationOrder, JobPlan, JobRequest, NextCall, OptionsRun, PendingInput,
-    PendingRow, Place, StoryPlan,
+    DraftOrder, Generation, GenerationOrder, JobPlan, JobRequest, NextCall, OptionsRun,
+    PendingInput, PendingRow, Place, StoryPlan,
 };
 use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::lorebook::{LoreCharacter, LoreScanner, Lorebook};
@@ -931,7 +932,6 @@ impl Job {
             text: Some(text),
             story: &history,
             world: &world,
-            direction: None,
         };
         Ok(self.agent_runner.after_narration(&hook_input, &settings))
     }
@@ -970,24 +970,38 @@ impl Job {
             return Ok(());
         }
         self.run_step(Step::Options, None, || {
-            let settings = self.hook_settings(PresetType::Options)?;
-            let mut bundle = self.world_bundle()?;
-            bundle.apply_card_changes(&self.card_changes_before(None)?);
+            let game = self.game_row()?;
+            let settings = Self::read(Record::Settings, self.storage.get_settings())?;
+            let (preset, call) =
+                self.preset_and_plan(&settings, &game.settings.presets, PresetType::Options)?;
             let tail = self.tail()?;
             let target_at = tail.current_at();
-            let current = tail
-                .current_state()
-                .ok_or_else(|| GenerationFailure::missing(Record::CurrentState))?;
-            let story = self.window_before(None, AGENT_HISTORY_WINDOW)?;
-            let world = bundle.view(current);
-            let hook_input = HookInput {
-                text: None,
-                story: &story,
-                world: &world,
+            let load = self.load_narration(
+                &GenerationOrder::new_message_after(&tail, Generation::Narration { guide: None }),
+                &game.settings,
+            )?;
+            let hook_input = OptionsHookInput {
+                world: &load.world,
+                narrative_perspective: load.narrative_perspective,
+                narrative_tense: load.narrative_tense,
+                room: &load.room,
+                all_characters: &load.all_characters,
+                characters_present: &load.characters_present,
+                persona: &load.persona,
+                history: &load.history,
+                memory_entries: &load.memory_entries,
+                card_changes: &load.card_changes,
+                loaded_entries: &load.loaded_entries,
+                held_by_repeating_triggers: &load.held_by_repeating_triggers,
+                authors_note: &load.authors_note,
+                objective: load.objective.as_ref(),
                 direction: run.direction(),
             };
 
-            let outcome = match self.agent_runner.end_of_job(&hook_input, &settings) {
+            let outcome = match self
+                .agent_runner
+                .end_of_job(&hook_input, &preset, &call.settings)
+            {
                 Ok(Some(offered)) => OptionsResult::Offered(offered),
                 Ok(None) => OptionsResult::Unavailable {
                     reason: "Options agent is not available".to_string(),
@@ -1185,10 +1199,6 @@ impl Job {
         Ok(AgentSettings {
             preset: Some(preset.assemble_text(&[], None)),
             call: plan.settings,
-            option_count: preset.option_count,
-            authors_note: game.settings.authors_note,
-            narrative_perspective: game.settings.narrative_perspective,
-            narrative_tense: game.settings.narrative_tense,
         })
     }
 

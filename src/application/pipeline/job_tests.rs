@@ -761,8 +761,8 @@ fn quantifier_and_options_calls_apply_stored_card_changes_over_world_and_persona
                         },
                         replaces: String::new(),
                         text: "Test Player trusts Carla implicitly.".to_string(),
-                        origin: CardChangeOrigin::Writer,
-                        source_message: Some(id),
+                        origin: CardChangeOrigin::Person,
+                        source_message: None,
                     },
                 ],
             )?;
@@ -922,5 +922,120 @@ fn test_quantifier_sees_role_change_copied_on_used_draft() {
     assert!(
         quantifier_user.contains("Carla is the estate steward."),
         "quantifier sees role change copied onto UseDraft swipe: {quantifier_user}"
+    );
+}
+
+#[test]
+fn options_job_reads_story_memory_and_older_history_without_calling_memory_writer() {
+    use crate::domain::model::memory_entry::MemoryEntry;
+    use crate::domain::model::message::SwipeAt;
+
+    let pool = DbPool::new(":memory:").expect("in-memory db opens");
+    let storage = Arc::new(Storage::new_sqlite(pool));
+    seed_default_preset(&storage);
+    let mut settings = AppSettings::default();
+    let mut conn = test_connection("conn-a", LlmBackendType::Mock);
+    conn.max_context_tokens = Some(8_192);
+    conn.max_history_tokens = Some(260);
+    conn.max_output_tokens = Some(256);
+    settings.connections = vec![conn];
+    settings.narration_connection_id = "conn-a".to_string();
+    settings.options_connection_id = Some("conn-a".to_string());
+    storage.save_settings(&settings).expect("settings save");
+
+    let data = TestDataBuilder::default_test().build();
+    let game_id = data.seed_into(&storage);
+
+    let state = SwipeState {
+        movement: MovementState::at("room_1"),
+        scene: SceneState {
+            characters_present: vec![],
+        },
+        encounters: Encounters::default(),
+        fired_triggers: BTreeSet::new(),
+        event_record: None,
+        loaded_entries: LoadedEntries::default(),
+        held_by_repeating_triggers: BTreeSet::new(),
+        objective: None,
+    };
+    storage
+        .transaction(game_id, tx_token(), |tx| {
+            let mut ids = Vec::new();
+            for i in 1..=8 {
+                let (message_type, kind, maker) = if i % 2 == 1 {
+                    (
+                        MessageType::Narration,
+                        MessageKind::Narration,
+                        Maker::Narrator,
+                    )
+                } else {
+                    (MessageType::Input, MessageKind::TypedInput, Maker::Player)
+                };
+                let msg = Message::new(
+                    message_type,
+                    kind,
+                    Swipe::new(
+                        format!("History beat {i}: {}", "detail ".repeat(20)),
+                        maker,
+                        state.clone(),
+                    ),
+                );
+                ids.push(tx.insert_message_with_swipes(&msg)?);
+            }
+            tx.insert_memory_entries(
+                SwipeAt {
+                    message: ids[7],
+                    swipe: 0,
+                },
+                &[MemoryEntry {
+                    from: ids[0],
+                    to: ids[1],
+                    time: "Dusk".to_string(),
+                    place: "Mall".to_string(),
+                    took_part: vec![],
+                    others: vec![],
+                    what_happened: "Beats one and two passed quietly.".to_string(),
+                }],
+            )?;
+            Ok(())
+        })
+        .expect("story and memory entry seed");
+
+    // No StoryMemory reply is scripted, so ScriptedModel panics if Options triggers the writer.
+    let model = Arc::new(ScriptedModel::new().options(
+        "<Suggestion>Check the counter</Suggestion>\
+         <Suggestion>Ask the clerk</Suggestion>\
+         <Suggestion>Step outside</Suggestion>",
+    ));
+    let writer = GameWriter::new(Arc::clone(&storage));
+    let recorder = make_test_recorder_with_writer(
+        Arc::clone(&model) as _,
+        Arc::clone(&storage),
+        writer.clone(),
+    );
+    let deps = make_test_job_deps(
+        Arc::clone(&storage),
+        Arc::clone(&recorder),
+        configured_runner(recorder),
+    );
+
+    let accepted = writer
+        .accept(game_id, JobRequest::Options(None))
+        .expect("options accepts");
+    assert_eq!(Job::run_accepted(accepted, &deps), JobEnd::Done);
+
+    let calls = model.calls();
+    assert_eq!(calls.len(), 1, "only Options runs, never StoryMemory");
+    assert_eq!(calls[0].role, Role::Options);
+    let user = calls[0].user_prompt();
+    assert!(user.contains("<StoryMemory>"), "{user}");
+    assert!(user.contains("Beats one and two passed quietly."), "{user}");
+    assert!(
+        !user.contains("History beat 2:"),
+        "covered entries before the cut leave the history: {user}"
+    );
+    assert!(
+        user.contains("History beat 3:") && user.contains("History beat 4:"),
+        "Options holds history older than the last 4 and drops nothing uncovered: {user}"
     );
 }

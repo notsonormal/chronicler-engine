@@ -21,7 +21,7 @@ impl AgentRoomContext<'_> {
         context
     }
 
-    pub(crate) fn render_current_room(&self) -> String {
+    fn render_current_room(&self) -> String {
         let room = self.room;
         let mut block = String::from("<CurrentRoom>\n");
         block.push_str(&format!("  <Name>{}</Name>\n", room.name));
@@ -55,7 +55,7 @@ impl AgentRoomContext<'_> {
         block
     }
 
-    pub(crate) fn render_recent_history(&self) -> String {
+    fn render_recent_history(&self) -> String {
         if self.recent_history.is_empty() {
             return String::new();
         }

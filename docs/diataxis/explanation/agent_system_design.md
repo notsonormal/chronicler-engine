@@ -33,7 +33,7 @@ The wiring builds the story memory writer outside `AppSettings` because the seed
 
 ## The Options view
 
-The Options Agent receives the same active Character cards, lore entries, secrets, and dramatic-irony closing line as Narration and Impersonate. That keeps offered Actions faithful to active lore without exposing unloaded keyed entries.
+The Options Agent reads the narrator's story through `PromptAssembler`: `<StoryMemory>`, kept history, `<GameState>`, active Character cards, lore entries, secrets, and the dramatic-irony closing line. Sharing that path keeps offered Actions faithful to the story's timeline and active lore without exposing unloaded keyed entries.
 
 ## The quantifier's role
 
@@ -54,3 +54,4 @@ A missing or failed Quantifier reads as false. An Objective with a "done when" t
 ## Document References
 
 - [`../reference/narrative/agent_system.md`](../reference/narrative/agent_system.md) — the hooks, the Agents and what each one gets.
+- [`prompt_system_design.md`](prompt_system_design.md) — why Options shares the narrator's prompt path.
