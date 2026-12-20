@@ -10,17 +10,18 @@ S1 starts from the code of design B (package `jobs`), and changes it as this doc
 
 - B is first in the reading. Its accept path is the shortest, its functions are small, and each function cites its requirement.
 - B is 2,209 lines. A is 3,221 lines with the same behaviour, because each request repeats the whole accept.
-- B fails three scenarios. All three answer 500 at the accept where the spec wants a Job that ends with the missing-data line (R9, R18). The fix is local: those reads move from `prepare` into the first step.
+- B fails three scenarios. In each one, a read at the accept fails (the settings of an `/options` Action, the story of a typed Action) and B answers 500. The spec wants the request accepted, and the Job ends at once with the missing-data line (R9, R18). Only an unreadable start state answers 500 (R20, R37). The reads stay at the accept, because the Job keeps the settings it read there (options 31). Only what B does with a failed read changes.
 - A passes all 137 scenarios. Its best parts move into B (section 3).
 
 ## 2. The contract stays
 
 `internal/application/jobspec` stays the contract of the engine. The HTTP adapter and the test suite import it, never the implementation. The package `jobsuite`, with `rapid` sequences and trace validation by TLC, becomes the permanent test suite of the engine. Each test of a scenario keeps its `SCENARIO` tag.
 
-Two changes to the contract:
+Three changes to the contract:
 
 - **`Call` carries what the call is about, not a text.** Today `Call` is a Game and an opaque `Input` string, and B builds prompt text such as `"retry <id>"` inside the engine. The new `Call` names the Game, the Message or Action it acts on, and the settings that the Job started with. The text of a prompt is never built in the engine (spec section 7).
-- **A story-memory port.** The engine asks it two questions: is a write ahead due after this step, and must the history be cut before this call. Rust decides both from the cut of the next call (`gap-scout-2.md`, rows 2 and 3). B's own cut with its invented constants goes.
+- **A story-memory port.** The engine asks it two questions: is a write ahead due after this step, and must the history be cut before this call. Rust decides both from the cut of the next call (`gap-scout-2.md`, rows 2 and 3). B's own cut with its invented constants goes. The spec's section 5a lists all seven questions that the engine puts to other parts.
+- **The engine moves the shared revision.** Other writers move the revision too: the Games service bumps the one `revision.Ledger` after it creates a Game (`internal/application/games/games.go:47`), and later slices add the Settings and the editors. The Store also bumps it after each commit, through the commit hook of slice 1, so no writer can forget. So `Deps` gets the `Ledger`, and `Engine.Revision()` reads it. The engine does not keep a counter of its own.
 
 ## 3. The shape
 
@@ -47,7 +48,7 @@ The last write of a Job and its failure line go in one `Update` (B's `endJob`). 
 
 **Autoplay.** A run is an object on its Game. When a Job of the run ends, its goroutine starts the next Job under the lock, if the run is still the Game's run. Nothing polls. C polled every nanosecond.
 
-**The revision** is a plain counter under the engine lock. It moves after each commit and after each change of the busy state. The screen rule stays: a writer makes its change visible, then bumps.
+**The revision.** The engine bumps the shared `Ledger` under its lock, after each commit and after each change of the busy state. The screen rule stays: a writer makes its change visible, then bumps.
 
 **Role health** is read from the stored calls, the newest one of each Role, so it survives a restart (C's choice, and Rust's: `gap-scout-2.md` row 16). A call is stored only after `lockLive`, so a late answer moves no health (R29).
 
@@ -68,7 +69,32 @@ The implementation of the engine's `Model` port sits in the application layer, i
 - A blank typed Action is a Continue (glossary). B answers 400.
 - One builder writes every failure line, from the kind of the failure and its words (C's `lineFor`, with B's few line helpers).
 
-## 6. What S1 must prove
+## 6. What already exists
+
+- **The contract and the test suite:** `jobspec`, `observe`, `jobkit`, `jobsuite`, `models/d1` and `scripts/judge_d1.sh` on Go branch `go-port/02-d1-interface`.
+- **The engine code:** design B on Go branch `go-port/02-d1-judge-opus`, package `internal/application/jobs`.
+- **What the application `Model` is built from:** slice 1's `prompt`, `quantifier` and `calls` packages, and the model adapter with its timeout and error mapping.
+- **The revision:** slice 1's `revision.Ledger`.
+- **The order of work:** `compare-slice1.md`, section 7, lists the call sites and a step order that keeps the build green. Its revision steps are corrected: the Store's commit hook and the shared `Ledger` stay (section 2).
+
+## 7. Failure modes
+
+| New path | When it fails | What happens |
+|---|---|---|
+| The commit of a step (`Store.Update`) | The disk or the database refuses | The Job ends with the storage line of its step (R8, R9). Nothing of that step is stored. |
+| The application `Model` | The model call fails, times out or answers text that cannot be read | It answers a `*CallError` of the matching kind. The engine writes the line of that kind (R37) and moves the health of the Role (R39). |
+| The application `Model` | Its own read of the Store fails | The call fails as a failed read, with the missing-data line (R9). |
+| The story-memory port (Q1, Q2) | Its answer cannot be had, or the write ahead fails | As a failed write ahead: the Narration stays, the Game goes idle, no failure line shows, and the banner names the Story memory (spec section 5, line 351). |
+| The observer | It blocks or panics | It is test-only. Production wires `observe.Nop`. The suite's observer only appends to a log. |
+| A panic inside a step | Any | The panic guard writes the internal-error line and keeps what was saved (R40). |
+
+## 8. Not in scope
+
+- The storage shape. The engine uses the `Store` port only. Its SQLite form is the D2 design (go-port ticket 03).
+- The prompts, the history cut and the story-memory policy. They keep their slice 1 code or wait for their slices.
+- Streaming and two Games in two tabs, which come after the port. The engine keeps the Game in every request, so it does not stop them.
+
+## 9. What S1 must prove
 
 - All scenarios of `jobsuite` pass, 0 logs refused by TLC, 0 race reports, random runs pass.
 - The slice 1 scenarios of the HTTP and browser tests still pass against the new engine.
