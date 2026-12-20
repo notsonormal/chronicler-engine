@@ -19,7 +19,7 @@ The wiring builds one `LlmCallRecorder`. Each Step of a Job that calls the model
 
 ## The Model Port
 
-`LlmProvider::complete` takes a `CallPurpose` (a Role, or the connection test), a list of prompt parts and the call settings. A prompt part is a role (`system`, `user` or `assistant`) and a text. The Quantifier, the Options agent, the story memory writer and the connection test send two parts: a system part and a user part. The narrator sends one part for each message of its prompt (see Prompt System).
+`LlmProvider::complete` takes a `CallPurpose` (a Role, or the connection test), a list of prompt parts and the call settings. A prompt part is a role (`system`, `user` or `assistant`) and a text. The Quantifier, the story memory writer and the connection test send two parts: a system part and a user part. The narrator and the Options agent send one part for each message of their `PromptAssembler` prompt (see Prompt System).
 
 The wiring puts `ProviderWithWorkarounds` around the transport of each Connection. It holds every workaround that the model of that Connection needs (`ModelWorkarounds` in `src/adapters/driven/llm/model_workarounds.rs`). It shapes the prompt before the call, and it cleans the answer after the call. The application sends a plain prompt, and it reads `LlmCallResult::text` as clean text. The raw response stays as the wire sent it.
 

@@ -1361,6 +1361,7 @@ fn test_redmist_narration_and_impersonate_match_card_probe_irony_and_own_card_la
         held_by_repeating_triggers: PromptContext::empty_held(),
         authors_note: "",
         rewrite: None,
+        options: None,
         objective: None,
     };
 

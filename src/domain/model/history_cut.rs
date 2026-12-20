@@ -74,6 +74,21 @@ impl HistoryCut {
         });
     }
 
+    pub fn clamp_kept_from(&mut self, max_kept_from: usize) {
+        if self.kept_from <= max_kept_from {
+            return;
+        }
+        self.kept_from = max_kept_from;
+        self.blocks.retain_mut(|block| {
+            if block.dropped.start >= max_kept_from {
+                false
+            } else {
+                block.dropped.end = block.dropped.end.min(max_kept_from);
+                true
+            }
+        });
+    }
+
     pub fn kept_from(&self) -> usize {
         self.kept_from
     }

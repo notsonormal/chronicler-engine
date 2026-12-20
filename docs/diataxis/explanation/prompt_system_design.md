@@ -9,9 +9,9 @@ OpenAI-compatible APIs expect the system role to carry instructions and the user
 
 ## Per-call card views
 
-Narration, event Narration, Impersonate, Draft, and Options calls all receive always-on Character cards, always-on lore entries, and loaded keyed entries. Each card shows the Game's active card changes. Unloaded keyed entries stay out of the prompt. Placing active cards and lore across these calls keeps voices, relationships, and secrets consistent across protagonist replies and offered Actions. It also keeps late-story keyed entries hidden until they appear.
+Narration, event Narration, Impersonate, Draft, and Options calls all pass through `PromptAssembler`. They receive always-on Character cards, always-on lore entries, story memory, and chat-message history after the cut. They also place loaded keyed entries where they loaded. Card changes follow the same hold-back gate across all of these calls. Unloaded keyed entries stay out of the prompt. Sharing the narrator's prompt path keeps voices, relationships, secrets, and timeline cues consistent across protagonist replies and offered Actions. It also stops a loaded lore entry from sitting under a post-cut heading before a history cut actually dropped its anchor Message.
 
-Options receives the full `<Persona>` card, while Impersonate uses the impersonate preset plus the Persona's non-empty fields. Story memory writer calls keep reading every World Character card whole. That lets scenes leaving history track every participant across the World regardless of lorebook loading state.
+Options receives the full `<Persona>` card, while Impersonate uses the impersonate preset plus the Persona's non-empty fields. Options also caps its history cut to Messages that stored memory entries already cover and starts no memory writer call. That lets Options stay fast in the dock on cut turns without leaving a gap in the story. Story memory writer calls keep reading every World Character card whole. That lets scenes leaving history track every participant across the World regardless of lorebook loading state.
 
 ## Prompt order for the provider cache
 

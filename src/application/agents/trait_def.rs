@@ -1,8 +1,11 @@
 //! [DOC: docs/diataxis/reference/narrative/agent_system.md]
 
-use crate::domain::model::agent::{AgentSettings, HookInput, OfferedSet, StoryMemoryHookInput};
+use crate::domain::model::agent::{
+    AgentSettings, HookInput, OfferedSet, OptionsHookInput, StoryMemoryHookInput,
+};
 use crate::domain::model::card_change::MemoryWrite;
 use crate::domain::model::generation_parameters::CallSettings;
+use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::quantifier::QuantifierResult;
 use crate::error::EngineError;
 
@@ -30,5 +33,10 @@ pub trait AfterNarrationAgent: Send + Sync + std::fmt::Debug {
 
 pub trait EndOfJobAgent: Send + Sync + std::fmt::Debug {
     fn name(&self) -> &str;
-    fn run(&self, input: &HookInput, settings: &AgentSettings) -> Result<OfferedSet, EngineError>;
+    fn run(
+        &self,
+        input: &OptionsHookInput,
+        preset: &PromptPreset,
+        call: &CallSettings,
+    ) -> Result<OfferedSet, EngineError>;
 }

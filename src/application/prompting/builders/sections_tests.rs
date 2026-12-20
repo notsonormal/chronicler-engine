@@ -7,9 +7,7 @@ use super::sections::{
     LOADED_LORE_ADDED_HEADER,
 };
 use crate::domain::model::character::{CharacterCard, CharacterSheet, PersonaCard, Relationship};
-use crate::domain::model::lorebook::{
-    CharacterMode, EntryMode, LoadedEntries, LoadedEntryKey, LoreEntry, Lorebook,
-};
+use crate::domain::model::lorebook::{CharacterMode, EntryMode, LoadedEntryKey, LoreEntry, Lorebook};
 use crate::domain::model::template::TemplateVars;
 use crate::test_support::fixtures::create_test_world;
 use std::collections::BTreeSet;
@@ -329,12 +327,7 @@ fn test_relationship_filtering_omits_unloaded_partners_and_empty_header() {
         entries: vec![],
     };
     let chars = vec![laurie, octal, solo_always, katryn];
-    let layers = render_world_knowledge_layers(
-        &world,
-        &chars,
-        LoadedEntries::none(),
-        &TemplateVars::new("Julian"),
-    );
+    let layers = render_world_knowledge_layers(&world, &chars, &TemplateVars::new("Julian"));
 
     assert!(layers.character_cards.contains("Octal"));
     assert!(
@@ -413,7 +406,7 @@ fn test_all_keyed_characters_omit_character_cards_and_loaded_lore_sorts_entries(
     let chars = vec![c_b, c_a];
     let vars = TemplateVars::new("Julian");
 
-    let empty_layers = render_world_knowledge_layers(&world, &chars, LoadedEntries::none(), &vars);
+    let empty_layers = render_world_knowledge_layers(&world, &chars, &vars);
     assert!(empty_layers.character_cards.is_empty());
     assert!(
         empty_layers
@@ -421,7 +414,6 @@ fn test_all_keyed_characters_omit_character_cards_and_loaded_lore_sorts_entries(
             .contains("--- City Charter ---\nAlways active for Julian.")
     );
     assert!(!empty_layers.world_lore.contains("Vault"));
-    assert!(empty_layers.all_loaded_lore.is_empty());
 
     let keys = vec![
         LoadedEntryKey::Lore("b_lore".to_string()),

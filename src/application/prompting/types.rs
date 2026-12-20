@@ -18,3 +18,11 @@ pub struct RewriteBlock<'a> {
     pub current_text: &'a str,
     pub chat: &'a [ChatLine<'a>],
 }
+
+/// The closing request of an Options prompt. It takes the place of the Player Input and
+/// the Guide of a Narration prompt.
+#[derive(Debug, Clone, Copy)]
+pub struct OptionsBlock<'a> {
+    pub direction: Option<&'a str>,
+    pub option_count: u32,
+}

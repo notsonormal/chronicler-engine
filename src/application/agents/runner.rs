@@ -6,7 +6,9 @@ use crate::application::agents::options::agent::OptionsGeneratorAgent;
 use crate::application::agents::quantifier::agent::QuantifierAgent;
 use crate::application::agents::trait_def::{AfterNarrationAgent, EndOfJobAgent};
 use crate::application::llm_recorder::LlmCallRecorder;
-use crate::domain::model::agent::{AgentConfig, AgentSettings, HookInput};
+use crate::domain::model::agent::{AgentConfig, AgentSettings, HookInput, OptionsHookInput};
+use crate::domain::model::generation_parameters::CallSettings;
+use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::quantifier::QuantifierResult;
 use crate::error::EngineError;
 
@@ -72,13 +74,14 @@ impl AgentRunner {
 
     pub fn end_of_job(
         &self,
-        input: &HookInput,
-        settings: &AgentSettings,
+        input: &OptionsHookInput,
+        preset: &PromptPreset,
+        call: &CallSettings,
     ) -> Result<Option<Vec<String>>, EngineError> {
         let Some(agent) = self.end_of_job.as_ref() else {
             return Ok(None);
         };
-        match agent.run(input, settings) {
+        match agent.run(input, preset, call) {
             Ok(offered) => Ok(Some(offered.0)),
             Err(e) => {
                 tracing::warn!("Agent {} failed: {e}", agent.name());

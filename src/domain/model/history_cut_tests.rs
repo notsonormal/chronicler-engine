@@ -246,6 +246,20 @@ fn test_drop_until_fits_of_a_cut_that_dropped_every_message_checks_nothing() {
 }
 
 #[test]
+fn test_clamp_kept_from_caps_cut_and_keeps_blocks_covering_the_front() {
+    let mut cut = HistoryCut::of(&[20; 6], 100);
+    assert_eq!(cut.kept_from(), 3);
+
+    cut.clamp_kept_from(2);
+    assert_eq!(cut.kept_from(), 2);
+    assert_blocks_cover_the_dropped_front(&cut);
+
+    cut.clamp_kept_from(0);
+    assert_eq!(cut.kept_from(), 0);
+    assert!(cut.blocks().is_empty());
+}
+
+#[test]
 fn test_drop_until_fits_halves_the_candidates() {
     let mut cut = HistoryCut::of(&[1; 1000], 100_000);
     let mut calls = 0;
