@@ -47,7 +47,7 @@ Use these words with these meanings (the project glossary).
 | Write ahead | The last Step of a Job. It writes memory entries (the story memory) before the next Job. |
 | Revision | The one number that the engine raises on each change that the screen can show. A request's answer carries it. |
 
-The **tail** of a Job is what it does after it frees Send: the Options Step and the write ahead. **Send is held** from the accept of a Job until that Job frees it (R24).
+The **tail** of a Job is what it does after it frees Send: the Options Step and the write ahead. **Send is held** from the accept of a Job until that Job frees it (R24). A Job whose last write is an Input never frees Send early, so its write ahead is not a tail.
 
 ## 1. What starts a Job
 
@@ -57,7 +57,7 @@ The **tail** of a Job is what it does after it frees Send: the Options Step and 
 - a Retry of the last Message;
 - a Retrigger of the last Message;
 - a Rewrite request, or "Another Draft" for the last request: each starts a **Draft Job**;
-- the use of a Draft: it starts a Job. On a typed Input the Job starts no generation, but it holds the Game for its write ahead (R21);
+- the use of a Draft: it starts a Job. On a typed Input the Job starts no generation, but it holds the Game and Send for its write ahead (R21);
 - each Cycle of an Autoplay run (one Job for each Input and its answer).
 
 [actions 1, 4, 31, 33; options 1; swipe_new 1; retrigger 1; rewrite 1, 4, 10; autoplay 1]
@@ -79,7 +79,7 @@ The **tail** of a Job is what it does after it frees Send: the Options Step and 
 6. the Options Step, when the Game's toggle "Generate options after each narration" is on;
 7. the write ahead, when one is due (§5a).
 
-The Job frees Send after step 5 (R24). Steps 6 and 7 are its tail. A Job that ends with a failure line writes nothing ahead (R12). [actions 1, 3, 5; dashboard 4, 23; options 8; story_memory 18, 25]
+The Job frees Send after step 5, when it has saved a Narration (R24). Steps 6 and 7 are then its tail. A Job that ends with a failure line writes nothing ahead (R12). [actions 1, 3, 5; dashboard 4, 23; options 8; story_memory 18, 25]
 
 **R5. A typed Action saves its Input and its Narration together.** The text save stores both or neither. Until the text save, the story log ends with a **pending row**: the typed Input. A Job that fails or stops before the text save stores nothing of its Action, and the pending row goes away. A Continue and a `/guide` Action add no Input: only the Narration. [actions 2, 4, 33; failure_display 10; dashboard 19, 20]
 
@@ -129,7 +129,7 @@ The Job frees Send after step 5 (R24). Steps 6 and 7 are its tail. A Job that en
 
 ### 2.3 Impersonate, Retry, Retrigger
 
-**R13. An Impersonate Job writes an Input.** The narrator writes the player's Message. The Quantifier then reads it, and a Trigger can fire and answer the Input with an event Narration. The Job then writes ahead when a write ahead is due. It adds no Narration unless a Trigger fires. A failed Impersonate call, or any failure before the text save, stores no Message and gives its Action back. A failure after the text save keeps the Input and does not give the Action back (R9). A failed Quantifier is not a failure of the Job (R10), so a saved Impersonate Input stays and no failure line is written. [actions 22, 24, 31, 32; failure_display 8, 19, 21; autoplay 23, 31; browser_dashboard 58; swipe_new 24, 30; story_memory 24]
+**R13. An Impersonate Job writes an Input.** The narrator writes the player's Message. The Quantifier then reads it, and a Trigger can fire and answer the Input with an event Narration. The Job then writes ahead when a write ahead is due. When no Trigger fired, the Job has saved no Narration, so it holds Send through its write ahead (R24). It adds no Narration unless a Trigger fires. A failed Impersonate call, or any failure before the text save, stores no Message and gives its Action back. A failure after the text save keeps the Input and does not give the Action back (R9). A failed Quantifier is not a failure of the Job (R10), so a saved Impersonate Input stays and no failure line is written. [actions 22, 24, 31, 32; failure_display 8, 19, 21; autoplay 23, 31; browser_dashboard 58; swipe_new 24, 30; story_memory 24; (new scenario: story_memory 44)]
 
 **R14. A Retry adds a Swipe to the last Message.** It does not add a Message. It runs the same Steps as the Job that wrote the Message: the narrator call, the Quantifier and, for a Narration, the event Narration and the Options Step. The Retry of an event Narration writes it again from its stored event record and runs the Quantifier. The Quantifier moves nobody and fires no Trigger. The Options Step then follows when the toggle is on, and the saved Narration empties the dock first. A typed Input has no Retry. A Message has no most number of Swipes: every Retry adds one (§5a). [swipe_new 1, 2, 10, 11, 13, 21, 24, 25, 26; story_log 3; story_memory 22; (new scenario: swipe_new 32)]
 
@@ -175,7 +175,7 @@ The Options failure is not the failure line (R35), except for the missing-data l
 **R21. The use of a Draft makes a Swipe at once.** The Swipe is the active Swipe and the Draft is marked used. Then:
 - on a Narration it starts a Job: the Quantifier reads the Swipe, a Trigger can fire, the Options Step follows when the toggle is on, and the dock is empty when it is off. The Job then writes ahead when a write ahead is due; the writer sees the Draft, not the earlier Swipe;
 - on an event Narration it starts a Job: the Quantifier reads the Swipe, it moves nobody and fires no Trigger;
-- on an Impersonate Input it starts a Job: the Quantifier reads the Swipe, and a Trigger can fire; the Job writes ahead when due;
+- on an Impersonate Input it starts a Job: the Quantifier reads the Swipe, and a Trigger can fire; the Job writes ahead when due, and it holds Send through the write ahead (R24);
 - on a typed Input it starts no generation: no Narrator, Quantifier or Options call runs. The Job still holds the Game, Send included, until it ends, because its write ahead may run. The write ahead is the only call that the Job may make: when nothing is due, the Job ends with no call. The Job leaves the dock alone and keeps the failure line, and a write ahead that succeeds does not clear it [rewrite 14; (new scenario: rewrite 46)];
 - on the opening Narration it saves the Draft as the active Swipe and starts a Job: the Quantifier reads the Draft, the game rules run and a Trigger can fire, as in the Retry of the opening (R16). The Options Step follows when the toggle is on. The next Continue or Impersonate reads the Draft [rewrite 21; (new scenario: rewrite 45)].
 
@@ -209,11 +209,13 @@ What the Cycle stored depends on the Job. A failed Continue or Option Job stores
 ## 3. The busy state
 
 **R24. Send is held from the accept of a Job until the Job frees it.** A Job frees Send in one of three ways:
-- after the Quantifier and any event Narration have finished with no failure, when Options or the write ahead follow (an early free);
+- after the Quantifier and any event Narration have finished with no failure, when Options or the write ahead follow, and only when the Job has saved a Narration (an early free);
 - when it ends;
 - never, for an `/options` Job: it holds Send until it ends.
 
-A Job that fails after its text save keeps Send held until its Options Step has run (R12), and it runs no write ahead. The reason: a new accept clears the failure line, so the Job keeps Send until the line is safe to show. The Stop button stays beside Send while a tail runs, so the player can cancel it. [dashboard 23; options 27; story_memory 19; (new scenario: dashboard 28)]
+A Job whose last write is an Input has saved no Narration, so it never frees Send early: it holds Send through its write ahead and frees it when it ends. These Jobs are an Impersonate Job, the use of a Draft on an Impersonate Input and the use of a Draft on a typed Input. A Job that saved an event Narration has saved a Narration, so an Impersonate Job whose Trigger fired frees Send early. While such a Job writes ahead, a new Action is refused with "Still thinking..." and the status display shows the label of the write ahead.
+
+A Job that fails after its text save keeps Send held until its Options Step has run (R12), and it runs no write ahead. The reason: a new accept clears the failure line, so the Job keeps Send until the line is safe to show. The Stop button stays beside Send while a tail runs, so the player can cancel it. [dashboard 23; options 27; story_memory 19; (new scenario: dashboard 28; new scenario: story_memory 44)]
 
 **R25. A refused request answers 409 with two lines.** The first line is "The Game is busy, so `<the words of the request>`." The second line is "Still thinking...". The refusal writes nothing and starts no Job. The answer carries the revision (R42).
 
@@ -364,7 +366,7 @@ Seven things that a Job needs sit outside the busy state. The engine does not de
 
 | # | The engine asks | The engine then | What the player sees today |
 |---|---|---|---|
-| Q1 | After a Job saved its text: is a write ahead due, and for which Messages? | When one is due, it runs the write ahead as the last Step, shows "Writing the story memory…", frees Send and accepts a Stop (R4, R7, R24). When none is due, it skips the Step, shows no label and makes no model call. | The part plans the history cut for each call that may come next. It takes the call whose cut keeps the fewest Messages, and writes for the Messages that this cut leaves out. When no Message leaves, nothing is due. No number of Messages is fixed. [story_memory 18, 25, 33, 34] |
+| Q1 | After a Job saved its text: is a write ahead due, and for which Messages? | When one is due, it runs the write ahead as the last Step, shows "Writing the story memory…", accepts a Stop, and frees Send when the Job saved a Narration (R4, R7, R24). A Job whose last write is an Input holds Send through it. When none is due, it skips the Step, shows no label and makes no model call. | The part plans the history cut for each call that may come next. It takes the call whose cut keeps the fewest Messages, and writes for the Messages that this cut leaves out. When no Message leaves, nothing is due. No number of Messages is fixed. [story_memory 18, 25, 33, 34] |
 | Q2 | Before a narrator call or a Draft call: must the history be cut, and which Messages leave it? | It writes the story memory for those Messages first, under the label "Writing the story memory…", and then makes the call (R20, R27). When none leaves, it makes the call at once. | The cut is sized from the history size of the Connection of the call. [story_memory 1, 2, 9, 13, 17, 29] |
 | Q3 | What text does this model call send? The engine names the kind of call (Narration, Impersonate, event, Retry, Retrigger, Draft), the Game, the Message and the Game settings that the Job read (R26). | It sends the text that the part gives, as it is. A failure of the part is a failure of the call. | The part writes the prompts. A Retry of a Narration sends the Input of the first call again. An event call and a Retrigger send the earlier Narration and the direction of the Trigger. An Impersonate call sends its direction. A Draft call sends an empty Input and the request. [story_memory 17; rewrite 21] |
 | Q4 | How long may a model call run? | The engine sets no timer. When the part reports that a call ran past its Call timeout, the engine ends the Job with the timeout line (R37), and the Role of the call is Degraded (R39). | The Call timeout is a setting of each Connection. Its default is 180 seconds. [failure_display 25] |
@@ -374,7 +376,7 @@ Seven things that a Job needs sit outside the busy state. The engine does not de
 
 ## 6. Resolved questions
 
-Earlier versions of this spec listed 15 conflicts and gaps between the scenarios (G1 to G15). The owner answered all of them. Version 4 adds G16 to G34, the 19 gaps that three blind designs found, and G35 to G38, four places where this spec disagreed with newer scenarios. For these 23 the answer is the behaviour of the engine today, because the port keeps what the player sees. The answers are requirements above. No question is open. The table tells you where each answer stands. The model builds every answer that changes an order of steps or a state that it holds: G28, G32, G33, G34, G35 and G38. The other answers of G16 to G38 change no step or state of the model, or sit outside it. The model does not build G6.
+Earlier versions of this spec listed 15 conflicts and gaps between the scenarios (G1 to G15). The owner answered all of them. Version 4 adds G16 to G34, the 19 gaps that three blind designs found, and G35 to G38, four places where this spec disagreed with newer scenarios. G39 came later, from a check of the engine. For these 24 the answer is the behaviour of the engine today, because the port keeps what the player sees. The answers are requirements above. No question is open. The table tells you where each answer stands. The model builds every answer that changes an order of steps or a state that it holds: G28, G32, G33, G34, G35, G38 and G39. The other answers of G16 to G39 change no step or state of the model, or sit outside it. The model does not build G6.
 
 | Question (old number) | Answer | Where |
 |---|---|---|
@@ -394,7 +396,7 @@ Earlier versions of this spec listed 15 conflicts and gaps between the scenarios
 | G14: a Draft used on a typed Input and the failure line | The line stays. | R21, R35 |
 | G15: the Action of an `/options` or `/guide` request that fails or stops | It comes back, also when only the Options call failed. | R28 |
 | G16: a failed Impersonate Job: "stores nothing" (R13) or keeps the Input (R9)? | Both hold, by the place of the failure. A failure before the text save stores nothing and gives the Action back. A failure after it keeps the Input. A failed Quantifier is no failure of the Job, so a saved Input stays and no line is written. | R9, R13, R23a |
-| G17: when is a write ahead due? | The engine does not know. It asks the story memory part (Q1). It keeps the Step, the label and a free Send. | §5a Q1, R4 |
+| G17: when is a write ahead due? | The engine does not know. It asks the story memory part (Q1). It keeps the Step, the label, and Send free after a saved Narration (R24). | §5a Q1, R4 |
 | G18: when must the history be cut before a call? | The engine does not know. It asks the story memory part (Q2). It writes the memory for the Messages that leave, then calls. | §5a Q2, R4, R20 |
 | G19: what is "a story with no text" for `/options`? | A Game in which no Message's active Swipe holds text. It answers 400 "No scene to generate options for yet". A Game whose opening has text may offer Options. | R18 |
 | G20: where does the Connection name of the missing-key line come from? | From the settings: the display name of the Connection of the call, or its identifier. The line says where to set the key, or the variable at the default address. | R37, §5a Q7 |
@@ -416,6 +418,7 @@ Earlier versions of this spec listed 15 conflicts and gaps between the scenarios
 | G36: a read of the World that fails after the narrator call (R9) | The line names the world. The Narration stays, and the Input when the Action typed one. | R9 |
 | G37: a Save during the tail (R26) and the prompts (§7) | A Job reads the Game settings once, at its accept. A Save reaches no step of the Job. The prompts carry the settings of the accept. | R26, §7 |
 | G38: what clears the failure line (R35) | Six events: the accept of a Job that starts a generation, the start of a run, a Stop, a swipe switch, a delete of the last Message, a reset. The last Job that writes a line replaces the line. | R35 |
+| G39: when does a Job free Send early (R24)? | Only after a Narration was saved. A Job whose last write is an Input (an Impersonate Job, a used Draft on an Impersonate Input or on a typed Input) holds Send through its write ahead and frees it when it ends. An event Narration counts as a Narration. | R4, R13, R21, R24, §5a Q1 |
 
 ## 7. Out of scope
 

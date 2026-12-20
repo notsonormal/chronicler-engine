@@ -93,12 +93,15 @@ Live(s)   == jb[s].st = "live"
 Jobs(g)   == {s \in Stamps : Live(s) /\ jb[s].g = g}
 \* Send is held while a Job has not freed it, also when the Job has failed
 \* and only its tail still runs. [docs/specs/options.md] SCENARIO: 27
-\* A Job of the use of a Draft on a typed Input has no early free: it holds Send until it
-\* ends, also at its write ahead. [docs/specs/rewrite.md] SCENARIO: 46
+\* Send frees early only after a Narration was saved (R24). A Job whose last write is an Input
+\* (an Impersonate Job, the use of a Draft on an Impersonate Input or on a typed Input) never
+\* frees it early: it holds Send through its write ahead. A Job that saved an event Narration
+\* has saved a Narration.
+\* [docs/specs/rewrite.md] SCENARIO: 46  (new scenario: story_memory 44)
 HoldsSend(j) == \/ j.step \in {"Write", "Quantify", "Event"}
              \/ j.kind = "Opts"
              \/ j.fail # "none"
-             \/ (j.kind = "Use" /\ j.tgt = "Input")
+             \/ (j.step = "WriteAhead" /\ ~j.narr)
 Front(g)  == {s \in Jobs(g) : HoldsSend(jb[s])}
 TailJobs(g)   == Jobs(g) \ Front(g)
 RunOn(g)  == G[g].run = "on"
@@ -770,6 +773,11 @@ RunJobsOnlyInRun == \A s \in Stamps : (Live(s) /\ jb[s].run) => RunOn(jb[s].g)
 
 \* R23c, R30: a Game that is gone holds no Job and no run. [docs/specs/autoplay.md] SCENARIO: 18
 GoneGameHoldsNothing == \A g \in Games : ~G[g].exists => (Jobs(g) = {} /\ G[g].run = "off")
+
+\* R24: Send frees early only after a Narration was saved. A live Job that does not hold Send
+\* has saved a Narration (or failed, or is an /options Job, which hold Send anyway).
+\* (new scenario: story_memory 44)
+EarlyFreeNeedsNarration == \A s \in Stamps : (Live(s) /\ ~HoldsSend(jb[s])) => jb[s].narr
 
 \* R5a: the story of a Game is never empty, and starts with its opening Narration.
 \* [docs/specs/story_log.md] SCENARIO: 9

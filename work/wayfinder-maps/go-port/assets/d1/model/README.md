@@ -4,11 +4,21 @@
 
 ## The Go repo copy must follow this model
 
-The Go repo keeps a copy of `JobBusy.tla` and its `Trace.tla` in `models/d1/`. Version 4 of this model changes `JobBusy.tla`. Update both files there to match: the six changes of "What changed in version 4" below, and the steps of `Trace.tla` that name the same actions (`EventFails`, `EventOk`, `UseAccept`, `StopFails`, `DraftAccept`) and the same Job record. This folder does not touch the Go repo.
+The Go repo keeps a copy of `JobBusy.tla` and its `Trace.tla` in `models/d1/`. Both must follow this model. The copy needs these changes (`JobBusy.tla` here has them all):
+
+- `HoldsSend` holds Send for a Job at its write ahead that has saved no Narration (`j.step = "WriteAhead" /\ ~j.narr`). This replaces the disjunct for a use of a Draft on a typed Input. An Impersonate Job, a used Draft on an Impersonate Input and a used Draft on a typed Input hold Send through the write ahead. The invariant `EarlyFreeNeedsNarration` checks it.
+- `EventFails` and `EventOk` leave `health` unchanged.
+- `UseAccept` on a typed Input starts a Job at `WriteAhead` (when `wa`), and changes neither the failure line nor the dock.
+- `StopFails` needs no Job.
+- `DraftAccept` keeps an unused Draft of the chat.
+- `FailureClearedOnlyBy` has six events and exempts a removed Game.
+- The properties `UseOnInputStartsNoGeneration`, `EventStepMovesNoRole`, `SaveRefusedWhileSendHeld` and `NewRequestKeepsUnusedDraft`, and the invariant `EarlyFreeNeedsNarration`.
+
+`Trace.tla` must replay the same steps: its trace of an Impersonate Job must show Send held through the write ahead, and a new Action refused then. This folder does not touch the Go repo.
 
 ## What changed in version 4
 
-The answers G16 to G38 of `spec.md` §6 changed the model in six places. The other answers change no order of steps and no state that the model holds (a refusal's words, a line's words, the label of a run between two Jobs, the questions of §5a of the spec).
+The answers G16 to G39 of `spec.md` §6 changed the model in seven places. The other answers change no order of steps and no state that the model holds (a refusal's words, a line's words, the label of a run between two Jobs, the questions of §5a of the spec).
 
 | Answer | Change in `JobBusy.tla` | Property that checks it |
 |---|---|---|
@@ -17,6 +27,7 @@ The answers G16 to G38 of `spec.md` §6 changed the model in six places. The oth
 | G38 (R35): six events clear the failure line | `FailureClearedOnlyBy` lists the accept of a Job that starts a generation, a run start, a Stop, a swipe switch, a delete of the last Message and a reset. A removed Game has no line to clear. | `FailureClearedOnlyBy` |
 | G34 (R25, R26): a Save during a run | The Save is refused as busy before every other check. The model already guarded the Save with `~SendHeld`. The new property states the rule. | `SaveRefusedWhileSendHeld` |
 | G32 (R20b, R21): any unused Draft of the last Message | A new request keeps the unused Draft of the chat until a new Draft is written. | `NewRequestKeepsUnusedDraft` |
+| G39 (R24, new scenario: story_memory 44): Send frees early only after a Narration was saved | `HoldsSend` also holds Send for a Job at its write ahead that saved no Narration (an Impersonate Job, a used Draft on an Impersonate Input or on a typed Input). It replaces the disjunct for the typed Input. | invariant `EarlyFreeNeedsNarration` |
 | G33 (R27a): a Stop that cannot read the dock on an idle Game | `StopFails` no longer needs a Job. It still changes no variable. | reach check `NR_StopFailsOnIdle` (`ENABLED`) |
 
 G37 (R26) has no visible effect in the model: a Job reads the toggle when its front steps end, and a Save is refused until then, so the toggle that it reads is the toggle of its accept.
@@ -61,23 +72,23 @@ The model checks a Game with up to 5 Messages and up to 2 Swipes. A bigger `MaxJ
 
 ## The configs
 
-All ran on the same machine, one at a time, on the version 4 model (3 workers; the times of version 4 include some load from mutation runs that ran beside them, `chat.cfg` ran alone). The state counts do not change when the run is repeated.
+All ran on the same machine, one at a time, on the version 4 model (3 workers, one config at a time). The state counts do not change when the run is repeated.
 
 | Config | What it checks | States generated | Distinct states | Depth | Time | Result |
 |---|---|---|---|---|---|---|
-| `core.cfg` | One Game: typed Action, Continue, `/impersonate`, `/options`, Retry, Retrigger, a swipe switch, a Save, Stop (also a Stop that cannot read the dock), a Quantifier or event failure, a panic, a late answer, the write ahead with the toggle on or off. | 9,441,162 | 1,492,932 | 19 | 455 s | passes |
-| `options.cfg` | The Options Step with the toggle on, the write ahead, `/impersonate`, Retry, a swipe switch, an `/options` Job that cannot read the settings. A second Job accepted during the tail: a late set dropped, Send and Stop meet the tail. | 1,781,249 | 399,076 | 20 | 115 s | passes |
-| `rewrite.cfg` | The Draft Job, Another Draft, the use of a Draft, Retry, a swipe switch, a delete of the last Message, Stop; a Rewrite chat for each Message; the write ahead after a used Draft. | 5,679,581 | 1,107,848 | 27 | 419 s | passes |
-| `chat.cfg` | A Draft on a typed Input (reached after a delete of its Narration), the use of a Draft on it (no generation; a Job at its write ahead that holds Send; the failure line stays), and a delete that brings back the chat of the Message before. It runs with and without a write ahead (`WaChoices` is `{TRUE, FALSE}` since version 4, so it is bigger). | 12,056,811 | 2,725,118 | 38 | 720 s | passes |
-| `autoplay.cfg` | An Autoplay run of up to 2 Cycles (Budget 2): Continue, first Option or Impersonate; Stop; a refused write; a failure that ends the run; an accept that cannot read a record; Retrigger; the lost failure line (`LineLost`). | 1,128,909 | 210,776 | 20 | 71 s | passes |
-| `rungames.cfg` | An Autoplay run with a Game switch, a reset and a delete of its Game (2 Games, Budget 1, 2 Jobs). | 1,613,181 | 289,759 | 26 | 66 s | passes |
-| `games.cfg` | Two Games: a stale page, a Game switch, a reset and a delete of a Game that a Job holds; a late answer after each; a Job that goes on in a Game that is not active. | 6,051,004 | 837,798 | 27 | 287 s | passes |
-| `live.cfg` | The temporal property `JobsEnd` with weak fairness of every model step. | 536,385 | 159,966 | 19 | 57 s | passes |
-| `runlive.cfg` | The temporal property `RunEnds` (3 Jobs, Budget 1, Continue and Impersonate only). | 245,842 | 55,772 | 28 | 46 s | passes |
+| `core.cfg` | One Game: typed Action, Continue, `/impersonate`, `/options`, Retry, Retrigger, a swipe switch, a Save, Stop (also a Stop that cannot read the dock), a Quantifier or event failure, a panic, a late answer, the write ahead with the toggle on or off. | 9,407,418 | 1,489,756 | 19 | 460 s | passes |
+| `options.cfg` | The Options Step with the toggle on, the write ahead, `/impersonate`, Retry, a swipe switch, an `/options` Job that cannot read the settings. A second Job accepted during the tail: a late set dropped, Send and Stop meet the tail. | 1,763,217 | 396,956 | 20 | 73 s | passes |
+| `rewrite.cfg` | The Draft Job, Another Draft, the use of a Draft, Retry, a swipe switch, a delete of the last Message, Stop; a Rewrite chat for each Message; the write ahead after a used Draft. | 5,679,581 | 1,107,848 | 27 | 264 s | passes |
+| `chat.cfg` | A Draft on a typed Input (reached after a delete of its Narration), the use of a Draft on it (no generation; a Job at its write ahead that holds Send; the failure line stays), and a delete that brings back the chat of the Message before. It runs with and without a write ahead (`WaChoices` is `{TRUE, FALSE}` since version 4, so it is bigger). | 12,056,811 | 2,725,118 | 38 | 607 s | passes |
+| `autoplay.cfg` | An Autoplay run of up to 2 Cycles (Budget 2): Continue, first Option or Impersonate; Stop; a refused write; a failure that ends the run; an accept that cannot read a record; Retrigger; the lost failure line (`LineLost`). | 1,128,909 | 210,776 | 20 | 43 s | passes |
+| `rungames.cfg` | An Autoplay run with a Game switch, a reset and a delete of its Game (2 Games, Budget 1, 2 Jobs). | 1,613,181 | 289,759 | 26 | 42 s | passes |
+| `games.cfg` | Two Games: a stale page, a Game switch, a reset and a delete of a Game that a Job holds; a late answer after each; a Job that goes on in a Game that is not active. | 6,051,004 | 837,798 | 27 | 184 s | passes |
+| `live.cfg` | The temporal property `JobsEnd` with weak fairness of every model step. | 533,857 | 159,614 | 19 | 37 s | passes |
+| `runlive.cfg` | The temporal property `RunEnds` (3 Jobs, Budget 1, Continue and Impersonate only). | 245,842 | 55,772 | 28 | 31 s | passes |
 
 All ran on the final model, one at a time (3 workers on 3 cores). `rungames.cfg` and `runlive.cfg` have small bounds because the larger ones (3 Jobs) ran past 15 minutes. The configs are bigger than in the first version because the opening Narration is now analysed (its Retry and the use of a Draft on it can move the player and fire a Trigger).
 
-Every config checks the invariants `TypeOK`, `OneFrontJob`, `RunHoldsGame`, `RunJobsOnlyInRun`, `GoneGameHoldsNothing`, `StoryKeepsOpening`, `ReadyMeansNothingHolds`, `NoDoubleAction`, `NoWriteAheadAfterFailure` (R12) and the action properties `OpeningIsAnalysed` (R16, R21), `OptionsCallFailureGivesActionBack` (R28), `PanicKeepsTextWritesLine` (R40), `InputWithNarration`, `LateOptionsDropped`, `DeleteGivesEarlierChatBack` (R21a), `UseOnInputStartsNoGeneration` (R21), `EventStepMovesNoRole` (R11, R39), `SaveRefusedWhileSendHeld` (R26), `NewRequestKeepsUnusedDraft` (R20b, R21), `FailedWriteAheadShowsNoLine` (R39), `FailureClearedOnlyBy` (R35, six events), `StopLeavesIdle`, `StopClearsOptionsFailure`, `StopGivesActionBack`, `FailedJobGivesActionBack`, `LateAnswerChangesNothing`, `RefusalWritesNothing`, `JobWritesOwnGameOnly`, except `live.cfg` and `runlive.cfg`, which check only `JobsEnd` and `RunEnds`. (Each config lists the properties that apply to it; `rungames.cfg` lists a shorter set. `TypeOK` also checks that a dock set and a chat are real.)
+Every config checks the invariants `TypeOK`, `OneFrontJob`, `RunHoldsGame`, `RunJobsOnlyInRun`, `GoneGameHoldsNothing`, `StoryKeepsOpening`, `ReadyMeansNothingHolds`, `NoDoubleAction`, `NoWriteAheadAfterFailure` (R12), `EarlyFreeNeedsNarration` (R24) and the action properties `OpeningIsAnalysed` (R16, R21), `OptionsCallFailureGivesActionBack` (R28), `PanicKeepsTextWritesLine` (R40), `InputWithNarration`, `LateOptionsDropped`, `DeleteGivesEarlierChatBack` (R21a), `UseOnInputStartsNoGeneration` (R21), `EventStepMovesNoRole` (R11, R39), `SaveRefusedWhileSendHeld` (R26), `NewRequestKeepsUnusedDraft` (R20b, R21), `FailedWriteAheadShowsNoLine` (R39), `FailureClearedOnlyBy` (R35, six events), `StopLeavesIdle`, `StopClearsOptionsFailure`, `StopGivesActionBack`, `FailedJobGivesActionBack`, `LateAnswerChangesNothing`, `RefusalWritesNothing`, `JobWritesOwnGameOnly`, except `live.cfg` and `runlive.cfg`, which check only `JobsEnd` and `RunEnds`. (Each config lists the properties that apply to it; `rungames.cfg` lists a shorter set. `TypeOK` also checks that a dock set and a chat are real.)
 
 ## Is the model empty? The reach checks
 
@@ -89,11 +100,11 @@ model/run-reach.sh                 # all 32
 model/run-reach.sh NR_UseOnInput   # one
 ```
 
-All 32 run in 195 s together (3 cores). The reach checks write their traces to `model/reach/` (delete it after the run).
+All 32 run in 247 s together (3 cores). The reach checks write their traces to `model/reach/` (delete it after the run).
 
 ## Does the model catch a mistake? Mutation checks
 
-Twenty-three single-change mutations of the model. Each one is caught by the invariant or property named here, on the config named here. (The mutations are not kept: apply the change to a copy of the model.)
+Twenty-four single-change mutations of the model. Each one is caught by the invariant or property named here, on the config named here. (The mutations are not kept: apply the change to a copy of the model.)
 
 | Mutation | Config | Caught by |
 |---|---|---|
@@ -111,6 +122,7 @@ Twenty-three single-change mutations of the model. Each one is caught by the inv
 | A failed event Step degrades the Narrator (the version 3 rule) | `core` | `EventStepMovesNoRole` |
 | A Save of the Game settings is accepted while Send is held | `core` | `SaveRefusedWhileSendHeld` |
 | A Save of the Game settings clears the failure line | `games` | `FailureClearedOnlyBy` |
+| Send frees early for a Job that saved no Narration (an Impersonate Job at its write ahead) | `core` | `EarlyFreeNeedsNarration` |
 | A new request takes an unused Draft away from the chat (the version 3 rule) | `rewrite` | `NewRequestKeepsUnusedDraft` |
 | A Stop that cannot read the dock needs a Job (the version 3 rule) | a one-Job config | the `ENABLED` check `NR_StopFailsOnIdle` stops failing (it must fail) |
 | A delete of the last Message wipes the chat of the Message before | `chat` | `DeleteGivesEarlierChatBack` |
