@@ -21,3 +21,7 @@ Source: `/retro` 2026-12-18 of the uncomplect-audit session (main checkout, sess
 
 1. `CODING_STANDARDS.md` has one rule: a new or extended model workaround (`src/adapters/driven/llm/model_workarounds.rs`) names the recorded answer it handles (a saved `llm_messages` row, a log, or an issue with the raw text); a workaround whose model no shipped Connection uses is a candidate for removal.
 2. `/document-review` passes on the edit.
+
+## Comments
+
+- 2026-12-20 (go-port S4, Go `main` `a252fda`): Addressed in Go via `CODING_STANDARDS.md` (document-reviewed by `reviewer`), recorded-answer citations in `internal/adapters/llm/workarounds.go`, and removal of the stale Gemma inline-thinking markers. Left open here for the Rust repo until the switch.

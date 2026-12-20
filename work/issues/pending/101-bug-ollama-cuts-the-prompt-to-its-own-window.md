@@ -21,3 +21,7 @@ Source: the research for [issue 100](../closed/100-feature-give-each-call-the-ou
 
 - One option is chosen and built, with a test.
 - A check on a real Ollama server shows that the start of the prompt reaches the model.
+
+## Comments
+
+- 2026-12-20 (go-port S4, Go `main` `a252fda`): Go kept Rust's current Ollama default context window (8,192) and OpenAI-compatible endpoint so Go matches `docs/specs/settings.md` and Rust until the owner chooses option A/B/C/D.
