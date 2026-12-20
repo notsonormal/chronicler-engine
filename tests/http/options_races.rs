@@ -113,7 +113,6 @@ const WRITER_ENTRY: &str = r#"{"entries": [{"from": 1, "to": 1, "time": "Day 1, 
 const STARTED_WITH_NOTE: &str = "Keep the room cold.";
 const SAVED_LATER_NOTE: &str = "Make the room warm.";
 
-/// The Save of the Game settings with the change that `change` makes to the stored ones.
 async fn save_game_settings_with(
     app: &axum::Router,
     state: &AppState,
@@ -150,8 +149,6 @@ async fn save_options_always_on(app: &axum::Router, state: &AppState, game: Game
 // [docs/specs/options.md] SCENARIO: 32
 #[tokio::test]
 async fn test_a_save_after_send_frees_changes_nothing_in_the_job_that_started_before_it() {
-    // A toggle turned off after Send frees cancels no Options Step, and a Save of the author's
-    // note reaches no step of the Job.
     let model = Arc::new(
         ScriptedModel::new()
             .turn(GAME_A_NARRATION)

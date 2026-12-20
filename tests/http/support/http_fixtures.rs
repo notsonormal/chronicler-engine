@@ -41,7 +41,6 @@ pub fn keyless_connection(id: &str, name: &str) -> LlmConnection {
     }
 }
 
-/// Stores the Options toggle of the active Game, as a Save of its settings would.
 pub fn set_options_always_on(state: &AppState, on: bool) {
     let mut game = active_game(state);
     game.settings.options_always_on = on;
@@ -99,7 +98,6 @@ pub fn story_of(state: &AppState) -> Vec<Message> {
     story_of_game(state, active_game_of(state))
 }
 
-/// The type and the text of every Message of the active Game's story, in order.
 pub fn story_types_and_texts(state: &AppState) -> Vec<(MessageType, String)> {
     story_of(state)
         .into_iter()
@@ -418,7 +416,6 @@ pub async fn create_game_in(app: &axum::Router, state: &AppState) -> u64 {
     opening[0].id
 }
 
-/// Saves the settings of the active Game through the settings form, after `change`.
 pub async fn save_game_settings(
     app: &axum::Router,
     state: &AppState,

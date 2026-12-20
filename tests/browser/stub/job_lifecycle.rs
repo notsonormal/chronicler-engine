@@ -234,7 +234,6 @@ async fn check_an_options_action_is_given_back_when_its_job_or_options_call_fail
     .await;
     clear_command_input(&page).await;
 
-    // A /options that works stores no entry either: its set is its effect, and nothing goes back.
     stub.options_handle().set_failure(false);
     send_action(&page, "/options").await;
     wait_until_visible(&page, "#send-control #stop-btn", Duration::from_secs(5)).await;

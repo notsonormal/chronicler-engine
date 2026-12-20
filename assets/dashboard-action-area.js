@@ -97,8 +97,8 @@ function giveBackAnUnsavedAction() {
   syncCommandDraft();
 }
 
-// A Job that ended on its own without a new story entry has failed, even when its failure
-// line could not be saved. Only /options ends that way when it works: its set is the effect.
+// A Job that ends without a new story entry has failed even when its failure line was not
+// saved; only a working /options ends that way.
 function endedWithItsEffect(action) {
   if (statusShows("failed")) return false;
   const dock = document.getElementById("options-dock");
@@ -216,8 +216,7 @@ function writeLiveRegion(id, text) {
   region.textContent = text;
 }
 
-// The page starts at the label of an idle display, so a page that opens during a
-// Job announces the step at its first load, and an idle page announces nothing.
+// Starts at the idle label, so a page that opens during a Job announces its step at the first load.
 let announcedStatusLabel = "Ready";
 
 function announceStatusDisplay() {

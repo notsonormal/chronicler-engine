@@ -129,8 +129,6 @@ impl Storage {
         self.world_bundle_of(&game)
     }
 
-    /// The bundle of the World and Persona that `game` names. A caller that has read the Game
-    /// itself can tell a failed read of the Game from a failed read of the World.
     pub fn world_bundle_of(&self, game: &Game) -> Result<WorldBundle, EngineError> {
         let world_with_map = self.require_world(&game.world_key)?;
         let persona = self.require_persona(&game.persona_key)?;

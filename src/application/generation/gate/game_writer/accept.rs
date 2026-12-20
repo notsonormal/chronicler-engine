@@ -69,8 +69,8 @@ impl GameWriter {
                 .map(|holder| !holder.has_active_job());
             match between_jobs {
                 None => return AutoplayAccept::Ended,
-                // The loop asks for its next Job only after its last Job ended, so this is a
-                // guard against a caller that breaks that order. It keeps the holder.
+                // The loop asks for its next Job only after its last Job ended, so this guards
+                // against a caller that breaks that order; the holder stays.
                 Some(false) => return AutoplayAccept::NotAccepted(NotAccepted::StillThinking),
                 Some(true) => {}
             }

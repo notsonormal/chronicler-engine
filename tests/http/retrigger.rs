@@ -248,7 +248,6 @@ async fn test_retrigger_no_event_record_returns_400_http() {
 // [docs/specs/retrigger.md] SCENARIO: 7
 #[tokio::test]
 async fn test_retrigger_last_message_is_a_typed_input_returns_400_http() {
-    // A typed Input copies the state of the Narration before it.
     let character = TestCharacter::named("character_1", "Test Character");
     let trigger =
         TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);

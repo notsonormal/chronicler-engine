@@ -117,7 +117,6 @@ async fn check_primary_button_locks_and_unlocks_after_confirm(
         "confirming the preview replaced #status-display"
     );
 
-    // A Job that ends with no new entry has failed, and its Action goes back into the input.
     stub.story_log_handle()
         .append_narration("The door creaks open.");
     status.set(StubStatus::Idle);

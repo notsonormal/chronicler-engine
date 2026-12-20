@@ -71,8 +71,7 @@ pub enum JobEnd {
     EntryMoved,
 }
 
-/// What one model call needs from one reading of the Connection: the prompt budget and the
-/// call settings, which carry that same Connection to the sender.
+/// Both fields come from one reading of the Connection, so the budget and the call settings agree.
 struct CallPlan {
     settings: CallSettings,
     budget: TokenBudget,
@@ -219,8 +218,7 @@ impl CutFloor {
 pub struct Job {
     writer: JobWriter,
     /// The settings of the Game as the accept read them: a Save of the Game settings during
-    /// the Job changes nothing in it. Whether the Options Step runs is not read from here: the
-    /// plan's `OptionsRun` holds that toggle.
+    /// the Job changes nothing in it. The plan's `OptionsRun` holds the Options toggle.
     game_settings: GameSettings,
     narrator: Arc<Narrator>,
     agent_runner: Arc<AgentRunner>,
@@ -492,8 +490,8 @@ impl Job {
         })
     }
 
-    /// Not wrapped in `run_step`: each writer call is a Step of its own, so a generation with
-    /// nothing to write never shows the story memory line.
+    /// Each writer call is a Step of its own, so a generation with nothing to write never
+    /// shows the story memory line.
     fn write_story_memory(
         &self,
         order: &GenerationOrder,
@@ -937,7 +935,6 @@ impl Job {
             .save_used_draft(order, draft, &scanner, &start, &tail)
     }
 
-    /// Exclude the newly saved Message from `story`: the Quantifier reads it via `HookInput::text`.
     fn analyse(
         &self,
         order: &GenerationOrder,
@@ -1128,8 +1125,6 @@ impl Job {
         Self::read(record, result)?.ok_or_else(|| GenerationFailure::missing(record).into())
     }
 
-    /// The Game record is read first, so a failed read of it names the Game, and a failed
-    /// read of its World names the World.
     fn world_bundle(&self) -> Result<WorldBundle, JobFailure> {
         let game = Self::read(
             Record::Game,

@@ -248,7 +248,6 @@ impl JobRequest {
         }
     }
 
-    /// An offered Option goes in as an ordinary Action, the same request a click sends.
     pub fn next_in_autoplay(tail: Option<&Tail>, offered: &[String]) -> Self {
         match (tail, offered.first()) {
             (Some(tail), _) if tail.awaits_narration() => Self::Action(String::new()),
@@ -340,8 +339,6 @@ pub struct StoryPlan {
 }
 
 impl StoryPlan {
-    /// The Job uses a Draft on a typed Input: the Draft is the text, and a typed Input has no
-    /// Quantifier reading to run after it.
     pub fn uses_draft_on_typed_input(&self) -> bool {
         self.draft.is_some()
             && self
@@ -405,8 +402,7 @@ impl From<ChatRefusal> for PlanError {
 }
 
 impl JobPlan {
-    /// `settings` are those of the Game at the accept: the plan keeps the reading of the Options
-    /// toggle.
+    /// `settings` are the Game's at the accept; the plan freezes the Options toggle from them.
     pub fn for_request(
         request: &JobRequest,
         story: StoryEnd,
@@ -510,8 +506,7 @@ impl JobPlan {
         }
     }
 
-    /// A used Draft on a typed Input only saves its text as a Swipe: no Narration, Quantifier
-    /// or Options run follows it, so the failure line of an earlier Job stays on the status
+    /// No run follows the saved text, so the failure line of an earlier Job stays on the status
     /// display. The Job still holds the Game, and its write ahead may call the story memory
     /// writer.
     pub fn starts_no_generation(&self) -> bool {
