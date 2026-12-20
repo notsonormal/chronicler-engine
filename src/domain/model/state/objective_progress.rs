@@ -4,11 +4,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::domain::model::objective::Objective;
+use crate::domain::model::objective::{CompletedObjective, Objective};
 
 /// [TRIVIAL_ENUM]
 /// Lifecycle state of one Objective inside a Swipe state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum ObjectiveState {
     Waiting,
@@ -25,6 +25,9 @@ pub enum ObjectiveState {
         /// Message id where this Objective ended, or `None` if it started done in a Scenario.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         ended_at: Option<i64>,
+        /// Exact sentence quoted by the Objective check when it ended this Objective.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        quote: Option<String>,
     },
     Skipped {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -62,6 +65,13 @@ impl ObjectiveState {
             Self::Waiting | Self::Current { .. } => None,
             Self::Done { ended_at, .. } => *ended_at,
             Self::Skipped { ended_at, .. } => Some(*ended_at),
+        }
+    }
+
+    pub fn quote(&self) -> Option<&str> {
+        match self {
+            Self::Done { quote, .. } => quote.as_deref(),
+            Self::Waiting | Self::Current { .. } | Self::Skipped { .. } => None,
         }
     }
 }
@@ -154,6 +164,7 @@ impl ObjectiveProgress {
                 ObjectiveState::Done {
                     started_at: None,
                     ended_at: None,
+                    quote: None,
                 }
             } else {
                 ObjectiveState::Waiting
@@ -180,43 +191,63 @@ impl ObjectiveProgress {
         }
     }
 
-    /// Marks each unended Objective in `done_keys` as `Done`, skips every unended
-    /// transitive dependency in their `needs`, then promotes every `Waiting` Objective
-    /// whose `needs` are all `Done` or `Skipped` to `Current { narrations: 0, started_at }`.
-    /// Returns the newly promoted Objectives in the order of the World's list.
+    /// Marks unended `done` Objectives `Done` (with optional quote), skips their unended
+    /// transitive `needs`, and promotes ready `Waiting` Objectives to `Current`.
+    /// Unknown or already-ended keys are ignored with a warning.
     pub fn mark_done_and_promote<'a>(
         &mut self,
         objectives: &'a [Objective],
-        done_keys: &[String],
+        done: &[CompletedObjective],
         current_message: i64,
     ) -> Vec<&'a Objective> {
-        let valid_done: Vec<&str> = done_keys
+        let mut seen: BTreeSet<&str> = BTreeSet::new();
+        let valid_done: Vec<(&str, Option<String>)> = done
             .iter()
-            .filter(|key| {
-                let exists = objectives.iter().any(|objective| &objective.key == *key);
+            .filter_map(|entry| {
+                let exists = objectives
+                    .iter()
+                    .any(|objective| objective.key == entry.key);
                 if !exists {
                     tracing::warn!(
-                        objective_key = %key,
+                        objective_key = %entry.key,
                         reason = "missing_objective",
                         "Objective done key ignored: the World lacks this Objective"
                     );
+                    return None;
                 }
-                exists
+                if self.is_ended(&entry.key) {
+                    tracing::warn!(
+                        objective_key = %entry.key,
+                        reason = "already_ended",
+                        "Objective done key ignored: Objective already ended"
+                    );
+                    return None;
+                }
+                if !seen.insert(entry.key.as_str()) {
+                    return None;
+                }
+                let quote = entry
+                    .quote
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|text| !text.is_empty())
+                    .map(str::to_string);
+                Some((entry.key.as_str(), quote))
             })
-            .filter(|key| !self.is_ended(key))
-            .map(String::as_str)
             .collect();
 
         // Mark all newly done Objectives before skipping dependencies so that completing
         // both a dependent and its dependency in the same apply leaves both `Done`.
-        for &key in &valid_done {
+        for (key, quote) in &valid_done {
+            let quote = quote.clone();
             self.end_if_active(key, |started_at| ObjectiveState::Done {
                 started_at,
                 ended_at: Some(current_message),
+                quote,
             });
         }
 
-        let to_skip = Self::transitive_needs(objectives, valid_done.iter().copied());
+        let to_skip = Self::transitive_needs(objectives, valid_done.iter().map(|(key, _)| *key));
         for key in to_skip {
             self.end_if_active(key, |started_at| ObjectiveState::Skipped {
                 started_at,

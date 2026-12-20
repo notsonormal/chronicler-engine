@@ -205,6 +205,7 @@ pub(crate) fn ensure_presets(
     for preset_type in [
         PresetType::System,
         PresetType::Quantifier,
+        PresetType::ObjectiveCheck,
         PresetType::Impersonate,
         PresetType::Options,
     ] {

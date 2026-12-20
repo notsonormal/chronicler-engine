@@ -93,16 +93,58 @@ fn settings_with_four_connections() -> AppSettings {
 #[test]
 fn an_empty_optional_slot_is_not_stored() {
     let settings = AppSettings {
+        objective_check_connection_id: None,
         impersonate_connection_id: None,
         options_connection_id: None,
         ..settings_with_four_connections()
     };
 
     let json = serde_json::to_value(&settings).expect("serialize");
+    assert!(json.get("objective_check_connection_id").is_none());
     assert!(json.get("impersonate_connection_id").is_none());
     assert!(json.get("options_connection_id").is_none());
     let restored: AppSettings = serde_json::from_value(json).expect("deserialize");
+    assert_eq!(restored.objective_check_connection_id, None);
     assert_eq!(restored.impersonate_connection_id, None);
+}
+
+#[test]
+fn objective_check_slot_falls_back_to_quantifier_and_uses_its_own_when_set() {
+    use crate::domain::model::prompt_preset::PresetType;
+
+    let mut settings = settings_with_four_connections();
+    settings
+        .connections
+        .push(test_connection("objective-conn", LlmBackendType::Ollama));
+    settings.objective_check_connection_id = None;
+    assert_eq!(
+        settings
+            .connection_for(PresetType::ObjectiveCheck)
+            .expect("falls back to quantifier")
+            .id,
+        "quantifier-conn"
+    );
+
+    settings.objective_check_connection_id = Some("objective-conn".into());
+    assert_eq!(
+        settings
+            .connection_for(PresetType::ObjectiveCheck)
+            .expect("uses objective check slot")
+            .id,
+        "objective-conn"
+    );
+
+    settings
+        .remove_connection("objective-conn")
+        .expect("optional objective check slot allows deletion");
+    assert_eq!(settings.objective_check_connection_id, None);
+    assert_eq!(
+        settings
+            .connection_for(PresetType::ObjectiveCheck)
+            .expect("falls back after delete")
+            .id,
+        "quantifier-conn"
+    );
 }
 
 #[test]
@@ -311,6 +353,10 @@ fn a_stored_bundle_without_its_slots_reads_the_default_preset_ids() {
     assert_eq!(stored.mode, NarratorMode::Novel);
     assert_eq!(stored.system_prompt_preset_id, "system_default");
     assert_eq!(stored.quantifier_prompt_preset_id, "quantifier_default");
+    assert_eq!(
+        stored.objective_check_prompt_preset_id,
+        "objective_check_default"
+    );
     assert_eq!(stored.impersonate_prompt_preset_id, "impersonate_default");
 }
 

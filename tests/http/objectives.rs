@@ -125,6 +125,7 @@ fn objective_view(key: &str, progress: DebugObjectiveState) -> DebugObjectiveVie
     DebugObjectiveView {
         key: key.to_string(),
         progress,
+        quote: None,
     }
 }
 

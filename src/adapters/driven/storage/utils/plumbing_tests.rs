@@ -526,6 +526,15 @@ fn drop_story_frame_and_writing_style_columns(conn: &Connection) {
     .unwrap();
 }
 
+/// A database before step 57 has neither objective check column.
+fn drop_objective_check_columns(conn: &Connection) {
+    conn.execute_batch(
+        "ALTER TABLE games DROP COLUMN active_objective_check_prompt_preset_id;
+         ALTER TABLE settings DROP COLUMN objective_check_connection_id;",
+    )
+    .unwrap();
+}
+
 fn prepare_v46_database(conn: &Connection) {
     migrate_up_to(conn, MIGRATION_STEPS, 46).unwrap();
     conn.execute_batch(
@@ -959,4 +968,66 @@ fn test_a_v55_database_upgrades_to_v56_and_gives_each_world_empty_story_frame_an
     let world = storage.require_world("legacy_world").unwrap();
     assert!(world.world_card.story_frame.is_empty());
     assert!(world.world_card.writing_style.is_empty());
+}
+
+const OBJECTIVE_CHECK_STEP: i32 = 57;
+
+fn prepare_database_before_objective_check(conn: &Connection) {
+    migrate_up_to(conn, MIGRATION_STEPS, OBJECTIVE_CHECK_STEP - 1).unwrap();
+    drop_objective_check_columns(conn);
+}
+
+#[test]
+fn test_a_v56_database_upgrades_to_v57_with_objective_check_columns_agent_and_seed() {
+    assert_same_schema_as_fresh(prepare_database_before_objective_check);
+    let db_file = tempfile::NamedTempFile::new().unwrap();
+    {
+        let conn = Connection::open(db_file.path()).unwrap();
+        prepare_database_before_objective_check(&conn);
+        assert!(!has_column(
+            &conn,
+            "games",
+            "active_objective_check_prompt_preset_id"
+        ));
+        assert!(!has_column(
+            &conn,
+            "settings",
+            "objective_check_connection_id"
+        ));
+        super::built_in_default_seeds::test_support::insert_preset(
+            &conn,
+            "quantifier_default",
+            "Default",
+            "quantifier",
+            true,
+        );
+        conn.execute(
+            "INSERT INTO settings (id, connections, narration_connection_id, quantifier_connection_id, text_check, agents, mode_preset_registry, created_at, updated_at)
+             VALUES (1, '[{\"id\":\"c1\",\"name\":\"C1\",\"provider\":\"Ollama\",\"model\":\"m\"}]', 'c1', 'c1', '{\"mode\":\"Disabled\"}',
+                     '[{\"name\":\"quantifier\",\"agent_type\":\"quantifier\",\"enabled\":true},{\"name\":\"options\",\"agent_type\":\"options\",\"enabled\":true}]',
+                     '[]', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+    }
+
+    let pool = DbPool::new(db_file.path().to_str().unwrap()).unwrap();
+    assert_eq!(user_version(&pool.conn()), LATEST_VERSION);
+    let storage = Storage::new_sqlite(pool);
+    let settings = storage.get_settings().unwrap();
+    assert_eq!(settings.objective_check_connection_id, None);
+    assert!(
+        settings
+            .agents
+            .iter()
+            .any(|agent| agent.agent_type == "objective_check" && agent.enabled)
+    );
+    let preset = storage
+        .get_preset("objective_check_default")
+        .unwrap()
+        .expect("migration seeds objective_check_default when built-in defaults exist");
+    assert_eq!(
+        preset.preset_type,
+        crate::domain::model::prompt_preset::PresetType::ObjectiveCheck
+    );
 }

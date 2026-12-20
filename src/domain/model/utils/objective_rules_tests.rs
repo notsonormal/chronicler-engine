@@ -1,6 +1,6 @@
 use crate::domain::model::agent::Kind;
 use crate::domain::model::lorebook::{EntryMode, LoadedEntryKey, LoreEntry, Lorebook};
-use crate::domain::model::objective::Objective;
+use crate::domain::model::objective::{CompletedObjective, Objective};
 use crate::domain::model::state::objective_progress::{ObjectiveProgress, ObjectiveState};
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::trigger::{Trigger, TriggerLoads, TriggerNarration};
@@ -67,7 +67,10 @@ fn run_apply(
         persona_name: &deps.persona.sheet.name,
         objectives: &deps.objectives,
     };
-    let done: Vec<String> = done_objectives.iter().map(|k| (*k).to_string()).collect();
+    let done: Vec<CompletedObjective> = done_objectives
+        .iter()
+        .map(|k| CompletedObjective::without_quote(*k))
+        .collect();
     let outcome = apply(
         swipe.clone(),
         &quantifier(&[], None),
@@ -128,6 +131,7 @@ fn test_starting_state_from_scenario_marks_named_current_and_transitive_needs_do
         Some(&ObjectiveState::Done {
             started_at: None,
             ended_at: None,
+            quote: None,
         })
     );
     assert_eq!(
@@ -135,6 +139,7 @@ fn test_starting_state_from_scenario_marks_named_current_and_transitive_needs_do
         Some(&ObjectiveState::Done {
             started_at: None,
             ended_at: None,
+            quote: None,
         })
     );
     assert_eq!(
@@ -196,6 +201,7 @@ fn test_a_done_objective_skips_every_needed_objective_through_two_steps() {
         Some(&ObjectiveState::Done {
             started_at: None,
             ended_at: Some(4),
+            quote: None,
         })
     );
     assert_eq!(
@@ -294,6 +300,7 @@ fn test_completing_both_a_dependent_and_its_dependency_in_one_apply_leaves_both_
         Some(&ObjectiveState::Done {
             started_at: Some(0),
             ended_at: Some(3),
+            quote: None,
         })
     );
     assert_eq!(
@@ -301,6 +308,7 @@ fn test_completing_both_a_dependent_and_its_dependency_in_one_apply_leaves_both_
         Some(&ObjectiveState::Done {
             started_at: None,
             ended_at: Some(3),
+            quote: None,
         })
     );
 }
@@ -348,6 +356,7 @@ fn test_ended_objective_never_changes_again_except_by_restoring_earlier_swipe_st
         Some(&ObjectiveState::Done {
             started_at: None,
             ended_at: Some(5),
+            quote: None,
         })
     );
 
@@ -365,6 +374,7 @@ fn test_ended_objective_never_changes_again_except_by_restoring_earlier_swipe_st
         Some(&ObjectiveState::Done {
             started_at: None,
             ended_at: Some(5),
+            quote: None,
         })
     );
 
@@ -479,6 +489,7 @@ fn test_a_trigger_of_a_waiting_done_or_skipped_objective_does_not_match() {
         ObjectiveState::Done {
             started_at: None,
             ended_at: Some(1),
+            quote: None,
         },
     );
 
@@ -512,14 +523,15 @@ fn test_a_done_by_trigger_with_an_event_ends_nothing_on_the_matching_narration()
 
     // When the event Narration succeeds and saves, its state ends `b` and promotes `c`.
     let event_done = objectives_done_by(&swipe, "t_b", &deps.objectives);
-    assert_eq!(event_done, vec!["b".to_string()]);
-    let done_refs: Vec<&str> = event_done.iter().map(String::as_str).collect();
+    assert_eq!(event_done, vec![CompletedObjective::without_quote("b")]);
+    let done_refs: Vec<&str> = event_done.iter().map(|entry| entry.key.as_str()).collect();
     run_apply(Kind::Event, &mut swipe, &done_refs, &deps, 6, 0);
     assert_eq!(
         swipe.objectives.get("b"),
         Some(&ObjectiveState::Done {
             started_at: Some(0),
             ended_at: Some(6),
+            quote: None,
         })
     );
     assert_eq!(
@@ -545,6 +557,7 @@ fn test_a_done_by_trigger_without_an_event_ends_its_objective_on_the_matching_na
         Some(&ObjectiveState::Done {
             started_at: Some(0),
             ended_at: Some(3),
+            quote: None,
         })
     );
     assert_eq!(
@@ -605,6 +618,7 @@ fn test_material_stays_out_of_loaded_entries_and_records_started_at_for_same_tur
         Some(&ObjectiveState::Done {
             started_at: Some(5),
             ended_at: Some(6),
+            quote: None,
         })
     );
 }
@@ -664,4 +678,75 @@ fn test_an_objective_whose_done_by_trigger_the_world_lacks_never_ends() {
     run_apply(Kind::Narration, &mut swipe, &[], &deps, 1, 0);
 
     assert_eq!(swipe.objectives.current_narrations("b"), Some(1));
+}
+
+#[test]
+fn test_done_quote_is_stored_serialized_deserialized_and_undone_on_retry() {
+    let story = vec![
+        objective("a", Some("Cassie is free."), None, &[], &[]),
+        objective("b", Some("They left town."), None, &["a"], &[]),
+    ];
+    let deps = objective_deps(story.clone(), vec![]);
+    let world = GameWorld {
+        map: &deps.map,
+        characters: &deps.characters,
+        triggers: &deps.triggers,
+        lorebook: &deps.lorebook,
+        persona_name: &deps.persona.sheet.name,
+        objectives: &deps.objectives,
+    };
+    let before = starting_swipe(&story, &[]);
+    let done = vec![
+        CompletedObjective {
+            key: "a".to_string(),
+            quote: Some("  Cassie stepped out onto the street.  ".to_string()),
+        },
+        CompletedObjective {
+            key: "b".to_string(),
+            quote: Some("   ".to_string()),
+        },
+    ];
+    let outcome = apply(
+        before.clone(),
+        &quantifier(&[], None),
+        &done,
+        &world,
+        Kind::Narration,
+        3,
+        0,
+    )
+    .expect("apply succeeds");
+
+    assert_eq!(
+        outcome
+            .state
+            .objectives
+            .get("a")
+            .and_then(ObjectiveState::quote),
+        Some("Cassie stepped out onto the street.")
+    );
+    assert_eq!(
+        outcome
+            .state
+            .objectives
+            .get("b")
+            .and_then(ObjectiveState::quote),
+        None
+    );
+
+    let json = serde_json::to_value(&outcome.state.objectives).expect("objectives serialize");
+    assert_eq!(json["a"]["quote"], "Cassie stepped out onto the street.");
+    assert!(json["b"].get("quote").is_none());
+
+    let legacy: ObjectiveState =
+        serde_json::from_str(r#"{"state":"done","started_at":0,"ended_at":3}"#)
+            .expect("legacy Done without quote deserializes");
+    assert_eq!(legacy.quote(), None);
+
+    // Retry restores `before`, removing the ended state and its quote.
+    assert!(before.objectives.is_current("a"));
+    assert_eq!(
+        before.objectives.get("a").and_then(ObjectiveState::quote),
+        None
+    );
 }

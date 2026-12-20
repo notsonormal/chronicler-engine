@@ -80,7 +80,13 @@ fn settings_with_options(options_always_on: bool) -> GameSettings {
         narrator_mode: NarratorMode::Novel,
         narrative_perspective: NarrativePerspective::Third,
         narrative_tense: NarrativeTense::Past,
-        presets: PresetSelection::new("system", "quantifier", "impersonate", "options"),
+        presets: PresetSelection::new(
+            "system",
+            "quantifier",
+            "objective_check",
+            "impersonate",
+            "options",
+        ),
         options_always_on,
         authors_note: String::new(),
     }

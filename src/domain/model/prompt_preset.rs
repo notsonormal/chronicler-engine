@@ -15,6 +15,7 @@ pub enum PresetType {
     #[default]
     System,
     Quantifier,
+    ObjectiveCheck,
     Impersonate,
     Options,
 }
@@ -24,6 +25,7 @@ impl PresetType {
         match self {
             PresetType::System => "system",
             PresetType::Quantifier => "quantifier",
+            PresetType::ObjectiveCheck => "objective_check",
             PresetType::Impersonate => "impersonate",
             PresetType::Options => "options",
         }
@@ -37,6 +39,7 @@ impl TryFrom<&str> for PresetType {
         match s {
             "system" => Ok(PresetType::System),
             "quantifier" => Ok(PresetType::Quantifier),
+            "objective_check" => Ok(PresetType::ObjectiveCheck),
             "impersonate" => Ok(PresetType::Impersonate),
             "options" => Ok(PresetType::Options),
             other => Err(format!("unknown preset type: {other}")),

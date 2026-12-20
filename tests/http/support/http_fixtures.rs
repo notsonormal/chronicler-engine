@@ -73,6 +73,7 @@ pub fn seed_chosen_presets(state: &AppState) -> PresetSelection {
     PresetSelection::new(
         "system_chosen",
         "quantifier_chosen",
+        "objective_check_default",
         "impersonate_chosen",
         "options_chosen",
     )

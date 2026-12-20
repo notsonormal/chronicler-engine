@@ -4,7 +4,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::lorebook::{LoadedEntryKey, Lorebook};
-use crate::domain::model::objective::Objective;
+use crate::domain::model::objective::{CompletedObjective, Objective};
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::utils::game_rules::{record_trigger_loads, GameWorld};
 
@@ -64,21 +64,20 @@ pub(super) fn record_objective_start_loads(
     );
 }
 
-/// Marks `done_keys` as `Done`, skips their unended dependencies, and promotes ready
+/// Marks `done` Objectives as `Done`, skips their unended dependencies, and promotes ready
 /// `Waiting` Objectives at `current_message`.
 /// Returns newly promoted Objectives' `done_by` keys so they wait for the next apply.
 pub(super) fn mark_done_and_promote<'a>(
     state: &mut SwipeState,
-    done_keys: &[String],
+    done: &[CompletedObjective],
     world: &GameWorld<'a>,
     current_message: i64,
     kept_history_floor: i64,
 ) -> BTreeSet<&'a str> {
     warn_missing_current(state, world.objectives);
-    let promoted =
-        state
-            .objectives
-            .mark_done_and_promote(world.objectives, done_keys, current_message);
+    let promoted = state
+        .objectives
+        .mark_done_and_promote(world.objectives, done, current_message);
     let mut held_back_done_by = BTreeSet::new();
     for objective in promoted {
         record_objective_start_loads(

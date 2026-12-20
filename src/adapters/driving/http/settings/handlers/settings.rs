@@ -420,4 +420,27 @@ pub async fn set_quantifier_handler(
     })
     .await
 }
+
+pub async fn set_objective_check_handler(
+    State(app_state): State<AppState>,
+    Form(form): Form<RoleForm>,
+) -> Response<Body> {
+    let connection_id = form.connection_id.trim();
+    if connection_id.is_empty() {
+        let outcome = app_state
+            .settings_service
+            .update_settings_checked(|settings| {
+                settings.objective_check_connection_id = None;
+                Ok(())
+            });
+        return match outcome {
+            Ok(()) => ok(""),
+            Err(e) => answer_for_error(e, None),
+        };
+    }
+    set_role(&app_state, connection_id, |settings, id| {
+        settings.objective_check_connection_id = Some(id.to_string());
+    })
+    .await
+}
 // jscpd:ignore-end

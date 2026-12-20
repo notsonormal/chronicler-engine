@@ -281,6 +281,11 @@ pub const ANSWER_WORDS: &[RouteWords] = &[
         "was not changed",
     ),
     RouteWords::new(
+        "/connections/set-objective-check",
+        "Objective check",
+        "was not changed",
+    ),
+    RouteWords::new(
         "/settings/text-check",
         "text-check setting",
         "was not saved",

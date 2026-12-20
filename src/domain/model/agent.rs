@@ -24,6 +24,8 @@ pub enum Role {
     Narrator,
     /// Reads a generation's new text and gives the Quantifier result.
     Quantifier,
+    /// Reads the story and checks which unended Objectives have happened.
+    ObjectiveCheck,
     /// Offers Options to pick from.
     Options,
     /// Fires the configured trigger conditions.
@@ -33,9 +35,10 @@ pub enum Role {
 }
 
 impl Role {
-    pub const ALL: [Role; 5] = [
+    pub const ALL: [Role; 6] = [
         Role::Narrator,
         Role::Quantifier,
+        Role::ObjectiveCheck,
         Role::Options,
         Role::Trigger,
         Role::StoryMemory,
@@ -45,6 +48,7 @@ impl Role {
         match self {
             Role::Narrator => "narrator",
             Role::Quantifier => "quantifier",
+            Role::ObjectiveCheck => "objective_check",
             Role::Options => "options",
             Role::Trigger => "trigger",
             Role::StoryMemory => "memory",
@@ -216,6 +220,23 @@ pub struct OptionsHookInput<'a> {
     pub direction: Option<&'a str>,
 }
 
+pub struct ObjectiveCheckHookInput<'a> {
+    pub world: &'a WorldCard,
+    pub narrative_perspective: NarrativePerspective,
+    pub narrative_tense: NarrativeTense,
+    pub room: &'a Room,
+    pub all_characters: &'a [CharacterCard],
+    pub characters_present: &'a [CharacterCard],
+    pub persona: &'a PersonaCard,
+    pub history: &'a [StoryRow],
+    pub memory_entries: &'a MemoryEntries,
+    pub card_changes: &'a CardChanges,
+    pub loaded_entries: &'a LoadedEntries,
+    pub held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
+    pub authors_note: &'a str,
+    pub objective_progress: &'a ObjectiveProgress,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(any(test, feature = "testing"), derive(Default))]
 pub struct AgentSettings {
@@ -236,6 +257,11 @@ impl AgentConfig {
             Self {
                 name: "quantifier".to_string(),
                 agent_type: "quantifier".to_string(),
+                enabled: true,
+            },
+            Self {
+                name: "objective_check".to_string(),
+                agent_type: "objective_check".to_string(),
                 enabled: true,
             },
             Self {

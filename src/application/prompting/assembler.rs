@@ -17,7 +17,9 @@ use crate::application::prompting::builders::story_memory::{render_story_memory_
 use crate::application::prompting::token_budget::{
     estimate_tokens, message_tokens, TokenBudget, MESSAGE_OVERHEAD_TOKENS,
 };
-use crate::application::prompting::types::{CharacterContext, OptionsBlock, RewriteBlock};
+use crate::application::prompting::types::{
+    CharacterContext, ObjectiveCheckBlock, OptionsBlock, RewriteBlock,
+};
 use crate::domain::model::card_change::CardChanges;
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::history_cut::HistoryCut;
@@ -69,6 +71,7 @@ pub struct PromptContext<'a> {
     pub objective_progress: &'a ObjectiveProgress,
     pub rewrite: Option<RewriteBlock<'a>>,
     pub options: Option<OptionsBlock<'a>>,
+    pub objective_check: Option<ObjectiveCheckBlock<'a>>,
 }
 
 const OPTIONS_FALLBACK_SYSTEM_PROMPT: &str = "You write pickable next options for {{user}} in a \
@@ -216,6 +219,7 @@ impl PromptAssembler {
             objective_progress: context.objective_progress,
             rewrite: context.rewrite,
             options: context.options,
+            objective_check: context.objective_check,
             world_knowledge,
             always_on_ids,
             lore_scan,
@@ -261,6 +265,7 @@ impl<'a> PromptContext<'a> {
             objective_progress: ObjectiveProgress::none(),
             rewrite: None,
             options: None,
+            objective_check: None,
         }
     }
 
@@ -281,6 +286,12 @@ impl<'a> PromptContext<'a> {
 
     pub fn with_options(mut self, options: OptionsBlock<'a>) -> Self {
         self.options = Some(options);
+        self
+    }
+
+    pub fn with_objective_check(mut self, objective_check: ObjectiveCheckBlock<'a>) -> Self {
+        self.objective_check = Some(objective_check);
+        self.current_objectives = &[];
         self
     }
 
@@ -356,6 +367,7 @@ struct LayerRenderer<'a> {
     objective_progress: &'a ObjectiveProgress,
     rewrite: Option<RewriteBlock<'a>>,
     options: Option<OptionsBlock<'a>>,
+    objective_check: Option<ObjectiveCheckBlock<'a>>,
     world_knowledge: WorldKnowledgeLayers,
     always_on_ids: BTreeSet<String>,
     lore_scan: LoreScan,
@@ -791,6 +803,11 @@ impl<'a> LayerRenderer<'a> {
             layers.push(Self::render_options_direction(options.direction));
             layers.push(resolved.world_knowledge.closing_line.to_string());
             layers.push(OPTIONS_CLOSING_LINE.to_string());
+            return layers;
+        }
+        if let Some(objective_check) = &self.objective_check {
+            let mut layers = self.fixed_after_layers(resolved);
+            layers.push(objective_check.question.to_string());
             return layers;
         }
         let input_in_history = last_kept.is_some_and(|entry| {

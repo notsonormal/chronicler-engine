@@ -167,6 +167,7 @@ async fn test_reset_keeps_the_display_name_and_the_game_settings_http() {
                 presets: PresetSelection::new(
                     "system_custom",
                     "quantifier_custom",
+                    "objective_check_default",
                     "impersonate_custom",
                     "options_custom",
                 ),

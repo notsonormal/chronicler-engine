@@ -166,6 +166,7 @@ fn the_direction_of_the_objective_that_a_scenario_starts_at_loads_named_keyed_en
             &crate::domain::model::state::objective_progress::ObjectiveState::Done {
                 started_at: None,
                 ended_at: None,
+                quote: None,
             }
         )
     );

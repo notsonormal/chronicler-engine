@@ -483,6 +483,7 @@ pub fn test_new_game(
             presets: crate::domain::model::game::PresetSelection::new(
                 "system_default",
                 "quantifier_default",
+                "objective_check_default",
                 "impersonate_default",
                 "options_default",
             ),

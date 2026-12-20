@@ -246,6 +246,8 @@ pub enum Step {
     WritingAhead,
     /// Quantifier LLM evaluating which Characters are present, and movement.
     Quantifying,
+    /// Objective check LLM checking which unended Objectives have happened.
+    CheckingObjectives,
     /// Event-generation LLM producing derived side effects.
     GeneratingEvent,
     /// Options LLM producing the Options to pick from.

@@ -199,7 +199,7 @@ impl SettingsTemplate {
     }
 
     fn role_rows(settings: &AppSettings, roles: &[RoleHealth]) -> Vec<RoleRowView> {
-        [
+        let mut rows: Vec<RoleRowView> = [
             (
                 Role::Narrator,
                 "set-narrator",
@@ -233,7 +233,38 @@ impl SettingsTemplate {
                 health_html: role_health_cell(role, health),
             }
         })
-        .collect()
+        .collect();
+
+        let obj_role = Role::ObjectiveCheck;
+        let obj_health = roles.iter().find(|health| health.role == obj_role);
+        let obj_selected = settings.objective_check_connection_id.as_deref();
+        let mut obj_options = vec![SelectOptionView {
+            value: String::new(),
+            label: "Same as Quantifier".to_string(),
+            selected: obj_selected.is_none(),
+            description: None,
+        }];
+        obj_options.extend(
+            settings
+                .connections
+                .iter()
+                .map(|connection| SelectOptionView {
+                    value: connection.id.clone(),
+                    label: connection.name.clone(),
+                    selected: obj_selected == Some(connection.id.as_str()),
+                    description: None,
+                }),
+        );
+        rows.push(RoleRowView {
+            role: obj_role.agent_name().to_string(),
+            label: role_label(obj_role).to_string(),
+            health_cell_id: role_health_cell_id(obj_role),
+            saved_flag_id: format!("role-saved-{}", obj_role.agent_name()),
+            set_route: "/connections/set-objective-check".to_string(),
+            options: obj_options,
+            health_html: role_health_cell(obj_role, obj_health),
+        });
+        rows
     }
 }
 

@@ -201,6 +201,8 @@ pub struct ModePresetBundle {
     pub system_prompt_preset_id: String,
     #[serde(default = "settings_defaults::default_active_quantifier_prompt_preset_id")]
     pub quantifier_prompt_preset_id: String,
+    #[serde(default = "settings_defaults::default_active_objective_check_prompt_preset_id")]
+    pub objective_check_prompt_preset_id: String,
     #[serde(default = "settings_defaults::default_active_impersonate_prompt_preset_id")]
     pub impersonate_prompt_preset_id: String,
     #[serde(default = "settings_defaults::default_active_options_prompt_preset_id")]
@@ -215,6 +217,7 @@ impl ModePresetBundle {
         match preset_type {
             PresetType::System => &self.system_prompt_preset_id,
             PresetType::Quantifier => &self.quantifier_prompt_preset_id,
+            PresetType::ObjectiveCheck => &self.objective_check_prompt_preset_id,
             PresetType::Impersonate => &self.impersonate_prompt_preset_id,
             PresetType::Options => &self.options_prompt_preset_id,
         }
@@ -224,6 +227,7 @@ impl ModePresetBundle {
         match preset_type {
             PresetType::System => &mut self.system_prompt_preset_id,
             PresetType::Quantifier => &mut self.quantifier_prompt_preset_id,
+            PresetType::ObjectiveCheck => &mut self.objective_check_prompt_preset_id,
             PresetType::Impersonate => &mut self.impersonate_prompt_preset_id,
             PresetType::Options => &mut self.options_prompt_preset_id,
         }
@@ -261,6 +265,7 @@ impl ModePresetRegistry {
         self.0.iter().any(|b| {
             b.system_prompt_preset_id == id
                 || b.quantifier_prompt_preset_id == id
+                || b.objective_check_prompt_preset_id == id
                 || b.impersonate_prompt_preset_id == id
                 || b.options_prompt_preset_id == id
         })
@@ -589,6 +594,9 @@ pub struct AppSettings {
     pub connections: Vec<LlmConnection>,
     pub narration_connection_id: String,
     pub quantifier_connection_id: String,
+    /// `None` uses the Quantifier Connection.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective_check_connection_id: Option<String>,
     /// `None` uses the Narration Connection.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub impersonate_connection_id: Option<String>,
@@ -614,9 +622,18 @@ pub enum RemoveConnectionError {
 }
 
 /// [TRIVIAL_ENUM]
+enum SlotFallback {
+    Narration,
+    Quantifier,
+}
+
+/// [TRIVIAL_ENUM]
 enum SlotKind {
     Required(Role),
-    Optional(fn(&mut AppSettings) -> &mut Option<String>),
+    Optional {
+        slot_mut: fn(&mut AppSettings) -> &mut Option<String>,
+        fallback: SlotFallback,
+    },
 }
 
 struct ConnectionSlot {
@@ -627,10 +644,11 @@ struct ConnectionSlot {
 }
 
 const NARRATION_SLOT_FIELD: &str = "narration_connection_id";
+const QUANTIFIER_SLOT_FIELD: &str = "quantifier_connection_id";
 
-/// The Python scripts read the same four fields
+/// The Python scripts read the same five fields
 /// (`scripts/validate_data.py`, `scripts/trial.py`).
-const CONNECTION_SLOTS: [ConnectionSlot; 4] = [
+const CONNECTION_SLOTS: [ConnectionSlot; 5] = [
     ConnectionSlot {
         preset_type: PresetType::System,
         field: NARRATION_SLOT_FIELD,
@@ -641,19 +659,34 @@ const CONNECTION_SLOTS: [ConnectionSlot; 4] = [
         preset_type: PresetType::Impersonate,
         field: "impersonate_connection_id",
         id: |settings| settings.impersonate_connection_id.as_deref(),
-        kind: SlotKind::Optional(|settings| &mut settings.impersonate_connection_id),
+        kind: SlotKind::Optional {
+            slot_mut: |settings| &mut settings.impersonate_connection_id,
+            fallback: SlotFallback::Narration,
+        },
     },
     ConnectionSlot {
         preset_type: PresetType::Quantifier,
-        field: "quantifier_connection_id",
+        field: QUANTIFIER_SLOT_FIELD,
         id: |settings| Some(settings.quantifier_connection_id.as_str()),
         kind: SlotKind::Required(Role::Quantifier),
+    },
+    ConnectionSlot {
+        preset_type: PresetType::ObjectiveCheck,
+        field: "objective_check_connection_id",
+        id: |settings| settings.objective_check_connection_id.as_deref(),
+        kind: SlotKind::Optional {
+            slot_mut: |settings| &mut settings.objective_check_connection_id,
+            fallback: SlotFallback::Quantifier,
+        },
     },
     ConnectionSlot {
         preset_type: PresetType::Options,
         field: "options_connection_id",
         id: |settings| settings.options_connection_id.as_deref(),
-        kind: SlotKind::Optional(|settings| &mut settings.options_connection_id),
+        kind: SlotKind::Optional {
+            slot_mut: |settings| &mut settings.options_connection_id,
+            fallback: SlotFallback::Narration,
+        },
     },
 ];
 
@@ -676,6 +709,7 @@ impl Default for AppSettings {
             connections: vec![gpt4o, euryale],
             narration_connection_id: "openrouter-gpt-4o-mini".into(),
             quantifier_connection_id: "openrouter-gpt-4o-mini".into(),
+            objective_check_connection_id: None,
             impersonate_connection_id: None,
             options_connection_id: None,
             text_check: TextCheckSettings::default(),
@@ -715,11 +749,26 @@ impl AppSettings {
     }
 
     fn slot_reference(&self, preset_type: PresetType) -> (&'static str, &str) {
-        CONNECTION_SLOTS
+        let Some(slot) = CONNECTION_SLOTS
             .iter()
             .find(|slot| slot.preset_type == preset_type)
-            .and_then(|slot| (slot.id)(self).map(|id| (slot.field, id)))
-            .unwrap_or((NARRATION_SLOT_FIELD, &self.narration_connection_id))
+        else {
+            return (NARRATION_SLOT_FIELD, &self.narration_connection_id);
+        };
+        if let Some(id) = (slot.id)(self) {
+            return (slot.field, id);
+        }
+        match &slot.kind {
+            SlotKind::Optional {
+                fallback: SlotFallback::Quantifier,
+                ..
+            } => (QUANTIFIER_SLOT_FIELD, &self.quantifier_connection_id),
+            SlotKind::Optional {
+                fallback: SlotFallback::Narration,
+                ..
+            }
+            | SlotKind::Required(_) => (NARRATION_SLOT_FIELD, &self.narration_connection_id),
+        }
     }
 
     pub fn check_connection_slots(&self) -> crate::error::Result<()> {
@@ -778,7 +827,7 @@ impl AppSettings {
 
     fn clear_optional_slots_naming(&mut self, connection_id: &str) {
         for slot in &CONNECTION_SLOTS {
-            if let SlotKind::Optional(slot_mut) = slot.kind
+            if let SlotKind::Optional { slot_mut, .. } = slot.kind
                 && (slot.id)(self) == Some(connection_id)
             {
                 *slot_mut(self) = None;

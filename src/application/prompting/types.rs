@@ -21,3 +21,8 @@ pub struct OptionsBlock<'a> {
     pub direction: Option<&'a str>,
     pub option_count: u32,
 }
+
+#[derive(Debug, Clone, Copy)]
+pub struct ObjectiveCheckBlock<'a> {
+    pub question: &'a str,
+}

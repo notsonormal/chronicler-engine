@@ -39,6 +39,7 @@ impl askama::filters::HtmlSafe for SafeHtml {}
 pub struct PresetLibraries {
     pub system: Vec<PromptPreset>,
     pub quantifier: Vec<PromptPreset>,
+    pub objective_check: Vec<PromptPreset>,
     pub impersonate: Vec<PromptPreset>,
     pub options: Vec<PromptPreset>,
 }

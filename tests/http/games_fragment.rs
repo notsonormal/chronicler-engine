@@ -423,6 +423,7 @@ fn settings_with_novel_mode_presets() -> AppSettings {
         mode: NarratorMode::Novel,
         system_prompt_preset_id: "system_novel_choice".to_string(),
         quantifier_prompt_preset_id: "quantifier_novel_choice".to_string(),
+        objective_check_prompt_preset_id: "objective_check_default".to_string(),
         impersonate_prompt_preset_id: "impersonate_novel_choice".to_string(),
         options_prompt_preset_id: "options_novel_choice".to_string(),
     });
@@ -686,6 +687,7 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
         mode: NarratorMode::InteractiveFiction,
         system_prompt_preset_id: "system_if_default".to_string(),
         quantifier_prompt_preset_id: "quantifier_if_choice".to_string(),
+        objective_check_prompt_preset_id: "objective_check_default".to_string(),
         impersonate_prompt_preset_id: "impersonate_if_choice".to_string(),
         options_prompt_preset_id: "options_if_choice".to_string(),
     });
@@ -693,6 +695,7 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
         mode: NarratorMode::Novel,
         system_prompt_preset_id: "system_novel_choice".to_string(),
         quantifier_prompt_preset_id: "quantifier_novel_choice".to_string(),
+        objective_check_prompt_preset_id: "objective_check_default".to_string(),
         impersonate_prompt_preset_id: "impersonate_novel_choice".to_string(),
         options_prompt_preset_id: "options_novel_choice".to_string(),
     });

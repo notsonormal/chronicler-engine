@@ -59,6 +59,7 @@ fn step_label(step: &Step) -> &'static str {
         Step::WritingImpersonateInput => "Writing an Impersonate Input…",
         Step::WritingStoryMemory | Step::WritingAhead => "Writing the story memory…",
         Step::Quantifying => "Quantifying…",
+        Step::CheckingObjectives => "Checking objectives…",
         Step::GeneratingEvent => "Generating event…",
         Step::Options => "Generating options…",
         Step::WritingDraft => "Writing a Draft…",

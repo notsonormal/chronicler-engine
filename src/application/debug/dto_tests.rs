@@ -23,18 +23,22 @@ fn the_debug_state_answers_every_field() {
             DebugObjectiveView {
                 key: "a".to_string(),
                 progress: DebugObjectiveState::Done,
+                quote: Some("Cassie walked out the gate.".to_string()),
             },
             DebugObjectiveView {
                 key: "b".to_string(),
                 progress: DebugObjectiveState::Current { narrations: 2 },
+                quote: None,
             },
             DebugObjectiveView {
                 key: "c".to_string(),
                 progress: DebugObjectiveState::Skipped,
+                quote: None,
             },
             DebugObjectiveView {
                 key: "d".to_string(),
                 progress: DebugObjectiveState::Waiting,
+                quote: None,
             },
         ],
         narration_history_tail: vec![],
@@ -78,7 +82,7 @@ fn the_debug_state_answers_every_field() {
     assert_eq!(
         object["objectives"],
         json!([
-            { "key": "a", "state": "done" },
+            { "key": "a", "state": "done", "quote": "Cassie walked out the gate." },
             { "key": "b", "state": "current", "narrations": 2 },
             { "key": "c", "state": "skipped" },
             { "key": "d", "state": "waiting" },

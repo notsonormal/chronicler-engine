@@ -182,19 +182,23 @@ impl GameViewQuery {
             .objectives
             .iter()
             .map(|objective| {
-                let progress = match state.objectives.get(&objective.key) {
-                    Some(ObjectiveState::Current { narrations, .. }) => {
+                let (progress, quote) = match state.objectives.get(&objective.key) {
+                    Some(ObjectiveState::Current { narrations, .. }) => (
                         DebugObjectiveState::Current {
                             narrations: *narrations,
-                        }
+                        },
+                        None,
+                    ),
+                    Some(ObjectiveState::Done { quote, .. }) => {
+                        (DebugObjectiveState::Done, quote.clone())
                     }
-                    Some(ObjectiveState::Done { .. }) => DebugObjectiveState::Done,
-                    Some(ObjectiveState::Skipped { .. }) => DebugObjectiveState::Skipped,
-                    Some(ObjectiveState::Waiting) | None => DebugObjectiveState::Waiting,
+                    Some(ObjectiveState::Skipped { .. }) => (DebugObjectiveState::Skipped, None),
+                    Some(ObjectiveState::Waiting) | None => (DebugObjectiveState::Waiting, None),
                 };
                 DebugObjectiveView {
                     key: objective.key.clone(),
                     progress,
+                    quote,
                 }
             })
             .collect();

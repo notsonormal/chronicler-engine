@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::application::errors::ApplicationError;
 use crate::domain::model::game::{GameSettings, GameSettingsDefaults, PresetSelection};
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense, NarratorMode};
+use crate::domain::model::utils::settings_defaults;
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GameSettingsFields {
@@ -20,6 +21,8 @@ pub struct GameSettingsFields {
     pub system_preset_id: Option<String>,
     #[serde(default)]
     pub quantifier_preset_id: Option<String>,
+    #[serde(default)]
+    pub objective_check_preset_id: Option<String>,
     #[serde(default)]
     pub impersonate_preset_id: Option<String>,
     #[serde(default)]
@@ -39,6 +42,7 @@ impl From<&GameSettings> for GameSettingsFields {
             narrative_tense: Some(settings.narrative_tense.as_str().to_string()),
             system_preset_id: Some(settings.presets.system_id.clone()),
             quantifier_preset_id: Some(settings.presets.quantifier_id.clone()),
+            objective_check_preset_id: Some(settings.presets.objective_check_id.clone()),
             impersonate_preset_id: Some(settings.presets.impersonate_id.clone()),
             options_preset_id: Some(settings.presets.options_id.clone()),
             options_always_on: settings.options_always_on.then(|| true.to_string()),
@@ -63,6 +67,9 @@ impl GameSettingsFields {
         let presets = PresetSelection::new(
             self.system_preset_id.ok_or_else(incomplete)?,
             self.quantifier_preset_id.ok_or_else(incomplete)?,
+            self.objective_check_preset_id
+                .filter(|id| !id.trim().is_empty())
+                .unwrap_or_else(settings_defaults::default_active_objective_check_prompt_preset_id),
             self.impersonate_preset_id.ok_or_else(incomplete)?,
             self.options_preset_id.ok_or_else(incomplete)?,
         );

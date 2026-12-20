@@ -14,6 +14,7 @@ SEED_DIRS = ("data", "tests/data")
 CONNECTION_SLOTS = (
     "narration_connection_id",
     "quantifier_connection_id",
+    "objective_check_connection_id",
     "impersonate_connection_id",
     "options_connection_id",
 )

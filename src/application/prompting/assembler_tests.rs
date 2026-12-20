@@ -1362,6 +1362,7 @@ fn test_redmist_narration_and_impersonate_match_card_probe_irony_and_own_card_la
         authors_note: "",
         rewrite: None,
         options: None,
+        objective_check: None,
         current_objectives: &[],
         objective_progress:
             crate::domain::model::state::objective_progress::ObjectiveProgress::none(),
@@ -1691,6 +1692,7 @@ fn test_objective_lifecycle_stream_opening_promotion_end_same_message_and_prefix
         ObjectiveState::Done {
             started_at: Some(3),
             ended_at: Some(5),
+            quote: None,
         },
     );
     cycle_two_progress.insert(
@@ -1698,6 +1700,7 @@ fn test_objective_lifecycle_stream_opening_promotion_end_same_message_and_prefix
         ObjectiveState::Done {
             started_at: Some(5),
             ended_at: Some(5),
+            quote: None,
         },
     );
     cycle_two_progress.insert(
@@ -1771,6 +1774,7 @@ fn test_objective_lifecycle_stream_recovers_active_material_and_drops_ended_afte
         ObjectiveState::Done {
             started_at: Some(0),
             ended_at: Some(2),
+            quote: None,
         },
     );
     progress.insert(

@@ -35,3 +35,10 @@ pub fn json_object_in(text: &str) -> Option<&str> {
     let end = text.rfind('}')?;
     text.get(start..=end)
 }
+
+/// Drops a code fence and any text around the JSON array an answer holds.
+pub fn json_array_in(text: &str) -> Option<&str> {
+    let start = text.find('[')?;
+    let end = text.rfind(']')?;
+    text.get(start..=end)
+}

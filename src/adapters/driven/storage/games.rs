@@ -113,6 +113,7 @@ impl Storage {
                     "SELECT COUNT(*) FROM games
                  WHERE active_system_prompt_preset_id = ?1
                     OR active_quantifier_prompt_preset_id = ?1
+                    OR active_objective_check_prompt_preset_id = ?1
                     OR active_impersonate_prompt_preset_id = ?1
                     OR active_options_prompt_preset_id = ?1",
                     [preset_id],

@@ -25,3 +25,24 @@ pub struct Objective {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub material: Vec<String>,
 }
+
+/// One Objective confirmed as done by an Objective check or a `done_by` Trigger.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CompletedObjective {
+    pub key: String,
+    pub quote: Option<String>,
+}
+
+impl CompletedObjective {
+    pub fn without_quote(key: impl Into<String>) -> Self {
+        Self {
+            key: key.into(),
+            quote: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ObjectiveCheckResult {
+    pub done: Vec<CompletedObjective>,
+}

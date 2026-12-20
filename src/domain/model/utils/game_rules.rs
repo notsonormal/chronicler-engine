@@ -6,7 +6,7 @@ use crate::domain::model::agent::Kind;
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::lorebook::{EntryMode, LoadedEntryKey, Lorebook};
 use crate::domain::model::map::MapDef;
-use crate::domain::model::objective::Objective;
+use crate::domain::model::objective::{CompletedObjective, Objective};
 use crate::domain::model::quantifier::{
     CharacterTransition, CharacterTransitions, CharacterTransitionType, QuantifierResult,
 };
@@ -48,7 +48,7 @@ pub struct RulesOutcome {
 pub fn apply(
     mut state: SwipeState,
     result: &QuantifierResult,
-    done_objectives: &[String],
+    done_objectives: &[CompletedObjective],
     world: &GameWorld<'_>,
     kind: Kind,
     current_message: i64,
@@ -119,14 +119,14 @@ pub fn objectives_done_by(
     state: &SwipeState,
     trigger_key: &str,
     objectives: &[Objective],
-) -> Vec<String> {
+) -> Vec<CompletedObjective> {
     objectives
         .iter()
         .filter(|objective| {
             state.objectives.is_current(&objective.key)
                 && objective.done_by.as_deref() == Some(trigger_key)
         })
-        .map(|objective| objective.key.clone())
+        .map(|objective| CompletedObjective::without_quote(objective.key.clone()))
         .collect()
 }
 
@@ -134,7 +134,7 @@ fn objectives_done_by_immediate_triggers(
     state: &SwipeState,
     matching: &[&Trigger],
     world: &GameWorld<'_>,
-) -> Vec<String> {
+) -> Vec<CompletedObjective> {
     let mut ended = Vec::new();
     for objective in state.objectives.current_objectives(world.objectives) {
         let Some(done_by) = objective.done_by.as_deref() else {
@@ -153,7 +153,7 @@ fn objectives_done_by_immediate_triggers(
         // Decision 17: a `done_by` Trigger with an event Narration ends its Objective in the
         // event Narration's Swipe state, never in the matching Narration's state.
         if matched && trigger.narration.is_none() {
-            ended.push(objective.key.clone());
+            ended.push(CompletedObjective::without_quote(objective.key.clone()));
         }
     }
     ended

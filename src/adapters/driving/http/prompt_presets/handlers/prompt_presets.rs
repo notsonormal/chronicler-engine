@@ -35,6 +35,7 @@ fn presets_template(
     let libraries = PresetLibraries {
         system: presets.list_presets(PresetType::System)?,
         quantifier: presets.list_presets(PresetType::Quantifier)?,
+        objective_check: presets.list_presets(PresetType::ObjectiveCheck)?,
         impersonate: presets.list_presets(PresetType::Impersonate)?,
         options: presets.list_presets(PresetType::Options)?,
     };

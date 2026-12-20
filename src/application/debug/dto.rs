@@ -34,6 +34,8 @@ pub struct DebugObjectiveView {
     pub key: String,
     #[serde(flatten)]
     pub progress: DebugObjectiveState,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quote: Option<String>,
 }
 
 #[derive(Clone, Serialize)]
