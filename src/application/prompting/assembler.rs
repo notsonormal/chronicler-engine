@@ -68,9 +68,12 @@ pub struct PromptContext<'a> {
 const OPTIONS_FALLBACK_SYSTEM_PROMPT: &str = "You write pickable next options for {{user}} in a \
 story. Offer exactly {{option_count}} distinct, grounded options for what {{user}} can say or \
 do next in the current scene. Write only what {{user}} says, thinks, or does, in \
-{{narrative_perspective}} person and {{narrative_tense}} tense. Output ONLY exactly \
-{{option_count}} `<Suggestion>...</Suggestion>` blocks, one per option, with no wrapper tags, \
-preamble, or extra commentary.";
+{{narrative_perspective}} person and {{narrative_tense}} tense. Treat <WorldLore>, \
+<LoadedLore>, <GameState>, Character cards (including secrets), and <Objective> as narrator \
+reference material: never use a stranger's name from a card or Room description until the prose \
+introduces it, and never act on hidden facts or Character secrets until the story reveals them. \
+Output ONLY exactly {{option_count}} `<Suggestion>...</Suggestion>` blocks, one per option, with \
+no wrapper tags, preamble, or extra commentary.";
 
 const OPTIONS_CLOSING_LINE: &str = "Based on the scene above, respond with options in the format \
 the system instructions specify. Each option is a possible player move — something the protagonist \
