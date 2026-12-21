@@ -45,6 +45,7 @@ The engine offers a strict line or one open space. What is missing is the middle
 - **No whole plot in the prompt.** It is a hack, and it does not scale to a bigger story.
 - **Later Objectives must not end early.** Code should make sure of it. This is already built ([ticket 38](../issues/38-build-objective-check-respects-needs-and-recent-proof.md)): the Objective check asks only about current Objectives and the next one.
 - **Nudges and events are too vaguely divided.** Entering the bar and Laurie's breakdown should be events. Events should be lighter and more flexible, so that they do not feel out of place.
+- **Dinner waits for the player to leave and come back.** The dinner event must not happen while he is still in the house after breakfast.
 - **Two roles for a Character.** Cassie comes to the player and wants to sneak out. Monika is someone the player may happen to meet.
 - **An extra Message has its own meaning.** An event adds a Message, and a Nudge only changes the next one. Working the push into the story feels more natural. An extra Message feels more special, as if something dramatic happens. He is not sure whether to keep both.
 - **Time and days are left out for now.** They would be one more variable to control.
@@ -88,6 +89,8 @@ An event decides two things at once: that something happens, and that it gets it
 | **Inside the next Narration** | Nudge | Missing today: entering the bar, Laurie's breakdown, meeting Monika |
 | **As its own Message** | Not useful | Event: the kidnapping, the knock, the alarm |
 
+The missing one is not a third kind of thing. It is an event without the extra Message.
+
 A possible rule: something gets its own Message when the world interrupts the player. It goes inside the next Narration when it grows out of what he does or where he is. The extra Message then stays rare and special.
 
 One cost is known. A Nudge acts on the state before the next Narration, so it shows one Narration after the player enters a place. An event follows the arrival at once.
@@ -127,12 +130,14 @@ Parts 1 and 3 need each other. Small scenes give the engine facts, and the quest
 
 Our World has the wrong order. Cassie asks for the plaza at breakfast, so the plaza is an outing and not a search for clues. The source runs like this (known, `~/.local/share/chronicler-evidence/new-worlds/pk-girl-decoded.txt`):
 
-1. Breakfast. Ethan starts his search.
-2. Laurie suggests the plaza, because somebody there may know something (l.189030). Cassie would love to come, "but I guess I shouldn't" (l.209162).
+1. Breakfast. Laurie asks the player to go to Ethan, and she stays at home (l.187889). Ethan finds a way in, but the password can take all day: "you may want to come back later" (l.188355).
+2. Back in the kitchen, Laurie says "There must be something else we can do..." (l.98193). Cassie remembers that the kidnappers talked about a "silo" (l.188974). Laurie suggests the plaza, because somebody there may know (l.189030). So Ethan's wait and Cassie's memory are the reason for the plaza.
 3. The player goes alone. Someone hands him Katryn's card, and she talks to him in the cafe. Monika is there shopping, and can ride home with him.
 4. Back home, Cassie is bored and whispers "wanna take me to the park?" (l.209178). The choices are to refuse, to send her to her sister, or to sneak out. The chance ends when dinner is almost ready (l.123360 to 123400).
 5. At dinner, Laurie asks how the plaza went (l.128193). Then comes the knock.
-6. That night, the player meets Katryn, and it is Octal's trap.
+6. That night, the player meets Katryn, and it is Octal's trap. Meanwhile Ethan phones Laurie about a "breakthrough". She goes to him early the next morning, and is taken there (l.209256).
+
+Our World kept none of the links between these scenes (known): Cassie's memory of the silo, Ethan's "come back later", and his phone call to Laurie.
 
 Cassie never goes to the plaza alone. She goes only when the player takes her.
 
