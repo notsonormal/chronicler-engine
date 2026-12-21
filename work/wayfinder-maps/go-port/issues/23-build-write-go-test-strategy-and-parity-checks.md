@@ -1,7 +1,7 @@
 # Build: write Go test strategy and tighten browser test assertions
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 21, 27
 
 ## Question
