@@ -397,11 +397,11 @@
             },
             {
                 "id": "industrial_site",
-                "name": "Industrial Site",
+                "name": "Gammex Industrial Site",
                 "rooms": [
                     {
                         "id": "outside_the_site",
-                        "name": "Industrial Site: Outside",
+                        "name": "Gammex Industrial Site: Outside",
                         "description": "The back entrance to an industrial site situated to the west, most of which cannot be seen past a high stone wall, save for a distant chimney-like structure or two. There is a wide door set into this wall that does not open by the use of knob or handle, as these conventions are not present. The motorcycle is parked here.",
                         "exits": {
                             "west": "warehouse"
@@ -412,7 +412,7 @@
                     },
                     {
                         "id": "warehouse",
-                        "name": "Industrial Site: Warehouse",
+                        "name": "Gammex Industrial Site: Warehouse",
                         "description": "This room is quite large. The greater part of it is filled with tightly packed rows of crates stacked tall and neatly. An empty aisle exists between these crates down the center of the room, and along its perimeter. Spanning the far end of the warehouse is a ledge about a man's height off the ground, with an exit at the southern end of it. The only exit at ground level is the door to the east.",
                         "exits": {
                             "east": "outside_the_site"
@@ -423,7 +423,7 @@
                     },
                     {
                         "id": "road_at_night",
-                        "name": "Industrial Site: Road at Night",
+                        "name": "Gammex Industrial Site: Road at Night",
                         "description": "A lonesome road that runs straight for a great distance. A thick forest of dark and unsightly trees borders it on both sides. There are no man-made structures to be seen other than the road itself. There are no vehicles passing at this lifeless hour of night.",
                         "exits": {},
                         "navigation_description": "You can follow the road back toward the city and Monika's house.",

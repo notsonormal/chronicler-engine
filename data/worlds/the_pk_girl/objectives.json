@@ -31,7 +31,7 @@
     {
         "key": "the_small_window",
         "direction": "The grey office building across from the bar is locked up and watched from inside, yet Laurie believes Cassie is somewhere beyond its walls and will not give up. A small window sitting just above a dumpster in the east alley offers the only unguarded way in.",
-        "done_when": "{{user}} and Laurie have got into the grey building.",
+        "done_when": "Laurie is inside the grey building with {{user}}.",
         "needs": [
             "the_bridge_lead"
         ],
@@ -42,7 +42,7 @@
     {
         "key": "the_run",
         "direction": "The grey building is on alert, and armed guards are closing in through the halls. Cassie is somewhere below, and the only ways down are the hatchway off the copy room or the manhole in the west alley. Laurie fights panic as she looks for her sister.",
-        "done_when": "{{user}} and Laurie have got away from the guards and found the way down to where Cassie is held.",
+        "done_when": "{{user}} and Laurie have found the hatchway or the manhole that leads down to the cellar where Cassie is held.",
         "needs": [
             "the_small_window"
         ],
@@ -64,7 +64,7 @@
     {
         "key": "away_from_the_grey_building",
         "direction": "Cassie is shaking and desperate to leave, and Laurie, bruised from the cellar, fears more men are already on their way. Monika's house is the only place Laurie trusts. If PK broke into the open during the rescue, the shock of being seen hangs heavily between the sisters and {{user}}; if it did not, PK stays unmentioned.",
-        "done_when": "{{user}}, Laurie and Cassie have escaped the grey building and reached safety with Monika.",
+        "done_when": "Laurie and Cassie are with {{user}} at Monika's house.",
         "needs": [
             "the_rescue"
         ],
@@ -98,7 +98,7 @@
     },
     {
         "key": "the_empty_chair",
-        "direction": "Dawn is near, and Laurie went to wait at Ethan's den. Something is badly wrong there, while Monika and Cassie remain worn out and uneasy back at the house.",
+        "direction": "Dawn is near, and Laurie went on to Ethan's den to wait, leaving {{user}} behind if she had been with him. Something is badly wrong there, while Monika and Cassie remain worn out and uneasy back at the house.",
         "done_when": "{{user}} has learned that Laurie was taken.",
         "needs": [
             "the_second_day"
@@ -122,7 +122,7 @@
     {
         "key": "the_valley_road",
         "direction": "Time is running against Laurie while Cassie and Monika wait frightened at the house. R.O.S.A.'s hidden base waits past the valley road, east through a narrow pass between the mountains.",
-        "done_when": "{{user}} has found R.O.S.A.'s base and got in.",
+        "done_when": "{{user}} has got inside R.O.S.A.'s base.",
         "needs": [
             "where_is_the_base"
         ],
@@ -144,7 +144,7 @@
     },
     {
         "key": "the_switch",
-        "direction": "Laurie is trapped behind the forcefield, urging {{user}} not to linger beside her. Only the switch in the control room drops the barrier, and Chadwick, left in charge while his leader is away, is determined to stop {{user}} from reaching it.",
+        "direction": "Laurie is trapped behind the forcefield, urging {{user}} to hurry and get her out. Only the switch in the control room drops the barrier, and Chadwick, left in charge while his leader is away, is determined to stop {{user}} from reaching it.",
         "done_when": "The forcefield is down and Laurie is free.",
         "needs": [
             "the_empty_complex"
@@ -167,7 +167,7 @@
     },
     {
         "key": "the_sunset",
-        "direction": "Octal is beaten or gone, and the danger over the silo has finally lifted. The low sun stains the valley crimson, leaving Laurie and {{user}} a quiet moment to watch it go down before heading home.",
+        "direction": "Octal is beaten or gone, and the danger over the silo has finally lifted. The low sun stains the valley crimson, leaving Laurie and {{user}} a quiet moment to watch it go down before they head home together: Laurie stays at {{user}}'s side after the roof, and Cassie and Monika wait for them both.",
         "done_when": "{{user}} and Laurie have watched the sun set from the silo.",
         "needs": [
             "the_roof"
