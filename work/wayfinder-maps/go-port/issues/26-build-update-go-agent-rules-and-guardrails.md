@@ -30,6 +30,7 @@ Verified in `/workspace/chronicler-engine-go` at `9cc7b76` (re-read live files a
    - **Parse immutable embedded assets once:** Cache embedded `html/template` trees and static embedded assets once via `sync.Once` rather than re-parsing per app/request instance (proven in Ticket 21).
    - **In-process CLI tests:** Test CLI subcommands (`cmd/chronicler`) through in-process entrypoints (`runExport`), not by spawning `go build` inside `go test` (proven in Ticket 21).
    - **Keep TLA+ models, diagrams, and gated tests aligned with code:** Whenever a `jobs.Engine`, `revision.Ledger`, or `games` side effect changes, update the matching TLA+ model (`models/*/*.tla`), regenerate `docs/diagrams/`, and follow the automatic gate discovery convention for `CHRONICLER_TLC` / `CHRONICLER_FULL_RAPID` tests (proven in Tickets 21 & 25; also closes the Go half of `retro 238`).
+   - **Run the TLA+ verification script on demand:** after editing any file under `models/` or the traced code (the Job engine, screen sync or Game life), run the model-checking and trace-validation script from ticket 25 (`scripts/tla_verify.sh` or the name ticket 25 chose) before committing. Model checking stays out of the automatic gate.
 
 ## Plan
 
@@ -39,7 +40,7 @@ Verified in `/workspace/chronicler-engine-go` at `9cc7b76` (re-read live files a
    - Add the 5 proven Go judgement rules above in crisp, active-voice, non-redundant prose (each 1–3 sentences; state *why* and the concrete Go idiom, not boilerplate), and update the `Tests` pointer from `docs/design.md` to `docs/testing.md`.
    - Do not duplicate rules already enforced by `golangci-lint`, `gofmt`, or `internal/guardrails` (only mention a guardrail if it explains a non-obvious judgement call).
 3. **Update `/workspace/chronicler-engine-go/AGENTS.md`:**
-   - Add lean navigation pointers to the exact files created by Tickets 21–25: `docs/testing.md`, `ENVIRONMENT.md`, `docs/diagrams/README.md`, `docs/design.md`, and `scripts/gate_slot.py` (noting that `scripts/gate.sh` acquires `gate_slot` automatically while `scripts/changed.sh` stays unlocked for fast edits).
+   - Add lean navigation pointers to the exact files created by Tickets 21–25: `docs/testing.md`, `ENVIRONMENT.md`, `docs/diagrams/README.md`, `docs/design.md`, and `scripts/gate_slot.py` (noting that `scripts/gate.sh` acquires `gate_slot` automatically while `scripts/changed.sh` stays unlocked for fast edits). Add the on-demand TLA+ verification command from ticket 25 and when to run it (models or traced code changed) or point to `docs/testing.md` and the script's header where that rule lives.
    - Replace the prose "Run one heavy build or test run at a time" line with a crisp pointer to `scripts/gate_slot.py` and `ENVIRONMENT.md`, and keep `AGENTS.md` short (target `<= 65` lines; progressive disclosure — point to `docs/testing.md` and `ENVIRONMENT.md` instead of pasting their contents into `AGENTS.md`).
    - **Preserve** the existing 4-line "shared files are copies" section untouched (Ticket 19 deletes it atomically with `shared.lock` and `scripts/sync_shared.py` at the switch).
 4. **Run mandatory self-reviews on `AGENTS.md` and `CODING_STANDARDS.md`:**

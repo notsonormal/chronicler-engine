@@ -1,14 +1,22 @@
-# Build: generate TLC-verified Mermaid diagrams for Go's three TLA+ models
+# Build: verify the TLA+ models on demand and generate TLC-verified Mermaid diagrams
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 21, 22
 
 ## Question
 
-Can we generate human-readable, TLC-verified Mermaid state and sequence diagrams from Go's three clean-room TLA+ models (`d1`, `screen`, `game_life`) and catch stale diagrams automatically in the gate?
+Can we give the Go repo one on-demand command that checks the TLA+ models and the code against them, run trace validation in the gate only when the models or the traced code changed (owner decision below), and generate TLC-verified Mermaid diagrams with a staleness check?
 
 ## Context
+
+- **Owner direction (2026-12-21):** model checking stays out of the automatic gate because it is slow, and the owner's plan is to run it when the job needs it. The owner also asked: "Wouldn't it logically make sense to say, okay, we're going to do the TLA model, so let's run trace validation just before that?" The coordinator proposed one verification script that runs model checking first and then trace validation, and a gate that runs trace validation only when `models/` or the traced code changed compared with `main`.
+- **Decision for the owner at the start of this ticket (recommendation: b):**
+  - (a) keep trace validation in every gate, as today (58 s every time);
+  - **(b) run trace validation in the gate only when `models/` or the Job, screen-sync or Game-life code changed compared with `main`** (keeps the automatic check and drops the 58 s on unrelated edits);
+  - (c) run trace validation only on demand, together with model checking.
+  - Ask the owner once with the measured cost and wait for the ruling before changing `scripts/gate.sh`. Until then, leave the gate as it is.
+- **Drift 2 (owner-approved home):** no script model-checks the models. TLC runs only `Trace.cfg` (trace validation). The 9 `d1` configs, `ScreenSync.cfg` and `GameLife.cfg` ran by hand once when each slice landed, and the 2 `d1` refused logs run in no test. Ticket 28 must change the `d1` model (the Objective check in the Job) and ticket 26 tells agents to edit models, so a script must re-check an edited model.
 
 - **Repos and baseline [K]:** Go repo at `/workspace/chronicler-engine-go` (start from latest Go `main` after Tickets 21 and 22 merge); Rust archive/tracker at `/workspace/chronicler-engine`. Go toolchain is at `~/.local/go/bin`. Work in a linked Go worktree and merge to Go `main` + push when done.
 - **Public-repo hygiene rule [K]:** Every Go branch name, commit message, code comment, doc, and test name must pass `./scripts/public_check.sh` (0 findings). Never write Rust ticket numbers, `ticket`, `issue <n>`, `wayfinder`, `language-port`, `work/`, `/workspace`, or `/home/` in the Go repo.
@@ -32,7 +40,18 @@ Verified in `/workspace/chronicler-engine-go` at `9cc7b76`:
 
 ## Plan
 
-1. **Inspect Rust's diagram pipeline for design patterns (read-only):**
+1. **Add the on-demand model verification script (`scripts/tla_verify.sh` or similar, public-safe name):**
+   - Run TLC model checking for every model configuration in the repo: `models/d1/*.cfg` (the 9 configs), `models/screen/ScreenSync.cfg` and `models/game_life/GameLife.cfg` (exclude `models/toy/`).
+   - Then run trace validation: the static logs under `models/*/logs/*.ndjson` via `scripts/tlc_check.sh` and the live gated tests (`CHRONICLER_TLC=1`).
+   - Print each step's name and time; exit non-zero on the first failure with the failing config or log named. One TLC run uses up to 2 GiB (`TLC_HEAP`); document the memory need.
+   - Prove it catches an edited model: change one rule in a model temporarily, show the script fails, restore it.
+   - Record the script's run time in this ticket's Answer (expected several minutes; that is why it is not in the gate).
+2. **Make trace validation conditional in the gate, following the owner's ruling:**
+   - If (b): compute the changed files compared with `main` (or the merge base) with `git diff --name-only`; run the existing `traces()` step when any path under `models/` or the traced code packages changed (`internal/application/jobs`, `jobbridge`, `observe`, `internal/adapters/http/server`, `revision`, `games`, `jobbridge`, `scenarios` trace tests, and the trace toolkit), else print that the step was skipped and which paths trigger it. Keep the guardrail that no gated test is skipped by accident working with this. The gate still runs the fast model-check staleness check.
+   - If (c): remove `traces()` from the gate and put trace validation under the on-demand script; document the rule in `AGENTS.md` via ticket 26.
+   - Update `scripts/gate.sh` comments and the docs that describe the gate (ticket 23's `docs/testing.md`, ticket 24's `ENVIRONMENT.md` if it names the step).
+3. **Record the model-check rule for agents:** write in this ticket's Answer the exact trigger (run `scripts/tla_verify.sh` after editing any file under `models/` or the traced code) so ticket 26 can add it to `AGENTS.md` / `CODING_STANDARDS.md`.
+4. **Inspect Rust's diagram pipeline for design patterns (read-only):**
    - Read `/workspace/chronicler-engine/.agents/skills/verify-gate/diagrams/` and `check.py` (plus a sample of `docs/diataxis/reference/diagrams/*.md`) to see what makes the generated state and sequence diagrams clear and maintainable (clean labels, plain `CONTEXT.md` words, input-hash header for staleness, TLC verification of every rendered sequence).
 2. **Design and build a small, Go-native diagram generator (`scripts/diagrams/` or Go tool under `cmd/`/`scripts/`):**
    - Prefer pure Go or Python (already required by `scripts/gate.sh`) — do **not** add a new runtime dependency just for diagrams unless Node/already-installed tooling is strictly cleaner.
@@ -69,6 +88,8 @@ Verified in `/workspace/chronicler-engine-go` at `9cc7b76`:
 ## Done when
 
 1. `/workspace/chronicler-engine-go/docs/diagrams/README.md` and generated Mermaid state + sequence diagrams exist for all three Go models (`models/d1/`, `models/screen/`, `models/game_life/`), with every sequence backed by a TLC-validated log under `models/*/logs/`.
-2. A fast (`< 1 s`) staleness check runs in `./scripts/gate.sh` (or `internal/guardrails`), proved to fail on stale input and pass when freshly generated.
-3. `./scripts/gate.sh` passes green end-to-end and `./scripts/public_check.sh` reports 0 findings.
-4. Changes are merged to Go `main` and pushed, and this ticket's Answer lists the generated diagram files, generator command, staleness check runtime, and commit SHA.
+2. The on-demand script model-checks every config (`models/d1/*.cfg`, `ScreenSync.cfg`, `GameLife.cfg`, excluding `models/toy/`) and then runs trace validation; it fails on an edited model and its run time is recorded.
+3. The owner's ruling on trace validation in the gate is applied: either a conditional step that runs only when `models/` or the traced code changed (b) or an on-demand-only step (c), with the trigger documented in the Answer for ticket 26.
+4. A fast (`< 1 s`) staleness check runs in `./scripts/gate.sh` (or `internal/guardrails`), proved to fail on stale input and pass when freshly generated.
+5. `./scripts/gate.sh` passes green end-to-end and `./scripts/public_check.sh` reports 0 findings.
+6. Changes are merged to Go `main` and pushed, and this ticket's Answer lists the generated diagram files, generator command, staleness check runtime, script run time, the owner's ruling, and commit SHA.

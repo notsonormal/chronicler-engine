@@ -48,6 +48,7 @@ Verified at Rust `main` `b091aba0` and Go `main` `9cc7b76`:
    - Keep it generic and public-safe (no private machine hostnames like `galway-minipc`, no `/workspace/...` or `/home/...` paths — verify with `public_check.sh`).
 4. **Refresh `docs/design.md` and adapt owner-approved docs:**
    - Update `docs/design.md` so the package layout, line/module descriptions, and architecture match the real 47-package Go codebase (removing stale slice-1 / pre-consolidation text while preserving D1 §7 and D2 §9 decisions).
+   - **Drift 7 (owner-approved home):** `docs/design.md` §15 says a guardrail fails when git tracks `.env`, but no such test exists. Either add the guardrail in ticket 22 or correct the sentence so it describes the real rule; do not leave a claim of a check that does not exist.
    - Port/adapt only the `docs/diataxis/` files the owner approved in Step 1, rewritten accurately for Go's actual packages, types, and `CONTEXT.md` terminology (no Rust type names or file paths).
    - Apply the owner-approved `docs/fit-notes.md` disposition (if any spec clarifications go into Rust `docs/specs/`, update Rust `docs/specs/` with owner sign-off; do not run `scripts/sync_shared.py`: the catch-up ticket 28 syncs them, per the map's "Order to the switch").
 5. **Verify with the gate:**
@@ -73,6 +74,6 @@ Verified at Rust `main` `b091aba0` and Go `main` `9cc7b76`:
 
 1. The owner has approved the 18-file `docs/diataxis/` keep/adapt/drop table and `docs/fit-notes.md` disposition.
 2. `/workspace/chronicler-engine-go/README.md` and `/workspace/chronicler-engine-go/ENVIRONMENT.md` exist, are accurate, and pass `./scripts/public_check.sh` with 0 findings.
-3. `/workspace/chronicler-engine-go/docs/design.md` matches the actual 47-package Go architecture with zero stale slice-1 sediment, and all owner-approved docs are adapted accurately for Go.
+3. `/workspace/chronicler-engine-go/docs/design.md` matches the actual 47-package Go architecture with zero stale slice-1 sediment (including the false `.env` guardrail claim, drift 7), and all owner-approved docs are adapted accurately for Go.
 4. `./scripts/gate.sh --no-browser` (and full `./scripts/gate.sh` if specs synced) passes green, and `./scripts/public_check.sh` reports 0 findings.
 5. Changes are merged to Go `main` and pushed, and this ticket's Answer records the commit SHA, the approved 18-file table, and `docs/fit-notes.md` disposition.
