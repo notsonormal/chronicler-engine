@@ -1,7 +1,7 @@
 # Build: the Objective call
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: [27](27-build-options-read-the-narrators-story.md), [32](32-build-objectives-with-needs.md)
 
 ## Question
@@ -55,3 +55,12 @@ Add one engine call after each Narration that asks whether the outcome of each O
 
 - **A wrong "yes" on a far Objective.** The call asks about every Objective that has not ended, so a far "yes" can skip most of the story. The outside check lists every "yes". The playtest round counts the wrong ends (decision 43).
 - **The cost.** The prompt is about the narrator's size, about 14,000 tokens. Report the cached and uncached tokens of the outside check's calls.
+
+## Answer
+
+Built and merged into `new-worlds/integration` (commits `3eae8548`, `0129e64e`, `de4418e6`, and `293914a1`).
+
+- Added the `ObjectiveCheck` role, call kind, preset type, built-in preset, optional Settings connection slot (falling back to the Quantifier's Connection), and prompt builder on `PromptAssembler` reading the narrator's story.
+- Ran `ObjectiveCheck` concurrently with the Quantifier after each Narration, event Narration, and Retrigger (never after Impersonate), storing completion quotes on the Swipe state and debug view.
+- Updated `scripts/eval/request_staleness.py`, docs, `CONTEXT.md`, and verified the gate model.
+- Later hardened by [ticket 38](38-build-objective-check-respects-needs-and-recent-proof.md) to restrict asked Objectives to the active frontier after Round-1 multi-Objective skips. Stale quote guarding is tracked in [ticket 44](44-grilling-guard-against-stale-objective-check-quotes.md).

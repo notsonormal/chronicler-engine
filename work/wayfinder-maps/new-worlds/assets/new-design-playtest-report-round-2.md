@@ -1,6 +1,6 @@
 # Targeted verification across Chapters 1 to 7: Round-2 report
 
-Ticket: [Task: targeted verification across Chapters 1 to 7](../issues/41-task-targeted-verification-across-chapters-1-to-7.md). Runs of 2026-12-21 on `new-worlds/integration` (`d3154a4c`, with Tickets 38, 39, and 40 merged). Compares with [the Round-1 playtest report](new-design-playtest-report.md). Every claim is known from the stored packs and story reviews unless marked inferred.
+Ticket: [Task: targeted verification across Chapters 1 to 7](../issues/41-task-targeted-verification-across-chapters-1-to-7.md). Runs of 2026-12-21 on `new-worlds/integration` (`d3154a4c`, with Tickets 38, 39, and 40 merged). Compares with [the Round-1 playtest report](new-design-playtest-report.md). Visual flow diagram and per-pack review snapshot: [pk-girl-round2-overview.html](pk-girl-round2-overview.html). Every claim is known from the stored packs and story reviews unless marked inferred.
 
 ## Pass/fail scorecard
 

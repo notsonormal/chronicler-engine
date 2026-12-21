@@ -1,7 +1,7 @@
 # Build: the story frame and the writing style
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: none (decisions 48–50 resolved; [tickets 27](27-build-options-read-the-narrators-story.md) and [31](31-task-the-demo-check.md) merged)
 
 ## Question
@@ -50,3 +50,12 @@ Give each World two new fields, "Story frame" and "Writing style". Move the two 
 ## Failure modes
 
 - **A player's edited preset copy.** It keeps its old lines, and a World's new fields then add to them. Say so in the docs of the two fields.
+
+## Answer
+
+Built and merged into `new-worlds/integration` (commits `31e22434`, `84049670`, and `cf77b180`).
+
+- Added `story_frame` and `writing_style` to `WorldCard`, `WorldManifest`, JSON schema, SQLite storage, and the New and Edit World forms beside Global Rules.
+- Split the shared narrator presets so twists and prose voice move out of the shared presets and expand through `<StoryFrame>` and `<WritingStyle>` placeholders (adding nothing when empty).
+- Wired both fields into Narrator, Event, Impersonate, Options, Draft, Objective check, and Story memory writer (omitted only from the Quantifier), and moved the existing twist and voice lines into Redmist Estate and Death Flag.
+- Updated `docs/specs/`, reference docs, and `CONTEXT.md`, with no preset-copy migration for old databases (decision 50).
