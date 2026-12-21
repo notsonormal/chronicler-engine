@@ -22,7 +22,7 @@ Every card list renders in Character id order.
 The layers sit in these prompt parts, in this order:
 
 1. The system part holds Layer 0.
-2. The first user part holds Layers 1 to 3. Before any history cut, it also holds keyed entries and `<ObjectiveStarted>` blocks anchored at opening. After a history cut, it holds `<StoryMemory>`, any post-cut `<LoadedLore>` block, and post-cut `<ObjectiveStarted>` blocks for active Objectives with keyed material.
+2. The first user part holds Layers 1 to 3. Before any history cut, it also holds keyed entries and `<ObjectiveStarted>` blocks anchored at opening. After a history cut, it holds `<StoryMemory>`, any post-cut `<LoadedLore>` block, and post-cut `<ObjectiveStarted>` blocks for `current` Objectives with keyed material.
 3. One prompt part for each history entry holds Layer 4, with any keyed `<LoadedLore>` block and Objective lifecycle blocks (`<ObjectiveStarted>`, `<ObjectiveEnded>`) anchored at that Message placed right after it.
 4. Layers 5 to 9 and the post-history splice join the last prompt part of the list when it is a `user` part. That part is the last history entry, or the first `user` part when no entry is kept. Otherwise they make one new final `user` part. So the end of the list never has two `user` parts in a row that the blocks made. The assembler does not merge entries of one role. A cut can leave an Input as the first history entry, next to the first `user` part.
 
@@ -35,11 +35,11 @@ The layers sit in these prompt parts, in this order:
 | 4 | History | Chat History | one prompt part for each entry | The conversation history, wrapped and cut as the History section says, with `<LoadedLore>`, `<ObjectiveStarted>`, and `<ObjectiveEnded>` blocks anchored after matching Messages |
 | 5 | Game State | Context | last `user` | `<GameState>` current room name and description |
 | 6 | Characters Present | Character Description | last `user` | `<CharactersPresent>` comma-separated names of the Characters in the current Room, in id order, or `nobody` |
-| 7 | Author's Note | Author's Note | last `user` | `<AuthorsNote>` the Author's Note of the Game, `<Objective>` a plan lead-in and the directions of all `current` Objectives in World order, then `<Nudge>` a fixed lead-in (`The narrator may let the Characters or the world bring this up, and the player may decline it.`) and the text of each due nudge Trigger. Each block is left out when blank. `<Objective>` and `<Nudge>` show on Narration, event Narration, Options, and Rewrite of a Narration calls. Impersonate, Draft of an Input, Objective check, and the Quantifier leave both blocks out |
+| 7 | Author's Note | Author's Note | last `user` | `<AuthorsNote>` (the Author's Note), `<Objective>` (a plan lead-in and `current` Objective directions in World order), and `<Nudge>` (a lead-in for optional world beats and each due nudge). Each block is left out when blank. `<Objective>` and `<Nudge>` show on Narration, event Narration, Options, and Draft of a Narration calls. Impersonate, Draft of an Input, Objective check, and the Quantifier leave both blocks out |
 | 8 | User Input | User Message | last `user` | `<PlayerInput>` sanitized current player input. Left out when it is blank, or when its text is the last history entry already |
 | 9 | Guide | — | last `user` | Transient guide text on a Guided Generation. Left out otherwise, or when it is blank |
 
-The narrator makes the `<PlayerInput>` layer from the kind of the generation (see Narration System). On a Draft call, a `<Rewrite>` layer takes the place of Layers 8 and 9. On an Options call, any `<Direction>` from `/options`, the dramatic-irony sentence, and the Options closing request take the place of Layers 8 and 9. On an Objective check call, `<ObjectiveCheck>` takes the place of Layers 8 and 9. It lists each `current` or immediate next `waiting` Objective that has a `done_when` sentence and no `done_by` Trigger.
+The narrator makes the `<PlayerInput>` layer from the kind of the generation (see Narration System). On a Draft call, a `<Rewrite>` layer takes the place of Layers 8 and 9. On an Options call, any `<Direction>` from `/options`, the dramatic-irony sentence, and the Options closing request take the place of Layers 8 and 9. On an Objective check call, `<ObjectiveCheck>` takes the place of Layers 8 and 9. It lists each askable Objective on the active frontier.
 
 ## Lorebook and Loaded Entries
 
@@ -66,7 +66,7 @@ After a history cut, pre-cut entries appear in a post-cut `<LoadedLore>` block r
 
 Objective starts and ends render as append-only blocks in the history stream, in World Objective order. When an Objective becomes `current` at a Message, `<ObjectiveStarted>` appends at that Message with the Objective key and any keyed lore entries in its `material`. When an Objective ends (`done` or `skipped`) at a Message, `<ObjectiveEnded>` appends at that Message with the Objective key and its end status. When one Objective ends at a Message and another starts there, `<ObjectiveEnded>` sits before `<ObjectiveStarted>`. When the same Objective starts and ends at one Message, `<ObjectiveStarted>` sits before `<ObjectiveEnded>`.
 
-When a history cut drops the Message where a `current` Objective started and that Objective has keyed `material`, `<ObjectiveStarted>` returns after `<StoryMemory>` and any post-cut `<LoadedLore>` block. Once an Objective ends, a history cut drops its `<ObjectiveStarted>` block. Objective `material` renders only inside `<ObjectiveStarted>` and never enters `loaded_entries` or `<LoadedLore>`.
+When a history cut drops the Message where a `current` Objective started and that Objective has keyed `material`, `<ObjectiveStarted>` returns after `<StoryMemory>` and any post-cut `<LoadedLore>` block. Once an Objective ends, a history cut drops its `<ObjectiveStarted>` block. Objective `material` renders only inside `<ObjectiveStarted>` and never enters loaded entries or `<LoadedLore>`.
 
 ## History
 
@@ -122,9 +122,9 @@ The template engine substitutes template variables into author-controlled text a
 
 An empty Story frame or Writing style expands to nothing and leaves no tag, no lead-in line, and no extra blank line.
 
-In the Narrator, Impersonate, Objective check, and Options calls, the text covers the preset fields, the Author's Note, and each Objective material entry. It also covers the World, lore entry, Room, Persona, Character, and rule text. The Narrator and Options calls also cover each Objective direction and each due Trigger nudge. Objective check receives each Objective `done_when` sentence and omits Objective directions and Trigger nudges.
+In Narration, event Narration, Draft, Impersonate, Objective check, and Options calls, `PromptAssembler` renders preset fields, Author's Note, and each Objective material entry. It also renders World, lore entry, Room, Persona, Character, and rule text. Narration, event Narration, Draft of a Narration, and Options also render each Objective direction and due Trigger nudge. Objective check renders each askable Objective's `done_when` sentence and omits Objective directions and Trigger nudges.
 
-The story memory writer also receives the World's Story frame and Writing style when non-empty. In the Quantifier call, it covers the preset text and the present Characters' descriptions. That call always uses third person and past tense, and it omits Story frame and Writing style.
+The story memory writer and the Quantifier build prompts outside `PromptAssembler`. The story memory writer fills Persona name, Story frame, and Writing style into its Character cards and World guidance. The Quantifier fills Persona fields into its preset text and present Characters' descriptions. It uses third person and past tense, omitting Story frame and Writing style.
 
 ## Prompt Presets
 

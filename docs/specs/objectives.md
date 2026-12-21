@@ -23,18 +23,19 @@ When the client POST /action with command="look"
 And the Game is no longer busy
 Then the Narration call and the event Narration call hold the direction of "arrive" after the plan lead-in inside an <Objective> block after </AuthorsNote> and before <WritingStyle>
 And both calls hold <ObjectiveStarted> with the material of "arrive" before <ConversationHistory>
-And no call holds the direction of "leave" or "end" or asks objective_done
+And no call holds the direction of "leave" or "end" or <ObjectiveCheck>
+And no Objective check call is made
 And no Quantifier call holds a direction
 ```
 
-#### Scenario 2: An Impersonate shows no direction, asks no question, and adds nothing to the count
+#### Scenario 2: An Impersonate shows no direction, makes no Objective check call, and adds nothing to the count
 
 ```gherkin
 Given a Game in a World whose current Objective is "arrive"
 When the client POST /action with command="/impersonate"
 And the Game is no longer busy
 Then the Impersonate call holds no <Objective> block and no plan lead-in
-And the Quantifier call after it holds no done question
+And no Objective check call is made
 And the debug state shows "arrive" as current with 0 Narrations, "leave" waiting, and "end" waiting
 When the client POST /action with command="look"
 And the Game is no longer busy
@@ -111,7 +112,8 @@ Given a Game in a World with no Objectives
 When the client POST /action with command="look"
 And the Game is no longer busy
 Then the debug state lists no Objectives
-And no call holds <Objective>, <ObjectiveStarted>, <ObjectiveEnded>, or objective_done
+And no call holds <Objective>, <ObjectiveStarted>, <ObjectiveEnded>, or <ObjectiveCheck>
+And no Objective check call is made
 ```
 
 #### Scenario 9: An Objective check "yes" ends the Objective with its quote in the debug state, and a Retry undoes it

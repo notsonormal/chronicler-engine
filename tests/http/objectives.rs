@@ -20,7 +20,6 @@ const LEAVE: &str = "The innkeeper reaches for the door bolt.";
 const END: &str = "Dawn breaks over the empty road.";
 const ARRIVE_MATERIAL: &str = "Wet coats steam beside the hearth.";
 const LEAVE_MATERIAL: &str = "The iron bolt drags across weathered oak.";
-const QUESTION: &str = "objective_done";
 const OBJECTIVE_LEAD_IN: &str = "Where the author wants the story to go next. It has not happened unless the story above shows it.";
 
 fn objective(key: &str, direction: &str, needs: &[&str], material: &[&str]) -> Objective {
@@ -199,10 +198,14 @@ async fn test_the_direction_of_the_current_objective_shows_after_the_authors_not
             "opening Objective material renders before history: {user}"
         );
     }
+    assert!(
+        calls_of(&model, Role::ObjectiveCheck).is_empty(),
+        "no Objective check call runs when no Objective has done_when"
+    );
     for call in model.calls() {
         let text = format!("{}{}", call.system_prompt(), call.user_prompt());
         assert!(!text.contains(LEAVE) && !text.contains(END), "{text}");
-        assert!(!text.contains(QUESTION), "{text}");
+        assert!(!text.contains("<ObjectiveCheck>"), "{text}");
         if call.role == Role::Quantifier {
             assert!(!text.contains(ARRIVE), "{text}");
         }
@@ -229,11 +232,9 @@ async fn test_an_impersonate_shows_no_direction_asks_no_question_and_adds_nothin
         "{}",
         impersonate.user_prompt()
     );
-    let quantifier = calls_of(&model, Role::Quantifier).pop().expect("the call");
     assert!(
-        !quantifier.system_prompt().contains(QUESTION),
-        "{}",
-        quantifier.system_prompt()
+        calls_of(&model, Role::ObjectiveCheck).is_empty(),
+        "Impersonate makes no Objective check call"
     );
     assert_eq!(
         debug_objectives(&state),
@@ -510,13 +511,14 @@ async fn test_a_world_without_objectives_shows_none_and_adds_no_words_to_any_cal
     act(&app, &state, "look").await;
 
     assert!(debug_objectives(&state).is_empty());
+    assert!(calls_of(&model, Role::ObjectiveCheck).is_empty());
     for call in model.calls() {
         let text = format!("{}{}", call.system_prompt(), call.user_prompt());
         assert!(
             !text.contains("<Objective>")
                 && !text.contains("<ObjectiveStarted>")
                 && !text.contains("<ObjectiveEnded>")
-                && !text.contains(QUESTION),
+                && !text.contains("<ObjectiveCheck>"),
             "{text}"
         );
     }

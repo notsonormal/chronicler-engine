@@ -35,6 +35,15 @@ struct StreamAccumulator {
     prompted_entries: BTreeSet<LoadedEntryKey>,
 }
 
+struct StartPlacement<'a> {
+    started_at: i64,
+    start_target: Option<usize>,
+    end_target: Option<usize>,
+    end_status: Option<&'a str>,
+    kept_from: usize,
+    first_kept: Option<u64>,
+}
+
 impl ObjectiveStreamPlacer<'_> {
     pub(crate) fn resolve(
         &self,
@@ -100,12 +109,14 @@ impl ObjectiveStreamPlacer<'_> {
             let ended_same_anchor = self.place_start(
                 objective,
                 state,
-                started_at,
-                start_target,
-                end_target,
-                end_status,
-                kept_from,
-                first_kept,
+                StartPlacement {
+                    started_at,
+                    start_target,
+                    end_target,
+                    end_status,
+                    kept_from,
+                    first_kept,
+                },
                 acc,
             );
             if ended_same_anchor {
@@ -118,35 +129,32 @@ impl ObjectiveStreamPlacer<'_> {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn place_start(
         &self,
         objective: &Objective,
         state: &ObjectiveState,
-        started_at: i64,
-        start_target: Option<usize>,
-        end_target: Option<usize>,
-        end_status: Option<&str>,
-        kept_from: usize,
-        first_kept: Option<u64>,
+        placement: StartPlacement<'_>,
         acc: &mut StreamAccumulator,
     ) -> bool {
-        if let Some(pos) = start_target {
+        if let Some(pos) = placement.start_target {
             let block = self.render_and_record_start(objective, OBJECTIVE_STARTED_HEADER, acc);
             acc.per_kept_starts[pos].push(block);
             // Emit an end on the same anchor after its start so material precedes the end status.
-            if end_target == Some(pos) {
-                if let Some(status) = end_status {
+            if placement.end_target == Some(pos) {
+                if let Some(status) = placement.end_status {
                     acc.per_kept_starts[pos].push(render_objective_ended(&objective.key, status));
                 }
                 return true;
             }
             return false;
         }
-        if first_kept.is_some_and(|fk| started_at >= fk as i64) {
+        if placement
+            .first_kept
+            .is_some_and(|fk| placement.started_at >= fk as i64)
+        {
             return false;
         }
-        if kept_from == 0 {
+        if placement.kept_from == 0 {
             let block = self.render_and_record_start(objective, OBJECTIVE_STARTED_HEADER, acc);
             acc.at_opening.push(block);
         } else if state.is_current() && self.has_keyed_material(objective) {

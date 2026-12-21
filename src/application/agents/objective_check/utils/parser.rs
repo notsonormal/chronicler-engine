@@ -5,26 +5,16 @@ use std::collections::BTreeSet;
 use serde_json::Value;
 
 use crate::application::ports::llm_provider::LlmAnswer;
-use crate::application::prompting::sanitize::json_array_in;
+use crate::application::prompting::sanitize::{extract_json_from_code_fence, json_array_in};
 use crate::domain::model::objective::{CompletedObjective, ObjectiveCheckResult};
 use crate::error::EngineError;
 
 const OBJECTIVE_CHECK_FORMAT: &str = "a JSON list of objective checks";
 
-fn extract_json_from_code_fence(response: &str) -> Option<String> {
-    let start_marker = "```json";
-    let end_marker = "```";
-    let start_idx = response.find(start_marker)?;
-    let remaining = &response[start_idx + start_marker.len()..];
-    let end_idx = remaining.find(end_marker)?;
-    Some(remaining[..end_idx].trim().to_string())
-}
-
 fn parse_json_array(response: &str) -> Result<Vec<Value>, String> {
-    let fenced = extract_json_from_code_fence(response);
     let shapes = [
         Some(response.trim()),
-        fenced.as_deref(),
+        extract_json_from_code_fence(response),
         json_array_in(response),
     ];
     let mut last_error = "the answer contains no JSON list".to_string();

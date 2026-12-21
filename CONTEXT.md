@@ -39,14 +39,14 @@ A part of a World: the starting state of a new Game. It has its starting Room, i
 _Avoid_: Campaign, module
 
 **Objective**:
-One beat of the story of a World. Each Objective names its `needs` (the Objectives that must end before it starts) and its `material` (keyed lore entries that load when it becomes current). Every Objective whose `needs` have ended can be current at once. The narrator sees the directions of all current Objectives, in World order. The direction is pressure from the world and the Characters, never a task for the Persona. A `done_when` sentence checked by the Objective check or a named `done_by` Trigger can end an Objective, and an Objective stays ended until a Retry.
+One beat of the story of a World, giving pressure from the world and Characters rather than a task for the Persona. Each Objective can name prerequisite `needs`, keyed `material`, and a `done_when` sentence or `done_by` Trigger that ends it.
 _Avoid_: Quest, goal, mission, chapter
 
 **Needs**:
 The list of Objective keys that an Objective waits on before it becomes `current`. When an Objective becomes `done`, every unended Objective that it needs (directly or through others) becomes `skipped`.
 
 **Material**:
-The list of keyed Lore entry keys on an Objective. Its entries render in `<ObjectiveStarted>` when the Objective becomes current, and return after a history cut only while the Objective stays `current`.
+The list of keyed Lore entry keys on an Objective.
 
 **Objective states**:
 The four states of an Objective in a Swipe state:
@@ -175,7 +175,7 @@ A condition in a World that, when a Game's state meets it, loads entries and can
 _Avoid_: Trigger event, hook, callback
 
 **Nudge**:
-A short note from a Trigger to the narrator saying where the story may go now. Characters or the world may bring it up, and the player may decline it. A Nudge shows once, or every N Narrations with an optional `every` interval while its condition holds. A Trigger holds an event Narration or a Nudge, never both.
+A short note from a Trigger to the narrator saying where the story may go now. Characters or the world may bring it up, and the player may decline it.
 
 **Quantifier**:
 The Agent that reads the new text of a generation for the Characters present and the Persona's destination. It also writes a description for a new place.
@@ -252,7 +252,7 @@ _Avoid_: Phase, stage, step, analysis hook, Options hook
 An Agent whose result decides one part of the state that the new Swipe holds: the Swipe state, or the memory entries. When it fails, the Job keeps that part of the previous state. The Quantifier, the Objective check and the story memory writer are state writers.
 
 **Game rules**:
-The code that applies the Quantifier result of a generation to its Swipe state: movement, the Characters present, encounters, and which Trigger fires. It makes no model call.
+The code that updates a Swipe state from Quantifier and Objective check results: movement, Characters present, encounters, Objectives, Triggers, and Nudges. It makes no model call.
 _Avoid_: World rules, engine commit
 
 **Characters present**:

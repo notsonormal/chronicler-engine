@@ -29,21 +29,13 @@ Each Agent receives a different view of the World and its people. The story memo
 
 The Quantifier receives `<PreviousCharactersPresent>` with who was present and each Character's updated `description`. It also receives `<AvailableCharacterIds>` and `<AvailableRooms>` without Regions, to track movement and presence. The Quantifier receives the World cards with the Game's stored card changes applied. Both the Objective check and the Options agent use `PromptAssembler` and the hold-back gate for memory entries and card changes.
 
-Options receives the `current` Objectives in World order in its hook input and sees their directions. Objective check receives every `current` Objective with a non-blank `done_when` sentence and no `done_by` Trigger, in World order. It also receives a `waiting` Objective with non-empty `needs` and a `done_when` sentence without `done_by`. Every Objective that the `waiting` Objective needs must exist and be ended or `current` with `done_when` and no `done_by`. Objective check receives the World's Story frame and Writing style, `<AuthorsNote>`, `<WorldLore>`, `<LoadedLore>`, `<StoryMemory>`, and `<Persona>`, and omits `<Objective>` directions and `<Nudge>`. The Quantifier tracks only Characters present and movement. The story memory writer reads only cast and history context.
-
-## Objective check
-
-The Objective check uses an optional Connection slot (`objective_check_connection_id`) that falls back to the Quantifier Connection when unset. Its prompt is built through `PromptAssembler` with its own preset and `<ObjectiveCheck>` placed after the history, `<WritingStyle>`, and `<OutputFormat>`.
-
-The Objective check asks for a JSON array of objects, one per listed Objective, holding `key`, `done`, and `quote`. Only JSON boolean `true` counts as done, and `quote` stores the sentence from the story that shows the outcome happened. A missing or blank `quote` still marks the Objective done.
-
-A failed, cut-off, or overflowing Objective check call marks no Objectives done and leaves the Quantifier result and any `done_by` Trigger intact. An answer naming an unknown or already-ended Objective key is ignored with a warning.
+Options receives the `current` Objectives in World order in its hook input and sees their directions. Objective check receives each askable Objective on the active frontier in World order. That includes eligible Objectives (non-blank `done_when`, no `done_by` Trigger) that are `current` or `waiting` only on ended or eligible Objectives. Objective check receives the World's Story frame and Writing style, `<AuthorsNote>`, `<WorldLore>`, `<LoadedLore>`, `<StoryMemory>`, and `<Persona>`, and omits `<Objective>` directions and `<Nudge>`. The Quantifier tracks only Characters present and movement.
 
 ## Options
 
 The offered set of the Options agent lives in the dock record of the Game, apart from the story. "Generate options after each narration" is a setting of the Game. A create copies it from the World, and a reset keeps it.
 
-An Options call builds its prompt through `PromptAssembler` from the same story values as the next Narration (see Prompt System). Of the four Agents, only the Objective check and Options agents see `<AuthorsNote>`, `<WorldLore>`, `<LoadedLore>`, `<StoryMemory>`, and the `<Persona>` card.
+An Options call builds its prompt through `PromptAssembler` from the same story values as the next Narration (see Prompt System).
 
 ## The second try
 

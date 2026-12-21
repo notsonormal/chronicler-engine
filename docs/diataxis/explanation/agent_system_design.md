@@ -9,11 +9,11 @@ The trait-plus-runner shape keeps the Job indifferent to which optional Agents e
 
 ## Per-agent Connections
 
-The narration LLM call and the quantifier LLM call have different needs. Narration produces the prose the player reads and runs against a capable, often expensive model. The quantifier extracts structured facts (Characters detected, movement destination) from a fixed schema and runs against a cheaper, more predictable model. Routing both calls through the same connection would either under-spend on narration or overspend on the quantifier.
+Narration, Quantifier, Objective check, and Options calls have different needs. Narration writes the prose the player reads and runs against a capable, often expensive model, with Options sharing that slot by default. The Quantifier and Objective check extract structured facts against fixed schemas, so they fit a cheaper, more predictable model. Keeping separate slots avoids overspending on extraction or under-spending on prose, while Objective check falls back to the Quantifier Connection when left unset.
 
 ## The hooks
 
-The after-narration and end-of-Job hooks separate what a generation's own result lands in (the Quantifier result that the game rules apply) from what outlives the generation (the offered set that the Options dock shows).
+The after-narration and end-of-Job hooks separate Swipe state updates from generation-independent output. The after-narration hook feeds Quantifier and Objective check results into the game rules, while the end-of-Job hook updates the Options dock.
 
 ## The story memory writer
 
@@ -33,13 +33,13 @@ The wiring builds the story memory writer outside `AppSettings` because the seed
 
 ## The quantifier and the Objective check
 
-The Quantifier reports which Characters are present now and where the Persona moves. The engine derives who entered and who left from a diff of the previous and current results. The Quantifier sees Rooms without Regions. Region membership comes from the map, or from the Room the Persona moved from when an added Room is created.
+The Quantifier reports which Characters are present now and where the Persona moves. The engine derives who entered and who left from a diff of the previous and current results.
 
 Presence detection and transition reasoning are different jobs. Presence detection is structured extraction over a fixed schema: the model names the Characters it can see in the scene. Transition reasoning would require the model to track prior state across calls and infer who moved since the last result. This is less reliable than a set diff. The engine computes that diff over two lists it already holds. Asking the model for the harder job would couple observation and inference in the same call.
 
-Objective completion detection uses a separate call (`Objective check`) that reads the narrator's story through `PromptAssembler`. It runs concurrently with the Quantifier after each Narration, event Narration, or Retrigger. The Quantifier reads only the last four Messages without World lore, story memory, or Story frame, keeping spatial extraction cheap and focused.
+Objective completion detection uses its own call (`Objective check`) that reads the full story through `PromptAssembler`. By contrast, the Quantifier omits World lore, story memory, and Story frame and reads only a short recent window. That narrow input keeps spatial extraction cheap and focused.
 
-Judging whether a `done_when` outcome has happened requires full story context. The engine gives completion detection its own call and preset, and runs both calls at once. The player waits only for the slower of the two calls. Its Connection slot is optional and falls back to the Quantifier Connection, allowing separate model tuning without requiring a third Connection.
+Judging whether a `done_when` outcome has happened requires full story context. The engine gives completion detection its own call and preset, and runs both calls at once. The player waits only for the slower of the two calls. Its Connection slot is optional and falls back to the Quantifier Connection, so a player can tune a separate model without configuring a third Connection.
 
 ## Document References
 

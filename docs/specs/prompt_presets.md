@@ -575,14 +575,6 @@ When the client POST /action with command="/impersonate"
 Then the Impersonate model call carries neither "{{response_length}}" nor the Short instruction
 ```
 
-### World Story frame and Writing style
-
-The built-in System, Impersonate and Options presets hold `{{story_frame}}` in their instructions and `{{writing_style}}` in their writing style. When a World sets a field, `{{story_frame}}` expands to a short lead-in line followed by `<StoryFrame>`, and `{{writing_style}}` expands to `<WorldWritingStyle>` after perspective and tense inside `<WritingStyle>`. When a field is empty or blank, its placeholder expands to nothing and leaves no tag, no lead-in line and no extra blank line.
-
-The story memory writer also includes both non-empty World fields in its prompt. The Quantifier receives neither field.
-
-A database keeps the preset copies that it stored before this change. An older preset copy can still hold the old twist or voice line. A World's Story frame and Writing style add to those old lines.
-
 ### The window clamps the output of every call
 
 #### Scenario 43: Each call asks for no more than the room its own prompt leaves in the window

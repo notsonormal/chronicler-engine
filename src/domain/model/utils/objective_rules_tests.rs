@@ -508,7 +508,7 @@ fn test_a_done_by_trigger_with_an_event_ends_nothing_on_the_matching_narration()
     let deps = objective_deps(story_of_three(), triggers);
     let mut swipe = starting_swipe(&deps.objectives, &["b"]);
 
-    // Matching Narration queues the event Narration, but leaves `b` Current (Decision 17).
+    // Matching Narration queues the event Narration, but leaves `b` Current until the event saves.
     let matching = run_apply(Kind::Narration, &mut swipe, &[], &deps, 5, 0);
     assert_eq!(
         matching

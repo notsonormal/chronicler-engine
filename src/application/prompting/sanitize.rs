@@ -42,3 +42,13 @@ pub fn json_array_in(text: &str) -> Option<&str> {
     let end = text.rfind(']')?;
     text.get(start..=end)
 }
+
+/// Extracts the trimmed body of the first ```` ```json ```` code fence in `response`.
+pub(crate) fn extract_json_from_code_fence(response: &str) -> Option<&str> {
+    let start_marker = "```json";
+    let end_marker = "```";
+    let start_idx = response.find(start_marker)?;
+    let remaining = &response[start_idx + start_marker.len()..];
+    let end_idx = remaining.find(end_marker)?;
+    Some(remaining[..end_idx].trim())
+}

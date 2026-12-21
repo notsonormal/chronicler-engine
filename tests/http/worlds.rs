@@ -1602,8 +1602,19 @@ async fn test_world_update_preserves_lorebook_and_triggers_http() {
 // [docs/specs/worlds.md] SCENARIO: 25
 #[tokio::test]
 async fn test_world_update_preserves_objectives_and_the_objective_of_a_scenario_http() {
+    use chronicler_engine::domain::model::lorebook::{EntryMode, LoreEntry, Lorebook};
     use chronicler_engine::domain::model::objective::Objective;
 
+    let lorebook = Lorebook {
+        character_modes: vec![],
+        entries: vec![LoreEntry {
+            key: "storm_clue".to_string(),
+            name: "Storm Clue".to_string(),
+            text: "Cold drafts rattle the bolted door.".to_string(),
+            mode: EntryMode::Keyed,
+            keys: vec!["storm".to_string()],
+        }],
+    };
     let objectives = vec![
         Objective {
             key: "arrive".to_string(),
@@ -1611,7 +1622,7 @@ async fn test_world_update_preserves_objectives_and_the_objective_of_a_scenario_
             done_when: Some("The Persona sat down.".to_string()),
             done_by: None,
             needs: vec![],
-            material: vec![],
+            material: vec!["storm_clue".to_string()],
         },
         Objective {
             key: "leave".to_string(),
@@ -1619,7 +1630,7 @@ async fn test_world_update_preserves_objectives_and_the_objective_of_a_scenario_
             done_when: None,
             done_by: None,
             needs: vec!["arrive".to_string()],
-            material: vec![],
+            material: vec!["storm_clue".to_string()],
         },
     ];
     let scenario = StartingScenario {
@@ -1636,6 +1647,7 @@ async fn test_world_update_preserves_objectives_and_the_objective_of_a_scenario_
         key: "story_world".to_string(),
         name: "Story World".to_string(),
         description: "Before edit.".to_string(),
+        lorebook: lorebook.clone(),
         scenarios: vec![scenario.clone()],
         objectives: objectives.clone(),
         ..Default::default()
@@ -1658,6 +1670,7 @@ async fn test_world_update_preserves_objectives_and_the_objective_of_a_scenario_
         .expect("get_world should succeed")
         .expect("story_world exists");
     assert_eq!(stored.description, "After edit.");
+    assert_eq!(stored.lorebook, lorebook);
     assert_eq!(stored.objectives, objectives);
     assert_eq!(stored.scenarios, vec![scenario]);
 }

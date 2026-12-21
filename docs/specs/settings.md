@@ -145,8 +145,6 @@ And a following GET /screen?parts=settings renders "spell" selected
 
 ### Role rows
 
-The Connections panel also renders an optional `Objective check` role row whose select posts to `POST /connections/set-objective-check`. Selecting `"Same as Quantifier"` clears the slot so Objective check uses the Quantifier Connection.
-
 #### Scenario 9: Setting the Narrator from its role row takes effect on the next request
 
 ```gherkin
@@ -167,6 +165,22 @@ When the client sets the Quantifier role to the second connection
 Then the response is a 200 with an empty body
 And a following GET /screen?parts=settings renders the second connection selected in the Quantifier role row
 And the Quantifier role now uses the second connection
+```
+
+#### Scenario 49: Setting Objective check from its role row stores or clears the Connection
+
+```gherkin
+Given an app state whose Quantifier role uses a first Connection and whose Objective check slot is empty, and a second Connection
+When the client GET /screen?parts=settings
+Then the Objective check role row renders "Same as Quantifier" selected
+When the client POST /connections/set-objective-check with connection_id of the second Connection
+Then the response is a 200 with an empty body
+And a following GET /screen?parts=settings renders the second Connection selected in the Objective check role row
+And the Objective check slot stores the second Connection
+When the client POST /connections/set-objective-check with an empty connection_id
+Then the response is a 200 with an empty body
+And a following GET /screen?parts=settings renders "Same as Quantifier" selected in the Objective check role row
+And the Objective check slot is empty
 ```
 
 ### POST /connections/{id}/delete — delete

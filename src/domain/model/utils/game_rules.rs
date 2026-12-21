@@ -127,8 +127,8 @@ pub fn apply(
     Ok(RulesOutcome { state, fired })
 }
 
-/// Returns the keys of `Current` Objectives whose `done_by` matches `trigger_key`.
-/// Called when an event Narration finishes saving its state (Decision 17).
+/// Returns the keys of `Current` Objectives whose `done_by` matches `trigger_key`,
+/// for use when an event Narration finishes saving its state.
 pub fn objectives_done_by(
     state: &SwipeState,
     trigger_key: &str,
@@ -164,7 +164,7 @@ fn objectives_done_by_immediate_triggers(
             continue;
         };
         let matched = matching.iter().any(|matched| matched.key == done_by);
-        // Decision 17: a `done_by` Trigger with an event Narration ends its Objective in the
+        // A `done_by` Trigger with an event Narration ends its Objective in the
         // event Narration's Swipe state, never in the matching Narration's state.
         if matched && trigger.narration.is_none() {
             ended.push(CompletedObjective::without_quote(objective.key.clone()));

@@ -7,7 +7,7 @@ use crate::application::agents::quantifier::types::{
     QuantifierReading,
 };
 use crate::application::ports::llm_provider::LlmAnswer;
-use crate::application::prompting::sanitize::json_object_in;
+use crate::application::prompting::sanitize::{extract_json_from_code_fence, json_object_in};
 use crate::error::EngineError;
 
 const ROOM_REPORT_FORMAT: &str = "a room report";
@@ -58,10 +58,9 @@ fn read_character_ids_in_text(
 }
 
 fn try_parse_json_full(response: &str) -> Result<JsonReport, String> {
-    let fenced = extract_json_from_code_fence(response);
     let shapes = [
         ("Direct", Some(response)),
-        ("Code fence", fenced.as_deref()),
+        ("Code fence", extract_json_from_code_fence(response)),
         ("Extracted", json_object_in(response)),
     ];
     let mut last_error = String::new();
@@ -104,18 +103,6 @@ pub(crate) fn read_room_report(
             json_error.unwrap_or_default()
         ),
     ))
-}
-
-fn extract_json_from_code_fence(response: &str) -> Option<String> {
-    let start_marker = "```json";
-    let end_marker = "```";
-
-    let start_idx = response.find(start_marker)?;
-    let content_start = start_idx + start_marker.len();
-    let remaining = &response[content_start..];
-
-    let end_idx = remaining.find(end_marker)?;
-    Some(remaining[..end_idx].trim().to_string())
 }
 
 pub(crate) fn extract_character_ids_from_text(

@@ -81,9 +81,9 @@ A direction can describe a later beat, so every call that reads `<Objective>` ne
 
 Only `current` directions show. Showing `waiting` directions would let the narrator hurry to them, and `done` or `skipped` Objectives are already over.
 
-Three calls omit `<Objective>`. The story memory writer records what happened, and a plan in its prompt would read as a fact. An Impersonate writes what the Persona says or does next. A direction is pressure on the world, so it would turn the Persona into a tool of the plot. Objective check judges whether each askable Objective's `done_when` outcome has already happened. Including author directions would blur the line between planned beats and completed events.
+Five calls omit `<Objective>`. The story memory writer records what happened, and a plan in its prompt would read as a fact. The Quantifier tracks only presence and movement, so plot plans add noise. Impersonate and a Draft of a typed Input write what the Persona says or tries. A direction is world pressure, so it would make the Persona a tool of the plot. Objective check judges whether a `done_when` outcome has already happened, and directions would blur planned beats with completed events.
 
-A Draft of typed input omits `<Objective>` for the same reason as Impersonate, since it writes a player attempt. Options and a Rewrite of a Narration include it. They offer or write the next step of the story. Objective check shares the narrator's story prefix for provider prefix caching and places `<ObjectiveCheck>` at the end of the prompt after `<WritingStyle>` and `<OutputFormat>`.
+Options and a Rewrite of a Narration include `<Objective>` because they offer or write the next step of the story. Objective check shares the narrator's story prefix for provider prefix caching.
 
 Each direction is the author's data, so it renders template variables and `sanitize_for_prompt` leaves it untouched, like the note.
 
@@ -102,8 +102,6 @@ Rules on how to narrate well stay shared in the System preset. Choices about sto
 Every call that reads the story receives both fields unless a written reason excludes them. Narrator, Impersonate, Draft, Objective check, Options, and the story memory writer all receive them. Each call relies on its own role framing to stay inside its job.
 
 The Quantifier is excluded. It reads the latest Message for movement and Characters present. Adding the narrator's broader context worsened its presence answers without helping movement.
-
-Existing databases keep their stored preset copies with no migration. An edited copy keeps any old twist or voice line. A World's Story frame and Writing style add to those lines until the player edits the copy or starts a new database.
 
 ## Content labels
 
