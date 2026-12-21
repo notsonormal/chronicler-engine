@@ -2,7 +2,7 @@
 
 Type: build
 Status: claimed
-Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 33, 34
+Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 33, 34, 35
 
 ## Question
 
@@ -17,7 +17,7 @@ Does the Go version do what slice S15 of the port plan covers?
 - **Windows** (Question 6): the `.exe` with `harper-ls.exe` and the mock model.
 - **Going public** (Question 4): `scripts/public_check.sh --history`. If it finds a private string, the public repo starts from one clean first commit. The private clone keeps its history.
 - **Owner stops:** the approved skip reasons, his play session, and the moment of the switch.
-- **Order to the switch (map Notes):** the hardening wave is tickets 21–27 plus 29 (inherited defects), 30 (logging), 33 (owner rulings on inherited defects) and 34 (the Quantifier Character-match fix); ticket 28 catches up with Rust; then this switch. The one piece of work that belongs after the switch is ticket 31 (retire the migration-only checks), which is blocked by this ticket and does not block it. Ticket 32 (browser test speed research) is a read-only study; if the owner approves a build from it, that build joins before ticket 28 and this ticket waits for it.
+- **Order to the switch (map Notes):** the hardening wave is tickets 21–27 plus 29 (inherited defects), 30 (logging), 33 (owner rulings on inherited defects), 34 (the Quantifier Character-match fix) and 35 (browser step speed from ticket 32); ticket 28 catches up with Rust; then this switch. The one piece of work that belongs after the switch is ticket 31 (retire the migration-only checks), which is blocked by this ticket and does not block it.
 
 ## Done when
 

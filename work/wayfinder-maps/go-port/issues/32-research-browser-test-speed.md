@@ -1,7 +1,7 @@
 # Research: where the browser test time goes and what would cut it
 
 Type: research
-Status: claimed
+Status: resolved
 Blocked by: 21
 
 ## Question
@@ -48,6 +48,14 @@ Where do the 172 seconds of the Playwright browser step go, and what would cut t
 - Do not change Go code, tests, `scripts/gate.sh`, `tests/browser/run.py` or the Playwright configuration in this ticket.
 - Do not drop or skip any of the 219 browser tests or any of the `843 / 843` spec scenarios.
 - Do not revisit `go test -race` or trace validation time (decision on trace validation is in ticket 25).
+
+## Answer
+
+- **Baseline [K]:** 179.6 s wall (`run.py`, 219/219 passed; Playwright 177.97 s; ticket baseline 172 s). Machine: 3-core cgroup quota, 8 GiB cap, shared with other agents.
+- **Report:** [browser-speed-research.md](../assets/browser-speed-research.md) with raw evidence under `~/.local/share/chronicler-evidence/go-port/`.
+- **Main costs [K]:** fixed per-test overhead 100.8 s test-time sum (~50.4 s wall), 21.7 s worker imbalance (`fullyParallel: false` splits whole spec files), test bodies and waits 218.6 s sum (~109 s wall).
+- **Proposals:** (1) `fullyParallel: true` (~10-11 s wall, one line); (2) collapse the two waits in `openDashboard` (~8 s wall, probe 22/22 passed); (3) stop loading and hashing the 41 MB of shipped images in `LoadShipped` (~5 s wall in the browser step, ~45 ms per user launch, ~40 MiB RSS; the SQLite store drops `Shipped.Images` and no production code reads it); (4) shorten or make deterministic the mock delays in two `rewrite.spec.ts` tests (11.8 s poll wait; optional); do not raise the worker count.
+- **Next:** [ticket 35](35-build-cut-browser-step-time.md) does proposals 1-3 before the catch-up. Ideal fix: the same as recommended — keep per-test isolation, balance both workers, collapse the redundant initial wait, delete the unused shipped-image read.
 
 ## Done when
 
