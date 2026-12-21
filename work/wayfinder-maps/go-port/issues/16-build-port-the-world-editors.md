@@ -1,7 +1,7 @@
 # Build: the World, Character, Persona and Trigger editors (S13)
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 04, 07
 
 ## Question
