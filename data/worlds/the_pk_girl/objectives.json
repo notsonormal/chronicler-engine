@@ -63,7 +63,7 @@
     },
     {
         "key": "away_from_the_grey_building",
-        "direction": "Cassie is shaking and desperate to leave, and Laurie, bruised from the cellar, fears more men are already on their way. Monika's house is the only place Laurie trusts. If PK broke into the open during the rescue, the shock of being seen hangs heavily between the sisters and {{user}}.",
+        "direction": "Cassie is shaking and desperate to leave, and Laurie, bruised from the cellar, fears more men are already on their way. Monika's house is the only place Laurie trusts. If PK broke into the open during the rescue, the shock of being seen hangs heavily between the sisters and {{user}}; if it did not, PK stays unmentioned.",
         "done_when": "{{user}}, Laurie and Cassie have escaped the grey building and reached safety with Monika.",
         "needs": [
             "the_rescue"
@@ -72,7 +72,7 @@
     },
     {
         "key": "monikas_house",
-        "direction": "Monika is worried sick over her friends and guilty about bringing Cassie to the parlor, eager to shelter everyone and ask nothing that can wait. The night is late and everyone is worn out. If {{user}} witnessed PK earlier and has not heard an explanation yet, the unspoken secret hangs in the quiet room.",
+        "direction": "Monika is worried sick over her friends and guilty about bringing Cassie to the parlor, eager to shelter everyone and ask nothing that can wait. The night is late and everyone is worn out. If {{user}} clearly witnessed PK earlier and has not heard an explanation yet, the unspoken secret hangs in the quiet room; if he did not, PK stays unmentioned.",
         "done_when": "The night has passed and the second day has begun.",
         "needs": [
             "away_from_the_grey_building"
