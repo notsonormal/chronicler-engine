@@ -311,3 +311,15 @@ Given a Game whose dock shows an Options failure
 When the client POST /history/delete
 Then the dock shows no Options failure and renders no options strip
 ```
+
+#### Scenario 28: An event Narration that changes the room shows both the room and the event
+
+```gherkin
+Given a Game whose World holds a Trigger that fires on the first Action
+And a Quantifier backend that reports the destination "room2" after the event Narration
+When the client POST /action with command="wait"
+And the Game is no longer busy
+And the client GET /screen?parts=story-log
+Then the event Narration entry renders a .location-header with the room "Room room2"
+And that entry renders an .event-header
+```

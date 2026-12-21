@@ -10,7 +10,7 @@ use crate::domain::model::lorebook::{LoadedEntries, Lorebook};
 use crate::domain::model::map::{MapDef, Room};
 use crate::domain::model::message::SwipeAt;
 use crate::domain::model::objective::Objective;
-use crate::domain::model::quantifier::QuantifierResult;
+use crate::domain::model::quantifier::{AddedRoomRegion, QuantifierResult};
 use crate::domain::model::state::event_record::EventRecord;
 use crate::domain::model::state::movement::MovementState;
 use crate::domain::model::state::scene_state::SceneState;
@@ -104,6 +104,7 @@ pub(super) fn quantifier(character_ids: &[&str], destination: Option<&str>) -> Q
         present: character_ids.iter().map(|id| id.to_string()).collect(),
         destination: destination.map(str::to_string),
         new_room_description: None,
+        new_room_region: AddedRoomRegion::OfTheCurrentRoom,
     }
 }
 
@@ -894,7 +895,7 @@ fn game_rules_times_met_before_encounters() {
 }
 
 #[test]
-fn game_rules_event_no_movement() {
+fn game_rules_event_applies_the_movement_its_text_reports() {
     let deps = rules_deps(
         TestMap::two_rooms("room1", "room2"),
         vec![TestCharacter::named("carla", "Carla")],
@@ -909,11 +910,10 @@ fn game_rules_event_no_movement() {
     )
     .unwrap();
 
-    assert_eq!(swipe.movement.current_room_id, "room1");
-    assert!(swipe.movement.added_rooms.is_empty());
+    assert_eq!(swipe.movement.current_room_id, "room2");
     assert!(
         swipe.encounters.is_currently_meeting("carla"),
-        "an event still updates the Characters present"
+        "an event updates the Characters present too"
     );
 }
 
@@ -1301,28 +1301,6 @@ proptest! {
     }
 }
 
-fn two_region_map() -> MapDef {
-    use crate::domain::model::map::{Overworld, Region};
-    MapDef {
-        overworld: Overworld {
-            id: "ow".to_string(),
-            name: "World".to_string(),
-            regions: vec![
-                Region {
-                    id: "mall".to_string(),
-                    name: "Mall".to_string(),
-                    rooms: vec![TestMap::room("fountain"), TestMap::room("bookstore")],
-                },
-                Region {
-                    id: "valley".to_string(),
-                    name: "Valley".to_string(),
-                    rooms: vec![TestMap::room("valley_road"), TestMap::room("rosa_gate")],
-                },
-            ],
-        },
-    }
-}
-
 fn keyed_lorebook(chars: &[&str], lore: &[&str]) -> Lorebook {
     use crate::domain::model::lorebook::{CharacterMode, EntryMode, LoreEntry};
     Lorebook {
@@ -1388,7 +1366,7 @@ fn rule_step_at_floor(
 
 #[test]
 fn test_added_room_inherits_starting_room_region_in_game_rules() {
-    let deps = rules_deps(two_region_map(), vec![]);
+    let deps = rules_deps(TestMap::two_regions(), vec![]);
     let mut swipe = swipe_in("valley_road");
 
     rule_step(
@@ -1420,11 +1398,30 @@ fn test_added_room_inherits_starting_room_region_in_game_rules() {
 }
 
 #[test]
+fn a_named_region_does_not_change_a_destination_that_names_an_existing_room() {
+    let deps = rules_deps(TestMap::two_regions(), vec![]);
+    let mut swipe = swipe_in("fountain");
+
+    rule_step(
+        &mut swipe,
+        &QuantifierResult {
+            new_room_region: AddedRoomRegion::Outside,
+            ..quantifier(&[], Some("valley_road"))
+        },
+        &deps,
+    )
+    .unwrap();
+
+    assert_eq!(swipe.current_region_id(&deps.map), Some("valley"));
+    assert!(swipe.movement.added_rooms.is_empty());
+}
+
+#[test]
 fn test_region_scoped_trigger_fires_in_authored_and_added_rooms_of_its_region() {
     use crate::domain::model::lorebook::LoadedEntryKey;
 
     let mut deps = rules_deps_with_triggers(
-        two_region_map(),
+        TestMap::two_regions(),
         vec![TestCharacter::named("katryn", "Katryn")],
         vec![Trigger {
             key: "valley_arrival".to_string(),
@@ -1520,7 +1517,7 @@ fn test_load_only_trigger_loads_entries_and_marks_one_shot_fired_without_event()
     use crate::domain::model::lorebook::LoadedEntryKey;
 
     let mut deps = rules_deps_with_triggers(
-        two_region_map(),
+        TestMap::two_regions(),
         vec![TestCharacter::named("chadwick", "Chadwick")],
         vec![Trigger {
             key: "load_valley_lore".to_string(),
@@ -1574,7 +1571,7 @@ fn test_multi_trigger_loads_all_matching_and_fires_only_first_event() {
     use crate::domain::model::lorebook::LoadedEntryKey;
 
     let mut deps = rules_deps_with_triggers(
-        two_region_map(),
+        TestMap::two_regions(),
         vec![
             TestCharacter::named("katryn", "Katryn"),
             TestCharacter::named("octal", "Octal"),
@@ -1730,7 +1727,7 @@ fn test_repeating_trigger_updates_hold_and_keeps_existing_anchor() {
     use crate::domain::model::lorebook::LoadedEntryKey;
 
     let mut deps = rules_deps_with_triggers(
-        two_region_map(),
+        TestMap::two_regions(),
         vec![TestCharacter::named("katryn", "Katryn")],
         vec![Trigger {
             key: "valley_repeat".to_string(),
@@ -1808,7 +1805,7 @@ fn test_repeating_trigger_keeps_earlier_anchor_when_inside_kept_history() {
     use crate::domain::model::lorebook::LoadedEntryKey;
 
     let mut deps = rules_deps_with_triggers(
-        two_region_map(),
+        TestMap::two_regions(),
         vec![TestCharacter::named("katryn", "Katryn")],
         vec![Trigger {
             key: "valley_repeat".to_string(),
@@ -1855,7 +1852,7 @@ fn test_one_shot_trigger_reanchors_only_entries_outside_kept_history() {
     use crate::domain::model::lorebook::LoadedEntryKey;
 
     let mut deps = rules_deps_with_triggers(
-        two_region_map(),
+        TestMap::two_regions(),
         vec![
             TestCharacter::named("katryn", "Katryn"),
             TestCharacter::named("octal", "Octal"),
@@ -1918,7 +1915,7 @@ fn test_repeating_trigger_reanchors_on_hold_entry_after_cut_and_keeps_held_acros
     use crate::domain::model::lorebook::LoadedEntryKey;
 
     let mut deps = rules_deps_with_triggers(
-        two_region_map(),
+        TestMap::two_regions(),
         vec![
             TestCharacter::named("katryn", "Katryn"),
             TestCharacter::named("octal", "Octal"),
@@ -2009,7 +2006,7 @@ fn test_trigger_warns_and_skips_missing_references_and_skips_always_on_loads() {
     use crate::domain::model::lorebook::{CharacterMode, EntryMode, LoadedEntryKey, LoreEntry};
 
     let mut deps = rules_deps_with_triggers(
-        two_region_map(),
+        TestMap::two_regions(),
         vec![TestCharacter::named("laurie", "Laurie")],
         vec![
             Trigger {

@@ -2,7 +2,7 @@
 
 use crate::application::agents::room_context::AgentRoomContext;
 use crate::domain::model::character::CharacterCard;
-use crate::domain::model::quantifier::QuantifierResult;
+use crate::domain::model::quantifier::{AddedRoomRegion, QuantifierResult};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum QuantifierConfidence {
@@ -40,6 +40,7 @@ pub(crate) struct MovementParseResult {
     pub movement_type: Option<MovementType>,
     pub destination: Option<String>,
     pub new_room_description: Option<String>,
+    pub new_room_region: AddedRoomRegion,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -54,6 +55,7 @@ impl QuantifierReading {
             present: self.characters.character_ids,
             destination: self.movement.destination,
             new_room_description: self.movement.new_room_description,
+            new_room_region: self.movement.new_room_region,
         }
     }
 }
@@ -61,11 +63,18 @@ impl QuantifierReading {
 pub struct RoomInfo {
     pub id: String,
     pub name: String,
+    pub region_id: Option<String>,
+}
+
+pub struct RegionInfo {
+    pub id: String,
+    pub name: String,
 }
 
 pub struct QuantifierPromptContext<'a> {
     pub room_context: AgentRoomContext<'a>,
     pub all_known_characters: &'a [CharacterCard],
+    pub all_regions: &'a [RegionInfo],
     pub all_rooms: &'a [RoomInfo],
     pub latest_message: &'a str,
     pub quantifier_prompt_override: Option<String>,

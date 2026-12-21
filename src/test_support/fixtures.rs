@@ -215,6 +215,29 @@ impl TestMap {
         }
     }
 
+    /// Two Regions of two Rooms each: "mall" holds `fountain` and `bookstore`, "valley" holds
+    /// `valley_road` and `rosa_gate`. No Room has exits.
+    pub fn two_regions() -> MapDef {
+        MapDef {
+            overworld: Overworld {
+                id: "ow".to_string(),
+                name: "World".to_string(),
+                regions: vec![
+                    Region {
+                        id: "mall".to_string(),
+                        name: "Mall".to_string(),
+                        rooms: vec![Self::room("fountain"), Self::room("bookstore")],
+                    },
+                    Region {
+                        id: "valley".to_string(),
+                        name: "Valley".to_string(),
+                        rooms: vec![Self::room("valley_road"), Self::room("rosa_gate")],
+                    },
+                ],
+            },
+        }
+    }
+
     pub fn two_rooms(room_a_id: &str, room_b_id: &str) -> MapDef {
         use crate::domain::model::map::Direction;
         let mut room_a = Self::room(room_a_id);

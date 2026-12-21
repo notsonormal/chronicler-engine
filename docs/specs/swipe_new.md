@@ -135,19 +135,19 @@ And the event narration message has its new swipe as the active swipe
 And the generation status is Idle
 ```
 
-#### Scenario 11: Event retry runs the Quantifier but does not move the player, then runs the Options Step if the toggle is on
+#### Scenario 11: Event retry runs the Quantifier and moves the player as the new Swipe says, then runs the Options Step if the toggle is on
 
 ```gherkin
 Given a Game whose last Message is an event Narration
 And the Action that fired the event moved the player into "room2"
-And a Quantifier backend that would move the player to "room_1" on the retry
+And a Quantifier backend that names "room_1" as the destination for the new Swipe
 And a Trigger in its World that would fire for the new Swipe
 And "Generate options after each narration" is on, with an options agent whose response yields set A
 When the client POST /swipe/new
 And the Game is no longer busy
 Then the event Narration has 2 Swipes
 And the model received a Quantifier call that read the new Swipe
-And the player is still in "room2" (an event retry applies no movement)
+And the player stands in "room_1"
 And the story log holds no new event Narration
 And the dock renders set A
 
@@ -214,12 +214,27 @@ Then Gabriella's encounter count is 0, as it is without the switch
 Given a game state whose event Narration follows the movement into "room2"
 And the story log shows the room "Room room2" on the Narration that moved the player
 And the story log shows no room on that event Narration
+And a Quantifier backend that reports no movement for the event Narration and for the retry
 When the client sends POST /swipe/new
 And the Game is no longer busy
 Then the event Narration has 2 swipes
 And the story log shows no room on the event Narration
 When the client switches to its first swipe
 Then the story log shows no room on the event Narration
+```
+
+#### Scenario 32: An event retry that moves the player puts the player in that Room until the client switches back
+
+```gherkin
+Given a game state whose event Narration follows the movement into "room2"
+And a Quantifier backend that reports no movement for the event Narration and movement to "room_1" for the retry
+When the client sends POST /swipe/new
+And the Game is no longer busy
+Then the player stands in "room_1"
+When the client switches to the first swipe of the event Narration
+Then the player stands in "room2"
+When the client switches to the second swipe of the event Narration
+Then the player stands in "room_1"
 ```
 
 #### Scenario 17: An event retry runs from the stored event record after the Trigger is removed
@@ -451,8 +466,8 @@ through HTTP. Drift indicates a regression even if all scenarios pass.
   same message increment the swipe count by one each time.
 - **I.6** A retry moves the player nowhere except through the movement its
   own generation reports. A main retry and a re-impersonate retry apply the
-  movement their generation reports. An event retry applies no movement, so
-  the player stays in the room that event narration reported.
+  movement their generation reports. An event retry applies the movement its
+  new Swipe reports, like a main retry.
 - **I.7** A request whose start state is missing is a data-integrity
   violation: 500 and the failure line "The data for this request is
   missing: …", not a user error (400).

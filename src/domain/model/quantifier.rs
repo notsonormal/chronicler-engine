@@ -9,6 +9,21 @@ pub struct QuantifierResult {
     pub destination: Option<String>,
     /// Read only when the destination matches no map Room and no added Room.
     pub new_room_description: Option<String>,
+    /// Read only when the destination matches no map Room and no added Room.
+    pub new_room_region: AddedRoomRegion,
+}
+
+/// The Region that the Quantifier gives an added Room.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum AddedRoomRegion {
+    /// The answer did not say, or named a Region that the map does not have: the added Room
+    /// joins the Region of the Room that the player leaves.
+    #[default]
+    OfTheCurrentRoom,
+    /// The answer said the place lies outside every Region of the map.
+    Outside,
+    /// The id of a Region of the map.
+    Named(String),
 }
 
 impl QuantifierResult {
@@ -20,6 +35,7 @@ impl QuantifierResult {
                 .collect(),
             destination: None,
             new_room_description: None,
+            new_room_region: AddedRoomRegion::default(),
         }
     }
 }

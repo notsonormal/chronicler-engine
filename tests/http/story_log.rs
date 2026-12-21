@@ -6,8 +6,8 @@ use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
-    analysis_report, ScriptedModel, TestAppBuilder, TestCharacter, TestDataBuilder, TestPersona,
-    TestTrigger,
+    analysis_report, ScriptedModel, TestAppBuilder, TestCharacter, TestDataBuilder, TestMap,
+    TestPersona, TestTrigger,
 };
 
 use crate::support::app_wiring::{
@@ -780,5 +780,53 @@ async fn test_edit_replaces_user_placeholder_http() {
     assert!(
         story_log.contains("Julian steps past {{persona_background}}."),
         "the rendered story log must show the Persona's name: {story_log}"
+    );
+}
+
+// [docs/specs/story_log.md] SCENARIO: 28
+#[tokio::test]
+async fn test_an_event_narration_that_changes_the_room_shows_the_room_and_the_event_http() {
+    let shopkeeper = TestCharacter::named("shopkeeper", "Shopkeeper Sarah");
+    let trigger =
+        TestTrigger::times_met("shopkeeper", "Shopkeeper Sarah", ComparisonOperator::Eq, 0);
+    let data = TestDataBuilder::default_test()
+        .map(TestMap::two_rooms("room_1", "room2"))
+        .characters(vec![shopkeeper])
+        .trigger(trigger)
+        .build();
+    let (app, state) = TestAppBuilder::default_test()
+        .data(data)
+        .model(Arc::new(
+            ScriptedModel::new()
+                .narration("You wait by the door.")
+                .after_narration(analysis_report(&[], None))
+                .event_narration("Sarah leads you through to the back room.")
+                .after_narration(analysis_report(&["shopkeeper"], Some("room2"))),
+        ))
+        .build_with_state();
+    assert!(post_action(&app, "wait").await.status().is_success());
+    assert!(
+        wait_settled(&state, 2000).await,
+        "the Action should complete"
+    );
+
+    let body = fetch_part(&app, "story-log").await;
+
+    let event_id = story_of(&state)
+        .iter()
+        .find(|m| m.event_header().is_some())
+        .map(|m| m.id)
+        .expect("the Action appends an event Narration");
+    let (_, entry) = *log_entries(&body)
+        .iter()
+        .find(|(id, _)| *id == event_id)
+        .expect("the story log holds the event Narration");
+    assert!(
+        entry.contains(r#"<span class="location-header">Room room2</span>"#),
+        "the event Narration shows the room it moved the player to: {entry}"
+    );
+    assert!(
+        entry.contains(r#"class="event-header""#),
+        "the event Narration still shows its event: {entry}"
     );
 }

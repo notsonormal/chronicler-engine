@@ -70,7 +70,11 @@ CHARACTERS_ALIAS = "npcs_in_room"
 MOVEMENT_FIELD = "movement"
 OBJECTIVE_DONE_FIELD = "objective_done"
 ANSWER_FIELDS = (CHARACTERS_FIELD, MOVEMENT_FIELD, OBJECTIVE_DONE_FIELD)
-MOVEMENT_FIELDS = ("type", "destination", "new_room_description")
+MOVEMENT_FIELDS = ("type", "destination", "new_room_description", "new_room_region")
+# A movement list holds these text fields first. The Region of the new Room comes after them and is optional.
+MOVEMENT_TEXT_FIELD_COUNT = 3
+REGION_OF_THE_CURRENT_ROOM = "OfTheCurrentRoom"
+REGION_OUTSIDE = "Outside"
 # Python's `strip()` also takes U+001C to U+001F, which Rust's `trim` keeps.
 RUST_WHITESPACE = (
     "\t\n\x0b\x0c\r \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008"
@@ -83,6 +87,7 @@ class Reading(NamedTuple):
     movement_type: str | None
     destination: str | None
     new_room_description: str | None
+    new_room_region: str
     json_error: str | None
     refused: bool
     objective_done: bool = False
@@ -151,18 +156,32 @@ def optional_text(value, field):
     raise ShapeError(f"invalid type for `{field}`, expected a string")
 
 
+def region_of(fields):
+    """The Region the answer names for a new place, as the engine's ``AddedRoomRegion``: a
+    missing field and any value but a name or ``null`` read as the current room's Region."""
+    if "new_room_region" not in fields:
+        return REGION_OF_THE_CURRENT_ROOM
+    value = fields["new_room_region"]
+    if value is None:
+        return REGION_OUTSIDE
+    if isinstance(value, str) and value.strip(RUST_WHITESPACE):
+        return f"Named:{value.strip(RUST_WHITESPACE)}"
+    return REGION_OF_THE_CURRENT_ROOM
+
+
 def movement_of(value):
     if value is None:
         return None
     if isinstance(value, JsonObject):
         fields = struct_fields(value, MOVEMENT_FIELDS)
     elif isinstance(value, list):
-        if len(value) != len(MOVEMENT_FIELDS):
-            raise ShapeError(f"invalid length {len(value)}, expected struct MovementJson with 2 elements")
+        if not MOVEMENT_TEXT_FIELD_COUNT <= len(value) <= len(MOVEMENT_FIELDS):
+            raise ShapeError(f"invalid length {len(value)}, expected struct MovementJson with {len(MOVEMENT_FIELDS)} elements")
         fields = dict(zip(MOVEMENT_FIELDS, value))
     else:
         raise ShapeError("invalid type for `movement`, expected struct MovementJson")
-    return tuple(optional_text(fields.get(name), name) for name in MOVEMENT_FIELDS)
+    text_fields = MOVEMENT_FIELDS[:MOVEMENT_TEXT_FIELD_COUNT]
+    return (*(optional_text(fields.get(name), name) for name in text_fields), region_of(fields))
 
 
 def characters_of(value):
@@ -209,22 +228,28 @@ def read_answer(text, known_character_ids):
     report, json_error = parse_room_report(trimmed)
     if report is not None:
         characters, movement, objective_done = report
-        movement_type, destination, new_room_description = movement or (None, None, None)
+        movement_type, destination, new_room_description, new_room_region = movement or (
+            None,
+            None,
+            None,
+            REGION_OF_THE_CURRENT_ROOM,
+        )
         return Reading(
             [cid for cid in characters if cid in known_character_ids],
             MOVEMENT_TYPES.get(movement_type.lower()) if movement_type else None,
             destination,
             new_room_description,
+            new_room_region,
             None,
             False,
             objective_done,
         )
     lowered = trimmed.lower()
     found = [cid for cid in known_character_ids if cid.lower() in lowered]
-    return Reading(found, None, None, None, json_error, not found)
+    return Reading(found, None, None, None, REGION_OF_THE_CURRENT_ROOM, json_error, not found)
 
 
-ROOM_PATTERN = re.compile(r'<Room id="([^"]+)" name="([^"]+)"/>')
+ROOM_PATTERN = re.compile(r'<Room id="([^"]+)" name="([^"]+)"(?: region="[^"]*")?/>')
 CHARACTER_PATTERN = re.compile(r'<Character id="([^"]+)" name="([^"]*)"/>')
 CURRENT_ROOM_PATTERN = re.compile(r"<CurrentRoom>\s*<Name>(.*?)</Name>", re.S)
 
@@ -238,9 +263,16 @@ DATA_HEAD = re.compile(
     r"<(?P<ctag>available_character_ids|AvailableCharacterIds)>\n"
     r"(?P<characters>[\s\S]*?)"
     r"</(?P=ctag)>\n\n"
+    r"(?:<AvailableRegions>\n[\s\S]*?</AvailableRegions>\n\n)?"
     r"<(?P<rtag>available_rooms|AvailableRooms)>\n"
     r"(?P<rooms>[\s\S]*?)"
     r"</(?P=rtag)>\n"
+)
+DATA_BLOCK_SHAPE = (
+    "its data block is not <AvailableCharacterIds>..</AvailableCharacterIds>, a blank line, "
+    "an optional <AvailableRegions>..</AvailableRegions> and a blank line, "
+    "<AvailableRooms>..</AvailableRooms>, and nothing, today's Objective block and question, "
+    "or the new Objectives block and question after it"
 )
 OLD_QUESTION = re.compile(
     r'Also add "objective_done" to your JSON answer\. Set it to true only if what <(?:done_when|DoneWhen)> says '
@@ -295,11 +327,7 @@ def parse_quantifier_tail(tail):
         return QUESTION_TODAY, {"1": old.group("sentence")}
     new = NEW_TAIL.fullmatch(tail)
     if not new:
-        raise RequestShapeError(
-            "its data block is not <AvailableCharacterIds>..</AvailableCharacterIds>, a blank line, "
-            "<AvailableRooms>..</AvailableRooms>, and nothing, today's Objective block and question, "
-            "or the new Objectives block and question after it"
-        )
+        raise RequestShapeError(DATA_BLOCK_SHAPE)
     block = new.group("block")
     objectives = {}
     position = 0
@@ -321,11 +349,7 @@ def parse_quantifier_tail(tail):
 def quantifier_data_of(data):
     found = DATA_HEAD.match(data)
     if not found:
-        raise RequestShapeError(
-            "its data block is not <AvailableCharacterIds>..</AvailableCharacterIds>, a blank line, "
-            "<AvailableRooms>..</AvailableRooms>, and nothing, today's Objective block and question, "
-            "or the new Objectives block and question after it"
-        )
+        raise RequestShapeError(DATA_BLOCK_SHAPE)
     characters = tuple((cid, html.unescape(name)) for cid, name in CHARACTER_PATTERN.findall(found.group("characters")))
     rooms = tuple((room_id, html.unescape(name)) for room_id, name in ROOM_PATTERN.findall(found.group("rooms")))
     question, objectives = parse_quantifier_tail(data[found.end() :])
