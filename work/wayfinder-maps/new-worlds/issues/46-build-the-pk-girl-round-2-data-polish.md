@@ -1,7 +1,7 @@
 # Build: The PK Girl Round-2 data polish
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: [47](47-build-the-pk-girl-pk-powers-secrets-and-reveal.md)
 
 ## Question

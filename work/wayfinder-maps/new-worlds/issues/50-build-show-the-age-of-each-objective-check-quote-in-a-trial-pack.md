@@ -1,12 +1,12 @@
 # Build: show the age of each Objective check quote in a trial pack
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
 
-For each Objective that a trial pack records as done, show three things: the quote that ended it, the Message that holds the quote, and the quote's age in Messages. Flag a quote older than 4 Messages, so a person can spot a stale "yes" without a hand audit.
+A trial pack records which Objectives are done. For each of them, show the quote that ended it, the Message that holds the quote, and the age of the quote in Messages. Flag a quote older than 4 Messages, so a person can spot a stale "yes" without a hand audit.
 
 ## Context
 

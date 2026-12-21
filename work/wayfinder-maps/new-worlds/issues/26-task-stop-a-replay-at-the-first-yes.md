@@ -1,7 +1,7 @@
 # Task: stop a replay's questions about an Objective at its first "yes"
 
 Type: task (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
