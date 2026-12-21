@@ -86,6 +86,7 @@ A written way to choose and build Worlds that are fun to play in Chronicler. It 
 - [Build: cap story memory reasoning tokens to prevent length truncation](issues/42-build-cap-story-memory-reasoning-tokens.md) — built on `new-worlds/integration`: `CallSettings` carries a per-call reasoning effort, and the story memory call sends `"none"`; the failed Round-2 call replayed with 0 reasoning tokens and `finish_reason: stop` in 3 of 3 tries.
 - [Grilling: guard against stale Objective check quotes](issues/44-grilling-guard-against-stale-objective-check-quotes.md) — Decision 33 kept: no engine guard on a quote's age; the one wrong "yes" came from a two-person `done_when`, which [ticket 46](issues/46-build-the-pk-girl-round-2-data-polish.md) rewrites, and [ticket 50](issues/50-build-show-the-age-of-each-objective-check-quote-in-a-trial-pack.md) shows quote ages in trial packs.
 - [Build: The PK Girl PK powers secrets and reveal framing](issues/47-build-the-pk-girl-pk-powers-secrets-and-reveal.md) — built on `new-worlds/integration`: every PK holder's power and stance moved into `secrets`, Octal's "weakest of us all" line restored to its speaker, and the reveal and aftermath Nudges made conditional on an open use; pre-reveal restraint held in play, the open-use reveal is still unproven in play.
+- [Build: fix Quantifier Event-room lag and dynamic Room region inheritance](issues/45-build-fix-quantifier-event-room-lag-and-added-room-region.md) — built on `new-worlds/integration`: event Narrations now apply the Quantifier's move (owner, 2026-12-21: Retrigger, event Retry and Draft move too; trust the Quantifier), and the Quantifier names a Region for each added Room; the rule for Characters seen only on a screen was dropped because it removed Characters who were there.
 
 ## Not yet specified
 
@@ -98,6 +99,7 @@ A written way to choose and build Worlds that are fun to play in Chronicler. It 
 - **Play-tested craft questions.** Long opening vs. short scene, how many Characters one scene can hold in Chronicler, Room granularity vs. mapless Worlds, how to judge fun (hand play vs. Autoplay), manual hand-play of the Round-2 build, and whether a player needs an on-screen Objective hint (ticket 12, point 9).
 - **A World in one file to share (owner, 2026-12-17).** Export and import of a whole World folder plus Characters as one file.
 - **Better Scenarios for the two current Worlds.** For example, a new Death Flag Scenario.
+- **Characters heard or seen only through a screen or a phone (ticket 45).** The Quantifier lists them in `characters_present` (Round 2, `S3 Autoplay #35`, Katryn on the monitor). A preset rule against it made the Quantifier drop Characters who were in the Room, so ticket 45 removed it. Open: a model that tells the two apart, clearer framing, or accept it. Related: the Quantifier tagged Ethan's apartment as Monika's `living_room` (`S2 Autoplay #62`), a Room-choice error.
 
 ## Out of scope
 
