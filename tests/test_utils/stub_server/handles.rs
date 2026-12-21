@@ -253,6 +253,20 @@ impl StubStoryLogHandle {
         self.state.bump();
     }
 
+    pub fn set_long_story(&self, present: bool) {
+        self.state
+            .long_story
+            .store(present, std::sync::atomic::Ordering::SeqCst);
+        self.state.bump();
+    }
+
+    pub fn set_event_narration(&self, present: bool) {
+        self.state
+            .event_narration
+            .store(present, std::sync::atomic::Ordering::SeqCst);
+        self.state.bump();
+    }
+
     pub fn append_narration(&self, text: &str) {
         *self
             .state

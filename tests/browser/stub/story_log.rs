@@ -1005,6 +1005,66 @@ const LONGER_LAST_ENTRY_TEXT: &str = "The tavern door swings shut behind you, an
     says nothing, and the card player folds his hand as though he had lost on purpose. Above \
     the village the bell rings once more, and this time every lamp in the room leans with it.";
 
+// [docs/specs/browser_story_log.md] SCENARIO: 24
+async fn check_an_event_narration_does_not_scroll_the_page(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    let story = stub.story_log_handle();
+    story.set_long_story(true);
+    story.set_event_narration(true);
+    load_screen_now(&page).await;
+
+    let has_event = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        page.evaluate::<(), bool>(
+            "() => !!document.querySelector('#story-log .event-header')",
+            None,
+        )
+        .await
+        .unwrap_or(false)
+    })
+    .await;
+    assert!(has_event, "the load must show the event Narration");
+
+    let overflows = page
+        .evaluate::<(), bool>(
+            r#"(() => {
+                    const log = document.getElementById('story-log');
+                    return log.scrollHeight > log.clientHeight;
+                })()"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(
+        overflows,
+        "the canned log must overflow its container for the page scroll check"
+    );
+
+    let (scroll_height, viewport_height) = page
+        .evaluate::<(), (f64, f64)>(
+            r#"(() => {
+                    window.scrollTo(0, 99999);
+                    return [document.documentElement.scrollHeight, window.innerHeight];
+                })()"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(
+        scroll_height <= viewport_height,
+        "an event Narration must not make the page scroll: scrollHeight {scroll_height} px, viewport {viewport_height} px"
+    );
+    let scroll_y = page
+        .evaluate::<(), f64>("() => window.scrollY", None)
+        .await
+        .unwrap();
+    assert_eq!(
+        scroll_y, 0.0,
+        "the page must stay at its top after a scroll attempt"
+    );
+}
+
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
@@ -1070,6 +1130,12 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_the_first_load_picture_leaves_an_unpinned_log_alone,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_an_event_narration_does_not_scroll_the_page,
         )
         .await;
 }
