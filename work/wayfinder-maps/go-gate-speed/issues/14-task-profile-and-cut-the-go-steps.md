@@ -1,7 +1,7 @@
 # Task: profile and cut the Go steps
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 01
 
 ## Question
