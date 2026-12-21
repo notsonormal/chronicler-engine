@@ -41,6 +41,8 @@ A written way to choose and build Worlds that are fun to play in Chronicler. It 
 - **Triggers move to the World (2026-12-16).** [Decide where a Trigger lives](../character-and-persona-editor/issues/15-grilling-where-a-trigger-lives.md) moves Triggers from the Character card to the World, each naming one Character. Ticket 08 lets a Trigger load entries, name a Region and name no Character, and lets a Scenario list the Triggers already fired at its start.
 - **Skills.** `/research` for research tickets; `/grilling` and `/domain-modeling` for decisions.
 - **The Go port (owner, 2026-12-19).** Chronicler moves to Go ([language-port ticket 04](../../_closed/language-port/issues/04-grilling-decide-whether-to-port-to-go.md)). This map continues in the Rust repo during the port, and it is the only one that does. An engine change that it makes, such as Objectives, must update its spec in `docs/specs/`. The Go repo copies the specs and `data/` from this repo, so the change reaches the port through that copy.
+- **Where this map ends (owner, 2026-12-21).** With The PK Girl played through and the written way to choose and build Worlds. A second World gets its own map.
+- **A rethink of how a story is steered is open (owner, 2026-12-21).** [Ticket 55](issues/55-grilling-rethink-how-a-story-is-steered.md) asks whether one scene should be the unit, and [its record](assets/rethink-how-a-story-is-steered.md) holds the evidence. The full test Game and the owner's own play wait for it. [Ticket 53](issues/53-build-the-pk-girl-kidnapping-names-where-the-helicopter-waits.md) does not.
 
 ## Decisions so far
 
@@ -95,7 +97,7 @@ A written way to choose and build Worlds that are fun to play in Chronicler. It 
 ## Not yet specified
 
 - **World-authoring notes stay in `assets/`.** Keep [notes-for-writing-a-world.md](assets/notes-for-writing-a-world.md) refreshed inside this map's `assets/` rather than graduating it into a permanent `docs/` guide yet (owner, 2026-12-21).
-- **Deferred story-engine features (ticket 21, decision 42).** Multi-ending, failing, or expiring Objectives, `"needs enough of"` (quorum), an Objective's `region_id` and one-line `name`, Trigger conditions on a `done` Objective, on the Persona's action, on multiple Characters, on `0` companions present, or `"before Objective X"`, and non-Objective World state (allies, money, named facts — linked to [game rules](../game-rules/map.md)).
+- **Deferred story-engine features (ticket 21, decision 42).** [Ticket 55](issues/55-grilling-rethink-how-a-story-is-steered.md) reopens expiring Objectives and the Trigger conditions on a done Objective and an absent Character. Multi-ending, failing, or expiring Objectives, `"needs enough of"` (quorum), an Objective's `region_id` and one-line `name`, Trigger conditions on a `done` Objective, on the Persona's action, on multiple Characters, on `0` companions present, or `"before Objective X"`, and non-Objective World state (allies, money, named facts — linked to [game rules](../game-rules/map.md)).
 - **Time and engine clock (ticket 21, decision 35).** Deferred to Time Skip on [rooms and transitions](../rooms-and-transitions/map.md).
 - **Where sources come from and how to pick one.** Ticket 04 described 14 candidates in facts, and the owner picked The PK Girl. Still open: what makes one source easier to adapt than another.
 - **How to distil a source into a World.** A repeatable process and template for a second World. How a World states its changes from the source's canon is provisional (ticket 02).
