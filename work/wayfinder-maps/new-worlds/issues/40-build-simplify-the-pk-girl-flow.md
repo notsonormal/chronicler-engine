@@ -1,7 +1,7 @@
 # Build: simplify The PK Girl flow and remove fragile seams
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: [38](38-build-objective-check-respects-needs-and-recent-proof.md), [39](39-build-quantifier-and-options-knowledge-boundaries.md)
 
 ## Question
@@ -86,3 +86,15 @@ Clean up *The PK Girl*'s World data in one coherent pass so its Objectives, Trig
 - **Syncing Scenario `fired_triggers`:** If a Day-2 night backstop Trigger is added (or `monika_opens_the_door` is deleted), Scenario 2 (`the_second_morning`) and Scenario 3 (`laurie_is_gone`) must list the exact matching Trigger keys in `fired_triggers`. `scripts/validate_data.py` checks every key against `triggers.json`.
 - **Unreachable Day-2 Lore entries.** Removing 5 Day-2 Objectives can orphan keyed Lore entries if they are not moved onto `the_second_day.material` or Day-2 Trigger `loads`. `scripts/validate_data.py` catches this automatically.
 - **Day-2 `the_second_day` ending too early or too late.** If `done_when` is too vague, `Objective check` could end Day 2 after breakfast. If the backstop `after` is too high, a player who skips Katryn could spend 20 Cycles in town. Tune `done_when` to require either surviving Octal's night trap or Day 2's evening ending, paired with a moderate backstop (`after: 12`–`14`).
+
+## Answer
+
+Merged to `new-worlds/integration` as `cb73ec76` (commit `c8c17d35`, verified with `python scripts/validate_data.py` and `python build.py --no-browser`: `296` guardrail and `1372` integration tests passing, zero Vale errors, zero unreachable keyed Lore entries).
+
+- **Objectives (`20` → `16`):** Replaced the 5 sequential Day-2 Objectives with one freeform Objective (`the_second_day`, `needs: ["monikas_house"]`, `the_empty_chair` needs `["the_second_day"]`). Added stranger framing to `an_evening_at_the_mall`, clarified Monika's clinic role in `monika.json`, tightened `the_bridge_lead` and `the_rescue` `done_when`, placed `monikas_guests` on `monikas_house.material`, and placed `chadwick` on `the_switch.material`.
+- **Triggers (`25` → `29`):** Moved 6 fragile exact-`room_id` Events (`alarm_and_the_shots` on `the_run`, `octal_at_the_warehouse`, `laurie_gone_ethan_hurt`, `katryn_on_the_monitor`, `laurie_behind_the_forcefield` at `after: 2`, and `octal_on_the_roof`) onto `region_id` with location-adaptive prose. Deleted duplicate `monika_opens_the_door` and orphan `into_the_valley`. Added `dumpster_below_window`, `side_room_sound`, `laurie_suggests_monikas`, `companion_tags_along`, `second_night_backstop` (`after: 13`), and `check_on_laurie_at_ethans`. Tuned `second_morning_backstop` to `after: 8` and reworded `monikas_bedtime_nudge`.
+- **Map & Scenarios:** Removed `Gene` and `Samson` from `map.json`'s `bar`, clarified the dumpster below the east window in `alley_east` and `the_grey_building_foyer`, neutralized `valley_road` and `the_silo` for early visits, and synced Scenarios 2 (`the_second_day`, 5 Day-1 `fired_triggers`) and 3 (`where_is_the_base`, 11 `fired_triggers`).
+- **Outside check (3-Scenario 2-Cycle probe on `deepseek-v4.1-flash`, fresh DB, `$0.028` total):**
+  - `an_evening_at_the_mall`: `current: ["an_evening_at_the_mall"]`, `0` done, `0` `objective_check` calls during the `done_by` opening, `fired_triggers: ["cassie_wants_ice_cream"]`.
+  - `the_second_morning`: `current: ["the_second_day"]`, `8` done, `loaded_entries: {"characters": {"ethan": 0}}`, all 5 Day-1 one-shot Triggers pre-fired.
+  - `laurie_is_gone`: `current: ["where_is_the_base"]`, `10` done, `loaded_entries: {"characters": {"ethan": 0}, "lore": {"pk_powers": 0, "umbrella_seller": 0}}`, all 11 Day-1/Day-2/Day-3-start one-shot Triggers pre-fired.
