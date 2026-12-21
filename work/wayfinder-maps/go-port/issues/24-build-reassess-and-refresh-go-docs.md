@@ -49,7 +49,7 @@ Verified at Rust `main` `b091aba0` and Go `main` `9cc7b76`:
 4. **Refresh `docs/design.md` and adapt owner-approved docs:**
    - Update `docs/design.md` so the package layout, line/module descriptions, and architecture match the real 47-package Go codebase (removing stale slice-1 / pre-consolidation text while preserving D1 §7 and D2 §9 decisions).
    - Port/adapt only the `docs/diataxis/` files the owner approved in Step 1, rewritten accurately for Go's actual packages, types, and `CONTEXT.md` terminology (no Rust type names or file paths).
-   - Apply the owner-approved `docs/fit-notes.md` disposition (if any spec clarifications go into Rust `docs/specs/`, note them cleanly or sync via `scripts/sync_shared.py` after updating Rust `docs/specs/` with owner sign-off).
+   - Apply the owner-approved `docs/fit-notes.md` disposition (if any spec clarifications go into Rust `docs/specs/`, update Rust `docs/specs/` with owner sign-off; do not run `scripts/sync_shared.py`: the catch-up ticket 28 syncs them, per the map's "Order to the switch").
 5. **Verify with the gate:**
    - Run `./scripts/gate.sh --no-browser` (or full `./scripts/gate.sh` if any code/sync changed) and `./scripts/public_check.sh` (0 findings).
    - Verify all internal Markdown links between Go docs resolve to real files.
@@ -60,7 +60,7 @@ Verified at Rust `main` `b091aba0` and Go `main` `9cc7b76`:
 - Do not generate `http_routes.md` (Go's typed `server.Routes()` table + `routes_guard_test.go` replaces it).
 - Do not copy `docs/agents/` or `docs/external_applications/` into the Go repo.
 - Do not write `docs/testing.md` (Ticket 23), generate TLA+ Mermaid diagrams under `docs/diagrams/` (Ticket 25), or rewrite `AGENTS.md` / `CODING_STANDARDS.md` (Ticket 26).
-- Do not edit the 6 Rust-owned shared files directly in Go (`data/`, `docs/specs/`, `CONTEXT.md`, `VISION.md`, `PRODUCT.md`, `assets/`). If a `docs/fit-notes.md` row should become a spec scenario, edit Rust `docs/specs/` first (with owner approval) and sync via `scripts/sync_shared.py`.
+- Do not edit the 6 Rust-owned shared files directly in Go (`data/`, `docs/specs/`, `CONTEXT.md`, `VISION.md`, `PRODUCT.md`, `assets/`). If a `docs/fit-notes.md` row should become a spec scenario, edit Rust `docs/specs/` first (with owner approval) and leave the sync to the catch-up ticket 28; do not run `scripts/sync_shared.py` here.
 - Do not remove `shared.lock` or `scripts/sync_shared.py` (Ticket 19's switch commit).
 
 ## Failure modes
