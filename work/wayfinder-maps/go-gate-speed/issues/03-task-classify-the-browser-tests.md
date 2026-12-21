@@ -23,7 +23,8 @@ Which of the 219 browser tests need a real browser, and which could run as Go HT
    - `merge`: it checks the same thing as another test and can fold into it.
 3. Give each tag a one-line reason, and give the test's measured time from the baseline of [ticket 01](01-task-build-the-benchmark-and-measure-the-baseline.md) when it is ready (otherwise from a single JSON-reporter run).
 4. Sum the browser time that each class would remove.
+5. For [ticket 22](22-task-fold-browser-tests-that-share-setup.md) and [ticket 23](23-task-start-browser-tests-from-prepared-state.md): give each test a setup group (tests in one spec file that start from the same state), and mark the tests whose body builds state through the UI before the step that the scenario is about (for example: create a Game and play two turns, then check the story log).
 
 ## Done when
 
-The table is in `../assets/browser-test-classes.md` (one row per test: file, line, scenario, class, reason, seconds), with the sums, and the Answer gives the sums per class.
+The table is in `../assets/browser-test-classes.md` (one row per test: file, line, scenario, class, reason, seconds, setup group, UI setup yes or no), with the sums, and the Answer gives the sums per class.
