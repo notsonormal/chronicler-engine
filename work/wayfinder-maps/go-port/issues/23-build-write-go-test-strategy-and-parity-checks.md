@@ -50,7 +50,11 @@ Verified in `/workspace/chronicler-engine-go` at `9cc7b76` (re-check exact gate 
 2. **Standardize `#story-log .log-entry[data-id]` selectors in `tests/browser/*.spec.ts`:**
    - Audit every `#story-log .log-entry` locator across `tests/browser/*.spec.ts`.
    - Change persisted-entry count assertions to `#story-log .log-entry[data-id]` while keeping intentional pending/editing locators (`[data-pending]`, `[data-editing]`) and explicit tests that check optimistic rows.
-3. **Owner-decision checkpoint (pause once and ask the owner before coding these two optional additions):**
+3. **Gate convention, guardrail rules and form-field coverage (owner rulings 2026-12-21):**
+   - **Document the post-21 gate convention:** gated tests call `internal/testkit/gate` (`gate.TLC(t)`, `gate.FullRapid(t)`, `gate.FullRapidOrTLC(t)`) in the body of a top-level `Test` function; no other file reads `CHRONICLER_TLC` or `CHRONICLER_FULL_RAPID`. Describe it in `docs/testing.md` (Ticket 21 merged at `dfdd654`).
+   - **G11 (audit guardrail ruling):** extend the form-field parity check in `internal/adapters/http/server` (`contract_test.go`, currently `contract.go` covers only 3 of about 20 forms) so it covers **every form that posts to the server** (every `hx-post` / form `action` route in the templates and the JS), and fails if a new posting form is added without being covered. This runs before the switch, here in ticket 23.
+   - **Drift 3 (spec coverage rule):** the language-port decision rejected "a scenario has exactly one tagged test", but `internal/guardrails/speccov.go` still fails a scenario covered by two tests. Relax the guardrail so a scenario may be covered by more than one tagged test (the tag form and `843 / 843` stay), update its fixtures and tests, and document the rule in `docs/testing.md`.
+4. **Owner-decision checkpoint (pause once and ask the owner before coding these two optional additions):**
    - **Owner rulings so far (2026-12-21):** `-tags=llm` real-provider smoke tests are **declined** (do not build them; `docs/testing.md` says live provider checks stay manual). On `assertScreenConverged` the owner is **not sure yet**: before asking, gather evidence — which browser specs would use it, which past flakes or races (the browser-selector half of retro 237) it would have caught, and what it costs — and present that with your recommendation.
    - Present two crisp proposals (with recommended default and `Ideal fix:` line per `AGENTS.md`) and wait for owner approval:
      1. **Playwright `assertScreenConverged` helper:** Add a small helper in `tests/browser/support/` that asserts no in-flight screen/action settle mismatch (matching `X-Revision`, idle status when expected, zero stale `[data-pending]` rows) and adopt it in key multi-step specs, OR keep explicit per-spec assertions only.
@@ -66,6 +70,7 @@ Verified in `/workspace/chronicler-engine-go` at `9cc7b76` (re-check exact gate 
 - Do not edit `scripts/gate.sh` speed/slot mechanics (Ticket 21) or `AGENTS.md` / `CODING_STANDARDS.md` pointers (Ticket 26).
 - Do not edit any of the 6 Rust-owned shared files (`data/`, `docs/specs/`, `CONTEXT.md`, `VISION.md`, `PRODUCT.md`, `assets/`).
 - Do not add real network LLM calls to `./scripts/gate.sh`.
+- Do not build the model-checking script or make trace validation conditional (ticket 25).
 
 ## Failure modes
 
@@ -75,8 +80,9 @@ Verified in `/workspace/chronicler-engine-go` at `9cc7b76` (re-check exact gate 
 
 ## Done when
 
-1. `/workspace/chronicler-engine-go/docs/testing.md` accurately documents Go's actual post-Ticket-21 test architecture, commands, and conventions.
+1. `/workspace/chronicler-engine-go/docs/testing.md` accurately documents Go's actual post-Ticket-21 test architecture, commands, and conventions (including the `internal/testkit/gate` convention).
 2. Persisted-entry assertions across `tests/browser/*.spec.ts` consistently use `#story-log .log-entry[data-id]` while intentional `[data-pending]` / `[data-editing]` tests remain intact.
-3. The owner's decisions on `assertScreenConverged` and `-tags=llm` are recorded and any approved item is implemented, tested, and documented in `docs/testing.md`.
-4. `./scripts/gate.sh` passes green (`219 / 219` Playwright, `843 / 843` scenarios) and `./scripts/public_check.sh` reports 0 findings.
-5. Changes are merged to Go `main` and pushed, and this ticket's Answer includes the commit SHA, the owner rulings, and the Rust `tests/STRATEGY.md` vs Go `docs/testing.md` summary table.
+3. The form-field parity check covers every form that posts to the server, and `speccov.go` allows one scenario to be covered by more than one tagged test.
+4. The owner's decisions on `assertScreenConverged` and `-tags=llm` are recorded and any approved item is implemented, tested, and documented in `docs/testing.md`.
+5. `./scripts/gate.sh` passes green (`219 / 219` Playwright, `843 / 843` scenarios) and `./scripts/public_check.sh` reports 0 findings.
+6. Changes are merged to Go `main` and pushed, and this ticket's Answer includes the commit SHA, the owner rulings, and the Rust `tests/STRATEGY.md` vs Go `docs/testing.md` summary table.

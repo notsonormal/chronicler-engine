@@ -1,7 +1,7 @@
 # Research: audit Go architecture and guardrails from first principles
 
 Type: research
-Status: claimed
+Status: resolved
 Blocked by: 15
 
 ## Question
@@ -98,4 +98,17 @@ All paths, package counts, and line counts below are verified in `/workspace/chr
   - **G11 (form-field check covers 3 of ~20 forms):** done before the switch, in ticket 23, for every form that posts to the server.
   - **A10 (rename `jobbridge`):** open; settled with the target-architecture page below.
   - No "after the switch" verdicts remain (map Notes, "Order to the switch").
-- **Still to do before resolving:** the owner asked for a one-page picture of the target architecture, tests and verification after tickets 21–28, including whether each change from the first clean-room designs was intentional. Then ticket 22 (and 23 for G11) is rewritten to carry these rulings and reviewed with `/improve-ai-plan` and `/sharpen`.
+- **Resolved 2026-12-21.**
+  - The target architecture page [go-target-architecture.html](../assets/go-target-architecture.html) was written and committed at Rust `fbd3ba1d`. It draws the Go design after tickets 21–28, the three request flows, the verification map, and the 37-row "was it intentional?" table (11 intended, 18 fixed by a ticket, 8 drifts with no home).
+  - **Owner rulings from the page review (2026-12-21):**
+    - The owner approved homes for all 8 unfixed drifts: 1, 4, 5, 6 and 8 in ticket 22; 2 in ticket 25; 3 in ticket 23; 7 in ticket 24.
+    - **A10 (`jobbridge`):** the three-package split stays; the name stays unless the owner asks for a rename (the coordinator recommends keeping it; it implements the Job ports on the application ports).
+    - **Hexagonal pattern:** the owner asked how closely the code follows it and accepted the answer: imports point inward and a guardrail enforces it; the application reaches the outside through `application/ports`; the one leak (HTTP reads the store for `{{user}}`, A9) is fixed in ticket 22; the HTTP adapter calls the application services directly, which is idiomatic Go.
+    - **Dependency injection:** `bootstrap` wiring stays; one `Wire(store, deps)` function (A5) is the Go-standard way here; no DI framework.
+    - **Unit tests stay beside the production code** (the Go standard; tests that read unexported names must sit in the package folder); the scenario, promptproof and guardrail suites stay apart.
+    - **TLA+:** model checking stays on demand (too slow for the gate); the owner asked to group it with trace validation in one on-demand verification command, and for trace validation in the gate to run only when the models or the traced code changed. Decision and work go into ticket 25.
+    - **No known defect is kept:** ticket 29 audits the known Rust defects inherited by Go, so each is fixed before the switch or ruled on by the owner.
+    - **Logging:** ticket 30 adds the logs a developer needs to find a failure quickly.
+    - **Migration-only checks:** ticket 31 removes or converts the checks that exist only to compare Go with Rust, after the switch.
+    - **Browser speed:** ticket 32 measures where the 172 s of Playwright goes and recommends what would cut it.
+  - Tickets 22, 23, 24 and 25 were rewritten to carry these rulings and the drift homes; tickets 29–32 were filed. Nothing else remains before resolving.

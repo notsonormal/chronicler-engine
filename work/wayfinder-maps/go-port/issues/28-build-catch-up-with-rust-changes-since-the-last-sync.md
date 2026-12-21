@@ -2,7 +2,7 @@
 
 Type: build
 Status: open
-Blocked by: 21, 22, 23, 24, 25, 26, 27
+Blocked by: 21, 22, 23, 24, 25, 26, 27, 29, 30
 
 ## Question
 
@@ -14,6 +14,12 @@ Does the Go version do everything that Rust `main` does at the moment this ticke
 - **The last sync [K]:** Go's `shared.lock` records Rust `0ca44729`. Every Go ticket after it ran against those shared files.
 - **What had already merged when this ticket was filed [K, `git diff --stat 0ca44729 bb8e6d56 -- data docs/specs CONTEXT.md VISION.md PRODUCT.md assets`]:** the merge of `new-worlds/integration` into Rust `main` at `bb8e6d56` changed 32 shared files (+660, −417 lines). Among them: `docs/specs/objectives.md` (Objectives with needs, the Objective check that runs concurrently in the Job), `triggers.md` (Trigger nudges), `worlds.md` (`story_frame`, `writing_style`), `settings.md`, `games.md`, `browser_games.md`, `prompt_presets.md`; 6 shipped prompt presets (the byte-for-byte prompt proofs will fail until ported); the schemas; and the The PK Girl World data. More may merge before this ticket starts: the new-worlds map had 9 open tickets on 2026-12-21.
 - **The parity source:** the specs and data are the contract. Where a spec leaves a case open, read what the Rust code does at the synced commit (map Notes, "Specs, code and model check each other").
+- **Inputs from the hardening tickets [K]:**
+  - Ticket 22 adds the `/screen` consistency rule to `models/screen/ScreenSync.tla` and writes the proposed spec scenario text in its Answer (drift 6). This ticket adds that scenario to Rust `docs/specs/` (owner approval if it changes a rule) and syncs it.
+  - Ticket 22 changes the `jobbridge` name only if the owner asks; the Go files named in the new specs must match Go after tickets 22–26.
+  - Ticket 23 changes the spec-coverage guardrail (one scenario may have more than one tagged test) and adds the form-field check; keep both green when adding scenarios.
+  - Ticket 25 adds the on-demand TLA+ verification script and the conditional trace rule; this ticket changes the `d1` model (the Objective check in the Job), so run that script and regenerate `docs/diagrams/` after the model change (done when item 3).
+- **What had already merged when ticket 28 was updated (2026-12-21) [K]:** tickets 29 and 30 are in front of this ticket: the inherited-defect fixes and the logging changes land before the catch-up. Any build ticket filed from ticket 29's report that touches shared files or the Job seams must also be checked here.
 
 ## Before an agent claims this ticket
 
