@@ -2,7 +2,7 @@
 
 Type: grilling
 Status: open
-Blocked by: —
+Blocked by: [47](47-build-the-pk-girl-pk-powers-secrets-and-reveal.md)
 
 ## Question
 
