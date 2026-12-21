@@ -1,7 +1,7 @@
 # Task: build the benchmark and measure the baseline
 
 Type: task
-Status: open
+Status: claimed
 
 ## Question
 

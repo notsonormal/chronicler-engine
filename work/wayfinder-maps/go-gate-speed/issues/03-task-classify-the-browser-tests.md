@@ -1,7 +1,7 @@
 # Task: classify the 219 browser tests
 
 Type: task
-Status: open
+Status: claimed
 
 ## Question
 

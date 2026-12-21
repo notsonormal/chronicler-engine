@@ -1,7 +1,7 @@
 # Research: survey other browser engines and test drivers
 
 Type: research
-Status: open
+Status: claimed
 
 ## Question
 
