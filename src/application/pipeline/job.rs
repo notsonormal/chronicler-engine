@@ -41,7 +41,7 @@ use crate::domain::model::message::SwipeAt;
 use crate::domain::model::prompt_preset::{PresetType, PromptPreset};
 use crate::domain::model::quantifier::QuantifierResult;
 use crate::domain::model::rewrite::UsedDraft;
-use crate::domain::model::settings::AppSettings;
+use crate::domain::model::settings::{AppSettings, ReasoningEffort};
 use crate::domain::model::state::generation_status::{
     GenerationFailure, GenerationFailureKind, Record, Step,
 };
@@ -907,6 +907,8 @@ impl Job {
     }
 
     /// Story memory has no Connection slot: it uses the Narration slot (`PresetType::System`).
+    /// The writer only records what happened, so reasoning would spend the output budget that
+    /// its large Character card prompt leaves.
     fn story_memory_call(&self, settings: &AppSettings) -> Result<CallPlan, EngineError> {
         let connection = settings.connection_for(PresetType::System)?;
         let budget = TokenBudget::of(&connection);
@@ -915,6 +917,7 @@ impl Job {
             settings: CallSettings {
                 game: Some(self.writer.game()),
                 job: Some(self.writer.job_id()),
+                reasoning_effort: Some(ReasoningEffort::Off),
                 ..CallSettings::new(connection, max_tokens)
             },
             budget,

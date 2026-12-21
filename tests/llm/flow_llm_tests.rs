@@ -162,10 +162,7 @@ mod tests {
             .complete(
                 CallPurpose::ConnectionTest,
                 &PromptPart::system_and_user("Answer with one short word.", "Reply OK."),
-                &CallSettings {
-                    max_tokens: 256,
-                    ..CallSettings::default()
-                },
+                &CallSettings::new(connection.clone(), 256),
             )
             .expect("OpenCode Go answers");
 

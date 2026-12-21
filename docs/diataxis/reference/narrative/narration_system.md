@@ -9,7 +9,7 @@ LLM connections are stored as a list on the `settings` singleton row.
 
 Five Connection slots name the Connection of each kind of call. The Narration slot (`narration_connection_id`) serves a Narration, an event Narration, a Draft of a Narration and the story memory writer. The Impersonate slot (`impersonate_connection_id`) serves an Impersonate, the Retry of an Impersonate Input and a Draft of an Input. The Quantifier slot (`quantifier_connection_id`) serves the Quantifier. The Objective check slot (`objective_check_connection_id`) serves the Objective check. The Options slot (`options_connection_id`) serves the Options agent.
 
-A Connection holds the Max output tokens of its calls and their call timeout. A call that runs past its timeout fails with its own failure line.
+A Connection holds its Max output tokens, its reasoning effort and its call timeout. Its calls use them. The story memory writer turns reasoning off for its calls. A call that runs past its timeout fails with its own failure line.
 
 The Impersonate, Objective check and Options slots are optional. An empty Impersonate or Options slot uses the Narration Connection. An empty Objective check slot uses the Quantifier Connection. Two slots may name the same Connection.
 

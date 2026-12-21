@@ -4,7 +4,7 @@ use std::sync::Arc;
 use crate::application::agents::quantifier::agent::QuantifierAgent;
 use crate::application::agents::trait_def::AfterNarrationAgent;
 use crate::domain::model::agent::{AgentSettings, HookInput, WorldView};
-use crate::domain::model::quantifier::QuantifierResult;
+use crate::domain::model::quantifier::{AddedRoomRegion, QuantifierResult};
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::map::MapDef;
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
@@ -119,6 +119,7 @@ fn test_the_agent_returns_a_quantifier_result() {
             present: vec![CHARACTER_ID.to_string()],
             destination: Some("room2".to_string()),
             new_room_description: None,
+            new_room_region: AddedRoomRegion::OfTheCurrentRoom,
         }
     );
 }
@@ -235,6 +236,7 @@ fn test_a_low_confidence_answer_is_read_again() {
             present: vec![],
             destination: Some("room2".to_string()),
             new_room_description: None,
+            new_room_region: AddedRoomRegion::OfTheCurrentRoom,
         },
         "the second answer wins"
     );

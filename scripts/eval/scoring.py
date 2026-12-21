@@ -74,10 +74,11 @@ from replay import (
     TRIAL_FILE,
     drop_failed_provider_rows,
     failed_at_provider,
+    is_skipped,
 )
 from trial_context import CutOff
 from versions import BASE
-from workers import run_workers
+from workers import StaticQueue, run_workers
 
 EVAL_DIR = Path(__file__).resolve().parent
 VERDICTS_FILE = "verdicts.jsonl"
@@ -234,8 +235,6 @@ def done_detail(item, reason, row, yes=None, after_quote=None, extra=None):
 
 
 class DoneOutcome(NamedTuple):
-    """One Objective's answer: its item (or None), "yes", "yes" after the quote rule, and extra detail."""
-
     item: object
     yes: bool
     after_quote: bool
@@ -243,7 +242,6 @@ class DoneOutcome(NamedTuple):
 
 
 def done_criterion_rows(label, outcomes, row, reason, asks_quote=True):
-    """One verdict for each "done" criterion of each Objective that the request asked (a key of ``outcomes``)."""
     rows = []
     for criterion in DONE_CRITERIA:
         if not criterion.selects(label) or criterion.objective_id not in outcomes:
@@ -282,7 +280,6 @@ def done_verdicts(case, label, row, messages, reason):
 
 
 def objective_verdict_rows(cases, labels, outputs, requests):
-    """The "done" criteria of each answer of an ``objective`` case, with the ``parts`` answers joined."""
     try:
         answers = read_objective_answers(cases, outputs, requests, invalid_reason)
     except ObjectiveScoringError as error:
@@ -436,7 +433,7 @@ def run_checks(folder, pending, ctx, workers=DEFAULT_WORKERS):
     done = {row["key"] for row in drop_failed_provider_rows(path)} & pending_keys
     report = ScoringReport(total=len(pending), done=len(done))
     todo = [one for one in pending if one.key not in done]
-    outcome = run_workers(todo, lambda one: checker_verdict_row(one, ctx), lambda one: one.key, path, workers)
+    outcome = run_workers(StaticQueue(todo), lambda one: checker_verdict_row(one, ctx), lambda one: one.key, path, workers)
     report.failed_at_provider = sum(1 for row in outcome.rows if failed_at_provider(row))
     report.done += len(outcome.rows) - report.failed_at_provider
     report.stop = outcome.stop
@@ -787,6 +784,7 @@ def kind_breakdown(verdict_rows, cases, scopes):
 def score_trial(folder, trial, jobs, outputs, case_set, ctx, checkers, workers=DEFAULT_WORKERS):
     refuse_changed_case_set(trial, case_set)
     refuse_incomplete(jobs, outputs)
+    outputs = [row for row in outputs if not is_skipped(row)]
     cases = {case["case_id"]: case for case in case_set.cases}
     requests = {job["id"]: job["messages"] for job in jobs}
     label_rows = label_verdict_rows(cases, case_set.labels, outputs, requests)

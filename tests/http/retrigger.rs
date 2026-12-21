@@ -15,7 +15,9 @@ use crate::support::app_wiring::{
     app_ready_to_retrigger_after_a_failed_event, app_with_a_triggered_character,
 };
 use crate::support::http_assertions::assert_story_log_ends_with_message;
-use crate::support::http_fixtures::{seed_offered_set, set_options_always_on, story_of};
+use crate::support::http_fixtures::{
+    current_room_id, seed_offered_set, set_options_always_on, story_of,
+};
 use crate::support::http_requests::{
     fetch_status_label, assert_answers_nothing, fetch_busy_status, post_action, wait_settled,
     post_on_last_message, fetch_part, wait_for_jobs,
@@ -77,8 +79,7 @@ async fn test_retrigger_creates_new_event_narration_no_rollback_http() {
 
 // [docs/specs/retrigger.md] SCENARIO: 2
 #[tokio::test]
-async fn test_retrigger_does_not_move_the_player_http() {
-    // The event's analysis names "room_1" as a tripwire because a retrigger applies no movement.
+async fn test_retrigger_applies_the_movement_its_event_narration_reports_http() {
     let character = TestCharacter::named("character_1", "Test Character");
     let trigger =
         TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);
@@ -120,8 +121,8 @@ async fn test_retrigger_does_not_move_the_player_http() {
         .expect("get_debug_state should succeed")
         .current_room_id;
     assert_eq!(
-        room_before, room_after,
-        "retrigger must not re-run quantifier (room unchanged)"
+        room_after, "room_1",
+        "the event Narration of the Retrigger moved the player back"
     );
 }
 
@@ -412,8 +413,6 @@ async fn test_retrigger_trigger_narration_failure_sets_failed_http() {
 const SET_A: &str = "Search the desk";
 const SET_B: &str = "<Suggestion>Open the gate</Suggestion><Suggestion>Feed the horse</Suggestion>";
 
-/// A Retrigger after a main Narration whose event Narration failed, with the dock showing set A
-/// and a Quantifier that would move the player to `room2`.
 async fn retrigger_with_options(options_always_on: bool) -> (AppState, Vec<ModelCall>) {
     let character = TestCharacter::named("character_1", "Test Character");
     let trigger =
@@ -441,6 +440,11 @@ async fn retrigger_with_options(options_always_on: bool) -> (AppState, Vec<Model
         .build_with_state();
     assert!(post_action(&app, "look").await.status().is_success());
     assert!(wait_settled(&state, 2000).await, "the Action settles");
+    assert_eq!(
+        current_room_id(&state),
+        "room_1",
+        "the player starts in room_1"
+    );
     seed_offered_set(&state, &[SET_A]);
     set_options_always_on(&state, options_always_on);
 
@@ -455,7 +459,7 @@ async fn retrigger_with_options(options_always_on: bool) -> (AppState, Vec<Model
 
 // [docs/specs/retrigger.md] SCENARIO: 10
 #[tokio::test]
-async fn test_after_a_retriggers_event_narration_the_quantifier_runs_without_a_move_then_options_when_on()
+async fn test_after_a_retriggers_event_narration_the_quantifier_runs_and_moves_then_options_when_on()
  {
     let (state, calls) = retrigger_with_options(true).await;
     let game = active_game_of(&state);
@@ -474,8 +478,8 @@ async fn test_after_a_retriggers_event_narration_the_quantifier_runs_without_a_m
             .get_debug_state(game)
             .expect("the debug state reads back")
             .current_room_id,
-        "room_1",
-        "the player has not moved"
+        "room2",
+        "the player moved where the event Narration says"
     );
     assert_eq!(
         state

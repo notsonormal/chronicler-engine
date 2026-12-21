@@ -1,6 +1,9 @@
 use crate::domain::model::map::Room;
 use crate::domain::model::state::swipe_state::SwipeState;
-use crate::domain::model::utils::added_rooms::{add_room, name_key, room_id_named};
+use crate::domain::model::quantifier::AddedRoomRegion;
+use crate::domain::model::utils::added_rooms::{
+    add_room, added_room_region_id, name_key, room_id_named,
+};
 use crate::test_support::*;
 
 fn state_with_added(rooms: &[(&str, &str)]) -> SwipeState {
@@ -203,5 +206,60 @@ fn added_room_stores_its_inherited_region_id() {
     assert_eq!(
         state.movement.added_rooms[&id].region_id.as_deref(),
         Some("test_region")
+    );
+}
+
+fn region_of_added_room(from_room: &str, answer: AddedRoomRegion) -> Option<String> {
+    let map = TestMap::two_regions();
+    let state = TestSwipeState::in_room(from_room);
+    added_room_region_id(&state, &map, &answer)
+}
+
+#[test]
+fn an_added_room_takes_the_region_the_answer_names_and_not_the_one_the_player_leaves() {
+    assert_eq!(
+        region_of_added_room("fountain", AddedRoomRegion::Named("valley".to_string())).as_deref(),
+        Some("valley")
+    );
+}
+
+#[test]
+fn an_added_room_outside_every_region_has_none() {
+    assert_eq!(
+        region_of_added_room("valley_road", AddedRoomRegion::Outside),
+        None
+    );
+}
+
+#[test]
+fn an_answer_that_names_no_region_leaves_the_added_room_in_the_region_of_the_room_before_it() {
+    assert_eq!(
+        region_of_added_room("valley_road", AddedRoomRegion::OfTheCurrentRoom).as_deref(),
+        Some("valley")
+    );
+}
+
+#[test]
+fn a_region_the_map_lacks_reads_like_an_answer_that_named_none() {
+    assert_eq!(
+        region_of_added_room(
+            "valley_road",
+            AddedRoomRegion::Named("atlantis".to_string())
+        )
+        .as_deref(),
+        Some("valley")
+    );
+}
+
+#[test]
+fn an_added_room_of_no_region_passes_none_on_to_the_next_added_room() {
+    let map = TestMap::two_regions();
+    let mut state = TestSwipeState::in_room("valley_road");
+    let quay = add_room(&mut state, &map, "Harbour Quay", "A quay.", None);
+    state.movement.current_room_id = quay;
+
+    assert_eq!(
+        added_room_region_id(&state, &map, &AddedRoomRegion::OfTheCurrentRoom),
+        None
     );
 }

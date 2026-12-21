@@ -17,6 +17,8 @@ Why do Options on `deepseek-v4.1-flash` still leak unintroduced places, names, a
   - Remaining major leaks included **2 pre-reveal PK sets** (Cycles 29 and 30, causing an early dumpster PK confession at `#63`), **11 sets leaking `<GameState>`, `<LoadedLore>`, or `<ObjectiveStarted>` details** (`east exit`, `Langston Bridge`, `landing pad`, `Samson`, `hatchway`, `manhole`, `researching complex`, `Monika's house`), and **3 scene contradictions** (Cycles 33, 38, and 45).
 - **Related work.** [Ticket 47](47-build-the-pk-girl-pk-powers-secrets-and-reveal.md) moves PK powers into Character `secrets` with explicit pre-reveal restraint for Laurie, which should reduce the PK-specific leaks.
 
+- **Ethan's public `scenario` names PK and a future event (review of the new-worlds batch, 2026-12-21).** `data/characters/the_pk_girl/ethan.json` says "The man with PK powers beats him and takes Laurie". Ethan is a keyed card that loads on Day 2, before Laurie is taken and while PK may still be hidden. Decision 53 keeps the text in the prompt. The question is whether it belongs in `secrets`.
+
 ## Questions to settle
 
 1. **Model floor vs. prompt framing:** Replay the `16` leaking Round-2 `S1 Socialiser` Options prompts against `opencode-go-glm-5.3-flash` and one stronger frontier model to separate model-following weakness from prompt structure flaws.

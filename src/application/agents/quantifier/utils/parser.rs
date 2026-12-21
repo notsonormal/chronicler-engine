@@ -8,6 +8,7 @@ use crate::application::agents::quantifier::types::{
 };
 use crate::application::ports::llm_provider::LlmAnswer;
 use crate::application::prompting::sanitize::{extract_json_from_code_fence, json_object_in};
+use crate::domain::model::quantifier::AddedRoomRegion;
 use crate::error::EngineError;
 
 const ROOM_REPORT_FORMAT: &str = "a room report";
@@ -32,6 +33,27 @@ pub(crate) struct MovementJson {
     movement_type: Option<String>,
     destination: Option<String>,
     new_room_description: Option<String>,
+    /// `None` when the answer leaves the field out, which `null` is not.
+    #[serde(default, deserialize_with = "present_value")]
+    new_room_region: Option<serde_json::Value>,
+}
+
+fn present_value<'de, D>(deserializer: D) -> Result<Option<serde_json::Value>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    serde_json::Value::deserialize(deserializer).map(Some)
+}
+
+/// A slip in this optional field never costs the Characters or the movement.
+fn added_room_region_of(value: Option<serde_json::Value>) -> AddedRoomRegion {
+    match value {
+        Some(serde_json::Value::Null) => AddedRoomRegion::Outside,
+        Some(serde_json::Value::String(region_id)) if !region_id.trim().is_empty() => {
+            AddedRoomRegion::Named(region_id.trim().to_string())
+        }
+        _ => AddedRoomRegion::OfTheCurrentRoom,
+    }
 }
 
 fn known_ids_among(character_ids: Vec<String>, known_character_ids: &[String]) -> Vec<String> {
@@ -152,6 +174,7 @@ pub(crate) fn read_answer(
                 }),
                 destination: m.destination,
                 new_room_description: m.new_room_description,
+                new_room_region: added_room_region_of(m.new_room_region),
             });
             let reading = QuantifierReading {
                 characters: QuantifierParseResult {

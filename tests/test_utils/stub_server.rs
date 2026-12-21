@@ -461,6 +461,8 @@ struct StubState {
     newest_narration: std::sync::Mutex<Option<String>>,
     newest_addition: std::sync::Mutex<Option<String>>,
     extra_oldest: std::sync::atomic::AtomicBool,
+    long_story: std::sync::atomic::AtomicBool,
+    event_narration: std::sync::atomic::AtomicBool,
     author_images: std::sync::atomic::AtomicBool,
     slow_image_opening: std::sync::atomic::AtomicBool,
     slow_image_permits: tokio::sync::Semaphore,
@@ -595,6 +597,8 @@ impl StubServer {
             newest_narration: std::sync::Mutex::new(None),
             newest_addition: std::sync::Mutex::new(None),
             extra_oldest: std::sync::atomic::AtomicBool::new(false),
+            long_story: std::sync::atomic::AtomicBool::new(false),
+            event_narration: std::sync::atomic::AtomicBool::new(false),
             author_images: std::sync::atomic::AtomicBool::new(false),
             slow_image_opening: std::sync::atomic::AtomicBool::new(false),
             slow_image_permits: tokio::sync::Semaphore::new(0),
@@ -1196,6 +1200,30 @@ fn story_entries(state: &StubState) -> Vec<StoryRow> {
     {
         if let Some(newest) = entries.last_mut() {
             newest.text = format!("{}\n\n{addition}", newest.text);
+        }
+    }
+    if state.long_story.load(SeqCst) {
+        let mut older: Vec<StoryRow> = (1..=16)
+            .map(|turn| StoryRow {
+                id: 100 + turn as u64,
+                text: format!("Turn {turn} of the road."),
+                message_type: MessageType::Narration,
+                timestamp: Utc
+                    .with_ymd_and_hms(2026, 1, 1, 18, turn as u32, 0)
+                    .unwrap(),
+                ..default_story_row(MessageType::Narration)
+            })
+            .collect();
+        older.append(&mut entries);
+        entries = older;
+    }
+    if state.event_narration.load(SeqCst) {
+        if let Some(entry) = entries
+            .iter_mut()
+            .rev()
+            .find(|entry| entry.message_type == MessageType::Narration)
+        {
+            entry.event_header = Some("The gate opens".to_string());
         }
     }
     if state.author_images.load(SeqCst) {

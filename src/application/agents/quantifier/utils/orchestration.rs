@@ -16,7 +16,7 @@ use crate::application::agents::quantifier::parser::read_room_report;
 use crate::application::agents::quantifier::prompt::QuantifierPromptBuilder;
 use crate::application::agents::quantifier::types::{
     MovementParseResult, QuantifierConfidence, QuantifierParseResult, QuantifierPromptContext,
-    QuantifierReading, RoomInfo,
+    QuantifierReading, RegionInfo, RoomInfo,
 };
 
 pub(crate) fn determine_characters_present(
@@ -35,15 +35,32 @@ pub(crate) fn determine_characters_present(
     let previous_characters_present: Vec<CharacterCard> = world.present.to_vec();
     let all_characters: Vec<CharacterCard> = world.characters.values().cloned().collect();
 
-    let all_rooms: Vec<RoomInfo> = world
+    let all_regions: Vec<RegionInfo> = world
         .map
-        .rooms()
-        .chain(added_rooms_in_id_order(world.added_rooms))
+        .overworld
+        .regions
+        .iter()
+        .map(|region| RegionInfo {
+            id: region.id.clone(),
+            name: region.name.clone(),
+        })
+        .collect();
+    let map_rooms = world
+        .map
+        .rooms_with_region()
+        .map(|(region, room)| RoomInfo {
+            id: room.id.clone(),
+            name: room.name.clone(),
+            region_id: Some(region.id.clone()),
+        });
+    let added_rooms = added_rooms_in_id_order(world.added_rooms)
+        .into_iter()
         .map(|room| RoomInfo {
             id: room.id.clone(),
             name: room.name.clone(),
-        })
-        .collect();
+            region_id: room.region_id.clone(),
+        });
+    let all_rooms: Vec<RoomInfo> = map_rooms.chain(added_rooms).collect();
 
     let context = QuantifierPromptContext {
         room_context: AgentRoomContext {
@@ -53,6 +70,7 @@ pub(crate) fn determine_characters_present(
             persona: world.persona,
         },
         all_known_characters: &all_characters,
+        all_regions: &all_regions,
         all_rooms: &all_rooms,
         latest_message: text,
         quantifier_prompt_override: settings.preset.clone(),

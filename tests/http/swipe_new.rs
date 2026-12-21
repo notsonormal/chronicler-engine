@@ -7,10 +7,11 @@ use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::llm_message::LlmMessagesFilter;
 use chronicler_engine::domain::model::settings::AppSettings;
 use chronicler_engine::domain::model::state::message_types::MessageType;
+use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
     active_game_of, analysis_report, analysis_report_of_new_place, configured_runner,
     empty_sqlite_storage, prompt_block, sent_system_text, sent_user_text, ScriptedModel,
-    TestAppBuilder, TestDataBuilder, TestMap,
+    TestAppBuilder, TestCharacter, TestDataBuilder, TestMap, TestTrigger,
 };
 
 use crate::support::app_wiring::{
@@ -19,8 +20,9 @@ use crate::support::app_wiring::{
 };
 use crate::support::http_assertions::status_error_message;
 use crate::support::http_fixtures::{
-    append_typed_input_with_swipes, break_start_room, create_game_in, room_header_of,
-    seed_offered_set, set_options_always_on, story_of, two_scenario_data,
+    append_typed_input_with_swipes, break_start_room, create_game_in, current_room_id,
+    last_narration_id, room_header_of, seed_offered_set, set_options_always_on, story_of,
+    two_scenario_data,
 };
 use crate::support::http_requests::{
     fetch_status_label, fetch_part, assert_answers_nothing, fetch_busy_status, post_action,
@@ -37,9 +39,13 @@ fn newest_swipes(state: &AppState, message_type: MessageType) -> usize {
 }
 
 async fn app_with_an_event_that_meets_gabriella() -> (axum::Router, AppState, u64) {
-    use chronicler_engine::domain::model::trigger::ComparisonOperator;
-    use chronicler_engine::test_support::{TestCharacter, TestTrigger};
+    app_with_an_event_whose_retry_reports(analysis_report(&[], None)).await
+}
 
+/// `retry_report` is the Quantifier's answer to the event retry.
+async fn app_with_an_event_whose_retry_reports(
+    retry_report: String,
+) -> (axum::Router, AppState, u64) {
     let storage = Arc::new(empty_sqlite_storage());
     let data = TestDataBuilder::default_test()
         .map(TestMap::two_rooms("room_1", "room2"))
@@ -59,7 +65,7 @@ async fn app_with_an_event_that_meets_gabriella() -> (axum::Router, AppState, u6
             .event_narration("Gabriella is here.")
             .after_narration(analysis_report(&["gabriella"], None))
             .event_narration("Gabriella is here again.")
-            .after_narration(analysis_report(&[], None)),
+            .after_narration(retry_report),
     );
     let (app, state) = TestAppBuilder::default_test()
         .data(data)
@@ -137,11 +143,7 @@ async fn test_retry_that_stays_put_starts_from_the_state_without_the_added_room_
         after_the_retry.added_rooms
     );
 
-    let narration = story_of(&state)
-        .iter()
-        .rfind(|m| m.message_type == MessageType::Narration)
-        .expect("the generation appends a Narration")
-        .id;
+    let narration = last_narration_id(&state);
     let resp = post_empty(&app, &format!("/message/{narration}/swipe/0")).await;
     assert_eq!(resp.status(), StatusCode::OK);
     let after_the_switch = debug();
@@ -253,22 +255,14 @@ async fn test_retry_reruns_quantifier_moves_player_http() {
     assert!(resp.status().is_success());
     assert!(wait_settled(&state, 2000).await, "action should complete");
     {
-        let room = state
-            .game_view_query
-            .get_debug_state(active_game_of(&state))
-            .expect("get_debug_state should succeed")
-            .current_room_id;
+        let room = current_room_id(&state);
         assert_eq!(room, "room_1", "first action: stay");
     }
 
     let resp = post_on_last_message(&app, "/swipe/new").await;
     assert_eq!(resp.status(), StatusCode::OK);
     assert!(wait_settled(&state, 2000).await, "retry should complete");
-    let room = state
-        .game_view_query
-        .get_debug_state(active_game_of(&state))
-        .expect("get_debug_state should succeed")
-        .current_room_id;
+    let room = current_room_id(&state);
     assert_eq!(room, "room2", "retry re-ran quantifier → moved to room2");
 
     let messages = story_of(&state);
@@ -362,9 +356,6 @@ async fn test_retry_uses_edited_input_text_http() {
 // [docs/specs/swipe_new.md] SCENARIO: 5
 #[tokio::test]
 async fn test_retry_reevaluates_triggers_http() {
-    use chronicler_engine::domain::model::trigger::ComparisonOperator;
-    use chronicler_engine::test_support::{TestCharacter, TestTrigger};
-
     let shopkeeper = TestCharacter::named("shopkeeper", "Shopkeeper Sarah");
     let trigger = TestTrigger::room_scoped(
         "shopkeeper",
@@ -463,11 +454,7 @@ async fn test_retry_swipe_without_movement_shows_no_room_http() {
         "the moving Action should complete"
     );
 
-    let moved = story_of(&state)
-        .iter()
-        .rfind(|m| m.message_type == MessageType::Narration)
-        .expect("the Action appends a Narration")
-        .id;
+    let moved = last_narration_id(&state);
     assert_eq!(
         room_header_of(&state, moved).as_deref(),
         Some("Room room2"),
@@ -506,9 +493,6 @@ async fn test_retry_swipe_without_movement_shows_no_room_http() {
 // [docs/specs/swipe_new.md] SCENARIO: 10
 #[tokio::test]
 async fn test_event_retry_replaces_event_narration_with_new_swipe_http() {
-    use chronicler_engine::domain::model::trigger::ComparisonOperator;
-    use chronicler_engine::test_support::{TestCharacter, TestTrigger};
-
     let character = TestCharacter::named("gabriella", "Gabriella");
     let trigger =
         TestTrigger::room_scoped("gabriella", "Gabriella", ComparisonOperator::Eq, 0, "room2");
@@ -578,9 +562,6 @@ const OFFERED_A: &str =
     "<Suggestion>Search the desk</Suggestion><Suggestion>Leave the hall</Suggestion>";
 
 fn gabriella_app(model: &Arc<ScriptedModel>, options_always_on: bool) -> (axum::Router, AppState) {
-    use chronicler_engine::domain::model::trigger::ComparisonOperator;
-    use chronicler_engine::test_support::{TestCharacter, TestTrigger};
-
     let storage = Arc::new(empty_sqlite_storage());
     let data = TestDataBuilder::default_test()
         .map(TestMap::two_rooms("room_1", "room2"))
@@ -701,7 +682,7 @@ async fn test_a_retry_of_the_opening_narration_runs_the_quantifier_and_the_game_
 
 // [docs/specs/swipe_new.md] SCENARIO: 11
 #[tokio::test]
-async fn test_a_retry_of_an_event_narration_runs_the_quantifier_moves_nobody_then_options() {
+async fn test_a_retry_of_an_event_narration_runs_the_quantifier_and_moves_then_options() {
     for options_always_on in [true, false] {
         let model = Arc::new(
             ScriptedModel::new()
@@ -748,8 +729,8 @@ async fn test_a_retry_of_an_event_narration_runs_the_quantifier_moves_nobody_the
                 .get_debug_state(game)
                 .expect("the debug state reads back")
                 .current_room_id,
-            "room2",
-            "the player has not moved"
+            "room_1",
+            "the retry moved the player where its event Narration says"
         );
         // The Trigger fired for the first Action from the state that this retry restarts from,
         // and the retry's Quantifier reports its Character present again, so the Trigger would
@@ -788,9 +769,7 @@ async fn test_a_retry_of_an_event_narration_runs_the_quantifier_moves_nobody_the
 // [docs/specs/swipe_new.md] SCENARIO: 17
 #[tokio::test]
 async fn test_event_retry_runs_from_stored_event_record_after_trigger_is_removed_http() {
-    use chronicler_engine::domain::model::trigger::{ComparisonOperator, TriggerNarration};
-    use chronicler_engine::test_support::{TestCharacter, TestTrigger};
-
+    use chronicler_engine::domain::model::trigger::TriggerNarration;
     let storage = Arc::new(empty_sqlite_storage());
     let character = TestCharacter::named("gabriella", "Gabriella");
     let mut trigger =
@@ -860,9 +839,6 @@ async fn test_event_retry_runs_from_stored_event_record_after_trigger_is_removed
 // [docs/specs/swipe_new.md] SCENARIO: 12
 #[tokio::test]
 async fn test_event_retry_after_retrigger_adds_a_swipe_http() {
-    use chronicler_engine::domain::model::trigger::ComparisonOperator;
-    use chronicler_engine::test_support::{TestCharacter, TestTrigger};
-
     let character = TestCharacter::named("character_1", "Test Character");
     let trigger =
         TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);
@@ -977,9 +953,6 @@ async fn test_event_retry_does_not_carry_the_previous_swipes_encounter_http() {
 // [docs/specs/swipe_new.md] SCENARIO: 14
 #[tokio::test]
 async fn test_event_retry_after_a_deleted_action_keeps_its_own_trigger_http() {
-    use chronicler_engine::domain::model::trigger::ComparisonOperator;
-    use chronicler_engine::test_support::{TestCharacter, TestTrigger};
-
     let data = TestDataBuilder::default_test()
         .map(TestMap::two_rooms("room_1", "room2"))
         .characters(vec![
@@ -1153,6 +1126,46 @@ async fn test_event_retry_keeps_the_room_name_off_the_event_swipe_http() {
     );
 }
 
+// [docs/specs/swipe_new.md] SCENARIO: 32
+#[tokio::test]
+async fn test_an_event_retry_that_moves_the_player_puts_the_player_in_that_room_http() {
+    let (app, state, event_id) =
+        app_with_an_event_whose_retry_reports(analysis_report(&[], Some("room_1"))).await;
+    assert_eq!(
+        current_room_id(&state),
+        "room2",
+        "the event Narration did not move"
+    );
+
+    let resp = post_on_last_message(&app, "/swipe/new").await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert!(
+        wait_settled(&state, 2000).await,
+        "event retry should complete"
+    );
+    assert_eq!(
+        current_room_id(&state),
+        "room_1",
+        "the retry's Quantifier moved the player"
+    );
+
+    let resp = post_empty(&app, &format!("/message/{event_id}/swipe/0")).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(
+        current_room_id(&state),
+        "room2",
+        "the first Swipe did not move the player"
+    );
+
+    let resp = post_empty(&app, &format!("/message/{event_id}/swipe/1")).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(
+        current_room_id(&state),
+        "room_1",
+        "the second Swipe moved the player"
+    );
+}
+
 // [docs/specs/swipe_new.md] SCENARIO: 18
 #[tokio::test]
 async fn test_retry_llm_failure_sets_failed_http() {
@@ -1268,9 +1281,6 @@ async fn test_retry_room_not_found_sets_failed_http() {
 // [docs/specs/swipe_new.md] SCENARIO: 21
 #[tokio::test]
 async fn test_event_retry_trigger_narration_failure_sets_failed_http() {
-    use chronicler_engine::domain::model::trigger::ComparisonOperator;
-    use chronicler_engine::test_support::{TestCharacter, TestTrigger};
-
     let character = TestCharacter::named("character_1", "Test Character");
     let trigger =
         TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);
@@ -1355,11 +1365,7 @@ async fn test_failed_retry_does_not_roll_the_movement_back_http() {
         wait_settled(&state, 2000).await,
         "the moving Action should complete"
     );
-    let room_moved = state
-        .game_view_query
-        .get_debug_state(active_game_of(&state))
-        .expect("get_debug_state should succeed")
-        .current_room_id;
+    let room_moved = current_room_id(&state);
     assert_eq!(room_moved, "room2", "the Action moved the player");
 
     let resp = post_on_last_message(&app, "/swipe/new").await;
@@ -1387,9 +1393,6 @@ async fn test_failed_retry_does_not_roll_the_movement_back_http() {
 // [docs/specs/swipe_new.md] SCENARIO: 23
 #[tokio::test]
 async fn test_retry_that_wrote_its_narration_keeps_that_world_http() {
-    use chronicler_engine::domain::model::trigger::ComparisonOperator;
-    use chronicler_engine::test_support::{TestCharacter, TestTrigger};
-
     let character = TestCharacter::named("shopkeeper", "Shopkeeper Sarah");
     let trigger = TestTrigger::room_scoped(
         "shopkeeper",
@@ -1497,11 +1500,7 @@ async fn test_retry_re_impersonate_generates_input_swipe_http() {
     );
     assert!(input.impersonated(), "new swipe remains an impersonation");
 
-    let room_after = state
-        .game_view_query
-        .get_debug_state(active_game_of(&state))
-        .expect("get_debug_state should succeed")
-        .current_room_id;
+    let room_after = current_room_id(&state);
     assert_eq!(
         room_after, "room2",
         "a re-impersonate runs the analysis, so its movement applies"

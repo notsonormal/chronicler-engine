@@ -148,6 +148,29 @@ class ReaderEdgeTests(unittest.TestCase):
         self.assertEqual((listed.destination, listed.new_room_description), ("hall", "A hall."))
         self.assertIsNone(without.new_room_description)
 
+    def test_the_region_of_a_new_place_is_named_null_or_left_to_the_current_room(self):
+        movement = '"movement": {"type": "entering", "destination": "Salt Lane", "new_room_region": '
+        for value, expected in (
+            ('"grey_building"', "Named:grey_building"),
+            ("null", "Outside"),
+            ('"  "', "OfTheCurrentRoom"),
+            ("5", "OfTheCurrentRoom"),
+            ('["a"]', "OfTheCurrentRoom"),
+        ):
+            with self.subTest(value=value):
+                result = reading('{"characters_present": ["carla"], ' + movement + value + "}}")
+
+                self.assertEqual((result.new_room_region, result.character_ids, result.json_error), (expected, ["carla"], None))
+        absent = reading('{"characters_present": [], "movement": {"type": "entering", "destination": "hall"}}')
+        self.assertEqual(absent.new_room_region, "OfTheCurrentRoom")
+
+    def test_a_movement_list_may_carry_the_region_as_its_fourth_item(self):
+        result = reading('{"characters_present": [], "movement": ["entering", "Salt Lane", "A lane.", "grey_building"]}')
+        too_long = reading('{"characters_present": [], "movement": ["entering", "a", "b", "c", "d"]}')
+
+        self.assertEqual(result.new_room_region, "Named:grey_building")
+        self.assertIsNotNone(too_long.json_error)
+
     def test_a_description_that_is_not_text_is_a_json_error_as_in_serde(self):
         result = reading(
             '{"characters_present": ["carla"], "movement": {"type": "entering", "destination": "hall", "new_room_description": 5}}'

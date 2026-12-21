@@ -8,14 +8,15 @@ use crate::domain::model::lorebook::{EntryMode, LoadedEntryKey, Lorebook};
 use crate::domain::model::map::MapDef;
 use crate::domain::model::objective::{CompletedObjective, Objective};
 use crate::domain::model::quantifier::{
-    CharacterTransition, CharacterTransitions, CharacterTransitionType, QuantifierResult,
+    AddedRoomRegion, CharacterTransition, CharacterTransitions, CharacterTransitionType,
+    QuantifierResult,
 };
 use crate::domain::model::state::event_record::EventRecord;
 use crate::domain::model::state::objective_progress::ObjectiveState;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::template::TemplateVars;
 use crate::domain::model::trigger::Trigger;
-use crate::domain::model::utils::added_rooms::{add_room, room_id_named};
+use crate::domain::model::utils::added_rooms::{add_room, added_room_region_id, room_id_named};
 use crate::domain::model::utils::nudge_rules::nudge_narration_count;
 pub use crate::domain::model::utils::nudge_rules::due_nudges;
 use crate::domain::model::utils::objective_rules;
@@ -66,9 +67,7 @@ pub fn apply(
         Vec::new()
     };
 
-    if !is_event {
-        apply_movement_if_named(&mut state, result, world.map);
-    }
+    apply_movement_if_named(&mut state, result, world.map);
     assert_state_consistency(&state, world.map, world.characters)?;
 
     state.scene.characters_present = result
@@ -182,6 +181,7 @@ fn apply_movement_if_named(state: &mut SwipeState, result: &QuantifierResult, ma
         state,
         destination,
         result.new_room_description.as_deref(),
+        &result.new_room_region,
         map,
     );
     if state.movement.current_room_id != room_before {
@@ -316,6 +316,7 @@ fn attempt_movement(
     state: &mut SwipeState,
     destination: &str,
     new_room_description: Option<&str>,
+    new_room_region: &AddedRoomRegion,
     map: &MapDef,
 ) {
     let room_id = room_id_named(state, map, destination).unwrap_or_else(|| {
@@ -323,7 +324,7 @@ fn attempt_movement(
             .map(str::trim)
             .filter(|description| !description.is_empty())
             .unwrap_or(ADDED_ROOM_FALLBACK_DESCRIPTION);
-        let region_id = state.current_region_id(map).map(str::to_string);
+        let region_id = added_room_region_id(state, map, new_room_region);
         add_room(state, map, destination, description, region_id)
     });
     state.movement.current_room_id = room_id;

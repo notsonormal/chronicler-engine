@@ -398,7 +398,7 @@ async fn test_a_draft_used_on_an_impersonate_input_runs_the_quantifier_and_keeps
 
 // [docs/specs/rewrite.md] SCENARIO: 16
 #[tokio::test]
-async fn test_a_draft_used_on_an_event_narration_keeps_its_event_header_and_moves_nobody() {
+async fn test_a_draft_used_on_an_event_narration_keeps_its_event_header_and_moves_as_it_says() {
     let data = TestDataBuilder::default_test()
         .map(TestMap::two_rooms("room_1", "room2"))
         .characters(vec![TestCharacter::named("gabriella", "Gabriella")])
@@ -434,7 +434,11 @@ async fn test_a_draft_used_on_an_event_narration_keeps_its_event_header_and_move
     assert_eq!(after.swipes.len(), 2);
     assert_eq!(after.text(), DRAFT_ONE);
     assert_eq!(after.event_header(), Some(header), "the event header stays");
-    assert_eq!(rewrite.room(), "room2", "the player is still in room2");
+    assert_eq!(
+        rewrite.room(),
+        "room_1",
+        "the Draft moved the player to room_1"
+    );
 }
 
 // [docs/specs/rewrite.md] SCENARIO: 17

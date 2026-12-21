@@ -17,6 +17,7 @@ use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::llm_message::{CallKind, LlmMessage, LlmMessagesFilter};
 use crate::domain::model::memory_entry::MemoryEntry;
+use crate::domain::model::settings::ReasoningEffort;
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::error::{EngineError, LlmFailure};
 use crate::test_support::fixtures::{default_story_row, TestCharacter, TestPersona};
@@ -90,6 +91,7 @@ fn settings() -> CallSettings {
     CallSettings {
         temperature: Some(0.3),
         max_tokens: 2_000,
+        reasoning_effort: Some(ReasoningEffort::Off),
         game: Some(GameId(7)),
         connection,
         ..CallSettings::default()
@@ -441,6 +443,7 @@ fn test_the_call_keeps_the_call_settings_it_gets() {
     assert_eq!(call.role, Role::StoryMemory);
     assert_eq!(call.settings.max_tokens, 2_000);
     assert_eq!(call.settings.temperature, Some(0.3));
+    assert_eq!(call.settings.reasoning_effort, Some(ReasoningEffort::Off));
     assert_eq!(call.settings.game, Some(GameId(7)));
 }
 

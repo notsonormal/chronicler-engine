@@ -112,7 +112,7 @@ Given a Game whose World has two Regions and a Trigger scoped to the second Regi
 And the Persona starts in the first Region
 When the client POST /action with a Quantifier move to a Room in the second Region
 Then the Trigger fires and adds its event Narration
-When the client POST /action with a Quantifier move to a new unknown place while in the second Region
+When the client POST /action with a Quantifier move to a new unknown place that names no Region, while in the second Region
 Then the new added Room inherits the second Region and a second Trigger scoped to that Region fires
 When the client POST /action with a Quantifier move back to the first Region
 Then a Trigger scoped to the second Region does not fire
@@ -251,6 +251,35 @@ When the narrator call answers and the Game is no longer busy
 Then the saved typed Input's text is "Julian checks {{persona_background}}."
 And the narrator prompt's history holds "Julian checks {{persona_background}}."
 And neither the saved typed Input nor the prompt expands {{persona_background}}
+```
+
+#### Scenario 44: An event Narration that moves the player records the move on itself
+
+```gherkin
+Given a Game whose World holds a Trigger that fires on the first Action
+And a map whose rooms are "room_1" and "room2", and the player stands in "room_1"
+And a Quantifier backend that reports no movement after the Action's Narration and the destination "room2" after the event Narration
+When the client POST /action with command="wait"
+And the Game is no longer busy
+Then the player stands in "room2"
+And the story log shows no room on the Action's Narration
+And the story log shows the room "Room room2" on the event Narration
+When the client POST /action with command="look" and the Quantifier reports no movement
+And the Game is no longer busy
+Then the story log shows no room on that Narration
+```
+
+#### Scenario 45: An added Room takes the Region that the Quantifier names
+
+```gherkin
+Given a Game whose map has the Regions "mall" and "valley", and the player stands in a Room of "mall"
+And a Quantifier backend that names the destination "Guard Shack" with the Region "valley" for the first Action
+And then names the destination "Fish Market" with no Region for the second Action
+And then names the destination "Harbour Quay" with a null Region for the third Action
+When the client POST /action three times and the Game is no longer busy after each
+Then the added Room "Guard Shack" is in the Region "valley"
+And the added Room "Fish Market" is in the Region "valley", the Region of the Room the player left
+And the added Room "Harbour Quay" has no Region
 ```
 
 ### Error recovery

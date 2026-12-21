@@ -906,7 +906,7 @@ class RealCheckerPackageTests(unittest.TestCase):
             return trial_context.TrialContext(fake, budget, spent=spent)
 
         out = root / "trial"
-        run = argparse.Namespace(connection="c", reasoning_effort=None, cases="set", kinds=None, limit=None, versions=None, repeats=1, seed=1, max_tokens=None, trial="t", out=str(out), budget=2.0, workers=2)
+        run = argparse.Namespace(connection="c", reasoning_effort=None, cases="set", kinds=None, limit=None, versions=None, repeats=1, seed=1, max_tokens=None, trial="t", out=str(out), budget=2.0, workers=2, stop_at_first_yes=False)
         score = argparse.Namespace(folder=str(out), criteria=None, workers=2, budget=None)
         with contextlib.redirect_stdout(io.StringIO()):
             loop.cmd_run(run, make_ctx=make_ctx)

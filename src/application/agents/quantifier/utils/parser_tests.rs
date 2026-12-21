@@ -3,6 +3,7 @@ use crate::application::agents::quantifier::types::{
     MovementType, QuantifierConfidence, QuantifierParseResult, QuantifierReading,
 };
 use crate::application::ports::llm_provider::{LlmAnswer, NonEmptyText};
+use crate::domain::model::quantifier::AddedRoomRegion;
 use crate::error::{EngineError, LlmFailure};
 
 use super::parser::read_room_report;
@@ -275,6 +276,61 @@ fn test_an_answer_without_a_description_reads_none() {
     );
 }
 
+fn region_of_new_place(region_field: &str) -> AddedRoomRegion {
+    let response = format!(
+        r#"{{"characters_present": [], "movement": {{"type": "entering", "destination": "Salt Lane", "new_room_description": "A lane."{region_field}}}}}"#
+    );
+    reading_of(&response, &[]).movement.new_room_region
+}
+
+#[test]
+fn test_the_region_of_a_new_place_is_read_beside_its_destination() {
+    assert_eq!(
+        region_of_new_place(r#", "new_room_region": "grey_building""#),
+        AddedRoomRegion::Named("grey_building".to_string())
+    );
+}
+
+#[test]
+fn test_a_null_region_says_the_place_is_outside_every_region() {
+    assert_eq!(
+        region_of_new_place(r#", "new_room_region": null"#),
+        AddedRoomRegion::Outside
+    );
+}
+
+#[test]
+fn test_an_answer_without_a_region_leaves_the_room_in_the_current_region() {
+    assert_eq!(region_of_new_place(""), AddedRoomRegion::OfTheCurrentRoom);
+}
+
+#[test]
+fn test_a_region_that_is_not_a_name_costs_neither_the_characters_nor_the_movement() {
+    for slip in [
+        r#", "new_room_region": 5"#,
+        r#", "new_room_region": "  ""#,
+        r#", "new_room_region": ["a"]"#,
+    ] {
+        let response = format!(
+            r#"{{"characters_present": ["carla"], "movement": {{"type": "entering", "destination": "Salt Lane"{slip}}}}}"#
+        );
+
+        let reading = reading_of(&response, &["carla".to_string()]);
+
+        assert_eq!(reading.characters.character_ids, vec!["carla"], "{slip}");
+        assert_eq!(
+            reading.movement.destination.as_deref(),
+            Some("Salt Lane"),
+            "{slip}"
+        );
+        assert_eq!(
+            reading.movement.new_room_region,
+            AddedRoomRegion::OfTheCurrentRoom,
+            "{slip}"
+        );
+    }
+}
+
 /// The eval loop scores Quantifier answers with a Python copy of this reader
 /// (`scripts/eval/quantifier.py`). Its test reads the same fixture, so a change here
 /// that the copy does not follow fails one of the two tests.
@@ -296,6 +352,11 @@ fn engine_reading_as_json(text: &str, known_character_ids: &[String]) -> serde_j
         "movement_type": movement_type,
         "destination": reading.movement.destination,
         "new_room_description": reading.movement.new_room_description,
+        "new_room_region": match reading.movement.new_room_region {
+            AddedRoomRegion::OfTheCurrentRoom => "OfTheCurrentRoom".to_string(),
+            AddedRoomRegion::Outside => "Outside".to_string(),
+            AddedRoomRegion::Named(region_id) => format!("Named:{region_id}"),
+        },
         "json_error": json_error,
         "refused": reading.characters.confidence.is_low(),
     })

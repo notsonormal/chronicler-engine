@@ -28,17 +28,12 @@ fn plain(mock: &ChatCompletionsMock) -> ChatCompletionsEndpoint<'_> {
     }
 }
 
-fn request<'a>(
-    call: &'a CallSettings,
-    parts: &'a [PromptPart],
-    reasoning_effort: Option<ReasoningEffort>,
-) -> ChatCompletionRequest<'a> {
+fn request<'a>(call: &'a CallSettings, parts: &'a [PromptPart]) -> ChatCompletionRequest<'a> {
     ChatCompletionRequest {
         model: "test-model",
         parts,
         call,
         session_id: None,
-        reasoning_effort,
         provider_routing: None,
     }
 }
@@ -50,11 +45,7 @@ fn transport_empty_system_prompt_omits_the_system_message() {
 
     call_chat_completions(
         &plain(&endpoint),
-        &request(
-            &call,
-            &PromptPart::system_and_user("", "user question"),
-            None,
-        ),
+        &request(&call, &PromptPart::system_and_user("", "user question")),
     )
     .unwrap();
 
@@ -80,7 +71,6 @@ fn transport_sends_max_tokens_as_an_integer() {
         &request(
             &call,
             &PromptPart::system_and_user("be helpful", "what is 2+2?"),
-            None,
         ),
     )
     .unwrap();
@@ -105,7 +95,6 @@ fn transport_sends_the_temperature_and_the_top_p() {
         &request(
             &call,
             &PromptPart::system_and_user("be helpful", "question"),
-            None,
         ),
     )
     .unwrap();
@@ -134,7 +123,6 @@ fn transport_sends_the_custom_parameters() {
         &request(
             &call,
             &PromptPart::system_and_user("be helpful", "question"),
-            None,
         ),
     )
     .unwrap();
@@ -149,6 +137,7 @@ fn transport_sends_the_custom_parameters() {
 fn transport_engine_keys_win_over_the_custom_parameters() {
     let call = CallSettings {
         temperature: Some(0.3),
+        reasoning_effort: Some(ReasoningEffort::High),
         custom: json!({
             "model": "other-model",
             "messages": [],
@@ -169,7 +158,6 @@ fn transport_engine_keys_win_over_the_custom_parameters() {
         &request(
             &call,
             &PromptPart::system_and_user("be helpful", "question"),
-            Some(ReasoningEffort::High),
         ),
     )
     .unwrap();
@@ -206,7 +194,7 @@ fn transport_a_silent_endpoint_times_out_while_waiting_for_the_headers() {
 
     let result = call_chat_completions(
         &plain(&endpoint),
-        &request(&call, &PromptPart::system_and_user("s", "u"), None),
+        &request(&call, &PromptPart::system_and_user("s", "u")),
     );
 
     let (timeout_secs, elapsed_secs) = timeout_of(result);
@@ -221,7 +209,7 @@ fn transport_a_body_that_stalls_times_out_while_reading_the_body() {
 
     let result = call_chat_completions(
         &plain(&endpoint),
-        &request(&call, &PromptPart::system_and_user("s", "u"), None),
+        &request(&call, &PromptPart::system_and_user("s", "u")),
     );
 
     let (timeout_secs, _) = timeout_of(result);
@@ -239,7 +227,7 @@ fn transport_a_successful_call_logs_its_elapsed_time_and_token_usage() {
     let logs = capture_info_logs(|| {
         call_chat_completions(
             &plain(&endpoint),
-            &request(&call, &PromptPart::system_and_user("s", "u"), None),
+            &request(&call, &PromptPart::system_and_user("s", "u")),
         )
         .unwrap();
     });

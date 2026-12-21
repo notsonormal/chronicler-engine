@@ -32,9 +32,12 @@ them. ``rebuild`` writes both from the DB, adds the rows of the pack's Game that
 are still in the DB to ``calls.jsonl``, and exports the pack.
 
 For a World with ``objectives.json`` the pack also holds ``objectives.json``: for each
-Objective the Message where it became current and where it was done, and its Narrations,
-counted from the Messages and checked against the count in the Swipe state. ``export_pack``
-writes it, so ``run``, ``export``, ``rebuild`` and ``blind_playtest.py`` all do.
+Objective the Message where it became current and where it was done, its Narrations,
+counted from the Messages and checked against the count in the Swipe state, and for a done
+Objective its ``quote`` from the Swipe state, the Message that holds it (``quote_at``) and
+its age in Messages (``quote_age``). ``pack.md`` has a Quote column that flags a quote older
+than 4 Messages as stale and lists the quote texts under the table. ``export_pack`` writes
+it, so ``run``, ``export``, ``rebuild`` and ``blind_playtest.py`` all do.
 
 ``resume`` needs the probe server too, and a pack with ``run.json``: run
 ``rebuild`` first on a pack that a dead client left. It plays the stopped Game of
@@ -51,6 +54,8 @@ from __future__ import annotations
 import argparse
 import contextlib
 import copy
+import difflib
+import html
 import json
 import os
 import re
@@ -1542,6 +1547,70 @@ def is_counted_narration(entry):
     return entry["message_type"] == "Narration" and not entry.get("event_header")
 
 
+QUOTE_MATCH_RATIO = 0.85
+QUOTE_STALE_AGE = 4
+QUOTE_STRAIGHTENING = str.maketrans(
+    {
+        "\u2018": "'",
+        "\u2019": "'",
+        "\u201a": "'",
+        "\u201b": "'",
+        "\u2032": "'",
+        "\u02bc": "'",
+        "\u201c": '"',
+        "\u201d": '"',
+        "\u201e": '"',
+        "\u201f": '"',
+        "\u2033": '"',
+    }
+)
+QUOTE_DASHES = str.maketrans(
+    {
+        "\u2010": "-",
+        "\u2011": "-",
+        "\u2012": "-",
+        "\u2013": "-",
+        "\u2014": "-",
+        "\u2015": "-",
+        "\u2212": "-",
+    }
+)
+
+
+def normalize_quote_text(text):
+    straightened = html.unescape(text or "").translate(QUOTE_STRAIGHTENING).translate(QUOTE_DASHES)
+    return " ".join(straightened.split()).lower()
+
+
+def quote_match_ratio(needle, text):
+    matcher = difflib.SequenceMatcher(None, needle, text, autojunk=False)
+    matched = sum(block.size for block in matcher.get_matching_blocks())
+    return matched / len(needle)
+
+
+def quote_source_in(story, done_at, quote):
+    needle = normalize_quote_text(quote)
+    if not needle:
+        return None
+    candidates = sorted(
+        (
+            (entry["id"], normalize_quote_text(entry.get("text")))
+            for entry in story
+            if entry["id"] <= done_at
+        ),
+        reverse=True,
+    )
+    for entry_id, text in candidates:
+        if needle in text:
+            return entry_id
+    best_id, best_ratio = None, 0.0
+    for entry_id, text in candidates:
+        ratio = quote_match_ratio(needle, text)
+        if ratio > best_ratio:
+            best_id, best_ratio = entry_id, ratio
+    return best_id if best_ratio >= QUOTE_MATCH_RATIO else None
+
+
 def new_objective_row(key):
     return {
         "key": key,
@@ -1553,6 +1622,9 @@ def new_objective_row(key):
         "event_narrations": 0,
         "state_narrations": None,
         "count_matches": None,
+        "quote": None,
+        "quote_at": None,
+        "quote_age": None,
     }
 
 
@@ -1589,6 +1661,10 @@ def objective_rows(story, keys):
                     row["done_at"] = entry["id"]
                     row["done_at_position"] = place
                     finishing_counted[index] = prev_state == "current" and is_counted_narration(entry)
+                    if curr_state == "done" and isinstance(curr, dict):
+                        quote = curr.get("quote")
+                        if isinstance(quote, str) and quote.strip():
+                            row["quote"] = quote
             if curr_state == "current" and isinstance(curr, dict) and curr.get("narrations") is not None:
                 row["state_narrations"] = curr["narrations"]
             if curr_state is not None:
@@ -1598,6 +1674,11 @@ def objective_rows(story, keys):
         if row["state_narrations"] is not None:
             expected = row["narrations"] - (1 if finishing_counted.get(index) else 0)
             row["count_matches"] = expected == row["state_narrations"]
+        if row["quote"] is not None and row["done_at"] is not None:
+            quote_at = quote_source_in(story, row["done_at"], row["quote"])
+            row["quote_at"] = quote_at
+            if quote_at is not None:
+                row["quote_age"] = row["done_at"] - quote_at
     return rows_by_index, maps
 
 
@@ -1672,8 +1753,8 @@ def objective_lines(pack):
         "from the Messages as the engine counts them: an event Narration does not add, and its "
         "own number is beside it. The opening Message counts for none. `differs` marks a count "
         "that the Swipe state does not confirm.\n",
-        "| Objective | Became current | Done at | Narrations | Event Narrations |\n"
-        "|---|---|---|---|---|",
+        "| Objective | Became current | Done at | Narrations | Event Narrations | Quote |\n"
+        "|---|---|---|---|---|---|",
     ]
     for row in record["objectives"]:
         became = row["became_current"]
@@ -1683,7 +1764,22 @@ def objective_lines(pack):
         if row["count_matches"] is False:
             narrations += f' (differs: state says {row["state_narrations"]})'
         events = str(row["event_narrations"]) if row["became_current"] != "not reached" else "-"
-        lines.append(f'| `{row["key"]}` | {became} | {done} | {narrations} | {events} |')
+        quote_cell = "-"
+        if row["quote"] is not None and row["done_at"] is not None:
+            if row["quote_at"] is None:
+                quote_cell = "not found"
+            else:
+                age = row["quote_age"]
+                quote_cell = f'#{row["quote_at"]} ({age} old{", stale" if age > QUOTE_STALE_AGE else ""})'
+        lines.append(
+            f'| `{row["key"]}` | {became} | {done} | {narrations} | {events} | {quote_cell} |'
+        )
+    quoted = [row for row in record["objectives"] if row.get("quote")]
+    if quoted:
+        lines.append("\nQuotes:")
+        for row in quoted:
+            quote_text = " ".join(row["quote"].split())
+            lines.append(f'- `{row["key"]}`: {quote_text}')
     stretch = record["longest_stretch"]
     if stretch:
         lines.append(

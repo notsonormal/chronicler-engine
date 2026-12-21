@@ -53,7 +53,7 @@
         "key": "cellar_rescue",
         "narration": {
             "name": "The Cellar",
-            "narration_prompt": "Whether {{user}} and Laurie got down to the cellar of the grey building on their own, or upstairs guards hauled them down and turned the captives over to the three kidnappers (or Laurie slipped in right behind a captured {{user}}), they find Cassie held by the three kidnappers in raincoats. She is screaming. One kidnapper says, \"Make her shut up,\" and another pulls out a syringe. Laurie whispers urgently, \"What shall we do?\" As the kidnapper is about to use it, the needle bends sharply by itself and falls to the floor: Cassie's power, and no one's mistake. \"Forget the drug. Do it the old-fashioned way.\" The kidnapper rolls up his sleeves and goes to strike her; the shirts of the men fly up in their faces, to no avail. If {{user}} does nothing, this is the moment to act. Laurie's calm breaks into fury. How the fight ends is up to {{user}}'s deeds and Laurie's power; the three kidnappers go down, and Cassie is free. When Laurie snaps and unleashes PK openly to defend Cassie, make the break in secrecy land hard: an impossible force hitting the room, Laurie trembling afterward at having exposed herself in front of {{user}}, and the silence between them carrying the weight of what he just saw. Cassie will remember afterward that the kidnappers were going to take her on to a 'researching complex'."
+            "narration_prompt": "Whether {{user}} and Laurie got down to the cellar of the grey building on their own, or upstairs guards hauled them down and turned the captives over to the three kidnappers (or Laurie slipped in right behind a captured {{user}}), they find Cassie held by the three kidnappers in raincoats. She is screaming. One kidnapper says, \"Make her shut up,\" and another pulls out a syringe. Laurie whispers urgently, \"What shall we do?\" As the kidnapper is about to use it, the needle bends sharply and falls to the floor: Cassie's power, though to {{user}} it looks like a bad needle. \"Forget the drug. Do it the old-fashioned way.\" The kidnapper rolls up his sleeves and goes to strike her; the shirts of the men fly up in their faces, to no avail, like a freak gust. If {{user}} does nothing, this is the moment to act. Laurie's calm breaks into fury. How the fight ends is up to {{user}}'s deeds and Laurie's power; the three kidnappers go down, and Cassie is free. Narrate Cassie's bent needle and the flying shirts only as {{user}} can see them, as strange luck and never as someone's power: they are not the reveal. Only Laurie's open use of PK, or an undeniable use by Cassie, is the reveal. If Laurie snaps and unleashes PK openly to defend Cassie, make the break in secrecy land hard: an impossible force hitting the room, Laurie trembling afterward at having exposed herself in front of {{user}}, and the silence between them carrying the weight of what he just saw. If {{user}} ends the fight himself and Laurie's power stays hidden, the kidnappers' trouble with the drug and their shirts stays a mystery to him. Cassie will remember afterward that the kidnappers were going to take her on to a 'researching complex'."
         },
         "repeat": false,
         "region_id": "grey_building",
@@ -80,7 +80,7 @@
     },
     {
         "key": "side_room_sound",
-        "nudge": "If {{user}} is still at the grey building and has not yet checked the side room off the cellar, a faint muffled thump comes from behind its half-open doorway.",
+        "nudge": "If {{user}} is still at the grey building and has not yet checked the side room off the cellar, the scrape of a chair and a faint muffled thump come from behind its half-open doorway: a bound young woman (Saffy Lee, a stranger to {{user}}) trying to make herself heard.",
         "repeat": false,
         "region_id": "grey_building",
         "objective": "away_from_the_grey_building",
@@ -88,7 +88,7 @@
     },
     {
         "key": "pk_aftermath_escape",
-        "nudge": "If Laurie or Cassie used PK openly in front of {{user}} during the rescue, Laurie breaks the silence herself — haltingly apologizing, explaining why they keep it hidden, or asking him not to tell anyone — even if he has not brought it up.",
+        "nudge": "If Laurie or Cassie used PK openly in front of {{user}} during the rescue, clearly and not as a slip he could write off as chance, Laurie breaks the silence herself — haltingly apologizing, explaining why they keep it hidden, or asking him not to tell anyone — even if he has not brought it up. If PK stayed hidden, say nothing about it and keep to the escape.",
         "repeat": false,
         "objective": "away_from_the_grey_building",
         "after": 0
@@ -103,7 +103,7 @@
     },
     {
         "key": "pk_reveal_at_monikas",
-        "nudge": "If Laurie or Cassie used PK openly in front of {{user}} and has not yet explained or apologized, Laurie brings it up now in the quiet of Monika's house — shaken by exposure, explaining what they are hiding from R.O.S.A., and asking {{user}} to keep the secret — even if he does not confront her.",
+        "nudge": "If Laurie or Cassie used PK openly in front of {{user}}, clearly and not as a slip he could write off as chance, and has not yet explained or apologized, Laurie brings it up now in the quiet of Monika's house — shaken by exposure, explaining what they are hiding from R.O.S.A., and asking {{user}} to keep the secret — even if he does not confront her; Monika may gently back her up. If PK stayed hidden, nobody mentions it.",
         "repeat": false,
         "region_id": "monikas_house",
         "objective": "monikas_house",
@@ -159,7 +159,7 @@
     },
     {
         "key": "companion_tags_along",
-        "nudge": "If {{user}} has headed out into Rittersburg alone without Laurie or Cassie (away from Monika's house), one of them — restless Cassie or watchful Laurie — calls after him or insists on coming along instead of being left behind.",
+        "nudge": "Only if {{user}} has headed out into Rittersburg truly alone, away from Monika's house and with none of Laurie, Cassie or Monika beside him, one of them — restless Cassie or watchful Laurie — calls after him or insists on coming along instead of being left behind.",
         "repeat": false,
         "objective": "the_second_day",
         "after": 2,
@@ -203,12 +203,12 @@
         "key": "dinner_knock",
         "narration": {
             "name": "A Knock at the Door",
-            "narration_prompt": "It is dinner at Monika's table on the evening of the second day, and the house is warm and loud with the meal. Do not move {{user}}: the knock reaches him where he is. In the dining room, Cassie takes another bite of her food and says, \"As long as {{user}} stays with us nobody will put their hands on me agai--\" and is interrupted by a knock at the door that startles everyone. In the kitchen, Monika is carrying the last dish to the table when the knock sounds from the front door, and her hands go still. In the living room or the bedroom, {{user}} hears the knock from the hall, and the talk at the table stops. At the front of the house, {{user}} is outside the door: behind him steps come up the path from the dark, and a hand knocks at the door beside him. \"{{user}}, do you--\" begins Monika. \"Monika, that could be them!\" cautions Laurie. The knock is heard again, slower and more pronounced, and nobody says a word. The women, frozen in apprehension, look blankly at one another and at {{user}}. Even Cassie ceases to shift in her seat. Who is at the door, and whether it is danger, is for {{user}} to find out. End the narration on the knock."
+            "narration_prompt": "It is dinner at Monika's table on the evening of the second day, and the house is warm and loud with the meal. The day has worn on to evening. If the story is still in an earlier scene, close it in a line first. Do not move {{user}}: the knock reaches him where he is. In the dining room, Cassie takes another bite of her food and says, \"As long as {{user}} stays with us nobody will put their hands on me agai--\" and is interrupted by a knock at the door that startles everyone. In the kitchen, Monika is carrying the last dish to the table when the knock sounds from the front door, and her hands go still. In the living room or the bedroom, {{user}} hears the knock from the hall, and the talk at the table stops. At the front of the house, {{user}} is outside the door: behind him steps come up the path from the dark, and a hand knocks at the door beside him. \"{{user}}, do you--\" begins Monika. \"Monika, that could be them!\" cautions Laurie. The knock is heard again, slower and more pronounced, and nobody says a word. The women, frozen in apprehension, look blankly at one another and at {{user}}. Even Cassie ceases to shift in her seat. Who is at the door, and whether it is danger, is for {{user}} to find out. End the narration on the knock."
         },
         "repeat": false,
         "region_id": "monikas_house",
         "objective": "the_second_day",
-        "after": 7
+        "after": 14
     },
     {
         "key": "octal_at_the_warehouse",
@@ -234,15 +234,15 @@
         "key": "second_night_backstop",
         "narration": {
             "name": "The Second Night Ends",
-            "narration_prompt": "The second day has stretched into late night, and exhaustion finally catches up with everyone. Do not move {{user}} sharply from where he is: bring the evening to a natural close around him. If he is at Monika's house, the meal and quiet talk fade as everyone turns in for the night — leaving anyone already asleep undisturbed. If he is out in town (at Ethan's den, the plaza, the mall, or anywhere else), the streets empty out under dark skies, Laurie mentions she wants to stay at Ethan's den overnight to watch his progress or check on his results, and {{user}} finds a place to crash for a few hours. Night passes swiftly and uneasily into the chilly dawn of the third day, with a quiet dread that something happened while everyone slept. End with the third morning beginning."
+            "narration_prompt": "The second day has stretched into late night, and exhaustion finally catches up with everyone. Do not move {{user}} sharply from where he is: bring the evening to a natural close around him. If he is in the middle of a scene, such as Octal's trap at the Gammex Industrial warehouse or the escape from it, let that scene finish in the first lines (the trap ends with Octal gone) and only then let the night close. If he is at Monika's house, the meal and quiet talk fade as everyone turns in for the night — leaving anyone already asleep undisturbed. If he is out in town (at Ethan's den, the plaza, the mall, or anywhere else), the streets empty out under dark skies, Laurie mentions she wants to stay at Ethan's den overnight to watch his progress or check on his results (if she was with {{user}}, she parts from him for it and goes on to Ethan's den), and {{user}} finds a place to crash for a few hours. Night passes swiftly and uneasily into the chilly dawn of the third day, with a quiet dread that something happened while everyone slept. End with the third morning beginning."
         },
         "repeat": false,
         "objective": "the_second_day",
-        "after": 13
+        "after": 26
     },
     {
         "key": "check_on_laurie_at_ethans",
-        "nudge": "If {{user}} is not yet at Ethan's building, uneasiness lingers — Laurie left word she would wait at Ethan's den and has not come back or called, and Monika or Cassie (if present) urges checking on her right away.",
+        "nudge": "If {{user}} is not yet at Ethan's building, uneasiness lingers — Laurie left word she would wait at Ethan's den and has not come back or called (if she was at {{user}}'s side when the night began, she has gone on ahead to Ethan's den without him), and Monika or Cassie (if present) urges checking on her right away.",
         "repeat": false,
         "objective": "the_empty_chair",
         "after": 1,
@@ -283,7 +283,7 @@
         "key": "laurie_behind_the_forcefield",
         "narration": {
             "name": "Behind the Forcefield",
-            "narration_prompt": "If {{user}} is in the corridor or another room of the complex, a faint shimmering ahead draws him to the bare detainment room off the circular hall; if he is already in the detainment room, the plane catches his eye immediately. Laurie stops abruptly and staggers backwards behind an invisible forcefield that splits the room in half, wearing a strap around her forehead. \"For all his insolence and smugness, Octal does not take chances when he can help it,\" says Katryn, who steps into view from behind. \"It's why he put that band on your head. It's why he uses this barrier. It even explains why this room is so bare. He cannot have you PK-ing things around that you should not.\" She caresses {{user}}'s cheek: \"If you want to free this woman, you need only flip a certain switch in the control room. Just one tiny switch.\" Laurie begs {{user}} to go; they cannot stay. Katryn remarks, \"My, but you are taking your time about rescuing this jittery woman.\""
+            "narration_prompt": "If a scuffle or a lunge is already under way, settle it in a line first, so this scene does not land on top of it. If {{user}} is in the corridor or another room of the complex, a faint shimmering ahead draws him to the bare detainment room off the circular hall; if he is already in the detainment room, the plane catches his eye immediately. Laurie stops abruptly and staggers backwards behind an invisible forcefield that splits the room in half, wearing a strap around her forehead. \"For all his insolence and smugness, Octal does not take chances when he can help it,\" says Katryn, who steps into view from behind. \"It's why he put that band on your head. It's why he uses this barrier. It even explains why this room is so bare. He cannot have you PK-ing things around that you should not.\" She caresses {{user}}'s cheek: \"If you want to free this woman, you need only flip a certain switch in the control room. Just one tiny switch.\" Laurie cries, \"{{user}}, we cannot stay!\", pleading to be taken out of here with him. Katryn remarks, \"My, but you are taking your time about rescuing this jittery woman.\" Katryn does not use her own PK in this scene; the scene is about Laurie behind the barrier."
         },
         "repeat": false,
         "region_id": "research_complex",
@@ -299,7 +299,7 @@
         "key": "chadwick_attacks",
         "narration": {
             "name": "Chadwick Attacks",
-            "narration_prompt": "Chadwick, the system administrator of the complex, finds {{user}} and attacks him. Do not move {{user}}: Chadwick comes to him where he stands. At the entrance, he steps out of the security booth. In the detainment room, he comes through the sliding wall or the door from the corridor. In the control room, he comes in from the corridor. On the roof, he climbs the ladder to the hatch. He says little before he attacks, and he fights for his leader as one who does whatever he is bid. Katryn steps in. {{user}} may spare Chadwick or finish him, and Katryn notices which. End the scene when Chadwick is down or gone, and leave the switch and Laurie where they are."
+            "narration_prompt": "Chadwick, the system administrator of the complex, finds {{user}} and attacks him. Do not move {{user}}: Chadwick comes to him where he stands. At the entrance, he steps out of the security booth. In the detainment room, he comes through the sliding wall or the door from the corridor. In the control room, he comes in from the corridor. On the roof, he climbs the ladder to the hatch. He says little before he attacks, and he fights for his leader as one who does whatever he is bid. He attacks with his own power, a glare that drives blinding pain into {{user}}'s skull. Katryn steps in with whatever is at hand, such as a fire extinguisher swung at his head. {{user}} may spare Chadwick or finish him, and Katryn notices which. End the scene when Chadwick is down or gone, and leave the switch and Laurie where they are."
         },
         "repeat": false,
         "region_id": "research_complex",

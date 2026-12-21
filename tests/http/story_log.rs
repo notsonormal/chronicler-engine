@@ -11,7 +11,8 @@ use chronicler_engine::test_support::{
 };
 
 use crate::support::app_wiring::{
-    app_after_an_impersonate_with_a_failed_event, app_with_script, story_of_53_messages_app,
+    app_after_an_impersonate_with_a_failed_event, app_with_an_event_that_moves_the_player,
+    app_with_script, story_of_53_messages_app,
 };
 use crate::support::http_assertions::{
     icon_buttons_without_matching_name, svgs_not_hidden_from_assistive_technology,
@@ -780,5 +781,36 @@ async fn test_edit_replaces_user_placeholder_http() {
     assert!(
         story_log.contains("Julian steps past {{persona_background}}."),
         "the rendered story log must show the Persona's name: {story_log}"
+    );
+}
+
+// [docs/specs/story_log.md] SCENARIO: 28
+#[tokio::test]
+async fn test_an_event_narration_that_changes_the_room_shows_the_room_and_the_event_http() {
+    let (app, state) = app_with_an_event_that_moves_the_player();
+    assert!(post_action(&app, "wait").await.status().is_success());
+    assert!(
+        wait_settled(&state, 2000).await,
+        "the Action should complete"
+    );
+
+    let body = fetch_part(&app, "story-log").await;
+
+    let event_id = story_of(&state)
+        .iter()
+        .find(|m| m.event_header().is_some())
+        .map(|m| m.id)
+        .expect("the Action appends an event Narration");
+    let (_, entry) = *log_entries(&body)
+        .iter()
+        .find(|(id, _)| *id == event_id)
+        .expect("the story log holds the event Narration");
+    assert!(
+        entry.contains(r#"<span class="location-header">Room room2</span>"#),
+        "the event Narration shows the room it moved the player to: {entry}"
+    );
+    assert!(
+        entry.contains(r#"class="event-header""#),
+        "the event Narration still shows its event: {entry}"
     );
 }

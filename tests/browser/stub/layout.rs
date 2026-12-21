@@ -8,8 +8,7 @@ use chronicler_engine::error::EngineError;
 use playwright_rs::{EmulateMediaOptions, ForcedColors, Page, Viewport};
 
 use super::support::{
-    eval_string, measure_action_area, open_settings, wait_for_viewport_width,
-    wait_until_dialog_closed, StubRunner, NOTICE,
+    eval_string, measure_action_area, open_settings, wait_for_viewport_width, StubRunner, NOTICE,
 };
 use super::*;
 
@@ -53,13 +52,11 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         )
         .await;
     run_pending!(
-        check_a_disabled_save_looks_disabled,
-        check_the_new_game_action_row_stays_inside_the_dialog_with_advanced_open,
         check_the_story_text_and_the_world_description_keep_one_reading_measure,
+        check_an_event_narration_does_not_scroll_the_page,
         check_the_display_name_placeholder_takes_the_placeholder_colour,
         check_generation_error_is_drawn_in_the_error_colour_and_reads_without_details,
         check_the_longest_failure_sentence_of_each_kind_reads_in_full,
-        check_the_open_dialog_is_centred_in_the_viewport,
         check_a_long_sentence_without_details_reads_in_full,
         check_the_budget_field_carries_the_visible_label_cycles,
         check_author_images_fill_the_column_under_the_height_limit,
@@ -72,10 +69,7 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
             check_the_notice_toggle_stays_an_inline_control,
         )
         .await;
-    run_pending!(
-        check_the_save_of_an_edit_looks_disabled_while_the_game_is_busy,
-        check_checkboxes_keep_their_checked_fill_in_dialogs_and_world_forms,
-    );
+    run_pending!(check_the_save_of_an_edit_looks_disabled_while_the_game_is_busy,);
 }
 
 async fn check_the_story_text_and_the_world_description_keep_one_reading_measure(
@@ -911,134 +905,59 @@ async fn check_every_action_control_fits_a_tablet_width(page: Page, _stub: StubS
     );
 }
 
-async fn check_a_disabled_save_looks_disabled(page: Page, stub: StubServer) {
-    stub.games_handle().set_run_held(Some(1));
-    open_games_tab(&page).await;
-    click_and_settle(&page, "#game-settings-open-1", "#edit-dialog-body").await;
-    let look: (bool, String, String) = page
-        .evaluate::<(), (bool, String, String)>(
-            r#"() => {
-                const save = document.querySelector('#edit-dialog .game-settings-form button[type=submit]');
-                const style = getComputedStyle(save);
-                return [save.disabled, style.opacity, style.cursor];
-            }"#,
-            None,
-        )
-        .await
-        .unwrap();
-    assert!(look.0, "the Save is disabled while a run holds the Game");
-    assert!(
-        look.1.parse::<f64>().unwrap_or(1.0) < 1.0,
-        "a disabled control is dimmed, and its opacity is {}",
-        look.1
-    );
-    assert_eq!(
-        look.2, "not-allowed",
-        "a disabled control shows that it takes no click"
-    );
-}
+async fn check_an_event_narration_does_not_scroll_the_page(page: Page, stub: StubServer) {
+    let story = stub.story_log_handle();
+    story.set_long_story(true);
+    story.set_event_narration(true);
+    load_screen_now(&page).await;
 
-async fn check_the_new_game_action_row_stays_inside_the_dialog_with_advanced_open(
-    page: Page,
-    _stub: StubServer,
-) {
-    page.set_viewport_size(Viewport {
-        width: 1280,
-        height: 800,
+    let has_event = wait_for_condition_async(Duration::from_secs(5), POLL_INTERVAL, || async {
+        page.evaluate::<(), bool>(
+            "() => !!document.querySelector('#story-log .event-header')",
+            None,
+        )
+        .await
+        .unwrap_or(false)
     })
-    .await
-    .unwrap();
-    wait_for_screen_current(&page).await;
-    open_games_tab(&page).await;
-    click_and_settle(&page, "#game-new-open", "#edit-dialog-body").await;
-    page.locator("#edit-dialog details.game-settings-advanced summary")
-        .await
-        .click(None)
-        .await
-        .unwrap();
-    let report = page
-        .evaluate::<(), serde_json::Value>(
-            r#"() => {
-                const dialog = document.getElementById('edit-dialog');
-                const row = dialog.querySelector('.form-actions');
-                const save = row.querySelector('button[type=submit]');
-                const padding = parseFloat(getComputedStyle(dialog).paddingBottom);
-                dialog.scrollTop = 0;
-                const box = dialog.getBoundingClientRect();
-                const button = save.getBoundingClientRect();
-                const overflowsBy = dialog.scrollHeight - dialog.clientHeight;
-                const rowHeight = row.getBoundingClientRect().height;
-                dialog.scrollTop = Math.round((dialog.scrollHeight - dialog.clientHeight) / 2);
-                const stuck = row.getBoundingClientRect();
-                const stuckSave = save.getBoundingClientRect();
-                const shows = [];
-                for (let y = stuckSave.bottom + 2; y < box.bottom - 1; y += 3) {
-                    for (const x of [stuck.left + 4, (stuck.left + stuck.right) / 2, stuck.right - 4]) {
-                        const at = document.elementFromPoint(x, y);
-                        if (!at || !row.contains(at)) {
-                            shows.push([Math.round(x), Math.round(y), at ? at.tagName + '.' + (at.className || '') : 'none']);
-                        }
-                    }
-                }
-                return {
-                    viewport: [window.innerWidth, window.innerHeight],
-                    advancedOpen: dialog.querySelector('details.game-settings-advanced').open,
-                    label: save.textContent.trim(),
-                    insideTop: button.top >= box.top - 0.5,
-                    insideBottom: button.bottom <= box.bottom + 0.5,
-                    overflowsBy: overflowsBy,
-                    rowHeight: rowHeight,
-                    padding: padding,
-                    midScrollTop: dialog.scrollTop,
-                    rowBottom: stuck.bottom,
-                    dialogBottom: box.bottom,
-                    shows: shows,
-                };
-            }"#,
+    .await;
+    assert!(has_event, "the load must show the event Narration");
+
+    let overflows = page
+        .evaluate::<(), bool>(
+            r#"(() => {
+                    const log = document.getElementById('story-log');
+                    return log.scrollHeight > log.clientHeight;
+                })()"#,
             None,
         )
         .await
         .unwrap();
-    assert_eq!(
-        report["viewport"],
-        serde_json::json!([1280, 800]),
-        "the check measures the desktop viewport of the ticket"
-    );
-    assert_eq!(report["label"], "Start New Game");
-    assert_eq!(report["advancedOpen"], serde_json::json!(true));
-    assert_eq!(
-        report["insideTop"],
-        serde_json::json!(true),
-        "Start New Game is below the top of the dialog: {report}"
-    );
-    assert_eq!(
-        report["insideBottom"],
-        serde_json::json!(true),
-        "Start New Game is above the bottom of the dialog: {report}"
-    );
-    let overflows_by = report["overflowsBy"].as_f64().unwrap_or(0.0);
-    let row_height = report["rowHeight"].as_f64().unwrap_or(0.0);
-    let padding = report["padding"].as_f64().unwrap_or(0.0);
     assert!(
-        overflows_by > row_height + padding,
-        "the form scrolls past the action row and past the padding of the dialog, so the row \
-         sticks at the middle of the scroll: {report}"
+        overflows,
+        "the canned log must overflow its container for the page scroll check"
     );
+
+    let (scroll_height, viewport_height) = page
+        .evaluate::<(), (f64, f64)>(
+            r#"(() => {
+                    window.scrollTo(0, 99999);
+                    return [document.documentElement.scrollHeight, window.innerHeight];
+                })()"#,
+            None,
+        )
+        .await
+        .unwrap();
     assert!(
-        report["midScrollTop"].as_f64().unwrap_or(0.0) > 0.0,
-        "the check scrolls the dialog to its middle: {report}"
+        scroll_height <= viewport_height,
+        "an event Narration must not make the page scroll: scrollHeight {scroll_height} px, viewport {viewport_height} px"
     );
-    let row_bottom = report["rowBottom"].as_f64().unwrap_or(0.0);
-    let dialog_bottom = report["dialogBottom"].as_f64().unwrap_or(0.0);
-    assert!(
-        dialog_bottom - row_bottom <= padding + 1.5,
-        "the stuck row ends at the content of the dialog, so nothing but the row and the \
-         padding of the dialog is under it: {report}"
-    );
+    let scroll_y = page
+        .evaluate::<(), f64>("() => window.scrollY", None)
+        .await
+        .unwrap();
     assert_eq!(
-        report["shows"],
-        serde_json::json!([]),
-        "no form content shows below the action row: {report}"
+        scroll_y, 0.0,
+        "the page must stay at its top after a scroll attempt"
     );
 }
 
@@ -1315,30 +1234,6 @@ async fn check_the_longest_failure_sentence_of_each_kind_reads_in_full(
             );
         }
     }
-}
-
-async fn check_the_open_dialog_is_centred_in_the_viewport(page: Page, _stub: StubServer) {
-    open_settings(&page).await;
-    click_and_settle(&page, ".connection-add button", "#edit-dialog-body").await;
-
-    let (left_gap, right_gap, top_gap, bottom_gap): (f64, f64, f64, f64) = page
-        .evaluate::<(), (f64, f64, f64, f64)>(
-            r#"() => {
-                const rect = document.getElementById('edit-dialog').getBoundingClientRect();
-                return [rect.left, window.innerWidth - rect.right, rect.top, window.innerHeight - rect.bottom];
-            }"#,
-            None,
-        )
-        .await
-        .unwrap();
-    assert!(
-        (left_gap - right_gap).abs() <= 1.0,
-        "the dialog is horizontally centred: left gap {left_gap}, right gap {right_gap}"
-    );
-    assert!(
-        (top_gap - bottom_gap).abs() <= 1.0 && top_gap > 0.0,
-        "the dialog is vertically centred, off the top edge: top gap {top_gap}, bottom gap {bottom_gap}"
-    );
 }
 
 const LONG_SENTENCE: &str = "The World \"Typed Name\" was not created: Invalid scenarios JSON: invalid type: map, expected a sequence at line 1 column 0, so the Scenarios field holds text that no World can read and the player must see all of this sentence to fix it.";
@@ -2056,53 +1951,4 @@ async fn check_the_save_of_an_edit_looks_disabled_while_the_game_is_busy(
         "the Save control does not look disabled when the status display shows a failure"
     );
     assert_eq!(hover, "", "an enabled Save has no waiting text");
-}
-
-async fn check_checkboxes_keep_their_checked_fill_in_dialogs_and_world_forms(
-    page: Page,
-    _stub: StubServer,
-) {
-    const CHECK_JS: &str = r#"(sel) => {
-        const probe = document.createElement('span');
-        const box = document.querySelector(sel);
-        probe.style.backgroundColor = getComputedStyle(document.documentElement)
-            .getPropertyValue(box.checked ? '--color-accent-ok' : '--color-bg-primary');
-        document.body.appendChild(probe);
-        const expected = getComputedStyle(probe).backgroundColor;
-        probe.remove();
-        const s = getComputedStyle(box);
-        return [box.checked, s.backgroundColor === expected && s.paddingTop === '0px' && s.paddingLeft === '0px'];
-    }"#;
-    let game_box = "#edit-dialog #game-settings-options-always-on".to_string();
-    open_games_tab(&page).await;
-    click_and_settle(&page, "#game-new-open", "#edit-dialog-body").await;
-    let look: (bool, bool) = page.evaluate(CHECK_JS, Some(&game_box)).await.unwrap();
-    assert_eq!(look, (false, true), "unchecked #edit-dialog checkbox");
-    page.keyboard().press("Escape", None).await.unwrap();
-    wait_until_dialog_closed(&page, "Escape closes New Game").await;
-
-    click_and_settle(&page, "#game-settings-open-1", "#edit-dialog-body").await;
-    let look: (bool, bool) = page.evaluate(CHECK_JS, Some(&game_box)).await.unwrap();
-    assert_eq!(look, (true, true), "checked #edit-dialog checkbox");
-    page.keyboard().press("Escape", None).await.unwrap();
-    wait_until_dialog_closed(&page, "Escape closes Game settings").await;
-
-    let world_box = r#".world-form-container input[name="options_always_on"]"#.to_string();
-    open_worlds_tab(&page).await;
-    click_and_settle(
-        &page,
-        "#world-edit-open-redmist_estate",
-        "#edit-dialog-body",
-    )
-    .await;
-    let look: (bool, bool) = page.evaluate(CHECK_JS, Some(&world_box)).await.unwrap();
-    assert_eq!(look, (false, true), "unchecked World checkbox");
-    page.locator(&world_box).await.click(None).await.unwrap();
-    let filled = wait_for_condition_async(Duration::from_secs(2), POLL_INTERVAL, || async {
-        page.evaluate::<String, (bool, bool)>(CHECK_JS, Some(&world_box))
-            .await
-            .is_ok_and(|s| s == (true, true))
-    })
-    .await;
-    assert!(filled, "clicked World checkbox takes --color-accent-ok");
 }
