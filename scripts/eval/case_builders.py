@@ -41,6 +41,7 @@ from quantifier import map_of_request
 EVAL_DIR = Path(__file__).resolve().parent
 sys.path.append(str(EVAL_DIR.parent))
 
+import game_export  # noqa: E402
 import trial  # noqa: E402
 
 PERSONAS = EVAL_DIR.parents[1] / "data/personas"
@@ -200,10 +201,22 @@ def stored_calls_of_database(path):
     return calls, story
 
 
-def stored_calls_of(path):
+def stored_calls_of(path, binary=None, data_dir=None):
     path = Path(path)
     if path.suffix == ".jsonl":
         return read_jsonl(path), [], "/".join(path.resolve().parts[-4:-1])
+    try:
+        if path.suffix == ".json":
+            source = game_export.StaticExportSource(game_export.load_export_file(path))
+            calls, story = source.all_games_calls_and_story()
+            return calls, story, path.stem
+        if game_export.detect_db_kind(path, binary=binary) == "go":
+            go_bin = game_export.require_go_binary(binary)
+            source = game_export.GoExportSource(go_bin, path, data_dir=data_dir)
+            calls, story = source.all_games_calls_and_story()
+            return calls, story, path.stem
+    except game_export.ExportError as error:
+        raise CaseSetError(str(error)) from error
     calls, story = stored_calls_of_database(path)
     return calls, story, path.stem
 
@@ -221,13 +234,13 @@ def stored_call_case(call, kind, source_label):
     )
 
 
-def build_from_calls(sources, kinds=CALL_CASE_KINDS):
+def build_from_calls(sources, kinds=CALL_CASE_KINDS, binary=None, data_dir=None):
     unknown = set(kinds) - set(CALL_CASE_KINDS)
     if unknown:
         raise CaseSetError(f"stored calls give only {CALL_CASE_KINDS} cases, not {sorted(unknown)}")
     cases, seen = [], set()
     for source in sources:
-        calls, story, label = stored_calls_of(source)
+        calls, story, label = stored_calls_of(source, binary=binary, data_dir=data_dir)
         for call in calls:
             if not call.get("raw_request_json"):
                 continue
