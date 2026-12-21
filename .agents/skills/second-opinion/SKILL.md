@@ -29,10 +29,11 @@ Look at the problem only through that lens. The caller has more context and will
 Problem: <the frame from step 1>
 Current leaning: <one line, or leave this line out>
 
-Answer in at most 250 words:
+Answer with:
 - Lens: what <lens> asks of this problem, in one sentence.
-- What it shows: two to four sentences.
-- Alternatives: one to three ideas outside the current leaning, one sentence each, with the reason.
-- Against the leaning: the strongest point, in one sentence, or say that the lens supports it.
+- What it shows.
+- Alternatives: one to three ideas outside the current leaning. For each: what it is, how it would work, and why the lens favours it.
+- Against the leaning, if one is given: the strongest point, or say that the lens supports it.
 If the lens does not fit, say so in one sentence and give the nearest useful angle.
 ```
+1 
