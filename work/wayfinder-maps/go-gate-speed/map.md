@@ -33,6 +33,8 @@ The full Go gate (`scripts/gate.sh` in the Go repo) runs as fast as it can on `m
 
 <!-- one line per closed ticket -->
 
+- [Classify the 219 browser tests](issues/03-task-classify-the-browser-tests.md) — only 10 tests (7 unsure) can leave Chromium, at most 30 with a coverage trade; 126 tests are safe to fold by shared setup, and 78 build their state through the UI. Moving tests out of the browser is a small lever; folding and prepared state are larger. Seconds wait for ticket 01.
+
 ## Not yet specified
 
 - **The final builds.** Which tickets carry the chosen changes into Go `main`, and which wait for the switch (spec and `assets/` edits). This graduates after [ticket 19](issues/19-grilling-choose-what-goes-into-go-main.md).

@@ -1,7 +1,7 @@
 # Task: classify the 219 browser tests
 
 Type: task
-Status: claimed
+Status: resolved
 
 ## Question
 
@@ -28,3 +28,28 @@ Which of the 219 browser tests need a real browser, and which could run as Go HT
 ## Done when
 
 The table is in `../assets/browser-test-classes.md` (one row per test: file, line, scenario, class, reason, seconds, setup group, UI setup yes or no), with the sums, and the Answer gives the sums per class.
+
+## Answer
+
+The table of all 219 tests is in [browser-test-classes.md](../assets/browser-test-classes.md): file, line, scenario, class, reason, seconds, setup group and UI setup, with the setup groups, the unsure calls and the readers' notes. Go `346d68d`.
+
+**Seconds are `pending`.** Ticket 01 had written no per-test times (`~/.local/share/chronicler-evidence/go-gate-speed/` did not exist), and I did not run the suite. Every seconds cell is `pending`, so the browser time that each class removes is not summed yet. Join the table with the per-test times of ticket 01 on file and line to get it.
+
+Counts per class [inferred: from reading the test bodies, nothing was run]:
+
+| class | tests | of which unsure (`?`) | seconds |
+|---|---|---|---|
+| keep-browser | 209 | 20 | pending |
+| go-http | 1 | 1 | pending |
+| node-unit | 2 | 2 | pending |
+| merge | 7 | 5 | pending |
+
+- **Little moves out of Chromium.** Only 10 of 219 tests (4.6 %) are not `keep-browser`, and 7 of those 10 are `?`. Nearly every test checks what the page does: live morphs, focus, dialogs, held in-flight requests, `MutationObserver` counts, fake clocks, geometry. Go scenarios already cover the server half of many of them. This is smaller than the 61 % that go-port ticket 38 guessed for the five big files. Ticket 13 should expect a small saving from the class move.
+- **`go-http`:** `dashboard_part2.spec.ts:1545` (scenario 69), unsure. `internal/scenarios/dashboard_controls_test.go:88` already asserts the busy fragment; only the Stop button `title` is missing there.
+- **`node-unit`:** `slash_menu.spec.ts:48` (`slashMatchesFor`) and `triggers.spec.ts:88` (`slugKeyFromName`). Both are pure but sit in scripts without exports, so they need an extraction.
+- **`merge`:** `dashboard_part1.spec.ts:85`, `dashboard_part2.spec.ts:868` and `:983`, `games.spec.ts:967`, `story_log.spec.ts:92` and `:484`, `personas.spec.ts:88`.
+- **Possible `go-http` with a coverage trade (not counted above):** 20 `keep-browser ?` rows are mostly server HTML with a click path. Most have a Go scenario for the server half. The four rewrite panel tests (`rewrite.spec.ts:284`, `:344`, `:501`, `:619`) are the largest block. They are listed in the Findings of the assets file. At most 30 of 219 tests could leave Chromium if the owner accepts all of them.
+- **UI setup (ticket 23):** 78 tests `yes`, 141 `no`. Seeding by POST, `prepareData` and sqlite does not count as UI setup. It is concentrated in `rewrite.spec.ts` (13 of 14), `dashboard_part2.spec.ts` (12), `story_log.spec.ts` and `screen_more.spec.ts`.
+- **Setup groups (ticket 22):** 74 groups of one file and one start state. 44 of them hold two or more tests, and those hold 189 tests. 126 tests are both `UI setup: no` and in a group of two or more: the safest folds. Biggest groups: `screen_more.spec.ts` (15), `dashboard_part1.spec.ts` (10, 7, 6), `dashboard_part2.spec.ts` (10, 7), `screen.spec.ts` (10), `slash_menu.spec.ts` (7), `characters.spec.ts` (6). The labels were capped at about 8 per file, so some groups are loose (scripts differ in text or count inside them); read the test bodies before a fold.
+- **Tests I was unsure of** (full list under Unsure in the assets file): `dashboard_part2.spec.ts:1545` (go-http), `:868` (merge), `:717`; `dashboard_part1.spec.ts:85` (merge), `:138`, `:187`; `dashboard.spec.ts:92`, `:106`; `swipes.spec.ts:4`; `llm_messages.spec.ts:83`; `options.spec.ts:38`, `:90`; `games.spec.ts:522`, `:967` (merge); `settings.spec.ts:129`; `screen.spec.ts:586`, `:994`; `rewrite.spec.ts:284`, `:344`, `:501`, `:619`, `:689`; `story_log.spec.ts:484` (merge); `personas.spec.ts:88` (merge); `characters.spec.ts:106`; `slash_menu.spec.ts:48` and `triggers.spec.ts:88` (node-unit); `prompt_presets.spec.ts:16`.
+- **Checks on the tags:** I read the 25 tests of `characters`, `personas`, `worlds`, `slash_menu`, `prompt_presets` and `triggers` myself, and checked the one `go-http` tag against its Go scenario and the `?` rows against their reasons. I did not re-read the other 194 bodies; sub-agents classified them, and a wrong `go-http` is unlikely there because only one test has that tag.

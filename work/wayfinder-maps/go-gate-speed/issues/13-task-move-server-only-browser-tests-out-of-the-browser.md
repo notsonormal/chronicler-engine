@@ -13,7 +13,7 @@ How much does the gate save when the tests that [ticket 03](03-task-classify-the
 - Read the map's [Notes](../map.md#notes) first. This branch may edit `docs/specs/` and `assets/` (owner, 2026-12-21). It must never merge into Go `main` before the switch.
 - `internal/guardrails/speccov.go` lets only `tests/browser/` tag a `browser_*.md` scenario, so a moved test moves its scenario to the matching non-browser spec (for example `browser_story_log.md` to `story_log.md`). Keep the scenario's words.
 - Go HTTP tests go in `internal/scenarios/`. Node unit tests use `node --test` and need a step in `scripts/gate.sh`. Do not use `jsdom` or `happy-dom` for HTMX or Idiomorph.
-- If the classes are large, move one spec file first, measure it, and estimate the rest from it. Say so in the Answer.
+- Ticket 03 found the classes small: 1 `go-http`, 2 `node-unit` and 7 `merge` tests, most of them unsure, plus 20 `keep-browser ?` tests that are mostly server HTML with a click path ([browser-test-classes.md](../assets/browser-test-classes.md)). Move the 10 first and measure them. Then try the 20 as a separate, labelled coverage trade. The `merge` rows may go to [ticket 22](22-task-fold-browser-tests-that-share-setup.md) instead; agree it with the coordinator.
 - Label: a test that moves keeps its checks, but it no longer runs in a real browser. Name each moved check that the new test cannot make.
 
 ## Done when
