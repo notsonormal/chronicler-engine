@@ -18,7 +18,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **Evidence is re-checked, not trusted.** A finding is a hypothesis, and the tree moves. Re-check the cited `file:line` before deciding.
 - **Concurrency.** Other efforts edit this checkout at the same time. The user decides the scope of each commit.
 - **Skills.** `/grilling` and `/domain-modeling` for every ticket. `/writing-for-agents` for any skill or `AGENTS.md` edit. `/code-review` for an implementation ticket.
-- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 243. Numbers are never reused or reordered.
+- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 245. Numbers are never reused or reordered.
 - **Audit.** [`audit.md`](./audit.md) (2026-10-25) sorts the open tickets by whether the fix changes what the next agent does. [`audit-2026-12-15.md`](./audit-2026-12-15.md) (2026-12-15) holds the ten groups the owner chose and the closes.
 
 ## Decisions so far
@@ -273,3 +273,5 @@ Each ticket names its source session in its Context. Source evidence for 23: [`a
 - [241 — `comment_finder.py` `--branch` and `--uncommitted` scan `work/**/*.html`](./issues/241-build-comment-finder-skips-work-artifacts.md)
 - [242 — `validate_work_records.py` ignores linked `Blocked by` numbers and open blockers on resolved tickets](./issues/242-build-validate-work-records-checks-linked-blockers.md)
 - [243 — `template_tests.rs` omits `OPTIONS_SEEDS[2]` from the knowledge-boundary check](./issues/243-build-knowledge-boundary-test-covers-all-options-seeds.md)
+- [244 — Browser checks fail when the dashboard page itself scrolls](./issues/244-build-browser-checks-fail-when-the-dashboard-page-scrolls.md)
+- [245 — `chronicler-ui-investigator` keeps the probe database of a play check](./issues/245-build-ui-investigator-keeps-the-probe-database-of-a-play-check.md)

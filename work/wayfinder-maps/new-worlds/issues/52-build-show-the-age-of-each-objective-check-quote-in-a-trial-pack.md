@@ -55,3 +55,7 @@ Built on branch `new-worlds/26-50-trial-tools`.
 - Tests in `scripts/tests/test_trial.py` cover an exact quote, a paraphrased quote, a lightly paraphrased quote in a long Message, an unrelated long Message, a quote after the end, the latest of two Messages, no match, age 4 not stale, age 5 stale, a quote with line breaks, and an old state without a quote.
 - **Outside check:** `s1/achiever/trial-1` gives `the_small_window` at `#35`, 18 old and stale; `s2/explorer/trial-1` gives `where_is_the_base` at `#62`, 6 old and stale. Every other done Objective with a quote matches the Round-2 report's Quote source. The only differences are rows absent from the audit table: `an_evening_at_the_mall` in S1 Achiever (closed by `done_by` at `#15`) and the eight old done Objectives of S2 Explorer (`done_at` null, no quote).
 - **Gate:** `python build.py` passed; log `logs/build_20261221_133409_483837.log`.
+
+## Comments
+
+- **2026-12-21, batch review item 5, not done.** The review asked for one shared quote normaliser for `normalize_quote_text` in `scripts/trial.py`, `normalize_for_quote` in `scripts/eval/done_answer.py` and `_normalized` in `scripts/eval/checkers/_story_text.py`. It was left out. Only `scripts/trial.py` has `scripts/` on `sys.path`. The three mark sets differ (`done_answer.py` has no dash map, `_story_text.py` has fewer marks), so sharing one would change what the eval scripts match. Decide where a shared module lives and which mark set wins before anyone unifies them.
