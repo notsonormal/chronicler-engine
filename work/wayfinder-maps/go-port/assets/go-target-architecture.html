@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Go version after the hardening: target architecture, tests, models, and drift</title>
+<style>
+:root{
+  --dom:#2e7d32; --app:#1565c0; --adp:#ef6c00; --wire:#6a1b9a; --test:#546e7a;
+  --k-ex:#00838f; --k-prop:#c49000; --k-formal:#c62828; --k-parity:#ad1457; --k-static:#37474f; --k-browser:#283593; --k-mut:#6d4c41;
+  --ink:#1c1f23; --muted:#5f6b76; --line:#d6dbe0; --bg:#fbfbfc; --card:#fff;
+}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:1180px;margin:0 auto;padding:16px}
+h1{font-size:1.5rem;margin:.2em 0 .1em}
+h2{font-size:1.2rem;margin:2em 0 .4em;padding-top:.6em;border-top:2px solid var(--line)}
+h3{font-size:1.02rem;margin:1.2em 0 .3em}
+p{margin:.4em 0}
+code{font:12.5px/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#eef1f4;padding:0 3px;border-radius:3px}
+a{color:#0b57d0}
+.meta{color:var(--muted);font-size:.86rem}
+.takeaway{background:#fff8e1;border-left:5px solid #c49000;padding:10px 14px;margin:12px 0;font-size:1.05rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:10px 0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.84rem;margin:6px 0}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.sw{width:13px;height:13px;border-radius:3px;display:inline-block}
+.tag{display:inline-block;font-size:.72rem;font-weight:600;padding:0 5px;border-radius:3px;border:1px solid #9aa5b1;color:#3b4650;background:#fff;vertical-align:1px}
+.tag.K{border-color:#2e7d32;color:#2e7d32}
+.tag.I{border-color:#8a6d00;color:#8a6d00}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:820px){.grid2{grid-template-columns:1fr}}
+svg text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.svgwrap{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px}
+.svgwrap svg{display:block;width:100%;min-width:640px;height:auto}
+.grp{cursor:pointer}
+.grp:hover rect.box,.grp:focus rect.box{stroke-width:3}
+.grp.sel rect.box{stroke-width:3.5;filter:drop-shadow(0 0 3px rgba(0,0,0,.35))}
+#pkgpanel{min-height:120px}
+#pkgpanel table{width:100%}
+table{border-collapse:collapse;width:100%;font-size:.86rem}
+th,td{border:1px solid var(--line);padding:5px 7px;text-align:left;vertical-align:top}
+th{background:#f0f3f6;font-weight:600}
+.tw{overflow-x:auto}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+button{font:inherit;font-size:.85rem;padding:4px 10px;border-radius:6px;border:1px solid #9aa5b1;background:#fff;cursor:pointer}
+button.on{background:#1c1f23;color:#fff;border-color:#1c1f23}
+.v{display:inline-block;font-size:.76rem;font-weight:700;padding:1px 6px;border-radius:4px;white-space:nowrap}
+.v.I{border:1.5px solid #1c1f23;background:#fff;color:#1c1f23}
+.v.F{border:1.5px dashed #1c1f23;background:#fff7d6;color:#1c1f23}
+.v.N{background:#1c1f23;color:#fff;border:1.5px solid #1c1f23}
+tr.rowN td{background:#f6f6f6}
+.when{display:inline-block;font-size:.72rem;padding:0 5px;margin:1px;border-radius:10px;border:1px solid #9aa5b1;white-space:nowrap}
+.kind{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:0}
+.flow{counter-reset:s;list-style:none;padding:0;margin:6px 0}
+.flow li{position:relative;padding:5px 8px 5px 36px;border-left:3px solid var(--line);margin:0 0 3px}
+.flow li::before{counter-increment:s;content:counter(s);position:absolute;left:8px;top:5px;width:20px;height:20px;border-radius:50%;background:#e3e8ee;font-size:.75rem;text-align:center;line-height:20px;font-weight:700}
+.flow li.L-dom{border-left-color:var(--dom)} .flow li.L-app{border-left-color:var(--app)} .flow li.L-adp{border-left-color:var(--adp)} .flow li.L-wire{border-left-color:var(--wire)}
+.chg{font-size:.74rem;font-weight:600;background:#fff7d6;border:1px dashed #8a6d00;border-radius:3px;padding:0 4px;color:#5b4700}
+.gap{font-size:.74rem;font-weight:600;background:#1c1f23;color:#fff;border-radius:3px;padding:0 4px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.hide{display:none}
+.mx td.c{text-align:center;font-size:1rem;width:6.5%}
+.mx th.r{writing-mode:vertical-rl;transform:rotate(180deg);font-size:.75rem;height:110px;white-space:nowrap;text-align:left}
+@media (max-width:700px){.mx th.r{height:90px}}
+.note{font-size:.84rem;color:var(--muted)}
+.callout{border-left:5px solid #1c1f23;background:#f3f3f3;padding:8px 12px;margin:10px 0}
+details summary{cursor:pointer;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<h1>The Go version after the hardening: what it will look like, and did it twist?</h1>
+<p class="meta">Go <code>main</code> read at <code>c00a78f</code> (<code>c00a78f280799a44e0f4179e1d330f9043ea6064</code>, the merge of ticket 21 into the audited <code>9cc7b76</code>). Ticket 21 touched 20 files and none of <code>jobs</code>, <code>jobspec</code>, <code>jobbridge</code>, <code>harness</code> or <code>speccov.go</code>, so the audit's line numbers at <code>9cc7b76</code> hold for them. The target adds the approved changes of tickets 22–28 and the audit rulings of 2026-12-21. Nothing in the Go repo was changed or run, except <code>go list</code>, <code>go run scripts/gated_tests.go</code>, <code>grep</code> and reads.</p>
+<div class="legend">
+  <span><span class="tag K">K</span> known: read in code or a work record at the named commit</span>
+  <span><span class="tag I">I</span> inferred: reasoned, not run, or a target that a ticket has not built yet</span>
+</div>
+
+<div class="takeaway"><b>Takeaway.</b> Almost every change from the first designs has a recorded decision, and the hardening tickets fix most of the real twist, which sits in the Job seam. But eight things drifted with no decision and no planned fix. The biggest two are in verification, not in the code: the server scenarios write no trace logs, so the production Job path is never trace-validated, and no script model-checks the TLA+ models themselves.</div>
+
+<div class="card">
+<p><b>What the binary is.</b> One Go program, <code>chronicler</code>. It is an HTTP server with the HTMX dashboard. It runs Jobs that call an LLM for the Narration, the Quantifier, the Options and the story memory. It keeps everything in one SQLite file. The shipped Worlds and presets come from <code>data/</code>. What the player sees (prompts byte for byte, screens, dashboard JS, game rules) is the Rust version's, by decision <span class="tag K">K</span>.</p>
+<p><b>Its layers</b> (imports point down; a guardrail test enforces them <span class="tag K">K</span>):</p>
+<div class="legend">
+  <span><span class="sw" style="background:var(--wire)"></span><code>cmd</code> → <code>bootstrap</code> → one wiring function: start-up and assembly</span>
+  <span><span class="sw" style="background:var(--adp)"></span><code>adapters</code>: HTTP, SQLite, LLM client, text check, data files</span>
+  <span><span class="sw" style="background:var(--app)"></span><code>application</code>: the Job engine, services, read models, ports</span>
+  <span><span class="sw" style="background:var(--dom)"></span><code>domain</code>: pure types and rules, no I/O</span>
+  <span><span class="sw" style="background:var(--test)"></span>test support and test-only packages</span>
+</div>
+<p class="note">These five colours mean the same layer everywhere on this page. Check kinds (section 4) have their own seven colours. Verdicts use black-and-white badges: <span class="v I">Intended</span> <span class="v F">Drift, fixed by N</span> <span class="v N">Drift, not addressed</span>.</p>
+</div>
+<h2 id="arch">2. Source architecture after the hardening</h2>
+<p>Click a box to see its packages, their one-line roles, and the production lines at <code>9cc7b76</code> (from the audit's measured table <span class="tag K">K</span>). Boxes group the 47 packages by role. After A5 (one wiring function, maybe a new package) and A6 (two observer-name packages merged into <code>observe</code>) the count is about 46 <span class="tag I">I</span>.</p>
+<div class="svgwrap">
+<svg id="archsvg" viewBox="0 0 1000 552" role="img" aria-label="Layered package diagram">
+<defs>
+ <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
+ <marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#546e7a"/></marker>
+</defs>
+<!-- bands -->
+<rect x="4" y="6" width="796" height="84" rx="6" fill="#6a1b9a" fill-opacity=".07"/>
+<rect x="4" y="98" width="796" height="98" rx="6" fill="#ef6c00" fill-opacity=".07"/>
+<rect x="4" y="200" width="796" height="258" rx="6" fill="#1565c0" fill-opacity=".06"/>
+<rect x="4" y="464" width="796" height="80" rx="6" fill="#2e7d32" fill-opacity=".07"/>
+<rect x="804" y="98" width="192" height="446" rx="6" fill="#546e7a" fill-opacity=".08"/>
+<g font-size="11" fill="#555" font-weight="600">
+ <text x="10" y="22" transform="rotate(0)">wiring</text>
+ <text x="10" y="114">adapters</text>
+ <text x="10" y="216">application</text>
+ <text x="10" y="480">domain</text>
+ <text x="810" y="92" fill="#546e7a">tests (link only in test binaries)</text>
+</g>
+<!-- groups -->
+<g class="grp" data-g="cmd" tabindex="0" role="button"><rect class="box" x="60" y="22" width="150" height="54" rx="6" fill="#fff" stroke="#6a1b9a" stroke-width="2"/><text x="135" y="46" text-anchor="middle" font-weight="700" font-size="13">cmd/chronicler</text><text x="135" y="63" text-anchor="middle" font-size="11" fill="#555">main, export CLI</text></g>
+<g class="grp" data-g="boot" tabindex="0" role="button"><rect class="box" x="240" y="22" width="200" height="54" rx="6" fill="#fff" stroke="#6a1b9a" stroke-width="2"/><text x="340" y="46" text-anchor="middle" font-weight="700" font-size="13">bootstrap</text><text x="340" y="63" text-anchor="middle" font-size="11" fill="#555">flags, open SQLite, seed</text></g>
+<g class="grp" data-g="wire" tabindex="0" role="button"><rect class="box" x="470" y="22" width="300" height="54" rx="6" fill="#fff" stroke="#6a1b9a" stroke-width="2" stroke-dasharray="6 3"/><text x="620" y="44" text-anchor="middle" font-weight="700" font-size="13">one wiring function (A5)</text><text x="620" y="62" text-anchor="middle" font-size="11" fill="#555">Wire(store, deps): no storage import</text></g>
+<g class="grp" data-g="http" tabindex="0" role="button"><rect class="box" x="60" y="110" width="260" height="76" rx="6" fill="#fff" stroke="#ef6c00" stroke-width="2"/><text x="190" y="138" text-anchor="middle" font-weight="700" font-size="13">HTTP adapter</text><text x="190" y="156" text-anchor="middle" font-size="11" fill="#555">server · httpkit · render · markdown</text><text x="190" y="172" text-anchor="middle" font-size="11" fill="#555">+ assets (embedded JS/CSS)</text></g>
+<g class="grp" data-g="store" tabindex="0" role="button"><rect class="box" x="335" y="110" width="150" height="76" rx="6" fill="#fff" stroke="#ef6c00" stroke-width="2"/><text x="410" y="138" text-anchor="middle" font-weight="700" font-size="13">Storage</text><text x="410" y="156" text-anchor="middle" font-size="11" fill="#555">sqlite · datafiles</text></g>
+<g class="grp" data-g="llm" tabindex="0" role="button"><rect class="box" x="500" y="110" width="280" height="76" rx="6" fill="#fff" stroke="#ef6c00" stroke-width="2"/><text x="640" y="138" text-anchor="middle" font-weight="700" font-size="13">LLM and text check</text><text x="640" y="156" text-anchor="middle" font-size="11" fill="#555">llm · llm/mock · textcheck/harper</text></g>
+<g class="grp" data-g="ports" tabindex="0" role="button"><rect class="box" x="335" y="206" width="445" height="30" rx="5" fill="#e8f0fb" stroke="#1565c0" stroke-width="2"/><text x="557" y="226" text-anchor="middle" font-weight="700" font-size="12">ports: Store (49) · GameTx (24) · Model · Clock</text></g>
+<g class="grp" data-g="job" tabindex="0" role="button"><rect class="box" x="60" y="262" width="300" height="130" rx="6" fill="#fff" stroke="#1565c0" stroke-width="3"/><text x="210" y="284" text-anchor="middle" font-weight="700" font-size="13">Job engine seam</text>
+ <rect x="74" y="294" width="272" height="26" rx="4" fill="#e8f0fb"/><text x="210" y="311" text-anchor="middle" font-size="11.5"><tspan font-weight="700">jobspec</tspan> contract (IDs = ident, A1)</text>
+ <rect x="74" y="324" width="130" height="58" rx="4" fill="#e8f0fb"/><text x="139" y="344" text-anchor="middle" font-size="11.5" font-weight="700">jobs</text><text x="139" y="359" text-anchor="middle" font-size="10.5">*jobs.Engine (A3)</text><text x="139" y="373" text-anchor="middle" font-size="10.5">one lock, R1–R43</text>
+ <rect x="214" y="324" width="132" height="58" rx="4" fill="#e8f0fb"/><text x="280" y="344" text-anchor="middle" font-size="11.5" font-weight="700">jobbridge</text><text x="280" y="359" text-anchor="middle" font-size="10.5">no side channel (A2)</text><text x="280" y="373" text-anchor="middle" font-size="10.5">name open (A10)</text></g>
+<g class="grp" data-g="play" tabindex="0" role="button"><rect class="box" x="375" y="262" width="200" height="58" rx="6" fill="#fff" stroke="#1565c0" stroke-width="2"/><text x="475" y="284" text-anchor="middle" font-weight="700" font-size="13">Play services</text><text x="475" y="302" text-anchor="middle" font-size="10.5" fill="#555">prompt · calls · quantifier</text><text x="475" y="315" text-anchor="middle" font-size="10.5" fill="#555">memory · options · textcheck</text></g>
+<g class="grp" data-g="cat" tabindex="0" role="button"><rect class="box" x="590" y="262" width="190" height="58" rx="6" fill="#fff" stroke="#1565c0" stroke-width="2"/><text x="685" y="284" text-anchor="middle" font-weight="700" font-size="13">Games and catalogue</text><text x="685" y="302" text-anchor="middle" font-size="10.5" fill="#555">games · catalogue</text><text x="685" y="315" text-anchor="middle" font-size="10.5" fill="#555">presets · settings</text></g>
+<g class="grp" data-g="read" tabindex="0" role="button"><rect class="box" x="375" y="334" width="200" height="58" rx="6" fill="#fff" stroke="#1565c0" stroke-width="2"/><text x="475" y="356" text-anchor="middle" font-weight="700" font-size="13">Read side and sync</text><text x="475" y="374" text-anchor="middle" font-size="10.5" fill="#555">views · revision · observe</text></g>
+<text x="685" y="352" text-anchor="middle" font-size="10.5" fill="#555">server reads views, then render</text>
+<text x="685" y="367" text-anchor="middle" font-size="10.5" fill="#555">sqlite commit hook bumps revision</text>
+<text x="685" y="382" text-anchor="middle" font-size="10.5" fill="#555">(both wired by Wire)</text>
+<g class="grp" data-g="dom" tabindex="0" role="button"><rect class="box" x="60" y="478" width="720" height="54" rx="6" fill="#fff" stroke="#2e7d32" stroke-width="2"/><text x="420" y="501" text-anchor="middle" font-weight="700" font-size="13">Domain (8 packages, pure)</text><text x="420" y="519" text-anchor="middle" font-size="11" fill="#555">ident · world · story · rules · preset · settings · failure · action</text></g>
+<g class="grp" data-g="kit" tabindex="0" role="button"><rect class="box" x="814" y="110" width="174" height="222" rx="6" fill="#fff" stroke="#546e7a" stroke-width="2"/><text x="901" y="132" text-anchor="middle" font-weight="700" font-size="13">Test kit</text>
+ <text x="901" y="156" text-anchor="middle" font-size="11">memstore</text><text x="901" y="170" text-anchor="middle" font-size="10" fill="#555">pure-Go ports.Store</text>
+ <text x="901" y="192" text-anchor="middle" font-size="11">storesuite</text><text x="901" y="206" text-anchor="middle" font-size="10" fill="#555">one suite, two stores</text>
+ <text x="901" y="228" text-anchor="middle" font-size="11">jobsuite</text><text x="901" y="242" text-anchor="middle" font-size="10" fill="#555">engine flows + doubles</text>
+ <text x="901" y="264" text-anchor="middle" font-size="11">harness</text><text x="901" y="278" text-anchor="middle" font-size="10" fill="#555">real server on memstore</text>
+ <text x="901" y="300" text-anchor="middle" font-size="11">tlc</text><text x="901" y="314" text-anchor="middle" font-size="10" fill="#555">NDJSON log + TLC runner</text></g>
+<g class="grp" data-g="tests" tabindex="0" role="button"><rect class="box" x="814" y="346" width="174" height="186" rx="6" fill="#fff" stroke="#546e7a" stroke-width="2"/><text x="901" y="368" text-anchor="middle" font-weight="700" font-size="13">Test-only packages</text>
+ <text x="901" y="394" text-anchor="middle" font-size="11">scenarios</text><text x="901" y="408" text-anchor="middle" font-size="10" fill="#555">623 server scenarios</text>
+ <text x="901" y="432" text-anchor="middle" font-size="11">promptproof</text><text x="901" y="446" text-anchor="middle" font-size="10" fill="#555">byte proofs vs Rust</text>
+ <text x="901" y="470" text-anchor="middle" font-size="11">guardrails</text><text x="901" y="484" text-anchor="middle" font-size="10" fill="#555">layers, budget, coverage</text>
+ <text x="901" y="508" text-anchor="middle" font-size="10" fill="#555">+ tests/browser (Playwright)</text></g>
+<!-- arrows -->
+<g stroke="#333" stroke-width="1.6" fill="none">
+ <line x1="210" y1="49" x2="238" y2="49" marker-end="url(#ah)"/>
+ <line x1="440" y1="49" x2="468" y2="49" marker-end="url(#ah)"/>
+ <line x1="560" y1="76" x2="560" y2="108" marker-end="url(#ah)"/>
+ <line x1="150" y1="186" x2="150" y2="260" marker-end="url(#ah)"/>
+ <polyline points="300,186 300,250 685,250 685,260" marker-end="url(#ah)"/>
+ <line x1="475" y1="250" x2="475" y2="260" marker-end="url(#ah)"/>
+ <polyline points="367,250 367,363 373,363" marker-end="url(#ah)"/>
+ <line x1="360" y1="292" x2="373" y2="292" marker-end="url(#ah)"/>
+ <line x1="375" y1="380" x2="362" y2="380" marker-end="url(#ah)"/>
+ <line x1="345" y1="262" x2="345" y2="238" marker-end="url(#ah)"/>
+ <line x1="420" y1="392" x2="420" y2="476" marker-end="url(#ah)" stroke-width="2.4"/>
+</g>
+<g stroke="#333" stroke-width="1.4" fill="none" stroke-dasharray="5 3">
+ <line x1="410" y1="186" x2="410" y2="204" marker-end="url(#ah)"/>
+ <line x1="680" y1="186" x2="680" y2="204" marker-end="url(#ah)"/>
+</g>
+<g stroke="#546e7a" stroke-width="1.4" fill="none" stroke-dasharray="5 3">
+ <line x1="814" y1="160" x2="782" y2="221" marker-end="url(#ahg)"/>
+ <polyline points="814,236 796,236 796,430 210,430 210,394" marker-end="url(#ahg)"/>
+ <polyline points="930,110 930,49 772,49" marker-end="url(#ahg)"/>
+</g>
+<g font-size="10" fill="#333">
+ <text x="564" y="97">builds every part</text>
+ <text x="154" y="226">Engine calls</text>
+ <text x="380" y="246">server → services</text>
+ <text x="414" y="200">implements</text>
+ <text x="684" y="200">implements</text>
+ 
+ <text x="300" y="404" font-size="9.5">snapshot</text>
+ <text x="426" y="455">every application package imports domain</text>
+ <text x="220" y="424" fill="#546e7a">jobsuite doubles replace jobbridge in engine tests</text>
+ <text x="785" y="40" fill="#546e7a">harness calls Wire on memstore</text>
+ <text x="736" y="196" fill="#546e7a" font-size="9.5">memstore</text>
+</g>
+</svg>
+</div>
+<div class="card" id="pkgpanel"><p class="note">Click a box above. Start with the Job engine seam.</p></div>
+
+<h3>The Job engine seam, before and after A1–A5</h3>
+<div class="grid2">
+<div class="card"><b>At <code>c00a78f</code></b> <span class="tag K">K</span>
+<ul>
+<li><code>jobspec</code> has its own string IDs. 33 conversions outside <code>jobbridge</code>; <code>server</code>, <code>views</code>, <code>games</code> import <code>jobbridge</code> only to convert (<code>jobspec/engine.go:9–17</code>, <code>jobbridge/ids.go</code>).</li>
+<li>Data from a model call to its store write rides in a side channel: per-Job maps in <code>jobbridge.Bridge</code> (<code>store.go:77</code>) reached through 9 optional interfaces in <code>jobs</code> (<code>steps.go:80–91</code>, <code>requests.go:176–190</code>).</li>
+<li>So <b>production and <code>jobsuite</code> take different branches</b> at those 9 points. Example: <code>storyHasText</code> answers <code>true</code> under <code>jobsuite</code> (<code>requests.go:200</code>).</li>
+<li><code>jobs.New</code> returns the interface, so 5 sites type-assert for <code>SettingsGuard</code>, the game-life observer and the Autoplay pause.</li>
+<li>7 hand-written wirings; they differ (observer set in one, pause in another, <code>NoopMemory</code> in rigs).</li>
+<li>Two owners of the Game life: <code>games.Service.{Switch,Delete,Reset}</code> dead in production; <code>Engine.CreateGame</code> used only by <code>jobsuite</code>.</li>
+</ul></div>
+<div class="card"><b>Target after ticket 22</b> <span class="tag I">I</span> (approved recommendations, not built)
+<ul>
+<li>A1: <code>type GameID = ident.GameID</code> (and Message, Draft). Trace fields stay strings (<code>id.String()</code>).</li>
+<li>A2: the production path is the only path, with ≤3 contract changes: <code>StoryMemory.Cut/WriteAhead</code> take the <code>Call</code>; one retry owner (the engine, R39); one <code>JobEnded(game, jobID)</code> hook. <code>StoryHasText</code>, <code>CheckStartState</code>, <code>ShowDraft</code>, <code>WarmWorld</code> become plain <code>jobspec</code> methods. Guide direction and staged memory travel in <code>Call</code>/<code>Tx</code> arguments.</li>
+<li>A3: <code>func New(jobspec.Deps) *Engine</code>; <code>games.New(store, clock, guard)</code>.</li>
+<li>A4: dead Game-life methods and <code>Engine.CreateGame</code>/<code>Store.Create</code> deleted.</li>
+<li>A5: one <code>Wire(store, deps)</code>; <code>bootstrap</code> = open SQLite, call Wire; <code>harness</code> and rigs call it on <code>memstore</code>.</li>
+<li>A10: three packages stay. The rename of <code>jobbridge</code> is open (see section 6).</li>
+</ul></div>
+</div>
+<p class="note">Not changed by any approved item: <code>jobspec.Action</code> and <code>jobspec.Dock</code>/<code>FailureLine</code> stay copies of domain types, and <code>jobbridge</code> keeps a per-Game World cache. Both are rows of section 5.</p>
+<h2 id="flows">3. Request flows after the changes</h2>
+<p>The three flows the audit traced at <code>9cc7b76</code> (<a href="go-architecture-audit.md">audit §3</a>), redrawn for the target. A step's left bar has the colour of its layer. <span class="chg">changes: …</span> marks a step that an approved item changes. <span class="gap">gap</span> marks a twist that no ticket fixes.</p>
+<div class="tabs" id="flowtabs">
+ <button class="on" data-f="f1">POST /action</button>
+ <button data-f="f2">GET /screen</button>
+ <button data-f="f3">POST /worlds (editor write)</button>
+</div>
+<div id="f1" class="card flowcard">
+<b>POST /action → Narration, Quantifier, Options, story memory</b>
+<ol class="flow">
+<li class="L-adp"><code>server/routes.go:123</code> <code>gameRoute("POST","/action")</code> → <code>httpkit.GameBound</code>: stale-Game guard, <code>X-Revision</code>. <span class="chg">changes: <code>StampPost</code> is a required interface, not an assertion (22)</span> <span class="tag K">K</span></li>
+<li class="L-adp"><code>server/action.go:79</code> → <code>action.Parse</code> (domain) → <code>sendAction</code> turns <code>action.Action</code> into <code>jobspec.Action</code> with a 4-way switch. <span class="gap">gap: a second enum for the same thing; no item removes it</span> <span class="tag K">K</span></li>
+<li class="L-app">The <code>{{user}}</code> expansion runs in the application, not in <code>server.expandUser</code>. <span class="chg">changes: A9; <code>server.Deps.Store</code> may go</span> <span class="tag I">I</span></li>
+<li class="L-app"><code>Engine.Send</code> takes the <code>ident.GameID</code> as is. <span class="chg">changes: A1 removes the <code>gameRefOf</code> string round trip</span></li>
+<li class="L-app"><code>jobs/requests.go:207</code> <code>Send</code> → <code>begin</code> (refuse stale or busy, R25) → <code>prepare</code> (reads, copy of Game settings, R26) → <code>open</code> (one <code>Update</code>) → observer <code>Accept</code> → <code>spawn(runJob)</code>. <span class="tag K">K</span></li>
+<li class="L-app"><code>stepWrite</code>: <code>StoryMemory.Cut(call)</code>, then <code>Model.Narrator(call)</code> with no lock held. <span class="chg">changes: A2a; today it asserts <code>jobCutPlanner</code> and <code>writeMetaCleaner</code></span></li>
+<li class="L-app"><code>jobbridge</code> Narrator reads Game, Settings, World, Persona, Story and Preset from <code>ports.Store</code>; <code>prompt</code> builds the request; <code>calls.Recorder</code> → <code>llm.WithWorkarounds</code> → <code>llm</code> client or <code>mock</code>. <span class="tag K">K</span></li>
+<li class="L-app"><code>lockLive</code> (a dead Job reports <code>LateAnswer</code> once) → <code>Store.Update</code> → <code>Tx.SaveText</code>, with the guide direction and staged memory as arguments → observer step → engine bump. <span class="chg">changes: A2; today <code>takeWriteMeta</code> finds them by Game alone (<code>store.go:928</code>)</span></li>
+<li class="L-adp"><code>sqlite</code> <code>GameTx</code> commit → <code>OnCommit</code> = <code>revision.Ledger.BumpData</code>. <span class="tag K">K</span></li>
+<li class="L-app"><code>stepQuantify</code> → <code>Model.Quantifier</code> → <code>quantifier</code> parses → <code>domain/rules</code> applies → <code>SaveQuantifierResult</code>. <span class="chg">changes: the reading stops riding in a <code>Bridge</code> map (A2)</span> <span class="tag I">I</span></li>
+<li class="L-app">Send is free. <code>stepOptions</code> → Options Agent → dock write. <span class="tag K">K</span></li>
+<li class="L-app"><code>stepWriteAhead</code> → <code>StoryMemory.WriteAhead(call)</code> → <code>memory.Writer</code>. The engine owns the one retry (R39). <span class="chg">changes: A2b; today production retries inside <code>jobbridge</code> and <code>jobsuite</code> retries in the engine</span></li>
+<li class="L-app">Job end → <code>Store.JobEnded(game, jobID)</code> replaces <code>ClearWriteMeta</code>, <code>ClearCutFloor</code>, <code>CleanupJob</code>. <span class="chg">changes: A2c</span></li>
+</ol></div>
+<div id="f2" class="card flowcard hide">
+<b>GET /screen → view read → render</b>
+<ol class="flow">
+<li class="L-adp"><code>server/routes.go:200</code> → <code>server.go:200</code> <code>screen</code>: parses <code>parts</code>, <code>games_page</code>, <code>rewrite_message</code>, <code>llm_game</code>, <code>worlds_selection</code>. <span class="tag K">K</span></li>
+<li class="L-app"><code>Ledger.StampScreen()</code> first: stamp before data (R41, Model 2). The ledger reports the screen-model step. <span class="tag K">K</span></li>
+<li class="L-app"><code>Games.Active</code> (a store read). <span class="tag K">K</span></li>
+<li class="L-app">One engine snapshot (status, pending row, Autoplay, Draft, failure as needed) under the engine lock, then the lock is released before any store read. <span class="chg">changes: ticket 22 step 3; today each part reads the engine on its own (<code>server.go:223–246</code>)</span></li>
+<li class="L-app">For each part: <code>renderPart</code> → <code>views.Reader.X(ctx, game, snapshot)</code> → <code>ports.Store</code> reads. <span class="chg">changes: no <code>jobbridge.GameID</code> conversions in <code>views</code> (A1)</span></li>
+<li class="L-adp"><code>render.Renderer.X(view)</code> with templates parsed once. <span class="chg">changes: <code>sync.Once</code> (21)</span></li>
+<li class="L-adp">One <code>&lt;template data-part&gt;</code> per part, <code>X-Revision</code>, <code>X-Game</code>. <span class="tag K">K</span> <span class="gap">gap: "all parts agree" becomes a regression test, not a rule of the screen model or a spec scenario</span></li>
+</ol></div>
+<div id="f3" class="card flowcard hide">
+<b>POST /worlds (editor write)</b>
+<ol class="flow">
+<li class="L-adp"><code>server/routes.go:166</code> → <code>worlds.go:54</code> <code>createWorld</code> → <code>parseForm</code> → <code>parseWorldMetaForm</code>. <span class="chg">changes: the form-field check covers this form and every other form that posts (G11 ruling, ticket 23)</span></li>
+<li class="L-app"><code>catalogue/worlds.go:78</code> <code>Worlds.Create</code>: empty-key check, <code>store.World</code> refuses a duplicate, <code>store.SaveWorld</code>, <code>ErrKeyReserved</code> → a sentence. <span class="tag K">K</span> <span class="gap">gap: check and write are two transactions <span class="tag I">I</span></span></li>
+<li class="L-adp"><code>sqlite/world.go:211</code> <code>SaveWorld</code>: tombstone check, UPDATE or INSERT with the shipped sections. <span class="tag K">K</span></li>
+<li class="L-app"><code>OnCommit</code> → ledger bump → the browser's next <code>GET /changes</code> sees it → <code>GET /screen</code>. <span class="tag K">K</span> <span class="gap">gap: the World cache of <code>jobbridge</code> is not told; it drops a Game's World only on Reset or Delete <span class="tag I">I</span></span></li>
+</ol>
+<p class="note">Healthy at <code>9cc7b76</code>: three hops, each does real work, no translation layer (audit §3.3).</p></div>
+
+<h2 id="verify">4. Verification map</h2>
+<p>Every check layer of the target. The grid shows which code each check exercises: <b>●</b> the real code, <b>◐</b> part of it or through doubles, blank: not at all. Colours are check kinds. "When": <span class="when">edit</span> <code>scripts/changed.sh</code> (changed packages and their dependents, no slot), <span class="when">go test</span> plain <code>go test ./...</code>, <span class="when">gate</span> a step of <code>scripts/gate.sh</code> (holds the gate slot after ticket 21), <span class="when">demand</span> only on request.</p>
+<div class="legend" id="kindlegend"></div>
+<div class="tw"><table class="mx" id="matrix"></table></div>
+<h3>What each check proves</h3>
+<div class="tw"><table id="checks"></table></div>
+<p class="note">Gate order at <code>c00a78f</code> <span class="tag K">K</span>: drift check → public check → <code>gofmt</code>/<code>go vet</code> → <code>golangci-lint</code> → <code>go test -race ./...</code> → full <code>rapid</code> suites → trace validation → browser tests. Ticket 25 adds the diagram staleness check. The gated tests are found from the source (<code>go run scripts/gated_tests.go tlc|rapid</code>), not from a hand list.</p>
+<h3 id="tla">How the TLA+ models connect to the code</h3>
+<p>Each model is written in spec words (<code>models/*/spec.md</code> holds its rules). Code reports steps to an <code>observe.Observer</code>. Production wires <code>observe.Nop</code>; a test wires <code>tlc.Log</code>, which writes NDJSON. <code>scripts/tlc_check.sh</code> runs TLC with <code>Trace.cfg</code> (<code>PROPERTY Accepted</code>): "does the model allow this run?" <span class="tag K">K</span></p>
+<div class="svgwrap">
+<svg viewBox="0 0 1000 470" role="img" aria-label="TLA+ trace validation lanes">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c62828"/></marker>
+<marker id="ak" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>
+<g font-size="11" font-weight="700" fill="#555">
+<text x="8" y="16">test that drives the code</text><text x="232" y="16">code that emits steps</text><text x="452" y="16">log</text><text x="560" y="16">TLC trace check</text><text x="770" y="16">model and its rules</text></g>
+<!-- lane d1 -->
+<g>
+<rect x="6" y="26" width="210" height="104" rx="6" fill="#fff" stroke="#546e7a" stroke-width="1.6"/>
+<text x="14" y="44" font-size="11.5" font-weight="700">application/jobs tests</text>
+<text x="14" y="60" font-size="10.5">TestEngine: jobsuite.Run + Rapid</text>
+<text x="14" y="74" font-size="10.5">TestAutoplayTraceValid</text>
+<text x="14" y="88" font-size="10.5">TestDraftStopAtEachModelCall…</text>
+<text x="14" y="102" font-size="10.5">TestEditLastNarrationClears…</text>
+<text x="14" y="116" font-size="10.5">TestOptionsTailAndConcurrent…</text>
+<rect x="228" y="26" width="200" height="104" rx="6" fill="#fff" stroke="#1565c0" stroke-width="2"/>
+<text x="236" y="44" font-size="11.5" font-weight="700">jobs engine (one lock)</text>
+<text x="236" y="60" font-size="10.5">reports each step under the lock,</text>
+<text x="236" y="74" font-size="10.5">after the commit; names in</text>
+<text x="236" y="88" font-size="10.5">jobspec/observer.go</text>
+<text x="236" y="106" font-size="10.5" fill="#c62828" font-weight="700">with jobsuite doubles, not</text>
+<text x="236" y="120" font-size="10.5" fill="#c62828" font-weight="700">jobbridge or a real store</text>
+</g>
+<!-- lane screen -->
+<g>
+<rect x="6" y="148" width="210" height="90" rx="6" fill="#fff" stroke="#546e7a" stroke-width="1.6"/>
+<text x="14" y="166" font-size="11.5" font-weight="700">internal/scenarios rigs</text>
+<text x="14" y="182" font-size="10.5">TestLiveScreenSyncTrace</text>
+<text x="14" y="196" font-size="10.5">TestScreenSyncRapid</text>
+<text x="14" y="210" font-size="10.5">(server + memstore, hand-wired;</text>
+<text x="14" y="224" font-size="10.5">A5: the one Wire function)</text>
+<rect x="228" y="148" width="200" height="90" rx="6" fill="#fff" stroke="#1565c0" stroke-width="2"/>
+<text x="236" y="166" font-size="11.5" font-weight="700">revision.Ledger</text>
+<text x="236" y="182" font-size="10.5">stamp of a screen, bump on</text>
+<text x="236" y="196" font-size="10.5">commit; names in screenobs</text>
+<text x="236" y="210" font-size="10.5">(→ observe after A6)</text>
+</g>
+<!-- lane game life -->
+<g>
+<rect x="6" y="256" width="210" height="90" rx="6" fill="#fff" stroke="#546e7a" stroke-width="1.6"/>
+<text x="14" y="274" font-size="11.5" font-weight="700">internal/scenarios rigs</text>
+<text x="14" y="290" font-size="10.5">TestLiveGameLifeTrace</text>
+<text x="14" y="304" font-size="10.5">TestGameLifeRapid</text>
+<text x="14" y="318" font-size="10.5">(server + memstore + NoopMemory;</text>
+<text x="14" y="332" font-size="10.5">A5: the one Wire function)</text>
+<rect x="228" y="256" width="200" height="90" rx="6" fill="#fff" stroke="#1565c0" stroke-width="2"/>
+<text x="236" y="274" font-size="11.5" font-weight="700">jobs engine + games.Service</text>
+<text x="236" y="290" font-size="10.5">create, switch, delete, reset,</text>
+<text x="236" y="304" font-size="10.5">Stop, Save; names in gamelifeobs</text>
+<text x="236" y="318" font-size="10.5">A4: one owner (the engine) for</text>
+<text x="236" y="332" font-size="10.5">switch/delete/reset</text>
+</g>
+<!-- logs column -->
+<g>
+<rect x="444" y="26" width="96" height="320" rx="6" fill="#fff" stroke="#546e7a" stroke-width="1.6"/>
+<text x="492" y="60" text-anchor="middle" font-size="11" font-weight="700">tlc.Log</text>
+<text x="492" y="76" text-anchor="middle" font-size="10">NDJSON</text>
+<text x="492" y="90" text-anchor="middle" font-size="10">one line per</text>
+<text x="492" y="104" text-anchor="middle" font-size="10">step</text>
+<text x="492" y="200" text-anchor="middle" font-size="10">only when</text>
+<text x="492" y="214" text-anchor="middle" font-size="10">CHRONICLER_</text>
+<text x="492" y="228" text-anchor="middle" font-size="10">TLC=1</text>
+<text x="492" y="242" text-anchor="middle" font-size="10">(gate step)</text>
+</g>
+<!-- trace check -->
+<g>
+<rect x="556" y="26" width="196" height="320" rx="6" fill="#fff" stroke="#c62828" stroke-width="2"/>
+<text x="654" y="48" text-anchor="middle" font-size="11.5" font-weight="700">Trace.tla + Trace.cfg</text>
+<text x="654" y="64" text-anchor="middle" font-size="10.5">PROPERTY Accepted</text>
+<text x="564" y="92" font-size="10.5">d1: live logs + 5 static logs</text>
+<text x="564" y="106" font-size="10.5" fill="#c62828" font-weight="700">2 refused logs: no test runs them</text>
+<text x="564" y="200" font-size="10.5">screen: live + 1 static log,</text>
+<text x="564" y="214" font-size="10.5">4 refused logs, each tested</text>
+<text x="564" y="300" font-size="10.5">game_life: live + 3 static logs,</text>
+<text x="564" y="314" font-size="10.5">4 refused logs, each tested</text>
+</g>
+<!-- models -->
+<g>
+<rect x="768" y="26" width="226" height="104" rx="6" fill="#fff" stroke="#c62828" stroke-width="2"/>
+<text x="776" y="44" font-size="11.5" font-weight="700">models/d1 · JobBusy.tla</text>
+<text x="776" y="60" font-size="10.5">R1–R43 (spec.md), Q1–Q7</text>
+<text x="776" y="74" font-size="10.5">9 configs: core, chat, options,</text>
+<text x="776" y="88" font-size="10.5">rewrite, autoplay, games, live,</text>
+<text x="776" y="102" font-size="10.5">rungames, runlive</text>
+<rect x="768" y="148" width="226" height="90" rx="6" fill="#fff" stroke="#c62828" stroke-width="2"/>
+<text x="776" y="166" font-size="11.5" font-weight="700">models/screen · ScreenSync.tla</text>
+<text x="776" y="182" font-size="10.5">S1–S8: revision order, stamp before</text>
+<text x="776" y="196" font-size="10.5">data, stale header, dialog Saving</text>
+<text x="776" y="210" font-size="10.5">ScreenSync.cfg</text>
+<rect x="768" y="256" width="226" height="90" rx="6" fill="#fff" stroke="#c62828" stroke-width="2"/>
+<text x="776" y="274" font-size="11.5" font-weight="700">models/game_life · GameLife.tla</text>
+<text x="776" y="290" font-size="10.5">L1–L9: create, switch, delete,</text>
+<text x="776" y="304" font-size="10.5">reset, Stop, Save, late answers</text>
+<text x="776" y="318" font-size="10.5">GameLife.cfg</text>
+</g>
+<g stroke="#333" stroke-width="1.5" fill="none">
+<line x1="216" y1="78" x2="226" y2="78" marker-end="url(#ak)"/><line x1="428" y1="78" x2="442" y2="78" marker-end="url(#ak)"/>
+<line x1="216" y1="193" x2="226" y2="193" marker-end="url(#ak)"/><line x1="428" y1="193" x2="442" y2="193" marker-end="url(#ak)"/>
+<line x1="216" y1="301" x2="226" y2="301" marker-end="url(#ak)"/><line x1="428" y1="301" x2="442" y2="301" marker-end="url(#ak)"/>
+<line x1="540" y1="186" x2="554" y2="186" marker-end="url(#ak)"/>
+</g>
+<g stroke="#c62828" stroke-width="1.5" fill="none">
+<line x1="766" y1="78" x2="754" y2="78" marker-end="url(#ar)"/>
+<line x1="766" y1="193" x2="754" y2="193" marker-end="url(#ar)"/>
+<line x1="766" y1="301" x2="754" y2="301" marker-end="url(#ar)"/>
+</g>
+<!-- the gaps -->
+<rect x="6" y="364" width="536" height="98" rx="6" fill="#1c1f23"/>
+<text x="16" y="384" font-size="11.5" font-weight="700" fill="#fff">Not traced: the 623 server scenarios</text>
+<text x="16" y="400" font-size="10.5" fill="#fff">They run the production path (server → jobs → jobbridge → memstore). The harness</text>
+<text x="16" y="414" font-size="10.5" fill="#fff">wires an observer that wakes waiters and counts late answers (harness.go:58–74): no log.</text>
+<text x="16" y="428" font-size="10.5" fill="#fff">Language-port decision 10 and the plan's S1 done-when said "the scenario tests</text>
+<text x="16" y="442" font-size="10.5" fill="#fff">and the generated sequences" write logs. No ticket restores it.</text>
+<rect x="556" y="364" width="438" height="98" rx="6" fill="#1c1f23"/>
+<text x="566" y="384" font-size="11.5" font-weight="700" fill="#fff">Not run by any script: model checking</text>
+<text x="566" y="400" font-size="10.5" fill="#fff">The invariant configs (9 for d1, ScreenSync.cfg, GameLife.cfg) were</text>
+<text x="566" y="414" font-size="10.5" fill="#fff">checked by hand when each slice landed. tlc_check.sh runs only</text>
+<text x="566" y="428" font-size="10.5" fill="#fff">Trace.cfg. A model edit (ticket 28 will need one) is not re-checked,</text>
+<text x="566" y="442" font-size="10.5" fill="#fff">and no mutant shows a rule can fail (Rust's check.py --mutants).</text>
+</svg>
+</div>
+<div class="grid2">
+<div class="card"><b>What A2's "one code path" changes about the traces</b> <span class="tag I">I</span>
+<p>Today the D1 traces prove the <code>jobs</code> engine against the <code>jobsuite</code> doubles. At the 9 optional interfaces the doubles do not implement the method, so <code>jobs</code> takes a fallback branch that production never takes (<code>steps.go:96</code>, <code>:103</code>, <code>:161</code>, <code>requests.go:200</code> <span class="tag K">K</span>). The production branches of those 9 points are not under trace validation.</p>
+<p>After A2, the doubles implement the same plain methods, so every <code>jobs</code> branch that production runs is also traced. A trace that fails then is a real finding.</p>
+<p>What A2 does not change: <code>jobbridge</code> (prompt, calls, memory planning, its writes) and the real store are still never traced. The traces prove the engine with the doubles' answers, not with <code>jobbridge</code>'s.</p></div>
+<div class="card"><b>Who runs what</b> <span class="tag K">K</span> at <code>c00a78f</code>
+<ul>
+<li><code>gate.sh</code> step "trace validation": <code>tlc_check.sh</code> on every <code>models/*/logs/*.ndjson</code>, then <code>CHRONICLER_TLC=1 go test -p 1</code> on the 15 tests that <code>FindGated</code> finds (the jobs tests above, the scenario rigs, the model-log tests, and the TLC self-tests on <code>models/toy</code>).</li>
+<li>Not in <code>changed.sh</code> or plain <code>go test</code> (owner, Checkpoint 1, 2026-12-20: TLC broke the test cache).</li>
+<li>Ticket 25 turns <code>models/*/logs</code> into Mermaid sequence pages and the <code>.tla</code> files into state pages, with an input-hash check (&lt;1 s) in the gate. It proves the pages are fresh, not that the model holds.</li>
+<li>Ticket 28 will change the Job (an Objective check that runs concurrently in the Job, Rust <code>bb8e6d56</code>). Its done-when asks that the models match; no tool checks the model itself.</li>
+</ul></div>
+</div>
+<h2 id="intent">5. Was it intentional?</h2>
+<p>Each row is one significant difference between the starting point (the <a href="port-plan.md">port plan</a> §2–4 and §6, the clean-room designs <a href="../issues/02-task-design-the-job-and-busy-state.md">02 (D1)</a> and <a href="../issues/03-task-design-the-storage-shape.md">03 (D2)</a>, Go <code>docs/design.md</code> §7 and §9, the <a href="../../../_closed/language-port/issues/07-grilling-decide-the-go-native-design-and-test-strategy.md">language-port decisions (07)</a>, and Rust's <a href="../../../../docs/diataxis/explanation/architecture.md">architecture</a>, <a href="../../../../tests/STRATEGY.md">test strategy</a> and <a href="../../../../.agents/skills/verify-gate/SKILL.md">verify-gate</a>) and the target. "LP-07 dN" is decision N of language-port ticket 07 (owner, 2026-12-19). "Audit Xn" is a row of the <a href="go-architecture-audit.md">audit</a>, all approved by the owner on 2026-12-21 (<a href="../issues/27-research-audit-go-architecture-and-guardrails.md">ticket 27</a>, Answer).</p>
+<div class="btns" id="vfilter">
+ <button class="on" data-v="all">All</button>
+ <button data-v="N">Drift, not addressed</button>
+ <button data-v="F">Drift, fixed by a ticket</button>
+ <button data-v="I">Intended</button>
+ <button id="copyN">Copy the "not addressed" rows</button>
+ <span id="vcount" class="note" style="align-self:center"></span>
+</div>
+<div class="tw"><table id="itable"></table></div>
+
+<h2 id="check">6. What to check, and the open points</h2>
+<div class="card"><b>Three claims to verify yourself</b>
+<ol>
+<li><b>The server scenarios write no trace log.</b> Read <code>internal/testkit/harness/harness.go</code> lines 57–80 at <code>c00a78f</code>: the observer's <code>Step</code> ignores its fields, counts late answers and wakes waiters; it writes nothing. Then decide whether LP-07 decision 10 ("the scenario tests and the generated sequences" write logs) still holds. If it does, the one wiring function of A5 is the natural place to pass a recording observer. <span class="tag K">K</span></li>
+<li><b>"Exactly one test for each scenario" came back.</b> <code>internal/guardrails/speccov.go</code> line 186 fails a scenario with two tagged tests ("a scenario has one"). LP-07 decision 4 ended that rule and put it on the Rejected list. Go <code>docs/design.md</code> §6.2 brought it back as "the same as Rust", with no reason, and the audit kept it without naming the conflict. <span class="tag K">K</span></li>
+<li><b>Nothing model-checks the models.</b> <code>grep -rn 'core.cfg\|GameLife.cfg\|ScreenSync.cfg' scripts internal</code> in the Go repo finds nothing. <code>scripts/tlc_check.sh</code> line 36 runs only <code>-config Trace.cfg</code>. Ticket 22's done-when says the gate covers "all 3 TLA+ models + traces"; it covers the traces. <span class="tag K">K</span></li>
+</ol></div>
+<div class="grid2">
+<div class="card"><b>A10: the name of <code>jobbridge</code></b> (open; ticket 27 left it to this page)
+<p>After A1 it converts no IDs, so "bridge" no longer says what it does. What remains is the application side of the Job seam: it implements <code>jobspec.Model</code>, <code>Store</code> and <code>StoryMemory</code> over <code>ports.Store</code>, <code>prompt</code>, <code>calls</code>, <code>quantifier</code> and <code>memory</code>.</p>
+<p>Recommendation: rename it after A2 lands, when its contents are final. <code>jobapp</code> (the audit's example) is the plain choice. Keeping <code>jobbridge</code> costs nothing but a misleading name. <span class="tag I">I</span> (a preference, not a finding)</p></div>
+<div class="card"><b>Where the tickets disagree</b>
+<ul id="disagree"></ul></div>
+</div>
+
+<h3>Sources read</h3>
+<p class="note">Go repo at <code>9cc7b76</code> and <code>c00a78f</code> (main moved to the ticket 21 merge during this work): <code>internal/application/{jobs,jobspec,jobbridge,observe}</code>, <code>internal/testkit/{harness,jobsuite,tlc}</code>, <code>internal/guardrails/speccov.go</code>, <code>internal/bootstrap/bootstrap.go</code>, <code>scripts/{gate.sh,changed.sh,tlc_check.sh}</code>, <code>models/*</code>, <code>docs/design.md</code>, <code>AGENTS.md</code>. Ticket 21: <code>scripts/gate.sh</code>, <code>scripts/gated_tests.go</code> (run at c00a78f), <code>catalogue/worlds.go</code>, <code>sqlite/world.go</code>. Rust repo work records: <a href="../map.md">map</a>, tickets 02, 03, 20–28, the audit, the port plan, LP-07. Line numbers come from these reads or from the audit, which read the same commit.</p>
+</main>
+<noscript><p style="max-width:1180px;margin:0 auto;padding:16px">The package panel, the verification grid and the table of section 5 need JavaScript.</p></noscript>
+<script>
+"use strict";
+const LAYER = {dom:"var(--dom)",app:"var(--app)",adp:"var(--adp)",wire:"var(--wire)",test:"var(--test)"};
+const LAYERNAME = {dom:"domain",app:"application",adp:"adapters",wire:"wiring",test:"tests"};
+const T = n => `<a href="../issues/${({"02":"02-task-design-the-job-and-busy-state","03":"03-task-design-the-storage-shape","04":"04-build-rework-the-first-slice","08":"08-build-port-games-and-game-life","19":"19-build-close-parity-and-switch","20":"20-build-consolidate-go-packages-and-tests","21":"21-build-harden-go-gate-speed-and-slots","22":"22-build-review-and-harden-go-architecture","23":"23-build-write-go-test-strategy-and-parity-checks","24":"24-build-reassess-and-refresh-go-docs","25":"25-build-generate-go-tla-diagrams","26":"26-build-update-go-agent-rules-and-guardrails","27":"27-research-audit-go-architecture-and-guardrails","28":"28-build-catch-up-with-rust-changes-since-the-last-sync"})[n]}.md">ticket ${n}</a>`;
+const LP = d => `<a href="../../../_closed/language-port/issues/07-grilling-decide-the-go-native-design-and-test-strategy.md">LP-07 d${d}</a>`;
+const AUD = x => `<a href="go-architecture-audit.md">audit ${x}</a>`;
+const PLAN = s => `<a href="port-plan.md">plan ${s}</a>`;
+const MAP = s => `<a href="../map.md">map, ${s}</a>`;
+
+/* ---------- section 2: package groups ---------- */
+const GROUPS = {
+ cmd:{layer:"wire",name:"cmd/chronicler",pk:[["cmd/chronicler","main: flags, signals, graceful stop, the read-only export subcommand. Ticket 21 tests export in-process, with no nested go build.",114]]},
+ boot:{layer:"wire",name:"bootstrap",pk:[["internal/bootstrap","Flags, opens SQLite, first start (seed, boot Game), provider choice. After A5 it opens SQLite and calls the one wiring function. One of the 4 test binaries allowed to link SQLite (G3).",661]]},
+ wire:{layer:"wire",name:"One wiring function (A5, new)",pk:[["Wire(store, deps) — name and home open","Builds the engine, the services and server.Deps once. Imports no storage adapter, so harness and every rig reuse it on memstore. Options pass in the observer, the Autoplay pause and story memory. The audit offers internal/wiring or bootstrap/wire. [I]",null]]},
+ http:{layer:"adp",name:"HTTP adapter",pk:[["adapters/http/server","The typed Routes table and the handlers. After A1 and A9 it imports no jobbridge and needs no Store for {{user}}. After ticket 22, GET /screen takes one engine snapshot.",2917],["adapters/http/httpkit","Answer rules: two-line error body, X-Revision, X-Game, the stale-Game guard. StampPost becomes a required interface (ticket 22).",170],["adapters/http/render","Embedded templates, one renderer per screen part. Parsed once with sync.Once (ticket 21).",557],["adapters/http/markdown","Markdown to HTML with the Rust rules (goldmark, behind one function).",396],["assets (repo root)","go:embed of index.html, JS and CSS, copied from Rust until the switch.",11]]},
+ store:{layer:"adp",name:"Storage and data files",pk:[["adapters/storage/sqlite","The one SQLite store: WAL, fixed migrations, tombstones, OnCommit hook that bumps the revision. Flat, 21 files (A11 Keep).",5245],["adapters/datafiles","Reads the shipped data/ folder into ports.Shipped.",499]]},
+ llm:{layer:"adp",name:"LLM and text check",pk:[["adapters/llm","OpenAI-style chat-completions client, model workarounds, error mapping, 180 s call timeout.",474],["adapters/llm/mock","Scripted model, shipped in the binary as provider Mock (browser tests and the Windows smoke check use it).",217],["adapters/textcheck/harper","harper-ls 3.4.0 as a helper process over LSP stdio, with restart.",956]]},
+ ports:{layer:"app",name:"Ports",pk:[["application/ports","The storage and model contracts: Store (49 methods), GameTx (24 own), Model, Clock, errors. No logic. After A8, the test-only Design type moves to memstore.",820]]},
+ job:{layer:"app",name:"Job engine seam",pk:[["application/jobspec","The contract: Engine, Store, Model, Clock, StoryMemory, Observer, and the D1 step names. After A1 its IDs are aliases of ident. After A2 it gains ≤3 changes (Call carries the Job to memory planning; one retry owner; JobEnded) and loses the 9 optional interfaces. After A4 it loses CreateGame/Store.Create.",927],["application/jobs","The busy-state engine (R1–R43): one lock for all Games, accept, steps, one kill, Autoplay runs. After A3, New returns *jobs.Engine and the wiring needs no type assertion.",2425],["application/jobbridge","The application side of the seam: implements jobspec.Store, Model and StoryMemory over ports.Store, prompt, calls, quantifier and memory. After A2 the per-Job side channel goes (which maps survive is ticket 22's work [I]). Planned at 900/0 lines; it is 3,385/4,066. Name open (A10).",3385]]},
+ play:{layer:"app",name:"Play services",pk:[["application/prompt","Prompt assembly: layers, template variables, token budget, history cut, sanitising.",1586],["application/calls","One model call: request, the llm_messages row (only while the Job is live), error kinds, retry.",497],["application/quantifier","The Quantifier prompt and answer parser.",311],["application/memory","Story memory: the writer and its plan.",564],["application/options","The Options Agent.",109],["application/textcheck","The Action check, behind the text-check port.",124]]},
+ cat:{layer:"app",name:"Games and catalogue",pk:[["application/games","Active Game, create under HoldGameCreate, boot Game. After A4 the dead Switch/Delete/Reset go; after A3 it takes the settings guard as an argument.",524],["application/catalogue","Copy-on-edit editors for Worlds, Characters, Personas, Triggers; tombstones; in-use protection.",1470],["application/presets","Prompt Presets.",310],["application/settings","Settings and the Connection test.",437]]},
+ read:{layer:"app",name:"Read side and sync",pk:[["application/views","Read models of the 16 screen parts; no HTML. After ticket 22 every part of one GET /screen reads one engine snapshot.",3998],["application/revision","The Ledger: server id and revision; stamp before data; bump on commit; reports the screen-model steps.",208],["application/observe","The Observer interface, a leaf. After A6 it also holds the step names of the game_life and screen models (gamelifeobs 52 and screenobs 65 lines merge in).",138]]},
+ dom:{layer:"dom",name:"Domain",pk:[["domain/ident","Typed IDs. No imports; fan-in 27.",41],["domain/world","World, map, Region, Room, Character, Persona, Scenario.",929],["domain/story","Game, Message, Swipe, the opening Message.",1783],["domain/rules","Applies a Quantifier reading: movement, added Rooms, Characters present, encounters.",652],["domain/preset","Prompt preset, Narrator Mode, template variables.",383],["domain/settings","Connection, provider, Role to Connection, call timeout.",542],["domain/failure","Failure kinds and the text of each failure line.",241],["domain/action","The slash-command parser.",59]]},
+ kit:{layer:"test",name:"Test kit (linked only into tests)",pk:[["testkit/memstore","Pure-Go ports.Store. Every scenario runs on it. After A8 it owns the Design type.",3756],["testkit/storesuite","One contract suite (Run + Rapid) on memstore and SQLite. G8 deletes the S8 separation check; G9 deletes its self-check stub.",3697],["testkit/jobsuite","Engine flows and rapid sequences with doubles of Store, Model, StoryMemory and Clock; each run's log goes to TLC. Hang guard kept (G10). After A2 the doubles run the production branches of jobs.",5723],["testkit/harness","Wires the real server on memstore and the mock model for scenarios. After A5 it calls the one wiring function.",1294],["testkit/tlc","The NDJSON step log and the TLC runner.",352]]},
+ tests:{layer:"test",name:"Test-only packages",pk:[["internal/scenarios","623 tagged server scenarios plus invariants (DOM parity, screen and game-life rigs). 28,554 test lines, one binary; memstore only, no SQLite since ticket 21. Kept as one package (A13 ruling).",0],["internal/promptproof","Byte-for-byte proofs of the prompts against recorded Rust requests.",0],["internal/guardrails","Layers and imports, file budget 2,000 lines, hygiene, spec coverage (843/843), shared-file drift, gated-test discovery (ticket 21).",1256],["tests/browser","219 Playwright scenarios against the real binary on a virtual clock (TypeScript).",null]]}
+};
+function showGroup(id){
+  const g = GROUPS[id]; if(!g) return;
+  document.querySelectorAll(".grp").forEach(e=>e.classList.toggle("sel", e.dataset.g===id));
+  const rows = g.pk.map(p=>`<tr><td><code>${p[0]}</code></td><td>${p[1]}</td><td style="text-align:right">${p[2]==null?"new":p[2]===0?"test only":p[2].toLocaleString("en")}</td></tr>`).join("");
+  document.getElementById("pkgpanel").innerHTML =
+    `<p><span class="sw" style="background:${LAYER[g.layer]}"></span> <b>${g.name}</b> <span class="note">(${LAYERNAME[g.layer]})</span></p>
+     <div class="tw"><table><tr><th>Package</th><th>Role after the hardening</th><th>Prod lines at 9cc7b76</th></tr>${rows}</table></div>`;
+}
+document.querySelectorAll(".grp").forEach(e=>{
+  e.addEventListener("click",()=>showGroup(e.dataset.g));
+  e.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();showGroup(e.dataset.g);}});
+});
+showGroup("job");
+
+/* ---------- section 3: flow tabs ---------- */
+document.querySelectorAll("#flowtabs button").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll("#flowtabs button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll(".flowcard").forEach(c=>c.classList.toggle("hide",c.id!==b.dataset.f));
+}));
+
+/* ---------- section 4: checks ---------- */
+const KIND = {ex:["example-based tests","var(--k-ex)"],prop:["property tests (rapid)","var(--k-prop)"],formal:["formal (TLA+/TLC)","var(--k-formal)"],parity:["parity with Rust","var(--k-parity)"],static:["static checks","var(--k-static)"],browser:["browser","var(--k-browser)"],mut:["mutation testing","var(--k-mut)"]};
+document.getElementById("kindlegend").innerHTML = Object.values(KIND).map(k=>`<span><span class="sw" style="background:${k[1]}"></span>${k[0]}</span>`).join("");
+const COLS = [["dom","Domain","dom"],["ports","Ports","app"],["job","Job seam: jobs","app"],["jb","Job seam: jobbridge","app"],["play","Play services","app"],["cat","Games, catalogue","app"],["read","Read side","app"],["http","HTTP adapter","adp"],["sql","SQLite store","adp"],["llm","LLM, text check","adp"],["wire","Wiring","wire"]];
+const CHECKS = [
+ {k:"ex",n:"Unit tests + synctest",c:{dom:2,ports:0,job:1,jb:2,play:2,cat:2,read:2,http:2,sql:2,llm:2,wire:1},p:"Each package does its own job. Waits and timeouts run on a virtual clock in a synctest bubble; a guardrail bans sleeps outside it.",s:"The package API; memstore and llm/mock as fakes.",w:["edit","go test","gate"],t:""},
+ {k:"ex",n:"storesuite on memstore and SQLite",c:{ports:2,sql:2},p:"Both stores give the same answers (Run, plus a differential rapid run). This is what lets every scenario run on memstore.",s:"ports.Store / GameTx; the Design type (moves to memstore, A8).",w:["edit","go test","gate"],t:"G8 deletes the S8 separation check, G9 the self-check stub (22)."},
+ {k:"ex",n:"internal/scenarios: 623 server scenarios",c:{dom:2,ports:1,job:2,jb:2,play:2,cat:2,read:2,http:2,llm:1,wire:1},p:"Each server spec scenario end to end: real handlers through ServeHTTP, memstore, scripted mock model. The 843 spec scenarios are 623 here, 219 in Playwright and 1 in bootstrap.",s:"harness (after A5: the one wiring function); memstore; llm/mock.",w:["edit","go test","gate"],t:"21 removed its SQLite link; A5 removes 5 hand-wired rigs (22)."},
+ {k:"ex",n:"jobsuite: engine flows + rapid",c:{dom:1,job:2},p:"The engine keeps the busy-state rules in each flow and in random request sequences under -race. Every run log goes to TLC when CHRONICLER_TLC=1.",s:"jobspec.Constructor and the doubles of Store, Model, StoryMemory, Clock.",w:["edit","go test","gate"],t:"After A2 the doubles take the production branches of jobs (22)."},
+ {k:"parity",n:"promptproof",c:{dom:1,ports:1,jb:2,play:2,llm:1},p:"Every prompt is byte for byte the request that Rust sent (Narration, Quantifier, Options, Retry, Guide, Impersonate, memory, Lorebook, presets, Rewrite…).",s:"Recorded Rust requests in application/prompt/testdata/rust; shipped data/; the mock model.",w:["edit","go test","gate"],t:"28 must re-record against the new shipped presets."},
+ {k:"parity",n:"DOM parity (16 parts) and Markdown parity (5)",c:{read:2,http:2},p:"Each screen part's HTML equals the Rust snapshot after normalising; long-story Markdown equals Rust.",s:"render/testdata/dom_parity snapshots; markdown/parity_test.go.",w:["edit","go test","gate"],t:"22 must keep 16/16 through the snapshot change."},
+ {k:"prop",n:"rapid property and sequence suites",c:{dom:2,jb:1,play:1,cat:1,read:1,http:1,sql:2,llm:1},p:"Rules and state machines hold over random inputs and sequences, shrunk to the shortest failure (rules, story, prompt, catalogue, presets, settings, Draft and dock machines, harper, both stores, screen and game-life invariants).",s:"rapid; memstore; the mock.",w:["go test","gate"],t:"Short runs in go test; the 7 full 100-run suites in the gate, found by FindGated (21). G1: any _test.go may import rapid (22)."},
+ {k:"formal",n:"TLC trace validation (d1, screen, game_life)",c:{job:1,cat:1,read:1,http:1},p:"Each logged run is a run the model allows. d1: the engine with doubles. screen: the ledger through the server. game_life: the engine and games through the server.",s:"observe.Observer → testkit/tlc → Trace.cfg.",w:["gate"],t:"After A2 the d1 traces cover the production branches of jobs; jobbridge and the store stay untraced."},
+ {k:"formal",n:"TLC model checking of the models",c:{},p:"The invariants of each model hold in every reachable state, at small bounds. Finds gaps in the specs.",s:"models/*/*.cfg (9 for d1, 1 each for screen and game_life).",w:["demand"],t:"By hand only; no script, no ticket."},
+ {k:"formal",n:"Diagram staleness check (ticket 25)",c:{},p:"The Mermaid pages in docs/diagrams match the .tla files and the TLC-checked logs (input hashes, <1 s).",s:"models/*; the generator; docs/diagrams.",w:["gate"],t:"New (25). Freshness only."},
+ {k:"static",n:"guardrails",c:{dom:1,ports:1,job:1,jb:1,play:1,cat:1,read:1,http:1,sql:1,llm:1,wire:1},p:"Layers and imports, file budget, test hygiene, spec coverage 843/843, shared-file drift, gated-test discovery, template and screen-part contract, route guard, form-field check.",s:"go/parser over the source tree; docs/specs.",w:["edit","go test","gate"],t:"G1, G2, G4, G5 relax/fix; G3 transitive SQLite rule replaces 21's special case (22); G11 covers every form (23)."},
+ {k:"static",n:"golangci-lint, go vet, gofmt",c:{dom:2,ports:2,job:2,jb:2,play:2,cat:2,read:2,http:2,sql:2,llm:2,wire:2},p:"About 19 linters incl. exhaustive, errorlint, contextcheck, gochecksumtype.",s:".golangci.yml",w:["edit","gate"],t:"G6: one player-text error type keeps ST1005 on; G7 adds nolintlint (22)."},
+ {k:"static",n:"public check",c:{},p:"No private string (ticket numbers, /workspace, work/) in tracked files.",s:"scripts/public_check.sh",w:["gate"],t:""},
+ {k:"browser",n:"Playwright: 219 browser scenarios",c:{dom:2,ports:2,job:2,jb:2,play:2,cat:2,read:2,http:2,sql:2,llm:1,wire:2},p:"The shipped JS with the real binary and real SQLite, on Playwright's virtual clock.",s:"The compiled binary; a Mock Connection in a temp settings.json; browser slot.",w:["gate"],t:"21: two workers, data/images symlinked, warm-up skipped by a flag. 23: [data-id] selectors; assertScreenConverged awaits the owner."},
+ {k:"mut",n:"gremlins mutation testing",c:{dom:1,ports:1,job:1,jb:1,play:1,cat:1,read:1,http:1,sql:1,llm:1,wire:1},p:"A check can fail: a changed line that no test notices survives.",s:"Any package, on request.",w:["demand"],t:"Never a gate (LP-07 d4). Replaces the deleted self-check stubs (G9)."}
+];
+const DOT = ["","◐","●"];
+let mh = `<tr><th>Check</th>${COLS.map(c=>`<th class="r" style="color:${LAYER[c[2]]}">${c[1]}</th>`).join("")}<th>When</th></tr>`;
+CHECKS.forEach(ch=>{
+  mh += `<tr><td><span class="kind" style="background:${KIND[ch.k][1]}"></span>${ch.n}</td>${COLS.map(c=>`<td class="c" style="color:${KIND[ch.k][1]}">${DOT[ch.c[c[0]]||0]}</td>`).join("")}<td>${ch.w.map(w=>`<span class="when">${w}</span>`).join("")}</td></tr>`;
+});
+document.getElementById("matrix").innerHTML = mh;
+document.getElementById("checks").innerHTML = `<tr><th>Check</th><th>What it proves</th><th>Seam it relies on</th><th>Change in the hardening</th></tr>` +
+  CHECKS.map(ch=>`<tr><td><span class="kind" style="background:${KIND[ch.k][1]}"></span>${ch.n}</td><td>${ch.p}</td><td>${ch.s}</td><td>${ch.t||"—"}</td></tr>`).join("");
+/* ---------- section 5: intentional? ---------- */
+const K = '<span class="tag K">K</span>', I = '<span class="tag I">I</span>';
+const ROWS = [
+ // ---- not addressed ----
+ {v:"N",w:"The server scenarios write no trace log. Only the jobsuite runs (engine + doubles) and three hand-built rigs are traced. So the production Job path (server → jobs → jobbridge → store) is never trace-validated.",
+  s:`${LP(10)}: "Each test that runs the busy state writes the log of its steps: the scenario tests and the generated sequences." ${PLAN("§3.4 step 3")}.`,
+  d:"No recorded decision. A2 narrows the gap inside jobs only.",
+  e:`${K} <code>testkit/harness/harness.go:58–74</code> at c00a78f`, h:"22 (A5: let the one wiring function take a recording observer, and run the scenarios under <code>CHRONICLER_TLC=1</code>)"},
+ {v:"N",w:"No script model-checks the models. TLC runs only <code>Trace.cfg</code>. The 9 d1 configs, <code>ScreenSync.cfg</code> and <code>GameLife.cfg</code> ran by hand when each slice landed. The 2 d1 refused logs run in no test. Ticket 28 must change the d1 model (the Objective check in the Job), and ticket 26 tells agents to edit models, but nothing re-checks an edited model.",
+  s:`${LP(12)}: "TLC checks the model first, to find gaps in the specs." Rust: <code>verify-gate/check.py</code> checks every config and its mutants.`,
+  d:`No recorded decision. ${T("22")} done-when claims "all 3 TLA+ models + traces".`,
+  e:`${K} <code>scripts/tlc_check.sh:36</code>; grep for <code>core.cfg|GameLife.cfg|ScreenSync.cfg</code> in scripts/internal finds nothing; <code>models/d1/README.md:9</code>`, h:"25 (it already reads every model: add a model-check script and a gate step when <code>models/</code> changes)"},
+ {v:"N",w:`"A scenario has exactly one tagged test" came back. The spec-coverage guardrail fails a scenario with two tests.`,
+  s:`${LP(4)}: the rule "ends"; it is on the Rejected list.`,
+  d:`No recorded decision. Go <code>docs/design.md</code> §6.2 says "the same as Rust" without a reason. The audit kept it without naming the conflict.`,
+  e:`${K} <code>internal/guardrails/speccov.go:186</code>, <code>docs/design.md:84</code>`, h:"23 (the test strategy: drop the rule, or record that the owner reverses d4)"},
+ {v:"N",w:"jobspec keeps its own copies of domain vocabulary beyond the IDs: <code>Action</code>/<code>ActionKind</code> (a 4-way switch in <code>server/action.go</code>), <code>FailureLine</code> with its own failure-line words, and <code>Dock</code>. The text \"The API key was refused. Check it in Settings.\" lives in two packages.",
+  s:`Bakeoff frame: a design-neutral frozen contract (design §7.1).`,
+  d:`A1 covers only the ID types. ${AUD("§9")} calls §7.1 obsolete, but no item removes these copies.`,
+  e:`${K} <code>jobspec/engine.go:46–65,307</code>, <code>jobspec/ports.go:81–91</code>, <code>domain/failure/failure.go:47</code>`, h:"22 (extend A1 to Action, FailureLine and the line words)"},
+ {v:"N",w:"jobbridge keeps a per-Game World cache. The Narrator call refreshes it, but <code>WarmWorld</code> and the start-state check reuse a cached World, and a World edit does not clear it. A2's list of side-channel maps does not name it.",
+  s:`design §7.3: "Nothing else" lives in memory; "A copy in memory can disagree with the Store".`,
+  d:"No recorded decision.",
+  e:`${K} <code>jobbridge/store.go:127–137,303,570,638</code>; ${I} that a stale World can reach a step`, h:"22 (A2: read the World per Call, or name the cache and its rule)"},
+ {v:"N",w:`Ticket 22 will make all parts of one <code>GET /screen</code> agree (one engine snapshot) and prove it with a regression test. No spec scenario states the rule and the screen model has no rule for it.`,
+  s:`${MAP("Notes, \"Specs, code and model check each other\" (owner, 2026-12-19)")}: a case that the code handles and no scenario states is a spec gap; write the scenario and fix the model.`,
+  d:"No recorded decision.",
+  e:`${K} ${T("22")} step 3; ${K} Rust <code>docs/specs/screen.md</code> and <code>models/screen/spec.md</code> S1–S8 have no such rule (grep)`, h:"22 step 3 + a Rust spec scenario that ticket 28 syncs"},
+ {v:"N",w:"<code>docs/design.md</code> §15 says a guardrail fails when git tracks <code>.env</code>. No such test exists.",
+  s:"design §15.",
+  d:`${AUD("§9")} offered "24 drops the sentence or 22 adds the test". Neither ticket carries it.`,
+  e:`${K} audit §9; grep of tickets 22 and 24`, h:"24 (or the 10-line test in 22)"},
+ {v:"N",w:"Creating a World checks the key, then calls <code>SaveWorld</code>, an upsert, in a second transaction. Two creates of one key at the same time: the second overwrites the first instead of a refusal.",
+  s:"No starting point names it; the World editors came in S13.",
+  d:"No recorded decision.",
+  e:`${K} <code>catalogue/worlds.go:78–95</code>, <code>sqlite/world.go:211–228</code>; ${I} the race (not run)`, h:"22 Pass 1 (a create that refuses an existing key inside one write)"},
+ // ---- fixed by a ticket ----
+ {v:"F",w:"jobspec has its own string IDs; 33 conversions in games, views and server.",s:"design §7.1, plan §3.2 step 5 (fixed interface).",d:`${AUD("A1")}, owner 2026-12-21 (${T("27")}).`,e:`${K} <code>jobspec/engine.go:9–17</code>`,f:"22"},
+ {v:"F",w:"Model-call data reaches its store write through a per-Job side channel in jobbridge and 9 optional interfaces. Production and jobsuite take different branches; two retry owners.",s:`design §7.7 "the engine asks through a port".`,d:`${AUD("A2")}, owner 2026-12-21.`,e:`${K} <code>jobs/steps.go:80–91</code>, <code>requests.go:176–200</code>, <code>jobbridge/store.go:77</code>`,f:"22"},
+ {v:"F",w:"<code>jobs.New</code> returns an interface; 5 sites type-assert for the guard, the observer and the pause.",s:"jobspec.Constructor of the bakeoff.",d:`${AUD("A3")}, owner 2026-12-21.`,e:`${K} <code>jobs/engine.go:56</code>`,f:"22"},
+ {v:"F",w:"Two owners of the Game life: dead <code>games.Service.{Switch,Delete,Reset}</code>; <code>Engine.CreateGame</code> used only by jobsuite.",s:"design §3: games = active Game, create, boot Game.",d:`${AUD("A4")}, owner 2026-12-21.`,e:`${K} <code>games/games.go:166,185,214</code>`,f:"22"},
+ {v:"F",w:"7 hand-written wirings that differ.",s:"Rust: one <code>bootstrap/</code> wiring.",d:`${AUD("A5")}, owner 2026-12-21.`,e:`${K} audit table A5`,f:"22"},
+ {v:"F",w:"Model step names split over observe, gamelifeobs, screenobs.",s:"design §7.1 Observer.",d:`${AUD("A6")}, owner 2026-12-21.`,e:`${K}`,f:"22"},
+ {v:"F",w:"<code>{{user}}</code> expansion (application logic) in the HTTP adapter; errors swallowed.",s:"Layer rule (design §2).",d:`${AUD("A9")}, owner 2026-12-21.`,e:`${K} <code>server/action.go:20</code>`,f:"22"},
+ {v:"F",w:"Each part of one <code>GET /screen</code> reads the engine on its own; a pending row can show beside an idle status.",s:"design §7.6 (stamp before data, one consistent answer).",d:`${T("22")} step 3; ${AUD("§3.2")}.`,e:`${K} <code>server/server.go:223–246</code> at 9cc7b76`,f:"22"},
+ {v:"F",w:"Bakeoff leftovers after one design won: <code>ports.Design</code>, the S8 separation check, the self-check stubs (and their 2 TLC-gated tests).",s:"plan §3.4 (judge several designs).",d:`${AUD("A8, G8, G9")}, owner 2026-12-21.`,e:`${K}`,f:"22"},
+ {v:"F",w:"Guardrails that fight the code: hand list of rapid users, a wrong adapter message, a 31-entry shadow allowlist, stale skip wording, 47 ST1005 suppressions, no nolintlint.",s:"design §6.",d:`${AUD("G1, G2, G4–G7")}, owner 2026-12-21 (G6: try one player-text error type first).`,e:`${K}`,f:"22"},
+ {v:"F",w:"The SQLite link rule was checked as a direct import only; scenarios linked SQLite through bootstrap.",s:"design §1, §14.3.",d:`${T("21")} (merged c00a78f), then ${AUD("G3")} replaces its special case with a transitive rule.`,e:`${K}`,f:"21 → 22"},
+ {v:"F",w:"Gated TLC and full-rapid tests in a hand list in gate.sh; 3 never ran.",s:"plan §6.2.",d:`${T("21")}, merged at c00a78f.`,e:`${K} <code>scripts/gated_tests.go</code> finds 15 TLC + 7 rapid tests`,f:"21 (done)"},
+ {v:"F",w:"The form-field check covers 3 of about 20 forms.",s:"LP-07 d6 (keep the slice's guardrails).",d:`${AUD("G11")}, owner ruling 2026-12-21: every form, in ticket 23.`,e:`${K}`,f:"23"},
+ {v:"F",w:"Browser specs count <code>.log-entry</code> without <code>[data-id]</code>; pending rows pass as saved.",s:"Rust retro 237.",d:`${T("23")}.`,e:`${K}`,f:"23"},
+ {v:"F",w:"design.md out of date: frozen jobspec (§7.1), the size table (§3), the rapid rule (§6.1), empty parts (§8), slice-era skips.",s:"design.md as written for S1.",d:`${AUD("§9")}; ${T("24")}.`,e:`${K}`,f:"24"},
+ {v:"F",w:"No diagrams of the models; Rust's verify-gate wrote them.",s:"Rust verify-gate skill.",d:`${T("25")}.`,e:`${K}`,f:"25"},
+ {v:"F",w:"Agent rules do not say to keep models, diagrams and gated tests in line with the code.",s:`${LP(9)} (short AGENTS.md).`,d:`${T("26")}.`,e:`${K}`,f:"26"},
+ {v:"F",w:"Shared files at Rust 0ca44729; Rust has moved (Objective check in the Job, 6 presets, specs).",s:`${MAP("Notes, \"Order to the switch\"")}.`,d:`${T("28")}.`,e:`${K}`,f:"28"},
+ // ---- intended ----
+ {v:"I",w:"One engine lock for all Games, not a lock for each Game.",s:`${LP(4)} and ${LP(10)} ("the lock of its Game").`,d:`${T("02")}: owner approved Opus's design with one engine lock (2026-12-20); design §7.2 keeps the per-Game lock as a later option.`,e:K},
+ {v:"I",w:"Storage is a port (<code>ports.Store</code>) with SQLite and a pure-Go memstore; scenarios run on memstore; storesuite proves both agree.",s:`Rust: concrete Storage, no trait, tests on SQLite <code>:memory:</code>.`,d:`${LP(4)}; ${T("03")} (owner, 2026-12-20); design §14.3; ${AUD("A7")} Keep.`,e:K},
+ {v:"I",w:"The Rust model with function hashes is replaced by three spec-word models tied to the code by trace validation.",s:"Rust verify-gate (coverage.toml hashes).",d:`${LP(5)}, ${LP(10)}, ${LP(11)}; the Rejected list.`,e:K},
+ {v:"I",w:"No stub-browser tier; httptest against the real handlers; Playwright in TypeScript against the real binary.",s:"Rust tiers 1–3 (tests/STRATEGY.md).",d:`${LP(8)}.`,e:K},
+ {v:"I",w:"The mock model ships in the binary (provider Mock).",s:`${LP(4)}: "only in the test build".`,d:"Go design.md §14 item 5, with a reason. A coordinator record; I found no owner ruling.",e:K},
+ {v:"I",w:"About 47 packages, not 8; tests consolidated into one scenarios package and one storesuite.",s:"First design; plan.",d:`design §14 item 1; ${T("20")} (owner, 2026-12-20); A13 Keep (owner, 2026-12-21).`,e:K},
+ {v:"I",w:"The Job contract is no longer frozen: it changes with the engine (A1–A3).",s:"design §7.1; plan §3.2.",d:`${AUD("§9")} and A1–A3, owner 2026-12-21.`,e:K},
+ {v:"I",w:"A machine-wide gate slot; Playwright on two workers; the 3-copy 30 s target retired.",s:`${LP(8)} ("build slot dropped"); design §15 (one worker).`,d:`${T("21")} (its plan allowed the retirement; merged c00a78f).`,e:K},
+ {v:"I",w:"No real-provider test suite.",s:"Rust tests/llm (--llm-only).",d:`${T("23")}: owner declined <code>-tags=llm</code> (2026-12-21).`,e:K},
+ {v:"I",w:"synctest and goroutines in place of Rust's synchronous code on a blocking pool; Clock only for timestamps.",s:"Rust architecture, Concurrency.",d:`${LP(4)}; design §14 item 4.`,e:K},
+ {v:"I",w:"The spec-coverage check reads every spec file and the TypeScript tags.",s:"First design (in-scope files only).",d:"design §14 item 6.",e:K}
+];
+const VNAME = {I:"Intended",F:"Drift, fixed by",N:"Drift, not addressed"};
+function badge(r){ return r.v==="F" ? `<span class="v F">Drift, fixed by ${r.f}</span>` : `<span class="v ${r.v}">${VNAME[r.v]}</span>`; }
+let vsel = "all";
+function drawTable(){
+  const rows = ROWS.filter(r=>vsel==="all"||r.v===vsel);
+  document.getElementById("itable").innerHTML = `<tr><th>#</th><th>What changed</th><th>Starting point</th><th>Where decided</th><th>Verdict</th><th>Evidence</th></tr>` +
+    rows.map(r=>`<tr class="row${r.v}"><td>${ROWS.indexOf(r)+1}</td><td>${r.w}</td><td>${r.s}</td><td>${r.d}</td><td>${badge(r)}${r.h?`<div class="note" style="margin-top:4px">Suggested home: ${r.h}</div>`:""}</td><td>${r.e}</td></tr>`).join("");
+  const c = {I:0,F:0,N:0}; ROWS.forEach(r=>c[r.v]++);
+  document.getElementById("vcount").textContent = `${ROWS.length} rows: ${c.I} intended, ${c.F} fixed by a ticket, ${c.N} not addressed`;
+}
+document.querySelectorAll("#vfilter button[data-v]").forEach(b=>b.addEventListener("click",()=>{
+  vsel = b.dataset.v;
+  document.querySelectorAll("#vfilter button[data-v]").forEach(x=>x.classList.toggle("on",x===b));
+  drawTable();
+}));
+document.getElementById("copyN").addEventListener("click",ev=>{
+  const tmp = document.createElement("div");
+  const txt = ROWS.filter(r=>r.v==="N").map((r,i)=>{ tmp.innerHTML = r.w; const w = tmp.textContent; tmp.innerHTML = r.h; return `${i+1}. ${w} Home: ${tmp.textContent}`; }).join("\n");
+  const done = ()=>{ ev.target.textContent = "Copied"; setTimeout(()=>ev.target.textContent='Copy the "not addressed" rows',1500); };
+  if (navigator.clipboard) navigator.clipboard.writeText(txt).then(done, ()=>prompt("Copy:",txt)); else prompt("Copy:",txt);
+});
+drawTable();
+
+document.getElementById("disagree").innerHTML = [
+ `${T("22")}'s Plan step 2 still says "promote ResetReturningID onto jobspec.Engine" and "expose SettingsGuard on the engine interface". A3 rules a concrete <code>*jobs.Engine</code> instead, and A1, A2, A4–A6, A8, A9, G1–G9 are not in ticket 22 yet. Ticket 27's Answer says 22 is rewritten after this page ${K}.`,
+ `${T("22")}'s done-when says the gate covers "all 3 TLA+ models + traces". Go <code>AGENTS.md</code> and <code>gate.sh</code> cover the traces only ${K}.`,
+ `${T("23")} has no form-field item yet, though the G11 ruling puts "every form" there ${K}.`,
+ `The audit's table still shows A13 "Defer after switch" and G11 "Keep"; ticket 27's Answer overrides both (A13 Keep, G11 every form in 23) ${K}.`,
+ `${T("26")} tells agents to update the matching model when the code changes, and ${T("28")} requires that the models match. No ticket gives a way to check an edited model (row 2) ${I}.`,
+ `Go <code>docs/design.md</code> §6.2 ("exactly one tagged test, the same as Rust") disagrees with ${LP(4)} (row 3) ${K}.`
+].map(x=>`<li>${x}</li>`).join("");
+</script>
+</body>
+</html>
