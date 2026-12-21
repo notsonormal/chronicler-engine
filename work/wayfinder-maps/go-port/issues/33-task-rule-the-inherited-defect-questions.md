@@ -1,7 +1,7 @@
 # Task: rule the inherited-defect questions before the switch
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 29
 
 ## Question
