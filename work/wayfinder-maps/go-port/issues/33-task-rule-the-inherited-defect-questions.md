@@ -1,8 +1,8 @@
 # Task: rule the inherited-defect questions before the switch
 
 Type: task
-Status: claimed
-Blocked by: 29
+Status: open
+Blocked by: 19, 29
 
 ## Question
 
@@ -11,7 +11,7 @@ Which rulings does the owner give on the inherited-defect questions from ticket 
 ## Context
 
 - **Input:** [go-inherited-defects.md](../assets/go-inherited-defects.md) (report of ticket 29) — 14 rows: 10 present in Go, 4 not present. Read it, and the Rust issues it quotes in `work/issues/pending/` and `work/issues/in-progress/`.
-- **Why this ticket exists:** the owner ruled that no unresolved known defect is carried into Go. Some rows need only a Go fix (filed as ticket 34, or already in ticket 22). Others change player-visible behaviour or shared specs, so the owner must rule first; then the coordinator files the build tickets.
+- **Why this ticket exists:** the owner ruled that no unresolved known defect is carried silently into Go. On 2026-12-21, the owner moved this ticket and ticket 34 behind ticket 19 (after the switch) so every remaining inherited defect is ruled and fixed once in Go after Rust is retired, instead of splitting fixes across Rust-owned shared files and Go.
 - **Repos and baseline [K]:** Rust tracker at `/workspace/chronicler-engine`; Go repo at `/workspace/chronicler-engine-go` at `dfdd654` (read-only in this ticket). No code changes here.
 - **Public-repo hygiene rule [K]:** every Go build ticket that follows must pass `./scripts/public_check.sh` with 0 findings and never mention Rust ticket numbers, `ticket`, `issue <n>`, `wayfinder`, `language-port`, `work/`, `/workspace` or `/home/` in the Go repo.
 
@@ -44,7 +44,7 @@ Present each question to the owner once with the report evidence and your recomm
 1. Read the report and answers above.
 2. Put the questions to the owner, with a recommendation and the cost for each. Record the owner's ruling for every question in this ticket's Answer.
 3. File the build tickets the rulings need, with exact scope and done-when (for example the Ollama fix, the Room dialog fix, the XML-tag fix; the scroll-anchoring Rust shared fix; ticket 28 additions), or note where an existing ticket already covers it.
-4. Add the new tickets to the blockers of ticket 28 and ticket 19; update the map's "Decisions so far".
+4. Update the map's "Decisions so far" and file any follow-up build tickets in the Go repo's tracker.
 
 ## Not in scope
 
