@@ -192,17 +192,23 @@ fn test_without_a_preset_the_fallback_prompt_renders_its_macros() {
         call.system_prompt()
     );
     for required in [
-        "<WorldLore>",
-        "<LoadedLore>",
-        "<GameState>",
-        "<Objective>",
-        "narrator reference material",
-        "stranger",
-        "Character secrets",
+        "narrator reference only",
+        "Persona card",
+        "established relationships with",
+        "unintroduced people",
+        "unseen places",
+        "unrevealed facts",
     ] {
         assert!(
             call.system_prompt().contains(required),
             "the fallback prompt must carry knowledge-boundary phrase {required:?}: {}",
+            call.system_prompt()
+        );
+    }
+    for forbidden_tag in ["<WorldLore>", "<LoadedLore>", "<GameState>", "<Objective>"] {
+        assert!(
+            !call.system_prompt().contains(forbidden_tag),
+            "the fallback prompt must not enumerate XML tag {forbidden_tag:?}: {}",
             call.system_prompt()
         );
     }
