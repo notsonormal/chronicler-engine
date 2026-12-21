@@ -119,6 +119,8 @@ Resolved on branch `new-worlds/51-grey-building-entry` (`data/worlds/the_pk_girl
 
 - `python scripts/validate_data.py`: passed.
 - `python scripts/vale_lint.py work/wayfinder-maps/new-worlds/assets/notes-for-writing-a-world.md`: passed (`0 errors, 0 warnings, 0 suggestions`).
+- `python build.py clippy` (log `logs/build_20261221_164323_524323.log`): passed (`cargo fmt --check`, Vale, `check_test_structure.py`, `cargo clippy --all-targets --all-features -- -D warnings`, and `architecture` + `guardrails`: `nextest: 296 passed, 0 failed`).
+- `python build.py validate-work-records` (log `logs/build_20261221_164410_525614.log`): passed.
 - `python build.py test-pattern "test_" --test-target bootstrap`: passed (`9 passed, 0 failed`; note `test-pattern "the_pk_girl" --test-target bootstrap` matched 0 tests because `bootstrap` has no test named `the_pk_girl`).
 - Live Scenario 1 probe (`opencode-go` / `deepseek-v4.1-flash`, 35 LLM calls, 180,839 prompt tokens, 9,261 completion tokens, OpenCode Go `list_cost=$0.014563`, `allowance=$0.008738`, under `$0.08`):
   - Telling Laurie to wait by the dumpster and climbing through the east window alone (`Msg #11`–`#13`) closed `the_small_window`, started `the_run` (loading `the_alarm_chase`), and fired `alarm_and_the_shots` once with the foyer officer tripping over his chair and Laurie following straight through the window behind Jake (`room_id: security_check`, `characters_present: ["laurie"]`).

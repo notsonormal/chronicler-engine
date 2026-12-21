@@ -41,7 +41,7 @@
     },
     {
         "key": "the_run",
-        "direction": "The grey building is on alert, and armed guards are closing in behind them through the halls. Cassie is somewhere below, and the only ways down are the hatchway off the copy room or the manhole in the west alley. Laurie fights panic as she looks for her sister; if guards corner or capture anyone, they haul intruders straight down to the cellar rather than holding them upstairs.",
+        "direction": "The grey building is on alert, and armed guards are closing in behind them through the halls. Cassie is somewhere below, and the only ways down are the hatchway off the copy room or the manhole in the west alley. Laurie fights panic as she looks for her sister. If guards corner them, Laurie tries to pull {{user}} free; if {{user}} surrenders or is captured, the guards haul captives straight down to the cellar.",
         "done_when": "{{user}} has reached the cellar where Cassie is held, whether by escaping down to it or by being hauled down by guards.",
         "needs": [
             "the_small_window"
