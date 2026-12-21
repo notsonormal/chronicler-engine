@@ -1,7 +1,7 @@
 # Build: The PK Girl Round-2 data polish
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by: [47](47-build-the-pk-girl-pk-powers-secrets-and-reveal.md)
 
 ## Question
@@ -61,3 +61,56 @@ Fix the concrete World-data seams in *The PK Girl* surfaced by the Round-2 playt
 
 - **Renaming Region or Room IDs breaks Triggers or Scenarios.** Keep Region ID `industrial_site` and Room IDs `outside_the_site`, `warehouse`, and `road_at_night` unchanged, editing only display names and descriptions.
 - **Over-delaying `dinner_knock` or `second_night_backstop` stalls Day 2.** Keep `second_night_backstop` reachable well within a 40-Cycle Day-2 run.
+
+## Answer
+
+Completed on 2026-12-21 on `new-worlds/46-pk-girl-data-polish`. Only World data of The PK Girl changed (`data/worlds/the_pk_girl/`: `lorebook.json`, `map.json`, `objectives.json`, `triggers.json`, `world.json`). No engine code and no Character card changed. Ticket 47's PK text is kept.
+
+**Changes per item (known):**
+1. **Chadwick.** The `chadwick` lore entry now says "He is a dangerous, powerful PK user, not a clerk or a technician: a glare from him drives blinding pain into a target's skull and knocks things from a grip." The source's "possesses no mean powers" is a litotes. The `chadwick_attacks` Trigger adds "He attacks with his own power, a glare that drives blinding pain into {{user}}'s skull." Katryn still swings the fire extinguisher.
+2. **Gammex naming.** Region `industrial_site` is now "Gammex Industrial Site", and its Rooms are "Gammex Industrial Site: Outside", "…: Warehouse" and "…: Road at Night". No Region or Room id changed.
+3. **Day-2 Triggers.**
+   - `dinner_knock`: `after` goes from 7 to 14, and the prompt adds "If the story is still in an earlier scene, close it in a line first."
+   - `second_night_backstop`: `after` goes from 13 to 26. The prompt lets a running scene (such as Octal's trap at the Gammex Industrial warehouse) finish first, and has Laurie part from {{user}} to go to Ethan's den if she was with him. I inferred the numbers from Round-2 Message counts, at about one Narration per two Messages. 26 is reachable inside a 40-Cycle run.
+   - `companion_tags_along`: it now reads "Only if {{user}} has headed out into Rittersburg truly alone, away from Monika's house and with none of Laurie, Cassie or Monika beside him, …".
+   - `the_empty_chair` direction: "Laurie went on to Ethan's den to wait, leaving {{user}} behind if she had been with him."
+   - `check_on_laurie_at_ethans`: it handles the case where Laurie was at {{user}}'s side when the night began and has gone on ahead.
+4. **Cellar, Saffy, valley, epilogue.**
+   - `side_room_sound` now names a bound young woman (Saffy Lee, a stranger to {{user}}) trying to make herself heard.
+   - The `the_cellar_fight` lore says the woman tied in the side room is a stranger, Saffy Lee, whose name {{user}} learns when she gives it or the story shows it.
+   - `ethans_den_work`: "The hack finds only that link into R.O.S.A.'s network. The base's whereabouts come from the umbrella seller on the third day."
+   - `the_valley_approach` lore: "Katryn greets {{user}} and points him on; {{user}} sees the inside for himself, room by room."
+   - `laurie_behind_the_forcefield`: it settles a running scuffle first, and Laurie now cries "{{user}}, we cannot stay!", pleading to be taken out of there with him. The source has Laurie say "we cannot stay!" (decoded line 197317).
+   - `the_complex_lure` and `the_switch` have Laurie urge {{user}} to hurry and get her out.
+   - `the_sunset` direction: Laurie stays at {{user}}'s side after the roof, and they head home together.
+5. **Starting acquaintances.** `the_second_morning` adds "You know Laurie, Cassie and Monika by name now." `laurie_is_gone` adds "You know Laurie, Cassie, Monika and Ethan, and you have met Katryn, who gave you her name in the cafe, and Octal, who gave you his at the warehouse." Both are positive lists. A closing clause such as "you know no one else" would be false on some real routes (Dustin, Gene and Samson at the bar, Aileen at the mall, Saffy, Bengte).
+6. **One end state per `done_when`.**
+
+| Objective | `done_when` | Decision and reason |
+|---|---|---|
+| `the_small_window` | "Laurie is inside the grey building with {{user}}." | Rewritten. It names the moment both are inside. Round 2 ended it early on Jake's solo climb. |
+| `the_run` | "{{user}} and Laurie have found the hatchway or the manhole that leads down to the cellar where Cassie is held." | Rewritten. "Got away from the guards" is dropped, because finding the way down is the escape. The data and the source use both ways down, so I name both. |
+| `away_from_the_grey_building` | "Laurie and Cassie are with {{user}} at Monika's house." | Rewritten. Leaving the building and arriving can be a city ride apart. |
+| `the_valley_road` | "{{user}} has got inside R.O.S.A.'s base." | Rewritten. The doorway is open, so "found" and "got in" are one walk. |
+| `the_chase`, `the_bridge_lead`, `the_rescue`, `monikas_house`, `the_empty_chair`, `where_is_the_base`, `the_empty_complex`, `the_roof` | unchanged | One end state each. |
+| `the_second_day` | unchanged, "or" kept on purpose | Two routes to one end (Day 2 is over). Either quote is right, and neither can be early. |
+| `the_switch` | unchanged | The one switch drops the field and frees Laurie in the same act. |
+| `the_sunset` | unchanged | Laurie and {{user}} watch it together on the roof. |
+
+No Objective was split, so no `needs`, `done_by` or Nudge key changed.
+
+**Accepted effect (known).** `laurie_is_gone` names Katryn and Octal, so their keyed cards load at Message 0 of Scenario 3 (the probe's `/debug/state` shows `ethan`, `katryn` and `octal` loaded). The names stay: Jake has met both, so the Narrator should have their cards, and hiding context to steer the model is out of scope (decision 53).
+
+**Checks (known):**
+- **Probe (port 19455, fresh database, stopped and removed afterwards):**
+  - Round 1 played Scenario 1 for 1 Cycle and Scenarios 2 and 3 for 2 Cycles each. All three Games loaded cleanly with 0 failed calls, with the new Room names and opening sentences in the prompts. Cost about $0.0133 list cost.
+  - Round 2 played Scenario 3 for 1 Cycle after the review edits. It loaded cleanly with the new opening, 0 errors, cost about $0.0025.
+  - Total about $0.0158, under the $0.03 cap.
+  - The keyed `chadwick` text did not load in 2 Cycles, so I confirmed it in the seeded database.
+  - Evidence: `~/.local/share/chronicler-evidence/new-worlds/ticket-46/` and its `round2/` folder.
+- **Gate:** `python scripts/validate_data.py`, `python build.py --no-browser` and the full `python build.py` all pass (296 guardrail, 1376 integration and 13 browser tests). Log: `logs/build_20261221_133614_498107.log` in the `nw-46` worktree.
+
+**Still open or unproven in play:**
+- None of the new Trigger and Nudge wording has play evidence beyond the 1 to 2 Cycle load checks. That covers `dinner_knock` and `second_night_backstop` timing (`after: 14` and `26`), the "close the earlier scene first" lines, `companion_tags_along`, the Ethan hack without "Wautomec Valley", Katryn on `valley_road`, Laurie staying with Jake after the roof, and the forcefield scene not colliding with a lunge. A long Day-2 run would show that the backstop stays reachable inside 40 Cycles.
+- `companion_tags_along` still needs the engine "no companions present" Trigger condition, which is in the map's Not yet specified. Wording lowers the nagging, but the nudge still shows.
+- The eval fixtures under `scripts/eval/cases/` are frozen snapshot cases and were not touched.
