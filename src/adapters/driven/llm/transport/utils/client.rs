@@ -11,14 +11,10 @@ pub fn call_chat_completions(
     use super::request::{build_request_payload, configure_request, next_request_id};
     use super::response::handle_response;
 
-    let ChatCompletionRequest {
-        model,
-        parts,
-        reasoning_effort,
-        ..
-    } = *request;
+    let ChatCompletionRequest { model, parts, .. } = *request;
     let base_url = endpoint.base_url;
     let max_tokens = request.call.max_tokens;
+    let reasoning_effort = request.call.reasoning_effort;
     let timeout_secs = request.call.connection.resolve_call_timeout_secs();
     let req_id = next_request_id();
     let start_time = std::time::Instant::now();

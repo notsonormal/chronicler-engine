@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::domain::model::game::GameId;
-use crate::domain::model::settings::LlmConnection;
+use crate::domain::model::settings::{LlmConnection, ReasoningEffort};
 
 /// The keys the engine writes into every request body.
 pub const ENGINE_KEYS: [&str; 4] = ["model", "messages", "stream", "max_tokens"];
@@ -39,6 +39,10 @@ impl GenerationParameters {
 pub struct CallSettings {
     pub connection: LlmConnection,
     pub max_tokens: u32,
+    /// The reasoning effort this call sends. `new` takes it from the Connection.
+    /// Sent as the flat `reasoning_effort` field: OpenCode Go ignores the nested
+    /// `reasoning: {effort}` form. `None` sends no field, so the model default applies.
+    pub reasoning_effort: Option<ReasoningEffort>,
     pub temperature: Option<f64>,
     pub top_p: Option<f64>,
     pub custom: Map<String, Value>,
@@ -65,6 +69,7 @@ impl Default for CallSettings {
 impl CallSettings {
     pub fn new(connection: LlmConnection, max_tokens: u32) -> Self {
         Self {
+            reasoning_effort: connection.reasoning_effort,
             connection,
             max_tokens,
             temperature: None,

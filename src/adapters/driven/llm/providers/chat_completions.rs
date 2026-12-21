@@ -11,7 +11,7 @@ use crate::domain::model::game::GameId;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::llm_backend::LlmBackendType;
 use crate::domain::model::prompt_part::PromptPart;
-use crate::domain::model::settings::{LlmConnection, ReasoningEffort};
+use crate::domain::model::settings::LlmConnection;
 
 /// Fixed, so a Game keeps the same session id across restarts.
 const GAME_SESSION_NAMESPACE: Uuid = Uuid::from_u128(0x6368_726f_6e69_636c_6572_2d67_616d_6531);
@@ -23,7 +23,6 @@ pub struct ChatCompletionsBackend {
     base_url: String,
     api_key: Option<String>,
     model: String,
-    reasoning_effort: Option<ReasoningEffort>,
     /// Empty when the provider has no routing.
     provider_order: Vec<String>,
     pin_provider_order: bool,
@@ -46,7 +45,6 @@ impl ChatCompletionsBackend {
                 .api_key_env_var()
                 .and(connection.resolve_api_key()),
             model: connection.model.clone(),
-            reasoning_effort: connection.reasoning_effort,
             provider_order: if connection.provider.supports_routing() {
                 connection.provider_order.clone()
             } else {
@@ -84,7 +82,6 @@ impl ChatCompletionsBackend {
                 parts: prompt,
                 call: settings,
                 session_id: session_id.as_deref(),
-                reasoning_effort: self.reasoning_effort,
                 provider_routing: (!self.provider_order.is_empty()).then(|| ProviderRouting {
                     order: &self.provider_order,
                     allow_fallbacks: !self.pin_provider_order,

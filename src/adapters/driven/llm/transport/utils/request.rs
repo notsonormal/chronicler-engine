@@ -6,7 +6,6 @@ use serde_json::{json, Value};
 
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::prompt_part::{PromptPart, PromptRole};
-use crate::domain::model::settings::ReasoningEffort;
 
 static REQUEST_COUNTER: AtomicU64 = AtomicU64::new(1);
 
@@ -50,10 +49,6 @@ pub struct ChatCompletionRequest<'a> {
     /// itself. Its `game` does not reach the wire: `session_id` carries it.
     pub call: &'a CallSettings,
     pub session_id: Option<&'a str>,
-    /// Sent as the flat `reasoning_effort` field: OpenCode Go ignores the
-    /// nested `reasoning: {effort}` form. `None` sends no field, so the model
-    /// default applies.
-    pub reasoning_effort: Option<ReasoningEffort>,
     /// `None` sends no `provider` field, so the provider chooses the host.
     pub provider_routing: Option<ProviderRouting<'a>>,
 }
@@ -85,7 +80,7 @@ pub fn build_request_payload(request: &ChatCompletionRequest<'_>) -> (serde_json
     if let Some(session_id) = request.session_id {
         payload["session_id"] = json!(session_id);
     }
-    if let Some(effort) = request.reasoning_effort {
+    if let Some(effort) = request.call.reasoning_effort {
         payload["reasoning_effort"] = json!(effort);
     }
     if let Some(routing) = request.provider_routing {
