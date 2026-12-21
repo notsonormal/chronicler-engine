@@ -1,7 +1,7 @@
 # Build: harden Go gate discovery, browser speed, RAM, and build slot
 
 Type: build
-Status: claimed
+Status: resolved
 Blocked by: 15
 
 ## Question
@@ -79,3 +79,60 @@ All paths below are verified in `/workspace/chronicler-engine-go` at `9cc7b76`:
 4. `scripts/gate_slot.py` serializes `./scripts/gate.sh` while `scripts/changed.sh` remains unlocked.
 5. `./scripts/gate.sh` passes end-to-end twice consecutively with 0 browser retries, `843 / 843` scenarios covered (`0` skipped), `git status` clean (no tracked `data/images/` mutations), and `./scripts/public_check.sh` 0 findings.
 6. Changes are merged to Go `main` and pushed, `port-plan.md` §4.2 is updated in Rust `work/`, and this ticket's Answer records the before/after gate timings (Playwright time, total gate time, worker count, uncached `go test -count=1 ./...`, targeted `changed.sh`, SQLite test binary count, and the commit SHA).
+
+## Answer
+
+Done on 2026-12-21. Merged into the Go repo's `main` as merge commit `c00a78f` (branch `gate-speed-and-slots`; commits `55ff1e5` and `a7e3d45`), pushed to `origin/main`. All numbers are [K]: measured on `minipc` (4 vCPU, Go 1.27.5), before at `9cc7b76` and after at `a7e3d45`.
+
+### Before and after
+
+| Measure | Before (`9cc7b76`) | After (`a7e3d45`) |
+|---|--:|--:|
+| Full `./scripts/gate.sh` | 560 s | **333 s** (cold race cache), **252 s** (warm), both green |
+| Playwright (219 tests) | 395 s, 1 worker | **182 s / 162 s** in the two gates, 2 workers |
+| `go test -race ./...` step | — | 60 s cold / 6 s warm |
+| Rapid step / trace step | — | 22 s / 59 s (now with the 3 tests that never ran) |
+| Uncached `go test -count=1 ./...` (re-measured, 3 rounds) | 13.57–13.91 s (13.78 s in the checkpoint) | **11.09–11.52 s** |
+| 1-copy `all` median (`go vet ./... && go test ./...`, n = 12) | 23.34 s | **21.32 s** (p90 29.02 s) |
+| 1-copy targeted median | 0.93 s | **1.03 s** (p90 1.94 s) |
+| 3-copy `all` median (n = 36) | 68.86 s (p90 103.33 s) | **61.23 s** (p90 89.39 s, max 92.06 s) |
+| 3-copy targeted median | 2.78 s | **3.04 s** (max 6.28 s; target <= 5 s median holds) |
+| Anon memory growth, 1-copy / 3-copy | 1.374 / 3.485 GiB | **0.664 / 1.287 GiB** |
+| SQLite-linked test binaries | 5 (+ a sixth built inside `TestExportCLI`) | **4** (`cmd/chronicler`, `storage/sqlite`, `bootstrap`, `testkit/storesuite`) of 39 |
+| `scripts/changed.sh` after an edit of `harper/checker.go` (4 test binaries) | 13.3–14.3 s | 10.1–12.8 s |
+
+`scripts/changed.sh` runs every dependent of the edit, so an edit of `world.go` takes 25–29 s before and 23–26 s after (it reaches nearly all binaries). The 1 s "targeted" figure is a plain `go test ./<package>`.
+
+### Playwright worker benchmark (inside `tests/browser/run.py`, under the browser slot)
+
+| Workers | Wall | Peak anon growth | Peak RSS of the process tree | Result |
+|--:|--:|--:|--:|---|
+| 1 | 231 s | 0.79 GiB | 1.42 GiB | 219 passed |
+| **2 (chosen)** | **164 s** | 1.09 GiB | **2.17 GiB** | 219 passed |
+| 3 | 159 s | 1.54 GiB | 3.18 GiB | 218 passed, **1 failed** (`screen_more.spec.ts:122`, `route.fetch: read ECONNRESET`) |
+
+Two workers is the fastest flake-free count inside the 2.5 GiB headroom. Three is 3 % faster, over the headroom, and flaked. Two workers then passed both full gates with 0 retries (`retries: 0` in the config, no "flaky" line in either log). Most of the Playwright gain (395 s -> 231 s) comes from the warm-up flag and the linked `data/images`; the second worker adds 231 s -> 164 s.
+
+### What changed
+
+1. **Discovery.** `internal/guardrails/gated.go` (`FindGated`) reads the source and finds each test that names `CHRONICLER_TLC`, `CHRONICLER_FULL_RAPID`, `EnvEnable` or `EnvFullRapid`, directly or through a helper (`tlc.Enabled`, `memstore.FullRapidEnabled`, `jobsuite.Run`). `scripts/gated_tests.go` prints the `-run` pattern and package list, and `scripts/gate.sh` uses it for `traces()` and `rapid_suites()`. The guardrail `TestEveryGatedTestRunsInTheGate` fails when a gate marker sits outside a function, when the gate keeps a hand list, or when a pinned test (the three below, plus `TestAutoplayTraceValid`, `TestRapidAutoplayLifecycle`, `TestRapid`) is not found. The only package exception is `storage/sqlite`, which runs the full rapid suite without `-race` (32 s with it, 2 s without).
+2. **The 3 never-run tests all pass** (`TestRapidRewriteDraftLifecycle` under `-race` 100 runs, `TestDraftStopAtEachModelCallTraceValid` and `TestEditLastNarrationClearsDockBeforeAutoplayTraceValid` under `CHRONICLER_TLC=1`). **No bug found; no fix needed.** Discovery also finds `TestRefuseStub` and `TestRapidRefuseStub` in `testkit/jobsuite`; they skip unless `JOBSUITE_SELFCHECK=1`.
+3. **Browser speed.** `-skip-text-check-warmup` flag (`bootstrap.Config.SkipTextCheckWarmup`, default `false`, so a user launch still warms up; `TestTheTextCheckWarmUpRunsBeforeListeningUnlessItIsSkipped` proves both ways). `engine.ts` passes it by default (`textCheckWarmup: true` turns it off) and symlinks `data/images` while copying the rest. `git status --short` is empty after the full browser runs: no spec writes under `images/`.
+4. **Go compile and RAM.** `TestDeletedSeededWorldStaysDeletedAcrossRestartWhileNewArrives` (`worlds.md` 21, tag kept) moved to `internal/bootstrap/worlds_restart_test.go`; `go list -test` shows `internal/scenarios.test` without `modernc.org/sqlite`, and an import rule forbids `internal/scenarios` from importing `bootstrap`, `storage/sqlite` or `testkit/storesuite`. `render.New()` shares one parsed set through `sync.OnceValues` (no `Funcs`, `Clone` or `Parse` after the parse; `TestRenderersShareTheTemplatesAndRenderConcurrently` runs under `-race`). `TestExportCLI` calls `runExport` in-process.
+5. **Gate slot.** `scripts/gate_slot.py` (lock `<tmp>/chronicler-engine-go-gate-slot-<uid>.lock`, `.holder` record, `CHRONICLER_GATE_SLOT=0`, `CHRONICLER_GATE_SLOT_HELD`). `scripts/gate.sh` re-runs itself inside it. A shared `scripts/slot.py` now holds the mechanics, and `browser_slot.py` keeps its old interface and lock path (the Rust repo shares it). A guardrail keeps `changed.sh` and `run.py` free of the gate slot. Order: gate slot outside, browser slot inside. A second gate waited 3 s and then ran; a nested call and `=0` both skipped the wait.
+
+### Evidence of the done-when items
+
+- Two consecutive full gates: `gate passed in 333 s` and `gate passed in 252 s`; browser `219 passed (3.0m)` and `219 passed (2.7m)`; `**843 declared, 843 tagged**` (0 skipped); `public_check: no finding`; `git status --short` clean after both.
+- `go list -test`: 4 test binaries link `modernc.org/sqlite`, `internal/scenarios.test` is not one.
+
+### Retired KPI
+
+The 3-copy simultaneous full-suite `all` median (30 s target) is **retired** for the Go repo. It was set when a gate and its tests were cheap; the three copies are three full compiles and links of 39 test binaries on 4 vCPUs (61.23 s median after this ticket, down from 68.86 s; the cost is CPU, not memory, which fell to 1.287 GiB). `gate_slot.py` makes three simultaneous full gates impossible, and the edit loop uses targeted runs, so the KPIs that stay are: 3-copy targeted median <= 5 s (3.04 s), 1-copy `all` and `go test -count=1 ./...` tracked per checkpoint, and 3-copy anon growth <= 6 GiB (1.287 GiB).
+
+### Departures and friction
+
+- Worker count is 2, not the ticket's "fastest flake-free" guess of 3: 3 flaked once.
+- Beyond the ticket text: `AGENTS.md` now says two workers and names the gate slot (two sentences that would otherwise be wrong; tickets 26 and 19 still own the larger `AGENTS.md` changes), and `slot.py` was extracted instead of copying `browser_slot.py`.
+- The checkpoint harness ran with other agents sharing the machine (load before the 3-copy batch 4.46 against 2.62 for the 1-copy one), so the medians are indicative to a few seconds.
+- `/usr/bin/time` and `bc` are blocked or missing here; timing used a small Python wrapper.
