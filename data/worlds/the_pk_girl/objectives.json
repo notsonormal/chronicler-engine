@@ -9,7 +9,7 @@
     {
         "key": "the_chase",
         "direction": "Cassie is gone, carried away west in a white helicopter. Laurie is frantic and will not rest until they follow its course toward Langston Bridge before the trail vanishes in the dark.",
-        "done_when": "{{user}} and Laurie have lost the helicopter's trail at Langston Bridge.",
+        "done_when": "{{user}} has reached Langston Bridge and lost the white helicopter's trail.",
         "needs": [
             "an_evening_at_the_mall"
         ],
@@ -20,7 +20,7 @@
     {
         "key": "the_bridge_lead",
         "direction": "The white helicopter is lost in the dark beyond Langston Bridge, and Laurie has no other lead. Only a dingy roadside bar and a large grey office building stand nearby, and Laurie refuses to leave without finding where the helicopter went down.",
-        "done_when": "{{user}} and Laurie have learned where the white helicopter went down, such as the grey office building across from the bar, rather than guessing or chasing an unrelated car or van.",
+        "done_when": "{{user}} has learned where the white helicopter went down, such as the grey office building across from the bar, rather than guessing or chasing an unrelated car or van.",
         "needs": [
             "the_chase"
         ],
@@ -30,8 +30,8 @@
     },
     {
         "key": "the_small_window",
-        "direction": "The grey office building across from the bar is locked up and watched from inside, yet Laurie believes Cassie is somewhere beyond its walls and will not give up. A small window sitting just above a dumpster in the east alley offers the only unguarded way in.",
-        "done_when": "{{user}} and Laurie have got into the grey building.",
+        "direction": "The grey office building across from the bar is locked up and watched from inside, yet Laurie believes Cassie is somewhere beyond its walls. She refuses to let {{user}} go in alone for her sister and insists on coming right behind {{user}}. A small window sitting just above a dumpster in the east alley offers the only unguarded way in.",
+        "done_when": "{{user}} has got into the grey building.",
         "needs": [
             "the_bridge_lead"
         ],
@@ -41,8 +41,8 @@
     },
     {
         "key": "the_run",
-        "direction": "The grey building is on alert, and armed guards are closing in through the halls. Cassie is somewhere below, and the only ways down are the hatchway off the copy room or the manhole in the west alley. Laurie fights panic as she looks for her sister.",
-        "done_when": "{{user}} and Laurie have got away from the guards and found the way down to where Cassie is held.",
+        "direction": "The grey building is on alert, and armed guards are closing in behind them through the halls. Cassie is somewhere below, and the only ways down are the hatchway off the copy room or the manhole in the west alley. Laurie fights panic as she looks for her sister. If guards corner them, Laurie tries to pull {{user}} free; if {{user}} surrenders or is captured, the guards haul captives straight down to the cellar.",
+        "done_when": "{{user}} has reached the cellar where Cassie is held, whether by escaping down to it or by being hauled down by guards.",
         "needs": [
             "the_small_window"
         ],
