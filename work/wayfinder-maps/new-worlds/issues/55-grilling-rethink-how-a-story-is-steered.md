@@ -2,7 +2,7 @@
 
 Type: grilling
 Status: open
-Blocked by: [56](56-build-the-pk-girl-day-2-as-five-scenes.md)
+Blocked by: [56](56-build-the-pk-girl-day-2-as-small-scenes.md)
 
 ## Question
 
@@ -30,6 +30,16 @@ Should one scene become the unit that steers a story? Today a scene is spread ov
 6. **The player who lingers.** What ends his day without a clock? Recommended: one late count, until Time Skip exists.
 7. **Who owns a scene.** Does the engine need to know whose scene it is? Recommended: no, the text is enough for now.
 
+## Engine changes that this ticket may ask for
+
+None of these is in [ticket 56](56-build-the-pk-girl-day-2-as-small-scenes.md), which changes World data only. Its trial shows which are needed.
+
+- A Trigger can ask "has this Objective ended?".
+- A Trigger can ask "is this Character absent?".
+- When a day ends, its open scenes close, so that one late event is enough for a whole day.
+
+No new kind of Trigger is planned. Background text, Nudges and events all exist today.
+
 ## Failure modes
 
 - **Too many pulls.** Several open scenes may pull the narrator in several directions at once. The trial must count how many are open at each Narration.
@@ -45,7 +55,7 @@ Use `/grilling` and `/lplan`. Words are from `CONTEXT.md`.
 
 ## Output
 
-The chosen direction under `## Answer`. The day 2 trial of [ticket 56](56-build-the-pk-girl-day-2-as-five-scenes.md) is its evidence. Then build tickets for the engine changes that the trial shows are needed.
+The chosen direction under `## Answer`. The day 2 trial of [ticket 56](56-build-the-pk-girl-day-2-as-small-scenes.md) is its evidence. Then build tickets for the engine changes that the trial shows are needed.
 
 ## Comments
 
@@ -53,6 +63,6 @@ The chosen direction under `## Answer`. The day 2 trial of [ticket 56](56-build-
 
 - **Question 4 has its answer from the owner's own reasoning.** If the narrator knows what is in a place before the player arrives, no special event is needed there.
 - **A new rule for day 2 (owner).** The dinner event waits until the player has left the house and come back.
-- **He asked for the plan as a ticket first.** [Ticket 56](56-build-the-pk-girl-day-2-as-five-scenes.md) tries questions 1, 2 and 6 in World data. It is not approved for building yet.
+- **He asked for the plan as a ticket first.** [Ticket 56](56-build-the-pk-girl-day-2-as-small-scenes.md) tries questions 1, 2 and 6 in World data. It is not approved for building yet.
 - **Question 2 may need no engine change (inferred).** An optional scene can belong to the Objective around it. Cassie's trip belongs to the time before dinner, so it is over when dinner starts.
 - **Question 6 costs three late events in World data, not one.** A late event can only name one Objective, and it must fire while that Objective is current. One late event for a whole day would need an engine change: when the day ends, its open scenes close.
