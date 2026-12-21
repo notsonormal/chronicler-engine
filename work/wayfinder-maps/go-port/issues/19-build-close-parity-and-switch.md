@@ -2,7 +2,7 @@
 
 Type: build
 Status: claimed
-Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 18
+Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26
 
 ## Question
 
@@ -37,8 +37,9 @@ All automated parity-close checks and evidence collection are complete at Go `ma
 - **Coordinator live Chrome session [K]:** `redmist_estate` on `OpenCode Go / deepseek-v4.1-flash` + live `harper-ls` 3.4.0, all **16 / 16** screen parts HTTP 200, **`35.3 MiB`** RSS, **6 verified PNG screenshots** (`s15-live-01`..`06.png`).
 - **100 % speed check [K]:** 1-copy `all` median **`23.34 s`** (targeted **`0.93 s`**), uncached `go test -count=1 ./...` **`13.78 s`**, 3-copy targeted median **`2.78 s`**, **3-copy `all` median `68.86 s` (exceeds `30 s` target)** and 3-copy anon growth `3.485 GiB`. Root causes diagnosed in [checkpoint-3-s15.md](../assets/checkpoint-3-s15.md) §3.5 (`21.12 s` 1-copy compile+link across 39 binaries, `TestExportCLI` nested `go build`, `783 MB` uncached `render.New()` template parsing).
 
-**Remaining owner HITL items before resolving this ticket:**
-1. Owner ~30-minute play session on Go `9cc7b76` (including Rewrite panel refit check per Decision 3A).
-2. Native Windows mock smoke check on `/workspace/chronicler-engine-go/tmp/release-s15/windows-amd64/`.
-3. Rulings on `Redmist Estate` / `Death Flag` public origin, single-clean-commit public export (Q4), and whether to apply the 3 speed/RAM cleanups before or after the switch.
-4. Approval to merge `origin/go-port/18-trial-export` (`e44ca7d4`) onto Rust `main` (Decision 4A) and execute the repo switch.
+**Remaining owner HITL items before resolving this ticket (after Tickets 21–26 land on Go `main`):**
+1. Rebuild fresh Linux and Windows release bundles (`scripts/release.sh`) from the post-Ticket-26 Go `main` commit.
+2. Owner ~30-minute play session on post-Ticket-26 Go `main` (including Rewrite panel refit check per Decision 3A).
+3. Native Windows mock smoke check on the rebuilt `windows-amd64/` release bundle.
+4. Rulings on `Redmist Estate` / `Death Flag` public origin and single-clean-commit public export (Q4).
+5. Approval to merge `origin/go-port/18-trial-export` (`e44ca7d4`) onto Rust `main` (Decision 4A), remove `shared.lock` / `scripts/sync_shared.py` / the 4-line shared-files note from Go `AGENTS.md`, and execute the repo switch.
