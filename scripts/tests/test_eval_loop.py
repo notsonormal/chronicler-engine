@@ -34,7 +34,10 @@ import case_builders  # noqa: E402
 import case_sets  # noqa: E402
 import errors  # noqa: E402
 import files  # noqa: E402
+import full_story  # noqa: E402
 import loop  # noqa: E402
+import objective_ends  # noqa: E402
+import objective_request as request  # noqa: E402
 import provider  # noqa: E402
 import reference_labels  # noqa: E402
 import replay  # noqa: E402
@@ -170,6 +173,7 @@ def run_args(cases, out, **overrides):
         "out": str(out),
         "budget": loop.DEFAULT_BUDGET,
         "workers": 2,
+        "stop_at_first_yes": False,
     }
     values.update(overrides)
     return argparse.Namespace(**values)
@@ -714,6 +718,24 @@ class TokenUseTests(unittest.TestCase):
         self.assertEqual(token_use.nearest_rank(list(range(1, 11)), 0.9), 9)
         self.assertEqual(token_use.nearest_rank([7], 0.9), 7)
 
+    def test_a_skipped_row_is_not_counted_as_an_answer(self):
+        case_set = types.SimpleNamespace(cases=[{"case_id": "c01", "kind": "quantifier", "max_tokens": 2048}])
+        answered = {
+            "id": "c01|base|r1",
+            "case_id": "c01",
+            "version": "base",
+            "repeat": 1,
+            "text": STAY_ANSWER,
+            "finish_reason": "stop",
+            "reasoning_tokens": 1,
+            "response": {"usage": {"completion_tokens": 10}},
+        }
+        skipped = replay.skipped_row({"id": "c01|base|r2", "case_id": "c01", "version": "base", "repeat": 2})
+
+        uses = token_use.kind_use(case_set, [answered, skipped])
+
+        self.assertEqual([(use.kind, use.answers) for use in uses], [("quantifier", 1)])
+
 
 class JobTests(unittest.TestCase):
     def test_each_case_runs_in_each_version_each_repeat_with_its_edits(self):
@@ -904,6 +926,257 @@ def git_commit(repo, rel_path, content, message):
     subprocess.run(["git", "add", rel_path], cwd=repo, check=True, capture_output=True)
     subprocess.run(["git", "commit", "-m", message], cwd=repo, check=True, capture_output=True)
     return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def objective_case(case_id, pack, entry_id, sentence, latest):
+    story = full_story.FullStory(
+        entry_id,
+        1,
+        "<global_rules>\nStay in the story.\n</global_rules>",
+        ({"role": "user", "content": "<Characters>Cards and lore.</Characters>"},),
+        "I act.",
+        latest,
+    )
+    return {
+        "case_id": case_id,
+        "kind": "objective",
+        "role": "objective",
+        "story": "/".join(pack.split("/")[-2:]),
+        "source_call_id": 1,
+        "max_tokens": 100,
+        "messages": request.objective_messages(story, {"1": sentence}),
+        "quantifier": {"objectives": {"1": sentence}},
+        "owner_entry": entry_id,
+        "pack": pack,
+        "objective_key": "the_run",
+    }
+
+
+def objective_latest(payload):
+    final = payload["messages"][-1]["content"]
+    return final.split("<LatestMessage>\n", 1)[1].split("\n</LatestMessage>", 1)[0]
+
+
+def objective_response(objectives_done):
+    return chat_response(json.dumps({"objectives_done": objectives_done}))
+
+
+YES = objective_response([{"id": "1", "quote": "the proof"}])
+NO = objective_response([])
+
+
+class ObjectiveFirstYesTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        FakeSettings(self, self.directory.name)
+        use_cases_root(self)
+        cases = [
+            objective_case("a1", "/packs/a/trial-1", 1, "Objective A.", "story a1"),
+            objective_case("a2", "/packs/a/trial-1", 2, "Objective A.", "story a2"),
+            objective_case("a3", "/packs/a/trial-1", 3, "Objective A.", "story a3"),
+            objective_case("b1", "/packs/b/trial-1", 1, "Objective B.", "story b1"),
+            objective_case("b2", "/packs/b/trial-1", 2, "Objective B.", "story b2"),
+            objective_case("b3", "/packs/b/trial-1", 3, "Objective B.", "story b3"),
+        ]
+        case_sets.write_case_set("objective-little", "objective", SOURCE, cases)
+        self.out = Path(self.directory.name) / "trial"
+
+    def run_objective(self, answers, out=None, **overrides):
+        fake = AnsweringProvider(lambda payload: answers[objective_latest(payload)])
+        values = {"cases": "objective-little", "out": str(out or self.out), "repeats": 1, "workers": 2, "stop_at_first_yes": True}
+        values.update(overrides)
+        with quiet():
+            report = loop.cmd_run(run_args(**values), make_ctx=context_maker(fake))
+        return report, fake
+
+    def test_a_chain_stops_after_its_first_yes_and_other_chains_go_on(self):
+        answers = {"story a1": chat_response("not json"), "story a2": YES, "story a3": YES, "story b1": NO, "story b2": NO, "story b3": NO}
+
+        report, fake = self.run_objective(answers)
+
+        calls = [objective_latest(payload) for payload in fake.payloads]
+        self.assertEqual(sorted(calls), ["story a1", "story a2", "story b1", "story b2", "story b3"])
+        self.assertLess(calls.index("story a1"), calls.index("story a2"))
+        self.assertNotIn("story a3", calls)
+        rows = {row["id"]: row for row in replay.read_outputs(self.out)}
+        self.assertTrue(rows["a3|base|r1"]["skipped"])
+        self.assertIsNone(rows["a3|base|r1"]["text"])
+        self.assertEqual((report.answered, report.skipped, report.failed_at_provider), (5, 1, 0))
+        self.assertIn("1 skipped", report.lines()[0])
+        self.assertEqual(report.lines()[-1], "complete")
+
+    def test_a_provider_failure_holds_its_chain_until_the_next_replay(self):
+        answers = {
+            "story a1": provider.ProviderError("HTTP 500: down"),
+            "story a2": YES,
+            "story a3": YES,
+            "story b1": NO,
+            "story b2": NO,
+            "story b3": NO,
+        }
+
+        first, fake = self.run_objective(answers)
+
+        calls = [objective_latest(payload) for payload in fake.payloads]
+        self.assertEqual(sorted(calls), ["story a1", "story b1", "story b2", "story b3"])
+        self.assertEqual((first.answered, first.failed_at_provider), (3, 1))
+        rows = {row["id"]: row for row in replay.read_outputs(self.out)}
+        self.assertEqual(rows["a1|base|r1"]["invalid"], replay.PROVIDER_ERROR)
+        self.assertNotIn("a2|base|r1", rows)
+
+        second, fake = self.run_objective({**answers, "story a1": NO})
+
+        calls = [objective_latest(payload) for payload in fake.payloads]
+        self.assertEqual(calls, ["story a1", "story a2"])
+        rows = {row["id"]: row for row in replay.read_outputs(self.out)}
+        self.assertTrue(rows["a3|base|r1"]["skipped"])
+        self.assertEqual((second.answered, second.skipped, second.failed_at_provider), (2, 1, 0))
+        self.assertEqual(second.lines()[-1], "complete")
+
+    def test_the_option_is_refused_for_another_kind(self):
+        make_set("quantifier-little", [quantifier_case("c01", "stays")])
+        fake = AnsweringProvider(quantifier_answer)
+
+        with quiet(), self.assertRaisesRegex(loop.LoopError, "objective"):
+            loop.cmd_run(
+                run_args("quantifier-little", self.out, repeats=1, stop_at_first_yes=True),
+                make_ctx=context_maker(fake),
+            )
+
+        self.assertEqual(fake.payloads, [])
+        self.assertFalse(self.out.exists())
+
+    def test_the_option_is_refused_for_the_parts_form(self):
+        path = Path(self.directory.name) / "versions.json"
+        path.write_text(json.dumps({"versions": [{"name": "split", "form": "parts"}]}), encoding="utf-8")
+        fake = AnsweringProvider(lambda payload: NO)
+
+        with quiet(), self.assertRaisesRegex(loop.LoopError, "parts"):
+            loop.cmd_run(
+                run_args("objective-little", self.out, repeats=1, versions=str(path), stop_at_first_yes=True),
+                make_ctx=context_maker(fake),
+            )
+
+        self.assertEqual(fake.payloads, [])
+        self.assertFalse(self.out.exists())
+
+    def test_the_command_line_names_the_option(self):
+        args = loop.parser().parse_args(
+            ["run", "--cases", "x", "--connection", "c", "--trial", "t", "--stop-at-first-yes"]
+        )
+
+        self.assertTrue(args.stop_at_first_yes)
+
+    def test_a_chain_of_another_version_does_not_stop_this_one(self):
+        path = Path(self.directory.name) / "versions.json"
+        path.write_text(
+            json.dumps({"versions": [{"name": "other", "edits": [{"find": "copied word for word", "replace": "copied exactly"}]}]}),
+            encoding="utf-8",
+        )
+        base_answers = {"story a1": YES, "story a2": YES, "story a3": YES, "story b1": YES, "story b2": YES, "story b3": YES}
+        other_answers = {"story a1": NO, "story a2": NO, "story a3": NO, "story b1": NO, "story b2": NO, "story b3": NO}
+
+        def answer(payload):
+            final = payload["messages"][-1]["content"]
+            version = "other" if "copied exactly" in final else "base"
+            return (other_answers if version == "other" else base_answers)[objective_latest(payload)]
+
+        fake = AnsweringProvider(answer)
+        with quiet():
+            loop.cmd_run(
+                run_args("objective-little", self.out, repeats=1, workers=2, versions=str(path), stop_at_first_yes=True),
+                make_ctx=context_maker(fake),
+            )
+
+        calls = []
+        for payload in fake.payloads:
+            version = "other" if "copied exactly" in payload["messages"][-1]["content"] else "base"
+            calls.append((version, objective_latest(payload)))
+        self.assertEqual(sorted(c for c in calls if c[0] == "base"), [("base", "story a1"), ("base", "story b1")])
+        self.assertEqual(
+            sorted(c for c in calls if c[0] == "other"),
+            [("other", f"story {name}") for name in ("a1", "a2", "a3", "b1", "b2", "b3")],
+        )
+
+    def test_the_chain_calls_in_message_order_not_case_id_order(self):
+        cases = [
+            objective_case("z1", "/packs/order/trial-1", 1, "Objective A.", "story z1"),
+            objective_case("a1", "/packs/order/trial-1", 3, "Objective A.", "story a1"),
+        ]
+        case_sets.write_case_set("objective-order", "objective", SOURCE, cases)
+        fake = AnsweringProvider(lambda payload: NO)
+
+        with quiet():
+            loop.cmd_run(
+                run_args("objective-order", self.out, repeats=1, workers=1, stop_at_first_yes=True),
+                make_ctx=context_maker(fake),
+            )
+
+        self.assertEqual([objective_latest(payload) for payload in fake.payloads], ["story z1", "story a1"])
+
+    def test_changing_the_option_on_a_frozen_trial_is_refused(self):
+        answers = {"story a1": NO, "story a2": YES, "story a3": YES, "story b1": NO, "story b2": NO, "story b3": NO}
+        self.run_objective(answers)
+
+        with self.assertRaisesRegex(replay.TrialRefused, "stop_at_first_yes"):
+            self.run_objective(answers, stop_at_first_yes=False)
+
+    def test_a_finished_chained_trial_continues_with_no_call(self):
+        answers = {"story a1": NO, "story a2": YES, "story a3": YES, "story b1": NO, "story b2": NO, "story b3": NO}
+        first, _ = self.run_objective(answers)
+
+        second, fake = self.run_objective(answers)
+
+        self.assertEqual(fake.payloads, [])
+        self.assertEqual(first.lines()[-1], "complete")
+        self.assertEqual((second.answered_before, second.skipped_before, second.answered, second.skipped), (5, 1, 0, 0))
+        self.assertEqual(second.lines()[-1], "complete")
+
+    def test_trial_columns_reads_a_skipped_row_as_not_yes(self):
+        answers = {"story a1": NO, "story a2": YES, "story a3": YES, "story b1": NO, "story b2": NO, "story b3": NO}
+        self.run_objective(answers)
+        case_set = case_sets.load_case_set("objective-little")
+
+        columns = objective_ends.trial_columns(self.out, case_set, "")
+
+        self.assertEqual(set(columns["base"]), {"a1", "a2", "a3", "b1", "b2", "b3"})
+        self.assertFalse(columns["base"]["a3"].yes)
+
+    def test_score_trial_leaves_a_skipped_row_out_of_the_results(self):
+        cases = [
+            objective_case("c1", "/packs/s/trial-1", 1, "Objective A.", "story c1"),
+            objective_case("c2", "/packs/s/trial-1", 2, "Objective A.", "story c2"),
+            objective_case("c3", "/packs/s/trial-1", 3, "Objective A.", "story c3"),
+        ]
+        labels = "".join(json.dumps({"case": case_id, "done": {"1": False}}) + "\n" for case_id in ("c1", "c2", "c3"))
+        case_sets.write_case_set("objective-scored", "objective", SOURCE, cases, labels)
+        fake = AnsweringProvider(
+            lambda payload: {"story c1": NO, "story c2": YES, "story c3": YES}[objective_latest(payload)]
+        )
+        with quiet():
+            loop.cmd_run(
+                run_args("objective-scored", self.out, repeats=1, workers=1, stop_at_first_yes=True),
+                make_ctx=context_maker(fake),
+            )
+        trial_meta, jobs = replay.read_trial(self.out)
+        outputs = replay.read_outputs(self.out)
+        case_set = case_sets.load_case_set("objective-scored")
+
+        report = scoring.score_trial(
+            self.out,
+            trial_meta,
+            jobs,
+            outputs,
+            case_set,
+            trial_context.TrialContext(AnsweringProvider(lambda payload: NO), 2.0),
+            [],
+        )
+
+        self.assertTrue(report.results_written)
+        text = (self.out / scoring.RESULTS_FILE).read_text(encoding="utf-8")
+        self.assertIn("Answers: 2.", text)
+        self.assertIn("Invalid answers: 0 (none).", text)
 
 
 class RequestStalenessTests(unittest.TestCase):

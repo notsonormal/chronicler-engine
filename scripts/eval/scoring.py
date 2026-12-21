@@ -74,6 +74,7 @@ from replay import (
     TRIAL_FILE,
     drop_failed_provider_rows,
     failed_at_provider,
+    is_skipped,
 )
 from trial_context import CutOff
 from versions import BASE
@@ -787,6 +788,7 @@ def kind_breakdown(verdict_rows, cases, scopes):
 def score_trial(folder, trial, jobs, outputs, case_set, ctx, checkers, workers=DEFAULT_WORKERS):
     refuse_changed_case_set(trial, case_set)
     refuse_incomplete(jobs, outputs)
+    outputs = [row for row in outputs if not is_skipped(row)]
     cases = {case["case_id"]: case for case in case_set.cases}
     requests = {job["id"]: job["messages"] for job in jobs}
     label_rows = label_verdict_rows(cases, case_set.labels, outputs, requests)
