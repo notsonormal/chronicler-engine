@@ -222,26 +222,14 @@ class PresetVersionTests(unittest.TestCase):
             self.assertGreater(len(cases), 0)
         self.assertEqual(built_count, sum(len(case_sets.load_case_set(name).cases) for name in QUANTIFIER_SETS))
 
-    def test_the_rendered_shipped_preset_is_the_head_of_every_stored_system_message(self):
-        rendered = versions.load_preset(SHIPPED).rendered() + "\n\n"
-        old_to_new = [
-            ("role", "Role"),
-            ("instructions", "Instructions"),
-            ("writing_style", "WritingStyle"),
-            ("output_format", "OutputFormat"),
-            ("global_rules", "GlobalRules"),
-            ("available_character_ids", "AvailableCharacterIds"),
-            ("available_rooms", "AvailableRooms"),
-        ]
+    def test_the_rendered_source_preset_is_the_head_of_every_stored_system_message(self):
+        rendered = versions.load_preset(f"git:{PINNED_REVISION}:{SHIPPED}").rendered(style=versions.OLD) + "\n\n"
         cases = case_sets.load_case_set("quantifier-fresh-main").cases
 
         self.assertGreater(len(cases), 0)
         for case in cases:
             with self.subTest(case=case["case_id"]):
-                stored = case["messages"][0]["content"]
-                for old, new in old_to_new:
-                    stored = stored.replace(f"<{old}>", f"<{new}>").replace(f"</{old}>", f"</{new}>")
-                self.assertTrue(stored.startswith(rendered))
+                self.assertTrue(case["messages"][0]["content"].startswith(rendered))
 
 
     NEW_REQUEST_HEAD = (
