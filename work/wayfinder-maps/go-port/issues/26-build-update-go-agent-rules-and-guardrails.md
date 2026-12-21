@@ -1,7 +1,7 @@
 # Build: update Go AGENTS.md and CODING_STANDARDS.md with retro rules and doc pointers
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 22, 23, 24, 25
 
 ## Question
