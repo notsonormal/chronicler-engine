@@ -1,7 +1,7 @@
 # Research: survey other browser engines and test drivers
 
 Type: research
-Status: claimed
+Status: resolved
 
 ## Question
 
@@ -25,3 +25,17 @@ Follow `.agents/skills/research/SKILL.md`. Mark each claim known (with a URL and
 ## Done when
 
 The report is in `../assets/browser-tool-survey.md`, and the Answer gives the shortlist in a few lines.
+
+## Answer
+
+Report: [browser-tool-survey.md](../assets/browser-tool-survey.md) (read 2026-12-21; two one-minute probes under `/tmp/research/`, no Go suite run).
+
+Shortlist for [ticket 12](12-task-try-other-browser-tools-on-real-tests.md):
+
+1. **Lightpanda 1.0.10, driven by the existing Playwright tests through `chromium.connectOverCDP`.** The only candidate with a measured gain. New context plus page 8 ms against 39 ms for Chromium. The real dashboard reached "Ready" 1.3 to 3.2 times faster in three noisy runs. A 30 MB process instead of a renderer that peaked at 367 MiB. Routing with `route.fetch` on the main document, the fake clock, keys, selection, HTMX and Idiomorph all passed the probes. Its layout is approximate (no border or body margin in `getBoundingClientRect`, glyphs measured at 0.6 em), so the 24 tests that read layout or scroll geometry may need to stay on Chromium. That would be a coverage trade. Licence is AGPL-3.0.
+2. **Obscura 0.2.9 through the same fixture, only if the first fixture works.** Its layout matched Chromium in the probe, so it may take the layout tests. Not clearly faster on the dashboard, `page.clock` fails, and its documented status is experimental. Drop it if it is not faster.
+3. **No third engine.** Nothing else has a sourced or measured path to faster tests with the same checks. An optional one-line try for the Chromium tickets: run the runner under Bun (Playwright 1.65) [guessed gain].
+
+Ruled out: Playwright on Firefox (measured 8 times slower per context, 323 ms against 39 ms); WebKit (does not start here, and nothing says it is faster); Puppeteer, WebdriverIO, Selenium, `chromedp` and `go-rod` (same Chromium, which is 73 % of the CPU, so they save at most the Node 16 %, for a rewrite of about 10 500 lines without auto-retrying `expect`, `clock` or `route.fetch`); Vitest browser mode (component-test shape); agent-browser, Stagehand, browser-use and Lightpanda agent mode (they use an LLM or one process per step, and have no assertions or held routes); Servo and Ladybird (prototype and alpha).
+
+Feature use in `tests/browser/` at Go `346d68d` (219 tests): `.route(` 75 calls in 39 tests, plus `slowTheTimer` (a route with `route.fetch` on the main document) 151 calls in about 138 tests, so about 150 tests route; `page.clock` 19 calls in 8 tests; layout or scroll reads 66 calls in 13 tests (24 tests with `getComputedStyle`, `scrollIntoView` and viewport changes); keyboard 22 `keyboard.press` and 26 `.press(` calls in 11 and 27 tests; `getSelection` 4 calls in 2 tests; `page.evaluate` 220 calls in 88 tests; `expect.poll` and `toPass` 93 calls in 53 tests; `page.request` 72 calls in 63 tests; several contexts, pages or engines per test: 0.

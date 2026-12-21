@@ -34,6 +34,7 @@ The full Go gate (`scripts/gate.sh` in the Go repo) runs as fast as it can on `m
 <!-- one line per closed ticket -->
 
 - [Classify the 219 browser tests](issues/03-task-classify-the-browser-tests.md) — only 10 tests (7 unsure) can leave Chromium, at most 30 with a coverage trade; 126 tests are safe to fold by shared setup, and 78 build their state through the UI. Moving tests out of the browser is a small lever; folding and prepared state are larger. Seconds wait for ticket 01.
+- [Survey other browser engines and test drivers](issues/02-research-survey-other-browser-engines-and-drivers.md) — try Lightpanda (8 ms per new page against Chromium's 39 ms; approximate layout; AGPL-3.0) under the existing Playwright tests through CDP, then Obscura; other drivers keep Chromium, which is 73 % of the CPU, and AI browser agents do not fit regression tests ([report](assets/browser-tool-survey.md)).
 
 ## Not yet specified
 
