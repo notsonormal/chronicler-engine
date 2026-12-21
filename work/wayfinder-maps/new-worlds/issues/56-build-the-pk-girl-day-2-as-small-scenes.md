@@ -1,7 +1,7 @@
 # Build: The PK Girl day 2 as small scenes
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
