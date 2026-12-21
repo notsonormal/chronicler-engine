@@ -19,3 +19,4 @@ Source: `/retro` 2026-12-15 of the `ui-review-fixes` batch run (sessions `cc5065
 ## Comments
 
 - 2026-12-15 (owner decision): this issue waited on retro decision 192 ([retro-issue-bucket/map.md](../../wayfinder-maps/retro-issue-bucket/map.md)), which preserves the failing test-server log. The audit found that 192 is the way to get the evidence that this issue needs. Issue 94 stays in `pending/` and is not merged. Now that 192 has landed, trace the cause here from the preserved failure log.
+- 2026-12-21 (Go port S11, `a4eb255`): resolved for the Go version in `tests/browser/rewrite.spec.ts` using Playwright's virtual clock (`slowTheTimer` + `askNow`); passed 3/3 targeted repeats and the full 195-test Playwright gate without flake. Rust `pending/` issue stays open until the switch.

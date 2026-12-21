@@ -1,7 +1,7 @@
 # Build: Autoplay (S12)
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 06, 14
 
 ## Question
