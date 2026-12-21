@@ -1,7 +1,7 @@
 # Build: review and harden Go architecture, interfaces, and /screen consistency
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 21, 27
 
 ## Question
@@ -18,7 +18,7 @@ After the architecture audit and the target design are approved, can we land the
 - **Owner rulings (2026-12-21) that shape this ticket [K]:**
   - **G6 (ST1005, 47 suppressions):** first try **one error type that carries the text shown to the player** (for example `type PlayerTextError string` with `Error() string`); that keeps `ST1005` on and removes the 47 `//nolint:staticcheck` comments. Turn `ST1005` off only if that type does not fit everywhere.
   - **A13:** keep `internal/scenarios` as one package. Ticket 21's timings decide whether a split is ever worth a ticket.
-  - **A10 (`jobbridge` name):** keep the three-package `jobspec` / `jobs` / `jobbridge` split. The coordinator recommends keeping the name `jobbridge` (it implements the Job ports on top of the application ports); the owner left the rename open, so keep it unless the owner asks during the ticket.
+  - **A10 (`jobsteps` rename, owner 2026-12-21):** keep the three-package split and rename `internal/application/jobbridge` to `internal/application/jobsteps` (`jobspec` / `jobs` / `jobsteps`).
   - No hardening ticket syncs shared files. The last sync is Rust `0ca44729`; ticket 28 owns the catch-up.
 - **Context input (read-only in Rust repo; never cite in Go):** `work/wayfinder-maps/retro-issue-bucket/issues/237-fix-story-log-pending-input-race-and-browser-assertion.md` (the server-side `GET /screen` race).
 
