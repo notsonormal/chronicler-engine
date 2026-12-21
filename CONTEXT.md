@@ -56,7 +56,7 @@ The four states of an Objective in a Swipe state:
 - **`skipped`**: passed over without finishing because a later Objective that needed it became `done`.
 
 **Region**:
-A named area of a World's map that groups Rooms. An added Room takes the Region the Quantifier names for it, else the Region of the Room the Persona moved from.
+A named area of a World's map that groups Rooms. An added Room takes the Region the Quantifier names for it.
 
 **Lorebook**:
 The World data that holds its lore entries and each Character's loading mode and key words.
@@ -177,8 +177,11 @@ _Avoid_: Trigger event, hook, callback
 **Nudge**:
 A short note from a Trigger to the narrator saying where the story may go now. Characters or the world may bring it up, and the player may decline it.
 
+**Retrigger**:
+The player's redo of an event Narration. It writes a new event Narration from the stored event record of the last Message, as a new Message, and rolls back no state.
+
 **Quantifier**:
-The Agent that reads the new text of a generation for the Characters present and the Persona's destination. It also writes a description for a new place.
+The Agent that reads the new text of a generation for the Characters present and the Persona's destination. It also writes a description for a new place and names the place's Region.
 _Avoid_: Scorer, evaluator
 
 **Objective check**:
@@ -195,6 +198,9 @@ _Avoid_: Backend, provider config
 **Call timeout**:
 The seconds that one Connection lets a call take, from the request to the last byte of the answer. A call past it fails with its own failure kind. The Connection form labels it Timeout (seconds).
 _Avoid_: Request timeout, deadline
+
+**Reasoning effort**:
+How much a Connection lets the model reason before it answers, from None to Max. Provider default sends no value, so the model decides. The Connection form labels it Reasoning effort.
 
 **Connection slot**:
 The setting that names the Connection of one kind of call: Narration, Impersonate, Quantifier, Objective check or Options. A slot is not a Role, because Impersonate has a slot and no Role. An empty Impersonate or Options slot uses the Narration Connection, and an empty Objective check slot uses the Quantifier Connection.

@@ -39,9 +39,8 @@ impl GenerationParameters {
 pub struct CallSettings {
     pub connection: LlmConnection,
     pub max_tokens: u32,
-    /// The reasoning effort this call sends. `new` takes it from the Connection.
-    /// Sent as the flat `reasoning_effort` field: OpenCode Go ignores the nested
-    /// `reasoning: {effort}` form. `None` sends no field, so the model default applies.
+    /// The reasoning effort of this call. `new` takes it from the Connection; `None` leaves it
+    /// to the model.
     pub reasoning_effort: Option<ReasoningEffort>,
     pub temperature: Option<f64>,
     pub top_p: Option<f64>,

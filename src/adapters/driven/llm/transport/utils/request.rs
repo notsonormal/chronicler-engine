@@ -80,6 +80,7 @@ pub fn build_request_payload(request: &ChatCompletionRequest<'_>) -> (serde_json
     if let Some(session_id) = request.session_id {
         payload["session_id"] = json!(session_id);
     }
+    // The flat `reasoning_effort` field: OpenCode Go ignores the nested `reasoning: {effort}` form.
     if let Some(effort) = request.call.reasoning_effort {
         payload["reasoning_effort"] = json!(effort);
     }

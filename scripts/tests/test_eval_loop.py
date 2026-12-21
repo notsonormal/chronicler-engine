@@ -34,6 +34,7 @@ import case_builders  # noqa: E402
 import case_sets  # noqa: E402
 import errors  # noqa: E402
 import files  # noqa: E402
+import first_yes  # noqa: E402
 import full_story  # noqa: E402
 import loop  # noqa: E402
 import objective_ends  # noqa: E402
@@ -765,10 +766,31 @@ class WorkerTests(unittest.TestCase):
                     raise ValueError("bad item")
                 return {"item": item}
 
-            outcome = workers.run_workers(["a", "b", "c"], work, lambda item: item, path, 1)
+            outcome = workers.run_workers(workers.StaticQueue(["a", "b", "c"]), work, lambda item: item, path, 1)
 
             self.assertEqual(outcome.stop, "ValueError on b: bad item")
             self.assertEqual(files.read_jsonl(path), [{"item": "a"}])
+
+    def test_an_error_of_the_queue_becomes_the_stop_too(self):
+        jobs = [{"id": "j1"}, {"id": "j2"}]
+
+        def is_yes(chain, job, row):
+            raise errors.EvalError("unreadable answer of j1")
+
+        plan = first_yes.ChainPlan(
+            chains={"chain": ["j1", "j2"]},
+            job_chains={"j1": ["chain"], "j2": ["chain"]},
+            positions={("chain", "j1"): 0, ("chain", "j2"): 1},
+            is_yes=is_yes,
+        )
+        queue = replay.ChainQueue(jobs, plan, [{"id": "j1", "invalid": None}])
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "rows.jsonl"
+
+            outcome = workers.run_workers(queue, lambda item: {"item": item}, lambda item: item["id"], path, 2)
+
+            self.assertEqual(outcome.stop, "EvalError in the queue: unreadable answer of j1")
+            self.assertEqual(outcome.rows, [])
 
 
 class RunTests(unittest.TestCase):

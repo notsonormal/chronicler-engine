@@ -16,8 +16,8 @@ pub struct QuantifierResult {
 /// The Region that the Quantifier gives an added Room.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum AddedRoomRegion {
-    /// The answer did not say, or named a Region that the map does not have: the added Room
-    /// joins the Region of the Room that the player leaves.
+    /// The answer did not name a Region: the added Room joins the Region of the Room that the
+    /// player leaves.
     #[default]
     OfTheCurrentRoom,
     /// The answer said the place lies outside every Region of the map.

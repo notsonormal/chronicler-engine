@@ -6,12 +6,13 @@ use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::state::message_types::MessageType;
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::test_support::{
-    analysis_report, ScriptedModel, TestAppBuilder, TestCharacter, TestDataBuilder, TestMap,
-    TestPersona, TestTrigger,
+    analysis_report, ScriptedModel, TestAppBuilder, TestCharacter, TestDataBuilder, TestPersona,
+    TestTrigger,
 };
 
 use crate::support::app_wiring::{
-    app_after_an_impersonate_with_a_failed_event, app_with_script, story_of_53_messages_app,
+    app_after_an_impersonate_with_a_failed_event, app_with_an_event_that_moves_the_player,
+    app_with_script, story_of_53_messages_app,
 };
 use crate::support::http_assertions::{
     icon_buttons_without_matching_name, svgs_not_hidden_from_assistive_technology,
@@ -786,24 +787,7 @@ async fn test_edit_replaces_user_placeholder_http() {
 // [docs/specs/story_log.md] SCENARIO: 28
 #[tokio::test]
 async fn test_an_event_narration_that_changes_the_room_shows_the_room_and_the_event_http() {
-    let shopkeeper = TestCharacter::named("shopkeeper", "Shopkeeper Sarah");
-    let trigger =
-        TestTrigger::times_met("shopkeeper", "Shopkeeper Sarah", ComparisonOperator::Eq, 0);
-    let data = TestDataBuilder::default_test()
-        .map(TestMap::two_rooms("room_1", "room2"))
-        .characters(vec![shopkeeper])
-        .trigger(trigger)
-        .build();
-    let (app, state) = TestAppBuilder::default_test()
-        .data(data)
-        .model(Arc::new(
-            ScriptedModel::new()
-                .narration("You wait by the door.")
-                .after_narration(analysis_report(&[], None))
-                .event_narration("Sarah leads you through to the back room.")
-                .after_narration(analysis_report(&["shopkeeper"], Some("room2"))),
-        ))
-        .build_with_state();
+    let (app, state) = app_with_an_event_that_moves_the_player();
     assert!(post_action(&app, "wait").await.status().is_success());
     assert!(
         wait_settled(&state, 2000).await,

@@ -78,7 +78,7 @@ from replay import (
 )
 from trial_context import CutOff
 from versions import BASE
-from workers import run_workers
+from workers import StaticQueue, run_workers
 
 EVAL_DIR = Path(__file__).resolve().parent
 VERDICTS_FILE = "verdicts.jsonl"
@@ -437,7 +437,7 @@ def run_checks(folder, pending, ctx, workers=DEFAULT_WORKERS):
     done = {row["key"] for row in drop_failed_provider_rows(path)} & pending_keys
     report = ScoringReport(total=len(pending), done=len(done))
     todo = [one for one in pending if one.key not in done]
-    outcome = run_workers(todo, lambda one: checker_verdict_row(one, ctx), lambda one: one.key, path, workers)
+    outcome = run_workers(StaticQueue(todo), lambda one: checker_verdict_row(one, ctx), lambda one: one.key, path, workers)
     report.failed_at_provider = sum(1 for row in outcome.rows if failed_at_provider(row))
     report.done += len(outcome.rows) - report.failed_at_provider
     report.stop = outcome.stop

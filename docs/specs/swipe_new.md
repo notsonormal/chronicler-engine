@@ -465,9 +465,7 @@ through HTTP. Drift indicates a regression even if all scenarios pass.
 - **I.5** Each retry appends exactly one swipe. Repeated retries on the
   same message increment the swipe count by one each time.
 - **I.6** A retry moves the player nowhere except through the movement its
-  own generation reports. A main retry and a re-impersonate retry apply the
-  movement their generation reports. An event retry applies the movement its
-  new Swipe reports, like a main retry.
+  own generation reports.
 - **I.7** A request whose start state is missing is a data-integrity
   violation: 500 and the failure line "The data for this request is
   missing: …", not a user error (400).

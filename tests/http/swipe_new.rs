@@ -20,8 +20,9 @@ use crate::support::app_wiring::{
 };
 use crate::support::http_assertions::status_error_message;
 use crate::support::http_fixtures::{
-    append_typed_input_with_swipes, break_start_room, create_game_in, room_header_of,
-    seed_offered_set, set_options_always_on, story_of, two_scenario_data,
+    append_typed_input_with_swipes, break_start_room, create_game_in, current_room_id,
+    last_narration_id, room_header_of, seed_offered_set, set_options_always_on, story_of,
+    two_scenario_data,
 };
 use crate::support::http_requests::{
     fetch_status_label, fetch_part, assert_answers_nothing, fetch_busy_status, post_action,
@@ -143,11 +144,7 @@ async fn test_retry_that_stays_put_starts_from_the_state_without_the_added_room_
         after_the_retry.added_rooms
     );
 
-    let narration = story_of(&state)
-        .iter()
-        .rfind(|m| m.message_type == MessageType::Narration)
-        .expect("the generation appends a Narration")
-        .id;
+    let narration = last_narration_id(&state);
     let resp = post_empty(&app, &format!("/message/{narration}/swipe/0")).await;
     assert_eq!(resp.status(), StatusCode::OK);
     let after_the_switch = debug();
@@ -259,22 +256,14 @@ async fn test_retry_reruns_quantifier_moves_player_http() {
     assert!(resp.status().is_success());
     assert!(wait_settled(&state, 2000).await, "action should complete");
     {
-        let room = state
-            .game_view_query
-            .get_debug_state(active_game_of(&state))
-            .expect("get_debug_state should succeed")
-            .current_room_id;
+        let room = current_room_id(&state);
         assert_eq!(room, "room_1", "first action: stay");
     }
 
     let resp = post_on_last_message(&app, "/swipe/new").await;
     assert_eq!(resp.status(), StatusCode::OK);
     assert!(wait_settled(&state, 2000).await, "retry should complete");
-    let room = state
-        .game_view_query
-        .get_debug_state(active_game_of(&state))
-        .expect("get_debug_state should succeed")
-        .current_room_id;
+    let room = current_room_id(&state);
     assert_eq!(room, "room2", "retry re-ran quantifier → moved to room2");
 
     let messages = story_of(&state);
@@ -466,11 +455,7 @@ async fn test_retry_swipe_without_movement_shows_no_room_http() {
         "the moving Action should complete"
     );
 
-    let moved = story_of(&state)
-        .iter()
-        .rfind(|m| m.message_type == MessageType::Narration)
-        .expect("the Action appends a Narration")
-        .id;
+    let moved = last_narration_id(&state);
     assert_eq!(
         room_header_of(&state, moved).as_deref(),
         Some("Room room2"),
@@ -1147,14 +1132,11 @@ async fn test_event_retry_keeps_the_room_name_off_the_event_swipe_http() {
 async fn test_an_event_retry_that_moves_the_player_puts_the_player_in_that_room_http() {
     let (app, state, event_id) =
         app_with_an_event_whose_retry_reports(analysis_report(&[], Some("room_1"))).await;
-    let current_room = || {
-        state
-            .game_view_query
-            .get_debug_state(active_game_of(&state))
-            .expect("get_debug_state should succeed")
-            .current_room_id
-    };
-    assert_eq!(current_room(), "room2", "the event Narration did not move");
+    assert_eq!(
+        current_room_id(&state),
+        "room2",
+        "the event Narration did not move"
+    );
 
     let resp = post_on_last_message(&app, "/swipe/new").await;
     assert_eq!(resp.status(), StatusCode::OK);
@@ -1163,7 +1145,7 @@ async fn test_an_event_retry_that_moves_the_player_puts_the_player_in_that_room_
         "event retry should complete"
     );
     assert_eq!(
-        current_room(),
+        current_room_id(&state),
         "room_1",
         "the retry's Quantifier moved the player"
     );
@@ -1171,7 +1153,7 @@ async fn test_an_event_retry_that_moves_the_player_puts_the_player_in_that_room_
     let resp = post_empty(&app, &format!("/message/{event_id}/swipe/0")).await;
     assert_eq!(resp.status(), StatusCode::OK);
     assert_eq!(
-        current_room(),
+        current_room_id(&state),
         "room2",
         "the first Swipe did not move the player"
     );
@@ -1179,7 +1161,7 @@ async fn test_an_event_retry_that_moves_the_player_puts_the_player_in_that_room_
     let resp = post_empty(&app, &format!("/message/{event_id}/swipe/1")).await;
     assert_eq!(resp.status(), StatusCode::OK);
     assert_eq!(
-        current_room(),
+        current_room_id(&state),
         "room_1",
         "the second Swipe moved the player"
     );
@@ -1384,11 +1366,7 @@ async fn test_failed_retry_does_not_roll_the_movement_back_http() {
         wait_settled(&state, 2000).await,
         "the moving Action should complete"
     );
-    let room_moved = state
-        .game_view_query
-        .get_debug_state(active_game_of(&state))
-        .expect("get_debug_state should succeed")
-        .current_room_id;
+    let room_moved = current_room_id(&state);
     assert_eq!(room_moved, "room2", "the Action moved the player");
 
     let resp = post_on_last_message(&app, "/swipe/new").await;
@@ -1523,11 +1501,7 @@ async fn test_retry_re_impersonate_generates_input_swipe_http() {
     );
     assert!(input.impersonated(), "new swipe remains an impersonation");
 
-    let room_after = state
-        .game_view_query
-        .get_debug_state(active_game_of(&state))
-        .expect("get_debug_state should succeed")
-        .current_room_id;
+    let room_after = current_room_id(&state);
     assert_eq!(
         room_after, "room2",
         "a re-impersonate runs the analysis, so its movement applies"

@@ -36,9 +36,9 @@ class StaticQueue:
         pass
 
 
-def run_workers(items, work, key_of, path, workers, queue=None):
-    """``work(item)`` returns the row to append to ``path``."""
-    queue = queue or StaticQueue(items)
+def run_workers(queue, work, key_of, path, workers):
+    """``queue`` gives the ready items (``next_ready``) and learns the finished ones (``record``);
+    a list of items goes in a ``StaticQueue``. ``work(item)`` returns the row to append to ``path``."""
     outcome = WorkersOutcome()
     condition = threading.Condition()
     active = 0
@@ -55,7 +55,12 @@ def run_workers(items, work, key_of, path, workers, queue=None):
                 while True:
                     if outcome.stop or done:
                         return
-                    item = queue.next_ready(append_row)
+                    try:
+                        item = queue.next_ready(append_row)
+                    except Exception as error:  # noqa: BLE001 - recorded as the stop, never lost
+                        outcome.stop = outcome.stop or f"{type(error).__name__} in the queue: {error}"
+                        condition.notify_all()
+                        return
                     if item is not None:
                         break
                     if active == 0:
@@ -81,7 +86,12 @@ def run_workers(items, work, key_of, path, workers, queue=None):
             with condition:
                 active -= 1
                 append_row(row)
-                queue.record(item, row, append_row)
+                try:
+                    queue.record(item, row, append_row)
+                except Exception as error:  # noqa: BLE001 - recorded as the stop, never lost
+                    outcome.stop = outcome.stop or f"{type(error).__name__} in the queue: {error}"
+                    condition.notify_all()
+                    return
                 condition.notify_all()
 
     threads = [threading.Thread(target=take_items) for _ in range(max(1, workers))]

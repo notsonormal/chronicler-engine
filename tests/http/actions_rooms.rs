@@ -3,15 +3,15 @@ use std::sync::Arc;
 use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::map::Room;
 use chronicler_engine::domain::model::state::message_types::MessageType;
-use chronicler_engine::domain::model::trigger::ComparisonOperator;
-use chronicler_engine::adapters::driving::http::AppState;
 use chronicler_engine::test_support::{
     active_game_of, analysis_report, analysis_report_of_new_place, empty_sqlite_storage,
-    prompt_block, ScriptedModel, TestAppBuilder, TestCharacter, TestDataBuilder, TestMap,
-    TestTrigger,
+    prompt_block, ScriptedModel, TestAppBuilder, TestDataBuilder, TestMap,
 };
 
-use crate::support::http_fixtures::{corrupt_start_state, room_header_of, story_of};
+use crate::support::app_wiring::app_with_an_event_that_moves_the_player_and_a_later_action;
+use crate::support::http_fixtures::{
+    corrupt_start_state, current_room_id, last_narration_id, room_header_of, story_of,
+};
 use crate::support::http_requests::{post_action, wait_settled};
 
 // [docs/specs/actions.md] SCENARIO: 12
@@ -77,22 +77,6 @@ async fn test_moving_narration_shows_the_room_it_arrives_in_http() {
         later_headers.iter().all(Option::is_none),
         "the room name must not repeat on the Action after the movement: {later_headers:?}"
     );
-}
-
-fn last_narration_id(state: &AppState) -> u64 {
-    story_of(state)
-        .iter()
-        .rfind(|m| m.message_type == MessageType::Narration)
-        .expect("the Action appends a Narration")
-        .id
-}
-
-fn current_room_id(state: &AppState) -> String {
-    state
-        .game_view_query
-        .get_debug_state(active_game_of(state))
-        .expect("get_debug_state should succeed")
-        .current_room_id
 }
 
 // [docs/specs/actions.md] SCENARIO: 13
@@ -297,26 +281,7 @@ async fn test_a_move_between_two_map_rooms_with_the_same_name_shows_no_room_http
 // [docs/specs/actions.md] SCENARIO: 44
 #[tokio::test]
 async fn test_an_event_narration_that_moves_the_player_records_the_move_on_itself_http() {
-    let shopkeeper = TestCharacter::named("shopkeeper", "Shopkeeper Sarah");
-    let trigger =
-        TestTrigger::times_met("shopkeeper", "Shopkeeper Sarah", ComparisonOperator::Eq, 0);
-    let data = TestDataBuilder::default_test()
-        .map(TestMap::two_rooms("room_1", "room2"))
-        .characters(vec![shopkeeper])
-        .trigger(trigger)
-        .build();
-    let (app, state) = TestAppBuilder::default_test()
-        .data(data)
-        .model(Arc::new(
-            ScriptedModel::new()
-                .narration("You wait by the door.")
-                .after_narration(analysis_report(&[], None))
-                .event_narration("Sarah leads you through to the back room.")
-                .after_narration(analysis_report(&["shopkeeper"], Some("room2")))
-                .narration("You look around.")
-                .after_narration(analysis_report(&["shopkeeper"], None)),
-        ))
-        .build_with_state();
+    let (app, state) = app_with_an_event_that_moves_the_player_and_a_later_action();
 
     assert!(post_action(&app, "wait").await.status().is_success());
     assert!(
@@ -369,14 +334,14 @@ async fn test_an_added_room_takes_the_region_the_quantifier_names_http() {
             ScriptedModel::new()
                 .narration("You ride out to the guard shack.")
                 .after_narration(answer("Guard Shack", r#", "new_room_region": "valley""#))
-                .narration("You reach the quay.")
-                .after_narration(answer("Harbour Quay", r#", "new_room_region": null"#))
                 .narration("You walk on to the market.")
-                .after_narration(answer("Fish Market", "")),
+                .after_narration(answer("Fish Market", ""))
+                .narration("You reach the quay.")
+                .after_narration(answer("Harbour Quay", r#", "new_room_region": null"#)),
         ))
         .build_with_state();
 
-    for command in ["ride to the shack", "go to the quay", "walk to the market"] {
+    for command in ["ride to the shack", "walk to the market", "go to the quay"] {
         assert!(post_action(&app, command).await.status().is_success());
         assert!(wait_settled(&state, 2000).await);
     }
@@ -397,11 +362,12 @@ async fn test_an_added_room_takes_the_region_the_quantifier_names_http() {
         "the Quantifier named the Region, which the Persona did not leave"
     );
     assert_eq!(
-        added["added_harbour_quay"].region_id, None,
-        "null puts the place outside every Region"
+        added["added_fish_market"].region_id.as_deref(),
+        Some("valley"),
+        "an answer that names none joins the Region of the Room the Persona left"
     );
     assert_eq!(
-        added["added_fish_market"].region_id, None,
-        "an answer that names none joins the Region of the Room the Persona left, which has none"
+        added["added_harbour_quay"].region_id, None,
+        "null puts the place outside every Region"
     );
 }

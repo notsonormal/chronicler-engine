@@ -100,7 +100,7 @@ A map is one overworld that holds Regions, and each Region holds Rooms. A Room b
 A Region groups Rooms for two uses:
 
 - A Trigger place condition can name a Region in place of a Room. The Trigger then matches in every Room of that Region, authored or added.
-- An added Room takes the Region that the Quantifier names for it, or none when the Quantifier says the place lies outside every Region. When the answer names no Region, or a Region the map lacks, the added Room inherits the Region of the Room that the Persona moved from, as does a Room that the player adds.
+- An added Room stores its own Region id on the Room. The rule that picks it is in game_flow.md.
 
 The Trigger editor also groups its Room choice by Region name.
 

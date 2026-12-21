@@ -55,13 +55,11 @@ the ``parts`` form (``objective_scoring.py``). ``ends`` reads trials of an ``obj
 writes the end of each Objective in each version (``objective_ends.py``).
 
 ``run --stop-at-first-yes`` stops asking about each Objective of an ``objective`` case set, in one
-version and one repeat, after its first "yes": the cases of one Objective form a chain in Message
-order, and the cases after a "yes" are recorded as skipped, not answered. It refuses other kinds and
-the ``parts`` form. The scores for each call then cover only the calls up to each first "yes". On
-the ``objective-pk-girl-early`` set each case asks Objective ``1`` and Objective ``2``
-(``CASSIE_FREE``), so a chain for id ``2`` also exists; the chain key holds the pack as well as the
-Objective id and sentence, so a "yes" for ``CASSIE_FREE`` stops only the later cases of that run
-and does not merge with Objective ``1`` or another run.
+version and one repeat, after its first "yes". Each Objective of a case forms a chain in Message
+order, keyed by pack, Objective id, sentence, version and repeat, so a yes in one chain never closes
+another. The cases after a chain's first yes are recorded as skipped, not answered. It refuses other
+kinds and the ``parts`` form. The scores for each call then cover only the calls up to each first
+"yes".
 
 ``agreement`` scores one checker against the frozen reference labels of a judge-reference
 case set and prints its row of judges.md (``agreement.py``); it replays nothing, and it

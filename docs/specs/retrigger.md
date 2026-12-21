@@ -121,6 +121,7 @@ And the story-log fragment still offers the `.retrigger-btn` control on that Nar
 ```gherkin
 Given a Game whose current state holds an event record
 And the last Message is a non-event Narration, and the dock shows set A
+And the player stands in "room_1"
 And a Quantifier backend that moves the player to "room2" after the new event Narration
 And "Generate options after each narration" is on, with an options agent whose response yields set B
 When the client sends POST /retrigger

@@ -3,7 +3,8 @@
 The blind player of ``scripts/blind_playtest.py`` sees only this text. The reader takes
 the text nodes that a person sees and drops everything that markup carries besides: the
 raw text of a Message (``data-raw-text``), the request values of a control (``hx-vals``),
-Message ids, tooltips, the swipe and Rewrite controls, the timestamps and the hidden parts.
+Message ids, tooltips, the swipe and Rewrite controls, the timestamps, the visually hidden labels
+and the hidden parts.
 A closed ``details`` shows its summary only. A ``q`` element shows its curly quotes, as a
 browser does.
 
@@ -26,7 +27,9 @@ SCREEN_PARTS_WITH_OPTIONS = ("story-log", "visual-sidebar", "options-dock", "sta
 
 VOID_TAGS = frozenset({"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"})
 UNREAD_TAGS = frozenset({"button", "svg", "script", "style", "input", "textarea", "select", "img"})
-UNREAD_CLASSES = frozenset({"message-actions", "swipe-controls", "timestamp", "location-timestamp", "event-timestamp"})
+UNREAD_CLASSES = frozenset(
+    {"message-actions", "swipe-controls", "timestamp", "location-timestamp", "event-timestamp", "visually-hidden"}
+)
 BLOCK_TAGS = frozenset(
     {"p", "div", "ul", "ol", "blockquote", "pre", "hr", "table", "tr", "details", "summary", "h1", "h2", "h3", "h4", "h5", "h6"}
 )

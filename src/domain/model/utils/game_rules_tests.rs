@@ -1398,7 +1398,7 @@ fn test_added_room_inherits_starting_room_region_in_game_rules() {
 }
 
 #[test]
-fn a_named_region_does_not_change_a_destination_that_names_an_existing_room() {
+fn a_region_in_the_answer_does_not_change_a_destination_that_names_an_existing_room() {
     let deps = rules_deps(TestMap::two_regions(), vec![]);
     let mut swipe = swipe_in("fountain");
 

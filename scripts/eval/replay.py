@@ -24,7 +24,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from errors import EvalError, TrialStop
+from errors import EvalError
 from files import (
     append_jsonl,
     jsonl_text,
@@ -39,7 +39,7 @@ from files import (
 from provider import ProviderError, chat_payload, is_cut_off
 from trial_context import MAX_IN_FLIGHT
 from versions import apply_version
-from workers import run_workers
+from workers import StaticQueue, run_workers
 
 TRIAL_FILE = "trial.json"
 JOBS_FILE = "jobs.jsonl"
@@ -251,10 +251,13 @@ class ChainQueue:
                 first_unresolved[key] = first_open
         return closed, first_unresolved
 
+    def _is_open(self, job_id):
+        return job_id not in self.resolved and job_id not in self.holding and job_id not in self.dispatched
+
     def skip_ready(self, closed, append_row):
         for job in self.jobs:
             job_id = job["id"]
-            if job_id in self.resolved or job_id in self.holding or job_id in self.dispatched:
+            if not self._is_open(job_id):
                 continue
             keys = self.plan.job_chains[job_id]
             if keys and all(
@@ -270,7 +273,7 @@ class ChainQueue:
         self.skip_ready(closed, append_row)
         for job in self.jobs:
             job_id = job["id"]
-            if job_id in self.resolved or job_id in self.holding or job_id in self.dispatched:
+            if not self._is_open(job_id):
                 continue
             keys = self.plan.job_chains[job_id]
             ready = True
@@ -313,13 +316,11 @@ def run_jobs(folder, jobs, ctx, connection, workers=DEFAULT_WORKERS, clock=time.
 
     existing = drop_failed_provider_rows(folder / OUTPUTS_FILE)
     if chains is not None:
-        todo = []
         queue = ChainQueue(jobs, chains, existing)
     else:
         done = {row["id"] for row in existing}
-        todo = [job for job in jobs if job["id"] not in done]
-        queue = None
-    outcome = run_workers(todo, answer_job, lambda job: job["id"], folder / OUTPUTS_FILE, workers, queue=queue)
+        queue = StaticQueue([job for job in jobs if job["id"] not in done])
+    outcome = run_workers(queue, answer_job, lambda job: job["id"], folder / OUTPUTS_FILE, workers)
     skipped_before = sum(1 for row in existing if is_skipped(row))
     report = ReplayReport(
         total=len(jobs),

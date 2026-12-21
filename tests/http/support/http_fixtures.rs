@@ -137,6 +137,22 @@ pub fn room_header_of(state: &AppState, message: u64) -> Option<String> {
         .room_header
 }
 
+pub fn current_room_id(state: &AppState) -> String {
+    state
+        .game_view_query
+        .get_debug_state(active_game_of(state))
+        .expect("get_debug_state should succeed")
+        .current_room_id
+}
+
+pub fn last_narration_id(state: &AppState) -> u64 {
+    story_of(state)
+        .iter()
+        .rfind(|m| m.message_type == MessageType::Narration)
+        .expect("the Action appends a Narration")
+        .id
+}
+
 pub const OFFERED_SET: &str = "<Suggestion>Search the desk</Suggestion>\
 <Suggestion>Question the guard</Suggestion><Suggestion>Leave the hall</Suggestion>";
 

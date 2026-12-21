@@ -15,7 +15,9 @@ use crate::support::app_wiring::{
     app_ready_to_retrigger_after_a_failed_event, app_with_a_triggered_character,
 };
 use crate::support::http_assertions::assert_story_log_ends_with_message;
-use crate::support::http_fixtures::{seed_offered_set, set_options_always_on, story_of};
+use crate::support::http_fixtures::{
+    current_room_id, seed_offered_set, set_options_always_on, story_of,
+};
 use crate::support::http_requests::{
     fetch_status_label, assert_answers_nothing, fetch_busy_status, post_action, wait_settled,
     post_on_last_message, fetch_part, wait_for_jobs,
@@ -440,6 +442,11 @@ async fn retrigger_with_options(options_always_on: bool) -> (AppState, Vec<Model
         .build_with_state();
     assert!(post_action(&app, "look").await.status().is_success());
     assert!(wait_settled(&state, 2000).await, "the Action settles");
+    assert_eq!(
+        current_room_id(&state),
+        "room_1",
+        "the player starts in room_1"
+    );
     seed_offered_set(&state, &[SET_A]);
     set_options_always_on(&state, options_always_on);
 

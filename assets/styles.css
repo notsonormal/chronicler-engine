@@ -454,6 +454,21 @@ body {
     margin-right: var(--spacing-xs);
 }
 
+/* The last header and the timestamp wrap as one unit, so "- hh:mm" never stands alone on a
+   line. A header longer than the line wraps inside the unit. */
+.header-end {
+    display: flex;
+    align-items: baseline;
+    gap: var(--spacing-xs);
+    min-width: 0;
+}
+
+.header-end > .location-timestamp,
+.header-end > .event-timestamp {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
 .location-timestamp {
     display: inline;
     font-size: 1em;

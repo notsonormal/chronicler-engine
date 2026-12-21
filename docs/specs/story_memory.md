@@ -581,8 +581,7 @@ Then the Action is accepted
 
 ```gherkin
 Given a Game whose story is longer than the history space of its Connection
-And a Narration Connection whose reasoning effort is "low"
-And a Narration Connection whose Max output tokens is 700
+And a Narration Connection whose reasoning effort is "low" and whose Max output tokens is 700
 When the client sends POST /action with command="look"
 Then the story memory writer call has reasoning turned off
 And the story memory writer call carries an output token limit of 700 tokens
