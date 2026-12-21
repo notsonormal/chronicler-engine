@@ -32,6 +32,7 @@ The full Go gate (`scripts/gate.sh` in the Go repo) runs as fast as it can on `m
   3. The ideas that hold on any browser: [08](issues/08-task-replace-mock-delays-with-hold-gates.md), [06](issues/06-task-cut-the-waits-in-the-browser-tests.md) (80 tests wait for the page's 1 s refresh timer), [09](issues/09-task-start-the-next-engine-early.md), then [22](issues/22-task-fold-browser-tests-that-share-setup.md), and [23](issues/23-task-start-browser-tests-from-prepared-state.md) last, because a first estimate gives it only 6–14 s of wall time. Tickets 05, 09, 10, 11 and 22 cut the same fixed cost per test (about 41 s of wall time in total), so their savings do not add up. Measure each one on top of the kept ones.
   4. [Ticket 15](issues/15-task-run-gate-steps-at-the-same-time.md) once ticket 14 is merged, because both edit `scripts/gate.sh`; then ticket 18 on the final overlap.
   5. Tickets 16, 17 and 21 need little timing, so they run beside the others.
+  6. Two ideas that the owner picked on 2026-12-21 from a round of unusual ideas: [ticket 26](issues/26-task-skip-browser-tests-when-the-engines-replies-are-unchanged.md) after ticket 08, and [ticket 27](issues/27-task-find-the-browser-tests-that-catch-nothing-of-their-own.md) late, because it runs the browser suite hundreds of times.
 - **The Answer of an experiment ticket** gives: the branch and commit, a table of baseline and variant times, the flake runs, peak memory where it changed, the verdict (keep or drop) with its reason, and the label (same coverage or coverage trade, with what the trade loses).
 - **Machine.** `minipc`: 4 vCPUs visible, a 3-CPU cgroup quota, an 8 GiB memory cap, `/dev/shm` 1 GiB. Raw data goes in `~/.local/share/chronicler-evidence/go-gate-speed/`.
 - **Evidence rules.** Mark each claim known, inferred or guessed. A known claim cites a commit or a measurement file.
@@ -51,6 +52,7 @@ The full Go gate (`scripts/gate.sh` in the Go repo) runs as fast as it can on `m
 - **The final builds.** Which tickets carry the chosen changes into Go `main`, and which wait for the switch (spec and `assets/` edits). This graduates after [ticket 19](issues/19-grilling-choose-what-goes-into-go-main.md).
 - **Coverage trades in the Go steps.** Running `-race` only on the packages that use concurrency, or running lint only on changed packages. Specify them once [ticket 14](issues/14-task-profile-and-cut-the-go-steps.md) shows what each Go step costs. [Ticket 20](issues/20-research-find-what-each-gate-step-has-caught.md) found no race report in three days, which makes `-race` on fewer packages the first candidate.
 - **A full move to another browser tool.** If [ticket 12](issues/12-task-try-other-browser-tools-on-real-tests.md) finds a tool that is clearly faster on real tests, porting all 219 tests is a large piece of work of its own.
+- **One gate run for several branches.** Branches that wait to merge are stacked and tested once, and split up only after a failure. Specify it if agents often wait for each other's gates (owner, 2026-12-21).
 
 ## Out of scope
 
