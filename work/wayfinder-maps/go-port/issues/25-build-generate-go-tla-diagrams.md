@@ -1,7 +1,7 @@
 # Build: verify the TLA+ models on demand and generate TLC-verified Mermaid diagrams
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 21, 22
 
 ## Question

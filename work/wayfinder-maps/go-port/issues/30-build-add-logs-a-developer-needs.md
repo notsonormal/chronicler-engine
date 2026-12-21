@@ -1,7 +1,7 @@
 # Build: add the logs a developer needs to find a failure quickly
 
 Type: build
-Status: claimed
+Status: resolved
 Blocked by: 22
 
 ## Question
@@ -53,3 +53,32 @@ What should the Go server and Job engine log so a developer can find the cause o
 2. The logging rules are written in the Go repo, the agreed logs are in the code, and a test proves a failure path logs its cause without secrets or story text.
 3. The full gate passes (`843 / 843` scenarios, all TLA+ traces, all rapid suites, 219/219 Playwright) and `./scripts/public_check.sh` has 0 findings.
 4. Changes are merged to Go `main` and pushed, and the Answer records the commit SHA and gate result.
+
+## Answer
+
+Merged to Go `main` at **`5e63213`** (`2026-12-21`).
+
+### Owner approval (`2026-12-21`, Proposal 4)
+
+The owner approved the proposed log list, `-log-level` / `CHRONICLER_LOG_LEVEL` flag/env configuration, and lean `docs/logging.md`.
+
+### Failure-path analysis and logs added
+
+| Failure path | What a developer saw before | Log added / updated |
+| --- | --- | --- |
+| Startup / `.env` / bind error | Already logged (`loaded .env`, `could not load .env`, `serving`, `the engine stopped`) | Added `-log-level` / `CHRONICLER_LOG_LEVEL` (`debug`/`info`/`warn`/`error`, default `info`, stderr text, exit `2` on invalid value). |
+| Storage open & SQLite migration | Nothing | `INFO` `"migrated database"` (`from_version`, `to_version`); `DEBUG` `"opened database"` (`path`, `schema_version`) via `ports.Options.Log`. |
+| Failing provider call / missing API key | Player failure line + LLM Messages panel (only after Job live check); raw `error` logged on retry | `ERROR` `"provider call failed"` (`role`, `kind`, `provider`, `model`, `game`, `job`, `failure`, `status`, `duration_ms`, `error_line`); `WARN` `"provider key missing"` (`role`, `kind`, `provider`, `connection`, `env_var`, `game`, `job`, `error_line`); replaced raw `error` in retry/memory warns with safe `error_line`. |
+| Job failure, panic, tail degradation, stop, lifecycle | Nothing in `jobs` | `ERROR` `"job failed"`, `ERROR` `"job panicked"`, `WARN` `"job step failed"` (Options / WriteAhead / degraded steps), `INFO` `"job stopped"` (`game`, `count`, `reason`), `DEBUG` `"job started"`, `"job finished"`, `"late job answer dropped"` via `jobspec.Deps.Log`. |
+| Text-check helper (`harper-ls`) crash/restart | Retry `Warn` without restart count; no `Error` on startup/final failure | Added `restarts` to retry `Warn`; added `ERROR` `"harper-ls check failed"` (`restarts`, `err`) on startup and final retry failure. |
+| HTTP 500, panic, or 400/409 refusal | Nothing in `server` | Panic-recovery middleware logging `ERROR` `"http panic"` (`method`, `route`, `panic`, re-panicking `http.ErrAbortHandler`); `ERROR` `"http internal error"` (`method`, `route`, `status`, `game`, `error`); `DEBUG` `"http request refused"` (`method`, `route`, `status`, `reason`). Normal `200` and `404` remain unlogged. |
+
+### Docs and privacy tests
+
+- Added lean operator guide `docs/logging.md` (flag/env usage, privacy/hygiene rules pointing to LLM Messages panel and `GET /debug/state`, and key events table).
+- Added focused unit and integration tests across `cmd/chronicler/log_level_test.go`, `sqlite/logging_test.go`, `calls/logging_test.go`, `harper/logging_test.go`, `jobs/logging_test.go`, and `server/logging_test.go` (`TestPrivacyAndFailureCauseLogging` proves failure logs carry structured cause while zero API keys, prompt text, raw bodies, or player story text appear at `LevelDebug`).
+
+### Verification
+
+- Full `./scripts/gate.sh` on `3e3a3b0`: passed in **317 s** (`golangci-lint`: 0 issues, `go test -race ./...`: all pass, `843 / 843` scenarios, all rapid + TLC suites pass, **`219 / 219` Playwright** in `163 s`).
+- `./scripts/public_check.sh` on Go `main` `5e63213`: `public_check: no finding`.
