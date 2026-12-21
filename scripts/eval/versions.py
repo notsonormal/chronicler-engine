@@ -1,79 +1,8 @@
-"""The versions of a trial: named text edits of the stored request.
+"""The versions of a trial: named text edits, prompt presets, or objective forms applied to stored requests.
 
-A versions file is JSON::
-
-    {"versions": [
-        {"name": "G2", "edits": [{"find": "IMPORTANT: Base", "replace": "Base"}]}
-    ]}
-
-The version ``base`` is always there and sends the stored request unchanged. Each edit
-finds its base text in the messages of the request and replaces it; the base text must
-appear exactly once in the whole request, or the edit is refused before any call (as
-issue 73's ``variants.py`` did). The edits of one version apply in order, each on the text
-the edit before it left.
-
-A version can name a prompt preset instead of edits::
-
-    {"versions": [
-        {"name": "shipped", "preset": "data/prompt_presets/quantifier/default.json"},
-        {"name": "old", "preset": "git:<rev>:data/prompt_presets/quantifier/default.json"}
-    ]}
-
-The preset is a file of the repo (or an absolute path), or ``git:<rev>:<path>``. The
-version replaces the stored preset sections with the preset rendered as the engine renders
-it (``assemble_text`` of ``prompt_preset.rs`` with ``wrap_xml``): ``<Role>``,
-``<Instructions>``, ``<WritingStyle>`` and ``<OutputFormat>`` in that order, each a
-field that is not ``None``, each line indented four spaces, lines split as Rust's
-``lines()`` splits them, the sections joined by a blank line. The reader accepts the old
-lower-case names too; a version that writes sections writes the names the stored request
-uses, so an old request stays old and a new one stays new. A ``Quantifier`` preset
-replaces everything before the data block of the system message, and refuses ``{{``
-anywhere after rendering. A ``System`` preset on a ``narration`` case replaces
-``<Role>`` and ``<Instructions>`` in the system message (preserving ``<GlobalRules>``)
-and ``<WritingStyle>`` and ``<OutputFormat>`` in the final user message (preserving the
-scene layers before them and any ``<PlayerInput>`` or ``<Guide>`` after them), resolving
-``{{user}}``, ``{{narrative_perspective}}``, ``{{narrative_tense}}``, ``{{response_length}}``,
-``{{story_frame}}`` and ``{{writing_style}}`` from the case's ``item`` and the preset's
-``response_length``.
-The preset's ``preset_type`` must be the type the kind of call takes (``Quantifier`` for
-``quantifier``, ``System`` for ``narration``). The version's ``edits``, if it has any,
-apply after the preset: an edit can bring the end of a user message of an older case set
-up to date (inferred: the user message ends differently in a set recorded before the engine
-changed it). ``trial.json`` records the preset's source and sha256.
-
-A version of an ``objective`` case can name the form of its question instead::
-
-    {"versions": [{"name": "list", "form": "list"}, {"name": "parts", "form": "parts"}]}
-
-``whole`` is the form of ``base``: one Objective with the stored sentence. ``list`` asks one
-Objective whose sentence holds the endings of the stored sentence as lists, and ``parts`` asks one
-Objective for each part of its endings (``objective_request.py``). Only the kinds of
-``FORM_KINDS`` take a form, as only the kinds of ``PRESET_KINDS`` take a preset, and a version
-names a preset or a form, not both. ``trial.json`` records the form, and the scorer joins the
-answers of the ``parts`` form (``objective_scoring.py``). The edits of a version apply after
-its form. ``check_built`` runs on every ``objective`` case in every version, ``base`` included:
-the story messages must be the stored ones, and the ``<Objectives>`` block must hold what the form
-says.
-
-Only a kind named in ``PRESET_KINDS`` can take a preset version:
-
-- ``quantifier``: ``parse_quantifier_request`` of ``quantifier.py``, which reads the data block in
-  the system message or, in the full-story shape, at the start of the last user message.
-- ``narration``: ``split_narration_system`` and ``split_narration_user``.
-- Any other kind is refused.
-
-A head cut at the first mention keeps a stale copy of the old rules after the new preset.
-
-``check_built`` runs on every case before any call, after the edits. It checks that the
-stored messages split into the preset sections and the stored data blocks of the grammar
-the kind names, with nothing stale after them. On the built messages it checks that each
-tag of a section the preset has, opening and closing, appears once in its slot, no template
-variable remains unrendered in a ``System`` preset section, and the data blocks say the same
-thing. For the Quantifier the built data block must hold the same Characters, Rooms and
-sentence of Objective 1 as the stored request; a version may rename the tags, change the
-question and add Objectives. In the full-story shape the story messages, ``<CurrentRoom>``,
-``<PreviousCharactersPresent>``, ``<PlayerInput>`` and ``<LatestMessage>`` must be the stored ones too. The check does not compare the head with the rendered preset: that holds by
-construction, and the engine oracle tests compare it with the head the engine recorded.
+Substituted preset sections match the stored request's tag casing (lowercase in older sets,
+PascalCase in newer ones). Parsers split on the full section grammar rather than cutting at the
+first tag mention, because rule text can mention tag names inline and leave stale text behind.
 """
 
 from __future__ import annotations

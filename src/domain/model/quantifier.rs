@@ -12,7 +12,6 @@ pub struct QuantifierResult {
 }
 
 impl QuantifierResult {
-    /// The result of a state writer that gave no reading. The Game rules apply it as no change.
     pub fn keeping_present(present: &[CharacterCard]) -> Self {
         Self {
             present: present
@@ -33,7 +32,6 @@ pub enum CharacterTransitionType {
     Left,
 }
 
-/// The engine derives a transition from the set difference of the Characters present before and after.
 #[derive(Debug, Clone)]
 pub struct CharacterTransition {
     pub character_id: String,

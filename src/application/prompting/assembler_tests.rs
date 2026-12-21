@@ -1725,8 +1725,6 @@ fn test_objective_lifecycle_stream_opening_promotion_end_same_message_and_prefix
         &prompt_preset(),
     );
 
-    // Prefix stability: the entire pre-history user part stays byte-identical when
-    // opening_obj is skipped and new Objectives start/end later in the history.
     assert_eq!(cycle_one.parts[1].text, cycle_two.parts[1].text);
 
     let cycle_two_user = cycle_two.user_prompt();

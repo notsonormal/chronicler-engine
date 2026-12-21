@@ -103,7 +103,6 @@ fn redmist_app_with_games(
         every: None,
     };
 
-    // A Trigger that narrates nothing is listed by its key.
     let silent_trigger = Trigger {
         key: "gabriella_silent_flag".to_string(),
         narration: None,

@@ -48,8 +48,7 @@ pub struct DebugStateView {
     pub fired_triggers: BTreeSet<String>,
     pub loaded_entries: LoadedEntries,
     pub held_by_repeating_triggers: BTreeSet<LoadedEntryKey>,
-    /// Every Objective of the World, in the World's list order, with its lifecycle state
-    /// and Narration count when current.
+    /// Every Objective of the World, in the World's list order.
     pub objectives: Vec<DebugObjectiveView>,
     pub narration_history_tail: Vec<StoryRow>,
     pub narration_history_length: usize,

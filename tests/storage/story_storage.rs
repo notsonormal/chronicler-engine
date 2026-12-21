@@ -386,7 +386,6 @@ fn card_changes_track_active_swipe_retry_delete_and_person_edits() {
         })
         .expect("writer changes insert");
 
-    // Person edit (swipe_id IS NULL) belongs to the Game and sits in causal creation order.
     pool.conn()
         .execute(
             "INSERT INTO card_changes \
@@ -414,13 +413,11 @@ fn card_changes_track_active_swipe_retry_delete_and_person_edits() {
         ])
     );
 
-    // Retry filter (`before = Some(m2)`) hides `m2` writer changes while keeping the person edit.
     assert_eq!(
         storage.stories().card_changes(game_id, Some(m2)).unwrap(),
         CardChanges::new(vec![person_edit.clone()])
     );
 
-    // Adding Swipe 1 on `m2` and switching active swipe hides Swipe 0 changes; switching back restores them.
     storage
         .transaction(game_id, tx_token(), |tx| {
             let s1 = SwipeAt {
@@ -451,7 +448,6 @@ fn card_changes_track_active_swipe_retry_delete_and_person_edits() {
         CardChanges::new(vec![first_change, swipe0_change, person_edit.clone(),])
     );
 
-    // Deleting Message `m2` cascades its Swipe-bound changes, leaving the Game's person edit.
     storage
         .transaction(game_id, tx_token(), |tx| tx.delete_message(m2))
         .expect("m2 deletes");
@@ -460,7 +456,6 @@ fn card_changes_track_active_swipe_retry_delete_and_person_edits() {
         CardChanges::new(vec![person_edit])
     );
 
-    // Deleting the Game cascades the person edit too.
     storage
         .transaction(game_id, tx_token(), |tx| tx.delete_game())
         .expect("game deletes");

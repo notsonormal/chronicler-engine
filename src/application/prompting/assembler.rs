@@ -66,8 +66,6 @@ pub struct PromptContext<'a> {
     /// The current Objectives in the order of the World's list. A call that must not see a
     /// direction leaves it empty.
     pub current_objectives: &'a [Objective],
-    /// Lifecycle state of every Objective, used to render `<ObjectiveStarted>` and
-    /// `<ObjectiveEnded>` inline in the append-only history stream.
     pub objective_progress: &'a ObjectiveProgress,
     /// Due nudge texts in the order of the World's Triggers. A call that must not see a
     /// direction leaves it empty.

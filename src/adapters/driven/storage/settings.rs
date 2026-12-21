@@ -15,7 +15,6 @@ enum SettingsWrite {
 }
 
 impl Storage {
-    /// Reused by `update_settings` so the read-modify-write path takes the connection lock once.
     fn read_settings(conn: &rusqlite::Connection) -> Result<AppSettings, EngineError> {
         let mut stmt = conn.prepare(
             "SELECT id, connections, narration_connection_id, quantifier_connection_id, text_check, agents, mode_preset_registry, created_at, updated_at, objective_check_connection_id, impersonate_connection_id, options_connection_id FROM settings WHERE id = 1",
@@ -83,8 +82,6 @@ impl Storage {
         })
     }
 
-    /// Read-modify-write under a single connection acquisition keeps concurrent edits atomic;
-    /// an `Err` from `f` aborts before any write.
     pub fn update_settings<T, F>(&self, f: F) -> Result<T, EngineError>
     where
         F: FnOnce(&mut AppSettings) -> Result<T, EngineError>,

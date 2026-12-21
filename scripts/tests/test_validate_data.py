@@ -1,7 +1,4 @@
-"""Regression tests for `scripts/validate_data.py`.
-
-Run via ``python -m unittest discover scripts/tests`` or via ``build.py``.
-"""
+"""Regression tests for `scripts/validate_data.py`."""
 
 from __future__ import annotations
 

@@ -68,7 +68,6 @@ fn test_one_shot_nudge_shows_once_never_fires_event_and_respects_starting_state_
     let mut swipe = swipe_in("hall");
 
     assert!(due_nudges(&swipe, &world_of(&deps)).is_empty());
-    // Entering kitchen during Narration 1 must not consume the nudge before Narration 2 starts in kitchen.
     let outcome_1 = rule_step_at(
         Kind::Narration,
         &mut swipe,
@@ -89,7 +88,6 @@ fn test_one_shot_nudge_shows_once_never_fires_event_and_respects_starting_state_
             .collect::<Vec<_>>(),
         vec!["tea"]
     );
-    // Retry reads the same starting state and sees the same nudge.
     assert_eq!(
         due_nudges(&start_of_2, &world_of(&deps))
             .iter()
@@ -98,7 +96,6 @@ fn test_one_shot_nudge_shows_once_never_fires_event_and_respects_starting_state_
         vec!["tea"]
     );
 
-    // Leaving kitchen during Narration 2 still consumes the nudge because Narration 2 showed it.
     let outcome_2 = rule_step_at(
         Kind::Narration,
         &mut swipe,
@@ -117,7 +114,6 @@ fn test_one_shot_nudge_shows_once_never_fires_event_and_respects_starting_state_
     );
     assert!(due_nudges(&swipe, &world_of(&deps)).is_empty());
 
-    // Returning to kitchen never shows the one-shot nudge again, even with `repeat: true`.
     swipe.movement.current_room_id = "kitchen".to_string();
     assert!(due_nudges(&swipe, &world_of(&deps)).is_empty());
 }
@@ -167,7 +163,6 @@ fn test_repeating_nudge_fires_every_three_objective_narrations_and_stops_when_co
         )
         .unwrap();
     }
-    // `after: 2` makes narration 3 the 1st matching narration; `every: 3` hits 3, 6 (skipped: in hall), and 9.
     assert_eq!(shown_on, vec![3, 9]);
     assert_eq!(swipe.nudge_first_shown.get("tired"), Some(&2));
 }
@@ -202,7 +197,6 @@ fn test_game_level_repeating_nudge_tracks_game_narrations_and_event_does_not_adv
         )
         .unwrap();
         if narration_num == 1 {
-            // An Event narration must not advance narration_count or touch nudge state.
             let before = (
                 swipe.narration_count,
                 swipe.fired_triggers.clone(),

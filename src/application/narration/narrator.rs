@@ -140,7 +140,7 @@ impl NarrationLoad {
         }
     }
 
-    /// Exclude pending in-memory Input at end of `reserved.entry_tokens()` from the memory writer.
+    /// `reserved.entry_tokens()` may end with an unsaved pending Input that the memory writer must not cover.
     pub fn saved_leaving_calls(
         &self,
         reserved: &ReservedCut,
@@ -162,7 +162,6 @@ impl NarrationLoad {
     }
 }
 
-/// A Draft call reads the view of a Retry of the Message, so both go through one path.
 #[derive(Clone, Copy)]
 pub enum Writing<'a> {
     /// A text of the story.

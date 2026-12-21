@@ -4,8 +4,6 @@ use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::trigger::Trigger;
 use crate::domain::model::utils::game_rules::{trigger_condition_matches, GameWorld};
 
-/// Returns every nudge Trigger that is due to show in the prompt for `state`, in World Trigger
-/// order. Shares `trigger_condition_matches` with `evaluate_triggers`.
 pub fn due_nudges<'a>(state: &SwipeState, world: &GameWorld<'a>) -> Vec<&'a Trigger> {
     let current_region_id = state.current_region_id(world.map);
     world

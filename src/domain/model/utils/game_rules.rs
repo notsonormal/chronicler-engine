@@ -44,9 +44,6 @@ pub struct RulesOutcome {
 
 /// Triggers read `times_met` before Character events advance it; swapping suppresses
 /// first-encounter Triggers.
-///
-/// Objective order: count (Narration only), mark `done_objectives`, evaluate Triggers, then
-/// end `done_by` Triggers without an event Narration. Newly promoted `done_by` Triggers wait.
 pub fn apply(
     mut state: SwipeState,
     result: &QuantifierResult,
@@ -127,8 +124,6 @@ pub fn apply(
     Ok(RulesOutcome { state, fired })
 }
 
-/// Returns the keys of `Current` Objectives whose `done_by` matches `trigger_key`,
-/// for use when an event Narration finishes saving its state.
 pub fn objectives_done_by(
     state: &SwipeState,
     trigger_key: &str,

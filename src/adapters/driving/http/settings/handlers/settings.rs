@@ -285,7 +285,7 @@ fn connection_test_success(result: &ConnectionTestResult) -> Result<Html<String>
     .map(Html)
 }
 
-/// `LlmProvider::complete` uses blocking I/O, so run it on `spawn_blocking` to avoid stalling the async runtime.
+/// `LlmProvider::complete` uses blocking I/O.
 async fn run_connection_test<T>(
     test: impl FnOnce() -> Result<T, crate::application::errors::ApplicationError> + Send + 'static,
 ) -> Result<T, String>
@@ -299,8 +299,7 @@ where
     }
 }
 
-/// The dialog title falls back to the id when the settings cannot be read: the test then
-/// reads the settings itself, and its failure shows in the dialog.
+/// On a settings read error, `test_saved_connection` reads settings itself and shows the failure in the dialog.
 fn connection_title(app_state: &AppState, id: &str) -> String {
     match app_state.settings() {
         Ok(settings) => settings

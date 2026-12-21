@@ -30,7 +30,7 @@ pub struct TriggerFormContext {
     pub trigger: Option<Trigger>,
 }
 
-/// The Triggers of a World. They are stored inside the World, in the order that decides which fires first.
+/// Stored inside the World in firing-precedence order.
 #[derive(Clone)]
 pub struct TriggerCatalogue {
     worlds: WorldCatalogue,

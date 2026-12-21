@@ -7,7 +7,6 @@ use serde::{Deserialize, Serialize};
 use crate::domain::model::objective::{CompletedObjective, Objective};
 
 /// [TRIVIAL_ENUM]
-/// Lifecycle state of one Objective inside a Swipe state.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum ObjectiveState {
@@ -76,7 +75,6 @@ impl ObjectiveState {
     }
 }
 
-/// Per-Objective lifecycle map stored in a Swipe state.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ObjectiveProgress(BTreeMap<String, ObjectiveState>);
@@ -119,9 +117,6 @@ impl ObjectiveProgress {
         self.0.get(key).and_then(ObjectiveState::narrations)
     }
 
-    /// Starting state of a new Game at Message 0.
-    /// Named Objectives start `Current` with their transitive `needs` `Done`; an empty
-    /// list starts every Objective without `needs`.
     pub fn starting(objectives: &[Objective], named: &[String]) -> Self {
         let mut progress = Self::new();
         if objectives.is_empty() {
@@ -174,7 +169,6 @@ impl ObjectiveProgress {
         progress
     }
 
-    /// Every `Current` Objective in the order of the World's list.
     pub fn current_objectives<'a>(&self, objectives: &'a [Objective]) -> Vec<&'a Objective> {
         objectives
             .iter()
@@ -182,7 +176,6 @@ impl ObjectiveProgress {
             .collect()
     }
 
-    /// Adds 1 to the Narration count of every `Current` Objective.
     pub fn count_narration(&mut self) {
         for state in self.0.values_mut() {
             if let ObjectiveState::Current { narrations, .. } = state {
@@ -191,9 +184,6 @@ impl ObjectiveProgress {
         }
     }
 
-    /// Marks unended `done` Objectives `Done` (with optional quote), skips their unended
-    /// transitive `needs`, and promotes ready `Waiting` Objectives to `Current`.
-    /// Unknown or already-ended keys are ignored with a warning.
     pub fn mark_done_and_promote<'a>(
         &mut self,
         objectives: &'a [Objective],
@@ -322,8 +312,6 @@ impl ObjectiveProgress {
         self.is_ended(needed)
     }
 
-    /// Every Objective transitively listed in `needs` of `seeds`, excluding `seeds` themselves.
-    /// Guarded with a visited set so malformed cyclic data cannot loop.
     fn transitive_needs<'a>(
         objectives: &'a [Objective],
         seeds: impl IntoIterator<Item = &'a str>,

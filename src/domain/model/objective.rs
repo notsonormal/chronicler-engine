@@ -2,10 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
-/// One step of the story of a World. Each Objective names the Objectives it `needs` before it
-/// becomes current, and the lore entries in `material` that load when it becomes current.
-/// Exactly one of `done_when` and `done_by` ends it, except on a final Objective, which may
-/// have neither because it ends the story.
+/// Exactly one of `done_when` and `done_by` ends an Objective; only a final Objective may
+/// have neither.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Objective {
     pub key: String,
@@ -26,7 +24,6 @@ pub struct Objective {
     pub material: Vec<String>,
 }
 
-/// One Objective confirmed as done by an Objective check or a `done_by` Trigger.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompletedObjective {
     pub key: String,

@@ -2348,7 +2348,6 @@ class CardChangeTrialTests(unittest.TestCase):
 
 
 def objectives_map(keys, current_key, narrations, skipped=()):
-    """Build a 4-state `objectives` map for a linear chain of `keys`."""
     if current_key == "done":
         return {key: {"state": "skipped" if key in skipped else "done"} for key in keys}
     current_index = keys.index(current_key)
@@ -2371,7 +2370,6 @@ def objective_entry(
     keys=("meet", "run", "hide", "leave"),
     state_map=None,
 ):
-    """A story entry whose Swipe state carries the 4-state `objectives` map."""
     if state_map is None:
         if objective == "done":
             state_map = objectives_map(keys, "done", 0)
@@ -2561,8 +2559,6 @@ class ObjectiveRecordTests(unittest.TestCase):
 
 
 class ObjectivePackTests(unittest.TestCase):
-    """The record reaches the files that `trial.py export` and a blind run write."""
-
     def setUp(self):
         self.conn = make_db()
         self.addCleanup(self.conn.close)

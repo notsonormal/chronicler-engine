@@ -5,9 +5,6 @@ use serde_json::{json, Value};
 use super::dto::{DebugObjectiveState, DebugObjectiveView, DebugStateView, DebugStatus};
 use crate::domain::model::lorebook::LoadedEntries;
 
-// The debug state is the inspection surface of the engine, and no spec scenario
-// states its field names. Serialization is the shape that a reader of the
-// endpoint depends on, and no mutant can see a key.
 #[test]
 fn the_debug_state_answers_every_field() {
     let view = DebugStateView {

@@ -30,7 +30,6 @@ pub struct SwipeState {
     pub loaded_entries: LoadedEntries,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub held_by_repeating_triggers: BTreeSet<LoadedEntryKey>,
-    /// Empty in a World without Objectives.
     #[serde(default, skip_serializing_if = "ObjectiveProgress::is_empty")]
     pub objectives: ObjectiveProgress,
     /// Narrations completed in this Game before the next Narration starts.

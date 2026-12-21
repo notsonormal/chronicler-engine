@@ -56,8 +56,6 @@ impl TextCheckMode {
     }
 }
 
-/// `TextCheckMode::Disabled` has no value of this type, so a checker never decides
-/// whether to check.
 /// [TRIVIAL_ENUM]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EnabledTextCheck {

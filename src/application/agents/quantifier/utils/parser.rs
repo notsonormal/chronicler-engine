@@ -121,7 +121,6 @@ pub(crate) fn extract_character_ids_from_text(
     found
 }
 
-/// Returns the reading and, when JSON parsing fell back to text scanning, the JSON error.
 pub(crate) fn read_answer(
     response: &str,
     known_character_ids: &[String],

@@ -12,7 +12,6 @@ pub(super) fn count_narration(state: &mut SwipeState) {
     state.objectives.count_narration();
 }
 
-/// Logs a warning for each `Current` Objective key in `state` that the World lacks.
 pub(super) fn warn_missing_current(state: &SwipeState, objectives: &[Objective]) {
     for (key, obj_state) in state.objectives.iter() {
         if obj_state.is_current() && !objectives.iter().any(|objective| objective.key == key) {
@@ -25,9 +24,8 @@ pub(super) fn warn_missing_current(state: &SwipeState, objectives: &[Objective])
     }
 }
 
-/// Records any keyed entries matched in `objective.direction` when `objective` becomes current
-/// at `current_message`. Objective `material` is rendered directly inside `<ObjectiveStarted>`
-/// (and post-cut re-inclusion while current), never inserted into `state.loaded_entries`.
+/// Objective `material` is rendered directly inside `<ObjectiveStarted>` (and post-cut
+/// re-inclusion while current), never inserted into `state.loaded_entries`.
 pub(super) fn record_objective_start_loads(
     state: &mut SwipeState,
     objective: &Objective,
@@ -64,8 +62,6 @@ pub(super) fn record_objective_start_loads(
     );
 }
 
-/// Marks `done` Objectives as `Done`, skips their unended dependencies, and promotes ready
-/// `Waiting` Objectives at `current_message`.
 /// Returns newly promoted Objectives' `done_by` keys so they wait for the next apply.
 pub(super) fn mark_done_and_promote<'a>(
     state: &mut SwipeState,

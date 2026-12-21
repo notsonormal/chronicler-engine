@@ -201,7 +201,6 @@ fn askable_objectives_blocks_waiting_behind_done_by_and_malformed_done_by() {
 
     assert!(askable_objectives(&objectives, &progress).is_empty());
 
-    // Single done_by opening also returns empty so the Job skips the Objective check call.
     let single_opening = vec![objectives[0].clone(), objectives[1].clone()];
     let mut single_progress = ObjectiveProgress::new();
     single_progress.insert("done_by_opening".to_string(), current_state());

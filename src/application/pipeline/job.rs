@@ -58,7 +58,6 @@ use crate::error::EngineError;
 pub struct JobDeps {
     pub narrator: Arc<Narrator>,
     pub agent_runner: Arc<AgentRunner>,
-    /// Story memory always runs; no setting disables it.
     pub story_memory_writer: Arc<dyn BeforeNarrationAgent>,
     pub storage: Arc<Storage>,
     pub tasks: Arc<JobTasks>,
@@ -143,7 +142,6 @@ enum TextSource {
     UsedDraft(UsedDraft),
 }
 
-/// Where a Job panicked, for the log line.
 #[derive(Clone, Copy)]
 enum PanicSite {
     /// In the Steps that save the texts, or in a Draft Job.
@@ -222,8 +220,7 @@ impl CutFloor {
 
 pub struct Job {
     writer: JobWriter,
-    /// The settings of the Game as the accept read them: a Save of the Game settings during
-    /// the Job changes nothing in it. The plan's `OptionsRun` holds the Options toggle.
+    /// Snapshotted when accepted; mid-Job Game settings saves do not affect it.
     game_settings: GameSettings,
     narrator: Arc<Narrator>,
     agent_runner: Arc<AgentRunner>,
@@ -315,7 +312,6 @@ impl Job {
         }
     }
 
-    /// The text that the Job saved before the panic stays: the line is the only effect.
     fn panicked(&self, site: PanicSite, payload: &(dyn std::any::Any + Send)) -> JobFailure {
         let message = Self::panic_message(payload);
         tracing::error!(

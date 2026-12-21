@@ -73,7 +73,6 @@ pub struct PromptPresetsTemplate {
 }
 
 impl PromptPresetsTemplate {
-    /// Renders the cards before the panel, so a card that fails to render fails the panel.
     pub fn new(
         libraries: &PresetLibraries,
         settings: &AppSettings,

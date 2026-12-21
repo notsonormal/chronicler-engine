@@ -258,8 +258,7 @@ pub fn rename_body(state: &AppState, game_id: u64, display_name: &str) -> String
     game_settings_body(display_name, &game.settings)
 }
 
-/// Sends every World field except `options_always_on`, which callers append
-/// when checked.
+/// Callers append `options_always_on` when checked.
 pub fn world_form_body(world: &WorldCard, map: &MapDef) -> String {
     let map_json = serde_json::to_string(map).expect("map serializes");
     let scenarios_json = serde_json::to_string(&world.scenarios).expect("scenarios serialize");

@@ -30,7 +30,6 @@ use crate::adapters::driving::http::utils::view_mappers::game_to_view;
 const NO_ACTIVE_GAME: &str = "No active game";
 const UNREADABLE_GAME: &str = "Unknown";
 
-/// Falls back to `Unknown` on read failure so the rest of the screen still loads.
 pub fn render_header(
     active_id: Option<GameId>,
     active_game: Option<&Result<Option<Game>, ApplicationError>>,

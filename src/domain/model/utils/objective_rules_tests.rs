@@ -362,7 +362,6 @@ fn test_ended_objective_never_changes_again_except_by_restoring_earlier_swipe_st
         })
     );
 
-    // Calling apply again cannot turn Skipped `a` into Done or change `ended_at`.
     run_apply(Kind::Narration, &mut after, &["a", "b"], &deps, 6, 0);
     assert_eq!(
         after.objectives.get("a"),
@@ -380,7 +379,6 @@ fn test_ended_objective_never_changes_again_except_by_restoring_earlier_swipe_st
         })
     );
 
-    // Retry restores `before`, undoing the done, the skip, and the started_at stamp.
     let mut retried = before.clone();
     run_apply(Kind::Narration, &mut retried, &["a"], &deps, 5, 0);
     assert_eq!(
@@ -508,7 +506,6 @@ fn test_a_done_by_trigger_with_an_event_ends_nothing_on_the_matching_narration()
     let deps = objective_deps(story_of_three(), triggers);
     let mut swipe = starting_swipe(&deps.objectives, &["b"]);
 
-    // Matching Narration queues the event Narration, but leaves `b` Current until the event saves.
     let matching = run_apply(Kind::Narration, &mut swipe, &[], &deps, 5, 0);
     assert_eq!(
         matching
@@ -523,7 +520,6 @@ fn test_a_done_by_trigger_with_an_event_ends_nothing_on_the_matching_narration()
     );
     assert_eq!(swipe.objectives.get("c"), Some(&ObjectiveState::Waiting));
 
-    // When the event Narration succeeds and saves, its state ends `b` and promotes `c`.
     let event_done = objectives_done_by(&swipe, "t_b", &deps.objectives);
     assert_eq!(event_done, vec![CompletedObjective::without_quote("b")]);
     let done_refs: Vec<&str> = event_done.iter().map(|entry| entry.key.as_str()).collect();
@@ -745,7 +741,6 @@ fn test_done_quote_is_stored_serialized_deserialized_and_undone_on_retry() {
             .expect("legacy Done without quote deserializes");
     assert_eq!(legacy.quote(), None);
 
-    // Retry restores `before`, removing the ended state and its quote.
     assert!(before.objectives.is_current("a"));
     assert_eq!(
         before.objectives.get("a").and_then(ObjectiveState::quote),

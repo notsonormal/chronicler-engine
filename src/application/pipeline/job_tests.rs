@@ -1422,7 +1422,6 @@ fn failure_of_quantifier_or_objective_check_does_not_lose_the_other_answer() {
         })
         .expect("opening seeds");
 
-    // Case 1: Objective check fails -> Quantifier's movement and presence still apply.
     let model = Arc::new(
         ScriptedModel::new()
             .narration("You step into the kitchen alone.")
@@ -1479,7 +1478,6 @@ fn failure_of_quantifier_or_objective_check_does_not_lose_the_other_answer() {
         "failed Objective check leaves Objective current"
     );
 
-    // Case 2: Quantifier fails -> Objective check's done result and quote still apply.
     let second = writer
         .accept(
             game_id,

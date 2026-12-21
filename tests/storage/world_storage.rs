@@ -49,9 +49,7 @@ fn make_test_map(id: &str, name: &str) -> MapDef {
     }
 }
 
-/// A world whose every persisted column carries `tag`, so a re-seed that misses
-/// a column leaves the previous tag visible. `variant` flips the enum and bool
-/// columns so those are covered too.
+/// Flips enums/bools with `variant` and tags every column so a missed re-seed column leaves the prior value visible.
 fn make_tagged_world(key: &str, tag: &str, variant: bool) -> WorldCard {
     WorldCard {
         key: key.to_string(),

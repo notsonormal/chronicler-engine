@@ -73,7 +73,7 @@ pub(crate) fn render_non_blank_layer(open: &str, lead: &str, body: &str, close: 
     format!("{open}\n{lead}{body}\n{close}\n")
 }
 
-/// Author's Note is configuration like a preset, so it renders template variables and is not sanitized.
+/// Trusted configuration (like a preset), so `vars.render` runs without `sanitize_for_prompt`.
 pub(crate) fn render_authors_note(authors_note: &str, vars: &TemplateVars) -> String {
     let note = vars.render(authors_note);
     render_non_blank_layer("<AuthorsNote>", "", note.trim(), "</AuthorsNote>")
@@ -81,8 +81,7 @@ pub(crate) fn render_authors_note(authors_note: &str, vars: &TemplateVars) -> St
 
 const OBJECTIVE_LEAD_IN: &str = "Where the author wants the story to go next. It has not happened unless the story above shows it.\n";
 
-/// The directions are data of the World's author, so they render template variables like the
-/// Author's Note and are not sanitized.
+/// Trusted World author data, so `vars.render` runs without `sanitize_for_prompt`.
 pub(crate) fn render_objective(objectives: &[Objective], vars: &TemplateVars) -> String {
     let directions = objectives
         .iter()
@@ -101,8 +100,7 @@ pub(crate) fn render_objective(objectives: &[Objective], vars: &TemplateVars) ->
 
 const NUDGE_LEAD_IN: &str = "The narrator may let the Characters or the world bring this up, and the player may decline it.\n";
 
-/// Nudges are author data from World Triggers, so they render template variables like
-/// `<Objective>` and are not sanitized.
+/// Trusted World author data, so `vars.render` runs without `sanitize_for_prompt`.
 pub(crate) fn render_nudge(nudges: &[String], vars: &TemplateVars) -> String {
     let body = nudges
         .iter()
@@ -151,8 +149,6 @@ pub(crate) const LOADED_LORE_POST_CUT_HEADER: &str = "Still active from earlier 
 pub(crate) const OBJECTIVE_STARTED_HEADER: &str = "Background material for this part of the story (it has not happened unless the story shows it):";
 pub(crate) const OBJECTIVE_POST_CUT_HEADER: &str = "Still active from earlier in the story (background material; it has not happened unless the story shows it):";
 
-/// Renders an `<ObjectiveStarted>` lifecycle entry for `objective`, returning its block and
-/// every keyed lore entry rendered from `objective.material`.
 pub(crate) fn render_objective_started(
     world: &WorldCard,
     objective: &Objective,

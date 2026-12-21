@@ -50,8 +50,6 @@ fn is_askable_objective(
     }
 }
 
-/// Returns every Objective on the active frontier that the Objective check may ask about,
-/// in World order.
 pub fn askable_objectives<'a>(
     objectives: &'a [Objective],
     progress: &ObjectiveProgress,

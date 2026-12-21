@@ -28,8 +28,6 @@ fn parse_json_array(response: &str) -> Result<Vec<Value>, String> {
     Err(last_error)
 }
 
-/// Parses an Objective check answer into the Objectives whose `done` field is the JSON boolean
-/// `true`. A missing or blank `quote` keeps the Objective done with `quote: None`.
 pub(crate) fn read_objective_check(
     answer: &LlmAnswer,
     asked_keys: &[String],
@@ -55,7 +53,6 @@ pub(crate) fn read_objective_check(
                 "each list item must hold a string `key`",
             ));
         };
-        // Only JSON boolean `true` counts as done (never `"true"`, `1`, etc.).
         if object.get("done") != Some(&Value::Bool(true)) {
             continue;
         }

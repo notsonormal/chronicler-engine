@@ -124,7 +124,6 @@ impl TemplateVars {
         if !block.is_empty() {
             return text.replace(placeholder, block);
         }
-        // Drop standalone placeholder lines and any extra blank line created beside them.
         let mut out: Vec<String> = Vec::new();
         let mut skip_following_blank = false;
         let mut removed_trailing_line = false;

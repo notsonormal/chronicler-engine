@@ -11,7 +11,6 @@ use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::settings::NarratorMode;
 use crate::domain::model::world::WorldCard;
 
-/// `modes` is space-separated allowed Narrator Modes for the dialog script (`data-modes`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PresetOptionView {
     pub value: String,
@@ -142,7 +141,6 @@ impl WorldChoiceView {
         }
     }
 
-    /// The dialog script writes these fields into the form when the World changes.
     fn settings_json(settings: &GameSettings) -> String {
         serde_json::to_string(&GameSettingsFields::from(settings)).unwrap_or_default()
     }

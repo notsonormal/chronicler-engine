@@ -1,15 +1,4 @@
-"""Warn before a replay when request-building code changed since the case set was recorded.
-
-Each replayed call kind maps to the narrow set of repo paths that build its LLM request
-(its messages and ``max_tokens``). Before the first model call, ``loop.py run`` runs
-``git log --oneline <source_commit>..HEAD -- <paths>`` for the kinds being replayed,
-prints any matching commits as a warning, and records them in ``trial.json`` under
-``request_code_changed_since_set`` without blocking the run.
-
-A kind in ``SCRIPT_BUILT_KINDS`` has no engine code that builds its request: the script that
-makes the case set writes the request (the ``objective`` kind, ``objective_request.py``). It
-has nothing to compare, so it is neither mapped nor warned about.
-"""
+"""Warn before a replay when request-building code changed since the case set was recorded."""
 
 from __future__ import annotations
 

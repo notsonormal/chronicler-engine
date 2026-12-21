@@ -148,7 +148,6 @@ impl TestDataBuilder {
         self
     }
 
-    /// The Objective that a Game of the first Scenario starts at.
     pub fn starting_objective(mut self, key: &str) -> Self {
         self.world.scenarios[0].objectives = vec![key.to_string()];
         self
@@ -159,7 +158,7 @@ impl TestDataBuilder {
         self
     }
 
-    /// Appends rather than replacing so the default starting room (`room_1`) stays reachable.
+    /// Preserves the default starting room (`room_1`) alongside the added room.
     pub fn room(mut self, room: Room) -> Self {
         let region = self
             .map

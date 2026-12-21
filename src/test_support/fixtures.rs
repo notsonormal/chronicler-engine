@@ -612,8 +612,7 @@ pub fn make_noop_save_fn() -> SaveLlmMessageFn {
     Arc::new(|_message: &LlmMessage| Ok(()))
 }
 
-/// `provider` plays the transport and sits under the Connection's workarounds, as in
-/// production, so a scripted answer with line-break tags reaches the application clean.
+/// Matches production layering so Connection workarounds strip line-break tags from scripted answers.
 pub fn fixed_provider(provider: Arc<dyn LlmProvider>) -> ProviderFactory {
     Arc::new(move |connection: &LlmConnection| {
         Ok(Arc::new(ProviderWithWorkarounds::new(

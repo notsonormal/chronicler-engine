@@ -1557,13 +1557,9 @@ def new_objective_row(key):
 
 
 def objective_rows(story, keys):
-    """One row per Objective of the World, read from the Swipe state of each Message.
-
-    A Narration belongs to every Objective that the Swipe state before it marks `current`,
-    because the engine counts them before any Objective can end. The opening Message is no
-    Narration of any Objective. An event Narration is counted apart, as the engine does not
-    count it.
-    """
+    """A Narration belongs to every Objective marked `current` in the previous Swipe state,
+    because the engine counts it before any Objective can end. The opening Message is skipped,
+    and event Narrations are counted apart because the engine does not count them."""
     rows_by_index = [new_objective_row(key) for key in keys]
     maps = [objective_map(entry) for entry in story]
     previous = None
@@ -1612,7 +1608,6 @@ def _ended_keys(progress_map, keys):
 
 
 def longest_stretch(story, maps, keys):
-    """The longest run of Messages in which no Objective ended, or `None` without a state."""
     known = [place for place, progress_map in enumerate(maps) if progress_map is not None]
     if not known:
         return None
@@ -1639,8 +1634,6 @@ def longest_stretch(story, maps, keys):
 
 
 def objective_record(setup, story):
-    """The Message and the count of Narrations of each Objective, or `None` for a World with
-    no Objectives or a pack that no Swipe state of an Objective reaches."""
     keys = world_objective_keys(setup.get("world"))
     if not keys:
         return None
@@ -2347,7 +2340,6 @@ def cmd_export(args):
 
 
 def pack_names(paths):
-    """Name each pack by its path under the folder that all the packs' parent folders share."""
     absolute = [Path(os.path.abspath(path)) for path in paths]
     common = Path(os.path.commonpath([str(path.parent) for path in absolute]))
     return [path.relative_to(common).as_posix() for path in absolute]

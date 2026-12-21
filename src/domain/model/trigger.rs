@@ -88,7 +88,6 @@ impl Trigger {
         }
     }
 
-    /// The name of the narration, or the key of a Trigger that narrates nothing.
     pub fn display_name(&self) -> &str {
         self.narration
             .as_ref()

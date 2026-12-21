@@ -309,27 +309,28 @@ def _find_needs_cycles(objectives):
         for o in objectives
         if isinstance(o.get("key"), str)
     }
-    state = {}  # 0/absent = unvisited, 1 = visiting, 2 = visited
+    visiting = set()
+    visited = set()
     path = []
     cycles = []
 
     def dfs(key):
-        state[key] = 1
+        visiting.add(key)
         path.append(key)
         for needed in by_key[key].get("needs", []):
             if needed not in by_key:
                 continue
-            status = state.get(needed, 0)
-            if status == 1:
+            if needed in visiting:
                 cycle_start = path.index(needed)
                 cycles.append(path[cycle_start:] + [needed])
-            elif status == 0:
+            elif needed not in visited:
                 dfs(needed)
         path.pop()
-        state[key] = 2
+        visiting.remove(key)
+        visited.add(key)
 
     for key in by_key:
-        if state.get(key, 0) == 0:
+        if key not in visited:
             dfs(key)
     return cycles
 

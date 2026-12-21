@@ -41,7 +41,6 @@ fn test_parse_json_with_markdown_code_fence() {
 
 #[test]
 fn test_a_brace_outside_the_code_fence_does_not_stop_the_fence_from_reading() {
-    // `{the scene}` spans first `{` to last `}`, breaking the extracted shape so only the fence succeeds.
     let response = "I read {the scene} as follows:\n```json\n{\"characters_present\": [\"carla\"], \"movement\": {\"type\": \"leaving\", \"destination\": \"tavern\"}}\n```";
 
     let result = reading_of(response, &["carla".to_string()]);
@@ -321,8 +320,7 @@ fn the_engine_reads_each_fixture_answer_as_the_fixture_says() {
         .iter()
         .filter(|row| {
             let text = row["text"].as_str().unwrap_or_default();
-            // The shared eval fixture keeps legacy objective_done rows for scripts/eval/;
-            // the engine removed objective_done from QuantifierJsonResponse.
+            // The shared fixture keeps `objective_done` rows for `scripts/eval/` only.
             !legacy_objective_done_rows.contains(&text)
         })
         .filter_map(|row| {

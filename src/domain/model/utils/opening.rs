@@ -87,8 +87,6 @@ fn opening_swipe(
     Swipe::new(text, Maker::WorldOpening, state)
 }
 
-/// Every Objective that the Game starts at loads the keyed entries that its direction names
-/// at Message 0; its `material` renders in `<ObjectiveStarted>`.
 fn record_direction_loads(
     state: &mut SwipeState,
     world: &WorldCard,

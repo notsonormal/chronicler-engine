@@ -139,7 +139,7 @@ impl ObjectiveStreamPlacer<'_> {
         if let Some(pos) = placement.start_target {
             let block = self.render_and_record_start(objective, OBJECTIVE_STARTED_HEADER, acc);
             acc.per_kept_starts[pos].push(block);
-            // Emit an end on the same anchor after its start so material precedes the end status.
+            // A same-anchor end goes after `<ObjectiveStarted>` because `per_kept_ends` precedes `per_kept_starts`.
             if placement.end_target == Some(pos) {
                 if let Some(status) = placement.end_status {
                     acc.per_kept_starts[pos].push(render_objective_ended(&objective.key, status));

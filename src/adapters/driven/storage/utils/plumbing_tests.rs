@@ -510,14 +510,12 @@ fn drop_v52_columns(conn: &Connection) {
     .unwrap();
 }
 
-/// A database before step 55 has no `objectives` column, though the fresh schema holds it.
 fn drop_objectives_column(conn: &Connection) {
     drop_story_frame_and_writing_style_columns(conn);
     conn.execute_batch("ALTER TABLE worlds DROP COLUMN objectives;")
         .unwrap();
 }
 
-/// A database before step 56 has neither `story_frame` nor `writing_style`.
 fn drop_story_frame_and_writing_style_columns(conn: &Connection) {
     conn.execute_batch(
         "ALTER TABLE worlds DROP COLUMN story_frame;
@@ -526,7 +524,6 @@ fn drop_story_frame_and_writing_style_columns(conn: &Connection) {
     .unwrap();
 }
 
-/// A database before step 57 has neither objective check column.
 fn drop_objective_check_columns(conn: &Connection) {
     conn.execute_batch(
         "ALTER TABLE games DROP COLUMN active_objective_check_prompt_preset_id;
