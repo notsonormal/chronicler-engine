@@ -41,6 +41,10 @@ Fix the concrete World-data seams in *The PK Girl* surfaced by the Round-2 playt
    - Clarify `laurie_behind_the_forcefield` and `the_sunset` direction so Laurie stays with Jake after the roof escape.
 5. **Scenarios 2 and 3 starting acquaintances:** Add one clear sentence to the opening text of `the_second_morning` and `laurie_is_gone` in `world.json` naming whom Jake already knows at that point (closing the remaining *The PK Girl* gap in [issue 108](../../../issues/pending/108-bug-a-game-does-not-say-whom-the-persona-knows-at-its-start.md)).
 
+6. **One end state per `done_when` (from [ticket 44](44-grilling-guard-against-stale-objective-check-quotes.md), owner 2026-12-21).** Decision 32 of [ticket 21](21-grilling-how-a-story-moves-on.md) says a `done_when` is one plain sentence that states one outcome. Two outcomes that can happen far apart become two Objectives.
+   - Rewrite `the_small_window`'s `done_when` ("{{user}} and Laurie have got into the grey building.") to name the moment both are inside, for example "Laurie is inside the grey building with {{user}}." In Round 2, `S1 Achiever` call 71 ended it early by quoting Jake's climb in alone at `#35`.
+   - Check the other `done_when` sentences of `objectives.json` the same way. Candidates with two outcomes joined by "and" (known, `objectives.json` at `new-worlds/integration@15f0c735`): `the_run` ("got away from the guards and found the way down"), `away_from_the_grey_building` ("escaped the grey building and reached safety with Monika") and `the_valley_road` ("found R.O.S.A.'s base and got in"). For each, either rewrite it to one end state, or keep it and say in the Answer why its two parts cannot happen far apart. Split an Objective only when one sentence cannot name the end state. A split changes `needs`, Triggers' `done_by`, and Nudges that name the key.
+
 ## Checks
 
 - `python scripts/validate_data.py` and `python build.py clippy`.

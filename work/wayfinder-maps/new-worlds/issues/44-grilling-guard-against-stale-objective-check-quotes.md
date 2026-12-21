@@ -1,7 +1,7 @@
 # Grilling: guard against stale Objective check quotes
 
 Type: grilling
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -30,3 +30,12 @@ Use `/grilling`. Words are from `CONTEXT.md`.
 ## Output
 
 The decision under `## Answer` (noting whether Decision 33 is kept or revised), and any build ticket it calls for.
+
+## Answer
+
+Resolved with the owner on 2026-12-21. Decision 33 is kept.
+
+1. **No engine guard on the quote (Decision 33 kept).** The engine accepts every `done: true` answer, whatever the age of its quote. A guard on the quote's age fails as often as it helps: in Round 2 it would catch the one wrong "yes" (`S1 Achiever` call 71, `the_small_window`) and lose the one right "yes" whose quote was old (`S2 Explorer` call 102, `where_is_the_base`). A stricter rule, "the quote must be newer than the last no", rejects both too. A rejected "yes" can also leave an Objective stuck, which is harder to see than an early end. The owner's principle: trust the model, and do not second-guess it with brittle checks.
+2. **The wrong "yes" came from the data.** The Objective check said "no" from `#35` to `#51`, correctly. At `#53` it quoted `#35`, where Jake climbed in through the window alone while Laurie stayed outside. The `done_when` "{{user}} and Laurie have got into the grey building" names two people who can enter at different times, which decision 32 of [ticket 21](21-grilling-how-a-story-moves-on.md) rules out. [Ticket 46](46-build-the-pk-girl-round-2-data-polish.md) rewrites it to name one end state (Laurie inside the grey building with Jake), and checks the other `done_when` sentences of The PK Girl against decision 32.
+3. **No change to the Objective check prompt.** One failure whose cause is in the data does not justify another rule. Prompt structure across all calls is [ticket 43](43-grilling-stop-options-and-impersonate-leaks-without-hiding-context.md)'s question.
+4. **The playtest tools show the age of each quote.** [Ticket 50](50-build-show-the-age-of-each-objective-check-quote-in-a-trial-pack.md) adds the quote, the Message that holds it and its age to the Objectives table of a trial pack, and flags a quote older than 4 Messages, so a person can spot a stale one without the hand audit of Round 2.
