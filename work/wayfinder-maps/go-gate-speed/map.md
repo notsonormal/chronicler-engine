@@ -35,11 +35,12 @@ The full Go gate (`scripts/gate.sh` in the Go repo) runs as fast as it can on `m
 
 - [Classify the 219 browser tests](issues/03-task-classify-the-browser-tests.md) — only 10 tests (7 unsure) can leave Chromium, at most 30 with a coverage trade; 126 tests are safe to fold by shared setup, and 78 build their state through the UI. Moving tests out of the browser is a small lever; folding and prepared state are larger. Seconds wait for ticket 01.
 - [Survey other browser engines and test drivers](issues/02-research-survey-other-browser-engines-and-drivers.md) — try Lightpanda (8 ms per new page against Chromium's 39 ms; approximate layout; AGPL-3.0) under the existing Playwright tests through CDP, then Obscura; other drivers keep Chromium, which is 73 % of the CPU, and AI browser agents do not fit regression tests ([report](assets/browser-tool-survey.md)).
+- [Find what each gate step has caught](issues/20-research-find-what-each-gate-step-has-caught.md) — every step caught something in 63 parsed gate runs (2026-12-19 to 12-21) except the diagram check; the race detector itself never reported a race; the browser step caught 2 real failures and flaked 4 times in 11 runs ([table](assets/gate-step-catches.md)).
 
 ## Not yet specified
 
 - **The final builds.** Which tickets carry the chosen changes into Go `main`, and which wait for the switch (spec and `assets/` edits). This graduates after [ticket 19](issues/19-grilling-choose-what-goes-into-go-main.md).
-- **Coverage trades in the Go steps.** Running `-race` only on the packages that use concurrency, or running lint only on changed packages. Specify them once [ticket 14](issues/14-task-profile-and-cut-the-go-steps.md) shows what each Go step costs.
+- **Coverage trades in the Go steps.** Running `-race` only on the packages that use concurrency, or running lint only on changed packages. Specify them once [ticket 14](issues/14-task-profile-and-cut-the-go-steps.md) shows what each Go step costs. [Ticket 20](issues/20-research-find-what-each-gate-step-has-caught.md) found no race report in three days, which makes `-race` on fewer packages the first candidate.
 - **A full move to another browser tool.** If [ticket 12](issues/12-task-try-other-browser-tools-on-real-tests.md) finds a tool that is clearly faster on real tests, porting all 219 tests is a large piece of work of its own.
 
 ## Out of scope
