@@ -73,3 +73,4 @@ The owner plays on the Go version and no longer on the Rust version. Every part 
 
 - **Features that change what the player sees.** They wait until after the switch (group ii of the plan, section 5). The first of them are streaming the Narration and two Games in two tabs.
 - **Moving tickets into the Go repo.** A group (ii) ticket stays in this tracker and gets a new Go brief when its work starts.
+- **Gate and browser test speed after ticket 35.** On 2026-12-21 the owner gave gate speed a map of its own, [Make the Go gate fast](../go-gate-speed/map.md). Tickets [36](issues/36-build-cut-browser-chromium-and-harness-overhead.md), [37](issues/37-build-replace-browser-mock-delays-with-gates.md) and [38](issues/38-task-rebalance-browser-test-pyramid-after-switch.md) moved there and are closed here.

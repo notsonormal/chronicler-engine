@@ -1,7 +1,7 @@
 # Build: cut browser Chromium decode, cold-origin, and poll overhead
 
 Type: build
-Status: open
+Status: resolved
 Blocked by: 35
 
 ## Question
@@ -77,3 +77,7 @@ Measure baseline standalone `python3 tests/browser/run.py` wall time and peak pr
 1. Steps 1–3 (and Steps 4–5 where proven faster and flake-free) are implemented cleanly in `tests/browser/` with zero production Go edits and zero `data/` edits.
 2. Two consecutive `python3 tests/browser/run.py` runs pass `219/219` with `0` retries, `./scripts/gate.sh` passes green (`843/843` scenarios), and `./scripts/public_check.sh` reports `0` findings.
 3. Changes are merged to Go `main` and pushed, and this ticket's Answer records the commit SHA, per-step before/after standalone browser wall times, peak RSS, worker count chosen, and full gate time.
+
+## Answer
+
+Moved out of this map on 2026-12-21. The owner asked for a map of its own for gate speed, [Make the Go gate fast](../../go-gate-speed/map.md): its steps became tickets [04](../../go-gate-speed/issues/04-task-serve-tiny-test-images.md) (tiny images), [05](../../go-gate-speed/issues/05-task-cut-the-per-test-file-setup.md) (shared data folder), [06](../../go-gate-speed/issues/06-task-cut-the-waits-in-the-browser-tests.md) (poll intervals), [07](../../go-gate-speed/issues/07-task-tune-the-chromium-build-and-flags.md) (Chromium flags), [10](../../go-gate-speed/issues/10-task-reuse-a-warm-browser-context.md) (warm context and fixed origin) and [18](../../go-gate-speed/issues/18-task-measure-the-worker-count-again.md) (worker count). This plan stays as the context those tickets cite.

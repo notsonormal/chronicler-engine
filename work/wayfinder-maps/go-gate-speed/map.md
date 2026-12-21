@@ -1,0 +1,43 @@
+# Map: Make the Go gate fast
+
+Labels: wayfinder:map
+Status: open
+
+## Destination
+
+The full Go gate (`scripts/gate.sh` in the Go repo) runs as fast as it can on `minipc`, and it has no flakes. Every reasonable way to cut its time has been tried on a branch and measured. The owner has ruled on each result, including each coverage trade. The chosen set is merged into Go `main`, or waits for the switch where it edits a frozen shared file. The work stops when each remaining idea saves less than about 5 s of gate time or adds a flake (owner, 2026-12-21).
+
+## Notes
+
+- **Why this map.** At Go `main` `346d68d` the full gate took 307 s under load: about 135 s of Go steps and about 170 s of browser tests (219 Playwright tests on 2 workers). That is about the same time as the Rust gate. The owner wants a clear cut, and he gave this map a week of agent time (2026-12-21). He chose a map of its own instead of more tickets on the [Go-port map](../go-port/map.md).
+- **Owner decisions, 2026-12-21.**
+  - Scope is the whole gate: the browser step first, then the Go steps, then the order and overlap of the steps.
+  - Try every idea first and judge it after. An experiment may change what the gate proves (run only the tests a change can reach, reuse an earlier pass, move browser tests to Go HTTP tests, share one engine per worker). Each result carries a label: **same coverage** or **coverage trade**. The owner rules on the trades at the end.
+  - Experiment branches may edit the frozen shared files (`docs/specs/`, `assets/`). Those edits never merge into Go `main` before the switch.
+  - No hard target. A stretch goal is a full gate of about 2 minutes on a quiet machine [guessed reachable].
+  - Playwright retries stay at 0. A browser change counts only after 3 full browser runs in a row pass with no failure.
+  - Chromium and Playwright are not fixed. Survey newer engines and drivers, including AI-oriented ones, and try the best on real tests.
+- **Inputs.** [Browser speed research](../go-port/assets/browser-speed-research.md) (per-test cost breakdown at Go `dfdd654`); the Answer of [go-port ticket 35](../go-port/issues/35-build-cut-browser-step-time.md) (what already landed at Go `346d68d`); the plans of go-port tickets [36](../go-port/issues/36-build-cut-browser-chromium-and-harness-overhead.md), [37](../go-port/issues/37-build-replace-browser-mock-delays-with-gates.md) and [38](../go-port/issues/38-task-rebalance-browser-test-pyramid-after-switch.md), which this map split into its tickets; the Go repo's `ENVIRONMENT.md` and `scripts/gate.sh`.
+- **The Go repo.** `/workspace/chronicler-engine-go`, toolchain via `export PATH="$HOME/.local/go/bin:$HOME/.local/share/mise/shims:$PATH"`. Linked worktrees go in `/workspace/worktrees/chronicler-engine-go/<name>/`. Every branch name, commit, comment, test and doc there must pass `./scripts/public_check.sh` with 0 findings: never write a ticket number, `ticket`, `issue <n>`, `wayfinder`, `go-port`, `work/`, `/workspace` or `/home/` in the Go repo. The Go repo never gets a ticket or a `work/` path.
+- **Branches.** [Ticket 01](issues/01-task-build-the-benchmark-and-measure-the-baseline.md) creates the integration branch `speed/integration` from Go `main` `346d68d`. Each experiment works on `speed/<name>` in its own worktree, branched from the tip of `speed/integration`, and pushes it to `origin`. The coordinator merges a kept experiment into `speed/integration`, so later experiments measure on top of it. Nothing merges into Go `main` until the owner rules ([ticket 19](issues/19-grilling-choose-what-goes-into-go-main.md)). A dropped experiment keeps its pushed branch.
+- **Measuring.** Use the benchmark of ticket 01 (its Answer names the command). One timing run at a time on the machine: each run holds the gate slot (`scripts/gate_slot.py`) or the browser slot. Other agents share the 3-CPU quota, so alternate the baseline and the variant (A, B, A, B, ...), record the load and the cgroup CPU throttling of each run, and report the median and the spread. A saving counts when it is larger than the spread. The baseline of an experiment is the `speed/integration` commit it branched from.
+- **The Answer of an experiment ticket** gives: the branch and commit, a table of baseline and variant times, the flake runs, peak memory where it changed, the verdict (keep or drop) with its reason, and the label (same coverage or coverage trade, with what the trade loses).
+- **Machine.** `minipc`: 4 vCPUs visible, a 3-CPU cgroup quota, an 8 GiB memory cap, `/dev/shm` 1 GiB. Raw data goes in `~/.local/share/chronicler-evidence/go-gate-speed/`.
+- **Evidence rules.** Mark each claim known, inferred or guessed. A known claim cites a commit or a measurement file.
+- **Coordinator.** At most two experiments that run timing benchmarks work at the same time, so that their builds do not spoil each other's numbers. Read-only and web research tickets can run beside them.
+
+## Decisions so far
+
+<!-- one line per closed ticket -->
+
+## Not yet specified
+
+- **The final builds.** Which tickets carry the chosen changes into Go `main`, and which wait for the switch (spec and `assets/` edits). This graduates after [ticket 19](issues/19-grilling-choose-what-goes-into-go-main.md).
+- **Coverage trades in the Go steps.** Running `-race` only on the packages that use concurrency, or running lint only on changed packages. Specify them once [ticket 14](issues/14-task-profile-and-cut-the-go-steps.md) shows what each Go step costs.
+- **A full move to another browser tool.** If [ticket 12](issues/12-task-try-other-browser-tools-on-real-tests.md) finds a tool that is clearly faster on real tests, porting all 219 tests is a large piece of work of its own.
+- **Gate tiers for agents.** Whether agents should run a smaller gate between changes and the full gate only before a merge. This depends on how fast the full gate becomes.
+
+## Out of scope
+
+- **The Rust gate (`python build.py`).** The Rust version retires at the switch.
+- **`scripts/tla_verify.sh`.** It runs on demand, not in the gate.

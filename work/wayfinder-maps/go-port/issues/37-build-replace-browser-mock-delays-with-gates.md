@@ -1,7 +1,7 @@
 # Build: replace browser mock delay_ms sleeps with deterministic hold gates
 
 Type: build
-Status: open
+Status: resolved
 Blocked by: 35
 
 ## Question
@@ -63,3 +63,7 @@ Can we remove the ~`25+ s` of real wall-clock `delay_ms` sleeps in `tests/browse
 2. All finite `delay_ms` sleeps listed in Context are converted to deterministic hold/release in `tests/browser/*.spec.ts` with all busy-state assertions intact.
 3. Two consecutive `python3 tests/browser/run.py` runs pass `219/219` with `0` retries, full `./scripts/gate.sh` (including triggered TLA+ traces) passes green, and `./scripts/public_check.sh` reports `0` findings.
 4. Merged to Go `main` and pushed, with before/after timings (including `rewrite.spec.ts:117` and `501` and full browser wall time) recorded in the Answer.
+
+## Answer
+
+Moved out of this map on 2026-12-21. The owner asked for a map of its own for gate speed, [Make the Go gate fast](../../go-gate-speed/map.md): it became ticket [08](../../go-gate-speed/issues/08-task-replace-mock-delays-with-hold-gates.md), which follows this plan. This plan stays as the context those tickets cite.
