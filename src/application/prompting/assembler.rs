@@ -5,18 +5,21 @@ use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 
 use crate::application::prompting::builders::lore_placement::{LorePlacer, LoreScan};
+use crate::application::prompting::builders::objective_stream::ObjectiveStreamPlacer;
 use crate::application::prompting::builders::sections::{
     always_on_character_ids, build_post_history_prompt, build_system_prompt, render_authors_note,
     render_characters_present_names, render_loaded_lore_block, render_named_description_layer,
-    render_non_blank_layer, render_objective, render_persona_block, render_persona_extras_block,
-    render_world_knowledge_layers, sanitize_for_prompt, WorldKnowledgeLayers, LAYER_SEPARATOR,
-    LOADED_LORE_ADDED_HEADER, LOADED_LORE_POST_CUT_HEADER,
+    render_non_blank_layer, render_nudge, render_objective, render_persona_block,
+    render_persona_extras_block, render_world_knowledge_layers, sanitize_for_prompt,
+    WorldKnowledgeLayers, LAYER_SEPARATOR, LOADED_LORE_ADDED_HEADER, LOADED_LORE_POST_CUT_HEADER,
 };
 use crate::application::prompting::builders::story_memory::{render_story_memory_fit, MemorySpace};
 use crate::application::prompting::token_budget::{
     estimate_tokens, message_tokens, TokenBudget, MESSAGE_OVERHEAD_TOKENS,
 };
-use crate::application::prompting::types::{CharacterContext, OptionsBlock, RewriteBlock};
+use crate::application::prompting::types::{
+    CharacterContext, ObjectiveCheckBlock, OptionsBlock, RewriteBlock,
+};
 use crate::domain::model::card_change::CardChanges;
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::history_cut::HistoryCut;
@@ -29,6 +32,7 @@ use crate::domain::model::prompt_preset::PromptPreset;
 use crate::domain::model::rewrite::{ChatLine, DraftOf};
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense};
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
+use crate::domain::model::state::objective_progress::ObjectiveProgress;
 use crate::domain::model::template::TemplateVars;
 use crate::domain::model::world::WorldCard;
 use crate::error::EngineError;
@@ -59,18 +63,28 @@ pub struct PromptContext<'a> {
     pub loaded_entries: &'a LoadedEntries,
     pub held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
     pub authors_note: &'a str,
-    /// The current Objective. A call that must not see a direction blanks it.
-    pub objective: Option<&'a Objective>,
+    /// The current Objectives in the order of the World's list. A call that must not see a
+    /// direction leaves it empty.
+    pub current_objectives: &'a [Objective],
+    pub objective_progress: &'a ObjectiveProgress,
+    /// Due nudge texts in the order of the World's Triggers. A call that must not see a
+    /// direction leaves it empty.
+    pub nudges: &'a [String],
     pub rewrite: Option<RewriteBlock<'a>>,
     pub options: Option<OptionsBlock<'a>>,
+    pub objective_check: Option<ObjectiveCheckBlock<'a>>,
 }
 
 const OPTIONS_FALLBACK_SYSTEM_PROMPT: &str = "You write pickable next options for {{user}} in a \
 story. Offer exactly {{option_count}} distinct, grounded options for what {{user}} can say or \
 do next in the current scene. Write only what {{user}} says, thinks, or does, in \
-{{narrative_perspective}} person and {{narrative_tense}} tense. Output ONLY exactly \
-{{option_count}} `<Suggestion>...</Suggestion>` blocks, one per option, with no wrapper tags, \
-preamble, or extra commentary.";
+{{narrative_perspective}} person and {{narrative_tense}} tense. Everything outside the story \
+prose, {{user}}'s Persona card, and established relationships with {{user}} is narrator reference \
+only — including lore, map data, Character cards, Objectives, and nudges. Write only from what \
+{{user}} has directly seen, heard, or already knows in the story: refer to unintroduced people \
+and unseen places only by what the prose shows, never by reference names or unrevealed facts. \
+Output ONLY exactly {{option_count}} `<Suggestion>...</Suggestion>` blocks, one per option, with \
+no wrapper tags, preamble, or extra commentary.";
 
 const OPTIONS_CLOSING_LINE: &str = "Based on the scene above, respond with options in the format \
 the system instructions specify. Each option is a possible player move — something the protagonist \
@@ -164,7 +178,11 @@ impl PromptAssembler {
             .template_vars
             .clone()
             .with_perspective_and_tense(context.narrative_perspective, context.narrative_tense)
-            .with_response_length(preset.response_length.unwrap_or_default());
+            .with_response_length(preset.response_length.unwrap_or_default())
+            .with_story_frame_and_writing_style(
+                &context.world.story_frame,
+                &context.world.writing_style,
+            );
         if let Some(options) = context.options {
             template_vars = template_vars.with_option_count(options.option_count);
         }
@@ -199,9 +217,12 @@ impl PromptAssembler {
             loaded_entries: context.loaded_entries,
             held_by_repeating_triggers: context.held_by_repeating_triggers,
             authors_note: context.authors_note,
-            objective: context.objective,
+            current_objectives: context.current_objectives,
+            objective_progress: context.objective_progress,
+            nudges: context.nudges,
             rewrite: context.rewrite,
             options: context.options,
+            objective_check: context.objective_check,
             world_knowledge,
             always_on_ids,
             lore_scan,
@@ -243,9 +264,12 @@ impl<'a> PromptContext<'a> {
             loaded_entries: LoadedEntries::none(),
             held_by_repeating_triggers: Self::empty_held(),
             authors_note: "",
-            objective: None,
+            current_objectives: &[],
+            objective_progress: ObjectiveProgress::none(),
+            nudges: &[],
             rewrite: None,
             options: None,
+            objective_check: None,
         }
     }
 
@@ -269,6 +293,13 @@ impl<'a> PromptContext<'a> {
         self
     }
 
+    pub fn with_objective_check(mut self, objective_check: ObjectiveCheckBlock<'a>) -> Self {
+        self.objective_check = Some(objective_check);
+        self.current_objectives = &[];
+        self.nudges = &[];
+        self
+    }
+
     pub fn with_memory_entries(mut self, memory_entries: &'a MemoryEntries) -> Self {
         self.memory_entries = memory_entries;
         self
@@ -284,8 +315,18 @@ impl<'a> PromptContext<'a> {
         self
     }
 
-    pub fn with_objective(mut self, objective: Option<&'a Objective>) -> Self {
-        self.objective = objective;
+    pub fn with_objectives(mut self, objectives: &'a [Objective]) -> Self {
+        self.current_objectives = objectives;
+        self
+    }
+
+    pub fn with_objective_progress(mut self, progress: &'a ObjectiveProgress) -> Self {
+        self.objective_progress = progress;
+        self
+    }
+
+    pub fn with_nudges(mut self, nudges: &'a [String]) -> Self {
+        self.nudges = nudges;
         self
     }
 
@@ -298,7 +339,8 @@ impl<'a> PromptContext<'a> {
         self.impersonate = impersonate;
         if impersonate {
             self.guide = None;
-            self.objective = None;
+            self.current_objectives = &[];
+            self.nudges = &[];
         }
         self
     }
@@ -332,9 +374,12 @@ struct LayerRenderer<'a> {
     loaded_entries: &'a LoadedEntries,
     held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
     authors_note: &'a str,
-    objective: Option<&'a Objective>,
+    current_objectives: &'a [Objective],
+    objective_progress: &'a ObjectiveProgress,
+    nudges: &'a [String],
     rewrite: Option<RewriteBlock<'a>>,
     options: Option<OptionsBlock<'a>>,
+    objective_check: Option<ObjectiveCheckBlock<'a>>,
     world_knowledge: WorldKnowledgeLayers,
     always_on_ids: BTreeSet<String>,
     lore_scan: LoreScan,
@@ -566,6 +611,13 @@ impl<'a> LayerRenderer<'a> {
             );
         let placements =
             placer.resolve_lore_placements(kept_from, first_kept, &handled_before_kept);
+        let objective_placements = ObjectiveStreamPlacer {
+            world: self.world,
+            history: self.history,
+            progress: self.objective_progress,
+            template_vars: &resolved.template_vars,
+        }
+        .resolve(kept_from, first_kept);
 
         let mut visible_partners = self.always_on_ids.clone();
         let mut before = self.before_layers(&resolved);
@@ -580,6 +632,7 @@ impl<'a> LayerRenderer<'a> {
                 &resolved.template_vars,
             ));
         }
+        before.extend(objective_placements.at_opening);
         before.push(story_memory);
         if !handled_before_kept.is_empty() {
             LorePlacer::extend_visible_partners(&mut visible_partners, &handled_before_kept);
@@ -587,12 +640,26 @@ impl<'a> LayerRenderer<'a> {
         if !post_cut_lore.is_empty() {
             before.push(post_cut_lore);
         }
+        before.extend(objective_placements.post_cut);
         if kept.is_empty() {
             before.push(Self::empty_history_layer(entries.is_empty()));
         }
 
-        let per_kept_blocks =
+        let mut per_kept_blocks =
             placer.render_per_kept_blocks(&placements.per_kept, &mut visible_partners);
+        for (lore_block, objective_block) in per_kept_blocks
+            .iter_mut()
+            .zip(objective_placements.per_kept)
+        {
+            if objective_block.is_empty() {
+                continue;
+            }
+            if lore_block.is_empty() {
+                *lore_block = objective_block;
+            } else {
+                *lore_block = format!("{lore_block}\n{objective_block}");
+            }
+        }
         let mut prompted_entries: BTreeSet<LoadedEntryKey> = placements
             .at_opening
             .iter()
@@ -601,6 +668,7 @@ impl<'a> LayerRenderer<'a> {
             .filter(|key| placer.renders_keyed_entry(key))
             .cloned()
             .collect();
+        prompted_entries.extend(objective_placements.prompted_entries);
         let mut parts = vec![
             PromptPart::system(resolved.system_prompt.as_ref()),
             PromptPart::user(Self::join_layers(before)),
@@ -722,11 +790,21 @@ impl<'a> LayerRenderer<'a> {
     }
 
     fn fixed_after_layers(&self, resolved: &ResolvedCards<'_>) -> Vec<String> {
+        let include_directions = self.objective_check.is_none();
         vec![
             self.render_game_state_layer(&resolved.template_vars),
             self.render_characters_present_layer(),
             self.render_authors_note_layer(&resolved.template_vars),
-            self.render_objective_layer(&resolved.template_vars),
+            if include_directions {
+                self.render_objective_layer(&resolved.template_vars)
+            } else {
+                String::new()
+            },
+            if include_directions {
+                self.render_nudge_layer(&resolved.template_vars)
+            } else {
+                String::new()
+            },
             resolved.post_history_prompt.as_ref().to_string(),
         ]
     }
@@ -747,6 +825,11 @@ impl<'a> LayerRenderer<'a> {
             layers.push(Self::render_options_direction(options.direction));
             layers.push(resolved.world_knowledge.closing_line.to_string());
             layers.push(OPTIONS_CLOSING_LINE.to_string());
+            return layers;
+        }
+        if let Some(objective_check) = &self.objective_check {
+            let mut layers = self.fixed_after_layers(resolved);
+            layers.push(objective_check.question.to_string());
             return layers;
         }
         let input_in_history = last_kept.is_some_and(|entry| {
@@ -816,7 +899,11 @@ impl<'a> LayerRenderer<'a> {
     }
 
     fn render_objective_layer(&self, vars: &TemplateVars) -> String {
-        render_objective(self.objective, vars)
+        render_objective(self.current_objectives, vars)
+    }
+
+    fn render_nudge_layer(&self, vars: &TemplateVars) -> String {
+        render_nudge(self.nudges, vars)
     }
 
     fn render_persona_layer(&self, resolved: &ResolvedCards<'_>) -> String {

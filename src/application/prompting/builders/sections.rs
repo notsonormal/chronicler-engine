@@ -73,7 +73,7 @@ pub(crate) fn render_non_blank_layer(open: &str, lead: &str, body: &str, close: 
     format!("{open}\n{lead}{body}\n{close}\n")
 }
 
-/// Author's Note is configuration like a preset, so it renders template variables and is not sanitized.
+/// Trusted configuration (like a preset), so `vars.render` runs without `sanitize_for_prompt`.
 pub(crate) fn render_authors_note(authors_note: &str, vars: &TemplateVars) -> String {
     let note = vars.render(authors_note);
     render_non_blank_layer("<AuthorsNote>", "", note.trim(), "</AuthorsNote>")
@@ -81,19 +81,35 @@ pub(crate) fn render_authors_note(authors_note: &str, vars: &TemplateVars) -> St
 
 const OBJECTIVE_LEAD_IN: &str = "Where the author wants the story to go next. It has not happened unless the story above shows it.\n";
 
-/// The direction is data of the World's author, so it renders template variables like the
-/// Author's Note and is not sanitized.
-pub(crate) fn render_objective(objective: Option<&Objective>, vars: &TemplateVars) -> String {
-    let Some(objective) = objective else {
-        return String::new();
-    };
-    let direction = vars.render(&objective.direction);
+/// Trusted World author data, so `vars.render` runs without `sanitize_for_prompt`.
+pub(crate) fn render_objective(objectives: &[Objective], vars: &TemplateVars) -> String {
+    let directions = objectives
+        .iter()
+        .map(|objective| vars.render(&objective.direction))
+        .map(|direction| direction.trim().to_string())
+        .filter(|direction| !direction.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n\n");
     render_non_blank_layer(
         "<Objective>",
         OBJECTIVE_LEAD_IN,
-        direction.trim(),
+        &directions,
         "</Objective>",
     )
+}
+
+const NUDGE_LEAD_IN: &str = "The narrator may let the Characters or the world bring this up, and the player may decline it.\n";
+
+/// Trusted World author data, so `vars.render` runs without `sanitize_for_prompt`.
+pub(crate) fn render_nudge(nudges: &[String], vars: &TemplateVars) -> String {
+    let body = nudges
+        .iter()
+        .map(|nudge| vars.render(nudge))
+        .map(|nudge| nudge.trim().to_string())
+        .filter(|nudge| !nudge.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    render_non_blank_layer("<Nudge>", NUDGE_LEAD_IN, &body, "</Nudge>")
 }
 
 pub(crate) fn build_post_history_prompt(preset: &PromptPreset, vars: &TemplateVars) -> String {
@@ -130,6 +146,47 @@ pub(crate) fn render_memory_entry(entry: &MemoryEntry) -> String {
 pub(crate) const DRAMATIC_IRONY_CLOSING_LINE: &str = "Each Character speaks only from what she has seen or been told in the story. Secrets work as dramatic irony: they shape how their owner acts, as subtext, until the story reveals them.";
 pub(crate) const LOADED_LORE_ADDED_HEADER: &str = "Added to the story here:";
 pub(crate) const LOADED_LORE_POST_CUT_HEADER: &str = "Still active from earlier in the story:";
+pub(crate) const OBJECTIVE_STARTED_HEADER: &str = "Background material for this part of the story (it has not happened unless the story shows it):";
+pub(crate) const OBJECTIVE_POST_CUT_HEADER: &str = "Still active from earlier in the story (background material; it has not happened unless the story shows it):";
+
+pub(crate) fn render_objective_started(
+    world: &WorldCard,
+    objective: &Objective,
+    header: &str,
+    vars: &TemplateVars,
+) -> (String, BTreeSet<LoadedEntryKey>) {
+    let mut rendered_keys = BTreeSet::new();
+    let mut sections = Vec::new();
+    for lore_key in &objective.material {
+        let entry_key = LoadedEntryKey::Lore(lore_key.clone());
+        if !world.lorebook.is_keyed_entry(&entry_key) {
+            continue;
+        }
+        let Some(entry) = world.lorebook.entry(lore_key) else {
+            continue;
+        };
+        if rendered_keys.insert(entry_key) {
+            sections.push(render_lore_entry(entry, vars));
+        }
+    }
+    let block = if sections.is_empty() {
+        format!(
+            "<ObjectiveStarted>\nObjective: {}\n</ObjectiveStarted>\n",
+            objective.key
+        )
+    } else {
+        format!(
+            "<ObjectiveStarted>\nObjective: {}\n{header}\n{}\n</ObjectiveStarted>\n",
+            objective.key,
+            sections.join(LAYER_SEPARATOR)
+        )
+    };
+    (block, rendered_keys)
+}
+
+pub(crate) fn render_objective_ended(key: &str, status: &str) -> String {
+    format!("<ObjectiveEnded>\nObjective: {key}\nStatus: {status}\n</ObjectiveEnded>\n")
+}
 
 #[derive(Clone)]
 pub(crate) struct WorldKnowledgeLayers {

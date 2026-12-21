@@ -681,3 +681,12 @@ When the client POST /status/reset-busy
 Then the status display answers Ready with no failure line
 And Game A's story log holds no Message of that Job
 ```
+
+#### Scenario 55: A Save of the Game settings preserves a custom Objective check preset when a partial form omits it
+
+```gherkin
+Given an active Game created or saved with a custom Objective check preset
+When the client POST /games/{game_id}/settings with valid Game settings that omit objective_check_preset_id
+Then the response status is "200 OK"
+And the Game keeps its custom Objective check preset
+```

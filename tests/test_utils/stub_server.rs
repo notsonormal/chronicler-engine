@@ -370,6 +370,7 @@ fn presets_html(presets: &StubPresets) -> String {
     let libraries = PresetLibraries {
         system: presets.system_presets(),
         quantifier: presets.quantifier_presets(),
+        objective_check: Vec::new(),
         impersonate: presets.impersonate_presets(),
         options: Vec::new(),
     };

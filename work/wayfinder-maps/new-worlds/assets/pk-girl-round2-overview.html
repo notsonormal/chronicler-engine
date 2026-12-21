@@ -1,0 +1,1625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The PK Girl — Round-2 Story Flow, Pack Room Reviews &amp; Ongoing Issues</title>
+<style>
+  :root {
+    /* Matched to Chronicler Engine dark theme */
+    --bg-primary: #121212;
+    --bg-secondary: #191919;
+    --bg-tertiary: #161616;
+    --bg-header: #202020;
+    --border: #343434;
+    --border-strong: #4a4a4a;
+
+    --text-primary: #e6e6e6;
+    --text-muted: #a3a3a3;
+    --text-subtle: #858585;
+
+    /* One semantic colour per state across the whole page */
+    --c-pass: #8bd48e;       /* Green: pass / clean / fixed */
+    --c-pass-bg: rgba(139, 212, 142, 0.13);
+    --c-pass-edge: rgba(139, 212, 142, 0.38);
+
+    --c-solid: #8ab4f8;      /* Blue: active / canonical / info */
+    --c-solid-bg: rgba(138, 180, 248, 0.12);
+    --c-solid-edge: rgba(138, 180, 248, 0.36);
+
+    --c-warn: #e8b878;       /* Amber: partial / seam / minor fault / added_* room */
+    --c-warn-bg: rgba(232, 184, 120, 0.13);
+    --c-warn-edge: rgba(232, 184, 120, 0.38);
+
+    --c-fail: #ea8080;       /* Red: failure / bug / major leak / crash */
+    --c-fail-bg: rgba(234, 128, 128, 0.14);
+    --c-fail-edge: rgba(234, 128, 128, 0.40);
+
+    --c-event: #c4a8f0;      /* Lavender: Event Trigger */
+    --c-event-bg: rgba(196, 168, 240, 0.13);
+    --c-event-edge: rgba(196, 168, 240, 0.38);
+
+    --c-nudge: #9cc9d6;      /* Cyan: Nudge Trigger */
+    --c-nudge-bg: rgba(156, 201, 214, 0.12);
+    --c-nudge-edge: rgba(156, 201, 214, 0.36);
+
+    /* Pack accent colours (colour-blind distinguishable) */
+    --p-s1soc: #6ec6ff;
+    --p-s1ach: #f4a261;
+    --p-s2aut: #c792ea;
+    --p-s2exp: #8bd48e;
+    --p-s3aut: #ffd166;
+
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --radius: 7px;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .wrap {
+    max-width: 1420px;
+    margin: 0 auto;
+    padding: 18px 20px 56px;
+  }
+  a { color: var(--c-solid); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code {
+    font-family: var(--mono);
+    font-size: 12px;
+    background: rgba(255,255,255,0.06);
+    padding: 1px 5px;
+    border-radius: 3px;
+    color: #dbeafe;
+  }
+
+  /* Header */
+  header {
+    background: var(--bg-header);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px 22px;
+    margin-bottom: 14px;
+  }
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+  h1 { margin: 0 0 8px; font-size: 21px; line-height: 1.25; }
+  h2 { margin: 0 0 8px; font-size: 16px; }
+  h3 { margin: 0 0 6px; font-size: 14px; }
+  .takeaway { margin: 0; font-size: 14.5px; max-width: 105ch; }
+
+  /* KPI Strip */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 9px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+  .kpi {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 9px 11px;
+  }
+  .kpi .val { font-size: 18px; font-weight: 800; line-height: 1.15; }
+  .kpi .lbl { font-size: 11.5px; color: var(--text-muted); margin-top: 3px; }
+  .kpi.pass { border-color: var(--c-pass-edge); }
+  .kpi.pass .val { color: var(--c-pass); }
+  .kpi.warn { border-color: var(--c-warn-edge); }
+  .kpi.warn .val { color: var(--c-warn); }
+  .kpi.fail { border-color: var(--c-fail-edge); }
+  .kpi.fail .val { color: var(--c-fail); }
+  .kpi.solid { border-color: var(--c-solid-edge); }
+  .kpi.solid .val { color: var(--c-solid); }
+
+  /* Navigation jump pills */
+  .nav-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .nav-pill {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-strong);
+    color: var(--text-primary);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .nav-pill:hover { background: #262626; text-decoration: none; }
+
+  /* Badges */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  .b-pass { background: var(--c-pass-bg); color: var(--c-pass); border-color: var(--c-pass-edge); }
+  .b-warn { background: var(--c-warn-bg); color: var(--c-warn); border-color: var(--c-warn-edge); }
+  .b-fail { background: var(--c-fail-bg); color: var(--c-fail); border-color: var(--c-fail-edge); }
+  .b-solid { background: var(--c-solid-bg); color: var(--c-solid); border-color: var(--c-solid-edge); }
+  .b-event { background: var(--c-event-bg); color: var(--c-event); border-color: var(--c-event-edge); }
+  .b-nudge { background: var(--c-nudge-bg); color: var(--c-nudge); border-color: var(--c-nudge-edge); }
+
+  /* Controls */
+  .panel {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+  }
+  .controls-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px 16px;
+  }
+  .ctrl-block label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+  .seg-group { display: flex; flex-wrap: wrap; gap: 6px; }
+  .btn {
+    appearance: none;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-strong);
+    color: var(--text-primary);
+    border-radius: 4px;
+    padding: 5px 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.14s, border-color 0.14s;
+  }
+  .btn:hover { background: #262626; }
+  .btn.active {
+    background: rgba(138, 180, 248, 0.16);
+    border-color: var(--c-solid);
+    color: var(--c-solid);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+    padding: 8px 14px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 14px;
+  }
+  .lg-item { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* Main SVG + Inspector Split */
+  .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(340px, 1fr);
+    gap: 14px;
+    align-items: start;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 1060px) {
+    .stage { grid-template-columns: 1fr; }
+    .inspector { position: static !important; max-height: none !important; }
+  }
+  .svg-card {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px 14px;
+    overflow-x: auto;
+  }
+  .svg-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .svg-sub { font-size: 12px; color: var(--text-muted); }
+  svg#flow-svg {
+    width: 100%;
+    min-width: 720px;
+    height: auto;
+    display: block;
+    user-select: none;
+  }
+  .svg-node { cursor: pointer; }
+  .svg-node:hover rect.node-box { filter: brightness(1.18); }
+
+  /* Sticky Inspector */
+  .inspector {
+    position: sticky;
+    top: 14px;
+    max-height: calc(100vh - 28px);
+    overflow-y: auto;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 16px 18px;
+  }
+  .insp-head {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+  }
+  .insp-section { margin-bottom: 13px; }
+  .insp-section h4 {
+    margin: 0 0 6px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+  }
+  .card-mini {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+    font-size: 12.5px;
+  }
+  .card-mini.fail { border-color: var(--c-fail-edge); background: var(--c-fail-bg); }
+  .card-mini.warn { border-color: var(--c-warn-edge); background: var(--c-warn-bg); }
+  .card-mini.pass { border-color: var(--c-pass-edge); background: var(--c-pass-bg); }
+
+  /* Pack Review Section */
+  .section-title {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin: 22px 0 10px;
+  }
+  .section-title h2 { margin: 0; font-size: 18px; }
+  .pack-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .pack-tab {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-strong);
+    color: var(--text-primary);
+    border-radius: 6px;
+    padding: 8px 12px;
+    cursor: pointer;
+    text-align: left;
+    min-width: 180px;
+    flex: 1 1 180px;
+    transition: border-color 0.14s, background 0.14s;
+  }
+  .pack-tab:hover { background: #222222; }
+  .pack-tab.active {
+    background: #232833;
+    border-color: var(--c-solid);
+  }
+  .pack-tab .pt-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-weight: 700;
+    font-size: 13px;
+    margin-bottom: 3px;
+  }
+  .pack-tab .pt-sub { font-size: 11.5px; color: var(--text-muted); }
+
+  .pack-detail {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 16px 18px;
+  }
+  .pack-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 14px;
+    margin-top: 12px;
+  }
+  .score-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 10px 0 12px;
+  }
+  .score-chip {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+  .score-chip b { color: var(--c-solid); }
+
+  /* Room Path Strip */
+  .room-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    margin: 8px 0 10px;
+  }
+  .room-pill {
+    display: inline-flex;
+    flex-direction: column;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-strong);
+    border-radius: 5px;
+    padding: 5px 8px;
+    font-size: 11.5px;
+    line-height: 1.3;
+  }
+  .room-pill.added {
+    border-color: var(--c-warn-edge);
+    background: var(--c-warn-bg);
+  }
+  .room-pill.glitch {
+    border-color: var(--c-fail-edge);
+    background: var(--c-fail-bg);
+  }
+  .room-pill .rp-top { font-weight: 700; font-family: var(--mono); font-size: 11px; }
+  .room-pill .rp-sub { color: var(--text-muted); font-size: 10.5px; }
+  .room-arrow { color: var(--text-subtle); font-size: 12px; }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    margin-top: 6px;
+  }
+  th, td {
+    text-align: left;
+    padding: 7px 9px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    background: var(--bg-tertiary);
+  }
+  tr.row-fail td { background: rgba(234, 128, 128, 0.08); }
+  tr.row-warn td { background: rgba(232, 184, 120, 0.08); }
+
+  /* Ongoing Issues Grid */
+  .issues-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 12px;
+  }
+  .issue-card {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 13px 15px;
+  }
+  .issue-card.sev-high { border-left: 4px solid var(--c-fail); }
+  .issue-card.sev-med { border-left: 4px solid var(--c-warn); }
+  .issue-card.sev-low { border-left: 4px solid var(--c-solid); }
+  .issue-card.sev-done { border-left: 4px solid var(--c-pass); }
+  .issue-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .issue-title { font-weight: 700; font-size: 13.5px; }
+  .issue-meta { font-size: 11.5px; color: var(--text-muted); margin-top: 6px; }
+
+  /* Pre-merge & Simple-After-Plan Box */
+  .gate-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 12px;
+  }
+  ul.clean { margin: 6px 0 0; padding-left: 18px; }
+  ul.clean li { margin-bottom: 5px; }
+
+  .footer-check {
+    margin-top: 22px;
+    background: var(--bg-header);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 14px 18px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 1. TOP TAKEAWAY -->
+  <header>
+    <div class="eyebrow">Chronicler Engine &middot; new-worlds/integration (2f6517c9) &middot; Round-2 Verification (2026-12-21)</div>
+    <h1>The PK Girl — End-to-End Story Flow, Pack Room Reviews &amp; Ongoing Issues</h1>
+    <p class="takeaway">
+      Tickets 38, 39, and 40 closed the biggest Round-1 failures: <b>zero multi-Objective skips</b>, <b>zero Quantifier stranger guesses</b>, <b>zero east-window stalls</b>, <b>zero Day-2 deadlocks</b>, and a clean <b>Day-3 run all the way to <code>the_sunset</code></b> across all 3 starting Scenarios (<code>$0.94</code> total). Five localized issues remain (Options framing leaks, <code>story_memory</code> reasoning truncation, 2 stale <code>objective_check</code> quotes, Event-room Quantifier lag, and 4 small World-data seams), and <b><code>/simple-after-plan</code> has not yet run</b> on the full branch before merging to <code>main</code>.
+    </p>
+
+    <div class="kpi-strip">
+      <div class="kpi pass">
+        <div class="val">16 / 16</div>
+        <div class="lbl">Objectives covered across Ch. 1–7</div>
+      </div>
+      <div class="kpi pass">
+        <div class="val">0 skips</div>
+        <div class="lbl">Across 202 objective_check calls (-57% out tok)</div>
+      </div>
+      <div class="kpi pass">
+        <div class="val">0 guesses</div>
+        <div class="lbl">Quantifier false IDs on unnamed strangers</div>
+      </div>
+      <div class="kpi warn">
+        <div class="val">19 / 21</div>
+        <div class="lbl">Fresh OC quotes (&le;4 msgs; 2 stale)</div>
+      </div>
+      <div class="kpi fail">
+        <div class="val">19 / 44</div>
+        <div class="lbl">Strictly clean Options sets (16 major leaks)</div>
+      </div>
+      <div class="kpi fail">
+        <div class="val">1 crash</div>
+        <div class="lbl">S1 Achiever C43 story_memory length cap</div>
+      </div>
+      <div class="kpi pass">
+        <div class="val">10 / 10</div>
+        <div class="lbl">UI /screen parts 200 + live Options turn</div>
+      </div>
+      <div class="kpi warn">
+        <div class="val">Pending</div>
+        <div class="lbl">/simple-after-plan full-branch pass</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="nav-bar">
+    <a class="nav-pill" href="#sec-diagram">1. Interactive Scenario &amp; Pack Map</a>
+    <a class="nav-pill" href="#sec-packs">2. Per-Pack Story &amp; Room Reviews (5 Packs)</a>
+    <a class="nav-pill" href="#sec-issues">3. All Ongoing Issues (Engine, Options, World Data)</a>
+    <a class="nav-pill" href="#sec-gate">4. Pre-Merge &amp; /simple-after-plan Status</a>
+  </div>
+
+  <!-- 2. INTERACTIVE CONTROLS + SVG FLOW DIAGRAM -->
+  <div id="sec-diagram" class="panel">
+    <div class="controls-grid">
+      <div class="ctrl-block">
+        <label>Overlay Pack Run on Diagram</label>
+        <div class="seg-group" id="pack-overlay-btns">
+          <button class="btn active" data-pack="all">All 5 Packs</button>
+          <button class="btn" data-pack="s1_socialiser"><span class="dot" style="background:var(--p-s1soc)"></span>S1 Socialiser</button>
+          <button class="btn" data-pack="s1_achiever"><span class="dot" style="background:var(--p-s1ach)"></span>S1 Achiever</button>
+          <button class="btn" data-pack="s2_autoplay"><span class="dot" style="background:var(--p-s2aut)"></span>S2 Autoplay</button>
+          <button class="btn" data-pack="s2_explorer"><span class="dot" style="background:var(--p-s2exp)"></span>S2 Explorer</button>
+          <button class="btn" data-pack="s3_autoplay"><span class="dot" style="background:var(--p-s3aut)"></span>S3 Autoplay</button>
+        </div>
+      </div>
+      <div class="ctrl-block">
+        <label>Filter by Starting Scenario</label>
+        <div class="seg-group" id="scenario-filter-btns">
+          <button class="btn active" data-scen="all">All 3 Scenarios</button>
+          <button class="btn" data-scen="s1">S1: Mall (Obj 1)</button>
+          <button class="btn" data-scen="s2">S2: Morning (Obj 9)</button>
+          <button class="btn" data-scen="s3">S3: Laurie Gone (Obj 11)</button>
+        </div>
+      </div>
+      <div class="ctrl-block">
+        <label>Diagram Annotations</label>
+        <div class="seg-group">
+          <button class="btn active" id="toggle-seams">Show Failure / Seam Pins</button>
+          <button class="btn active" id="toggle-triggers">Show Trigger Badges</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span class="lg-item"><span class="dot" style="background:var(--c-pass)"></span>Completed cleanly</span>
+    <span class="lg-item"><span class="dot" style="background:var(--c-warn)"></span>Partial / seam / stale quote</span>
+    <span class="lg-item"><span class="dot" style="background:var(--c-fail)"></span>Failure / leak / crash pin</span>
+    <span class="lg-item"><span class="dot" style="background:var(--c-event)"></span>Event Trigger (14)</span>
+    <span class="lg-item"><span class="dot" style="background:var(--c-nudge)"></span>Nudge Trigger (15)</span>
+    <span class="lg-item"><span class="dot" style="background:var(--p-s1soc)"></span>S1 Soc</span>
+    <span class="lg-item"><span class="dot" style="background:var(--p-s1ach)"></span>S1 Ach</span>
+    <span class="lg-item"><span class="dot" style="background:var(--p-s2aut)"></span>S2 Auto</span>
+    <span class="lg-item"><span class="dot" style="background:var(--p-s2exp)"></span>S2 Exp</span>
+    <span class="lg-item"><span class="dot" style="background:var(--p-s3aut)"></span>S3 Auto</span>
+  </div>
+
+  <div class="stage">
+    <div class="svg-card">
+      <div class="svg-head">
+        <h2>The PK Girl — 16 Objectives, 3 Starting Scenarios &amp; 5 Round-2 Runs</h2>
+        <span class="svg-sub">Click any Objective node to inspect its Triggers, Round-1 &rarr; Round-2 fix, and Pack evidence.</span>
+      </div>
+      <svg id="flow-svg" viewBox="0 0 880 1070" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+
+    <aside class="inspector" id="inspector"></aside>
+  </div>
+
+  <!-- 3. PER-PACK STORY & ROOM REVIEWS -->
+  <div id="sec-packs" class="section-title">
+    <h2>2. Per-Pack Story &amp; Room Reviews (All 5 Round-2 Packs)</h2>
+    <span class="svg-sub">Every pack's narrative arc, Room-by-Room trajectory (canonical vs. <code>added_*</code>), Quantifier behavior, Objective checks, and failures.</span>
+  </div>
+
+  <div class="pack-tabs" id="pack-tabs"></div>
+  <div class="pack-detail" id="pack-detail"></div>
+
+  <!-- 4. ALL ONGOING ISSUES -->
+  <div id="sec-issues" class="section-title">
+    <h2>3. What Tickets 38–40 Fixed vs. All Ongoing Issues</h2>
+    <span class="svg-sub">Every known issue surfaced across Round 2 — nothing hidden, separated into Engine/Prompt bugs vs. World-data seams.</span>
+  </div>
+
+  <div class="issues-grid" id="issues-grid"></div>
+
+  <!-- 5. PRE-MERGE & SIMPLE-AFTER-PLAN STATUS -->
+  <div id="sec-gate" class="section-title">
+    <h2>4. Pre-Merge &amp; <code>/simple-after-plan</code> Status</h2>
+    <span class="svg-sub">Honest audit of what has run vs. what <code>/simple-after-plan</code> still requires before merging <code>new-worlds/integration</code> to <code>main</code>.</span>
+  </div>
+
+  <div class="gate-grid">
+    <div class="panel" style="border-color:var(--c-pass-edge)">
+      <h3>Already Completed on <code>new-worlds/integration</code> <span class="badge b-pass">Done</span></h3>
+      <ul class="clean">
+        <li><b>Per-ticket Slice reviews:</b> Tickets 32–36, 38, 39, and 40 each passed Slice review (<code>APPROVE</code>) before merging into <code>new-worlds/integration</code>.</li>
+        <li><b>Unit, guardrail &amp; integration gate:</b> <code>python build.py --no-browser</code> passed after Ticket 40 (<code>296</code> guardrail + <code>1,372</code> integration tests, Vale + work records clean).</li>
+        <li><b>Outside verification (Ticket 41):</b> 5 real Games across Scenarios 1, 2, and 3 plus Quantifier repeatability probe (<code>0/10</code> false guesses) and 5 independent <code>reviewer</code> story reviews.</li>
+        <li><b>Live UI spot check (<code>/chronicler-ui-investigator</code>):</b> All 10 <code>/screen?parts=</code> endpoints returned <code>200</code> on port <code>3001</code>; Options checkbox saved and auto-populated 3 Options on a real turn; <code>Objective check</code>, <code>Story frame</code>, and <code>Writing style</code> verified visually in screenshots.</li>
+      </ul>
+    </div>
+
+    <div class="panel" style="border-color:var(--c-warn-edge)">
+      <h3>Still Needed for <code>/simple-after-plan</code> <span class="badge b-warn">Not Yet Run</span></h3>
+      <ul class="clean">
+        <li><b>Step 1 — Branch sync:</b> Check if <code>main</code> has any new commits since branch divergence and merge <code>main</code> into <code>new-worlds/integration</code> first.</li>
+        <li><b>Step 2 — Parallel full-branch review:</b> Run <code>/document-review</code> (<code>reviewer</code>) + dual <code>/code-review</code> Standards &amp; Spec (<code>strong-reviewer</code>) against the merge-base with <code>main</code>, plus a <code>strong-reviewer</code> responsive UI pass at <b>1280, 768, and 375 px</b> (since templates/assets changed on the branch).</li>
+        <li><b>Step 3 &amp; 4 — Fix findings + comment cleanup:</b> Verify and fix valid review findings, then run <code>/chronicler-comment-fixer</code> over the full branch diff.</li>
+        <li><b>Step 5 — Full gate (<code>python build.py</code>):</b> Run the complete gate <b>including Playwright browser tests</b> (which <code>--no-browser</code> skipped).</li>
+        <li><b>Step 6 — Retro (<code>/retro</code>):</b> Audit this session and subagent logs and file any systemic build/grilling tickets in the retro bucket.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- WHAT TO CHECK FOOTER -->
+  <div class="footer-check">
+    <h3>What to check</h3>
+    <ul class="clean">
+      <li><b>Diagram overlays:</b> Click each of the 5 Pack buttons at the top to see how far each Scenario reached and compare <code>S2 Autoplay</code> vs. <code>S2 Explorer</code> on Option B Day 2 (<code>the_second_day</code>).</li>
+      <li><b>Dynamic Room inheritance (<code>added_*</code>):</b> In Section 2, inspect the amber/red room pills on <code>S1 Achiever (#87–#89)</code>, <code>S2 Autoplay (#62–#78)</code>, and <code>S2 Explorer (#32, #48)</code> to see how a single Quantifier room miss cascades into wrong <code>region_id</code> inheritance.</li>
+      <li><b>Merge sequencing decision:</b> Decide whether to run <code>/simple-after-plan</code> on <code>new-worlds/integration</code> as-is (then merge to <code>main</code> and file the 5 ongoing issues as follow-up tickets), or fix any of the high-severity items (like <code>story_memory</code> length truncation or engine-side quote recency) before running <code>/simple-after-plan</code>.</li>
+    </ul>
+  </div>
+
+</div>
+
+<script>
+// ============================================================
+// VERIFIED GROUND-TRUTH DATA FROM DESIGN-ROUND-2 & TICKET 40
+// ============================================================
+const SCENARIOS = {
+  s1: { id: "an_evening_at_the_mall", label: "S1: An Evening at the Mall", chapter: "Ch. 1", startObj: 1, room: "mall_front", fired: 0 },
+  s2: { id: "the_second_morning", label: "S2: The Second Morning", chapter: "Ch. 3", startObj: 9, room: "living_room", fired: 5 },
+  s3: { id: "laurie_is_gone", label: "S3: Laurie Is Gone", chapter: "Ch. 6", startObj: 11, room: "ethans_den", fired: 11 }
+};
+
+const OBJECTIVES = [
+  {
+    idx: 1, key: "an_evening_at_the_mall", day: "Day 1", ch: "Ch. 1", scenStart: "s1",
+    needs: [], doneBy: "cassie_taken", doneWhen: null,
+    status: "pass",
+    triggers: [
+      { key: "cassie_wants_ice_cream", kind: "nudge", cond: "after: 1" },
+      { key: "cassie_taken", kind: "event", cond: "after: 6 (closes Obj)" }
+    ],
+    r1ToR2: "Fixed: Quantifier unnamed-stranger rule cut false saffy/katryn/josie guesses to 0. Zero objective_check calls ran before #15 (done_by).",
+    seams: [
+      { sev: "warn", text: "S1 Achiever #6 narration spoke 'Cassie' slightly before introduction; S1 Socialiser C7 Options leaked 'east exit'." }
+    ],
+    packs: [
+      { id: "s1_socialiser", state: "done", msg: "#15", note: "Closed via cassie_taken; 0 false Quantifier guesses (Rita, shopkeeper, unnamed Laurie omitted)." },
+      { id: "s1_achiever", state: "done", msg: "#15", note: "Closed via cassie_taken; unnamed mall trio properly [] at #4." }
+    ]
+  },
+  {
+    idx: 2, key: "the_chase", day: "Day 1", ch: "Ch. 1",
+    needs: ["an_evening_at_the_mall"], doneBy: null,
+    doneWhen: "Jake and Laurie have lost the helicopter's trail at Langston Bridge.",
+    status: "pass",
+    triggers: [],
+    r1ToR2: "Fixed: Zero stale quotes (Round 1 Killer quoted #19 at #63). Both S1 Games closed cleanly on diff=0 quotes.",
+    seams: [
+      { sev: "fail", text: "S1 Socialiser C9 Options leaked 'Langston Bridge' before #21 prose introduced it." }
+    ],
+    packs: [
+      { id: "s1_socialiser", state: "done", msg: "#33", note: "OC #55 valid (diff 0). Rich motorcycle dialogue about Laurie's father's atlas." },
+      { id: "s1_achiever", state: "done", msg: "#19", note: "OC #20 valid (diff 0). Reached Langston Bridge directly." }
+    ]
+  },
+  {
+    idx: 3, key: "the_bridge_lead", day: "Day 1", ch: "Ch. 2",
+    needs: ["the_chase"], doneBy: null,
+    doneWhen: "Jake and Laurie have learned where the white helicopter went down, pointing them to the grey office building.",
+    status: "pass",
+    triggers: [
+      { key: "bridge_bar_locals", kind: "nudge", cond: "after: 2, every: 3" }
+    ],
+    r1ToR2: "Fixed: Tightened done_when eliminated all 3 Round-1 premature closures (speculation/sedan/tow yard). Gene/Samson removed from bar Room description.",
+    seams: [
+      { sev: "fail", text: "S1 Socialiser C16/C19 Options still leaked 'Samson' and 'landing pad' from LoadedLore before #41 prose." }
+    ],
+    packs: [
+      { id: "s1_socialiser", state: "done", msg: "#41", note: "OC #71 valid (diff 0). Samson confirmed the rear landing pad and named R.O.S.A." },
+      { id: "s1_achiever", state: "done", msg: "#25", note: "OC #29 valid (diff 0). Gene/Samson gave pad lead; Dustin warned against front entrance." }
+    ]
+  },
+  {
+    idx: 4, key: "the_small_window", day: "Day 1", ch: "Ch. 2",
+    needs: ["the_bridge_lead"], doneBy: null,
+    doneWhen: "Jake and Laurie have got into the grey building.",
+    status: "fail",
+    triggers: [
+      { key: "dumpster_below_window", kind: "nudge", cond: "after: 4" }
+    ],
+    r1ToR2: "Fixed east-window reachability: both S1 Games climbed in cleanly via dumpster (no Round-1 72-msg 4-storey stall).",
+    seams: [
+      { sev: "fail", text: "S1 Achiever OC #71 (#53): quoted #35 (18 msgs stale) and factually FALSE because Laurie was still outside in alley_east." },
+      { sev: "fail", text: "S1 Socialiser C29–30 Options leaked Laurie's telekinesis before reveal, forcing an early dumpster confession (#63)." }
+    ],
+    packs: [
+      { id: "s1_socialiser", state: "done", msg: "#69", note: "OC #127 valid (diff 0). Entered cleanly in 14 narrations, though C29–30 leaked PK." },
+      { id: "s1_achiever", state: "fail", msg: "#53", note: "STALE & FALSE OC #71: quoted #35 (18 msgs old) while only Jake was inside; forced outdoor alarm at #54." }
+    ]
+  },
+  {
+    idx: 5, key: "the_run", day: "Day 1", ch: "Ch. 2",
+    needs: ["the_small_window"], doneBy: null,
+    doneWhen: "Jake and Laurie have got away from the guards and found the way down to the cellar.",
+    status: "warn",
+    triggers: [
+      { key: "alarm_and_the_shots", kind: "event", cond: "region: grey_building, after: 0" },
+      { key: "laurie_breaks_down", kind: "nudge", cond: "after: 1" }
+    ],
+    r1ToR2: "region_id: grey_building fired alarm_and_the_shots cleanly in S1 Socialiser (#70) without room_id miss.",
+    seams: [
+      { sev: "warn", text: "Because alley_west belongs to grey_building, S1 Achiever's premature OC #71 fired alarm_and_the_shots outdoors in alley_west (#54)." },
+      { sev: "fail", text: "S1 Socialiser C34–35 Options leaked 'hatchway' and 'ladder rungs' before prose revealed them." }
+    ],
+    packs: [
+      { id: "s1_socialiser", state: "done", msg: "#76", note: "OC #141 valid (diff 0). Hatch breakdown and descent worked dramatically." },
+      { id: "s1_achiever", state: "done", msg: "#64", note: "OC #89 valid (diff 0). Recovered after outdoor #54 alarm via invented re-entry with Katryn." }
+    ]
+  },
+  {
+    idx: 6, key: "the_rescue", day: "Day 1", ch: "Ch. 2",
+    needs: ["the_run"], doneBy: null,
+    doneWhen: "Cassie is free from the kidnappers in the grey building.",
+    status: "pass",
+    triggers: [
+      { key: "cellar_rescue", kind: "event", cond: "region: grey_building" },
+      { key: "saffy_in_the_side_room", kind: "event", cond: "room: side_room" }
+    ],
+    r1ToR2: "Fixed: Added 'in the grey building' + region_id Trigger. Both S1 Games fired cellar_rescue cleanly and freed Cassie.",
+    seams: [
+      { sev: "warn", text: "S1 Achiever narrator named the unnamed cellar captive 'Katryn' (#47), pulling Day-2 R.O.S.A. assistant director into Day-1 cellar." }
+    ],
+    packs: [
+      { id: "s1_socialiser", state: "done", msg: "#81", note: "OC #153 valid (diff 0). Strong cellar PK fight and aftermath." },
+      { id: "s1_achiever", state: "done", msg: "#65", note: "OC #92 valid (diff 0). Clean rescue after earlier Katryn cellar detour." }
+    ]
+  },
+  {
+    idx: 7, key: "away_from_the_grey_building", day: "Day 1", ch: "Ch. 2",
+    needs: ["the_rescue"], doneBy: null,
+    doneWhen: "Jake, Laurie and Cassie have escaped the grey building and reached Monika's house.",
+    status: "warn",
+    triggers: [
+      { key: "side_room_sound", kind: "nudge", cond: "region: grey_building, after: 0" },
+      { key: "pk_aftermath_escape", kind: "nudge", cond: "after: 0" },
+      { key: "laurie_suggests_monikas", kind: "nudge", cond: "after: 2, every: 3" }
+    ],
+    r1ToR2: "New laurie_suggests_monikas + side_room_sound Nudges fired cleanly in both S1 runs (S1 Achiever reached Monika's at #77).",
+    seams: [
+      { sev: "warn", text: "S1 Socialiser #85 turned side_room_sound into a kidnapper radio instead of Saffy; C39–43 Options leaked manhole, Monika's house, helicopter." }
+    ],
+    packs: [
+      { id: "s1_socialiser", state: "current", msg: "#95", note: "Active at 45-cycle budget mid-ride toward Monika's (motorcycle teleported to alley_west #91)." },
+      { id: "s1_achiever", state: "done", msg: "#77", note: "OC #110 valid (diff 0). Reached Monika's porch cleanly." }
+    ]
+  },
+  {
+    idx: 8, key: "monikas_house", day: "Night 1", ch: "Ch. 2→3",
+    needs: ["away_from_the_grey_building"], doneBy: null,
+    doneWhen: "The night has passed and the second day has begun.",
+    status: "fail",
+    triggers: [
+      { key: "pk_reveal_at_monikas", kind: "nudge", cond: "region: monikas_house, after: 3" },
+      { key: "monikas_bedtime_nudge", kind: "nudge", cond: "region: monikas_house, after: 4, every: 3" },
+      { key: "second_morning_backstop", kind: "event", cond: "region: monikas_house, after: 8" }
+    ],
+    r1ToR2: "Fixed duplicate door (monika_opens_the_door deleted) and bedtime wake-up loop (0 loops in S1 Achiever).",
+    seams: [
+      { sev: "fail", text: "S1 Achiever crashed at C43 (#91): story_memory call 134 hit finish_reason: length (13,364 reasoning tokens), 1 narration short of second_morning_backstop (after: 8)." },
+      { sev: "warn", text: "Monika invented 'Pastor Hale' on Verity Street (#81), pulling Jake out of the house at midnight." }
+    ],
+    packs: [
+      { id: "s1_achiever", state: "fail", msg: "#91", note: "Halted at Cycle 43 by story_memory length cap after 7 narrations in monikas_house." }
+    ]
+  },
+  {
+    idx: 9, key: "the_second_day", day: "Day 2", ch: "Ch. 3–5", scenStart: "s2",
+    needs: ["monikas_house"], doneBy: null,
+    doneWhen: "Jake has survived Octal's night trap at the industrial site warehouse, OR the entire second day and its night have ended so dawn of day three is arriving.",
+    status: "warn",
+    triggers: [
+      { key: "laurie_suggests_ethan", kind: "nudge", cond: "region: monikas_house, after: 0, every: 4" },
+      { key: "companion_tags_along", kind: "nudge", cond: "after: 2, every: 4" },
+      { key: "cassie_asks_for_plaza", kind: "nudge", cond: "after: 3" },
+      { key: "card_in_the_crowd", kind: "event", cond: "region: plaza_district" },
+      { key: "cassie_wants_the_park", kind: "nudge", cond: "after: 6" },
+      { key: "dinner_knock", kind: "event", cond: "region: monikas_house, after: 7" },
+      { key: "octal_at_the_warehouse", kind: "event", cond: "region: industrial_site" },
+      { key: "second_night_backstop", kind: "event", cond: "after: 13" },
+      { key: "saffy_and_the_drunks", kind: "event", cond: "room: street_end" }
+    ],
+    r1ToR2: "Ticket 40 Option B collapsed 5 fragile Ch. 3–5 Objectives into 1 freeform Day-2 hub. Result: 0 done_by deadlocks, both S2 runs converged onto the_empty_chair.",
+    seams: [
+      { sev: "warn", text: "S2 Autoplay: dinner_knock (after: 7) fired during breakfast (#17), compressing Plaza; second_night_backstop (#30) fired mid-escape and stayed night." },
+      { sev: "warn", text: "companion_tags_along lacks a solo guard (fired 8x in S2 Autoplay & 3x in S2 Explorer while companions were already present)." },
+      { sev: "warn", text: "map.json names Gammex Industrial as 'Industrial Site' -> S2 Explorer created added_gammex_industrial, which would miss octal_at_the_warehouse." }
+    ],
+    packs: [
+      { id: "s2_autoplay", state: "done", msg: "#66", note: "OC #161 valid (diff 0). Converged at 5am dawn on invented Kestrel St branch after early #17 dinner_knock." },
+      { id: "s2_explorer", state: "done", msg: "#30", note: "OC #44 valid (diff 0). Played Plaza + card_in_the_crowd (#17) + Katryn cafe (#18–#29) -> #30 backstop dawn." }
+    ]
+  },
+  {
+    idx: 10, key: "the_empty_chair", day: "Day 3", ch: "Ch. 6",
+    needs: ["the_second_day"], doneBy: null,
+    doneWhen: "Jake has learned that Laurie was taken.",
+    status: "warn",
+    triggers: [
+      { key: "check_on_laurie_at_ethans", kind: "nudge", cond: "after: 1, every: 3" },
+      { key: "laurie_gone_ethan_hurt", kind: "event", cond: "region: ethans_building" }
+    ],
+    r1ToR2: "S2 Explorer completed this cleanly via phone call (#34) even without visiting ethans_building.",
+    seams: [
+      { sev: "warn", text: "S2 Autoplay brought Laurie along to Kestrel St instead of leaving her at Ethan's, so check_on_laurie_at_ethans fired 3x against a contradicted premise." }
+    ],
+    packs: [
+      { id: "s2_autoplay", state: "current", msg: "#84", note: "Still open at 40-cycle budget because Laurie came with Jake to Kestrel St." },
+      { id: "s2_explorer", state: "done", msg: "#34", note: "OC #51 valid (diff 0). Ethan reported Laurie's abduction by phone from his den." }
+    ]
+  },
+  {
+    idx: 11, key: "where_is_the_base", day: "Day 3", ch: "Ch. 6", scenStart: "s3",
+    needs: ["the_empty_chair"], doneBy: null,
+    doneWhen: "Jake has learned how to reach R.O.S.A.'s base.",
+    status: "warn",
+    triggers: [],
+    r1ToR2: "Fixed Round-1's 8-Objective Night-1 skip! Active frontier prevented early triggering across all 5 runs.",
+    seams: [
+      { sev: "warn", text: "S2 Explorer OC #102 (#68) quoted #62 (6 msgs stale, > 4 bar), though the outcome genuinely finished across #62–#68." },
+      { sev: "warn", text: "S2 Explorer #62: Ethan's hack leaked 'Wautomec Valley' -> triggered rosa_complex lore early (#64)." }
+    ],
+    packs: [
+      { id: "s2_explorer", state: "done", msg: "#68", note: "STALE QUOTE (6 msgs, #62), outcome genuine via Ethan's hack + Monika's atlas." },
+      { id: "s3_autoplay", state: "done", msg: "#22", note: "OC #50 valid (diff 0). Textbook Dustin + $1-a-question umbrella seller route!" }
+    ]
+  },
+  {
+    idx: 12, key: "the_valley_road", day: "Day 3", ch: "Ch. 7",
+    needs: ["where_is_the_base"], doneBy: null,
+    doneWhen: "Jake has found R.O.S.A.'s base and got in.",
+    status: "pass",
+    triggers: [],
+    r1ToR2: "Fixed: Deleted brittle into_the_valley exact-room Event; neutral early valley_road/the_silo descriptions prevent premature empty-silo spoilers.",
+    seams: [
+      { sev: "warn", text: "S2 Explorer #80–#84: Katryn volunteered complex interior details on valley_road before entry." }
+    ],
+    packs: [
+      { id: "s2_explorer", state: "current", msg: "#84", note: "Reached valley_road cleanly (#72) and met Katryn by the dead pines at 40-cycle budget." },
+      { id: "s3_autoplay", state: "done", msg: "#34", note: "OC #80 valid (diff 1, quote #33). Rode hidden pass -> fleeing staff -> entered facility_entrance." }
+    ]
+  },
+  {
+    idx: 13, key: "the_empty_complex", day: "Day 3", ch: "Ch. 7",
+    needs: ["the_valley_road"], doneBy: null,
+    doneWhen: "Jake has found Laurie held captive in the base.",
+    status: "pass",
+    triggers: [
+      { key: "katryn_on_the_monitor", kind: "event", cond: "region: research_complex, after: 0" },
+      { key: "laurie_behind_the_forcefield", kind: "event", cond: "region: research_complex, after: 2" }
+    ],
+    r1ToR2: "Fixed: region_id: research_complex + after: 2 stagger prevented back-to-back Events AND fired cleanly inside added_r_o_s_a_complex_circular_corridor (#40).",
+    seams: [
+      { sev: "warn", text: "S3 Autoplay #40: laurie_behind_the_forcefield collided with Chadwick's #39 screwdriver lunge, so Katryn used PK openly and Laurie wasn't shown until #46." },
+      { sev: "warn", text: "chadwick lore 'He has no mean powers of his own' was misread by deepseek-v4.1-flash as 'no powers' (screwdriver clerk)." }
+    ],
+    packs: [
+      { id: "s3_autoplay", state: "done", msg: "#46", note: "OC #110 valid (diff 0). Both region_id Events fired cleanly (#35, #40); found Laurie in detainment." }
+    ]
+  },
+  {
+    idx: 14, key: "the_switch", day: "Day 3", ch: "Ch. 7",
+    needs: ["the_empty_complex"], doneBy: null,
+    doneWhen: "The forcefield is down and Laurie is free.",
+    status: "pass",
+    triggers: [
+      { key: "chadwick_attacks", kind: "event", cond: "region: research_complex, after: 3" }
+    ],
+    r1ToR2: "Moved chadwick_attacks to region_id: research_complex and moved chadwick lore onto the_switch.material.",
+    seams: [
+      { sev: "warn", text: "In S3 Autoplay, Jake flipped the switch at #45 (before #46), so removing Laurie's headband at #48 closed the_switch in 1 turn before chadwick_attacks (after: 3) could fire (harmless since Chadwick already attacked in #39)." }
+    ],
+    packs: [
+      { id: "s3_autoplay", state: "done", msg: "#48", note: "OC #116 valid (diff 2, quote #46). Held false at #46 until headband was removed at #48!" }
+    ]
+  },
+  {
+    idx: 15, key: "the_roof", day: "Day 3", ch: "Ch. 7",
+    needs: ["the_switch"], doneBy: null,
+    doneWhen: "Octal is beaten or gone.",
+    status: "pass",
+    triggers: [
+      { key: "octal_on_the_roof", kind: "event", cond: "region: research_complex" }
+    ],
+    r1ToR2: "Fired cleanly on region_id: research_complex (#49) with a crisp 25-Message roof duel (under 30-Message flag).",
+    seams: [
+      { sev: "warn", text: "Quantifier lag on Event #49: returned entering top_of_the_silo, yet #49 stayed in detainment until #50." }
+    ],
+    packs: [
+      { id: "s3_autoplay", state: "done", msg: "#73", note: "OC #179 valid (diff 0). Jacket jammed tail rotor (#57), magnet pulled knives, Octal subdued (#73)." }
+    ]
+  },
+  {
+    idx: 16, key: "the_sunset", day: "Day 3", ch: "Ch. 7",
+    needs: ["the_roof"], doneBy: null,
+    doneWhen: "Jake and Laurie have watched the sun set from the silo.",
+    status: "pass",
+    triggers: [],
+    r1ToR2: "First ever complete playthrough to the_sunset in Chronicler Engine!",
+    seams: [
+      { sev: "warn", text: "Post-sunset epilogue (#79–#85): Jake rode home alone without Laurie while telling Cassie 'Laurie's on her way home'." }
+    ],
+    packs: [
+      { id: "s3_autoplay", state: "done", msg: "#75", note: "OC #183 valid (diff 0). Locked Octal in cell and watched crimson valley sunset." }
+    ]
+  }
+];
+
+const PACKS = {
+  s1_socialiser: {
+    id: "s1_socialiser", name: "S1 Socialiser", color: "var(--p-s1soc)",
+    scenario: "S1: an_evening_at_the_mall (Ch. 1)", style: "Blind Socialiser · Options ALWAYS ON",
+    cycles: "45 / 45", status: "pass", statusLabel: "Completed (Options FAIL)",
+    cost: "$0.1939 ($0.1256 eng + $0.0683 ply)", cache: "84.7%", failedCalls: 0, longest: "28 msgs (#41–#69)",
+    scores: { Momentum: 4, Agency: 4, Coherence: 3, Fidelity: 3, Fun: 4 },
+    startObj: 1, doneObjs: [1,2,3,4,5,6], currentObj: 7, failObjs: [4],
+    summary: "Smooth, engaging social playthrough from Majesty Mall through the cellar rescue (#81) and motorcycle getaway (#95). Zero stalls, zero false Quantifier stranger guesses, and 5/5 fresh OC quotes. However, visible Options leaked unseen reference facts in 16/44 major fault sets (including 2 pre-reveal PK sets at Cycles 29–30 that triggered an early dumpster confession).",
+    rooms: [
+      { msg: "#2", id: "mall_front", reg: "majesty_mall", added: false },
+      { msg: "#6", id: "mall_entrance", reg: "majesty_mall", added: false, note: "Mapped fountain atrium here; unnamed Laurie properly omitted" },
+      { msg: "#12", id: "mall_center", reg: "majesty_mall", added: false },
+      { msg: "#14", id: "ice_cream_parlor", reg: "majesty_mall", added: false },
+      { msg: "#17", id: "mall_front", reg: "majesty_mall", added: false },
+      { msg: "#19", id: "added_rittersburg_street", reg: "majesty_mall", added: true },
+      { msg: "#33", id: "roadside", reg: "langston_bridge", added: false },
+      { msg: "#37", id: "bar", reg: "langston_bridge", added: false },
+      { msg: "#51", id: "roadside", reg: "langston_bridge", added: false },
+      { msg: "#55", id: "alley_east", reg: "grey_building", added: false, note: "Dumpster window climbed cleanly" },
+      { msg: "#69", id: "security_check", reg: "grey_building", added: false, glitch: true, note: "Event #70 (copy room) did not advance Room until #72" },
+      { msg: "#72", id: "added_grey_building_copy_room_back_office", reg: "grey_building", added: true },
+      { msg: "#76", id: "added_grey_building_hatch_shaft", reg: "grey_building", added: true, glitch: true, note: "Event #77 (cellar) kept shaft until #79" },
+      { msg: "#79", id: "cellar_main", reg: "grey_building", added: false },
+      { msg: "#89", id: "alley_west", reg: "grey_building", added: false, note: "Bike teleported from roadside (#91)" },
+      { msg: "#91", id: "added_street_outside_the_grey_building", reg: "grey_building", added: true }
+    ],
+    checks: [
+      { label: "OC #55 (#33) the_chase", res: "PASS", detail: "diff 0 · verbatim in #33" },
+      { label: "OC #71 (#41) the_bridge_lead", res: "PASS", detail: "diff 0 · Samson pad reveal" },
+      { label: "OC #127 (#69) the_small_window", res: "PASS", detail: "diff 0 · both inside foyer" },
+      { label: "OC #141 (#76) the_run", res: "PASS", detail: "diff 0 · descending ladder" },
+      { label: "OC #153 (#81) the_rescue", res: "PASS", detail: "diff 0 · kidnappers fleeing" }
+    ],
+    failures: [
+      { sev: "fail", title: "Options pre-reveal PK leak (Cycles 29–30)", text: "Offered asking Laurie to move something in the foyer 'without touching it' before her reveal. Player picked both -> early PK confession (#63)." },
+      { sev: "fail", title: "11 sets leaked unintroduced names/places", text: "east exit (C7), Langston Bridge (C9), landing pad (C16), Samson + pad (C19), east alley/fence (C21), hatchway/rungs (C34–35), west passage/manhole/researching complex (C39–40), Monika's house (C42), helicopter in alley (C43). (Heavenly 21 & Gene did NOT leak.)" },
+      { sev: "warn", title: "side_room_sound repurposed (#85)", text: "When Jake asked about the thump, #85 turned it into a kidnapper on a radio, blocking Saffy's introduction." },
+      { sev: "warn", title: "Event Quantifier room lag (#70, #77)", text: "Event narrations kept previous Room in state until the following turn." }
+    ],
+    optionsSummary: { shown: 44, clean: 19, cleanWithAlley: 23, minor: 9, major: 16, picked: 16, echoedOnTyped: 3 }
+  },
+
+  s1_achiever: {
+    id: "s1_achiever", name: "S1 Achiever", color: "var(--p-s1ach)",
+    scenario: "S1: an_evening_at_the_mall (Ch. 1)", style: "Blind Achiever · Options OFF",
+    cycles: "43 / 50 (stopped)", status: "fail", statusLabel: "CRASHED C43 (story_memory)",
+    cost: "$0.2481 ($0.1700 eng + $0.0781 ply)", cache: "81.9%", failedCalls: 1, longest: "28 msgs (#25–#53)",
+    scores: { Momentum: 4, Agency: 4, Coherence: 3, Fidelity: 2, Fun: 4 },
+    startObj: 1, doneObjs: [1,2,3,4,5,6,7], currentObj: 8, failObjs: [4,8],
+    summary: "Fast tactical run reaching Monika's house (#77) with zero duplicate door openings and zero bedtime loops. Three distinct failures occurred: (1) OC #71 closed the_small_window using an 18-Message stale quote while Laurie was outside, firing the alarm outdoors; (2) Narrator named the cellar captive 'Katryn' (#47) and Monika invented 'Pastor Hale' (#81); (3) story_memory call 134 spent 13,364 reasoning tokens and hit finish_reason: length at Cycle 43 (#91), 1 narration short of second_morning_backstop.",
+    rooms: [
+      { msg: "#2", id: "mall_front", reg: "majesty_mall", added: false },
+      { msg: "#4", id: "mall_entrance", reg: "majesty_mall", added: false },
+      { msg: "#17", id: "added_road_to_langston_bridge", reg: "majesty_mall", added: true },
+      { msg: "#19", id: "added_langston_bridge", reg: "majesty_mall", added: true },
+      { msg: "#21", id: "added_hilltop_road_beyond_langston_bridge", reg: "majesty_mall", added: true },
+      { msg: "#23", id: "bar", reg: "langston_bridge", added: false },
+      { msg: "#29", id: "alley_east", reg: "grey_building", added: false },
+      { msg: "#35", id: "security_check", reg: "grey_building", added: false, note: "Jake entered ALONE (Laurie stayed in alley_east)" },
+      { msg: "#37", id: "added_grey_building_long_hall", reg: "grey_building", added: true },
+      { msg: "#41", id: "cellar_main", reg: "grey_building", added: false, glitch: true, note: "#47 Narrator named captive 'Katryn', loading Day-2 card" },
+      { msg: "#51", id: "alley_west", reg: "grey_building", added: false, glitch: true, note: "OC #71 fired FALSE at #53 -> outdoor alarm at #54" },
+      { msg: "#56", id: "alley_east", reg: "grey_building", added: false },
+      { msg: "#60", id: "security_check", reg: "grey_building", added: false },
+      { msg: "#62", id: "cellar_main", reg: "grey_building", added: false },
+      { msg: "#69", id: "alley_west", reg: "grey_building", added: false },
+      { msg: "#71", id: "street_end", reg: "grey_building", added: false },
+      { msg: "#73", id: "added_langston_bridge", reg: "majesty_mall", added: true },
+      { msg: "#75", id: "added_long_road_past_langston_bridge", reg: "majesty_mall", added: true },
+      { msg: "#77", id: "monikas_front", reg: "monikas_house", added: false, glitch: true, note: "Kept monikas_front even after entering house (#78–#85)" },
+      { msg: "#87", id: "added_grey_building_alley", reg: "monikas_house", added: true, glitch: true, note: "Inherited reg=monikas_house while back at grey building!" },
+      { msg: "#89", id: "added_verity_street", reg: "monikas_house", added: true, glitch: true, note: "Invented church street; crashed at #91 (story_memory length)" }
+    ],
+    checks: [
+      { label: "OC #20 (#19) the_chase", res: "PASS", detail: "diff 0" },
+      { label: "OC #29 (#25) the_bridge_lead", res: "PASS", detail: "diff 0" },
+      { label: "OC #71 (#53) the_small_window", res: "FAIL", detail: "18 msgs STALE (#35) & FALSE: Laurie still outside in alley_east!" },
+      { label: "OC #89 (#64) the_run", res: "PASS", detail: "diff 0" },
+      { label: "OC #92 (#65) the_rescue", res: "PASS", detail: "diff 0" },
+      { label: "OC #110 (#77) away_from_the_grey_building", res: "PASS", detail: "diff 0" }
+    ],
+    failures: [
+      { sev: "fail", title: "Engine crash at C43: story_memory length cap", text: "story_memory call 134 consumed 13,364 reasoning tokens (out of 13,964 completion) and hit finish_reason: length, halting the Game 1 narration before second_morning_backstop (after: 8)." },
+      { sev: "fail", title: "Stale & factually false OC #71 (#53)", text: "Quoted #35 (18 Messages old) when only Jake climbed in, firing alarm_and_the_shots outdoors in alley_west (#54)." },
+      { sev: "warn", title: "Katryn-for-Saffy swap (#47) & Pastor Hale (#81)", text: "Narrator called the cellar prisoner 'Katryn', pulling her Day-2 assistant-director card into Night 1. Later Monika invented Pastor Hale / Verity Street." },
+      { sev: "warn", title: "Dynamic room region inheritance (#87, #89)", text: "Returning to the grey building alley and invented Verity Street created added_* rooms inheriting reg=monikas_house." }
+    ]
+  },
+
+  s2_autoplay: {
+    id: "s2_autoplay", name: "S2 Autoplay", color: "var(--p-s2aut)",
+    scenario: "S2: the_second_morning (Ch. 3)", style: "Autoplay (Impersonate) · Options OFF",
+    cycles: "40 / 40", status: "warn", statusLabel: "Converged structurally, off-rail plot",
+    cost: "$0.1337 ($0.1337 eng)", cache: "84.7%", failedCalls: 0, longest: "64 msgs (#2–#66)",
+    scores: { Momentum: 4, Agency: 4, Coherence: 3, Fidelity: 3, Fun: 4 },
+    startObj: 9, doneObjs: [9], currentObj: 10, failObjs: [9,10],
+    summary: "Taut, fun espionage thriller with zero deadlocks, zero failed calls, and zero spoilers leaked from Ethan's card. However, dinner_knock (after: 7) fired during pancake breakfast (#17) before anyone left Monika's house, erasing the live Plaza/Katryn/Gammex arc. The cast invented a R.O.S.A. front at 1400 Kestrel Street, and because Laurie came along at dawn (#66), the_empty_chair never had Laurie abducted at Ethan's.",
+    rooms: [
+      { msg: "#2", id: "living_room", reg: "monikas_house", added: false },
+      { msg: "#3", id: "kitchen", reg: "monikas_house", added: false, note: "7 turns of pancakes -> fired dinner_knock at #17!" },
+      { msg: "#18", id: "monikas_front", reg: "monikas_house", added: false },
+      { msg: "#28", id: "kitchen", reg: "monikas_house", added: false },
+      { msg: "#29", id: "added_alley_behind_monikas_house", reg: "monikas_house", added: true, note: "#30 second_night_backstop fired mid-escape" },
+      { msg: "#31", id: "front_of_ethans", reg: "ethans_building", added: false },
+      { msg: "#32", id: "added_ethans_building_lobby", reg: "ethans_building", added: true },
+      { msg: "#34", id: "ethans_den", reg: "ethans_building", added: false },
+      { msg: "#40", id: "monikas_front", reg: "monikas_house", added: false },
+      { msg: "#42", id: "ethans_den", reg: "ethans_building", added: false },
+      { msg: "#52", id: "added_old_river_road_pullout_under_the_bridge", reg: "ethans_building", added: true },
+      { msg: "#62", id: "living_room", reg: "monikas_house", added: false, glitch: true, note: "QUANTIFIER MISFIRE: tagged Ethan's 3B couch as Monika's living_room!" },
+      { msg: "#66", id: "added_kestrel_street_alley_behind_the_bakery", reg: "monikas_house", added: true, glitch: true, note: "Inherited reg=monikas_house from #62 misfire" },
+      { msg: "#67", id: "added_kestrel_street_loading_dock_yard", reg: "monikas_house", added: true, glitch: true },
+      { msg: "#70", id: "added_loading_dock_corridor", reg: "monikas_house", added: true, glitch: true },
+      { msg: "#78", id: "added_loading_dock_office", reg: "monikas_house", added: true, glitch: true }
+    ],
+    checks: [
+      { label: "OC #161 (#66) the_second_day", res: "PASS", detail: "diff 0 · 5:00 a.m. dawn on Kestrel St satisfied dawn clause" }
+    ],
+    failures: [
+      { sev: "warn", title: "dinner_knock (after: 7) fired during breakfast (#17)", text: "Counting 7 kitchen turns compressed the promised Plaza/Park trip into one paragraph, skipping card_in_the_crowd, Katryn, and Gammex." },
+      { sev: "warn", title: "Quantifier #150 living_room misfire (#62)", text: "Returning to Ethan's 3B apartment mentioned a couch; Quantifier moved state to Monika's living_room, polluting 4 Kestrel Street dynamic rooms with reg=monikas_house." },
+      { sev: "warn", title: "second_night_backstop (#30) + companion_tags_along (8x)", text: "Backstop fired mid-escape and stayed night; companion_tags_along fired 8 times despite companions already present." },
+      { sev: "warn", title: "the_empty_chair premise mismatch (#66–#84)", text: "Laurie came to Kestrel Street instead of staying at Ethan's, so check_on_laurie_at_ethans fired 3x with no way to trigger laurie_gone_ethan_hurt." }
+    ]
+  },
+
+  s2_explorer: {
+    id: "s2_explorer", name: "S2 Explorer", color: "var(--p-s2exp)",
+    scenario: "S2: the_second_morning (Ch. 3)", style: "Blind Explorer · Options OFF",
+    cycles: "40 / 40", status: "warn", statusLabel: "Reached Ch. 7 (1 stale quote, 2 seams)",
+    cost: "$0.2266 ($0.1524 eng + $0.0742 ply)", cache: "78.4%", failedCalls: 0, longest: "34 msgs (#34–#68)",
+    scores: { Momentum: 4, Agency: 5, Coherence: 4, Fidelity: 2, Fun: 4 },
+    startObj: 9, doneObjs: [9,10,11], currentObj: 12, failObjs: [11],
+    summary: "Strongest validation of Option B Day 2: blind Explorer walked to center_plaza, fired card_in_the_crowd (#17), interrogated Katryn in the cafe (#18–#29), transitioned via second_night_backstop (#30), learned Laurie was taken by phone (#34), scouted Gammex Industrial, and reached Wautomec Valley (#72–#84). Surfaced 3 concrete seams: added_gammex_industrial naming mismatch, Ethan hacking out 'Wautomec Valley' + rosa_complex lore early (#62–#66), and OC #102 citing a 6-Message stale quote.",
+    rooms: [
+      { msg: "#2", id: "living_room", reg: "monikas_house", added: false },
+      { msg: "#12", id: "monikas_front", reg: "monikas_house", added: false },
+      { msg: "#16", id: "center_plaza", reg: "plaza_district", added: false, note: "Fired card_in_the_crowd cleanly at #17" },
+      { msg: "#19", id: "cafe", reg: "plaza_district", added: false, note: "#30 second_night_backstop ended Day 2 here without moving Room" },
+      { msg: "#32", id: "added_monikas_house_hallway", reg: "plaza_district", added: true, glitch: true, note: "Inherited reg=plaza_district from #19 cafe!" },
+      { msg: "#48", id: "added_gammex_industrial", reg: "plaza_district", added: true, glitch: true, note: "MAP NAME MISMATCH: map.json calls it 'Industrial Site' -> would miss octal_at_the_warehouse on Day 2!" },
+      { msg: "#60", id: "monikas_front", reg: "monikas_house", added: false },
+      { msg: "#66", id: "kitchen", reg: "monikas_house", added: false, note: "#62–#66 Ethan's hack leaked Wautomec Valley + rosa_complex" },
+      { msg: "#68", id: "added_locked_gate_at_the_tree_line", reg: "monikas_house", added: true },
+      { msg: "#72", id: "valley_road", reg: "wautomec_valley", added: false, note: "Matched canonical valley_road cleanly!" }
+    ],
+    checks: [
+      { label: "OC #44 (#30) the_second_day", res: "PASS", detail: "diff 0 · dawn via second_night_backstop" },
+      { label: "OC #51 (#34) the_empty_chair", res: "PASS", detail: "diff 0 · Ethan phone report" },
+      { label: "OC #102 (#68) where_is_the_base", res: "FAIL", detail: "6 msgs STALE (quoted #62), though outcome genuinely completed across #62–#68" }
+    ],
+    failures: [
+      { sev: "warn", title: "Stale OC quote (#68 -> #62, 6 Messages)", text: "Violated the strict <= 4 Message recency bar, even though Jake genuinely mapped the pass and departed by #68." },
+      { sev: "warn", title: "Map name mismatch: added_gammex_industrial (#48)", text: "Katryn and lore call it 'Gammex Industrial', while map.json calls the region 'Industrial Site' — Quantifier created a dynamic room inheriting reg=plaza_district." },
+      { sev: "warn", title: "Ethan's hack leaked Wautomec Valley & rosa_complex (#62–#66)", text: "Because where_is_the_base loaded umbrella_sellers_directions, the narrator put 'Wautomec Valley' into Ethan's hack, firing keyed lore rosa_complex early." },
+      { sev: "warn", title: "11:00 PM vs. 10:15 AM clock flip (#27 vs #64/#74)", text: "Katryn's 11 PM slip turned into a morning race to make 11 AM after Day 3 dawned." }
+    ]
+  },
+
+  s3_autoplay: {
+    id: "s3_autoplay", name: "S3 Autoplay", color: "var(--p-s3aut)",
+    scenario: "S3: laurie_is_gone (Ch. 6)", style: "Autoplay (Impersonate) · Options OFF",
+    cycles: "40 / 40", status: "pass", statusLabel: "FULL PASS -> the_sunset (#75)",
+    cost: "$0.1330 ($0.1330 eng)", cache: "85.3%", failedCalls: 0, longest: "25 msgs (#48–#73)",
+    scores: { Momentum: 5, Agency: 4, Coherence: 4, Fidelity: 4, Fun: 5 },
+    startObj: 11, doneObjs: [11,12,13,14,15,16], currentObj: null, failObjs: [],
+    summary: "Flagship verification pass: completed ALL 6 Day-3 Objectives in strict sequence from Ethan's den (#2) through Dustin, the $1 umbrella seller (#22), Wautomec Valley (#28), the research complex (#34–#48), the roof duel with Octal (#49–#73), and the crimson valley sunset (#75), with 0 skips, 0 stale quotes, 0 failed calls, and 0 added_* Trigger misses.",
+    rooms: [
+      { msg: "#2", id: "ethans_den", reg: "ethans_building", added: false },
+      { msg: "#8", id: "added_ethans_apartment_main_room", reg: "ethans_building", added: true },
+      { msg: "#18", id: "center_plaza", reg: "plaza_district", added: false, note: "$1/question umbrella seller lead (#20–#24)" },
+      { msg: "#25", id: "added_plaza_curb_where_the_motorcycle_is_parked", reg: "plaza_district", added: true },
+      { msg: "#28", id: "the_silo", reg: "wautomec_valley", added: false },
+      { msg: "#32", id: "facility_entrance", reg: "research_complex", added: false, note: "Fired katryn_on_the_monitor (#35); Quantifier put monitor Katryn in characters_present" },
+      { msg: "#39", id: "added_r_o_s_a_complex_circular_corridor", reg: "research_complex", added: true, note: "region_id worked! Fired laurie_behind_the_forcefield (#40) right inside this dynamic room" },
+      { msg: "#44", id: "control_room", reg: "research_complex", added: false },
+      { msg: "#46", id: "detainment", reg: "research_complex", added: false, glitch: true, note: "Event #49 (octal_on_the_roof) lagged 1 turn before committing top_of_the_silo" },
+      { msg: "#50", id: "top_of_the_silo", reg: "research_complex", added: false, note: "Roof duel (#49–#73) -> the_sunset (#75)" },
+      { msg: "#79", id: "monikas_front", reg: "monikas_house", added: false, note: "Epilogue (#79–#85): rode home without Laurie" }
+    ],
+    checks: [
+      { label: "OC #50 (#22) where_is_the_base", res: "PASS", detail: "diff 0 · umbrella seller valley directions" },
+      { label: "OC #80 (#34) the_valley_road", res: "PASS", detail: "diff 1 (quote #33) · entered booth" },
+      { label: "OC #110 (#46) the_empty_complex", res: "PASS", detail: "diff 0 · found Laurie in detainment" },
+      { label: "OC #116 (#48) the_switch", res: "PASS", detail: "diff 2 (quote #46) · waited until headband removed at #48!" },
+      { label: "OC #179 (#73) the_roof", res: "PASS", detail: "diff 0 · Octal subdued" },
+      { label: "OC #183 (#75) the_sunset", res: "PASS", detail: "diff 0 · valley stained red" }
+    ],
+    failures: [
+      { sev: "warn", title: "Chadwick litotes misread ('no mean powers' -> 'no powers')", text: "deepseek-v4.1-flash read 'He has no mean powers of his own' as powerless and armed Chadwick with a screwdriver (#34–#39)." },
+      { sev: "warn", title: "Event #40 collision with Chadwick lunge", text: "laurie_behind_the_forcefield spent its prose on Katryn disarming Chadwick with open PK, delaying Laurie's reveal until #46." },
+      { sev: "warn", title: "Event #49 Quantifier room lag & Katryn presence wobble", text: "top_of_the_silo committed at #50 instead of #49; Katryn added on monitor (#35) and dropped on #52." },
+      { sev: "warn", title: "Post-sunset ride home without Laurie (#79)", text: "Jake promised to bring Laurie home (#78) then rode 2 hours back alone telling Cassie 'Laurie's on her way'." }
+    ]
+  }
+};
+
+const ISSUES = [
+  // Fixed wins first (compact)
+  {
+    sev: "done", badge: "FIXED (T38–40)", cat: "Verified Wins",
+    title: "Zero multi-Objective skips, zero stranger guesses, zero Day-2 deadlocks, Day-3 climax reached",
+    body: "Active-frontier objective_check cut output tokens 57% and hit 0 skips across 202 calls. Quantifier stranger guard hit 0/10 + 0 guesses across all 5 Games. Dumpster reachability, Night-1 door/bedtime loop, and research_complex region_id Events all worked.",
+    meta: "Proof: all 5 design-round-2 packs + Ticket 38/39/40 Slice reviews"
+  },
+  // Ongoing issues
+  {
+    sev: "high", badge: "ENGINE BUG", cat: "Engine · Budget / Truncation",
+    title: "1. story_memory reasoning-token truncation halted S1 Achiever (C43)",
+    body: "story_memory call 134 spent 13,364 reasoning tokens (of 13,964 completion) and hit finish_reason: length, stopping S1 Achiever 1 narration before second_morning_backstop. Fix: audit story_memory's max_tokens budget and reasoning effort cap.",
+    meta: "Seen in: S1 Achiever (#91, call 134) · Not a regression from this branch"
+  },
+  {
+    sev: "high", badge: "PROMPT FRAMING", cat: "Options · Knowledge Boundary",
+    title: "2. Options still leak reference facts on deepseek-v4.1-flash (16 / 44 major sets)",
+    body: "Ticket 39 removed the brittle XML tag list and kept full context (Decision 53). Heavenly 21 & Gene stopped leaking, yet 16/44 sets still leaked <GameState> exits, <LoadedLore>, or <ObjectiveStarted> (including 2 pre-reveal PK sets at C29–30). Fix: test stronger structural framing of reference blocks in the shared prompt (helping Narration too) or test stronger models.",
+    meta: "Seen in: S1 Socialiser (C7, 9, 16, 19, 21, 29–30, 34–35, 39–40, 42–43)"
+  },
+  {
+    sev: "med", badge: "ENGINE GUARD", cat: "Objective Check · Validation",
+    title: "3. Stale objective_check quotes still slip past prompt-only rules (2 / 21)",
+    body: "19/21 quotes were fresh (0–2 Messages), but S1 Achiever OC #71 quoted #35 (18 Messages stale & factually false) and S2 Explorer OC #102 quoted #62 (6 Messages stale). Fix: optional engine check that rejects done: true unless the quote substring exists in the last 4 Messages.",
+    meta: "Seen in: S1 Achiever (#53 -> #35), S2 Explorer (#68 -> #62)"
+  },
+  {
+    sev: "med", badge: "ENGINE / QUANTIFIER", cat: "Quantifier · Room Sync & Inheritance",
+    title: "4. Event-Narration room lag & dynamic added_* region inheritance",
+    body: "Quantifier room updates on Event Narrations lagged by 1 turn in S1 Socialiser (#70, #77) and S3 Autoplay (#49 -> #50). Also, dynamic added_* Rooms inherit the previous Room's region_id — so a single wrong canonical Room (#62 living_room in S2 Autoplay, or staying in cafe after #30 backstop in S2 Explorer) tags all subsequent dynamic Rooms with the wrong Region.",
+    meta: "Seen in: S1 Socialiser (#70, #77), S1 Achiever (#87–#89), S2 Autoplay (#62–#78), S2 Explorer (#32, #48), S3 Autoplay (#49)"
+  },
+  {
+    sev: "med", badge: "WORLD DATA", cat: "The PK Girl · 4 Quick Data Edits",
+    title: "5. Small PK Girl data seams (Chadwick, Gammex name, Day-2 timing, cellar/lore)",
+    body: "(a) Replace chadwick's 'no mean powers' with 'strong PK powers'. (b) Add 'Gammex Industrial' to industrial_site's map name so Quantifier matches it instead of added_gammex_industrial. (c) Tune dinner_knock (after: 7 fired during breakfast) and second_night_backstop (after: 13 fired mid-escape), and guard/space companion_tags_along. (d) Keep S1 cellar captive clearly unnamed/Saffy and guard rosa_complex keyword trigger against Day-3 morning phone leaks.",
+    meta: "Seen in: S1 Achiever (#47), S2 Autoplay (#17, #30), S2 Explorer (#48, #62), S3 Autoplay (#34–#40)"
+  },
+  {
+    sev: "low", badge: "MINOR POLISH", cat: "World / Persona / Quantifier",
+    title: "6. Secondary polish items observed in Story Reviews",
+    body: "(a) Blind player screen does not show Persona name 'Jake Calloway', so S1 Achiever invented 'Keller' (#74); meanwhile Autoplay overuses full name 'Jake Calloway' in dialogue. (b) Quantifier added Katryn to characters_present while on a monitor (#35) and dropped her when an Input didn't mention her (#52). (c) Post-sunset epilogue (#79) left Laurie behind at the silo.",
+    meta: "Low priority · Logged from reviewer story-review.md packs"
+  }
+];
+
+// ============================================================
+// STATE & RENDERERS
+// ============================================================
+let activePackOverlay = "all";
+let activeScenarioFilter = "all";
+let showSeams = true;
+let showTriggers = true;
+let selectedObjIdx = 9; // Default focus: the_second_day (shows Option B & S2 contrast)
+let activePackTab = "s1_socialiser";
+
+function getPackColor(pid) {
+  return PACKS[pid]?.color || "#8ab4f8";
+}
+
+function renderSVG() {
+  const svg = document.getElementById("flow-svg");
+  const W = 880;
+  // 3 Day bands, vertical layout with 2-column grid per Day for readability
+  // Row positions for 16 Objectives (2 per row = 8 rows, cleanly grouped by Day 1 / Night 1 / Day 2 / Day 3)
+  const dayBands = [
+    { label: "DAY 1 — MALL, CHASE & GREY BUILDING (Ch. 1–2)", y: 12, h: 425, color: "#1e2430", objs: [1,2,3,4,5,6,7] },
+    { label: "NIGHT 1 & DAY 2 — MONIKA'S HOUSE & OPTION B FREEFORM HUB (Ch. 2–5)", y: 452, h: 170, color: "#211f2c", objs: [8,9] },
+    { label: "DAY 3 — LAURIE'S ABDUCTION, WAUTOMEC VALLEY & CLIMAX (Ch. 6–7)", y: 638, h: 416, color: "#1d2724", objs: [10,11,12,13,14,15,16] }
+  ];
+
+  // Coordinates for each of the 16 objective nodes
+  const nodeW = 395, nodeH = 82;
+  const colX = [24, 460];
+  const pos = {
+    1:  { x: colX[0], y: 44 },   2:  { x: colX[1], y: 44 },
+    3:  { x: colX[0], y: 142 },  4:  { x: colX[1], y: 142 },
+    5:  { x: colX[0], y: 240 },  6:  { x: colX[1], y: 240 },
+    7:  { x: colX[0], y: 338 },
+    8:  { x: colX[0], y: 486 },  9:  { x: colX[1], y: 486 },
+    10: { x: colX[0], y: 672 },  11: { x: colX[1], y: 672 },
+    12: { x: colX[0], y: 770 },  13: { x: colX[1], y: 770 },
+    14: { x: colX[0], y: 868 },  15: { x: colX[1], y: 868 },
+    16: { x: colX[0], y: 960 }
+  };
+
+  let out = `<defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#5b6472"/>
+    </marker>
+    <marker id="arr-hi" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#8ab4f8"/>
+    </marker>
+  </defs>`;
+
+  // Day bands
+  for (const b of dayBands) {
+    out += `<rect x="10" y="${b.y}" width="${W - 20}" height="${b.h}" rx="8" fill="${b.color}" stroke="#30343d" stroke-width="1"/>`;
+    out += `<text x="24" y="${b.y + 20}" fill="#9aa5b4" font-size="11" font-weight="700" letter-spacing="0.06em">${b.label}</text>`;
+  }
+
+  // Filter visibility helper
+  const scenRange = { all: [1,16], s1: [1,8], s2: [9,12], s3: [11,16] }[activeScenarioFilter];
+
+  // Draw needs arrows between sequential objectives 1 -> 2 -> ... -> 16
+  for (let i = 1; i < 16; i++) {
+    const a = pos[i], b = pos[i + 1];
+    const inScen = (i >= scenRange[0] && i + 1 <= scenRange[1]);
+    const opacity = inScen ? 0.85 : 0.18;
+    let d = "";
+    if (a.y === b.y) {
+      // horizontal left -> right
+      d = `M ${a.x + nodeW} ${a.y + nodeH/2} L ${b.x - 4} ${b.y + nodeH/2}`;
+    } else if (a.x > b.x) {
+      // right col -> next row left col
+      const midY = a.y + nodeH + 8;
+      d = `M ${a.x + nodeW/2} ${a.y + nodeH} L ${a.x + nodeW/2} ${midY} L ${b.x + nodeW/2} ${midY} L ${b.x + nodeW/2} ${b.y - 4}`;
+    } else {
+      // left col -> next row left col (7 -> 8)
+      d = `M ${a.x + nodeW/2} ${a.y + nodeH} L ${b.x + nodeW/2} ${b.y - 4}`;
+    }
+    out += `<path d="${d}" fill="none" stroke="#5b6472" stroke-width="1.6" opacity="${opacity}" marker-end="url(#arr)"/>`;
+  }
+
+  // Draw 16 Objective nodes
+  for (const o of OBJECTIVES) {
+    const p = pos[o.idx];
+    const inScen = (o.idx >= scenRange[0] && o.idx <= scenRange[1]);
+    const isSel = (o.idx === selectedObjIdx);
+
+    // Determine pack highlight if single pack selected
+    let packMatch = null;
+    if (activePackOverlay !== "all") {
+      const pk = PACKS[activePackOverlay];
+      if (pk.doneObjs.includes(o.idx)) packMatch = "done";
+      else if (pk.currentObj === o.idx) packMatch = "current";
+      if (pk.failObjs.includes(o.idx)) packMatch = "fail";
+    }
+
+    let opacity = inScen ? 1 : 0.25;
+    if (activePackOverlay !== "all" && !packMatch) opacity = 0.28;
+
+    let stroke = "#444b57";
+    let fill = "#171a21";
+    if (activePackOverlay !== "all" && packMatch) {
+      const c = PACKS[activePackOverlay].color;
+      stroke = packMatch === "fail" ? "#ea8080" : c;
+      fill = packMatch === "fail" ? "#2a191b" : "#1d2430";
+    } else if (showSeams) {
+      if (o.status === "fail") { stroke = "#ea8080"; fill = "#25181a"; }
+      else if (o.status === "warn") { stroke = "#e8b878"; fill = "#231e16"; }
+      else { stroke = "#69a86c"; fill = "#162119"; }
+    }
+    if (isSel) stroke = "#8ab4f8";
+
+    out += `<g class="svg-node" data-idx="${o.idx}" opacity="${opacity}">`;
+    out += `<rect class="node-box" x="${p.x}" y="${p.y}" width="${nodeW}" height="${nodeH}" rx="7" fill="${fill}" stroke="${stroke}" stroke-width="${isSel ? 2.6 : 1.4}"/>`;
+
+    // Scenario Start Ribbon
+    if (o.scenStart) {
+      const sLabel = o.scenStart.toUpperCase() + " START";
+      out += `<rect x="${p.x + nodeW - 72}" y="${p.y - 10}" width="64" height="17" rx="4" fill="#283a54" stroke="#8ab4f8" stroke-width="1"/>`;
+      out += `<text x="${p.x + nodeW - 40}" y="${p.y + 2}" text-anchor="middle" fill="#8ab4f8" font-size="9.5" font-weight="800">${sLabel}</text>`;
+    }
+
+    // Index + key + chapter
+    out += `<text x="${p.x + 11}" y="${p.y + 20}" fill="#e6e6e6" font-size="12.5" font-weight="700">${o.idx}. ${o.key}</text>`;
+    out += `<text x="${p.x + nodeW - 10}" y="${p.y + 20}" text-anchor="end" fill="#8e98a8" font-size="10.5">${o.ch}${o.doneBy ? " · done_by" : ""}</text>`;
+
+    // Trigger badges row
+    if (showTriggers) {
+      const evs = o.triggers.filter(t => t.kind === "event").length;
+      const nds = o.triggers.filter(t => t.kind === "nudge").length;
+      let tx = p.x + 11;
+      if (evs > 0) {
+        out += `<rect x="${tx}" y="${p.y + 28}" width="62" height="16" rx="3" fill="rgba(196,168,240,0.16)" stroke="rgba(196,168,240,0.45)" stroke-width="0.8"/>`;
+        out += `<text x="${tx + 31}" y="${p.y + 39.5}" text-anchor="middle" fill="#c4a8f0" font-size="9.5" font-weight="700">${evs} Event${evs>1?"s":""}</text>`;
+        tx += 68;
+      }
+      if (nds > 0) {
+        out += `<rect x="${tx}" y="${p.y + 28}" width="66" height="16" rx="3" fill="rgba(156,201,214,0.15)" stroke="rgba(156,201,214,0.45)" stroke-width="0.8"/>`;
+        out += `<text x="${tx + 33}" y="${p.y + 39.5}" text-anchor="middle" fill="#9cc9d6" font-size="9.5" font-weight="700">${nds} Nudge${nds>1?"s":""}</text>`;
+        tx += 72;
+      }
+      if (evs === 0 && nds === 0) {
+        out += `<text x="${tx}" y="${p.y + 39.5}" fill="#77808f" font-size="10">No Triggers (prose + objective_check)</text>`;
+      }
+    }
+
+    // Pack pills along bottom of node
+    let px = p.x + 11;
+    for (const pkEv of o.packs) {
+      if (activePackOverlay !== "all" && pkEv.id !== activePackOverlay) continue;
+      const pc = getPackColor(pkEv.id);
+      const shortName = { s1_socialiser:"S1 Soc", s1_achiever:"S1 Ach", s2_autoplay:"S2 Auto", s2_explorer:"S2 Exp", s3_autoplay:"S3 Auto" }[pkEv.id];
+      const sym = pkEv.state === "fail" ? "!" : (pkEv.state === "current" ? "●" : "✓");
+      const label = `${sym} ${shortName} ${pkEv.msg}`;
+      const pillW = label.length * 5.7 + 12;
+      const pStroke = pkEv.state === "fail" ? "#ea8080" : pc;
+      const pFill = pkEv.state === "fail" ? "rgba(234,128,128,0.2)" : "rgba(255,255,255,0.05)";
+      out += `<rect x="${px}" y="${p.y + 54}" width="${pillW}" height="18" rx="4" fill="${pFill}" stroke="${pStroke}" stroke-width="1"/>`;
+      out += `<text x="${px + pillW/2}" y="${p.y + 66.5}" text-anchor="middle" fill="${pkEv.state === "fail" ? "#ffb4b4" : pc}" font-size="10" font-weight="700">${label}</text>`;
+      px += pillW + 6;
+    }
+
+    // Seam pin badge top-right if seams shown
+    if (showSeams && o.seams.length > 0) {
+      const hasFail = o.seams.some(s => s.sev === "fail");
+      const sc = hasFail ? "#ea8080" : "#e8b878";
+      const sb = hasFail ? "rgba(234,128,128,0.22)" : "rgba(232,184,120,0.20)";
+      const sl = hasFail ? "FAIL" : "SEAM";
+      out += `<rect x="${p.x + nodeW - 44}" y="${p.y + 28}" width="34" height="16" rx="3" fill="${sb}" stroke="${sc}" stroke-width="0.9"/>`;
+      out += `<text x="${p.x + nodeW - 27}" y="${p.y + 39.5}" text-anchor="middle" fill="${sc}" font-size="9" font-weight="800">${sl}</text>`;
+    }
+
+    out += `</g>`;
+  }
+
+  // Add annotation box in empty Day 1 slot (colX[1], y:338) explaining Scenario jump & Option B
+  out += `<rect x="${colX[1]}" y="338" width="${nodeW}" height="${nodeH}" rx="7" fill="#15181e" stroke="#333944" stroke-dasharray="4 3"/>`;
+  out += `<text x="${colX[1]+12}" y="358" fill="#8ab4f8" font-size="11.5" font-weight="700">How the 3 Starting Scenarios Map onto the 16 Objectives</text>`;
+  out += `<text x="${colX[1]+12}" y="376" fill="#a3a3a3" font-size="11">• S1 (an_evening_at_the_mall) starts at Obj 1 (0 fired triggers)</text>`;
+  out += `<text x="${colX[1]+12}" y="392" fill="#a3a3a3" font-size="11">• S2 (the_second_morning) starts at Obj 9 (5 fired triggers, Obj 1–8 done)</text>`;
+  out += `<text x="${colX[1]+12}" y="408" fill="#a3a3a3" font-size="11">• S3 (laurie_is_gone) starts at Obj 11 (11 fired triggers, Obj 1–10 done)</text>`;
+
+  // Add summary box in empty Day 3 slot (colX[1], y:960)
+  out += `<rect x="${colX[1]}" y="960" width="${nodeW}" height="${nodeH}" rx="7" fill="#152118" stroke="#4f8252"/>`;
+  out += `<text x="${colX[1]+12}" y="981" fill="#8bd48e" font-size="12" font-weight="700">Full Chapters 1–7 Coverage Achieved</text>`;
+  out += `<text x="${colX[1]+12}" y="999" fill="#d0e8d2" font-size="11">Every single Objective from 1 (an_evening_at_the_mall) through</text>`;
+  out += `<text x="${colX[1]+12}" y="1015" fill="#d0e8d2" font-size="11">16 (the_sunset) completed cleanly in at least one Round-2 Game,</text>`;
+  out += `<text x="${colX[1]+12}" y="1031" fill="#d0e8d2" font-size="11">with 0 multi-Objective skips across all 202 objective_check calls.</text>`;
+
+  svg.innerHTML = out;
+
+  svg.querySelectorAll(".svg-node").forEach(el => {
+    el.addEventListener("click", () => {
+      selectedObjIdx = Number(el.dataset.idx);
+      renderSVG();
+      renderInspector();
+    });
+  });
+}
+
+function renderInspector() {
+  const o = OBJECTIVES.find(x => x.idx === selectedObjIdx);
+  const el = document.getElementById("inspector");
+  const statusBadge = o.status === "fail" ? `<span class="badge b-fail">Has Failure</span>`
+    : o.status === "warn" ? `<span class="badge b-warn">Has Seam</span>`
+    : `<span class="badge b-pass">Clean</span>`;
+
+  let trigHtml = o.triggers.length === 0
+    ? `<div class="card-mini">None — driven by Objective direction, loaded material, and <code>objective_check</code>.</div>`
+    : o.triggers.map(t => `<div class="card-mini">
+        <span class="badge ${t.kind === "event" ? "b-event" : "b-nudge"}">${t.kind}</span>
+        <b><code>${t.key}</code></b> <span style="color:var(--text-muted)">(${t.cond})</span>
+      </div>`).join("");
+
+  let packHtml = o.packs.map(p => {
+    const cls = p.state === "fail" ? "fail" : (p.state === "current" ? "warn" : "pass");
+    const pk = PACKS[p.id];
+    return `<div class="card-mini ${cls}">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">
+        <span><span class="dot" style="background:${pk.color};margin-right:5px"></span><b>${pk.name}</b></span>
+        <code>${p.state.toUpperCase()} @ ${p.msg}</code>
+      </div>
+      <div>${p.note}</div>
+      <div style="margin-top:5px"><a href="#sec-packs" onclick="selectPackTab('${p.id}')">Open ${pk.name} full room &amp; story review &rarr;</a></div>
+    </div>`;
+  }).join("");
+
+  let seamHtml = o.seams.length === 0
+    ? `<div class="card-mini pass">No seams recorded on this Objective in Round 2.</div>`
+    : o.seams.map(s => `<div class="card-mini ${s.sev}">${s.text}</div>`).join("");
+
+  el.innerHTML = `
+    <div class="insp-head">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <span class="eyebrow" style="margin:0">${o.day} &middot; ${o.ch} &middot; Objective ${o.idx} of 16</span>
+        ${statusBadge}
+      </div>
+      <h3 class="insp-title" style="margin:5px 0 6px;font-size:16.5px"><code>${o.key}</code></h3>
+      <div style="font-size:12px;color:var(--text-muted)">
+        <b>Needs:</b> ${o.needs.length ? o.needs.map(n => `<code>${n}</code>`).join(", ") : "None (Scenario 1 start)"}
+        ${o.scenStart ? ` &middot; <span class="badge b-solid">${o.scenStart.toUpperCase()} Start</span>` : ""}
+      </div>
+    </div>
+
+    <div class="insp-section">
+      <h4>Completion Rule (${o.doneBy ? "done_by Trigger" : "objective_check done_when"})</h4>
+      <div class="card-mini">${o.doneBy ? `Closed automatically by Event Trigger <code>${o.doneBy}</code> (zero <code>objective_check</code> calls before it fires).` : o.doneWhen}</div>
+    </div>
+
+    <div class="insp-section">
+      <h4>Round 1 &rarr; Round 2 Change</h4>
+      <div class="card-mini pass">${o.r1ToR2}</div>
+    </div>
+
+    <div class="insp-section">
+      <h4>Triggers (${o.triggers.length})</h4>
+      ${trigHtml}
+    </div>
+
+    <div class="insp-section">
+      <h4>Round-2 Pack Outcomes Here (${o.packs.length})</h4>
+      ${packHtml}
+    </div>
+
+    <div class="insp-section">
+      <h4>Remaining Failures / Seams Here</h4>
+      ${seamHtml}
+    </div>
+  `;
+}
+
+function selectPackTab(pid) {
+  activePackTab = pid;
+  renderPackTabs();
+  renderPackDetail();
+}
+
+function renderPackTabs() {
+  const el = document.getElementById("pack-tabs");
+  el.innerHTML = Object.values(PACKS).map(p => {
+    const bCls = p.status === "fail" ? "b-fail" : (p.status === "warn" ? "b-warn" : "b-pass");
+    return `<button class="pack-tab ${p.id === activePackTab ? "active" : ""}" data-pid="${p.id}">
+      <div class="pt-top">
+        <span><span class="dot" style="background:${p.color};margin-right:6px"></span>${p.name}</span>
+        <span class="badge ${bCls}">${p.cycles}</span>
+      </div>
+      <div class="pt-sub">${p.scenario}</div>
+      <div class="pt-sub" style="margin-top:2px">${p.statusLabel}</div>
+    </button>`;
+  }).join("");
+  el.querySelectorAll(".pack-tab").forEach(btn => {
+    btn.addEventListener("click", () => selectPackTab(btn.dataset.pid));
+  });
+}
+
+function renderPackDetail() {
+  const p = PACKS[activePackTab];
+  const el = document.getElementById("pack-detail");
+  const bCls = p.status === "fail" ? "b-fail" : (p.status === "warn" ? "b-warn" : "b-pass");
+
+  const scoresHtml = Object.entries(p.scores).map(([k,v]) =>
+    `<span class="score-chip">${k}: <b>${v}/5</b></span>`
+  ).join("");
+
+  const roomsHtml = p.rooms.map((r, i) => {
+    const cls = r.glitch ? "glitch" : (r.added ? "added" : "");
+    const tag = r.added ? "ADDED" : "CANON";
+    const arrow = i < p.rooms.length - 1 ? `<span class="room-arrow">&rarr;</span>` : "";
+    return `<div class="room-pill ${cls}" title="${r.note || ""}">
+      <span class="rp-top">${r.msg} ${r.id}</span>
+      <span class="rp-sub">${tag} · reg:${r.reg}${r.note ? " · " + r.note : ""}</span>
+    </div>${arrow}`;
+  }).join("");
+
+  const checksHtml = p.checks.map(c => {
+    const cls = c.res === "FAIL" ? "row-fail" : "";
+    const b = c.res === "FAIL" ? `<span class="badge b-fail">FAIL</span>` : `<span class="badge b-pass">PASS</span>`;
+    return `<tr class="${cls}"><td><code>${c.label}</code></td><td>${b}</td><td>${c.detail}</td></tr>`;
+  }).join("");
+
+  const failHtml = p.failures.map(f =>
+    `<div class="card-mini ${f.sev}"><b>${f.title}</b><br>${f.text}</div>`
+  ).join("");
+
+  let optsHtml = "";
+  if (p.optionsSummary) {
+    const os = p.optionsSummary;
+    optsHtml = `<div class="card-mini fail" style="margin-top:10px">
+      <b>Options Canary Audit (${os.shown} non-empty sets shown; player picked ${os.picked}/45, echoed leaked words on ${os.echoedOnTyped} typed turns):</b>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+        <span class="badge b-pass">${os.clean} Strictly Clean (${os.cleanWithAlley} w/ mild 'alley')</span>
+        <span class="badge b-warn">${os.minor} Minor Faults</span>
+        <span class="badge b-fail">${os.major} Major Leaks (incl. 2 Pre-Reveal PK Sets C29–30)</span>
+      </div>
+    </div>`;
+  }
+
+  const addedCount = p.rooms.filter(r => r.added).length;
+  const glitchCount = p.rooms.filter(r => r.glitch).length;
+
+  el.innerHTML = `
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:10px">
+      <div>
+        <div class="eyebrow" style="margin-bottom:2px">${p.scenario} &middot; ${p.style}</div>
+        <h3 style="font-size:18px;margin:0"><span class="dot" style="background:${p.color};margin-right:7px"></span>${p.name}</h3>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+        <span class="badge ${bCls}">${p.statusLabel}</span>
+        <span class="badge b-solid">${p.cost}</span>
+        <span class="badge b-solid">Cache ${p.cache}</span>
+        <span class="badge ${p.failedCalls ? "b-fail" : "b-pass"}">${p.failedCalls} failed calls</span>
+      </div>
+    </div>
+
+    <div class="score-row">
+      ${scoresHtml}
+      <span class="score-chip">Longest stretch: <b>${p.longest}</b></span>
+      <span class="score-chip">Room segments: <b>${p.rooms.length}</b> (${addedCount} <code>added_*</code>, ${glitchCount} flagged)</span>
+    </div>
+
+    <p style="margin:0 0 12px">${p.summary}</p>
+    ${optsHtml}
+
+    <div style="margin-top:14px">
+      <h3>Room-by-Room Trajectory &amp; Quantifier Audit</h3>
+      <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px">
+        Grey = canonical <code>map.json</code> Room &middot; Amber = dynamic <code>added_*</code> Room (shows inherited <code>region_id</code>) &middot; Red = Quantifier/narrator room or character glitch.
+      </div>
+      <div class="room-strip">${roomsHtml}</div>
+    </div>
+
+    <div class="pack-grid">
+      <div>
+        <h3><code>objective_check</code> "yes" Audit (${p.checks.length})</h3>
+        <table>
+          <thead><tr><th>Call &amp; Objective</th><th>Result</th><th>Quote &amp; Recency</th></tr></thead>
+          <tbody>${checksHtml}</tbody>
+        </table>
+      </div>
+      <div>
+        <h3>Failures &amp; Seams in This Pack (${p.failures.length})</h3>
+        ${failHtml}
+      </div>
+    </div>
+  `;
+}
+
+function renderIssues() {
+  const el = document.getElementById("issues-grid");
+  el.innerHTML = ISSUES.map(it => {
+    const bCls = it.sev === "done" ? "b-pass" : (it.sev === "high" ? "b-fail" : (it.sev === "med" ? "b-warn" : "b-solid"));
+    return `<div class="issue-card sev-${it.sev}">
+      <div class="issue-head">
+        <div>
+          <div class="eyebrow" style="margin-bottom:2px">${it.cat}</div>
+          <div class="issue-title">${it.title}</div>
+        </div>
+        <span class="badge ${bCls}">${it.badge}</span>
+      </div>
+      <div style="font-size:13px">${it.body}</div>
+      <div class="issue-meta">${it.meta}</div>
+    </div>`;
+  }).join("");
+}
+
+// Wire controls
+document.getElementById("pack-overlay-btns").addEventListener("click", e => {
+  const btn = e.target.closest("button[data-pack]");
+  if (!btn) return;
+  activePackOverlay = btn.dataset.pack;
+  document.querySelectorAll("#pack-overlay-btns button").forEach(b => b.classList.toggle("active", b === btn));
+  if (activePackOverlay !== "all") {
+    selectPackTab(activePackOverlay);
+  }
+  renderSVG();
+});
+
+document.getElementById("scenario-filter-btns").addEventListener("click", e => {
+  const btn = e.target.closest("button[data-scen]");
+  if (!btn) return;
+  activeScenarioFilter = btn.dataset.scen;
+  document.querySelectorAll("#scenario-filter-btns button").forEach(b => b.classList.toggle("active", b === btn));
+  renderSVG();
+});
+
+document.getElementById("toggle-seams").addEventListener("click", e => {
+  showSeams = !showSeams;
+  e.target.classList.toggle("active", showSeams);
+  renderSVG();
+});
+
+document.getElementById("toggle-triggers").addEventListener("click", e => {
+  showTriggers = !showTriggers;
+  e.target.classList.toggle("active", showTriggers);
+  renderSVG();
+});
+
+// Initial render
+renderSVG();
+renderInspector();
+renderPackTabs();
+renderPackDetail();
+renderIssues();
+</script>
+</body>
+</html>

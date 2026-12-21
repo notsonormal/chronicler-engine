@@ -6,16 +6,18 @@ use crate::domain::model::agent::Kind;
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::lorebook::{EntryMode, LoadedEntryKey, Lorebook};
 use crate::domain::model::map::MapDef;
-use crate::domain::model::objective::Objective;
+use crate::domain::model::objective::{CompletedObjective, Objective};
 use crate::domain::model::quantifier::{
     CharacterTransition, CharacterTransitions, CharacterTransitionType, QuantifierResult,
 };
 use crate::domain::model::state::event_record::EventRecord;
-use crate::domain::model::state::objective_progress::ObjectiveProgress;
+use crate::domain::model::state::objective_progress::ObjectiveState;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::template::TemplateVars;
 use crate::domain::model::trigger::Trigger;
 use crate::domain::model::utils::added_rooms::{add_room, room_id_named};
+use crate::domain::model::utils::nudge_rules::nudge_narration_count;
+pub use crate::domain::model::utils::nudge_rules::due_nudges;
 use crate::domain::model::utils::objective_rules;
 use crate::error::Result;
 #[cfg(feature = "diagnostics")]
@@ -40,16 +42,12 @@ pub struct RulesOutcome {
     pub fired: Option<EventRecord>,
 }
 
-/// The Trigger reads `times_met` before the Character events advance it; swapping the
-/// two suppresses every first-encounter Trigger.
-///
-/// The Objective steps run in a fixed order: the count, the advance that the Quantifier
-/// gives, the Triggers on the new state, and the advance that a fired `done_by` Trigger
-/// gives. The `done_by` Trigger of an Objective that the Quantifier just made current waits
-/// for the next apply, so one apply moves at most one Objective on.
+/// Triggers read `times_met` before Character events advance it; swapping suppresses
+/// first-encounter Triggers.
 pub fn apply(
     mut state: SwipeState,
     result: &QuantifierResult,
+    done_objectives: &[CompletedObjective],
     world: &GameWorld<'_>,
     kind: Kind,
     current_message: i64,
@@ -57,6 +55,16 @@ pub fn apply(
 ) -> Result<RulesOutcome> {
     let is_event = kind == Kind::Event;
     let previous_character_ids = state.scene.characters_present.clone();
+    // Nudges show against the Narration's starting state, so consume them and anchor their
+    // first showing from that same state before movement, transitions, or counts advance.
+    let due_on_start: Vec<(&Trigger, Option<u32>)> = if kind == Kind::Narration {
+        due_nudges(&state, world)
+            .into_iter()
+            .map(|trigger| (trigger, nudge_narration_count(trigger, &state)))
+            .collect()
+    } else {
+        Vec::new()
+    };
 
     if !is_event {
         apply_movement_if_named(&mut state, result, world.map);
@@ -71,12 +79,12 @@ pub fn apply(
         .collect();
 
     if kind == Kind::Narration {
+        state.narration_count = state.narration_count.saturating_add(1);
         objective_rules::count_narration(&mut state);
     }
-    let held_back_done_by = advance_on_quantifier_reading(
+    let held_back_done_by = objective_rules::mark_done_and_promote(
         &mut state,
-        result,
-        kind,
+        done_objectives,
         world,
         current_message,
         kept_history_floor,
@@ -85,22 +93,26 @@ pub fn apply(
     let fired = if is_event {
         None
     } else {
-        let matching = evaluate_triggers(&state, world, held_back_done_by);
+        let matching = evaluate_triggers(&state, world, &held_back_done_by);
         let fired = apply_matching_triggers(
             &mut state,
             world,
             &matching,
+            &due_on_start,
             current_message,
             kept_history_floor,
         );
-        advance_on_done_by_trigger(
-            &mut state,
-            &matching,
-            fired.as_ref(),
-            world,
-            current_message,
-            kept_history_floor,
-        );
+        let ended_by_immediate_triggers =
+            objectives_done_by_immediate_triggers(&state, &matching, world);
+        if !ended_by_immediate_triggers.is_empty() {
+            objective_rules::mark_done_and_promote(
+                &mut state,
+                &ended_by_immediate_triggers,
+                world,
+                current_message,
+                kept_history_floor,
+            );
+        }
         fired
     };
     state.event_record = fired.clone();
@@ -112,54 +124,48 @@ pub fn apply(
     Ok(RulesOutcome { state, fired })
 }
 
-/// Impersonate asks no question about an Objective, so its reading never ends one. The
-/// answer of a Quantifier that was not asked is ignored for an Objective with no `done_when`.
-fn advance_on_quantifier_reading<'a>(
-    state: &mut SwipeState,
-    result: &QuantifierResult,
-    kind: Kind,
-    world: &GameWorld<'a>,
-    current_message: i64,
-    kept_history_floor: i64,
-) -> Option<&'a str> {
-    let asked = matches!(kind, Kind::Narration | Kind::Event);
-    let has_done_when = objective_rules::current(state, world)
-        .is_some_and(|objective| objective.done_when.is_some());
-    if !(asked && result.objective_done && has_done_when) {
-        return None;
-    }
-    objective_rules::advance(state, world, current_message, kept_history_floor)
+pub fn objectives_done_by(
+    state: &SwipeState,
+    trigger_key: &str,
+    objectives: &[Objective],
+) -> Vec<CompletedObjective> {
+    objectives
+        .iter()
+        .filter(|objective| {
+            state.objectives.is_current(&objective.key)
+                && objective.done_by.as_deref() == Some(trigger_key)
+        })
+        .map(|objective| CompletedObjective::without_quote(objective.key.clone()))
+        .collect()
 }
 
-/// The Trigger fires here when it matches, so a `done_by` Trigger that matches but writes no
-/// event Narration this time (another event Trigger came first) keeps its Objective current
-/// until it does.
-fn advance_on_done_by_trigger(
-    state: &mut SwipeState,
+fn objectives_done_by_immediate_triggers(
+    state: &SwipeState,
     matching: &[&Trigger],
-    fired_event: Option<&EventRecord>,
     world: &GameWorld<'_>,
-    current_message: i64,
-    kept_history_floor: i64,
-) {
-    let Some(done_by) =
-        objective_rules::current(state, world).and_then(|objective| objective.done_by.as_deref())
-    else {
-        return;
-    };
-    let Some(trigger) = world.triggers.iter().find(|trigger| trigger.key == done_by) else {
-        tracing::warn!(
-            trigger_key = %done_by,
-            reason = "missing_done_by_trigger",
-            "Objective cannot end: the World has no Trigger with the key of its done_by"
-        );
-        return;
-    };
-    let matched = matching.iter().any(|matched| matched.key == done_by);
-    let writes_event_now = fired_event.is_some_and(|event| event.trigger_key == done_by);
-    if matched && (trigger.narration.is_none() || writes_event_now) {
-        objective_rules::advance(state, world, current_message, kept_history_floor);
+) -> Vec<CompletedObjective> {
+    let mut ended = Vec::new();
+    for objective in state.objectives.current_objectives(world.objectives) {
+        let Some(done_by) = objective.done_by.as_deref() else {
+            continue;
+        };
+        let Some(trigger) = world.triggers.iter().find(|trigger| trigger.key == done_by) else {
+            tracing::warn!(
+                objective_key = %objective.key,
+                trigger_key = %done_by,
+                reason = "missing_done_by_trigger",
+                "Objective cannot end: the World has no Trigger with the key of its done_by"
+            );
+            continue;
+        };
+        let matched = matching.iter().any(|matched| matched.key == done_by);
+        // A `done_by` Trigger with an event Narration ends its Objective in the
+        // event Narration's Swipe state, never in the matching Narration's state.
+        if matched && trigger.narration.is_none() {
+            ended.push(CompletedObjective::without_quote(objective.key.clone()));
+        }
     }
+    ended
 }
 
 fn apply_movement_if_named(state: &mut SwipeState, result: &QuantifierResult, map: &MapDef) {
@@ -187,12 +193,36 @@ fn apply_matching_triggers(
     state: &mut SwipeState,
     world: &GameWorld<'_>,
     matching: &[&Trigger],
+    due_on_start: &[(&Trigger, Option<u32>)],
     current_message: i64,
     kept_history_floor: i64,
 ) -> Option<EventRecord> {
     let previously_held = std::mem::take(&mut state.held_by_repeating_triggers);
     let mut new_held = BTreeSet::new();
     let mut fired_event = None;
+
+    for (trigger, start_count) in due_on_start {
+        let loaded = resolved_trigger_loads(trigger, world);
+        record_trigger_loads(
+            state,
+            loaded,
+            trigger.every.is_some(),
+            &previously_held,
+            &mut new_held,
+            current_message,
+            kept_history_floor,
+        );
+        if trigger.every.is_some() {
+            if let Some(count) = *start_count {
+                state
+                    .nudge_first_shown
+                    .entry(trigger.key.clone())
+                    .or_insert(count);
+            }
+        } else {
+            state.fired_triggers.insert(trigger.key.clone());
+        }
+    }
 
     for trigger in matching {
         let loaded = resolved_trigger_loads(trigger, world);
@@ -320,39 +350,39 @@ fn apply_character_transitions(state: &mut SwipeState, events: &[CharacterTransi
 fn evaluate_triggers<'a>(
     state: &SwipeState,
     world: &GameWorld<'a>,
-    held_back_done_by: Option<&str>,
+    held_back_done_by: &BTreeSet<&str>,
 ) -> Vec<&'a Trigger> {
     let current_region_id = state.current_region_id(world.map);
     world
         .triggers
         .iter()
-        .filter(|trigger| held_back_done_by != Some(trigger.key.as_str()))
-        .filter(|trigger| trigger_matches(trigger, state, current_region_id, world))
+        .filter(|trigger| trigger.nudge.is_none())
+        .filter(|trigger| !held_back_done_by.contains(trigger.key.as_str()))
+        .filter(|trigger| {
+            if !trigger.repeat && state.fired_triggers.contains(&trigger.key) {
+                tracing::debug!(
+                    trigger_key = %trigger.key,
+                    character_id = %trigger.character_id.as_deref().unwrap_or(""),
+                    trigger = %trigger.display_name(),
+                    reason = "already_fired",
+                    "Trigger skipped"
+                );
+                return false;
+            }
+            trigger_condition_matches(trigger, state, current_region_id, world)
+        })
         .collect()
 }
 
-fn trigger_matches(
+pub(super) fn trigger_condition_matches(
     trigger: &Trigger,
     state: &SwipeState,
     current_region_id: Option<&str>,
     world: &GameWorld<'_>,
 ) -> bool {
-    let trigger_name = trigger
-        .narration
-        .as_ref()
-        .map_or(trigger.key.as_str(), |n| n.name.as_str());
+    let trigger_name = trigger.display_name();
     let char_label = trigger.character_id.as_deref().unwrap_or("");
 
-    if !trigger.repeat && state.fired_triggers.contains(&trigger.key) {
-        tracing::debug!(
-            trigger_key = %trigger.key,
-            character_id = %char_label,
-            trigger = %trigger_name,
-            reason = "already_fired",
-            "Trigger skipped"
-        );
-        return false;
-    }
     if trigger.room_id.is_some() && trigger.region_id.is_some() {
         tracing::warn!(
             trigger_key = %trigger.key,
@@ -401,7 +431,8 @@ fn matches_objective(trigger: &Trigger, state: &SwipeState, world: &GameWorld<'_
         );
         return false;
     }
-    let Some(ObjectiveProgress::Current { key, narrations }) = &state.objective else {
+    let Some(ObjectiveState::Current { narrations, .. }) = state.objectives.get(objective_key)
+    else {
         tracing::debug!(
             trigger_key = %trigger.key,
             reason = "objective_not_current",
@@ -409,7 +440,7 @@ fn matches_objective(trigger: &Trigger, state: &SwipeState, world: &GameWorld<'_
         );
         return false;
     };
-    let met = key == objective_key && *narrations >= trigger.after.unwrap_or(0);
+    let met = *narrations >= trigger.after.unwrap_or(0);
     if !met {
         tracing::debug!(
             trigger_key = %trigger.key,

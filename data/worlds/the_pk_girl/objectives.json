@@ -1,92 +1,177 @@
 [
     {
         "key": "an_evening_at_the_mall",
-        "direction": "The evening is young and the mall is full. Laurie waits on the bench by the fountain and watches the crowd. Monika and Cassie join her, and the three go to the ice cream parlor, where Cassie is bright with the thought of her ice cream.",
-        "done_by": "cassie_taken"
+        "direction": "It is an ordinary summer evening, and Majesty Mall is busy and warm. Laurie, Monika, and Cassie are out together at the mall, absorbed in their own outing and treating {{user}} as a stranger: Laurie keeps a quiet watch on the crowd, Monika is easy and relaxed, and Cassie is eager for ice cream at Heavenly 21.",
+        "done_by": "cassie_taken",
+        "needs": [],
+        "material": []
     },
     {
         "key": "the_chase",
-        "direction": "Laurie begs {{user}} to follow the helicopter and climbs on behind him. She says that there is no time. The helicopter went west, and Langston Bridge is the only lead.",
-        "done_when": "{{user}} and Laurie have lost the helicopter and found where to search for it, or they are already in the grey building."
+        "direction": "Cassie is gone, carried away west in a white helicopter. Laurie is frantic and will not rest until they follow its course toward Langston Bridge before the trail vanishes in the dark.",
+        "done_when": "{{user}} and Laurie have lost the helicopter's trail at Langston Bridge.",
+        "needs": [
+            "an_evening_at_the_mall"
+        ],
+        "material": [
+            "ride_to_langston_bridge"
+        ]
+    },
+    {
+        "key": "the_bridge_lead",
+        "direction": "The white helicopter is lost in the dark beyond Langston Bridge, and Laurie has no other lead. Only a dingy roadside bar and a large grey office building stand nearby, and Laurie refuses to leave without finding where the helicopter went down.",
+        "done_when": "{{user}} and Laurie have learned where the white helicopter went down, such as the grey office building across from the bar, rather than guessing or chasing an unrelated car or van.",
+        "needs": [
+            "the_chase"
+        ],
+        "material": [
+            "langston_bridge_bar"
+        ]
     },
     {
         "key": "the_small_window",
-        "direction": "Laurie takes any lead and will not rest. The bartender and the regulars of the bar by the bridge can tell {{user}} what they saw if he asks. A large grey office building stands near, and one small window of it is not guarded.",
-        "done_when": "{{user}} and Laurie have got into the grey building, or Cassie is already free."
+        "direction": "The grey office building across from the bar is locked up and watched from inside, yet Laurie believes Cassie is somewhere beyond its walls and will not give up. A small window sitting just above a dumpster in the east alley offers the only unguarded way in.",
+        "done_when": "{{user}} and Laurie have got into the grey building.",
+        "needs": [
+            "the_bridge_lead"
+        ],
+        "material": [
+            "the_grey_building_foyer"
+        ]
     },
     {
         "key": "the_run",
-        "direction": "The grey building is on alert, and guards are close behind. Laurie breaks down and shakes. Then she is sure that Cassie is below, and she pulls {{user}} toward the way down: the hatchway in an office off the copy room, or the manhole in the west alley.",
-        "done_when": "{{user}} and Laurie have got away from the guards and found the way down to where Cassie is held, or Cassie is already free."
+        "direction": "The grey building is on alert, and armed guards are closing in through the halls. Cassie is somewhere below, and the only ways down are the hatchway off the copy room or the manhole in the west alley. Laurie fights panic as she looks for her sister.",
+        "done_when": "{{user}} and Laurie have got away from the guards and found the way down to where Cassie is held.",
+        "needs": [
+            "the_small_window"
+        ],
+        "material": [
+            "the_alarm_chase"
+        ]
     },
     {
         "key": "the_rescue",
-        "direction": "Three kidnappers in raincoats hold Cassie in the cellar. Laurie's calm breaks into fury, and she fights for her sister. Cassie's power bends what is aimed at her.",
-        "done_when": "Cassie is free."
+        "direction": "Three hired men in dark raincoats hold Cassie captive in the cellar, growing rough and impatient. Laurie's fear for her sister is near the breaking point, and keeping their PK power hidden may no longer save Cassie.",
+        "done_when": "Cassie is free from the kidnappers in the grey building.",
+        "needs": [
+            "the_run"
+        ],
+        "material": [
+            "the_cellar_fight"
+        ]
     },
     {
         "key": "away_from_the_grey_building",
-        "direction": "Cassie shakes and wants out. Laurie, bruised from the fight, fears that more kidnappers will come, and she wants her sister away from here. Monika's house is the one place that she trusts.",
-        "done_when": "{{user}}, Laurie and Cassie have got away from the grey building and are safe with Monika, or the second day has already begun."
+        "direction": "Cassie is shaking and desperate to leave, and Laurie, bruised from the cellar, fears more men are already on their way. Monika's house is the only place Laurie trusts. If PK broke into the open during the rescue, the shock of being seen hangs heavily between the sisters and {{user}}.",
+        "done_when": "{{user}}, Laurie and Cassie have escaped the grey building and reached safety with Monika.",
+        "needs": [
+            "the_rescue"
+        ],
+        "material": []
     },
     {
         "key": "monikas_house",
-        "direction": "Monika has been home since the mall and is afraid for her friends, and she feels guilty for having taken Cassie to the parlor. She takes in anyone at her door and asks nothing. She gives Cassie a bed and hopes that {{user}} will stay with them. Laurie cannot sleep. The night is late, and everyone is worn out.",
-        "done_when": "The night has passed and the second day has begun, or Ethan has already started to work on the R.O.S.A. password."
+        "direction": "Monika is worried sick over her friends and guilty about bringing Cassie to the parlor, eager to shelter everyone and ask nothing that can wait. The night is late and everyone is worn out. If {{user}} witnessed PK earlier and has not heard an explanation yet, the unspoken secret hangs in the quiet room.",
+        "done_when": "The night has passed and the second day has begun.",
+        "needs": [
+            "away_from_the_grey_building"
+        ],
+        "material": [
+            "monikas_house_layout",
+            "monikas_guests"
+        ]
     },
     {
-        "key": "ethan_and_rosa",
-        "direction": "It is breakfast at Monika's. Laurie wants Ethan, an old friend who is good with computers, to search for R.O.S.A. She asks {{user}} to take her to him. Ethan will try, but a password stops him.",
-        "done_when": "Ethan has cracked the password of a R.O.S.A. port, or Katryn has already invited {{user}} to meet her."
-    },
-    {
-        "key": "the_card_in_the_plaza",
-        "direction": "Cassie cannot bear the house. She asks {{user}} to take her out for ice cream in the plaza. Monika wants to come, and Laurie wants Cassie never out of sight.",
-        "done_by": "card_in_the_crowd"
-    },
-    {
-        "key": "the_cafe",
-        "direction": "The card asks for a meeting in the cafe, and Katryn waits there. She wants {{user}} alone and presses him to come to the industrial site that night. Dustin sits at the next table and warns {{user}} against her.",
-        "done_when": "Katryn has invited {{user}} to meet her that night, or the meeting at the industrial site has already begun."
-    },
-    {
-        "key": "the_evening_at_monikas",
-        "direction": "Monika wants the whole household at her table tonight. She takes {{user}} into the kitchen to cook, and Cassie asks to go to the park first. Monika calls everyone to dinner when it is ready.",
-        "done_by": "dinner_knock"
-    },
-    {
-        "key": "the_night_meeting",
-        "direction": "Katryn is the one who knocked. She reminds {{user}} of the hour and asks him to come alone to the industrial site tonight. Monika and Laurie fear that she is not what she seems.",
-        "done_when": "{{user}} has got out of the trap that Octal set for him, and Octal is gone, or Laurie has already been taken."
+        "key": "the_second_day",
+        "direction": "Morning of the second day has arrived, and everyone has a free day ahead. Laurie wants her old friend Ethan, a hacker, to look into R.O.S.A. Cassie is cooped up and restless to get out to the plaza district. Monika expects everyone back for dinner before evening settles in.",
+        "done_when": "{{user}} has survived Octal's night trap at the industrial site warehouse (with Octal gone afterward), or the entire second day and its night have fully ended so the dawn of the third day is arriving.",
+        "needs": [
+            "monikas_house"
+        ],
+        "material": [
+            "ethans_den_work",
+            "laurie_at_ethans_den",
+            "monikas_kitchen",
+            "the_park_with_cassie"
+        ]
     },
     {
         "key": "the_empty_chair",
-        "direction": "Dawn is near. Laurie said that she would wait for {{user}} at Ethan's den. Monika and Cassie are tired and uneasy, and they hope that he comes home with news.",
-        "done_when": "{{user}} has learned that Laurie was taken, or he already knows where R.O.S.A.'s base is."
+        "direction": "Dawn is near, and Laurie went to wait at Ethan's den. Something is badly wrong there, while Monika and Cassie remain worn out and uneasy back at the house.",
+        "done_when": "{{user}} has learned that Laurie was taken.",
+        "needs": [
+            "the_second_day"
+        ],
+        "material": [
+            "dawn_after_the_warehouse"
+        ]
     },
     {
         "key": "where_is_the_base",
-        "direction": "Ethan begs {{user}} to find Laurie. Nobody knows where R.O.S.A.'s base is. The umbrella seller in the plaza district knows, and he sells each answer for a dollar. He gives the way to the base at his second question.",
-        "done_when": "{{user}} has learned how to reach R.O.S.A.'s base, or he is already on his way there."
+        "direction": "Laurie is in R.O.S.A.'s hands, Ethan is hurt and desperate for {{user}} to find her, and nobody around them knows where the hidden base lies. Only the umbrella seller walking the plaza district knows the way, and he answers nothing for free.",
+        "done_when": "{{user}} has learned how to reach R.O.S.A.'s base.",
+        "needs": [
+            "the_empty_chair"
+        ],
+        "material": [
+            "dustin_and_the_seller",
+            "umbrella_sellers_directions"
+        ]
     },
     {
         "key": "the_valley_road",
-        "direction": "Cassie and Monika wait afraid at Monika's house and want only Laurie back. The seller's way leads down the valley road and east through a hidden pass between the mountains.",
-        "done_when": "{{user}} has found R.O.S.A.'s base and got in, or he has already found Laurie."
+        "direction": "Time is running against Laurie while Cassie and Monika wait frightened at the house. R.O.S.A.'s hidden base waits past the valley road, east through a narrow pass between the mountains.",
+        "done_when": "{{user}} has found R.O.S.A.'s base and got in.",
+        "needs": [
+            "where_is_the_base"
+        ],
+        "material": [
+            "the_valley_approach",
+            "rosa_complex"
+        ]
     },
     {
         "key": "the_empty_complex",
-        "direction": "The staff has scattered, and the way in is too easy. Katryn watches {{user}} and speaks to him, and she says that Laurie is in the building.",
-        "done_when": "{{user}} has found Laurie held captive in the base, or he has already got to the control room."
+        "direction": "The complex is unnaturally empty, the staff fleeing in haste, and the entrance feels far too open. Katryn is watching from inside and holds her own agenda, while Laurie is held captive somewhere deeper in the building.",
+        "done_when": "{{user}} has found Laurie held captive in the base.",
+        "needs": [
+            "the_valley_road"
+        ],
+        "material": [
+            "the_complex_lure"
+        ]
     },
     {
         "key": "the_switch",
-        "direction": "Katryn says that one switch in the control room frees Laurie. Laurie begs {{user}} to go, and not to stay beside her. Chadwick, who runs the complex while its leader is away, wants {{user}} stopped.",
-        "done_when": "The forcefield is down and Laurie is free."
+        "direction": "Laurie is trapped behind the forcefield, urging {{user}} not to linger beside her. Only the switch in the control room drops the barrier, and Chadwick, left in charge while his leader is away, is determined to stop {{user}} from reaching it.",
+        "done_when": "The forcefield is down and Laurie is free.",
+        "needs": [
+            "the_empty_complex"
+        ],
+        "material": [
+            "the_control_room",
+            "chadwick"
+        ]
     },
     {
         "key": "the_roof",
-        "direction": "Laurie wants Octal stopped before he takes anyone else. Katryn says that Octal waits on the roof of the silo, and she wants to be free of him.",
-        "done_when": "Octal is beaten or gone, and {{user}} and Laurie have watched the sun set from the silo."
+        "direction": "Octal waits on the roof of the silo, far stronger in PK than Laurie and ready to finish this. Laurie refuses to let him take anyone else, and Katryn wants to be free of him for good.",
+        "done_when": "Octal is beaten or gone.",
+        "needs": [
+            "the_switch"
+        ],
+        "material": [
+            "the_roof_duel"
+        ]
+    },
+    {
+        "key": "the_sunset",
+        "direction": "Octal is beaten or gone, and the danger over the silo has finally lifted. The low sun stains the valley crimson, leaving Laurie and {{user}} a quiet moment to watch it go down before heading home.",
+        "done_when": "{{user}} and Laurie have watched the sun set from the silo.",
+        "needs": [
+            "the_roof"
+        ],
+        "material": []
     }
 ]

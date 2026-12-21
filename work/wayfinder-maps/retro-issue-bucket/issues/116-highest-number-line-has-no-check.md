@@ -24,3 +24,7 @@ Source: `/retro` 2026-11-13, the long-term-memory-and-state session `01a1cc56` (
 
 - **known** `issues/` holds 43 ticket files, and the map links 27 of them. Tickets 113–117 and 119–127 are open but not listed. The scout almost filed duplicates of 122, 123 and 126 because the list did not show them.
 - **inferred** The check this ticket asks for could also check that the map lists every ticket file.
+
+## More evidence (2026-12-21, session `9c2dc486`, retro scout `3facc8f8`)
+
+- **known** `map.md:27` said `The highest number used is 236.` while `issues/` already held `237`, `238`, and `239`, and 10 open ticket files (`214`, `215`, `220`, `229`, `230`, `231`, `232`, `237`, `238`, `239`) were missing from `## Open tickets`.

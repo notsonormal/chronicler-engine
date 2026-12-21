@@ -3,7 +3,8 @@
 use rusqlite::Connection;
 
 use super::built_in_default_seeds::{
-    SYSTEM_DEFAULT_SEEDS, SeedRefreshLabels, update_built_in_default_seeds,
+    OBJECTIVE_CHECK_SEED, SYSTEM_DEFAULT_SEEDS, SeedRefreshLabels,
+    insert_built_in_default_when_defaults_exist, update_built_in_default_seeds,
 };
 use super::interactive_fiction_impersonate_migration::rewrite_default_presets_and_add_interactive_fiction_impersonate;
 use super::options_mode_split_migration::split_options_presets_by_mode;
@@ -98,6 +99,14 @@ pub(crate) const MIGRATION_STEPS: &[MigrationStep] = &[
     MigrationStep {
         version: 55,
         apply: add_world_objectives_column,
+    },
+    MigrationStep {
+        version: 56,
+        apply: add_world_story_frame_and_writing_style_columns,
+    },
+    MigrationStep {
+        version: 57,
+        apply: add_objective_check_preset_and_connection_columns,
     },
 ];
 
@@ -324,6 +333,79 @@ fn add_world_objectives_column(conn: &Connection) -> Result<(), EngineError> {
         conn.execute_batch("ALTER TABLE worlds ADD COLUMN objectives TEXT NOT NULL DEFAULT '[]';")
             .db_context(CTX)?;
     }
+    Ok(())
+}
+
+fn add_world_story_frame_and_writing_style_columns(conn: &Connection) -> Result<(), EngineError> {
+    const CTX: &str = "Migration 56 (add_world_story_frame_and_writing_style_columns) failed";
+    for column in ["story_frame", "writing_style"] {
+        if !has_column(conn, "worlds", column, CTX)? {
+            conn.execute_batch(&format!(
+                "ALTER TABLE worlds ADD COLUMN {column} TEXT NOT NULL DEFAULT '';"
+            ))
+            .db_context(CTX)?;
+        }
+    }
+    Ok(())
+}
+
+fn add_objective_check_preset_and_connection_columns(conn: &Connection) -> Result<(), EngineError> {
+    const CTX: &str = "Migration 57 (add_objective_check_preset_and_connection_columns) failed";
+    if !has_column(
+        conn,
+        "games",
+        "active_objective_check_prompt_preset_id",
+        CTX,
+    )? {
+        conn.execute_batch(
+            "ALTER TABLE games ADD COLUMN active_objective_check_prompt_preset_id TEXT NOT NULL DEFAULT 'objective_check_default';",
+        )
+        .db_context(CTX)?;
+    }
+    if !has_column(conn, "settings", "objective_check_connection_id", CTX)? {
+        conn.execute_batch("ALTER TABLE settings ADD COLUMN objective_check_connection_id TEXT;")
+            .db_context(CTX)?;
+    }
+    ensure_objective_check_agent_config(conn, CTX)?;
+    insert_built_in_default_when_defaults_exist(
+        conn,
+        OBJECTIVE_CHECK_SEED,
+        crate::domain::model::utils::settings_defaults::DEFAULT_OBJECTIVE_CHECK_PROMPT_PRESET_ID,
+        CTX,
+    )
+}
+
+fn ensure_objective_check_agent_config(
+    conn: &Connection,
+    ctx: &'static str,
+) -> Result<(), EngineError> {
+    use super::json_column::Json;
+    use crate::domain::model::agent::AgentConfig;
+
+    let Json(mut configs) =
+        match conn.query_row("SELECT agents FROM settings WHERE id = 1", [], |row| {
+            row.get::<_, Json<Vec<AgentConfig>>>(0)
+        }) {
+            Ok(configs) => configs,
+            Err(rusqlite::Error::QueryReturnedNoRows) => return Ok(()),
+            Err(e) => return Err(e).db_context(ctx),
+        };
+    if configs.is_empty()
+        || configs
+            .iter()
+            .any(|config| config.agent_type == "objective_check")
+    {
+        return Ok(());
+    }
+    configs.push(AgentConfig {
+        name: "objective_check".to_string(),
+        agent_type: "objective_check".to_string(),
+        enabled: true,
+    });
+    let updated = serde_json::to_string(&configs)
+        .map_err(|e| EngineError::Parse(format!("{ctx}: failed to serialize agents: {e}")))?;
+    conn.execute("UPDATE settings SET agents = ?1 WHERE id = 1", [updated])
+        .db_context(ctx)?;
     Ok(())
 }
 

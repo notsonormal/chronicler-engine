@@ -1362,7 +1362,11 @@ fn test_redmist_narration_and_impersonate_match_card_probe_irony_and_own_card_la
         authors_note: "",
         rewrite: None,
         options: None,
-        objective: None,
+        objective_check: None,
+        current_objectives: &[],
+        objective_progress:
+            crate::domain::model::state::objective_progress::ObjectiveProgress::none(),
+        nudges: &[],
     };
 
     let ctx_narration = make_context(false);
@@ -1535,5 +1539,598 @@ fn test_card_changes_obey_hold_back_rule_and_reach_impersonate_system_prompt() {
         imp_prompt.parts[1]
             .text
             .contains("Relationships:\n- Test Character: Hero trusts Test Character completely.")
+    );
+}
+
+fn objective_stream_scene() -> TestPromptScene {
+    use crate::domain::model::lorebook::{EntryMode, LoreEntry, Lorebook};
+    use crate::domain::model::objective::Objective;
+
+    let mut scene = TestPromptScene::standard();
+    scene.world.objectives = vec![
+        Objective {
+            key: "opening_obj".to_string(),
+            direction: "Find the first clue.".to_string(),
+            done_when: None,
+            done_by: None,
+            needs: vec![],
+            material: vec!["mat_open".to_string()],
+        },
+        Objective {
+            key: "mid_obj".to_string(),
+            direction: "Follow the signal.".to_string(),
+            done_when: None,
+            done_by: None,
+            needs: vec!["opening_obj".to_string()],
+            material: vec!["mat_mid".to_string()],
+        },
+        Objective {
+            key: "flash_obj".to_string(),
+            direction: "Cross the bridge.".to_string(),
+            done_when: None,
+            done_by: None,
+            needs: vec!["mid_obj".to_string()],
+            material: vec!["mat_flash".to_string()],
+        },
+        Objective {
+            key: "side_obj".to_string(),
+            direction: "Check the side alley.".to_string(),
+            done_when: None,
+            done_by: None,
+            needs: vec![],
+            material: vec!["mat_side".to_string()],
+        },
+    ];
+    scene.world.lorebook = Lorebook {
+        character_modes: vec![],
+        entries: vec![
+            LoreEntry {
+                key: "mat_open".to_string(),
+                name: "Opening Material".to_string(),
+                text: "Clue sheet for {{user}}.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec![],
+            },
+            LoreEntry {
+                key: "mat_mid".to_string(),
+                name: "Mid Material".to_string(),
+                text: "Radio notes.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec![],
+            },
+            LoreEntry {
+                key: "mat_flash".to_string(),
+                name: "Bridge Material".to_string(),
+                text: "Langston Bridge neon.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec![],
+            },
+            LoreEntry {
+                key: "mat_side".to_string(),
+                name: "Side Material".to_string(),
+                text: "Alley chalk marks.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec![],
+            },
+        ],
+    };
+    scene
+}
+
+#[test]
+fn test_objective_lifecycle_stream_opening_promotion_end_same_message_and_prefix_stability() {
+    use crate::domain::model::lorebook::LoadedEntryKey;
+    use crate::domain::model::state::objective_progress::{ObjectiveProgress, ObjectiveState};
+
+    let scene = objective_stream_scene();
+    let history: Vec<StoryRow> = (1..=6)
+        .map(|id| StoryRow {
+            id,
+            text: format!("Message {id}."),
+            ..default_story_row(if id % 2 == 1 {
+                MessageType::Narration
+            } else {
+                MessageType::Input
+            })
+        })
+        .collect();
+
+    let mut cycle_one_progress = ObjectiveProgress::new();
+    cycle_one_progress.insert(
+        "opening_obj".to_string(),
+        ObjectiveState::Current {
+            narrations: 0,
+            started_at: 0,
+        },
+    );
+    cycle_one_progress.insert(
+        "side_obj".to_string(),
+        ObjectiveState::Current {
+            narrations: 0,
+            started_at: 0,
+        },
+    );
+    let cycle_one_active = cycle_one_progress.current_objectives(&scene.world.objectives);
+    let cycle_one_active_owned: Vec<_> = cycle_one_active.into_iter().cloned().collect();
+    let cycle_one = assembled(
+        &scene,
+        &scene
+            .prompt_context(&history[..3], "Continue.")
+            .with_objective_progress(&cycle_one_progress)
+            .with_objectives(&cycle_one_active_owned),
+        &prompt_preset(),
+    );
+    let cycle_one_user = cycle_one.user_prompt();
+    assert!(
+        cycle_one_user.contains("<ObjectiveStarted>\nObjective: opening_obj\n")
+            && cycle_one_user.contains("--- Opening Material ---\nClue sheet for Hero.")
+    );
+    assert!(
+        cycle_one
+            .prompted_entries
+            .contains(&LoadedEntryKey::Lore("mat_open".to_string()))
+    );
+    assert!(
+        cycle_one_user.find("</ObjectiveStarted>").unwrap()
+            < cycle_one_user.find("<ConversationHistory>").unwrap()
+    );
+    assert!(
+        cycle_one_user.contains(
+            "<Objective>\nWhere the author wants the story to go next. It has not happened unless the story above shows it.\nFind the first clue.\n\nCheck the side alley.\n</Objective>"
+        )
+    );
+
+    let mut cycle_two_progress = ObjectiveProgress::new();
+    cycle_two_progress.insert(
+        "opening_obj".to_string(),
+        ObjectiveState::Skipped {
+            started_at: Some(0),
+            ended_at: 3,
+        },
+    );
+    cycle_two_progress.insert(
+        "mid_obj".to_string(),
+        ObjectiveState::Done {
+            started_at: Some(3),
+            ended_at: Some(5),
+            quote: None,
+        },
+    );
+    cycle_two_progress.insert(
+        "flash_obj".to_string(),
+        ObjectiveState::Done {
+            started_at: Some(5),
+            ended_at: Some(5),
+            quote: None,
+        },
+    );
+    cycle_two_progress.insert(
+        "side_obj".to_string(),
+        ObjectiveState::Current {
+            narrations: 2,
+            started_at: 0,
+        },
+    );
+    let cycle_two_active: Vec<_> = cycle_two_progress
+        .current_objectives(&scene.world.objectives)
+        .into_iter()
+        .cloned()
+        .collect();
+    let cycle_two = assembled(
+        &scene,
+        &scene
+            .prompt_context(&history, "Next step.")
+            .with_objective_progress(&cycle_two_progress)
+            .with_objectives(&cycle_two_active),
+        &prompt_preset(),
+    );
+
+    assert_eq!(cycle_one.parts[1].text, cycle_two.parts[1].text);
+
+    let cycle_two_user = cycle_two.user_prompt();
+    let skipped_pos = cycle_two_user
+        .find("<ObjectiveEnded>\nObjective: opening_obj\nStatus: skipped\n</ObjectiveEnded>")
+        .expect("skipped block emitted at message 3");
+    let mid_start_pos = cycle_two_user
+        .find("<ObjectiveStarted>\nObjective: mid_obj\n")
+        .expect("mid_obj start emitted at message 3");
+    let mid_end_pos = cycle_two_user
+        .find("<ObjectiveEnded>\nObjective: mid_obj\nStatus: done\n</ObjectiveEnded>")
+        .expect("mid_obj end emitted at message 5");
+    let flash_start_pos = cycle_two_user
+        .find("<ObjectiveStarted>\nObjective: flash_obj\n")
+        .expect("flash_obj material emitted even when starting and ending at message 5");
+    let flash_end_pos = cycle_two_user
+        .find("<ObjectiveEnded>\nObjective: flash_obj\nStatus: done\n</ObjectiveEnded>")
+        .expect("flash_obj end emitted at message 5");
+    assert!(skipped_pos < mid_start_pos);
+    assert!(mid_start_pos < mid_end_pos);
+    assert!(mid_end_pos < flash_start_pos);
+    assert!(flash_start_pos < flash_end_pos);
+    assert!(cycle_two_user.contains("--- Bridge Material ---\nLangston Bridge neon."));
+    assert!(
+        cycle_two
+            .prompted_entries
+            .contains(&LoadedEntryKey::Lore("mat_flash".to_string()))
+    );
+    assert!(
+        cycle_two_user.contains(
+            "<Objective>\nWhere the author wants the story to go next. It has not happened unless the story above shows it.\nCheck the side alley.\n</Objective>"
+        )
+    );
+}
+
+#[test]
+fn test_objective_lifecycle_stream_recovers_active_material_and_drops_ended_after_cut() {
+    use crate::domain::model::lorebook::LoadedEntryKey;
+    use crate::domain::model::state::objective_progress::{ObjectiveProgress, ObjectiveState};
+
+    let scene = objective_stream_scene();
+    let history = scene.history_of(1200);
+    let mut progress = ObjectiveProgress::new();
+    progress.insert(
+        "opening_obj".to_string(),
+        ObjectiveState::Done {
+            started_at: Some(0),
+            ended_at: Some(2),
+            quote: None,
+        },
+    );
+    progress.insert(
+        "mid_obj".to_string(),
+        ObjectiveState::Skipped {
+            started_at: Some(2),
+            ended_at: 3,
+        },
+    );
+    progress.insert(
+        "side_obj".to_string(),
+        ObjectiveState::Current {
+            narrations: 50,
+            started_at: 0,
+        },
+    );
+    let active: Vec<_> = progress
+        .current_objectives(&scene.world.objectives)
+        .into_iter()
+        .cloned()
+        .collect();
+    let memory = innkeeper_scene();
+    let context = scene
+        .prompt_context(&history, "Look ahead.")
+        .with_memory_entries(&memory)
+        .with_objective_progress(&progress)
+        .with_objectives(&active);
+    let prompt = assemble_under(
+        &scene,
+        &context,
+        &prompt_preset(),
+        history_size(CUTTING_HISTORY_TOKENS),
+    )
+    .expect("prompt fits");
+    let first_kept = first_kept_entry(&prompt).expect("history is cut");
+    assert!(
+        first_kept > 3,
+        "cut drops messages 0..=3: first_kept={first_kept}"
+    );
+
+    let before_history = &prompt.parts[1].text;
+    assert!(
+        !before_history.contains("opening_obj") && !before_history.contains("Opening Material"),
+        "ended opening_obj must be dropped after cut: {before_history}"
+    );
+    assert!(
+        !before_history.contains("mid_obj") && !before_history.contains("Mid Material"),
+        "skipped mid_obj must be dropped after cut: {before_history}"
+    );
+    assert!(
+        before_history.contains("<ObjectiveStarted>\nObjective: side_obj\n")
+            && before_history.contains("--- Side Material ---\nAlley chalk marks.")
+            && before_history.contains("Still active from earlier in the story"),
+        "active side_obj material must be re-included after cut: {before_history}"
+    );
+    let mem_pos = before_history
+        .find("<StoryMemory>")
+        .expect("StoryMemory renders");
+    let side_pos = before_history
+        .find("<ObjectiveStarted>\nObjective: side_obj\n")
+        .expect("side_obj re-included");
+    assert!(
+        mem_pos < side_pos,
+        "post-cut ObjectiveStarted follows StoryMemory"
+    );
+    assert!(
+        prompt
+            .prompted_entries
+            .contains(&LoadedEntryKey::Lore("mat_side".to_string()))
+    );
+    assert!(
+        !prompt
+            .prompted_entries
+            .contains(&LoadedEntryKey::Lore("mat_open".to_string()))
+    );
+}
+
+#[test]
+fn test_story_frame_and_writing_style_render_across_narrator_impersonate_and_options() {
+    use crate::application::prompting::OptionsBlock;
+    use crate::domain::model::template::STORY_FRAME_LEAD_IN;
+
+    let mut scene = TestPromptScene::standard();
+    scene.world.story_frame = "Escalate intrigue around {{user}}.".to_string();
+    scene.world.writing_style = "Dry, restrained sentences.".to_string();
+    let budget = TokenBudget {
+        max_context_tokens: MAX_CONTEXT_TOKENS,
+        max_history_tokens: DEFAULT_MAX_HISTORY_TOKENS,
+        max_output_tokens: DEFAULT_MAX_OUTPUT_TOKENS,
+    };
+
+    let cases: Vec<(&str, &str, bool, Option<OptionsBlock<'_>>)> = vec![
+        (
+            "narrator",
+            include_str!("../../../data/prompt_presets/system/default.json"),
+            false,
+            None,
+        ),
+        (
+            "impersonate",
+            include_str!("../../../data/prompt_presets/impersonate/default.json"),
+            true,
+            None,
+        ),
+        (
+            "options",
+            include_str!("../../../data/prompt_presets/options/default.json"),
+            false,
+            Some(OptionsBlock {
+                direction: None,
+                option_count: 3,
+            }),
+        ),
+    ];
+
+    for (label, raw_preset, impersonate, options) in cases {
+        let preset: PromptPreset = serde_json::from_str(raw_preset).unwrap();
+        let mut ctx = scene.prompt_context(&scene.history, "look");
+        if impersonate {
+            ctx = ctx.with_impersonate(true);
+        }
+        if let Some(opts) = options {
+            ctx = ctx.with_options(opts);
+        }
+        let reserved =
+            PromptAssembler.reserve_cut(&ctx, &preset, &scene.world.global_rules, budget);
+        let assembled = PromptAssembler
+            .assemble(&ctx, &preset, &scene.world.global_rules, budget, &reserved)
+            .unwrap();
+        let system = assembled.system_prompt();
+        let user = assembled.user_prompt();
+        assert!(
+            system.contains(STORY_FRAME_LEAD_IN)
+                && system.contains(
+                    "<StoryFrame>\n    Escalate intrigue around Hero.\n    </StoryFrame>"
+                ),
+            "{label} system prompt must contain rendered <StoryFrame>: {system}"
+        );
+        assert!(
+            user.contains("<WritingStyle>")
+                && user.contains("<WorldWritingStyle>\n    Dry, restrained sentences.\n    </WorldWritingStyle>\n</WritingStyle>"),
+            "{label} user prompt must contain <WorldWritingStyle> inside <WritingStyle>: {user}"
+        );
+        if label == "narrator" {
+            let tense_pos = user.find("tense narrative prose.").unwrap();
+            let style_pos = user.find("<WorldWritingStyle>").unwrap();
+            assert!(
+                tense_pos < style_pos,
+                "narrator places <WorldWritingStyle> after tense: {user}"
+            );
+        }
+    }
+
+    let mut empty_scene = TestPromptScene::standard();
+    empty_scene.world.story_frame = String::new();
+    empty_scene.world.writing_style = String::new();
+    let system_preset: PromptPreset = serde_json::from_str(include_str!(
+        "../../../data/prompt_presets/system/default.json"
+    ))
+    .unwrap();
+    let empty_ctx = empty_scene.prompt_context(&empty_scene.history, "look");
+    let empty_cut = PromptAssembler.reserve_cut(
+        &empty_ctx,
+        &system_preset,
+        &empty_scene.world.global_rules,
+        budget,
+    );
+    let empty_assembled = PromptAssembler
+        .assemble(
+            &empty_ctx,
+            &system_preset,
+            &empty_scene.world.global_rules,
+            budget,
+            &empty_cut,
+        )
+        .unwrap();
+    let empty_system = empty_assembled.system_prompt();
+    let empty_user = empty_assembled.user_prompt();
+    assert!(
+        !empty_system.contains("<StoryFrame>")
+            && !empty_system.contains(STORY_FRAME_LEAD_IN)
+            && !empty_system.contains("{{story_frame}}")
+            && !empty_system.contains("    -\n")
+            && !empty_system.contains("Proactively introduce new challenges"),
+        "empty World narrator system prompt omits story frame and twist line: {empty_system}"
+    );
+    assert!(
+        !empty_user.contains("<WorldWritingStyle>")
+            && !empty_user.contains("{{writing_style}}")
+            && !empty_user.contains("subverted turns of phrase"),
+        "empty World narrator user prompt omits writing style and voice line: {empty_user}"
+    );
+}
+
+#[test]
+fn test_nudge_block_renders_after_objective_with_template_vars_and_omits_when_empty() {
+    let scene = TestPromptScene::standard();
+    let objective = crate::domain::model::objective::Objective {
+        key: "first_night".to_string(),
+        direction: "The night settles over the house.".to_string(),
+        done_when: None,
+        done_by: None,
+        needs: vec![],
+        material: vec![],
+    };
+    let nudges = vec![
+        "Laurie glances at {{user}} and stifles a yawn.".to_string(),
+        "   ".to_string(),
+        "The hall clock chimes midnight.".to_string(),
+    ];
+    let preset: PromptPreset = serde_json::from_str(include_str!(
+        "../../../data/prompt_presets/system/default.json"
+    ))
+    .unwrap();
+    let budget = TokenBudget::fallback();
+
+    let ctx = scene
+        .prompt_context(&scene.history, "talk")
+        .with_objectives(std::slice::from_ref(&objective))
+        .with_nudges(&nudges);
+    let reserved = PromptAssembler.reserve_cut(&ctx, &preset, &scene.world.global_rules, budget);
+    let assembled = PromptAssembler
+        .assemble(&ctx, &preset, &scene.world.global_rules, budget, &reserved)
+        .unwrap();
+    let user = assembled.user_prompt();
+    let expected = "<Nudge>\n\
+The narrator may let the Characters or the world bring this up, and the player may decline it.\n\
+Laurie glances at Hero and stifles a yawn.\n\n\
+The hall clock chimes midnight.\n\
+</Nudge>";
+    let obj_pos = user.find("</Objective>").expect("objective block present");
+    let nudge_pos = user.find(expected).expect("nudge block present");
+    let style_pos = user.find("<WritingStyle>").expect("writing style present");
+    assert!(
+        obj_pos < nudge_pos && nudge_pos < style_pos,
+        "nudge must stand after Objective and before WritingStyle: {user}"
+    );
+
+    let blank_nudges = vec!["   ".to_string()];
+    let empty_ctx = scene
+        .prompt_context(&scene.history, "talk")
+        .with_objectives(std::slice::from_ref(&objective))
+        .with_nudges(&blank_nudges);
+    let empty_cut =
+        PromptAssembler.reserve_cut(&empty_ctx, &preset, &scene.world.global_rules, budget);
+    let empty_assembled = PromptAssembler
+        .assemble(
+            &empty_ctx,
+            &preset,
+            &scene.world.global_rules,
+            budget,
+            &empty_cut,
+        )
+        .unwrap();
+    assert!(
+        !empty_assembled.user_prompt().contains("<Nudge>"),
+        "blank nudges omit the <Nudge> block: {}",
+        empty_assembled.user_prompt()
+    );
+
+    let impersonate_ctx = scene
+        .prompt_context(&scene.history, "talk")
+        .with_objectives(std::slice::from_ref(&objective))
+        .with_nudges(&nudges)
+        .with_impersonate(true);
+    let imp_cut =
+        PromptAssembler.reserve_cut(&impersonate_ctx, &preset, &scene.world.global_rules, budget);
+    let imp_assembled = PromptAssembler
+        .assemble(
+            &impersonate_ctx,
+            &preset,
+            &scene.world.global_rules,
+            budget,
+            &imp_cut,
+        )
+        .unwrap();
+    assert!(
+        !imp_assembled.user_prompt().contains("<Nudge>")
+            && !imp_assembled.user_prompt().contains("<Objective>"),
+        "impersonate clears both Objective and Nudge: {}",
+        imp_assembled.user_prompt()
+    );
+
+    let options_ctx = scene
+        .prompt_context(&scene.history, "")
+        .with_objectives(std::slice::from_ref(&objective))
+        .with_nudges(&nudges)
+        .with_options(crate::application::prompting::types::OptionsBlock {
+            direction: None,
+            option_count: 3,
+        });
+    let opt_cut =
+        PromptAssembler.reserve_cut(&options_ctx, &preset, &scene.world.global_rules, budget);
+    let opt_assembled = PromptAssembler
+        .assemble(
+            &options_ctx,
+            &preset,
+            &scene.world.global_rules,
+            budget,
+            &opt_cut,
+        )
+        .unwrap();
+    assert!(
+        opt_assembled.user_prompt().contains(expected),
+        "options prompt includes <Nudge>: {}",
+        opt_assembled.user_prompt()
+    );
+
+    let check_ctx = scene
+        .prompt_context(&scene.history, "")
+        .with_objectives(std::slice::from_ref(&objective))
+        .with_nudges(&nudges)
+        .with_objective_check(crate::application::prompting::types::ObjectiveCheckBlock {
+            question: "<ObjectiveCheck>\nCheck.\n</ObjectiveCheck>",
+        });
+    let check_cut =
+        PromptAssembler.reserve_cut(&check_ctx, &preset, &scene.world.global_rules, budget);
+    let check_assembled = PromptAssembler
+        .assemble(
+            &check_ctx,
+            &preset,
+            &scene.world.global_rules,
+            budget,
+            &check_cut,
+        )
+        .unwrap();
+    let check_user = check_assembled.user_prompt();
+    assert!(
+        !check_user.contains("<Nudge>") && !check_user.contains("<Objective>"),
+        "objective check clears both Objective and Nudge: {check_user}"
+    );
+    assert!(
+        check_user.contains("<ObjectiveCheck>\nCheck.\n</ObjectiveCheck>"),
+        "objective check question renders: {check_user}"
+    );
+
+    let reordered_ctx = scene
+        .prompt_context(&scene.history, "")
+        .with_objective_check(crate::application::prompting::types::ObjectiveCheckBlock {
+            question: "<ObjectiveCheck>\nCheck.\n</ObjectiveCheck>",
+        })
+        .with_objectives(std::slice::from_ref(&objective))
+        .with_nudges(&nudges);
+    let reordered_cut =
+        PromptAssembler.reserve_cut(&reordered_ctx, &preset, &scene.world.global_rules, budget);
+    let reordered_assembled = PromptAssembler
+        .assemble(
+            &reordered_ctx,
+            &preset,
+            &scene.world.global_rules,
+            budget,
+            &reordered_cut,
+        )
+        .unwrap();
+    let reordered_user = reordered_assembled.user_prompt();
+    assert!(
+        !reordered_user.contains("<Nudge>") && !reordered_user.contains("<Objective>"),
+        "fixed_after_layers gates Objective and Nudge regardless of builder order: {reordered_user}"
     );
 }

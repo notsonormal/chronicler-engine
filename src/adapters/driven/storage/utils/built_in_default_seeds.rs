@@ -25,6 +25,11 @@ pub(super) const QUANTIFIER_SEED: (&str, &str) = (
     include_str!("../../../../../data/prompt_presets/quantifier/default.json"),
 );
 
+pub(super) const OBJECTIVE_CHECK_SEED: (&str, &str) = (
+    "objective_check/default.json",
+    include_str!("../../../../../data/prompt_presets/objective_check/default.json"),
+);
+
 pub(super) const IMPERSONATE_NOVEL_SEED: (&str, &str) = (
     "impersonate/default.json",
     include_str!("../../../../../data/prompt_presets/impersonate/default.json"),

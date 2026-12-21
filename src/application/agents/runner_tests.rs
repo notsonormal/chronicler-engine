@@ -58,7 +58,7 @@ fn test_runner_from_configs_keeps_one_agent_per_hook() {
         characters: &characters,
         present,
         loaded_entries: crate::domain::model::lorebook::LoadedEntries::none(),
-        objective: None,
+        current_objectives: vec![],
     };
     let input = HookInput {
         text: Some("You look around."),
@@ -84,7 +84,7 @@ fn test_runner_from_configs_unknown_type_skipped() {
 
 #[test]
 fn test_runner_from_configs_skips_unknown_type_and_keeps_valid_agent() {
-    for valid_type in ["quantifier", "options"] {
+    for valid_type in ["quantifier", "objective_check", "options"] {
         let configs = vec![config("unknown_agent", true), config(valid_type, true)];
         let runner = AgentRunner::from_configs(&configs, mock_recorder());
         assert!(

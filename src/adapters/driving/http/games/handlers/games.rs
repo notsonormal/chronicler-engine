@@ -10,7 +10,6 @@ use crate::adapters::driving::http::AppState;
 use crate::application::errors::{ApplicationError, MissingRecord};
 use crate::application::generation::gate::{Busy, BusySnapshot};
 use crate::domain::model::game::{DisplayName, Game, GameId, GameSettingsDefaults};
-use crate::domain::model::prompt_preset::PresetType;
 use crate::domain::model::world::WorldCard;
 use crate::error::EngineError;
 
@@ -31,7 +30,6 @@ use crate::adapters::driving::http::utils::view_mappers::game_to_view;
 const NO_ACTIVE_GAME: &str = "No active game";
 const UNREADABLE_GAME: &str = "Unknown";
 
-/// Falls back to `Unknown` on read failure so the rest of the screen still loads.
 pub fn render_header(
     active_id: Option<GameId>,
     active_game: Option<&Result<Option<Game>, ApplicationError>>,
@@ -117,13 +115,7 @@ fn persona_choices(state: &AppState) -> Result<Vec<PersonaChoiceView>, Applicati
 fn presets_and_defaults(
     state: &AppState,
 ) -> Result<(PresetLibraries, GameSettingsDefaults), ApplicationError> {
-    let presets = &state.prompt_preset_service;
-    let libraries = PresetLibraries {
-        system: presets.list_presets(PresetType::System)?,
-        quantifier: presets.list_presets(PresetType::Quantifier)?,
-        impersonate: presets.list_presets(PresetType::Impersonate)?,
-        options: presets.list_presets(PresetType::Options)?,
-    };
+    let libraries = PresetLibraries::load(&state.prompt_preset_service)?;
     Ok((libraries, state.game_catalogue.settings_defaults()?))
 }
 
@@ -265,11 +257,20 @@ pub async fn save_game_settings_handler(
     Path(id): Path<u64>,
     Form(form): Form<SaveGameSettingsForm>,
 ) -> Response {
-    let result = form.settings.read().and_then(|settings| {
+    let result = (|| -> Result<(), ApplicationError> {
+        let settings = if form.settings.has_objective_check_preset_id() {
+            form.settings.read()?
+        } else {
+            let existing = state
+                .game_catalogue
+                .game(GameId(id))?
+                .ok_or_else(|| ApplicationError::not_found(MissingRecord::Game))?;
+            form.settings.read_for_edit(&existing.settings)?
+        };
         state
             .game_catalogue
             .save_game_settings(id, &form.display_name, settings)
-    });
+    })();
     match result {
         Ok(()) => ok(""),
         Err(e) => answer_for_error(e, None),

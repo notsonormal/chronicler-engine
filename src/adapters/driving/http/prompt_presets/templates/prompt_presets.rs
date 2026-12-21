@@ -33,6 +33,16 @@ use crate::domain::model::settings::{AppSettings, ResponseLength};
     </div>
 
     <div class="preset-section">
+        <h2>Objective Check Prompts</h2>
+        <p class="preset-section-desc">These prompts guide the Objective check call that reads the narrator's story to decide whether each askable Objective has happened.</p>
+        {% for card in objective_check_cards %}
+        {{ card }}
+        {% endfor %}
+
+        <button type="button" class="btn-cyan" id="preset-add-open-objective_check" hx-get="/fragment/prompt-presets/new?type=objective_check" hx-target="#edit-dialog-body" hx-swap="innerHTML">Add Objective Check Prompt Preset</button>
+    </div>
+
+    <div class="preset-section">
         <h2>Impersonate Prompts</h2>
         <p class="preset-section-desc">These prompts replace the narrator voice when the AI writes as the player's persona via /impersonate. Use the user and persona (persona_description, persona_personality, persona_background) macros to inject persona data.</p>
         {% for card in impersonate_cards %}
@@ -57,12 +67,12 @@ use crate::domain::model::settings::{AppSettings, ResponseLength};
 pub struct PromptPresetsTemplate {
     system_cards: Vec<SafeHtml>,
     quantifier_cards: Vec<SafeHtml>,
+    objective_check_cards: Vec<SafeHtml>,
     impersonate_cards: Vec<SafeHtml>,
     options_cards: Vec<SafeHtml>,
 }
 
 impl PromptPresetsTemplate {
-    /// Renders the cards before the panel, so a card that fails to render fails the panel.
     pub fn new(
         libraries: &PresetLibraries,
         settings: &AppSettings,
@@ -77,6 +87,7 @@ impl PromptPresetsTemplate {
         Ok(Self {
             system_cards: cards(&libraries.system)?,
             quantifier_cards: cards(&libraries.quantifier)?,
+            objective_check_cards: cards(&libraries.objective_check)?,
             impersonate_cards: cards(&libraries.impersonate)?,
             options_cards: cards(&libraries.options)?,
         })
@@ -143,6 +154,7 @@ impl PresetAddFormTemplate {
         let title = match preset_type {
             PresetType::System => "System Prompt",
             PresetType::Quantifier => "Quantifier Prompt",
+            PresetType::ObjectiveCheck => "Objective Check Prompt",
             PresetType::Impersonate => "Impersonate Prompt",
             PresetType::Options => "Options Prompt",
         };

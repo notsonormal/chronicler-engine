@@ -55,6 +55,7 @@ impl DisplayName {
 pub struct PresetSelection {
     pub system_id: String,
     pub quantifier_id: String,
+    pub objective_check_id: String,
     pub impersonate_id: String,
     pub options_id: String,
 }
@@ -63,12 +64,14 @@ impl PresetSelection {
     pub fn new(
         system_id: impl Into<String>,
         quantifier_id: impl Into<String>,
+        objective_check_id: impl Into<String>,
         impersonate_id: impl Into<String>,
         options_id: impl Into<String>,
     ) -> Self {
         Self {
             system_id: system_id.into(),
             quantifier_id: quantifier_id.into(),
+            objective_check_id: objective_check_id.into(),
             impersonate_id: impersonate_id.into(),
             options_id: options_id.into(),
         }
@@ -78,6 +81,7 @@ impl PresetSelection {
         match preset_type {
             PresetType::System => &self.system_id,
             PresetType::Quantifier => &self.quantifier_id,
+            PresetType::ObjectiveCheck => &self.objective_check_id,
             PresetType::Impersonate => &self.impersonate_id,
             PresetType::Options => &self.options_id,
         }
@@ -88,15 +92,17 @@ impl PresetSelection {
         match preset_type {
             PresetType::System => self.system_id = id,
             PresetType::Quantifier => self.quantifier_id = id,
+            PresetType::ObjectiveCheck => self.objective_check_id = id,
             PresetType::Impersonate => self.impersonate_id = id,
             PresetType::Options => self.options_id = id,
         }
     }
 
-    pub fn slots(&self) -> [(PresetType, &str); 4] {
+    pub fn slots(&self) -> [(PresetType, &str); 5] {
         [
             (PresetType::System, self.system_id.as_str()),
             (PresetType::Quantifier, self.quantifier_id.as_str()),
+            (PresetType::ObjectiveCheck, self.objective_check_id.as_str()),
             (PresetType::Impersonate, self.impersonate_id.as_str()),
             (PresetType::Options, self.options_id.as_str()),
         ]
@@ -158,6 +164,7 @@ impl GameSettingsDefaults {
             presets: PresetSelection::new(
                 bundle.system_prompt_preset_id,
                 bundle.quantifier_prompt_preset_id,
+                bundle.objective_check_prompt_preset_id,
                 bundle.impersonate_prompt_preset_id,
                 bundle.options_prompt_preset_id,
             ),

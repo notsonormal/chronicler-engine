@@ -9,14 +9,9 @@ pub struct QuantifierResult {
     pub destination: Option<String>,
     /// Read only when the destination matches no map Room and no added Room.
     pub new_room_description: Option<String>,
-    /// The Quantifier's answer to the "done when" question. The Quantifier is asked it only
-    /// when the current Objective has a "done when" and the generation is a Narration or an
-    /// event Narration, and a reading that gave no answer is `false`.
-    pub objective_done: bool,
 }
 
 impl QuantifierResult {
-    /// The result of a state writer that gave no reading. The Game rules apply it as no change.
     pub fn keeping_present(present: &[CharacterCard]) -> Self {
         Self {
             present: present
@@ -25,7 +20,6 @@ impl QuantifierResult {
                 .collect(),
             destination: None,
             new_room_description: None,
-            objective_done: false,
         }
     }
 }
@@ -38,7 +32,6 @@ pub enum CharacterTransitionType {
     Left,
 }
 
-/// The engine derives a transition from the set difference of the Characters present before and after.
 #[derive(Debug, Clone)]
 pub struct CharacterTransition {
     pub character_id: String,

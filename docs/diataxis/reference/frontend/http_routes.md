@@ -148,6 +148,7 @@ Generated from `src/adapters/driving/http/builders/router.rs` — re-run `python
 | POST | `/connections/:id/delete` | `delete_connection_handler` |
 | POST | `/connections/set-narrator` | `set_narrator_handler` |
 | POST | `/connections/set-quantifier` | `set_quantifier_handler` |
+| POST | `/connections/set-objective-check` | `set_objective_check_handler` |
 | POST | `/settings/text-check` | `save_text_check_handler` |
 
 ## Prompt presets

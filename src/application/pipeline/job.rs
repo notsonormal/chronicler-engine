@@ -9,6 +9,7 @@ use crate::adapters::driven::storage::worlds::WorldBundle;
 use crate::adapters::driven::storage::stories::STORY_LIMIT;
 use crate::adapters::driven::storage::Storage;
 use crate::application::prompt_preset_service::PromptPresetService;
+use crate::application::agents::objective_check::askable_objectives;
 use crate::application::agents::runner::AgentRunner;
 use crate::application::agents::trait_def::BeforeNarrationAgent;
 use crate::application::generation::gate::{
@@ -47,15 +48,16 @@ use crate::domain::model::state::generation_status::{
 use crate::domain::model::state::message_types::StoryRow;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::memory_entry::{MemoryEntries, MemoryEntry};
+use crate::domain::model::objective::ObjectiveCheckResult;
 use crate::domain::model::tail::Tail;
 use crate::domain::model::utils::game_rules;
+use crate::domain::model::world::WorldCard;
 use crate::error::EngineError;
 
 #[derive(Clone)]
 pub struct JobDeps {
     pub narrator: Arc<Narrator>,
     pub agent_runner: Arc<AgentRunner>,
-    /// Story memory always runs; no setting disables it.
     pub story_memory_writer: Arc<dyn BeforeNarrationAgent>,
     pub storage: Arc<Storage>,
     pub tasks: Arc<JobTasks>,
@@ -98,6 +100,7 @@ struct WrittenMemory {
 }
 
 struct WriterCutInput<'a> {
+    world: &'a WorldCard,
     previous_entry: Option<&'a MemoryEntry>,
     card_changes: &'a CardChanges,
     characters: &'a [CharacterCard],
@@ -139,7 +142,6 @@ enum TextSource {
     UsedDraft(UsedDraft),
 }
 
-/// Where a Job panicked, for the log line.
 #[derive(Clone, Copy)]
 enum PanicSite {
     /// In the Steps that save the texts, or in a Draft Job.
@@ -218,8 +220,7 @@ impl CutFloor {
 
 pub struct Job {
     writer: JobWriter,
-    /// The settings of the Game as the accept read them: a Save of the Game settings during
-    /// the Job changes nothing in it. The plan's `OptionsRun` holds the Options toggle.
+    /// Snapshotted when accepted; mid-Job Game settings saves do not affect it.
     game_settings: GameSettings,
     narrator: Arc<Narrator>,
     agent_runner: Arc<AgentRunner>,
@@ -311,7 +312,6 @@ impl Job {
         }
     }
 
-    /// The text that the Job saved before the panic stays: the line is the only effect.
     fn panicked(&self, site: PanicSite, payload: &(dyn std::any::Any + Send)) -> JobFailure {
         let message = Self::panic_message(payload);
         tracing::error!(
@@ -433,11 +433,9 @@ impl Job {
         if !order.is_analysed() {
             return Ok(None);
         }
-        let quantified = self.run_step(Step::Quantifying, Some(kind), || {
-            self.analyse(order, at, &text)
-        })?;
+        let (quantified, objective_checked) = self.analyse(order, at, &text)?;
         self.run_step(Step::Quantifying, Some(kind), || {
-            self.update_state(order, saved, &quantified, cut_floor)
+            self.update_state(order, saved, &quantified, &objective_checked, cut_floor)
         })
     }
 
@@ -659,6 +657,7 @@ impl Job {
             .map(|row| row.id);
         let initial_changes = planned.card_changes.shown_before(first_kept);
         let cut_input = WriterCutInput {
+            world: planned.world,
             previous_entry: planned.memory_entries.last(),
             card_changes: &initial_changes,
             characters: planned.characters.all_characters,
@@ -715,7 +714,11 @@ impl Job {
             .room
             .cloned()
             .ok_or_else(|| Self::invalid_room(&start.movement.current_room_id))?;
-        let objective = view.objective.cloned();
+        let current_objectives: Vec<_> = view.current_objectives.into_iter().cloned().collect();
+        let due_nudges: Vec<String> = game_rules::due_nudges(&start, &bundle.game_world())
+            .into_iter()
+            .filter_map(|trigger| trigger.nudge.clone())
+            .collect();
         let characters_present = view.present;
         let tail = self.tail()?;
         let before = match order.place {
@@ -740,7 +743,9 @@ impl Job {
             loaded_entries: start.loaded_entries,
             held_by_repeating_triggers: start.held_by_repeating_triggers,
             authors_note: game_settings.authors_note.clone(),
-            objective,
+            current_objectives,
+            objective_progress: start.objectives,
+            due_nudges,
         })
     }
 
@@ -782,6 +787,8 @@ impl Job {
                 &cast,
                 &current_cards.characters,
                 &current_cards.persona,
+                &cut_input.world.story_frame,
+                &cut_input.world.writing_style,
                 *leaving,
             );
             let answered = self.run_step(cut_input.land.step(), None, || {
@@ -888,6 +895,7 @@ impl Job {
             .map(|row| row.id);
         let initial_changes = load.card_changes.shown_before(first_kept);
         let cut_input = WriterCutInput {
+            world: &load.world,
             previous_entry: load.memory_entries.last(),
             card_changes: &initial_changes,
             characters: &load.all_characters,
@@ -941,17 +949,58 @@ impl Job {
         order: &GenerationOrder,
         saved: SwipeAt,
         text: &str,
+    ) -> Result<(QuantifierResult, ObjectiveCheckResult), JobFailure> {
+        let kind = order.kind();
+        if !kind.saves_a_narration() {
+            let quantified = self.run_step(Step::Quantifying, Some(kind), || {
+                self.run_quantifier(order, saved, text)
+            })?;
+            return Ok((quantified, ObjectiveCheckResult::default()));
+        }
+        let span = tracing::Span::current();
+        let (quantified, objective_checked) = std::thread::scope(|scope| {
+            let quantifier = scope.spawn(|| {
+                let _entered = span.enter();
+                self.run_step(Step::Quantifying, Some(kind), || {
+                    self.run_quantifier(order, saved, text)
+                })
+            });
+            let objective_check = scope.spawn(|| {
+                let _entered = span.enter();
+                // Both concurrent analysis threads report Step::Quantifying to avoid Holder::set_step status flicker.
+                self.run_step(Step::Quantifying, Some(kind), || self.run_objective_check())
+            });
+            let quantified = quantifier
+                .join()
+                .unwrap_or_else(|payload| std::panic::resume_unwind(payload));
+            let objective_checked = objective_check
+                .join()
+                .unwrap_or_else(|payload| std::panic::resume_unwind(payload));
+            (quantified, objective_checked)
+        });
+        let objective_checked = match objective_checked {
+            Ok(result) => result,
+            Err(JobFailure::EntryMoved) => return Err(JobFailure::EntryMoved),
+            Err(error) => {
+                tracing::warn!("Objective check failed, marking no Objectives done: {error:?}");
+                ObjectiveCheckResult::default()
+            }
+        };
+        Ok((quantified?, objective_checked))
+    }
+
+    fn run_quantifier(
+        &self,
+        order: &GenerationOrder,
+        saved: SwipeAt,
+        text: &str,
     ) -> Result<QuantifierResult, JobFailure> {
         let settings = self.hook_settings(PresetType::Quantifier)?;
         let mut bundle = self.world_bundle()?;
         bundle.apply_card_changes(&self.card_changes_before(None)?);
         let start = self.start_state(order)?;
         let history = self.window_before(Some(saved.message), AGENT_HISTORY_WINDOW)?;
-        let mut world = bundle.view(&start);
-        if order.kind() == Kind::Impersonate {
-            // A player attempt is no outcome, so the Quantifier is not asked about the Objective.
-            world.objective = None;
-        }
+        let world = bundle.view(&start);
         let hook_input = HookInput {
             text: Some(text),
             story: &history,
@@ -960,11 +1009,33 @@ impl Job {
         Ok(self.agent_runner.after_narration(&hook_input, &settings))
     }
 
+    fn run_objective_check(&self) -> Result<ObjectiveCheckResult, JobFailure> {
+        let tail = self.tail()?;
+        let load = self.load_narration(
+            &GenerationOrder::new_message_after(&tail, Generation::Narration { guide: None }),
+            &self.game_settings,
+        )?;
+        if askable_objectives(&load.world.objectives, &load.objective_progress).is_empty() {
+            return Ok(ObjectiveCheckResult::default());
+        }
+        let app_settings = Self::read(Record::Settings, self.storage.get_settings())?;
+        let (preset, call) = self.preset_and_plan(
+            &app_settings,
+            &self.game_settings.presets,
+            PresetType::ObjectiveCheck,
+        )?;
+        let input = load.story_hook_input();
+        Ok(self
+            .agent_runner
+            .check_objectives(&input, &preset, &call.settings))
+    }
+
     fn update_state(
         &self,
         order: &GenerationOrder,
         saved: SavedText,
         quantified: &QuantifierResult,
+        objective_checked: &ObjectiveCheckResult,
         cut_floor: Option<CutFloor>,
     ) -> Result<Option<GenerationOrder>, JobFailure> {
         let at = saved.at();
@@ -974,9 +1045,18 @@ impl Job {
         };
         let bundle = self.world_bundle()?;
         let state = self.swipe_state_of(at, Record::SavedState)?;
+        let mut done_objectives = objective_checked.done.clone();
+        if let Generation::Event(record) = &order.generation {
+            done_objectives.extend(game_rules::objectives_done_by(
+                &state,
+                &record.trigger_key,
+                &bundle.world.objectives,
+            ));
+        }
         let outcome = game_rules::apply(
             state,
             quantified,
+            &done_objectives,
             &bundle.game_world(),
             order.kind(),
             at.message as i64,
@@ -1001,20 +1081,9 @@ impl Job {
                 &self.game_settings,
             )?;
             let hook_input = OptionsHookInput {
-                world: &load.world,
-                narrative_perspective: load.narrative_perspective,
-                narrative_tense: load.narrative_tense,
-                room: &load.room,
-                all_characters: &load.all_characters,
-                characters_present: &load.characters_present,
-                persona: &load.persona,
-                history: &load.history,
-                memory_entries: &load.memory_entries,
-                card_changes: &load.card_changes,
-                loaded_entries: &load.loaded_entries,
-                held_by_repeating_triggers: &load.held_by_repeating_triggers,
-                authors_note: &load.authors_note,
-                objective: load.objective.as_ref(),
+                story: load.story_hook_input(),
+                current_objectives: &load.current_objectives,
+                due_nudges: &load.due_nudges,
                 direction: run.direction(),
             };
 

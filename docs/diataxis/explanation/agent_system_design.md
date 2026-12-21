@@ -9,11 +9,11 @@ The trait-plus-runner shape keeps the Job indifferent to which optional Agents e
 
 ## Per-agent Connections
 
-The narration LLM call and the quantifier LLM call have different needs. Narration produces the prose the player reads and runs against a capable, often expensive model. The quantifier extracts structured facts (Characters detected, movement destination) from a fixed schema and runs against a cheaper, more predictable model. Routing both calls through the same connection would either under-spend on narration or overspend on the quantifier.
+Narration, Quantifier, Objective check, and Options calls have different needs. Narration writes the prose the player reads and runs against a capable, often expensive model, with Options sharing that slot by default. The Quantifier and Objective check extract structured facts against fixed schemas, so they fit a cheaper, more predictable model. Keeping separate slots avoids overspending on extraction or under-spending on prose, while Objective check falls back to the Quantifier Connection when left unset.
 
 ## The hooks
 
-The after-narration and end-of-Job hooks separate what a generation's own result lands in (the Quantifier result that the game rules apply) from what outlives the generation (the offered set that the Options dock shows).
+The after-narration and end-of-Job hooks separate Swipe state updates from generation-independent output. The after-narration hook feeds Quantifier and Objective check results into the game rules, while the end-of-Job hook updates the Options dock.
 
 ## The story memory writer
 
@@ -31,21 +31,15 @@ A failed call adds nothing, and the calls after it wait. Its Messages go to the 
 
 The wiring builds the story memory writer outside `AppSettings` because the seed of the agent configuration adds no entry to an existing database. A writer configured in `AppSettings` would leave every older database with no story memory.
 
-## The quantifier's role
+## The quantifier and the Objective check
 
-The model reports which Characters are present now. The engine derives who entered and who left from a diff of the previous and current results. The Quantifier sees Rooms without Regions. Region membership comes from the map, or from the Room the Persona moved from when an added Room is created.
+The Quantifier reports which Characters are present now and where the Persona moves. The engine derives who entered and who left from a diff of the previous and current results.
 
 Presence detection and transition reasoning are different jobs. Presence detection is structured extraction over a fixed schema: the model names the Characters it can see in the scene. Transition reasoning would require the model to track prior state across calls and infer who moved since the last result. This is less reliable than a set diff. The engine computes that diff over two lists it already holds. Asking the model for the harder job would couple observation and inference in the same call.
 
-## The done question in the Quantifier's prompt
+Objective completion detection uses its own call (`Objective check`) that reads the full story through `PromptAssembler`. By contrast, the Quantifier omits World lore, story memory, and Story frame and reads only a short recent window. That narrow input keeps spatial extraction cheap and focused.
 
-When the current Objective has a "done when" sentence, the Quantifier answers one more field, `objective_done`. The question is generated into the Quantifier's System prompt, after its data block, and not stored in the preset. A World without Objectives then sends no extra words, and no stored preset needs a migration.
-
-The question adds no call. The Quantifier already reads the new text of every Narration, and "has this sentence become true" is a small reading of the same text. A second call per Narration would cost a call for each Action of every Game that has an Objective.
-
-The answer is read leniently. Only the JSON value `true` counts, and any other value reads as false. A wrong answer to this one question must never cost the Characters or the movement, which the game rules need.
-
-A missing or failed Quantifier reads as false. An Objective with a "done when" then stays current. One that a Trigger ends still moves. The Quantifier is not asked about an Impersonate, because a player attempt is no outcome.
+Judging whether a `done_when` outcome has happened requires full story context. The engine gives completion detection its own call and preset, and runs both calls at once. The player waits only for the slower of the two calls. Its Connection slot is optional and falls back to the Quantifier Connection, so a player can tune a separate model without configuring a third Connection.
 
 ## Document References
 

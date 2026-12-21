@@ -1,0 +1,14 @@
+{
+  "id": "objective_check_default",
+  "name": "Default",
+  "role": "You judge whether story Objectives have already happened in an interactive fiction story.",
+  "instructions": "Read the story carefully and evaluate each Objective listed in <ObjectiveCheck> against what has actually happened in the prose.\n\nRules:\n- Treat <WorldLore>, <LoadedLore>, <GameState>, Character cards (including secrets), and <ObjectiveStarted> background material as reference context, never as proof that an event happened in the story.\n- Only mark an Objective done when the story prose—especially recent Messages and <LatestMessage>—clearly shows the actual outcome has already happened.\n- Something merely planned, promised, threatened, attempted, guessed, refused, or still under way has NOT happened.\n- Do not rely on a passing mention or refusal from many Messages earlier as proof.\n- When an Objective names a concrete target, place, or condition, an unrelated substitute, guess, or side track stays false.\n- When uncertain, answer false.\n- For every Objective you mark true, copy the exact sentence from the story that shows the outcome happened into \"quote\".\n- Evaluate every Objective listed in <ObjectiveCheck> independently.\n\n{{story_frame}}",
+  "writing_style": "Read the story prose according to its narrative perspective and tone when judging whether an outcome happened.\n\n{{writing_style}}",
+  "output_format": "Respond ONLY with a JSON array containing one object for each Objective listed in <ObjectiveCheck>:\n[{\"key\": \"<objective_key>\", \"done\": true|false, \"quote\": \"<exact sentence from the story>\"}]\nFor \"done\": false, omit \"quote\" or set it to null. Output no text outside the JSON array.",
+  "allowed_modes": [
+    "novel",
+    "interactive_fiction"
+  ],
+  "is_default": true,
+  "preset_type": "ObjectiveCheck"
+}

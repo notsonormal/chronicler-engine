@@ -198,38 +198,63 @@ impl SettingsTemplate {
             .collect()
     }
 
+    fn connection_options(
+        connections: &[LlmConnection],
+        selected_id: Option<&str>,
+    ) -> Vec<SelectOptionView> {
+        connections
+            .iter()
+            .map(|connection| SelectOptionView {
+                value: connection.id.clone(),
+                label: connection.name.clone(),
+                selected: selected_id == Some(connection.id.as_str()),
+                description: None,
+            })
+            .collect()
+    }
+
     fn role_rows(settings: &AppSettings, roles: &[RoleHealth]) -> Vec<RoleRowView> {
         [
             (
                 Role::Narrator,
                 "set-narrator",
-                settings.narration_connection_id.as_str(),
+                Some(settings.narration_connection_id.as_str()),
+                None,
             ),
             (
                 Role::Quantifier,
                 "set-quantifier",
-                settings.quantifier_connection_id.as_str(),
+                Some(settings.quantifier_connection_id.as_str()),
+                None,
+            ),
+            (
+                Role::ObjectiveCheck,
+                "set-objective-check",
+                settings.objective_check_connection_id.as_deref(),
+                Some("Same as Quantifier"),
             ),
         ]
         .into_iter()
-        .map(|(role, route, selected_id)| {
+        .map(|(role, route, selected_id, empty_label)| {
             let health = roles.iter().find(|health| health.role == role);
+            let mut options =
+                Vec::with_capacity(settings.connections.len() + usize::from(empty_label.is_some()));
+            if let Some(label) = empty_label {
+                options.push(SelectOptionView {
+                    value: String::new(),
+                    label: label.to_string(),
+                    selected: selected_id.is_none(),
+                    description: None,
+                });
+            }
+            options.extend(Self::connection_options(&settings.connections, selected_id));
             RoleRowView {
                 role: role.agent_name().to_string(),
                 label: role_label(role).to_string(),
                 health_cell_id: role_health_cell_id(role),
                 saved_flag_id: format!("role-saved-{}", role.agent_name()),
                 set_route: format!("/connections/{route}"),
-                options: settings
-                    .connections
-                    .iter()
-                    .map(|connection| SelectOptionView {
-                        value: connection.id.clone(),
-                        label: connection.name.clone(),
-                        selected: connection.id == selected_id,
-                        description: None,
-                    })
-                    .collect(),
+                options,
                 health_html: role_health_cell(role, health),
             }
         })

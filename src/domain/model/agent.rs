@@ -15,6 +15,7 @@ use crate::domain::model::objective::Objective;
 use crate::domain::model::settings::{NarrativePerspective, NarrativeTense};
 use crate::domain::model::state::generation_status::Step;
 use crate::domain::model::state::message_types::StoryRow;
+use crate::domain::model::state::objective_progress::ObjectiveProgress;
 use crate::domain::model::world::WorldCard;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -23,6 +24,8 @@ pub enum Role {
     Narrator,
     /// Reads a generation's new text and gives the Quantifier result.
     Quantifier,
+    /// Reads the story and checks which askable frontier Objectives have happened.
+    ObjectiveCheck,
     /// Offers Options to pick from.
     Options,
     /// Fires the configured trigger conditions.
@@ -32,9 +35,10 @@ pub enum Role {
 }
 
 impl Role {
-    pub const ALL: [Role; 5] = [
+    pub const ALL: [Role; 6] = [
         Role::Narrator,
         Role::Quantifier,
+        Role::ObjectiveCheck,
         Role::Options,
         Role::Trigger,
         Role::StoryMemory,
@@ -44,6 +48,7 @@ impl Role {
         match self {
             Role::Narrator => "narrator",
             Role::Quantifier => "quantifier",
+            Role::ObjectiveCheck => "objective_check",
             Role::Options => "options",
             Role::Trigger => "trigger",
             Role::StoryMemory => "memory",
@@ -101,8 +106,8 @@ pub struct WorldView<'a> {
     pub characters: &'a HashMap<String, CharacterCard>,
     pub present: Vec<CharacterCard>,
     pub loaded_entries: &'a LoadedEntries,
-    /// The current Objective. A hook that must not see a direction blanks it.
-    pub objective: Option<&'a Objective>,
+    /// The current Objectives in the order of the World's list.
+    pub current_objectives: Vec<&'a Objective>,
 }
 
 pub const NAMELESS_PERSONA_LABEL: &str = "Player";
@@ -151,6 +156,8 @@ pub struct StoryMemoryHookInput<'a> {
     pub cast: &'a Cast,
     pub characters: &'a [CharacterCard],
     pub persona: &'a PersonaCard,
+    pub story_frame: &'a str,
+    pub writing_style: &'a str,
     leaving: LeavingMessages<'a>,
 }
 
@@ -160,6 +167,8 @@ impl<'a> StoryMemoryHookInput<'a> {
         cast: &'a Cast,
         characters: &'a [CharacterCard],
         persona: &'a PersonaCard,
+        story_frame: &'a str,
+        writing_style: &'a str,
         leaving: LeavingMessages<'a>,
     ) -> Self {
         Self {
@@ -167,6 +176,8 @@ impl<'a> StoryMemoryHookInput<'a> {
             cast,
             characters,
             persona,
+            story_frame,
+            writing_style,
             leaving,
         }
     }
@@ -190,7 +201,7 @@ pub struct HookInput<'a> {
     pub world: &'a WorldView<'a>,
 }
 
-pub struct OptionsHookInput<'a> {
+pub struct StoryHookInput<'a> {
     pub world: &'a WorldCard,
     pub narrative_perspective: NarrativePerspective,
     pub narrative_tense: NarrativeTense,
@@ -204,7 +215,15 @@ pub struct OptionsHookInput<'a> {
     pub loaded_entries: &'a LoadedEntries,
     pub held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
     pub authors_note: &'a str,
-    pub objective: Option<&'a Objective>,
+    pub objective_progress: &'a ObjectiveProgress,
+}
+
+pub type ObjectiveCheckHookInput<'a> = StoryHookInput<'a>;
+
+pub struct OptionsHookInput<'a> {
+    pub story: StoryHookInput<'a>,
+    pub current_objectives: &'a [Objective],
+    pub due_nudges: &'a [String],
     pub direction: Option<&'a str>,
 }
 
@@ -228,6 +247,11 @@ impl AgentConfig {
             Self {
                 name: "quantifier".to_string(),
                 agent_type: "quantifier".to_string(),
+                enabled: true,
+            },
+            Self {
+                name: "objective_check".to_string(),
+                agent_type: "objective_check".to_string(),
                 enabled: true,
             },
             Self {

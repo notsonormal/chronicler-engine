@@ -55,13 +55,14 @@ pub fn active_game(state: &AppState) -> Game {
         .expect("a Game is active")
 }
 
-/// Four presets that are neither the presets of either Narrator Mode nor the active Options
+/// Five presets that are neither the presets of either Narrator Mode nor the active Options
 /// preset, so a Game that holds them can only have taken them from a form. Each allows both
 /// Narrator Modes.
 pub fn seed_chosen_presets(state: &AppState) -> PresetSelection {
     for preset in [
         TestPromptPreset::system("system_chosen", "Chosen System"),
         TestPromptPreset::quantifier("quantifier_chosen", "Chosen Quantifier"),
+        TestPromptPreset::objective_check("objective_check_chosen", "Chosen Objective Check"),
         TestPromptPreset::impersonate("impersonate_chosen", "Chosen Impersonate"),
         TestPromptPreset::options("options_chosen", "Chosen Options"),
     ] {
@@ -73,6 +74,7 @@ pub fn seed_chosen_presets(state: &AppState) -> PresetSelection {
     PresetSelection::new(
         "system_chosen",
         "quantifier_chosen",
+        "objective_check_chosen",
         "impersonate_chosen",
         "options_chosen",
     )
@@ -256,8 +258,7 @@ pub fn rename_body(state: &AppState, game_id: u64, display_name: &str) -> String
     game_settings_body(display_name, &game.settings)
 }
 
-/// Sends every World field except `options_always_on`, which callers append
-/// when checked.
+/// Callers append `options_always_on` when checked.
 pub fn world_form_body(world: &WorldCard, map: &MapDef) -> String {
     let map_json = serde_json::to_string(map).expect("map serializes");
     let scenarios_json = serde_json::to_string(&world.scenarios).expect("scenarios serialize");
@@ -266,6 +267,8 @@ pub fn world_form_body(world: &WorldCard, map: &MapDef) -> String {
         ("name", world.name.clone()),
         ("description", world.description.clone()),
         ("global_rules", world.global_rules.join("\n")),
+        ("story_frame", world.story_frame.clone()),
+        ("writing_style", world.writing_style.clone()),
         ("map_json", map_json),
         ("scenarios_json", scenarios_json),
         ("narrator_mode", world.narrator_mode.as_str().to_string()),
@@ -380,7 +383,7 @@ pub fn two_scenario_data(default_scenario_id: Option<&str>) -> TestData {
                 text: FIRST_TEXT.to_string(),
                 characters_present: vec!["carla".to_string()],
                 fired_triggers: vec![],
-                objective: None,
+                objectives: vec![],
             },
             StartingScenario {
                 id: "hall".to_string(),
@@ -390,7 +393,7 @@ pub fn two_scenario_data(default_scenario_id: Option<&str>) -> TestData {
                 text: SECOND_TEXT.to_string(),
                 characters_present: vec!["giles".to_string()],
                 fired_triggers: vec![],
-                objective: None,
+                objectives: vec![],
             },
         ],
         default_scenario_id: default_scenario_id.map(str::to_string),

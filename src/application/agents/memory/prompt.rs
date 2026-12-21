@@ -44,8 +44,15 @@ impl<'a> StoryMemoryPrompt<'a> {
             .map_or_else(|| NO_PREVIOUS_ENTRY.to_string(), render_memory_entry);
         let first = self.input.oldest();
         let last = self.input.newest();
-        let character_cards =
-            render_character_cards_block(self.input.characters, None, &TemplateVars::new(persona));
+        let vars = TemplateVars::new(persona)
+            .with_story_frame_and_writing_style(self.input.story_frame, self.input.writing_style);
+        let character_cards = render_character_cards_block(self.input.characters, None, &vars);
+        let world_guidance = vars.render("{{story_frame}}\n\n{{writing_style}}");
+        let world_guidance_section = if world_guidance.is_empty() {
+            String::new()
+        } else {
+            format!("{world_guidance}\n\n")
+        };
         let changeable_cards = CardChanges::render_changeable_cards(
             self.input.characters,
             self.input.persona,
@@ -61,6 +68,7 @@ impl<'a> StoryMemoryPrompt<'a> {
         format!(
             "The cast: {cast}. {persona} is the player character.\n\n\
 {character_cards}\n\
+{world_guidance_section}\
 The last memory entry written before these Messages. Use it only for the story time and the place. Do not repeat it.\n\n\
 <PreviousEntry>\n{previous_entry}\n</PreviousEntry>\n\n\
 These are the story Messages #{first} to #{last}, which leave the narrator's context now. Messages marked {persona} are written by the player character. Messages marked {NARRATION_LABEL} are written by the narrator.\n\n\

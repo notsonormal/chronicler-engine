@@ -18,7 +18,8 @@ CREATE TABLE games (
     -- Separate from the stable generated `name`, so a rename never disturbs the uniqueness scan.
     display_name TEXT NOT NULL DEFAULT '',
     failure TEXT,
-    authors_note TEXT NOT NULL DEFAULT ''
+    authors_note TEXT NOT NULL DEFAULT '',
+    active_objective_check_prompt_preset_id TEXT NOT NULL DEFAULT 'objective_check_default'
 );
 
 CREATE TABLE llm_messages (
@@ -74,7 +75,9 @@ CREATE TABLE worlds (
     options_always_on INTEGER NOT NULL DEFAULT 0,
     triggers TEXT NOT NULL DEFAULT '[]',
     lorebook TEXT NOT NULL DEFAULT '{}',
-    objectives TEXT NOT NULL DEFAULT '[]'
+    objectives TEXT NOT NULL DEFAULT '[]',
+    story_frame TEXT NOT NULL DEFAULT '',
+    writing_style TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE maps (
@@ -147,7 +150,8 @@ CREATE TABLE settings (
     mode_preset_registry TEXT NOT NULL DEFAULT '{}',
     active_options_prompt_preset_id TEXT NOT NULL DEFAULT 'options_default',
     impersonate_connection_id TEXT,
-    options_connection_id TEXT
+    options_connection_id TEXT,
+    objective_check_connection_id TEXT
 );
 
 -- The dock is a table of its own, because the Game settings Save writes the Game

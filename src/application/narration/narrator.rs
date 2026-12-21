@@ -9,7 +9,7 @@ use crate::application::prompting::token_budget::{TokenBudget, CHARS_PER_TOKEN, 
 use crate::application::prompting::{
     AssembledPrompt, CharacterContext, PromptAssembler, PromptContext, ReservedCut, RewriteBlock,
 };
-use crate::domain::model::agent::{Cast, Kind, Role};
+use crate::domain::model::agent::{Cast, Kind, Role, StoryHookInput};
 use crate::domain::model::card_change::CardChanges;
 use crate::domain::model::character::{CharacterCard, PersonaCard};
 use crate::domain::model::generation::Generation;
@@ -25,6 +25,7 @@ use crate::domain::model::objective::Objective;
 use crate::domain::model::settings::{LlmConnection, NarrativePerspective, NarrativeTense};
 use crate::domain::model::state::generation_status::GenerationFailure;
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
+use crate::domain::model::state::objective_progress::ObjectiveProgress;
 use crate::domain::model::tail::Tail;
 use crate::domain::model::world::WorldCard;
 use crate::error::EngineError;
@@ -51,7 +52,9 @@ pub struct NarrationValues<'a> {
     pub loaded_entries: &'a LoadedEntries,
     pub held_by_repeating_triggers: &'a BTreeSet<LoadedEntryKey>,
     pub authors_note: &'a str,
-    pub objective: Option<&'a Objective>,
+    pub current_objectives: &'a [Objective],
+    pub objective_progress: &'a ObjectiveProgress,
+    pub due_nudges: &'a [String],
 }
 
 /// The reserved cut and the story memory writer calls of one Step must read the same load.
@@ -71,7 +74,9 @@ pub struct NarrationLoad {
     pub loaded_entries: LoadedEntries,
     pub held_by_repeating_triggers: BTreeSet<LoadedEntryKey>,
     pub authors_note: String,
-    pub objective: Option<Objective>,
+    pub current_objectives: Vec<Objective>,
+    pub objective_progress: ObjectiveProgress,
+    pub due_nudges: Vec<String>,
 }
 
 impl NarrationValues<'_> {
@@ -99,12 +104,33 @@ impl NarrationLoad {
             loaded_entries: &self.loaded_entries,
             held_by_repeating_triggers: &self.held_by_repeating_triggers,
             authors_note: &self.authors_note,
-            objective: self.objective.as_ref(),
+            current_objectives: &self.current_objectives,
+            objective_progress: &self.objective_progress,
+            due_nudges: &self.due_nudges,
         }
     }
 
     pub fn cast(&self) -> Cast {
         self.values(None).cast()
+    }
+
+    pub fn story_hook_input(&self) -> StoryHookInput<'_> {
+        StoryHookInput {
+            world: &self.world,
+            narrative_perspective: self.narrative_perspective,
+            narrative_tense: self.narrative_tense,
+            room: &self.room,
+            all_characters: &self.all_characters,
+            characters_present: &self.characters_present,
+            persona: &self.persona,
+            history: &self.history,
+            memory_entries: &self.memory_entries,
+            card_changes: &self.card_changes,
+            loaded_entries: &self.loaded_entries,
+            held_by_repeating_triggers: &self.held_by_repeating_triggers,
+            authors_note: &self.authors_note,
+            objective_progress: &self.objective_progress,
+        }
     }
 
     pub fn history_with_input(&self, input: Option<&StoryRow>) -> Cow<'_, [StoryRow]> {
@@ -114,7 +140,7 @@ impl NarrationLoad {
         }
     }
 
-    /// Exclude pending in-memory Input at end of `reserved.entry_tokens()` from the memory writer.
+    /// `reserved.entry_tokens()` may end with an unsaved pending Input that the memory writer must not cover.
     pub fn saved_leaving_calls(
         &self,
         reserved: &ReservedCut,
@@ -136,7 +162,6 @@ impl NarrationLoad {
     }
 }
 
-/// A Draft call reads the view of a Retry of the Message, so both go through one path.
 #[derive(Clone, Copy)]
 pub enum Writing<'a> {
     /// A text of the story.
@@ -337,7 +362,9 @@ impl Narrator {
         .with_loaded_entries(loaded_entries)
         .with_held_by_repeating_triggers(values.held_by_repeating_triggers)
         .with_authors_note(values.authors_note)
-        .with_objective(values.objective);
+        .with_objectives(values.current_objectives)
+        .with_objective_progress(values.objective_progress)
+        .with_nudges(values.due_nudges);
         let generation = match writing {
             Writing::Generation(generation) => generation,
             Writing::Draft(rewrite) => {
@@ -351,7 +378,7 @@ impl Narrator {
             Generation::Narration { guide } => context.with_guide(guide.clone()),
             Generation::Event(_) => context,
             // A Draft of typed input writes a player attempt, which no direction steers.
-            Generation::TypedInputDraft => context.with_objective(None),
+            Generation::TypedInputDraft => context.with_objectives(&[]).with_nudges(&[]),
         }
     }
 

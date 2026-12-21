@@ -41,7 +41,6 @@ fn test_parse_json_with_markdown_code_fence() {
 
 #[test]
 fn test_a_brace_outside_the_code_fence_does_not_stop_the_fence_from_reading() {
-    // `{the scene}` spans first `{` to last `}`, breaking the extracted shape so only the fence succeeds.
     let response = "I read {the scene} as follows:\n```json\n{\"characters_present\": [\"carla\"], \"movement\": {\"type\": \"leaving\", \"destination\": \"tavern\"}}\n```";
 
     let result = reading_of(response, &["carla".to_string()]);
@@ -250,51 +249,6 @@ fn test_parse_response_json_with_movement_null_type() {
 }
 
 #[test]
-fn test_objective_done_reads_true_when_the_answer_says_true_and_false_otherwise() {
-    let known = ["carla".to_string()];
-    let said = |field: &str| {
-        reading_of(
-            &format!(r#"{{"characters_present": ["carla"], "movement": null{field}}}"#),
-            &known,
-        )
-    };
-
-    assert!(said(r#", "objective_done": true"#).objective_done);
-    assert!(!said(r#", "objective_done": false"#).objective_done);
-    assert!(!said("").objective_done, "an absent field reads false");
-    for wrong_type in [r#""yes""#, "1", "null", r#"["true"]"#, r#"{"a": true}"#] {
-        let result = said(&format!(r#", "objective_done": {wrong_type}"#));
-        assert!(!result.objective_done, "{wrong_type} reads false");
-        assert_eq!(
-            result.characters.character_ids,
-            vec!["carla"],
-            "{wrong_type} keeps the Characters"
-        );
-    }
-}
-
-#[test]
-fn test_objective_done_reads_from_the_list_form_of_the_answer() {
-    let known = ["carla".to_string()];
-
-    let result = reading_of(r#"[["carla"], null, true]"#, &known);
-
-    assert!(result.objective_done);
-    assert_eq!(result.characters.character_ids, vec!["carla"]);
-    assert!(!reading_of(r#"[["carla"], null]"#, &known).objective_done);
-}
-
-#[test]
-fn test_objective_done_reads_false_when_the_answer_is_only_text() {
-    let result = reading_of(
-        "carla is here and the objective is done",
-        &["carla".to_string()],
-    );
-
-    assert!(!result.objective_done);
-}
-
-#[test]
 fn test_the_description_of_a_new_place_is_read_beside_its_destination() {
     let response = r#"{"characters_present": [], "movement": {"type": "entering", "destination": "Salt Lane Chandlery", "new_room_description": "A cramped shop that smells of tar."}}"#;
 
@@ -344,7 +298,6 @@ fn engine_reading_as_json(text: &str, known_character_ids: &[String]) -> serde_j
         "new_room_description": reading.movement.new_room_description,
         "json_error": json_error,
         "refused": reading.characters.confidence.is_low(),
-        "objective_done": reading.objective_done,
     })
 }
 
@@ -356,14 +309,30 @@ fn the_engine_reads_each_fixture_answer_as_the_fixture_says() {
         .filter_map(|line| serde_json::from_str(line).ok())
         .collect();
 
+    let legacy_objective_done_rows = [
+        r#"[["carla"], null, true]"#,
+        r#"[["carla"], null, "true"]"#,
+        r#"[["carla"], null, true, 1]"#,
+        r#"{"characters_present": ["carla"], "objective_done": true, "objective_done": false}"#,
+    ];
+
     let mismatches: Vec<String> = rows
         .iter()
+        .filter(|row| {
+            let text = row["text"].as_str().unwrap_or_default();
+            // The shared fixture keeps `objective_done` rows for `scripts/eval/` only.
+            !legacy_objective_done_rows.contains(&text)
+        })
         .filter_map(|row| {
             let text = row["text"].as_str().unwrap_or_default();
             let known: Vec<String> =
                 serde_json::from_value(row["known_character_ids"].clone()).unwrap_or_default();
             let actual = engine_reading_as_json(text, &known);
-            (actual != row["reading"]).then(|| format!("{text:?} reads as {actual}"))
+            let mut expected = row["reading"].clone();
+            if let Some(obj) = expected.as_object_mut() {
+                obj.remove("objective_done");
+            }
+            (actual != expected).then(|| format!("{text:?} reads as {actual}"))
         })
         .collect();
 

@@ -87,34 +87,34 @@ And keyboard focus stays on the Next control
 
 ```gherkin
 Given an active Game whose Display name, Narrator Mode, Perspective, Tense, presets, "Generate options after each narration" and Author's Note each differ from the defaults of its World
-And a System, a Quantifier, an Impersonate and an Options preset that are neither the Game's presets nor the presets of either Narrator Mode, each allowing both Narrator Modes
+And a System, a Quantifier, an Objective check, an Impersonate and an Options preset that are neither the Game's presets nor the presets of either Narrator Mode, each allowing both Narrator Modes
 When the client opens the Games tab and presses the Settings control of the active Game
 Then the edit dialog shows the Game settings form, titled "Game settings"
 And it shows the World and the Persona of the Game as text, with no World select and no Persona select
 And the Display name field, the Narrator Mode, Perspective and Tense selects, the "Generate options after each narration" checkbox and the Author's Note field show the Game's values
-And the "Advanced" section is closed, and its four preset selects show the Game's presets
-When the client types another Display name, chooses the other Narrator Mode, another Perspective and another Tense, switches "Generate options after each narration", types another Author's Note of two lines, opens "Advanced" and chooses the four presets
+And the "Advanced" section is closed, and its five preset selects show the Game's presets
+When the client types another Display name, chooses the other Narrator Mode, another Perspective and another Tense, switches "Generate options after each narration", types another Author's Note of two lines, opens "Advanced" and chooses the five presets
 And the client presses Save
 Then the dialog is closed
 And the header shows the new Display name
 When the client presses the Settings control of the active Game again
-Then it shows the new Display name, Narrator Mode, Perspective, Tense, "Generate options after each narration", Author's Note and the four chosen presets
+Then it shows the new Display name, Narrator Mode, Perspective, Tense, "Generate options after each narration", Author's Note and the five chosen presets
 ```
 
 #### Scenario 8: Start New Game makes the active Game with the typed name and the chosen Game settings
 
 ```gherkin
-Given a System, a Quantifier, an Impersonate and an Options preset that are not the presets of either Narrator Mode, each allowing both Narrator Modes
+Given a System, a Quantifier, an Objective check, an Impersonate and an Options preset that are not the presets of either Narrator Mode, each allowing both Narrator Modes
 When the client opens the Games tab and presses the New Game control
 Then the edit dialog shows the New Game form, titled "New Game", with an empty Display name field and the World and Persona selects
 When the client types a Display name, chooses a World and a Persona
-And the client chooses a Narrator Mode, a Tense and a "Generate options after each narration" value that differ from the defaults of that World, and a Perspective that differs from the default Perspective of the chosen Narrator Mode, opens "Advanced" and chooses the four presets
+And the client chooses a Narrator Mode, a Tense and a "Generate options after each narration" value that differ from the defaults of that World, and a Perspective that differs from the default Perspective of the chosen Narrator Mode, opens "Advanced" and chooses the five presets
 And the client presses Start New Game
 Then the dialog is closed
 And the header shows the typed Display name
 When the client opens the Games tab and presses the Settings control of the active Game
 Then it shows the World and the Persona that the client chose
-And it shows the chosen Narrator Mode, Perspective, Tense, "Generate options after each narration" and the four chosen presets
+And it shows the chosen Narrator Mode, Perspective, Tense, "Generate options after each narration" and the five chosen presets
 ```
 
 #### Scenario 9: A World change in the New Game dialog sets the defaults of the new World and keeps the typed Author's Note
@@ -125,8 +125,8 @@ And the Perspective of each World is not the default Perspective of its Narrator
 And the client typed a Display name and an Author's Note, chose the second Persona, and chose a Quantifier preset and an Options preset that are the default of neither World
 When the client chooses the second World
 Then the Narrator Mode, Perspective, Tense and "Generate options after each narration" fields show the defaults of the second World
-And the System, Quantifier, Impersonate and Options selects show the presets of the second World's Narrator Mode
-And the System, Quantifier, Impersonate and Options selects show only the presets that the second World's Narrator Mode allows
+And the System, Quantifier, Objective check, Impersonate and Options selects show the presets of the second World's Narrator Mode
+And the System, Quantifier, Objective check, Impersonate and Options selects show only the presets that the second World's Narrator Mode allows
 And the Display name field, the Author's Note field and the Persona select keep the typed name, the typed note and the chosen Persona
 When the client chooses those two presets again, and then the first World
 Then each Game settings field shows the defaults of the first World
@@ -137,16 +137,16 @@ And the Author's Note field keeps the typed note
 
 ```gherkin
 Given the Game settings form of a Game in Novel mode is open, with perspective "third", the default Perspective of Novel
-And each Narrator Mode has its own System, Quantifier, Impersonate and Options presets
-And the Game's System, Quantifier, Impersonate and Options presets are not the presets of either Narrator Mode, and its Tense is "present"
+And each Narrator Mode has its own System, Quantifier, Objective check, Impersonate and Options presets
+And the Game's System, Quantifier, Objective check, Impersonate and Options presets are not the presets of either Narrator Mode, and its Tense is "present"
 When the client chooses Interactive Fiction
-Then the System, Quantifier, Impersonate and Options selects show the presets of Interactive Fiction
+Then the System, Quantifier, Objective check, Impersonate and Options selects show the presets of Interactive Fiction
 And each of those selects shows only the presets that Interactive Fiction allows
 And the Perspective select shows "second", the default Perspective of Interactive Fiction
 And the paragraph under the Narrator Mode select reads the Interactive Fiction sentence
 And the Tense select keeps the Game's value
 When the client chooses Novel again
-Then the System, Quantifier, Impersonate and Options selects show the presets of Novel, and only the presets that Novel allows
+Then the System, Quantifier, Objective check, Impersonate and Options selects show the presets of Novel, and only the presets that Novel allows
 And the Perspective select shows "third"
 And the paragraph under the Narrator Mode select reads the Novel sentence
 ```

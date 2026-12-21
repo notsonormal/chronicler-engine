@@ -1,78 +1,8 @@
-"""The versions of a trial: named text edits of the stored request.
+"""The versions of a trial: named text edits, prompt presets, or objective forms applied to stored requests.
 
-A versions file is JSON::
-
-    {"versions": [
-        {"name": "G2", "edits": [{"find": "IMPORTANT: Base", "replace": "Base"}]}
-    ]}
-
-The version ``base`` is always there and sends the stored request unchanged. Each edit
-finds its base text in the messages of the request and replaces it; the base text must
-appear exactly once in the whole request, or the edit is refused before any call (as
-issue 73's ``variants.py`` did). The edits of one version apply in order, each on the text
-the edit before it left.
-
-A version can name a prompt preset instead of edits::
-
-    {"versions": [
-        {"name": "shipped", "preset": "data/prompt_presets/quantifier/default.json"},
-        {"name": "old", "preset": "git:<rev>:data/prompt_presets/quantifier/default.json"}
-    ]}
-
-The preset is a file of the repo (or an absolute path), or ``git:<rev>:<path>``. The
-version replaces the stored preset sections with the preset rendered as the engine renders
-it (``assemble_text`` of ``prompt_preset.rs`` with ``wrap_xml``): ``<Role>``,
-``<Instructions>``, ``<WritingStyle>`` and ``<OutputFormat>`` in that order, each a
-field that is not ``None``, each line indented four spaces, lines split as Rust's
-``lines()`` splits them, the sections joined by a blank line. The reader accepts the old
-lower-case names too; a version that writes sections writes the names the stored request
-uses, so an old request stays old and a new one stays new. A ``Quantifier`` preset
-replaces everything before the data block of the system message, and refuses ``{{``
-anywhere after rendering. A ``System`` preset on a ``narration`` case replaces
-``<Role>`` and ``<Instructions>`` in the system message (preserving ``<GlobalRules>``)
-and ``<WritingStyle>`` and ``<OutputFormat>`` in the final user message (preserving the
-scene layers before them and any ``<PlayerInput>`` or ``<Guide>`` after them), resolving
-``{{user}}``, ``{{narrative_perspective}}``, ``{{narrative_tense}}`` and
-``{{response_length}}`` from the case's ``item`` and the preset's ``response_length``.
-The preset's ``preset_type`` must be the type the kind of call takes (``Quantifier`` for
-``quantifier``, ``System`` for ``narration``). The version's ``edits``, if it has any,
-apply after the preset: an edit can bring the end of a user message of an older case set
-up to date (inferred: the user message ends differently in a set recorded before the engine
-changed it). ``trial.json`` records the preset's source and sha256.
-
-A version of an ``objective`` case can name the form of its question instead::
-
-    {"versions": [{"name": "list", "form": "list"}, {"name": "parts", "form": "parts"}]}
-
-``whole`` is the form of ``base``: one Objective with the stored sentence. ``list`` asks one
-Objective whose sentence holds the endings of the stored sentence as lists, and ``parts`` asks one
-Objective for each part of its endings (``objective_request.py``). Only the kinds of
-``FORM_KINDS`` take a form, as only the kinds of ``PRESET_KINDS`` take a preset, and a version
-names a preset or a form, not both. ``trial.json`` records the form, and the scorer joins the
-answers of the ``parts`` form (``objective_scoring.py``). The edits of a version apply after
-its form. ``check_built`` runs on every ``objective`` case in every version, ``base`` included:
-the story messages must be the stored ones, and the ``<Objectives>`` block must hold what the form
-says.
-
-Only a kind named in ``PRESET_KINDS`` can take a preset version:
-
-- ``quantifier``: ``parse_quantifier_request`` of ``quantifier.py``, which reads the data block in
-  the system message or, in the full-story shape, at the start of the last user message.
-- ``narration``: ``split_narration_system`` and ``split_narration_user``.
-- Any other kind is refused.
-
-A head cut at the first mention keeps a stale copy of the old rules after the new preset.
-
-``check_built`` runs on every case before any call, after the edits. It checks that the
-stored messages split into the preset sections and the stored data blocks of the grammar
-the kind names, with nothing stale after them. On the built messages it checks that each
-tag of a section the preset has, opening and closing, appears once in its slot, no template
-variable remains unrendered in a ``System`` preset section, and the data blocks say the same
-thing. For the Quantifier the built data block must hold the same Characters, Rooms and
-sentence of Objective 1 as the stored request; a version may rename the tags, change the
-question and add Objectives. In the full-story shape the story messages, ``<CurrentRoom>``,
-``<PreviousCharactersPresent>``, ``<PlayerInput>`` and ``<LatestMessage>`` must be the stored ones too. The check does not compare the head with the rendered preset: that holds by
-construction, and the engine oracle tests compare it with the head the engine recorded.
+Substituted preset sections match the stored request's tag casing (lowercase in older sets,
+PascalCase in newer ones). Parsers split on the full section grammar rather than cutting at the
+first tag mention, because rule text can mention tag names inline and leave stale text behind.
 """
 
 from __future__ import annotations
@@ -124,7 +54,10 @@ RESPONSE_LENGTH_PROMPTS = {
     "moderate": "Keep your response length between 150\u2013300 words.",
     "long": "Keep your response length above 300 words.",
 }
-SYSTEM_TEMPLATE_VARS = frozenset({"user", "narrative_perspective", "narrative_tense", "response_length"})
+SYSTEM_TEMPLATE_VARS = frozenset(
+    {"user", "narrative_perspective", "narrative_tense", "response_length", "story_frame", "writing_style"}
+)
+STORY_FRAME_LEAD_IN = "Follow this World's story frame:"
 TEMPLATE_VAR_PATTERN = re.compile(r"\{\{([^{}]*)\}\}")
 NARRATION_BEFORE_ENDINGS = ("</GameState>", "</CharactersPresent>", "</AuthorsNote>")
 
@@ -328,6 +261,32 @@ def split_narration_user(text):
     )
 
 
+def replace_optional_block(text, placeholder, block):
+    """Mirrors ``TemplateVars::replace_optional_block`` in ``src/domain/model/template.rs``."""
+    if placeholder not in text:
+        return text
+    if block:
+        return text.replace(placeholder, block)
+    out = []
+    skip_following_blank = False
+    removed_trailing_line = False
+    for line in rust_lines(text):
+        if line.strip() == placeholder:
+            skip_following_blank = True
+            removed_trailing_line = True
+            continue
+        if skip_following_blank and line == "":
+            skip_following_blank = False
+            continue
+        skip_following_blank = False
+        removed_trailing_line = False
+        out.append(line.replace(placeholder, "") if placeholder in line else line)
+    if removed_trailing_line:
+        while out and out[-1] == "":
+            out.pop()
+    return "\n".join(out)
+
+
 def narration_template_vars(preset, case):
     item = case.get("item")
     if not isinstance(item, dict):
@@ -344,14 +303,36 @@ def narration_template_vars(preset, case):
             f"preset {preset.source} allows modes {allowed}; case {case['case_id']} is {mode!r}"
         )
     length_prompt = RESPONSE_LENGTH_PROMPTS[preset.content.get("response_length") or "flexible"]
+    story_frame_raw = item.get("story_frame") or ""
+    writing_style_raw = item.get("writing_style") or ""
+    if not isinstance(story_frame_raw, str) or not isinstance(writing_style_raw, str):
+        raise VersionRefused(f"case {case['case_id']}: story_frame and writing_style must be text")
 
-    def render(text):
+    def render_base(text):
         return (
             text.replace("{{user}}", persona)
             .replace("{{narrative_perspective}}", perspective)
             .replace("{{narrative_tense}}", tense)
             .replace("{{response_length}}", length_prompt)
         )
+
+    story_frame_trimmed = story_frame_raw.strip()
+    story_frame_block = (
+        f"{STORY_FRAME_LEAD_IN}\n<StoryFrame>\n{render_base(story_frame_trimmed)}\n</StoryFrame>"
+        if story_frame_trimmed
+        else ""
+    )
+    writing_style_trimmed = writing_style_raw.strip()
+    writing_style_block = (
+        f"<WorldWritingStyle>\n{render_base(writing_style_trimmed)}\n</WorldWritingStyle>"
+        if writing_style_trimmed
+        else ""
+    )
+
+    def render(text):
+        with_story_frame = replace_optional_block(text, "{{story_frame}}", story_frame_block)
+        with_world_blocks = replace_optional_block(with_story_frame, "{{writing_style}}", writing_style_block)
+        return render_base(with_world_blocks)
 
     return render
 

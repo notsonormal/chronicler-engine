@@ -163,6 +163,26 @@ fn game_settings_libraries() -> PresetLibraries {
                 &[InteractiveFiction],
             ),
         ],
+        objective_check: vec![
+            preset(
+                "objective_check_default",
+                "Default Objective Check",
+                PresetType::ObjectiveCheck,
+                &[Novel],
+            ),
+            preset(
+                "objective_check_if_default",
+                "IF Objective Check",
+                PresetType::ObjectiveCheck,
+                &[InteractiveFiction],
+            ),
+            preset(
+                "objective_check_both",
+                "Shared Objective Check",
+                PresetType::ObjectiveCheck,
+                &[Novel, InteractiveFiction],
+            ),
+        ],
         impersonate: vec![
             preset(
                 "impersonate_default",
@@ -200,6 +220,7 @@ fn game_settings_defaults() -> GameSettingsDefaults {
         mode: NarratorMode::InteractiveFiction,
         system_prompt_preset_id: "system_if_default".to_string(),
         quantifier_prompt_preset_id: "quantifier_if_default".to_string(),
+        objective_check_prompt_preset_id: "objective_check_if_default".to_string(),
         impersonate_prompt_preset_id: "impersonate_if_default".to_string(),
         options_prompt_preset_id: "options_if_default".to_string(),
     });
@@ -217,6 +238,7 @@ pub(super) fn stub_game_settings() -> GameSettings {
         presets: PresetSelection::new(
             "system_both".to_string(),
             "quantifier_both".to_string(),
+            "objective_check_both".to_string(),
             "impersonate_both".to_string(),
             "options_two".to_string(),
         ),

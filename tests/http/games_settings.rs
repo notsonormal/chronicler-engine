@@ -327,3 +327,42 @@ async fn test_a_save_of_the_game_settings_that_fails_storage_answers_500_http() 
         "the failed Save keeps every Game setting"
     );
 }
+
+// [docs/specs/games.md] SCENARIO: 55
+#[tokio::test]
+async fn test_a_save_with_an_omitted_objective_check_preset_preserves_the_custom_preset_http() {
+    let (app, state, _storage) = app_with_script(ScriptedModel::new());
+    let presets = seed_chosen_presets(&state);
+    let game = active_game(&state);
+    let mut chosen = game.settings.clone();
+    chosen.presets = presets.clone();
+
+    let save_custom = post_form(
+        &app,
+        &format!("/games/{}/settings", game.id),
+        &game_settings_body("Custom Objective Check", &chosen),
+    )
+    .await;
+    assert_answers_nothing(save_custom).await;
+    assert_eq!(
+        active_game(&state).settings.presets.objective_check_id,
+        "objective_check_chosen"
+    );
+
+    let partial_body = game_settings_body("Renamed Without Objective Check", &chosen)
+        .replace("&objective_check_preset_id=objective_check_chosen", "");
+    assert!(
+        !partial_body.contains("objective_check_preset_id"),
+        "test setup: the partial form omits objective_check_preset_id: {partial_body}"
+    );
+    let save_partial =
+        post_form(&app, &format!("/games/{}/settings", game.id), &partial_body).await;
+    assert_answers_nothing(save_partial).await;
+
+    let after = active_game(&state);
+    assert_eq!(after.display_name, "Renamed Without Objective Check");
+    assert_eq!(
+        after.settings.presets.objective_check_id, "objective_check_chosen",
+        "an unrelated edit that omits objective_check_preset_id must not revert to objective_check_default"
+    );
+}

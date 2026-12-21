@@ -65,6 +65,12 @@ fn seed_default_hook_presets(storage: &Storage) {
             PresetType::Quantifier,
         ),
         (
+            settings_defaults::DEFAULT_OBJECTIVE_CHECK_PROMPT_PRESET_ID,
+            "Default Test Objective Check",
+            "You judge whether story Objectives happened.",
+            PresetType::ObjectiveCheck,
+        ),
+        (
             settings_defaults::DEFAULT_OPTIONS_PROMPT_PRESET_ID,
             "Default Test Options",
             "You are a test options writer.",
