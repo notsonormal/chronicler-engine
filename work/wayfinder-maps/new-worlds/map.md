@@ -95,7 +95,7 @@ A written way to choose and build Worlds that are fun to play in Chronicler. It 
 
 ## Out of scope
 
-- **Hiding or stripping prompt context to stop an LLM from referencing it (owner, 2026-12-20).** Removing World, Character, lore, or Objective context from a call so the model cannot mention it is a non-starter — a workaround that will not work cleanly. Keep the full story context and solve leaks through prompt framing, clear knowledge boundaries, and narrative structure in the World data (see [ticket 21](issues/21-grilling-how-a-story-moves-on.md), decisions 38, 51, and 53).
+- **Hiding or stripping prompt context to stop an LLM from referencing it (owner, 2026-12-20 and 2026-12-21).** Removing World, Character, lore, Objective, or Nudge context from a call so the model cannot mention it is a non-starter — a workaround that also masks framing issues in the main Narration prompt. Keep full context in Options too: three short Options act as an early canary for framing flaws that long Narration prose can hide (see [ticket 21](issues/21-grilling-how-a-story-moves-on.md), decisions 38, 51, and 53, and [ticket 39](issues/39-build-quantifier-and-options-knowledge-boundaries.md)).
 - **Generating Worlds with a model.** The owner does not trust generated text (owner, 2026-12-15).
 - **Puzzles and item-gated play** from classic text adventures.
 - **An importer for text-adventure files.** The owner does not want a Room-by-Room import.
