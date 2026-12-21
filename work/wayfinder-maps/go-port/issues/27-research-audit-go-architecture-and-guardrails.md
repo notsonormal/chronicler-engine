@@ -87,3 +87,15 @@ All paths, package counts, and line counts below are verified in `/workspace/chr
 2. All 47 Go packages (including `jobspec`/`jobs`/`jobbridge`, the 3 observer packages, `ports.Store`/`GameTx`, `sqlite`, `promptproof`, and `domain`/`application` module depth) have been audited from raw code and 3 end-to-end request traces, with every `Simplify`/`Delete` proposal specifying its target shape and passing the SQLite-link and TLA+/contract-suite outside check.
 3. The owner has reviewed the decision tables and ruled on every proposed change.
 4. This ticket's `Answer` records the audited Go commit SHA, the full guardrail and architecture decision tables, and the owner's rulings; Ticket 22 (and Tickets 23/24/26 if affected) has been updated to execute the approved changes; and zero Go files were modified by this ticket.
+
+## Answer (in progress)
+
+- **Audited Go commit [K]:** `9cc7b76b57a2fb88e8fbadba63238c20d1b32937` (Go `main` did not move during the audit). Ticket 21's branch `gate-speed-and-slots` at `a7e3d45` added 4 guardrails; the audit keeps 3 and replaces the scenarios-only SQLite rule with G3. Zero Go files modified.
+- **Report:** [go-architecture-audit.md](../assets/go-architecture-audit.md) holds the measured package table, the 3 end-to-end traces, both decision tables and the outside check.
+- **Owner rulings (2026-12-21):** the owner approved every recommendation of both tables, with the coordinator's three changes:
+  - **G6:** ticket 22 first tries one error type that carries the text shown to the player, which keeps `ST1005` on and removes the 47 suppressions. It turns `ST1005` off only if that type does not fit.
+  - **A13 (split `internal/scenarios`):** Keep, not "defer after switch". Ticket 21's timings decide whether a ticket is needed.
+  - **G11 (form-field check covers 3 of ~20 forms):** done before the switch, in ticket 23, for every form that posts to the server.
+  - **A10 (rename `jobbridge`):** open; settled with the target-architecture page below.
+  - No "after the switch" verdicts remain (map Notes, "Order to the switch").
+- **Still to do before resolving:** the owner asked for a one-page picture of the target architecture, tests and verification after tickets 21–28, including whether each change from the first clean-room designs was intentional. Then ticket 22 (and 23 for G11) is rewritten to carry these rulings and reviewed with `/improve-ai-plan` and `/sharpen`.
