@@ -1,7 +1,7 @@
 # Build: reassess docs and write Go README, ENVIRONMENT, and refreshed design docs
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 21, 27
 
 ## Question
