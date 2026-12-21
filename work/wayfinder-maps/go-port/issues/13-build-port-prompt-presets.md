@@ -1,7 +1,7 @@
 # Build: Prompt Presets (S10)
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 07
 
 ## Question

@@ -1,7 +1,7 @@
 # Build: the trial and eval tools read a Game through the export (T)
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 03, 11
 
 ## Question
