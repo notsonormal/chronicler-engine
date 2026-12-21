@@ -1,7 +1,7 @@
 # Build: Rewrite and Drafts (S11)
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 06, 13
 
 ## Question

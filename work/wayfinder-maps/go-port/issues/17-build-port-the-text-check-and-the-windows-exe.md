@@ -1,7 +1,7 @@
 # Build: the text check with harper-ls, and the Windows .exe (S14)
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 06
 
 ## Question
