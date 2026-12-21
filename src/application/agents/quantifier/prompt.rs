@@ -41,11 +41,28 @@ impl<'a> QuantifierPromptBuilder<'a> {
                 character.id, character.sheet.name
             ));
         }
-        prompt.push_str("</AvailableCharacterIds>\n\n<AvailableRooms>\n");
+        prompt.push_str("</AvailableCharacterIds>\n\n");
 
+        if !self.context.all_regions.is_empty() {
+            prompt.push_str("<AvailableRegions>\n");
+            for region in self.context.all_regions {
+                prompt.push_str(&format!(
+                    "  <Region id=\"{}\" name=\"{}\"/>\n",
+                    region.id, region.name
+                ));
+            }
+            prompt.push_str("</AvailableRegions>\n\n");
+        }
+
+        prompt.push_str("<AvailableRooms>\n");
         for room in self.context.all_rooms {
+            let region = room
+                .region_id
+                .as_ref()
+                .map(|region_id| format!(" region=\"{region_id}\""))
+                .unwrap_or_default();
             prompt.push_str(&format!(
-                "  <Room id=\"{}\" name=\"{}\"/>\n",
+                "  <Room id=\"{}\" name=\"{}\"{region}/>\n",
                 room.id, room.name
             ));
         }

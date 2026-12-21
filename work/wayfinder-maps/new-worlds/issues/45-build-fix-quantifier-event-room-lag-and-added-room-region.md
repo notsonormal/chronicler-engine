@@ -1,7 +1,7 @@
 # Build: fix Quantifier Event-room lag and dynamic Room region inheritance
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -46,3 +46,53 @@ Fix three Quantifier state bugs found in Round-2 playtests. These are Event-Narr
 
 - **Clearing `region_id` on valid in-Region dynamic Rooms breaks `region_id` Triggers.** Verify that dynamic sub-rooms created inside the grey building or Monika's house still receive the right `region_id` while cross-town jumps do not inherit the old Region.
 - **Extra Quantifier output fields raise refusal rate.** Keep any new JSON field optional and default cleanly when omitted or `null`.
+
+## Answer
+
+Built on `new-worlds/45-quantifier-room-fixes`. The gate `python build.py` (with the browser tier) passes: `296` guardrail tests, `1388` integration tests and `13` browser tests, zero failures. Bugs 1 and 2 are fixed. **Bug 3 (remote Characters) is not fixed**: the replay showed that the rule hurts, so the Quantifier preset carries no such rule.
+
+### Root causes and fixes
+
+1. **Event-room lag (known).** `game_rules::apply` skipped movement for every `Kind::Event` generation. The Quantifier saw the right `<CurrentRoom>` and answered right, and the engine threw the movement away. Stored answers: `S1 Socialiser #77` answered `cellar_main` and the state stayed in `added_grey_building_hatch_shaft`. `S3 Autoplay #49` answered `top_of_the_silo` and the state stayed in `detainment`. The fix applies the movement of an event Narration like that of any Narration, and the event Narration shows its room header next to its event header.
+   - **Owner decision, 2026-12-21:** Retrigger, an event Retry and a Draft used on an event Narration move the player too. The specs had pinned "no movement". The owner's reason: trust the Quantifier instead of second-guessing it. Specs and tests changed: retrigger 2 and 10, swipe_new 11 (and invariant I.6), rewrite 16, actions 44, story_log 28, swipe_new 32.
+2. **Region cascade (known).** `attempt_movement` always gave a new added Room the Region of the Room that the Persona left, and the Quantifier never saw Regions. One wrong tag spread to every later Room. The fix gives the Quantifier `<AvailableRegions>` and a `region` attribute on each `<Room>`. The answer may carry an optional `new_room_region`: a Region id, or `null` for no Region. A missing, blank, non-string or unknown value falls back to the Region of the Room that the Persona left, and an unknown id logs a warning. The Room form of the player still inherits. `MapDef::rooms_with_region()`, `AddedRoomRegion` and `added_room_region_id` carry this, and the eval copy `scripts/eval/quantifier.py` reads the new field.
+3. **Remote Characters (known cause, no fix).** The first replay of a rule "a Character only heard or seen through a monitor, phone, radio or intercom is not in the room" fixed `S3 Autoplay #35`, but made `#49` worse (see the tallies). A softened rule ("a Character who stands in the room is present, whatever the medium of their speech") was no better. The preset has no remote-presence rule. A later ticket can try framing in state, for example a marker on the Character, instead of a rule.
+
+### Replay (`opencode-go-deepseek-v4.1-flash`, low reasoning, one call per case)
+
+"After" is the new prompt's answer run through a Python copy of the movement and Region rules (`tmp/replay_nw45.py`, not committed). The rules at that time included the first remote-Character rule.
+
+| case (call) | before: room / region / characters_present | after: room / region / characters_present |
+|---|---|---|
+| S1 Socialiser #70 | security_check / grey_building / [laurie] | added_grey_building_long_hall / grey_building / [laurie] |
+| S1 Socialiser #77 | added_grey_building_hatch_shaft / grey_building / [laurie, cassie] | cellar_main / grey_building / [laurie, cassie] |
+| S2 Autoplay #62 | living_room / monikas_house / [ethan, laurie, monika, cassie] | the same |
+| S2 Explorer #32 | added_monikas_house_hallway / plaza_district / [cassie] | added_monika_s_house_hallway / monikas_house / [cassie] |
+| S2 Explorer #48 | added_gammex_industrial / plaza_district / [] | added_gammex_industrial / industrial_site / [] |
+| S3 Autoplay #35 | facility_entrance / research_complex / [dustin, katryn] | facility_entrance / research_complex / [dustin] |
+| S3 Autoplay #49 | detainment / research_complex / [katryn, laurie, dustin, octal] | top_of_the_silo / research_complex / [octal] |
+
+Kestrel Street cascade after `S2 Autoplay #62`: the first Room after the mis-tag (`#66`) got no Region (before: `monikas_house`). Later calls copied the `region` of the polluted Room they stood in, as the new prompt tells them to do for a place inside the same site.
+
+### Five-run tallies
+
+Each row is five calls. The `#70` column counts answers that named the map Room `copy_room`. The `#49` column counts answers with all four Characters (dustin, katryn, laurie, octal).
+
+| prompt | #70: map Room `copy_room` | #49: all four Characters |
+|---|---|---|
+| old (stored request), run 1 | 0/5 (invents "Grey Building Long Hall" and similar) | 3/5 (the other two: octal only) |
+| old, run 2 | 0/5 | 4/5 (the other one: no dustin) |
+| new with the first remote rule, run 1 | 0/5 (4 invent a Room, 1 reports no move) | 1/5 (4 octal only) |
+| new with the softened rule | 2/5 | 0/5 (5 octal only) |
+| new with no remote rule (`#49` only) | not run | 3/5 |
+
+- **#70:** the old prompt never chose `copy_room` either, so this is model variance and not a regression. The new prompt gives the invented Room a correct Region (`grey_building`).
+- **#49:** the story text says that Laurie speaks "from the hatch" on the roof in `#51`, and Dustin appears at the cell door armed and goes up. The stored `#51` state holds all four Characters. `[octal]` alone is wrong. The remote rule is the cause: 3/5 without it, 1/5 and 0/5 with it.
+- **Cost:** `$0.006` for the first replay and `$0.0225` for the tallies, `$0.0285` in total. The tallies went `$0.0025` over their `$0.02` cap, because the third batch (the no-rule check) ran after two batches of about `$0.01` each.
+
+### Left open
+
+- Bug 3: remote-Character presence (see above).
+- Reviewer item 7: show the Region in `<CurrentRoom>`. It touches the prompts of other Agents.
+- `S2 Autoplay #62`: the Quantifier still tags Ethan's apartment as `living_room`. That is a room-choice error, not a Region error.
+- The final preset (no remote rule) was not replayed on `#70` after the rule came out.

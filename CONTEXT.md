@@ -56,7 +56,7 @@ The four states of an Objective in a Swipe state:
 - **`skipped`**: passed over without finishing because a later Objective that needed it became `done`.
 
 **Region**:
-A named area of a World's map that groups Rooms. An added Room inherits the Region of the Room the Persona moved from.
+A named area of a World's map that groups Rooms. An added Room takes the Region the Quantifier names for it, else the Region of the Room the Persona moved from.
 
 **Lorebook**:
 The World data that holds its lore entries and each Character's loading mode and key words.

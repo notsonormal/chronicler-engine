@@ -231,7 +231,7 @@ Then the Input has 2 Swipes, and its active Swipe is an impersonation with the i
 And the player stands in "room2"
 ```
 
-#### Scenario 16: A Draft used on an event Narration keeps its event header and moves nobody
+#### Scenario 16: A Draft used on an event Narration keeps its event header and moves the player as the Draft says
 
 ```gherkin
 Given a Game whose last Message is an event Narration, and the Action that fired its Trigger moved the player into "room2"
@@ -240,7 +240,7 @@ And a Quantifier backend that names "room_1" as the destination for that Draft
 When the client POST /rewrite/use with that Draft
 And the Game is no longer busy
 Then the event Narration has 2 Swipes, and the active Swipe carries the event header of the first
-And the player is still in "room2"
+And the player stands in "room_1"
 ```
 
 #### Scenario 17: The Swipe made from a Draft copies the /guide direction, and a Retry then re-applies it

@@ -77,8 +77,7 @@ async fn test_retrigger_creates_new_event_narration_no_rollback_http() {
 
 // [docs/specs/retrigger.md] SCENARIO: 2
 #[tokio::test]
-async fn test_retrigger_does_not_move_the_player_http() {
-    // The event's analysis names "room_1" as a tripwire because a retrigger applies no movement.
+async fn test_retrigger_applies_the_movement_its_event_narration_reports_http() {
     let character = TestCharacter::named("character_1", "Test Character");
     let trigger =
         TestTrigger::times_met("character_1", "Test Character", ComparisonOperator::Eq, 0);
@@ -120,8 +119,8 @@ async fn test_retrigger_does_not_move_the_player_http() {
         .expect("get_debug_state should succeed")
         .current_room_id;
     assert_eq!(
-        room_before, room_after,
-        "retrigger must not re-run quantifier (room unchanged)"
+        room_after, "room_1",
+        "the event Narration of the Retrigger moved the player back"
     );
 }
 
@@ -413,7 +412,7 @@ const SET_A: &str = "Search the desk";
 const SET_B: &str = "<Suggestion>Open the gate</Suggestion><Suggestion>Feed the horse</Suggestion>";
 
 /// A Retrigger after a main Narration whose event Narration failed, with the dock showing set A
-/// and a Quantifier that would move the player to `room2`.
+/// and a Quantifier that moves the player to `room2` after the event Narration.
 async fn retrigger_with_options(options_always_on: bool) -> (AppState, Vec<ModelCall>) {
     let character = TestCharacter::named("character_1", "Test Character");
     let trigger =
@@ -455,7 +454,7 @@ async fn retrigger_with_options(options_always_on: bool) -> (AppState, Vec<Model
 
 // [docs/specs/retrigger.md] SCENARIO: 10
 #[tokio::test]
-async fn test_after_a_retriggers_event_narration_the_quantifier_runs_without_a_move_then_options_when_on()
+async fn test_after_a_retriggers_event_narration_the_quantifier_runs_and_moves_then_options_when_on()
  {
     let (state, calls) = retrigger_with_options(true).await;
     let game = active_game_of(&state);
@@ -474,8 +473,8 @@ async fn test_after_a_retriggers_event_narration_the_quantifier_runs_without_a_m
             .get_debug_state(game)
             .expect("the debug state reads back")
             .current_room_id,
-        "room_1",
-        "the player has not moved"
+        "room2",
+        "the player moved where the event Narration says"
     );
     assert_eq!(
         state

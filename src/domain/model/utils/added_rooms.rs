@@ -6,11 +6,34 @@ use std::sync::LazyLock;
 use regex::Regex;
 
 use crate::domain::model::map::{MapDef, Room};
+use crate::domain::model::quantifier::AddedRoomRegion;
 use crate::domain::model::state::swipe_state::SwipeState;
 
 const ADDED_ROOM_ID_PREFIX: &str = "added_";
 const LEADING_ARTICLE: &str = "the";
 const SLUG_OF_A_NAME_WITHOUT_WORDS: &str = "room";
+
+/// The Region of a new added Room. A Region that the map lacks is a model error, so it reads like
+/// an answer that named none.
+pub(crate) fn added_room_region_id(
+    state: &SwipeState,
+    map: &MapDef,
+    new_room_region: &AddedRoomRegion,
+) -> Option<String> {
+    match new_room_region {
+        AddedRoomRegion::Outside => None,
+        AddedRoomRegion::Named(region_id) if map.region_by_id(region_id).is_some() => {
+            Some(region_id.clone())
+        }
+        AddedRoomRegion::Named(region_id) => {
+            tracing::warn!(
+                "[Quantifier] The answer names the Region {region_id:?}, which the map lacks. The added Room takes the Region of the Room before it."
+            );
+            state.current_region_id(map).map(str::to_string)
+        }
+        AddedRoomRegion::OfTheCurrentRoom => state.current_region_id(map).map(str::to_string),
+    }
+}
 
 /// The Quantifier writes a Room id or a plain name, and a later Narration can spell the same
 /// place another way.
