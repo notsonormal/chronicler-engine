@@ -1,7 +1,7 @@
 # Build: review and harden Go architecture, interfaces, and /screen consistency
 
 Type: build
-Status: claimed
+Status: resolved
 Blocked by: 21, 27
 
 ## Question
@@ -98,3 +98,76 @@ Order the work so every change lands with its proof; run cheap checks after each
 4. `GET /screen` renders all parts from one consistent snapshot with a regression test, and `ScreenSync.tla` states and checks that rule.
 5. `jobs.Engine.Close()`, the concurrent World create, and any confirmed Pass 1 defect are fixed and tested.
 6. `./scripts/gate.sh` passes green end-to-end (`843 / 843` scenarios, `16 / 16` DOM parity, all 3 TLA+ models + traces, all rapid suites, 219/219 Playwright), `./scripts/public_check.sh` reports 0 findings, changes are merged to Go `main` and pushed, and the Answer records the commit SHA and gate result.
+
+## Answer
+
+Resolved on 2026-12-21 and merged to Go `main` at **`f4670ce`** (commits `baaa52e`, `aa7fe31`, `7d4b842`, `497cc61`, `2d77d1c`, `26127f6`).
+
+### 1. Approved audit items and drifts landed
+
+- **Guardrails & linter (G1–G9, `baaa52e`):**
+  - **G1:** Replaced the 11-package `pgregory.net/rapid` allowlist in `internal/guardrails/imports.go` with a structural rule allowing `rapid` in `*_test.go` and `internal/testkit/**` only.
+  - **G2:** Fixed `adapterProblem` refusal messages to list what the code actually allows (`domain`, `application`, `internal/adapters/http/`, and test-fixture adapters in test files).
+  - **G3:** Replaced the `internal/scenarios`-only check with transitive SQLite reachability (`checkSQLiteReachability`) in `CheckImports`, allowing only `internal/adapters/storage/sqlite`, `internal/testkit/storesuite`, `internal/bootstrap`, and `cmd/chronicler`.
+  - **G4:** Exempted `GET /{file...}` by rule in `internal/adapters/http/server/routes_guard_test.go`; allowlist holds only real shadow pairs (`POST /history/delete` vs `/history/{id}`).
+  - **G5:** Dropped unused parameter and slice-era wording from `internal/guardrails/skips.go`.
+  - **G6:** Added pure-domain `internal/domain/errtext` (`Error`, `New`, `Errorf`, `Wrap`, `Wrapf`, `WithCause`), replaced all 47 `//nolint:staticcheck` suppressions while preserving exact player-facing wording and sentinel/cause unwrapping, and kept `ST1005` enabled.
+  - **G7:** Enabled `nolintlint` (`allow-unused: false`, `require-explanation: true`) in `.golangci.yml`; turned 4 stale `//nolint:gosec` and 2 unused `//nolint:contextcheck` directives into plain comments.
+  - **G8:** Deleted `internal/testkit/storesuite/separation.go` and `TestSeparation`; added `internal/guardrails/tags.go` (`CheckStructTags`) forbidding `db:` and `sql:` struct tags in `internal/domain/**` and `internal/application/**`.
+  - **G9:** Deleted `jobsuite/selfcheck_test.go`, `storesuite/selfcheck_test.go`, and both `SelfCheck()` helpers.
+- **Job seam (A1–A4, A10, drifts 4 & 5, `aa7fe31`, `7d4b842`, `26127f6`):**
+  - **A1 + drift 4:** `jobspec` aliases `ident.{GameID,MessageID,DraftID,RoomID}`, `story.Dock`, `story.MessageKind`, `action.{Kind,Action}`, `failure.Role`, and embeds `failure.Failure` (single canonical failure-line constants in `internal/domain/failure/failure.go`); deleted `ids.go` conversions and 4-way Action switches; trace emitters preserve string IDs via `id.String()`.
+  - **A2 + drift 5:** Deleted all 9 optional interfaces in `internal/application/jobs/` and all 8 side-channel maps + `sync.Mutex` + per-Game World cache from `jobsteps.Steps` (now stateless over `store`, `models`, `clock`, `env`, `log`); `jobs.Engine` owns the single R39 retry loop for `MemoryWriter`; added `TestWorldEditBetweenJobsIsSeenBySecondJob` and `TestMemoryWriterMissingKeySkipsCallRecordAndPreservesHealth`.
+  - **A3:** Exported `*jobs.Engine` from `jobs.New(jobspec.Deps) *Engine`, passed `games.SettingsGuard` into `games.New(store, clock, guard)`, and removed all optional-capability type assertions across `jobs`, `server/games.go` (`resetIDEngine` → `jobspec.Engine.ResetReturningID`), `httpkit/httpkit.go` (`postStamper` → `httpkit.Stamper.StampPost`), `bootstrap`, `harness`, and scenario rigs.
+  - **A4:** Deleted dead `games.Service.{Switch,Delete,Reset}`, `Engine.CreateGame`, and `Store.Create`; `jobsuite` routes Game creation through `HoldGameCreate`.
+  - **A10 (owner ruling 2026-12-21):** Renamed `internal/application/jobbridge` → `internal/application/jobsteps` (`Bridge` → `Steps`); zero `jobbridge` references remain.
+- **Remaining seams & production-path traces (A5, A6, A8, A9, drift 1, `497cc61`):**
+  - **A5:** Added `internal/wiring` (`Wire(store, deps) *App`) without SQLite import (`layerWiring` + G3 transitive check); `bootstrap`, `harness`, and all scenario rigs call it (1 production `jobs.New` call site in `internal/wiring/wiring.go`).
+  - **A6:** Folded `gamelifeobs` and `screenobs` into `internal/application/observe/{gamelife,screen}.go` with unchanged step/field string values and added `observe.Multi`.
+  - **A8:** Moved `ports.Design` → `memstore.Design`; updated `docs/storage-spec.md`.
+  - **A9:** Moved `{{user}}` expansion into `games.Service.ExpandUser` (propagating errors, HTTP 500 on failure; tested in `games_test.go` and `action_test.go`) and removed `Store` from `server.Deps`.
+  - **Drift 1:** Added `TestProductionD1Trace` (`internal/scenarios/invariants_d1_tlc_test.go`, gated with `gate.TLC(t)`) driving real HTTP → `jobs.Engine` → `jobsteps` → `memstore` (with real `StoryMemory`) and validating the recorded trace against `models/d1/Trace.tla`.
+- **`/screen` atomic snapshot & `ScreenSync.tla` (drift 6, `2d77d1c`, `26127f6`):**
+  - Added `jobspec.GameSnapshot` (`Status`, `Failure`, `HasFailure`, `Pending`, `HasPending`, `PendingAfterID`) and `Engine.Snapshot(ctx, game)`, plus `views.Reader.WithSnapshot(id, snap)` used by `server.screen` across all parts (`PendingAfterID` prevents duplicate pending rows if `SaveText` commits between `Snapshot` and `StoryLog`'s `Store.Story` read).
+  - Regression tests: `TestScreenRendersOneConsistentEngineSnapshotAcrossTransition` (`busy_pending_to_idle`, `busy_pending_to_failed`, `save_text_between_snapshot_and_story_log`) and `TestSnapshotClearsPendingOnGameReadError`.
+  - Added rule **S9** to `models/screen/{spec.md,ScreenSync.tla,ScreenSync.cfg,Trace.tla}` (`1,899,640` states generated, `170,344` distinct states, depth 12, 0 errors) and refused trace `models/screen/refused/screen-inconsistent-snapshot.ndjson`.
+- **Pass 1 & concurrent World create (drift 8, `2d77d1c`, `26127f6`):**
+  - Added atomic `ports.Store.CreateWorld` in `sqlite` (`BEGIN IMMEDIATE` + `UNIQUE` check) and `memstore`, used by `catalogue.Worlds.Create`; tested in `storesuite/overlay.go` (`create_world_atomic_and_concurrent`, 16 workers × 10 rounds) and `TestWorldsCreateIsAtomicUnderConcurrency`.
+  - Replaced package-level `var bg = context.Background()` in `jobs` with `e.root`, guarded `begin`/`acceptJob` against `e.closed`, fixed `memoryBefore` ignoring `e.locked` on error, and added `TestCloseCancelsInFlightWorkWithNoPostCloseStoreCalls`.
+  - Fixed `memstore/clone.go` `HeldByRepeatingTriggers` empty-slice `nil` parity against `sqlite` (asserted in `storesuite/story.go`).
+
+### 2. Declined items and reasons
+
+- **4 unreachable `panic()` invariants** (`presets`, `settings`, `revision`, `markdown`): untouched per ticket scope.
+- **Redundant `ON CONFLICT(world_key) DO UPDATE` in `sqlite/world.go` `SaveWorld`:** harmless inside `BEGIN IMMEDIATE`, left alone.
+- **`ListImageHashes` empty-slice return:** already returns `nil` in both `memstore` and `sqlite`.
+- **Duplicate failure-sentence guardrail suggested in review:** not requested in ticket 22; failure sentences already have one canonical home in `internal/domain/failure/failure.go`.
+- **Nil-sentinel guard in `errtext.Wrap` / `WithCause`:** no caller passes `nil`.
+
+### 3. Proposed `docs/specs/screen.md` scenario text (for Ticket 28)
+
+```markdown
+#### Scenario N: A single `/screen` response renders one consistent live state
+
+`GET /screen` captures the active Game's busy flag, pending typed Input, status display, and failure line in one snapshot before rendering parts, and every part in that response renders from that snapshot.
+
+```gherkin
+Given an active Game with a busy Job holding a pending typed Input
+And a GET /screen?parts=story-log,status-display,send-control request whose Job transitions to idle or failed after story-log reads storage
+When GET /screen builds the remaining parts and responds under one X-Revision
+Then story-log, status-display, and send-control agree on the busy and pending state and never pair a pending row with an idle or failed status
+```
+```
+
+### 4. Gate and hygiene verification
+
+- Full `./scripts/gate.sh` at `26127f6` (merged to Go `main` `f4670ce`): **`gate passed in 279 s`**
+  - `drift check`: ok (`1 s`)
+  - `public check (tracked files)`: `public_check: no finding` (`4 s`)
+  - `gofmt and go vet`: ok (`2 s`)
+  - `golangci-lint`: `0 issues.` (`4 s`)
+  - `go test -race ./...`: all packages passed (`30 s`, `843 / 843` scenarios, `16 / 16` DOM parity)
+  - `rapid property suites`: `jobsteps`, `scenarios`, `sqlite` all passed (`19 s`)
+  - `trace validation` (TLC): all 10 static logs + 5 refused screen logs + live `jobs`, `scenarios` (incl. `TestProductionD1Trace`), and `tlc` passed (`58 s`)
+  - `browser tests` (Playwright): `219 passed` (`161 s`)
+- Post-merge `./scripts/public_check.sh` on Go `main` `f4670ce`: `public_check: no finding`.
