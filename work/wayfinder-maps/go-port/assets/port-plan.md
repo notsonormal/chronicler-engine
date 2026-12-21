@@ -345,11 +345,13 @@ The command needs a provider extension for each seat. I did not check which exte
 
 ### 4.1 The size of 100 %
 
-**100 % is 15,900 production lines in the Go repo** [G], counted as the `prod lines` total of `packages.md`, with the test kit and the guardrails. Slice 1 is 9,836 of them [K]. The slice list in 2.4 adds to 15,896 [G]. The range is 15.1k to 16.8k, and up to 18.8k if the own areas of the slices are all new [G].
+**Original pre-S1 estimate [G]:** 15,900 production lines in the Go repo, counted as the `prod lines` total of `packages.md` (which included `internal/testkit/*` and `internal/guardrails`). Slice 1 had 9,836 of them (8,076 without `internal/testkit/`) [K].
 
-Slice 1 is already 62 % of the plan's 100 %, or 51 % without the test kit [K for 9,836 and 8,076; I for the percent]. This means the 25 % and the 50 % checkpoints lie inside the first slice. Question 2 asks the owner how to treat this.
+**Re-baselined after Checkpoint 1 (owner approved 2026-12-20, [checkpoint-1-s1.md](checkpoint-1-s1.md)) [K for S1 counts, I for 100 % projection]:** D1 and D2 front-loaded full storage (`internal/adapters/storage/sqlite/*`, 4,872 lines), the full Job engine (`jobs`/`jobspec`/`jobbridge`/`observe`, 4,340 lines), and permanent contract testkits + pure-Go `memstore` (`internal/testkit/*`, 14,017 lines) for all 15 slices. Counting `internal/testkit/*` inside production lines obscured real application growth, so Checkpoint 2 onward tracks the two totals separately:
 
-At each checkpoint the coordinator recounts. It computes the ratio of Go lines to Rust lines for the slices done so far, and re-sizes the remaining slices with the new ratio. If the new total moves by more than 15 %, the coordinator tells the owner. [G]
+- **Real production + guardrails (excluding `internal/testkit/`):** **17,048 lines** after S1 (`1113144`) [K], **21,525 lines** after S4 + consolidation (`5905ab6`/`c7f8324`) [K].
+- **Re-baselined after Checkpoint 2 (owner approved 2026-12-20, [checkpoint-2-s4.md](checkpoint-2-s4.md)) [K for S4 counts, I for 100 % projection]:** Observed growth across S2, S3, S6, and S4 was `~0.82×` of Rust lines (vs the original `0.254×` guess). Projected 100 % real production + guardrails is **~32.5k lines** (range **31.0k–33.7k** with S13 World editors, or **~28.4k** / **27.3k–28.9k** if S13 moves after the switch).
+- **Testkits (`internal/testkit/*`, non-`_test.go`):** **14,017 lines** after S1 [K], **14,130 lines** after S4 [K] — flat as expected (projected ~14k–15.5k at 100 %) [I].
 
 ### 4.2 The checkpoints and the stop numbers
 
@@ -359,13 +361,13 @@ The stop numbers come from ticket 04, decision 5 [K]. The port pauses for the ow
 - **50 %:** the slowest run after a change to a shared type is over **40 s**;
 - **75 %:** the median is over **30 s**.
 
-| Point | Lines (of 15.9k) | Where | Status |
+| Point | Lines | Where | Status |
 |---|--:|---|---|
-| 25 % | 3,974 | inside slice 1 | **Met by the first measurement, I.** Slice 1 had 8,076 lines (no test kit) and was measured at 3 copies: median 17.2 s, p90 29.0 s, max 32.4 s [K, `LP/assets/first-slice-results.md`]. The median was under 25 s. I infer that a smaller code base is not slower. |
-| 50 % | 7,948 | inside slice 1 | **Met, K.** The same measurement: median 17.2 s (under 25 s). The shared-type edit (`ident`) at 3 copies had median 24.84 s and max 32.39 s, under 40 s. |
-| 50 % again | 10,686 | **after S1** | **New measurement, proposed [G].** S1 rewrites the packages. A re-measure costs about 30 minutes. It uses the 50 % stop numbers. |
-| 75 % | 11,922 | **after S4** (11,926 lines) | The stop number is a median over 30 s. The six levers must be in place before it. |
-| 100 % | 15,900 | after S15 | No stop number in ticket 04. I use the pass number of the fit report: median at or under 30 s [K, `LP/assets/first-slice-fit-report.md`, section 6]. |
+| 25 % | 3,974 (orig.) | inside slice 1 | **Met by the first measurement, I.** Slice 1 had 8,076 lines (no test kit) and was measured at 3 copies: median 17.2 s, p90 29.0 s, max 32.4 s [K, `LP/assets/first-slice-results.md`]. |
+| 50 % | 7,948 (orig.) | inside slice 1 | **Met, K.** The same measurement: median 17.2 s (under 25 s). Shared-type edit (`ident`) at 3 copies: median 24.84 s, max 32.39 s (under 40 s). |
+| 50 % again (Checkpoint 1) | 17,048 prod (+14,017 testkit) | **after S1** | **Met at `1113144`, K** ([checkpoint-1-s1.md](checkpoint-1-s1.md)). Initial run at `376ca0a` tripped (56.15 s / 86.73 s) because TLC ran inside `go test ./...` and broke Go's test cache; moving TLC and full SQLite `TestRapid` to dedicated `scripts/gate.sh` steps brought 3-copy median to **24.86 s** (<= 25 s) and `ident` max to **38.10 s** (<= 40 s). |
+| 75 % (Checkpoint 2) | 21,525 prod (+14,130 testkit) | **after S4** | **Met at `c7f8324`, K** ([checkpoint-2-s4.md](checkpoint-2-s4.md)). Initial run at `a252fda` tripped (`37.88 s`, 5 retries) due to 13 separate scenario binaries, HTTP `rapid` inside `server`, and a mock queue race. [Ticket 20](../issues/20-build-consolidate-go-packages-and-tests.md) consolidated packages (73 -> 41), test binaries (48 -> 33), `render` fan-out (23 -> 4), fixed the mock race (`5905ab6`: `31.82 s`, 0 retries), and gated the four heavy 100-run `rapid` suites behind `CHRONICLER_FULL_RAPID=1` in `scripts/gate.sh` (`c7f8324`), bringing 3-copy `all` median to **28.58 s** (<= 30 s) and `http-handler` targeted median to **3.46 s** (<= 5 s). |
+| 100 % | ~32.5k prod (~28.4k excl. S13) + ~15k testkit | after S15 | Pass number of the fit report: median at or under 30 s [K, `LP/assets/first-slice-fit-report.md`, section 6]. |
 
 If a stop number fires, the port pauses and the coordinator tells the owner. It brings the measurement, the slowest packages and the levers not yet used.
 

@@ -29,3 +29,5 @@ How often a model writes this is not known. The markers come from Gemma-style mo
 - The six end conditions of the map Notes apply.
 
 ## Answer
+
+**Go port note (2026-12-20):** Closed for Go in [go-port ticket 04](../../go-port/issues/04-build-rework-the-first-slice.md) (S1, Go `main` `fa87eed`): `calls.CleanAnswer` runs to a fixed point so leading/nested turn and channel markers strip cleanly in one pass and remain idempotent, verified by unit and `rapid` property tests. Rust remains untouched until the switch.

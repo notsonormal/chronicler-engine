@@ -21,3 +21,7 @@ Source: `/retro` 2026-12-17 of the character-and-persona-editor integration sess
 1. A check (in `extract_http_routes.py` or a guardrail) lists each pair of same-method routes where one has a fixed segment and the other a `:param` at the same position under the same prefix, and fails the gate.
 2. Pairs that are intended can be allowed by name, with a reason.
 3. `python build.py` passes on `main`.
+
+## Comments
+
+- 2026-12-20 (go-port S2, Go `main` `a11c359`): Addressed in Go via `CheckRouteShadowing` in `internal/guardrails/routes.go` (checks same-method fixed-vs-`{param}` pairs across `server.Routes()` with explicit pair allowlist and reason). Left open here for the Rust repo until the switch.

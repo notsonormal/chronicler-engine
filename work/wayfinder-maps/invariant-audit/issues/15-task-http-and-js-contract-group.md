@@ -26,3 +26,5 @@ For each finding: a guardrail test (enforcement preference 6), or one source tha
 - The six end conditions of the map Notes apply.
 
 ## Answer
+
+- 2026-12-20 (go-port S2, Go `main` `a11c359`): Addressed in Go via `server.Routes()` (`ScopeGameBound` vs `ScopeGlobal`) + `internal/guardrails/routes.go` (`http-02`), `TestSlashCommandPaletteMatchesDomainAction` (`http-03`), and `TestFormFieldNamesMatchHandlers` (`http-04`); `http-06` is moot because Go embeds `assets/`. Left open here for the Rust repo until the switch.

@@ -1,8 +1,28 @@
 # Build: Prompt Presets (S10)
 
 Type: build
-Status: open
+Status: resolved
 Blocked by: 07
+
+## Answer
+
+Done on 2026-12-21 (**known**). Merged into `/workspace/chronicler-engine-go` `main` at **`27330c5`** (`Merge S10: Prompt Presets, GenerationParameters, and atomic preset invariants`).
+
+- **Scenarios covered (+45 -> 643 / 843 tagged: 463 server + 180 browser):**
+  - `docs/specs/prompt_presets.md`: **43 / 43** (`internal/scenarios/prompt_presets_test.go`, `prompt_presets_more_test.go`).
+  - `docs/specs/browser_prompt_presets.md`: **2 / 2** (`tests/browser/prompt_presets.spec.ts`).
+  - Also updated `changes_test.go` (#4) and `screen_protocol_test.go` (#16, #18) for Prompt Presets routes, and replaced three S7 placeholder route stubs in `dashboard_part1.spec.ts` (#28) and `screen.spec.ts` (#16, #19) with the real S10 Prompt Presets panel.
+  - Skipped: 0 in Prompt Presets specs.
+- **Prompts & invariants:**
+  - `internal/promptproof/presets_test.go`: **10 / 10** byte-for-byte shipped-preset fixtures across both `novel` and `interactive_fiction` modes (`system`, `quantifier`, `impersonate`, `options_default`, `options_roadway_domains`).
+  - `GenerationParameters` (`Temperature`, `TopP`, `Custom` + refused engine keys) validated in `domain/preset`, persisted via SQLite migration 5 (`preset_parameters`) and `memstore`/`ExportGame`, and wired into model calls while keeping Connection `MaxOutputTokens` (clamped by window headroom) as `MaxTokens`.
+  - `internal/application/presets/presets_rapid_test.go`: 100-run `rapid` reference-model sequence test.
+  - Promoted `prompt-presets` into `TestScreenPartDOMParityAgainstRust` (matches Rust; keeps intentional D2 `options_roadway_domains` `IsDefault: true` invariant, recorded in `docs/fit-notes.md` §5–§6).
+- **Group (i) ticket read:** `invariant-audit` `08` (`storage-10`, deleted-preset race) — **closed for Go**: `DeletePreset`, `CreateGame`, `UpdateGameSettings`, `SaveSettings`, `SavePreset`, and `SetModeDefault` enforce preset existence and in-use checks atomically inside a single write transaction in both `sqlite` and `memstore`, verified by 30-iteration concurrent `testPresetDeleteRace` in `storesuite`. Noted in `work/wayfinder-maps/invariant-audit/issues/08-task-close-the-create-and-delete-races.md` (`storage-07` `UNIQUE(games.name)` remains open on that ticket).
+- **Size, test binaries & gate:**
+  - Real Go production lines (excl. `internal/testkit/`): **28,825** (`+568` for S10 vs `330` pre-rebaseline guess).
+  - Test binaries: **36** total, **4** SQLite-linked.
+  - Full `./scripts/gate.sh`: **259 s** (180/180 Playwright passed, 0 lint issues, TLC 0 errors, `public_check: no finding`).
 
 ## Question
 

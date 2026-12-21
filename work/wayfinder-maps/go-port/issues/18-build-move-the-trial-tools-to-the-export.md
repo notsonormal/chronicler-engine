@@ -1,8 +1,18 @@
 # Build: the trial and eval tools read a Game through the export (T)
 
 Type: build
-Status: open
+Status: resolved
 Blocked by: 03, 11
+
+## Answer
+
+Done on 2026-12-21 (**known**).
+
+- **Go repo (`T.1`):** merged into `/workspace/chronicler-engine-go` `main` at **`50dba79`** (`Merge T.1: Read-only chronicler export CLI over ExportGame`, `+285` real prod lines vs `150` guess; 35 test binaries, 4 SQLite-linked incl. `cmd/chronicler`; full `./scripts/gate.sh` passed in **387 s**, 178/178 Playwright green). Implements `chronicler export --db <path> (--game <id|active> | --list-games) [--data <dir>] [--out <path>]` over D2 `ExportGame` using read-only `sqlite.OpenReadOnly` (`mode=ro`, `query_only(1)`, `immutable=1` when no WAL/SHM/journal sidecar exists so `chmod 0444` closed DBs never create sidecars; zero `.lock`; zero secrets/API keys).
+- **Rust repo (`T.2`, held on pushed branch per owner Decision 4A):** pushed to **`origin/go-port/18-trial-export`** at **`e44ca7d4`** (initial `18012fad` + review-fix pass `e44ca7d4` adding `GoExportSource.opening_message_id`, wrapping `detect_db_kind` `sqlite3.connect` in `ExportError`, enforcing `conn_api_key` + `conn_model` presence in `parse_connection_edit_form`, normalizing `RFC3339Nano` timestamps for sorting, and hardening `GoIntegrationTests`). Adds `scripts/game_export.py` and dual-mode Go+Rust support across `scripts/trial.py` (`run`, `resume`, `rebuild`, `compare`), `scripts/blind_playtest.py`, `scripts/eval/case_builders.py`, and `scripts/eval/loop.py` using `chronicler export` and Settings HTTP routes (`GET /fragment/connections/{id}/edit` + `POST /connections/{id}/edit`) with zero SQLite writes to the Go DB.
+- **Verification:** `scripts/tests/test_game_export.py` **15 / 15 passed** (incl. live Go server integration & poisoned `sqlite3.connect` proof); full `scripts/tests` suite **1,605 / 1,605 passed**. Shared-mock Rust-vs-Go equivalence verified: `summary.json`, 4/4 `calls/*.md`, `build_from_pack`, `build_from_calls`, and `build_pack_scoring_inputs` match cleanly (`pack.md` differs by 2 history-count lines only because Go commits Input+Narration atomically after the call).
+- **Carryover for S15:** Re-verify live `trial.py run` and `trial.py resume` against the Go server once S12 (`15`) lands `POST /autoplay`, and decide when to merge `origin/go-port/18-trial-export` into Rust `main`.
+- **Scenarios:** 0 spec scenarios (tooling slice); no `docs/fit-notes.md` rows added; no group (i) tickets.
 
 ## Question
 
