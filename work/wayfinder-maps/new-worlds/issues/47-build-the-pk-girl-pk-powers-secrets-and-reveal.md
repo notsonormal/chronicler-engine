@@ -1,7 +1,7 @@
 # Build: The PK Girl PK powers secrets and reveal framing
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question

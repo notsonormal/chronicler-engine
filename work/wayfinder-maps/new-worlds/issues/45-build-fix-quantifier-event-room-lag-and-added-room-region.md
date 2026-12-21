@@ -1,7 +1,7 @@
 # Build: fix Quantifier Event-room lag and dynamic Room region inheritance
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question

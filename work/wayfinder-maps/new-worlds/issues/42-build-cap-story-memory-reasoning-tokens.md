@@ -1,7 +1,7 @@
 # Build: cap story memory reasoning tokens to prevent length truncation
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
