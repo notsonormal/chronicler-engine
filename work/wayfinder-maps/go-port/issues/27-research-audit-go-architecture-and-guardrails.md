@@ -1,7 +1,7 @@
 # Research: audit Go architecture and guardrails from first principles
 
 Type: research
-Status: open
+Status: claimed
 Blocked by: 15
 
 ## Question
