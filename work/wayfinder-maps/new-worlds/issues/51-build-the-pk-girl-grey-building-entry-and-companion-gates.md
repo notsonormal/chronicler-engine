@@ -1,7 +1,7 @@
 # Build: The PK Girl grey-building entry, capture fail-forward, and companion gates
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
