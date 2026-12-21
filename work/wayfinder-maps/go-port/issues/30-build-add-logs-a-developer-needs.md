@@ -1,7 +1,7 @@
 # Build: add the logs a developer needs to find a failure quickly
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 22
 
 ## Question
