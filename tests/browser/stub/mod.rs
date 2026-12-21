@@ -15,6 +15,7 @@ mod games;
 mod htmx_events;
 mod job_lifecycle;
 mod layout;
+mod layout_dialog;
 mod llm_messages;
 mod options;
 mod personas;

@@ -253,12 +253,3 @@ Then the last element of #story-log is the pending .log-entry.input[data-pending
 And #story-log is scrolled to its bottom, with the pending Input row in view
 And the saved entries are the ones it showed before
 ```
-
-#### Scenario 24: An event Narration does not make the page scroll
-
-```gherkin
-Given a story log whose content overflows its container and holds an event Narration
-When the client scrolls the page down
-Then the page stays at its top
-And the dashboard stays in the viewport
-```

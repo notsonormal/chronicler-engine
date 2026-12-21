@@ -69,18 +69,3 @@ When the client changes the Narrator role to another Connection
 And the engine answers 200
 Then #role-saved-narrator shows the text "Saved"
 ```
-
-#### Scenario 6: The dialog's action row covers no field at any width
-
-```gherkin
-Given the connection form is open in the edit dialog, and its fields overflow the dialog
-When the client scrolls the dialog to its top, its middle and its end
-Then .form-actions has an opaque background and sits flush with the bottom of the dialog
-And no field shows below .form-actions
-And at the end of the scroll the last .form-group lies above .form-actions
-
-Examples:
-| Viewport width |
-| 1280 px |
-| 375 px |
-```

@@ -13,6 +13,7 @@ async fn run_stub_batch_1() {
 async fn run_stub_batch_2() {
     let mut runner = StubRunner::launch().await;
     layout::run_checks(&mut runner).await;
+    layout_dialog::run_checks(&mut runner).await;
     runner.finish().await;
 }
 

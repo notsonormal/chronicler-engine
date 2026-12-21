@@ -295,6 +295,8 @@ body {
 }
 
 .story-log {
+    /* An absolutely positioned item in a log entry, such as a .visually-hidden label, must not size the page. */
+    position: relative;
     flex: 4;
     background: var(--color-bg-secondary);
     border: 1px solid var(--color-border);
@@ -477,7 +479,6 @@ body {
 }
 
 .event-header {
-    position: relative;
     display: inline;
     font-size: 1.1em;
     font-weight: bold;

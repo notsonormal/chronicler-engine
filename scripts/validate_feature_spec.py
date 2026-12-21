@@ -75,6 +75,10 @@ TAG_EXEMPT_FILES = {
         "no spec link — computed-style and layout checks have no HTTP "
         "surface; the test code is the definition"
     ),
+    Path("tests/browser/stub/layout_dialog.rs"): (
+        "no spec link — computed-style and layout checks of the edit dialog "
+        "have no HTTP surface; the test code is the definition"
+    ),
     Path("tests/browser/check_reports_tests.rs"): (
         "no spec link — unit test of the browser runner's shared check "
         "reports; it has no HTTP or DOM surface"

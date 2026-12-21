@@ -257,16 +257,6 @@ function followStoryLogBottomWhenAnImageArrives(evt) {
   storyLogWriteBottom(log);
 }
 
-// The log's box changes without a swap when the options dock opens or changes height and
-// when the Rewrite panel narrows the log. A log at its end keeps its end, so the last
-// Narration stays in view. A write that moves nothing raises no scroll event, so it would
-// leave the follow position armed for a later scroll of the player.
-new ResizeObserver(function () {
-  const log = storyLogRoot();
-  if (!log || !storyLogPinnedToBottom || editState !== null) return;
-  if (log.scrollHeight - log.scrollTop - log.clientHeight > 0.5) storyLogWriteBottom(log);
-}).observe(storyLogRoot());
-
 document.addEventListener("scroll", pinStoryLogToItsScrollPosition, true);
 document.addEventListener("load", followStoryLogBottomWhenAnImageArrives, true);
 
@@ -311,3 +301,17 @@ document.addEventListener("screen:cleared", function () {
   storyLogLastFollowPosition = null;
   unlockEditing();
 });
+
+// The log's box changes without a swap when the options dock opens or changes height and
+// when the Rewrite panel narrows the log. A log at its end keeps its end, so the last
+// Narration stays in view. A write that moves nothing raises no scroll event, so it would
+// leave the follow position armed for a later scroll of the player. The observer comes
+// last, so that a throw here cannot drop the listeners above.
+const storyLogRootElement = storyLogRoot();
+if (storyLogRootElement) {
+  new ResizeObserver(function () {
+    if (!storyLogPinnedToBottom || editState !== null) return;
+    const log = storyLogRootElement;
+    if (log.scrollHeight - log.scrollTop - log.clientHeight > 0.5) storyLogWriteBottom(log);
+  }).observe(storyLogRootElement);
+}
