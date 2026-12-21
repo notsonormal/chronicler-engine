@@ -98,7 +98,7 @@
                     {
                         "id": "bar",
                         "name": "Langston Bridge: Bar",
-                        "description": "The interior of this simple bar is dimly lit by two lights hanging from the ceiling. Shelves full of drinks line the wall behind the serving counter, where a bartender in his forties with a dull face and a big pot belly wipes glasses. There are three stools in front of the counter, and some kind of ornament on one of the walls. At the counter sit two regulars: Gene, a good-natured fellow in blue work clothes, and Samson, who keeps a continual scowl on his face. Another room is to the west; the exit is south.",
+                        "description": "The interior of this simple bar is dimly lit by two lights hanging from the ceiling. Shelves full of drinks line the wall behind the serving counter, where a bartender in his forties with a dull face and a big pot belly wipes glasses. There are three stools in front of the counter, and some kind of ornament on one of the walls. At the counter sit two regulars: a tall, scraggly construction worker in grimy blue work clothes with a good-natured manner, and a large, stout regular with tattooed arms who keeps a continual scowl on his face. Another room is to the west; the exit is south.",
                         "exits": {
                             "south": "roadside"
                         },
@@ -115,13 +115,13 @@
                     {
                         "id": "alley_east",
                         "name": "Grey Building: Alley East",
-                        "description": "The east side of the large grey building. It is especially dark here, in the shadows provided by the building's wall. The alley continues into an urban wilderness to the south, but is not worthy of exploration beyond this point. There is a large dumpster here, enclosed on three sides by a brick wall. High up on the wall there is a small window.",
+                        "description": "The east side of the large grey building. It is especially dark here, in the shadows provided by the building's wall. The alley continues into an urban wilderness to the south, but is not worthy of exploration beyond this point. There is a large dumpster here, enclosed on three sides by a brick wall. Just above the dumpster sits a small, unguarded window that can easily be reached by climbing onto the dumpster.",
                         "exits": {
                             "west": "roadside",
                             "north": "street_end",
                             "up": "security_check"
                         },
-                        "navigation_description": "You can climb through the small window up into the building, or go west to the roadside or north to the street end.",
+                        "navigation_description": "You can climb onto the dumpster and through the small east window into the building, or go west to the roadside or north to the street end.",
                         "items": [],
                         "image_path": null
                     },
@@ -439,23 +439,23 @@
                     {
                         "id": "valley_road",
                         "name": "Wautomec Valley: Road",
-                        "description": "Encircled by mountains, this twisty road runs north-south. Despite it being a bright and sunny day, the road lies in shadow. The mountains can be thanked for this; though not large, they loom over the road. There is a pass between the mountains to the east that is all but hidden from view. If not for inside knowledge, nobody would ever find it. The motorcycle is parked here.",
+                        "description": "Encircled by mountains, this twisty road runs north-south through deep shadow despite the bright sky overhead. Steep, brush-covered ridges loom close on both sides, offering nothing obvious to pull over for. The motorcycle is parked here.",
                         "exits": {
                             "east": "the_silo"
                         },
-                        "navigation_description": "You can go east through the hidden pass to the silo.",
+                        "navigation_description": "The shadowed road winds north and south between steep mountain ridges, with nothing visibly branching off unless you already know what to look for.",
                         "items": [],
                         "image_path": null
                     },
                     {
                         "id": "the_silo",
                         "name": "Wautomec Valley: Silo",
-                        "description": "The sun beats down after the shade that the west mountains provided. The building seen from afar seems out of place in these desolate environs. Close up, it is shaped more like a silo, resting at the far end of the clearing, enclosed partially by mountain cliffs. An open doorway marks the entrance to the east. Faint sounds of commotion can be heard from within.",
+                        "description": "The sun beats down after the shade that the west mountains provided. The building seen from afar seems out of place in these desolate environs. Close up, it is a quiet, sealed concrete silo resting at the far end of the clearing, enclosed partially by mountain cliffs. A heavy metal doorway marks the east wall.",
                         "exits": {
                             "west": "valley_road",
                             "east": "facility_entrance"
                         },
-                        "navigation_description": "You can go east through the open doorway into the complex, or west back to the valley road.",
+                        "navigation_description": "You can inspect the east doorway of the silo, or head west back to the valley road.",
                         "items": [],
                         "image_path": null
                     }

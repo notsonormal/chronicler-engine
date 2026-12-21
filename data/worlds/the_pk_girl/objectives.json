@@ -1,7 +1,7 @@
 [
     {
         "key": "an_evening_at_the_mall",
-        "direction": "It is an ordinary summer evening, and Majesty Mall is busy and warm. Laurie, Monika, and Cassie are out together at the mall: Laurie keeps a quiet watch on the crowd, Monika is easy and relaxed, and Cassie is eager for ice cream at Heavenly 21.",
+        "direction": "It is an ordinary summer evening, and Majesty Mall is busy and warm. Laurie, Monika, and Cassie are out together at the mall, absorbed in their own outing and treating {{user}} as a stranger: Laurie keeps a quiet watch on the crowd, Monika is easy and relaxed, and Cassie is eager for ice cream at Heavenly 21.",
         "done_by": "cassie_taken",
         "needs": [],
         "material": []
@@ -20,7 +20,7 @@
     {
         "key": "the_bridge_lead",
         "direction": "The white helicopter is lost in the dark beyond Langston Bridge, and Laurie has no other lead. Only a dingy roadside bar and a large grey office building stand nearby, and Laurie refuses to leave without finding where the helicopter went down.",
-        "done_when": "{{user}} and Laurie have found where to search for the helicopter.",
+        "done_when": "{{user}} and Laurie have learned where the white helicopter went down, such as the grey office building across from the bar, rather than guessing or chasing an unrelated car or van.",
         "needs": [
             "the_chase"
         ],
@@ -30,7 +30,7 @@
     },
     {
         "key": "the_small_window",
-        "direction": "The grey office building across from the bar is locked up and watched from inside, yet Laurie believes Cassie is somewhere beyond its walls and will not give up. A small window high on the east wall offers the only unguarded way in.",
+        "direction": "The grey office building across from the bar is locked up and watched from inside, yet Laurie believes Cassie is somewhere beyond its walls and will not give up. A small window sitting just above a dumpster in the east alley offers the only unguarded way in.",
         "done_when": "{{user}} and Laurie have got into the grey building.",
         "needs": [
             "the_bridge_lead"
@@ -53,7 +53,7 @@
     {
         "key": "the_rescue",
         "direction": "Three hired men in dark raincoats hold Cassie captive in the cellar, growing rough and impatient. Laurie's fear for her sister is near the breaking point, and keeping their PK power hidden may no longer save Cassie.",
-        "done_when": "Cassie is free.",
+        "done_when": "Cassie is free from the kidnappers in the grey building.",
         "needs": [
             "the_run"
         ],
@@ -78,64 +78,22 @@
             "away_from_the_grey_building"
         ],
         "material": [
-            "monikas_house_layout"
+            "monikas_house_layout",
+            "monikas_guests"
         ]
     },
     {
-        "key": "ethan_and_rosa",
-        "direction": "With the second day begun, Laurie wants answers about the men behind the kidnapping. Her old friend Ethan is a hacker who might uncover R.O.S.A. if he gets a lead, though a stubborn password on R.O.S.A.'s port keeps him out.",
-        "done_when": "Ethan has cracked the password of a R.O.S.A. port.",
+        "key": "the_second_day",
+        "direction": "Morning of the second day has arrived, and everyone has a free day ahead. Laurie wants her old friend Ethan, a hacker, to look into R.O.S.A. Cassie is cooped up and restless to get out to the plaza district. Monika expects everyone back for dinner before evening settles in.",
+        "done_when": "{{user}} has survived Octal's night trap at the industrial site warehouse (with Octal gone afterward), or the entire second day and its night have fully ended so the dawn of the third day is arriving.",
         "needs": [
             "monikas_house"
         ],
         "material": [
             "ethans_den_work",
-            "laurie_at_ethans_den"
-        ]
-    },
-    {
-        "key": "the_card_in_the_plaza",
-        "direction": "Cassie feels cooped up and restless after staying inside, desperate to get out to the plaza district. Monika wants to come along, while Laurie dreads letting Cassie out of her sight.",
-        "done_by": "card_in_the_crowd",
-        "needs": [
-            "ethan_and_rosa"
-        ],
-        "material": [
-            "the_plaza_crowd"
-        ]
-    },
-    {
-        "key": "the_cafe",
-        "direction": "The handwritten card names the cafe off the plaza intersection. Katryn waits there wanting {{user}} alone so she can pull him toward a night meeting at the industrial site, while Dustin watches from nearby with distrust for her and for R.O.S.A.",
-        "done_when": "Katryn has invited {{user}} to meet her that night.",
-        "needs": [
-            "the_card_in_the_plaza"
-        ],
-        "material": [
-            "the_cafe_meeting"
-        ]
-    },
-    {
-        "key": "the_evening_at_monikas",
-        "direction": "Evening is coming on at Monika's house, and Monika is determined to put a proper home-cooked dinner on the table for everyone. Cassie is still eager to squeeze in a trip to the park before night falls.",
-        "done_by": "dinner_knock",
-        "needs": [
-            "the_cafe"
-        ],
-        "material": [
+            "laurie_at_ethans_den",
             "monikas_kitchen",
             "the_park_with_cassie"
-        ]
-    },
-    {
-        "key": "the_night_meeting",
-        "direction": "Katryn expects {{user}} alone at the industrial site tonight, promising answers behind locked doors. Monika and Laurie suspect a trap and do not trust her.",
-        "done_when": "{{user}} has got out of the trap that Octal set for him, and Octal is gone.",
-        "needs": [
-            "the_evening_at_monikas"
-        ],
-        "material": [
-            "the_warehouse_trap"
         ]
     },
     {
@@ -143,7 +101,7 @@
         "direction": "Dawn is near, and Laurie went to wait at Ethan's den. Something is badly wrong there, while Monika and Cassie remain worn out and uneasy back at the house.",
         "done_when": "{{user}} has learned that Laurie was taken.",
         "needs": [
-            "the_night_meeting"
+            "the_second_day"
         ],
         "material": [
             "dawn_after_the_warehouse"
@@ -192,7 +150,8 @@
             "the_empty_complex"
         ],
         "material": [
-            "the_control_room"
+            "the_control_room",
+            "chadwick"
         ]
     },
     {
