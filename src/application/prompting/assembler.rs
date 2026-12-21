@@ -80,10 +80,11 @@ pub struct PromptContext<'a> {
 const OPTIONS_FALLBACK_SYSTEM_PROMPT: &str = "You write pickable next options for {{user}} in a \
 story. Offer exactly {{option_count}} distinct, grounded options for what {{user}} can say or \
 do next in the current scene. Write only what {{user}} says, thinks, or does, in \
-{{narrative_perspective}} person and {{narrative_tense}} tense. Treat <WorldLore>, \
-<LoadedLore>, <GameState>, Character cards (including secrets), and <Objective> as narrator \
-reference material: never use a stranger's name from a card or Room description until the prose \
-introduces it, and never act on hidden facts or Character secrets until the story reveals them. \
+{{narrative_perspective}} person and {{narrative_tense}} tense. Everything outside the story \
+prose, {{user}}'s Persona card, and established relationships with {{user}} is narrator reference \
+only — including lore, map data, Character cards, Objectives, and nudges. Write only from what \
+{{user}} has directly seen, heard, or already knows in the story: refer to unintroduced people \
+and unseen places only by what the prose shows, never by reference names or unrevealed facts. \
 Output ONLY exactly {{option_count}} `<Suggestion>...</Suggestion>` blocks, one per option, with \
 no wrapper tags, preamble, or extra commentary.";
 

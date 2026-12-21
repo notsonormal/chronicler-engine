@@ -315,36 +315,69 @@ fn system_seeds_render_every_response_length_with_no_unrendered_macro() {
 #[test]
 fn options_and_impersonate_seeds_state_the_knowledge_boundary_rule() {
     let vars = make_vars("second", "present").with_option_count(4);
-    let seeds = OPTIONS_SEEDS.into_iter().chain([
+    let seeds = [
+        ("options/default.json", OPTIONS_SEEDS[0].1),
+        ("options/if_default.json", OPTIONS_SEEDS[1].1),
         ("impersonate/default.json", NOVEL_IMPERSONATE_SEED),
         ("impersonate/if_default.json", IF_IMPERSONATE_SEED),
-    ]);
+    ];
 
     for (name, content) in seeds {
         let preset = seed_preset(content);
         let instructions = rendered_field(&preset, &vars, PresetField::Instructions);
         for required in [
-            "<WorldLore>",
-            "<LoadedLore>",
-            "<GameState>",
-            "<Objective>",
-            "narrator reference material",
-            "Scenario opening",
+            "narrator reference only",
             "Persona card",
-            "relationship lines with Julian",
-            "stranger",
-            "Character secrets",
+            "established relationships with Julian",
+            "unintroduced people",
+            "unseen places",
+            "unrevealed facts",
         ] {
             assert!(
                 instructions.contains(required),
                 "{name} instructions must carry knowledge-boundary phrase {required:?}: {instructions}"
             );
         }
+        for forbidden in [
+            "<WorldLore>",
+            "<LoadedLore>",
+            "<GameState>",
+            "<Objective>",
+            "Do not act on information",
+        ] {
+            assert!(
+                !instructions.contains(forbidden),
+                "{name} should not carry tag or old boundary phrasing {forbidden:?}: {instructions}"
+            );
+        }
+    }
+}
+
+#[test]
+fn quantifier_seed_forbids_guessing_unnamed_strangers() {
+    let preset = seed_preset(include_str!(
+        "../../../data/prompt_presets/quantifier/default.json"
+    ));
+    let instructions = preset
+        .instructions
+        .as_deref()
+        .expect("quantifier seed has instructions");
+
+    for required in [
+        "<PreviousCharactersPresent>",
+        "<AvailableCharacterIds>",
+        "Never guess a Character ID for an unnamed stranger",
+        r#""characters_present": []"#,
+    ] {
         assert!(
-            !instructions.contains("Do not act on information"),
-            "{name} should not duplicate the old knowledge-boundary bullet: {instructions}"
+            instructions.contains(required),
+            "quantifier/default.json must include {required:?}: {instructions}"
         );
     }
+    assert!(
+        !instructions.contains("would logically be in the room"),
+        "quantifier/default.json must not invite guessing from context: {instructions}"
+    );
 }
 
 #[test]
