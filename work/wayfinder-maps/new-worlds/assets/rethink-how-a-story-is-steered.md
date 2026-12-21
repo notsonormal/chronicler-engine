@@ -116,7 +116,7 @@ One case stays open: the player who lingers and never moves on. Something must e
 
 Parts 1 and 3 need each other. Small scenes give the engine facts, and the questions use them. Without part 3, a smaller scene still counts and guesses.
 
-**Try it in World data first.** Several current Objectives and `needs` already work, so most of day 2 can be written this way with no engine change. Optional scenes would stay open too long, and that is the point where the engine must change. The trial shows whether it is worth it.
+**Try it in World data first.** Several current Objectives and `needs` already work, so day 2 can be written this way with no engine change. [Ticket 56](../issues/56-build-the-pk-girl-day-2-as-five-scenes.md) holds the plan. An optional scene belongs to the Objective around it, and closes with it. The trial shows which engine changes are worth it.
 
 **What this does not fix:**
 

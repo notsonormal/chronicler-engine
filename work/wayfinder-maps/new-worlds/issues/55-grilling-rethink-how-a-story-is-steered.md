@@ -2,7 +2,7 @@
 
 Type: grilling
 Status: open
-Blocked by: —
+Blocked by: [56](56-build-the-pk-girl-day-2-as-five-scenes.md)
 
 ## Question
 
@@ -45,4 +45,14 @@ Use `/grilling` and `/lplan`. Words are from `CONTEXT.md`.
 
 ## Output
 
-The chosen direction under `## Answer`, and a build ticket for a day 2 trial in World data. The trial compares with the stored Round-2 day 2 Games. It lists the World scenes that were played and their order. It also counts the places and people that the narrator invented in their place.
+The chosen direction under `## Answer`. The day 2 trial of [ticket 56](56-build-the-pk-girl-day-2-as-five-scenes.md) is its evidence. Then build tickets for the engine changes that the trial shows are needed.
+
+## Comments
+
+**2026-12-21, from the talk with the owner:**
+
+- **Question 4 has its answer from the owner's own reasoning.** If the narrator knows what is in a place before the player arrives, no special event is needed there.
+- **A new rule for day 2 (owner).** The dinner event waits until the player has left the house and come back.
+- **He asked for the plan as a ticket first.** [Ticket 56](56-build-the-pk-girl-day-2-as-five-scenes.md) tries questions 1, 2 and 6 in World data. It is not approved for building yet.
+- **Question 2 may need no engine change (inferred).** An optional scene can belong to the Objective around it. Cassie's trip belongs to the time before dinner, so it is over when dinner starts.
+- **Question 6 costs three late events in World data, not one.** A late event can only name one Objective, and it must fire while that Objective is current. One late event for a whole day would need an engine change: when the day ends, its open scenes close.
