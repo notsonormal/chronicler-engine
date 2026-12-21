@@ -1,7 +1,7 @@
 # Grilling: guard against stale Objective check quotes
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
