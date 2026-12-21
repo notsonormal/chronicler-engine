@@ -36,4 +36,3 @@ Answer with:
 - Against the leaning, if one is given: the strongest point, or say that the lens supports it.
 If the lens does not fit, say so in one sentence and give the nearest useful angle.
 ```
-1 
