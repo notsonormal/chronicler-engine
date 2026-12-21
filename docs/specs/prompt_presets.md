@@ -218,7 +218,7 @@ And the response body is `<div class="error-message">The preset &quot;Default Te
 
 #### Scenario 17: Delete a preset referenced as a mode default answers 400
 
-A bundle names a preset in its system, Quantifier, Impersonate or Options slot. Each slot protects its preset.
+A bundle names a preset in its system, Quantifier, Objective check, Impersonate or Options slot. Each slot protects its preset.
 
 ```gherkin
 Given a fresh app state with a custom system preset referenced as the Interactive Fiction bundle's system default

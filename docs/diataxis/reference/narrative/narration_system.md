@@ -7,11 +7,11 @@ title: Narration System
 
 LLM connections are stored as a list on the `settings` singleton row.
 
-Four Connection slots name the Connection of each kind of call. The Narration slot (`narration_connection_id`) serves a Narration, an event Narration, a Draft of a Narration and the story memory writer. The Impersonate slot (`impersonate_connection_id`) serves an Impersonate, the Retry of an Impersonate Input and a Draft of an Input. The Quantifier slot (`quantifier_connection_id`) serves the Quantifier. The Options slot (`options_connection_id`) serves the Options agent.
+Five Connection slots name the Connection of each kind of call. The Narration slot (`narration_connection_id`) serves a Narration, an event Narration, a Draft of a Narration and the story memory writer. The Impersonate slot (`impersonate_connection_id`) serves an Impersonate, the Retry of an Impersonate Input and a Draft of an Input. The Quantifier slot (`quantifier_connection_id`) serves the Quantifier. The Objective check slot (`objective_check_connection_id`) serves the Objective check. The Options slot (`options_connection_id`) serves the Options agent.
 
 A Connection holds the Max output tokens of its calls and their call timeout. A call that runs past its timeout fails with its own failure line.
 
-The Impersonate and Options slots are optional. An empty slot uses the Narration Connection. Two slots may name the same Connection.
+The Impersonate, Objective check and Options slots are optional. An empty Impersonate or Options slot uses the Narration Connection. An empty Objective check slot uses the Quantifier Connection. Two slots may name the same Connection.
 
 A call to OpenRouter sends a `session_id`. All OpenRouter calls of one Game send the same `session_id`. A call to OpenCode Go sends the header `x-opencode-session`. Each Game sends one value for each Role. An Impersonate sends the value of the Narrator Role.
 
@@ -19,7 +19,7 @@ The wiring builds one `LlmCallRecorder`. Each Step of a Job that calls the model
 
 ## The Model Port
 
-`LlmProvider::complete` takes a `CallPurpose` (a Role, or the connection test), a list of prompt parts and the call settings. A prompt part is a role (`system`, `user` or `assistant`) and a text. The Quantifier, the story memory writer and the connection test send two parts: a system part and a user part. The narrator and the Options agent send one part for each message of their `PromptAssembler` prompt (see Prompt System).
+`LlmProvider::complete` takes a `CallPurpose` (a Role, or the connection test), a list of prompt parts and the call settings. A prompt part is a role (`system`, `user` or `assistant`) and a text. The Quantifier, the story memory writer and the connection test send two parts: a system part and a user part. The narrator, the Objective check and the Options agent send one part for each message of their `PromptAssembler` prompt (see Prompt System).
 
 The wiring puts `ProviderWithWorkarounds` around the transport of each Connection. It holds every workaround that the model of that Connection needs (`ModelWorkarounds` in `src/adapters/driven/llm/model_workarounds.rs`). It shapes the prompt before the call, and it cleans the answer after the call. The application sends a plain prompt, and it reads `LlmCallResult::text` as clean text. The raw response stays as the wire sent it.
 
@@ -67,12 +67,12 @@ A third slash command, `/options`, runs the Options agent on demand, with an opt
 
 ## Objectives and the generations
 
-The current Objective of a World touches each generation in two ways. The Quantifier may be asked `objective_done` after it, and it may add to the count of Narrations of the Objective.
+The `current` Objectives of a World touch generations through the Narration count, the Objective check call, and `done_by` Triggers. A Narration adds 1 to the count of each `current` Objective. After a Narration, an event Narration, or a Retrigger, the Objective check runs concurrently with the Quantifier when the active frontier has an askable Objective. An Impersonate skips the Objective check. When an event Narration from a `done_by` Trigger saves, its Swipe state marks that Objective `done`.
 
-| Generation | Quantifier runs | Asks `objective_done` | Adds to the count |
+| Generation | Quantifier runs | Objective check runs | Adds to the count |
 |---|---|---|---|
 | Action, Continue, Guide, Autoplay Option | yes | yes | yes |
-| Retry, Rewrite then use | yes, from the state before the Message | yes | once, because the start state is older |
+| Retry, Rewrite then use | yes, from the state before the Message | yes, on a Narration | once, because the start state is older |
 | Event Narration, Retrigger | yes | yes | no |
 | Impersonate Input | yes | no | no |
 | Draft of typed input, Rewrite Draft call | no | no | no |

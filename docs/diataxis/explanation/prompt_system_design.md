@@ -9,9 +9,9 @@ OpenAI-compatible APIs expect the system role to carry instructions and the user
 
 ## Per-call card views
 
-Narration, event Narration, Impersonate, Draft, and Options calls share `PromptAssembler` so voices, relationships, secrets, and timeline cues stay consistent across protagonist replies and offered Actions. Sharing that path also stops a loaded lore entry from sitting under a post-cut heading before a history cut drops its anchor Message.
+Narration, event Narration, Impersonate, Draft, Objective check, and Options calls all share `PromptAssembler`. Voices, relationships, secrets, and timeline cues then stay consistent across protagonist replies, offered Actions, and completion checks. Sharing that path also stops a loaded lore entry from sitting under a post-cut heading before a history cut drops its anchor Message.
 
-Options caps its history cut to Messages covered by stored memory entries and starts no memory writer call. That keeps Options fast in the dock at a history cut without leaving a gap in the story. Story memory writer calls read every World Character card whole so scenes leaving history track every participant across the World regardless of lorebook loading state.
+Options and Objective check calls cap their history cut to Messages covered by stored memory entries and start no memory writer call. That keeps both calls fast at a history cut without leaving a gap in the story. Story memory writer calls read every World Character card whole so scenes leaving history track every participant across the World regardless of lorebook loading state.
 
 ## Prompt order for the provider cache
 
@@ -24,6 +24,10 @@ The blocks that stay fixed during a story come before the history, including alw
 Keyed entries load inline at the introducing Message instead of Layer 1. Adding a mid-story card or lore entry to Layer 1 would break the entire prefix cache. Always-on Character cards list relationships only to always-on Characters. Loaded keyed Character cards list relationships only to always-on Characters and keyed Characters loaded earlier or in the same block. That keeps a late Character load from changing an earlier card block.
 
 After a history cut, `<LoadedLore>` brings back entries named in `<Opening>`, visible memory entries, or active repeating Triggers right after `<StoryMemory>`. A cut already shifts the history start, so rebuilding this block costs no extra cache. Entries matched inside kept Messages anchor at the kept Message instead of before the cut. Entries re-triggered after leaving kept history anchor at the current Message. Both rules keep the prefix before that Message cached.
+
+The Objective lifecycle stream follows the same append-only rule. `<ObjectiveStarted>` (carrying the Objective's keyed `material`) and `<ObjectiveEnded>` sit inline at the Message where each transition happens, rather than in a mutable layer above the history. Putting `material` in a mutable header would invalidate the whole prefix cache whenever an Objective starts or ends. Placing `<ObjectiveStarted>` and `<ObjectiveEnded>` at their transition Messages keeps every earlier history entry unchanged.
+
+When a history cut drops the Message where an Objective started, `<ObjectiveStarted>` returns after `<StoryMemory>` and any post-cut `<LoadedLore>` only while that Objective stays `current` and has keyed `material`. Keeping it across the cut ensures long scenes still have their active background facts. Dropping it once the Objective ends stops finished beats from filling the post-cut block.
 
 The history cut drops Messages in blocks. A cut that moved on every call would end the cache at the history. A cut in blocks holds the history start still between two cuts while the history space stays the same.
 
@@ -69,19 +73,35 @@ SillyTavern puts its Author's Note inside the history by default, at a depth of 
 
 The note is the player's own configuration, like a preset. So it renders template variables, and `sanitize_for_prompt` does not filter it.
 
-## The Objective after the Author's Note
+## The Objectives after the Author's Note
 
-A World can give the narrator the direction of its current Objective. The direction is pressure from the world and the Characters that steers the story towards its next step. The `<Objective>` block stands after `<AuthorsNote>` in the same last user message. It stands there for the reason the note does: the Character cards above the history must not outweigh it. The note comes first, because the player's own change of the World outranks the author's plan for the story. The block is a fixed layer after the history, so it costs no cache and the history space counts it.
+A World can give the narrator the directions of its `current` Objectives, in World order. Each direction is pressure from the world and the Characters that steers the story towards its next beat. The `<Objective>` block stands after `<AuthorsNote>` in the same last user message. It stands there for the reason the note does: the Character cards above the history must not outweigh it. The note comes first, because the player's own change of the World outranks the author's plan for the story. The block is a fixed layer after the history, so it costs no cache and the history space counts it.
 
 A direction can describe a later beat, so every call that reads `<Objective>` needs a warning not to run ahead of the story. The plan lead-in names no call, because a Rewrite of a Narration reads "the story above" too.
 
-Only the current direction shows. A later one would let the narrator hurry to it, and an earlier one is over.
+Only `current` directions show. Showing `waiting` directions would let the narrator hurry to them, and `done` or `skipped` Objectives are already over.
 
-Two calls see no direction. The story memory writer records what happened, and a plan in its prompt would read as a fact. An Impersonate writes what the Persona says or does next. A direction is pressure on the world, so it would turn the Persona into a tool of the plot.
+Five calls omit `<Objective>`. The story memory writer records what happened, and a plan in its prompt would read as a fact. The Quantifier tracks only presence and movement, so plot plans add noise. Impersonate and a Draft of a typed Input write what the Persona says or tries. A direction is world pressure, so it would make the Persona a tool of the plot. Objective check judges whether a `done_when` outcome has already happened, and directions would blur planned beats with completed events.
 
-A Draft of typed input sees none for the same reason, since it writes a player attempt. Options and a Rewrite of a Narration see it. They offer or write the next step of the story.
+Options and a Rewrite of a Narration include `<Objective>` because they offer or write the next step of the story. Objective check shares the narrator's story prefix for provider prefix caching.
 
-The direction is the author's data, so it renders template variables and `sanitize_for_prompt` does not filter it, like the note.
+Each direction is the author's data, so it renders template variables and `sanitize_for_prompt` leaves it untouched, like the note.
+
+## The Nudges after the Objectives
+
+A World pushes a story with three strengths. An Objective direction gives standing pressure for a whole part, a nudge offers one beat, and an event Narration plays a scene that must happen. The `<Nudge>` block stands right after `<Objective>` in the last user message. It outweighs the Character cards above the history while staying under the Author's Note and active Objective directions. Its fixed lead-in sentence asks the narrator to let Characters or the world bring the beat up while letting the player decline it. Putting `<Nudge>` in that fixed post-history layer costs no prefix cache, and the history space counts it.
+
+Impersonate and a Draft of a typed Input omit `<Nudge>` for the same reason they omit `<Objective>`. Both write what the Persona says or tries, so plot pressure would turn the Persona into a tool of the plot. The story memory writer omits `<Nudge>` because it records what already happened, and Objective check omits `<Nudge>` so pending beats never read as completed events. Narration, event Narration, Options, and a Rewrite of a Narration receive due nudges because each shapes what the world and Characters bring up next. Like Objective directions, nudge text is author data, so it renders template variables and `sanitize_for_prompt` leaves it untouched.
+
+## World Story frame and Writing style
+
+Rules on how to narrate well stay shared in the System preset. Choices about story type and prose voice live on each World as Story frame and Writing style. One shared preset then serves Worlds with different tones. It forces no twists or dry humor onto a World where they clash.
+
+`{{story_frame}}` carries its own lead-in line so an empty Story frame leaves neither a tag nor a dangling instruction. `{{writing_style}}` expands inside `<WritingStyle>` after perspective and tense. The World's voice then shares the post-history section with the other prose rules.
+
+Every call that reads the story receives both fields unless a written reason excludes them. Narrator, Impersonate, Draft, Objective check, Options, and the story memory writer all receive them. Each call relies on its own role framing to stay inside its job.
+
+The Quantifier is excluded. It reads the latest Message for movement and Characters present. Adding the narrator's broader context worsened its presence answers without helping movement.
 
 ## Content labels
 

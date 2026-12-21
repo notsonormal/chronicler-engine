@@ -311,3 +311,192 @@ fn system_seeds_render_every_response_length_with_no_unrendered_macro() {
         }
     }
 }
+
+#[test]
+fn options_and_impersonate_seeds_state_the_knowledge_boundary_rule() {
+    let vars = make_vars("second", "present").with_option_count(4);
+    let seeds = [
+        ("options/default.json", OPTIONS_SEEDS[0].1),
+        ("options/if_default.json", OPTIONS_SEEDS[1].1),
+        ("impersonate/default.json", NOVEL_IMPERSONATE_SEED),
+        ("impersonate/if_default.json", IF_IMPERSONATE_SEED),
+    ];
+
+    for (name, content) in seeds {
+        let preset = seed_preset(content);
+        let instructions = rendered_field(&preset, &vars, PresetField::Instructions);
+        for required in [
+            "narrator reference only",
+            "Persona card",
+            "established relationships with Julian",
+            "unintroduced people",
+            "unseen places",
+            "unrevealed facts",
+        ] {
+            assert!(
+                instructions.contains(required),
+                "{name} instructions must carry knowledge-boundary phrase {required:?}: {instructions}"
+            );
+        }
+        for forbidden in [
+            "<WorldLore>",
+            "<LoadedLore>",
+            "<GameState>",
+            "<Objective>",
+            "Do not act on information",
+        ] {
+            assert!(
+                !instructions.contains(forbidden),
+                "{name} should not carry tag or old boundary phrasing {forbidden:?}: {instructions}"
+            );
+        }
+    }
+}
+
+#[test]
+fn quantifier_seed_forbids_guessing_unnamed_strangers() {
+    let preset = seed_preset(include_str!(
+        "../../../data/prompt_presets/quantifier/default.json"
+    ));
+    let instructions = preset
+        .instructions
+        .as_deref()
+        .expect("quantifier seed has instructions");
+
+    for required in [
+        "<PreviousCharactersPresent>",
+        "<AvailableCharacterIds>",
+        "Never guess a Character ID for an unnamed stranger",
+        r#""characters_present": []"#,
+    ] {
+        assert!(
+            instructions.contains(required),
+            "quantifier/default.json must include {required:?}: {instructions}"
+        );
+    }
+    assert!(
+        !instructions.contains("would logically be in the room"),
+        "quantifier/default.json must not invite guessing from context: {instructions}"
+    );
+}
+
+#[test]
+fn story_frame_and_writing_style_expand_when_set_and_disappear_when_empty() {
+    use crate::domain::model::template::STORY_FRAME_LEAD_IN;
+    use crate::domain::model::world::{WorldCard, WorldManifest};
+
+    let manifest: WorldManifest = serde_json::from_str(include_str!(
+        "../../../data/worlds/redmist_estate/world.json"
+    ))
+    .expect("redmist world should parse");
+    let redmist = WorldCard::from(manifest);
+
+    let all_seeds = [
+        ("system/default.json", NOVEL_SYSTEM_SEED),
+        ("system/if_default.json", IF_SYSTEM_SEED),
+        ("impersonate/default.json", NOVEL_IMPERSONATE_SEED),
+        ("impersonate/if_default.json", IF_IMPERSONATE_SEED),
+    ]
+    .into_iter()
+    .chain(OPTIONS_SEEDS);
+
+    let empty_vars = make_vars("second", "present").with_option_count(3);
+    let whitespace_vars = make_vars("second", "present")
+        .with_option_count(3)
+        .with_story_frame_and_writing_style("   \n\t ", "  ");
+    let filled_vars = make_vars("second", "present")
+        .with_option_count(3)
+        .with_story_frame_and_writing_style(&redmist.story_frame, &redmist.writing_style);
+
+    for (name, content) in all_seeds {
+        let preset = seed_preset(content);
+
+        for (label, vars) in [("empty", &empty_vars), ("whitespace", &whitespace_vars)] {
+            let instructions = rendered_field(&preset, vars, PresetField::Instructions);
+            let writing_style = rendered_field(&preset, vars, PresetField::WritingStyle);
+            assert!(
+                !instructions.contains("<StoryFrame>")
+                    && !instructions.contains(STORY_FRAME_LEAD_IN)
+                    && !instructions.contains("{{story_frame}}"),
+                "{name} ({label}) instructions keep story frame marker: {instructions}"
+            );
+            assert!(
+                !instructions.contains("\n    -\n") && !instructions.contains("\n-\n"),
+                "{name} ({label}) instructions leave dangling bullet: {instructions}"
+            );
+            assert!(
+                !instructions.contains("\n\n\n"),
+                "{name} ({label}) instructions leave triple blank line: {instructions}"
+            );
+            assert!(
+                !writing_style.contains("<WorldWritingStyle>")
+                    && !writing_style.contains("{{writing_style}}")
+                    && !writing_style.ends_with("\n\n</WritingStyle>"),
+                "{name} ({label}) writing_style leaves tag or trailing blank line: {writing_style}"
+            );
+        }
+
+        let instructions = rendered_field(&preset, &filled_vars, PresetField::Instructions);
+        let writing_style = rendered_field(&preset, &filled_vars, PresetField::WritingStyle);
+        assert!(
+            instructions.contains(&format!(
+                "{STORY_FRAME_LEAD_IN}\n    <StoryFrame>\n    {}\n    </StoryFrame>",
+                redmist.story_frame
+            )),
+            "{name} instructions must carry Redmist story frame: {instructions}"
+        );
+        assert!(
+            writing_style.contains(&format!(
+                "<WorldWritingStyle>\n    {}\n    </WorldWritingStyle>\n</WritingStyle>",
+                redmist.writing_style
+            )),
+            "{name} writing_style must carry Redmist writing style at the end of <WritingStyle>: {writing_style}"
+        );
+    }
+
+    for (name, content) in [
+        ("system/default.json", NOVEL_SYSTEM_SEED),
+        ("system/if_default.json", IF_SYSTEM_SEED),
+    ] {
+        let preset = seed_preset(content);
+        let output_format = rendered_field(&preset, &empty_vars, PresetField::OutputFormat);
+        assert!(
+            output_format.contains("No GPTisms/AI Slop.")
+                && output_format.contains("Avoid generic sentence structures"),
+            "{name} must keep anti-slop rules: {output_format}"
+        );
+        assert!(
+            !output_format.contains("subverted turns of phrase"),
+            "{name} must not hardcode the moved voice line: {output_format}"
+        );
+        let raw_instructions = preset.instructions.as_deref().unwrap_or_default();
+        assert!(
+            !raw_instructions.contains("Proactively introduce new challenges"),
+            "{name} must not hardcode the moved twist line"
+        );
+        let writing_style = rendered_field(&preset, &filled_vars, PresetField::WritingStyle);
+        let tense_pos = writing_style
+            .find("present tense narrative prose.")
+            .unwrap();
+        let world_pos = writing_style.find("<WorldWritingStyle>").unwrap();
+        assert!(
+            tense_pos < world_pos,
+            "{name} places <WorldWritingStyle> after perspective and tense: {writing_style}"
+        );
+    }
+
+    let vars_with_user = make_vars("third", "past").with_story_frame_and_writing_style(
+        "Keep pressure on {{user}}.",
+        "Sparse voice for {{user}}.",
+    );
+    let rendered_user = vars_with_user.render("{{story_frame}}\n\n{{writing_style}}");
+    assert!(
+        rendered_user.contains("Keep pressure on Julian."),
+        "{rendered_user}"
+    );
+    assert!(
+        rendered_user.contains("Sparse voice for Julian."),
+        "{rendered_user}"
+    );
+    assert!(!rendered_user.contains("{{user}}"), "{rendered_user}");
+}

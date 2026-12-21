@@ -89,6 +89,10 @@
       "type": "string",
       "description": "Connection ID to use for the quantifier/parser. Must reference an entry in connections."
     },
+    "objective_check_connection_id": {
+      "type": "string",
+      "description": "Connection ID to use for Objective check. Must reference an entry in connections. When absent, Objective check uses the quantifier connection."
+    },
     "impersonate_connection_id": {
       "type": "string",
       "description": "Connection ID to use for Impersonate. Must reference an entry in connections. When absent, Impersonate uses the narration connection."
@@ -157,6 +161,10 @@
           "quantifier_prompt_preset_id": {
             "type": "string",
             "description": "Quantifier prompt preset for this mode."
+          },
+          "objective_check_prompt_preset_id": {
+            "type": "string",
+            "description": "Objective check prompt preset for this mode."
           },
           "impersonate_prompt_preset_id": {
             "type": "string",

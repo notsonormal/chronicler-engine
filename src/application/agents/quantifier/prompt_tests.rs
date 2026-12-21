@@ -35,7 +35,6 @@ Rules:
         all_rooms: &[],
         latest_message: "I walk into the entrance hall.",
         quantifier_prompt_override: Some(override_text.to_string()),
-        objective_done_when: None,
     };
 
     let builder = QuantifierPromptBuilder::new(&context);
@@ -70,7 +69,6 @@ fn system_prompt_with(override_text: Option<&str>) -> String {
         all_rooms: &[],
         latest_message: "I look around.",
         quantifier_prompt_override: override_text.map(str::to_string),
-        objective_done_when: None,
     };
     QuantifierPromptBuilder::new(&context).build().0
 }
@@ -110,7 +108,6 @@ fn test_the_room_list_holds_the_rooms_in_the_order_given() {
         all_rooms: &rooms,
         latest_message: "I look around.",
         quantifier_prompt_override: None,
-        objective_done_when: None,
     };
 
     let system = QuantifierPromptBuilder::new(&context).build().0;

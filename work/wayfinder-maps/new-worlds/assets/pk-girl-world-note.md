@@ -1,5 +1,7 @@
 # The PK Girl World: build note
 
+> Historical build snapshot (2026-12-19, through ticket 19). Tickets 36 and 40 later updated *The PK Girl* to 16 Objectives, 29 Triggers, and one freeform Day-2 Objective. See [the Round-2 HTML overview](pk-girl-round2-overview.html) and [the work-stream wiki](../../../wiki/work-streams/new-worlds.md) for current state.
+
 Written for [ticket 11](../issues/11-build-write-the-pk-girl-world.md), and changed by [ticket 15](../issues/15-build-write-the-pk-girl-objectives.md), which added the Objectives and moved the late story text out of the always-on text ([ticket 16](../issues/16-grilling-what-changes-when-the-story-moves-on.md)). Shape: [ticket 07](../issues/07-grilling-the-shape-of-the-pk-girl-world.md). Files: `data/worlds/the_pk_girl/` (`world.json`, `map.json`, `triggers.json`, `lorebook.json`, `objectives.json`), `data/characters/the_pk_girl/` (12 cards), `data/personas/the_pk_girl/jake_calloway.json`, `data/images/the_pk_girl/` (12 portraits).
 
 ## What is built

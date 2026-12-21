@@ -380,6 +380,80 @@ async fn test_quantifier_role_select_applies_at_once() {
     assert_eq!(stored.quantifier_connection_id, "mock-b");
 }
 
+// [docs/specs/settings.md] SCENARIO: 49
+#[tokio::test]
+async fn test_objective_check_role_select_sets_and_clears_connection() {
+    let settings = AppSettings {
+        connections: vec![
+            mock_connection("mock-a", "mock-model-a"),
+            mock_connection("mock-b", "mock-model-b"),
+        ],
+        narration_connection_id: "mock-a".into(),
+        quantifier_connection_id: "mock-a".into(),
+        objective_check_connection_id: None,
+        ..AppSettings::default()
+    };
+    let (app, state, _storage) = app_with_production_graph(settings);
+
+    let objective_check_row = |panel: &str| -> String {
+        panel
+            .split(r#"id="role-row-objective_check""#)
+            .nth(1)
+            .expect("the Objective check row renders")
+            .split("</div>")
+            .next()
+            .expect("the Objective check row closes")
+            .to_string()
+    };
+
+    let initial_panel = fetch_part(&app, "settings").await;
+    let initial_row = objective_check_row(&initial_panel);
+    assert!(
+        initial_row.contains(r#"<option value="" selected>Same as Quantifier</option>"#),
+        "an empty Objective check slot selects Same as Quantifier: {initial_row}"
+    );
+
+    let set_resp = post_form(
+        &app,
+        "/connections/set-objective-check",
+        "connection_id=mock-b",
+    )
+    .await;
+    assert_answers_nothing(set_resp).await;
+    let updated_panel = fetch_part(&app, "settings").await;
+    let updated_row = objective_check_row(&updated_panel);
+    assert!(
+        updated_row.contains(r#"<option value="mock-b" selected>"#),
+        "the Objective check row must select the chosen Connection: {updated_row}"
+    );
+    assert!(
+        !updated_row.contains(r#"<option value="" selected>"#),
+        "Same as Quantifier must no longer be selected: {updated_row}"
+    );
+    let stored = state
+        .settings_service
+        .get_settings()
+        .expect("settings read should succeed");
+    assert_eq!(
+        stored.objective_check_connection_id.as_deref(),
+        Some("mock-b")
+    );
+
+    let clear_resp = post_form(&app, "/connections/set-objective-check", "connection_id=").await;
+    assert_answers_nothing(clear_resp).await;
+    let cleared_panel = fetch_part(&app, "settings").await;
+    let cleared_row = objective_check_row(&cleared_panel);
+    assert!(
+        cleared_row.contains(r#"<option value="" selected>Same as Quantifier</option>"#),
+        "clearing the slot must select Same as Quantifier again: {cleared_row}"
+    );
+    let stored = state
+        .settings_service
+        .get_settings()
+        .expect("settings read should succeed");
+    assert_eq!(stored.objective_check_connection_id, None);
+}
+
 // [docs/specs/settings.md] SCENARIO: 11
 #[tokio::test]
 async fn test_delete_connection_used_by_a_role_is_refused() {
@@ -481,8 +555,8 @@ async fn test_role_rows_show_each_roles_health() {
     let body = fetch_part(&app, "settings").await;
     assert_eq!(
         body.matches("No calls yet").count(),
-        2,
-        "both role rows must start with no recorded calls: {body}"
+        3,
+        "all three role rows must start with no recorded calls: {body}"
     );
     assert!(!body.contains("subtab-degraded-marker"));
 

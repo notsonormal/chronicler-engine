@@ -30,7 +30,7 @@ pub struct TriggerFormContext {
     pub trigger: Option<Trigger>,
 }
 
-/// The Triggers of a World. They are stored inside the World, in the order that decides which fires first.
+/// Stored inside the World in firing-precedence order.
 #[derive(Clone)]
 pub struct TriggerCatalogue {
     worlds: WorldCatalogue,
@@ -145,13 +145,21 @@ impl TriggerCatalogue {
         edit: TriggerEdit,
     ) -> Result<(), ApplicationError> {
         self.mutate_trigger(world_key, trigger_key, |triggers, index| {
-            // The editor form holds no Region, load list or Objective condition. The Trigger keeps its own, and a
-            // Room the form names replaces the Region, because a Trigger matches by one or the other.
+            // The editor form holds no Region, load list, Objective condition or nudge. The Trigger keeps its own,
+            // and a Room the form names replaces the Region, because a Trigger matches by one or the other.
             let stored = &triggers[index];
             let region_id = if edit.room_id.is_some() {
                 None
             } else {
                 stored.region_id.clone()
+            };
+            let narration = if stored.nudge.is_some() {
+                None
+            } else {
+                Some(TriggerNarration {
+                    name: edit.name,
+                    narration_prompt: edit.narration_prompt,
+                })
             };
             let updated = Trigger {
                 key: trigger_key.to_string(),
@@ -160,16 +168,15 @@ impl TriggerCatalogue {
                     operator: edit.operator,
                     threshold: edit.threshold,
                 }),
-                narration: Some(TriggerNarration {
-                    name: edit.name,
-                    narration_prompt: edit.narration_prompt,
-                }),
+                narration,
                 repeat: edit.repeat,
                 room_id: edit.room_id,
                 region_id,
                 loads: stored.loads.clone(),
                 objective: stored.objective.clone(),
                 after: stored.after,
+                nudge: stored.nudge.clone(),
+                every: stored.every,
             };
             updated
                 .validate_fields()

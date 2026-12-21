@@ -234,6 +234,11 @@ async fn test_every_post_route_answers_with_the_revision_stamp() {
             String::new(),
         ),
         (
+            "/connections/set-objective-check",
+            "/connections/set-objective-check".into(),
+            String::new(),
+        ),
+        (
             "/settings/text-check",
             "/settings/text-check".into(),
             String::new(),
@@ -414,7 +419,7 @@ const JOB_BUSY_ROUTES: [&str; 13] = [
 
 const SEND_LOCKED_SETTINGS_ROUTES: [&str; 1] = ["/games/:id/settings"];
 
-const NON_BUSY_POST_ROUTES: [&str; 37] = [
+const NON_BUSY_POST_ROUTES: [&str; 38] = [
     "/reset",
     "/status/reset-busy",
     "/games",
@@ -446,6 +451,7 @@ const NON_BUSY_POST_ROUTES: [&str; 37] = [
     "/connections/:id/delete",
     "/connections/set-narrator",
     "/connections/set-quantifier",
+    "/connections/set-objective-check",
     "/settings/text-check",
     "/prompt-presets",
     "/prompt-presets/:id",

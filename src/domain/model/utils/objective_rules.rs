@@ -1,59 +1,92 @@
 //! [DOC: docs/diataxis/reference/game_flow.md]
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
-use crate::domain::model::lorebook::LoadedEntryKey;
-use crate::domain::model::objective::Objective;
+use crate::domain::model::character::CharacterCard;
+use crate::domain::model::lorebook::{LoadedEntryKey, Lorebook};
+use crate::domain::model::objective::{CompletedObjective, Objective};
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::utils::game_rules::{record_trigger_loads, GameWorld};
 
-/// The Objective that the state holds as current. A key that the World lacks is logged and
-/// reads as no Objective, as a missing Character does.
-pub(super) fn current<'a>(state: &SwipeState, world: &GameWorld<'a>) -> Option<&'a Objective> {
-    let progress = state.objective.as_ref()?;
-    let objective = progress.current(world.objectives);
-    if objective.is_none() && progress.current_key().is_some() {
-        tracing::warn!(
-            reason = "missing_objective",
-            "Objective skipped: the Swipe state names an Objective that the World lacks"
-        );
-    }
-    objective
-}
-
 pub(super) fn count_narration(state: &mut SwipeState) {
-    if let Some(progress) = state.objective.as_mut() {
-        progress.count_narration();
+    state.objectives.count_narration();
+}
+
+pub(super) fn warn_missing_current(state: &SwipeState, objectives: &[Objective]) {
+    for (key, obj_state) in state.objectives.iter() {
+        if obj_state.is_current() && !objectives.iter().any(|objective| objective.key == key) {
+            tracing::warn!(
+                objective_key = %key,
+                reason = "missing_objective",
+                "Objective skipped: the Swipe state names an Objective that the World lacks"
+            );
+        }
     }
 }
 
-/// Moves to the next Objective and loads the entries that its direction names, anchored at the
-/// Message that finished the earlier Objective. Returns the key of the Trigger that ends the
-/// new Objective, if it has one.
-pub(super) fn advance<'a>(
+/// Objective `material` is rendered directly inside `<ObjectiveStarted>` (and post-cut
+/// re-inclusion while current), never inserted into `state.loaded_entries`.
+pub(super) fn record_objective_start_loads(
     state: &mut SwipeState,
-    world: &GameWorld<'a>,
+    objective: &Objective,
+    lorebook: &Lorebook,
+    characters: &HashMap<String, CharacterCard>,
     current_message: i64,
     kept_history_floor: i64,
-) -> Option<&'a str> {
-    let next = state.objective.as_mut()?.advance(world.objectives)?;
-    let named_by_direction = world.lorebook.matching_keyed_entries(
-        world
-            .characters
+) {
+    let mut keys: BTreeSet<LoadedEntryKey> = lorebook.matching_keyed_entries(
+        characters
             .iter()
             .map(|(id, card)| (id.as_str(), card.sheet.name.as_str())),
-        &next.direction,
+        &objective.direction,
     );
+    for lore_key in &objective.material {
+        keys.remove(&LoadedEntryKey::Lore(lore_key.clone()));
+        if lorebook.entry(lore_key).is_none() {
+            tracing::warn!(
+                objective_key = %objective.key,
+                lore_key = %lore_key,
+                reason = "missing_material_lore",
+                "Objective material skipped: lore entry is missing from the World"
+            );
+        }
+    }
     record_trigger_loads(
         state,
-        named_by_direction
-            .into_iter()
-            .collect::<Vec<LoadedEntryKey>>(),
+        keys.into_iter().collect(),
         false,
         &BTreeSet::new(),
         &mut BTreeSet::new(),
         current_message,
         kept_history_floor,
     );
-    next.done_by.as_deref()
+}
+
+/// Returns newly promoted Objectives' `done_by` keys so they wait for the next apply.
+pub(super) fn mark_done_and_promote<'a>(
+    state: &mut SwipeState,
+    done: &[CompletedObjective],
+    world: &GameWorld<'a>,
+    current_message: i64,
+    kept_history_floor: i64,
+) -> BTreeSet<&'a str> {
+    warn_missing_current(state, world.objectives);
+    let promoted = state
+        .objectives
+        .mark_done_and_promote(world.objectives, done, current_message);
+    let mut held_back_done_by = BTreeSet::new();
+    for objective in promoted {
+        record_objective_start_loads(
+            state,
+            objective,
+            world.lorebook,
+            world.characters,
+            current_message,
+            kept_history_floor,
+        );
+        if let Some(done_by) = objective.done_by.as_deref() {
+            held_back_done_by.insert(done_by);
+        }
+    }
+    held_back_done_by
 }

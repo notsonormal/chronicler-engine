@@ -21,3 +21,7 @@ Source: `/retro` 2026-12-14 of the `turn-flow` batch build (`df86d919`), ticket 
 - **A.** Add a guardrail or `scripts/` check that flags `pub fn` items in `src/` (outside `#[cfg(any(test, feature = "testing"))]` and trait impls) with zero references from non-test `src/` code, with a small explicit allowlist for crate entry points.
 - **B.** Narrow visibility inside `src/lib.rs` / internal modules (`pub(crate)` where integration tests do not need `pub`) so `rustc`'s built-in `dead_code` lint fires when compiling the binary target.
 - **C.** Leave as-is and rely on Standards review.
+
+## More evidence (2026-12-21, session `9c2dc486`, reviewers `56a5be49` and `cfb34935`)
+
+- **known** Unused `pub enum` variant `Step::CheckingObjectives` (`src/domain/model/state/generation_status.rs:250`, pre-commit `74b6533e`) had zero constructors anywhere in `src/` or `tests/` and passed `clippy` silently for the same `src/lib.rs:37-42` `pub mod` reason. Any check chosen here should cover unused `pub enum` variants as well as `pub fn`.

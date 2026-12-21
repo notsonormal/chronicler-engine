@@ -2,9 +2,10 @@ use proptest::prelude::*;
 
 use super::sections::{
     render_character_card, render_character_cards_block, render_characters_present_names,
-    render_loaded_lore_block, render_objective, render_persona_block, render_persona_extras_block,
-    render_world_knowledge_layers, sanitize_for_prompt, DRAMATIC_IRONY_CLOSING_LINE,
-    LOADED_LORE_ADDED_HEADER,
+    render_loaded_lore_block, render_objective, render_objective_ended, render_objective_started,
+    render_persona_block, render_persona_extras_block, render_world_knowledge_layers,
+    sanitize_for_prompt, DRAMATIC_IRONY_CLOSING_LINE, LOADED_LORE_ADDED_HEADER,
+    OBJECTIVE_STARTED_HEADER,
 };
 use crate::domain::model::character::{CharacterCard, CharacterSheet, PersonaCard, Relationship};
 use crate::domain::model::lorebook::{CharacterMode, EntryMode, LoadedEntryKey, LoreEntry, Lorebook};
@@ -445,24 +446,107 @@ fn test_all_keyed_characters_omit_character_cards_and_loaded_lore_sorts_entries(
 #[test]
 fn test_render_objective_renders_lead_in_and_omits_blank_direction() {
     let vars = TemplateVars::new("Julian");
-    assert_eq!(render_objective(None, &vars), "");
+    assert_eq!(render_objective(&[], &vars), "");
 
     let blank = Objective {
         key: "blank".to_string(),
         direction: "   \n  ".to_string(),
         done_when: None,
         done_by: None,
+        needs: vec![],
+        material: vec![],
     };
-    assert_eq!(render_objective(Some(&blank), &vars), "");
+    assert_eq!(render_objective(&[blank], &vars), "");
 
     let active = Objective {
         key: "arrive".to_string(),
         direction: "  {{user}} faces the storm at the gate.  ".to_string(),
         done_when: None,
         done_by: None,
+        needs: vec![],
+        material: vec![],
+    };
+    let second = Objective {
+        key: "side".to_string(),
+        direction: "The bell rings in the square.".to_string(),
+        done_when: None,
+        done_by: None,
+        needs: vec![],
+        material: vec![],
     };
     assert_eq!(
-        render_objective(Some(&active), &vars),
-        "<Objective>\nWhere the author wants the story to go next. It has not happened unless the story above shows it.\nJulian faces the storm at the gate.\n</Objective>\n"
+        render_objective(&[active, second], &vars),
+        "<Objective>\nWhere the author wants the story to go next. It has not happened unless the story above shows it.\nJulian faces the storm at the gate.\n\nThe bell rings in the square.\n</Objective>\n"
+    );
+}
+
+#[test]
+fn test_render_objective_started_and_ended_render_pascal_case_tags_and_keyed_material_only() {
+    let mut world = create_test_world();
+    world.lorebook = Lorebook {
+        character_modes: vec![],
+        entries: vec![
+            LoreEntry {
+                key: "always_entry".to_string(),
+                name: "Always".to_string(),
+                text: "Already in WorldLore.".to_string(),
+                mode: EntryMode::AlwaysOn,
+                keys: vec![],
+            },
+            LoreEntry {
+                key: "mat_one".to_string(),
+                name: "Bridge Bar".to_string(),
+                text: "{{user}} sees the neon sign.".to_string(),
+                mode: EntryMode::Keyed,
+                keys: vec![],
+            },
+        ],
+    };
+    let vars = TemplateVars::new("Julian");
+    let with_material = Objective {
+        key: "bridge".to_string(),
+        direction: "Reach the bridge.".to_string(),
+        done_when: None,
+        done_by: None,
+        needs: vec![],
+        material: vec![
+            "always_entry".to_string(),
+            "missing".to_string(),
+            "mat_one".to_string(),
+            "mat_one".to_string(),
+        ],
+    };
+    let (block, keys) =
+        render_objective_started(&world, &with_material, OBJECTIVE_STARTED_HEADER, &vars);
+    assert_eq!(
+        block,
+        format!(
+            "<ObjectiveStarted>\nObjective: bridge\n{OBJECTIVE_STARTED_HEADER}\n--- Bridge Bar ---\nJulian sees the neon sign.\n</ObjectiveStarted>\n"
+        )
+    );
+    assert_eq!(
+        keys,
+        BTreeSet::from([LoadedEntryKey::Lore("mat_one".to_string())])
+    );
+
+    let bare = Objective {
+        material: vec![],
+        ..with_material
+    };
+    let (bare_block, bare_keys) =
+        render_objective_started(&world, &bare, OBJECTIVE_STARTED_HEADER, &vars);
+    assert_eq!(
+        bare_block,
+        "<ObjectiveStarted>\nObjective: bridge\n</ObjectiveStarted>\n"
+    );
+    assert!(bare_keys.is_empty());
+
+    assert_eq!(
+        render_objective_ended("bridge", "done"),
+        "<ObjectiveEnded>\nObjective: bridge\nStatus: done\n</ObjectiveEnded>\n"
+    );
+    assert_eq!(
+        render_objective_ended("chase", "skipped"),
+        "<ObjectiveEnded>\nObjective: chase\nStatus: skipped\n</ObjectiveEnded>\n"
     );
 }

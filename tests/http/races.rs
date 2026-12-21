@@ -877,7 +877,7 @@ fn always_on_world_card() -> WorldCard {
             text: WORLD_OPENING_TEXT.to_string(),
             characters_present: vec![],
             fired_triggers: vec![],
-            objective: None,
+            objectives: vec![],
         }],
         ..Default::default()
     }
@@ -1205,6 +1205,8 @@ fn event_trigger() -> chronicler_engine::domain::model::trigger::Trigger {
         loads: TriggerLoads::default(),
         objective: None,
         after: None,
+        nudge: None,
+        every: None,
     }
 }
 

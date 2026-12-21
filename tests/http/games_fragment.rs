@@ -279,6 +279,11 @@ async fn test_the_game_settings_form_shows_the_display_name_world_persona_and_ga
         &[
             (PresetType::System, "own_system", &BOTH_MODES),
             (PresetType::Quantifier, "own_quantifier", &BOTH_MODES),
+            (
+                PresetType::ObjectiveCheck,
+                "own_objective_check",
+                &BOTH_MODES,
+            ),
             (PresetType::Impersonate, "own_impersonate", &BOTH_MODES),
             (PresetType::Options, "own_options", &[]),
         ],
@@ -293,6 +298,7 @@ async fn test_the_game_settings_form_shows_the_display_name_world_persona_and_ga
     for (preset_type, id) in [
         (PresetType::System, "own_system"),
         (PresetType::Quantifier, "own_quantifier"),
+        (PresetType::ObjectiveCheck, "own_objective_check"),
         (PresetType::Impersonate, "own_impersonate"),
         (PresetType::Options, "own_options"),
     ] {
@@ -336,6 +342,7 @@ async fn test_the_game_settings_form_shows_the_display_name_world_persona_and_ga
         ("game-settings-tense", "present"),
         ("game-settings-system", "own_system"),
         ("game-settings-quantifier", "own_quantifier"),
+        ("game-settings-objective-check", "own_objective_check"),
         ("game-settings-impersonate", "own_impersonate"),
         ("game-settings-options", "own_options"),
     ] {
@@ -375,6 +382,7 @@ async fn test_the_game_settings_form_shows_the_display_name_world_persona_and_ga
     for name in [
         "system_preset_id",
         "quantifier_preset_id",
+        "objective_check_preset_id",
         "impersonate_preset_id",
         "options_preset_id",
     ] {
@@ -423,6 +431,7 @@ fn settings_with_novel_mode_presets() -> AppSettings {
         mode: NarratorMode::Novel,
         system_prompt_preset_id: "system_novel_choice".to_string(),
         quantifier_prompt_preset_id: "quantifier_novel_choice".to_string(),
+        objective_check_prompt_preset_id: "objective_check_novel_choice".to_string(),
         impersonate_prompt_preset_id: "impersonate_novel_choice".to_string(),
         options_prompt_preset_id: "options_novel_choice".to_string(),
     });
@@ -441,6 +450,11 @@ fn save_novel_mode_presets(state: &chronicler_engine::adapters::driving::http::A
             (
                 PresetType::Quantifier,
                 "quantifier_novel_choice",
+                &BOTH_MODES,
+            ),
+            (
+                PresetType::ObjectiveCheck,
+                "objective_check_novel_choice",
                 &BOTH_MODES,
             ),
             (
@@ -482,6 +496,10 @@ async fn test_the_new_game_form_lists_the_worlds_and_personas_and_starts_from_th
         (
             &novel.quantifier_prompt_preset_id,
             &game_presets.quantifier_id,
+        ),
+        (
+            &novel.objective_check_prompt_preset_id,
+            &game_presets.objective_check_id,
         ),
         (
             &novel.impersonate_prompt_preset_id,
@@ -538,6 +556,10 @@ async fn test_the_new_game_form_lists_the_worlds_and_personas_and_starts_from_th
             novel.quantifier_prompt_preset_id.clone(),
         ),
         (
+            "game-settings-objective-check",
+            novel.objective_check_prompt_preset_id.clone(),
+        ),
+        (
             "game-settings-impersonate",
             novel.impersonate_prompt_preset_id.clone(),
         ),
@@ -587,6 +609,7 @@ async fn test_the_preset_selects_name_the_modes_hide_the_others_and_keep_the_gam
     let selects = [
         (PresetType::System, "game-settings-system"),
         (PresetType::Quantifier, "game-settings-quantifier"),
+        (PresetType::ObjectiveCheck, "game-settings-objective-check"),
         (PresetType::Impersonate, "game-settings-impersonate"),
         (PresetType::Options, "game-settings-options"),
     ];
@@ -686,6 +709,7 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
         mode: NarratorMode::InteractiveFiction,
         system_prompt_preset_id: "system_if_default".to_string(),
         quantifier_prompt_preset_id: "quantifier_if_choice".to_string(),
+        objective_check_prompt_preset_id: "objective_check_default".to_string(),
         impersonate_prompt_preset_id: "impersonate_if_choice".to_string(),
         options_prompt_preset_id: "options_if_choice".to_string(),
     });
@@ -693,6 +717,7 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
         mode: NarratorMode::Novel,
         system_prompt_preset_id: "system_novel_choice".to_string(),
         quantifier_prompt_preset_id: "quantifier_novel_choice".to_string(),
+        objective_check_prompt_preset_id: "objective_check_default".to_string(),
         impersonate_prompt_preset_id: "impersonate_novel_choice".to_string(),
         options_prompt_preset_id: "options_novel_choice".to_string(),
     });
@@ -776,6 +801,7 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
             "options_always_on": "true",
             "system_preset_id": interactive.system_prompt_preset_id,
             "quantifier_preset_id": interactive.quantifier_prompt_preset_id,
+            "objective_check_preset_id": interactive.objective_check_prompt_preset_id,
             "impersonate_preset_id": interactive.impersonate_prompt_preset_id,
             "options_preset_id": interactive.options_prompt_preset_id,
         }),
@@ -791,6 +817,7 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
             "options_always_on": null,
             "system_preset_id": novel.system_prompt_preset_id,
             "quantifier_preset_id": novel.quantifier_prompt_preset_id,
+            "objective_check_preset_id": novel.objective_check_prompt_preset_id,
             "impersonate_preset_id": novel.impersonate_prompt_preset_id,
             "options_preset_id": novel.options_prompt_preset_id,
         }),
@@ -801,6 +828,7 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
             "narrative_perspective": "third",
             "system_preset_id": novel.system_prompt_preset_id,
             "quantifier_preset_id": novel.quantifier_prompt_preset_id,
+            "objective_check_preset_id": novel.objective_check_prompt_preset_id,
             "impersonate_preset_id": novel.impersonate_prompt_preset_id,
             "options_preset_id": novel.options_prompt_preset_id,
         },
@@ -808,6 +836,7 @@ async fn test_the_game_settings_form_carries_the_world_and_mode_defaults_http() 
             "narrative_perspective": "second",
             "system_preset_id": interactive.system_prompt_preset_id,
             "quantifier_preset_id": interactive.quantifier_prompt_preset_id,
+            "objective_check_preset_id": interactive.objective_check_prompt_preset_id,
             "impersonate_preset_id": interactive.impersonate_prompt_preset_id,
             "options_preset_id": interactive.options_prompt_preset_id,
         },

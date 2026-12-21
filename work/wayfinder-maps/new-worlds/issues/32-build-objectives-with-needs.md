@@ -1,7 +1,7 @@
 # Build: Objectives with needs
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: none (decisions 47 and 50 resolved; [ticket 31](31-task-the-demo-check.md) merged)
 
 ## Question
@@ -72,3 +72,13 @@ Replace the one ordered list of Objectives, with one current at a time, by Objec
 - **A Trigger of an Objective that a skip ends.** Its condition stops matching, so its event never plays. This is the purpose of the skip rule. Say in the report which PK Girl Triggers a skip can pass over.
 - **Many current Objectives.** A World whose Objectives have no `needs` makes all of them current at the start. The validator does not refuse this, because a side goal is valid. Say in the report how long the `<Objective>` block gets for The PK Girl.
 - **An old Game.** If the owner chose D1, an old Game refuses to load. Check that the error names the cause and does not crash the server.
+
+## Answer
+
+Built and merged into `new-worlds/integration` (commits `02a4e02e`, `ff7ea76c`, `758dfbb5`, and `2481a08c`).
+
+- Replaced the single ordered Objective list with `needs`, `material`, the four per-Objective states (`waiting`, `current`, `done`, `skipped`), per-Objective Narration counts, the skip rule, and `Scenario.objectives`.
+- Moved `done_by` Objective completion onto the saved event Narration state (decision 17) so a failed event call ends nothing.
+- Added the append-only `<ObjectiveStarted>` and `<ObjectiveEnded>` lifecycle blocks in history with post-cut material re-inclusion for current Objectives (decision 47), and removed `objective_done` from the Quantifier.
+- Refused old Swipe state shapes with a clear error instead of migrating them (decision 50), updated debug state, docs, `CONTEXT.md`, and verified the gate model.
+- Verified in Round-1 and Round-2 playtests ([ticket 37](37-task-the-playtest-round-of-the-new-design.md) and [ticket 41](41-task-targeted-verification-across-chapters-1-to-7.md)).

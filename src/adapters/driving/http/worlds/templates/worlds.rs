@@ -1211,6 +1211,10 @@ impl WorldsPanelTemplate {
 
         <label>Global Rules (one per line): <textarea name="global_rules">{{ global_rules }}</textarea></label>
 
+        <label>Story frame: <textarea name="story_frame">{{ story_frame }}</textarea></label>
+
+        <label>Writing style: <textarea name="writing_style">{{ writing_style }}</textarea></label>
+
         <label>Default Room Image: <input type="text" name="default_room_image" value="{{ default_room_image }}" /></label>
 
         <label>Narrator Mode:
@@ -1258,6 +1262,8 @@ pub struct WorldFormTemplate {
     pub name: String,
     pub description: String,
     pub global_rules: String,
+    pub story_frame: String,
+    pub writing_style: String,
     pub default_room_image: String,
     pub map_json: String,
     pub scenarios_json: String,
@@ -1308,6 +1314,8 @@ impl WorldFormTemplate {
             name: w.name.clone(),
             description: w.description.clone(),
             global_rules: w.global_rules.join("\n"),
+            story_frame: w.story_frame.clone(),
+            writing_style: w.writing_style.clone(),
             default_room_image: w.default_room_image.clone().unwrap_or_default(),
             map_json: map_json_str,
             scenarios_json: scenarios_json_str,

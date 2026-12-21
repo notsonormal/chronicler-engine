@@ -19,6 +19,25 @@ pub enum DebugStatus {
     Failed(GenerationFailure),
 }
 
+/// [TRIVIAL_ENUM]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum DebugObjectiveState {
+    Waiting,
+    Current { narrations: u32 },
+    Done,
+    Skipped,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DebugObjectiveView {
+    pub key: String,
+    #[serde(flatten)]
+    pub progress: DebugObjectiveState,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quote: Option<String>,
+}
+
 #[derive(Clone, Serialize)]
 pub struct DebugStateView {
     pub current_room_id: String,
@@ -29,10 +48,8 @@ pub struct DebugStateView {
     pub fired_triggers: BTreeSet<String>,
     pub loaded_entries: LoadedEntries,
     pub held_by_repeating_triggers: BTreeSet<LoadedEntryKey>,
-    /// The key of the current Objective, `None` when none is current.
-    pub objective: Option<String>,
-    /// The Narrations since the current Objective became current.
-    pub objective_narrations: Option<u32>,
+    /// Every Objective of the World, in the World's list order.
+    pub objectives: Vec<DebugObjectiveView>,
     pub narration_history_tail: Vec<StoryRow>,
     pub narration_history_length: usize,
     pub added_rooms: Vec<String>,

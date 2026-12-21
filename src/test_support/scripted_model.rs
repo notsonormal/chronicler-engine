@@ -129,6 +129,11 @@ impl ScriptedModel {
     }
 
     #[must_use]
+    pub fn objective_check(self, text: impl Into<String>) -> Self {
+        self.reply(Role::ObjectiveCheck, text)
+    }
+
+    #[must_use]
     pub fn story_memory(self, text: impl Into<String>) -> Self {
         self.reply(Role::StoryMemory, text)
     }

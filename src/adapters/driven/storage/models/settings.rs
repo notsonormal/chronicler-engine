@@ -16,6 +16,7 @@ pub struct DbSettings {
     pub mode_preset_registry: Json<ModePresetRegistry>,
     pub created_at: String,
     pub updated_at: String,
+    pub objective_check_connection_id: Option<String>,
     pub impersonate_connection_id: Option<String>,
     pub options_connection_id: Option<String>,
 }
@@ -32,8 +33,9 @@ impl DbSettings {
             mode_preset_registry: row.get(6)?,
             created_at: row.get(7)?,
             updated_at: row.get(8)?,
-            impersonate_connection_id: row.get(9)?,
-            options_connection_id: row.get(10)?,
+            objective_check_connection_id: row.get(9)?,
+            impersonate_connection_id: row.get(10)?,
+            options_connection_id: row.get(11)?,
         })
     }
 
@@ -42,6 +44,7 @@ impl DbSettings {
             connections: self.connections.0,
             narration_connection_id: self.narration_connection_id,
             quantifier_connection_id: self.quantifier_connection_id,
+            objective_check_connection_id: self.objective_check_connection_id,
             impersonate_connection_id: self.impersonate_connection_id,
             options_connection_id: self.options_connection_id,
             text_check: self.text_check.0,

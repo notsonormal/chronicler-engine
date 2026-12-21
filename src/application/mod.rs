@@ -25,7 +25,7 @@ pub mod trigger_catalogue;
 pub mod utils;
 pub mod world_catalogue;
 
-pub use debug::DebugStateView;
+pub use debug::{DebugObjectiveState, DebugObjectiveView, DebugStateView};
 
 #[cfg(test)]
 mod llm_recorder_tests;

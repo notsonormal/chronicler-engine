@@ -100,8 +100,8 @@ async fn test_degraded_role_raises_header_banner_and_clears_on_recovery() {
     );
     assert_eq!(
         body.matches("No calls yet").count(),
-        3,
-        "the three roles with no recorded attempt must read as no calls: {body}"
+        4,
+        "the four roles with no recorded attempt must read as no calls: {body}"
     );
     assert!(
         body.contains(r#"<pre class="error-detail-raw">Characters present kept</pre>"#),
@@ -149,8 +149,8 @@ async fn test_failure_banner_marks_only_the_failed_role_as_degraded() {
     );
     assert_eq!(
         body.matches(r#"<div class="error-role">"#).count(),
-        4,
-        "the other four role rows carry no degraded mark: {body}"
+        5,
+        "the other five role rows carry no degraded mark: {body}"
     );
     let from_degraded = &body[body.find(degraded_open).unwrap()..];
     let degraded_row = &from_degraded[..from_degraded

@@ -6,9 +6,7 @@ use regex::Regex;
 
 use crate::domain::model::prompt_part::PromptPart;
 
-/// The prompt with no Markdown image in any part: the model cannot see a picture.
-/// Every model call passes here, so no reader of a World description or a story
-/// text takes the images out itself.
+/// Every model call passes here because the model cannot see Markdown images, so callers leave them in stored text.
 pub fn sanitize_prompt(prompt: &[PromptPart]) -> Vec<PromptPart> {
     prompt
         .iter()
@@ -29,9 +27,23 @@ fn without_images(text: &str) -> String {
     RE_IMAGE.replace_all(text, "").into_owned()
 }
 
-/// Drops a code fence and any text around the one JSON object an answer holds.
 pub fn json_object_in(text: &str) -> Option<&str> {
     let start = text.find('{')?;
     let end = text.rfind('}')?;
     text.get(start..=end)
+}
+
+pub fn json_array_in(text: &str) -> Option<&str> {
+    let start = text.find('[')?;
+    let end = text.rfind(']')?;
+    text.get(start..=end)
+}
+
+pub(crate) fn extract_json_from_code_fence(response: &str) -> Option<&str> {
+    let start_marker = "```json";
+    let end_marker = "```";
+    let start_idx = response.find(start_marker)?;
+    let remaining = &response[start_idx + start_marker.len()..];
+    let end_idx = remaining.find(end_marker)?;
+    Some(remaining[..end_idx].trim())
 }

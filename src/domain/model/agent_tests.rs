@@ -6,7 +6,14 @@ fn test_role_agent_names_are_the_recorded_names() {
     // storage contract that a variant rename must not move.
     assert_eq!(
         Role::ALL.map(Role::agent_name),
-        ["narrator", "quantifier", "options", "trigger", "memory"]
+        [
+            "narrator",
+            "quantifier",
+            "objective_check",
+            "options",
+            "trigger",
+            "memory"
+        ]
     );
 }
 

@@ -8,12 +8,13 @@ use crate::domain::model::agent::Role;
 
 /// Options, Trigger and Memory have no Settings row, so their health appears only in the
 /// failure banner.
-const SETTINGS_ROLE_ROWS: [Role; 2] = [Role::Narrator, Role::Quantifier];
+const SETTINGS_ROLE_ROWS: [Role; 3] = [Role::Narrator, Role::Quantifier, Role::ObjectiveCheck];
 
 pub fn role_label(role: Role) -> &'static str {
     match role {
         Role::Narrator => "Narrator",
         Role::Quantifier => "Quantifier",
+        Role::ObjectiveCheck => "Objective check",
         Role::Options => "Options",
         Role::Trigger => "Trigger",
         Role::StoryMemory => "Story memory",
@@ -31,6 +32,7 @@ pub fn role_failure_effect(role: Role) -> &'static str {
     match role {
         Role::Narrator => "no narration was written",
         Role::Quantifier => "keeping the Room and the Characters present",
+        Role::ObjectiveCheck => "keeping the Objectives unchanged",
         Role::Options => "showing no options",
         Role::Trigger => "skipping the trigger",
         Role::StoryMemory => "keeping the earlier memory entries",

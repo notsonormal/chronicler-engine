@@ -35,7 +35,7 @@ async fn test_create_game_handler() {
             text: "Welcome to the test world!".to_string(),
             characters_present: vec![],
             fired_triggers: vec![],
-            objective: None,
+            objectives: vec![],
         },
     ];
     let mut map = TestMap::single_room("start");
@@ -86,9 +86,6 @@ async fn test_create_game_handler() {
         !scenario_msg.swipes.is_empty(),
         "the scenario message must carry its first swipe"
     );
-    // The create unit writes the opening Message and the Swipe that carries the
-    // state the Game starts from; the Swipe's own state is not a tier-1 read
-    // surface, so this test reads the records the story reads return.
 }
 
 // [docs/specs/games.md] SCENARIO: 2
@@ -348,7 +345,7 @@ async fn test_create_game_seeds_scenario_fired_triggers_http() {
             text: "You wake up.".to_string(),
             characters_present: vec![],
             fired_triggers: vec!["ch1_intro".to_string()],
-            objective: None,
+            objectives: vec![],
         }],
         triggers: vec![Trigger {
             key: "ch1_intro".to_string(),
@@ -364,6 +361,8 @@ async fn test_create_game_seeds_scenario_fired_triggers_http() {
             loads: TriggerLoads::default(),
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         }],
         ..TestWorld::minimal()
     };

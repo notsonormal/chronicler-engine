@@ -21,6 +21,16 @@
       "items": { "type": "string" },
       "description": "Global prompt rules applied to Narrator, Impersonate, Draft, and Options calls."
     },
+    "story_frame": {
+      "type": "string",
+      "default": "",
+      "description": "Optional direction for what kind of story and challenges this World drives. Empty text adds nothing. An edited preset copy keeps its old lines, so this field adds to them."
+    },
+    "writing_style": {
+      "type": "string",
+      "default": "",
+      "description": "Optional prose voice for this World. Empty text adds nothing. An edited preset copy keeps its old lines, so this field adds to them."
+    },
     "map_file": {
       "type": "string",
       "default": "map.json"
@@ -56,12 +66,11 @@
             "items": { "type": "string", "minLength": 1 },
             "default": []
           },
-          "objective": {
-            "description": "The key of the Objective that a Game of this Scenario starts at. Every earlier Objective counts as done. The World must have Objectives.",
-            "oneOf": [
-              { "type": "string", "minLength": 1 },
-              { "type": "null" }
-            ]
+          "objectives": {
+            "description": "Keys of the Objectives that are current at the start of a Game of this Scenario. Every Objective they transitively need starts done. When empty or omitted, every Objective without needs starts current.",
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 },
+            "default": []
           }
         },
         "required": ["id", "name", "description", "starting_room_id", "text"],
