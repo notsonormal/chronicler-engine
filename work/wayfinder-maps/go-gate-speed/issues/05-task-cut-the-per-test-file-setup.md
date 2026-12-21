@@ -2,7 +2,7 @@
 
 Type: task
 Status: open
-Blocked by: 01
+Blocked by: 01, 09
 
 ## Question
 
@@ -15,6 +15,7 @@ Does it cut the browser step to share one prepared, read-only data folder among 
 - New in this ticket: per-test temporary folders and SQLite files under `/dev/shm` (1 GiB on `minipc`; Chromium may also use it). Check whether the disk was a cost at all before you keep it.
 - The research measured file setup at 4.6 s and teardown at 4.4 s of test time in total, at Go `dfdd654` [K], so expect a small gain. Measure it; do not assume it.
 - Prove that a full run leaves the shared folder unchanged (checksums or read-only mode).
+- The data copy is part of the engine start that [ticket 09](09-task-start-the-next-engine-early.md) profiles. If ticket 09 leaves less than about 5 s of copy and teardown in total, record that and stop.
 - Label: same coverage.
 
 ## Done when
