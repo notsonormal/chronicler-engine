@@ -1,7 +1,7 @@
 # Build: Triggers and Rooms (S9)
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 06
 
 ## Question
