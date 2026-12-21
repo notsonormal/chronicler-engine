@@ -1,7 +1,7 @@
 # Task: targeted verification across Chapters 1 to 7
 
 Type: task (AFK)
-Status: open
+Status: resolved
 Blocked by: [38](38-build-objective-check-respects-needs-and-recent-proof.md), [39](39-build-quantifier-and-options-knowledge-boundaries.md), [40](40-build-simplify-the-pk-girl-flow.md)
 
 ## Question
@@ -53,3 +53,18 @@ The report must show explicit pass/fail outcomes for each target:
 
 - **Single-Game variance:** One Game per style or Scenario cannot measure small score changes reliably. Report structural pass/fail outcomes (skips, deadlocks, misses, leaks) rather than over-reading 1-point review score shifts.
 - **HTTP 429 rate limits:** Keep concurrency to at most two probe servers. Rerun once if any Game loses a call to HTTP 429.
+
+## Answer
+
+Completed on 2026-12-21 against `new-worlds/integration` (`d3154a4c`, Tickets 38–40 merged). Full evidence packs and `reviewer` story reviews sit under `~/.local/share/chronicler-evidence/new-worlds/design-round-2/`. See the full breakdown in [the Round-2 playtest report](../assets/new-design-playtest-report-round-2.md).
+
+**Pass/fail summary (known):**
+- **Multi-Objective skips (`objective_check`):** **PASS** (`0` skips across `202` calls and `21` `"yes"` answers. Output tokens per call dropped `57 %` and cache rose to `88.7 %`.)
+- **Stale `objective_check` quotes (`<= 4` Messages):** **FAIL** (`19 / 21` fresh at `0`–`2` Messages. `2` stale quotes occurred: `S1 Achiever` call 71 [18 Messages stale, false] and `S2 Explorer` call 102 [6 Messages stale, outcome true].)
+- **Quantifier unnamed-stranger accuracy:** **PASS** (`0 / 10` false guesses on unnamed `Explorer #6`, `10 / 10` exact on named `Explorer #21`, and `0` false `saffy`/`katryn`/`josie` guesses across all `5` Round-2 Games.)
+- **Socialiser Options (`44` shown sets):** **FAIL** (`19 / 44` strictly clean. `Heavenly 21` and `Gene` stayed clean, while `16 / 44` sets had major leaks including `2` pre-reveal PK sets at Cycles 29–30 and unseen room/NPC names.)
+- **Night-1 behaviour (`monikas_house`):** **PARTIAL** (`S1 Achiever` had `0` duplicate doors and `0` bedtime loops, but left `monikas_house` for an invented church lead before `story_memory` call 134 hit `finish_reason: length` at Cycle 43. The conditional SQLite resume did not trigger.)
+- **Day-2 Option B (`the_second_day`):** **PASS (structural) / MIXED (narrative)** (`0` `done_by` deadlocks in both S2 Games. Both converged to `the_empty_chair`. `S2 Explorer` played Plaza, Katryn, and Day 3. `S2 Autoplay` compressed Plaza via early `dinner_knock` at `#17`.)
+- **Day-3 complex and climax (`S3 Autoplay`):** **PASS** (all `6` Day-3 Objectives completed in order through `the_sunset` at `#75`, with `0` `added_*` `region_id` misses and clean `after: 2` stagger on `laurie_behind_the_forcefield`.)
+
+**Merge recommendation:** Recommend merging `new-worlds/integration` into `main` after owner approval and the `/chronicler-ui-investigator` check, and logging the `5` remaining non-blocking items from the report as separate follow-up tickets (`story_memory` reasoning cap, shared prompt framing for Options, engine-side quote recency check, four small *The PK Girl* data edits, and Event-Narration Quantifier room sync).
