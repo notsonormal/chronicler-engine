@@ -66,8 +66,8 @@ Each idea is one property of the same thing: a scene (inferred).
 | Promises | The scenes that are open now |
 | Places that light up | Where the scene can happen |
 | A Character's own list | Whose scene it is, and which scene comes before it |
-| A push that grows | A hint, then a Nudge, then something that happens |
-| Lighter events | Something that happens inside the next Narration |
+| A push that grows | Background text, then a Nudge, then an event |
+| Lighter events | Background text that is loaded before the player arrives |
 | Show what is still to come | The narrator sees the open scenes and the next one |
 | No more counting | The scene opens when the scenes before it are over |
 | Time and days | The order of the scenes: it is evening because the dinner scene opened |
@@ -80,20 +80,21 @@ A scene can reach the player in three ways:
 | He comes upon it | Monika is shopping in the plaza | Event tied to a Region |
 | It happens anyway | The knock at dinner | Event on a count |
 
-### Two choices that are tied together today
+### Three tools, and no fourth one
 
-An event decides two things at once: that something happens, and that it gets its own Message. These are separate choices (inferred):
+An earlier draft said that a tool was missing: something that happens inside the next Narration. The owner found that it is not needed (2026-12-21). If the narrator already knows what is in the bar, the bar works when the player walks in.
 
-| | It may happen | It happens |
-|---|---|---|
-| **Inside the next Narration** | Nudge | Missing today: entering the bar, Laurie's breakdown, meeting Monika |
-| **As its own Message** | Not useful | Event: the kidnapping, the knock, the alarm |
+| What the author wants | Tool |
+|---|---|
+| Something is there when the player arrives | Background text (`material`), loaded before he arrives |
+| The player should think of going there | Nudge |
+| The world interrupts the player | Event, with its own Message |
 
-The missing one is not a third kind of thing. It is an event without the extra Message.
+**The bar works this way today (known).** In the Round-2 Socialiser Game, the player wrote "Head into the bar with Laurie". The reply had the pool table, the sea lion, both regulars and the bartender's "Can't help you there". No event fired and no Nudge was in that prompt (`design-round-2/s1/socialiser/trial-1/calls/00061-narration.md`). The bar's text had loaded with its Objective.
 
-A possible rule: something gets its own Message when the world interrupts the player. It goes inside the next Narration when it grows out of what he does or where he is. The extra Message then stays rare and special.
+**The plaza and the warehouse do not (known).** Their texts are not in the `material` of `the_second_day`. The event `card_in_the_crowd` loads the plaza and the cafe, and `octal_at_the_warehouse` loads the warehouse. An event fires after the arrival, so the narrator writes the arrival without that text.
 
-One cost is known. A Nudge acts on the state before the next Narration, so it shows one Narration after the player enters a place. An event follows the arrival at once.
+**The limit.** Background text and a Nudge only make a thing likely. What must happen needs an event.
 
 ### Time without a clock
 
@@ -110,8 +111,8 @@ One case stays open: the player who lingers and never moves on. Something must e
 1. **Make each Objective one scene.** Several can be open at once.
 2. **Let a scene be optional.** It can close without being played, for example when dinner starts.
 3. **Let a Trigger ask about the state.** The first two questions are "has this Objective ended?" and "is this Character here?".
-4. **Keep the pushes with the scene,** from a hint to something that happens.
-5. **Keep both a Nudge and an event, and add the missing one:** something that happens inside the next Narration.
+4. **Keep the pushes with the scene,** from background text to an event.
+5. **Keep background text, Nudges and events, each for its own job.** Load the text of a place before the player gets there.
 
 Parts 1 and 3 need each other. Small scenes give the engine facts, and the questions use them. Without part 3, a smaller scene still counts and guesses.
 

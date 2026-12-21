@@ -25,7 +25,7 @@ Should one scene become the unit that steers a story? Today a scene is spread ov
 1. **The unit.** Does an Objective become one scene, with several open at once? Recommended: yes, tried on day 2 in World data first.
 2. **Optional scenes.** What closes a scene that the player never played? Recommended: the scene that comes after it, for example dinner closes Cassie's request.
 3. **What a Trigger can ask.** Recommended: "has this Objective ended?" and "is this Character here?", and nothing more until a World needs it.
-4. **Nudge and event.** Do both stay, and does "it happens inside the next Narration" join them? Recommended: yes. Something gets its own Message only when the world interrupts the player.
+4. **Background text, Nudge and event.** Does each keep its own job? Recommended: yes. Background text is for what is there on arrival, a Nudge is for the wish to go, and an event is for the world interrupting the player. No fourth tool is needed.
 5. **What the narrator sees of the open scenes.** Recommended: the open scenes and the next one, never the whole plot.
 6. **The player who lingers.** What ends his day without a clock? Recommended: one late count, until Time Skip exists.
 7. **Who owns a scene.** Does the engine need to know whose scene it is? Recommended: no, the text is enough for now.
