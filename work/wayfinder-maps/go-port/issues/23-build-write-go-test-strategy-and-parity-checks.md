@@ -2,7 +2,7 @@
 
 Type: build
 Status: open
-Blocked by: 21
+Blocked by: 21, 27
 
 ## Question
 
@@ -13,6 +13,7 @@ What is the clear, permanent testing strategy for the Go codebase, and which bro
 - **Repos and baseline [K]:** Go repo at `/workspace/chronicler-engine-go` (start from latest Go `main` after Ticket 21 merges); Rust archive/tracker at `/workspace/chronicler-engine`. Go toolchain is at `~/.local/go/bin`. Work in a linked Go worktree and merge to Go `main` + push when done.
 - **Public-repo hygiene rule [K]:** Every Go branch name, commit message, code comment, doc, and test name must pass `./scripts/public_check.sh` (0 findings). Never write Rust ticket numbers, `ticket`, `issue <n>`, `wayfinder`, `language-port`, `work/`, `/workspace`, or `/home/` in the Go repo.
 - **Why this ticket exists:** The Go repo has a mature, Go-native testing architecture that differs substantially from Rust's `tests/STRATEGY.md` (pure-Go `memstore` + `storesuite` contract suite, one unified `internal/scenarios` binary, `testing/synctest`, `rapid` property suites, live TLC trace validation across 3 TLA+ models, full-stack Playwright, and optional `gremlins` mutation testing), yet none of it is documented in the Go repo. In addition, browser specs mix `#story-log .log-entry` and `#story-log .log-entry[data-id]` selectors (which can count optimistic `data-pending` rows as persisted entries), and two optional testing additions need an owner call before building.
+- **Coordination with Ticket 27:** Read [Ticket 27](27-research-audit-go-architecture-and-guardrails.md)'s Answer first so `docs/testing.md` reflects any owner-approved relaxations or changes to `internal/guardrails/` or test-package layout (wait for Ticket 22 if Ticket 27 approves moving test packages such as `internal/promptproof`).
 - **Context inputs (read-only in Rust repo; never cite in Go):**
   - `/workspace/chronicler-engine/tests/STRATEGY.md`
   - `/workspace/chronicler-engine/docs/diataxis/reference/coding_standards/integration_test_standards.md`

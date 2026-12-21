@@ -2,7 +2,7 @@
 
 Type: build
 Status: open
-Blocked by: 21
+Blocked by: 21, 27
 
 ## Question
 
@@ -13,6 +13,7 @@ Are there hidden runtime type-assertion seams, cross-part `/screen` snapshot rac
 - **Repos and baseline [K]:** Go repo at `/workspace/chronicler-engine-go` (start from latest Go `main` after Ticket 21 merges); Rust archive/tracker at `/workspace/chronicler-engine`. Go toolchain is at `~/.local/go/bin`. Work in a linked Go worktree and merge to Go `main` + push when done.
 - **Public-repo hygiene rule [K]:** Every Go branch name, commit message, code comment, doc, and test name must pass `./scripts/public_check.sh` (0 findings). Never write Rust ticket numbers, `ticket`, `issue <n>`, `wayfinder`, `language-port`, `work/`, `/workspace`, or `/home/` in the Go repo.
 - **Why this ticket exists:** The Go port reached 100 % parity (`843 / 843` scenarios) across 15 feature slices built incrementally. Features added in later slices (Options, Games, Story Memory, Triggers, Rewrite, Autoplay) introduced **14 runtime type-assertion escape hatches** instead of extending the core interfaces, left a cross-part snapshot race in `GET /screen`, and have not had a single holistic Go-idiom and concurrency audit across all 47 packages.
+- **Inputs from Ticket 27:** Read [Ticket 27](27-research-audit-go-architecture-and-guardrails.md)'s Answer and owner rulings before starting. Apply any owner-approved structural or `internal/guardrails/` simplifications from Ticket 27 as part of this ticket (or adjust Step 2 below if Ticket 27 approves simplifying `jobspec`/`jobbridge` rather than extending `jobspec` as-is).
 - **Context inputs (read-only in Rust repo; never cite in Go):** `work/wayfinder-maps/retro-issue-bucket/issues/237-fix-story-log-pending-input-race-and-browser-assertion.md` (the server-side `GET /screen` race).
 
 ## What already exists
@@ -77,7 +78,7 @@ All paths below are verified in `/workspace/chronicler-engine-go` at `9cc7b76` (
 
 ## Not in scope
 
-- Do not split `ports.Store` or `ports.GameTx` across all 47 packages.
+- Do not make sweeping package/interface restructures (such as splitting `ports.Store` / `ports.GameTx` across all 47 packages or collapsing `jobspec`/`jobbridge`) unless explicitly approved by the owner in [Ticket 27](27-research-audit-go-architecture-and-guardrails.md)'s Answer.
 - Do not touch the 4 unreachable `panic()` invariants in `presets`, `settings`, `revision`, and `markdown`.
 - Do not change any player-visible behavior, prompt bytes, or any of the 6 Rust-owned shared files (`data/`, `docs/specs/`, `CONTEXT.md`, `VISION.md`, `PRODUCT.md`, `assets/`).
 - Do not rewrite `tests/browser/*.spec.ts` selectors (that is Ticket 23) or generate Mermaid diagrams (that is Ticket 25) or edit `CODING_STANDARDS.md`/`AGENTS.md` (that is Ticket 26).

@@ -2,7 +2,7 @@
 
 Type: build
 Status: open
-Blocked by: 21
+Blocked by: 21, 27
 
 ## Question
 
@@ -13,6 +13,7 @@ Which Rust documentation files are genuinely worth adapting for the public Go re
 - **Repos and baseline [K]:** Go repo at `/workspace/chronicler-engine-go` (start from latest Go `main` after Ticket 21 merges); Rust archive/tracker at `/workspace/chronicler-engine`. Go toolchain is at `~/.local/go/bin`. Work in a linked Go worktree and merge to Go `main` + push when done.
 - **Public-repo hygiene rule [K]:** Every Go branch name, commit message, code comment, doc, and test name must pass `./scripts/public_check.sh` (0 findings). Never write Rust ticket numbers, `ticket`, `issue <n>`, `wayfinder`, `language-port`, `work/`, `/workspace`, or `/home/` in the Go repo.
 - **Why this ticket exists:** The Go repo is about to become the public main repository, yet it has no `README.md`, no `ENVIRONMENT.md`, a `docs/design.md` with slice-1 sediment (e.g. early 9k-line / pre-consolidation notes), and 18 non-diagram Rust docs in `docs/diataxis/` that have never been assessed for keep / adapt / drop (we explicitly do **not** want a blind lift-and-shift of Rust-era documentation).
+- **Coordination with Tickets 27 and 22:** Read [Ticket 27](27-research-audit-go-architecture-and-guardrails.md)'s Answer first. If the owner approved package merges or guardrail changes for Ticket 22, wait until Ticket 22 merges before executing Step 4 (`docs/design.md` refresh) so `docs/design.md` documents the final Go architecture.
 
 ## What already exists
 
