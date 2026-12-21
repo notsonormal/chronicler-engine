@@ -1,7 +1,7 @@
 # Build: harden Go gate discovery, browser speed, RAM, and build slot
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 15
 
 ## Question
@@ -10,7 +10,7 @@ Can the Go gate discover every gated test automatically, cut Playwright and Go t
 
 ## Context
 
-- **Repos and baseline [K]:** Go repo at `/workspace/chronicler-engine-go` (baseline `main` at `9cc7b76`); Rust archive/tracker at `/workspace/chronicler-engine` (`main` at `b091aba0`). Go toolchain is at `~/.local/go/bin` (put it on `PATH`). Work in a linked Go worktree (`git worktree add ../worktrees/chronicler-engine-go/<branch> -b <branch> main`) and merge to Go `main` + push when done.
+- **Repos and baseline [K]:** Go repo at `/workspace/chronicler-engine-go` (baseline `main` at `9cc7b76`); Rust archive/tracker at `/workspace/chronicler-engine` (`main` at `a0add738`; refreshed 2026-12-21, Go `main` still `9cc7b76` so every Go path and line below still holds). Go toolchain is at `~/.local/go/bin` (put it on `PATH`). Work in a linked Go worktree (`git worktree add ../worktrees/chronicler-engine-go/<branch> -b <branch> main`) and merge to Go `main` + push when done.
 - **Public-repo hygiene rule [K]:** Every Go branch name, commit message, code comment, doc, and test name must pass `./scripts/public_check.sh` (0 findings). Never write Rust ticket numbers, `ticket`, `issue <n>`, `wayfinder`, `language-port`, `work/`, `/workspace`, or `/home/` in the Go repo.
 - **Why this ticket runs first:** At `9cc7b76`, `./scripts/gate.sh` takes **560 s** (Playwright `395 s` = 71 %, TLC `~47–76 s` = 11 %) and silently skips **3** gated tests because `scripts/gate.sh:71-81` hardcodes `-run` allowlists. Meanwhile, 1-copy `all` takes `23.34 s`, 3-copy `all` takes `68.86 s` (peaking at `3.485 GiB` anon growth, `8.000 GiB` total on `minipc`), and `AGENTS.md` enforces "one heavy build at a time" only as prose. Fixing the gate first makes every later ticket (22–26) faster and trustworthy.
 - **Reference evidence [K]:** [checkpoint-3-s15.md](../assets/checkpoint-3-s15.md) §3.5 (speed & pprof diagnosis) and [port-plan.md](../assets/port-plan.md) §4.2 (build speed KPIs). Also closes the Go half of `work/wayfinder-maps/retro-issue-bucket/issues/239-chore-make-trace-and-rapid-test-discovery-automatic.md` (read for context only; never cite its path in Go).

@@ -52,7 +52,6 @@ The owner plays on the Go version and no longer on the Rust version. Every part 
 ## Not yet specified
 
 - **Where the work records and the workflow skills live after the switch** (owner, 2026-12-19): a separate private repo, this repo as the archive, or a repo that several projects share. Until the owner decides, a slice brief names its steps in words and does not cite a skill (plan, section 6.6).
-- **Which Worlds may go public:** the repo does not record where Redmist Estate and Death Flag came from. The pre-public check of ticket 19 needs the answer.
 - **This repo after the switch:** making it private, and when.
 
 ## Out of scope

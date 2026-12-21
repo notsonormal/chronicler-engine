@@ -41,5 +41,5 @@ All automated parity-close checks and evidence collection are complete at Go `ma
 1. Rebuild fresh Linux and Windows release bundles (`scripts/release.sh`) from the post-Ticket-26 Go `main` commit.
 2. Owner ~30-minute play session on post-Ticket-26 Go `main` (including Rewrite panel refit check per Decision 3A).
 3. Native Windows mock smoke check on the rebuilt `windows-amd64/` release bundle.
-4. Rulings on `Redmist Estate` / `Death Flag` public origin and single-clean-commit public export (Q4).
+4. Rulings on `Redmist Estate` / `Death Flag` public origin and single-clean-commit public export (Q4). **Origin ruled on 2026-12-21: the owner said every World may go public (`Redmist Estate` and `Death Flag` included).** The single-clean-commit export still needs his approval at the switch.
 5. Approval to merge `origin/go-port/18-trial-export` (`e44ca7d4`) onto Rust `main` (Decision 4A), remove `shared.lock` / `scripts/sync_shared.py` / the 4-line shared-files note from Go `AGENTS.md`, and execute the repo switch.
