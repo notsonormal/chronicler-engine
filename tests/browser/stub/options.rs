@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use super::*;
-use super::support::StubRunner;
+use super::support::{wait_for_count, StubRunner};
 
 const SUBMIT_SETTLE: Duration = Duration::from_millis(500);
 
@@ -158,6 +158,73 @@ async fn check_options_use_click_sends_the_raw_option_text(
     );
 }
 
+/// Waits past the frames in which a box change reaches the log, then reads how far the
+/// log's end lies below its view.
+async fn story_log_gap_to_its_bottom(page: &playwright_rs::Page) -> f64 {
+    page.evaluate::<(), f64>(
+        r#"() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => {
+            const log = document.getElementById('story-log');
+            resolve(log.scrollHeight - log.scrollTop - log.clientHeight);
+        })))"#,
+        None,
+    )
+    .await
+    .unwrap()
+}
+
+// [docs/specs/browser_options.md] SCENARIO: 6
+async fn check_the_dock_opening_or_growing_keeps_a_log_at_its_bottom(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    let options = stub.options_handle();
+    let story = stub.story_log_handle();
+    options.show_the_dock(false);
+    options.serve_alternate_set(true);
+    story.set_long_story(true);
+    load_screen_now(&page).await;
+    assert!(
+        wait_for_count(&page, "#options-dock .option-item", 0).await,
+        "the dock starts empty"
+    );
+
+    // Chromium keeps a log that sits exactly at its end there when the box shrinks, so the log
+    // rests a few pixels short, within the slack that the client counts as the bottom.
+    let overflows: bool = page
+        .evaluate::<(), bool>(
+            r#"() => {
+                const log = document.getElementById('story-log');
+                log.scrollTop = log.scrollHeight - log.clientHeight - 4;
+                return log.scrollHeight > log.clientHeight;
+            }"#,
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(overflows, "the canned log must overflow its container");
+    let before = story_log_gap_to_its_bottom(&page).await;
+    assert!(
+        (3.0..=5.0).contains(&before),
+        "the log starts a few pixels short of its bottom, gap {before} px"
+    );
+
+    options.show_the_dock(true);
+    wait_for_element_children(&page, "#options-dock .option-item", 2).await;
+    let after_opening = story_log_gap_to_its_bottom(&page).await;
+    assert!(
+        after_opening <= 1.0,
+        "the dock opening must keep the log at its bottom, gap {after_opening} px"
+    );
+
+    options.serve_alternate_set(false);
+    wait_for_element_children(&page, "#options-dock .option-item", 3).await;
+    let after_growing = story_log_gap_to_its_bottom(&page).await;
+    assert!(
+        after_growing <= 1.0,
+        "a taller dock must keep the log at its bottom, gap {after_growing} px"
+    );
+}
+
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
@@ -175,6 +242,12 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_options_dock_edit_fills_without_submitting,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_the_dock_opening_or_growing_keeps_a_log_at_its_bottom,
         )
         .await;
 }

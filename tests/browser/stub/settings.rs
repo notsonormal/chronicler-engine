@@ -7,7 +7,7 @@ use chronicler_engine::domain::model::agent::Role;
 use super::support::{
     eval_string, hold_requests_ending_with, open_settings,
     release_held_requests_and_wait_for_answers, wait_for_count, wait_for_held_requests,
-    wait_until_dialog_closed, StubRunner,
+    wait_for_viewport_width, wait_until_dialog_closed, StubRunner,
 };
 use super::*;
 
@@ -316,6 +316,95 @@ async fn check_a_saved_role_change_shows_the_saved_sign_on_its_row(
     );
 }
 
+// [docs/specs/browser_settings.md] SCENARIO: 6
+async fn check_the_connection_form_action_row_covers_no_field_at_any_width(
+    page: playwright_rs::Page,
+    _stub: StubServer,
+) {
+    open_settings(&page).await;
+    click_and_settle(&page, ".connection-add button", "#edit-dialog-body").await;
+    wait_until_visible(
+        &page,
+        "#edit-dialog .connection-form",
+        Duration::from_secs(5),
+    )
+    .await;
+    for (width, height) in [(1280, 800), (375, 812)] {
+        page.set_viewport_size(playwright_rs::Viewport { width, height })
+            .await
+            .unwrap();
+        wait_for_viewport_width(&page, width).await;
+        let report = page
+            .evaluate::<(), serde_json::Value>(
+                r#"() => {
+                    const dialog = document.getElementById('edit-dialog');
+                    const row = dialog.querySelector('.form-actions');
+                    const fields = dialog.querySelectorAll('.form-group');
+                    const lastField = fields[fields.length - 1];
+                    const background = getComputedStyle(row).backgroundColor;
+                    const sticking = (scrollTop) => {
+                        dialog.scrollTop = scrollTop;
+                        const box = dialog.getBoundingClientRect();
+                        const bar = row.getBoundingClientRect();
+                        const shows = [];
+                        for (let y = bar.bottom; y < box.bottom - 1; y += 3) {
+                            for (const x of [bar.left + 4, (bar.left + bar.right) / 2, bar.right - 4]) {
+                                const at = document.elementFromPoint(x, y);
+                                if (at && at !== dialog && !row.contains(at)) {
+                                    shows.push([Math.round(x), Math.round(y), at.tagName]);
+                                }
+                            }
+                        }
+                        return { gapBelowRow: box.bottom - bar.bottom, shows: shows };
+                    };
+                    const overflowsBy = dialog.scrollHeight - dialog.clientHeight;
+                    const atTop = sticking(0);
+                    const inTheMiddle = sticking(Math.round(overflowsBy / 2));
+                    dialog.scrollTop = dialog.scrollHeight;
+                    const barAtEnd = row.getBoundingClientRect();
+                    return {
+                        viewport: [window.innerWidth, window.innerHeight],
+                        overflowsBy: overflowsBy,
+                        background: background,
+                        atTop: atTop,
+                        inTheMiddle: inTheMiddle,
+                        lastFieldClearOfRow: lastField.getBoundingClientRect().bottom <= barAtEnd.top + 0.5,
+                    };
+                }"#,
+                None,
+            )
+            .await
+            .unwrap();
+        assert_eq!(report["viewport"], serde_json::json!([width, height]));
+        assert!(
+            report["overflowsBy"].as_f64().unwrap_or(0.0) > 100.0,
+            "the form must scroll for the check to mean anything at {width} px: {report}"
+        );
+        let background = report["background"].as_str().unwrap_or_default();
+        assert!(
+            background.starts_with("rgb(") && !background.starts_with("rgba("),
+            "the action row has an opaque background at {width} px: {report}"
+        );
+        for position in ["atTop", "inTheMiddle"] {
+            let at = &report[position];
+            assert!(
+                at["gapBelowRow"].as_f64().unwrap_or(f64::MAX) <= 1.5,
+                "the stuck row sits flush with the bottom of the dialog at {width} px, {position}: {report}"
+            );
+            assert_eq!(
+                at["shows"],
+                serde_json::json!([]),
+                "no field shows below the action row at {width} px, {position}: {report}"
+            );
+        }
+        assert_eq!(
+            report["lastFieldClearOfRow"],
+            serde_json::json!(true),
+            "the last field scrolls clear of the action row at {width} px: {report}"
+        );
+    }
+}
+
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
@@ -345,6 +434,12 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_a_saved_role_change_shows_the_saved_sign_on_its_row,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_the_connection_form_action_row_covers_no_field_at_any_width,
         )
         .await;
 }

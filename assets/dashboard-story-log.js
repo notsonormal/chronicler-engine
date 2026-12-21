@@ -257,6 +257,16 @@ function followStoryLogBottomWhenAnImageArrives(evt) {
   storyLogWriteBottom(log);
 }
 
+// The log's box changes without a swap when the options dock opens or changes height and
+// when the Rewrite panel narrows the log. A log at its end keeps its end, so the last
+// Narration stays in view. A write that moves nothing raises no scroll event, so it would
+// leave the follow position armed for a later scroll of the player.
+new ResizeObserver(function () {
+  const log = storyLogRoot();
+  if (!log || !storyLogPinnedToBottom || editState !== null) return;
+  if (log.scrollHeight - log.scrollTop - log.clientHeight > 0.5) storyLogWriteBottom(log);
+}).observe(storyLogRoot());
+
 document.addEventListener("scroll", pinStoryLogToItsScrollPosition, true);
 document.addEventListener("load", followStoryLogBottomWhenAnImageArrives, true);
 
@@ -265,6 +275,7 @@ document.addEventListener("screen:beforemorph", function (evt) {
   if (!log || !evt.detail.parts.includes("story-log")) return;
   storyLogSwapStart = {
     atBottom: storyLogIsAtBottom(log),
+    scrollHeight: log.scrollHeight,
     savedEntries: storyLogSavedEntryCount(log),
     memoryLine: storyLogShowsMemoryLine(log),
     pendingEntries: storyLogPendingEntryCount(log),
@@ -286,8 +297,12 @@ document.addEventListener("screen:loaded", function (evt) {
   }
   // A swipe, a saved edit or a retrigger loads a longer text into an entry that the log
   // already holds, so no follow runs and the end of the log moves below the position the
-  // player reads. The pin of the follow before that load no longer holds.
-  storyLogPinnedToBottom = storyLogIsAtBottom(log);
+  // player reads. The pin of the follow before that load no longer holds. A load that left
+  // the text alone and changed only the box (the dock) keeps it, and the box observer
+  // moves the log.
+  storyLogPinnedToBottom =
+    storyLogIsAtBottom(log) ||
+    (start.atBottom && log.scrollHeight <= start.scrollHeight);
 });
 
 document.addEventListener("screen:cleared", function () {

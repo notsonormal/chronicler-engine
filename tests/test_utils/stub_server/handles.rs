@@ -330,6 +330,13 @@ pub struct StubOptionsHandle {
 }
 
 impl StubOptionsHandle {
+    pub fn show_the_dock(&self, shown: bool) {
+        self.state
+            .dock_options_live
+            .store(shown, std::sync::atomic::Ordering::SeqCst);
+        self.state.bump();
+    }
+
     pub fn serve_alternate_set(&self, alternate: bool) {
         self.state
             .dock_options_alt

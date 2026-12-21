@@ -58,3 +58,15 @@ When the player presses Enter
 Then the browser posts /action/check with "/options open the chest"
 And #options-dock populates with new Options
 ```
+
+#### Scenario 6: A dock that opens or grows keeps a log at its bottom
+
+```gherkin
+Given a story log whose content overflows its container
+And #story-log is scrolled to its bottom or to within a few pixels of it
+And #options-dock is empty
+When a load shows Options in #options-dock
+Then #story-log is scrolled to its bottom
+When a load shows more Options in #options-dock
+Then #story-log is scrolled to its bottom
+```
