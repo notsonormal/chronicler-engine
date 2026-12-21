@@ -34,7 +34,7 @@ The engine offers a strict line or one open space. What is missing is the middle
 - **The narrator invents what it was not shown (known for one Game).** In the Round-2 Autoplay Game from the second morning, no narrator prompt named the Gammex site, the cafe or the umbrella seller. The narrator invented a front company on Kestrel Street. Those scenes were inside the current Objective, so showing later Objectives would not have helped.
 - **Clear, ordered scenes play best (known).** The ending chapters had the best scores and no inventions.
 - **Nothing lies between a Nudge and an event (known).** A Nudge changes the next Narration. It has about 230 characters, and the engine always tells the narrator that it "may" bring it up and that the player may decline. An event adds a Message of its own, right after the last Narration. It has about 1,120 characters and always happens.
-- **An event has to fit on whatever was just written (inferred).** The player did not act in between. So 8 of the 15 events say "do not move" the player, and three also say to finish the earlier scene first (known).
+- **An event has to fit on whatever was just written (inferred).** The player did not act in between. So 8 of the 15 events say "do not move" the player, and two of them also say to finish the earlier scene first (known).
 - **One model (known).** All 40 stored trial Games used `deepseek-v4.1-flash`. We cannot tell which faults come from the model.
 - **No full Game (known).** No Game has gone from the opening to the ending. The Round-2 report says that Objectives 1 to 16 were all completed. Its pack tables show that `monikas_house` was not.
 
