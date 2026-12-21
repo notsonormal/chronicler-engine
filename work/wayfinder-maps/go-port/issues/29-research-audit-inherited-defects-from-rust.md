@@ -1,7 +1,7 @@
 # Research: audit the known defects the Go version inherited from Rust
 
 Type: research
-Status: claimed
+Status: resolved
 Blocked by: 21, 27
 
 ## Question
@@ -36,6 +36,17 @@ Which bugs and unresolved issues that are known in the Rust version also exist i
 - Do not fix defects in this ticket; fixes are build tickets.
 - Do not audit new Rust features that arrived after the last sync (ticket 28).
 - Do not run the full gate or Playwright.
+
+## Answer
+
+- **Go baseline [K]:** ``dfdd65437bd8049c2b3945a4f675c45e1a05aba6`` (`dfdd654`), clean; no Go, spec, model or shared file was changed.
+- **Report:** [go-inherited-defects.md](../assets/go-inherited-defects.md) lists 14 rows: the 9 open Rust bug tickets, the 2 `fit-notes` "same as Rust" rows, and 3 target-architecture defect classes. **10 are present in Go** (`#101` Ollama window, `#103` scroll anchoring, `#107` Room dialog, `#108` starting knowledge partly mitigated, `#93` XML speaker tags, `failure_display` 21 substring match, `story_log` 23 raw Markdown, concurrent World create, per-Game World cache, duplicated failure-line text) and **4 are not** (`#109`, `#34`, `#94`, `#104`).
+- **Where the fixes go:**
+  - **Ticket 22:** concurrent World create (D12), per-Game World cache (D13), and the three copies of failure-line text (D14, added to A1).
+  - **Ticket 28:** starting knowledge (#108, D4 — the knowledge-boundary rule and PK Girl data already exist in Rust `main` after the sync) and the scroll-anchoring shared CSS fix (#103, D2) if the Rust shared fix lands before the catch-up.
+  - **Ticket 34:** the plain-text Character substring fix (`failure_display` 21, D10).
+  - **Ticket 33:** the owner questions that need a ruling before build tickets can be filed (Ollama #101, Room dialog #107, XML speaker tags #93, display names, raw Markdown acceptance, Rust-only ticket closing, ticket 22 grouping, scroll-anchoring fix).
+- **Done:** the report is committed and pushed; ticket 33 and ticket 34 are filed; ticket 19 and ticket 28 now wait for them.
 
 ## Done when
 

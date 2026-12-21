@@ -2,7 +2,7 @@
 
 Type: build
 Status: open
-Blocked by: 21, 22, 23, 24, 25, 26, 27, 29, 30
+Blocked by: 21, 22, 23, 24, 25, 26, 27, 29, 30, 33, 34
 
 ## Question
 
@@ -19,6 +19,8 @@ Does the Go version do everything that Rust `main` does at the moment this ticke
   - Ticket 22 changes the `jobbridge` name only if the owner asks; the Go files named in the new specs must match Go after tickets 22–26.
   - Ticket 23 changes the spec-coverage guardrail (one scenario may have more than one tagged test) and adds the form-field check; keep both green when adding scenarios.
   - Ticket 25 adds the on-demand TLA+ verification script and the conditional trace rule; this ticket changes the `d1` model (the Objective check in the Job), so run that script and regenerate `docs/diagrams/` after the model change (done when item 3).
+  - **Ticket 29 (inherited defects, [report](../assets/go-inherited-defects.md)):** this catch-up carries row **D4 (#108, starting knowledge)**: Rust `main` already added the knowledge-boundary rule to the Options and Impersonate presets and the PK Girl data after `0ca44729` (`59254c05`, `df56a98f`), and any new-worlds Round-2 scenario lines follow; confirm at brief time that no owner-directed starting-knowledge item is left out. Row **D2 (#103, scroll anchoring)** needs a Rust shared-asset fix (`#story-log { overflow-anchor: none }` plus the deferred-load regression) before the sync; if the ruling in ticket 33 accepts that fix, make it in Rust's shared `assets/` before running the sync, and if it has not landed, note it in the Answer rather than editing Go's shared copy.
+  - **Ticket 33 rulings and ticket 34** may add other shared-spec or prompt changes; read ticket 33's Answer before writing this brief.
 - **What had already merged when ticket 28 was updated (2026-12-21) [K]:** tickets 29 and 30 are in front of this ticket: the inherited-defect fixes and the logging changes land before the catch-up. Any build ticket filed from ticket 29's report that touches shared files or the Job seams must also be checked here.
 
 ## Before an agent claims this ticket
