@@ -81,7 +81,7 @@ A direction can describe a later beat, so every call that reads `<Objective>` ne
 
 Only `current` directions show. Showing `waiting` directions would let the narrator hurry to them, and `done` or `skipped` Objectives are already over.
 
-Three calls omit `<Objective>`. The story memory writer records what happened, and a plan in its prompt would read as a fact. An Impersonate writes what the Persona says or does next. A direction is pressure on the world, so it would turn the Persona into a tool of the plot. Objective check judges whether each unended Objective's `done_when` outcome has already happened. Including author directions would blur the line between planned beats and completed events.
+Three calls omit `<Objective>`. The story memory writer records what happened, and a plan in its prompt would read as a fact. An Impersonate writes what the Persona says or does next. A direction is pressure on the world, so it would turn the Persona into a tool of the plot. Objective check judges whether each askable Objective's `done_when` outcome has already happened. Including author directions would blur the line between planned beats and completed events.
 
 A Draft of typed input omits `<Objective>` for the same reason as Impersonate, since it writes a player attempt. Options and a Rewrite of a Narration include it. They offer or write the next step of the story. Objective check shares the narrator's story prefix for provider prefix caching and places `<ObjectiveCheck>` at the end of the prompt after `<WritingStyle>` and `<OutputFormat>`.
 

@@ -67,7 +67,7 @@ A third slash command, `/options`, runs the Options agent on demand, with an opt
 
 ## Objectives and the generations
 
-The `current` Objectives of a World touch generations through the Narration count, the Objective check call, and `done_by` Triggers. A Narration adds 1 to the count of each `current` Objective. After a Narration, an event Narration, or a Retrigger, the Objective check runs concurrently with the Quantifier for every unended Objective that has a `done_when` sentence. An Impersonate skips the Objective check. When an event Narration from a `done_by` Trigger saves, its Swipe state marks that Objective `done`.
+The `current` Objectives of a World touch generations through the Narration count, the Objective check call, and `done_by` Triggers. A Narration adds 1 to the count of each `current` Objective. After a Narration, an event Narration, or a Retrigger, the Objective check runs concurrently with the Quantifier when the active frontier has a `done_when` Objective. An Impersonate skips the Objective check. When an event Narration from a `done_by` Trigger saves, its Swipe state marks that Objective `done`.
 
 | Generation | Quantifier runs | Objective check runs | Adds to the count |
 |---|---|---|---|

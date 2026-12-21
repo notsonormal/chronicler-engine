@@ -24,7 +24,7 @@ pub enum Role {
     Narrator,
     /// Reads a generation's new text and gives the Quantifier result.
     Quantifier,
-    /// Reads the story and checks which unended Objectives have happened.
+    /// Reads the story and checks which askable frontier Objectives have happened.
     ObjectiveCheck,
     /// Offers Options to pick from.
     Options,

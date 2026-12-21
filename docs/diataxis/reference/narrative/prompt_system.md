@@ -39,7 +39,7 @@ The layers sit in these prompt parts, in this order:
 | 8 | User Input | User Message | last `user` | `<PlayerInput>` sanitized current player input. Left out when it is blank, or when its text is the last history entry already |
 | 9 | Guide | — | last `user` | Transient guide text on a Guided Generation. Left out otherwise, or when it is blank |
 
-The narrator makes the `<PlayerInput>` layer from the kind of the generation (see Narration System). On a Draft call, a `<Rewrite>` layer takes the place of Layers 8 and 9. On an Options call, any `<Direction>` from `/options`, the dramatic-irony sentence, and the Options closing request take the place of Layers 8 and 9. On an Objective check call, `<ObjectiveCheck>` takes the place of Layers 8 and 9, listing each unended Objective that has a `done_when` sentence.
+The narrator makes the `<PlayerInput>` layer from the kind of the generation (see Narration System). On a Draft call, a `<Rewrite>` layer takes the place of Layers 8 and 9. On an Options call, any `<Direction>` from `/options`, the dramatic-irony sentence, and the Options closing request take the place of Layers 8 and 9. On an Objective check call, `<ObjectiveCheck>` takes the place of Layers 8 and 9. It lists each `current` or immediate next `waiting` Objective that has a `done_when` sentence and no `done_by` Trigger.
 
 ## Lorebook and Loaded Entries
 

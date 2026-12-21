@@ -7,7 +7,7 @@ title: Agent System
 
 An Agent implements one of the hook traits: `BeforeNarrationAgent`, `AfterNarrationAgent`, `ObjectiveCheckAgent`, or `EndOfJobAgent`. `AgentRunner` holds the optional Agents, which `AppSettings` names. The engine works with zero optional Agents.
 
-Four Agents exist. The Quantifier (`QuantifierAgent`) finds the Characters present and any movement destination. The Objective check (`ObjectiveCheckRunnerAgent`) reads the narrator's story to judge whether each unended Objective with a `done_when` sentence has happened. The Options agent (`OptionsGeneratorAgent`) writes the offered Options.
+Four Agents exist. The Quantifier (`QuantifierAgent`) finds the Characters present and any movement destination. The Objective check (`ObjectiveCheckRunnerAgent`) reads the narrator's story to judge whether each askable Objective on the active frontier has happened. The Options agent (`OptionsGeneratorAgent`) writes the offered Options.
 
 The story memory writer (`StoryMemoryWriter`) writes the memory entries of the story memory. The story memory writer is always on. The wiring builds it next to the Narrator, outside `AppSettings`, and the Job holds it apart from `AgentRunner`.
 
@@ -16,7 +16,7 @@ The story memory writer (`StoryMemoryWriter`) writes the memory entries of the s
 Each Agent gives one kind of result, and each kind of result has one landing:
 
 - **Before narration**: the story memory writer runs here. Its new memory entries and card changes show in the narrator call and save with the new Swipe in one transaction. The write ahead also runs the writer.
-- **After narration**: the Quantifier runs here, after the text save and before the state update. After a Narration, an event Narration, or a Retrigger, the Objective check runs concurrently with the Quantifier whenever at least one unended Objective defines a non-blank `done_when` sentence. After an Impersonate, only the Quantifier runs. Both `QuantifierResult` and `ObjectiveCheckResult` go into one `game_rules::apply` call. The Quantifier sees all map Rooms and added Rooms (without Regions) beside all World Character ids. A runner with no after-narration Agent keeps the Room and the Characters present of the previous state, and a runner with no Objective check Agent keeps Objectives unchanged.
+- **After narration**: the Quantifier runs here, after the text save and before the state update. After a Narration, an event Narration, or a Retrigger, the Objective check runs concurrently with the Quantifier whenever at least one Objective on the active frontier is askable. After an Impersonate, only the Quantifier runs. Both `QuantifierResult` and `ObjectiveCheckResult` go into one `game_rules::apply` call. The Quantifier sees all map Rooms and added Rooms (without Regions) beside all World Character ids. A runner with no after-narration Agent keeps the Room and the Characters present of the previous state, and a runner with no Objective check Agent keeps Objectives unchanged.
 - **End of the Job**: the Options agent runs here and answers with an `OfferedSet`. The hook holds at most one Agent. It runs at the two gated Options sites: after a Narration and on demand.
 
 The Quantifier, the Objective check, and the story memory writer are state writers. When one of them fails, the Job keeps its part of the previous state and continues.
@@ -29,7 +29,7 @@ Each Agent receives a different view of the World and its people. The story memo
 
 The Quantifier receives `<PreviousCharactersPresent>` with who was present and each Character's updated `description`. It also receives `<AvailableCharacterIds>` and `<AvailableRooms>` without Regions, to track movement and presence. The Quantifier receives the World cards with the Game's stored card changes applied. Both the Objective check and the Options agent use `PromptAssembler` and the hold-back gate for memory entries and card changes.
 
-Options receives the `current` Objectives in World order in its hook input and sees their directions. Objective check receives unended (`waiting` or `current`) Objectives that define a non-blank `done_when` sentence, leaving Objectives ended only by a `done_by` Trigger unasked. Objective check receives the World's Story frame and Writing style, `<AuthorsNote>`, `<WorldLore>`, `<LoadedLore>`, `<StoryMemory>`, and `<Persona>`, and omits `<Objective>` directions and `<Nudge>`. The Quantifier tracks only Characters present and movement. The story memory writer reads only cast and history context.
+Options receives the `current` Objectives in World order in its hook input and sees their directions. Objective check receives every `current` Objective with a non-blank `done_when` sentence and no `done_by` Trigger, in World order. It also receives a `waiting` Objective with non-empty `needs` and a `done_when` sentence without `done_by`. Every Objective that the `waiting` Objective needs must exist and be ended or `current` with `done_when` and no `done_by`. Objective check receives the World's Story frame and Writing style, `<AuthorsNote>`, `<WorldLore>`, `<LoadedLore>`, `<StoryMemory>`, and `<Persona>`, and omits `<Objective>` directions and `<Nudge>`. The Quantifier tracks only Characters present and movement. The story memory writer reads only cast and history context.
 
 ## Objective check
 
