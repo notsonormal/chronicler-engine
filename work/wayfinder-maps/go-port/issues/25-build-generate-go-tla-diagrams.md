@@ -1,7 +1,7 @@
 # Build: verify the TLA+ models on demand and generate TLC-verified Mermaid diagrams
 
 Type: build
-Status: claimed
+Status: resolved
 Blocked by: 21, 22
 
 ## Question
@@ -93,3 +93,52 @@ Verified in `/workspace/chronicler-engine-go` at `9cc7b76`:
 4. A fast (`< 1 s`) staleness check runs in `./scripts/gate.sh` (or `internal/guardrails`), proved to fail on stale input and pass when freshly generated.
 5. `./scripts/gate.sh` passes green end-to-end and `./scripts/public_check.sh` reports 0 findings.
 6. Changes are merged to Go `main` and pushed, and this ticket's Answer lists the generated diagram files, generator command, staleness check runtime, script run time, the owner's ruling, and commit SHA.
+
+## Answer
+
+Merged to Go `main` at `2e303fe` (pushed to `origin/main`, 2026-12-21).
+
+### Owner ruling on trace validation in the gate
+
+The owner selected **option (b)** (2026-12-21): keep trace validation automatic in `scripts/gate.sh`, running it only when `CHRONICLER_FORCE_TRACES=1`, when `main` cannot be resolved, or when files changed since `merge-base(main, HEAD)` (including untracked files) touch `models/`, trace scripts (`scripts/gate.sh`, `scripts/tlc_check.sh`, `scripts/trace_to_tla.py`, `scripts/tla_verify.sh`), or any traced package:
+
+- `internal/application/jobs/*`, `internal/application/jobspec/*`, `internal/application/jobsteps/*`, `internal/application/games/*`, `internal/application/observe/*`, `internal/application/revision/*`, `internal/application/views/*`
+- `internal/adapters/http/httpkit/*`, `internal/adapters/http/render/*`, `internal/adapters/http/server/*`, `internal/adapters/llm/mock/*`
+- `internal/scenarios/*`
+- `internal/testkit/gate/*`, `internal/testkit/harness/*`, `internal/testkit/jobsuite/*`, `internal/testkit/memstore/*`, `internal/testkit/tlc/*`
+
+Otherwise `scripts/gate.sh` logs the skip and lists the trigger paths. Model checking stays on demand in `scripts/tla_verify.sh`.
+
+### Agent rule for Ticket 26
+
+After editing any file under `models/` or the traced packages above, run `./scripts/tla_verify.sh` before committing (it runs full TLC model checking across all 11 configs, all allowed/refused trace logs, and live gated `CHRONICLER_TLC=1` tests; one TLC run uses up to 2 GiB via `TLC_HEAP`), and regenerate diagrams with `python3 scripts/gen_diagrams.py` if any `.tla` model or trace log changed.
+
+### On-demand verification script (`scripts/tla_verify.sh`)
+
+- **Coverage:** Model-checks all 11 real configs (`models/game_life/GameLife.cfg`, `models/screen/ScreenSync.cfg`, and all 9 `models/d1/*.cfg` excluding `Trace.cfg` and `models/toy/`), validates all 10 allowed trace logs (`models/*/logs/*.ndjson`), asserts all 12 refused logs (`models/*/refused/*.ndjson`, including `models/d1/refused/*.ndjson` — closing Drift 2) exit non-zero, and runs all live gated `CHRONICLER_TLC=1` Go tests.
+- **Measured full run time (2026-12-21):** **1,664 s (27m44s)** total — Step 1 model checking 1,578 s (`GameLife` 1 s, `ScreenSync` 9 s, `d1/autoplay` 41 s, `d1/chat` 563 s, `d1/core` 324 s, `d1/games` 188 s, `d1/live` 35 s, `d1/options` 82 s, `d1/rewrite` 266 s, `d1/rungames` 41 s, `d1/runlive` 28 s), Step 2 allowed traces 15 s, Step 3 refused traces 16 s, Step 4 live TLC tests 55 s.
+- **Failure proof:** Temporarily broke `ActiveGameValid` in `models/game_life/GameLife.tla`; `./scripts/tla_verify.sh` exited `1` in `1 s`, naming `models/game_life/GameLife.cfg`. Restored cleanly.
+
+### Generated diagrams (`docs/diagrams/`, 13 files)
+
+- **Generator command:** `python3 scripts/gen_diagrams.py` (staleness check: `python3 scripts/gen_diagrams.py --check`, wired unconditionally into `scripts/gate.sh`).
+- **Staleness check runtime:** **0.072 s–0.181 s** (`0 s` reported in `scripts/gate.sh`, well under the `< 1 s` cap). Proven to fail on a mutated byte or stray file under `docs/diagrams/`.
+- **Files generated (3 `stateDiagram-v2` overviews, 9 TLC-verified `sequenceDiagram` pages derived directly from `models/*/logs/*.ndjson`, plus index):**
+  1. `docs/diagrams/README.md`
+  2. `docs/diagrams/d1_job_busy_state.md`
+  3. `docs/diagrams/d1_autoplay.md`
+  4. `docs/diagrams/d1_draft_stop.md`
+  5. `docs/diagrams/d1_failures_and_drafts.md`
+  6. `docs/diagrams/d1_send_held_through_write_ahead.md`
+  7. `docs/diagrams/d1_two_games.md`
+  8. `docs/diagrams/screen_sync_state.md`
+  9. `docs/diagrams/screen_sync.md`
+  10. `docs/diagrams/game_life_state.md`
+  11. `docs/diagrams/game_life_lifecycle.md`
+  12. `docs/diagrams/game_life_slot_reuse_drop_late.md`
+  13. `docs/diagrams/game_life_stop_active_keeps_other_job.md`
+
+### Verification
+
+- Full `./scripts/gate.sh` on `22d7e55`: passed in **332 s** (`219 / 219` Playwright in `162 s`, diagram staleness check `0 s`, trace validation `58 s`, `golangci-lint`: 0 issues).
+- Post-review fix (`55b2dce` fixing `d1_job_busy_state.md` slash-options/Autoplay-return edges, `screen_sync_state.md` `DialogWait` note, expanded trace triggers in `scripts/gate.sh`, and `.ndjson` hashing/stray-file checks in `scripts/gen_diagrams.py`): `./scripts/gate.sh --no-browser` passed in **91 s** (`diagram staleness check`: `0 s`, `trace validation`: `57 s`), `./scripts/public_check.sh`: **0 findings**.

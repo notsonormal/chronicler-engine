@@ -1,7 +1,7 @@
 # Build: reassess docs and write Go README, ENVIRONMENT, and refreshed design docs
 
 Type: build
-Status: open
+Status: resolved
 Blocked by: 21, 27
 
 ## Question
@@ -77,3 +77,52 @@ Verified at Rust `main` `b091aba0` and Go `main` `9cc7b76`:
 3. `/workspace/chronicler-engine-go/docs/design.md` matches the actual 47-package Go architecture with zero stale slice-1 sediment (including the false `.env` guardrail claim, drift 7), and all owner-approved docs are adapted accurately for Go.
 4. `./scripts/gate.sh --no-browser` (and full `./scripts/gate.sh` if specs synced) passes green, and `./scripts/public_check.sh` reports 0 findings.
 5. Changes are merged to Go `main` and pushed, and this ticket's Answer records the commit SHA, the approved 18-file table, and `docs/fit-notes.md` disposition.
+
+## Answer
+
+Merged to Go `main` at `9d09f03` (pushed to `origin/main`, 2026-12-21).
+
+### Owner-approved documentation architecture (2026-12-21)
+
+- Replaced `docs/design.md` with repo-root `ARCHITECTURE.md` as the **intended architecture** conformance baseline against architectural drift/erosion (conformance rule at top, deep-module design principles, accurate 48-package layer/seam map, Go's shipped-overlay startup rules, Drift 7 `.env` rule naming `scripts/public_check.sh`, core runtime invariants, and 5-tier Verification Strategy framed as fitness functions replacing standalone `docs/testing.md`).
+- Updated all 4 live pointers to `docs/design.md` (`AGENTS.md:3`, `CODING_STANDARDS.md:27`, `models/d1/spec.md:3`, `internal/scenarios/invariants_dom_parity_test.go:108`).
+- Added public-ready `README.md` and public-safe `ENVIRONMENT.md`.
+- Kept uncoupled `docs/explanation/` (*why*) and `docs/reference/` (*what*) for the 8 adapted subsystem docs (dropping `diataxis:` frontmatter and stripping all Rust post-sync features absent from Go today, verified against Go source).
+
+### Approved 18-file Rust `docs/diataxis/` reassessment table
+
+| Rust file | Verdict | Go destination / rationale |
+| --- | --- | --- |
+| `explanation/agent_system_design.md` | Adapt | `docs/explanation/agent-system.md` (verified against Go's 3 Agents; no `ObjectiveCheck`) |
+| `explanation/dashboard_design.md` | Adapt | `docs/explanation/dashboard.md` (omitted `assertScreenConverged` / `integration_test_standards.md`) |
+| `explanation/prompt_system_design.md` | Adapt | `docs/explanation/prompt-system.md` (removed `issue 59`, Nudges, Objective check, Story frame) |
+| `explanation/architecture.md` | Drop | Superseded by repo-root `ARCHITECTURE.md` |
+| `explanation/diataxis.md` | Drop | Meta-taxonomy prose; uncoupled `docs/explanation/` and `docs/reference/` folders speak for themselves |
+| `explanation/storage_design.md` | Drop | Superseded by `ARCHITECTURE.md` + `docs/storage-spec.md` (Go has shipped overlay, not Rust two-phase DB seeding) |
+| `reference/narrative/agent_system.md` | Adapt | `docs/reference/agent-system.md` (Go's Quantifier, Options, Story memory writer) |
+| `reference/narrative/narration_system.md` | Adapt | `docs/reference/narration-system.md` (Go's 4 Connection slots, 4 preset types, `llm.WithWorkarounds`) |
+| `reference/narrative/prompt_system.md` | Adapt | `docs/reference/prompt-system.md` (Go's actual layers, 8 `preset.Vars`, Lorebook, Story memory) |
+| `reference/frontend/dashboard.md` | Adapt | `docs/reference/dashboard.md` (Go's 16 `render.KnownParts`, `server.Routes()`, `httpkit`) |
+| `reference/game_flow.md` | Adapt | `docs/reference/game-flow.md` (rewritten for Go's single-lock `jobs.Engine`, `jobsteps`, `rules`, Mermaid pipeline) |
+| `reference/startup.md` | Fold | Folded into `ARCHITECTURE.md` ("Startup, Data Loading, and Shipped Overlay") rewritten for Go's immutable `ports.Options.Shipped` overlay |
+| `reference/architecture_system.md` | Drop | Superseded by `ARCHITECTURE.md` |
+| `reference/storage.md` | Drop | Superseded by `docs/storage-spec.md` |
+| `reference/trials.md` | Drop | Python trial tooling lives outside the public Go repo |
+| `reference/coding_standards/guardrails.md` | Drop | Superseded by `ARCHITECTURE.md` Verification Strategy + self-documenting `internal/guardrails/` |
+| `reference/coding_standards/integration_test_standards.md` | Drop | Dropped per owner's Bitter Lesson ruling (operational how-to duplicates scripts and guardrails) |
+| `reference/frontend/http_routes.md` | Drop | Replaced by typed `server.Routes()` + `routes_guard_test.go` |
+
+### `docs/fit-notes.md` disposition (owner Proposal 3)
+
+Deleted `docs/fit-notes.md` from Go (port-era slice log, not public repo docs). Do **not** edit Rust `docs/specs/` here; the 3 genuine spec clarifications discovered in `docs/fit-notes.md` are recorded below for future spec work / Ticket 28:
+
+1. **`docs/specs/failure_display.md` Scenario 14:** Examples rows ("story entries after the Narration call", "Swipe state of the start after the call", "Swipe state of the saved text after the analysis call") assume Rust's per-step DB re-reads, whereas Go's Job reads story state once at accept (`prepare`).
+2. **`docs/specs/screen.md` Property `I.2` vs `docs/specs/autoplay.md` Scenarios 14 & 32:** `screen.md` I.2 describes validating Display name before checking busy on `POST /games/:id/settings`, whereas `models/d1/spec.md` G34 and `autoplay.md` 14/32 require busy refusal (409) before Display name and preset validation (Go follows `autoplay.md` 14/32 and G34).
+3. **`docs/specs/story_log.md` Scenario 23:** `data-raw-text` retains raw Markdown (including `javascript:` strings) for the inline edit form while the rendered display text strips unsafe links; clarify the distinction between shown text and `data-raw-text`.
+
+### Verification
+
+- Automated Markdown link check across all non-testdata docs: **0 broken links**.
+- Hygiene grep (`Cargo|rustc|build\.py|src/|diataxis|docs/design\.md|docs/testing\.md|fit-notes\.md`): **0 matches**.
+- Independent read-only Document/Spec/Accuracy review (`6f7b716d`): **APPROVE** (0 Blockers, 0 Majors, 0 Minors).
+- `./scripts/gate.sh --no-browser` on `d301029`: passed in **337 s** (cold cache after `go clean -cache`; `diagram staleness check`: `0 s`, `trace validation`: `63 s`, `golangci-lint`: 0 issues); `./scripts/public_check.sh`: **0 findings**.
