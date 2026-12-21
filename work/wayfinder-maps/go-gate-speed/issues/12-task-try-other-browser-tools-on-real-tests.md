@@ -1,7 +1,7 @@
 # Task: try other browser tools on real tests
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 01, 02
 
 ## Question
