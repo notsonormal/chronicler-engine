@@ -1,7 +1,7 @@
 # Build: Quantifier and Options/Impersonate knowledge boundaries
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: [37](37-task-the-playtest-round-of-the-new-design.md)
 
 ## Question
@@ -57,3 +57,13 @@ Stop the Quantifier from guessing Character IDs for unnamed strangers. Replace t
 
 - **Over-cautious Quantifier missing named Characters.** If the negative rule is phrased too harshly, the Quantifier could fail to add `laurie` or `cassie` after they introduce themselves. The two-part outside check tests both unnamed strangers (must stay empty) and named introductions (must add them).
 - **Expecting wording alone to cure World-data leaks.** A small flash model can still slip when a Room description names an unintroduced Character (`Samson` in `map.json`) or when an Objective pushes a place before a companion suggests it. This ticket cleans the general boundary. [Ticket 40](40-build-simplify-the-pk-girl-flow.md) fixes the World-data causes.
+
+## Answer
+
+Merged to `new-worlds/integration` as `3590c543` (commit `df56a98f`, plus eval parity pin `77ccd38a` on `test_eval_preset_versions.py`, verified with `python build.py --no-browser`).
+
+- **Quantifier rule:** `data/prompt_presets/quantifier/default.json` now includes a Character ID only if already in `<PreviousCharactersPresent>` or explicitly named in `<LatestMessage>`, with one negative example for unnamed strangers.
+- **Options & Impersonate boundary:** Replaced the 67-word XML tag list in all four default Options/Impersonate presets and `OPTIONS_FALLBACK_SYSTEM_PROMPT` (`src/application/prompting/assembler.rs`) with a 62-word tag-agnostic paragraph (`0` XML tags). Options keep `<Objective>` and `<Nudge>` unchanged (zero prompt-hiding code).
+- **Outside checks (`deepseek-v4.1-flash`, `design-round-1` replays, `$0.037` total):**
+  - **Quantifier repeatability (`max_tokens=2048`):** `0 / 10` false guesses on unnamed `Explorer #6` (`[]` on all 10 calls), and `10 / 10` exact `["cassie", "laurie"]` with `0` false strangers on named `Explorer #21`.
+  - **Options & Impersonate probe:** Mall Cycles 1 and 2 eliminated both `Heavenly 21` leaks (`0 / 6` Options leaked), and Impersonate before names spoken used zero unintroduced names. Stored Cycles 8–14 still surfaced bar/building/Samson names from Room descriptions in `map.json`, confirming the World-data fixes in [Ticket 40](40-build-simplify-the-pk-girl-flow.md).

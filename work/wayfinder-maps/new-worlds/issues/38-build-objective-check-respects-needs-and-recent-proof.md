@@ -1,7 +1,7 @@
 # Build: Objective check respects needs and recent proof
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: [37](37-task-the-playtest-round-of-the-new-design.md)
 
 ## Question
@@ -63,3 +63,15 @@ Limit the Objective check call to `current` Objectives and immediate next Object
 - **Blocking a legitimate 1-step skip (such as Autoplay skipping `the_chase` to finish `the_bridge_lead` at `#19`, or skipping `the_bridge_lead` straight into `the_small_window`).** The immediate-next rule keeps 1-step skips alive across `done_when` Objectives. Unit tests verify this case.
 - **A `Waiting` Objective with `needs: []` somehow remaining `Waiting`.** `ObjectiveProgress::starting` starts all empty-`needs` Objectives as `Current`, and guarding `O.needs` non-empty avoids accidentally asking an orphaned unstarted Objective if state is malformed.
 - **A `done_by` Objective paired with a non-empty `done_when` (invalid by schema).** Schema validation already forbids setting both `done_by` and `done_when`. Checking `done_by.is_none()` alongside non-blank `done_when` makes the guard airtight even on hand-built test fixtures.
+
+## Answer
+
+Merged to `new-worlds/integration` as `1cc8b656` (commit `7ce7aeab`, verified under `77ccd38a` with `python build.py --no-browser`: `296` guardrail and `1372` integration tests passing, `850 / 850` spec coverage, `vale` clean).
+
+- **Frontier rule:** `askable_objectives` (`src/application/agents/objective_check/utils/prompt.rs`) now returns only `Current` `done_when` Objectives (with `done_by.is_none()`) and immediate next `Waiting` `done_when` Objectives whose `needs` are non-empty and all ended or `Current` with `done_when`.
+- **Proof rule:** Tightened `data/prompt_presets/objective_check/default.json` and `build_objective_check_question` to require recent prose / `<LatestMessage>` proof and reject speculation, stale passing mentions, and off-target substitutes.
+- **Specs & docs:** Updated `docs/specs/objectives.md` (Scenario 11 + HTTP test `test_objective_check_asks_only_the_active_frontier_http`), `CONTEXT.md`, and the reference docs.
+- **Outside check (`deepseek-v4.1-flash`, `design-round-1` replays):**
+  - `Achiever #69` (`away_from_the_grey_building` Current): frontier holds only `["away_from_the_grey_building", "monikas_house"]` (`where_is_the_base` omitted), returning `done: false` for both.
+  - `Killer #63` (`the_chase` stale quote): returned `done: false` for both `the_chase` and `the_bridge_lead`.
+  - `Killer #73`: `the_bridge_lead` still matched an unrelated `"No. The grey van"` line, confirming the sharper helicopter-specific `done_when` in [Ticket 40](40-build-simplify-the-pk-girl-flow.md).
