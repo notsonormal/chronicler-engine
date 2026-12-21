@@ -1,7 +1,7 @@
 # Build: cap story memory reasoning tokens to prevent length truncation
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -44,3 +44,31 @@ Stop `story_memory` calls from hitting `finish_reason: length` because of runawa
 
 - **Provider ignores `reasoning_effort` on `story_memory`.** If OpenCode Go ignores `"none"` or `"low"` on this model, report the exact wire response and stop before adding a model-specific hack.
 - **Too-small `max_tokens` cuts valid memory entries.** Verify the budget comfortably fits a full batch summary plus card changes.
+
+## Answer
+
+Built on branch `new-worlds/42-story-memory-cap`.
+
+### Design
+
+Added `CallSettings::reasoning_effort`, taken from the Connection by `CallSettings::new` and sent by the transport as the flat `reasoning_effort` field. `ChatCompletionRequest` no longer carries a second copy of it. `Job::story_memory_call` sets `ReasoningEffort::Off` for the story memory writer; every other call keeps its Connection's effort. The writer keeps the Connection's Max output tokens (or the room left in the window) as `max_tokens`, because the truncation came from reasoning spending that completion budget. No prompt context is removed.
+
+Added transport/provider tests for the payload (`none` with the override and `low` without it), and Scenario 45 of `docs/specs/story_memory.md` covers the writer call's reasoning off, Max output tokens and the narrator's Connection effort.
+
+### Outside check
+
+Replayed the exact S1 Achiever call 134 prompt against `opencode-go-deepseek-v4.1-flash` 3 times with reasoning off (total list cost of the 3 after calls: `$0.00386269`).
+
+| Run | finish_reason | completion_tokens | reasoning_tokens | cost |
+|---|---|---:|---:|---:|
+| Before, call 134 (failed) | `length` | 13964 | 13364 | `$0.02030033` |
+| Before, call 135 retry (succeeded) | `stop` | 4060 | 3242 | `$0.00502865` |
+| After repeat 1 | `stop` | 688 | 0 | `$0.00304635` |
+| After repeat 2 | `stop` | 386 | 0 | `$0.00030617` |
+| After repeat 3 | `stop` | 726 | 0 | `$0.00051017` |
+
+Before rows come from the stored evidence. After rows are live replays of the call 134 payload with `reasoning_effort` set to `"none"`.
+
+### Gate
+
+`python build.py` (full gate, including browser): passed. Log `logs/build_20261221_125213_336426.log`: guardrails 296 passed, integration 1376 passed, browser 13 passed.

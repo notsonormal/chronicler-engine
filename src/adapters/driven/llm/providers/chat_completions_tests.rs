@@ -5,7 +5,7 @@ use crate::domain::model::agent::Role;
 use crate::domain::model::game::GameId;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::llm_backend::LlmBackendType;
-use crate::domain::model::settings::LlmConnection;
+use crate::domain::model::settings::{LlmConnection, ReasoningEffort};
 use crate::error::{EngineError, LlmFailure};
 use crate::test_support::chat_completions_mock::{ChatCompletionsMock, STUB_ANSWER};
 
@@ -322,6 +322,53 @@ fn chat_completions_complete_sends_the_call_settings() {
     assert_eq!(body["temperature"], 0.6);
     assert_eq!(body["top_p"], 0.8);
     assert_eq!(body["top_k"], 40);
+}
+
+fn connection_at_effort(endpoint: &ChatCompletionsMock, effort: ReasoningEffort) -> LlmConnection {
+    LlmConnection {
+        reasoning_effort: Some(effort),
+        ..endpoint.connection(LlmBackendType::OpenCodeGo, "deepseek-v4.1-flash")
+    }
+}
+
+#[test]
+fn chat_completions_call_settings_reasoning_effort_overrides_the_connection() {
+    let endpoint = ChatCompletionsMock::start();
+    let connection = connection_at_effort(&endpoint, ReasoningEffort::Low);
+    let backend = ChatCompletionsBackend::from_config(&connection);
+    let settings = CallSettings {
+        reasoning_effort: Some(ReasoningEffort::Off),
+        ..CallSettings::new(connection, 13_964)
+    };
+
+    backend
+        .complete(
+            CallPurpose::Role(Role::StoryMemory),
+            &PromptPart::system_and_user("system", "user"),
+            &settings,
+        )
+        .unwrap();
+
+    let body = endpoint.received_body();
+    assert_eq!(body["reasoning_effort"], "none");
+    assert_eq!(body["max_tokens"], 13_964);
+}
+
+#[test]
+fn chat_completions_call_settings_keep_the_reasoning_effort_of_the_connection() {
+    let endpoint = ChatCompletionsMock::start();
+    let connection = connection_at_effort(&endpoint, ReasoningEffort::Low);
+    let backend = ChatCompletionsBackend::from_config(&connection);
+
+    backend
+        .complete(
+            CallPurpose::Role(Role::Narrator),
+            &PromptPart::system_and_user("system", "user"),
+            &CallSettings::new(connection, 512),
+        )
+        .unwrap();
+
+    assert_eq!(endpoint.received_body()["reasoning_effort"], "low");
 }
 
 fn settings_of_game(game: Option<u64>) -> CallSettings {
