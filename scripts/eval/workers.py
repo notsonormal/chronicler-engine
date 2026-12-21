@@ -1,6 +1,6 @@
 """The worker threads of a replay and of a scoring pass.
 
-The workers take the pending items in order and write one JSONL row per finished item as
+The workers take the ready items from a queue and write one JSONL row per finished item as
 it comes, so a stopped trial continues where it stopped. A ``TrialStop`` (the budget,
 repeated provider failures, a call without a cost) stops every worker before its next
 item. An exception that nothing else catches is a stop too, with its message: a worker
@@ -23,35 +23,66 @@ class WorkersOutcome:
     stop: str | None = None
 
 
-def run_workers(items, work, key_of, path, workers):
+class StaticQueue:
+    """The pending items in order, each one ready as soon as the worker asks."""
+
+    def __init__(self, items):
+        self.pending = list(reversed(items))
+
+    def next_ready(self, append_row):
+        return self.pending.pop() if self.pending else None
+
+    def record(self, item, row, append_row):
+        pass
+
+
+def run_workers(items, work, key_of, path, workers, queue=None):
     """``work(item)`` returns the row to append to ``path``."""
-    pending = list(reversed(items))
+    queue = queue or StaticQueue(items)
     outcome = WorkersOutcome()
-    lock = threading.Lock()
+    condition = threading.Condition()
+    active = 0
+    done = False
 
-    def next_item():
-        with lock:
-            if outcome.stop or not pending:
-                return None
-            return pending.pop()
-
-    def stop(reason):
-        with lock:
-            outcome.stop = outcome.stop or reason
+    def append_row(row):
+        append_jsonl(path, row)
+        outcome.rows.append(row)
 
     def take_items():
-        while (item := next_item()) is not None:
+        nonlocal active, done
+        while True:
+            with condition:
+                while True:
+                    if outcome.stop or done:
+                        return
+                    item = queue.next_ready(append_row)
+                    if item is not None:
+                        break
+                    if active == 0:
+                        done = True
+                        condition.notify_all()
+                        return
+                    condition.wait()
+                active += 1
             try:
                 row = work(item)
             except TrialStop as error:
-                stop(str(error))
+                with condition:
+                    active -= 1
+                    outcome.stop = outcome.stop or str(error)
+                    condition.notify_all()
                 return
             except Exception as error:  # noqa: BLE001 - recorded as the stop, never lost
-                stop(f"{type(error).__name__} on {key_of(item)}: {error}")
+                with condition:
+                    active -= 1
+                    outcome.stop = outcome.stop or f"{type(error).__name__} on {key_of(item)}: {error}"
+                    condition.notify_all()
                 return
-            with lock:
-                append_jsonl(path, row)
-                outcome.rows.append(row)
+            with condition:
+                active -= 1
+                append_row(row)
+                queue.record(item, row, append_row)
+                condition.notify_all()
 
     threads = [threading.Thread(target=take_items) for _ in range(max(1, workers))]
     for thread in threads:

@@ -53,10 +53,12 @@ A pack is the folder `trial-<repeat>/`. A blind playtest writes it as `<out>/<st
 | `story.json` | The Messages of the Game, with the Swipe state of each one. |
 | `run.json` | The Game, the Cycles played, the tokens, the restarts, and the reason the run stopped. |
 | `summary.json` | The numbers that `compare` reads. |
-| `objectives.json` | For each Objective of the World: its status, the Message where it became `current`, the Message where it ended, and its Narrations. Only for a World with Objectives. |
+| `objectives.json` | For each Objective of the World: its status, the Message where it became `current`, the Message where it ended, its Narrations, and for a done Objective its `quote`, `quote_at` and `quote_age`. Only for a World with Objectives. |
 | pack.md | The report to read first: the setup, the summary, the Objectives, the failures and cuts, the waits, and the story. |
 
 The script reads the `objectives` map (`waiting`, `current`, `done`, `skipped`) from each Swipe state and reads the World's Objectives from `data/worlds/<world>/objectives.json`. An Objective ends at the first Message whose state marks it `done` or `skipped`. The script counts each Objective's Narrations while `current` and flags any count the state does not confirm. An event Narration is counted separately, because the engine does not count it.
+
+For a done Objective, `quote` is the completion quote of its Swipe state, `quote_at` is the Message that holds it and `quote_age` is the difference in Message ids. The Quote column of the pack report shows `#<quote_at> (<age> old, stale)` when the age is above 4 Messages. It shows `not found` when no Message holds the quote and `-` when the state has no quote. The quote texts are listed under the table.
 
 An Objective that no Message reached shows "not reached", and the Objective that the Game started on shows "start". `summary.json` and `compare` also hold the longest stretch of Messages with no Objective done. `trial.py run`, `trial.py export`, `trial.py rebuild` and `blind_playtest.py` all write this record.
 

@@ -1,7 +1,7 @@
 # Build: show the age of each Objective check quote in a trial pack
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -45,3 +45,13 @@ A trial pack records which Objectives are done. For each of them, show the quote
 
 - **A quote spans two Messages or is heavily paraphrased.** The row says `not found`, which is a signal for a person to read the Message. It is not a failure of the pack.
 - **An older Swipe state has no `quote` field (packs from before Objectives quoted).** The column shows `-`, and the build does not fail.
+
+## Answer
+
+Built on branch `new-worlds/26-50-trial-tools`.
+
+- `objective_rows` (`scripts/trial.py`) now records `quote`, `quote_at` and `quote_age` for a done Objective. It finds the latest Message at or before the end whose normalised text holds the quote, or the best near match with `difflib.SequenceMatcher` (`autojunk=False`, matching-block share of the quote at least 0.85). An older Swipe state without a quote shows `-`.
+- `objective_lines` adds a Quote column with `#<message> (<age> old, stale)` when the age is above 4 Messages, `not found` when no Message holds the quote, and `-` when there is no quote. The quote texts are listed under the table with whitespace joined.
+- Tests in `scripts/tests/test_trial.py` cover an exact quote, a paraphrased quote, a lightly paraphrased quote in a long Message, an unrelated long Message, a quote after the end, the latest of two Messages, no match, age 4 not stale, age 5 stale, a quote with line breaks, and an old state without a quote.
+- **Outside check:** `s1/achiever/trial-1` gives `the_small_window` at `#35`, 18 old and stale; `s2/explorer/trial-1` gives `where_is_the_base` at `#62`, 6 old and stale. Every other done Objective with a quote matches the Round-2 report's Quote source. The only differences are rows absent from the audit table: `an_evening_at_the_mall` in S1 Achiever (closed by `done_by` at `#15`) and the eight old done Objectives of S2 Explorer (`done_at` null, no quote).
+- **Gate:** `python build.py` passed; log `logs/build_20261221_133409_483837.log`.

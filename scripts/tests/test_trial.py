@@ -2557,6 +2557,139 @@ class ObjectiveRecordTests(unittest.TestCase):
         self.assertEqual(rows["side"]["narrations"], 1)
         self.assertTrue(rows["side"]["count_matches"])
 
+    def done_story(self, done_at, text_by_id, quote):
+        story = []
+        for entry_id in range(1, done_at + 1):
+            state_map = {"meet": {"state": "current", "narrations": entry_id - 1, "started_at": 0}}
+            if entry_id == done_at:
+                state_map = {"meet": {"state": "done", "started_at": 0, "ended_at": done_at, "quote": quote}}
+            story.append(objective_entry(entry_id, "Narration", None, keys=("meet",), state_map=state_map))
+        for entry_id, text in text_by_id.items():
+            story[entry_id - 1]["text"] = text
+        return story
+
+    def test_a_done_objectives_quote_is_found_in_the_latest_matching_message(self):
+        quote = "The gate stands open — and the lamps are lit."
+        story = self.done_story(
+            3,
+            {2: 'She says “The gate stands open - and the lamps are lit.” quietly.', 3: "Nothing else."},
+            quote,
+        )
+
+        rows = self.rows(story, keys=("meet",))
+
+        self.assertEqual(rows["meet"]["quote"], quote)
+        self.assertEqual((rows["meet"]["quote_at"], rows["meet"]["quote_age"]), (2, 1))
+
+    def test_a_paraphrased_quote_still_matches_a_message(self):
+        quote = "The gate stands open and the lamps are lit."
+        story = self.done_story(3, {2: "The gate stands open and the lamps are lighted."}, quote)
+
+        rows = self.rows(story, keys=("meet",))
+
+        self.assertEqual((rows["meet"]["quote_at"], rows["meet"]["quote_age"]), (2, 1))
+
+    def test_a_quote_no_message_holds_is_recorded_as_not_found(self):
+        quote = "Cassie walks free."
+        story = self.done_story(3, {2: "Rain falls on the empty street."}, quote)
+
+        rows = self.rows(story, keys=("meet",))
+
+        self.assertEqual(rows["meet"]["quote"], quote)
+        self.assertIsNone(rows["meet"]["quote_at"])
+        self.assertIsNone(rows["meet"]["quote_age"])
+
+    def test_a_stale_quote_gets_its_age_and_the_stale_flag(self):
+        quote = "Cassie walks free."
+        story = self.done_story(6, {1: "Cassie walks free."}, quote)
+        record = self.record(story, keys=("meet",))
+
+        lines = "\n".join(trial.objective_lines(types.SimpleNamespace(objective_record=record)))
+
+        self.assertIn("| `meet` | start | #6 | 5 | 0 | #1 (5 old, stale) |", lines)
+        self.assertIn("- `meet`: Cassie walks free.", lines)
+
+    def test_a_lightly_paraphrased_quote_in_a_long_message_matches(self):
+        quote = "The gate stands open and the lamps are lit."
+        filler = "The caravan rolled east through the afternoon, and the dust followed it like a slow brown river. " * 25
+        story = self.done_story(
+            3,
+            {2: filler + "The gate stands open and the lamps are lighted. " + filler},
+            quote,
+        )
+
+        rows = self.rows(story, keys=("meet",))
+
+        self.assertEqual((rows["meet"]["quote_at"], rows["meet"]["quote_age"]), (2, 1))
+
+    def test_an_unrelated_long_message_does_not_match_a_quote(self):
+        quote = "The gate stands open and the lamps are lit."
+        filler = "The caravan rolled east through the afternoon, and the dust followed it like a slow brown river. " * 25
+        story = self.done_story(3, {2: filler}, quote)
+
+        rows = self.rows(story, keys=("meet",))
+
+        self.assertIsNone(rows["meet"]["quote_at"])
+        self.assertIsNone(rows["meet"]["quote_age"])
+
+    def test_a_message_after_the_end_holding_the_quote_is_never_matched(self):
+        quote = "Cassie walks free."
+        story = self.done_story(2, {1: "Nothing here."}, quote)
+        story.append(
+            objective_entry(
+                3,
+                "Narration",
+                None,
+                keys=("meet",),
+                state_map={"meet": {"state": "done", "started_at": 0, "ended_at": 2, "quote": quote}},
+            )
+        )
+        story[2]["text"] = "Cassie walks free."
+
+        rows = self.rows(story, keys=("meet",))
+
+        self.assertEqual(rows["meet"]["done_at"], 2)
+        self.assertIsNone(rows["meet"]["quote_at"])
+
+    def test_the_latest_message_before_the_end_that_holds_the_quote_is_taken(self):
+        quote = "Cassie walks free."
+        story = self.done_story(4, {1: "Cassie walks free.", 3: "Then Cassie walks free. At last."}, quote)
+
+        rows = self.rows(story, keys=("meet",))
+
+        self.assertEqual((rows["meet"]["quote_at"], rows["meet"]["quote_age"]), (3, 1))
+
+    def test_an_age_of_four_is_not_stale(self):
+        quote = "Cassie walks free."
+        story = self.done_story(5, {1: "Cassie walks free."}, quote)
+        record = self.record(story, keys=("meet",))
+
+        lines = "\n".join(trial.objective_lines(types.SimpleNamespace(objective_record=record)))
+
+        self.assertIn("| `meet` | start | #5 | 4 | 0 | #1 (4 old) |", lines)
+        self.assertNotIn("stale", lines)
+
+    def test_a_quote_with_line_breaks_is_joined_in_the_quote_list(self):
+        quote = "Cassie walks\nfree."
+        story = self.done_story(3, {1: "Cassie walks free."}, quote)
+        record = self.record(story, keys=("meet",))
+
+        lines = "\n".join(trial.objective_lines(types.SimpleNamespace(objective_record=record)))
+
+        self.assertIn("- `meet`: Cassie walks free.", lines)
+
+    def test_an_old_done_state_without_a_quote_shows_a_dash(self):
+        story = [
+            objective_entry(1, "Narration", None, keys=("meet",), state_map={"meet": {"state": "current", "narrations": 0, "started_at": 0}}),
+            objective_entry(2, "Narration", None, keys=("meet",), state_map={"meet": {"state": "done"}}),
+        ]
+        record = self.record(story, keys=("meet",))
+
+        lines = "\n".join(trial.objective_lines(types.SimpleNamespace(objective_record=record)))
+
+        self.assertIn("| `meet` | start | #2 | 1 | 0 | - |", lines)
+        self.assertNotIn("Quotes:", lines)
+
 
 class ObjectivePackTests(unittest.TestCase):
     def setUp(self):
@@ -2611,7 +2744,7 @@ class ObjectivePackTests(unittest.TestCase):
         self.assertEqual(rows["hide"]["became_current"], "not reached")
         report = (pack / "pack.md").read_text(encoding="utf-8")
         self.assertIn("## Objectives", report)
-        self.assertIn("| `hide` | not reached | - | - | - |", report)
+        self.assertIn("| `hide` | not reached | - | - | - | - |", report)
         summary = json.loads((pack / "summary.json").read_text(encoding="utf-8"))
         self.assertEqual(summary["objectives"]["not_reached"], ["hide"])
         compare = trial.compare_packs([pack], pack.parent / "compare.md").read_text(encoding="utf-8")
