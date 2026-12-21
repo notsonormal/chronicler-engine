@@ -1,7 +1,7 @@
 # Research: audit the known defects the Go version inherited from Rust
 
 Type: research
-Status: open
+Status: claimed
 Blocked by: 21, 27
 
 ## Question

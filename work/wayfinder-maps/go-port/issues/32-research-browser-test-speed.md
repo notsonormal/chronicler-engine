@@ -1,7 +1,7 @@
 # Research: where the browser test time goes and what would cut it
 
 Type: research
-Status: open
+Status: claimed
 Blocked by: 21
 
 ## Question
