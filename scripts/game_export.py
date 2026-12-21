@@ -17,6 +17,7 @@ import os
 import shutil
 import sqlite3
 import subprocess
+from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Literal
@@ -116,8 +117,9 @@ def detect_db_kind(
     if binary is not None:
         return "go"
     resolved = Path(db_path).expanduser().resolve()
-    conn = sqlite3.connect(f"file:{resolved}?mode=ro", uri=True)
+    conn = None
     try:
+        conn = sqlite3.connect(f"file:{resolved}?mode=ro", uri=True)
         tables = {
             row[0]
             for row in conn.execute(
@@ -127,7 +129,8 @@ def detect_db_kind(
     except sqlite3.Error as error:
         raise ExportError(f"cannot inspect database {db_path}: {error}") from error
     finally:
-        conn.close()
+        if conn is not None:
+            conn.close()
     if tables & RUST_MARKER_TABLES:
         return "rust"
     if tables & GO_MARKER_TABLES:
@@ -204,6 +207,18 @@ def _raw_json_text(value: object) -> str:
     if isinstance(value, str):
         return value
     return json.dumps(value)
+
+
+def normalize_timestamp(value: str) -> str:
+    """Normalize RFC3339Nano timestamps to fixed-width UTC microseconds so string order matches time order."""
+    if not value:
+        return value
+    parsed = datetime.fromisoformat(value)
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    else:
+        parsed = parsed.astimezone(timezone.utc)
+    return parsed.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
 
 def normalize_swipe_state(state: dict | None) -> dict:
@@ -328,7 +343,7 @@ def normalize_story(export: dict, *, include_attachments: bool = True) -> list[d
             "id": message["id"],
             "message_type": message_type,
             "kind": message.get("kind", ""),
-            "timestamp": message["timestamp"],
+            "timestamp": normalize_timestamp(message["timestamp"]),
             "swipe_index": swipe["index"],
             "text": swipe.get("text", ""),
             "event_header": event_header,
@@ -378,7 +393,7 @@ def normalize_llm_message(msg: dict) -> dict:
         "raw_response_json": _raw_json_text(msg.get("raw_response")),
         "parsed_response": msg.get("parsed_text", ""),
         "error_message": msg.get("error") or None,
-        "created_at": msg["at"],
+        "created_at": normalize_timestamp(msg["at"]),
         "game_id": msg.get("game_id"),
         "call_kind": msg.get("kind"),
         "unprompted_entries": json.dumps(msg.get("unprompted_entries") or []),
@@ -609,11 +624,15 @@ def parse_connection_edit_form(html_body: str, *, fallback_provider: str | None 
     parser.close()
     if "conn_provider" not in parser.fields and fallback_provider:
         parser.fields["conn_provider"] = fallback_provider
-    for required in ("conn_name", "conn_provider"):
+    for required in ("conn_name", "conn_provider", "conn_model"):
         if not parser.fields.get(required):
             raise ExportError(
                 f"the Connection edit form did not contain `{required}`"
             )
+    if "conn_api_key" not in parser.fields:
+        raise ExportError(
+            "the Connection edit form did not contain `conn_api_key`"
+        )
     return parser.fields
 
 
@@ -686,6 +705,10 @@ class StaticExportSource:
 
     def game_story(self, game_id: int) -> list[dict]:
         return normalize_story(self.export_game(game_id), include_attachments=True)
+
+    def opening_message_id(self, game_id: int) -> int | None:
+        story = self.story_rows(game_id)
+        return story[0]["id"] if story else None
 
     def all_calls(self, game_id: int) -> list[dict]:
         export = self.export_game(game_id)
@@ -771,6 +794,10 @@ class GoExportSource:
 
     def game_story(self, game_id: int) -> list[dict]:
         return normalize_story(self.export_game(game_id), include_attachments=True)
+
+    def opening_message_id(self, game_id: int) -> int | None:
+        story = self.story_rows(game_id)
+        return story[0]["id"] if story else None
 
     def all_calls(self, game_id: int) -> list[dict]:
         export = self.export_game(game_id)

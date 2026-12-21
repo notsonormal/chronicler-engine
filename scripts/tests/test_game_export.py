@@ -13,6 +13,7 @@ import argparse
 import json
 import os
 import shutil
+import socket
 import sqlite3
 import stat
 import subprocess
@@ -33,7 +34,9 @@ sys.path.insert(0, str(HERE))
 
 import blind_playtest  # noqa: E402
 import case_builders  # noqa: E402
+import case_sets  # noqa: E402
 import game_export  # noqa: E402
+import loop as eval_loop  # noqa: E402
 import trial  # noqa: E402
 from test_trial import FakeClock, write_setup  # noqa: E402
 
@@ -305,7 +308,15 @@ def sample_export(
                     "starting_room_id": "hall",
                     "text": "The hall stands silent.",
                     "characters": ["alec"],
-                }
+                },
+                {
+                    "id": "courtyard_start",
+                    "name": "Courtyard",
+                    "description": "",
+                    "starting_room_id": "hall",
+                    "text": "The courtyard is empty.",
+                    "characters": ["alec"],
+                },
             ],
             "objectives": [],
             "persona": {
@@ -428,13 +439,17 @@ def mock_edit_form_html(
     )
 
 
-def write_fake_go_cli(directory: Path, state_path: Path) -> Path:
+def write_fake_go_cli(directory: Path, state_path: Path, log_path: Path | None = None) -> Path:
     script = directory / "fake_chronicler.py"
     script.write_text(
         f"""#!/usr/bin/env python3
 import json, sys
 from pathlib import Path
 args = sys.argv[1:]
+log_path = {str(log_path) if log_path is not None else None!r}
+if log_path is not None:
+    with Path(log_path).open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(args) + "\\n")
 if args == ["export", "--help"]:
     print("usage: chronicler export --db <path> (--game <id|active> | --list-games)")
     sys.exit(0)
@@ -464,6 +479,7 @@ class FakeGoEnv:
     def __init__(self, directory: Path):
         self.directory = directory
         self.state_path = directory / "state.json"
+        self.log_path = directory / "cli_args.jsonl"
         self.db_path = directory / "go.sqlite"
         self.db_path.write_bytes(b"not-a-real-sqlite-opened-by-python")
         self.requests: list[tuple[str, str, dict | None]] = []
@@ -473,7 +489,7 @@ class FakeGoEnv:
             "games": {"1": sample_export(game_id=1)},
         }
         self._save()
-        self.binary = write_fake_go_cli(directory, self.state_path)
+        self.binary = write_fake_go_cli(directory, self.state_path, self.log_path)
 
     def _save(self):
         self.state_path.write_text(json.dumps(self.state), encoding="utf-8")
@@ -512,6 +528,19 @@ class FakeGoEnv:
         if method == "POST" and path.startswith("/games/") and path.endswith("/switch"):
             gid = int(path.split("/")[2])
             self.state["active_game_id"] = gid
+            self._save()
+            return 200, ""
+        if method == "POST" and path.startswith("/message/") and "/swipe/" in path:
+            parts = path.strip("/").split("/")
+            msg_id = int(parts[1])
+            swipe_index = int(parts[3])
+            gid = int(headers["X-Chronicler-Game"])
+            game = self.state["games"][str(gid)]
+            for message in game["story"]:
+                if message["id"] == msg_id:
+                    message["active_swipe_index"] = swipe_index
+                    for swipe in message["swipes"]:
+                        swipe["active"] = swipe["index"] == swipe_index
             self._save()
             return 200, ""
         if method == "POST" and path == "/autoplay":
@@ -851,6 +880,224 @@ class GameExportUnitTests(unittest.TestCase):
             compare_path = trial.compare_packs([pack, pack], tmp / "compare.md")
             self.assertTrue(compare_path.is_file())
 
+    def test_opening_message_id_and_scenario_swipe_in_cmd_run(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            env = FakeGoEnv(tmp)
+            env.state["games"]["2"] = sample_export(game_id=2, story=[], calls=[])
+            env._save()
+            source = game_export.GoExportSource(env.binary, env.db_path)
+            self.assertEqual(source.opening_message_id(1), 1)
+            self.assertIsNone(source.opening_message_id(2))
+
+            out = tmp / "out"
+            setup_path = write_setup(
+                tmp,
+                {
+                    "world": "death_flag",
+                    "persona": "leon_blackwood",
+                    "mode": "novel",
+                    "perspective": "third",
+                    "tense": "past",
+                    "scenario": "courtyard_start",
+                    "presets": {
+                        "system": "system_default",
+                        "impersonate": "impersonate_default",
+                        "quantifier": "quantifier_default",
+                        "options": "options_default",
+                    },
+                    "connections": {"narration": "mock-main", "quantifier": "mock-main"},
+                    "cycles": 1,
+                    "token_limit": 100000,
+                    "restart_limit": 1,
+                    "repeats": 1,
+                    "out": str(out),
+                },
+            )
+            poison = lambda *_a, **_kw: (_ for _ in ()).throw(AssertionError("sqlite touched"))
+            trial.cmd_run(
+                argparse.Namespace(
+                    setup=str(setup_path),
+                    base="http://fake",
+                    db=str(env.db_path),
+                    binary=str(env.binary),
+                    data=None,
+                    cycles=1,
+                    timeout=60,
+                ),
+                transport=env.transport,
+                connect=poison,
+                clock=FakeClock(),
+            )
+            self.assertIn(("POST", "/message/1/swipe/1", {}), env.requests)
+            setup_json = json.loads((out / "trial-1" / "setup.json").read_text(encoding="utf-8"))
+            self.assertEqual(setup_json["scenario"], "courtyard_start")
+
+    def test_require_go_binary_and_run_export_error_cases(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            missing = tmp / "does-not-exist"
+            with self.assertRaises(game_export.ExportError):
+                game_export.require_go_binary(missing)
+
+            bad_help = tmp / "bad_help.py"
+            bad_help.write_text("#!/usr/bin/env python3\nimport sys\nsys.exit(1)\n", encoding="utf-8")
+            bad_help.chmod(bad_help.stat().st_mode | stat.S_IEXEC)
+            with mock.patch.dict(os.environ, {"CHRONICLER_GO_BIN": str(bad_help)}):
+                with self.assertRaises(game_export.ExportError):
+                    game_export.require_go_binary()
+            with mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("CHRONICLER_GO_BIN", None)
+                with mock.patch.object(game_export.shutil, "which", return_value=None):
+                    with self.assertRaises(game_export.ExportError):
+                        game_export.require_go_binary()
+
+            env = FakeGoEnv(tmp)
+            with mock.patch.dict(os.environ, {"CHRONICLER_GO_BIN": str(env.binary)}):
+                self.assertEqual(game_export.require_go_binary(), str(env.binary))
+
+            with self.assertRaises(game_export.ExportError):
+                game_export.run_export(missing, env.db_path, list_games=True)
+            with self.assertRaises(game_export.ExportError):
+                game_export.run_export(bad_help, env.db_path, list_games=True)
+            with self.assertRaises(game_export.ExportError):
+                game_export.run_export(env.binary, env.db_path)
+
+            bad_json = tmp / "bad_json.py"
+            bad_json.write_text("#!/usr/bin/env python3\nprint('not-json')\n", encoding="utf-8")
+            bad_json.chmod(bad_json.stat().st_mode | stat.S_IEXEC)
+            with self.assertRaises(game_export.ExportError):
+                game_export.run_export(bad_json, env.db_path, game=1)
+
+            bad_shape = tmp / "bad_shape.py"
+            bad_shape.write_text("#!/usr/bin/env python3\nprint('{\"ok\": true}')\n", encoding="utf-8")
+            bad_shape.chmod(bad_shape.stat().st_mode | stat.S_IEXEC)
+            with self.assertRaises(game_export.ExportError):
+                game_export.run_export(bad_shape, env.db_path, list_games=True)
+
+    def test_set_history_size_clears_max_history_tokens_when_none(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            env = FakeGoEnv(tmp)
+            env.state["games"]["1"]["settings"]["connections"][0]["max_history_tokens"] = 8192
+            env._save()
+            source = game_export.GoExportSource(env.binary, env.db_path)
+            client = trial.ProbeClient("http://fake", env.transport)
+            setup = {"connections": {"narration": "mock-main"}, "history_tokens": None}
+            source.set_history_size(setup, client, trial.TrialRequest)
+            self.assertEqual(
+                [(m, p) for m, p, _ in env.requests],
+                [
+                    ("GET", "/fragment/connections/mock-main/edit"),
+                    ("POST", "/connections/mock-main/edit"),
+                ],
+            )
+            self.assertEqual(env.requests[1][2]["conn_max_history_tokens"], "")
+            self.assertNotIn(
+                "max_history_tokens", env.state["games"]["1"]["settings"]["connections"][0]
+            )
+
+            env.requests.clear()
+            source.set_history_size(setup, client, trial.TrialRequest)
+            self.assertEqual(env.requests, [])
+
+    def test_eval_loop_cases_from_calls_with_binary_and_data(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            env = FakeGoEnv(tmp)
+            data_dir = tmp / "custom_data"
+            data_dir.mkdir()
+            cases_root = tmp / "cases"
+            with mock.patch.object(case_sets, "CASES_ROOT", cases_root):
+                with mock.patch.object(
+                    sqlite3, "connect", side_effect=AssertionError("sqlite touched")
+                ):
+                    exit_code = eval_loop.main(
+                        [
+                            "cases",
+                            "from-calls",
+                            str(env.db_path),
+                            "--name",
+                            "go-calls",
+                            "--source-commit",
+                            "abc123",
+                            "--binary",
+                            str(env.binary),
+                            "--data",
+                            str(data_dir),
+                        ]
+                    )
+            self.assertEqual(exit_code, 0)
+            set_meta = json.loads((cases_root / "go-calls" / "set.json").read_text(encoding="utf-8"))
+            self.assertEqual(set_meta["cases"], 2)
+            cli_calls = [
+                json.loads(line)
+                for line in env.log_path.read_text(encoding="utf-8").splitlines()
+            ]
+            self.assertTrue(
+                any("--data" in argv and str(data_dir) in argv for argv in cli_calls)
+            )
+
+    def test_detect_db_kind_raises_export_error_on_missing_or_unknown_path(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            with self.assertRaises(game_export.ExportError):
+                game_export.detect_db_kind(tmp / "missing.sqlite")
+            empty_db = tmp / "empty.sqlite"
+            sqlite3.connect(empty_db).close()
+            with self.assertRaises(game_export.ExportError):
+                game_export.detect_db_kind(empty_db)
+
+    def test_parse_connection_edit_form_requires_api_key_and_model(self):
+        full_html = mock_edit_form_html(api_key="")
+        parsed = game_export.parse_connection_edit_form(full_html, fallback_provider="mock")
+        self.assertEqual(parsed["conn_api_key"], "")
+
+        missing_key_html = full_html.replace('name="conn_api_key"', 'name="renamed_api_key"')
+        with self.assertRaises(game_export.ExportError):
+            game_export.parse_connection_edit_form(missing_key_html, fallback_provider="mock")
+
+        missing_model_html = full_html.replace('name="conn_model"', 'name="renamed_model"')
+        with self.assertRaises(game_export.ExportError):
+            game_export.parse_connection_edit_form(missing_model_html, fallback_provider="mock")
+
+        empty_model_html = mock_edit_form_html(model="")
+        with self.assertRaises(game_export.ExportError):
+            game_export.parse_connection_edit_form(empty_model_html, fallback_provider="mock")
+
+    def test_timestamps_normalized_and_compared_chronologically(self):
+        exp = sample_export()
+        exp["story"][0]["timestamp"] = "2026-12-21T01:00:00Z"
+        exp["story"][1]["timestamp"] = "2026-12-21T01:00:00.5Z"
+        exp["story"][2]["timestamp"] = "2026-12-21T03:00:00.123456789+02:00"
+        exp["llm_messages"][0]["at"] = "2026-12-21T01:00:00Z"
+        exp["llm_messages"][1]["at"] = "2026-12-21T01:00:00.5Z"
+
+        story = game_export.normalize_story(exp)
+        calls = [game_export.normalize_llm_message(m) for m in exp["llm_messages"]]
+        self.assertEqual(story[0]["timestamp"], "2026-12-21T01:00:00.000000Z")
+        self.assertEqual(story[1]["timestamp"], "2026-12-21T01:00:00.500000Z")
+        self.assertEqual(story[2]["timestamp"], "2026-12-21T01:00:00.123456Z")
+        self.assertLess(story[0]["timestamp"], story[1]["timestamp"])
+        self.assertEqual(calls[0]["created_at"], "2026-12-21T01:00:00.000000Z")
+        self.assertEqual(calls[1]["created_at"], "2026-12-21T01:00:00.500000Z")
+        self.assertLess(calls[0]["created_at"], calls[1]["created_at"])
+
+        mixed_story = [
+            {"id": 1, "text": "a", "timestamp": "2026-12-21T01:00:00Z", "message_type": '"Narration"', "impersonated": 0, "state": "{}"},
+            {"id": 2, "text": "b", "timestamp": "2026-12-21T01:00:00.5Z", "message_type": '"Input"', "impersonated": 0, "state": "{}"},
+        ]
+        call_at_zero = {
+            "id": 10,
+            "agent_name": "narrator",
+            "user_prompt": "",
+            "parsed_response": "unmatched",
+            "created_at": "2026-12-21T01:00:00Z",
+        }
+        self.assertEqual(trial.owner_entry(call_at_zero, mixed_story), 1)
+        call_at_half = {**call_at_zero, "created_at": "2026-12-21T01:00:00.5Z"}
+        self.assertEqual(trial.owner_entry(call_at_half, mixed_story), 2)
+
 
 class FixedPlayerProvider:
     def __init__(self, actions):
@@ -888,6 +1135,12 @@ def _wait_ready(proc: subprocess.Popen, base: str) -> None:
     raise RuntimeError(f"{base} did not become ready")
 
 
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
 class GoIntegrationTests(unittest.TestCase):
     go_bin: Path | None = None
     _tmpdir: tempfile.TemporaryDirectory | None = None
@@ -904,14 +1157,17 @@ class GoIntegrationTests(unittest.TestCase):
         out_bin = Path(cls._tmpdir.name) / "chronicler"
         env = dict(os.environ)
         env["PATH"] = f"{GO_PATH_PREFIX}:{env.get('PATH', '')}"
-        completed = subprocess.run(
-            ["go", "build", "-o", str(out_bin), "./cmd/chronicler"],
-            cwd=str(GO_REPO),
-            env=env,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        try:
+            completed = subprocess.run(
+                ["go", "build", "-o", str(out_bin), "./cmd/chronicler"],
+                cwd=str(GO_REPO),
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        except OSError as error:
+            raise unittest.SkipTest(f"cannot run go build: {error}") from error
         if completed.returncode != 0:
             raise unittest.SkipTest(f"cannot build Go binary: {completed.stderr.strip()}")
         cls.go_bin = out_bin
@@ -950,7 +1206,7 @@ class GoIntegrationTests(unittest.TestCase):
             settings_path.write_text(json.dumps(settings, indent=2), encoding="utf-8")
 
             db_path = tmp / "go.sqlite"
-            port = 19459
+            port = _free_port()
             base = f"http://127.0.0.1:{port}"
             proc = subprocess.Popen(
                 [
@@ -1024,7 +1280,6 @@ class GoIntegrationTests(unittest.TestCase):
                 self.assertEqual(run["cycles_played"], 2)
                 self.assertEqual(run["stop"]["reason"], "budget")
 
-                # Verify max_history_tokens landed via HTTP and keyed-conn kept its api_key.
                 exported = game_export.run_export(
                     self.go_bin, db_path, game="active", data_dir=data_dir
                 )

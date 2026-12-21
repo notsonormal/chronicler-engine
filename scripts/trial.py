@@ -62,7 +62,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Callable, NamedTuple
@@ -1408,6 +1408,13 @@ def call_kind(call, story):
     return "narration"
 
 
+def timestamp_key(value):
+    parsed = datetime.fromisoformat(value)
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
 def owner_entry(call, story):
     if call["agent_name"] == "quantifier":
         match = re.search(
@@ -1420,7 +1427,8 @@ def owner_entry(call, story):
         for entry in story:
             if probe in entry["text"]:
                 return entry["id"]
-    before = [entry for entry in story if entry["timestamp"] <= call["created_at"]]
+    call_time = timestamp_key(call["created_at"])
+    before = [entry for entry in story if timestamp_key(entry["timestamp"]) <= call_time]
     return before[-1]["id"] if before else None
 
 
@@ -2012,11 +2020,13 @@ def load_pack(folder):
     calls = read_calls(folder)
     by_entry = {entry["id"]: [] for entry in story}
     trailing = []
+    story_times = [(entry, timestamp_key(entry["timestamp"])) for entry in story]
     for call in calls:
         read_prompts(call)
         call["kind"] = call_kind(call, story)
         call["usage"] = usage_of(call)
-        before = [entry for entry in story if entry["timestamp"] <= call["created_at"]]
+        call_time = timestamp_key(call["created_at"])
+        before = [entry for entry, entry_time in story_times if entry_time <= call_time]
         call["cover"] = (
             history_cover(call, before) if call["kind"] in STORY_KINDS else None
         )
