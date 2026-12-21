@@ -34,7 +34,7 @@ use crate::domain::model::settings::{AppSettings, ResponseLength};
 
     <div class="preset-section">
         <h2>Objective Check Prompts</h2>
-        <p class="preset-section-desc">These prompts guide the Objective check call that reads the narrator's story to decide whether each unended Objective has happened.</p>
+        <p class="preset-section-desc">These prompts guide the Objective check call that reads the narrator's story to decide whether each askable Objective has happened.</p>
         {% for card in objective_check_cards %}
         {{ card }}
         {% endfor %}

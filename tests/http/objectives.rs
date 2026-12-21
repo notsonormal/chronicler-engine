@@ -635,3 +635,108 @@ async fn test_impersonate_does_not_call_objective_check_or_end_an_objective_http
         "Impersonate leaves done_when Objective current"
     );
 }
+
+// [docs/specs/objectives.md] SCENARIO: 11
+#[tokio::test]
+async fn test_objective_check_asks_only_the_active_frontier_http() {
+    let mut knock_done = timed_trigger("knock_done", "arrive", None, "unused");
+    knock_done.narration = None;
+
+    let world = WorldCard {
+        objectives: vec![
+            Objective {
+                done_by: Some("knock_done".to_string()),
+                ..objective("arrive", "Wait for the knock.", &[], &[])
+            },
+            Objective {
+                done_when: Some("The player opened the cellar.".to_string()),
+                ..objective("investigate", "Press toward the cellar.", &["arrive"], &[])
+            },
+            Objective {
+                done_when: Some("The player reached the gate.".to_string()),
+                ..objective("escape", "Drive toward the gate.", &["investigate"], &[])
+            },
+            Objective {
+                done_when: Some("Dawn broke over the road.".to_string()),
+                ..objective("dawn", "Wait for dawn.", &["escape"], &[])
+            },
+        ],
+        triggers: vec![knock_done],
+        ..TestWorld::minimal()
+    };
+    let data = TestDataBuilder::default_test().world(world).build();
+    let quote = "You slip past the cellar and reach the gate.";
+    let model = Arc::new(
+        ScriptedModel::new()
+            .turn("A heavy knock rattles the shutter.")
+            .turn(quote)
+            .objective_check(format!(
+                r#"[{{"key":"investigate","done":false}},{{"key":"escape","done":true,"quote":"{quote}"}}]"#
+            )),
+    );
+    let (app, state) = app_over(data, &model);
+
+    act(&app, &state, "look").await;
+
+    assert!(
+        calls_of(&model, Role::ObjectiveCheck).is_empty(),
+        "no Objective check call runs while only a done_by Objective is current"
+    );
+    assert_eq!(
+        debug_objectives(&state),
+        vec![
+            objective_view("arrive", DebugObjectiveState::Done),
+            objective_view(
+                "investigate",
+                DebugObjectiveState::Current { narrations: 0 }
+            ),
+            objective_view("escape", DebugObjectiveState::Waiting),
+            objective_view("dawn", DebugObjectiveState::Waiting),
+        ]
+    );
+
+    act(&app, &state, "reach the gate").await;
+
+    let checks = calls_of(&model, Role::ObjectiveCheck);
+    assert_eq!(checks.len(), 1, "one Objective check call runs on frontier");
+    let prompt = checks[0].user_prompt();
+    let block_start = prompt
+        .find("<ObjectiveCheck>")
+        .expect("<ObjectiveCheck> block present");
+    let question_block = &prompt[block_start..];
+    assert!(
+        question_block.contains("\"investigate\"") && question_block.contains("\"escape\""),
+        "frontier asks current and immediate next done_when Objectives: {question_block}"
+    );
+    assert!(
+        !question_block.contains("\"dawn\"") && !question_block.contains("\"arrive\""),
+        "frontier omits two-hops-ahead and ended Objectives: {question_block}"
+    );
+
+    let debug_json: serde_json::Value =
+        serde_json::from_str(&fetch_body(&app, "/debug/state").await)
+            .expect("/debug/state answers JSON");
+    assert_eq!(
+        debug_json["objectives"],
+        serde_json::json!([
+            {
+                "key": "arrive",
+                "state": "done",
+            },
+            {
+                "key": "investigate",
+                "state": "skipped",
+            },
+            {
+                "key": "escape",
+                "state": "done",
+                "quote": quote,
+            },
+            {
+                "key": "dawn",
+                "state": "current",
+                "narrations": 0,
+            },
+        ])
+    );
+}

@@ -182,7 +182,7 @@ The Agent that reads the new text of a generation for the Characters present and
 _Avoid_: Scorer, evaluator
 
 **Objective check**:
-The Agent that reads the narrator's story after a Narration, event Narration, or Retrigger. It judges each unended Objective with a `done_when` sentence and quotes the proof.
+The Agent that reads the narrator's story after a Narration, event Narration, or Retrigger. It judges each `current` or immediate next Objective with a `done_when` sentence and quotes the proof.
 
 **Role**:
 A kind of model call that the engine makes, with its own health: Narrator, Quantifier, Objective check, Options, Trigger or Story memory. Each Agent has a Role, but not every Role belongs to an Agent.
