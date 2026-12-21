@@ -1589,7 +1589,6 @@ def quote_match_ratio(needle, text):
 
 
 def quote_source_in(story, done_at, quote):
-    """The latest Message at or before ``done_at`` that holds ``quote``, or the best near match."""
     needle = normalize_quote_text(quote)
     if not needle:
         return None

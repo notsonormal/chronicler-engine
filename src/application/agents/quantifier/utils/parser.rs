@@ -45,8 +45,7 @@ where
     serde_json::Value::deserialize(deserializer).map(Some)
 }
 
-/// Any value but a non-blank string or `null` reads as an answer that left the field out, so a slip in
-/// this optional field never costs the Characters or the movement.
+/// A slip in this optional field never costs the Characters or the movement.
 fn added_room_region_of(value: Option<serde_json::Value>) -> AddedRoomRegion {
     match value {
         Some(serde_json::Value::Null) => AddedRoomRegion::Outside,

@@ -23,7 +23,6 @@ pub struct ChatCompletionsBackend {
     base_url: String,
     api_key: Option<String>,
     model: String,
-    /// Empty when the provider has no routing.
     provider_order: Vec<String>,
     pin_provider_order: bool,
 }

@@ -13,7 +13,6 @@ pub struct QuantifierResult {
     pub new_room_region: AddedRoomRegion,
 }
 
-/// The Region that the Quantifier gives an added Room.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum AddedRoomRegion {
     /// The answer did not name a Region: the added Room joins the Region of the Room that the

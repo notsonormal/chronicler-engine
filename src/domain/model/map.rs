@@ -21,7 +21,6 @@ impl MapDef {
         self.rooms_with_region().map(|(_, room)| room)
     }
 
-    /// Every Room of the map next to the Region that holds it.
     pub fn rooms_with_region(&self) -> impl Iterator<Item = (&Region, &Room)> {
         self.overworld
             .regions

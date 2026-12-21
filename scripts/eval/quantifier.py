@@ -71,7 +71,6 @@ MOVEMENT_FIELD = "movement"
 OBJECTIVE_DONE_FIELD = "objective_done"
 ANSWER_FIELDS = (CHARACTERS_FIELD, MOVEMENT_FIELD, OBJECTIVE_DONE_FIELD)
 MOVEMENT_FIELDS = ("type", "destination", "new_room_description", "new_room_region")
-# A movement list holds these text fields first. The Region of the new Room comes after them and is optional.
 MOVEMENT_TEXT_FIELD_COUNT = 3
 REGION_OF_THE_CURRENT_ROOM = "OfTheCurrentRoom"
 REGION_OUTSIDE = "Outside"
@@ -157,8 +156,7 @@ def optional_text(value, field):
 
 
 def region_of(fields):
-    """The Region the answer names for a new place, as the engine's ``AddedRoomRegion``: a
-    missing field and any value but a name or ``null`` read as the current room's Region."""
+    """The engine's ``AddedRoomRegion`` for a new Room."""
     if "new_room_region" not in fields:
         return REGION_OF_THE_CURRENT_ROOM
     value = fields["new_room_region"]
@@ -372,7 +370,6 @@ USER_AFTER_DATA = "\n<CurrentRoom>\n"
 
 
 def split_user_data_block(user_text):
-    """The data block that starts the last user message of the full-story shape, and the rest."""
     found = user_text.find(USER_AFTER_DATA)
     if found < 0 or not user_text[: found + 1].endswith("\n\n"):
         raise RequestShapeError(
@@ -382,7 +379,6 @@ def split_user_data_block(user_text):
 
 
 def parse_quantifier_request(system_text, user_text):
-    """The data block of a Quantifier request, in the system message or at the start of the last user message."""
     if DATA_AT_START.match(user_text or ""):
         data, _ = split_user_data_block(user_text)
         characters, rooms, objectives, question = quantifier_data_of(data)

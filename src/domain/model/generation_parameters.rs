@@ -18,7 +18,6 @@ const TYPED_KEYS: [&str; 2] = ["temperature", "top_p"];
 pub struct GenerationParameters {
     pub temperature: Option<f64>,
     pub top_p: Option<f64>,
-    /// Other samplers, written into the request body as they are.
     pub custom: Map<String, Value>,
 }
 

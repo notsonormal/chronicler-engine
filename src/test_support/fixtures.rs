@@ -215,8 +215,6 @@ impl TestMap {
         }
     }
 
-    /// Two Regions of two Rooms each: "mall" holds `fountain` and `bookstore`, "valley" holds
-    /// `valley_road` and `rosa_gate`. No Room has exits.
     pub fn two_regions() -> MapDef {
         MapDef {
             overworld: Overworld {

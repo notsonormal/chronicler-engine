@@ -235,8 +235,6 @@ def done_detail(item, reason, row, yes=None, after_quote=None, extra=None):
 
 
 class DoneOutcome(NamedTuple):
-    """One Objective's answer: its item (or None), "yes", "yes" after the quote rule, and extra detail."""
-
     item: object
     yes: bool
     after_quote: bool
@@ -244,7 +242,6 @@ class DoneOutcome(NamedTuple):
 
 
 def done_criterion_rows(label, outcomes, row, reason, asks_quote=True):
-    """One verdict for each "done" criterion of each Objective that the request asked (a key of ``outcomes``)."""
     rows = []
     for criterion in DONE_CRITERIA:
         if not criterion.selects(label) or criterion.objective_id not in outcomes:
@@ -283,7 +280,6 @@ def done_verdicts(case, label, row, messages, reason):
 
 
 def objective_verdict_rows(cases, labels, outputs, requests):
-    """The "done" criteria of each answer of an ``objective`` case, with the ``parts`` answers joined."""
     try:
         answers = read_objective_answers(cases, outputs, requests, invalid_reason)
     except ObjectiveScoringError as error:

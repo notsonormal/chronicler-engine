@@ -474,7 +474,6 @@ FULL_STORY_DESCRIPTION = (
 
 
 def derived_set_source(args, source_set, description):
-    """The source of a set built from another set: its commit and its source, unless the command names them."""
     args.source_commit = args.source_commit or source_set.meta["source_commit"]
     args.source_commit_basis = args.source_commit_basis or (
         f"inherited from {source_set.name}: {source_set.meta['source_commit_basis']}"

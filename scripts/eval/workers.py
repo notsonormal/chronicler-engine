@@ -24,8 +24,6 @@ class WorkersOutcome:
 
 
 class StaticQueue:
-    """The pending items in order, each one ready as soon as the worker asks."""
-
     def __init__(self, items):
         self.pending = list(reversed(items))
 
@@ -37,8 +35,6 @@ class StaticQueue:
 
 
 def run_workers(queue, work, key_of, path, workers):
-    """``queue`` gives the ready items (``next_ready``) and learns the finished ones (``record``);
-    a list of items goes in a ``StaticQueue``. ``work(item)`` returns the row to append to ``path``."""
     outcome = WorkersOutcome()
     condition = threading.Condition()
     active = 0

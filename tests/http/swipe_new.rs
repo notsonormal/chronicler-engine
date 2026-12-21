@@ -42,8 +42,7 @@ async fn app_with_an_event_that_meets_gabriella() -> (axum::Router, AppState, u6
     app_with_an_event_whose_retry_reports(analysis_report(&[], None)).await
 }
 
-/// The event Narration meets Gabriella and moves nobody. `retry_report` is the Quantifier's
-/// answer to the event retry.
+/// `retry_report` is the Quantifier's answer to the event retry.
 async fn app_with_an_event_whose_retry_reports(
     retry_report: String,
 ) -> (axum::Router, AppState, u64) {

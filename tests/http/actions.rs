@@ -1816,7 +1816,7 @@ async fn test_trigger_loads_enter_event_narration_prompt_and_hold_on_retrigger_h
     assert_answers_nothing(post_action(&app, "look").await).await;
     assert!(wait_settled(&state, 2000).await);
 
-    // Trigger ran on the main narration; delete the first event narration so main narration is last for Retrigger.
+    // Retrigger acts on the last message, so delete the event narration first.
     assert!(
         post_on_last_message(&app, "/history/delete")
             .await

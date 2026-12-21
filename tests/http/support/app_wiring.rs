@@ -169,13 +169,11 @@ pub fn app_with_a_triggered_character(
         .build_with_state()
 }
 
-/// An app whose Action "wait" settles on a Narration, then on an event Narration of the
-/// Shopkeeper that moves the player from "room_1" to "room2". Nothing is posted yet.
+/// The app has posted nothing yet.
 pub fn app_with_an_event_that_moves_the_player() -> (axum::Router, AppState) {
     moving_event_app(false)
 }
 
-/// The same app, with a Narration scripted for one more Action after the event.
 pub fn app_with_an_event_that_moves_the_player_and_a_later_action() -> (axum::Router, AppState) {
     moving_event_app(true)
 }

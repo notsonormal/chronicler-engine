@@ -413,8 +413,6 @@ async fn test_retrigger_trigger_narration_failure_sets_failed_http() {
 const SET_A: &str = "Search the desk";
 const SET_B: &str = "<Suggestion>Open the gate</Suggestion><Suggestion>Feed the horse</Suggestion>";
 
-/// A Retrigger after a main Narration whose event Narration failed, with the dock showing set A
-/// and a Quantifier that moves the player to `room2` after the event Narration.
 async fn retrigger_with_options(options_always_on: bool) -> (AppState, Vec<ModelCall>) {
     let character = TestCharacter::named("character_1", "Test Character");
     let trigger =

@@ -13,8 +13,7 @@ const ADDED_ROOM_ID_PREFIX: &str = "added_";
 const LEADING_ARTICLE: &str = "the";
 const SLUG_OF_A_NAME_WITHOUT_WORDS: &str = "room";
 
-/// The Region of a new added Room. A Region that the map lacks is a model error, so it reads like
-/// an answer that named none.
+/// A Region that the map lacks is a model error, so it reads like an answer that named none.
 pub(crate) fn added_room_region_id(
     state: &SwipeState,
     map: &MapDef,

@@ -43,13 +43,10 @@ pub struct ChatCompletionsEndpoint<'a> {
 #[derive(Debug, Clone, Copy)]
 pub struct ChatCompletionRequest<'a> {
     pub model: &'a str,
-    /// An empty `System` part is left out of the payload.
     pub parts: &'a [PromptPart],
-    /// The `custom` samplers are sent as they are, unless the engine writes the same key
-    /// itself. Its `game` does not reach the wire: `session_id` carries it.
+    /// Its `game` does not reach the wire: `session_id` carries it.
     pub call: &'a CallSettings,
     pub session_id: Option<&'a str>,
-    /// `None` sends no `provider` field, so the provider chooses the host.
     pub provider_routing: Option<ProviderRouting<'a>>,
 }
 
