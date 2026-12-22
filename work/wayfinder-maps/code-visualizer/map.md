@@ -40,6 +40,8 @@ The owner has one results page and can choose a direction from it. The page show
 
 <!-- one line per closed ticket -->
 
+- [Learn from tools that draw code](issues/06-research-learn-from-existing-tools.md) — never draw the whole graph; a plain call tree saved no time in a study, but always-visible callers and callees did, and so did one path with a choice at each step; show direct, possible and recorded calls differently; for a change, order by connection with the diff beside it ([report](assets/existing-tools-report.md)).
+
 ## Not yet specified
 
 - **The real tool.** What gets built properly, in which repository, and with what tests. It depends on the choice in [ticket 17](issues/17-grilling-choose-the-direction.md).
