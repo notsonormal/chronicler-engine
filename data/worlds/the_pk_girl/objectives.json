@@ -122,8 +122,8 @@
     },
     {
         "key": "the_night_meeting",
-        "direction": "It is the night after the second day, and Monika's house goes to bed. If Katryn asked {{user}} to meet her, she expects him inside the front gate of Gammex Industrial after dark. Ethan is still at his computer on the search for the men who took Cassie, and keeps calling Laurie about some \"breakthrough\".",
-        "done_when": "The night after the second day is over, and the third day is dawning.",
+        "direction": "It is the night after the second day, and Monika's house goes to bed. If Katryn asked {{user}} to meet her, she expects him inside the front gate of Gammex Industrial after dark. Ethan is still at his computer on the search for the men who took Cassie, and keeps calling Laurie about some \"breakthrough\". She means to go over to him alone, before dawn, while everyone else still sleeps.",
+        "done_when": "The third day has dawned, and Laurie has gone to Ethan's den, or stayed there, without {{user}}.",
         "needs": [
             "home_for_dinner"
         ],
