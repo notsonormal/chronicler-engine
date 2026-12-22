@@ -83,25 +83,61 @@
         ]
     },
     {
-        "key": "the_second_day",
-        "direction": "Morning of the second day has arrived, and everyone has a free day ahead. Laurie wants her old friend Ethan, a hacker, to look into R.O.S.A. Cassie is cooped up and restless to get out to the plaza district. Monika expects everyone back for dinner before evening settles in.",
-        "done_when": "{{user}} has survived Octal's night trap at the industrial site warehouse (with Octal gone afterward), or the entire second day and its night have fully ended so the dawn of the third day is arriving.",
+        "key": "ethan_and_rosa",
+        "direction": "Laurie wants her old friend Ethan, a hacker, to look into the men who took Cassie. He finds a way into R.O.S.A.'s network, but the password can take him all day, so he sends visitors off until later.",
+        "done_when": "Ethan has started to search for the people who took Cassie.",
         "needs": [
             "monikas_house"
         ],
         "material": [
             "ethans_den_work",
-            "laurie_at_ethans_den",
+            "laurie_at_ethans_den"
+        ]
+    },
+    {
+        "key": "the_plaza",
+        "direction": "The plaza district is the busiest part of the city, and somebody there may know something about the men who took Cassie. Waiting at Monika's house brings no answers. Cassie would love to come along, and knows that she should not.",
+        "done_when": "{{user}} has been to the plaza district on the second day and has left it again.",
+        "needs": [
+            "monikas_house"
+        ],
+        "material": [
+            "the_plaza_crowd",
+            "umbrella_seller",
+            "the_cafe_meeting",
+            "monika_in_the_plaza"
+        ]
+    },
+    {
+        "key": "home_for_dinner",
+        "direction": "The afternoon is running out. Monika is cooking dinner at her house and wants nobody missing at her table. Laurie wants to hear how the day went. Cassie is bored of staying in.",
+        "done_when": "Night has fallen on the second day, and dinner at Monika's house is over for {{user}}, eaten or missed.",
+        "needs": [
+            "the_plaza"
+        ],
+        "material": [
             "monikas_kitchen",
             "the_park_with_cassie"
         ]
     },
     {
+        "key": "the_night_meeting",
+        "direction": "It is the night after the second day, and Monika's house goes to bed. If Katryn asked {{user}} to meet her, she expects him inside the front gate of Gammex Industrial after dark. Ethan is still at his computer on the search for the men who took Cassie, and keeps calling Laurie about some \"breakthrough\". She means to go over to him alone, before dawn, while everyone else still sleeps. R.O.S.A. has noticed his search, and comes to his den for her at dawn. If {{user}} is at her side there, she is taken in front of him.",
+        "done_when": "The third day has dawned, and Laurie is no longer with {{user}}: she is at Ethan's den without {{user}}, or she has been taken.",
+        "needs": [
+            "home_for_dinner"
+        ],
+        "material": [
+            "the_warehouse_trap"
+        ]
+    },
+    {
         "key": "the_empty_chair",
-        "direction": "Dawn is near, and Laurie went on to Ethan's den to wait, leaving {{user}} behind if she had been with him. Something is badly wrong there, while Monika and Cassie remain worn out and uneasy back at the house.",
+        "direction": "The third day is dawning. Laurie was taken from Ethan's den, and Ethan was hurt. If {{user}} was not there, he does not know it yet: Ethan called her in the night about some \"breakthrough\", and she left for his den alone before anyone was awake. She is not at Monika's house, and nobody at Ethan's answers the phone. Something is badly wrong there, while Monika and Cassie remain worn out and uneasy back at the house.",
         "done_when": "{{user}} has learned that Laurie was taken.",
         "needs": [
-            "the_second_day"
+            "ethan_and_rosa",
+            "the_night_meeting"
         ],
         "material": [
             "dawn_after_the_warehouse"
