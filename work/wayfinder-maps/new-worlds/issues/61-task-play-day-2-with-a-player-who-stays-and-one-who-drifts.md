@@ -2,7 +2,7 @@
 
 Type: task (AFK)
 Status: open
-Blocked by: [58](58-build-the-pk-girl-night-ends-when-laurie-has-left.md)
+Blocked by: —
 
 ## Question
 

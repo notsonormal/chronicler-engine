@@ -35,7 +35,7 @@ The narrator already reads the whole story. So it can pick the moment itself, an
 
 **So the order changes.** First try this Nudge in whole Games (see "Next step" below). Run the trial with the two questions only if the Nudge is not enough.
 
-**Next step.** On the day 2 branch, add a repeating wind-down Nudge to `the_plaza` and `the_night_meeting`. Move their late events far back, as a last resort. Then [ticket 61](61-task-play-day-2-with-a-player-who-stays-and-one-who-drifts.md) shows whether it suits a player who stays and one who drifts.
+**Next step.** Add a repeating wind-down Nudge to `the_plaza` and `the_night_meeting`. Move their late events far back, as a last resort. Keep the last case of `second_night_backstop`: in the Game `taken-in-front` it is what took Laurie. Then [ticket 61](61-task-play-day-2-with-a-player-who-stays-and-one-who-drifts.md) shows whether it suits a player who stays and one who drifts.
 
 **If that works, it can become one rule of the engine (inferred).** When a scene has gone on for long, the engine itself adds this text, with the direction of the next Objective as "what comes next". The World author then writes no late Nudges, and fewer late events. It would also answer [ticket 59](59-task-show-the-narrator-the-next-objective.md) in part: the narrator sees the next scene only when it is almost time for it. The owner decides this in [ticket 55](55-grilling-rethink-how-a-story-is-steered.md).
 

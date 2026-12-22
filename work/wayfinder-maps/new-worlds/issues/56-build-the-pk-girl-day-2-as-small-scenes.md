@@ -1,7 +1,7 @@
 # Build: The PK Girl day 2 as small scenes
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -160,3 +160,5 @@ Built on `new-worlds/56-day-2-small-scenes` (`7034f597`, wording fixes in `e0683
 **Cost.** About `$0.49` of the `$0.60` cap, estimated from token counts because the answers carry no price.
 
 **Evidence.** `~/.local/share/chronicler-evidence/new-worlds/day-2-scenes/`. The four stories as plain text are in its `reader/` folder.
+
+**Merged (owner, 2026-12-22).** In `new-worlds/integration` at `7626cf1a`, together with [ticket 58](58-build-the-pk-girl-night-ends-when-laurie-has-left.md).

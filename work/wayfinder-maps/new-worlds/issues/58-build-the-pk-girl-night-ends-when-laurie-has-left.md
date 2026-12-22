@@ -1,7 +1,7 @@
 # Build: The PK Girl's second night ends only when Laurie has left
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -52,12 +52,12 @@ World data only, in `data/worlds/the_pk_girl/`.
 - **The night never ends,** because the check wants two facts and the story shows only one. The late event is there for this, and its text must state both.
 - **She leaves in the middle of a talk.** The reader looks for it.
 
-## Answer (2026-12-22): built and played, one question for the owner
+## Answer (2026-12-22): built, played and merged
 
 Built on `new-worlds/56-day-2-small-scenes`. `python build.py --no-browser` passes. The four Games are in `~/.local/share/chronicler-evidence/new-worlds/day-2-night/`, played by hand on new databases.
 
 **What is different from the plan.**
-- `done_when` is "The third day has dawned, and Laurie has gone to Ethan's den, or stayed there, without {{user}}." She may already be with Ethan in the evening.
+- `done_when` first was "The third day has dawned, and Laurie has gone to Ethan's den, or stayed there, without {{user}}." The four Games below used it. The owner's decision at the end replaced it.
 - `laurie_phones_ethan` now says that she asked Ethan earlier today. So it fits in the same Narration as his call about the breakthrough.
 
 | Game | What {{user}} did | Result |
@@ -72,3 +72,18 @@ Built on `new-worlds/56-day-2-small-scenes`. `python build.py --no-browser` pass
 **The gap.** In `insists`, the men were about to take her in front of him when the test stopped. If they do, `done_when` cannot become true, because she did not go to Ethan without him. The late event then says that she slips out alone, which would be wrong.
 
 **Question for the owner:** may Laurie be taken in front of {{user}}, if he does not leave her side? If yes, the night ends when "the third day has dawned, and Laurie is no longer with {{user}}: she has left for Ethan's den, or she has been taken". The late event then needs the same second case.
+
+**Decided (owner, 2026-12-22): yes, she may be taken in front of him.** Built the same day:
+- **`done_when`:** "The third day has dawned, and Laurie is no longer with {{user}}: she is at Ethan's den without {{user}}, or she has been taken."
+- The directions of `the_night_meeting` and `the_empty_chair`, the late event and "The Empty Chair" each cover the case where he was there.
+
+Two more Games, on new databases:
+
+| Game | What {{user}} did | Result |
+|---|---|---|
+| `taken-in-front` | Guarded the door, rode with her, and fought | Good. He beat two men in raincoats, and they ran. The late event then brought the man with PK powers, who took her and hurt Ethan. The night and `the_empty_chair` both ended, and day 3 went on. |
+| `kitchen-talk` | Went down at night and talked with her | Good. The night stayed open during the talk. She was gone by morning. |
+
+**Not tested:** "The Empty Chair" in the new case. The check ended that Objective at once, so its event did not need to fire.
+
+**Found on the way:** Ethan had his bandage on the morning of day 2 ([ticket 62](62-build-the-pk-girl-cards-stop-showing-later-injuries.md)).
