@@ -56,7 +56,7 @@ Gate runs, 3 in a row on `6d6f7ca`, 219 tests each, no failure (`gate-1.log` to 
 
 These are not timing runs: other agents used the machine, and no saving is claimed.
 
-### Product bugs, for the owner (not fixed, `assets/` is frozen)
+### Product bugs (not fixed, now [issue 112](../../../issues/pending/112-bug-a-late-answer-gives-back-a-sent-action-and-keeps-the-games-tab-open.md))
 
 `product-bugs-probe.spec.ts` shows both with only one answer 2.5 s late [K, `product-bugs-probe.log`].
 

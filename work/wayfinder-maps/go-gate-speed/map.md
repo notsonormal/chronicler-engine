@@ -46,7 +46,7 @@ The full Go gate (`scripts/gate.sh` in the Go repo) runs as fast as it can on `m
 - [Classify the 219 browser tests](issues/03-task-classify-the-browser-tests.md) — only 10 tests (7 unsure) can leave Chromium, at most 30 with a coverage trade; 126 tests are safe to fold by shared setup, and 78 build their state through the UI. Moving tests out of the browser is a small lever; folding and prepared state are larger. Seconds wait for ticket 01.
 - [Survey other browser engines and test drivers](issues/02-research-survey-other-browser-engines-and-drivers.md) — try Lightpanda (8 ms per new page against Chromium's 39 ms; approximate layout; AGPL-3.0) under the existing Playwright tests through CDP, then Obscura; other drivers keep Chromium, which is 73 % of the CPU, and AI browser agents do not fit regression tests ([report](assets/browser-tool-survey.md)).
 - [Find what each gate step has caught](issues/20-research-find-what-each-gate-step-has-caught.md) — every step caught something in 63 parsed gate runs (2026-12-19 to 12-21) except the diagram check; the race detector itself never reported a race; the browser step caught 2 real failures and flaked 4 times in 11 runs ([table](assets/gate-step-catches.md)).
-- [Fix the browser tests that fail at random](issues/24-task-fix-the-browser-tests-that-fail-at-random.md) — five tests and several others with the same mistakes did not wait for the right moment; fixed with the same checks, 3 clean gates in a row, merged into `speed/integration` at `365572a`. Two page bugs turned up and became [ticket 28](issues/28-task-fix-two-page-bugs-that-a-late-answer-causes.md).
+- [Fix the browser tests that fail at random](issues/24-task-fix-the-browser-tests-that-fail-at-random.md) — five tests and several others with the same mistakes did not wait for the right moment; fixed with the same checks, 3 clean gates in a row, merged into `speed/integration` at `365572a`. Two page bugs turned up and are in [issue 112](../../issues/pending/112-bug-a-late-answer-gives-back-a-sent-action-and-keeps-the-games-tab-open.md).
 
 ## Not yet specified
 
@@ -57,5 +57,6 @@ The full Go gate (`scripts/gate.sh` in the Go repo) runs as fast as it can on `m
 
 ## Out of scope
 
+- **Two page bugs that a late answer causes.** Ticket 24 found them. They are in [issue 112](../../issues/pending/112-bug-a-late-answer-gives-back-a-sent-action-and-keeps-the-games-tab-open.md), and nothing on this map waits for them (owner, 2026-12-21).
 - **The Rust gate (`python build.py`).** The Rust version retires at the switch.
 - **`scripts/tla_verify.sh`.** It runs on demand, not in the gate.
