@@ -1,14 +1,14 @@
 # Build: The PK Girl day 2 as small scenes
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
 
 Split day 2 of *The PK Girl* into four small Objectives, so that each thing happens when it makes sense. Dinner comes only after {{user}} has been out and is back home. Then play it, to see whether small scenes steer a story better than one Objective for the whole day.
 
-The build changes World data only, with no engine rule and no new kind of Trigger. It waits for the owner's go.
+The build changes World data only, with no engine rule and no new kind of Trigger. The owner gave his go on 2026-12-21.
 
 ## Context
 
@@ -126,3 +126,37 @@ The planned `needs` were run through a copy of the engine's rules on 2026-12-21.
 - **The narrator uses background text too soon,** for example Katryn's name before the cafe. The reader notes each case.
 - **Two directions pull at once in the morning.** The reader notes each Narration that mixes Ethan and the plaza.
 - **Running Games keep the old World data.** They are test Games, so start new ones.
+
+## Trial results (2026-12-22)
+
+Built on `new-worlds/56-day-2-small-scenes` (`7034f597`, wording fixes in `e0683615`). It is not merged into `new-worlds/integration`. The owner reads the stories first.
+
+**The checks of this ticket pass (known).** Dinner never came before a trip, except in the Game that never leaves the house. At most two scenes were open at once. One Game got stuck on the first wording, and the same way through the day worked on the second wording.
+
+| Game | Wording | What happened |
+|---|---|---|
+| `first-wording/autoplay-2` | first | All four scenes in order. One late event fired (`second_night_backstop`). |
+| `first-wording/stays-home` | first | Dinner at home, no late event needed. |
+| `first-wording/cafe-then-gammex` | first | Stuck: `home_for_dinner` stayed open, so the trap at the warehouse never loaded. |
+| `cafe-then-gammex` | second | Dinner passed without him, and the trap came at the gate. No late event fired. |
+| `autoplay-1` | second | Ethan, the plaza, the cafe, the warehouse. Both late events that could fire did fire, and both cut the story. |
+
+**Compared with the two Round-2 Games.** A reader who did not know the design read four stories.
+
+- **The World's own story (known).** Both new Autoplay Games played the cafe and Octal's trap in the warehouse. Neither old Game played the trap. The old Autoplay Game followed an invented shipping company for about 60 Messages. The reader found no invented named person or company in the new Games.
+- **How well the day holds together (the reader's view).** New Autoplay 1, old Autoplay, new Autoplay 2, old Explorer, from best to worst. He called the first two a fairly close call. So this trial does not show that the new design is more coherent.
+- **Limits.** Two Games on each side. The old Explorer Game had another kind of player, and new Autoplay 2 ran on the first wording.
+
+**Faults that are left:**
+
+1. **Laurie's kidnapping breaks when she is with {{user}} (known, two Games).** In `cafe-then-gammex` she rides to Ethan with him, and "The Empty Chair" then says that she is gone. In `first-wording/autoplay-2` she also rides along. There Ethan says "He took Laurie" while she stands in the doorway, so she is not taken at all. The second wording says that she left alone, and the narrator still brought her along. [Ticket 58](58-build-the-pk-girl-night-ends-when-laurie-has-left.md) holds the cause and the fix.
+2. **Late events cut the story (known, `autoplay-1`).** `the_day_slips_by` came right after the cafe and told the whole dinner in one Message, so `home_for_dinner` never opened. `second_night_backstop` came just after Saffy appeared, and took him home and through the night.
+3. **The warehouse is hard to follow (the reader's view).** Katryn and Octal change places without a move.
+
+**One change after the last Game, not played.** `the_day_slips_by` waits 26 Narrations instead of 20, and `second_night_backstop` waits 16 instead of 12. This makes the cut less likely. It does not remove the cause, and the owner agrees that changing the counts is a hack. [Ticket 58](58-build-the-pk-girl-night-ends-when-laurie-has-left.md) puts the old values back. `first-wording/stays-home` was not played again on the second wording either.
+
+**Checks.** `scripts/validate_data.py` and `python build.py --no-browser` pass (296 guardrail and 1,391 other tests).
+
+**Cost.** About `$0.49` of the `$0.60` cap, estimated from token counts because the answers carry no price.
+
+**Evidence.** `~/.local/share/chronicler-evidence/new-worlds/day-2-scenes/`. The four stories as plain text are in its `reader/` folder.
