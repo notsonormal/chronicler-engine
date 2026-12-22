@@ -1,7 +1,7 @@
 # Prototype: change view
 
 Type: prototype
-Status: open
+Status: claimed
 Blocked by: 02, 03, 04
 
 ## Question

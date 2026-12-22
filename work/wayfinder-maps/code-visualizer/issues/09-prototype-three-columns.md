@@ -1,7 +1,7 @@
 # Prototype: three columns
 
 Type: prototype
-Status: open
+Status: claimed
 Blocked by: 03, 04
 
 ## Question

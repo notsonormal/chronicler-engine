@@ -33,6 +33,8 @@ The owner has one results page and can choose a direction from it. The page show
 - **Other tools seen** [K, READMEs only]: CodeBoarding, code-review-graph, Helios, Archify, Windsurf Codemaps, and Lavish. None combines a map drawn only from code with an agent that points at it.
 - **The Answer of a prototype ticket** gives: the commit in `/workspace/code-map`, the start command and URL, two or three screenshots in `assets/`, the scores, what worked, what did not, and what is worth taking into another prototype.
 - **Evidence** goes in `~/.local/share/chronicler-evidence/code-visualizer/`. Mark claims known, inferred or guessed.
+- **All builders follow one brief**, `/workspace/code-map/prototypes/BRIEF.md`: the same requirements, the same number of scored runs, and no look at the questions.
+- **Builds may start before the test** (coordinator, 2026-12-22). Tickets 07 to 13 need [ticket 04](issues/04-task-build-the-test.md) only for their scores, so a build can start before it is resolved. A prototype ticket still resolves only with its scores.
 - **Order.** The first working version comes early, so that the owner can try it before Christmas if he has a moment. Then the prototypes, one or two at a time.
 - **Skills:** `/prototype` (its cap on variants does not apply here), `/divergence` for the free slots, `/chronicler-ui-investigator` for the live page.
 
