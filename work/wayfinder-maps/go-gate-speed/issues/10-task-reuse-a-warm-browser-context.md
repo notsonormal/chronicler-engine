@@ -19,3 +19,7 @@ Does it cut the browser step to keep one browser context per worker, behind one 
 ## Done when
 
 The experiment branch is pushed, and the Answer follows the map's Answer rules.
+
+## Comments
+
+- 2026-12-22 (coordinator): parked until the owner rules on Lightpanda. With the split suite of [ticket 12](12-task-try-other-browser-tools-on-real-tests.md), Chromium uses about 39 CPU-seconds of the browser step in place of 257 [K], and only the tests that stay on Chromium would gain [I]. If he accepts it, close this ticket without work, unless a small trial looks worth it. If he refuses it, this ticket is open again.

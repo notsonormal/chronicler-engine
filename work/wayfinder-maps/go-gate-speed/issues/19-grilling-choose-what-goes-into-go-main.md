@@ -2,7 +2,7 @@
 
 Type: grilling
 Status: open
-Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27
+Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 29
 
 ## Question
 
@@ -11,6 +11,7 @@ Which measured changes go into Go `main`, which coverage trades does the owner a
 ## Context
 
 - The coordinator brings the owner one table: each experiment, its saving, its label (same coverage or coverage trade, and what the trade loses), its risk, and the combined time on `speed/integration`.
+- **Lightpanda** ([ticket 12](12-task-try-other-browser-tools-on-real-tests.md)) needs two rulings: its licence (AGPL-3.0, a test tool that we run and do not ship), and the lost check that a control is not covered. Offer a run of all tests on Chromium once a day or before a release as the counterweight.
 - **Coverage trades in the Go steps** are measured but not built (table in the Answer of [ticket 14](14-task-profile-and-cut-the-go-steps.md)): `-race` on fewer packages, lint only on changed packages, and 25 random cases per property test in place of 100. [Ticket 20](20-research-find-what-each-gate-step-has-caught.md) found no race report in three days. Bring them to the owner with the others, and file a build ticket for each one that he accepts.
 - One small exception to "same coverage" in ticket 14: a `//nolint:govet` comment with a reason can now silence a finding that `go vet` would still report. No such comment exists.
 - Changes that edit `docs/specs/` or `assets/` wait for the switch (owner, 2026-12-21).
