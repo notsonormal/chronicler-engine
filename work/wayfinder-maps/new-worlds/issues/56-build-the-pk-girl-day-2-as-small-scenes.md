@@ -149,11 +149,11 @@ Built on `new-worlds/56-day-2-small-scenes` (`7034f597`, wording fixes in `e0683
 
 **Faults that are left:**
 
-1. **Laurie's kidnapping breaks when she is with {{user}} (known, two Games).** In `cafe-then-gammex` she rides to Ethan with him, and "The Empty Chair" then says that she is gone. In `first-wording/autoplay-2` she also rides along. There Ethan says "He took Laurie" while she stands in the doorway, so she is not taken at all. The second wording says that she left alone, and the narrator still brought her along.
+1. **Laurie's kidnapping breaks when she is with {{user}} (known, two Games).** In `cafe-then-gammex` she rides to Ethan with him, and "The Empty Chair" then says that she is gone. In `first-wording/autoplay-2` she also rides along. There Ethan says "He took Laurie" while she stands in the doorway, so she is not taken at all. The second wording says that she left alone, and the narrator still brought her along. [Ticket 58](58-build-the-pk-girl-night-ends-when-laurie-has-left.md) holds the cause and the fix.
 2. **Late events cut the story (known, `autoplay-1`).** `the_day_slips_by` came right after the cafe and told the whole dinner in one Message, so `home_for_dinner` never opened. `second_night_backstop` came just after Saffy appeared, and took him home and through the night.
 3. **The warehouse is hard to follow (the reader's view).** Katryn and Octal change places without a move.
 
-**One change after the last Game, not played.** `the_day_slips_by` waits 26 Narrations instead of 20, and `second_night_backstop` waits 16 instead of 12. This makes the cut less likely. It does not remove the cause. `first-wording/stays-home` was not played again on the second wording either.
+**One change after the last Game, not played.** `the_day_slips_by` waits 26 Narrations instead of 20, and `second_night_backstop` waits 16 instead of 12. This makes the cut less likely. It does not remove the cause, and the owner agrees that changing the counts is a hack. [Ticket 58](58-build-the-pk-girl-night-ends-when-laurie-has-left.md) puts the old values back. `first-wording/stays-home` was not played again on the second wording either.
 
 **Checks.** `scripts/validate_data.py` and `python build.py --no-browser` pass (296 guardrail and 1,391 other tests).
 

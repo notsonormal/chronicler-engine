@@ -2,7 +2,7 @@
 
 Type: grilling
 Status: open
-Blocked by: [56](56-build-the-pk-girl-day-2-as-small-scenes.md)
+Blocked by: [58](58-build-the-pk-girl-night-ends-when-laurie-has-left.md), [59](59-task-show-the-narrator-the-next-objective.md), [60](60-task-can-a-model-tell-when-a-scene-may-end.md)
 
 ## Question
 
@@ -70,6 +70,14 @@ The chosen direction under `## Answer`. The day 2 trial of [ticket 56](56-build-
 **2026-12-22, from the day 2 trial** ([results](56-build-the-pk-girl-day-2-as-small-scenes.md#trial-results-2026-12-22)):
 
 - **Question 1.** Small scenes kept the World's own story in play, and no Game stayed stuck after one wording fix. The trial does not show that the story is more coherent.
-- **"Is this Character absent?" is needed (known).** In two Games, Laurie was at {{user}}'s side when the event said that she was gone. New wording did not stop it.
+- **"Is this Character absent?" is not needed yet.** An earlier version of this line said that it was. In two Games, Laurie was at {{user}}'s side when the event said that she was gone. The cause was that the night could end before she had left. [Ticket 58](58-build-the-pk-girl-night-ends-when-laurie-has-left.md) fixes that in World data.
 - **Question 6 is still open.** The late events count Narrations, so they cut a good scene as easily as they end an empty one. One late event for each day would cut less often. It would still cut.
 - **"Has this Objective ended?" was not needed.** `needs` did that job in every Game.
+
+**2026-12-22, from the talk with the owner:**
+
+- **He agrees that the counts are a hack.** The story needs a way to judge its own state. [Ticket 60](60-task-can-a-model-tell-when-a-scene-may-end.md) tests one.
+- **The balance (question 6).** A scene that never ends is a problem, and a scene must not end too early. In general, assume that what the player does is fine. Push only when there is a reason.
+- **What must be true when a scene starts (owner).** There is a logical expectation for each scene. At the start of day 3 Laurie is not in the house. So the scene before it may only end when that is true.
+- **Question 5.** He asked whether the story should know its next Objectives. [Ticket 59](59-task-show-the-narrator-the-next-objective.md) tries it. He has not decided.
+- **Player styles.** [Ticket 61](61-task-play-day-2-with-a-player-who-stays-and-one-who-drifts.md) plays day 2 with a player who stays and one who drifts.
