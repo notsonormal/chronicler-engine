@@ -1,7 +1,7 @@
 # Prototype: two free slots
 
 Type: prototype
-Status: open
+Status: claimed
 Blocked by: 03, 04, 06
 
 ## Question
