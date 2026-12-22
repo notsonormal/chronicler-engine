@@ -19,7 +19,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **Concurrency.** Other efforts edit this checkout at the same time. The user decides the scope of each commit.
 - **Skills.** `/grilling` and `/domain-modeling` for every ticket. `/writing-for-agents` for any skill or `AGENTS.md` edit. `/code-review` for an implementation ticket.
 - **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 245. Numbers are never reused or reordered.
-- **Audit.** [`audit.md`](./audit.md) (2026-10-25) sorts the open tickets by whether the fix changes what the next agent does. [`audit-2026-12-15.md`](./audit-2026-12-15.md) (2026-12-15) holds the ten groups the owner chose and the closes.
+- **Audit.** [`audit.md`](./audit.md) (2026-10-25) sorts the open tickets by whether the fix changes what the next agent does. [`audit-2026-12-15.md`](./audit-2026-12-15.md) (2026-12-15) holds the ten groups that the agent proposed and the closes. The owner did not take all ten: he rejected group 8, took group 2 out of the batch, and group 10 was dropped as too messy.
 
 ## Decisions so far
 
