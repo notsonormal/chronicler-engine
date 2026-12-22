@@ -41,6 +41,8 @@ The owner has one results page and can choose a direction from it. The page show
 <!-- one line per closed ticket -->
 
 - [Build the code index](issues/01-task-build-the-code-index.md) — `codemap index <commit>` writes one JSON file per commit in 28 to 50 s; it agrees with `gopls` and with the app's own route list on all ten test commits; its weakness is functions passed as parameters, which make a request look wider than it is, and ticket 02 fixes that first.
+- [First working version with an AI chat sidebar](issues/03-prototype-first-working-version.md) — it works on port 19441: requests, call tree, source and a Pi chat that highlights and annotates the view; the chat can read only the indexed commit; there is no login.
+- [Record the path of real requests](issues/05-task-record-real-requests.md) — 17 requests recorded on three commits without a change to the Go repo; the index missed no recorded call; 94 % of the calls of `POST /action` happen after its answer.
 - [Learn from tools that draw code](issues/06-research-learn-from-existing-tools.md) — never draw the whole graph; a plain call tree saved no time in a study, but always-visible callers and callees did, and so did one path with a choice at each step; show direct, possible and recorded calls differently; for a change, order by connection with the diff beside it ([report](assets/existing-tools-report.md)).
 
 ## Not yet specified
