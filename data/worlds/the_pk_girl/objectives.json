@@ -122,8 +122,8 @@
     },
     {
         "key": "the_night_meeting",
-        "direction": "It is the night after the second day, and Monika's house goes to bed. If Katryn asked {{user}} to meet her, she expects him inside the front gate of Gammex Industrial after dark. Ethan is still at his computer on the search for the men who took Cassie, and keeps calling Laurie about some \"breakthrough\". She means to go over to him alone, before dawn, while everyone else still sleeps.",
-        "done_when": "The third day has dawned, and Laurie has gone to Ethan's den, or stayed there, without {{user}}.",
+        "direction": "It is the night after the second day, and Monika's house goes to bed. If Katryn asked {{user}} to meet her, she expects him inside the front gate of Gammex Industrial after dark. Ethan is still at his computer on the search for the men who took Cassie, and keeps calling Laurie about some \"breakthrough\". She means to go over to him alone, before dawn, while everyone else still sleeps. R.O.S.A. has noticed his search, and comes to his den for her at dawn. If {{user}} is at her side there, she is taken in front of him.",
+        "done_when": "The third day has dawned, and Laurie is no longer with {{user}}: she is at Ethan's den without {{user}}, or she has been taken.",
         "needs": [
             "home_for_dinner"
         ],
@@ -133,7 +133,7 @@
     },
     {
         "key": "the_empty_chair",
-        "direction": "The third day is dawning. Ethan called Laurie in the night about some \"breakthrough\", and she left for his den alone before anyone was awake. She is not at Monika's house, and nobody at Ethan's answers the phone. Something is badly wrong there, while Monika and Cassie remain worn out and uneasy back at the house.",
+        "direction": "The third day is dawning. Laurie was taken from Ethan's den, and Ethan was hurt. If {{user}} was not there, he does not know it yet: Ethan called her in the night about some \"breakthrough\", and she left for his den alone before anyone was awake. She is not at Monika's house, and nobody at Ethan's answers the phone. Something is badly wrong there, while Monika and Cassie remain worn out and uneasy back at the house.",
         "done_when": "{{user}} has learned that Laurie was taken.",
         "needs": [
             "ethan_and_rosa",
