@@ -1,7 +1,7 @@
 # Task: replace the mock reply delays with hold gates
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 01
 
 ## Question
