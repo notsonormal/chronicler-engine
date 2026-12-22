@@ -16,7 +16,30 @@ Can a cheap model read a scene and say whether the story is moving, and whether 
   - A scene that never ends is a problem, and so is a scene that ends too early. He does not know yet how to get that balance.
 - **What a count gets wrong (known, `~/.local/share/chronicler-evidence/new-worlds/day-2-scenes/autoplay-1/`).** `the_day_slips_by` came right after the cafe and told the whole dinner in one Message. `second_night_backstop` came just after Saffy appeared, and sent {{user}} home to sleep.
 
-## The idea to test (inferred, not decided)
+## Read this first: a simpler way did well (known, 2026-12-22)
+
+The narrator already reads the whole story. So it can pick the moment itself, and no new question to a model is needed. A first test put one general Nudge into 16 stored Narration calls, 3 answers each, on `opencode-go-deepseek-v4.1-flash`:
+
+> This scene has gone on for a while. When it reaches a natural pause, such as a goodbye, the end of a talk or an arrival, bring it to its close, and let the story move on: *(what comes next)*. While something is still happening, or a question is still open, carry on with the scene and leave this out.
+
+| Kind of scene | Answers | What the narrator did |
+|---|---|---|
+| In the middle of something | 24 | Carried on in 19. In 5 it brought the scene to an end inside the story: Octal broke off the fight in 4, and a bartender sent {{user}} away in 1. |
+| At a natural pause | 15 | Moved on in about 8. The dinner went on in all 3 of its answers. |
+| Stuck (the ride to the bridge, Round 2) | 9 | Arrived in 5. The stored answers arrived in none of the 3. |
+
+- **No answer cut into the middle of a scene,** as the two late events in `autoplay-1` did.
+- **An ignored Nudge is not lost,** because it can repeat. In `first-wording/autoplay-2`, `dinner_winds_down` was left out while Monika's burn was treated. Three Narrations later it ended the meal.
+- **Limits.** One reader, who knew the labels and also wrote them. The middle and pause cases have no new answers without the Nudge to compare with. The fights may get too short.
+- **Evidence:** `~/.local/share/chronicler-evidence/new-worlds/wind-down-nudge/` (`answers.json`, and the script `winddown.py`).
+
+**So the order changes.** First try this Nudge in whole Games (see "Next step" below). Run the trial with the two questions only if the Nudge is not enough.
+
+**Next step.** On the day 2 branch, add a repeating wind-down Nudge to `the_plaza` and `the_night_meeting`. Move their late events far back, as a last resort. Then [ticket 61](61-task-play-day-2-with-a-player-who-stays-and-one-who-drifts.md) shows whether it suits a player who stays and one who drifts.
+
+**If that works, it can become one rule of the engine (inferred).** When a scene has gone on for long, the engine itself adds this text, with the direction of the next Objective as "what comes next". The World author then writes no late Nudges, and fewer late events. It would also answer [ticket 59](59-task-show-the-narrator-the-next-objective.md) in part: the narrator sees the next scene only when it is almost time for it. The owner decides this in [ticket 55](55-grilling-rethink-how-a-story-is-steered.md).
+
+## The second way, if the Nudge is not enough (inferred, not decided)
 
 Two questions, asked after a Narration:
 

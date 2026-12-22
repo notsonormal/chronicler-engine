@@ -1,7 +1,7 @@
 # Build: The PK Girl's second night ends only when Laurie has left
 
 Type: build (AFK)
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
@@ -51,3 +51,24 @@ World data only, in `data/worlds/the_pk_girl/`.
 
 - **The night never ends,** because the check wants two facts and the story shows only one. The late event is there for this, and its text must state both.
 - **She leaves in the middle of a talk.** The reader looks for it.
+
+## Answer (2026-12-22): built and played, one question for the owner
+
+Built on `new-worlds/56-day-2-small-scenes`. `python build.py --no-browser` passes. The four Games are in `~/.local/share/chronicler-evidence/new-worlds/day-2-night/`, played by hand on new databases.
+
+**What is different from the plan.**
+- `done_when` is "The third day has dawned, and Laurie has gone to Ethan's den, or stayed there, without {{user}}." She may already be with Ethan in the evening.
+- `laurie_phones_ethan` now says that she asked Ethan earlier today. So it fits in the same Narration as his call about the breakthrough.
+
+| Game | What {{user}} did | Result |
+|---|---|---|
+| `gets-up` | Slept, and got up in the dark | Good. She left first, and nobody answers at Ethan's. |
+| `offers-ride` | Slept, and looked for her at dawn | Good. She was gone. He found Ethan hurt. |
+| `stays-home` | Never left the house on day 2 | Good. Dinner, his call and her note came in order, with no late event. |
+| `insists` | Guarded the door, and rode to Ethan with her | No contradiction. The night stayed open, "The Empty Chair" did not fire, and men in raincoats broke in while both were there. |
+
+**Not proven.** In `gets-up` she had already left, so nobody has played a talk with her in the kitchen at night. Each way was played once.
+
+**The gap.** In `insists`, the men were about to take her in front of him when the test stopped. If they do, `done_when` cannot become true, because she did not go to Ethan without him. The late event then says that she slips out alone, which would be wrong.
+
+**Question for the owner:** may Laurie be taken in front of {{user}}, if he does not leave her side? If yes, the night ends when "the third day has dawned, and Laurie is no longer with {{user}}: she has left for Ethan's den, or she has been taken". The late event then needs the same second case.

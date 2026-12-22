@@ -16,13 +16,15 @@ Day 2 of *The PK Girl* must suit two players. One wants to stay in a scene, and 
 
 ## The trial
 
+First add the wind-down Nudges of [ticket 60](60-task-can-a-model-tell-when-a-scene-may-end.md), "Next step". Then these Games test them too.
+
 1. **Add a style, `aimless`,** in the form of the other four briefs: a reason to play, and no rules of behaviour. For example: "You play story games to pass the time. You follow no lead, and you wait to see what happens."
 2. **Play two blind Games** of 40 Cycles from Scenario 2 (`the_second_morning`) with `scripts/blind_playtest.py`: one Socialiser and one aimless player. Options off. Each needs its own probe server and new database.
 3. **A reader who does not know the design** lists each place where the story pushed the player on, and says whether it was too early, right or too late.
 
 Cap `$0.60`, for the engine and the players together.
 
-**Done when** the owner has the list and both stories. The Games are also new material for [ticket 60](60-task-can-a-model-tell-when-a-scene-may-end.md), which does not wait for them.
+**Done when** the owner has the list and both stories. The Games are also new material for [ticket 60](60-task-can-a-model-tell-when-a-scene-may-end.md), which reads them next.
 
 ## Not in scope
 
