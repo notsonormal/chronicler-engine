@@ -1,7 +1,7 @@
 # Prototype: live page
 
 Type: prototype
-Status: open
+Status: claimed
 Blocked by: 03, 04, 05
 
 ## Question
