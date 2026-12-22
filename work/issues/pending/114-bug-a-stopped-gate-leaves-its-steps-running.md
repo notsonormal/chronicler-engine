@@ -1,0 +1,18 @@
+# A Go gate that is stopped with SIGTERM leaves its steps running
+
+Source: [ticket 15](../../wayfinder-maps/go-gate-speed/issues/15-task-run-gate-steps-at-the-same-time.md) of the `go-gate-speed` map (2026-12-22).
+
+## The defect
+
+- **Known:** a SIGTERM that is sent only to the process of `scripts/gate.sh` in the Go repo ends the slot holder `scripts/gate_slot.py`. The gate's shell and its `go test` run on, without the gate slot. Another gate can then start beside them.
+- **Inferred:** Ctrl-C is not affected, because it reaches the whole process group.
+
+Evidence: `~/.local/share/chronicler-evidence/go-gate-speed/overlap-steps/faults/serial-sigterm.json`.
+
+## Proposed fix
+
+Commit `1df2efe` on the Go branch `speed/overlap-steps` holds a tested fix together with the overlap of the gate steps: `scripts/slot.py` passes the signal on, and `gate.sh` stops its process tree. Take only that part. It stopped the gate in 1.4 s and left no process behind.
+
+## Done when
+
+- After a SIGTERM to the gate's own process, no process of the gate is left and both slots are free. A test or a recorded run shows it.
