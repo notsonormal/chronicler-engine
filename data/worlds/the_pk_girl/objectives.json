@@ -111,7 +111,7 @@
     {
         "key": "home_for_dinner",
         "direction": "The afternoon is running out. Monika is cooking dinner at her house and wants nobody missing at her table. Laurie wants to hear how the day went. Cassie is bored of staying in.",
-        "done_when": "Dinner at Monika's house on the evening of the second day is over, with or without {{user}}.",
+        "done_when": "Night has fallen on the second day, and dinner at Monika's house is over for {{user}}, eaten or missed.",
         "needs": [
             "the_plaza"
         ],
@@ -133,7 +133,7 @@
     },
     {
         "key": "the_empty_chair",
-        "direction": "The third day is dawning. Ethan called Laurie in the night about some \"breakthrough\", and she left for his den early, without {{user}}. Nobody there answers the phone. Something is badly wrong there, while Monika and Cassie remain worn out and uneasy back at the house.",
+        "direction": "The third day is dawning. Ethan called Laurie in the night about some \"breakthrough\", and she left for his den alone before anyone was awake. She is not at Monika's house, and nobody at Ethan's answers the phone. Something is badly wrong there, while Monika and Cassie remain worn out and uneasy back at the house.",
         "done_when": "{{user}} has learned that Laurie was taken.",
         "needs": [
             "ethan_and_rosa",

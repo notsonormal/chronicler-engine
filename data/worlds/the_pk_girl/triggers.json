@@ -235,7 +235,7 @@
     },
     {
         "key": "ethan_phones_laurie",
-        "nudge": "The phone rings for Laurie, and not for the first time tonight. It is Ethan: his search for the men who took Cassie has led to some \"breakthrough\", and he badly wants her to come over and see it. She puts him off, and at last promises to come early in the morning.",
+        "nudge": "The phone rings, and not for the first time tonight. If Laurie is at Monika's house, it is Ethan for her: his search for the men who took Cassie has led to some \"breakthrough\", and he badly wants her to come over and see it. She puts him off, and at last promises to come early in the morning. If Laurie is with Ethan already, it is Laurie: he is close to some \"breakthrough\", and she stays the night there to see it.",
         "repeat": false,
         "region_id": "monikas_house",
         "objective": "the_night_meeting",
@@ -262,7 +262,7 @@
         "key": "second_night_backstop",
         "narration": {
             "name": "The Second Night Ends",
-            "narration_prompt": "The night after the second day runs out, and exhaustion finally catches up with everyone. Do not move {{user}} sharply from where he is: bring the night to a natural close around him. If he is in the middle of a scene, such as Octal's trap at the Gammex Industrial warehouse or the escape from it, let that scene finish in the first lines (the trap ends with Octal gone) and only then let the night close. If he is at Monika's house, the last quiet talk fades as everyone turns in, leaving anyone already asleep undisturbed. If he is out in town, the streets empty out under dark skies, and he finds a place to crash for a few hours. All day and all night, Ethan has been at his computer on the search for the men who took Cassie. He has called Laurie more than once about some \"breakthrough\", and before first light she goes over to his den to see it. If she is with {{user}}, she parts from him for it. Night passes swiftly and uneasily into the chilly dawn of the third day, with a quiet dread that something happened while everyone slept. End with the third morning beginning."
+            "narration_prompt": "The night after the second day runs out, and exhaustion finally catches up with everyone. Do not move {{user}} sharply from where he is: bring the night to a natural close around him. If he is in the middle of a scene, such as Octal's trap at the Gammex Industrial warehouse or the escape from it, let that scene finish in the first lines (the trap ends with Octal gone) and only then let the night close. If he is at Monika's house, the last quiet talk fades as everyone turns in, leaving anyone already asleep undisturbed. If he is out in town, the streets empty out under dark skies, and he finds a place to crash for a few hours. All day and all night, Ethan has been at his computer on the search for the men who took Cassie. He has called Laurie more than once about some \"breakthrough\". While {{user}} sleeps or is still out, she slips out of the house alone and goes over to his den to see it, and leaves only a note: \"Gone to Ethan's. He says it cannot wait. Do not worry.\" If she is out with {{user}}, she parts from him for it before the night closes. Night passes swiftly and uneasily into the chilly dawn of the third day, with a quiet dread that something happened while everyone slept. End with the third morning beginning, Laurie gone from the house, and the phone at Ethan's ringing without an answer."
         },
         "repeat": false,
         "objective": "the_night_meeting",
@@ -270,7 +270,7 @@
     },
     {
         "key": "check_on_laurie_at_ethans",
-        "nudge": "If {{user}} is not yet at Ethan's building, uneasiness lingers: Ethan called Laurie over in the night about some \"breakthrough\", she left for his den early in a hurry (if she was at {{user}}'s side when the night began, she has gone on ahead without him), and nobody there answers the phone. Monika or Cassie (if present) urges {{user}} to go and check on her right away.",
+        "nudge": "If {{user}} is not yet at Ethan's building, uneasiness lingers: Ethan called Laurie over in the night about some \"breakthrough\", she left for his den alone before anyone was awake, and nobody there answers the phone. Monika or Cassie (if present) urges {{user}} to go and check on her right away.",
         "repeat": false,
         "objective": "the_empty_chair",
         "after": 1,
