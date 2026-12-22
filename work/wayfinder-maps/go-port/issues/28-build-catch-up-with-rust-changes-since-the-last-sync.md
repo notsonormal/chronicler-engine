@@ -21,6 +21,9 @@ Does the Go version do everything that Rust `main` does at the moment this ticke
   - Ticket 25 adds the on-demand TLA+ verification script and the conditional trace rule; this ticket changes the `d1` model (the Objective check in the Job), so run that script and regenerate `docs/diagrams/` after the model change (done when item 3).
   - **Ticket 29 (inherited defects, [report](../assets/go-inherited-defects.md)):** this catch-up carries row **D4 (#108, starting knowledge)** from Rust `main` (Options/Impersonate knowledge-boundary rule and PK Girl Scenarios 1–3 openings). On 2026-12-21, the owner moved **ticket 33** and **ticket 34** behind ticket 19 (after the switch), so this ticket does not wait on ticket 33 rulings; if any Rust fix for row **D2 (#103, scroll anchoring)** merged before the sync, this catch-up carries it with `assets/`.
 - **What had already merged when ticket 28 was updated (2026-12-21) [K]:** all pre-catch-up hardening tickets (`21`–`27`, `29`, `30`, `32`, `35`) are resolved, so this ticket is unblocked whenever the owner is ready to sync with Rust.
+- **One rule turned around (known, owner decision of 2026-12-21, [new-worlds ticket 45](../../new-worlds/issues/45-build-fix-quantifier-event-room-lag-and-added-room-region.md)).** An event Narration now moves the player like any other Narration. So do a Retrigger, an event Retry, and a Draft used on an event Narration. The Go design still says the opposite in `../assets/d1/spec.md` ("does not move the player"). Do not undo the new rule.
+  - Changed scenarios: `retrigger` 2 and 10, `swipe_new` 11 and 32 (and invariant I.6), `rewrite` 16, `actions` 44, `story_log` 28.
+  - New Quantifier data: the prompt has `<AvailableRegions>` and a `region` on each `<Room>`. The answer may hold `new_room_region`.
 
 ## Before an agent claims this ticket
 
