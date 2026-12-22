@@ -1,0 +1,53 @@
+# Map: Code visualizer
+
+Labels: wayfinder:map
+Status: open
+
+## Destination
+
+The owner has one results page and can choose a direction from it. The page shows every prototype of a tool that draws the real Go code of Chronicler Engine, with its scores and screenshots, and links to each running prototype. The best two prototypes are improved until the owner can use them on a real branch. The map ends when the owner chooses what to keep ([ticket 17](issues/17-grilling-choose-the-direction.md)).
+
+## Notes
+
+- **Origin (owner, 2026-12-22).** He knows the code in general and wants to keep that knowledge current while agents change it. A generated explanation page is only a reading of the code. He wants to see the actual types and functions and how they connect, starting from an HTTP request or a UI control and going down to the data layer, and to see how a branch changed them. He is busy over Christmas and has spare usage, so the work runs without him and he gets the results.
+- **The rule of the map: the code is the only source of the view.** Every box is a real package, type or function, and every line is a real connection. Nothing comes from docs, and no model invents a box, a line or a group. An agent may highlight, focus and attach notes, and the page shows a note as a note.
+- **Rejected by the owner:** quizzes, games, hidden code, and a design picture drafted from the architecture docs.
+- **Owner decisions, 2026-12-22.**
+  - The end is Option C: all rough prototypes, plus the best two improved.
+  - He leans towards two sections: the visualization, and an AI chat sidebar like the one in Visual Studio Code. He wants to see how a working version looks and feels, and the visualization in that first version does not matter. It is not the final version he wants. Prototypes are completely free in form, even if the chat window is thrown away.
+  - All four tasks of the test count, and task 1 counts most: (1) what did this branch change, and which requests does it affect; (2) where does this UI control or request end up; (3) who uses this function or type, and what would a change to it touch; (4) what is newly connected, or no longer connected, since last week.
+  - All views get a prototype: request tree, zoomable map, three columns, recorded run, change view, live page, and two free slots.
+- **No owner in the loop.** The prototype tickets run without the owner, by his decision. This overrides the rule of `/wayfinder` that a prototype ticket needs him. Only ticket 17 needs him. Settle a question that comes up by the rule of the map and the four tasks, and write the choice in the Answer.
+- **Models: Anthropic only** (owner): `anthropic/claude-opus-5-6`, `anthropic/claude-sonnet-5-6` and `anthropic/claude-haiku-5-5`. Opus coordinates and reviews, Sonnet builds, Sonnet or Haiku tests. The roles `implementer`, `researcher`, `scout` and `second-opinion` default to other providers, so use `strong-implementer` and `reviewer`, or pass `model`.
+- **Usage.** The owner allows the whole 7-day limit. On 2026-12-22 it was at 12 % and resets on 2026-12-28 at about 07:00 UTC. He also holds one full reset that expires on 2026-12-25 at 07:59 UTC, and only he can apply it. The `rate-limit-wait` extension waits out the 5-hour limit. At the 7-day limit the run ends, so keep the map and the tickets current enough for a new session to continue from them.
+- **Where the code lives.** A new local git repository, `/workspace/code-map`, with nothing on GitHub until the owner has seen it. Commit there freely. Each prototype has its own folder, `prototypes/<name>/`, with one start command.
+- **Never change `/workspace/chronicler-engine-go`.** Clone it into the git-ignored `cache/` of `/workspace/code-map`, and check out, build or instrument only the clone.
+- **Toolchain.** `export PATH=$HOME/.local/share/mise/installs/go/1.27.5/bin:$PATH`. Node 24 is on `PATH`. Playwright's headless Chromium is in `~/.cache/ms-playwright`, and Chrome is at `/usr/bin/google-chrome`.
+- **The machine is shared.** It has a 3-CPU quota and an 8 GiB memory cap, and the [Go gate speed map](../go-gate-speed/map.md) takes timing measurements on it. Run one heavy job at a time. Run each index build and Go build inside the gate slot (`python3 scripts/gate_slot.py --label code-map -- <command>` in the Go repo), and each browser run inside the browser slot (`scripts/browser_slot.py`, same form). The slots wait while a measurement holds them. Release a slot between runs.
+- **Ports.** Serve on `19440`-`19449`, bound to `0.0.0.0`. Record each port in the README of `/workspace/code-map`.
+- **What the first test proved** [K, 2026-12-22, [script](assets/call-graph-spike/main.go.txt)]. `golang.org/x/tools` (`go/packages`, `go/ssa`, `callgraph/vta`) builds the call graph of the whole app in 18 to 28 s. At Go `346d68d` it finds 1,783 functions and 5,176 calls between them, and it follows a call through an interface to the real type. Five older commits also index. Four lessons:
+  - Go's generated wrapper functions have no package. A filter by package drops them, and then no path reaches SQLite. The script's `pkgOf` handles this.
+  - Calls to `error.Error()` and to the response writers fill the tree with noise. Hide them by default.
+  - The graph shows what *can* be called. `POST /action` can reach about 900 functions, and under `Engine.prepare` it lists callbacks that belong to other requests. Mark such a call as possible.
+  - The routes are a table in `internal/adapters/http/server/routes.go`, and 66 `hx-get` or `hx-post` attributes in `assets/index.html` and `internal/adapters/http/render/templates/` name the request of each control.
+- **Other tools seen** [K, READMEs only]: CodeBoarding, code-review-graph, Helios, Archify, Windsurf Codemaps, and Lavish. None combines a map drawn only from code with an agent that points at it.
+- **The Answer of a prototype ticket** gives: the commit in `/workspace/code-map`, the start command and URL, two or three screenshots in `assets/`, the scores, what worked, what did not, and what is worth taking into another prototype.
+- **Evidence** goes in `~/.local/share/chronicler-evidence/code-visualizer/`. Mark claims known, inferred or guessed.
+- **Order.** The first working version comes early, so that the owner can try it before Christmas if he has a moment. Then the prototypes, one or two at a time.
+- **Skills:** `/prototype` (its cap on variants does not apply here), `/divergence` for the free slots, `/chronicler-ui-investigator` for the live page.
+
+## Decisions so far
+
+<!-- one line per closed ticket -->
+
+## Not yet specified
+
+- **The real tool.** What gets built properly, in which repository, and with what tests. It depends on the choice in [ticket 17](issues/17-grilling-choose-the-direction.md).
+- **Combining prototypes.** The best result may be the main view of one prototype with the change view of another. The comparison in [ticket 14](issues/14-task-compare-the-prototypes-and-pick-two.md) shows whether that needs a ticket of its own.
+- **Use in the daily work.** For example, a link to the change view when an agent finishes a branch.
+
+## Out of scope
+
+- **The Rust code of Chronicler Engine.** The Go version replaces it (owner, 2026-12-22).
+- **Other languages and other projects.** They matter only after a direction is chosen.
+- **Explanations inside Pi's terminal.** The [Pi Explain Panel map](../pi-explain/map.md) covers them.
