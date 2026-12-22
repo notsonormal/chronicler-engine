@@ -19,7 +19,7 @@ Should a World's author be able to mark a keyed entry to stay for the rest of th
   - [Prompt order for the provider cache](../../../../docs/diataxis/explanation/prompt_system_design.md) explains why later text never goes before the history.
 - **The cache (inferred).** `<StoryMemory>` changes at each history cut. So an entry kept right after it changes nothing that the provider has cached before it.
 - **What the trials show (known, [the trial report](../assets/pk-girl-objectives-trial-report.md), "History cuts").** Each blind run had one history cut near its end. Two runs loaded no keyed entry in 50 Cycles. So no trial has shown an entry lost at a cut yet. A long Game will.
-- **[Ticket 19](19-build-the-pk-girl-material-and-trial-again.md)** adds material entries that repeating Triggers hold while their Objective is current. This ticket decides what happens to an entry after its Objective is done.
+- **[Ticket 19](19-build-the-pk-girl-material-and-trial-again.md)** added material entries that repeating Triggers held while their Objective was current. Since tickets 32 and 36, that text is on the Objective's `material` list. After a history cut the engine shows it again only while the Objective is current (known, `src/application/prompting/builders/objective_stream.rs` at `7480a1aa`). So this ticket is about the other keyed entries, and about whether material should stay after its Objective has ended.
 - **Questions to settle.**
   - Is the choice made on the entry, or on the Trigger's load?
   - Can keyed Characters have it, or only lore entries?
