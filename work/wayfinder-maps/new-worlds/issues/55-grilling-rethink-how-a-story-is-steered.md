@@ -81,3 +81,4 @@ The chosen direction under `## Answer`. The day 2 trial of [ticket 56](56-build-
 - **What must be true when a scene starts (owner).** There is a logical expectation for each scene. At the start of day 3 Laurie is not in the house. So the scene before it may only end when that is true.
 - **Question 5.** He asked whether the story should know its next Objectives. [Ticket 59](59-task-show-the-narrator-the-next-objective.md) tries it. He has not decided.
 - **Player styles.** [Ticket 61](61-task-play-day-2-with-a-player-who-stays-and-one-who-drifts.md) plays day 2 with a player who stays and one who drifts.
+- **A first result for question 6 (known).** The narrator can pick the moment to end a scene, if a Nudge asks it to wait for a natural pause. [Ticket 60](60-task-can-a-model-tell-when-a-scene-may-end.md) holds the numbers and a proposal for one engine rule.

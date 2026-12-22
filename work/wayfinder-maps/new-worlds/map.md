@@ -45,10 +45,10 @@ A written way to choose and build Worlds that are fun to play in Chronicler. It 
 - **A rethink of how a story is steered is open (owner, 2026-12-21).** [Ticket 55](issues/55-grilling-rethink-how-a-story-is-steered.md) asks whether one scene should be the unit, and [its record](assets/rethink-how-a-story-is-steered.md) holds the evidence. [Ticket 56](issues/56-build-the-pk-girl-day-2-as-small-scenes.md) tried it on day 2. It is built and played on the branch `new-worlds/56-day-2-small-scenes`, and waits for the owner to read the stories. The full test Game and the owner's own play wait for both. [Ticket 53](issues/53-build-the-pk-girl-kidnapping-names-where-the-helicopter-waits.md) does not.
 - **Work on `new-worlds/integration`, not on `main` (owner, 2026-12-22).** `main` stays as it is for the demos, probably for several days. Merge build branches into `new-worlds/integration` and push it. Do not propose a merge into `main` until the owner asks.
 - **Where to go on (2026-12-22).** The owner moves this work to a new session on the other machine. Four tickets can start now, in this order:
-  1. [The second night ends only when Laurie has left](issues/58-build-the-pk-girl-night-ends-when-laurie-has-left.md), a fault in the story that the owner saw.
+  1. [The second night ends only when Laurie has left](issues/58-build-the-pk-girl-night-ends-when-laurie-has-left.md) is built and played, and has one question for the owner.
   2. [Options and Impersonate without the Objective text](issues/57-task-try-options-and-impersonate-without-the-objective-text.md), a trial that he asked for.
   3. [Show the narrator the next Objective](issues/59-task-show-the-narrator-the-next-objective.md), a trial.
-  4. [Can a model tell when a scene may end?](issues/60-task-can-a-model-tell-when-a-scene-may-end.md), a trial that needs his labels.
+  4. [Can a model tell when a scene may end?](issues/60-task-can-a-model-tell-when-a-scene-may-end.md) A first test says that the narrator can do it itself, with a Nudge. Try that in whole Games next, together with ticket 61.
 
   [Day 2 with a player who stays and one who drifts](issues/61-task-play-day-2-with-a-player-who-stays-and-one-who-drifts.md) comes after the first. The results go to ticket 55. **He still has to say** whether day 2 of ticket 56 is good enough to merge into `new-worlds/integration`. Its stories are in `~/.local/share/chronicler-evidence/new-worlds/day-2-scenes/reader/`: read `new-autoplay-1.md` and then `old-autoplay.md`.
 
