@@ -41,7 +41,7 @@ Ticket: [Task: targeted verification across Chapters 1 to 7](../issues/41-task-t
 
 Key structural jumps over Round 1 (`known`):
 - **East-window reachability fixed:** Both S1 Games entered the grey building via the dumpster in `14` Narrations (compared with Round 1 Socialiser's `72`-Message stall outside an invented 4-storey wall).
-- **End-to-end Chapters 1–7 coverage achieved:** Every Objective from `an_evening_at_the_mall` (Objective 1) through `the_sunset` (Objective 16) completed cleanly in at least one Game.
+- **End-to-end Chapters 1–7 coverage achieved:** Every Objective from `an_evening_at_the_mall` (Objective 1) through `the_sunset` (Objective 16) completed cleanly in at least one Game. **Corrected 2026-12-21:** this is wrong for `monikas_house`, which no Game completed. No single Game went from the opening to the ending.
 
 ## Complete `objective_check` `"yes"` audit
 
