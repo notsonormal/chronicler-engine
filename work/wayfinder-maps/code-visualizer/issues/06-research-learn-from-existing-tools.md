@@ -1,7 +1,7 @@
 # Learn from tools that draw code
 
 Type: research
-Status: open
+Status: claimed
 
 ## Question
 

@@ -1,7 +1,7 @@
 # Build the code index
 
 Type: task
-Status: open
+Status: claimed
 
 ## Question
 
