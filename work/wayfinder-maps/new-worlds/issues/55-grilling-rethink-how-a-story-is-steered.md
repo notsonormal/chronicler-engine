@@ -63,6 +63,13 @@ The chosen direction under `## Answer`. The day 2 trial of [ticket 56](56-build-
 
 - **Question 4 has its answer from the owner's own reasoning.** If the narrator knows what is in a place before the player arrives, no special event is needed there.
 - **A new rule for day 2 (owner).** The dinner event waits until the player has left the house and come back.
-- **He asked for the plan as a ticket first.** [Ticket 56](56-build-the-pk-girl-day-2-as-small-scenes.md) tries questions 1, 2 and 6 in World data. It is not approved for building yet.
+- **He asked for the plan as a ticket first.** [Ticket 56](56-build-the-pk-girl-day-2-as-small-scenes.md) tries questions 1, 2 and 6 in World data. He approved it later that day.
 - **Question 2 may need no engine change (inferred).** An optional scene can belong to the Objective around it. Cassie's trip belongs to the time before dinner, so it is over when dinner starts.
 - **Question 6 costs three late events in World data, not one.** A late event can only name one Objective, and it must fire while that Objective is current. One late event for a whole day would need an engine change: when the day ends, its open scenes close.
+
+**2026-12-22, from the day 2 trial** ([results](56-build-the-pk-girl-day-2-as-small-scenes.md#trial-results-2026-12-22)):
+
+- **Question 1.** Small scenes kept the World's own story in play, and no Game stayed stuck after one wording fix. The trial does not show that the story is more coherent.
+- **"Is this Character absent?" is needed (known).** In two Games, Laurie was at {{user}}'s side when the event said that she was gone. New wording did not stop it.
+- **Question 6 is still open.** The late events count Narrations, so they cut a good scene as easily as they end an empty one. One late event for each day would cut less often. It would still cut.
+- **"Has this Objective ended?" was not needed.** `needs` did that job in every Game.

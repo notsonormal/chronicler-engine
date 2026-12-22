@@ -196,7 +196,7 @@
         },
         "repeat": false,
         "objective": "the_plaza",
-        "after": 20
+        "after": 26
     },
     {
         "key": "cassie_wants_the_park",
@@ -266,7 +266,7 @@
         },
         "repeat": false,
         "objective": "the_night_meeting",
-        "after": 12
+        "after": 16
     },
     {
         "key": "check_on_laurie_at_ethans",
