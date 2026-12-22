@@ -16,3 +16,10 @@ Give each TLC run a temporary folder of its own (`java.io.tmpdir`) in `scripts/t
 ## Done when
 
 - The cause is reproduced with two TLC runs at the same time, and the same two runs pass with the fix.
+
+## Resolution
+
+2026-12-22: fixed on Go `main` (`c997178`) and `speed/integration` (`bcd7be9`). Each TLC run now unpacks its modules into its own run folder, in `scripts/tlc_check.sh` and in `scripts/tla_verify.sh`.
+
+- **Known:** with ten checks at the same time, the old script failed 1 time in 60. With a folder per run, 0 of 60 failed. With the final script, 0 of 36 failed at six at a time.
+- **Known:** the clash made two more gate runs fail (`TestBatchRefusesABrokenLog`, `TestScreenSyncRapid/TLC`). One gate runs several TLC checks at the same time, so it needed no second gate.
