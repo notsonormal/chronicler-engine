@@ -35,6 +35,8 @@ Label: **same coverage**. Verdict: keep branch `speed/go-steps`, tip `24b30c5`, 
 | `gofmt` (+ `go vet` at base) | 9.7 s | 0.7 s |
 | Peak memory of the gate's processes | 1.7 GB (1.5–1.7) | 2.9 GB (2.4–2.9), highest seen 3.5 GB |
 
+**Coordinator, 2026-12-22:** other processes used more CPU during the base runs (1.45–1.56 CPUs) than during the tip runs (1.16–1.29), so −53 s is too high. At equal load the saving is 39.9 s of wall time (standard error 11.0) and 47.3 CPU-seconds (standard error 4.3) [K, `gate_bench.py report` at `1c9ac14`].
+
 The machine was loaded (other processes used 160–310 CPU-seconds per run), so these are above ticket 01's 111.5 s and 258.7. Compare only the two columns. The saving on a quiet machine is not measured.
 
 **Ideas.** "Gate" rows are 3 rounds of the go scenario, each commit against the one before. Other rows time the named part alone, which resolves small savings better. CPU is in CPU-seconds.

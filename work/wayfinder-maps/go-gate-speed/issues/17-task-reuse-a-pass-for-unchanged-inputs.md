@@ -1,7 +1,7 @@
 # Task: reuse a pass when the inputs did not change
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 01
 
 ## Question

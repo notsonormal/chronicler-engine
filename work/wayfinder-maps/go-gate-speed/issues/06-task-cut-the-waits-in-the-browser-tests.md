@@ -18,6 +18,7 @@ How much browser time is waiting that the tests do not need: poll intervals that
 - Also look for: `waitForTimeout` calls (3 at Go `346d68d`), waits that end on a timeout instead of a condition, and CSS animations or transitions in `assets/` that a test waits for. `assets/styles.css` already wraps its motion in `@media (prefers-reduced-motion: no-preference)` [K, Go `346d68d`], so Playwright's `reducedMotion: "reduce"` option may turn it off with no other change. If a test checks an animation, keep it for that test.
 - Do not touch the mock `delay_ms` waits. [Ticket 08](08-task-replace-mock-delays-with-hold-gates.md) owns them.
 - Label: same coverage, unless turning off animations hides a check. Say which.
+- `tsc --noEmit` reports one type error, at `dashboard_part2.spec.ts:522` [K, ticket 08]. Fix it here, because this ticket edits these files.
 
 ## Done when
 
