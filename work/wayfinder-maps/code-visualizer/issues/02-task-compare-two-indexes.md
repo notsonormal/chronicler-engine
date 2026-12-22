@@ -1,7 +1,7 @@
 # Compare two commits in the index
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 01
 
 ## Question
@@ -16,6 +16,8 @@ Can the index say exactly which types, functions, calls, routes and controls a b
 - Separate a change of signature, a change of body, and a change of connections.
 - A route that reaches a change only through possible calls says so. Otherwise almost every route looks affected.
 - Outside check: every changed function that `git diff` shows is in the output, and nothing else is.
+
+- **First step: a precise graph per request.** Most possible calls are calls of a function that came in as a parameter. Follow which function each caller passes, so that a request shows only the functions that it can really reach (see the Answer of [ticket 01](01-task-build-the-code-index.md)).
 
 ## Done when
 

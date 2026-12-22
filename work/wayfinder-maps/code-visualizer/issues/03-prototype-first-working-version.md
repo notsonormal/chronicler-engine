@@ -1,7 +1,7 @@
 # First working version with an AI chat sidebar
 
 Type: prototype
-Status: open
+Status: claimed
 Blocked by: 01
 
 ## Question

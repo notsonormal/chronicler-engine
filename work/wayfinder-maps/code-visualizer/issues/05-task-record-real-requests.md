@@ -1,7 +1,7 @@
 # Record the path of real requests
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 01
 
 ## Question
