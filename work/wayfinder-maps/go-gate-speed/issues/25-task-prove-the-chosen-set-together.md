@@ -24,7 +24,7 @@ The Answer gives one table: baseline (the older figures, with their source), sam
 
 ## The candidate (2026-12-23)
 
-`speed/integration` at `9b2a098` holds the whole set: tickets 26 (wider reuse, `gate.sh --release`) and 30 (trace logs) are merged, the notice test is fixed (`cb15671`), and the benchmark tool is out. A copy of the tool that times a checkout without it is in `~/.local/share/chronicler-evidence/go-gate-speed/bench-tool/`. A review of all that came after `d1a3fbd` runs first. The 20 gates start on the commit that it leaves.
+`speed/integration` at `9b2a098` holds the whole set: tickets 26 (wider reuse, `gate.sh --release`) and 30 (trace logs) are merged, the notice test is fixed (`cb15671`), and the benchmark tool is out. A copy of the tool that times a checkout without it is in `~/.local/share/chronicler-evidence/go-gate-speed/bench-tool/`. A review of all that came after `d1a3fbd` found nothing of blocker, serious or medium weight. Its five small findings (two gaps in the checks, stale docs) are fixed in `1565752`. **The proof runs on `1565752`**, which is 68 files and +2195 −546 against Go `main`.
 
 ## Lightpanda's saving, measured again (2026-12-23)
 
