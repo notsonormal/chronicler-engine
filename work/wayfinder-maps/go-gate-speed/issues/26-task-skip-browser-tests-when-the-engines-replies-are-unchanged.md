@@ -132,7 +132,7 @@ The 47 first-parent commits up to `346d68d`, step 80.7 s [I]:
 | [17](17-task-reuse-a-pass-for-unchanged-inputs.md): reuse of a pass (6 of 47) | about 10 s | reuse |
 | [16](16-task-run-only-the-browser-tests-a-change-can-reach.md): tests by reach (44 commits) | 3.7 s | coverage |
 | 26: reply replay, on top of 17 | 10–16 s | coverage |
-| Engine-binary key, on top of 17 (not built) | about 14 s | none beyond reuse |
+| Engine-binary key, on top of 17 (built since: see Follow-up) | about 7.3 s with the script list, under 1 s without (the 14 s estimate was wrong) | none beyond reuse |
 | Both, on top of 17 | 17–22 s | coverage |
 
 The ranges are for a full step of 80.7 s and 93 s, both measured on this machine.
@@ -151,3 +151,18 @@ The ranges are for a full step of 80.7 s and 93 s, both measured on this machine
 
 - With no memory entry read (`g16`), packages `internal/application/jobsteps` and `internal/scenarios` hang to the 10-minute test timeout instead of failing [K].
 - `dashboard_part2.spec.ts:770`, "a message edit names the game that it was opened for", failed once on unchanged code at load 6 [K, `E/rule-2.log`].
+
+### Follow-up
+
+**The engine-binary key is built** (Go branch `speed/engine-key`, `a4924b0`, 6 files, +88 -18, not merged).
+
+**The 14 s estimate above was wrong** [K]. It counted the 7 of 19 commits with a byte-identical engine, but most of them also changed gate scripts or test data that stay in the key.
+
+- **Replay** [K]: of 46 first-parent commits with a browser runner (Go `main` at `a54a06c`), the old key skips 6 and the new one 11; of the 19 Go-only commits, 0 and 4. All 11 skips have the same engine bytes and unchanged tests, data, assets and step scripts.
+- **Where the 5 new skips come from** [K]: the engine key alone gives 1; the list of unread gate scripts alone gives 2; both give 5. All 5 changed only `internal/testkit/` or gate scripts. No change to engine code reused a pass.
+- **Net saving** [I]: 5/46 x 75 s = 8.2 s, less about 0.9 s of builds = about **7.3 s per gate**. On the 19-commit population it is 4/47 x 75 - 0.9 = about 5.5 s.
+- **Cost** [K, load 7-8]: build up to date 0.7 s; link only 2.5 s; after a package change 4.0 s (`render`) to 8.7 s (`domain/ident`), which the global setup compiled anyway; empty Go cache 111 s, once.
+- **Comments:** only a comment edit that keeps the line count reuses the pass. An added line changes the binary [K].
+- **Proof** [K]: 96 planted rows as expected; the trace of the whole step (219 passed) opens none of the 15 left-out scripts and settings; full gate passed, then skipped the browser step after a comment edit.
+- **Simpler variant with the same gain** (not built): name `internal/testkit/` and the script list in `NOT_READ`, with no engine build. It gives the same 11 skips on the 46 commits [K], costs nothing (about 8.2 s per gate [I]), and the guardrail "only a test file imports testkit" keeps it sound.
+
