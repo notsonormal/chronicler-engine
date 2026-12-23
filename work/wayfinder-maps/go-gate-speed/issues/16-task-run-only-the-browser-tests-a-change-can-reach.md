@@ -1,7 +1,7 @@
 # Task: run only the browser tests a change can reach
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 01
 
 ## Question

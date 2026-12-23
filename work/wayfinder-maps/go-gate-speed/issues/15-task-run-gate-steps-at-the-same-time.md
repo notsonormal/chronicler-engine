@@ -1,7 +1,7 @@
 # Task: run gate steps at the same time
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 01, 14
 
 ## Question
@@ -30,13 +30,73 @@ The experiment branch is pushed, and the Answer follows the map's Answer rules, 
 
 ## Answer
 
-**Verdict: drop the overlap on today's suite. Label: same coverage.** No order finishes sooner than today's. Branch `speed/overlap-steps`, tip `3e327d6`, pushed, from `speed/integration` `f9cea20` [K]. The tip changes only one thing: `CHRONICLER_FORCE_TRACES=1` now beats a stored pass (2 files, +8 −2). The overlap is built and tested in the history: `1df2efe` (code, 5 files, +178 −51) and `1bb927e` (docs). `public_check.sh` on the tracked files: no finding. With `--history`: 40 findings, the same count as on `f9cea20`, none in the changed files or new commits [K].
+**Final verdict (coordinator, 2026-12-23): drop the overlap. The gate keeps its serial order.** The 15.5 s saving below is not proven, so the sub-agent's verdict "keep" does not stand.
 
-**Open:** the context asks for the final measurement on the split browser suite, which is not in `speed/integration` yet. That is why the status stays `claimed`. To measure again: bring back `1df2efe` and `1bb927e` (`git revert 3e327d6`, but keep the `gate_reuse.py` change), merge the split, and compare.
+- **Raw times say no gain.** Overlap minus serial within each round: +4.5, +0.7, +3.7, −9.4, +3.3 and +40.5 s, so +3.5 s at the median [K, `E/split/main/runs.jsonl`].
+- **The correction for load is biased here.** In all 6 rounds the overlap run also shows more CPU used by "other processes" (+6 to +148 CPU-seconds). `gate_bench.py` takes the gate's own CPU as the larger of the reaped and the sampled count. In 5 of the 6 overlap runs the sampled count is the larger one, and in no serial run. So the overlap has processes that nobody reaped, and part of its own CPU counts as "others" [I]. Side by side, the other processes also need more CPU for the same work, as the gate itself does (+11 %) [I]. How much of the 15.5 s is left without the bias: not known.
+- **The costs are certain:** 35 more CPU-seconds, about 0.8 GB more memory, and about 130 more lines, most of them in `gate.sh`.
+- **Taken from the branch:** `CHRONICLER_FORCE_TRACES=1` beats a stored pass, the exact start time of a pass, and the failing `gofmt` (`d1a3fbd` and `5551914` on `speed/integration`). The stop fix is on Go `main` (`a54a06c`).
 
-### Orders
+The sub-agent's Answer follows as it was written.
 
-Scenario `gate`, the slow steps run (no reuse). Medians of passed runs; raw data `E/bench/notraces/`, `E` = `~/.local/share/chronicler-evidence/go-gate-speed/overlap-steps` [K]. "Against today" is at equal CPU use of other processes, ± standard error.
+
+**Verdict: keep the overlap (browser tests beside the Go steps). Label: same coverage.** On the split browser suite it saves **15.5 ± 2.8 s** at equal CPU use of other processes, which passes the rule of 5 s beyond the standard error. It costs **35 more CPU-seconds** and more memory, and the saving shrinks as the machine gets busier. Branch `speed/overlap-steps`, tip `007e127`, pushed, on `speed/integration` `158747b`: 5 files, +187 −58 [K]. `public_check.sh`: no finding on the tracked files; `--history` gives 40 findings, the same count as before this work [K].
+
+Ideal fix: cut the CPU that the steps need and keep the gate serial. The overlap is a detour from that, kept because it meets the rule.
+
+**Current gate time, serial order, no trace validation:** median **181 s** (6 runs, 171–194 s, other processes using 0.49 CPUs) [K].
+
+### Comparison on the split suite
+
+Scenario `gate`, no reuse, A and B as clones of `158747b` and of `b23e96a` (the overlap). None of the 12 runs ran trace validation: each clone's own `main` was the measured commit. Raw data `E/split/main/`, `E` = `~/.local/share/chronicler-evidence/go-gate-speed/overlap-steps` [K].
+
+| Order | Runs | Wall median (range) | Against serial: wall | CPU-s | Against serial: CPU-s | Throttled | Peak tree memory, highest (median) | Peak cgroup anon | Failed browser runs |
+|---|---|---|---|---|---|---|---|---|---|
+| serial | 6 | 181 s (171–194) | — | 373 | — | 65 s | 3.1 (2.7) GB | 5.5 GB | 0 |
+| browser beside Go steps | 6 | 186 s (174–215) | **−15.5 ± 2.8 s** | 417 | +34.6 ± 2.7 | 140 s | 3.9 (3.5) GB | 6.9 GB | 0 |
+
+- **The raw medians say the opposite** (overlap 5 s slower), because the overlap runs met more load (0.74 CPUs used by others against 0.49). At the same load, 0.57–0.63 CPUs, the overlap runs took 174 and 175 s and the serial runs 188 and 194 s [K].
+- **The saving depends on the load.** A line per order gives −19 s at 0.4 CPUs used by others, −15 s at 0.6, −10 s at 0.8 and −5 s at 1.0 [I]. Above about 1 CPU there is no gain.
+- Step medians, serial → overlap: browser 83 → 185 s, `go test -race` 49 → 79 s, `golangci-lint` 24 → 36 s, rapid 21 → 42 s.
+- No other order was measured again: none did better than this one in the first round.
+
+**Three gates in a row** on `007e127`: 206, 222 and 228 s, all passed, with trace validation [K]. The browser step waited 118–146 s for its slot in each, so the two sides overlapped only in part.
+
+### Planted faults on the merged code (none committed; `E/split/faults/`, `E/split/faults-both/`)
+
+| Fault | Exit | What the user sees at the end | Stop | Left behind |
+|---|---|---|---|---|
+| failing Go test | 1 | `go test -race FAILED after 41 s`, `stopped the browser tests, because a Go step failed` | at once | nothing |
+| lint finding | 1 | the finding, `golangci-lint FAILED`, the same stop line | at once | nothing |
+| failing first rapid run | 1 | the test, `rapid property suites FAILED`, the same stop line | at once | nothing |
+| failing browser test (5 tests hit the planted line) | 1 | the Playwright errors, `browser tests FAILED` (the Go steps had passed) | Playwright runs to its end | nothing |
+| browser set-up fails, Go steps running | 1 | `stopped the Go steps, because the browser tests failed`, the browser output | whole gate 4 s | nothing |
+| SIGTERM, both sides running | 143 | `gate: stopped by SIGTERM` | 0.5 s | nothing |
+| SIGTERM, only the browser running | 143 | the same | 0.3 s | nothing |
+| SIGINT to the process group (Ctrl-C) | 130 | `gate: stopped by SIGINT` | 0.3 s | nothing |
+| SIGKILL to the group | −9 | nothing | 0.1 s | nothing |
+| unparsable Go file (format step alone) | fails | the `gofmt` error | — | — |
+
+No process of a run held a slot afterwards. One first SIGINT run ended with exit 1, `browser tests FAILED`: the harness ran in the background, where bash ignores SIGINT. With the default handler it gave 130 [K].
+
+### Stopped gate and left engines: branch `gate-stop`
+
+Tip `a2d2f21`, pushed, from `main` `c997178`, without the overlap: 4 files, +55 −6 [K]. `gate.sh --no-browser` passed (74 s), a full gate passed (303 s, 219 browser tests), `public_check.sh` no finding.
+
+- SIGTERM to the gate process: exit 143 during `go test` (0.4 s) and during the browser step (0.7 s). SIGINT to the group: 130 (0.1 s). Nothing left behind [K].
+- **Engines.** On `main`, killing one Playwright worker left its engine running. Killing the Playwright runner, `run.py`, or the whole process group (SIGTERM or SIGKILL) left none. With `setpriv --pdeathsig KILL` in `tests/browser/support/engine.ts` (the spawn call only), two worker kills left none [K, `E/split/engines/`]. What killed a worker in the earlier fault runs, or before the two idle engines: cause not known.
+- Merging it: `scripts/gate.sh` conflicts with `speed/integration` and with the overlap. The overlap's `gate.sh` already stops its processes; `engine.ts` merges cleanly, and only this branch has the engine fix.
+
+### Failures and other findings
+
+- **One browser test failed, in the overlap's warm-up run:** `dashboard.spec.ts` "status display updates during generation" (Lightpanda). The busy state did not show within its 500 ms limit. Cause not known; load is likely [I]. Count with both sides running from the start: 1 in 8 runs (warm-up, 6 rounds, one probe); serial comparison runs: 0 in 7. No limit was changed.
+- **The overlap stored no browser pass** when a file was written just before the gate (every benchmark run: it adds a file first). The start time came from whole seconds and reached back too far. Fixed in `007e127` [K].
+- **A `gofmt` that fails passed the format step** on `speed/integration`. Fixed on the overlap (`|| return`). On `main` the step ends with `go vet`, so the same exit status is lost there too [K, not fixed].
+- **A killed `run.py`** leaves Playwright running without the browser slot until it ends [K, not fixed].
+
+### First round (2026-12-22, browser step 144 s): no order paid
+
+Against today's order at that time (`f9cea20`); raw data `E/bench/notraces/` [K].
 
 | Order | Runs | Wall | Against today: wall | CPU-s | Against today: CPU-s | Throttled | Peak tree memory, highest (median) | Failed browser runs |
 |---|---|---|---|---|---|---|---|---|
@@ -47,37 +107,7 @@ Scenario `gate`, the slow steps run (no reuse). Medians of passed runs; raw data
 | 2 with `go test -p` at its default | 2 | 256 s | +4.0 ± 4.0 s | 563 | +63 ± 1 | 177 s | 4.8 (4.7) GB | 0 |
 | 2 with the Go steps at `nice 10` | 3 | 246 s | +13.3 ± 4.8 s | 578 | +91 ± 7 | 193 s | 4.8 (4.7) GB | 0 |
 
-- The raw median of order 2 is lower than today's, but today's runs met more load (0.79 CPUs used by others against 0.46). One today run met 1.5 CPUs (370 s). Without it the difference was +6.2 ± 3.7 s: still no gain.
-- **Why** [I]: the machine has 2 cores with 4 threads. Today's gate already keeps about 2.1 CPUs busy. Beside each other, the same work costs more CPU-seconds, and each side slows down: the browser step went from 144 s to 227 s, `go test -race` from 47 s to 82 s [K].
-- Peak memory of the tree stayed under 5 GB, so no lower `GOGC` was tried. The peak of the whole cgroup, with other agents, reached 5.9 GB (order 2) and 6.2 GB (`nice`) [K].
-- `-p` at its default changes nothing beside the browser tests (−0.8 ± 4.3 s against order 2).
-
-### Planted faults (on the overlap, `1df2efe`; none committed)
-
-Scripts and logs: `E/faults/` [K].
-
-| Fault | Exit | What the user sees at the end | Stop | Left behind |
-|---|---|---|---|---|
-| failing Go test | 1 | `go test -race FAILED after 6 s`, `stopped the browser tests, because a Go step failed` | 0.0 s after the failure | nothing |
-| lint finding | 1 | the finding, `golangci-lint FAILED`, the same stop line | 0.7 s | nothing |
-| failing first rapid run | 1 | the test, `rapid property suites FAILED after 32 s`, the same stop line | 0.8 s | nothing |
-| failing browser test (5 tests fail) | 1 | the Playwright errors, then `browser tests FAILED` | Playwright runs to its end; the Go steps had passed | nothing |
-| browser set-up fails early | 1 | `stopped the Go steps, because the browser tests failed`, then the browser output | 0.1 s | nothing |
-| SIGTERM to the gate process, Go steps and browser running | 143 | `gate: stopped by SIGTERM` | 1.4 s | nothing (75 processes seen) |
-| SIGTERM while only the browser ran | 143 | the same | 1.0 s | nothing |
-| SIGINT to the process group (Ctrl-C) | 130 | `gate: stopped by SIGINT` | 0.5 s | nothing (200 seen) |
-| SIGKILL to the group | −9 | nothing | 0.1 s | nothing |
-
-After each, the gate slot and browser slot held no process of the run. A watch of the checkout during full gate runs saw writes only under `tmp/` and `tests/browser/test-results`.
-
-### Flakes and other bugs found (not fixed)
-
-- **Browser tests:** no failure in 19 benchmark browser runs. The only browser failures were the planted ones.
-- **`TestRapidRewriteDraftLifecycle` fails at random** (`seed_memory: active memory entries = [mem-13 mem-11], want [mem-11 mem-13]`). Seen twice, once in a today run on plain `f9cea20`. Cause not known; it looks like an order that is not fixed [G]. Failure file: `E/rapid-flake/testdata-base/`.
-- **TLC runs can break each other through `/tmp`:** `TestGameLifeModelLogs` failed once with `source file 'Naturals.tla' has apparently been deleted`. TLC unpacks its standard modules into `/tmp` [K, `E/rapid-flake/tlc-shared-tmp-gate2.log`]; another TLC run removing them is the likely cause [I]. A `java.io.tmpdir` per run in `scripts/tlc_check.sh` would fix it [G].
-- **Today's gate survives a SIGTERM to its own process:** `gate_slot.py` ends, but `gate.sh` and `go test` run on without the slot [K, `E/faults/serial-sigterm.json`]. Ctrl-C reaches the whole group and is not affected [I]. `1df2efe` fixes it (`slot.py` passes the signal on, `gate.sh` stops its process tree).
-
 ## Comments
 
 - 2026-12-22 (coordinator): the overlap did not pay on today's suite. It gets one more comparison when [ticket 29](29-task-bring-the-split-suite-onto-the-current-branch.md) is merged, because the split browser step uses about 1.1 CPUs [I, 176 CPU-seconds in 161 s] and may leave room beside it. If that saves less than 5 s, this ticket closes with the serial order.
-- 2026-12-22 (coordinator): the random failure of `TestRapidRewriteDraftLifecycle` was a mistake in the test: it took the number of entries as the next position, and the engine goes on from the highest position. Fixed in `7746636` on `speed/integration` and `8b939db` on `gate-failed-commands`. Both saved failures pass, and 20,000 random cases pass [K]. The SIGTERM and TLC findings are issues [114](../../../issues/pending/114-bug-a-stopped-gate-leaves-its-steps-running.md) and [115](../../../issues/closed/115-bug-two-tlc-runs-can-break-each-other-through-tmp.md).
+- 2026-12-22 (coordinator): the random failure of `TestRapidRewriteDraftLifecycle` was a mistake in the test: it took the number of entries as the next position, and the engine goes on from the highest position. Fixed in `7746636` on `speed/integration` and `8b939db` on `gate-failed-commands`. Both saved failures pass, and 20,000 random cases pass [K]. The SIGTERM and TLC findings are issues [114](../../../issues/closed/114-bug-a-stopped-gate-leaves-its-steps-running.md) and [115](../../../issues/closed/115-bug-two-tlc-runs-can-break-each-other-through-tmp.md).

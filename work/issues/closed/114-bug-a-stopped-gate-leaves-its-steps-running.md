@@ -20,3 +20,12 @@ Commit `1df2efe` on the Go branch `speed/overlap-steps` holds a tested fix toget
 ## Comments
 
 - 2026-12-23: a benchmark command that hit its 20-minute limit left two idle engine processes of the browser tests running for about 4 hours. It may be the same cause; nobody checked.
+
+## Resolution
+
+2026-12-23: fixed on Go `main` (`a54a06c`, branch `gate-stop`) and on `speed/integration` (`5551914`).
+
+- **Known:** a SIGTERM to the gate's own process ends it with exit 143 in 0.4 to 0.7 s and leaves no process behind, during `go test`, the rapid suites and the browser tests. The slot stays held until the gate has ended.
+- **Known:** a killed Playwright worker left its engine running. The engine now starts through `setpriv --pdeathsig KILL`, and two worker kills left none.
+- **Not known:** what killed the workers behind the engines that were found hours later.
+- **Known, not fixed:** a killed `tests/browser/run.py` leaves Playwright running without the browser slot until it ends.
