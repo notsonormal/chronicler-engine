@@ -27,7 +27,7 @@ A Narration can name a place that is close to a Room on the World's map. Then th
 
   Some packs are older than [ticket 46](46-build-the-pk-girl-round-2-data-polish.md), which renamed Rooms such as "Gammex Industrial Site". So a few of these may be fixed already.
 - **Why it matters.** An added Room has no Lore keyed to its map Room, no picture, and none of the map's exits. A Trigger or a Nudge with a `room` or `region_id` condition does not fire there. A wrong Region also spreads to later added Rooms (ticket 45, the Kestrel Street cascade).
-- **Standing rules.** Decision 53 ([map Out of scope](../map.md)): do not hide context to steer a model. The owner trusts the Quantifier rather than second-guessing it in the engine (owner, 2026-12-21, ticket 45).
+- **Earlier decisions to weigh.** Decision 53 ([map Out of scope](../map.md)): do not hide context to steer a model. On event moves, the owner said that "we should be able to trust the quantifier", and that constant second-guessing causes problems (2026-12-21, ticket 45).
 
 ## Questions to settle
 

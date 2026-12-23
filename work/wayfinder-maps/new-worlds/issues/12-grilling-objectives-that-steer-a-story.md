@@ -4,6 +4,8 @@ Type: grilling
 Status: resolved
 Blocked by: none
 
+**Mostly replaced (2026-12-20):** [ticket 21](21-grilling-how-a-story-moves-on.md) holds the design that is built. This ticket is history.
+
 ## Question
 
 How does a World give the narrator a direction without telling it the whole story? Design Objectives: a list of tasks that the story tries to complete. The engine knows which task is done, and the narrator sees only the current one.

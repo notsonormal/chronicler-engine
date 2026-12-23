@@ -10,7 +10,7 @@ How should we set up repeatable starting states for Chapters 4, 5, and 7 and arb
 
 ## Context
 
-- **Origin (owner, 2026-12-21).** After reviewing the Chapter 1–7 story flow diagram, the owner wanted chapter touch points to test late-game states and state combinations mechanically rather than playing from Chapter 1 every time. The owner rejected adding chapter Scenarios for every chapter into `world.json` because they spoil the story for players and lack prior message history anyway.
+- **Origin (owner, 2026-12-21).** After reviewing the Chapter 1–7 story flow diagram, the owner wanted chapter touch points to test late-game states and state combinations mechanically rather than playing from Chapter 1 every time. The owner was not sure that it makes sense to add a Scenario for every chapter to `world.json`, because they spoil the story for players and lack prior message history anyway.
 - **What exists today (known, `new-worlds/integration@2f6517c9`).**
   - Three authored Scenarios in `data/worlds/the_pk_girl/world.json` (`an_evening_at_the_mall` Ch. 1, `the_second_morning` Ch. 3, `laurie_is_gone` Ch. 6), with corresponding `scripts/trial_setups/pk_girl*.json` setups.
   - `scripts/trial.py resume <pack> --db <db>` can continue an existing trial database from a saved checkpoint.
