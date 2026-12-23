@@ -1,7 +1,7 @@
 # Task: move server-only browser tests out of the browser
 
 Type: task
-Status: claimed
+Status: open
 Blocked by: 01, 03, 22
 
 ## Question
@@ -20,3 +20,24 @@ How much does the gate save when the tests that [ticket 03](03-task-classify-the
 ## Done when
 
 The experiment branch is pushed, and the Answer follows the map's Answer rules, with the browser time removed and the Go or Node time added.
+
+## Comments
+
+- 2026-12-23 (coordinator): **this waits for the switch.** It is the largest browser idea that is left: at most 25 s of wall time, and in practice clearly less. But it edits `docs/specs/` and `assets/`, which stay frozen until the switch, and a branch made now would go stale. It no longer blocks tickets 19 and 25.
+
+### Sizing (not piloted, the ticket stays open)
+
+Per-test times: median of the 5 runs of `d1a3fbd` in `~/.local/share/chronicler-evidence/go-gate-speed/engine-start/final-merged/`. 219 tests on 2 workers, about 82 s and 173 CPU-s [K].
+
+| rows of ticket 03 | test-s | wall s (/ 2 workers) |
+|---|---|---|
+| 1 `go-http` and 2 `node-unit` | 1.7 | 0.85 |
+| 20 `keep-browser ?` | 11.7 | 5.9 |
+| third group, 38 × 0.96 s (mean of the panel files) | 36.6 | 18.3 |
+| **all** | **50.0** | **25** |
+
+This is a high upper bound [I]: it takes each moved test out whole, and it does not subtract the Go or Node time that replaces it. The third group keeps one small browser check each, so it saves less. The 7 `merge` rows (4.3 test-s) belong to ticket 22.
+
+**Overlap with [ticket 22](22-task-fold-browser-tests-that-share-setup.md): 7.0 test-s** (2.3 in the first two rows, 4.7 in the third) are fixed cost that folding also removes.
+
+It is a coverage trade, and it edits `docs/specs/` and `assets/`, so it cannot merge into Go `main` before the switch.

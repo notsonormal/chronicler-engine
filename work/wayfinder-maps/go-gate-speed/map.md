@@ -58,6 +58,10 @@ The full Go gate (`scripts/gate.sh` in the Go repo) runs as fast as it can on `m
 - [Cut the waits in the browser tests](issues/06-task-cut-the-waits-in-the-browser-tests.md) — merged into `speed/integration` (`158747b`), same coverage. The browser step takes 80 s instead of 95 s for the same CPU-seconds. Most of it comes from a page refresh of 50 ms instead of 1 s in the tests; seven tests that check timing or count requests keep 1 s.
 - [Run gate steps at the same time](issues/15-task-run-gate-steps-at-the-same-time.md) — dropped. Raw times show no gain, and it costs 35 CPU-seconds and about 130 lines. The current gate in serial order takes 181 s at the median without trace validation (6 runs, 171–194 s, `158747b`), against 258 s for the baseline.
 - [Start the next engine early](issues/09-task-start-the-next-engine-early.md) and [cut the per-test file setup](issues/05-task-cut-the-per-test-file-setup.md) — both dropped. The browser step is bound by the CPU, so a ready engine only slows the test beside it (+5.6 s). A shared data folder saves 2.2 s, under the limit of 5 s.
+- [Share one engine per worker](issues/11-task-share-one-engine-per-worker.md), [fold tests that share setup](issues/22-task-fold-browser-tests-that-share-setup.md) and [start from prepared state](issues/23-task-start-browser-tests-from-prepared-state.md) — all dropped. Each saves about 3 to 5 s at most, and the first two make a test depend on what ran before it.
+- [Run only the browser tests a change can reach](issues/16-task-run-only-the-browser-tests-a-change-can-reach.md) — dropped. On the history of Go `main` it saves 3.7 s per gate, because almost every merge touches something that all tests use.
+- [Fast gate tier](issues/21-task-try-a-fast-gate-tier-for-between-changes.md) — dropped. `scripts/changed.sh` is that tier: about 30 s for a small edit.
+- [Move tests out of the browser](issues/13-task-move-server-only-browser-tests-out-of-the-browser.md) waits for the switch, because it edits frozen files. It is the largest browser idea that is left.
 
 ## Not yet specified
 

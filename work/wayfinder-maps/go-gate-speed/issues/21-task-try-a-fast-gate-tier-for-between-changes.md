@@ -1,7 +1,7 @@
 # Task: try a fast gate tier for between changes
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01, 16, 17
 
 ## Question
@@ -18,3 +18,7 @@ What should an agent run between changes, so that it gets a safe answer in about
 ## Done when
 
 The experiment branch is pushed with the tier as a script option, and the Answer follows the map's Answer rules, with a row per change type.
+
+## Answer
+
+**Drop: the fast tier exists (coordinator, 2026-12-23).** `scripts/changed.sh` tests the changed packages and all that depend on them. It took 35, 32 and 27 s for a small edit in `internal/domain/ident` (which 33 test packages use), `internal/adapters/http/render` and `internal/adapters/llm/mock`, at a load of 5 to 7. `golangci-lint run ./...` took 15, 9 and 17 s after the same edits [K, one run each]. It runs no browser test. [Ticket 16](16-task-run-only-the-browser-tests-a-change-can-reach.md) showed that a selection of browser tests does not pay, so a tier has nothing to add. A timed full run of `main` was not set up: the gate before each merge covers it. Label: same coverage.

@@ -1,7 +1,7 @@
 # Task: start browser tests from prepared state
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 01, 03, 06, 22
 
 ## Question
@@ -20,3 +20,20 @@ How much of the test bodies is setup that builds state through the UI (create a 
 ## Done when
 
 The experiment branch is pushed, and the Answer follows the map's Answer rules, with the setup share of the slowest tests.
+
+## Answer
+
+**Drop (coordinator, 2026-12-23).** The upper bound is 5.5 s of wall time, before the cost to make and copy the states, and 3.4 s for the two best states [I, sizing in the Comments]. Most of the old saving is gone since the pages refresh every 50 ms in the tests ([ticket 06](06-task-cut-the-waits-in-the-browser-tests.md)). No branch.
+
+## Comments
+
+### Sizing (not piloted, the ticket stays open)
+
+Per-test times: median of the 5 runs of `d1a3fbd` in `~/.local/share/chronicler-evidence/go-gate-speed/engine-start/final-merged/`. 219 tests on 2 workers, about 82 s and 173 CPU-s [K].
+
+- **Upper bound: 5.5 s of wall.** A hand count of the removable setup steps in 48 tests gives 11.0 test-s, / 2 workers [I]. 1.4 test-s of it is one test, `story_log.spec.ts:281`. It does not count the cost to make and copy the states.
+- A gross count of every step that builds state, also when that step is what the test checks: 22.0 test-s, 11.0 s. No conversion can take that without removing checks.
+- The two states to build first (one played turn, 50 saved Games): 6.9 test-s → **3.4 s**.
+- **Overlap with [ticket 22](22-task-fold-browser-tests-that-share-setup.md): 6.3 of the 11.0 test-s (57 %)** are in tests that share a setup group.
+
+My recommendation: drop. The bound is barely over 5 s, and the first step of the ticket gives under it [I].
