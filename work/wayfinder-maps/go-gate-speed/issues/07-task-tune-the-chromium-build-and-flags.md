@@ -1,7 +1,7 @@
 # Task: tune the Chromium build and launch flags
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01, 12
 
 ## Question
@@ -18,6 +18,10 @@ Do other Chromium builds or launch flags make the browser step faster with the s
 ## Done when
 
 The experiment branch is pushed, and the Answer follows the map's Answer rules, with a row per build or flag group.
+
+## Answer
+
+**Drop (coordinator, 2026-12-23).** Only 47 of the 219 tests still run on Chromium. Launch flags that turn off the GPU process, GPU compositing, the software rasterizer and smooth scrolling left Chromium at 65.9 CPU-seconds, against 67.2 and 68.8 without them (one run and two runs) [K, `~/.local/share/chronicler-evidence/go-gate-speed/chromium-spike/`]. The small headless build was in use before this map. No other build was tried. No branch.
 
 ## Comments
 

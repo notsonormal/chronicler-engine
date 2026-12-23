@@ -1,7 +1,7 @@
 # Task: reuse a warm browser context per worker
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01, 12
 
 ## Question
@@ -19,6 +19,10 @@ Does it cut the browser step to keep one browser context per worker, behind one 
 ## Done when
 
 The experiment branch is pushed, and the Answer follows the map's Answer rules.
+
+## Answer
+
+**Drop on the numbers (coordinator, 2026-12-23), not built.** The browser, context and page fixtures of all 219 tests take 6.2 test-seconds together at `d1a3fbd`, so 3.1 s of wall time on 2 workers is the most that a warm context can save, and 47 tests on Chromium have only a part of it [I, from the table in [ticket 09](09-task-start-the-next-engine-early.md)]. A shared context also keeps state between tests.
 
 ## Comments
 

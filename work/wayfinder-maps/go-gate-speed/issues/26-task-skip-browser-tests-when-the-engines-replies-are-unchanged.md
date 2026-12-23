@@ -1,7 +1,7 @@
 # Task: skip browser tests when the engine's replies are unchanged
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 01, 08, 24
 
 ## Question

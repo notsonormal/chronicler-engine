@@ -1,7 +1,7 @@
 # Task: serve tiny test images with the real sizes
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 01, 12
 
 ## Question

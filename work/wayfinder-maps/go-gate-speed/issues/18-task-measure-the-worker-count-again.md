@@ -1,7 +1,7 @@
 # Task: measure the browser worker count again
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 29, 04, 05, 06, 07, 08, 09, 10
 
 ## Question
@@ -18,3 +18,16 @@ After the kept browser changes are on `speed/integration`, which Playwright work
 ## Done when
 
 The experiment branch is pushed, and the Answer follows the map's Answer rules, with a row per worker count.
+
+## Answer
+
+**Keep 2 workers (coordinator, 2026-12-23). Label: same coverage.** The browser step is bound by the CPU, so a third worker adds cost and no speed. Raw data: `~/.local/share/chronicler-evidence/go-gate-speed/worker-count/`; the variant is the unpushed commit "three workers" on `speed/worker-count`.
+
+| workers | wall | CPU-seconds | peak tree memory | CPUs used by others |
+|---|---|---|---|---|
+| 2 | 84.1 s | 175 | 2157 MB | 0.56 |
+| 3 | 85.7 s | 202 | 2933 MB | 0.51 |
+| 3 | 83.0 s | 196 | 2927 MB | 0.48 |
+| 2, on a busy machine | 111.7 s | 196 | 2120 MB | 1.19 |
+
+All runs passed 219 of 219 [K]. Few runs, but the direction is clear: CPU-seconds go up by about 24. 4 workers were not tried.
