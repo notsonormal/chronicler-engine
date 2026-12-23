@@ -12,9 +12,10 @@ With every kept change together on `speed/integration`, how long does the full g
 
 - Read the map's [Notes](../map.md#notes) first. Each experiment measured its idea alone or on top of a few others. Many ideas cut the same cost, so their savings do not add up. Only this run gives the owner a total he can trust for [ticket 19](19-grilling-choose-what-goes-into-go-main.md).
 - Run the full gate at least 20 times with the benchmark. At about 150–170 s per run, that is about one hour. If a test fails, find its cause as in [ticket 24](24-task-fix-the-browser-tests-that-fail-at-random.md), and start the count again after the fix. Zero failures in 20 runs still allows a true rate of up to about 14 % (95 % limit) [I], so state the limit and not "no flakes".
-- If [ticket 08](08-task-replace-mock-delays-with-hold-gates.md) can delay the engine's answers, also run the browser tests once with slow answers, and explain each failure.
+- The run with slow answers is done: [ticket 06](06-task-cut-the-waits-in-the-browser-tests.md) had 218 passes and one failure with a known cause. The option for it leaves the branch with the review fixes, so do not repeat it here.
 - Measure the baseline (`346d68d` plus the benchmark) again in the same session, alternating, for at least 5 rounds.
-- Measure twice: once with the same-coverage changes only, and once with the coverage trades added, so the owner sees what the trades buy.
+- Measure the branch twice, so the owner sees what the largest coverage trade buys: once as it is, and at least 5 rounds with `CHRONICLER_BROWSER=chromium`, which runs all browser tests on Chromium. The reuse of a pass is off in both; [ticket 17](17-task-reuse-a-pass-for-unchanged-inputs.md) has its own numbers.
+- Print the raw difference within each round beside the figure at equal load (map Notes).
 
 ## Done when
 
