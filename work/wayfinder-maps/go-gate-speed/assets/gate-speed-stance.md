@@ -9,7 +9,7 @@ Labels: **[K]** known (a measurement or the code), **[I]** inferred, **[G]** gue
 1. **About 3 minutes for a full gate is reasonable** for this application on `minipc`. We stop looking for more speed.
 2. **There is one gate, and it checks everything.** It keeps the race detector, lint of all Go code, and 100 random cases for each rule.
 3. **There is no second, quick gate.**
-4. **The next real saving is to move browser tests to Go tests.** It waits for the switch to Go, because it edits the frozen specs.
+4. **The next possible saving is to move browser tests to Go tests.** It waits for the switch to Go, because it edits the frozen specs ([ticket on the Go-port map](../../go-port/issues/39-task-move-browser-tests-that-need-no-browser-into-go-tests.md)).
 
 ## Where the time goes
 
@@ -63,7 +63,7 @@ If agents need a better quick check, add lint of the changed packages to `script
 
 ## When to look again
 
-- **After the switch to Go:** move browser tests to Go tests ([ticket 13](../issues/13-task-move-server-only-browser-tests-out-of-the-browser.md), at most about 25 s), and find the browser tests that catch nothing of their own ([ticket 27](../issues/27-task-find-the-browser-tests-that-catch-nothing-of-their-own.md)).
+- **After the switch to Go:** move browser tests to Go tests, and find the browser tests that catch nothing of their own ([ticket on the Go-port map](../../go-port/issues/39-task-move-browser-tests-that-need-no-browser-into-go-tests.md)). The upper bound is about 25 s [I]; the ticket starts with a trial, because the real saving can be much smaller.
 - **When the gate moves to another machine:** measure the steps side by side and the worker count again. Both results depend on the 2 cores.
 - **When agents often wait for each other's gates:** test several branches in one gate run (the map's Not yet specified).
 - **When a full gate on a quiet machine takes more than about 4 minutes:** find the step that grew, with the table above.

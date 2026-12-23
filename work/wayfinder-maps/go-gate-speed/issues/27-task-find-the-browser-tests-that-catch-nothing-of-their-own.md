@@ -1,7 +1,7 @@
 # Task: find the browser tests that catch nothing of their own
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01, 06, 08, 12, 16, 22, 24
 
 ## Question
@@ -33,3 +33,7 @@ If we break the code on purpose, many times, which browser tests notice a fault 
 ## Done when
 
 The table (test, label, faults noticed, faults that only it noticed) is in `../assets/browser-test-worth.md`, and the Answer gives the browser time that the candidates would remove, the result of the outside check, and the faults that nobody noticed. Label: **coverage trade**.
+
+## Answer
+
+**Moved to the Go-port map on 2026-12-23** (owner): [move browser tests that need no browser into Go tests](../../go-port/issues/39-task-move-browser-tests-that-need-no-browser-into-go-tests.md). Its list is step 2 there, because it says which tests can go. Nothing was built here. The text above stays as the context that the new ticket cites.

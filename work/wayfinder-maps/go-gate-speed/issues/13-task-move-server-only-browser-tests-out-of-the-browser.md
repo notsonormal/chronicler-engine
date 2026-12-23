@@ -1,7 +1,7 @@
 # Task: move server-only browser tests out of the browser
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01, 03, 22
 
 ## Question
@@ -20,6 +20,10 @@ How much does the gate save when the tests that [ticket 03](03-task-classify-the
 ## Done when
 
 The experiment branch is pushed, and the Answer follows the map's Answer rules, with the browser time removed and the Go or Node time added.
+
+## Answer
+
+**Moved to the Go-port map on 2026-12-23** (owner): [move browser tests that need no browser into Go tests](../../go-port/issues/39-task-move-browser-tests-that-need-no-browser-into-go-tests.md). It waits for the switch, because it edits the frozen specs. Nothing was built here. The text above stays as the context that the new ticket cites.
 
 ## Comments
 
