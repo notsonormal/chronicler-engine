@@ -1,7 +1,7 @@
 # Build: The PK Girl kidnapping comes sooner, and Monika goes home
 
 Type: build (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -74,3 +74,31 @@ World data only, in `data/worlds/the_pk_girl/`. The wording below is a draft: im
 - **An old database keeps the old text.** The seed skips a World that the database has. The report must say that the owner needs a new database to play this.
 - **Monika still gets on.** If the event text is not enough in Game 1, add one sentence to the `direction` of `the_chase`, and play that Game again.
 - **The first replies do not show the women.** That is fine if the player goes elsewhere. In the parlor, they must be there.
+
+## Answer (2026-12-23): built and played
+
+The kidnapping now comes in the Cycle of the second Input. An old database keeps the old text, so playing this needs a new one.
+
+**What is different from the draft.**
+- **No sabotage (owner, 2026-12-23).** It only makes sense with Jerrick, who would slow the opening down again. The motorcycle now always starts.
+- **Monika:** the event text alone did not keep her off the motorcycle. In `parlor-failed-1` she got on behind Laurie. So the `direction` of `the_chase` also says that she goes home and that only Laurie rides.
+- **Indoors:** the text no longer says to keep the player where he is, because he must reach his motorcycle. He can follow the women out.
+- **Far from the mall:** the text now separates a player who is still close to the mall from one who is farther away.
+- **A peaceful evening:** in `far-3` the player left at once, and the narrator started the kidnapping by itself in the first reply, with a van. Then the event told it again. The `direction` of `an_evening_at_the_mall` now says that the three are safe over their ice cream for now.
+
+**The Games** are in `~/.local/share/chronicler-evidence/new-worlds/ticket-63/`. All 16 cost $0.08.
+
+| Games | Wording | Result |
+|---|---|---|
+| `parlor-failed-1`, `elsewhere-failed-1` | early drafts | Failed: Monika got on, or Laurie was not on the motorcycle in time. |
+| `parlor`, `elsewhere`, `riding`, `riding-2`, `parlor-2` | drafts with the sabotage | The checks passed, but the sabotage did not fit a player who was riding. |
+| `parlor-3`, `elsewhere-3`, `riding-3` | no sabotage | Passed. |
+| `far-3` | no sabotage | Failed: the kidnapping came twice. |
+| `parlor-4`, `riding-4`, `riding-5`, `far-4`, `far-5` | final | Passed. In `parlor-4` the player told Monika that there was room, and she went home. |
+
+The arcade was not played again on the final wording. The only later change was the sentence about the peaceful evening.
+
+**Known limits.**
+- The narrator often ends the event early. The rest then comes in the next Narration, or is left out.
+- In `far-5` and `riding-4` a man in a raincoat was seen before the event. In `far-5` he sat in a van, but the helicopter took Cassie.
+- If the player rides far away, the women turn up where he is.

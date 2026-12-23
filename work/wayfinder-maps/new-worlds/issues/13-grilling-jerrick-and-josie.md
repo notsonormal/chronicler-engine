@@ -22,6 +22,7 @@ Do Jerrick Stein and his sister Josie stay in The PK Girl World, and in what for
   - On day 2, Vin and Gill knock during dinner to say sorry, and invite the player to Jerrick's place (l.128573).
 - **Our World kept the effects without the cause (known, `data/worlds/the_pk_girl/triggers.json` at `ed71e9b6`).** `cassie_taken` says that the motorcycle "has been sabotaged" and "starts for Laurie's sake", but nothing says who did it. `dinner_knock` never says who knocks, and in a Round-2 Game the narrator invented a siege from it. [Ticket 56](56-build-the-pk-girl-day-2-as-small-scenes.md) deletes `dinner_knock` until this ticket decides.
 - **These parts go together (inferred).** If Jerrick stays, the World needs his scene at the mall, the damage, the repair and the apology. If he goes, `cassie_taken` must lose the sabotage too. Laurie's clue can stay without him: an engine that does not catch, and then starts when she touches it.
+- **The sabotage is gone (owner, 2026-12-23).** [Ticket 63](63-build-the-pk-girl-kidnapping-comes-sooner.md) removed it from `cassie_taken`. He said that Jerrick will likely not be added, because he would slow the opening down again. The rest of this ticket stays open.
 - Use `/grilling`. Words are from `CONTEXT.md`.
 
 ## Output
