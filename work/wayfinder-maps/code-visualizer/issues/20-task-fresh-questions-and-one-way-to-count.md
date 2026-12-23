@@ -1,7 +1,7 @@
 # Write fresh questions, and count changes in one way
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 14
 
 ## Question
@@ -20,3 +20,29 @@ Can the test still show an improvement of the two picks, and do both picks count
 ## Done when
 
 The new set validates, the model with `git diff` answers it, and the plain diff page, `change-view`, `unrolled`, `live-page` and `recorded-run` have a score on it. The rule for counting is in `lib/` with a test.
+
+## Answer
+
+Resolved 2026-12-23. **Yes for the counting, and only partly for the test.** The second hard set separates the views by the number of actions and not by right answers.
+
+**Fresh questions** (commits `11406bd`, `a49cd5e` and `ba1e017` in `/workspace/code-map`). 12 questions on the merge `134b89b`, six of them for task 1. The independent solver agreed with all 12 answers. Run it with `--set hard2`. The scores, 3 runs per question:
+
+| Target | Right | within 5 actions | within 10 | Median actions | Right, but admits unread code |
+| --- | --- | --- | --- | --- | --- |
+| Model with `git diff` and `grep` | 100% | 48% | 89% | 5.5 | 0% |
+| Unrolled request | 100% | 48% | 72% | 6 | 8% |
+| Change view | 100% | 28% | 76% | 7 | 17% |
+| Recorded run | 100% | 28% | 65% | 8.5 | 19% |
+| Live page | 100% | 11% | 50% | 9 | 17% |
+| Plain diff page | 100% | 13% | 28% | 12 | 3% |
+
+- The set is easier than the first hard set. It stays the check against tuning: nobody who improves a pick reads its runs.
+- The last column is new. A fixed rule finds notes that say "not everything read".
+- An old commit was no problem for the prototypes. The recorder now leaves out requests whose route the commit does not have.
+
+**One way to count** (commits `7c9e797`, `2f259de` and `538b4b9`, rule in `lib/README.md`):
+
+- A change is one declaration of production code that is new, removed, or changed in its signature, body or value. A move, a rename or a comment alone is no change.
+- A change belongs to a request when the request can run it. It is shared when more than half of all requests can run it, and otherwise it is a change of its own.
+- By this rule `5e63213` has 72 changes and `f4670ce` has 421. Two requests were checked by hand with `git diff`.
+- "Review" and "live story" use it. The eight first prototypes keep their own counts.

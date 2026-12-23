@@ -1,7 +1,7 @@
 # Build the first pick: review
 
 Type: prototype
-Status: claimed
+Status: resolved
 Blocked by: 14, 20
 
 ## Question
@@ -23,3 +23,28 @@ Does "change view" become better when the changes of a request read as one conti
 ## Done when
 
 `node prototypes/review/start.mjs` runs it. It is scored on the hard set and on the new set of ticket 20, beside `change-view`, `unrolled` and the plain diff page. The Answer follows the map's Answer rules.
+
+## Answer
+
+Resolved 2026-12-23. **Partly. The continuous text makes the reading of a whole change faster than "change view" and safer, but the first version lost the quick way to where a request ends.** [Ticket 15](15-task-improve-the-first-pick.md) goes on from here.
+
+Commit `1987b83` in `/workspace/code-map`. Start: `node prototypes/review/start.mjs`, then http://localhost:19446/. Stop "change view" first, because it uses the same port.
+
+![review: the start page](../assets/review/1-start.png)
+
+![review: the text of one request](../assets/review/2-request.png)
+
+**Scores on the hard set**, first version. Each cell has the share of right answers and, in brackets, the median number of actions of the right answers.
+
+| | Task 1 | Task 2 | Task 3 | Task 4 | Total |
+| --- | --- | --- | --- | --- | --- |
+| Review | 100% (29) | 100% (32) | 100% (17) | 89% (32.5) | 98% (29) |
+| Change view | 100% (36) | 100% (13) | 100% (15) | 100% (25) | 100% (17.5) |
+| Unrolled request | 100% (28) | 100% (14) | 100% (18) | 100% (28) | 100% (23.5) |
+| Plain diff page | 100% (21) | 67% (25) | 89% (33) | 100% (20) | 91% (21) |
+
+- **What it is:** one text holds every change once, under the first request that runs it, in the order in which the request runs it. A list at the left shows the path to each change and follows the scrolling. A counter says how many of the changes were on the screen.
+- **The cheap test failed:** the hard questions of task 1 took 29 actions, and the limit was 21.
+- **What works:** a small header with 3 numbers instead of 17. Requests with nearly the same changes are one row. The chat works with a real model.
+- **What does not:** the largest chapter of `f4670ce` holds 264 of its 421 changes. A change of a template, a script or data belongs to no request.
+- **Choice made without the owner:** requests share a row when 9 of 10 of their changes are the same, and not only when all are.

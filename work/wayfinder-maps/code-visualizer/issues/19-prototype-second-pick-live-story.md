@@ -1,7 +1,7 @@
 # Build the second pick: live story
 
 Type: prototype
-Status: claimed
+Status: resolved
 Blocked by: 14, 20
 
 ## Question
@@ -24,3 +24,29 @@ Can a click in the running dashboard show the story of its request, clear enough
 ## Done when
 
 `node prototypes/live-story/start.mjs` runs it. It is scored on the hard set and on the new set of ticket 20, beside `live-page`, `recorded-run` and the plain diff page. The Answer follows the map's Answer rules.
+
+## Answer
+
+Resolved 2026-12-23. **Yes for the story of one click. As a way to review a branch it is weak.** [Ticket 16](16-task-improve-the-second-pick.md) goes on from here.
+
+Commit `2438a96` in `/workspace/code-map`. Start: `node prototypes/live-story/start.mjs`, then http://localhost:19447/. Stop "live page" first, because it uses the same port. `node prototypes/live-story/prepare.mjs <commit>` builds a commit in advance.
+
+![live story: the story of one click](../assets/live-story/3-story.png)
+
+![live story: a step opens its code](../assets/live-story/4-code.png)
+
+![live story: a branch on the app](../assets/live-story/1-branch.png)
+
+**Scores on the hard set**, first version. Each cell has the share of right answers and, in brackets, the median number of actions of the right answers.
+
+| | Task 1 | Task 2 | Task 3 | Task 4 | Total |
+| --- | --- | --- | --- | --- | --- |
+| Live story | 44% (34.5) | 100% (26) | 89% (16.5) | 67% (31.5) | 69% (26) |
+| Live page | 44% (21.5) | 100% (10) | 100% (18) | 100% (35) | 78% (21) |
+| Recorded run | 89% (38) | 100% (23) | 100% (16) | 67% (33) | 89% (22.5) |
+| Plain diff page | 100% (21) | 67% (25) | 89% (33) | 100% (20) | 91% (21) |
+
+- **The cheap test passed:** both recordings read well at 700 pixels. But 28 and 32 steps are too many to take in at once, so the steps are now in one to five chapters. A fixed rule on recorded facts makes the chapters: the request, each model call, each save.
+- **What works:** a click in the app shows what the code did, in the order of time, in columns for page, server, app, domain, database and model. The line "the answer is sent" divides it. The story grows while the Job runs. A step opens its code and marks the calls that ran and those that did not. The same click also runs in the old app, and the story marks new and gone steps. The chat works with a real model.
+- **What does not:** the text check of an Action takes about 3 seconds before anything appears. The old app has its own Game, so a different step is an observation and not a proof.
+- **The words of a step** come from the comment of the Go function. So they are as true as that comment.

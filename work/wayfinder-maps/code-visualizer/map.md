@@ -56,6 +56,9 @@ The owner has one results page and can choose a direction from it. The page show
 - [Live page](issues/12-prototype-live-page.md) — a click in the running dashboard shows its code; the best entrance from a button (hard questions of task 2: 100 % in 10 actions), weak for the change of a branch.
 - [Two free slots](issues/13-prototype-two-free-slots.md) — "unrolled request", a request as one long text with the diff inside, gets 100 % on both sets; "matrix", all requests against all changes, gets 100 % and 87 % and is the fastest for "who uses this".
 - [Compare the prototypes and pick two](issues/14-task-compare-the-prototypes-and-pick-two.md) — "review" (change view plus the continuous change text of unrolled request) and "live story" (a click in the running dashboard shows the recorded story of its request); on hard questions no prototype beats a plain diff page beyond the spread, and only two have every answer right.
+- [Build the first pick: review](issues/18-prototype-first-pick-review.md) — the whole change of a branch as one text, request by request, with a counter of what was read; it reads faster than change view, but its first version lost the quick way to where a request ends.
+- [Build the second pick: live story](issues/19-prototype-second-pick-live-story.md) — a click in the running dashboard shows its story from page to database in one to five chapters; the clearest picture of one request, and weak as a review of a branch.
+- [Write fresh questions, and count changes in one way](issues/20-task-fresh-questions-and-one-way-to-count.md) — a second hard set on `134b89b` separates views by actions only; `lib/` now defines what a change is and when it belongs to a request.
 
 ## Not yet specified
 
