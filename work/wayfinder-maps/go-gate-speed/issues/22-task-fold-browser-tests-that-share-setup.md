@@ -1,7 +1,7 @@
 # Task: fold browser tests that share setup into fewer tests
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 01, 03
 
 ## Question

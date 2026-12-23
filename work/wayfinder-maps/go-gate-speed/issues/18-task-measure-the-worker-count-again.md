@@ -1,7 +1,7 @@
 # Task: measure the browser worker count again
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 29, 04, 05, 06, 07, 08, 09, 10
 
 ## Question

@@ -1,7 +1,7 @@
 # Task: start browser tests from prepared state
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 01, 03, 06, 22
 
 ## Question

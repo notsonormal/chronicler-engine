@@ -1,7 +1,7 @@
 # Task: share one engine per worker, reset between tests
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 08, 09
 
 ## Question

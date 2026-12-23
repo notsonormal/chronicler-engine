@@ -1,7 +1,7 @@
 # Task: move server-only browser tests out of the browser
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 01, 03, 22
 
 ## Question
