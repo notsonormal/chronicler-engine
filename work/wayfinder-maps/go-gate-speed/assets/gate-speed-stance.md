@@ -24,7 +24,7 @@ Median of 6 full gates at `158747b` after a small edit in a package that almost 
 | `go test -race` | 60 s | 49 s | All Go tests, with the detector for data races |
 | Rapid suites | 20 s | 20 s | 100 random cases for each rule |
 | Diagram check | – | under 1 s | The generated diagrams are up to date |
-| Trace validation | – | 59 s, only for some changes | Recorded engine runs obey the TLA+ models |
+| Trace validation | – | about 40 s, only for some changes (59 s before [ticket 30](../issues/30-task-check-the-trace-logs-with-fewer-java-starts.md); 37–51 s measured on a busy machine) | Recorded engine runs obey the TLA+ models |
 | Browser tests | 148 s | 83 s | 219 tests of the real pages |
 | **Full gate** | **258 s** | **181 s** (171–194) | |
 
