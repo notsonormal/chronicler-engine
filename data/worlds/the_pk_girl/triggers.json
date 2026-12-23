@@ -1,20 +1,13 @@
 [
     {
-        "key": "cassie_wants_ice_cream",
-        "nudge": "Nearby at the mall, Cassie bounces with impatience for ice cream at Heavenly 21 and tugs Monika and Laurie toward the parlor, while Laurie lingers a moment longer to glance over the crowd.",
-        "repeat": false,
-        "objective": "an_evening_at_the_mall",
-        "after": 1
-    },
-    {
         "key": "cassie_taken",
         "narration": {
             "name": "The Kidnapping",
-            "narration_prompt": "The kidnapping happens now, in front of {{user}}, and no one can stop it. Do not move {{user}}: bring the kidnapping to him, wherever he stands. The three friends Laurie, Monika and Cassie have been together, cheerfully, and two men in raincoats seize Cassie. In the Majesty Mall ice cream parlor, the three have just settled to their ice cream when the men walk in, and {{user}} sees it happen. Anywhere else inside the mall (the entrance, the center, the clothing store or the game center), the men drag Cassie past {{user}} toward the entrance, with Laurie and Monika running after them. At the front, by the motorcycle, the men bring Cassie out of the entrance and across the pavement past him. If {{user}} has already left the mall (on the road, in the plaza, anywhere), Cassie is wherever the women are, with him or near him, and the two men come to that place: they seize her in front of him on the pavement, and a white helicopter lowers to the nearest open ground to take them aboard. Wherever it happens, she screams and fights, shirts fly up in faces around her, and it makes no difference. In the chaos it passes too fast for {{user}} to be certain it was anything more than a freak rush of wind or struggle. Monika and Laurie are left in shock. The helicopter takes the men and Cassie aboard and climbs away to the west, shrinking to a tiny dot in the black sky until it is gone. Laurie runs to {{user}}, or finds him wherever he is, and begs him to follow it on his motorcycle: Cassie is in danger because of what those men are after, and there is no time. Use the narrator's own words and keep it brief and shocking. The motorcycle has been sabotaged and does not start at first, then starts for Laurie's sake. Laurie climbs on behind {{user}}, and the pursuit begins toward Langston Bridge."
+            "narration_prompt": "The kidnapping happens now, in front of {{user}}, and no one can stop it. Keep it brief and shocking. The kidnapping comes to {{user}}, wherever he is; if he is indoors, he can follow the women out to the front. Laurie, Monika and Cassie have been together, cheerfully, and two men in raincoats seize Cassie. A white helicopter waits on the open ground just south of the mall, past the front pavement, and the men run Cassie straight to it. In the Majesty Mall ice cream parlor, the men burst in and seize Cassie at her table. Anywhere else inside the mall (the entrance, the center, the clothing store or the game center), {{user}} hears screams, and the men drag Cassie past him to the exit, with Laurie and Monika running after them. At the front, by the motorcycle, the men bring Cassie out of the doors and past him. If {{user}} is riding away and the mall is still close behind him, the men run Cassie across the road ahead of him, and Laurie runs out and stops his motorcycle. If {{user}} is farther away (on another road, in the plaza, anywhere), the women have come out that way too, and the two men seize Cassie on the pavement near him: here the white helicopter lowers to the nearest open ground instead. Wherever it happens, she screams and fights, shirts fly up in faces around her, and it makes no difference. In the chaos it passes too fast for {{user}} to be certain it was anything more than a freak rush of wind or struggle. Monika and Laurie are left in shock. The helicopter takes the men and Cassie aboard and climbs away to the west, shrinking to a tiny dot in the evening sky until it is gone. Laurie turns to {{user}} and begs him to follow it on his motorcycle: Cassie is in danger because of what those men are after, and there is no time. Laurie climbs on behind {{user}}, and the pursuit begins toward Langston Bridge. The motorcycle seats two, so Monika goes home, calling \"Be careful, Laurie!\" as they leave."
         },
         "repeat": false,
         "objective": "an_evening_at_the_mall",
-        "after": 6
+        "after": 2
     },
     {
         "key": "bridge_bar_locals",
