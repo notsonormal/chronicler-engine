@@ -1,7 +1,7 @@
 # Build: start a Game with the lore that its opening names
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
