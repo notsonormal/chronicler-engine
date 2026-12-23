@@ -1,7 +1,7 @@
 # Compare the prototypes and pick two
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 07, 08, 09, 10, 11, 12, 13
 
 ## Question
