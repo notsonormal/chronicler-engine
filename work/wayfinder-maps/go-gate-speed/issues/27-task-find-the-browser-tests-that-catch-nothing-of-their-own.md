@@ -11,6 +11,7 @@ If we break the code on purpose, many times, which browser tests notice a fault 
 ## Context
 
 - Read the map's [Notes](../map.md#notes) first. The owner picked this idea on 2026-12-21 from a round of unusual ideas. Until now, [ticket 03](03-task-classify-the-browser-tests.md) judged by reading which tests are needed. This ticket measures it.
+- **It waits for the switch to Go** (coordinator, 2026-12-23). Its list says which browser tests could go, and [ticket 13](13-task-move-server-only-browser-tests-out-of-the-browser.md) then moves or removes them in the specs that are frozen until the switch.
 - It runs late because it runs the browser suite hundreds of times. The suite should be faster, folded and free of random failures first. At the baseline's 148 s per browser run, 200 faults take about 8 hours [I].
 - It takes the browser slot for hours, so agree the time with the coordinator, run it while no timing experiment runs, and make it able to stop and go on later.
 - `gremlins` 0.9.2 is in the Go repo's `ENVIRONMENT.md` for faults in Go code. For `assets/dashboard-*.js` (3,226 lines), choose a tool or write a small script. Never commit a planted fault.
