@@ -1,7 +1,7 @@
 # Outside check: run the six-theme audit again
 
 Type: research (AFK)
-Status: open
+Status: resolved
 Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, and every task ticket that the grilling tickets graduate
 
 ## Question
@@ -19,3 +19,5 @@ After every verdict is in place, does the code match the verdicts? Are there new
 - Use the role `scout` for the six scouts and the role `reviewer` for step 2.
 
 ## Answer
+
+Closed on 2026-12-23 (owner): only the Rust version has this problem, and the Go port replaces it. It checks verdicts on Rust code that the Go port replaces. The retro of 2026-12-22 read each finding against the Go code. The findings that Go still has stay open in tickets 01, 02, 04 and 19. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-audits.md`.

@@ -3,7 +3,7 @@ as a player types one.
 
 A script: more than SHORT_ACTION_MAX_WORDS words, more than one paragraph, or asterisks around actions
 (ticket 01, I10). The 60-word limit was calibrated from Trial F's Interactive Fiction Actions (median 47
-words, p75 54, against 128 median words for base prose, owner 2026-12-13). In a Novel Game the criterion
+words, p75 54, against 128 median words for base prose). In a Novel Game the criterion
 does not apply, and the Input passes.
 """
 

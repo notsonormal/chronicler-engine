@@ -1,7 +1,7 @@
 # Decide HTTP: absent values, refusals, HTML and the Game-bound routes
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: 01
 
 ## Question
@@ -20,6 +20,10 @@ What does the owner intend at these four HTTP sites?
 - For each site that touches another map, record whether this map or the other map makes the change (map Notes, "Other maps").
 - The answer graduates one task ticket per site (or per group of sites that one change closes). Each task blocks [Run the closing repeat probe](08-task-closing-repeat-probe.md).
 - Four sites may not fit one session. If the session runs long, resolve N01 and N03 (they share the refusal question) and split N09 and N11 into a new grilling ticket.
+
+## Answer
+
+Closed on 2026-12-23 (owner): already fixed or settled. World forms refuse a bad or absent value, one helper package writes each refusal, templates escape the HTML, and a test fails when a route has no declared scope. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-audits.md`.
 
 ## Comments
 

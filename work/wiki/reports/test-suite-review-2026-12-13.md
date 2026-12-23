@@ -38,5 +38,5 @@ On 2026-12-13 the owner asked for a review of the integration and browser tests,
 - [Effort: test quality](../work-streams/test-quality.md)
 - [Effort: build and test speed](../work-streams/build-and-test-speed.md)
 - [Issue 20 (drain requires_migration quarantine)](../../issues/closed/20-drain-requires-migration-quarantine.md)
-- [Issue 37 (run only reachable tests)](../../issues/pending/37-feature-run-only-the-tests-a-change-can-reach.md)
+- [Issue 37 (run only reachable tests)](../../issues/closed/37-feature-run-only-the-tests-a-change-can-reach.md)
 - [Issue 49 (`SettingsTestGuard` guards nothing)](../../issues/closed/49-chore-settings-test-guard-guards-nothing.md)

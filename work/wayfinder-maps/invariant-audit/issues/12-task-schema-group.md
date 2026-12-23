@@ -1,7 +1,7 @@
 # Decide and close the schema group (tier 4)
 
 Type: task (AFK, decide and do)
-Status: open
+Status: resolved
 Blocked by: 11
 
 ## Question
@@ -25,3 +25,5 @@ Give the one verdict for the schema group under the enforcement order of the map
 - The six end conditions of the map Notes apply.
 
 ## Answer
+
+Closed on 2026-12-23 (owner): already fixed or settled. The map is a World column, `game_id` has no default, a missing settings row is an error, one function writes times, and a newer database is refused. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-audits.md`.

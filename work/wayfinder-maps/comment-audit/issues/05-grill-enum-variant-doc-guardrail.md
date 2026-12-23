@@ -1,7 +1,7 @@
 # Decide the future of the enum-variant doc guardrail
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: 02
 
 ## Question
@@ -23,3 +23,7 @@ What happens to `check_enum_variant_docs` (`tests/infrastructure/guardrails/enum
 ## Done when
 
 The answer gives the guardrail's new rule, or its removal, and what happens to the existing variant docs and `[TRIVIAL_ENUM]` markers.
+
+## Answer
+
+Closed on 2026-12-23 (owner): only the Rust version has this problem, and the Go port replaces it. A Rust guardrail with no Go form. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-rest.md`.

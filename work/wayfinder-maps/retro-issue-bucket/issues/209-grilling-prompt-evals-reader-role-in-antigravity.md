@@ -1,7 +1,7 @@
 # `prompt-evals-2` map requires `judge-sonnet`, which does not exist in Antigravity
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -21,3 +21,7 @@ Source: `/retro` 2026-12-16 of the `prompt-evals-2` tickets 05–06 session (`5a
 - **A.** Update `work/_closed/prompt-evals-2/map.md` to name `judge-hydrogen` as the Antigravity reader (with inline reply output) alongside `judge-sonnet` in `pi`, and state whether cross-ticket comparisons may pair them.
 - **B.** Keep `judge-sonnet` mandatory for `prompt-evals-2` blind readings (run them from `pi` only).
 - **C.** Require a quick agreement check before switching readers between tickets.
+
+## Answer
+
+Closed on 2026-12-23 (owner): already fixed or settled. The map is closed, so no reading is left to run. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-retro.md`.

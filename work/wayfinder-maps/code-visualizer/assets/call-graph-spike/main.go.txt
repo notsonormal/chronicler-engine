@@ -1,0 +1,110 @@
+package main
+
+import (
+	"fmt"
+	"go/types"
+	"os"
+	"sort"
+	"strings"
+	"time"
+
+	"golang.org/x/tools/go/callgraph"
+	"golang.org/x/tools/go/callgraph/cha"
+	"golang.org/x/tools/go/callgraph/vta"
+	"golang.org/x/tools/go/packages"
+	"golang.org/x/tools/go/ssa"
+	"golang.org/x/tools/go/ssa/ssautil"
+)
+
+const mod = "github.com/notsonormal/chronicler-engine-go/"
+
+func own(f *ssa.Function) bool {
+	for f.Parent() != nil { f = f.Parent() }
+	if f.Origin() != nil { f = f.Origin() }
+	return strings.HasPrefix(pkgOf(f), mod)
+}
+func pkgOf(f *ssa.Function) string {
+	for f.Parent() != nil { f = f.Parent() }
+	if f.Origin() != nil { f = f.Origin() }
+	if f.Pkg != nil { return f.Pkg.Pkg.Path() }
+	if o := f.Object(); o != nil && o.Pkg() != nil { return o.Pkg().Path() }
+	return ""
+}
+// noise: error formatting and response-writer plumbing
+func noise(e *callgraph.Edge) bool {
+	if e.Site == nil || !e.Site.Common().IsInvoke() { return false }
+	t := types.TypeString(e.Site.Common().Value.Type(), nil)
+	return t == "error" || strings.Contains(t, "ResponseWriter") || strings.HasPrefix(t, "interface{") || strings.Contains(t, "fmt.Stringer")
+}
+func name(f *ssa.Function) string {
+	s := f.RelString(nil)
+	return strings.ReplaceAll(strings.ReplaceAll(s, mod+"internal/", ""), mod, "")
+}
+
+func main() {
+	t := time.Now()
+	cfg := &packages.Config{Mode: packages.LoadAllSyntax, Dir: os.Args[1]}
+	pkgs, err := packages.Load(cfg, "./cmd/chronicler")
+	if err != nil { panic(err) }
+	if packages.PrintErrors(pkgs) > 0 { os.Exit(1) }
+	prog, _ := ssautil.AllPackages(pkgs, ssa.InstantiateGenerics)
+	prog.Build()
+	fns := ssautil.AllFunctions(prog)
+	cg := vta.CallGraph(fns, cha.CallGraph(prog))
+	fmt.Println("built in", time.Since(t).Round(time.Millisecond))
+	nf, ne, dyn, multi := 0, 0, 0, 0
+	bysite := map[ssa.CallInstruction]int{}
+	for f, n := range cg.Nodes {
+		if f == nil || !own(f) || f.Synthetic != "" { continue }
+		nf++
+		for _, e := range n.Out {
+			if !own(e.Callee.Func) { continue }
+			ne++
+			if e.Site != nil && e.Site.Common().StaticCallee() == nil { dyn++; bysite[e.Site]++ }
+		}
+	}
+	for _, c := range bysite { if c > 1 { multi++ } }
+	fmt.Printf("own functions %d, edges %d, dynamic edges %d, dynamic sites %d, with several targets %d\n", nf, ne, dyn, len(bysite), multi)
+	if os.Getenv("NAMES") != "" { for f := range cg.Nodes { if f != nil && own(f) && strings.Contains(name(f), "server") { fmt.Println("N", name(f)) } } }
+	for _, start := range os.Args[2:] {
+		for f, n := range cg.Nodes {
+			if f == nil || !own(f) || !strings.HasSuffix(name(f), start) { continue }
+			reach := map[*callgraph.Node]bool{}
+			var r func(*callgraph.Node)
+			r = func(n *callgraph.Node) { if reach[n] || !own(n.Func) { return }; reach[n] = true; for _, e := range n.Out { if !noise(e) { r(e.Callee) } } }
+			r(n)
+			pk := map[string]int{}
+			for m := range reach { pk[strings.TrimPrefix(pkgOf(m.Func), mod+"internal/")]++ }
+			fmt.Printf("\n### %s: reaches %d functions in %d packages %v\n", name(f), len(reach), len(pk), pk)
+			prev := map[*callgraph.Node]*callgraph.Node{n: nil}
+			q := []*callgraph.Node{n}
+			found := 0
+			for len(q) > 0 && found < 4 {
+				c := q[0]; q = q[1:]
+				if strings.Contains(pkgOf(c.Func), "/sqlite") {
+					var ps []string
+					for x := c; x != nil; x = prev[x] { ps = append([]string{name(x.Func)}, ps...) }
+					fmt.Println("PATH", strings.Join(ps, "  ->  ")); found++; continue
+				}
+				for _, e := range c.Out { if _, ok := prev[e.Callee]; !ok && own(e.Callee.Func) && !noise(e) { prev[e.Callee] = c; q = append(q, e.Callee) } }
+			}
+			seen := map[*callgraph.Node]bool{}
+			var walk func(*callgraph.Node, int, string)
+			walk = func(n *callgraph.Node, d int, tag string) {
+				if !own(n.Func) { return }
+				p := prog.Fset.Position(n.Func.Pos())
+				again := ""; if seen[n] { again = " (seen)" }
+				fmt.Printf("%s%s%s  %s:%d%s\n", strings.Repeat("  ", d), tag, name(n.Func), p.Filename[strings.LastIndex(p.Filename, "/")+1:], p.Line, again)
+				if seen[n] || d >= 7 { return }
+				seen[n] = true
+				es := append([]*callgraph.Edge(nil), n.Out...)
+				sort.Slice(es, func(i, j int) bool { return es[i].Pos() < es[j].Pos() })
+				done := map[*callgraph.Node]bool{}
+				for _, e := range es { if noise(e) || done[e.Callee] { continue }; done[e.Callee] = true
+					tg := ""; if e.Site != nil && e.Site.Common().IsInvoke() { tg = "[iface " + types.TypeString(e.Site.Common().Value.Type(), func(*types.Package) string { return "" }) + "] " }
+					walk(e.Callee, d+1, tg) }
+			}
+			walk(n, 0, "")
+		}
+	}
+}

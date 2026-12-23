@@ -1,7 +1,7 @@
 # Decide the agent rules: the "better pattern" clause and the commit
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -19,3 +19,7 @@ What does the owner intend at these two sites of the agent rules?
 - The answer graduates one task ticket per site (or per group of sites that one change closes). Each task blocks [Run the closing repeat probe](08-task-closing-repeat-probe.md).
 - The N14 answer goes first because it decides how every later task ticket of this map changes code. It blocks the four other area tickets.
 - Related medium sites that can be decided in the same session if time allows: who fixes a review finding (N30), the after-plan skills kept equal by hand (N29). They are fog until the probe of the medium sites.
+
+## Answer
+
+Closed on 2026-12-23 (owner): already fixed or settled. The "better pattern" sentence is gone from the rules, and the skill that held it is deleted. The commit rule covers only `main`, and branch commits need no approval. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-audits.md`.

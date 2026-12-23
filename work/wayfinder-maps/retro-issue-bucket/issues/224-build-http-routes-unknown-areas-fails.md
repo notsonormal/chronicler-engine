@@ -1,7 +1,7 @@
 # Fail the gate when http_routes.md has an Unknown areas section
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -20,3 +20,7 @@ Source: `/retro` 2026-12-17 of the character-and-persona-editor integration sess
 1. `http-routes-check` (and the `http-routes` step that the full gate runs) fails with a message that names each unknown route and `AREA_GROUPS`.
 2. A test in `scripts/tests/` covers it.
 3. `python build.py` passes on `main`.
+
+## Answer
+
+Closed on 2026-12-23 (owner): only the Rust version has this problem, and the Go port replaces it. Go has no generated route document. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-retro.md`.

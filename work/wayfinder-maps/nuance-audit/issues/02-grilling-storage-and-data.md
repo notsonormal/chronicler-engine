@@ -19,3 +19,7 @@ What does the owner intend at these three storage sites?
 - For each site that touches another map, record whether this map or the other map makes the change (map Notes, "Other maps").
 - The answer graduates one task ticket per site (or per group of sites that one change closes). Each task blocks [Run the closing repeat probe](08-task-closing-repeat-probe.md).
 - N02 overlaps the tickets "Research: backward-compatibility paths" and "Decide each compatibility path" of [Comment audit](../../comment-audit/map.md). N12 overlaps the writes that land whole in [invariant audit](../../invariant-audit/map.md).
+
+## Comments
+
+- 2026-12-23: **Site 1 (N02, old stored data) has no owner decision yet.** Asked whether the Go version must read old saved Games, the owner said that he has not decided, and that work can assume it is not needed. So no code is added to keep old Games readable, and existing migrations stay as they are. Sites 2 and 3 (N06, N12) are settled in Go: shipped data is read at each start and not copied, and every write goes through one function that opens a transaction.

@@ -1,7 +1,7 @@
 # Bootstrap stdout-tee tests read the live tee file before the drain thread flushes the boot line
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -24,3 +24,7 @@ Source: `/retro` 2026-12-16 of the Issues 88/89/95 session (`577e5ddf-e8cf-4553-
 
 1. Both `test_engine_output_teed_to_file` and `test_failing_check_preserves_server_log_across_port_reuse` in `tests/bootstrap/run_branches.rs` wait with a bounded poll until the live tee file contains `"HTMX Dashboard running"` before asserting on its contents (while still asserting that the first server's marker is absent in the port-reuse test).
 2. `python build.py test-pattern "run_branches" --test-target bootstrap --repeat 10` passes without failure.
+
+## Answer
+
+Closed on 2026-12-23 (owner): only the Rust version has this problem, and the Go port replaces it. Go has no tee file: its browser launcher waits for the `msg=serving` line. Until the switch, the Rust test can still fail at random: run it again. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-retro.md`.

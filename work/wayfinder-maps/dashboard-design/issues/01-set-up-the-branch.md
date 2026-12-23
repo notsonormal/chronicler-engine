@@ -1,7 +1,7 @@
 # Set up the branch `dashboard-design`
 
 Type: task (HITL)
-Status: open
+Status: resolved
 Blocked by: the merge of `prompt-flexibility` into `main` (owner approval)
 
 ## Question
@@ -19,3 +19,7 @@ Make the branch `dashboard-design` from `main`, and finish the setup on it, so t
 - Make the probe DB fixture (map Notes): copy `target/ui-investigator/debug/chronicler_3001.db` to `tmp/dashboard-design/probe-fixture.db` with the SQLite backup API (`python3 -c "import sqlite3; sqlite3.connect(SRC).backup(sqlite3.connect(DST))"`), which is safe while the server runs. A plain file copy of a live DB can be inconsistent.
 
 Done when `dashboard-design` exists, the doc-check and `AGENTS.md` changes are committed on it with the owner's approval, the fixture exists and opens with 41 Messages in its Game, `python build.py validate-docs` and `python build.py vale` pass with `PRODUCT.md` in scope, and the answer records the commit.
+
+## Answer
+
+Closed on 2026-12-23 (owner): only the Rust version has this problem, and the Go port replaces it. The merge it waited for is done, and its doc checks exist only in the Rust repo. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-rest.md`.

@@ -1,7 +1,7 @@
 # Enforce a reason comment on StubRunner::run_without_convergence calls in guardrails
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -21,3 +21,7 @@ Source: `/retro` 2026-12-16 of `test-suite-lean` ticket 14 (`eca986ae`, builder 
 1. `tests/infrastructure/guardrails/test_hygiene.rs` adds a `check_*` rule (wired into `guardrails_sweep_tests` in `tests/infrastructure/guardrails/mod.rs` and covered by paired unit tests in `test_hygiene_tests.rs`) that rejects any `.run_without_convergence(` call in `tests/browser/` without a `//` comment on the line above it.
 2. Any `run_without_convergence` call in `tests/browser/` lacking a reason comment (including `tests/browser/stub/failure_display.rs`) either switches to `run` if it converges or carries a `//` reason comment above the call.
 3. `docs/diataxis/reference/coding_standards/integration_test_standards.md:161` updates `**Check:** review-only.` to `**Check:** guardrails.`, `.agents/skills/chronicler-comment-fixer/SKILL.md` lists `run_without_convergence` reasons under `# Carve-outs`, and `python build.py clippy` passes.
+
+## Answer
+
+Closed on 2026-12-23 (owner): only the Rust version has this problem, and the Go port replaces it. The Go browser tests have no such call. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-retro.md`.

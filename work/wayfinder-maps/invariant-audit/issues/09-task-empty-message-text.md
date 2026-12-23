@@ -1,7 +1,7 @@
 # Make an empty Message text follow ticket 03
 
 Type: task (AFK, decide and do)
-Status: open
+Status: resolved
 Blocked by: 03
 
 ## Question
@@ -22,3 +22,5 @@ The candidate places: a type for Message text that cannot be empty (enforcement 
 ## Answer
 
 - 2026-12-20 (go-port S3, Go `main` `10965d0`): Addressed in Go via `story.ValidateEditText` enforced in `jobs.Edit` (returns 400 `"Message text cannot be empty."` with no mutation and dock preserved). Left open here for the Rust repo until the switch.
+
+Closed on 2026-12-23 (owner): already fixed or settled. Empty or blank text is refused. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-audits.md`.

@@ -1,7 +1,7 @@
 # Make one pass of the output cleaner remove every turn marker
 
 Type: task (AFK, decide and do)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -31,3 +31,5 @@ How often a model writes this is not known. The markers come from Gemma-style mo
 ## Answer
 
 **Go port note (2026-12-20):** Closed for Go in [go-port ticket 04](../../go-port/issues/04-build-rework-the-first-slice.md) (S1, Go `main` `fa87eed`): `calls.CleanAnswer` runs to a fixed point so leading/nested turn and channel markers strip cleanly in one pass and remain idempotent, verified by unit and `rapid` property tests. Rust remains untouched until the switch.
+
+Closed on 2026-12-23 (owner): already fixed or settled. The Gemma markers and their cleaner are gone; the cleaner handles only `<br>` tags and spaces. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-audits.md`.

@@ -1,7 +1,7 @@
 # Find what the engine offers for a visible generation
 
 Type: research
-Status: open
+Status: resolved
 Blocked by: none
 
 ## Question
@@ -20,6 +20,10 @@ What would a pending row at the end of the story log need, and what does the Sto
 - Label each finding known, inferred or guessed.
 
 Done when the answer is in a linked asset (`../assets/generation-facts.md`) with source paths, and the answer names the options and their cost for the pending row and for the Stop of a single Job on the screen.
+
+## Answer
+
+Closed on 2026-12-23 (owner): already fixed or settled. Answered in the [turn-flow generation facts](../../turn-flow/assets/01-generation-facts.md), and then built. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-rest.md`.
 
 ## Comments
 

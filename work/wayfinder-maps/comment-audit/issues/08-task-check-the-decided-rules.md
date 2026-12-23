@@ -1,7 +1,7 @@
 # Check the decided rules
 
 Type: task (HITL)
-Status: open
+Status: resolved
 Blocked by: 02, 04, 05, 06, 07
 
 ## Question
@@ -24,3 +24,7 @@ This ticket is the outside check of the map (map, Notes).
 ## Done when
 
 The agreement rate is recorded with each disagreement and the rule it points to. The owner has accepted the diff, or has named the rule that must change. Any rule changes go back to their tickets.
+
+## Answer
+
+Closed on 2026-12-23 (owner): only the Rust version has this problem, and the Go port replaces it. Its sample is Rust comments, and the rules it tests fall away. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-rest.md`.

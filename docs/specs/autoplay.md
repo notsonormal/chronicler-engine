@@ -288,7 +288,7 @@ And the Game is idle
 
 #### Scenario 20: While a Job or a run holds the Game, the story log and the options dock render their story-changing controls disabled
 
-While any Job or Autoplay run holds the Game, the story log renders its story-changing controls disabled, and the server refuses story writes while busy. Before Send frees (including Draft Jobs, `/options`, and `/impersonate`), the options dock and Game settings Save also render disabled. Once a Narration Job frees Send for post-Quantifier Options or write ahead, the options dock and Game settings Save render enabled. Story-log controls still stay disabled (Scenario 19 of `docs/specs/story_memory.md`). An Autoplay run writes the story by itself (owner, Q4), so the story log, the options dock, and Game settings Save render disabled. Scenarios 20 to 24 of `docs/specs/autoplay.md` test this rule.
+While any Job or Autoplay run holds the Game, the story log renders its story-changing controls disabled, and the server refuses story writes while busy. Before Send frees (including Draft Jobs, `/options`, and `/impersonate`), the options dock and Game settings Save also render disabled. Once a Narration Job frees Send for post-Quantifier Options or write ahead, the options dock and Game settings Save render enabled. Story-log controls still stay disabled (Scenario 19 of `docs/specs/story_memory.md`). An Autoplay run writes the story by itself, so the story log, the options dock, and Game settings Save render disabled. Scenarios 20 to 24 of `docs/specs/autoplay.md` test this rule.
 
 ```gherkin
 Given a Game whose last Message is a Narration with two Swipes, the second one active

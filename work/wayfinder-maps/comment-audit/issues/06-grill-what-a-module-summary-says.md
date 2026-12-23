@@ -1,7 +1,7 @@
 # Decide what a module summary must say
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: 02
 
 ## Question
@@ -22,3 +22,7 @@ What must line 2 of a `src/` file (`//! Human-readable summary`) say, and which 
 ## Done when
 
 The answer gives the rule for line 2, with good and bad examples, the files it covers, and how it is checked.
+
+## Answer
+
+Closed on 2026-12-23 (owner): only the Rust version has this problem, and the Go port replaces it. It fed a generated index in `AGENTS.md` that is gone. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-rest.md`.

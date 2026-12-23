@@ -1,7 +1,7 @@
 # Deleted spec scenario IDs cited in .agents/skills/ go unchecked by validators
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -27,3 +27,7 @@ Source: `/retro` 2026-12-14 of `test-suite-lean` batch (`86fd8f89`, Slice 09 `e3
 
 - **known** Deleting `browser_dashboard.md` `16.55` in `c3d0e7a9` passed `scripts/validate_feature_spec.py` (`711 declared, 711 covered`) and escaped the builder (`f26d96b4`), document reviewer (`db1c05cb`), and spec reviewer (`d8c1e563`), leaving `.agents/skills/verify-gate/SKILL.md:17,153` citing the range `browser_dashboard.md 16.55-16.57` (caught only by the retro scout `9c64ef96` and fixed before merge). Any validator under Option A/B should also parse `N.M-N.K` ranges, not only single `N.M` IDs.
 - **known** Document review (`db1c05cb`) also surfaced a pre-existing stale citation `(browser_worlds.md 29.2)` in `docs/diataxis/reference/coding_standards/integration_test_standards.md:111` (missed by `scripts/validate_docs.py:140` because the word `Scenario` was omitted, and skipped by `scripts/validate_feature_spec.py:291`). Option A/B should decide whether `docs/diataxis/` `<spec>.md N.M` citations are checked alongside `.agents/skills/**/SKILL.md`.
+
+## Answer
+
+Closed on 2026-12-23 (owner): only the Rust version has this problem, and the Go port replaces it. 2 incidents. All 73 citations are in `verify-gate`, a skill about the Rust gate files. Go has its own models and diagrams. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-retro.md`.

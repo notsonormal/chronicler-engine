@@ -6,10 +6,9 @@ The one wiki of this repo. `work-streams/` consolidates the maps, one-off issues
 
 - [Long-term memory](work-streams/long-term-memory.md): closed memory maps, follow-on card and memory issues, and core memory write boundaries.
 - [Test quality](work-streams/test-quality.md): open and closed test-quality maps, related reports, and the spec-first and mutation-testing rules.
-- [Build and test speed](work-streams/build-and-test-speed.md): the open `language-port` map (Port Chronicler to Go), the open `go-gate-speed` map (Make the Go gate fast), `test-suite-lean`, open speed issues, closed slot/test/guardrail issues, and related reports.
+- [Build and test speed](work-streams/build-and-test-speed.md): the open `language-port` map (Port Chronicler to Go), the closed `go-gate-speed` map (Make the Go gate fast), `test-suite-lean`, open speed issues, closed slot/test/guardrail issues, and related reports.
 - [Future states](work-streams/future-states.md): the standing `future-states` map, graduated `rewrite` map, and initial exploration issues.
 - [State charts and state machines](work-streams/state-charts.md): the four TLA+ and state-machine maps, the `turn-flow` handoff, and the verification split by failure class.
-- [Agent workflow review](work-streams/agent-workflow.md): external Infinitary/Pocock comparison pointers, issue 90, and the 2026-12-14 owner directions on maps and wiki rulings.
 - [Turn flow and failure feedback](work-streams/turn-flow.md): the `turn-flow` map, ten consolidated closed issues, sibling boundaries, and the streaming seam.
 - [Prompt evals](work-streams/prompt-evals.md): the closed `prompt-evals` map, the open `prompt-evals-2` loose ends, the on-hold `jev-quantifier` map, closed issues 88 and 89, and open prompt issue 93.
 - [New worlds](work-streams/new-worlds.md): the open new-worlds map, its asset packs and The PK Girl evidence, related maps, and the lorebook design now in build.

@@ -1,7 +1,7 @@
 # `scripts/validate_feature_spec.py` allows `SCENARIO:` tags inside `TAG_EXEMPT_FILES`
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -21,3 +21,7 @@ Source: `/retro` 2026-12-16 of the Issues 88/89/95 session (`82fb41cc-64a7-435f-
 1. `scripts/validate_feature_spec.py` fails with a clear violation message whenever a file in `TAG_EXEMPT_FILES` contains any `SCENARIO:` annotation.
 2. `scripts/tests/test_validate_feature_spec.py` adds a test that fails on the old code when a `TAG_EXEMPT_FILES` file carries a `SCENARIO:` tag.
 3. `tests/STRATEGY.md:160-162` and `:232-246` update `**Check:** review-only.` for `Layout-only checks` to state that `spec-coverage` fails when an exempt file carries a `SCENARIO:` tag, and `python build.py py-tests` and `python build.py spec-coverage` pass.
+
+## Answer
+
+Closed on 2026-12-23 (owner): only the Rust version has this problem, and the Go port replaces it. Go's spec coverage check has no exempt list. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-retro.md`.

@@ -18,3 +18,7 @@ For each path in the table of [List the backward-compatibility paths](03-researc
 ## Done when
 
 The answer has one verdict per path or group (keep, with the reason, or remove, with the migration need). It also says where a kept decision is recorded.
+
+## Comments
+
+- 2026-12-23: the owner has not decided whether the Go version keeps old data readable. Work can assume that it is not needed ([nuance-audit ticket 02](../../nuance-audit/issues/02-grilling-storage-and-data.md)).

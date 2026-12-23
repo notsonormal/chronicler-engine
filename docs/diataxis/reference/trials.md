@@ -101,7 +101,7 @@ python scripts/blind_playtest.py run scripts/trial_setups/pk_girl.json --style a
     --player-connection <connection id> --budget 0.50
 ```
 
-Choose `--cycles` from the question that the run must answer, not a fixed number (owner, 2026-12-19). One Cycle adds about 2 Messages. In the ticket 19 runs of The PK Girl, the kidnapping ended the first Objective by Message 15 (Cycle 7) in every blind run. The longest stretch with no Objective done started between Messages 22 and 72. It reached the flag of 30 Messages between Messages 52 and 102, which is Cycles 26 to 51. The first history cut came near Messages 75 to 95.
+Choose `--cycles` from the question that the run must answer, not a fixed number. One Cycle adds about 2 Messages. In the ticket 19 runs of The PK Girl, the kidnapping ended the first Objective by Message 15 (Cycle 7) in every blind run. The longest stretch with no Objective done started between Messages 22 and 72. It reached the flag of 30 Messages between Messages 52 and 102, which is Cycles 26 to 51. The first history cut came near Messages 75 to 95.
 
 So about 10 Cycles show whether an opening works, and a stall or a history cut needs about 50.
 
@@ -144,7 +144,7 @@ The reviewer reads pack.md first, then `story.json` for the stored state of each
 10. **Scores from 1 to 5, with one line each:** momentum, agency, coherence, fidelity to the World, fun to read.
 11. **Options** (when Options are on). Read each set against the Narration before it. List each Option that takes for granted something the story has not shown, treats a stranger as known, or offers what the scene does not allow, with the Message number.
 
-In a World with Objectives, look for a long stretch with no Objective done. More than 30 Messages (15 Cycles) is a flag for the review, not a failed run (owner, 2026-12-19). The pack's Objectives table shows the longest stretch. The reviewer says whether the story stalled in it, or moved on while the Objective stayed current.
+In a World with Objectives, look for a long stretch with no Objective done. More than 30 Messages (15 Cycles) is a flag for the review, not a failed run. The pack's Objectives table shows the longest stretch. The reviewer says whether the story stalled in it, or moved on while the Objective stayed current.
 
 One review of one run cannot tell a small change from chance. Compare the scores of reviews only as a hint, and read the claims behind them.
 
