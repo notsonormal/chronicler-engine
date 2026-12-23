@@ -10,7 +10,7 @@ Which browser engines and test drivers, as of December 2026, could run the 219 b
 ## Context
 
 - The owner does not want the suite held to Playwright and Chromium only because the Rust version used them. He asked for newer and AI-oriented tools too (2026-12-21).
-- Today [K, Go `346d68d`]: Playwright `^1.66.1` in `tests/browser/package.json`, which runs `chromium_headless_shell`. Chromium used 73 % of the CPU of the browser step, the Playwright Node workers 16 %, and the Go engines 11 % ([browser speed research](../../go-port/assets/browser-speed-research.md)).
+- Today [K, Go `346d68d`]: Playwright `^1.66.1` in `tests/browser/package.json`, which runs `chromium_headless_shell`. Chromium used 73 % of the CPU of the browser step, the Playwright Node workers 16 %, and the Go engines 11 % ([browser speed research](../../../wayfinder-maps/go-port/assets/browser-speed-research.md)).
 - The dashboard is server-rendered HTML with HTMX 2 and Idiomorph (`assets/`). The research for go-port ticket 38 ruled out `jsdom` and `happy-dom` for HTMX and Idiomorph: they lack layout, `XPathEvaluator`, `scrollHeight` and `getSelection`.
 
 ## Steps

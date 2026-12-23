@@ -1,6 +1,6 @@
 # A Go gate that is stopped with SIGTERM leaves its steps running
 
-Source: [ticket 15](../../wayfinder-maps/go-gate-speed/issues/15-task-run-gate-steps-at-the-same-time.md) of the `go-gate-speed` map (2026-12-22).
+Source: [ticket 15](../../_closed/go-gate-speed/issues/15-task-run-gate-steps-at-the-same-time.md) of the `go-gate-speed` map (2026-12-22).
 
 ## The defect
 

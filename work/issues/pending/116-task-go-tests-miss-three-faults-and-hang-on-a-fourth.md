@@ -1,6 +1,6 @@
 # Go tests miss three planted faults and hang on a fourth
 
-Source: tickets [16](../../wayfinder-maps/go-gate-speed/issues/16-task-run-only-the-browser-tests-a-change-can-reach.md) and [26](../../wayfinder-maps/go-gate-speed/issues/26-task-skip-browser-tests-when-the-engines-replies-are-unchanged.md) of the `go-gate-speed` map (2026-12-23). They planted faults in the Go repo to test which browser tests can be skipped.
+Source: tickets [16](../../_closed/go-gate-speed/issues/16-task-run-only-the-browser-tests-a-change-can-reach.md) and [26](../../_closed/go-gate-speed/issues/26-task-skip-browser-tests-when-the-engines-replies-are-unchanged.md) of the `go-gate-speed` map (2026-12-23). They planted faults in the Go repo to test which browser tests can be skipped.
 
 ## The gaps
 
@@ -15,3 +15,7 @@ Evidence: `~/.local/share/chronicler-evidence/go-gate-speed/reachable-tests/faul
 
 - A test fails for each of the first three faults, or this issue says why the text or the control is not worth a test. A test for the close control reads `docs/specs/browser_*.md`, so it waits for the switch.
 - With fault `g16`, the two packages fail in seconds and name what they waited for.
+
+## Comments
+
+- 2026-12-23: a related gap. 18 smaller controls are clicked only by tests that run on Lightpanda, where a click does not prove that nothing covers the control. Examples: Test in the Connection dialog, Show changes in the Rewrite panel, Add Preset. The ideal fix is a run that records the clicked controls and fails when no Chromium test clicks one. Until then, `scripts/gate.sh --release` clicks them on Chromium before a release. The count is from Go `d1a3fbd`.

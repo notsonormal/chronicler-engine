@@ -35,4 +35,4 @@ Once the Go repo owns `docs/specs/browser_*.md` and `assets/` after the switch, 
 
 ## Answer
 
-Moved out of this map on 2026-12-21. The owner asked for a map of its own for gate speed, [Make the Go gate fast](../../go-gate-speed/map.md): its audit became ticket [03](../../go-gate-speed/issues/03-task-classify-the-browser-tests.md) and its move became ticket [13](../../go-gate-speed/issues/13-task-move-server-only-browser-tests-out-of-the-browser.md); the owner allowed the move on an unmerged branch before the switch. This plan stays as the context those tickets cite.
+Moved out of this map on 2026-12-21. The owner asked for a map of its own for gate speed, [Make the Go gate fast](../../../_closed/go-gate-speed/map.md): its audit became ticket [03](../../../_closed/go-gate-speed/issues/03-task-classify-the-browser-tests.md) and its move became ticket [13](../../../_closed/go-gate-speed/issues/13-task-move-server-only-browser-tests-out-of-the-browser.md); the owner allowed the move on an unmerged branch before the switch. This plan stays as the context those tickets cite.

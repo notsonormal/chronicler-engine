@@ -66,4 +66,4 @@ Can we remove the ~`25+ s` of real wall-clock `delay_ms` sleeps in `tests/browse
 
 ## Answer
 
-Moved out of this map on 2026-12-21. The owner asked for a map of its own for gate speed, [Make the Go gate fast](../../go-gate-speed/map.md): it became ticket [08](../../go-gate-speed/issues/08-task-replace-mock-delays-with-hold-gates.md), which follows this plan. This plan stays as the context those tickets cite.
+Moved out of this map on 2026-12-21. The owner asked for a map of its own for gate speed, [Make the Go gate fast](../../../_closed/go-gate-speed/map.md): it became ticket [08](../../../_closed/go-gate-speed/issues/08-task-replace-mock-delays-with-hold-gates.md), which follows this plan. This plan stays as the context those tickets cite.

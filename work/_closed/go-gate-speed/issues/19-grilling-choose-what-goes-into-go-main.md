@@ -1,7 +1,7 @@
 # Grilling: choose what goes into Go main
 
 Type: grilling
-Status: open
+Status: resolved
 Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 29
 
 ## Question
@@ -22,3 +22,20 @@ Which measured changes go into Go `main`, which coverage trades does the owner a
 ## Done when
 
 The owner has ruled on each experiment, and the final build tickets are filed.
+
+## Answer
+
+**The owner approved the whole set on 2026-12-23 ("Okay, let's merge"), and it is on Go `main` as `62054df`.** The merged files are the same as the tested commit `1565752`. The gate also passed in the main checkout before the push: 261 s on a busy machine, all 219 browser tests.
+
+| Item | Ruling |
+|---|---|
+| The changes with the same coverage: Go steps, hold gates, shorter waits, small pictures, fewer Java starts, random failures fixed | In |
+| Most browser tests on Lightpanda (167 of 219) | In, accepted earlier on 2026-12-23 |
+| A slow step is skipped when it passed with the same inputs in the last 7 days | In. The question for the merge named what it loses: it finds no random failure, and it misses a change in an input that the gate does not track |
+| `scripts/gate.sh --release`: no stored pass, trace validation, all browser tests on Chromium | In. Run it before each release |
+| Fewer race, lint or random-case checks, and a second quick gate | Out |
+
+No build ticket is needed, because nothing in the set edits a frozen shared file. Two things are left, each with an owner:
+
+- Browser tests that need no browser move to Go tests after the switch: [go-port ticket 39](../../../wayfinder-maps/go-port/issues/39-task-move-browser-tests-that-need-no-browser-into-go-tests.md).
+- 18 smaller controls are clicked only on Lightpanda. A check that a Chromium test clicks every control is not built: [issue 116](../../../issues/pending/116-task-go-tests-miss-three-faults-and-hang-on-a-fourth.md).

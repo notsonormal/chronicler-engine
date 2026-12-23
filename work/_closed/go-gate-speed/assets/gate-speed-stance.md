@@ -9,7 +9,7 @@ Labels: **[K]** known (a measurement or the code), **[I]** inferred, **[G]** gue
 1. **About 3 minutes for a full gate is reasonable** for this application on `minipc`. We stop looking for more speed.
 2. **There is one gate, and it checks everything.** It keeps the race detector, lint of all Go code, and 100 random cases for each rule.
 3. **There is no second, quick gate.**
-4. **The next possible saving is to move browser tests to Go tests.** It waits for the switch to Go, because it edits the frozen specs ([ticket on the Go-port map](../../go-port/issues/39-task-move-browser-tests-that-need-no-browser-into-go-tests.md)).
+4. **The next possible saving is to move browser tests to Go tests.** It waits for the switch to Go, because it edits the frozen specs ([ticket on the Go-port map](../../../wayfinder-maps/go-port/issues/39-task-move-browser-tests-that-need-no-browser-into-go-tests.md)).
 
 ## Where the time goes
 
@@ -30,7 +30,7 @@ Median of 6 full gates at `158747b` after a small edit in a package that almost 
 
 - Compare the totals and the browser step. The single Go steps ran under different loads, so their two columns do not compare well. At equal load the Go steps together take about 40 s less [K, [ticket 14](../issues/14-task-profile-and-cut-the-go-steps.md)].
 - The small test pictures came later. Expect 7 to 13 s less for the browser tests [I, [ticket 04](../issues/04-task-serve-tiny-test-images.md)].
-- The final figures, on the commit that merges, go in the Answer of [ticket 25](../issues/25-task-prove-the-chosen-set-together.md).
+- **Final figures, on the merged code:** 171 s at the median (166–196, 20 runs), with 75 s for the browser tests [K, [ticket 25](../issues/25-task-prove-the-chosen-set-together.md)].
 
 ## Why it does not get much faster
 
@@ -63,7 +63,7 @@ If agents need a better quick check, add lint of the changed packages to `script
 
 ## When to look again
 
-- **After the switch to Go:** move browser tests to Go tests, and find the browser tests that catch nothing of their own ([ticket on the Go-port map](../../go-port/issues/39-task-move-browser-tests-that-need-no-browser-into-go-tests.md)). The upper bound is about 25 s [I]; the ticket starts with a trial, because the real saving can be much smaller.
+- **After the switch to Go:** move browser tests to Go tests, and find the browser tests that catch nothing of their own ([ticket on the Go-port map](../../../wayfinder-maps/go-port/issues/39-task-move-browser-tests-that-need-no-browser-into-go-tests.md)). The upper bound is about 25 s [I]; the ticket starts with a trial, because the real saving can be much smaller.
 - **When the gate moves to another machine:** measure the steps side by side and the worker count again. Both results depend on the 2 cores.
 - **When agents often wait for each other's gates:** test several branches in one gate run (the map's Not yet specified).
 - **When a full gate on a quiet machine takes more than about 4 minutes:** find the step that grew, with the table above.

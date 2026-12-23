@@ -10,7 +10,7 @@ Where does the time of the full Go gate go today, step by step and test by test,
 ## Context
 
 - The map's [Notes](../map.md#notes) hold the repo rules, the branch rules and the measuring rules. Read them first.
-- Known numbers [K, go-port ticket 35 Answer]: at Go `346d68d` the full gate took 307 s under load 5.7–6.3; the browser step alone took 155.5–159.0 s; `--no-browser` took 91–115 s warm. The [browser speed research](../../go-port/assets/browser-speed-research.md) has a per-test breakdown at Go `dfdd654`, before ticket 35's changes.
+- Known numbers [K, go-port ticket 35 Answer]: at Go `346d68d` the full gate took 307 s under load 5.7–6.3; the browser step alone took 155.5–159.0 s; `--no-browser` took 91–115 s warm. The [browser speed research](../../../wayfinder-maps/go-port/assets/browser-speed-research.md) has a per-test breakdown at Go `dfdd654`, before ticket 35's changes.
 - `scripts/gate.sh` runs its steps one after another and prints the time of each step. `tests/browser/run.py` accepts Playwright arguments such as `--reporter=json`.
 - What an agent waits for is the gate after a small code change, not after no change: `go test` caches results, so a gate with no change measures less than an agent sees.
 

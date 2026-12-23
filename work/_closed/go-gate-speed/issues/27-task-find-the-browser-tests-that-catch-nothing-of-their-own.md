@@ -36,4 +36,4 @@ The table (test, label, faults noticed, faults that only it noticed) is in `../a
 
 ## Answer
 
-**Moved to the Go-port map on 2026-12-23** (owner): [move browser tests that need no browser into Go tests](../../go-port/issues/39-task-move-browser-tests-that-need-no-browser-into-go-tests.md). Its list is step 2 there, because it says which tests can go. Nothing was built here. The text above stays as the context that the new ticket cites.
+**Moved to the Go-port map on 2026-12-23** (owner): [move browser tests that need no browser into Go tests](../../../wayfinder-maps/go-port/issues/39-task-move-browser-tests-that-need-no-browser-into-go-tests.md). Its list is step 2 there, because it says which tests can go. Nothing was built here. The text above stays as the context that the new ticket cites.

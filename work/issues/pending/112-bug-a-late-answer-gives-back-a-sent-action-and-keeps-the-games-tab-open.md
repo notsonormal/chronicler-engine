@@ -1,6 +1,6 @@
 # A late answer gives back a sent Action, and keeps the Games tab open after a switch
 
-Source: [ticket 24](../../wayfinder-maps/go-gate-speed/issues/24-task-fix-the-browser-tests-that-fail-at-random.md) of the `go-gate-speed` map (2026-12-21), which fixed browser tests that failed at random.
+Source: [ticket 24](../../_closed/go-gate-speed/issues/24-task-fix-the-browser-tests-that-fail-at-random.md) of the `go-gate-speed` map (2026-12-21), which fixed browser tests that failed at random.
 
 ## The defects
 

@@ -1,6 +1,6 @@
 # Two TLC runs at the same time can break each other through /tmp
 
-Source: [ticket 15](../../wayfinder-maps/go-gate-speed/issues/15-task-run-gate-steps-at-the-same-time.md) of the `go-gate-speed` map (2026-12-22).
+Source: [ticket 15](../../_closed/go-gate-speed/issues/15-task-run-gate-steps-at-the-same-time.md) of the `go-gate-speed` map (2026-12-22).
 
 ## The defect
 

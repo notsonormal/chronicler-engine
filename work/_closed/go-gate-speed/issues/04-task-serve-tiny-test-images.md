@@ -11,7 +11,7 @@ Does it cut the browser step to serve tiny, valid images with each original's pi
 ## Context
 
 - Read the map's [Notes](../map.md#notes) first: branch, measuring and Answer rules.
-- The plan is step 1 of go-port [ticket 36](../../go-port/issues/36-build-cut-browser-chromium-and-harness-overhead.md): a mirror of `data/images/` in `tmp/browser-images/`, made once in `tests/browser/support/global-setup.ts`, with valid solid-colour PNG and JPEG files of the same width and height. `tests/browser/support/engine.ts` links the mirror instead of `data/images`. Go still serves the files through its real `/data/images/` route.
+- The plan is step 1 of go-port [ticket 36](../../../wayfinder-maps/go-port/issues/36-build-cut-browser-chromium-and-harness-overhead.md): a mirror of `data/images/` in `tmp/browser-images/`, made once in `tests/browser/support/global-setup.ts`, with valid solid-colour PNG and JPEG files of the same width and height. `tests/browser/support/engine.ts` links the mirror instead of `data/images`. Go still serves the files through its real `/data/images/` route.
 - Ticket 36 lists the failure modes: a broken image header, and the tests that read image size or decoding (`story_log.spec.ts` near lines 864–1015, `characters.spec.ts`, `personas.spec.ts`). Do not stub images with `page.route`: it adds a round trip to Node per request and hides real serving bugs.
 - Label: same coverage, unless a test checks the image bytes.
 

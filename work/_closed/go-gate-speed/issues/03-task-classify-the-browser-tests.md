@@ -9,7 +9,7 @@ Which of the 219 browser tests need a real browser, and which could run as Go HT
 
 ## Context
 
-- This is step 1 of the plan of go-port [ticket 38](../../go-port/issues/38-task-rebalance-browser-test-pyramid-after-switch.md), done now. The owner allowed experiment branches to edit the frozen shared files (map [Notes](../map.md#notes)), so the move can be tried before the switch in [ticket 13](13-task-move-server-only-browser-tests-out-of-the-browser.md).
+- This is step 1 of the plan of go-port [ticket 38](../../../wayfinder-maps/go-port/issues/38-task-rebalance-browser-test-pyramid-after-switch.md), done now. The owner allowed experiment branches to edit the frozen shared files (map [Notes](../map.md#notes)), so the move can be tried before the switch in [ticket 13](13-task-move-server-only-browser-tests-out-of-the-browser.md).
 - 134 of the 219 tests sit in five files: `dashboard_part1.spec.ts` (33), `dashboard_part2.spec.ts` (34), `story_log.spec.ts` (23), `screen.spec.ts` (22) and `screen_more.spec.ts` (22) [K, Go `346d68d`].
 - The Go scenario tests in `internal/scenarios/` run more than 600 scenarios in about 11 s [K, ticket 38 context]. `internal/guardrails/speccov.go` lets only files in `tests/browser/` tag a `browser_*.md` scenario.
 

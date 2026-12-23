@@ -1,6 +1,6 @@
 # A late scroll can close an error detail that the player just opened
 
-Source: [ticket 08](../../wayfinder-maps/go-gate-speed/issues/08-task-replace-mock-delays-with-hold-gates.md) of the `go-gate-speed` map (2026-12-22). One run of the browser tests with every engine answer 300 ms late found it.
+Source: [ticket 08](../../_closed/go-gate-speed/issues/08-task-replace-mock-delays-with-hold-gates.md) of the `go-gate-speed` map (2026-12-22). One run of the browser tests with every engine answer 300 ms late found it.
 
 ## The defect
 

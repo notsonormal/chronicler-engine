@@ -11,7 +11,7 @@ Does it cut the browser step, and remove timing flakes, to hold a mock reply unt
 ## Context
 
 - Read the map's [Notes](../map.md#notes) first.
-- The plan is go-port [ticket 37](../../go-port/issues/37-build-replace-browser-mock-delays-with-gates.md). Follow its design (a `"hold"` field in the mock script, `mock.Model`'s existing gate, a loopback control listener that `bootstrap` starts only when a mock script is set, no route on the main HTTP server), its failure modes and its unit tests. Use this map's branch and Answer rules instead of its merge step.
+- The plan is go-port [ticket 37](../../../wayfinder-maps/go-port/issues/37-build-replace-browser-mock-delays-with-gates.md). Follow its design (a `"hold"` field in the mock script, `mock.Model`'s existing gate, a loopback control listener that `bootstrap` starts only when a mock script is set, no route on the main HTTP server), its failure modes and its unit tests. Use this map's branch and Answer rules instead of its merge step.
 - The waits are about 25 s of test time [K, ticket 37 context]: two `rewrite.spec.ts` tests alone wait 11.8 s.
 - This ticket changes Go code in `internal/adapters/llm/mock/` and `internal/bootstrap/`, so `scripts/gate.sh` runs trace validation. It must pass.
 - Three tests still depend on a fixed delay window, so they can fail on a slow machine: `dashboard_part2` "a switch to another game keeps the unsaved action..." (800 ms) and "a /options action is given back..." (500 ms), and `screen_more` "the action input clears..." (1.5 s) [K, [ticket 24](24-task-fix-the-browser-tests-that-fail-at-random.md)]. Give them a hold first.
