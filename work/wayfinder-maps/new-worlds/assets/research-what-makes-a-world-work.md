@@ -99,8 +99,8 @@ Each line summarizes sourced claims in the section named in brackets. All web UR
 - `known`: Trappu's Ali:Chat guide says example dialogue can be copied from a source ("transcripts from a movie/anime/book/manga, only include lines from the character") to reinforce traits, and that exchanges between multiple Characters teach the model to play more than one. (https://wikia.schneedc.com/bot-creation/trappu/introduction, 2026-12-15)
 - `known`: Sukino says Ali:Chat is "great for keeping already existing characters highly in character". (https://rentry.org/Sukino-Guides, 2026-12-15)
 - `known`: NG's RAG guide says the use case is "being able to insert a story (or book) as a vector into the roleplay without having to dissect it into a Lorebook." In its example, "RAG does everything" and the Character Description just names the NPC. (https://rentry.org/NG_Context2RAGs, 2026-12-15)
-- `known`: The owner rule in the map is "Distil, do not lift": "A source gives the premise, the Characters, the Scenarios, the events that become Triggers and the high-level ideas." (`work/wayfinder-maps/new-worlds/map.md`, 2026-12-15)
-- `inferred`: Community methods include lifting source text: RAG inserts the book, and Ali:Chat can copy transcripts. This conflicts with the owner's "distil, do not lift" rule. The owner must choose whether short voice examples count as lifting.
+- `known`: The first version of the map said "Distil, do not lift". The owner corrected it the same day: it is a general principle, not a rule, and some source text is allowed. The map then said: "A source gives the premise, the Characters, the Scenarios, the events that become Triggers and the high-level ideas." (`work/wayfinder-maps/new-worlds/map.md`, 2026-12-15)
+- `inferred`: Community methods include lifting source text: RAG inserts the book, and Ali:Chat can copy transcripts. The owner allows some source text, so this is no conflict (corrected 2026-12-15).
 - `inferred`: Model knowledge helps most when the source is famous and the World keeps canon. It pulls toward canon when the World changes things, so a World description or Character note must state the override. Too little text makes the model forget; too much wiki text flattens the Character.
 - `inferred`: What fails: wiki dumps, generic summaries, and naming a source whose model knowledge is thin. What works: name the source, state the local changes, reinforce voice with a few examples, and keep only the facts the model must not invent.
 
@@ -152,7 +152,7 @@ Each line summarizes sourced claims in the section named in brackets. All web UR
 | Events can be triggered by keywords, chance, time or state. `known` (NG_CharCard; NG lorebook; Sukino; AdvancedCardWritingTricks) | Trigger | Use Triggers for events and pacing, not for general lore. `inferred` |
 | Short, positive, concrete wording works better than negatives or info dumps. `known` (Sukino; NG_CharCard; LLMAdventurersGuide) | All parts | Audit World description, Scenarios, Room and Character text for "do not" lists and redundant prose. `inferred` |
 | A known source gives free model knowledge; write only gaps and overrides. `known` (pixi; NG_CharCard) | Character, World description | Name the source in the World or Character only where it helps. State differences from canon. `inferred` |
-| RAG and transcript copying lift source text. `known` (NG_Context2RAGs; Trappu) | Not a World part; process | Conflicts with the owner rule "Distil, do not lift". `inferred` |
+| RAG and transcript copying lift source text. `known` (NG_Context2RAGs; Trappu) | Not a World part; process | Allowed in part: most of a source is distilled because of its size |
 
 ## Draft checklist (recommendation)
 
@@ -213,7 +213,7 @@ This is a recommendation built from the findings. It is not a rule from any guid
 - Should long backstory move into the World description or Character files, or be cut? The guides warn that info dumps weaken play.
 - What should Region do, if anything? The guides offer no community model for Regions, and the engine flattens them today.
 - Should Triggers be used for secrets and conditional lore as well as event narrations? The guides use keyword lorebooks for conditional facts, but note that lorebook entries do not enter mid-generation.
-- Is any source text allowed in a World? The owner rule is "Distil, do not lift". Community practice includes RAG text and copied transcripts.
+- Is any source text allowed in a World? Answered 2026-12-15: yes, some. Community practice includes RAG text and copied transcripts.
 - How should a World handle canon drift when it adapts known fiction? Guides say the local definition overrides, but models also pull toward canon and fan versions.
 - Is adult content part of the Worlds to build? The guides warn that sexual wording pulls the context in that direction, and both current Worlds contain such traits.
 - Does the checklist need a separate source-suitability test, such as a contained place and period, a small cast and an open situation? The map leaves this question open.
