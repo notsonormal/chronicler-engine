@@ -1,7 +1,7 @@
 # Task: prove the chosen set together
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 04, 05, 06, 07, 08, 09, 10, 11, 12, 14, 15, 16, 17, 18, 21, 22, 23, 24, 29
 
 ## Question
@@ -64,3 +64,39 @@ The owner accepted Lightpanda on a saving of about 48 s, measured before the 50 
 | 18 spec files: 18 import lines and 24 comment lines | 42 |
 
 52 test declarations would also lose their `needs…` argument (edited lines, not counted).
+
+## Answer
+
+Claims: **[K]** known (a measurement file or a commit), **[I]** inferred. Evidence folder `P` = `~/.local/share/chronicler-evidence/go-gate-speed/final-proof/`. All runs are on `1565752`, in a fresh clone, one gate at a time.
+
+**The gate takes 171 s at the median, against 258 s before, and 20 of 20 runs passed.** [K]
+
+| | Before (`346d68d`, [ticket 01](01-task-build-the-benchmark-and-measure-the-baseline.md)) | The branch, no stored pass | The branch, repeated with nothing changed |
+|---|---|---|---|
+| Wall time | 258 s (255–264, 3 runs) | 171 s (166–196, 20 runs) | 17 s (1 run) |
+| CPU-seconds | 508 | 370 (367–379) | not measured |
+| Peak memory of the gate | 2.2 GB | 2.6 GB (2.2–3.4) | not measured |
+| Failed runs | 3 of 6, in the browser step | 0 of 20 | 0 of 1 |
+
+The two sets ran on different days (mean load 4.7 before, 4.1 now), so part of the wall-time difference can come from the load [I]. The CPU-seconds depend less on it. Zero failures in 20 runs still allows a true failure rate of up to about 14 % (95 % limit) [I]. The warm-up run and the first run of the reuse check also passed.
+
+| Step | Before, median s | Now, median s (min–max) | Release gate, s |
+|---|---|---|---|
+| Drift check | 0.3 | 0.3 (0.3–0.4) | 0.3 |
+| Public check | 4.2 | 2.9 (2.8–4.1) | 2.8 |
+| gofmt (before: and go vet) | 8.6 | 0.3 (0.3–0.6) | 0.3 |
+| golangci-lint | 16.4 | 20.6 (19.4–24.0) | 17.1 |
+| go test -race | 60.2 | 49.6 (48.4–58.6) | 53.7 |
+| Rapid property suites | 20.1 | 21.0 (19.8–23.6) | 23.2 |
+| Diagram check | 0.1 | 0.1 | 0.1 |
+| Trace validation | not run | not run | 30.4 |
+| Browser tests | 148.2 | 75.1 (72.9–87.4) | 107.1 |
+
+- **Release gate** (`scripts/gate.sh --release`): passed in 235 s, 489 CPU-seconds, with trace validation and all 219 tests on Chromium (`P/release/`) [K]. One run.
+- **Reuse of a pass** (`P/reuse/`): from an empty store the gate ran every step and passed in 208 s, with 36 s of waiting for the browser slot. The next gate skipped the rapid suites and the browser tests and passed in 17 s [K].
+- **Gates that must fail** (`P/must-fail/`), with the stored passes in place. Each one failed with exit code 1 at the step that owns the fault [K]:
+  - a refused log in `models/d1/logs/`: trace validation names the file and the step. Without a diagram for the log, the diagram check already stops the gate.
+  - a fault that only the full rapid run sees: the rapid suites fail.
+  - a wrong assertion in one browser test: 1 failed, 218 passed. The rapid suites reused their pass, and the browser tests did not.
+- **All browser tests on Chromium** was measured on the browser step alone, over 8 rounds (above), and not again as full gates.
+- The sub-agent that ran the proof stopped after the release gate, because its login expired. The coordinator ran the reuse check and the gates that must fail.
