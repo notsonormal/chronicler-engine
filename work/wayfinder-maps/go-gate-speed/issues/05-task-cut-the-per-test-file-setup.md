@@ -1,7 +1,7 @@
 # Task: cut the per-test file setup
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 01, 09
 
 ## Question

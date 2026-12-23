@@ -16,3 +16,7 @@ Commit `1df2efe` on the Go branch `speed/overlap-steps` holds a tested fix toget
 ## Done when
 
 - After a SIGTERM to the gate's own process, no process of the gate is left and both slots are free. A test or a recorded run shows it.
+
+## Comments
+
+- 2026-12-23: a benchmark command that hit its 20-minute limit left two idle engine processes of the browser tests running for about 4 hours. It may be the same cause; nobody checked.
