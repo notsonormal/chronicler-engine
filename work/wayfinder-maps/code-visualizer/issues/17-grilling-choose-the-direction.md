@@ -20,3 +20,8 @@ Which prototype, or which parts, does the owner want to keep?
 ## Done when
 
 The owner has chosen, and the choice is in the Answer. The real tool then gets its own map or tickets, or the idea is dropped.
+
+## For the talk with the owner
+
+- The reviewer thinks that the owner needs one page and not two: live story as the front door, with the text of review as its view of a branch. This is the owner's decision.
+- Right answers in the test are no proof that a page tells the truth. An independent reviewer found wrong statements on pages with 100% right answers. The results page must say this.

@@ -30,3 +30,18 @@ The coordinator made this change on 2026-12-23, after the scores of the first ro
 - After each round, `node test/compare.mjs` compares the page with its **last proven version**. When the total gain is proven, the new version becomes the last proven version.
 - When three rounds in a row bring no proven total gain, the page goes back to the last proven version. These three count as rejected rounds.
 - The results page says which gains are proven and which are not. The hidden questions of [Choose the direction](17-grilling-choose-the-direction.md) are the check on this rule, because no round uses them.
+
+## Rounds so far
+
+Hard set, 36 answers per round: right answers and, in brackets, the median number of actions of the right answers. The builder's log with pictures is `/workspace/code-map/prototypes/live-story/LOG.md`.
+
+| Version | Change | Right | Against the last proven version |
+| --- | --- | --- | --- |
+| `919c5d2` | First version | 69% (26) | |
+| `ba1e017` | Each step names its storage calls | 67% (22) | Not proven |
+| `90599ba` | The changes of a request as one text, and one line per step | 96% (19.5) | Proven against the first version. Last proven version |
+| `be268ed` | All database calls of a request in one list | 96% (18.5) | Not proven |
+
+On the second hard set, `be268ed` has 100% right with 9 actions.
+
+The independent reviewer could say in his own words what an Action does, from this page alone. But the comparison with the old app gave false alarms. [Ticket 15](15-task-improve-the-first-pick.md) says more about the check of the statements.
