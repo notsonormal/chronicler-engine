@@ -21,7 +21,7 @@ The experiment branch is pushed, and the Answer follows the map's Answer rules, 
 
 ## Answer
 
-**Keep 2 workers (coordinator, 2026-12-23). Label: same coverage.** The browser step is bound by the CPU, so a third worker adds cost and no speed. Raw data: `~/.local/share/chronicler-evidence/go-gate-speed/worker-count/`; the variant is the unpushed commit "three workers" on `speed/worker-count`.
+**Keep 2 workers (coordinator, 2026-12-23). Label: same coverage.** The browser step is bound by the CPU, so a third worker adds cost and no speed. Raw data: `~/.local/share/chronicler-evidence/go-gate-speed/worker-count/`; the variant is the last commit of the branch `speed/worker-count`, which is not merged.
 
 | workers | wall | CPU-seconds | peak tree memory | CPUs used by others |
 |---|---|---|---|---|
