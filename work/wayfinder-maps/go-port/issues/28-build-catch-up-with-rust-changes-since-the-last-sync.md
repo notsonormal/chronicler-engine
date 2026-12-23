@@ -2,7 +2,7 @@
 
 Type: build
 Status: open
-Blocked by: 21, 22, 23, 24, 25, 26, 27, 29, 30, 35, 40
+Blocked by: 21, 22, 23, 24, 25, 26, 27, 29, 30, 35, 40, 43, 44
 
 ## Question
 
@@ -36,7 +36,7 @@ Does the Go version do everything that Rust `main` does at the moment this ticke
 
 ## Before an agent claims this ticket
 
-This ticket's scope is only known when it starts. Before an agent starts, the coordinator lists the change set (`git diff` of the shared files and of the Rust engine code from `0ca44729` to Rust `main`), writes the full brief here (What already exists, Plan, Not in scope, Failure modes, sub-slices if it is too big for one session), and reviews it with `/improve-ai-plan` and `/sharpen`.
+[Ticket 44](44-research-what-go-needs-to-catch-up-with-rust.md) lists the change set up to Rust `8c4dbd92` and proposes the slices. Before an agent starts, the coordinator adds what merged into Rust `main` after that commit, writes the full brief here (What already exists, Plan, Not in scope, Failure modes, sub-slices if it is too big for one session), and reviews it with `/improve-ai-plan` and `/sharpen`.
 
 ## Done when
 

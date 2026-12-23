@@ -1,7 +1,7 @@
 # Build: remove the methods that only tests call
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 41
 
 ## Question
