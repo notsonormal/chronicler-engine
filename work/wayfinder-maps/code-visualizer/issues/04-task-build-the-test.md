@@ -58,3 +58,12 @@ node test/compare.mjs <run A> <run B>
 **Cost of one full run:** 3 to 10 US dollars at list price, and 5 to 22 minutes without the wait for the browser slot.
 
 **Known limits.** The tester is a model that reads fast. It does not get tired by a dense page, and it does not know the code. The questions cover two merges of one app. A larger and harder set would let correct answers separate good prototypes again.
+
+### Changes after the first round of scores (2026-12-22)
+
+Every change applies to every target in the same way, and `test/README.md` in `/workspace/code-map` lists each one with its effect.
+
+- **A hard set of 12 questions was added**, because good prototypes reached 100 % on the first 20.
+- **Eight questions were reworded.** They said "since last week", but both commits are from one day. Pages that show the dates made the tester answer "cannot answer", which was honest.
+- **A package given by its path now counts** as its name, for example `application/screenobs` for `screenobs`.
+- The stored answers were scored again, and the reworded questions were asked again. The table above keeps the first numbers. The current ones are in the tickets of the prototypes.
