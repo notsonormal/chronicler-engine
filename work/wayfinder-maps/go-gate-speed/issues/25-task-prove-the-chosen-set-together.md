@@ -21,3 +21,46 @@ With every kept change together on `speed/integration`, how long does the full g
 ## Done when
 
 The Answer gives one table: baseline (the older figures, with their source), same-coverage set, and same-coverage set plus trades, each with wall time, CPU-seconds, peak memory, and the number of failures over the number of runs. It also gives the time of each gate step of the branch, and the results of the trace run and the reuse check.
+
+## The candidate (2026-12-23)
+
+`speed/integration` at `9b2a098` holds the whole set: tickets 26 (wider reuse, `gate.sh --release`) and 30 (trace logs) are merged, the notice test is fixed (`cb15671`), and the benchmark tool is out. A copy of the tool that times a checkout without it is in `~/.local/share/chronicler-evidence/go-gate-speed/bench-tool/`. A review of all that came after `d1a3fbd` runs first. The 20 gates start on the commit that it leaves.
+
+## Lightpanda's saving, measured again (2026-12-23)
+
+Claims: **[K]** known (a measurement file or a commit), **[I]** inferred. Evidence folder `E` = `~/.local/share/chronicler-evidence/go-gate-speed/lightpanda-saving/`.
+
+The owner accepted Lightpanda on a saving of about 48 s, measured before the 50 ms page refresh and the small pictures. Both made Chromium cheaper. This is the browser step alone, on one clone of `a1c17af`: the branch as it is (split) against `CHRONICLER_BROWSER=chromium`, 8 rounds, order swapped each round, reuse off (`E/rounds.sh`, `E/runs.jsonl`, `E/report.md`) [K].
+
+| Round | First | Wall s, split / Chromium | Difference | CPU-s, split / Chromium | Difference | CPUs used by others | Peak tree GB | Failures |
+|---|---|---|---|---|---|---|---|---|
+| 1 | split | 99 / 142 | +43.8 | 173 / 253 | +79 | 1.11 / 1.16 | 2.09 / 2.09 | 0 |
+| 2 | Chromium | 165 / 131 | −34.4 | 196 / 254 | +58 | 1.80 / 0.96 | 2.07 / 2.12 | 0 |
+| 3 | split | 96 / 240 | +143.9 | 169 / 291 | +123 | 1.06 / 1.77 | 2.07 / 2.06 | 0 |
+| 4 | Chromium | 87 / 165 | +78.9 | 163 / 254 | +91 | 0.80 / 1.41 | 2.03 / 2.08 | 0 |
+| 5 | split | 92 / 132 | +39.5 | 169 / 256 | +87 | 1.01 / 1.00 | 2.04 / 2.09 | 0 |
+| 6 | Chromium | 97 / 132 | +35.6 | 172 / 254 | +82 | 1.06 / 1.03 | 2.04 / 2.09 | 0 |
+| 7 | split | 110 / 150 | +40.6 | 179 / 262 | +84 | 1.28 / 1.21 | 2.07 / 2.14 | 0 |
+| 8 | Chromium | 109 / 146 | +37.0 | 179 / 262 | +83 | 1.27 / 1.14 | 2.01 / 2.09 | Chromium: 1 |
+
+- **Saving, raw difference within a round: median 40 s of wall time (range −34 to +144) and 83 CPU-seconds (58 to 123)** [K]. The spread comes from load that differs between the two runs of a round: in the 5 rounds where the two differ by at most 0.25 CPUs (1, 5–8), the saving is 36 to 44 s, median 39.5 s [K].
+- At equal load: 44 s (standard error 5.4) and 85 CPU-seconds (2.7) [K]. The map Notes say why this figure can be biased; here it agrees with the rounds at like load.
+- Peak tree memory is about the same (median difference 48 MB) [K].
+- Medians: split 98 s (87–165) and 172 CPU-seconds; Chromium 144 s (131–240) and 255 CPU-seconds [K].
+- All runs were made while others used about 1 CPU. The saving on a quiet machine is not measured.
+- One further run was cut by the tool's time limit and does not count (`E/cut-chromium-2.log`).
+
+**Failures over full-suite runs at `a1c17af`, this measurement and the two runs before it:** split 0 of 10, all Chromium 1 of 9 [K]. `dashboard_part2.spec.ts:771` did not fail.
+
+**The one failure: a mistake in the test, fixed.** `screen.spec.ts:830`, "a load keeps the notice of a request" (`E/browser-chromium-8.log`, `E/failed/chromium-8/`). The page asks for the screen when the failed request ends. The test began to record loads without waiting for that ask, so a load that was sent before the record and answered after the test's change left nothing to count. With that order forced, the old test fails with `Expected: 1, Received: 0` on both browsers, and with the added wait it passes 5 of 5 on both (`E/notice-test/`) [K]. The fix is three lines on `speed/final-fixes` (`4f176a0`, on top of `21fa4d2`), pushed, not merged; 3 full browser runs in a row passed with it (`E/fix-runs/`) [K]. I read the other places that record screen loads and found no second one with this order [I].
+
+**What would leave the branch without Lightpanda** (counted by reading `a1c17af`, nothing changed): about 510 lines [I].
+
+| Where | Lines |
+|---|---|
+| Whole files: `internal/guardrails/layout.go` 122, `layout_test.go` 75, `tests/browser/support/lightpanda.ts` 71, `support/chromium.ts` 37 | 305 |
+| `tests/browser/run.py` 42, `support/fixtures.ts` 36, `support/dialogs.ts` 17 of 32, `playwright.config.ts` 15 | 110 |
+| `ENVIRONMENT.md` 18, `scripts/gate_reuse.py` 15, `internal/guardrails/repo_test.go` 10, `scripts/gate.sh` 6, `mise.toml` 2, `README.md` 1 | 52 |
+| 18 spec files: 18 import lines and 24 comment lines | 42 |
+
+52 test declarations would also lose their `needs…` argument (edited lines, not counted).
