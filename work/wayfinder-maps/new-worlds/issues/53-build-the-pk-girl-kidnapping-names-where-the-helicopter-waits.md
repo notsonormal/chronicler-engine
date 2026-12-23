@@ -1,7 +1,7 @@
 # Build: The PK Girl kidnapping names where the helicopter waits
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -32,3 +32,7 @@ In *The PK Girl*, the kidnapping Event must take Cassie away in the white helico
 
 - The Quantifier Room choice ([ticket 54](54-grilling-the-quantifier-adds-a-room-close-to-a-map-room.md)).
 - The other Objectives and Triggers of Chapter 1.
+
+## Answer (2026-12-23): moved
+
+Not built here. [Ticket 63](63-build-the-pk-girl-kidnapping-comes-sooner.md) rewrites the same event text, so it takes over this fix and its check.
