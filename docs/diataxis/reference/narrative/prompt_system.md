@@ -15,7 +15,9 @@ No prompt part holds a Markdown image. The LLM call recorder takes every image o
 
 The prompt is a sequence of ten layers mapped from SillyTavern's Prompt Manager.
 
-A post-history splice of `<WritingStyle>` and `<OutputFormat>` sits between Layer 7 and Layer 8. It joins the last `user` message too. Every Narration, Impersonate, Draft, and Options call that `PromptAssembler` builds carries a closing sentence on dramatic irony. On a Narration or Impersonate call, that sentence follows `<PlayerInput>` and `<Guide>`. On a Draft call, it sits before `<Rewrite>`. On an Options call, it sits after any `<Direction>` and before the Options closing request. On an Objective check call, `<ObjectiveCheck>` sits after the post-history splice in place of Layers 8 and 9 and that closing sentence.
+A post-history splice of `<WritingStyle>` and `<OutputFormat>` sits between Layer 7 and Layer 8. It joins the last `user` message too.
+
+Every Narration, Impersonate, Draft, and Options call that `PromptAssembler` builds carries a closing sentence on dramatic irony. On a Narration or Impersonate call, that sentence follows `<PlayerInput>` and `<Guide>`. On a Draft call, it sits before `<Rewrite>`. On an Options call, it sits after any `<Direction>` and before the Options closing request. On an Objective check call, `<ObjectiveCheck>` sits after the post-history splice in place of Layers 8 and 9 and that closing sentence.
 
 Every card list renders in Character id order.
 
@@ -23,7 +25,7 @@ The layers sit in these prompt parts, in this order:
 
 1. The system part holds Layer 0.
 2. The first user part holds Layers 1 to 3. Before any history cut, it also holds keyed entries and `<ObjectiveStarted>` blocks anchored at opening. After a history cut, it holds `<StoryMemory>`, any post-cut `<LoadedLore>` block, and post-cut `<ObjectiveStarted>` blocks for `current` Objectives with keyed material.
-3. One prompt part for each history entry holds Layer 4, with any keyed `<LoadedLore>` block and Objective lifecycle blocks (`<ObjectiveStarted>`, `<ObjectiveEnded>`) anchored at that Message placed right after it.
+3. One prompt part for each history entry holds Layer 4. Any keyed `<LoadedLore>` block and Objective lifecycle blocks (`<ObjectiveStarted>`, `<ObjectiveEnded>`) anchored at that Message sit right after it.
 4. Layers 5 to 9 and the post-history splice join the last prompt part of the list when it is a `user` part. That part is the last history entry, or the first `user` part when no entry is kept. Otherwise they make one new final `user` part. So the end of the list never has two `user` parts in a row that the blocks made. The assembler does not merge entries of one role. A cut can leave an Input as the first history entry, next to the first `user` part.
 
 | Layer | Name | SillyTavern Equivalent | Prompt part | Content |

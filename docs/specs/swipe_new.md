@@ -135,7 +135,7 @@ And the event narration message has its new swipe as the active swipe
 And the generation status is Idle
 ```
 
-#### Scenario 11: Event retry runs the Quantifier and moves the player as the new Swipe says, then runs the Options Step if the toggle is on
+#### Scenario 11: Event retry moves the player as the new Swipe says, then runs the Options Step if the toggle is on
 
 ```gherkin
 Given a Game whose last Message is an event Narration

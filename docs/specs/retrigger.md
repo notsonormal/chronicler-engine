@@ -116,7 +116,7 @@ And the story-log fragment still offers the `.retrigger-btn` control on that Nar
 
 ---
 
-#### Scenario 10: After the event Narration of a Retrigger, the Quantifier runs and moves the player, then the Options Step runs when the toggle is on
+#### Scenario 10: After a Retrigger's event Narration, the Quantifier moves the player, then the Options Step runs if the toggle is on
 
 ```gherkin
 Given a Game whose current state holds an event record
