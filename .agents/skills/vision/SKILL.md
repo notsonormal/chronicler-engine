@@ -52,8 +52,6 @@ Extract the owner's own messages from the session logs, newer than the baseline:
 - Drop subagent sessions, skill bodies, system reminders, summaries, delegate results, Inbox replies and long pasted text.
 - Many messages are voice-transcribed, so names come out wrong ("Silly Devon" is SillyTavern, "Mariner Engine" is Marinara Engine).
 
-Also read the lines the owner marked in the work records: `rg -n "\(owner" work/`.
-
 Write the themes to `tmp/`.
 For each theme, give one plain sentence, the number of sessions, the date range, and verbatim quotes with their source lines.
 Note where the owner later changed his mind.

@@ -11,7 +11,7 @@ from ``data/settings.json`` by its id; ``--reasoning-effort`` replaces its effor
 trial, and ``trial.json`` records the effort that was sent. The trial stops at
 ``--budget`` dollars (default 2) and reports how far it got; the same command continues it.
 ``--repeats`` defaults to 1. Run 3 only when a decision depends on a difference of a few
-cases, because two answers to the same request differ by about that much (owner, 2026-12-19).
+cases, because two answers to the same request differ by about that much.
 
     python scripts/eval/loop.py run --cases quantifier-issue73 \\
         --connection opencode-go-deepseek-v4.1-flash --reasoning-effort none \\
