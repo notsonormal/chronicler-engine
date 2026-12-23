@@ -17,6 +17,7 @@ The one wiki of this repo. `work-streams/` consolidates the maps, one-off issues
 ## Reports
 
 - [Audits](reports/audits.md): every audit from 2026-08-12 to 2026-12-05, recurring problems across audits, and what waited on 2026-12-06.
+- [Test and trial audit, 2026-12-23](reports/test-and-trial-audit-2026-12-23.md): how the test runs, the story trials and the tests themselves did over two weeks, from raw logs. Runs are honest, the 171 s Go gate leaves out trace validation, whole-Game trials rest on too few Games, and 3 of 40 Go tests cannot fail.
 - [Oversight check, 2026-12-12](reports/oversight-check-2026-12-12.md): review coverage (86–97 % of Nov–Dec commits), comment-fixer yield, flat code-quality metrics, and cross-branch architecture drift.
 - [Harness calibration, 2026-12](reports/harness-calibration-2026-12.md): follow-up to "Unhobbling agent harnesses", issues 72 and 73, Prompt evals move (2026-12-10), the 2026-12-13 Opus quota audit plus `judge-hydrogen` calibration, and a 2026-12-15 update (map closed, reader now `judge-sonnet`).
 - [Integration and browser test review, 2026-12-13](reports/test-suite-review-2026-12-13.md): full inventory, runtime breakdown (`browser` 200–228 s across 49 Chromium spawns, `integration` 21–30 s uncontended), bloat findings, and `validate_feature_spec.py` ratchet diagnosis at `1ba2812b`.
