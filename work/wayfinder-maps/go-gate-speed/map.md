@@ -64,6 +64,7 @@ The full Go gate (`scripts/gate.sh` in the Go repo) runs as fast as it can on `m
 - [Move tests out of the browser](issues/13-task-move-server-only-browser-tests-out-of-the-browser.md) waits for the switch, because it edits frozen files. It is the largest browser idea that is left.
 - [Worker count](issues/18-task-measure-the-worker-count-again.md) stays 2, [Chromium build and flags](issues/07-task-tune-the-chromium-build-and-flags.md) and [a warm browser context](issues/10-task-reuse-a-warm-browser-context.md) are dropped. None of them saves time that can be measured or is worth it.
 - [Small test pictures](issues/04-task-serve-tiny-test-images.md) — kept, on `speed/integration` as `39bf10b`. The browser tests serve one-colour copies of the same size, and one test keeps the real pictures. Chromium's CPU use falls from 69.5 to 48.9 CPU-seconds; expect about 7 to 13 s of wall time on a quiet machine.
+- **Review of the whole branch (2026-12-23):** no blocker, no removed or weakened check. The fixes are on `speed/integration` as `8e240d1` and `a1c17af`: five more tests with real clicks (52 on Chromium, 167 on Lightpanda), `--forbid-only` in the gate, Lightpanda pinned in `mise.toml`, no provider key in a test engine, no slow-answer option, and guardrails for untagged layout reads and for comments that hide a vet finding. `scripts/gate_bench.py` leaves the branch after the final proof ([ticket 25](issues/25-task-prove-the-chosen-set-together.md)).
 
 ## Not yet specified
 
