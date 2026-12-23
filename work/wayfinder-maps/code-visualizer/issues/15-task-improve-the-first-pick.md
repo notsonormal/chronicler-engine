@@ -21,3 +21,12 @@ How good can "review" ([ticket 18](18-prototype-first-pick-review.md)) become?
 ## Done when
 
 The loop has stopped by its rule. The Answer has the scores before and after, the round log, and proof that the prototype opens a branch it was never tested on: the newest merge of the Go repo.
+
+## A change to the rule for keeping a round
+
+The coordinator made this change on 2026-12-23, after the scores of the first rounds were known, and without the owner. One round is often too small for the test: with 36 answers it proves only a gain of about four actions per question. So the rule above would revert almost every useful round.
+
+- A round that makes no task worse beyond the spread stays **for now**, also when its gain is not proven.
+- After each round, `node test/compare.mjs` compares the page with its **last proven version**. When the total gain is proven, the new version becomes the last proven version.
+- When three rounds in a row bring no proven total gain, the page goes back to the last proven version. These three count as rejected rounds.
+- The results page says which gains are proven and which are not. The hidden questions of [Choose the direction](17-grilling-choose-the-direction.md) are the check on this rule, because no round uses them.
