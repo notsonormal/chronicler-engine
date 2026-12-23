@@ -9,10 +9,6 @@ How the engineering skills should consume this repo's domain documentation when 
 
 There is no system-wide decision-record directory at the root by design — rationale for past decisions lives in the relevant `CONTEXT.md` or in archived plans.
 
-## Missing files: proceed silently
-
-If a referenced `CONTEXT.md` doesn't exist, **proceed silently**. Don't flag the absence, don't suggest creating it. Files are created lazily via `/domain-modeling` when the work actually needs them.
-
 ## Layout
 
 ```
