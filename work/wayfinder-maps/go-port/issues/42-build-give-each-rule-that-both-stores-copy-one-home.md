@@ -1,7 +1,7 @@
 # Build: give each rule that both stores copy one home
 
 Type: build
-Status: claimed
+Status: resolved
 Blocked by: 40
 
 ## Question
@@ -25,3 +25,7 @@ The Settings check, the record checks, the Game export and the copying of record
   - A store now returns the records of a Game (`GameRecords`), and the new package `internal/application/export` builds the JSON. The exports of 4 Games were byte-identical between the old and the new program.
   - One repeat between the stores is left: the check that a preset fits its slot and the Narrator Mode. It needs a stored record in the same transaction.
   - A `settings.json` that is not valid no longer stops an existing database from opening. This is the owner's ruling of 2026-12-20 (check the default Settings only for a new database).
+
+## Answer
+
+Merged to Go `main` as `022fb62` on 2026-12-23, after the owner approved it. The merge equals the commit `97f7df9` that passed the full gate with 219 browser tests. Each rule that both stores copied has one home, except the check that a preset fits its slot and the Narrator Mode. The comment above has the details.

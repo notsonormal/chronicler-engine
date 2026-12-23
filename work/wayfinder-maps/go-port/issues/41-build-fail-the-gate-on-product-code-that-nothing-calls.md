@@ -1,7 +1,7 @@
 # Build: fail the gate on product code that nothing calls
 
 Type: build
-Status: claimed
+Status: resolved
 Blocked by: 40
 
 ## Question
@@ -38,3 +38,7 @@ The list is empty for the product packages, a planted unused function fails the 
   - **What it cannot see.** It counts an exported method as used when reflection could reach it. The second fault above hid there. [Ticket 43](43-build-remove-the-methods-that-only-tests-call.md) holds the methods that are left.
   - **`dupl` is on** in `golangci-lint` for product code at 100 tokens (about 15 lines). It found six pairs, which are now shared code. The owner chose it over `jscpd` on 2026-12-23. It compares files of one package only.
   - Evidence: `~/.local/share/chronicler-evidence/go-port/unused-code/`.
+
+## Answer
+
+Merged to Go `main` as `022fb62` on 2026-12-23, after the owner approved it. The merge equals the commit `97f7df9` that passed the full gate with 219 browser tests. The gate refuses unused product functions, and the 31 old ones are gone. Two faults were found and fixed: old LLM messages were never deleted, and a Mode default could be lost. The comment above has the details. Methods that only tests call are left to [ticket 43](43-build-remove-the-methods-that-only-tests-call.md).
