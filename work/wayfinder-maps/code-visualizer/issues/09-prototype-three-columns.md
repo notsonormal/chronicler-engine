@@ -46,11 +46,11 @@ Before the fixes, with the first wording of the test: 95 % (4).
 
 - Each called function stands beside its call line, joined by a thin line. Each caller shows the line that calls.
 - Which requests come through a function stands at the top of the left column, so a person need not climb.
-- 95 % of all runs were right within 5 actions, the best value of all prototypes on the working set.
+- 95 % of all runs on the working set were right within 5 actions, the highest value (live page: 93 %, change view: 89 %).
 
 **What does not**
 
-- The branch page is a long list of rows. On the hard questions of task 1 the score falls to 44 %.
+- Each diff is a view of its own. On the hard questions of task 1 the tester could not read all changes within 40 actions, and the score falls to 44 %.
 - One function at a time: a person who wants the story of a request must click through it.
 
-**Worth taking into another prototype:** The function page as a whole. It is the best detail view of the eight, and "change view" has nothing like it.
+**Worth taking into another prototype:** The function page as a whole. In my view it is the calmest detail view of the eight. The scores do not prove that: on the hard questions of task 3, "matrix" and "request tree" need fewer actions.

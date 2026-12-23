@@ -50,16 +50,16 @@ The owner has one results page and can choose a direction from it. The page show
 - [Learn from tools that draw code](issues/06-research-learn-from-existing-tools.md) — never draw the whole graph; a plain call tree saved no time in a study, but always-visible callers and callees did, and so did one path with a choice at each step; show direct, possible and recorded calls differently; for a change, order by connection with the diff beside it ([report](assets/existing-tools-report.md)).
 - [Request tree](issues/07-prototype-request-tree.md) — readable for one request, because it folds what ends in no effect; weak for a large branch and for new or lost connections; below the plain diff page on hard questions (76 % against 91 %).
 - [Zoomable map](issues/08-prototype-zoomable-map.md) — one fixed place for every function, a good overview at one glance, but the lowest score on hard questions (71 %); its value would come from months of use, which the test cannot measure.
-- [Three columns](issues/09-prototype-three-columns.md) — the best page for a single function (95 % right within 5 actions), without a good form for a whole branch (78 % on hard questions).
-- [Recorded run](issues/10-prototype-recorded-run.md) — the 3,195 calls of `POST /action` as 28 steps in the order of time; it explains one request best, but only 17 of 84 requests are recorded (89 % on hard questions).
-- [Change view](issues/11-prototype-change-view.md) — the best for "what did this branch change": 100 % right on both sets; the plain diff page gets 100 % and 91 %, and needs five times as many actions on the first set. The lead on the hard set is inside the spread.
+- [Three columns](issues/09-prototype-three-columns.md) — a calm page for a single function (95 % right within 5 actions), without a good form for a whole branch (78 % on hard questions).
+- [Recorded run](issues/10-prototype-recorded-run.md) — the 3,195 calls of `POST /action` as 28 steps in the order of time; the only view that shows the order of time, but only 17 of 84 requests are recorded (89 % on hard questions).
+- [Change view](issues/11-prototype-change-view.md) — the clearest page for "what did this branch change": 100 % right on both sets; the plain diff page gets 100 % and 91 %, and needs five times as many actions on the first set. The lead on the hard set is inside the spread.
 - [Live page](issues/12-prototype-live-page.md) — a click in the running dashboard shows its code; the best entrance from a button (hard questions of task 2: 100 % in 10 actions), weak for the change of a branch.
 - [Two free slots](issues/13-prototype-two-free-slots.md) — "unrolled request", a request as one long text with the diff inside, gets 100 % on both sets; "matrix", all requests against all changes, gets 100 % and 87 % and is the fastest for "who uses this".
+- [Compare the prototypes and pick two](issues/14-task-compare-the-prototypes-and-pick-two.md) — "review" (change view plus the continuous change text of unrolled request) and "live story" (a click in the running dashboard shows the recorded story of its request); on hard questions no prototype beats a plain diff page beyond the spread, and only two have every answer right.
 
 ## Not yet specified
 
 - **The real tool.** What gets built properly, in which repository, and with what tests. It depends on the choice in [ticket 17](issues/17-grilling-choose-the-direction.md).
-- **Combining prototypes.** The best result may be the main view of one prototype with the change view of another. The comparison in [ticket 14](issues/14-task-compare-the-prototypes-and-pick-two.md) shows whether that needs a ticket of its own.
 - **Use in the daily work.** For example, a link to the change view when an agent finishes a branch.
 
 ## Out of scope

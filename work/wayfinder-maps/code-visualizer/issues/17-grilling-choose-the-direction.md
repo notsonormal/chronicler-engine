@@ -15,6 +15,7 @@ Which prototype, or which parts, does the owner want to keep?
 - The page starts with the recommendation. Then it shows each prototype with a screenshot, what it is good and bad at, its scores against the baseline, and its link. It says plainly when a prototype did not beat the plain diff.
 - One command starts everything that the page links to.
 - Then ask the owner to use the two picks on a branch he knows, and ask what he would keep. His view decides, not the score.
+- **One leak to report:** the builders of "matrix" and "live page" opened the branch `8c91fa9`, which the final set uses. They saw the code and not the questions. The people who improve the picks stay away from it.
 
 ## Done when
 

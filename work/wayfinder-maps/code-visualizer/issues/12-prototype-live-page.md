@@ -47,11 +47,11 @@ Before the fixes, with the first wording of the test: 91 % (8).
 - The real dashboard runs on the left, from a build of the chosen commit, with a mock model and its own data. A click on a button shows its template line, its request and its code.
 - A branch draws numbered outlines on the page, so the owner sees which buttons it touches.
 - In "Use" mode the page shows the path that the click really took. 736 of 736 elements were matched correctly.
-- Best score of all on the hard questions of task 2: 100 % in 10 actions (plain diff page: 67 %).
+- Best score of all on the hard questions of task 2: 100 % in 10 actions (plain diff page: 67 %). It rests on three questions only.
 
 **What does not**
 
-- Hard questions of task 1 fall to 44 %: half of the screen belongs to the app.
+- Hard questions of task 1 fall to 44 %: the tester could not open every changed function within 40 actions.
 - The first build of a commit takes about 3 minutes.
 - A table of places in the tool must be kept by hand when the dashboard gets a new dialog.
 

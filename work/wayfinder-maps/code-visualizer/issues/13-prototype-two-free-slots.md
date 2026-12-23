@@ -21,7 +21,7 @@ Two prototypes run and are scored on the working set of ticket 04. The Answer fo
 
 ## Answer
 
-Resolved 2026-12-23. The nine sketches are in [free-slots-sketches.md](../assets/free-slots-sketches.md). Two were built: **unrolled request** and **matrix**. Both are among the best of all eight. On the hard set, no prototype beats the plain diff page by more than the spread: the 100 % of "unrolled request" against 91 % is a hint and not a proof.
+Resolved 2026-12-23. The nine sketches are in [free-slots-sketches.md](../assets/free-slots-sketches.md). Two were built: **unrolled request** and **matrix**. "Unrolled request" is among the best two. "Matrix" is good on the working set, but on the hard set it is below the plain diff page. On the hard set, no prototype beats the plain diff page by more than the spread: the 100 % of "unrolled request" against 91 % is a hint and not a proof.
 
 Each cell has the share of right answers and, in brackets, the median number of actions of the right answers. The tester is a model that sees only screenshots. Scores are known [K]; the judgements below are mine. All scores are after one round of fixes.
 
