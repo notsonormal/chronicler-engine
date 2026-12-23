@@ -25,3 +25,19 @@ The owner has chosen, and the choice is in the Answer. The real tool then gets i
 
 - The reviewer thinks that the owner needs one page and not two: live story as the front door, with the text of review as its view of a branch. This is the owner's decision.
 - Right answers in the test are no proof that a page tells the truth. An independent reviewer found wrong statements on pages with 100% right answers. The results page must say this.
+
+## The hidden final check
+
+The check ran once, on 2026-12-23, with code-map commit `c5498c9`. 20 questions, 3 runs each. Each cell has the share of right answers and the median number of actions of the right answers.
+
+| | Task 1 | Task 2 | Task 3 | Task 4 | Total |
+| --- | --- | --- | --- | --- | --- |
+| Model with `git diff` and `grep` | 100% (3) | 100% (10) | 100% (3) | 100% (4) | 100% (4) |
+| Plain diff page | 100% (3) | 100% (21) | 100% (16) | 100% (4) | 100% (9.5) |
+| Live story | 60% (3) | 100% (5) | 100% (3) | 87% (6) | 81% (4) |
+| Review | 60% (4) | 93% (5) | 100% (4) | 80% (4) | 79% (4) |
+
+- **Both picks were faster and less often right than a plain diff.** For "review" the loss of right answers is proven (21 points, interval 3 to 41). For "live story" it is at the edge (19 points, interval 0 to 37).
+- **Two defects cause 17 of the 18 failed answers.** The pages did not show changed test code, and "review" even said "No function changed" on a branch with test changes only. And there was no complete list of the changes in one package.
+- Both defects are being repaired after this check. So this set is used up. A second hidden set on other merges will check the repair. Its result stands beside this one and does not replace it.
+
