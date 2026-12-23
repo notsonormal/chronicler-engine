@@ -22,6 +22,14 @@ Does the Go version do everything that Rust `main` does at the moment this ticke
   - **Ticket 29 (inherited defects, [report](../assets/go-inherited-defects.md)):** this catch-up carries row **D4 (#108, starting knowledge)** from Rust `main` (Options/Impersonate knowledge-boundary rule and PK Girl Scenarios 1–3 openings). On 2026-12-21, the owner moved **ticket 33** and **ticket 34** behind ticket 19 (after the switch), so this ticket does not wait on ticket 33 rulings; if any Rust fix for row **D2 (#103, scroll anchoring)** merged before the sync, this catch-up carries it with `assets/`.
 - **What had already merged when ticket 28 was updated (2026-12-21) [K]:** all pre-catch-up hardening tickets (`21`–`27`, `29`, `30`, `32`, `35`) are resolved, so this ticket is unblocked whenever the owner is ready to sync with Rust.
 - **Land the fix of [issue 103](../../../issues/pending/103-bug-scroll-anchoring-unpins-the-story-log-while-images-load.md) in Rust before the sync (coordinator, 2026-12-23).** The story log stops short of its end while images load. The fix is one CSS rule in the shared `assets/styles.css`, plus its test. Question 7 of ticket 33 recommended it before this sync, but ticket 33 itself moved behind the switch.
+- **Add one scenario to Rust `docs/specs/story_memory.md` before the sync (coordinator, 2026-12-23).** The specs do not say that a new Game starts with entries loaded, so the port missed it ([ticket 40](40-build-start-a-game-with-the-lore-its-opening-names.md)). It changes no rule: both versions do this. Go's test for it is `testNewGameLoadsNamedEntries` in `internal/testkit/storesuite/games.go`. Proposed text:
+
+  ```gherkin
+  Given a World whose Scenario has a keyed Character present, an opening text that names a keyed Lore entry, and a starting Objective whose direction names another keyed Lore entry
+  When the client starts a Game on that Scenario and sends its first Action
+  Then the narrator prompt holds a <LoadedLore> block with the Character card and both Lore entries
+  And it holds no keyed entry that the start does not name
+  ```
 - **One rule turned around (known, owner decision of 2026-12-21, [new-worlds ticket 45](../../new-worlds/issues/45-build-fix-quantifier-event-room-lag-and-added-room-region.md)).** An event Narration now moves the player like any other Narration. So do a Retrigger, an event Retry, and a Draft used on an event Narration. The Go design still says the opposite in `../assets/d1/spec.md` ("does not move the player"). Do not undo the new rule.
   - Changed scenarios: `retrigger` 2 and 10, `swipe_new` 11 and 32 (and invariant I.6), `rewrite` 16, `actions` 44, `story_log` 28.
   - New Quantifier data: the prompt has `<AvailableRegions>` and a `region` on each `<Room>`. The answer may hold `new_room_region`.
