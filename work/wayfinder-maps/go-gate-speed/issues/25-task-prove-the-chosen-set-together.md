@@ -1,8 +1,8 @@
 # Task: prove the chosen set together
 
 Type: task
-Status: open
-Blocked by: 04, 05, 06, 07, 08, 09, 10, 11, 12, 14, 15, 16, 17, 18, 21, 22, 23, 24, 26, 29
+Status: claimed
+Blocked by: 04, 05, 06, 07, 08, 09, 10, 11, 12, 14, 15, 16, 17, 18, 21, 22, 23, 24, 29
 
 ## Question
 
