@@ -1,7 +1,7 @@
 # Improve the second pick
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 14, 19, 20
 
 ## Question
