@@ -13,3 +13,7 @@ The table came with the move of `chronicler_engine/` to the root (`d8644394`, 20
 - A decision: Windows runs the tests, or Windows only builds and runs the engine.
 - If Windows runs the tests: the dev-dependencies that the tests use are declared for every target, and `cargo test --no-run` on Windows compiles.
 - If not: `Cargo.toml` and `ENVIRONMENT.md` say so.
+
+## Comments
+
+- 2026-12-23: Closed on 2026-12-23 (owner): only the Rust version has this problem, and the Go port replaces it. It is about a Cargo table, and Go has no such split. Whether the Go tests must run on Windows stays a question of [go-port ticket 33](../../wayfinder-maps/go-port/issues/33-task-rule-the-inherited-defect-questions.md).

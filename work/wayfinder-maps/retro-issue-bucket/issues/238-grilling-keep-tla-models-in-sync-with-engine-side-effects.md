@@ -1,7 +1,7 @@
 # Keep TLA+ models aligned when adding side effects to `jobs.Engine`
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -18,3 +18,7 @@ Source: Batch B retro (2026-12-21) after S7 (`bb092b4`) and S9 (`134b89b`).
 ## Done when
 
 1. Deciding whether to add a short guardrail/checklist note in Go `docs/design.md` or slice briefs so any new `jobs.Engine` mutation checks its observer action and TLA+ model step up front.
+
+## Answer
+
+Closed on 2026-12-23 (owner): already fixed or settled. The gate now checks traces whenever a traced package changes, and `AGENTS.md` names the script to run. A checklist would add nothing. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-retro.md`.

@@ -21,3 +21,7 @@ So these parts are not pure functions of their inputs. A test cannot fix the tim
 ## Go port note
 
 Closed for Go in [go-port ticket 04](../../wayfinder-maps/go-port/issues/04-build-rework-the-first-slice.md) (S1, Go `main` `fa87eed`): `internal/guardrails/hygiene.go` forbids `time.Now` in `internal/domain/` production files, and domain code takes time as input. Rust remains untouched until the switch.
+
+## Comments
+
+- 2026-12-23: Closed on 2026-12-23 (owner): already fixed or settled. A guardrail forbids it, and a search finds no use.

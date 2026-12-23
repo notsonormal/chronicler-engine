@@ -20,3 +20,7 @@ later valid change applies after skipped stale change: <CharacterCards> ...
 - The cause is found: a missing wait in the test, or a real order bug of the delayed write ahead.
 - If it is the test, it waits for the effect that the assertion needs. If it is the code, a fix and a test that fails without it.
 - `python build.py test-pattern test_delayed_write_ahead_skips_duplicate --test-target http --repeat 100` passes all runs.
+
+## Comments
+
+- 2026-12-23: Closed on 2026-12-23 (owner): only the Rust version has this problem, and the Go port replaces it. The fault is in the wait of the Rust test. The Go test waits for the saved entry and for both Jobs. Until the switch, the Rust test can still fail at random: run it again.

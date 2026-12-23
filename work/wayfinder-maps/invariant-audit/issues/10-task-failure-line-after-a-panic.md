@@ -1,7 +1,7 @@
 # Write a failure line when a Job panics
 
 Type: task (AFK, decide and do)
-Status: open
+Status: resolved
 Blocked by: 03
 
 ## Question
@@ -21,6 +21,8 @@ The candidate mechanisms: a guard in `Job::run` whose `Drop` writes the failure 
 - The six end conditions of the map Notes apply.
 
 ## Answer
+
+Closed on 2026-12-23 (owner): already fixed or settled. Each Step runs in a guard that writes the internal-error line and ends the Job. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-audits.md`.
 
 ## Comments
 

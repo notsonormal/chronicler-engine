@@ -1,7 +1,7 @@
 # Every writing and reviewing role runs on the Anthropic plan and stalls at its 5-hour limit
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -32,3 +32,7 @@ Source: `/retro` 2026-11-13, the long-term-memory-and-state session `01a1cc56` (
   - 20:17 to 22:01 (103 minutes): the ticket 08 code-review fixer (`01a24cf2-7937`, `implementer`, Sonnet). Its work took about 19 minutes.
 - **known** Each session shows four 429 `rate_limit_error` replies, then a `rate-limit-wait` message when the window reset.
 - **inferred** This is the largest time cost of the effort. The build, review and fix work of tickets 07 and 08 took less time than the two stops.
+
+## Answer
+
+Closed on 2026-12-23 (owner): already fixed or settled. The `implementer`, `researcher` and `scout` roles now run on other providers. What is left (reviewers and `strong-*`) is the question of 220. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-retro.md`.

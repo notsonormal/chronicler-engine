@@ -76,6 +76,8 @@ Each of the 29 findings of [the uncomplect audit](assets/REPORT.md) has a verdic
 
 - [Remove the Gemma thinking workarounds](issues/21-task-remove-the-gemma-thinking-workarounds.md) — merged as `9ad8dbc8`: inline-thinking handling and shipped Gemma Connections gone (owner: no handling for untested cases).
 
+- **Closed on 2026-12-23 (owner), from the retro of 2026-12-22.** Only in the Rust version, which the Go port replaces: [14](issues/14-research-outside-check.md). With 14 closed, the check by fresh agents that the Destination asks for does not happen, and no ticket of this map is open. Each ticket's Answer has the reason.
+
 ## Not yet specified
 
 - On 2026-12-17 the owner settled the findings that had no ticket: U8, U19 and the rest of F5 became tickets 17, 18 and 19 here; U11 went to fable-audit ticket 02 and issue 84; U12 and U13 went to invariant-audit ticket 11. Nothing else is in the fog.

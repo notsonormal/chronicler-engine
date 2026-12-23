@@ -21,3 +21,7 @@ The audit wrote checks that pass today. They live only in its patches, so nothin
 
 - Each passing property runs in the gate, from a file that the guardrails allow.
 - A decision about the Kani proofs, and, if they stay, a `build.py` step that runs them.
+
+## Comments
+
+- 2026-12-23: Closed on 2026-12-23 (owner): already fixed or settled. Go has its own checks of these rules. Random-case tests cover the history cut, the token budget, the active Swipe, the template filter (99f95b07) and the walk back into an added Room (c5ba1958). Other tests cover an answer that has only reasoning (5b9c6994) and a create on an existing key (f03ee45f). A re-seed cannot change a World id (f1521a0f), because Go names a World by its key. The Kani proofs are Rust only.

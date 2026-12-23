@@ -1,7 +1,7 @@
 # A model workaround cites a recorded answer
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -21,6 +21,10 @@ Source: `/retro` 2026-12-18 of the uncomplect-audit session (main checkout, sess
 
 1. `CODING_STANDARDS.md` has one rule: a new or extended model workaround (`src/adapters/driven/llm/model_workarounds.rs`) names the recorded answer it handles (a saved `llm_messages` row, a log, or an issue with the raw text); a workaround whose model no shipped Connection uses is a candidate for removal.
 2. `/document-review` passes on the edit.
+
+## Answer
+
+Closed on 2026-12-23 (owner): already fixed or settled. The rule is in the Go standards. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-retro.md`.
 
 ## Comments
 

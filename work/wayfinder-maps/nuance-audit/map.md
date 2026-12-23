@@ -26,6 +26,8 @@ Each of the 14 high-priority sites of [the nuance audit](assets/report-2.md) has
 
 <!-- the index — one line per closed ticket: enough to judge relevance, then zoom the link for the detail the ticket holds -->
 
+- **Closed on 2026-12-23 (owner), from the retro of 2026-12-22.** Already fixed or settled: [01](issues/01-grilling-agent-rules.md), [03](issues/03-grilling-http.md), [05](issues/05-grilling-model-calls-and-lists.md); only in the Rust version, which the Go port replaces: [04](issues/04-grilling-tests.md), [08](issues/08-task-closing-repeat-probe.md), [06](issues/06-task-baseline-repeat-probe.md), [07](issues/07-task-probe-the-medium-sites.md). With 06, 07 and 08 closed, the probes do not run, so the medium sites do not graduate. Only 02 is open. Each ticket's Answer has the reason.
+
 ## Not yet specified
 
 - **The changes of each area.** Each area grilling ticket ends with intended readings and dispositions. The change for each site then becomes one task ticket, blocked by its grilling ticket, and it blocks [Run the closing repeat probe](issues/08-task-closing-repeat-probe.md).

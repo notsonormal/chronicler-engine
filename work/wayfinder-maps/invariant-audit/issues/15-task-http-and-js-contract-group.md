@@ -1,7 +1,7 @@
 # Decide and close the HTTP and JS contract group (tier 4)
 
 Type: task (AFK, decide and do)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -28,3 +28,5 @@ For each finding: a guardrail test (enforcement preference 6), or one source tha
 ## Answer
 
 - 2026-12-20 (go-port S2, Go `main` `a11c359`): Addressed in Go via `server.Routes()` (`ScopeGameBound` vs `ScopeGlobal`) + `internal/guardrails/routes.go` (`http-02`), `TestSlashCommandPaletteMatchesDomainAction` (`http-03`), and `TestFormFieldNamesMatchHandlers` (`http-04`); `http-06` is moot because Go embeds `assets/`. Left open here for the Rust repo until the switch.
+
+Closed on 2026-12-23 (owner): already fixed or settled. Tests check the route scopes, the slash commands and the form field names, and the assets are in the binary. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-audits.md`.

@@ -1,7 +1,7 @@
 # Decide model calls and the preset lists
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: 01
 
 ## Question
@@ -18,3 +18,7 @@ What does the owner intend at these two sites?
 - For each site that touches another map, record whether this map or the other map makes the change (map Notes, "Other maps").
 - The answer graduates one task ticket per site (or per group of sites that one change closes). Each task blocks [Run the closing repeat probe](08-task-closing-repeat-probe.md).
 - N13 overlaps the tickets "One call plan for each model call" and "Narrow the second try" of [uncomplect audit](../../uncomplect-audit/map.md). Read their state first.
+
+## Answer
+
+Closed on 2026-12-23 (owner): already fixed or settled. There is one list of preset types, and the `exhaustive` linter fails a missed `switch`. One recorder judges each answer, and one helper gives the second try to the Quantifier and the Options. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-audits.md`.

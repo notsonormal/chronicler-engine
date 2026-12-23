@@ -1,7 +1,7 @@
 # Decide how strict the comment target is
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: none
 
 ## Question
@@ -20,3 +20,7 @@ Which comments does the repo keep? Choose the bar that every other rule ticket a
 ## Done when
 
 The answer gives the bar in one paragraph, and a keep or delete verdict with one example for each comment class in the report.
+
+## Answer
+
+Closed on 2026-12-23 (owner): already fixed or settled. The Go standards state the bar in two sentences. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-rest.md`.

@@ -53,7 +53,7 @@ Done on 2026-12-20 in `/workspace/chronicler-engine-go` `main`: merged S1 at `fa
 
 ### Group (i) tickets read and closed for Go
 
-- **[pending 52](../../../issues/pending/52-chore-the-domain-code-reads-the-clock.md):** Closed for Go in S1 — added a guardrail in `internal/guardrails/hygiene.go` forbidding `time.Now` in `internal/domain/` production files; all domain code accepts time as input. Note added on the ticket (Rust untouched until switch).
+- **[pending 52](../../../issues/closed/52-chore-the-domain-code-reads-the-clock.md):** Closed for Go in S1 — added a guardrail in `internal/guardrails/hygiene.go` forbidding `time.Now` in `internal/domain/` production files; all domain code accepts time as input. Note added on the ticket (Rust untouched until switch).
 - **[invariant-audit 17](../../invariant-audit/issues/17-task-a-character-named-twice-is-present-twice.md):** Closed for Go in S1 — deduplicated `CharactersPresent` in both `quantifier.Read` and `rules.Apply` with unit tests proving repeated Character ids increment `times_met` once. Note added on the ticket.
 - **[invariant-audit 18](../../invariant-audit/issues/18-task-one-clean-pass-leaves-a-turn-marker.md):** Closed for Go in S1 — made `calls.CleanAnswer` loop to a fixed point so nested/adjacent markers (`<thought>x</thought><channel|>text`, `<channel|><channel|>`) strip in one call and stay idempotent, with unit + `rapid` property tests. Note added on the ticket.
 

@@ -1,7 +1,7 @@
 # `/chronicler-comment-fixer` verifies `.rs` edits with `clippy` only and misses `duplicates` gate failures
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -20,3 +20,7 @@ Source: `/retro` 2026-12-15 of the Issue 88 build session (coordinator `3fc73e16
 
 1. `.agents/skills/chronicler-comment-fixer/SKILL.md` §3 (`Verify`) instructs `.rs` runs to run `python build.py duplicates` (passing `--ref <base>` when running `--branch <base>`) alongside `python build.py clippy`.
 2. That bullet states what to do if `duplicates` fails on a clone uncovered by a comment deletion (mark an intended structural clone with `// jscpd:ignore-start <reason>` and `// jscpd:ignore-end`, or restore the comment if another fix is not local).
+
+## Answer
+
+Closed on 2026-12-23 (owner): only the Rust version has this problem, and the Go port replaces it. Go has no duplicates step. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-retro.md`.

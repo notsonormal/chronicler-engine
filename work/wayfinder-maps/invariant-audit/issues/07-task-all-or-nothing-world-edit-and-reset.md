@@ -1,7 +1,7 @@
 # Make the World edit and the reset all or nothing
 
 Type: task (AFK, decide and do)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -21,6 +21,8 @@ Make two writes all or nothing. Choose each fix under the enforcement order of t
 - The six end conditions of the map Notes apply.
 
 ## Answer
+
+Closed on 2026-12-23 (owner): already fixed or settled. The World edit writes the card, the map and the Scenarios as one row in one update. The reset creates and deletes in one transaction, and stops the Job after the commit. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-audits.md`.
 
 ## Comments
 

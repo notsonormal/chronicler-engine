@@ -1,7 +1,7 @@
 # Build: discover live TLC trace-validation tests by name suffix in Go `scripts/gate.sh`
 
 Type: build
-Status: open
+Status: resolved
 Blocked by: none
 
 ## Question
@@ -18,3 +18,7 @@ Why did `TestAutoplayTraceValid` get omitted from live TLC trace validation in `
 
 - `scripts/gate.sh` discovers live `CHRONICLER_TLC=1` trace-validation tests by suffix (`TraceValid$`) rather than a manual per-test allowlist, and verifies that at least one test ran per expected model.
 - `./scripts/gate.sh` passes green on Go `main`.
+
+## Answer
+
+Closed on 2026-12-23 (owner): already fixed or settled. The gate finds them from the source, and fails when it finds none. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-retro.md`.

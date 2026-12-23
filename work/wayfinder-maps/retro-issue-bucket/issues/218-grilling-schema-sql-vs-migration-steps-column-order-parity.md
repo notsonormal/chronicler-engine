@@ -1,7 +1,7 @@
 # Decide how `plumbing_tests` prevents `schema.sql` vs `MIGRATION_STEPS` column-order drift
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -20,3 +20,7 @@ Source: `/retro` 2026-12-16 of the `character-and-persona-editor` batch (`91d5ab
 - **(A)** Freeze `schema.sql` at `BASE_VERSION` so every fresh database actually executes `MIGRATION_STEPS` and cannot drift from upgraded databases.
 - **(B)** Keep `schema.sql` at `LATEST_VERSION` and store one frozen `v38` SQL fixture in `plumbing_tests.rs` so a single test checks `v38 -> LATEST_VERSION` column-for-column parity automatically on every migration.
 - **(C)** Keep manual per-step `prepare_vNN_database` helpers and rely on review.
+
+## Answer
+
+Closed on 2026-12-23 (owner): only the Rust version has this problem, and the Go port replaces it. Fault absent: Go builds every database, new or old, from one list of migrations. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-retro.md`.

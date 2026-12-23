@@ -1,7 +1,7 @@
 # Go `GET /screen` can observe mid-transition engine state across parts
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -20,3 +20,7 @@ Source: Batch B retro (2026-12-21) after S10 (`27330c5`).
 
 1. `GET /screen` reads one consistent engine-state snapshot per request (or proves each part read is consistent with `status-display` and `story-log`).
 2. Browser tests that count committed story entries use `#story-log .log-entry[data-id]` consistently so pending rows cannot skew baseline counts.
+
+## Answer
+
+Closed on 2026-12-23 (owner): already fixed or settled. The handler now takes one snapshot for each request, and the reader uses it for status, failure and pending. The remaining test selectors look for pending rows or edit buttons on purpose. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-retro.md`.

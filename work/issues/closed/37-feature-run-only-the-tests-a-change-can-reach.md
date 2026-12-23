@@ -16,3 +16,7 @@ Every gate runs all 1,754 integration tests and all 206 browser checks, whatever
 
 - A design that names where the map comes from, how it stays current, and when the full gate still runs.
 - The saving measured on a week of real changes from `logs/build_history.txt`.
+
+## Comments
+
+- 2026-12-23: Closed on 2026-12-23 (owner): only the Rust version has this problem, and the Go port replaces it. It is about `build.py`. The Go form was measured and dropped in go-gate-speed ticket 16.
