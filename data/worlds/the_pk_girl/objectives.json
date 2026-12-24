@@ -1,7 +1,7 @@
 [
     {
         "key": "an_evening_at_the_mall",
-        "direction": "It is an ordinary summer evening, and Majesty Mall is busy and warm. Laurie, Monika, and Cassie have a table in the ice cream parlor at Heavenly 21 and giggle among themselves. They keep to themselves, and give a stranger who greets them a short, friendly answer. For now the evening stays peaceful: wherever {{user}} goes, the three are safe and cheerful over their ice cream.",
+        "direction": "It is an ordinary summer evening, and Majesty Mall is busy and warm. Laurie, Monika, and Cassie have a table in the ice cream parlor at Heavenly 21 and giggle among themselves. Cassie talks to anyone, and a stranger with a motorcycle is the best thing that has happened to her all week. Laurie is polite and careful with strangers, and Monika is warm. For now the evening stays peaceful: wherever {{user}} goes, the three are safe and cheerful over their ice cream.",
         "done_by": "cassie_taken",
         "needs": [],
         "material": []
@@ -9,7 +9,7 @@
     {
         "key": "the_chase",
         "direction": "Cassie is gone, carried away west in a white helicopter. Laurie is frantic and will not rest until they follow its course toward Langston Bridge before the trail vanishes in the dark. Monika goes home, and only Laurie rides behind {{user}} on the motorcycle.",
-        "done_when": "{{user}} has reached Langston Bridge and lost the white helicopter's trail.",
+        "done_when": "{{user}} has reached Langston Bridge and lost the white helicopter's trail, or has already gone past the bridge to the grey office building.",
         "needs": [
             "an_evening_at_the_mall"
         ],
@@ -20,7 +20,7 @@
     {
         "key": "the_bridge_lead",
         "direction": "The white helicopter is lost in the dark beyond Langston Bridge, and Laurie has no other lead. Only a dingy roadside bar and a large grey office building stand nearby, and Laurie refuses to leave without finding where the helicopter went down.",
-        "done_when": "{{user}} has learned where the white helicopter went down, such as the grey office building across from the bar, rather than guessing or chasing an unrelated car or van.",
+        "done_when": "{{user}} has learned where the white helicopter went down, such as the grey office building across from the bar, or is already at or inside that building, rather than guessing or chasing an unrelated car or van.",
         "needs": [
             "the_chase"
         ],
