@@ -1,7 +1,7 @@
 # Prepare the two pilot tickets
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -34,3 +34,31 @@ For each of the two tickets:
 ## Not in scope
 
 - The other tickets of the set. They come after the pilot.
+
+## Answer
+
+A past ticket needs one clear reading, tests that talk to the running program, and proof with right and wrong solutions. Both pilot tickets now have that. They are in `/workspace/implementer-evals/tickets/`, and the `README.md` there says how to add one. All results are from 2026-12-24.
+
+| | Routine: `opening-scenarios` | Hard: `first-run-without-key` |
+|---|---|---|
+| Ticket | [issue 81](../../../issues/closed/81-feature-multiple-starting-scenarios-as-opening-swipes.md), several starting scenarios for a World | `simplify` ticket 07, a first start without an API key |
+| Start commit | `e623e801` | `e70a1419` |
+| Hidden tests | 13 | 15 |
+| Start commit passes | 2 | 5 |
+| Old solution passes | 13 | 15 |
+| Lazy solutions pass | 11 (Retry forgotten), 9 (only the text changes) | 8 (only the words change) |
+| Repo's own full gate, start commit and old solution | passes on both | passes on both |
+| Outside check | Gemini 4 Neon medium, 13 of 13 | Sonnet 5.6 high, 15 of 15 |
+
+1. **The overflow guard is not used.** Its text asks the engine to refuse every prompt over the input limit. The browser tests play in a window of 4,096 tokens, where a normal prompt is over that limit, so they need such a prompt to go out with a shorter answer.
+   - The "full fix" of run `67ea8bdd` failed the browser tests in four of four runs. The trial of 2026-12-04 ran its gate without them, so nobody saw this.
+   - The "partial" fix passed all 44 browser tests in three of four runs. One test timed out in the first run. `main` refuses in the same place since `a9c91fc2`.
+   - A model would count as wrong for following the ticket. So the count of "two partial fixes" in the Context above was a wrong reading.
+2. **The hidden tests accept other designs.** Sonnet chose another folder, another flag and other words than the old solution, and passed. No hidden test had to change after the outside check.
+3. **The existing tests that a solution may change** are listed in each `ticket.toml`.
+4. **The outside check used the copy with older history**, not a copy with one commit. The owner chose that copy in [ticket 04](04-task-seal-a-run.md), after this ticket was written.
+5. **Preparation time.** About 25 minutes of an agent's work for each ticket, with the shared test kit in the first one. Then about two and a half hours of machine time for both, mostly builds and waiting. Ten more tickets are realistic. Finding tickets with one clear reading is the part that can fail.
+
+**What this says about the pilot.** Both models passed every hidden test in their first attempt. These two runs do not count as results, but they are a warning: the hidden tests alone may not separate the settings, and the review may have to.
+
+**For the runner (ticket 07):** its Context has the lessons on waiting time, browser tests and test loading. Evidence: `~/.local/share/chronicler-evidence/implementer-evals/pilot-ticket-checks/`.

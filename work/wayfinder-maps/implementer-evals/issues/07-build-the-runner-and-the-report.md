@@ -20,6 +20,10 @@ Can one command run a set of tickets on a set of model settings, and make a repo
 - **The seal exists** ([ticket 04](04-task-seal-a-run.md)). The runner builds on `workspace.py`, `seal/` and `harness/`, and does not start processes in another way.
 - **A first full gate in a new copy takes about 28 minutes and 4.5 GB**, mostly compiling. Measured on 2026-12-24. Consider one build of the start commit per ticket, made inside the seal, from which each run gets a copy. It must hold nothing that was built from later code.
 - **DeepSeek can be served by two hosts**, NeuralWatt and then OpenCode Go. Record which one answered.
+- **The grading exists** ([ticket 05](05-task-prepare-the-two-pilot-tickets.md)): `grade.py` runs the hidden tests and the repo's own checks inside the seal, and `attempt.py` makes one attempt. The runner replaces `attempt.py`.
+- **Waiting is a large part of a run.** Sonnet took 138 minutes, 56 of them in the build and browser queues. Neon took 85 minutes, 35 of them in the queues. The build logs give each wait ("slot acquired after"). So a time limit must not count the waits either.
+- **Browser tests time out on a busy machine**, on a correct solution too. Both models met this. Run a failed browser test again before it counts. A failure that repeats every time is real: the overflow guard showed that.
+- **Hidden tests that cannot load are a fault of the eval, not of the model.** `grade.py` stops with an error then. Such a run is void.
 
 ## Done when
 

@@ -36,10 +36,11 @@ The owner has a report that he can read by himself, and he uses it to decide whi
 - [Which tools could run the eval](issues/02-research-tools-and-harness-support.md): our own script. Both harnesses run without a person. Harbor, the best ready-made tool, needs Docker, which this machine does not have.
 - [Which past tickets can be run again](issues/03-research-which-past-tickets-can-run-again.md): 47 Rust build tickets look usable, and 30 candidates from a wider pool are listed. Each needs a check before use.
 - [How to seal a run](issues/04-task-seal-a-run.md): all eight settings can build in a copy that cannot reach the answer. The copy keeps the git history up to the start commit, by the owner's choice.
+- [What a past ticket needs before it can test a model](issues/05-task-prepare-the-two-pilot-tickets.md): one clear reading, hidden tests over HTTP, and proof with right and lazy solutions. The pilot tickets are issue 81 (routine) and `simplify` ticket 07 (hard). The overflow guard is out, because its text contradicts the repo's tests.
 
 ## Not yet specified
 
-- **The rest of the ticket set.** About ten tickets, from routine to hard. The pilot shows how much work one ticket takes to prepare, and how hard a ticket must be to separate models.
+- **The rest of the ticket set.** About ten tickets, from routine to hard. One ticket takes about 25 minutes of an agent's work and more than an hour of machine time to prepare. The pilot shows how hard a ticket must be to separate models.
 - **The full run and its report.** The number of runs for each ticket and model, and whether a clearly weak model leaves early. Both depend on what the pilot costs.
 - **When to run it again, and when to replace tickets.** A ticket that every model passes shows nothing.
 
