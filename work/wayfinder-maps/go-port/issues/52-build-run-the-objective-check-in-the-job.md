@@ -19,9 +19,10 @@ After each Narration, does Go ask the model which Objectives happened, beside th
 
 1. A new package `internal/application/objectivecheck` with the prompt, the choice of the Objectives to ask, and the reader of the answer. The Rust side is `src/application/agents/objective_check/`.
 2. `Engine.stepQuantify` runs both calls under the context of the Job, and saves one result.
-3. The new Role in `models/d1/JobBusy.tla` and `models/d1/spec.md`. The status line stays "Quantifying…".
+3. The new Role in `models/d1/JobBusy.tla`, in `models/d1/spec.md` (R39 says "five Roles") and in `Roles` of `internal/testkit/jobsuite/model.go`. The status line stays "Quantifying…".
 4. The kind `objective_check` in `mock.KindOf`. Today the mock model takes such a request for a Narration.
 5. An Objective check request among the prompt recordings, recorded at `bb8e6d56`.
+6. The Go docs that say the check is not called yet, and a test of `callKindOf` for the new Role. Ticket 51 left both for this ticket.
 
 ## Failure modes
 
