@@ -44,3 +44,26 @@ All automated parity-close checks and evidence collection are complete at Go `ma
 3. Native Windows mock smoke check on the rebuilt `windows-amd64/` release bundle.
 4. Rulings on `Redmist Estate` / `Death Flag` public origin and single-clean-commit public export (Q4). **Origin ruled on 2026-12-21: the owner said every World may go public (`Redmist Estate` and `Death Flag` included).** The single-clean-commit export still needs his approval at the switch.
 5. Approval to merge `origin/go-port/18-trial-export` (`e44ca7d4`) onto Rust `main` (Decision 4A), remove `shared.lock` / `scripts/sync_shared.py` / the 4-line shared-files note from Go `AGENTS.md`, and execute the repo switch.
+
+### 2026-12-24 — Do these when Go owns the shared files
+
+They waited for the switch so that nobody writes a Rust test for them first. Go already has the behaviour and a test for items 1 and 2.
+
+1. Add a scenario to `story_memory.md`: a new Game starts with the entries that its opening names ([ticket 40](40-build-start-a-game-with-the-lore-its-opening-names.md)). Test: `testNewGameLoadsNamedEntries`.
+
+   ```gherkin
+   Given a World whose Scenario has a keyed Character present, an opening text that names a keyed Lore entry, and a starting Objective whose direction names another keyed Lore entry
+   When the client starts a Game on that Scenario and sends its first Action
+   Then the narrator prompt holds a <LoadedLore> block with the Character card and both Lore entries
+   And it holds no keyed entry that the start does not name
+   ```
+2. Add a scenario to `story_log.md`: a World gains a Scenario during a Game ([ticket 43](43-build-remove-the-methods-that-only-tests-call.md)). Test: `TestAnOpeningRetryShowsNoImageAfterTheWorldGainsAScenario`.
+
+   ```gherkin
+   Given a Game whose opening Narration has a Retry, and the text of that Retry holds an image line
+   When the client adds a Scenario to the World of the Game
+   Then the opening .log-entry shows no image
+   ```
+3. Add the `/screen` consistency scenario from the Answer of [ticket 22](22-build-review-and-harden-go-architecture.md), drift 6.
+4. Add scenarios for the rules R1 to R18 of [the catch-up report](../assets/rust-catch-up.md), section 4. Proposed texts are there, and ticket 28 writes their Go tests.
+5. Fix [issue 103](../../../issues/pending/103-bug-scroll-anchoring-unpins-the-story-log-while-images-load.md): the story log stops short of its end while images load. It is one CSS rule and its test.

@@ -1,7 +1,7 @@
 # Research: what Go needs to catch up with Rust
 
 Type: research
-Status: claimed
+Status: resolved
 Blocked by:
 
 ## Question
@@ -40,3 +40,7 @@ What must change in the Go version so that it does everything that Rust `main` d
 2. Every commit of the range that touches a file outside `work/` belongs to a behaviour or to the "not needed" list, and every new, changed or removed scenario belongs to a row.
 3. Each failure of the trial sync is explained by a row.
 4. The coordinator has checked a sample of the rows against the code, and has written the brief of ticket 28 from the report.
+
+## Answer
+
+Done on 2026-12-24: [the report](../assets/rust-catch-up.md). About 2,700 lines of production Go and 4,000 lines of tests (inferred), in five slices that each sync to their own Rust commit. Scripts checked that all 64 commits, all 44 new or changed scenarios and all 14 failures of the trial sync have a row. The coordinator checked a sample against the code and corrected four points, listed at the top of the report. Not done: not every changed Rust unit test was read, so each slice of ticket 28 reads those of its own behaviour.
