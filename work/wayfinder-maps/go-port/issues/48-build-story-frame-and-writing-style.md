@@ -1,7 +1,7 @@
 # Build: the Story frame and the Writing style of a World
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 45, 46, 47
 
 ## Question

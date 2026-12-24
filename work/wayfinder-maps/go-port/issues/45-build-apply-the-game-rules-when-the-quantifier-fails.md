@@ -1,7 +1,7 @@
 # Build: apply the game rules when the Quantifier fails
 
 Type: build
-Status: claimed
+Status: resolved
 Blocked by: 43
 
 ## Question
@@ -38,3 +38,11 @@ A change to what a successful Quantifier does.
 ## Done when
 
 The new tests fail without the fix and pass with it, the model check passes, and the full gate is green. This ticket changes no shared file and no stored data, so it can merge into Go `main` on its own.
+
+## Answer
+
+Yes. Done on 2026-12-24, merged into the Go branch `rust-catch-up` as `0d1ac62`. The full gate passed there with 219 browser tests, and all 11 configs of the model check passed.
+
+- **One place:** `modelAdapter.Quantifier` reads the records, and `askQuantifier` makes the call. A failed read gives no reading. Each failure after that gives the fallback reading.
+- **A case that this ticket missed:** a prompt with no room for an answer. It gives the fallback reading too, as in Rust, and the health of the Role does not move.
+- **Left as it is:** Rust ends the Job with a failure line when the Quantifier slot names no Connection. Go goes on with no reading. The Settings check refuses such a slot, so only damaged data gets there.
