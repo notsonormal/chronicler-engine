@@ -14,9 +14,9 @@ The owner has a report that he can read by himself, and he uses it to decide whi
 - **What one run is.** Each model gets the same sealed copy of the repo and the same brief.
   1. The model builds the ticket until it reports that it is done, or until the time limit.
   2. Hidden tests check the result. The model never sees them or their result.
-  3. The reviewer, the same one for every model, reviews the change against the ticket. It does not see the result of the hidden tests, and it does not know which model did the work.
+  3. Two reviewers, the same ones for every model, review the change against the ticket ([ticket 06](issues/06-task-choose-and-test-the-reviewer.md)). They do not see the result of the hidden tests, and they do not know which model did the work.
   4. The model gets the review in the same session, and has one round to fix what the review found.
-  5. The hidden tests run again, and a last review counts the serious faults that are left.
+  5. The hidden tests run again, and the same two reviewers look for serious faults that are left. A fault counts when at least two of three checkers call it serious.
 - **The columns** (owner, 2026-12-24): worked first time, worked after one review, still wrong, serious faults left per ticket, said "done" when it was not, time per ticket, and cost per ticket. The table is split into routine and hard tickets. For each ticket, a page shows in plain words what each model built and what was wrong with it. Broken project rules and unrequested changes go on that page, not in the table.
 - **What the columns mean.**
   - *Worked* means that the hidden tests and the tests that the repo already had pass.
@@ -37,6 +37,7 @@ The owner has a report that he can read by himself, and he uses it to decide whi
 - [Which past tickets can be run again](issues/03-research-which-past-tickets-can-run-again.md): 47 Rust build tickets look usable, and 30 candidates from a wider pool are listed. Each needs a check before use.
 - [How to seal a run](issues/04-task-seal-a-run.md): all eight settings can build in a copy that cannot reach the answer. The copy keeps the git history up to the start commit, by the owner's choice.
 - [What a past ticket needs before it can test a model](issues/05-task-prepare-the-two-pilot-tickets.md): one clear reading, hidden tests over HTTP, and proof with right and lazy solutions. The pilot tickets are issue 81 (routine) and `simplify` ticket 07 (hard). The overflow guard is out, because its text contradicts the repo's tests.
+- [Who reviews the runs](issues/06-task-choose-and-test-the-reviewer.md): Sonnet 5.6 high and Gemini Neon high together, and three models check what they report. They miss at least a quarter of the subtle faults, so the count shows only large gaps.
 
 ## Not yet specified
 

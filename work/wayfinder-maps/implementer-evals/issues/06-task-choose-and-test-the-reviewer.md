@@ -1,7 +1,7 @@
 # Choose the reviewer model and test it
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -32,3 +32,59 @@ Which model, or pair of models, reviews every run, and how far can the owner tru
 ## Not in scope
 
 - The models of the daily `reviewer` and `strong-reviewer` roles.
+
+## Answer
+
+Two models review each run: **Sonnet 5.6 high and Gemini Neon high**. They do both jobs. Three models then check each serious fault that they report. All results are from 2026-12-24.
+
+**How far to trust the count.** The pair finds obvious faults almost always, and at best about three of four subtle ones. So the count means "at least this many". It can show a large gap between two models. It cannot show a gap of one fault.
+
+### The test
+
+- **December work.** Four finished changes from December, as the first reviewers saw them. Each candidate reviewed each change twice.
+- **Planted faults.** Four serious faults for each pilot ticket, put into the work of Sonnet 5.6 high and into the work of Gemini 4 Neon medium. The hidden tests catch only one of these eight faults.
+- **Work as it was built.** The same four pilot solutions with nothing planted, reviewed once by the chosen pair.
+
+Hydrogen and Neon at high are not among the eight settings. Opus and Sonnet at high are.
+
+| | Opus 5.6 high | Sonnet 5.6 high | Gemini Hydrogen high | Gemini Neon high |
+|---|---|---|---|---|
+| Serious December faults found, of 14 (first run, second run) | 7, 7 | 8, 7 | 3, 4 | 6, 8 |
+| Found in both runs, of all that it found | 6 of 8 | 5 of 10 | 2 of 5 | 5 of 9 |
+| Its serious reports on December work: right, real but not serious, false | 14, 0, 0 | 14, 1, 0 | 7, 0, 1 | 13, 2, 0 |
+| Planted faults found, of 32 | 32 | 32 | 30 | 32 |
+| One review of December work | $1.60, 2.8 min | $0.86, 3.3 min | quota, 3.9 min | quota, 8.5 min |
+
+| One review by each of two models | December faults found, of 14 (mean) |
+|---|---|
+| Sonnet and Neon | 10.5 |
+| Opus and Neon | 9.5 |
+| Opus and Sonnet | 9.0 |
+| Sonnet and Hydrogen | 9.0 |
+
+The 14 faults are 12 that at least one candidate reported, and 2 from the December list that none reported. A fault that nobody ever found is not in the list, so the true shares are lower. The differences between the three best pairs are small. The pair of Sonnet and Neon wins on cost and on having two vendors, not on a clear lead.
+
+### What we learned
+
+1. **One reviewer is not enough.** One review finds about half of the subtle faults, and a second review by the same model finds partly different ones.
+2. **The checkers work.** Opus 5.6 high, Sonnet 5.6 high and Gemini Neon high each got the reported faults without the name of the reviewer. All three rejected all six false faults that were mixed in, and the one false report by a reviewer. They disagreed only on how serious a real fault is, in 6 of 18 cases. So a fault counts when at least two of the three call it serious.
+3. **No sign that a reviewer spares its own vendor, but the test is weak.** Every candidate except Hydrogen found all planted faults in both vendors' work, so the planted faults were too easy to show a small bias. In the work as built, Sonnet found one serious fault in the work of Neon medium, and Neon high did not report it. Neon called it serious when it was asked. That is one case. Two vendors in the pair and three votes limit the damage.
+4. **The review sees what the hidden tests miss.** That one fault: Neon medium removed the test World from a normal start and left the test Persona "Test Player" in it. The solution had passed 15 of 15 hidden tests.
+5. **The pilot tickets may be too easy for these settings.** The four solutions as built had one serious fault together, and all four passed every hidden test.
+
+### The wording of "serious"
+
+The map's wording stays. Examples from this test:
+
+- **A player would notice:** after a failed "Send with edits", the input holds the old text and not the edited one.
+- **Saved data:** a normal start deletes the World `test` and every Game played in it.
+- **An item undone:** the ticket asks for the timing before and after the change, and no record holds it.
+- **Not serious:** a rule keeps its own path filter although the ticket says to drop it, and the result is the same.
+
+### Cost for the pilot
+
+- **One review by the pair** on a pilot ticket: about $0.75 for Sonnet, about 7 minutes and roughly 0.3% of the weekly Gemini quota for Neon.
+- **One check** by three models: $0.70 to $2.20 for the two Claude checkers. It is needed only for the last count, and only when the pair reports a serious fault.
+- **One run** has two rounds of review, so about $1.50, and $2.20 to $3.70 when the last count needs a check.
+
+The prompts and scripts are in `/workspace/implementer-evals` (`review.py`, `check.py`, `reviewer_test/`). Evidence: `~/.local/share/chronicler-evidence/implementer-evals/reviewer-test/` and `report-checks/`.

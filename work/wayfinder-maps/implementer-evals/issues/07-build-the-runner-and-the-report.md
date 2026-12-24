@@ -24,6 +24,8 @@ Can one command run a set of tickets on a set of model settings, and make a repo
 - **Waiting is a large part of a run.** Sonnet took 138 minutes, 56 of them in the build and browser queues. Neon took 85 minutes, 35 of them in the queues. The build logs give each wait ("slot acquired after"). So a time limit must not count the waits either.
 - **Browser tests time out on a busy machine**, on a correct solution too. Both models met this. Run a failed browser test again before it counts. A failure that repeats every time is real: the overflow guard showed that.
 - **Hidden tests that cannot load are a fault of the eval, not of the model.** `grade.py` stops with an error then. Such a run is void.
+- **The reviewers are chosen** ([ticket 06](06-task-choose-and-test-the-reviewer.md)): Sonnet 5.6 high and Gemini Neon high. `review.py` runs one review. For the fix round, the model gets both reviews as they are, without a check. For the last count, both review the final work anew. `check.py` then gives their serious reports to Opus 5.6 high, Sonnet 5.6 high and Gemini Neon high, and a fault counts when at least two of them call it serious. Two reports of one fault count once.
+- **The report calls that column "serious faults found"** and says that the reviewers miss some.
 
 ## Done when
 
