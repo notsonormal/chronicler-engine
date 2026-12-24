@@ -106,6 +106,7 @@ A written way to choose and build Worlds that are fun to play in Chronicler. It 
 - [Build: the second night ends only when Laurie has left](issues/58-build-the-pk-girl-night-ends-when-laurie-has-left.md) — merged: the night ends when Laurie is no longer with the player. She leaves alone before dawn, or she is taken in front of him if he stays at her side (owner, 2026-12-22).
 - [Build: The PK Girl kidnapping names where the helicopter waits](issues/53-build-the-pk-girl-kidnapping-names-where-the-helicopter-waits.md) — moved into [ticket 63](issues/63-build-the-pk-girl-kidnapping-comes-sooner.md), which rewrites the same event text.
 - [Build: The PK Girl kidnapping comes sooner, and Monika goes home](issues/63-build-the-pk-girl-kidnapping-comes-sooner.md) — the player overhears the three women in the opening text, and the kidnapping comes after his second Input, wherever he is. The helicopter waits south of the mall, and Monika goes home.
+- [Research: prose styles and turn structures that interactive stories use](issues/65-research-prose-styles-and-turn-structures.md) — 11 turn structures, 9 prose styles and the causes of dragging. The first suspect is too much text before the player can act: inkle lost readers at three or four paragraphs, and our Narrations have a median of 4. The same shape in every turn drags too, and so does a hook at the end of every turn.
 
 ## Not yet specified
 
