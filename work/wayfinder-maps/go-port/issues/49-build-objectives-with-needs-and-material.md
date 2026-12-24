@@ -1,7 +1,7 @@
 # Build: Objectives with `needs` and `material`
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 48
 
 ## Question

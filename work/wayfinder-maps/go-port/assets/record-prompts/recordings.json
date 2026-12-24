@@ -1005,6 +1005,49 @@
           "format": "page"
         }
       ]
+    },
+    {
+      "name": "death_flag_memory_writer",
+      "world": "death_flag",
+      "persona": "leon_blackwood",
+      "connection": {
+        "id": "opencode-go-deepseek-v4.1-flash",
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "reasoning_effort": "low",
+        "max_context_tokens": 8192,
+        "max_history_tokens": 650,
+        "max_output_tokens": 256
+      },
+      "replies": {
+        "narration": [
+          "Alec watches the cell door in silence."
+        ],
+        "quantifier": [
+          "{\"characters_present\":[\"alec\"],\"movement\":{\"destination\":null}}"
+        ],
+        "memory": [
+          "{\"entries\":[{\"from\":1,\"to\":1,\"time\":\"Day 1, morning\",\"place\":\"The Dungeon\",\"took_part\":[\"Leon\",\"Alec\"],\"others\":[],\"what_happened\":\"Leon entered the dungeon of the Blackwood Estate and remembered the games while Alec was held there.\"}],\"card_changes\":[]}"
+        ]
+      },
+      "steps": [
+        {
+          "path": "/action",
+          "form": {
+            "command": "I look around the dungeon cell and ask Alec quietly what he knows about this place."
+          }
+        }
+      ],
+      "recordings": [
+        {
+          "output": "memory_writer_world_texts.request.json",
+          "capture": {
+            "kind": "memory",
+            "occurrence": 0
+          },
+          "format": "pretty-utf8-nl"
+        }
+      ]
     }
   ]
 }

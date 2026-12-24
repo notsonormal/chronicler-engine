@@ -1,7 +1,7 @@
 # Build: the Story frame and the Writing style of a World
 
 Type: build
-Status: claimed
+Status: resolved
 Blocked by: 45, 46, 47
 
 ## Question
@@ -29,3 +29,12 @@ The removal of an empty placeholder must match Rust byte for byte.
 ## Done when
 
 The done-when of a slice in [ticket 28](28-build-catch-up-with-rust-changes-since-the-last-sync.md) holds, and the old database of [ticket 47](47-build-open-a-database-of-an-older-version.md) shows the two texts on its edited World and on the World that the player made.
+
+## Answer
+
+Yes. Done on 2026-12-24, merged into the Go branch `rust-catch-up` as `af118f2`. The full gate passed with 219 browser tests.
+
+- **Proof:** the running Go program sends all 35 recorded requests byte for byte as Rust `84049670` does. One recording is new: the memory writer on Death Flag, a World with both texts.
+- **Old databases:** migration 7 gives the two sentences to each stored World. The old database shows them on its edited World and on the World that the player made.
+- **Until ticket [53](53-build-event-narrations-move-the-player-and-the-last-sync.md):** the shipped The PK Girl has no texts at this commit, in Rust too, so its Games get neither sentence. Its own texts come with a later sync.
+- **More prompts than before:** the Impersonate, Options and memory writer calls get the two texts of a stored World. Only the System prompt held them before.

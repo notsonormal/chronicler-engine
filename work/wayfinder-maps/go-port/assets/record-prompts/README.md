@@ -39,7 +39,7 @@ python3 work/wayfinder-maps/go-port/assets/record-prompts/record_prompts.py \
 
 ## Outputs
 
-The output folder gets the 34 `*.request.json` files and `worlds.html` (35 files).
+The output folder gets the 35 `*.request.json` files and `worlds.html` (36 files).
 The request formats in `recordings.json` keep the exact JSON layout of the
 existing recordings (`raw`, `raw-messages`, `pretty-all`, `pretty-escaped`,
 `pretty-escaped-nl`, `pretty-utf8-nl`), so the request comparison is
@@ -61,7 +61,7 @@ run instead of being hidden.
 
 ## Driving another program
 
-Run all 12 scenarios on the Go program and compare with the Rust `0ca44729`
+Run all 13 scenarios on the Go program and compare with the Rust `0ca44729`
 recording:
 
 ```bash
