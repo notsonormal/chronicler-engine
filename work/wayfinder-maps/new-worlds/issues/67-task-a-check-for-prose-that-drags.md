@@ -1,7 +1,7 @@
 # Task: a check for prose that drags
 
 Type: task (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -50,3 +50,11 @@ The check finds faults that writers agree on. It does not say that a story is fu
 `assets/prose-check.md` with the rules, the test results and the scores of the stored Narrations. The scripts go in `scripts/eval/` only if ticket 68 uses them.
 
 ## Answer
+
+[The report](../assets/prose-check.md) (2026-12-24) has the rules, the tests and the scores. The judge calls cost $0.19. The coordinator repeated the scoring from the stored answers and got the same numbers.
+
+- **The check does not show that our Narrations often drag (known for the three rules that passed).** Of 391 Narrations, 14 % have a narrator who explains what a look or a line means, and a second reader confirmed only 12 of 30 of those flags. A block of background is in 1 %. A third demand on the player in a row is in 4 %.
+- **Five rules failed the test,** for example "nothing changes" and "the same shape again". So the check says nothing about those causes.
+- **It cannot be the main judge of ticket 68.** It has too few flags to separate styles in single answers. The third demand in a row can be used in long Games.
+- **What is left as a suspect (inferred):** the length, and the scenes themselves.
+- The scripts are in `~/.local/share/chronicler-evidence/new-worlds/prose-check/scripts/`.
