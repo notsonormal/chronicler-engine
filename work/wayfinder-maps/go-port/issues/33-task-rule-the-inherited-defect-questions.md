@@ -38,6 +38,7 @@ Present each question to the owner once with the report evidence and your recomm
 7. **D2, scroll anchoring (#103).** Fix in Rust shared `assets/` (one-line `#story-log { overflow-anchor: none }` tested in the issue plus deferred-load test) before ticket 28 syncs, since Go cannot edit shared files. Recommendation: **do the shared fix in Rust now, ticket 28 brings it over**. (Owner may instead schedule the Rust fix under the new-worlds work; it must land before the switch.)
 8. **Go tests on Windows.** The Rust-only issues #109, #94, #34 and #104 are closed (owner, 2026-12-23). One question of #34 is left: must the Go tests run on Windows, or are the Windows release build and file locking enough, as today? Recommendation: **release build only for now**.
 9. **Ticket 22 grouping (D12–D14).** Confirm the three target-architecture drifts stay in ticket 22 (atomic World create, World cache rule in A2, single failure-line text in A1) rather than separate tickets. Already written into ticket 22; confirm.
+10. **Stop during the Quantifier of an event Narration (found 2026-12-24 in ticket 49).** The Trigger counts as fired, but the Objective that it ends stays current. A Trigger that fires once then never ends that Objective. Go was run, Rust was read: both do it. Options: (A) end the Objective when the event Narration is saved, before the Quantifier; (B) leave it, because the Objective check of ticket 52 can still end an Objective that has a `done_when`. Recommendation: **A**, after a look at how Rust orders the two saves.
 
 ## Plan
 
