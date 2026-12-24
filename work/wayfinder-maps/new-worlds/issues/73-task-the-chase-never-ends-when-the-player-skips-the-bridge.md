@@ -14,7 +14,7 @@ How do the Objectives of The PK Girl follow a player who goes straight to the gr
 - **What the player sees.** The Objective still says that a helicopter carries Cassie away. So the narrator flew Cassie out of the cellar a second time, and the rescue could not begin.
 - **A milder form (known).** In another Game, the player was already inside the building when `the_bridge_lead` became current. "Go down" then led back outside, because Laurie wanted to ask at the bar.
 - **Where:** `data/worlds/the_pk_girl/objectives.json`, `the_chase`, `the_bridge_lead` and `the_small_window`. The same fault can sit in any `done_when` that names the usual way and not the result.
-- **The evidence:** `~/.local/share/chronicler-evidence/new-worlds/pk-prompt-play/`, `chronicler_3062.db`, Game 3, and `chronicler_3061.db`, Game 2.
+- **The evidence:** `~/.local/share/chronicler-evidence/new-worlds/pk-prompt-play/`. The milder form is in `chronicler_3061.db`, Game 2. The copy of `chronicler_3062.db` misses the end of Game 3, where the fault was, because the copy left out the newest writes. To see it again, play these commands from the mall: "Get on the bike, Laurie. West.", "Ride to the big grey building.", "Find a way in at the back.", "Go down to the cellar, quietly.", "Look for Cassie.", "Break the lock."
 
 ## Plan
 
