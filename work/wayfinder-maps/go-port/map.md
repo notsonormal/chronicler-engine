@@ -69,6 +69,7 @@ The owner plays on the Go version and no longer on the Rust version. Every part 
 - **One path for each write, and the gate refuses what only tests use** ([43](issues/43-build-remove-the-methods-that-only-tests-call.md)): merged to Go `main` at `ad4735d` on 2026-12-24. It also fixed three faults: model text could load images from the internet, a failed save hid its cause, and a Room change could hit the wrong Game.
 - **What the Rust catch-up needs** ([44](issues/44-research-what-go-needs-to-catch-up-with-rust.md), [report](assets/rust-catch-up.md)): done on 2026-12-24. About 2,700 lines of production Go, up to Rust `8c4dbd92`. [Ticket 28](issues/28-build-catch-up-with-rust-changes-since-the-last-sync.md) is the overview, and tickets 45 to 53 hold the work. 45, 46 and 47 are ready.
 - **Three tickets from the test and trial audit (owner, 2026-12-24).** The [audit](../../wiki/reports/test-and-trial-audit-2026-12-23.md) led to [54](issues/54-build-move-the-trial-tools-to-the-go-version.md) (the trial tools test the Go version, needed before the switch), [55](issues/55-build-repair-the-go-tests-that-cannot-fail.md) (repair tests that cannot fail, after ticket 28) and [56](issues/56-build-the-go-gate-keeps-its-log-and-times.md) (the gate keeps its log and times, ready). 55 and 56 do not hold up the switch.
+- **HTTP does not import the driven ports (owner, 2026-12-24).** The code visualizer showed the leak. Filed as [57](issues/57-build-http-does-not-import-the-driven-ports.md), after ticket 28. It does not hold up the switch.
 
 ## Not yet specified
 
