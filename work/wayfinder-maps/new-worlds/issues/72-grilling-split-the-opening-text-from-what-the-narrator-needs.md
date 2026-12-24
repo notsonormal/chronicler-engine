@@ -40,8 +40,23 @@ Should a Scenario have two texts: the opening that the player reads, and a start
 5. **An edited opening.** When the player rewrites the opening Narration, does the premise stay?
 6. **The Go port.** Is this built in Rust first, in Go only, or in both?
 
-## What to check first
+## The first check (known, 2026-12-24)
 
-Start each of the three Scenarios with the lines moved, a few answers each. Does the narrator still treat the three women as strangers in Chapter 1, and still know Katryn and Octal in Chapter 6? Compare with today's text. Stored calls with an edited prompt are enough, so no engine change is needed. Cap `$0.10`.
+Each Scenario got two Inputs, with 3 answers for each of three forms, on DeepSeek V4.1 Flash. It cost $0.02. The new player texts of Chapters 3 and 6 have a recap.
+
+| What the narrator should know | Today | New player text and premise | New player text alone |
+|---|---|---|---|
+| Chapter 6: names Octal as someone from R.O.S.A. | 3/3 | 3/3 | 0/3 |
+| Chapter 6: names Katryn | 3/3 | 3/3 | 2/3 |
+| Chapter 3: tells the rescue with the helicopter | 1/3 | 3/3 | 3/3 |
+| Chapter 1: the women treat the player as a stranger | 6/6 | 6/6 | 6/6 |
+
+- **Chapter 6 needs the premise.** Without it, nobody remembers Octal.
+- **Chapter 1 does not.** The first Objective is enough, so its line can go.
+- **The recap also helps the narrator.** Today's Chapter 3 text never says how Cassie was taken. One answer invented a van, and another left Laurie out of the rescue.
+- **Limits:** few answers, one reader who knew the forms, and only the first turn. No stored call starts at Chapter 6, so its request was put together from a Chapter 3 call and the World files.
+- **Evidence:** `~/.local/share/chronicler-evidence/new-worlds/start-premise/` (`run.py` holds the new texts, and `answers.json`).
+
+**A trap for the build (known, `src/domain/model/utils/opening.rs`).** The engine loads the card of each Character whom the opening text names. When the names move to the premise, the engine must look for names there too. If it does not, Octal and Katryn lose their cards at the start of Chapter 6. The check gave all forms the same cards.
 
 ## Answer
