@@ -1,0 +1,19 @@
+{
+  "max_context_tokens": 32768,
+  "max_history_tokens": 16384,
+  "max_output_tokens": 1024,
+  "opening_authors_note": "A cold, grey style.",
+  "opening_request": "Fit the new style.",
+  "opening_reply": "Opening revised draft.",
+  "df_authors_note": "Write in sharp, spare prose.",
+  "first_request": "Have {{user}} speak like {{system}} and make it longer.",
+  "first_reply": "Draft one: the door opens slowly.",
+  "second_request": "Less dialogue.",
+  "second_reply": "Draft two: silence fills the cell.",
+  "another_reply": "Draft three: shadows gather.",
+  "input_request": "Say it with more fear.",
+  "input_reply": "I whisper back, my voice trembling.",
+  "memory_cut_request": "Make the lantern flicker more dimly.",
+  "memory_cut_reply": "Revised lantern draft.",
+  "memory_cut_second_memory_reply": "{\"entries\":[{\"from\":1,\"to\":99,\"time\":\"Day 1\",\"place\":\"Hall\",\"took_part\":[\"Leon\",\"Aria\"],\"others\":[],\"what_happened\":\"Summary.\"}],\"card_changes\":[]}"
+}

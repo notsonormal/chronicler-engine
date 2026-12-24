@@ -1,0 +1,1010 @@
+{
+  "comment": "Scenarios for record_prompts.py. Inputs copied from the Go repository's prompt proof testdata.",
+  "scenarios": [
+    {
+      "name": "death_flag_basic_followups",
+      "world": "death_flag",
+      "persona": "leon_blackwood",
+      "connection": {
+        "id": "opencode-go-deepseek-v4.1-flash",
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "reasoning_effort": "low"
+      },
+      "replies": {
+        "narration": [
+          "The cell was small and bare—stone walls, a straw pallet, chains that had chafed Alec's wrists red. He watched you from where he sat against the wall, eyes narrowed, the wariness of a caged animal in them.\n\n\"I know the walls are old,\" he said at last, voice rough from two days of little water. \"The masonry's the same as the estate above. And I know your trainees were careless enough to let me hear them talk about whose orders they were following.\"\n\nHe shifted, chains rattling. \"So we can skip the part where you pretend you don't know why I'm here. You didn't come down all this way to ask me questions.\"",
+          "The cell was small and bare—stone walls, a straw pallet, chains that had chafed Alec's wrists red. He watched you from where he sat against the wall, eyes narrowed, the wariness of a caged animal in them.\n\n\"I know the walls are old,\" he said at last, voice rough from two days of little water. \"The masonry's the same as the estate above. And I know your trainees were careless enough to let me hear them talk about whose orders they were following.\"\n\nHe shifted, chains rattling. \"So we can skip the part where you pretend you don't know why I'm here. You didn't come down all this way to ask me questions.\"",
+          "A cold draught curls beneath the iron door while Alec watches your hands.",
+          "I step closer to the iron door and listen, keeping my voice low.",
+          "I wait quietly and glance toward the corridor."
+        ],
+        "quantifier": [
+          "{\"characters_present\": [\"alec\"], \"movement\": {\"type\": null}}",
+          "{\"characters_present\": [\"alec\"], \"movement\": {\"type\": null}}",
+          "{\"characters_present\": [\"alec\"], \"movement\": {\"type\": null}}",
+          "{\"characters_present\": [\"alec\"], \"movement\": {\"type\": null}}",
+          "{\"characters_present\": [\"alec\"], \"movement\": {\"type\": null}}"
+        ]
+      },
+      "steps": [
+        {
+          "path": "/action",
+          "form": {
+            "command": "I look around the dungeon cell and ask Alec quietly what he knows about this place."
+          }
+        },
+        {
+          "path": "/swipe/new",
+          "form": {
+            "message": "$last_narration"
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "/guide Focus on the cold draught under the door and Alec's reaction."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "/impersonate I listen at the iron door and whisper to Alec."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "/impersonate"
+          }
+        }
+      ],
+      "recordings": [
+        {
+          "output": "narration.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 0
+          },
+          "format": "raw"
+        },
+        {
+          "output": "quantifier.request.json",
+          "capture": {
+            "kind": "quantifier",
+            "occurrence": 0
+          },
+          "format": "raw"
+        },
+        {
+          "output": "retry.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 1
+          },
+          "format": "raw"
+        },
+        {
+          "output": "guide.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 2
+          },
+          "format": "raw"
+        },
+        {
+          "output": "impersonate.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 3
+          },
+          "format": "raw"
+        },
+        {
+          "output": "impersonate_bare.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 4
+          },
+          "format": "raw"
+        }
+      ]
+    },
+    {
+      "name": "death_flag_options",
+      "world": "death_flag",
+      "persona": "leon_blackwood",
+      "connection": {
+        "id": "opencode-go-deepseek-v4.1-flash",
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "reasoning_effort": "low"
+      },
+      "replies": {
+        "narration": [
+          "The cell was small and bare—stone walls, a straw pallet, chains that had chafed Alec's wrists red. He watched you from where he sat against the wall, eyes narrowed, the wariness of a caged animal in them.\n\n\"I know the walls are old,\" he said at last, voice rough from two days of little water. \"The masonry's the same as the estate above. And I know your trainees were careless enough to let me hear them talk about whose orders they were following.\"\n\nHe shifted, chains rattling. \"So we can skip the part where you pretend you don't know why I'm here. You didn't come down all this way to ask me questions.\""
+        ],
+        "quantifier": [
+          "{\"characters_present\": [\"alec\"], \"movement\": {\"type\": null}}"
+        ],
+        "options": [
+          "<Suggestion>Look closer at the stone wall.</Suggestion>\n<Suggestion>Ask Alec who put you here.</Suggestion>\n<Suggestion>Test the iron door quietly.</Suggestion>",
+          "<Suggestion>Look closer at the stone wall.</Suggestion>\n<Suggestion>Ask Alec who put you here.</Suggestion>\n<Suggestion>Test the iron door quietly.</Suggestion>"
+        ]
+      },
+      "steps": [
+        {
+          "path": "/action",
+          "form": {
+            "command": "I look around the dungeon cell and ask Alec quietly what he knows about this place."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "/options"
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "/options {{user}} asks {{system}} to wait quietly."
+          }
+        }
+      ],
+      "recordings": [
+        {
+          "output": "options.request.json",
+          "capture": {
+            "kind": "options",
+            "occurrence": 0
+          },
+          "format": "pretty-escaped"
+        },
+        {
+          "output": "options_guided.request.json",
+          "capture": {
+            "kind": "options",
+            "occurrence": 1
+          },
+          "format": "pretty-escaped"
+        }
+      ]
+    },
+    {
+      "name": "preset_modes_and_options",
+      "world": "death_flag",
+      "persona": "leon_blackwood",
+      "connection": {
+        "id": "opencode-go-deepseek-v4.1-flash",
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "reasoning_effort": "low",
+        "max_context_tokens": 32768
+      },
+      "replies": {
+        "narration": [
+          "[MockNarration] look around",
+          "[MockNarration] <CharacterCards>",
+          "[MockNarration] look around",
+          "[MockNarration] <CharacterCards>"
+        ],
+        "quantifier": [
+          "[Continuation: <CurrentRoom>]",
+          "[Continuation: <CurrentRoom>]",
+          "[Continuation: <CurrentRoom>]",
+          "[Continuation: <CurrentRoom>]",
+          "[Continuation: <CurrentRoom>]",
+          "[Continuation: <CurrentRoom>]",
+          "[Continuation: <CurrentRoom>]",
+          "[Continuation: <CurrentRoom>]"
+        ],
+        "options": [
+          "<Suggestion>Option one from the mock.</Suggestion>\n<Suggestion>Option two from the mock.</Suggestion>\n<Suggestion>Option three from the mock.</Suggestion>",
+          "<Suggestion>Option one from the mock.</Suggestion>\n<Suggestion>Option two from the mock.</Suggestion>\n<Suggestion>Option three from the mock.</Suggestion>",
+          "<Suggestion>Option one from the mock.</Suggestion>\n<Suggestion>Option two from the mock.</Suggestion>\n<Suggestion>Option three from the mock.</Suggestion>",
+          "<Suggestion>Option one from the mock.</Suggestion>\n<Suggestion>Option two from the mock.</Suggestion>\n<Suggestion>Option three from the mock.</Suggestion>"
+        ]
+      },
+      "steps": [
+        {
+          "path": "/games",
+          "form": {
+            "world_key": "death_flag",
+            "persona_key": "leon_blackwood",
+            "display_name": "Preset Proof novel",
+            "narrator_mode": "novel",
+            "narrative_perspective": "third",
+            "narrative_tense": "past",
+            "system_preset_id": "system_default",
+            "quantifier_preset_id": "quantifier_default",
+            "impersonate_preset_id": "impersonate_default",
+            "options_preset_id": "options_default"
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "look around"
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "/impersonate"
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "/options"
+          }
+        },
+        {
+          "path": "/games/$game/settings",
+          "form": {
+            "display_name": "Preset Proof novel",
+            "narrator_mode": "novel",
+            "narrative_perspective": "third",
+            "narrative_tense": "past",
+            "system_preset_id": "system_default",
+            "quantifier_preset_id": "quantifier_default",
+            "impersonate_preset_id": "impersonate_default",
+            "options_preset_id": "options_roadway_domains"
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "/options"
+          }
+        },
+        {
+          "path": "/games",
+          "form": {
+            "world_key": "death_flag",
+            "persona_key": "leon_blackwood",
+            "display_name": "Preset Proof if",
+            "narrator_mode": "interactive_fiction",
+            "narrative_perspective": "second",
+            "narrative_tense": "present",
+            "system_preset_id": "system_if_default",
+            "quantifier_preset_id": "quantifier_default",
+            "impersonate_preset_id": "impersonate_if_default",
+            "options_preset_id": "options_if_default"
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "look around"
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "/impersonate"
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "/options"
+          }
+        },
+        {
+          "path": "/games/$game/settings",
+          "form": {
+            "display_name": "Preset Proof if",
+            "narrator_mode": "interactive_fiction",
+            "narrative_perspective": "second",
+            "narrative_tense": "present",
+            "system_preset_id": "system_if_default",
+            "quantifier_preset_id": "quantifier_default",
+            "impersonate_preset_id": "impersonate_if_default",
+            "options_preset_id": "options_roadway_domains"
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "/options"
+          }
+        }
+      ],
+      "recordings": [
+        {
+          "output": "preset_novel_system.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 0
+          },
+          "format": "raw-messages"
+        },
+        {
+          "output": "preset_novel_quantifier.request.json",
+          "capture": {
+            "kind": "quantifier",
+            "occurrence": 0
+          },
+          "format": "raw-messages"
+        },
+        {
+          "output": "preset_novel_impersonate.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 1
+          },
+          "format": "raw-messages"
+        },
+        {
+          "output": "preset_novel_options_default.request.json",
+          "capture": {
+            "kind": "options",
+            "occurrence": 0
+          },
+          "format": "raw-messages"
+        },
+        {
+          "output": "preset_novel_options_roadway_domains.request.json",
+          "capture": {
+            "kind": "options",
+            "occurrence": 1
+          },
+          "format": "raw-messages"
+        },
+        {
+          "output": "preset_if_system.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 2
+          },
+          "format": "raw-messages"
+        },
+        {
+          "output": "preset_if_quantifier.request.json",
+          "capture": {
+            "kind": "quantifier",
+            "occurrence": 4
+          },
+          "format": "raw-messages"
+        },
+        {
+          "output": "preset_if_impersonate.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 3
+          },
+          "format": "raw-messages"
+        },
+        {
+          "output": "preset_if_options_default.request.json",
+          "capture": {
+            "kind": "options",
+            "occurrence": 2
+          },
+          "format": "raw-messages"
+        },
+        {
+          "output": "preset_if_options_roadway_domains.request.json",
+          "capture": {
+            "kind": "options",
+            "occurrence": 3
+          },
+          "format": "raw-messages"
+        }
+      ]
+    },
+    {
+      "name": "if_narration",
+      "world": "death_flag",
+      "persona": "leon_blackwood",
+      "connection": {
+        "id": "opencode-go-deepseek-v4.1-flash",
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "reasoning_effort": "low"
+      },
+      "replies": {
+        "narration": [
+          "You grip the iron handle and pull. The heavy oak door groans open on rusted hinges, spilling cold corridor air into the cell.\n"
+        ],
+        "quantifier": [
+          "{\"characters_present\": [\"alec\"], \"destination\": \"dungeon\"}"
+        ]
+      },
+      "steps": [
+        {
+          "path": "/games",
+          "form": {
+            "world_key": "death_flag",
+            "persona_key": "leon_blackwood",
+            "display_name": "IF Proof",
+            "narrator_mode": "interactive_fiction",
+            "narrative_perspective": "second",
+            "narrative_tense": "present",
+            "system_preset_id": "system_if_default",
+            "quantifier_preset_id": "quantifier_default",
+            "impersonate_preset_id": "impersonate_if_default",
+            "options_preset_id": "options_if_default",
+            "authors_note": "Nobody in this world can lie, not even {{user}}. Narrate in the {{narrative_tense}} tense."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "open the door"
+          }
+        }
+      ],
+      "recordings": [
+        {
+          "output": "if_narration.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 0
+          },
+          "format": "pretty-all"
+        }
+      ]
+    },
+    {
+      "name": "authors_note",
+      "world": "death_flag",
+      "persona": "leon_blackwood",
+      "connection": {
+        "id": "opencode-go-deepseek-v4.1-flash",
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "reasoning_effort": "low",
+        "max_context_tokens": 65536,
+        "max_history_tokens": 16384,
+        "max_output_tokens": 1024
+      },
+      "game_settings": {
+        "narrator_mode": "novel",
+        "narrative_perspective": "second",
+        "narrative_tense": "past",
+        "system_preset_id": "system_default",
+        "quantifier_preset_id": "quantifier_default",
+        "impersonate_preset_id": "impersonate_default",
+        "options_preset_id": "options_default",
+        "authors_note": "Keep the mood tense and hushed."
+      },
+      "replies": {
+        "narration": [
+          "Alec blinks in the dim light."
+        ],
+        "quantifier": [
+          "{\"characters_present\":[\"alec\"],\"movement\":{\"destination\":null}}"
+        ]
+      },
+      "steps": [
+        {
+          "path": "/action",
+          "form": {
+            "command": "I look around the dungeon cell and ask Alec quietly what he knows about this place."
+          }
+        }
+      ],
+      "recordings": [
+        {
+          "output": "authors_note.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 0
+          },
+          "format": "pretty-utf8-nl"
+        }
+      ]
+    },
+    {
+      "name": "rewrite_opening",
+      "world": "death_flag",
+      "persona": "leon_blackwood",
+      "connection": {
+        "id": "opencode-go-deepseek-v4.1-flash",
+        "provider": "ollama",
+        "model": "rec-model",
+        "max_context_tokens": 32768,
+        "max_history_tokens": 16384,
+        "max_output_tokens": 1024
+      },
+      "game_settings": {
+        "narrator_mode": "novel",
+        "narrative_perspective": "second",
+        "narrative_tense": "past",
+        "system_preset_id": "system_default",
+        "quantifier_preset_id": "quantifier_default",
+        "impersonate_preset_id": "impersonate_default",
+        "options_preset_id": "options_default",
+        "authors_note": "A cold, grey style."
+      },
+      "replies": {
+        "narration": [
+          "Opening revised draft."
+        ]
+      },
+      "steps": [
+        {
+          "path": "/rewrite",
+          "form": {
+            "message": "$last_message",
+            "request": "Fit the new style."
+          }
+        }
+      ],
+      "recordings": [
+        {
+          "output": "rewrite_opening.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 0
+          },
+          "format": "raw"
+        }
+      ]
+    },
+    {
+      "name": "rewrite_drafts",
+      "world": "death_flag",
+      "persona": "leon_blackwood",
+      "connection": {
+        "id": "opencode-go-deepseek-v4.1-flash",
+        "provider": "ollama",
+        "model": "rec-model",
+        "max_context_tokens": 32768,
+        "max_history_tokens": 16384,
+        "max_output_tokens": 1024
+      },
+      "game_settings": {
+        "narrator_mode": "novel",
+        "narrative_perspective": "second",
+        "narrative_tense": "past",
+        "system_preset_id": "system_default",
+        "quantifier_preset_id": "quantifier_default",
+        "impersonate_preset_id": "impersonate_default",
+        "options_preset_id": "options_default",
+        "authors_note": "Write in sharp, spare prose."
+      },
+      "replies": {
+        "narration": [
+          "The cell was small and bare—stone walls, a straw pallet, chains that had chafed Alec's wrists red. He watched you from where he sat against the wall, eyes narrowed, the wariness of a caged animal in them.\n\n\"I know the walls are old,\" he said at last, voice rough from two days of little water. \"The masonry's the same as the estate above. And I know your trainees were careless enough to let me hear them talk about whose orders they were following.\"\n\nHe shifted, chains rattling. \"So we can skip the part where you pretend you don't know why I'm here. You didn't come down all this way to ask me questions.\"",
+          "Draft one: the door opens slowly.",
+          "Draft two: silence fills the cell.",
+          "Draft three: shadows gather.",
+          "I whisper back, my voice trembling."
+        ],
+        "quantifier": [
+          "{\"characters_present\": [\"alec\"], \"movement\": {\"type\": null}}"
+        ]
+      },
+      "steps": [
+        {
+          "path": "/action",
+          "form": {
+            "command": "I look around the dungeon cell and ask Alec quietly what he knows about this place."
+          }
+        },
+        {
+          "path": "/rewrite",
+          "form": {
+            "message": "$last_message",
+            "request": "Have {{user}} speak like {{system}} and make it longer."
+          }
+        },
+        {
+          "path": "/rewrite",
+          "form": {
+            "message": "$last_message",
+            "request": "Less dialogue."
+          }
+        },
+        {
+          "path": "/rewrite/new-draft",
+          "form": {
+            "message": "$last_narration"
+          }
+        },
+        {
+          "path": "/history/delete",
+          "form": {
+            "message": "$last_narration"
+          }
+        },
+        {
+          "path": "/rewrite",
+          "form": {
+            "message": "$last_message",
+            "request": "Say it with more fear."
+          }
+        }
+      ],
+      "recordings": [
+        {
+          "output": "rewrite_narration.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 1
+          },
+          "format": "raw"
+        },
+        {
+          "output": "rewrite_followup.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 2
+          },
+          "format": "raw"
+        },
+        {
+          "output": "rewrite_another_draft.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 3
+          },
+          "format": "raw"
+        },
+        {
+          "output": "rewrite_input.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 4
+          },
+          "format": "raw"
+        }
+      ]
+    },
+    {
+      "name": "s8_lore_memory_budget",
+      "world": "proof_lore",
+      "persona": "leon",
+      "seed": "inputs/state_s8.json",
+      "connection": {
+        "id": "opencode-go-deepseek-v4.1-flash",
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "reasoning_effort": "low",
+        "max_context_tokens": 8192,
+        "max_history_tokens": 650,
+        "max_output_tokens": 256
+      },
+      "replies": {
+        "narration": [
+          "Aria checks the latch while mentioning the sunstone sealed below the floor.",
+          "She lowers her voice as rain strikes the tall narrow windows.",
+          "A lantern flickers along the wet stone gallery."
+        ],
+        "quantifier": [
+          "{\"characters_present\":[\"aria\"],\"movement\":{\"destination\":null}}",
+          "{\"characters_present\":[\"aria\"],\"movement\":{\"destination\":null}}",
+          "{\"characters_present\":[\"aria\"],\"movement\":{\"destination\":null}}"
+        ],
+        "memory": [
+          "{\"entries\": [{\"from\": 1, \"to\": 99, \"time\": \"Day 1, dawn\", \"place\": \"Great Hall\", \"took_part\": [\"Leon\", \"Aria\"], \"others\": [], \"what_happened\": \"Leon arrived in the Great Hall and spoke with Aria about the sunstone beneath the floor.\"}], \"card_changes\": [{\"card\": \"Aria\", \"field\": \"scenario\", \"replaces\": \"Guards the gate for Leon.\", \"text\": \"Escorts Leon inside the keep.\", \"message\": 1}]}",
+          "{\"entries\":[{\"from\":1,\"to\":99,\"time\":\"Day 1\",\"place\":\"Hall\",\"took_part\":[\"Leon\",\"Aria\"],\"others\":[],\"what_happened\":\"Summary.\"}],\"card_changes\":[]}"
+        ]
+      },
+      "steps": [
+        {
+          "path": "/action",
+          "form": {
+            "command": "I ask Aria about Sera."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "I wait by the hearth."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "I walk the gallery. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. "
+          }
+        }
+      ],
+      "recordings": [
+        {
+          "output": "lore_placement.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 1
+          },
+          "format": "pretty-utf8-nl"
+        },
+        {
+          "output": "memory_writer.request.json",
+          "capture": {
+            "kind": "memory",
+            "occurrence": 0
+          },
+          "format": "pretty-utf8-nl"
+        },
+        {
+          "output": "budget_cut.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 2
+          },
+          "format": "pretty-utf8-nl"
+        }
+      ]
+    },
+    {
+      "name": "s8_rewrite_memory_cut",
+      "world": "proof_lore",
+      "persona": "leon",
+      "seed": "inputs/state_s8.json",
+      "connection": {
+        "id": "opencode-go-deepseek-v4.1-flash",
+        "provider": "ollama",
+        "model": "rec-model",
+        "max_context_tokens": 8192,
+        "max_history_tokens": 650,
+        "max_output_tokens": 256
+      },
+      "game_settings": {
+        "narrator_mode": "novel",
+        "narrative_perspective": "third",
+        "narrative_tense": "past",
+        "system_preset_id": "system_default",
+        "quantifier_preset_id": "quantifier_default",
+        "impersonate_preset_id": "impersonate_default",
+        "options_preset_id": "options_default",
+        "authors_note": "Keep the mood tense and hushed."
+      },
+      "replies": {
+        "narration": [
+          "Aria checks the latch while mentioning the sunstone sealed below the floor.",
+          "She lowers her voice as rain strikes the tall narrow windows.",
+          "A lantern flickers along the wet stone gallery.",
+          "Revised lantern draft."
+        ],
+        "quantifier": [
+          "{\"characters_present\":[\"aria\"],\"movement\":{\"destination\":null}}",
+          "{\"characters_present\":[\"aria\"],\"movement\":{\"destination\":null}}",
+          "{\"characters_present\":[\"aria\"],\"movement\":{\"destination\":null}}"
+        ],
+        "memory": [
+          "{\"entries\": [{\"from\": 1, \"to\": 99, \"time\": \"Day 1, dawn\", \"place\": \"Great Hall\", \"took_part\": [\"Leon\", \"Aria\"], \"others\": [], \"what_happened\": \"Leon arrived in the Great Hall and spoke with Aria about the sunstone beneath the floor.\"}], \"card_changes\": [{\"card\": \"Aria\", \"field\": \"scenario\", \"replaces\": \"Guards the gate for Leon.\", \"text\": \"Escorts Leon inside the keep.\", \"message\": 1}]}",
+          "{\"entries\":[{\"from\":1,\"to\":99,\"time\":\"Day 1\",\"place\":\"Hall\",\"took_part\":[\"Leon\",\"Aria\"],\"others\":[],\"what_happened\":\"Summary.\"}],\"card_changes\":[]}"
+        ]
+      },
+      "steps": [
+        {
+          "path": "/action",
+          "form": {
+            "command": "I ask Aria about Sera."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "I wait by the hearth."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "I walk the gallery. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. "
+          }
+        },
+        {
+          "path": "/rewrite",
+          "form": {
+            "message": "$last_narration",
+            "request": "Make the lantern flicker more dimly."
+          }
+        }
+      ],
+      "recordings": [
+        {
+          "output": "rewrite_memory_cut.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 3
+          },
+          "format": "raw"
+        }
+      ]
+    },
+    {
+      "name": "s9_event_retrigger",
+      "world": "proof_triggers",
+      "persona": "leon",
+      "seed": "inputs/state_s9.json",
+      "connection": {
+        "id": "opencode-go-deepseek-v4.1-flash",
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "reasoning_effort": "low",
+        "max_context_tokens": 8192,
+        "max_history_tokens": 4096,
+        "max_output_tokens": 256
+      },
+      "replies": {
+        "narration": [
+          "Aria stops beside the tall window and listens to the silence.",
+          "Above Leon, the heavy iron bell swings once and lets out a low bronze note.",
+          "A second tremor shakes the iron bell as dust drifts over the flagstones."
+        ],
+        "quantifier": [
+          "{\"characters_present\": [\"aria\"], \"movement\": {\"destination\": null}}",
+          "{\"characters_present\": [\"aria\"], \"movement\": {\"destination\": \"vault\"}}",
+          "{\"characters_present\": [\"aria\"], \"movement\": {\"destination\": \"vault\"}}"
+        ]
+      },
+      "steps": [
+        {
+          "path": "/action",
+          "form": {
+            "command": "I pause beside the hearth."
+          }
+        },
+        {
+          "path": "/history/delete",
+          "form": {
+            "message": "$last_event_narration"
+          }
+        },
+        {
+          "path": "/retrigger",
+          "form": {
+            "message": "$last_narration"
+          }
+        }
+      ],
+      "recordings": [
+        {
+          "output": "event_narration.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 1
+          },
+          "format": "pretty-escaped"
+        },
+        {
+          "output": "retrigger.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 2
+          },
+          "format": "pretty-escaped"
+        }
+      ]
+    },
+    {
+      "name": "objectives",
+      "world": "proof_objectives",
+      "persona": "leon",
+      "seed": "inputs/state_objectives.json",
+      "connection": {
+        "id": "opencode-go-deepseek-v4.1-flash",
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "reasoning_effort": "low",
+        "max_context_tokens": 8192,
+        "max_history_tokens": 4096,
+        "max_output_tokens": 256
+      },
+      "game_settings": {
+        "narrator_mode": "novel",
+        "narrative_perspective": "third",
+        "narrative_tense": "past",
+        "system_preset_id": "system_default",
+        "quantifier_preset_id": "quantifier_default",
+        "impersonate_preset_id": "impersonate_default",
+        "options_preset_id": "options_default",
+        "authors_note": "Keep the atmosphere tense and quiet."
+      },
+      "replies": {
+        "narration": [
+          "Leon steps toward the hearth as sparks curl up the flue."
+        ],
+        "quantifier": [
+          "{\"characters_present\": [\"maren\"], \"movement\": {\"destination\": null}, \"objective_done\": false}"
+        ],
+        "options": [
+          "<Suggestion>Pull up a stool.</Suggestion>\n<Suggestion>Order hot broth.</Suggestion>\n<Suggestion>Watch the door.</Suggestion>"
+        ]
+      },
+      "steps": [
+        {
+          "path": "/action",
+          "form": {
+            "command": "I step closer to the hearth."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "/options"
+          }
+        }
+      ],
+      "recordings": [
+        {
+          "output": "objective_narration.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 0
+          },
+          "format": "pretty-escaped-nl"
+        },
+        {
+          "output": "objective_quantifier.request.json",
+          "capture": {
+            "kind": "quantifier",
+            "occurrence": 0
+          },
+          "format": "pretty-escaped-nl"
+        },
+        {
+          "output": "objective_options.request.json",
+          "capture": {
+            "kind": "options",
+            "occurrence": 0
+          },
+          "format": "pretty-escaped-nl"
+        }
+      ]
+    },
+    {
+      "name": "worlds_page",
+      "world": "death_flag",
+      "persona": "leon_blackwood",
+      "connection": {
+        "id": "opencode-go-deepseek-v4.1-flash",
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "reasoning_effort": "low"
+      },
+      "replies": {
+        "narration": [
+          "[MockNarration] I open the **cell door** and whisper, \"Wait here\" -- stay calm.",
+          "[MockNarration] I inspect the *iron chains* and check the lantern's glow."
+        ],
+        "quantifier": [
+          "[Continuation: dummy]",
+          "[Continuation: dummy]",
+          "[Continuation: dummy]",
+          "[Continuation: dummy]"
+        ],
+        "options": [
+          "<Suggestion>Option one from the mock.</Suggestion>\n<Suggestion>Option two from the mock.</Suggestion>\n<Suggestion>Option three from the mock.</Suggestion>"
+        ]
+      },
+      "steps": [
+        {
+          "path": "/action",
+          "form": {
+            "command": "I open the **cell door** and whisper, \"Wait here\" -- stay calm."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "I inspect the *iron chains* and check the lantern's glow."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "/options"
+          }
+        }
+      ],
+      "recordings": [
+        {
+          "output": "worlds.html",
+          "capture": {
+            "screen": "worlds"
+          },
+          "format": "page"
+        }
+      ]
+    }
+  ]
+}

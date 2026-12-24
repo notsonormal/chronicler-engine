@@ -1,7 +1,7 @@
 # Build: record the prompts that Rust sends
 
 Type: build
-Status: claimed
+Status: resolved
 Blocked by: 44
 
 ## Question
@@ -28,3 +28,14 @@ Can one command record what the Rust program at any commit sends to the model an
 ## Done when
 
 One command gives the 34 files and the `worlds` page at `0ca44729` with no difference, or with each difference explained. A second run gives the same files. The throwaway worktree is gone. No Go code changes.
+
+## Answer
+
+Done on 2026-12-24. The script and its README are in `work/wayfinder-maps/go-port/assets/record-prompts/`: `python3 record_prompts.py <Rust commit> <output folder> --compare <folder>`.
+
+- **Rust:** at `0ca44729` the 34 requests and the Worlds page equal today's files byte for byte, in three runs. It also ran at `84049670`, where 29 of the 35 files change.
+- **Go:** the same script drives the Go program (the README has the command). At Go `209a1c3` the running program sends all 34 requests byte for byte as Rust does. Before this, only the prompt builders of Go were compared.
+- **The page** differs between the programs only in white space between tags, which `TestScreenPartDOMParityAgainstRust` ignores.
+- **Known difference, left as it is:** `/debug/state` names the kind of a Message in another form (`narration` in Go, `Narration` in Rust). The script reads both.
+- **To add a request:** one entry in `recordings.json`. A request of a new kind that has no canned reply stops the run.
+- **Clean up at the end of the catch-up:** the build folder `~/.cache/chronicler-targets/record-prompts-d88cc862` (3.6 GB).

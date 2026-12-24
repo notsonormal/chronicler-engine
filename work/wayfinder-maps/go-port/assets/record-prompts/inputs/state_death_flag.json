@@ -1,0 +1,7 @@
+{
+  "comment": "The Game that the Rust requests were recorded from: the Death Flag opening, with the shipped data/ folder. The Narration and the Quantifier reply are the files next to this one.",
+  "world": "death_flag",
+  "persona": "leon_blackwood",
+  "action": "I look around the dungeon cell and ask Alec quietly what he knows about this place.",
+  "narration_connection_env": {"OPENCODE_GO_API_KEY": "recorded"}
+}
