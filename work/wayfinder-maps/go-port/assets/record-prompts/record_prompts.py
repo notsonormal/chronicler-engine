@@ -59,6 +59,8 @@ def classify_request(body: dict) -> str:
     contents = [m.get("content", "") for m in messages if isinstance(m, dict)]
     first = str(contents[0]) if contents else ""
     joined = "\n".join(str(c) for c in contents)
+    if "<ObjectiveCheck>" in joined:
+        return "objective_check"
     if "<AvailableRooms>" in joined or "You are a scene quantifier" in first:
         return "quantifier"
     if "<PreviousEntry>" in joined and "<Messages>" in joined or "You write the memory entries" in first:
@@ -88,6 +90,9 @@ class FakeModel:
             reply_text = None
             if queue:
                 reply_text = queue.pop(0)
+            elif kind == "objective_check":
+                # No Objective is done. A program that does not make this call records the same.
+                reply_text = "[]"
             else:
                 kinds = [(call["index"], call["kind"]) for call in self.calls]
                 message = (

@@ -1,7 +1,7 @@
 # Build: run the Objective check in the Job
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 51
 
 ## Question

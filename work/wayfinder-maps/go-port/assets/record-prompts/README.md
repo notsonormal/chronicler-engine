@@ -56,8 +56,10 @@ Rust `0ca44729` versus Go `rust-catch-up`, that normalization makes the two
 worlds pages equal; the raw files differ only in that whitespace.
 
 Each HTTP POST to the fake model server is classified as narration, quantifier,
-options or memory from its prompt text, and the next queued reply of that kind is
-returned. The fake server accepts any path under the connection's base URL, so it
+options, memory or objective_check from its prompt text, and the next queued reply
+of that kind is returned. An objective_check call with no queued reply gets `[]`:
+no Objective is done, so a program that does not make the call records the same
+requests. The fake server accepts any path under the connection's base URL, so it
 works for the OpenAI-compatible providers. Missing replies and failed jobs fail the
 run instead of being hidden.
 

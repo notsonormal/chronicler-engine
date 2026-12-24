@@ -1,7 +1,7 @@
 # Build: the settings and the storage of the Objective check
 
 Type: build
-Status: claimed
+Status: resolved
 Blocked by: 50
 
 ## Question
@@ -35,3 +35,12 @@ At `bb8e6d56` The PK Girl has neither the old nor the new keys of day 2. So Game
 ## Done when
 
 The done-when of a slice in [ticket 28](28-build-catch-up-with-rust-changes-since-the-last-sync.md) holds, except the three skipped scenarios. The old database of [ticket 47](47-build-open-a-database-of-an-older-version.md) keeps its custom preset and its LLM messages, and shows the new Role in the settings.
+
+## Answer
+
+Yes. Done on 2026-12-24, merged into the Go branch `rust-catch-up` as `5a77ea5`. The full gate passed with 219 browser tests.
+
+- **Proof:** the running Go program sends all 59 recorded requests byte for byte as Rust `bb8e6d56` does.
+- **Old databases:** migration 10 (`convert_objective_check.go`) makes the tables of the presets and the LLM messages again and moves every row with its id. The reviewer killed the program 16 times during the conversion and limited the file size twice: each time the rows were the same, or the old version was intact. With 20,000 LLM messages of 60 KB (1.2 GB) it takes 20 s and needs about 1.2 GB of free disk space, once.
+- **Differs from Rust:** a preset of the wrong kind is refused with 400 (Rust accepts it). An Agent list that cannot be read stays and is logged (Rust does not start).
+- **For the player until ticket 52:** the settings page describes the Objective check, but no call is made yet.
