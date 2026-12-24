@@ -1,7 +1,7 @@
 # Build: open a database of an older version
 
 Type: build
-Status: claimed
+Status: resolved
 Blocked by: 43
 
 ## Question
@@ -37,3 +37,13 @@ A copy of the file before a conversion, and a way back to an older version.
 ## Done when
 
 The test passes on Go `main`, and it fails when `markAuthoredSwipes` is left out. The dump is text, holds no key and no local path, and `scripts/public_check.sh` passes. This ticket can merge into Go `main` on its own.
+
+## Answer
+
+Done on 2026-12-24: merged into the Go branch `rust-catch-up` at `209a1c3` (commit `7480c5c`). `TestAnOlderDatabaseOpensWithItsGamesAndPlays` (`internal/bootstrap/old_database_test.go`) opens `testdata/old_version_5.sql` with the product's own start-up, checks the stored facts after the conversions, loads the screen of each Game and plays an Action in each.
+
+- **The file** was written by the program at `022fb62` (schema version 5) and holds five Games. The fifth is one more than planned: a shipped World that the player edited in place. The test of ticket 43 covered that case, and the first version of the new test did not.
+- **How to make the file again:** `~/.local/share/chronicler-evidence/go-port/old-database/`.
+- **How a later ticket extends it:** add a line to the `facts` table. It runs on the converted database.
+- **Proof that it can fail:** seven planted faults each failed it. Among them were no conversion, the shipped Scenario count instead of the stored one, and lost LLM messages, history or Objective states.
+- The old rule of Go `CODING_STANDARDS.md` against backward compatibility now makes an exception for stored data.
