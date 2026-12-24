@@ -31,3 +31,15 @@ Use `/grilling` and `/lplan`. Words are from `CONTEXT.md`.
 ## Output
 
 The chosen testing mechanism under `## Answer` and the build ticket it asks for.
+
+## Comments
+
+### 2026-12-24 — What the test and trial audit adds
+
+The [audit](../../../wiki/reports/test-and-trial-audit-2026-12-23.md) read the trials of 2026-12-09 to 2026-12-23. The agent of the audit recommends to take this ticket first. The owner has not decided that.
+
+- **Why it matters more now.** Whole-Game decisions often rest on one Game for each setup, because a late scene takes a long Game to reach. Two Games with the same setup gave 36 % and 43 % second-person slips. Several short Games from the same late point show that spread, and one long Game hides it.
+- **It can be cheap (known).** Ticket 63 played 16 short Games from a Scenario for $0.08, about one minute each. Tickets 56 and 58 played 8 to 40 Cycles for each Game to reach the scene under test.
+- **A fifth option.** Start a new Game from a real pack at Message N. Its history, memory and Objectives were really played, so nobody has to invent them. It needs an import in the engine, which can only export today. `chronicler export` of the Go version writes one Game as JSON.
+- **A related gap.** Agents have written their own scripts to play given Inputs at least four times (`hand.py`, `play63.py`, `probe15.py`, `drive47.py`). A start from a late point needs the same step after it.
+- **To decide with the owner.** Whether to build it for Rust at all, because Go replaces Rust soon.

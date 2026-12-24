@@ -2,7 +2,7 @@
 
 Type: build
 Status: claimed
-Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 35, 40, 41, 42, 43
+Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 35, 40, 41, 42, 43, 54
 
 ## Question
 
@@ -67,3 +67,7 @@ They waited for the switch so that nobody writes a Rust test for them first. Go 
 3. Add the `/screen` consistency scenario from the Answer of [ticket 22](22-build-review-and-harden-go-architecture.md), drift 6.
 4. Add scenarios for the rules R1 to R18 of [the catch-up report](../assets/rust-catch-up.md), section 4. Proposed texts are there, and ticket 28 writes their Go tests.
 5. Fix [issue 103](../../../issues/pending/103-bug-scroll-anchoring-unpins-the-story-log-while-images-load.md): the story log stops short of its end while images load. It is one CSS rule and its test.
+
+### 2026-12-24 — The trial tools get a ticket of their own
+
+[Ticket 54](54-build-move-the-trial-tools-to-the-go-version.md) now holds the merge of `origin/go-port/18-trial-export`, which item 5 of the owner list above names. It also makes the replays read the Go data. Without it, a replay after the switch tests the presets of the archived repo in silence. Tickets [55](55-build-repair-the-go-tests-that-cannot-fail.md) and [56](56-build-the-go-gate-keeps-its-log-and-times.md) come from the same audit and do not hold up the switch.
