@@ -1,7 +1,7 @@
 # Build: remove the methods that only tests call
 
 Type: build
-Status: claimed
+Status: resolved
 Blocked by: 41
 
 ## Question
@@ -26,9 +26,15 @@ Does every method of the Go product have a caller in the product, and does the g
 
 The list is empty or each name left has a reason, and a planted method that only a test calls fails the gate, or the Answer says why no check was added.
 
+## Answer
+
+Done on 2026-12-24: merged into Go `main` at `ad4735d`. The comment below holds what was compared, deleted and fixed. Four names stay, each with a reason in `KeptForTests`, and a planted method that only a test calls fails the gate.
+
+One change came after that comment. The owner wants older Go databases to keep working, so migration 6 now marks the author's opening Swipes of each saved Game. Without it, their openings would have lost their images. A migration can now convert stored data in Go (`internal/adapters/storage/sqlite/convert.go`). The full gate passed in 201 s with 219 browser tests.
+
 ## Comments
 
-- **2026-12-23, built on Go branch `no-test-only-methods` (`6d76fd3`), not merged yet.** The full gate passed in 191 s with 219 browser tests and trace validation. An independent review found no blocker. Its findings are fixed, except one harmless old pattern: a stored change moves the revision by two.
+- **2026-12-23, built on Go branch `no-test-only-methods` (`6d76fd3`).** The full gate passed in 191 s with 219 browser tests and trace validation. An independent review found no blocker. Its findings are fixed, except one harmless old pattern: a stored change moves the revision by two.
   - **Compared with the product.** Three differences were faults:
     - **A model's text could count as the author's.** Go guessed which Swipes of the opening the World's author wrote from the number of Scenarios that the World has now. After a World gained a Scenario, a Retry of the opening could load images from another site, and the next Retry started from its state. Rust stores this on each Swipe, and now Go does too (`Authored`, migration 6). A comparison of the two database schemas found no other lost field.
     - **A failed write hid its cause.** A reset, an edit, a delete and a Swipe switch named no cause in the answer or in the log. `screen.md` Scenario 21 asks for it.

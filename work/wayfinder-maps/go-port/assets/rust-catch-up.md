@@ -6,12 +6,14 @@ Research for [ticket 44](../issues/44-research-what-go-needs-to-catch-up-with-ru
 - **[K]** = known: I read the code, or ran it. **[I]** = inferred. **?** = I don't know.
 - Rust paths are under `src/`. Go paths are under `internal/`.
 
-> **Checked by the coordinator on 2026-12-24.** The sync steps, the `CHECK` constraints, `mock.KindOf`, `!isEvent` and rule R1 match the code. Four points changed, and [ticket 28](../issues/28-build-catch-up-with-rust-changes-since-the-last-sync.md) holds the result:
+> **Checked by the coordinator on 2026-12-24.** The sync steps, the `CHECK` constraints, `mock.KindOf`, `!isEvent` and rule R1 match the code. The tickets of [the catch-up](../issues/28-build-catch-up-with-rust-changes-since-the-last-sync.md) win where they differ from this report:
 >
-> - **R1 is a fault that Go has today, not only a risk of slice 4.** With a failed or switched-off Quantifier, no Trigger fires in Go. Reproduced with a test. It is now step 1.
-> - **How the recordings were made is known.** Five of the scripts were recovered. See ticket 28.
-> - **No migration.** An older Go database is refused, so sections 3 (B4, Storage) and 6 (Database) describe work that is not needed: no table is rebuilt and nothing is seeded into an old database.
-> - **No Rust work first.** The end is `8c4dbd92` exactly. The scenarios and the scroll fix of section 8 wait until Go owns the files.
+> - **R1 is a fault that Go has today, not only a risk of slice 4.** Reproduced with a test. It is ticket 45.
+> - **How the recordings were made is known.** Five of the scripts were recovered. See ticket 46.
+> - **Question 1 is answered: no refusal** (owner, 2026-12-24). An older Go database is converted. So R15 does not hold for Go, and tickets 48 to 51 name each conversion.
+> - **Question 2 is answered:** the end is `8c4dbd92` exactly. The scenarios and the scroll fix of section 8 wait until Go owns the files.
+> - **Slice 4 is split the other way round:** first the settings and the storage (ticket 51), then the call in the Job (ticket 52), because the call needs the new Role in the storage.
+> - **Missed by the report:** The PK Girl no longer has the Objectives `the_card_in_the_plaza`, `the_cafe` and `the_evening_at_monikas`, so a saved Game can point at one of them. And two sentences moved from the shipped System presets into the Worlds, so a stored World would lose them.
 
 ## 1. The answer
 

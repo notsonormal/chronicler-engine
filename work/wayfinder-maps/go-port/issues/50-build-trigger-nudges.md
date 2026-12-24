@@ -1,0 +1,31 @@
+# Build: Trigger nudges
+
+Type: build
+Status: open
+Blocked by: 49
+
+## Question
+
+Can a Trigger hold a nudge in Go, a hint that the narrator may bring up, as in Rust `2a33aaa0`?
+
+## Context
+
+- **Rows of the [report](../assets/rust-catch-up.md):** B3, rules R9, R10, R12, R17 and R18, and the nudge half of R11. Scenarios: `triggers` 10 and 11 (new). Read the shared rules in [ticket 28](28-build-catch-up-with-rust-changes-since-the-last-sync.md) first.
+- **Sync:** `2a33aaa0`. **Size:** 250 to 350 lines of production Go (inferred).
+- **Go today has nothing [K].** `world.ValidateTriggerFields` refuses a Trigger with no event name, so the Trigger editor could not even save a nudge. The PK Girl gets 14 nudges with the sync of [ticket 51](51-build-settings-and-storage-of-the-objective-check.md), and 16 with the last sync.
+
+## Plan
+
+1. Sync, add a nudge request to the recordings, and record.
+2. Domain first: which nudges are due, counted from the state at the start of the turn. Copy the cases of `src/domain/model/utils/nudge_rules_tests.rs`.
+3. The `<Nudge>` layer after `</Objective>`. Options get it. Impersonate, a Draft of a typed Input and a Rewrite of an Input do not.
+4. The Trigger editor keeps both nudge fields. The export gains `narration_count` and `nudge_first_shown`.
+5. **Convert stored Games (migration 9).** The new count of a Swipe state is the number of ordinary Narrations of the Game up to its Message. Rust does not count an event Narration or an Impersonate (`game_rules.rs::apply`, `Kind::Narration`). Check there what a Retry of the opening counts. Stored Triggers need nothing.
+
+## Main risk
+
+The schedule: an error of one turn is easy to make and hard to see.
+
+## Done when
+
+The done-when of a slice in [ticket 28](28-build-catch-up-with-rust-changes-since-the-last-sync.md) holds, and the old database of [ticket 47](47-build-open-a-database-of-an-older-version.md) shows the right count in each Game.
