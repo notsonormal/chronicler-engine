@@ -1,7 +1,7 @@
 # Prepare the two pilot tickets
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
