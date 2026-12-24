@@ -30,6 +30,13 @@ Does the Go version do everything that Rust `main` does at the moment this ticke
   Then the narrator prompt holds a <LoadedLore> block with the Character card and both Lore entries
   And it holds no keyed entry that the start does not name
   ```
+- **Add one scenario to Rust `docs/specs/story_log.md` before the sync (coordinator, 2026-12-23).** The specs do not say what happens when a World gains a Scenario during a Game, and Go had it wrong ([ticket 43](43-build-remove-the-methods-that-only-tests-call.md)). It changes no rule: Rust does this. Go's test is `TestAnOpeningRetryShowsNoImageAfterTheWorldGainsAScenario`. Proposed text:
+
+  ```gherkin
+  Given a Game whose opening Narration has a Retry, and the text of that Retry holds an image line
+  When the client adds a Scenario to the World of the Game
+  Then the opening .log-entry shows no image
+  ```
 - **One rule turned around (known, owner decision of 2026-12-21, [new-worlds ticket 45](../../new-worlds/issues/45-build-fix-quantifier-event-room-lag-and-added-room-region.md)).** An event Narration now moves the player like any other Narration. So do a Retrigger, an event Retry, and a Draft used on an event Narration. The Go design still says the opposite in `../assets/d1/spec.md` ("does not move the player"). Do not undo the new rule.
   - Changed scenarios: `retrigger` 2 and 10, `swipe_new` 11 and 32 (and invariant I.6), `rewrite` 16, `actions` 44, `story_log` 28.
   - New Quantifier data: the prompt has `<AvailableRegions>` and a `region` on each `<Room>`. The answer may hold `new_room_region`.
