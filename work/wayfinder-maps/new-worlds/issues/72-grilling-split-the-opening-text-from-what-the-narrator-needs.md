@@ -34,7 +34,7 @@ Should a Scenario have two texts: the opening that the player reads, and a start
 ## Questions to settle
 
 1. **The name.** "Scenario" is our word for the whole starting state, and SillyTavern uses it for this text. "Start premise" is the owner's.
-2. **Does a player who starts at a later chapter get a recap?** He needs to know who Laurie and Ethan are. A list of names does not tell him. Recommended: yes, two or three sentences in the opening text.
+2. ~~Does a player who starts at a later chapter get a recap?~~ **Decided (owner, 2026-12-24): yes.** The opening text of a later chapter has two or three sentences on who these people are and what happened.
 3. **Which calls read it?** Recommended: every call that reads the opening Narration today.
 4. **Swipes.** The opening Narration has one Swipe for each Scenario. The premise must follow the active Swipe.
 5. **An edited opening.** When the player rewrites the opening Narration, does the premise stay?
