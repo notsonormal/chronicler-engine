@@ -1,7 +1,7 @@
 # Improve the second pick
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 14, 19, 20
 
 ## Question
@@ -45,3 +45,7 @@ Hard set, 36 answers per round: right answers and, in brackets, the median numbe
 On the second hard set, `be268ed` has 100% right with 9 actions.
 
 The independent reviewer could say in his own words what an Action does, from this page alone. But the comparison with the old app gave false alarms. [Ticket 15](15-task-improve-the-first-pick.md) says more about the check of the statements.
+
+## Answer
+
+The loop was stopped on 2026-12-23, and not by its rule. The owner used "live story" on the newest merge and found it a bit interesting. It still shows too much of the call stack. After his comments, commit `d028682` made it open on the app alone and connected its chat to the page. More rounds would not help, because the fault is the idea and not the page: [Where this stands](../map.md#where-this-stands).

@@ -1,0 +1,54 @@
+"""Measures the shape of the Go app: its packages and the calls between them. No model is involved.
+
+Run in /workspace/code-map:  python3 shape.py.txt <commit> [<newer commit>]
+Reads cache/index/<commit>*.json (made by `codemap index <commit>`).
+"""
+import collections, glob, json, sys
+
+
+def load(commit):
+    index = json.load(open(glob.glob(f"cache/index/{commit}*.json")[0]))
+    short = lambda p: p.replace("internal/", "")
+    # Left out: tests, test helpers, and the package initializers that Go generates.
+    funcs = {f["id"]: f for f in index["functions"]
+             if not f.get("test") and not f.get("generated") and "testkit" not in f["pkg"]}
+    lines = set()
+    for c in index["calls"]:
+        a, b = funcs.get(c["from"]), funcs.get(c["to"])
+        if c.get("test") or c["certainty"] != "certain" or not a or not b:
+            continue
+        # A call into a function literal is a callback and draws no line.
+        if a["pkg"] != b["pkg"] and not b.get("parent"):
+            lines.add((short(a["pkg"]), short(b["pkg"])))
+    return lines, {short(f["pkg"]) for f in funcs.values()}
+
+
+def implied(lines):
+    """The lines whose two ends are also joined by a longer route."""
+    after = collections.defaultdict(set)
+    for a, b in lines:
+        after[a].add(b)
+
+    def longer(a, b):
+        todo = [x for x in after[a] if x != b]
+        seen = set(todo)
+        while todo:
+            x = todo.pop()
+            if x == b:
+                return True
+            new = after[x] - seen
+            seen |= new
+            todo += new
+        return False
+
+    return {(a, b) for a, b in lines if longer(a, b)}
+
+
+lines, packages = load(sys.argv[1])
+print(len(packages), "packages,", len(lines), "connections,", len(lines - implied(lines)), "without the implied ones")
+if len(sys.argv) > 2:
+    new_lines, new_packages = load(sys.argv[2])
+    print("new packages ", sorted(new_packages - packages))
+    print("gone packages", sorted(packages - new_packages))
+    print("new lines    ", sorted(new_lines - lines))
+    print("gone lines   ", sorted(lines - new_lines))

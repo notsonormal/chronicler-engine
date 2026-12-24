@@ -1,7 +1,7 @@
 # Improve the first pick
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 14, 18, 20
 
 ## Question
@@ -46,3 +46,7 @@ Hard set, 36 answers per round: right answers and, in brackets, the median numbe
 On the second hard set, the last three versions are equal: 100% right with 6 actions.
 
 **The test does not see false statements.** On 2026-12-23 an independent reviewer used both pages as the owner would. Both had about 100% right answers, and both made wrong statements about callers, requests and the old version. For example, "runs in 8 requests" stood on a function that no request runs any more. The coordinator checked three of these statements against the data, and they were wrong. So the next round repairs the statements and adds a check for them, before any other improvement. The first versions share the reader, so they have the same fault with callers.
+
+## Answer
+
+The loop was stopped on 2026-12-23, and not by its rule. The owner used "review" on the newest merge and found it not useful at all: too much detail, and easier to read the code itself. The coordinator suggests that "review" is dropped. The last version is `f7283fb`. More rounds would not help, because the fault is the idea and not the page: [Where this stands](../map.md#where-this-stands).

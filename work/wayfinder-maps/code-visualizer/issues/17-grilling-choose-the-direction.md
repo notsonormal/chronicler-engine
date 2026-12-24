@@ -26,6 +26,10 @@ The owner has chosen, and the choice is in the Answer. The real tool then gets i
 - The reviewer thinks that the owner needs one page and not two: live story as the front door, with the text of review as its view of a branch. This is the owner's decision.
 - Right answers in the test are no proof that a page tells the truth. An independent reviewer found wrong statements on pages with 100% right answers. The results page must say this.
 
+## The owner's first answer
+
+He used both picks on 2026-12-23. He wants neither as it is, and the reason holds for all prototypes. Nothing is chosen. Start from [Where this stands](../map.md#where-this-stands) and not from the scores or the question of one page or two.
+
 ## The hidden final check
 
 The check ran once, on 2026-12-23, with code-map commit `c5498c9`. 20 questions, 3 runs each. Each cell has the share of right answers and the median number of actions of the right answers.

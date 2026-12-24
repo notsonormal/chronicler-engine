@@ -7,10 +7,94 @@ Status: open
 
 The owner has one results page and can choose a direction from it. The page shows every prototype of a tool that draws the real Go code of Chronicler Engine, with its scores and screenshots, and links to each running prototype. The best two prototypes are improved until the owner can use them on a real branch. The map ends when the owner chooses what to keep ([ticket 17](issues/17-grilling-choose-the-direction.md)).
 
+## Where this stands
+
+Written after the owner used the pages, on 2026-12-23 and after. Where this section and a later one differ, this section is newer. Claims are marked K (known), I (inferred) or G (guessed).
+
+**In short:** no prototype is what the owner wants. The work has stopped, and no direction is chosen. The two sections "What the coordinator thinks" and "The idea that is not tested" are the coordinator's view, and the owner has not agreed to them.
+
+### What the owner said
+
+His words, in the order he said them. The first four are from Pi session `01a29b72-94a2-731b-bbd7-99f14e38c0f6`, before the map.
+
+1. The start of the idea: "You would point it at the code, and it would basically show you all the top-level classes. You could click down on them, and it would show you the call graph." A generated HTML page is "just a reading of the code, not a dive into the code".
+2. The chat: he clicks on something and says "explain this", or Claude explains with the picture: "select different parts, color things, draw on things, and highlight things". He gave Lavish as the model for this, with a choice of model and effort level.
+3. The purpose: "It's not like I don't understand the code, so you need to quiz me". He wants to see the high-level design of the code "to make sure it is aligned with my understanding", and to keep that understanding while the code changes. A diff between versions is one useful part of that.
+4. "An actual view of the actual classes and functions [...] and how everything actually connects to each other. So it shouldn't be built based on the documentation or the design".
+5. After he used the two picks: "review" is "not useful at all" and "super super detailed", and it is easier to open the project and read the code. Its sections "what is useful" and "what has changed" seem meaningless. "Live story" is "a bit interesting".
+6. The work "hyperfocused on the changes and change diff". The other prototypes were dropped without a word to him, and so was the AI chat.
+7. The scores do not matter: "what's important is whether they are useful for me".
+8. The main problem: the pages use the call stack, so they show too much detail. That is "a slightly uglier and worse way" to navigate the code than an IDE. This holds for every prototype, and less for "live story".
+9. A page made from the app's saved data (what the Narrator was given, what the Quantifier decided, what changed in the Game) made no sense to him. That idea is dropped.
+10. The other tools read the code and let an LLM generate the picture from it. He does not want that.
+
+### What the coordinator thinks
+
+- **The rule of the map led to the wrong level** (I). "Every box is a real package, type or function" stops invented pictures, and that part is right. But every builder read it as "show the functions and their calls". So eight prototypes were eight layouts of one list of calls.
+- **An IDE shows one place at a time** (I). A picture is worth having only when it shows the whole shape at once. One Send makes about 3,200 calls (K), and a screen holds a few dozen boxes (G). So the picture cannot be made of calls.
+- **An LLM may choose where to look, and never what exists** (I). This joins points 2, 4 and 10: a program draws the parts and the connections, and Claude only selects, colours and marks them. The chat commands of the prototypes already work this way.
+- **The first tool should have been tried on the owner's code before anything was built** (I). No existing tool except `go-callvis` was run on the Go app.
+- **The test measured the wrong thing** (K). It measured how fast a model finds an answer. It did not see false statements, and it did not see that the owner has no use for the pages. Do not use it to choose a direction.
+- **Task 1 (what did this branch change) took over** (K). Every prototype except the zoomable map opened on a comparison and could not show the app by itself. A change makes sense only on top of a picture that the owner already knows (I).
+
+### The idea that is not tested
+
+Show the shape of the app: its parts, and which part calls which. Opening a part shows its classes, and then their functions. Reading code stays in the IDE. A branch shows as a change of the shape. Claude marks things on the picture from the chat beside it.
+
+It has not been drawn. The cheapest test is one page with today's app and one large merge marked on it, without a chat. If it neither confirms nor corrects what the owner has in his head, drop the idea.
+
+What was measured, all with a program and no LLM (K, [script](assets/shape-measurement/shape.py.txt), Go `3a65cc7`):
+
+- **Classes are too thin as the top level in Go.** 27 classes do the work: structs with methods that hold an interface or another such class. They hold 8,552 of 23,960 lines in functions, 36%. The prompt and the Game rules, for example, are mostly plain functions. So the top level is the package, with its classes and loose functions inside.
+- **The app has 38 packages and 140 connections between them.** 41 connections stay when a line is left out because a longer route already joins its two ends. Without `internal/domain`, there are 29 packages and 73 connections.
+- **One Send** (`346d68d`) runs 386 functions, and these belong to 21 packages.
+- **The merge `f4670ce`** (155 files, +4,710 and −3,906 lines) becomes four statements. The web server no longer calls the storage code directly: `expandUser` in `action.go` did. Start-up wiring moved from `bootstrap` to the new package `wiring`. `jobsteps` replaced `jobbridge`. The package `errtext` is new.
+- **The merges `5e63213` and `3a65cc7` barely touch the shape:** one new connection and none.
+
+Limits and traps:
+
+- The shape shows structure and not behaviour. A changed rule inside one part shows only as "this part changed".
+- The lines that are left out matter. The lost connection from the web server to storage is one that a longer route also joins, so a view must compare all connections and always draw a changed one.
+- Two pairs of packages call each other: `httpkit` with `server`, and `calls` with `jobsteps`. In such a loop, one new connection changes which lines are left out: 45 lines at `17f3ecc` and 41 at `3a65cc7`. The rule needs a fix for loops before a picture can stay stable.
+- Leave out the package initializers that Go generates. They add false connections, such as `markdown` to `jobsteps`. Treat a call into a function literal as a callback, or the arrows point the wrong way.
+- A call through an interface counts as a connection to the real type behind it. So `catalogue` shows a line to `sqlite`, although its code names only `ports.Store`.
+
+### Questions for the owner
+
+- Is the package the right top level, or does he think of the app in other parts?
+- Does he want a change view at all, or first only the app as it is?
+- When did he last feel out of touch with the code, and what did he want to find out? He was asked this and has not answered.
+
+### Other tools
+
+From the first conversation, with what each lacks. K from their READMEs; only `go-callvis` was run. More tools are in the [report](assets/existing-tools-report.md).
+
+| Tool | What it does | What it lacks |
+| --- | --- | --- |
+| [Lavish](https://github.com/kunchenguid/lavish-axi) | Click a part of a page and tell the agent what to change. The owner's own example | Knows nothing about code |
+| [CodeBoarding](https://codeboarding.org) | A map of components that opens up, and the components that a pull request changes. Reads Go | Static analysis finds the relations, but an LLM groups and names the components |
+| [Archify](https://archify.si/gallery) | Interactive diagrams, also of a pull request | An LLM writes the diagram |
+| [Windsurf Codemaps](https://cognition.com/blog/codemaps) | A map for one question, linked to the code | An LLM chooses the content, and it works only in their editor |
+| [Helios](https://github.com/OYGUS/Helios) | A desktop map from real imports, which the user can draw on | Does not read Go |
+| [code-review-graph](https://github.com/tirth8205/code-review-graph) | A graph of what a change can break | Made for AI tools, and it marks too much |
+
+Ten early sketches are in the same Pi session: Ride-along, Fog of war, Control tower, You draw it, Tug, Reroll, Power cut, Life of a thing, Interview the cast, and The score. The owner rejected the ones that work as a quiz or a game.
+
+### What exists and can be used again
+
+All in `/workspace/code-map`, which is local only.
+
+- **The index, the comparison of two commits and the recorder of real requests** work and are checked against `gopls`. They do not depend on any page. `node prepare.mjs <commit> [--live]` prepares a commit.
+- **The chat sidebar** (`lib/chat/`) runs a Pi session that can read only the indexed commit and can highlight, mark a path and attach notes. It has no login.
+- **Live story** (port 19447, `node prototypes/live-story/start.mjs`) was changed after the owner's comments. It opens on the app alone, with the chat open, and the chat now knows what he clicked. Before that, the chat was not connected to the page, although the coordinator had said that it worked.
+- **The recorder** knows the calls and their times, and not the values. The app itself saves each prompt and reply in `llm_messages` and the state of each Swipe in `swipes.state`.
+- **The results page** (port 19449) is out of date. It still recommends the two picks.
+- **The hidden questions are used up.** The second set gave 100% right for both picks and for the plain diff page, in 4 (review), 5 (live story) and 11 actions (plain diff page).
+
 ## Notes
 
 - **Origin (owner, 2026-12-22).** He knows the code in general and wants to keep that knowledge current while agents change it. A generated explanation page is only a reading of the code. He wants to see the actual types and functions and how they connect, starting from an HTTP request or a UI control and going down to the data layer, and to see how a branch changed them. He is busy over Christmas and has spare usage, so the work runs without him and he gets the results.
-- **The rule of the map: the code is the only source of the view.** Every box is a real package, type or function, and every line is a real connection. Nothing comes from docs, and no model invents a box, a line or a group. An agent may highlight, focus and attach notes, and the page shows a note as a note.
+- **The rule of the map: the code is the only source of the view.** This rule set the wrong level: see [What the coordinator thinks](#what-the-coordinator-thinks). Every box is a real package, type or function, and every line is a real connection. Nothing comes from docs, and no model invents a box, a line or a group. An agent may highlight, focus and attach notes, and the page shows a note as a note.
 - **Rejected by the owner:** quizzes, games, hidden code, and a design picture drafted from the architecture docs.
 - **Owner decisions, 2026-12-22.**
   - The end is Option C: all rough prototypes, plus the best two improved.
@@ -59,6 +143,8 @@ The owner has one results page and can choose a direction from it. The page show
 - [Build the first pick: review](issues/18-prototype-first-pick-review.md) — the whole change of a branch as one text, request by request, with a counter of what was read; it reads faster than change view, but its first version lost the quick way to where a request ends.
 - [Build the second pick: live story](issues/19-prototype-second-pick-live-story.md) — a click in the running dashboard shows its story from page to database in one to five chapters; the clearest picture of one request, and weak as a review of a branch.
 - [Write fresh questions, and count changes in one way](issues/20-task-fresh-questions-and-one-way-to-count.md) — a second hard set on `134b89b` separates views by actions only; `lib/` now defines what a change is and when it belongs to a request.
+- [Improve the first pick](issues/15-task-improve-the-first-pick.md) — stopped: the owner finds "review" not useful at all.
+- [Improve the second pick](issues/16-task-improve-the-second-pick.md) — stopped: the owner finds "live story" a bit interesting, but it still shows a list of calls.
 
 ## Not yet specified
 
