@@ -1,7 +1,7 @@
 # Seal a run, so that the model cannot reach the finished answer
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
