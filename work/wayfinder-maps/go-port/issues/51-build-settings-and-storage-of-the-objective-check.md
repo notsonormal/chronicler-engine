@@ -26,6 +26,10 @@ Can the player choose a Connection and a prompt preset for the Objective check i
 
 The rebuild of two tables that hold data. Compare every row before and after.
 
+## Between two syncs
+
+At `bb8e6d56` The PK Girl has neither the old nor the new keys of day 2. So Game 1 of the old database has no current Objective in this slice and in ticket 52. That is right for now. [Ticket 53](53-build-event-narrations-move-the-player-and-the-last-sync.md) brings the new keys.
+
 ## Done when
 
 The done-when of a slice in [ticket 28](28-build-catch-up-with-rust-changes-since-the-last-sync.md) holds, except the three skipped scenarios. The old database of [ticket 47](47-build-open-a-database-of-an-older-version.md) keeps its custom preset and its LLM messages, and shows the new Role in the settings.

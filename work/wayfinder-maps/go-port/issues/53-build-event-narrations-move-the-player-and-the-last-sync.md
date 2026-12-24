@@ -26,6 +26,10 @@ Does Go do the rest of what Rust does at `8c4dbd92`?
 
 Nothing stored changes shape in this ticket.
 
+## The renamed Objectives of The PK Girl
+
+Migration 8 of [ticket 49](49-build-objectives-with-needs-and-material.md) turns `the_card_in_the_plaza` and `the_cafe` into `the_plaza`, and `the_evening_at_monikas` into `home_for_dinner`. It does so only when the shipped World has the new keys, and they come with the sync to `8c4dbd92`. After that sync, Game 1 of the old database must be current at `the_plaza`, with everything it needs done. Test the other two keys against the real shipped World too.
+
 ## Done when
 
 The done-when of a slice in [ticket 28](28-build-catch-up-with-rust-changes-since-the-last-sync.md) holds, and `shared.lock` names `8c4dbd92`.

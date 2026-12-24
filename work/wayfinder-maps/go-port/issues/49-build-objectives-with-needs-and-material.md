@@ -43,4 +43,6 @@ The place of the Objective blocks around the history cut (R8), byte for byte.
 
 ## Done when
 
-The done-when of a slice in [ticket 28](28-build-catch-up-with-rust-changes-since-the-last-sync.md) holds. The old database of [ticket 47](47-build-open-a-database-of-an-older-version.md) shows the right Objective state in each of its Games: at `the_plaza`, all done, and in list order for the edited copy.
+The done-when of a slice in [ticket 28](28-build-catch-up-with-rust-changes-since-the-last-sync.md) holds. The old database of [ticket 47](47-build-open-a-database-of-an-older-version.md) shows the right Objective state in each of its Games: at `the_cafe`, all done, and in list order for the edited copy.
+
+**Corrected on 2026-12-24:** this ticket said `the_plaza`. The shipped data still has the old keys at `2481a08c`. The new keys come with `8c4dbd92`, in [ticket 53](53-build-event-narrations-move-the-player-and-the-last-sync.md). So the conversion replaces a key only when the World lacks it and has the new one. Migration 8 runs once in each database, so no real database may meet it before that sync. The rule that Go `main` takes the branch only when all slices are done covers this.
