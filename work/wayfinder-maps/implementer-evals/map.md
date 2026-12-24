@@ -35,6 +35,7 @@ The owner has a report that he can read by himself, and he uses it to decide whi
 - [How people evaluate coding agents on their own repo](issues/01-research-how-people-evaluate-coding-agents.md): replay past tickets, check with hidden tests first and a tested reviewer second, and trust only large gaps.
 - [Which tools could run the eval](issues/02-research-tools-and-harness-support.md): our own script. Both harnesses run without a person. Harbor, the best ready-made tool, needs Docker, which this machine does not have.
 - [Which past tickets can be run again](issues/03-research-which-past-tickets-can-run-again.md): 47 Rust build tickets look usable, and 30 candidates from a wider pool are listed. Each needs a check before use.
+- [How to seal a run](issues/04-task-seal-a-run.md): all eight settings can build in a copy that cannot reach the answer. The copy keeps the git history up to the start commit, by the owner's choice.
 
 ## Not yet specified
 

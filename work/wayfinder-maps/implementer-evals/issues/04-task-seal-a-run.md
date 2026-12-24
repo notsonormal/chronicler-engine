@@ -1,7 +1,7 @@
 # Seal a run, so that the model cannot reach the finished answer
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -40,3 +40,22 @@ Can each of the eight model settings build a ticket in a copy of the repo, witho
 ## Not in scope
 
 - A defence against a model that tries to break out. The aim is that ordinary searching finds nothing.
+
+## Answer
+
+Yes, for all eight settings. The code is in `/workspace/implementer-evals`, and its `README.md` explains the seal and lists each difference from daily use. All results are from 2026-12-24, on the start commit `e70a1419`.
+
+1. **The marker test passes.** A random text was put in 21 places, which cover the list above. Without the seal, the script read all of them. Inside the seal it read none, from the shell tool of `pi` and of `agy`.
+2. **GitHub is blocked, and so is every host except those of the model.** Web page, API, git over HTTPS and git over SSH all fail. The web search and page reading of `agy` run at Google, where a network block cannot stop them, so a hook refuses those tools. Each attempt to reach a host is in the log of the run.
+3. **Each setting changed one line of `README.md`** without a person, in 9 to 25 seconds. The record shows the model, the tokens and the time.
+4. **The effort setting reaches every model, with one weak spot in the evidence.**
+   - Claude and DeepSeek: the request that leaves `pi` carries the chosen effort.
+   - Gemini: thinking tokens grow with each step, from about 5,000 to 21,000 for Neon and from about 1,800 to 11,800 for Helium (means of two runs).
+   - On the small test puzzle, more effort did not clearly give more thinking for Claude or DeepSeek. So the request is proven for them, and the effect is not.
+5. **The full gate passes in a sealed copy**, not only `clippy` and one HTTP test: 1,298 tests, with the browser tests.
+
+**Decided by the owner:** the copy keeps the git history up to the start commit. In December, 59 % of the `implementer` runs and 74 % of the `strong-implementer` runs used git history. Only 2 % and 5 % looked at old sessions, so the block on sessions changes little.
+
+**No per-token charge can arise at present.** Anthropic's answers say that extra usage is turned off for the account. A run that meets the limit stops and must wait.
+
+**For the runner (ticket 07):** a first full gate takes about 28 minutes, because the build starts from nothing, and it leaves 4.5 GB. Most of that time is compiling.

@@ -17,6 +17,10 @@ Can one command run a set of tickets on a set of model settings, and make a repo
 - **The time limit** is one value in the settings file, the same for every model. The trial of 2026-12-04 used 75 minutes, for small tickets.
 - **Cost** is tokens at list price, for every model in the same way. `agy` gives tokens only, so its price comes from Google's list. The cost of the reviewer is a separate figure. Record the quota that each run used where a harness shows it.
 
+- **The seal exists** ([ticket 04](04-task-seal-a-run.md)). The runner builds on `workspace.py`, `seal/` and `harness/`, and does not start processes in another way.
+- **A first full gate in a new copy takes about 28 minutes and 4.5 GB**, mostly compiling. Measured on 2026-12-24. Consider one build of the start commit per ticket, made inside the seal, from which each run gets a copy. It must hold nothing that was built from later code.
+- **DeepSeek can be served by two hosts**, NeuralWatt and then OpenCode Go. Record which one answered.
+
 ## Done when
 
 1. One command takes a list of tickets, a list of settings and a number of repeats. The order is mixed, so that no model gets all the quiet hours.
