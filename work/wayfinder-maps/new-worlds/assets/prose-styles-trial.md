@@ -273,3 +273,18 @@ The coordinator ran this on 2026-12-24, after the scores of stage 1. The pair ju
 - **What Short loses (one reader, who knew the versions).** In 10 short answers to 5 calls, the event was always there. What went away was description, and now and then a line from a second Character.
 
 The texts are in `stage1b.py`, in the evidence folder.
+
+## Does the style come from the opening text?
+
+The owner asked this on 2026-12-24. The coordinator sent the three calls of stage 1 that are the first turn of a Game, 8 answers for each opening. Only the opening text changed. It cost $0.02.
+
+| | Today's opening | A short opening, mostly speech |
+| --- | --- | --- |
+| The opening: words, words in a sentence | 210, 15.0 | 65, 5.9 |
+| The answers: median words | 206 | 195 |
+| The answers: words in a sentence | 17.7 | 17.7 |
+| The answers: share of speech | 3 % | 1 % |
+
+- **Hardly (known for the first turn of these three calls).** The answers are a little shorter, and the sentences stay as long.
+- **So the prose is mostly the model's own habit (inferred).** The length comes from the prompt, which asks for "above 150 words" in travel and scene changes.
+- **Not tested:** whether many earlier Narrations of one Game pull the later ones toward their style. The three calls have no Characters present, so the share of speech says little.
