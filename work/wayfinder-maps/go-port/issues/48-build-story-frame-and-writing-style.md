@@ -19,7 +19,7 @@ Does a World in Go have a Story frame and a Writing style that the model gets, a
 
 1. Sync, record the prompts, and rewrite the tests of the changed scenarios.
 2. Add the fields to `world.World`, `datafiles.loadWorld`, both stores, the World form and the export.
-3. Render the two blocks in `preset.Vars.Render`. An empty text leaves no trace: the placeholder line and the blank line after it go (R14).
+3. Give the two blocks to the System, Impersonate and Options prompts and to the memory writer. The Quantifier gets neither. Render them in `preset.Vars.Render`. An empty text leaves no trace: the placeholder line and the blank line after it go (R14).
 4. **Convert stored Worlds (migration 7).** A stored World gets the two sentences above as its Story frame and Writing style, so its Games are told what they were told before. A custom preset needs nothing: it still holds the sentences in its own text.
 
 ## Main risk

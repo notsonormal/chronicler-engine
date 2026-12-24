@@ -21,7 +21,7 @@ After each Narration, does Go ask the model which Objectives happened, beside th
 2. `Engine.stepQuantify` runs both calls under the context of the Job, and saves one result.
 3. The new Role in `models/d1/JobBusy.tla` and `models/d1/spec.md`. The status line stays "Quantifying…".
 4. The kind `objective_check` in `mock.KindOf`. Today the mock model takes such a request for a Narration.
-5. An Objective check request among the prompt recordings.
+5. An Objective check request among the prompt recordings, recorded at `bb8e6d56`.
 
 ## Failure modes
 
@@ -31,7 +31,9 @@ After each Narration, does Go ask the model which Objectives happened, beside th
 | The Quantifier fails and the check succeeds, or the other way round | Neither answer is lost (R1) |
 | Stop while both calls run | Both end, and nothing is written |
 | The two calls finish in either order | The same saved state. No test depends on the order of their stored records |
-| No Objective to ask about | No call (R3) |
+| No Objective to ask about, or the Agent is off | No call (R3), and the health of the Role does not move |
+| The prompt leaves no room for an answer, or a record cannot be read before the call | No call and no Objective is done. The Job goes on |
+| The text is an Impersonate | No check. The Quantifier runs alone |
 
 ## Done when
 

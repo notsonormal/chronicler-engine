@@ -1,7 +1,7 @@
 # Build: apply the game rules when the Quantifier fails
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 43
 
 ## Question
@@ -18,8 +18,18 @@ When the Quantifier fails or is switched off, do Triggers still fire in Go, as i
 ## Plan
 
 1. Write the failing test: a Trigger that needs only a Region. Run it with a Quantifier that fails, and with the Quantifier switched off. Do the same for the Narration count of the Objective.
-2. Build the fallback reading in one place, and let the Job go on with it. The Quantifier Role stays Degraded after a failure, and stays as it is when the Quantifier is off.
+2. Build the fallback reading in one place: `modelAdapter.Quantifier` (`internal/application/jobsteps/model.go`) returns it together with the error, and with no error when the Agent is off. Then let the Job go on with it, for each kind of text that the Quantifier reads. Say in `internal/application/jobspec/ports.go` that a result can come with an error. The Quantifier Role stays Degraded after a failure, and stays as it is when the Quantifier is off.
 3. Add a reachability check to `models/d1` in the style of `NR_OpeningRetryFires`: a Trigger fires after a failed Quantifier.
+
+## Failure modes
+
+| Case | What must happen |
+|---|---|
+| The call fails, is cut off or cannot be read | The fallback reading, and the Role is Degraded |
+| The Agent is off | The fallback reading, no call, and the health of the Role does not move |
+| The World cannot be read before the call | As today: no reading, no Trigger |
+| Stop, or the end of the process, during the call | As today: nothing is written |
+| The fallback contradicts the World | The failure line of a contradiction, as today for a reading |
 
 ## Not in scope
 

@@ -20,7 +20,7 @@ Can a Trigger hold a nudge in Go, a hint that the narrator may bring up, as in R
 2. Domain first: which nudges are due, counted from the state at the start of the turn. Copy the cases of `src/domain/model/utils/nudge_rules_tests.rs`.
 3. The `<Nudge>` layer after `</Objective>`. Options get it. Impersonate, a Draft of a typed Input and a Rewrite of an Input do not.
 4. The Trigger editor keeps both nudge fields. The export gains `narration_count` and `nudge_first_shown`.
-5. **Convert stored Games (migration 9).** The new count of a Swipe state is the number of ordinary Narrations of the Game up to its Message. Rust does not count an event Narration or an Impersonate (`game_rules.rs::apply`, `Kind::Narration`). Check there what a Retry of the opening counts. Stored Triggers need nothing.
+5. **Convert stored Games (migration 9).** The new count of a Swipe state is the number of ordinary Narrations of the Game up to its Message, and a Retry of the opening counts as one. An authored opening, an event Narration and an Impersonate do not count (`game_rules.rs::apply`, `Kind::Narration`). Stored Triggers need nothing.
 
 ## Main risk
 

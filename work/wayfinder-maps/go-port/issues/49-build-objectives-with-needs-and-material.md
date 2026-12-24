@@ -19,9 +19,10 @@ Can several Objectives be current at once in Go, each waiting for the ones it ne
 
 1. Sync, record the prompts, and rewrite the tests of the changed scenarios.
 2. Domain first: the states waiting, current, done and skipped, with the order done, then skip, then promote (R5). Copy the cases of `objective_progress` and `objective_rules` from the Rust unit tests.
-3. The prompt: `<Objective>` with all current directions, and the history blocks `<ObjectiveStarted>` and `<ObjectiveEnded>`. Extend `lorePlacer.renderPerKeptBlocks`.
-4. `/debug/state` lists every Objective. The export raises `export.SchemaVersion` to 2. Change `scripts/game_export.py::normalize_swipe_state` on this repo's branch `go-port/18-trial-export` too.
-5. **Convert what is stored (migration 8)**, with the domain functions of step 2:
+3. Take the Objective question out of the Quantifier: `ObjectiveDoneWhen` in its prompt, `objective_done` in its answer, and `advanceOnQuantifierReading`.
+4. The prompt: `<Objective>` with all current directions, and the history blocks `<ObjectiveStarted>` and `<ObjectiveEnded>`. Extend `lorePlacer.renderPerKeptBlocks`.
+5. `/debug/state` lists every Objective. The export raises `export.SchemaVersion` to 2. Change `scripts/game_export.py::normalize_swipe_state` on this repo's branch `go-port/18-trial-export` too.
+6. **Convert what is stored (migration 8)**, with the domain functions of step 2:
 
 | Stored today | Becomes |
 |---|---|
@@ -32,6 +33,7 @@ Can several Objectives be current at once in Go, each waiting for the ones it ne
 | X is `the_card_in_the_plaza` or `the_cafe`, and the World is the shipped The PK Girl | `the_plaza`. These two keys are gone from the data |
 | X is `the_evening_at_monikas`, in the same World | `home_for_dinner` |
 | X is another key that the World does not have | No Objective is current, as today |
+| A Game of a World without Objectives | An empty state |
 
    Convert every Swipe and not only the active one, because a Retry starts from an older state. An Objective started at the first Message whose active Swipe names it.
 

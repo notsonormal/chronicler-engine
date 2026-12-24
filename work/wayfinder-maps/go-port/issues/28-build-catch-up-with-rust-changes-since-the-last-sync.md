@@ -35,17 +35,18 @@ Tickets 45, 46 and 47 can run at the same time. The rest run one after the other
 
 ## Rules for every slice (48 to 53)
 
-- Sync first: `python3 scripts/sync_shared.py --commit <commit>`. Never sync further than the ticket says, or a placeholder such as `{{story_frame}}` reaches the model as text.
+- Sync first: `python3 scripts/sync_shared.py --from <Rust checkout> --commit <commit>`. Never sync further than the ticket says, or a placeholder such as `{{story_frame}}` reaches the model as text.
 - The specs and the data are the contract. Where a spec leaves a case open, read what the Rust code does at that commit.
 - **Rewrite the tests of the changed scenarios.** The old ones stay green after a sync, because the guardrail compares tags and not text.
 - Each rule R of the report gets a Go test, although no scenario asks for it.
 - Read the changed Rust unit tests of the behaviour and copy their cases. The research did not read all of them.
 - Record the prompts again at the commit of the ticket, with the script of ticket 46.
 - Assert the parsed values of a new data field. Go drops an unknown field in silence, so a file that loads proves nothing.
+- A conversion that meets a value it cannot read leaves it as it is and logs it. The program still starts, and only that Game shows the missing-data failure, as today.
 - A write goes through `jobs.Engine`. A rule goes in `internal/domain`, never in a store.
 - `ports.Store`, both stores and `internal/testkit/storesuite` change together.
 
-**Done when, for a slice:** its scenarios and rules have tests, the prompts match the recordings byte for byte, the old database opens and plays, the full gate is green, and the branch is pushed. The Answer records the Go lines added.
+**Done when, for a slice:** its scenarios and rules have tests, the prompts match the recordings byte for byte, the old database opens and plays, the full gate is green, and the branch is pushed.
 
 ## Context
 
@@ -54,8 +55,9 @@ Tickets 45, 46 and 47 can run at the same time. The rest run one after the other
 
 ## Plan of this ticket
 
-1. An independent review of the whole branch by a `strong-reviewer`, then `/simple-after-plan`.
-2. Ask the owner for the merge.
+1. **The outside check: play one Game in both programs.** Drive the Rust program at `8c4dbd92` and the Go branch with the script of ticket 46, with the same Actions and the same canned model answers. Play The PK Girl for at least 15 turns with a small history budget. Include a Retry, an event Narration, a Retrigger, an Impersonate, a used Draft, a Room change, a nudge with `every`, a failed Quantifier, an Objective that ends and one that is skipped. After each turn, compare each model request and `/debug/state`. The recordings check single prompts; this checks the state that builds up between them. Each difference is a fault or gets a reason.
+2. An independent review of the whole branch, then `/simple-after-plan`.
+3. Ask the owner for the merge.
 
 ## Not in scope
 
@@ -68,4 +70,5 @@ Tickets 45, 46 and 47 can run at the same time. The rest run one after the other
 1. `shared.lock` names `8c4dbd92`. All 858 scenarios have a test, with 0 skipped.
 2. Each rule R1 to R18 has a named Go test. The Answer lists them.
 3. `scripts/tla_verify.sh` passes, and the diagrams match the models.
-4. The review has no open finding. The owner has approved the merge, and it is pushed.
+4. The Game of the outside check gives the same requests and states in both programs, or each difference has a reason.
+5. The review has no open finding. The owner has approved the merge, and it is pushed.
