@@ -1,7 +1,7 @@
 # Research: how to make a model keep a prose style
 
 Type: research (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -39,3 +39,13 @@ What makes a cheap model keep a chosen prose style and a chosen turn structure o
 `assets/research-how-to-make-a-model-keep-a-prose-style.md`: a summary of at most 15 lines in plain words, a table of the family's style settings, a table of the methods with evidence, cost and failure, a short list of the methods worth a trial with the reason, and the open questions. Then the detail with its sources.
 
 ## Answer
+
+[The report](../assets/research-how-to-make-a-model-keep-a-prose-style.md) (2026-12-24) lists the style settings of four apps and compares the methods. The coordinator read Marinara's code and the abstracts of the three main papers again.
+
+- **A sample passage is the best candidate (known for other models, a guess for ours).** In one study, examples gave "up to 23.5x higher style-matching accuracy" than no example. That is a maximum, and the models were Llama, Qwen and Mixtral. The risk is copying: in another study, Gemini 3 Pro copied whole sentences from its samples.
+- **A short reminder late in the prompt (known for other tasks).** Models drift from an instruction over many turns, and then the drift stays level. A repeated reminder reduces it. Our Writing Style section already comes after the history.
+- **More rules and sampler settings are not worth a trial (known).** Our own trials showed the first. DeepSeek V4.1 Flash ignores the temperature when it thinks, and GLM 5.3 Flash always thinks.
+- **A second pass** costs one more call for each Narration. Try it only if the prompt alone fails.
+- **Styles in the family (known).** No app has a prose style as its own setting. SillyTavern puts it in the whole system prompt. Marinara has choices in its prompt preset (narration, perspective, tense, length) and tone tags such as Gritty or Whimsical.
+- **Speed in the family (known).** Marinara's "Pace of change" (Still, Slow, Steady, Quick) sets how often things change *off-screen* in the world. It does not set how long a scene lasts. So no app that was read has the setting that the owner asks for.
+- **Do not follow one point of the report.** It proposes a fixed shape for every turn (an action, a detail, a line of speech, stop). [Ticket 65](65-research-prose-styles-and-turn-structures.md) names a repeated shape as a cause of dragging.

@@ -107,6 +107,7 @@ A written way to choose and build Worlds that are fun to play in Chronicler. It 
 - [Build: The PK Girl kidnapping names where the helicopter waits](issues/53-build-the-pk-girl-kidnapping-names-where-the-helicopter-waits.md) — moved into [ticket 63](issues/63-build-the-pk-girl-kidnapping-comes-sooner.md), which rewrites the same event text.
 - [Build: The PK Girl kidnapping comes sooner, and Monika goes home](issues/63-build-the-pk-girl-kidnapping-comes-sooner.md) — the player overhears the three women in the opening text, and the kidnapping comes after his second Input, wherever he is. The helicopter waits south of the mall, and Monika goes home.
 - [Research: prose styles and turn structures that interactive stories use](issues/65-research-prose-styles-and-turn-structures.md) — 11 turn structures, 9 prose styles and the causes of dragging. The first suspect is too much text before the player can act: inkle lost readers at three or four paragraphs, and our Narrations have a median of 4. The same shape in every turn drags too, and so does a hook at the end of every turn.
+- [Research: how to make a model keep a prose style](issues/66-research-how-to-make-a-model-keep-a-prose-style.md) — A short sample passage is the best candidate, with copying as its risk. More rules and sampler settings are not worth a trial. No app that was read has a prose style as its own setting, or a setting for how long a scene lasts.
 
 ## Not yet specified
 
