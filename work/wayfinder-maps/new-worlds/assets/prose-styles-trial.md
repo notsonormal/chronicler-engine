@@ -286,5 +286,37 @@ The owner asked this on 2026-12-24. The coordinator sent the three calls of stag
 | The answers: share of speech | 3 % | 1 % |
 
 - **Hardly (known for the first turn of these three calls).** The answers are a little shorter, and the sentences stay as long.
-- **So the prose is mostly the model's own habit (inferred).** The length comes from the prompt, which asks for "above 150 words" in travel and scene changes.
+- **The next section replaces the conclusion that stood here**, which gave the prose to the model's habit alone.
 - **Not tested:** whether many earlier Narrations of one Game pull the later ones toward their style. The three calls have no Characters present, so the share of speech says little.
+
+## From an empty call up: what makes the prose long and descriptive
+
+The owner asked on 2026-12-24 for a start from nothing, and for a prompt of The PK Girl's own. The coordinator used the 15 calls of stage 1: 3 answers each in the first table, 2 in the second. It cost $0.39, and $1.09 for the whole trial. The ticket's cap was $1.00. The plan's cap of $1.50 holds.
+
+| What the call holds | Median words | Words in a sentence | Share of speech | AI prose (0-3) |
+| --- | --- | --- | --- | --- |
+| The story and one line of instruction | 235 | 13.0 | 20 % | 0.98 |
+| + cards, lore, place, Objective | 277 | 12.4 | 25 % | 1.07 |
+| + system rules, no output format | 218 | 12.5 | 27 % | 0.96 |
+| + output format, no system rules | 165 | 11.6 | 27 % | 0.78 |
+| Today's prompt without its length rule | 254 | 12.7 | 24 % | 0.90 |
+| Today's prompt | 185 | 12.6 | 25 % | 0.78 |
+| Today's prompt, under 100 words | 83 | 10.7 | 26 % | 0.55 |
+| A prompt for The PK Girl | 204 | 10.9 | 31 % | 0.80 |
+| The same, under 100 words | 97 | 8.9 | 34 % | 0.60 |
+
+The second table is for the 12 calls with two or more earlier Narrations. The model rewrote those Narrations, from a median of 158 words to 69, plain and mostly speech. The rest of the request did not change.
+
+| Prompt | Words: earlier Narrations as stored | Words: earlier Narrations short | Words in a sentence |
+| --- | --- | --- | --- |
+| One line of instruction | 231 | 161 | 12.2 to 9.3 |
+| Today's prompt | 171 | 124 | 11.5 to 9.3 |
+| The PK Girl's prompt, under 100 words | 98 | 77 | 8.4 to 6.7 |
+
+- **The model starts long (known).** With only the command and one line of instruction, and no story, it writes 206 words.
+- **The story so far keeps it long (known).** The narrator copies its own earlier Narrations. Long ones bring long ones. The rewrite changed the length and the manner together, so we cannot tell which of the two it copies.
+- **Our prompt holds it back too little (known).** The length rule takes 254 words to 185. The system rules do not help: without them, the answers have 165 words.
+- **A prompt for this World changes the manner as well (known).** The sentences are shorter and the share of speech is higher. It needs a word limit: without one, it writes 204 words.
+- **Not known:** whether that prompt keeps the rules that today's prompt keeps. In two answers it brought men in raincoats to the plaza at once. No checker for faults ran on it.
+
+The texts are in `ladder.py` (the prompt is `PK_LEN`) and `history.py`, in the evidence folder.
