@@ -109,6 +109,7 @@ A written way to choose and build Worlds that are fun to play in Chronicler. It 
 - [Research: prose styles and turn structures that interactive stories use](issues/65-research-prose-styles-and-turn-structures.md) — 11 turn structures, 9 prose styles and the causes of dragging. The first suspect is too much text before the player can act: inkle lost readers at three or four paragraphs, and our Narrations have a median of 4. The same shape in every turn drags too, and so does a hook at the end of every turn.
 - [Research: how to make a model keep a prose style](issues/66-research-how-to-make-a-model-keep-a-prose-style.md) — A short sample passage is the best candidate, with copying as its risk. More rules and sampler settings are not worth a trial. No app that was read has a prose style as its own setting, or a setting for how long a scene lasts.
 - [Task: a check for prose that drags](issues/67-task-a-check-for-prose-that-drags.md) — Three of eight rules work, and they find few faults in our 391 stored Narrations. So the check does not show that our text often drags, and it cannot see most causes. The length and the scenes themselves are left as suspects.
+- [Task: try prose styles on The PK Girl](issues/68-task-try-prose-styles-on-the-pk-girl.md) — No style won, and the model hardly follows one: not a sample passage, not a layout. A plain word limit works: the median goes from 185 words to 83, with less AI prose. Whether short is better to play needs a person.
 
 ## Not yet specified
 

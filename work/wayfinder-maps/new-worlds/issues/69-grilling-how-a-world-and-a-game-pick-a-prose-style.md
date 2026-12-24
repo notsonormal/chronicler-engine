@@ -10,6 +10,7 @@ How does a World suggest a prose style, and how does a player pick, copy and edi
 
 ## Context
 
+- **The trial of [ticket 68](68-task-try-prose-styles-on-the-pk-girl.md) speaks against a style picker for now (2026-12-24).** The styles did not read differently enough: a judge named the right one in 41 % of the answers. The length did change. So the first thing for a player to pick may be the length of a Narration for each Game. Today it is part of the System preset, so a player must copy the preset to change it. A World cannot suggest it.
 - **What the owner wants (2026-12-24).** "B probably": a list of ready-made styles, picked for each Game as a preset is, which a player can copy and edit, and which the World suggests. He asked how it can work, and whether a World or a Game can set its writing rules now.
 - **What is possible today (known, `main` at `dff81d66`).**
 

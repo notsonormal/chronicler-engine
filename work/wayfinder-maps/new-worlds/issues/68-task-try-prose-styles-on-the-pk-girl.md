@@ -1,7 +1,7 @@
 # Task: try prose styles on The PK Girl
 
 Type: task (AFK)
-Status: claimed
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -67,3 +67,10 @@ The answer says which styles held, which one wins and by how much, and which one
 - Which Objectives and events the story has.
 
 ## Answer
+
+[The report](../assets/prose-styles-trial.md) (2026-12-24). It cost $0.68. Stage 2 was not run, because no version won.
+
+- **DeepSeek V4.1 Flash does not keep a prose style from an instruction (known for these versions).** The sample passage left no trace. The owner's structure shows a little: 60 % of the pairs, and today's prompt against itself has 48 %. The layout for easy scanning was not followed. A judge named the right style in 41 % of the answers, and chance is 25 %.
+- **The length is what an instruction can change (known).** "Under 100 words, in one to three short paragraphs" takes the median from 185 words to 83. The score for AI prose goes from 0.78 to 0.55, and no other fault count went up.
+- **We do not know if short is better to play.** The pair judge leans to the longer text, also between two answers to the same prompt. A second reader had 6 to 6. Only a person who plays can say.
+- **Recommended:** the owner plays the new opening with short Narrations. No style picker is built until a style is real ([ticket 69](69-grilling-how-a-world-and-a-game-pick-a-prose-style.md)).
