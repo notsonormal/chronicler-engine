@@ -1,7 +1,7 @@
 # Map: Code visualizer
 
 Labels: wayfinder:map
-Status: open
+Status: closed
 
 ## Destination
 
@@ -11,7 +11,7 @@ The owner has one small multi-view local app in `/workspace/code-map` combining 
 
 Updated 2026-12-24 after a fresh review, owner discussion, and building `package-map`. Where this section and the older `## Notes` differ, this section is newer. Claims are marked K (known), I (inferred) or G (guessed).
 
-**In short:** the effort shifted from "pick one winner via an automated diff-quiz benchmark" to **multiple deterministic views at different altitudes**, each sharing the Claude chat sidebar (K). The automated screenshot benchmark (`test/`) is retired because it rewarded raw diff text dumps and penalized visual tools (K).
+**In short:** done (2026-12-24). The effort shifted from "pick one winner via an automated diff-quiz benchmark" to **one small multi-view local app** (`/workspace/code-map@84ee3d5`, `node app/start.mjs`, port `19446`) combining three deterministic views behind one switcher with a shared Claude chat sidebar (K). The 10 rejected call-stack prototypes and automated screenshot benchmark (`test/`) are retired (K).
 
 - **View 1 — Structure ([Hexagonal package map](issues/21-prototype-package-map.md)):** Built and kept as it stands (`/workspace/code-map@bc25c3b`, port `19446`, on `chronicler-engine-go@ad4735d`). Shows real Go packages, hexagonal layers, docked `Driven Ports`, nested `Shared Inner Core` (`domain`), 100% of real `package.imports` (no `implied()` edge deletion), separate `Interface bindings`, package/edge symbol inspector, and open Claude chat. In minutes of use it surfaced two real structural smells in the Go repo: flat 18-package sprawl in `internal/application/`, and `server`/`render` importing driven `ports` only for shared sentinel errors and `ports.TextCheckResult` (K).
 - **View 2 — Live boundary trace ([Live boundary trace](issues/22-prototype-live-trace.md)):** Built and accepted as a first draft (`/workspace/code-map@b142427`, port `19445`, plain un-instrumented `chronicler-engine-go@ad4735d`). Keeps the compelling part of `live-story` (clicking the real running dashboard) while dropping fine-grained call stacks completely — showing deterministic **UI control -> HTTP requests (`X-Revision`, `GET /screen?parts=...`) -> real SQLite before/after row & JSON diffs -> updated UI parts**, a live 20-table DB browser, and the open Claude chat sidebar (K).
@@ -156,6 +156,7 @@ All in `/workspace/code-map`, which is local only.
 - [Hexagonal package map](issues/21-prototype-package-map.md) — kept as View 1 (Structure) at `/workspace/code-map@bc25c3b` (port `19446`): real Go packages, hexagonal layout, 100% of real imports (no edge deletion), docked `Driven Ports`, nested `Domain` core, edge symbol inspector, and open Claude chat; immediately surfaced `application/` sprawl and HTTP->`ports` error-sentinel coupling.
 - [Live boundary trace](issues/22-prototype-live-trace.md) — accepted as first draft of View 2 (Live boundary trace) at `/workspace/code-map@b142427` (port `19445`): live mock-LLM dashboard, zero call-stack dumps, UI trigger -> HTTP (`X-Revision`, `GET /screen`) -> read-only SQLite row/JSON diffs & live DB browser -> updated UI part highlights, plus open Claude chat.
 - [Choose the direction](issues/17-grilling-choose-the-direction.md) — owner chose Option 2: wrap Package Map, Live Trace, and State Models (TLA+ diagrams) into one multi-view local app on one port and retire the 10 call-stack prototypes and automated benchmark.
+- [Build the unified multi-view app](issues/23-build-multi-view-app.md) — built in `/workspace/code-map@32471ac` and cleaned up in `@84ee3d5` (`node app/start.mjs`, port `19446`): Package Map, lazy Live Trace, offline State Models (`docs/diagrams/`), unified Claude chat, updated `prepare.mjs`, and retired old prototypes/benchmark; Go tests, backend verification, and 3-tab Playwright checks all pass.
 
 ## Not yet specified
 
@@ -166,4 +167,4 @@ All in `/workspace/code-map`, which is local only.
 
 - **The Rust code of Chronicler Engine.** The Go version replaces it (owner, 2026-12-22).
 - **Other languages and other projects.** They matter only after a direction is chosen.
-- **Explanations inside Pi's terminal.** The [Pi Explain Panel map](../pi-explain/map.md) covers them.
+- **Explanations inside Pi's terminal.** The [Pi Explain Panel map](../../wayfinder-maps/pi-explain/map.md) covers them.
