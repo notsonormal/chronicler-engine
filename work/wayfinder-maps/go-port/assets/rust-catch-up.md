@@ -326,7 +326,7 @@ When the client loads the Game
 Then the response is the missing-data failure, and no Objective is guessed
 ```
 
-**R16. Deleting a Connection that only the Objective check uses is refused.** `settings` 11 says "a role uses" (`CONNECTION_SLOTS`) **[I]**.
+**R16. Deleting a Connection that only the Objective check uses is allowed, and empties the slot.** The Role then uses the Connection of the Quantifier. The first version of this report said the opposite, by inference. Rust `bb8e6d56` treats the slot as optional, like Options and Impersonate (`settings.rs::connection_delete_index`, and the test at `settings_tests.rs:128`; `settings` 12) **[K]**.
 ```gherkin
 Given a Connection that only the Objective check slot names
 When the client POST /connections/{id}/delete

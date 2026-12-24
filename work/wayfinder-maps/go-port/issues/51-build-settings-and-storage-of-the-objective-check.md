@@ -26,6 +26,8 @@ Can the player choose a Connection and a prompt preset for the Objective check i
 
 The rebuild of two tables that hold data. Compare every row before and after.
 
+**Corrected on 2026-12-24:** rule R16 of the report was wrong. Deleting a Connection that only the Objective check uses is allowed and empties the slot, as in Rust.
+
 ## Between two syncs
 
 At `bb8e6d56` The PK Girl has neither the old nor the new keys of day 2. So Game 1 of the old database has no current Objective in this slice and in ticket 52. That is right for now. [Ticket 53](53-build-event-narrations-move-the-player-and-the-last-sync.md) brings the new keys.
