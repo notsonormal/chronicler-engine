@@ -1,7 +1,7 @@
 # Build: Objectives with `needs` and `material`
 
 Type: build
-Status: claimed
+Status: resolved
 Blocked by: 48
 
 ## Question
@@ -46,3 +46,14 @@ The place of the Objective blocks around the history cut (R8), byte for byte.
 The done-when of a slice in [ticket 28](28-build-catch-up-with-rust-changes-since-the-last-sync.md) holds. The old database of [ticket 47](47-build-open-a-database-of-an-older-version.md) shows the right Objective state in each of its Games: at `the_cafe`, all done, and in list order for the edited copy.
 
 **Corrected on 2026-12-24:** this ticket said `the_plaza`. The shipped data still has the old keys at `2481a08c`. The new keys come with `8c4dbd92`, in [ticket 53](53-build-event-narrations-move-the-player-and-the-last-sync.md). So the conversion replaces a key only when the World lacks it and has the new one. Migration 8 runs once in each database, so no real database may meet it before that sync. The rule that Go `main` takes the branch only when all slices are done covers this.
+
+## Answer
+
+Yes. Done on 2026-12-24, merged into the Go branch `rust-catch-up` as `fbfd4ea`. The full gate passed with 219 browser tests.
+
+- **Proof:** the running Go program sends all 51 recorded requests byte for byte as Rust `2481a08c` does. 16 are new. They cover the Objective blocks around the history cut, Retry, Options, Impersonate and Rewrite. An independent review compared the rules with Rust line by line and found no serious fault.
+- **Old databases:** migration 8 (`convert_objectives.go`) converts stored Worlds and every Swipe. It runs once. A Game whose World folder is missing at that start stays unreadable, and the log names the Game and the reason (coordinator, 2026-12-24).
+- **Until ticket [52](52-build-run-the-objective-check-in-the-job.md):** a `done_when` sentence ends no Objective.
+- **The export is at version 2.** `scripts/game_export.py` still reads version 1. The change goes on the Rust branch `go-port/18-trial-export`, before a trial uses the Go program again.
+- **An older fault fixed on the way** (`32b7802`, its own commit, also in Go `main` until the merge): closing the database did not always release its lock, so an immediate reopening could fail.
+- **Passed on:** the Stop during the Quantifier of an event Narration is in ticket [33](33-task-rule-the-inherited-defect-questions.md). The missing warnings about Objective references are in [invariant-audit 02](../../invariant-audit/issues/02-grilling-runtime-world-validation.md).

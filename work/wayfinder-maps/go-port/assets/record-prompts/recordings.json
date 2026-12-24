@@ -952,6 +952,318 @@
       ]
     },
     {
+      "name": "objective_stream",
+      "world": "proof_stream",
+      "persona": "leon",
+      "seed": "inputs/state_objective_stream.json",
+      "connection": {
+        "id": "opencode-go-deepseek-v4.1-flash",
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "reasoning_effort": "low",
+        "max_context_tokens": 8192,
+        "max_history_tokens": 4096,
+        "max_output_tokens": 256
+      },
+      "replies": {
+        "narration": [
+          "Leon shook the rain from his coat and sat beside the hearth.",
+          "Maren set a bowl of broth on the table and said nothing.",
+          "Maren lowered her glass and looked at Leon for a long moment.",
+          "I ask Maren what she saw through the shutters.",
+          "Maren dries her hands and answers in a low voice.",
+          "The bolt slid home as the lamp guttered.",
+          "Maren banks the fire and waits.",
+          "The bolt drew back with a groan."
+        ],
+        "quantifier": [
+          "{\"characters_present\": [\"maren\"], \"movement\": {\"destination\": null}}",
+          "{\"characters_present\": [\"maren\"], \"movement\": {\"destination\": null}}",
+          "{\"characters_present\": [\"maren\"], \"movement\": {\"destination\": null}}",
+          "{\"characters_present\": [\"maren\"], \"movement\": {\"destination\": null}}",
+          "{\"characters_present\": [\"maren\"], \"movement\": {\"destination\": null}}",
+          "{\"characters_present\": [\"maren\"], \"movement\": {\"destination\": null}}",
+          "{\"characters_present\": [\"maren\"], \"movement\": {\"destination\": null}}",
+          "{\"characters_present\": [\"maren\"], \"movement\": {\"destination\": null}}"
+        ],
+        "options": [
+          "<Suggestion>Pull up a stool.</Suggestion>\n<Suggestion>Order hot broth.</Suggestion>\n<Suggestion>Watch the door.</Suggestion>"
+        ]
+      },
+      "steps": [
+        {
+          "path": "/action",
+          "form": {
+            "command": "I sit down by the fire."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "I watch the door."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "/impersonate"
+          }
+        },
+        {
+          "path": "/rewrite",
+          "form": {
+            "message": "$last_message",
+            "request": "Ask more bluntly."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "I wait."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "/options"
+          }
+        },
+        {
+          "path": "/swipe/new",
+          "form": {
+            "message": "$last_narration"
+          }
+        },
+        {
+          "path": "/rewrite",
+          "form": {
+            "message": "$last_narration",
+            "request": "Make it quieter."
+          }
+        }
+      ],
+      "recordings": [
+        {
+          "output": "objective_stream_first.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 0
+          },
+          "format": "pretty-utf8-nl"
+        },
+        {
+          "output": "objective_stream_quantifier.request.json",
+          "capture": {
+            "kind": "quantifier",
+            "occurrence": 0
+          },
+          "format": "pretty-utf8-nl"
+        },
+        {
+          "output": "objective_stream_after_end.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 1
+          },
+          "format": "pretty-utf8-nl"
+        },
+        {
+          "output": "objective_stream_event.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 2
+          },
+          "format": "pretty-utf8-nl"
+        },
+        {
+          "output": "objective_stream_impersonate.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 3
+          },
+          "format": "pretty-utf8-nl"
+        },
+        {
+          "output": "objective_stream_rewrite_input.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 4
+          },
+          "format": "pretty-utf8-nl"
+        },
+        {
+          "output": "objective_stream_after_event.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 5
+          },
+          "format": "pretty-utf8-nl"
+        },
+        {
+          "output": "objective_stream_options.request.json",
+          "capture": {
+            "kind": "options",
+            "occurrence": 0
+          },
+          "format": "pretty-utf8-nl"
+        },
+        {
+          "output": "objective_stream_retry.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 6
+          },
+          "format": "pretty-utf8-nl"
+        },
+        {
+          "output": "objective_stream_rewrite_narration.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 7
+          },
+          "format": "pretty-utf8-nl"
+        }
+      ]
+    },
+    {
+      "name": "objective_cut",
+      "world": "proof_cut",
+      "persona": "leon",
+      "seed": "inputs/state_objective_cut.json",
+      "connection": {
+        "id": "opencode-go-deepseek-v4.1-flash",
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "reasoning_effort": "low",
+        "max_context_tokens": 8192,
+        "max_history_tokens": 420,
+        "max_output_tokens": 256
+      },
+      "replies": {
+        "narration": [
+          "Leon shook the rain from his coat and sat beside the hearth. Leon shook the rain from his coat and sat beside the hearth. Leon shook the rain from his coat and sat beside the hearth. Leon shook the rain from his coat and sat beside the hearth. Leon shook the rain from his coat and sat beside the hearth. Leon shook the rain from his coat and sat beside the hearth. ",
+          "Maren set a bowl of broth on the table and said nothing. Maren set a bowl of broth on the table and said nothing. Maren set a bowl of broth on the table and said nothing. Maren set a bowl of broth on the table and said nothing. Maren set a bowl of broth on the table and said nothing. Maren set a bowl of broth on the table and said nothing. ",
+          "The wind pushed at the shutters and the lamp leaned. The wind pushed at the shutters and the lamp leaned. The wind pushed at the shutters and the lamp leaned. The wind pushed at the shutters and the lamp leaned. The wind pushed at the shutters and the lamp leaned. The wind pushed at the shutters and the lamp leaned. ",
+          "Somewhere below the floor a bolt scraped. Somewhere below the floor a bolt scraped. Somewhere below the floor a bolt scraped. Somewhere below the floor a bolt scraped. Somewhere below the floor a bolt scraped. Somewhere below the floor a bolt scraped. ",
+          "Maren banked the fire and waited. Maren banked the fire and waited. Maren banked the fire and waited. Maren banked the fire and waited. Maren banked the fire and waited. Maren banked the fire and waited. ",
+          "The lamp guttered low over the taps. The lamp guttered low over the taps. The lamp guttered low over the taps. The lamp guttered low over the taps. The lamp guttered low over the taps. The lamp guttered low over the taps. "
+        ],
+        "quantifier": [
+          "{\"characters_present\": [\"maren\"], \"movement\": {\"destination\": null}}",
+          "{\"characters_present\": [\"maren\"], \"movement\": {\"destination\": null}}",
+          "{\"characters_present\": [\"maren\"], \"movement\": {\"destination\": null}}",
+          "{\"characters_present\": [\"maren\"], \"movement\": {\"destination\": null}}",
+          "{\"characters_present\": [\"maren\"], \"movement\": {\"destination\": null}}",
+          "{\"characters_present\": [\"maren\"], \"movement\": {\"destination\": null}}"
+        ],
+        "memory": [
+          "{\"entries\": [{\"from\": 1, \"to\": 99, \"time\": \"Day 1, dusk\", \"place\": \"Taproom\", \"took_part\": [\"Leon\", \"Maren\"], \"others\": [], \"what_happened\": \"Leon took shelter at the inn.\"}], \"card_changes\": []}",
+          "{\"entries\": [{\"from\": 1, \"to\": 99, \"time\": \"Day 1, dusk\", \"place\": \"Taproom\", \"took_part\": [\"Leon\", \"Maren\"], \"others\": [], \"what_happened\": \"Leon took shelter at the inn.\"}], \"card_changes\": []}",
+          "{\"entries\": [{\"from\": 1, \"to\": 99, \"time\": \"Day 1, dusk\", \"place\": \"Taproom\", \"took_part\": [\"Leon\", \"Maren\"], \"others\": [], \"what_happened\": \"Leon took shelter at the inn.\"}], \"card_changes\": []}",
+          "{\"entries\": [{\"from\": 1, \"to\": 99, \"time\": \"Day 1, dusk\", \"place\": \"Taproom\", \"took_part\": [\"Leon\", \"Maren\"], \"others\": [], \"what_happened\": \"Leon took shelter at the inn.\"}], \"card_changes\": []}",
+          "{\"entries\": [{\"from\": 1, \"to\": 99, \"time\": \"Day 1, dusk\", \"place\": \"Taproom\", \"took_part\": [\"Leon\", \"Maren\"], \"others\": [], \"what_happened\": \"Leon took shelter at the inn.\"}], \"card_changes\": []}",
+          "{\"entries\": [{\"from\": 1, \"to\": 99, \"time\": \"Day 1, dusk\", \"place\": \"Taproom\", \"took_part\": [\"Leon\", \"Maren\"], \"others\": [], \"what_happened\": \"Leon took shelter at the inn.\"}], \"card_changes\": []}"
+        ],
+        "options": [
+          "<Suggestion>Pull up a stool.</Suggestion>\n<Suggestion>Order hot broth.</Suggestion>\n<Suggestion>Watch the door.</Suggestion>"
+        ]
+      },
+      "steps": [
+        {
+          "path": "/action",
+          "form": {
+            "command": "I sit down by the fire."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "I drink the broth."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "I listen to the wind."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "I kneel and listen at the floor."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "I wait."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "I warm my hands."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "/options"
+          }
+        }
+      ],
+      "recordings": [
+        {
+          "output": "objective_cut_second.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 1
+          },
+          "format": "pretty-utf8-nl"
+        },
+        {
+          "output": "objective_cut_third.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 2
+          },
+          "format": "pretty-utf8-nl"
+        },
+        {
+          "output": "objective_cut_fourth.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 3
+          },
+          "format": "pretty-utf8-nl"
+        },
+        {
+          "output": "objective_cut_fifth.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 4
+          },
+          "format": "pretty-utf8-nl"
+        },
+        {
+          "output": "objective_cut_sixth.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 5
+          },
+          "format": "pretty-utf8-nl"
+        },
+        {
+          "output": "objective_cut_options.request.json",
+          "capture": {
+            "kind": "options",
+            "occurrence": 0
+          },
+          "format": "pretty-utf8-nl"
+        }
+      ]
+    },
+    {
       "name": "worlds_page",
       "world": "death_flag",
       "persona": "leon_blackwood",

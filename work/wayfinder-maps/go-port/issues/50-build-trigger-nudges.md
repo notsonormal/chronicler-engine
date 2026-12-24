@@ -1,7 +1,7 @@
 # Build: Trigger nudges
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 49
 
 ## Question

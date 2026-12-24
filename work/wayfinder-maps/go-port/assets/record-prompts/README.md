@@ -39,7 +39,9 @@ python3 work/wayfinder-maps/go-port/assets/record-prompts/record_prompts.py \
 
 ## Outputs
 
-The output folder gets the 35 `*.request.json` files and `worlds.html` (36 files).
+The output folder gets one `*.request.json` file per recording and `worlds.html`.
+At Rust `2481a08c` these are 51 requests (52 files). The `objective_stream` and
+`objective_cut` scenarios record the Objective blocks that start at that commit.
 The request formats in `recordings.json` keep the exact JSON layout of the
 existing recordings (`raw`, `raw-messages`, `pretty-all`, `pretty-escaped`,
 `pretty-escaped-nl`, `pretty-utf8-nl`), so the request comparison is
@@ -61,7 +63,7 @@ run instead of being hidden.
 
 ## Driving another program
 
-Run all 13 scenarios on the Go program and compare with the Rust `0ca44729`
+Run all scenarios on the Go program and compare with the Rust `0ca44729`
 recording:
 
 ```bash
