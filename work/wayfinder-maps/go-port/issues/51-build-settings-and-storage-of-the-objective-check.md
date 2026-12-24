@@ -1,7 +1,7 @@
 # Build: the settings and the storage of the Objective check
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 50
 
 ## Question

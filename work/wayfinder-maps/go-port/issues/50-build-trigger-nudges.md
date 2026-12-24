@@ -1,7 +1,7 @@
 # Build: Trigger nudges
 
 Type: build
-Status: claimed
+Status: resolved
 Blocked by: 49
 
 ## Question
@@ -29,3 +29,12 @@ The schedule: an error of one turn is easy to make and hard to see.
 ## Done when
 
 The done-when of a slice in [ticket 28](28-build-catch-up-with-rust-changes-since-the-last-sync.md) holds, and the old database of [ticket 47](47-build-open-a-database-of-an-older-version.md) shows the right count in each Game.
+
+## Answer
+
+Yes. Done on 2026-12-24, merged into the Go branch `rust-catch-up` as `e3f6e0b`. The full gate passed with 219 browser tests.
+
+- **Proof:** the running Go program sends all 59 recorded requests byte for byte as Rust `2a33aaa0` does. 8 are new. A test plays 8 turns and a Retry through the server against a schedule that was worked out by hand. An independent review compared the rules with Rust and found no difference.
+- **Old databases:** migration 9 (`convert_narration_count.go`) counts the Narrations for every Swipe. The five Games of the old database have 3, 5, 0, 0 and 1. A failed write stops the conversion and keeps the old version.
+- **Tests of the rules:** R9 `TestOneShotNudgeShowsOnceNeverFiresEventAndRespectsStartingStateRoom`; R10 `TestRepeatingNudgeFiresEveryThreeObjectiveNarrationsAndStopsWhenConditionFails` and `TestGameLevelRepeatingNudgeTracksGameNarrationsAndEventDoesNotAdvance`; R11 `TestImpersonateAndTypedInputRewriteSuppressNudgeAndObjective`; R12 `TestNudgeTriggerValidationAcceptsAndRefusesFields`; R17 `TestNudgeScheduleThroughHTTPServer`; R18 `TestRepeatingNudgeWithLoadsTracksHeldEntriesOnlyWhenDue`.
+- **Kept as in Rust, passed to the owner:** two faults of nudges are questions 11 and 12 of ticket [33](33-task-rule-the-inherited-defect-questions.md).

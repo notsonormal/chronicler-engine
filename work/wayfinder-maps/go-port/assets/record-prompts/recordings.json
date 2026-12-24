@@ -1360,6 +1360,219 @@
           "format": "pretty-utf8-nl"
         }
       ]
+    },
+    {
+      "name": "nudges_narration",
+      "world": "proof_nudges",
+      "persona": "leon",
+      "seed": "inputs/state_nudges.json",
+      "connection": {
+        "id": "opencode-go-deepseek-v4.1-flash",
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "reasoning_effort": "low",
+        "max_context_tokens": 8192,
+        "max_history_tokens": 4096,
+        "max_output_tokens": 256
+      },
+      "game_settings": {
+        "narrator_mode": "novel",
+        "narrative_perspective": "third",
+        "narrative_tense": "past",
+        "system_preset_id": "system_default",
+        "quantifier_preset_id": "quantifier_default",
+        "impersonate_preset_id": "impersonate_default",
+        "options_preset_id": "options_default",
+        "authors_note": ""
+      },
+      "replies": {
+        "narration": [
+          "Leon sets his hands near the hearth and listens to the rain.",
+          "The shutters rattle while Leon asks Maren about the road.",
+          "Maren wipes the same glass and nods toward the kettle.",
+          "Leon watches the shutters and waits for the storm to ease."
+        ],
+        "quantifier": [
+          "{\"characters_present\": [\"maren\"], \"movement\": {\"destination\": null}}",
+          "{\"characters_present\": [\"maren\"], \"movement\": {\"destination\": null}}",
+          "{\"characters_present\": [\"maren\"], \"movement\": {\"destination\": null}}",
+          "{\"characters_present\": [\"maren\"], \"movement\": {\"destination\": null}}"
+        ],
+        "options": [
+          "<Suggestion>Lift the kettle.</Suggestion>\n<Suggestion>Ask about the road.</Suggestion>\n<Suggestion>Watch the door.</Suggestion>"
+        ]
+      },
+      "steps": [
+        {
+          "path": "/action",
+          "form": {
+            "command": "I warm my hands by the hearth."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "I ask Maren about the road."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "I listen to the kettle."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "/options"
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "I watch the shutters."
+          }
+        }
+      ],
+      "recordings": [
+        {
+          "output": "nudge_narration.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 0
+          },
+          "format": "pretty-utf8-nl"
+        },
+        {
+          "output": "nudge_between.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 1
+          },
+          "format": "pretty-utf8-nl"
+        },
+        {
+          "output": "nudge_every_due.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 2
+          },
+          "format": "pretty-utf8-nl"
+        },
+        {
+          "output": "nudge_after_options.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 3
+          },
+          "format": "pretty-utf8-nl"
+        },
+        {
+          "output": "nudge_options.request.json",
+          "capture": {
+            "kind": "options",
+            "occurrence": 0
+          },
+          "format": "pretty-utf8-nl"
+        }
+      ]
+    },
+    {
+      "name": "nudges_excluded",
+      "world": "proof_nudges",
+      "persona": "leon",
+      "seed": "inputs/state_nudges.json",
+      "connection": {
+        "id": "opencode-go-deepseek-v4.1-flash",
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "reasoning_effort": "low",
+        "max_context_tokens": 8192,
+        "max_history_tokens": 4096,
+        "max_output_tokens": 256
+      },
+      "game_settings": {
+        "narrator_mode": "novel",
+        "narrative_perspective": "third",
+        "narrative_tense": "past",
+        "system_preset_id": "system_default",
+        "quantifier_preset_id": "quantifier_default",
+        "impersonate_preset_id": "impersonate_default",
+        "options_preset_id": "options_default",
+        "authors_note": ""
+      },
+      "replies": {
+        "narration": [
+          "Leon leans toward the hearth and watches the steam rise.",
+          "A smaller gesture answers the quiet room.",
+          "Leon lifts the kettle from its iron hook.",
+          "The room settles into a hushed answer."
+        ],
+        "quantifier": [
+          "{\"characters_present\": [\"maren\"], \"movement\": {\"destination\": null}}",
+          "{\"characters_present\": [\"maren\"], \"movement\": {\"destination\": null}}"
+        ]
+      },
+      "steps": [
+        {
+          "path": "/action",
+          "form": {
+            "command": "/impersonate I lean toward the hearth."
+          }
+        },
+        {
+          "path": "/rewrite",
+          "form": {
+            "message": "$last_message",
+            "request": "Make the gesture smaller."
+          }
+        },
+        {
+          "path": "/action",
+          "form": {
+            "command": "I lift the kettle from the hook."
+          }
+        },
+        {
+          "path": "/history/delete",
+          "form": {
+            "message": "$last_narration"
+          }
+        },
+        {
+          "path": "/rewrite",
+          "form": {
+            "message": "$last_message",
+            "request": "Say it more quietly."
+          }
+        }
+      ],
+      "recordings": [
+        {
+          "output": "nudge_impersonate.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 0
+          },
+          "format": "pretty-utf8-nl"
+        },
+        {
+          "output": "nudge_rewrite_input.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 1
+          },
+          "format": "pretty-utf8-nl"
+        },
+        {
+          "output": "nudge_typed_input_draft.request.json",
+          "capture": {
+            "kind": "narration",
+            "occurrence": 3
+          },
+          "format": "pretty-utf8-nl"
+        }
+      ]
     }
   ]
 }
