@@ -14,7 +14,11 @@ Which prose styles can DeepSeek V4.1 Flash keep, do they read clearly differentl
 - **The goal (owner, 2026-12-24).** Probably, a player can pick a style for a Game. First we must know that the styles are real.
 - **Models.** The base is `deepseek-v4.1-flash`. Run the best versions also on GLM 5.3 Flash, to see what the model itself changes.
 
-- **Our own prompt asks for long text (known, `ticket-63/parlor-4`).** The Response Length is "Flexible": under 150 words in a conversation, and "above 150 words" for "scene transitions, travel, or plot developments". The Interactive Fiction preset also tells the narrator to "elaborate" the command. "Order a cone and say hello" gives about 200 words.
+- **Our own prompt asks for long text (known, `ticket-63/parlor-4`).** The Response Length is "Flexible": under 150 words in a conversation, and "above 150 words" for "scene transitions, travel, or plot developments". "Order a cone and say hello" gives about 200 words.
+- **The narrator must go on elaborating the Input (owner, 2026-12-24).** A short command or an Option needs it. No version removes that line.
+- **Where the player got bored (owner, 2026-12-24):** "basically the start", in the version before the faster kidnapping. Nobody has played the new start since. So the slow start may already be fixed, and the trial is about the reading itself.
+- **People do not read each message in full (owner, 2026-12-24).** He wants text that is easy to scan. With the description first, a player can skim it and read the rest when it is needed. He asks whether this treats the symptom and not the cause.
+- **Marinara's "Flexible" is much shorter in a talk (known, `default-preset.json` at `c917bd8`).** Its choice says: "default to one dialogue line; optionally, you may add a tag, thought, or brief voiced narration, then stop to allow back-and-forth dialogue (10-50 words)". Ours says "under 150 words". For scenes that move on, both say "above 150 words".
 - **The check of [ticket 67](67-task-a-check-for-prose-that-drags.md) cannot be the main judge.** It found few faults in today's text, and it cannot see most causes. So this trial compares answers in pairs, and first shows that the pair judge works.
 
 ## Stage 1: single turns
@@ -36,6 +40,16 @@ Which prose styles can DeepSeek V4.1 Flash keep, do they read clearly differentl
 8. **Are the styles real?** Give a judge the description of each version and an answer without a label, and ask which one it follows.
 
 Stop after stage 1 and report.
+
+## Stage 1b: two more versions, with the same judge and the same win limits
+
+Stage 1 had sent its calls before the owner's answers came. So these run after it, against the stored answers of today's prompt. Write both texts before you read the scores of stage 1.
+
+1. **Marinara's Flexible:** only the Response Length changes, to the meaning of Marinara's text. In a talk, one line of speech and a short beat, 10 to 50 words, and longer only when something happens. The line that tells the narrator to elaborate the Input stays, so a talk also needs room for the player's own words.
+2. **Easy to scan:** the first sentence says what changed. Then a short description, and then the speech, each speaker in a paragraph of his or her own that starts with the speech. No important fact stands only in the description.
+3. **The skim test, for all versions and for today's prompt.** Cut each answer to what a skimming player sees: the first sentence of each paragraph, and all speech. Ask a judge what happened and what the player can answer to, once from the cut text and once from the whole text. A version is easy to scan when the two agree. First show that the test works: move the key fact of 10 passages into the middle of a paragraph, and it must notice at least 8.
+
+One conflict to report on: a fixed layout helps a reader who skims, and [ticket 65](65-research-prose-styles-and-turn-structures.md) says that one shape in every turn drags. The long Games of stage 2 can show which one matters more.
 
 ## Stage 2: long Games (only for a version that wins)
 
