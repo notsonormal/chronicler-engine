@@ -5,13 +5,21 @@ Status: open
 
 ## Destination
 
-The owner has one results page and can choose a direction from it. The page shows every prototype of a tool that draws the real Go code of Chronicler Engine, with its scores and screenshots, and links to each running prototype. The best two prototypes are improved until the owner can use them on a real branch. The map ends when the owner chooses what to keep ([ticket 17](issues/17-grilling-choose-the-direction.md)).
+The owner has one small multi-view local app in `/workspace/code-map` combining three deterministic views — **Package Map** (structure), **Live Trace** (`UI -> HTTP -> SQLite -> UI`), and **State Models** (TLC-verified TLA+ diagrams) — behind one switcher with a shared Claude chat sidebar, and the rejected call-stack prototypes and automated benchmark are retired ([ticket 23](issues/23-build-multi-view-app.md)).
 
 ## Where this stands
 
-Written after the owner used the pages, on 2026-12-23 and after. Where this section and a later one differ, this section is newer. Claims are marked K (known), I (inferred) or G (guessed).
+Updated 2026-12-24 after a fresh review, owner discussion, and building `package-map`. Where this section and the older `## Notes` differ, this section is newer. Claims are marked K (known), I (inferred) or G (guessed).
 
-**In short:** no prototype is what the owner wants. The work has stopped, and no direction is chosen. The two sections "What the coordinator thinks" and "The idea that is not tested" are the coordinator's view, and the owner has not agreed to them.
+**In short:** the effort shifted from "pick one winner via an automated diff-quiz benchmark" to **multiple deterministic views at different altitudes**, each sharing the Claude chat sidebar (K). The automated screenshot benchmark (`test/`) is retired because it rewarded raw diff text dumps and penalized visual tools (K).
+
+- **View 1 — Structure ([Hexagonal package map](issues/21-prototype-package-map.md)):** Built and kept as it stands (`/workspace/code-map@bc25c3b`, port `19446`, on `chronicler-engine-go@ad4735d`). Shows real Go packages, hexagonal layers, docked `Driven Ports`, nested `Shared Inner Core` (`domain`), 100% of real `package.imports` (no `implied()` edge deletion), separate `Interface bindings`, package/edge symbol inspector, and open Claude chat. In minutes of use it surfaced two real structural smells in the Go repo: flat 18-package sprawl in `internal/application/`, and `server`/`render` importing driven `ports` only for shared sentinel errors and `ports.TextCheckResult` (K).
+- **View 2 — Live boundary trace ([Live boundary trace](issues/22-prototype-live-trace.md)):** Built and accepted as a first draft (`/workspace/code-map@b142427`, port `19445`, plain un-instrumented `chronicler-engine-go@ad4735d`). Keeps the compelling part of `live-story` (clicking the real running dashboard) while dropping fine-grained call stacks completely — showing deterministic **UI control -> HTTP requests (`X-Revision`, `GET /screen?parts=...`) -> real SQLite before/after row & JSON diffs -> updated UI parts**, a live 20-table DB browser, and the open Claude chat sidebar (K).
+- **View 3 — Behavioral / state models:** The owner already gets strong systemic behavioral clarity from the TLC-verified TLA+ diagrams (`docs/diagrams/` in `chronicler-engine-go`, such as `d1_job_busy_state.md` and `screen_sync_state.md`), which complement code-derived structural and runtime boundary views (K).
+
+### Earlier history (2026-12-22 to 2026-12-23)
+
+Written after the owner used the first two benchmark picks (`review` and `live-story`) on 2026-12-23. Kept for context.
 
 ### What the owner said
 
@@ -145,11 +153,14 @@ All in `/workspace/code-map`, which is local only.
 - [Write fresh questions, and count changes in one way](issues/20-task-fresh-questions-and-one-way-to-count.md) — a second hard set on `134b89b` separates views by actions only; `lib/` now defines what a change is and when it belongs to a request.
 - [Improve the first pick](issues/15-task-improve-the-first-pick.md) — stopped: the owner finds "review" not useful at all.
 - [Improve the second pick](issues/16-task-improve-the-second-pick.md) — stopped: the owner finds "live story" a bit interesting, but it still shows a list of calls.
+- [Hexagonal package map](issues/21-prototype-package-map.md) — kept as View 1 (Structure) at `/workspace/code-map@bc25c3b` (port `19446`): real Go packages, hexagonal layout, 100% of real imports (no edge deletion), docked `Driven Ports`, nested `Domain` core, edge symbol inspector, and open Claude chat; immediately surfaced `application/` sprawl and HTTP->`ports` error-sentinel coupling.
+- [Live boundary trace](issues/22-prototype-live-trace.md) — accepted as first draft of View 2 (Live boundary trace) at `/workspace/code-map@b142427` (port `19445`): live mock-LLM dashboard, zero call-stack dumps, UI trigger -> HTTP (`X-Revision`, `GET /screen`) -> read-only SQLite row/JSON diffs & live DB browser -> updated UI part highlights, plus open Claude chat.
+- [Choose the direction](issues/17-grilling-choose-the-direction.md) — owner chose Option 2: wrap Package Map, Live Trace, and State Models (TLA+ diagrams) into one multi-view local app on one port and retire the 10 call-stack prototypes and automated benchmark.
 
 ## Not yet specified
 
-- **The real tool.** What gets built properly, in which repository, and with what tests. It depends on the choice in [ticket 17](issues/17-grilling-choose-the-direction.md).
-- **Use in the daily work.** For example, a link to the change view when an agent finishes a branch.
+- **Post-use additions.** After using the unified multi-view app in real work, decide whether to add a lightweight structural branch-delta overlay on Package Map or a dedicated SQLite schema/ownership view.
+- **Use in the daily work.** For example, opening the unified app after an agent finishes a branch.
 
 ## Out of scope
 

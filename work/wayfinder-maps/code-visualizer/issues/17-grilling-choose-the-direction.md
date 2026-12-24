@@ -1,8 +1,8 @@
 # Choose the direction
 
 Type: grilling
-Status: open
-Blocked by: 15, 16
+Status: resolved
+Blocked by: 22
 
 ## Question
 
@@ -44,4 +44,15 @@ The check ran once, on 2026-12-23, with code-map commit `c5498c9`. 20 questions,
 - **Both picks were faster and less often right than a plain diff.** For "review" the loss of right answers is proven (21 points, interval 3 to 41). For "live story" it is at the edge (19 points, interval 0 to 37).
 - **Two defects cause 17 of the 18 failed answers.** The pages did not show changed test code, and "review" even said "No function changed" on a branch with test changes only. And there was no complete list of the changes in one package.
 - Both defects are being repaired after this check. So this set is used up. A second hidden set on other merges will check the repair. Its result stands beside this one and does not replace it.
+
+## Answer (2026-12-24)
+
+The owner chose **Option 2 — a small multi-view local app** rather than trying to force everything into one screen or continuing the retired automated benchmark:
+
+1. **Three deterministic views under one switcher on one port**, sharing a commit selector and the open Claude chat sidebar:
+   - **Structure (`package-map`):** Hexagonal Go package/import/binding map + symbol-level edge inspector ([ticket 21](21-prototype-package-map.md), `/workspace/code-map@bc25c3b`).
+   - **Live Boundary Trace (`live-trace`):** Live running mock-LLM dashboard with UI Trigger -> HTTP (`X-Revision`, `GET /screen`) -> read-only SQLite row/JSON diffs & live DB browser -> updated UI part highlights, zero call stacks ([ticket 22](22-prototype-live-trace.md), `/workspace/code-map@b142427`).
+   - **State Models:** The existing TLC-verified TLA+ diagrams from `chronicler-engine-go/docs/diagrams/`.
+2. **Retire** the 10 rejected call-stack prototypes (`first-version`, `request-tree`, `zoomable-map`, `three-columns`, `recorded-run`, `change-view`, `live-page`, `unrolled`, `matrix`, `review`, `live-story`), the `results/` scoreboard, and the `test/` screenshot-quiz benchmark in `/workspace/code-map`.
+3. **Next:** [Build the unified multi-view app](23-build-multi-view-app.md), then use it in real work on `chronicler-engine-go` to see what (if anything) to add next.
 

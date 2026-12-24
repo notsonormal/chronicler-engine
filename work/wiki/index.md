@@ -14,6 +14,7 @@ The one wiki of this repo. `work-streams/` consolidates the maps, one-off issues
 - [Implementer evals](work-streams/implementer-evals.md): the open `implementer-evals` map (compare models for the implementer roles), the trial of 2026-12-04 that it builds on, and the December comparison data.
 - [New worlds](work-streams/new-worlds.md): the open new-worlds map, its asset packs and The PK Girl evidence, related maps, and the lorebook design now in build.
 - [Dashboard UI](work-streams/dashboard-ui.md): the 2026-12-14 UI review and its fixes map, the `story-log`, `dashboard-design`, `rewrite` and `character-and-persona-editor` maps, and where each finding went.
+- [Code visualizer](work-streams/code-visualizer.md): the `code-visualizer` map, retired call-stack/benchmark lessons, chosen 3-view direction (Package Map, Live Trace, TLA+ State Models), and two `chronicler-engine-go@ad4735d` structural findings.
 
 ## Reports
 
