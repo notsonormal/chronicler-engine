@@ -10,7 +10,11 @@ How does a World suggest a prose style, and how does a player pick, copy and edi
 
 ## Context
 
-- **A World with its own System preset is the strongest candidate now (2026-12-24).** The owner proposed it: the System preset is not fixed, so The PK Girl may have its own. In a first test, a short prompt written for it, with a word limit, gave shorter sentences and more speech, which no added style instruction did. A narrator also copies its own earlier Narrations, so a style must be there from the first turn. See the last section of [the report](../assets/prose-styles-trial.md). Today a World cannot bring or suggest a System preset.
+- **Recommended now (2026-12-24, not decided): the World's Writing style sets the style and the length, and the System preset stays shared.** The owner asked whether a World needs its own System preset. A test says no: today's shared prompt carried a fast style of 85 words and a slow one of 195 words, both written in the World's Writing style. See the last section of [the report](../assets/prose-styles-trial.md). So:
+  - **The World** says how its story reads: manner, pace and length.
+  - **The shared System preset** says how a turn works: a command is an attempt, the narrator does not decide for the player, facts stay true. Its length rule becomes a default that a World replaces.
+  - **The player** can still pick another System preset for his Game, and may set the length for one Game.
+  - SillyTavern lets a card bring a whole system prompt that replaces the shared one, and `{{original}}` puts the shared one back in. A copy of the shared rules in each World would miss every later repair of them.
 - **The trial of [ticket 68](68-task-try-prose-styles-on-the-pk-girl.md) speaks against a style picker for now (2026-12-24).** The styles did not read differently enough: a judge named the right one in 41 % of the answers. The length did change. So the first thing for a player to pick may be the length of a Narration for each Game. Today it is part of the System preset, so a player must copy the preset to change it. A World cannot suggest it.
 - **What the owner wants (2026-12-24).** "B probably": a list of ready-made styles, picked for each Game as a preset is, which a player can copy and edit, and which the World suggests. He asked how it can work, and whether a World or a Game can set its writing rules now.
 - **What is possible today (known, `main` at `dff81d66`).**

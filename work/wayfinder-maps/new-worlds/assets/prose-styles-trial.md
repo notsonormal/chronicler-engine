@@ -320,3 +320,25 @@ The second table is for the 12 calls with two or more earlier Narrations. The mo
 - **Not known:** whether that prompt keeps the rules that today's prompt keeps. In two answers it brought men in raincoats to the plaza at once. No checker for faults ran on it.
 
 The texts are in `ladder.py` (the prompt is `PK_LEN`) and `history.py`, in the evidence folder.
+
+## The coordinator plays, and one shared prompt for two styles
+
+On 2026-12-24 the coordinator played the World's own prompt and today's prompt on a private server: about 125 Narrations in six Games. It cost about $0.07 by the list price. The files are in the evidence folder, `pk-prompt-play/`.
+
+- **The Narrations stay short (known).** The median was 78 words, and the second half of the longest Game was as short as the first (78 and 80). With today's prompt the median was 175 words, and the longest had 447.
+- **A quiet scene, 7 equal commands from Chapter 3.** Both prompts read well. Laurie brought up the visit to Ethan in 4 of 7 turns with today's prompt, and in 2 of 7 with the second version of the new prompt.
+- **An event crams.** Under 100 words, the alarm and the cellar fight each put four or five beats in one paragraph. The second version allows 200 words for an event.
+- **Faults of the World and not of the prompt:** the chase that never ends ([ticket 73](../issues/73-task-the-chase-never-ends-when-the-player-skips-the-bridge.md)), and the night that ends while the player still sits in the kitchen ([ticket 71](../issues/71-grilling-when-a-scene-ends-if-the-player-wants-to-stay.md)).
+
+Then a test of the shared prompt. Two very different styles went into the World's Writing style: a fast thriller under 100 words, and a slow mystery of 150 to 250 words. The 15 calls of stage 1, 2 answers each, $0.05.
+
+| Shared prompt | Fast style: words, words in a sentence, speech | Slow style |
+| --- | --- | --- |
+| A new short one | 83, 9.1, 29 % | 199, 13.3, 21 % |
+| Today's, without its length rule | 85, 9.7, 28 % | 195, 13.1, 19 % |
+| Today's, not changed | 109, 10.0, 25 % | 181, 13.0, 21 % |
+
+- **A World does not need its own System preset (known for single turns).** One shared prompt carries both styles, through a field that exists.
+- **What was wrong:** the Writing style of The PK Girl says nothing about length, and the length rule of the shared prompt asks for "above 150 words".
+- **This corrects the section before it.** There, the new prompt looked better because it held a stronger style text with a length. The rest of it was not the reason.
+- **Not known:** whether a whole Game stays in the style with today's prompt and the new Writing style.

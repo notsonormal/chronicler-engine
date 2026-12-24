@@ -60,3 +60,7 @@ Each Scenario got two Inputs, with 3 answers for each of three forms, on DeepSee
 **A trap for the build (known, `src/domain/model/utils/opening.rs`).** The engine loads the card of each Character whom the opening text names. When the names move to the premise, the engine must look for names there too. If it does not, Octal and Katryn lose their cards at the start of Chapter 6. The check gave all forms the same cards.
 
 ## Answer
+
+### 2026-12-24 — build it in Go, after the catch-up
+
+The owner prefers the Go version, and asked whether to wait. The Go port still copies Rust: slice 49 is in work, and 50 to 53 are open. Its `main` cannot take the branch before 52 is done. [Go-port ticket 28](../../go-port/issues/28-build-catch-up-with-rust-changes-since-the-last-sync.md) also says that no Rust code or spec changes first. So the build waits for the end of the catch-up, and only the design goes on now.
