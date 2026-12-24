@@ -11,6 +11,7 @@ The one wiki of this repo. `work-streams/` consolidates the maps, one-off issues
 - [State charts and state machines](work-streams/state-charts.md): the four TLA+ and state-machine maps, the `turn-flow` handoff, and the verification split by failure class.
 - [Turn flow and failure feedback](work-streams/turn-flow.md): the `turn-flow` map, ten consolidated closed issues, sibling boundaries, and the streaming seam.
 - [Prompt evals](work-streams/prompt-evals.md): the closed `prompt-evals` map, the open `prompt-evals-2` loose ends, the on-hold `jev-quantifier` map, closed issues 88 and 89, and open prompt issue 93.
+- [Implementer evals](work-streams/implementer-evals.md): the open `implementer-evals` map (compare models for the implementer roles), the trial of 2026-12-04 that it builds on, and the December comparison data.
 - [New worlds](work-streams/new-worlds.md): the open new-worlds map, its asset packs and The PK Girl evidence, related maps, and the lorebook design now in build.
 - [Dashboard UI](work-streams/dashboard-ui.md): the 2026-12-14 UI review and its fixes map, the `story-log`, `dashboard-design`, `rewrite` and `character-and-persona-editor` maps, and where each finding went.
 

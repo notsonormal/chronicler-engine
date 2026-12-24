@@ -1,0 +1,38 @@
+# Build the runner and the report
+
+Type: build
+Status: open
+Blocked by: 04, 05
+
+## Question
+
+Can one command run a set of tickets on a set of model settings, and make a report that the owner can read without help?
+
+## Context
+
+- **The steps of a run and the meaning of each column** are in the [map's Notes](../map.md#notes). Follow them.
+- **Start from the scripts of 2026-12-04**, in [the harness folder](../../../issues/assets/agent-text-audit-2026-12-04/harness/README.md). `queue.py`, `run_one.py`, `grade.py` and `make_packets.py` cover most of the steps. They lack the review and the fix round, Antigravity, and the report.
+- **It lives in `/workspace/implementer-evals`**, a git repo of its own without a remote.
+- **Time** is the time that the model worked. Waits for the build slot, the browser slot or a usage limit do not count. Record them apart.
+- **The time limit** is one value in the settings file, the same for every model. The trial of 2026-12-04 used 75 minutes, for small tickets.
+- **Cost** is tokens at list price, for every model in the same way. `agy` gives tokens only, so its price comes from Google's list. The cost of the reviewer is a separate figure. Record the quota that each run used where a harness shows it.
+
+## Done when
+
+1. One command takes a list of tickets, a list of settings and a number of repeats. The order is mixed, so that no model gets all the quiet hours.
+2. A stopped run set goes on where it stopped, also after a usage limit. A run that failed for a reason outside the model is run again and never counts as "still wrong".
+3. A new model in a known harness needs one line in a settings file. A third harness needs one new part and no change elsewhere.
+4. The report has the table of the map, split into routine and hard, and one page for each ticket in plain words. Each number links to the runs behind it. The report ranks nothing.
+5. The rule for "too close to tell" is written down and tested on invented results before the first real run.
+6. A scripted stand-in for a model produces one run of each outcome: worked first time, worked after one review, still wrong, broken by its own fix, false "done", time limit, and void. The report shows each one correctly.
+7. The free disk space is checked before each run, and the copies of finished runs are removed.
+
+## Failure modes
+
+- **A model changes or deletes tests that the repo already had.** Run the original versions of those tests, and list the change on the ticket's page. Some tickets must change old tests, so the ticket folder says which.
+- **The review names the model.** Strip model names from the change and from the report before the reviewer reads them.
+- **A build by the owner waits for a run.** The runner must be easy to pause, and `README.md` says how.
+
+## Not in scope
+
+- A web service, a database or a dashboard. Files and one HTML report are enough.
