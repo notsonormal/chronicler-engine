@@ -1,7 +1,7 @@
 # Task: the chase never ends when the player skips the bridge
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: —
 
 ## Question
@@ -27,3 +27,9 @@ This is World data. It reaches the Go version with the last sync.
 ## Done when
 
 A player who goes straight to the grey building meets the rescue, and the way by the bar still works.
+
+## Comments
+
+- **2026-12-24, built and played, waits for the merge.** Branch `new-worlds/start-and-chase`. `the_chase` now also ends when the player is past the bridge at the grey building, and `the_bridge_lead` when he is at or inside it. Three Games went straight to the building and one went by the bar. Each reached the rescue, and every Objective up to it ended.
+- **The gate on the branch (2026-12-24):** `--no-browser` passed except for the unstable test of [issue 109](../../../issues/closed/109-bug-delayed-write-ahead-card-changes-test-fails-about-half-the-runs.md), which also fails on `main` (2 of 6 runs).
+- The other `done_when` sentences were read, and none has the same fault up to Monika's house. The later ones were not played.

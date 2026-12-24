@@ -10,6 +10,9 @@ How does a World suggest a prose style, and how does a player pick, copy and edi
 
 ## Context
 
+- **New evidence that overrules the two points below (2026-12-24, not decided).** Styles do read differently when nothing else in the prompt asks for a style ([report](../assets/style-control-trial.md)). The World's Writing style box is the worst place of those tried: 16 of 75 answers kept the structure there, and 36 of 75 with a style that stands last as a form. So the recommendation is now:
+  - **First:** ship "Visual novel" and "By scene" as built-in System presets for Interactive Fiction. A player can pick, copy and edit them today, and no engine change is needed.
+  - **Then:** split the preset in two, so that the shared rules exist once. The rules of a turn stay in the System preset. The style becomes a preset of its own, stands last in the prompt, and replaces today's output format and Response Length. A World suggests one, and a Game picks one.
 - **Recommended now (2026-12-24, not decided): the World's Writing style sets the style and the length, and the System preset stays shared.** The owner asked whether a World needs its own System preset. A test says no: today's shared prompt carried a fast style of 85 words and a slow one of 195 words, both written in the World's Writing style. See the last section of [the report](../assets/prose-styles-trial.md). So:
   - **The World** says how its story reads: manner, pace and length.
   - **The shared System preset** says how a turn works: a command is an attempt, the narrator does not decide for the player, facts stay true. Its length rule becomes a default that a World replaces.
