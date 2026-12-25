@@ -1,7 +1,7 @@
 # Build the runner and the report
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 04, 05
 
 ## Question
