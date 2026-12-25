@@ -72,3 +72,54 @@ Tickets 45, 46 and 47 can run at the same time. The rest run one after the other
 3. `scripts/tla_verify.sh` passes, and the diagrams match the models.
 4. The Game of the outside check gives the same requests and states in both programs, or each difference has a reason.
 5. The review has no open finding. The owner has approved the merge, and it is pushed.
+
+## Answer
+
+Go has every behaviour of Rust `8c4dbd92`. The branch `rust-catch-up` stands at `8b7129d` (349 files, +14,910 -2,723 against Go `main` `ad4735d`) and waits for the owner's approval of the merge.
+
+**Proof**
+
+- **Scenarios:** `shared.lock` names `8c4dbd92`, all 858 scenarios have a test, none is skipped.
+- **Gate:** passed on `8b7129d` with 256 browser tests.
+- **Model check:** `scripts/tla_verify.sh` passed all 11 configurations and the trace tests on `c8241b2` in 2,270 s. The one later commit changes no model and nothing in `internal/application/jobs`.
+- **One long Game in both programs** (`assets/record-prompts/compare_game.py`, 75 steps, a restart and a Reset): every model request is equal byte for byte, and so is every stored state.
+
+**The differences that stay, with the reason**
+
+| Where | Rust | Go | Reason |
+|---|---|---|---|
+| Card changes in the database | `writer` | `memory_writer` | a name of its own; no player sees it |
+| `/debug/state` | "OpenCode Go"; six more fields per history row; leaves out empty maps | "OpenCodeGo"; shows empty maps | for debugging only |
+| Details of an unreadable model answer | the words of its JSON library | the words of Go's | the same failure |
+| Refused Retrigger, incomplete Game form, failed Options | | other words or a full stop | no spec names the words |
+
+**The rules R1 to R18.** R15 and R16 are void (see the notes in the report). The other tests, each proved by a planted fault unless noted:
+
+| Rule | Test |
+|---|---|
+| R1 | `TestAFailedQuantifierKeepsTheAnswerOfTheObjectiveCheck` |
+| R2 | `TestEngine`, "a failed objective check keeps the answer of the quantifier" |
+| R3 | `TestWithNothingToAskTheObjectiveCheckReadsNothingThatCouldFailIt` (no fault planted for "no room for an answer") |
+| R4 | `TestReadGivesTheObjectivesThatTheAnswerMarksDone`, `TestReadRefusesAWholeAnswerThatItCannotRead` |
+| R5 | `TestADoneObjectiveSkipsWhatItNeedsThroughTwoSteps`, `TestAnObjectiveWaitsUntilEveryNeedHasEnded` |
+| R6 | `TestADoneByTriggerWithoutAnEventEndsItsObjectiveOnTheMatchingNarration`, `TestTheDoneByTriggerOfANewObjectiveWaitsForTheNextApply` |
+| R7 | `TestANewObjectiveLoadsWhatItsDirectionNamesButNotItsMaterial`, `TestAnObjectiveStatusFollowsItsMaterialWhichCountsAsShown` |
+| R8 | `TestObjectiveBlocksBehindAHistoryCutEqualTheRustRequests`, `TestObjectiveBlocksInTheStoryEqualTheRustRequests` |
+| R9 | `TestOneShotNudgeShowsOnceNeverFiresEventAndRespectsStartingStateRoom`, `TestANudgeWithEveryStaysDueWhenItsKeyHasFired` |
+| R10 | `TestRepeatingNudgeFiresEveryThreeObjectiveNarrationsAndStopsWhenConditionFails`, `TestGameLevelRepeatingNudgeTracksGameNarrationsAndEventDoesNotAdvance` (no fault planted for the second) |
+| R11 | `TestImpersonateAndTypedInputRewriteSuppressNudgeAndObjective`, `TestNudgeBlocksEqualTheRustRequests` |
+| R12 | `TestNudgeTriggerValidationAcceptsAndRefusesFields` |
+| R13 | `TestAnAddedRoomTakesTheRegionThatTheReadingNames` |
+| R14 | `TestStoryFrameAndWritingStyleRenderAndEmptyLeavesNoTrace` |
+| R17 | `TestOneShotNudgeShowsOnceNeverFiresEventAndRespectsStartingStateRoom` |
+| R18 | `TestRepeatingNudgeWithLoadsTracksHeldEntriesOnlyWhenDue` |
+
+**What the last phase found**
+
+- **A fault that Go had before the catch-up:** after a Retry of the opening in a World with several Scenarios, the Quantifier read the last Scenario. Only the long Game showed it. Fixed in `8b7129d`, with a test.
+- **Portraits** changed places from one Narration to the next. They keep the order of the World, as in Rust.
+- **Four reviews of the whole branch** (completeness, standards, docs, screens) found no blocker. Their valid findings are fixed in `c8241b2`. Rejected: an unreadable Persona is reported as the World, and `done_when` is filled from the Persona without Card changes. Rust does both.
+- **Faults that Rust and Go share** went into issues [117](../../../issues/pending/117-bug-a-long-dialog-form-hides-why-a-save-was-refused.md), [118](../../../issues/pending/118-bug-small-layout-faults-of-the-dashboard-at-phone-width.md), [119](../../../issues/pending/119-bug-the-story-log-loses-its-end-when-the-window-gets-narrower.md) and [120](../../../issues/pending/120-bug-a-second-retry-of-the-opening-jumps-to-the-last-scenario.md), and into questions 11 to 14 of [ticket 33](33-task-rule-the-inherited-defect-questions.md).
+- **Larger cleanups** went into tickets [57](57-build-http-does-not-import-the-driven-ports.md) and [58](58-build-the-game-rules-run-once-per-turn.md).
+
+**Not covered by the long Game:** Novel mode, Stop, timeouts, a failed memory writer, edits of Worlds and presets, and scripts in the browser. The tests of the gate cover them, without a comparison with the running Rust program.

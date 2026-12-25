@@ -98,6 +98,47 @@ serializes the `MessageKind` enum (for example `"Narration"` and
 (`"narration"`, `"event_narration"`, `"opening_narration"`, `"typed_input"`,
 `"impersonate_input"`). The script maps both to one internal name.
 
+## Compare one long Game on both programs
+
+```bash
+export PATH=$HOME/.local/go/bin:$HOME/go/bin:$HOME/.local/share/mise/shims:$PATH
+python3 work/wayfinder-maps/go-port/assets/record-prompts/compare_game.py --prove
+```
+
+`compare_game.py` imports `record_prompts.py`; `compare_game_steps.py` holds the
+Game. It builds `--go-commit` of `--go-repo` from a `git archive` copy into
+`--out` (default `/tmp/compare-game`), with that commit's `data/`, builds
+`--rust-commit` in a worktree of its own (removed at the end, kept with
+`--keep-worktree`), and runs both programs at once, each with its own database and
+fake model server. A Rust build can take 20 minutes.
+
+After each step it compares the model requests of each call kind in order, byte
+for byte, `/debug/state`, five parts of `/screen`, the answers to the Actions,
+the stored Messages and Swipes, story memory entries, Card changes, added Rooms
+and the Roles of failed calls. At the end it compares the stored LLM messages and
+more parts of `/screen`, restarts both programs and compares again, then Resets.
+Only Go has a Game export: it is written to `go-export.json` and not compared.
+
+The output is `comparison.txt` (steps, the items that happened, differences
+grouped by what differs) and `transcript.txt`. Exit code 0 is equal, 1 is
+different, 2 means that a step did not do what it was written for, or that a
+proof failed. `--prove` first changes one canned answer for Go only, then drops
+one field from one Go state, and checks that each run goes red at that step.
+
+Normalisations:
+
+| What | Reason |
+|---|---|
+| Ids in `id`, `hx-get`, `data-failure-id` and `data-dismiss-id` values of `/screen` | each program numbers its own records |
+| Clock times in elements with a `time` class and in `aria-label` | the runs are not at the same instant |
+| Message kinds in `/debug/state` | Rust writes the kind and its maker, Go one name |
+| Whitespace at the edges of a text, and `( 5 )` as `(5)` in `onclick` | the two template engines differ |
+| `added_rooms` of `/debug/state` sorted | Rust reads it from a hash map |
+| Role and call kind names in lower case without `_` | `ObjectiveCheck` and `objective_check` |
+| Column names of the two databases | two schemas |
+| LLM messages page: cards grouped by Role | the two calls after a Narration end in either order |
+| Requests compared per call kind, not across kinds | the same reason |
+
 ## HTTP contract used
 
 The script edits the existing connection `opencode-go-deepseek-v4.1-flash` through

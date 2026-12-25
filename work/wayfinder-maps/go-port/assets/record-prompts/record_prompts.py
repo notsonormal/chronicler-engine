@@ -82,7 +82,7 @@ class FakeModel:
         self.errors: list[str] = []
         self.lock = threading.Lock()
 
-    def handle(self, body: dict) -> tuple[int, dict]:
+    def handle(self, body: dict, raw: bytes = b"") -> tuple[int, dict]:
         kind = classify_request(body)
         with self.lock:
             index = len(self.calls)
@@ -134,7 +134,7 @@ def make_mock_server(fake: FakeModel):
             raw = self.rfile.read(length)
             try:
                 body = json.loads(raw.decode("utf-8"))
-                status, payload = fake.handle(body)
+                status, payload = fake.handle(body, raw)
             except Exception as exc:  # malformed body must fail the recording loudly
                 status, payload = 400, {"error": {"message": str(exc)}}
             data = json.dumps(payload).encode("utf-8")
