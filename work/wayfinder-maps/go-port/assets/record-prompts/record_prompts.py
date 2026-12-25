@@ -599,6 +599,8 @@ def run_scenario(args, scenario: dict, work_dir: pathlib.Path) -> dict[str, byte
                 )
                 if status != 200:
                     raise RuntimeError(f"GET screen {capture['screen']} returned {status}: {body[:300]!r}")
+                if recording.get("format") == "page-without-times":
+                    body = re.sub(rb"\b\d{2}:\d{2}\b", b"HH:MM", body)
                 outputs[recording["output"]] = body
                 continue
             kind = capture["kind"]

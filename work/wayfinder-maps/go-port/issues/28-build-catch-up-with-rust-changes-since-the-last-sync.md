@@ -1,7 +1,7 @@
 # Build: catch up with the Rust changes since the last sync
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 45, 46, 47, 48, 49, 50, 51, 52, 53
 
 ## Question

@@ -47,6 +47,9 @@ existing recordings (`raw`, `raw-messages`, `pretty-all`, `pretty-escaped`,
 `pretty-escaped-nl`, `pretty-utf8-nl`), so the request comparison is
 byte-for-byte.
 
+A screen recording with the format `page-without-times` writes `HH:MM` for each
+clock time, so two runs compare equal.
+
 Across two programs, compare the requests byte-for-byte; the raw `worlds.html`
 bytes are not expected to be equal. Go `html/template` removes whitespace between
 HTML tags, which Rust templates keep. `TestScreenPartDOMParityAgainstRust`
