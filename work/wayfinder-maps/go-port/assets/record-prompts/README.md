@@ -75,8 +75,8 @@ recording:
 export OPENCODE_GO_API_KEY=recorded
 python3 work/wayfinder-maps/go-port/assets/record-prompts/record_prompts.py \
   --start-cmd '/tmp/record-prompts/go-chronicler -addr {host}:{port} -db {db} -world {world} -persona {persona} -data {data} -skip-text-check-warmup' \
-  --start-cwd /workspace/worktrees/chronicler-engine-go/rust-catch-up \
-  --data-dir /workspace/worktrees/chronicler-engine-go/rust-catch-up/data \
+  --start-cwd /workspace/chronicler-engine-go \
+  --data-dir /workspace/chronicler-engine-go/data \
   /tmp/record-prompts/go --compare /tmp/record-prompts/0ca44729
 ```
 

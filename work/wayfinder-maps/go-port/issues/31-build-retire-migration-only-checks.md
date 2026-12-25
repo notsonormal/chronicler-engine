@@ -51,3 +51,7 @@ After the switch, which Go tests, fixtures, guardrails and docs exist only to pr
 2. Every migration-only item is deleted or converted, and `docs/testing.md` describes the resulting test suite.
 3. The full gate passes with `843 / 843` scenarios, all TLA+ traces, all rapid suites and 219/219 Playwright, `./scripts/public_check.sh` has 0 findings, and the gate time is recorded.
 4. Changes are merged to Go `main` and pushed, with the commit SHA in the Answer.
+
+## Comments
+
+- 2026-12-25: keep `compare_game.py` and its steps (`assets/record-prompts/`). They become a check between two versions of Go: retro ticket [247](../../retro-issue-bucket/issues/247-build-the-long-game-compares-two-versions-of-go.md). Only its Rust side goes.

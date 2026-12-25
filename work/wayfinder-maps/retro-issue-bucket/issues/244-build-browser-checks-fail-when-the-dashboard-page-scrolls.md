@@ -21,3 +21,11 @@ Source: `/retro` 2026-12-21 of the new-worlds batch-2 session (`01a29859-bb46-72
 1. After each check that `StubRunner::run_checked` runs, the runner asserts that `document.scrollingElement.scrollHeight <= window.innerHeight + 1` on the dashboard, and the failure names the check and both heights. A check that shows a page meant to scroll (if any) opts out by name, with the reason in a comment.
 2. Reverting `37884357`'s CSS line makes several existing checks fail, not only the one added for it. Then put the line back.
 3. `python build.py browser` passes.
+
+## Further evidence (2026-12-25, the check of the whole Go dashboard)
+
+Source: `/retro` 2026-12-25 of [the Rust catch-up](../../go-port/issues/28-build-catch-up-with-rust-changes-since-the-last-sync.md), coordinator session `01a299f5-da2b-77a4-aa3b-9ea1088fc873`.
+
+- **known** Three more faults passed 256 browser tests and a visual review of the changed screens. The buttons of the Room dialog touch each other, the Delete button of a saved Game stands outside its card at 375 px, and the portraits cannot be seen at 768 px and below. They are faults 8 to 10 of [issue 118](../../../issues/pending/118-bug-small-layout-faults-of-the-dashboard-at-phone-width.md).
+- **known** The runner that "Done when" names is the Rust one. After the switch, the check belongs in the Go browser tests. `tests/browser/layout.spec.ts` there holds the layout checks, and no test checks the height of the whole page.
+- **Change to the plan:** build this in the Go repo only, after the switch.

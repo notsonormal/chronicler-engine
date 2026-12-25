@@ -48,3 +48,7 @@ Does a Go test fail when the behaviour in its name breaks, and does the scenario
 2. No `PARTIAL` is left in a tagged test, and a planted one fails the gate.
 3. **Outside check:** a reviewer who did not write the change picks 20 other scenario tests at random, states the seed, and says how many could not fail. The Answer gives the count beside the 3 of 40 of the audit.
 4. The full gate passes, and the owner has approved the merge.
+
+## Comments
+
+- 2026-12-25: a first list of more candidates exists from the catch-up: faults in the lines it changed that no test noticed. 24 of 83 were tried against all packages, and 10 passed. One looks like a real gap, by reading only: in `planWriteAheadCut` (`jobsteps/memory.go:238`), no test notices when the memory plan after a typed Input also adds the stand-in Input. The files `replant.out` and `grem-branch.out` are in `~/.local/share/chronicler-evidence/retro-issue-bucket/246/`. Finish the list with the tool of retro ticket [246](../../retro-issue-bucket/issues/246-build-planted-faults-in-go-without-a-hand-written-script.md), if it is built by then.

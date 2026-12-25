@@ -18,7 +18,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **Evidence is re-checked, not trusted.** A finding is a hypothesis, and the tree moves. Re-check the cited `file:line` before deciding.
 - **Concurrency.** Other efforts edit this checkout at the same time. The user decides the scope of each commit.
 - **Skills.** `/grilling` and `/domain-modeling` for every ticket. `/writing-for-agents` for any skill or `AGENTS.md` edit. `/code-review` for an implementation ticket.
-- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 245. Numbers are never reused or reordered.
+- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 249. Numbers are never reused or reordered.
 - **Audit.** [`audit.md`](./audit.md) (2026-10-25) sorts the open tickets by whether the fix changes what the next agent does. [`audit-2026-12-15.md`](./audit-2026-12-15.md) (2026-12-15) holds the ten groups that the agent proposed and the closes. The owner did not take all ten: he rejected group 8, took group 2 out of the batch, and group 10 was dropped as too messy.
 
 ## Decisions so far
@@ -258,3 +258,7 @@ Each ticket names its source session in its Context. Source evidence for 23: [`a
 - [243 — `template_tests.rs` omits `OPTIONS_SEEDS[2]` from the knowledge-boundary check](./issues/243-build-knowledge-boundary-test-covers-all-options-seeds.md)
 - [244 — Browser checks fail when the dashboard page itself scrolls](./issues/244-build-browser-checks-fail-when-the-dashboard-page-scrolls.md)
 - [245 — `chronicler-ui-investigator` keeps the probe database of a play check](./issues/245-build-ui-investigator-keeps-the-probe-database-of-a-play-check.md)
+- [246 — Planting faults in the Go code takes one command, and the reviewer does it](./issues/246-build-planted-faults-in-go-without-a-hand-written-script.md)
+- [247 — The long comparison Game can compare two versions of the Go program](./issues/247-build-the-long-game-compares-two-versions-of-go.md)
+- [248 — The permission message says how to start a long command in the background](./issues/248-task-the-permission-message-names-the-background-form.md)
+- [249 — The Go gate trims its build cache before the disk is full](./issues/249-build-the-go-gate-trims-its-build-cache.md)

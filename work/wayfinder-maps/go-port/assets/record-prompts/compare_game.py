@@ -29,8 +29,8 @@ import time
 
 import record_prompts as rp
 
-GO_REPO = pathlib.Path("/workspace/worktrees/chronicler-engine-go/rust-catch-up")
-GO_COMMIT = "8b7129d"
+GO_REPO = pathlib.Path("/workspace/chronicler-engine-go")
+GO_COMMIT = "1d6c58c"
 RUST_COMMIT = "8c4dbd92"
 RUST_WORKTREE = pathlib.Path("/workspace/worktrees/chronicler-engine/compare-game")
 OUT = pathlib.Path("/tmp/compare-game")

@@ -43,3 +43,9 @@ Should the check be unconditional in some cases?
 ## Further evidence (2026-12-06, Game management ticket 08, builder `01a24c9a-6267`)
 
 - **known** The builder wrote the harness again as `tmp/mutate.py`: 9 mutations, each run against its tests, with the file restored after each run. It is the third hand-written harness on this map in one day. See 147 (retro ticket 147, closed 2026-12-18), option F, for why one mutation for each group of values was too coarse.
+
+## Further evidence (2026-12-25, the Rust catch-up of the Go port)
+
+Source: `/retro` 2026-12-25 of [the Rust catch-up](../../go-port/issues/28-build-catch-up-with-rust-changes-since-the-last-sync.md), coordinator session `01a299f5-da2b-77a4-aa3b-9ea1088fc873`.
+
+- **known** Nine agents wrote a script of their own to plant faults. [Ticket 246](246-build-planted-faults-in-go-without-a-hand-written-script.md) has the numbers and the Go tool. It does not decide the rule that this ticket asks for.

@@ -52,3 +52,11 @@ Source: `/retro` 2026-11-29, the chief-of-staff session of [issue 45](../../../i
 - **known** The coordinator (`eca986ae`) sent all 8 Decisions of [ticket 14](../../../_closed/test-suite-lean/issues/14-build-prune-and-re-tier-browser-tests.md) across `docs/specs/`, `tests/STRATEGY.md`, `tests/http/`, `tests/browser/stub/`, `tests/test_utils/stub_server/`, and `tests/browser/` to one `strong-implementer` (`f26d96b4`).
 - **known** The run spanned 50 minutes (`20:07:30Z`–`20:57:57Z`), 919 transcript events, and 274 planner turns (`439 read_file`, `97 edit_file` with 17 target-not-found retries, `89 run_command`), compacting twice around 512k tokens (step 146: `512,049 -> 21,039`; step 526: `509,181 -> 16,693`).
 - **known** Initial commit `c3d0e7a9` changed 49 files (`+2546 / -5488`) with an 8,604-line `tests.patch`; the parallel reviews produced 11 fixes across 13 files (`651bc74d`: duplicate `Rewrite` helpers, deprecated `struct Turn`, 4 repeated `reportAnswer` descriptions, missing `run_without_convergence` convergence switch) plus 45 comment lines cleaned across 12 files (`2987ffc6`).
+
+## Recurrence (2026-12-25, the Rust catch-up of the Go port)
+
+Source: `/retro` 2026-12-25 of [the Rust catch-up](../../go-port/issues/28-build-catch-up-with-rust-changes-since-the-last-sync.md), coordinator session `01a299f5-da2b-77a4-aa3b-9ea1088fc873`. All 26 sub-agents together: 4,574 turns, 138 compactions, $175.64 at list price.
+
+- **known** One agent did the whole research of ticket 44: a list of 64 Rust commits, 44 changed scenarios, a trial sync at five commits, and the plan. It ran 1,297 turns with 47 compactions, called `recall` 239 times, and cost $46.68. That is 27 % of the cost of all sub-agents. The coordinator's check then found two facts that the report had missed, and rule R16 of the report was wrong.
+- **known** The build work was split before it started, into nine tickets with one review each. Only one of them still grew large: ticket 52 (the Objective check in the Job) took 567 turns and 22 compactions. Only the review of the first slice found blockers.
+- **inferred** This supports option B, and extends it to research: split a research ticket when it has more than one kind of result, such as an inventory, a trial and a plan.
