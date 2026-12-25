@@ -1,0 +1,216 @@
+{
+  "world": {
+    "id": "proof_check",
+    "name": "Proof Inn",
+    "narrative_perspective": "third",
+    "narrative_tense": "past",
+    "description": "A roadside inn built for deterministic objective checks.",
+    "global_rules": [],
+    "map_file": "map.json",
+    "characters_dir": "proof_check",
+    "default_room_image": "",
+    "default_scenario_id": "start",
+    "scenarios": [
+      {
+        "id": "start",
+        "name": "Rain",
+        "description": "Evening rain outside the inn.",
+        "starting_room_id": "taproom",
+        "text": "Rain lashes the shutters of the roadside inn.",
+        "characters": [
+          "maren"
+        ]
+      }
+    ]
+  },
+  "map": {
+    "overworld": {
+      "id": "proof_check",
+      "name": "Proof Inn",
+      "regions": [
+        {
+          "id": "reg_inn",
+          "name": "Inn",
+          "rooms": [
+            {
+              "id": "taproom",
+              "name": "Taproom",
+              "description": "Warm hearth smoke and scarred oak tables.",
+              "exits": {},
+              "items": []
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "lorebook": {
+    "character_modes": [
+      {
+        "character_id": "maren",
+        "mode": "always_on"
+      },
+      {
+        "character_id": "tobin",
+        "mode": "keyed",
+        "keys": [
+          "Tobin"
+        ]
+      }
+    ],
+    "entries": [
+      {
+        "key": "house_lore",
+        "name": "House Rule",
+        "mode": "always_on",
+        "text": "The inn bars its door at dusk."
+      },
+      {
+        "key": "letter_lore",
+        "name": "Sealed Letter",
+        "mode": "keyed",
+        "keys": [
+          "sealed letter"
+        ],
+        "text": "The sealed letter bears the mark of {{user}}."
+      },
+      {
+        "key": "oath_lore",
+        "name": "Old Oath",
+        "mode": "keyed",
+        "keys": [
+          "old oath"
+        ],
+        "text": "Maren swore the old oath to shelter every traveler."
+      },
+      {
+        "key": "watch_lore",
+        "name": "Brass Spyglass",
+        "mode": "keyed",
+        "keys": [
+          "brass spyglass"
+        ],
+        "text": "The brass spyglass shows the road as it was a day ago."
+      },
+      {
+        "key": "key_lore",
+        "name": "Iron Key",
+        "mode": "keyed",
+        "keys": [
+          "iron key"
+        ],
+        "text": "The iron key opens the cellar."
+      },
+      {
+        "key": "road_lore",
+        "name": "Drowned Road",
+        "mode": "keyed",
+        "keys": [
+          "drowned road"
+        ],
+        "text": "The drowned road rises only at low water."
+      }
+    ]
+  },
+  "objectives": [
+    {
+      "key": "arrive",
+      "direction": "The storm drives {{user}} to the hearth, where the old oath is remembered.",
+      "done_when": "{{user}} has sat down by the fire, told in the {{narrative_perspective}} person and the {{narrative_tense}} tense.",
+      "material": [
+        "house_lore",
+        "oath_lore"
+      ]
+    },
+    {
+      "key": "watch",
+      "direction": "Maren keeps her eye on the door.",
+      "done_when": "  Maren has closed the shutters on the {{persona_description}} {{persona_personality}} {{persona_background}}  ",
+      "material": [
+        "watch_lore"
+      ]
+    },
+    {
+      "key": "leave",
+      "direction": "The innkeeper reaches for the door bolt.",
+      "done_when": "{{user}} has left the inn.",
+      "needs": [
+        "arrive"
+      ],
+      "material": [
+        "road_lore"
+      ]
+    },
+    {
+      "key": "end",
+      "direction": "The night closes over the inn.",
+      "done_when": "Night has fallen.",
+      "needs": [
+        "leave"
+      ]
+    },
+    {
+      "key": "bell",
+      "direction": "Something tolls far below the floor.",
+      "done_by": "bell_tolls"
+    },
+    {
+      "key": "dawn",
+      "direction": "Grey light finds the yard.",
+      "done_when": "The sun has risen.",
+      "needs": [
+        "bell"
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "key": "kettle_nudge",
+      "repeat": true,
+      "nudge": "The copper kettle begins to sing near {{user}}."
+    },
+    {
+      "key": "bell_tolls",
+      "repeat": false,
+      "objective": "bell",
+      "after": 2,
+      "narration": {
+        "name": "The Iron Bell",
+        "narration_prompt": "A heavy bell tolls above {{user}} and the brass spyglass rattles."
+      }
+    }
+  ],
+  "characters": [
+    {
+      "id": "maren",
+      "name": "Maren",
+      "description": "Quiet innkeeper wiping glasses behind the bar.",
+      "personality": "Guarded and practical.",
+      "scenario": "Watches newcomers closely.",
+      "secrets": "",
+      "example_dialogue": "",
+      "relationships": [],
+      "inventory": []
+    },
+    {
+      "id": "tobin",
+      "name": "Tobin",
+      "description": "A ferryman with a torn sail cloak.",
+      "personality": "Loud and kind.",
+      "scenario": "Waits for the flood to fall.",
+      "secrets": "",
+      "example_dialogue": "",
+      "relationships": [],
+      "inventory": []
+    }
+  ],
+  "persona": {
+    "name": "Leon",
+    "description": "Weary traveler seeking shelter.",
+    "personality": "Calm and observant.",
+    "scenario": "Arrives soaked from the road.",
+    "secrets": "",
+    "example_dialogue": "",
+    "inventory": []
+  }
+}

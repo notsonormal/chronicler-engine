@@ -1,7 +1,7 @@
 # Build: event Narrations move the player, and the last sync
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 52
 
 ## Question
