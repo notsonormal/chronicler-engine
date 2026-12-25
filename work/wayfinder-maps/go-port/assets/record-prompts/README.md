@@ -47,6 +47,9 @@ existing recordings (`raw`, `raw-messages`, `pretty-all`, `pretty-escaped`,
 `pretty-escaped-nl`, `pretty-utf8-nl`), so the request comparison is
 byte-for-byte.
 
+A screen recording with the format `page-without-times` writes `HH:MM` for each
+clock time, so two runs compare equal.
+
 Across two programs, compare the requests byte-for-byte; the raw `worlds.html`
 bytes are not expected to be equal. Go `html/template` removes whitespace between
 HTML tags, which Rust templates keep. `TestScreenPartDOMParityAgainstRust`
@@ -56,8 +59,10 @@ Rust `0ca44729` versus Go `rust-catch-up`, that normalization makes the two
 worlds pages equal; the raw files differ only in that whitespace.
 
 Each HTTP POST to the fake model server is classified as narration, quantifier,
-options or memory from its prompt text, and the next queued reply of that kind is
-returned. The fake server accepts any path under the connection's base URL, so it
+options, memory or objective_check from its prompt text, and the next queued reply
+of that kind is returned. An objective_check call with no queued reply gets `[]`:
+no Objective is done, so a program that does not make the call records the same
+requests. The fake server accepts any path under the connection's base URL, so it
 works for the OpenAI-compatible providers. Missing replies and failed jobs fail the
 run instead of being hidden.
 
@@ -92,6 +97,47 @@ serializes the `MessageKind` enum (for example `"Narration"` and
 `{"EventNarration": {...}}`), while Go writes lowercase snake string kinds
 (`"narration"`, `"event_narration"`, `"opening_narration"`, `"typed_input"`,
 `"impersonate_input"`). The script maps both to one internal name.
+
+## Compare one long Game on both programs
+
+```bash
+export PATH=$HOME/.local/go/bin:$HOME/go/bin:$HOME/.local/share/mise/shims:$PATH
+python3 work/wayfinder-maps/go-port/assets/record-prompts/compare_game.py --prove
+```
+
+`compare_game.py` imports `record_prompts.py`; `compare_game_steps.py` holds the
+Game. It builds `--go-commit` of `--go-repo` from a `git archive` copy into
+`--out` (default `/tmp/compare-game`), with that commit's `data/`, builds
+`--rust-commit` in a worktree of its own (removed at the end, kept with
+`--keep-worktree`), and runs both programs at once, each with its own database and
+fake model server. A Rust build can take 20 minutes.
+
+After each step it compares the model requests of each call kind in order, byte
+for byte, `/debug/state`, five parts of `/screen`, the answers to the Actions,
+the stored Messages and Swipes, story memory entries, Card changes, added Rooms
+and the Roles of failed calls. At the end it compares the stored LLM messages and
+more parts of `/screen`, restarts both programs and compares again, then Resets.
+Only Go has a Game export: it is written to `go-export.json` and not compared.
+
+The output is `comparison.txt` (steps, the items that happened, differences
+grouped by what differs) and `transcript.txt`. Exit code 0 is equal, 1 is
+different, 2 means that a step did not do what it was written for, or that a
+proof failed. `--prove` first changes one canned answer for Go only, then drops
+one field from one Go state, and checks that each run goes red at that step.
+
+Normalisations:
+
+| What | Reason |
+|---|---|
+| Ids in `id`, `hx-get`, `data-failure-id` and `data-dismiss-id` values of `/screen` | each program numbers its own records |
+| Clock times in elements with a `time` class and in `aria-label` | the runs are not at the same instant |
+| Message kinds in `/debug/state` | Rust writes the kind and its maker, Go one name |
+| Whitespace at the edges of a text, and `( 5 )` as `(5)` in `onclick` | the two template engines differ |
+| `added_rooms` of `/debug/state` sorted | Rust reads it from a hash map |
+| Role and call kind names in lower case without `_` | `ObjectiveCheck` and `objective_check` |
+| Column names of the two databases | two schemas |
+| LLM messages page: cards grouped by Role | the two calls after a Narration end in either order |
+| Requests compared per call kind, not across kinds | the same reason |
 
 ## HTTP contract used
 

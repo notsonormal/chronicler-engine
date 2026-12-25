@@ -59,6 +59,8 @@ def classify_request(body: dict) -> str:
     contents = [m.get("content", "") for m in messages if isinstance(m, dict)]
     first = str(contents[0]) if contents else ""
     joined = "\n".join(str(c) for c in contents)
+    if "<ObjectiveCheck>" in joined:
+        return "objective_check"
     if "<AvailableRooms>" in joined or "You are a scene quantifier" in first:
         return "quantifier"
     if "<PreviousEntry>" in joined and "<Messages>" in joined or "You write the memory entries" in first:
@@ -80,7 +82,7 @@ class FakeModel:
         self.errors: list[str] = []
         self.lock = threading.Lock()
 
-    def handle(self, body: dict) -> tuple[int, dict]:
+    def handle(self, body: dict, raw: bytes = b"") -> tuple[int, dict]:
         kind = classify_request(body)
         with self.lock:
             index = len(self.calls)
@@ -88,6 +90,9 @@ class FakeModel:
             reply_text = None
             if queue:
                 reply_text = queue.pop(0)
+            elif kind == "objective_check":
+                # No Objective is done. A program that does not make this call records the same.
+                reply_text = "[]"
             else:
                 kinds = [(call["index"], call["kind"]) for call in self.calls]
                 message = (
@@ -129,7 +134,7 @@ def make_mock_server(fake: FakeModel):
             raw = self.rfile.read(length)
             try:
                 body = json.loads(raw.decode("utf-8"))
-                status, payload = fake.handle(body)
+                status, payload = fake.handle(body, raw)
             except Exception as exc:  # malformed body must fail the recording loudly
                 status, payload = 400, {"error": {"message": str(exc)}}
             data = json.dumps(payload).encode("utf-8")
@@ -594,6 +599,8 @@ def run_scenario(args, scenario: dict, work_dir: pathlib.Path) -> dict[str, byte
                 )
                 if status != 200:
                     raise RuntimeError(f"GET screen {capture['screen']} returned {status}: {body[:300]!r}")
+                if recording.get("format") == "page-without-times":
+                    body = re.sub(rb"\b\d{2}:\d{2}\b", b"HH:MM", body)
                 outputs[recording["output"]] = body
                 continue
             kind = capture["kind"]
