@@ -4,6 +4,8 @@ The report of [ticket 74](../issues/74-task-control-the-style-and-structure-from
 
 ## Answer
 
+**Corrected 2026-12-25 by [ticket 77](../issues/77-task-which-parts-of-the-system-preset-do-anything.md):** the short rules of these two presets lost the one block of today's rules that works, so the player can claim almost anything. Do not ship them as they are. Today's rules can also stay beside a style: they do not break it. Today's output format does.
+
 **A cheap model can hold a chosen style and structure.** Earlier trials failed because they added the style to a prompt that already asked for something else. Three things give control:
 
 1. **Take the other style rules out.** A short set of rules says how a turn works. One style says how it reads.
