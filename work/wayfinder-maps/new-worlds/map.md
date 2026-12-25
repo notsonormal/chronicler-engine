@@ -114,6 +114,7 @@ A written way to choose and build Worlds that are fun to play in Chronicler. It 
 - [Task: control the style and the structure from a clean page](issues/74-task-control-the-style-and-structure-from-a-clean-page.md) — a style holds for a whole Game when it stands last in the prompt, as a form with named parts, and no other style rule is there; "Visual novel" and "By scene" were played and need no engine change.
 - [Task: the same gestures and questions come back](issues/75-task-the-same-gestures-and-questions-come-back.md) — neither the prompt nor a card stops an afraid Character from holding the player's sleeve; one line does stop the narrator from giving the player extra lines.
 - [Task: which parts of the System preset do anything](issues/77-task-which-parts-of-the-system-preset-do-anything.md) — the block that says a command is an attempt does nearly all the work, one line keeps a Character from forgiving too early, and no other block showed an effect; about 130 words did the work of 760.
+- [Task: judge the style by counting](issues/78-task-judge-the-style-by-counting.md) — a script can tell which style a text has and whether it holds, not whether it is good; our Games keep one style, but it is the model's own, and only a concrete description moves it.
 
 ## Not yet specified
 
