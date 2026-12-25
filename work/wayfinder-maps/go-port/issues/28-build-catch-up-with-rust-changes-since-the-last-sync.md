@@ -1,7 +1,7 @@
 # Build: catch up with the Rust changes since the last sync
 
 Type: build
-Status: claimed
+Status: resolved
 Blocked by: 45, 46, 47, 48, 49, 50, 51, 52, 53
 
 ## Question
@@ -75,7 +75,7 @@ Tickets 45, 46 and 47 can run at the same time. The rest run one after the other
 
 ## Answer
 
-Go has every behaviour of Rust `8c4dbd92`. The branch `rust-catch-up` stands at `8b7129d` (349 files, +14,910 -2,723 against Go `main` `ad4735d`) and waits for the owner's approval of the merge.
+Go has every behaviour of Rust `8c4dbd92`. The branch `rust-catch-up` (`8b7129d`, 349 files, +14,910 -2,723) is merged into Go `main` as `1d6c58c`, with the owner's approval of 2026-12-25.
 
 **Proof**
 
@@ -123,3 +123,5 @@ Go has every behaviour of Rust `8c4dbd92`. The branch `rust-catch-up` stands at 
 - **Larger cleanups** went into tickets [57](57-build-http-does-not-import-the-driven-ports.md) and [58](58-build-the-game-rules-run-once-per-turn.md).
 
 **Not covered by the long Game:** Novel mode, Stop, timeouts, a failed memory writer, edits of Worlds and presets, and scripts in the browser. The tests of the gate cover them, without a comparison with the running Rust program.
+
+**The whole dashboard on Go `main`** (2026-12-25, a real model, 18 Messages of The PK Girl, all six tabs at 1280, 768 and 375 px): every flow worked, and the page and the server logged no unexpected error. An unchanged Save of The PK Girl in the World form kept all of its data. The faults found are all in the files that Rust and Go share: issue [121](../../../issues/pending/121-bug-the-typed-action-moves-to-another-game.md) and four more faults in issue 118.
