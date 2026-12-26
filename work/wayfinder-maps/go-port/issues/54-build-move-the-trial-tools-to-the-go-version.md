@@ -1,7 +1,7 @@
 # Build: the trial and replay tools test the Go version
 
 Type: build
-Status: claimed
+Status: resolved
 Blocked by: 28
 
 ## Question
@@ -58,3 +58,7 @@ Branch `origin/go-port/54-trial-tools`, on top of the branch of ticket 18. Evide
 - **Two old faults of the replay, in both engines, fixed on the way:** it refused each Narration with an `<Objective>`, a `<Nudge>` or the closing sentence about secrets, so no case set of a current Game could be replayed with a preset. And a new case set did not hold the World's story frame and writing style, so a replay left them out in silence. A replay now warns about old sets that lack them.
 - **Not closed:** a reading pack does not name its engine. `docs/diataxis/reference/trials.md` says so, and new-worlds ticket 64 adds the field.
 - **Checks:** 1,645 Python tests, `build.py clippy`, one independent review with its ten findings handled.
+
+## Answer
+
+The trial tools test the engine that `CHRONICLER_ENGINE` names, Go or Rust. The owner approved the merge on 2026-12-26, and Rust `main` holds it as `e6135124`, with the branch of ticket 18. The comment above has the evidence.
