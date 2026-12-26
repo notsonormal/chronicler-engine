@@ -808,7 +808,7 @@ place for a future state to start.
   [pending 30](../../../issues/pending/30-feature-stream-the-narration-to-the-screen.md). Each call sends `"stream": false` today.
 - **Scrolling back through the whole story.** 2026-11-03. Status: [pending 19](../../../issues/closed/19-story-scroll-back.md).
   The dashboard shows the newest 50 Messages, and the database keeps every one.
-- **Two Games in two browser tabs.** Status: [pending 01](../../../issues/pending/01-per-tab-games.md). This is his, from the Games
+- **Two Games in two browser tabs.** Status: [pending 01](../../../issues/closed/01-per-tab-games.md). This is his, from the Games
   tab discussions.
 - **A history of Autoplay runs.** Status: [pending 03](../../../issues/pending/03-autoplay-runs-history-table.md). A run lives in
   memory and a restart ends it, so he cannot compare two runs.

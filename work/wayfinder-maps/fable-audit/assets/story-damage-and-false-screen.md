@@ -185,7 +185,7 @@ The event Narration prompt has a further fault. It puts the text "Previous narra
 
 **Fix.** `save_config` refuses any holder (the first report recommends this). For the switch: show a busy mark on that Game in the Games tab.
 
-**Known or new.** The Autoplay-only refusal is in the first report. The measured switch is new; `work/issues/pending/01-per-tab-games.md` covers two tabs with two Games.
+**Known or new.** The Autoplay-only refusal is in the first report. The measured switch is new; `work/issues/closed/01-per-tab-games.md` covers two tabs with two Games.
 
 ### 8. Retry of the opening Narration throws the authored opening away
 

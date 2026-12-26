@@ -14,7 +14,7 @@ What is missing in Chronicler Engine for two people, each at their own computer,
 - `PRODUCT.md` (as of 2026-12-12): a release is a local install with no accounts, and every player sees every tab.
 - Check at least these parts, each with file paths and the commit you read:
   - **Hosting.** Which address the server listens on, what protects it today, and what a second person on another machine would reach. Also whether every request is safe to expose (the tuning tabs, the Settings with provider keys).
-  - **Many Games at once.** The one active-Game pointer (`src/application/games/active.rs`, `GameCatalogue::active_game_id`, `CurrentGame`). [Issue 01](../../../issues/pending/01-per-tab-games.md) already plans a Game for each browser tab; say how far it goes toward this.
+  - **Many Games at once.** The one active-Game pointer (`src/application/games/active.rs`, `GameCatalogue::active_game_id`, `CurrentGame`). [Issue 01](../../../issues/closed/01-per-tab-games.md) already plans a Game for each browser tab; say how far it goes toward this.
   - **The busy state.** How the generation gate and the Job system behave when two people act on one Game, or on two Games at once.
   - **One Game, two players.** A Game has one Persona today. Say what two players in one Game would change: two Personas, or two people who share one Persona, and how the narrator and the prompt see them.
   - **Turns.** How an Input from player 2, or a skipped turn, would fit the Input, Narration and Cycle of today.

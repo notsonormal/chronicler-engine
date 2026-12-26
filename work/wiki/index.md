@@ -15,6 +15,7 @@ The one wiki of this repo. `work-streams/` consolidates the maps, one-off issues
 - [New worlds](work-streams/new-worlds.md): the open new-worlds map, its asset packs and The PK Girl evidence, related maps, and the lorebook design now in build.
 - [Dashboard UI](work-streams/dashboard-ui.md): the 2026-12-14 UI review and its fixes map, the `story-log`, `dashboard-design`, `rewrite` and `character-and-persona-editor` maps, and where each finding went.
 - [Code visualizer](work-streams/code-visualizer.md): the closed `code-visualizer` map, retired call-stack/benchmark lessons, unified 3-view app (`code-map@84ee3d5`: Package Map, Live Trace, TLA+ State Models), and two `chronicler-engine-go@ad4735d` structural findings.
+- [Public demo](work-streams/public-demo.md): the open `public-demo` map (a hosted demo of the Go version, private instances, World and Game files, and Games in tabs).
 
 ## Reports
 
