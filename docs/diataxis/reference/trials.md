@@ -22,7 +22,9 @@ Two versions of the engine exist: this repo's, and the Go version in its own che
 export CHRONICLER_ENGINE=/workspace/chronicler-engine-go    # or /workspace/chronicler-engine
 ```
 
-The scripts read the engine's files from its `data/` folder, and each `git:` preset source from its history. The Connections of a trial come from the database of the probe server; those of a replay and of a blind player come from `data/settings.json`. There is no default. A missing or wrong path stops the run, and so does a database or a saved export of the other engine. A reading pack does not name its engine, so set the variable to the engine that played it. A `git:` source with a commit of the other engine is refused: name that checkout to read it.
+The scripts read the engine's files from its `data/` folder, and each `git:` preset source from its history. The Connections of a trial come from the database of the probe server. Those of a replay and of a blind player come from `data/settings.json`.
+
+There is no default. A missing or wrong path stops the run, and so does a database or a saved export of the other engine. A reading pack does not name its engine, so set the variable to the engine that played it. A `git:` source with a commit of the other engine is refused: name that checkout to read it.
 
 A replay warns when the engine changed the code of a request after the case set was recorded. When the set was recorded on the other engine, it cannot know, and the warning says so. `trial.json` records the engine and its commit.
 
