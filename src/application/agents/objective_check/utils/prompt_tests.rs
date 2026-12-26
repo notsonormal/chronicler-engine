@@ -74,7 +74,7 @@ fn preset() -> PromptPreset {
 }
 
 #[test]
-fn built_in_preset_has_expected_type_and_world_placeholders() {
+fn built_in_preset_takes_the_story_frame_and_no_world_writing_style() {
     let preset = preset();
     assert_eq!(preset.id, "objective_check_default");
     assert_eq!(preset.preset_type, PresetType::ObjectiveCheck);
@@ -86,7 +86,7 @@ fn built_in_preset_has_expected_type_and_world_placeholders() {
             .contains("{{story_frame}}")
     );
     assert!(
-        preset
+        !preset
             .writing_style
             .as_deref()
             .unwrap_or("")
@@ -274,7 +274,7 @@ fn askable_objectives_handles_parallel_branches_and_preserves_world_order() {
 }
 
 #[test]
-fn prompt_places_question_after_history_omits_objective_direction_and_renders_world_blocks() {
+fn prompt_places_question_after_history_omits_objective_direction_and_world_writing_style() {
     let mut scene = TestPromptScene::standard();
     scene.world.story_frame = "Taut thriller pacing.".to_string();
     scene.world.writing_style = "Spare noir sentences.".to_string();
@@ -356,13 +356,10 @@ fn prompt_places_question_after_history_omits_objective_direction_and_renders_wo
     assert!(history_part.contains("The rain hit the glass doors of the mall."));
 
     let trailing = &call.parts.last().expect("trailing user part").text;
-    let style_pos = trailing
-        .find("<WorldWritingStyle>\n    Spare noir sentences.\n    </WorldWritingStyle>")
-        .expect("writing_style rendered");
+    assert!(!trailing.contains("Spare noir sentences."));
     let question_pos = trailing
         .find("<ObjectiveCheck>")
         .expect("question block present");
-    assert!(style_pos < question_pos);
 
     let question = &trailing[question_pos..];
     assert!(!trailing.contains("<Objective>"));

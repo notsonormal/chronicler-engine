@@ -400,13 +400,14 @@ fn story_frame_and_writing_style_expand_when_set_and_disappear_when_empty() {
     .into_iter()
     .chain(OPTIONS_SEEDS);
 
+    let world_writing_style = "Slow, heavy sentences full of dread.";
     let empty_vars = make_vars("second", "present").with_option_count(3);
     let whitespace_vars = make_vars("second", "present")
         .with_option_count(3)
         .with_story_frame_and_writing_style("   \n\t ", "  ");
     let filled_vars = make_vars("second", "present")
         .with_option_count(3)
-        .with_story_frame_and_writing_style(&redmist.story_frame, &redmist.writing_style);
+        .with_story_frame_and_writing_style(&redmist.story_frame, world_writing_style);
 
     for (name, content) in all_seeds {
         let preset = seed_preset(content);
@@ -447,10 +448,8 @@ fn story_frame_and_writing_style_expand_when_set_and_disappear_when_empty() {
         );
         assert!(
             writing_style.contains(&format!(
-                "<WorldWritingStyle>\n    {}\n    </WorldWritingStyle>\n</WritingStyle>",
-                redmist.writing_style
-            )),
-            "{name} writing_style must carry Redmist writing style at the end of <WritingStyle>: {writing_style}"
+                "<WorldWritingStyle>\n    {world_writing_style}\n    </WorldWritingStyle>\n</WritingStyle>")),
+            "{name} writing_style must carry the World's Writing style at the end of <WritingStyle>: {writing_style}"
         );
     }
 
@@ -461,9 +460,8 @@ fn story_frame_and_writing_style_expand_when_set_and_disappear_when_empty() {
         let preset = seed_preset(content);
         let output_format = rendered_field(&preset, &empty_vars, PresetField::OutputFormat);
         assert!(
-            output_format.contains("No GPTisms/AI Slop.")
-                && output_format.contains("Avoid generic sentence structures"),
-            "{name} must keep anti-slop rules: {output_format}"
+            output_format.contains("Response Length:"),
+            "{name} must take its length from the Response Length setting: {output_format}"
         );
         assert!(
             !output_format.contains("subverted turns of phrase"),
@@ -478,10 +476,11 @@ fn story_frame_and_writing_style_expand_when_set_and_disappear_when_empty() {
         let tense_pos = writing_style
             .find("present tense narrative prose.")
             .unwrap();
+        let plain_narrator_pos = writing_style.find("The narrator is plain").unwrap();
         let world_pos = writing_style.find("<WorldWritingStyle>").unwrap();
         assert!(
-            tense_pos < world_pos,
-            "{name} places <WorldWritingStyle> after perspective and tense: {writing_style}"
+            tense_pos < plain_narrator_pos && plain_narrator_pos < world_pos,
+            "{name} places <WorldWritingStyle> after the plain narrator it overrides: {writing_style}"
         );
     }
 

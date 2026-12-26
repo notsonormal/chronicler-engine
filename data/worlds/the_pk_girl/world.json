@@ -11,7 +11,7 @@
         "Do not make jokes about the story being a game, a film or a text adventure."
     ],
     "story_frame": "This is a thriller about a hidden organization, R.O.S.A., that hunts people with psychokinetic (PK) powers. The conflict comes from R.O.S.A. and the men it hires. You may add R.O.S.A. officers, hired men, or places that serve R.O.S.A.'s goals, as Octal does. Another conspiracy, a murder mystery, organ trading, or a crime with no link to R.O.S.A. does not fit.",
-    "writing_style": "Light and quick. The humor comes from the Characters' banter, not from the narrator's asides. Action scenes are short and physical.",
+    "writing_style": "",
     "map_file": "map.json",
     "characters_dir": "the_pk_girl",
     "default_room_image": null,

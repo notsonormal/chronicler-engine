@@ -104,7 +104,7 @@ Once the history passes its space, a share of the history space holds `<StoryMem
 |---------|--------|---------|---------------|
 | **Role** | Preset `role` field | `<Role>` | System |
 | **Instructions** | Preset `instructions` field | `<Instructions>` | System |
-| **Writing Style** | Preset `writing_style` field | `<WritingStyle>` | User (post-history splice). `{{writing_style}}` expands inside it to `<WorldWritingStyle>` when set |
+| **Writing Style** | Preset `writing_style` field | `<WritingStyle>` | User (post-history splice). The built-in System presets ask for a plain narrator here. `{{writing_style}}` expands after that to `<WorldWritingStyle>` when the World sets one. The built-in Objective check preset leaves it out |
 | **Global Rules** | `world.json` `global_rules` array | `<GlobalRules>` | System |
 | **Output Format** | Preset `output_format` field | `<OutputFormat>` | User (post-history splice) |
 

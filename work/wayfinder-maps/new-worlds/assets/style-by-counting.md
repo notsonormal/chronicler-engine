@@ -98,6 +98,25 @@ The owner prefers a plain narrator: humor from the narrator depends on what a ch
 
 The version to play is [plain-narrator.json](prose-style-presets/plain-narrator.json), with an empty Writing style in the World.
 
+## Fourth trial: the length belongs to Response Length (2026-12-26)
+
+The presets that we played wrote a length into the Output Format, so the Response Length setting had no effect. The presets now use `{{response_length}}`. The trial used the changed Interactive Fiction preset on the 15 calls, with three answers each. Cost: $0.05. Six calls are conversations and nine are other scenes.
+
+| Text in the place of `{{response_length}}` | Conversation, median words | Other scenes, median words | Answers over 150 words |
+|---|---|---|---|
+| Flexible, as shipped | 122 | 198 | 31 of 45 |
+| Flexible of Marinara Engine today | 110 | 193 | 23 of 45 |
+| "under 150 words", the range of Short | 114 | 120 | 1 of 45 |
+| "under 100 words" | 82 | 87 | 0 of 45 |
+| A new Flexible with word ranges | 106 | 121 | 2 of 45 |
+
+- **The length text works.** The long turns come from the shipped Flexible, which asks for "above 150 words" and gives no upper limit.
+- **Marinara's Flexible does not reach its own range.** It asks for 10 to 50 words in a conversation.
+- **The new Flexible** reads: "flexible, based on the current scene. In a conversation, write 40 to 90 words, then stop so that the player can answer. For anything else, write 80 to 130 words. Only when the player reaches a new place or a big event happens, write up to 200 words."
+- The built-in presets still use the shipped Flexible. The texts of the setting are in the code, and the owner has not yet chosen a new Flexible. A length set in the built-in preset file is no substitute: the seed refresh does not write it to an existing database.
+
+The removal of the style rules from the Output Format changed nothing that we can count. "Not X, but Y" was in 2 of 45 answers before and in 1 of 45 after.
+
 ## Limits
 
 - The numbers say which style a text has and whether it stays the same. They do not say whether it is good or fun.
