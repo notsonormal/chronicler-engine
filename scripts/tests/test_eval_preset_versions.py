@@ -603,9 +603,10 @@ class NarrationPresetVersionTests(unittest.TestCase):
         )
         scene_with_note = (
             f"{NARRATION_SCENE_BEFORE}\n"
-            "<AuthorsNote>\nKeep the storm loud.\n</AuthorsNote>"
+            "<AuthorsNote>\nKeep the storm loud.\n</AuthorsNote>\n\n\n"
+            "<Objective>\nReach the door.\n</Objective>\n\n\n<Nudge>\nThe door creaks.\n</Nudge>"
         )
-        tail = "\n\n<PlayerInput>\nJulian taps the door.\n</PlayerInput>\n\n<Guide>\nKeep it tense.\n</Guide>"
+        tail = "\n\n<PlayerInput>\nJulian taps the door.\n</PlayerInput>\n\n<Guide>\nKeep it tense.\n</Guide>\n\n" + versions.CLOSING_LINE
         for length_key, length_prompt in lengths:
             with self.subTest(response_length=length_key):
                 preset = {

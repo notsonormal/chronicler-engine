@@ -28,6 +28,15 @@ curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3001/   # 200 → reuse 
 
 `build.py run` replaces itself with the server, so start it in the background, alone in its own bash call, with its output in a file: `python build.py run -- --world redmist_estate --port 3001 > tmp/probe-3001.out 2>&1 &`. Do not wrap it in `nohup` or a subshell: the permission system asks for approval, and a sub-agent cannot give it. Poll the `curl` until it returns 200. The DB is `db/chronicler_3001.db`. When other agents edit the checkout, start the probe from its own worktree, so its code does not change between starts. Integration tests allocate ports 3010–3050 (`tests/test_config.json`), so keep the probe outside that band. A concurrent second probe needs its own port, which also gives it its own DB.
 
+A probe of the Go version, for a trial or a check of that program, starts in two bash calls. The second one runs alone, in this repo's root, because the server reads the API keys from the `.env` of its working directory:
+
+```bash
+export PATH=$HOME/.local/go/bin:$PATH; (cd /workspace/chronicler-engine-go && go build -o /tmp/chronicler-3001 ./cmd/chronicler)
+/tmp/chronicler-3001 -addr 127.0.0.1:3001 -data /workspace/chronicler-engine-go/data -db /tmp/chronicler-3001.sqlite -world redmist_estate -persona julian > tmp/probe-3001.out 2>&1 &
+```
+
+A trial also needs `CHRONICLER_ENGINE` and `--binary`: see `docs/diataxis/reference/trials.md`.
+
 Use the real connections the settings already hold. A turn costs less than a cent, and only a real provider shows real failure shapes (a reasoning-only reply, a 401, a truncated answer). Ollama does not run in this container, so a role on an Ollama connection fails on every turn. Treat that failure as expected, not as a finding.
 
 Done when `/` returns 200. A dead session can leave the port bound — check before starting a second engine. For how `python build.py run` works, see the repo-root [ENVIRONMENT.md](../../../ENVIRONMENT.md).

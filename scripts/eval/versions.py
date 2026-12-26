@@ -57,7 +57,7 @@ SYSTEM_TEMPLATE_VARS = frozenset(
 )
 STORY_FRAME_LEAD_IN = "Follow this World's story frame:"
 TEMPLATE_VAR_PATTERN = re.compile(r"\{\{([^{}]*)\}\}")
-NARRATION_BEFORE_ENDINGS = ("</GameState>", "</CharactersPresent>", "</AuthorsNote>")
+NARRATION_BEFORE_ENDINGS = ("</GameState>", "</CharactersPresent>", "</AuthorsNote>", "</Objective>", "</Nudge>")
 
 
 def tag_alternation(field):
@@ -95,9 +95,15 @@ SYSTEM_HEAD_BLOCK = re.compile(
 POST_HISTORY_BLOCK = re.compile(
     rf"{tag_block('writing_style')}(?:\n\n{tag_block('output_format')})?|{tag_block('output_format')}"
 )
+# The last line of each Narrator request (`closingLine` in Go, `DRAMATIC_IRONY_CLOSING_LINE` in Rust).
+CLOSING_LINE = (
+    "Each Character speaks only from what she has seen or been told in the story. Secrets work as dramatic irony: "
+    "they shape how their owner acts, as subtext, until the story reveals them."
+)
 AFTER_POST_HISTORY = re.compile(
     r"(?:\n\n<PlayerInput>\n(?:(?!</?PlayerInput>)[\s\S])*\n</PlayerInput>)?"
     r"(?:\n\n<Guide>\n(?:(?!</?Guide>)[\s\S])*\n</Guide>)?"
+    rf"(?:\n\n{re.escape(CLOSING_LINE)})?"
 )
 
 

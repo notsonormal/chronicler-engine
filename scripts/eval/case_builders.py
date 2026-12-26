@@ -102,6 +102,15 @@ def persona_name(persona_key, personas=None):
     return persona_key
 
 
+def world_texts(world_key):
+    """The two World texts that a System preset places; none when the engine ships no such World."""
+    path = engine_checkout.data("worlds", str(world_key), "world.json")
+    if not path.is_file():
+        return {}
+    world = json.loads(path.read_text(encoding="utf-8"))
+    return {key: world.get(key) or "" for key in ("story_frame", "writing_style")}
+
+
 def spread_evenly(calls, points, skip=DEFAULT_SKIP):
     pool = calls[skip:] if len(calls) - skip >= points else calls
     if len(pool) <= points:
@@ -139,7 +148,7 @@ def scene_of_options_call(call):
     return scene
 
 
-def story_case(pack, call, persona, story_name):
+def story_case(pack, call, persona, texts, story_name):
     index = next(i for i, entry in enumerate(pack.story) if entry["id"] == call["owner"])
     if call["kind"] == "narration":
         inputs = [i for i in range(index) if pack.story[i]["message_type"] == "Input"]
@@ -167,6 +176,7 @@ def story_case(pack, call, persona, story_name):
         "perspective": perspective,
         "tense": tense,
         "persona": persona,
+        **texts,
         "input": input_text,
         "previous": [{"kind": message_kind(entry), "text": entry["text"]} for entry in previous],
     }
@@ -289,7 +299,8 @@ def pack_cases(pack, kinds=DEFAULT_PACK_CASE_KINDS, points=20, call_ids=None, pe
             for kind in kinds
             for call in spread_evenly([c for c in usable if c["kind"] == kind], points)
         ]
-    return [story_case(pack, call, persona, story_name) for call in chosen]
+    texts = world_texts(pack.setup.get("world"))
+    return [story_case(pack, call, persona, texts, story_name) for call in chosen]
 
 
 @dataclass(frozen=True)

@@ -186,6 +186,23 @@ def refuse_preset_on_other_kinds(versions, cases):
         )
 
 
+def missing_world_texts_warning(versions, case_set):
+    placed = {
+        name
+        for version in versions
+        if version.preset
+        for name in ("story_frame", "writing_style")
+        if f"{{{{{name}}}}}" in version.preset.rendered()
+    }
+    missing = [case["case_id"] for case in case_set.cases if placed - set(case.get("item") or {})]
+    if not missing:
+        return []
+    return [
+        f"warning: {len(missing)} cases of {case_set.name} do not hold the World's {' and '.join(sorted(placed))}, "
+        "which a preset version places; those requests leave the text out"
+    ]
+
+
 def cmd_run(args, make_ctx=make_context, out=print):
     connection = load_connection(args.connection, args.reasoning_effort)
     case_set = case_sets.load_case_set(args.cases)
@@ -241,7 +258,7 @@ def cmd_run(args, make_ctx=make_context, out=print):
         **({"request_code_check_error": staleness.error} if staleness.error else {}),
     }
     replay.start_trial(folder, setup, jobs)
-    for line in staleness.warning_lines():
+    for line in staleness.warning_lines() + missing_world_texts_warning(versions, case_set):
         out(line)
     ctx = make_ctx(args.trial, role, args.budget, spent_in(folder))
     report = replay.run_jobs(folder, jobs, ctx, connection, args.workers, chains=chains)

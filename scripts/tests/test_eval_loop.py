@@ -444,6 +444,28 @@ class FromPackTests(unittest.TestCase):
         self.assertEqual(by_id["narration-4"]["max_tokens"], 2048)
         self.assertEqual(by_id["narration-8"]["role"], "narrator")
 
+    def test_a_case_holds_the_world_texts_of_the_engine_and_a_replay_warns_about_a_set_without_them(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder, personas = write_pack(directory)
+            setup = json.loads((folder / "setup.json").read_text(encoding="utf-8"))
+            (folder / "setup.json").write_text(json.dumps({**setup, "world": "w"}), encoding="utf-8")
+            engine = fake_checkout(Path(directory) / "engine")
+            world = engine / "data" / "worlds" / "w"
+            world.mkdir(parents=True)
+            (world / "world.json").write_text(json.dumps({"story_frame": "A storm."}), encoding="utf-8")
+            use_engine(self, engine)
+
+            cases = case_builders.build_from_pack(folder, points=5, personas=personas)
+
+        self.assertEqual((cases[0]["item"]["story_frame"], cases[0]["item"]["writing_style"]), ("A storm.", ""))
+        preset = versions.Preset("p", {"role": "Narrate.\n{{story_frame}}"})
+        placing = [versions.BASE, versions.Version("p", preset=preset)]
+        with_texts = types.SimpleNamespace(name="s", cases=cases)
+        without = types.SimpleNamespace(name="s", cases=[{"case_id": "c", "item": {"persona": "Julian"}}])
+        self.assertEqual(loop.missing_world_texts_warning(placing, with_texts), [])
+        self.assertEqual(loop.missing_world_texts_warning([versions.BASE], without), [])
+        self.assertIn("1 cases of s do not hold the World's story_frame", loop.missing_world_texts_warning(placing, without)[0])
+
     def test_persona_name_reads_a_world_persona_in_a_world_folder(self):
         with tempfile.TemporaryDirectory() as directory:
             personas = Path(directory)
