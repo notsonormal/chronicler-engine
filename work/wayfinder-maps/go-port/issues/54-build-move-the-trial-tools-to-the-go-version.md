@@ -1,7 +1,7 @@
 # Build: the trial and replay tools test the Go version
 
 Type: build
-Status: open
+Status: claimed
 Blocked by: 28
 
 ## Question

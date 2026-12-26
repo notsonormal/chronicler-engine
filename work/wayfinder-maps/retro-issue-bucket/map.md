@@ -25,6 +25,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 
 <!-- one line per ticket whose fix landed: number and gist; the ticket file is deleted -->
 
+- **249 — the Go gate trims its build cache (2026-12-26).** Each edit, planted fault and worktree stores new output, and Go deletes it only after five days without use. The gate now deletes what no build used for 24 hours (`scripts/trim_go_cache.py` in the Go repo), and `-trimpath` lets worktrees share entries (Go `aebea4f`). Expected size after a heavy day: 10 to 15 GB. Unchecked: no such day since.
 - **03 — full gate once.** `python build.py --no-browser` is the iteration tier; the bare full gate runs once, at the end.
 - **22 — gate provenance.** A machine stamp: the journal records the tree and per-tier test counts, and the epilogue prints each tier's count change.
 - **30 — implementation of 03 and 22.** `build.py`, its tests, `AGENTS.md`, `tests/AGENTS.md`, `ENVIRONMENT.md`.
@@ -261,4 +262,3 @@ Each ticket names its source session in its Context. Source evidence for 23: [`a
 - [246 — Planting faults in the Go code takes one command, and the reviewer does it](./issues/246-build-planted-faults-in-go-without-a-hand-written-script.md)
 - [247 — The long comparison Game can compare two versions of the Go program](./issues/247-build-the-long-game-compares-two-versions-of-go.md)
 - [248 — The permission message says how to start a long command in the background](./issues/248-task-the-permission-message-names-the-background-form.md)
-- [249 — The Go gate trims its build cache before the disk is full](./issues/249-build-the-go-gate-trims-its-build-cache.md)
