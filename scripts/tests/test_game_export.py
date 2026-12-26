@@ -32,6 +32,7 @@ sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(SCRIPTS / "eval"))
 sys.path.insert(0, str(HERE))
 
+from engine_support import engine_at, fake_checkout, use_engine  # noqa: E402
 import blind_playtest  # noqa: E402
 import case_builders  # noqa: E402
 import case_sets  # noqa: E402
@@ -39,6 +40,11 @@ import game_export  # noqa: E402
 import loop as eval_loop  # noqa: E402
 import trial  # noqa: E402
 from test_trial import FakeClock, write_setup  # noqa: E402
+
+
+def setUpModule():
+    unittest.enterModuleContext(engine_at())
+
 
 GO_REPO = Path("/workspace/chronicler-engine-go")
 GO_PATH_PREFIX = "/home/node/.local/go/bin:/home/node/go/bin:/home/node/.local/bin"
@@ -88,10 +94,9 @@ def sample_export(
                             "held_by_repeating_triggers": [
                                 {"kind": "character", "character_id": "alec"}
                             ],
-                            "objective_progress": {
-                                "done": False,
-                                "current_key": "meet_alec",
-                                "narration_count": 0,
+                            "objectives": {
+                                "meet_alec": {"state": "current", "started_at": 0},
+                                "leave": {"state": "waiting"},
                             },
                         },
                         "memory_entries": [],
@@ -109,7 +114,7 @@ def sample_export(
                             "encounters": {},
                             "fired_triggers": [],
                             "loaded_entries": {"characters": {}, "lore": {}},
-                            "objective_progress": {"done": False, "narration_count": 0},
+                            "objectives": {},
                         },
                         "memory_entries": [],
                         "card_changes": [],
@@ -134,7 +139,17 @@ def sample_export(
                             "encounters": {},
                             "fired_triggers": [],
                             "loaded_entries": {"characters": {}, "lore": {}},
-                            "objective_progress": {"done": True, "narration_count": 0},
+                            "objectives": {
+                                "meet_alec": {
+                                    "state": "done",
+                                    "started_at": 0,
+                                    "ended_at": 2,
+                                    "quote": "Leon steps forward.",
+                                },
+                                "leave": {"state": "current", "narrations": 1, "started_at": 2},
+                            },
+                            "narration_count": 1,
+                            "nudge_first_shown": {"hurry": 1},
                         },
                         "memory_entries": [],
                         "card_changes": [],
@@ -171,7 +186,7 @@ def sample_export(
                                 "direction": "Ring the bell.",
                             },
                             "loaded_entries": {"characters": {}, "lore": {}},
-                            "objective_progress": {"done": False, "narration_count": 0},
+                            "objectives": {},
                         },
                         "memory_entries": [
                             {
@@ -272,7 +287,7 @@ def sample_export(
             },
         ]
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "exported_at": "2026-12-21T01:01:00Z",
         "game": {
             "id": game_id,
@@ -617,13 +632,20 @@ class FakeGoEnv:
 
 
 class GameExportUnitTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        engine = fake_checkout(directory.name, "go.mod")
+        shutil.copytree(REPO_ROOT / "data", engine / "data", dirs_exist_ok=True)
+        use_engine(self, engine)
+
     def test_validate_export_payload_rejects_bad_version_or_missing_keys(self):
         with self.assertRaises(game_export.ExportError):
             game_export.validate_export_payload([], "bad")
         with self.assertRaises(game_export.ExportError):
-            game_export.validate_export_payload({"schema_version": 2}, "bad")
+            game_export.validate_export_payload({"schema_version": 9}, "bad")
         with self.assertRaises(game_export.ExportError):
-            game_export.validate_export_payload({"schema_version": 1}, "bad")
+            game_export.validate_export_payload({"schema_version": 2}, "bad")
 
     def test_normalizes_story_state_memory_card_changes_and_calls(self):
         exp = sample_export()
@@ -639,10 +661,13 @@ class GameExportUnitTests(unittest.TestCase):
         self.assertEqual(state0["scene"]["characters_present"], ["alec"])
         self.assertEqual(state0["encounters"]["characters"]["alec"]["times_met"], 1)
         self.assertEqual(
-            state0["objective"], {"current": {"key": "meet_alec", "narrations": 0}}
+            state0["objectives"],
+            {"meet_alec": {"state": "current", "started_at": 0}, "leave": {"state": "waiting"}},
         )
-        self.assertEqual(json.loads(story[1]["state"])["objective"], "done")
-        self.assertNotIn("objective", json.loads(story[2]["state"]))
+        state1 = json.loads(story[1]["state"])
+        self.assertEqual(state1["objectives"]["meet_alec"]["quote"], "Leon steps forward.")
+        self.assertEqual((state1["narration_count"], state1["nudge_first_shown"]), (1, {"hurry": 1}))
+        self.assertNotIn("objectives", json.loads(story[2]["state"]))
         self.assertEqual(
             json.loads(story[2]["state"])["event_record"]["header_name"], "The Bell"
         )
@@ -1179,6 +1204,7 @@ class GoIntegrationTests(unittest.TestCase):
 
     def test_blind_playtest_rebuild_compare_and_case_builders_against_live_go_server(self):
         assert self.go_bin is not None
+        use_engine(self, GO_REPO)
         with tempfile.TemporaryDirectory() as directory:
             tmp = Path(directory)
             data_dir = tmp / "data"

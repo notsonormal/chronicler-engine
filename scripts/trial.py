@@ -72,9 +72,9 @@ from enum import Enum
 from pathlib import Path
 from typing import Callable, NamedTuple
 
+import engine_checkout
 import game_export
 
-WORLDS_DIR = Path(__file__).resolve().parent.parent / "data" / "worlds"
 
 DEFAULT_BASE = "http://127.0.0.1:3001"
 DEFAULT_DB = "db/chronicler_3001.db"
@@ -1001,6 +1001,7 @@ def open_source(
             go_bin = game_export.require_go_binary()
             yield game_export.GoExportSource(go_bin, db, data_dir=data_dir)
             return
+        engine_checkout.require_kind("rust")
         with contextlib.closing(connect(str(db))) as conn:
             yield RustDBSource(conn)
     except game_export.ExportError as error:
@@ -1650,8 +1651,10 @@ def read_story(pack):
 
 
 def world_objective_keys(world_key):
-    path = WORLDS_DIR / str(world_key) / "objectives.json"
-    if not world_key or not path.is_file():
+    if not world_key:
+        return []
+    path = engine_checkout.data("worlds", str(world_key), "objectives.json")
+    if not path.is_file():
         return []
     return [objective["key"] for objective in json.loads(path.read_text(encoding="utf-8"))]
 
@@ -2869,7 +2872,7 @@ def main():
     }
     try:
         commands_by_name[args.cmd](args)
-    except TrialError as refusal:
+    except (TrialError, engine_checkout.EngineCheckoutError) as refusal:
         sys.exit(f"trial: {refusal}")
 
 

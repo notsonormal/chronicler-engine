@@ -41,10 +41,10 @@ from quantifier import map_of_request
 EVAL_DIR = Path(__file__).resolve().parent
 sys.path.append(str(EVAL_DIR.parent))
 
+import engine_checkout  # noqa: E402
 import game_export  # noqa: E402
 import trial  # noqa: E402
 
-PERSONAS = EVAL_DIR.parents[1] / "data/personas"
 DEFAULT_PACK_CASE_KINDS = ("narration", "impersonate")
 PACK_CASE_KINDS = ("narration", "impersonate", "options")
 CALL_CASE_KINDS = tuple(trial.CALL_KINDS)
@@ -90,8 +90,8 @@ def build_issue73_quantifier(cases_path):
     return [issue73_quantifier_case(stored) for stored in read_jsonl(cases_path)]
 
 
-def persona_name(persona_key, personas=PERSONAS):
-    personas = Path(personas)
+def persona_name(persona_key, personas=None):
+    personas = Path(personas or engine_checkout.data("personas"))
     candidates = [
         personas / f"{persona_key}.json",
         *sorted(personas.glob(f"*/{persona_key}.json")),
@@ -260,11 +260,11 @@ def build_from_calls(sources, kinds=CALL_CASE_KINDS, binary=None, data_dir=None)
     return cases
 
 
-def build_from_pack(pack_folder, kinds=DEFAULT_PACK_CASE_KINDS, points=20, call_ids=None, personas=PERSONAS):
+def build_from_pack(pack_folder, kinds=DEFAULT_PACK_CASE_KINDS, points=20, call_ids=None, personas=None):
     return pack_cases(load_pack(pack_folder), kinds, points, call_ids, personas)
 
 
-def pack_cases(pack, kinds=DEFAULT_PACK_CASE_KINDS, points=20, call_ids=None, personas=PERSONAS):
+def pack_cases(pack, kinds=DEFAULT_PACK_CASE_KINDS, points=20, call_ids=None, personas=None):
     unknown = set(kinds) - set(PACK_CASE_KINDS)
     if unknown:
         raise CaseSetError(f"a pack gives only {PACK_CASE_KINDS} cases, not {sorted(unknown)}")

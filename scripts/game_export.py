@@ -22,8 +22,9 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Literal
 
-SUPPORTED_SCHEMA_VERSION = 1
-DEFAULT_WORLDS_DIR = Path(__file__).resolve().parent.parent / "data" / "worlds"
+import engine_checkout
+
+SUPPORTED_SCHEMA_VERSION = 2
 
 GO_MARKER_TABLES = frozenset(
     {"active_game", "swipes", "mode_defaults", "presets", "tombstones", "docks"}
@@ -255,17 +256,9 @@ def normalize_swipe_state(state: dict | None) -> dict:
     held = state.get("held_by_repeating_triggers") or []
     if held:
         out["held_by_repeating_triggers"] = list(held)
-    progress = state.get("objective_progress")
-    if isinstance(progress, dict):
-        if progress.get("done"):
-            out["objective"] = "done"
-        elif progress.get("current_key"):
-            out["objective"] = {
-                "current": {
-                    "key": progress["current_key"],
-                    "narrations": progress.get("narration_count", 0),
-                }
-            }
+    for key in ("objectives", "narration_count", "nudge_first_shown"):
+        if state.get(key):
+            out[key] = state[key]
     return out
 
 
@@ -739,10 +732,12 @@ class GoExportSource:
         db_path: str | Path,
         data_dir: str | Path | None = None,
     ):
+        engine_checkout.require_kind("go")
         self.binary = str(binary)
         self.db_path = Path(db_path)
-        self.data_dir = Path(data_dir) if data_dir is not None else None
-        self.worlds_dir = (self.data_dir / "worlds") if self.data_dir else DEFAULT_WORLDS_DIR
+        # Always named: without `--data`, `chronicler export` reads `data` under the working directory.
+        self.data_dir = Path(data_dir) if data_dir is not None else engine_checkout.data()
+        self.worlds_dir = self.data_dir / "worlds"
 
     def list_games(self) -> dict:
         return run_export(

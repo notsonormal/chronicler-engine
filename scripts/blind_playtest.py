@@ -55,6 +55,7 @@ SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
 sys.path.append(str(SCRIPTS / "eval"))
 
+import engine_checkout  # noqa: E402
 import game_export  # noqa: E402
 import screen_text  # noqa: E402
 import trial  # noqa: E402
@@ -640,7 +641,7 @@ def main():
     args = parser.parse_args()
     try:
         {"run": cmd_run, "export": cmd_export}[args.cmd](args)
-    except (TrialError, EvalError) as refusal:
+    except (TrialError, EvalError, engine_checkout.EngineCheckoutError) as refusal:
         sys.exit(f"blind_playtest: {refusal}")
 
 

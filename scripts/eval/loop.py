@@ -7,7 +7,7 @@ evidence folder keeps only data: jobs, answers, labels and reports.
 A trial sends every case of a case set (``scripts/eval/cases/``), in the version
 ``base`` and in each version of a versions file, ``--repeats`` times, straight to
 OpenCode Go with the model and the reasoning effort of a Connection. A Connection is read
-from ``data/settings.json`` by its id; ``--reasoning-effort`` replaces its effort for the
+from ``data/settings.json`` of the engine checkout (``CHRONICLER_ENGINE``) by its id; ``--reasoning-effort`` replaces its effort for the
 trial, and ``trial.json`` records the effort that was sent. The trial stops at
 ``--budget`` dollars (default 2) and reports how far it got; the same command continues it.
 ``--repeats`` defaults to 1. Run 3 only when a decision depends on a difference of a few
@@ -100,6 +100,7 @@ sys.path.append(str(EVAL_DIR.parent))
 import agreement  # noqa: E402
 import case_builders  # noqa: E402
 import case_sets  # noqa: E402
+import engine_checkout  # noqa: E402
 import evidence  # noqa: E402
 import first_yes  # noqa: E402
 import full_story_quantifier  # noqa: E402
@@ -121,7 +122,6 @@ from provider import OpenCodeGo, read_key  # noqa: E402
 from trial_context import TrialContext  # noqa: E402
 import versions as version_files  # noqa: E402
 
-SETTINGS = EVAL_DIR.parents[1] / "data/settings.json"
 EVIDENCE = evidence.EVIDENCE_ROOT / "prompt-evals"
 DEFAULT_BUDGET = 2.0
 DEFAULT_REPEATS = 1
@@ -135,9 +135,9 @@ class LoopError(EvalError):
     pass
 
 
-def load_connection(connection_id, reasoning_effort=None, settings=None):
-    settings = settings or SETTINGS
-    connections = json.loads(Path(settings).read_text(encoding="utf-8")).get("connections", [])
+def load_connection(connection_id, reasoning_effort=None):
+    settings = engine_checkout.data("settings.json")
+    connections = json.loads(settings.read_text(encoding="utf-8")).get("connections", [])
     found = next((c for c in connections if c.get("id") == connection_id), None)
     if found is None:
         raise LoopError(f"{settings} has no Connection {connection_id}")
@@ -236,6 +236,7 @@ def cmd_run(args, make_ctx=make_context, out=print):
         "budget": args.budget,
         "session": session_name(args.trial, role),
         "checkout_commit": replay.checkout_commit(),
+        "engine": {"kind": engine_checkout.kind(), "commit": engine_checkout.commit()},
         "request_code_changed_since_set": staleness.commits,
         **({"request_code_check_error": staleness.error} if staleness.error else {}),
     }
@@ -747,7 +748,7 @@ def main(argv=None):
     args = parser().parse_args(argv)
     try:
         args.handler(args)
-    except EvalError as error:
+    except (EvalError, engine_checkout.EngineCheckoutError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     return 0

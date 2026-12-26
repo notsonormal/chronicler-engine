@@ -19,12 +19,19 @@ import unittest.mock
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(SCRIPTS / "eval"))
 
+from engine_support import engine_at  # noqa: E402
 import case_sets  # noqa: E402
 import replay  # noqa: E402
 import quantifier  # noqa: E402
 import versions  # noqa: E402
+
+
+def setUpModule():
+    unittest.enterModuleContext(engine_at())
+
 
 OLD_HEAD = (
     "<role>\n    You are an old quantifier.\n</role>\n\n"
