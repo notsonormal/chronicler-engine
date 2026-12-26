@@ -106,6 +106,7 @@ GO_REQUEST_CODE_PATHS: dict[str, tuple[str, ...]] = {
         "internal/application/jobsteps/memory.go",
         "internal/application/memory/agent.go",
         "internal/application/prompt/budget.go",
+        "internal/application/prompt/layers.go",
         "internal/application/prompt/sanitize.go",
         "internal/application/prompt/story_memory.go",
         "internal/domain/story/history_cut.go",

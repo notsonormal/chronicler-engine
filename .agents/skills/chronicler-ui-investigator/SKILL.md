@@ -35,7 +35,7 @@ export PATH=$HOME/.local/go/bin:$PATH; (cd /workspace/chronicler-engine-go && go
 /tmp/chronicler-3001 -addr 127.0.0.1:3001 -data /workspace/chronicler-engine-go/data -db /tmp/chronicler-3001.sqlite -world redmist_estate -persona julian > tmp/probe-3001.out 2>&1 &
 ```
 
-A trial also needs `CHRONICLER_ENGINE` and `--binary`: see `docs/diataxis/reference/trials.md`.
+Stop it with `pkill -A -f "/tmp/chronicler-300[1]"`. For a trial, follow `docs/diataxis/reference/trials.md`: it also needs `CHRONICLER_ENGINE`, `--db` and `--binary`.
 
 Use the real connections the settings already hold. A turn costs less than a cent, and only a real provider shows real failure shapes (a reasoning-only reply, a 401, a truncated answer). Ollama does not run in this container, so a role on an Ollama connection fails on every turn. Treat that failure as expected, not as a finding.
 

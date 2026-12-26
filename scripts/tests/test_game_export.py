@@ -36,6 +36,7 @@ from engine_support import engine_at, fake_checkout, use_engine  # noqa: E402
 import blind_playtest  # noqa: E402
 import case_builders  # noqa: E402
 import case_sets  # noqa: E402
+import engine_checkout  # noqa: E402
 import game_export  # noqa: E402
 import loop as eval_loop  # noqa: E402
 import trial  # noqa: E402
@@ -1063,6 +1064,19 @@ class GameExportUnitTests(unittest.TestCase):
                 any("--data" in argv and str(data_dir) in argv for argv in cli_calls)
             )
 
+    def test_a_go_export_or_database_beside_the_rust_checkout_is_refused(self):
+        use_engine(self, REPO_ROOT)
+        with tempfile.TemporaryDirectory() as directory:
+            env = FakeGoEnv(Path(directory))
+            saved = Path(directory) / "export.json"
+            saved.write_text("{}", encoding="utf-8")
+            for source in ({"db_path": env.db_path, "binary": env.binary}, {"export_path": saved}):
+                with self.subTest(source=list(source)), self.assertRaisesRegex(
+                    engine_checkout.EngineCheckoutError, "belongs to the go engine"
+                ):
+                    with trial.open_source(**source):
+                        pass
+
     def test_detect_db_kind_raises_export_error_on_missing_or_unknown_path(self):
         with tempfile.TemporaryDirectory() as directory:
             tmp = Path(directory)
@@ -1194,7 +1208,7 @@ class GoIntegrationTests(unittest.TestCase):
         except OSError as error:
             raise unittest.SkipTest(f"cannot run go build: {error}") from error
         if completed.returncode != 0:
-            raise unittest.SkipTest(f"cannot build Go binary: {completed.stderr.strip()}")
+            raise RuntimeError(f"cannot build the Go program: {completed.stderr.strip()}")
         cls.go_bin = out_bin
 
     @classmethod

@@ -434,6 +434,7 @@ def normalize_preset(preset: dict | None, preset_id: str) -> dict:
         "output_format": preset.get("output_format") or None,
         "is_default": 1 if preset.get("is_default") else 0,
         "allowed_modes": json.dumps(preset.get("allowed_modes") or []),
+        "parameters": json.dumps(preset.get("parameters") or {}),
         "option_count": preset.get("option_count"),
         "response_length": preset.get("response_length") or None,
     }
@@ -714,10 +715,6 @@ class StaticExportSource:
     def new_calls(self, game_id: int, after_id: int) -> list[dict]:
         return [call for call in self.all_calls(game_id) if call["id"] > after_id]
 
-    def objective_keys(self, game_id: int) -> list[str]:
-        objectives = (self.export_game(game_id).get("world") or {}).get("objectives") or []
-        return [obj["key"] for obj in objectives if isinstance(obj, dict) and obj.get("key")]
-
     def all_games_calls_and_story(self) -> tuple[list[dict], list[dict]]:
         game_id = self.newest_game_id()
         return self.all_calls(game_id), self.story_rows(game_id)
@@ -804,10 +801,6 @@ class GoExportSource:
 
     def new_calls(self, game_id: int, after_id: int) -> list[dict]:
         return [call for call in self.all_calls(game_id) if call["id"] > after_id]
-
-    def objective_keys(self, game_id: int) -> list[str]:
-        objectives = (self.export_game(game_id).get("world") or {}).get("objectives") or []
-        return [obj["key"] for obj in objectives if isinstance(obj, dict) and obj.get("key")]
 
     def _world_meta(self, world_key: str) -> dict:
         export = self._active_or_latest_export()

@@ -980,6 +980,7 @@ def open_source(
 ):
     try:
         if export_path is not None:
+            engine_checkout.require_kind("go")
             yield game_export.StaticExportSource(game_export.load_export_file(export_path))
             return
         if db_path is None:

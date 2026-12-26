@@ -73,6 +73,36 @@ class EngineCheckoutTests(unittest.TestCase):
             versions.load_preset(f"git:deadbeef1234:{PRESET}")
         self.assertIn(str(engine.resolve()), str(refused.exception))
 
+    def test_the_narrator_pattern_takes_each_narrator_request_that_the_engine_sent(self):
+        recorded = Path("/workspace/chronicler-engine-go/internal/application/prompt/testdata/rust")
+        if not recorded.is_dir():
+            self.skipTest("the Go checkout is not on this machine")
+        split = []
+        for path in sorted(recorded.glob("*.request.json")):
+            text = json.loads(path.read_text(encoding="utf-8"))["messages"][-1]["content"]
+            if not isinstance(text, str) or not text.endswith(versions.CLOSING_LINE) or "<Rewrite" in text or "<Draft" in text:
+                continue
+            with self.subTest(request=path.name):
+                before, block, after = versions.split_narration_user(text)
+                self.assertEqual(f"{before}\n\n{block}{after}", text)
+                split.append(path.name)
+        self.assertTrue({"guide.request.json", "event_narration.request.json", "nudge_narration.request.json"} <= set(split), split)
+
+    def test_each_tool_refuses_a_missing_setting_with_one_line(self):
+        environment = {key: value for key, value in os.environ.items() if key != engine_checkout.VARIABLE}
+        export = self.folder / "export.json"
+        export.write_text("{}", encoding="utf-8")
+        for command in (
+            ["trial.py", "rebuild", str(self.folder), "--export", str(export)],
+            ["eval/loop.py", "run", "--cases", "x", "--connection", "c", "--trial", "t"],
+        ):
+            with self.subTest(command=command[0]):
+                run = subprocess.run(
+                    [sys.executable, str(SCRIPTS / command[0]), *command[1:]], env=environment, capture_output=True, text=True, check=False
+                )
+                self.assertEqual(run.returncode, 1)
+                self.assertRegex(run.stderr, r"^\S+: set CHRONICLER_ENGINE to the checkout of the engine under test\n$")
+
 
 if __name__ == "__main__":
     unittest.main()

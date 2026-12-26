@@ -101,8 +101,8 @@ CLOSING_LINE = (
     "they shape how their owner acts, as subtext, until the story reveals them."
 )
 AFTER_POST_HISTORY = re.compile(
-    r"(?:\n\n<PlayerInput>\n(?:(?!</?PlayerInput>)[\s\S])*\n</PlayerInput>)?"
-    r"(?:\n\n<Guide>\n(?:(?!</?Guide>)[\s\S])*\n</Guide>)?"
+    r"(?:\n\n<PlayerInput>\n(?:(?!</?PlayerInput>)[\s\S])*\n</PlayerInput>\n?)?"
+    r"(?:\n\n<Guide>\n(?:(?!</?Guide>)[\s\S])*\n</Guide>\n?)?"
     rf"(?:\n\n{re.escape(CLOSING_LINE)})?"
 )
 
