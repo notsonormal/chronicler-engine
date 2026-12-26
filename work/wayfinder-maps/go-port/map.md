@@ -74,8 +74,7 @@ The owner plays on the Go version and no longer on the Rust version. Every part 
 
 ## Not yet specified
 
-- **Where the work records and the workflow skills live after the switch** (owner, 2026-12-19): a separate private repo, this repo as the archive, or a repo that several projects share. Until the owner decides, a slice brief names its steps in words and does not cite a skill (plan, section 6.6).
-- **This repo after the switch:** making it private, and when.
+- **How agents in the Go repo find the skills and the tracker.** The owner decided on 2026-12-26 that both move to a private repo, `chronicler-engine-private`, and that this repo becomes private after the switch. [Create the private repo](../public-demo/issues/01-task-create-the-private-repo.md) settles the rest.
 
 ## Out of scope
 

@@ -64,7 +64,7 @@ The idea is the owner's idea 6: player 1 writes, player 2 writes or skips, then 
 - 41 places in `src/` name the pointer, its extractor or the request copy, without the tests (counted with `grep`, 2026-12-12). Every one of them follows the active Game. `known`
 - The screen is engine-wide too: `GET /screen` takes its Game from `active_game_id` (`src/adapters/driving/http/screen/handlers/screen.rs:74`), and `GET /changes` reads the same pointer (`src/adapters/driving/http/layout/handlers/endpoints.rs:36-41`). `known`
 - One revision number for the whole engine: `Numbers` keeps `revision` and adds one for every change of any Game (`src/adapters/driven/storage/changes.rs:13-48`). The client reloads when `server:revision` moves (`assets/dashboard-screen.js:340-343`). So a change in one Game reloads the screen of every Game. `known`
-- The client already names its Game on every `POST` (`assets/dashboard-screen.js:418-437`), and the server already refuses a request whose header names another Game. That is the shipping half of [issue 01](../../../issues/pending/01-per-tab-games.md). `known`
+- The client already names its Game on every `POST` (`assets/dashboard-screen.js:418-437`), and the server already refuses a request whose header names another Game. That is the shipping half of [issue 01](../../../issues/closed/01-per-tab-games.md). `known`
 - The other half of issue 01 is not built: `CurrentGame` does not read the header, and the polls do not carry a Game id. `known` Issue 01 also names routes that no longer exist (`/status/generating`, `/fragment/story-log`), so its first step is a re-read of the code. `inferred`
 - One SQLite `Connection` behind one `Mutex` (`src/adapters/driven/storage/db.rs:9-30`), so every storage call in the process takes turns. `known`
 - A Job runs on `spawn_blocking` (`src/application/pipeline/job.rs:129`), and the model call is a blocking client (`src/adapters/driven/llm/transport/utils/client.rs:24`). Two Jobs in one process can therefore wait on two models at the same time, while their storage calls take turns. `inferred`
@@ -86,7 +86,7 @@ The idea is the owner's idea 6: player 1 writes, player 2 writes or skips, then 
 
 ### Also in
 
-- [Issue 01 per-tab games](../../../issues/pending/01-per-tab-games.md).
+- [Issue 01 per-tab games](../../../issues/closed/01-per-tab-games.md).
 - Opus future 6, The Household, in [futures-opus.md](futures-opus.md).
 
 ## 3. The busy state
@@ -205,7 +205,7 @@ Two shapes, and the ticket names both:
 ### Also in
 
 - [Issue 30 stream the narration](../../../issues/pending/30-feature-stream-the-narration-to-the-screen.md) (a draft part or SSE).
-- [Issue 01 per-tab games](../../../issues/pending/01-per-tab-games.md) (the polls carry a Game id).
+- [Issue 01 per-tab games](../../../issues/closed/01-per-tab-games.md) (the polls carry a Game id).
 - `docs/diataxis/reference/frontend/dashboard.md`, "The Screen".
 
 ## 7. Invites and logins

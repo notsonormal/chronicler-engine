@@ -44,4 +44,4 @@ Build-included. One coherent player-turn lifecycle (Send → in-flight pending r
 - **Visual design, typography, colour and layout** ([Dashboard design](../dashboard-design/map.md)).
 - **Unrelated implicit state machines** (`E1` migrations, `D4` Allowed Modes, `D3` mode presets, `D2` text check, `B4` encounters): stay in [The next state machines](../../_closed/state-machines-next/map.md).
 - **Last-Message Rewrite implementation** ([Build Drafts and the use of a Draft](../rewrite/issues/02-task-build-drafts-and-the-use-of-a-draft.md)): already claimed there.
-- **Per-tab Games** ([Open two Games in two browser tabs](../../issues/pending/01-per-tab-games.md)) and **the `autoplay_runs` history table** ([Keep a history of Autoplay runs](../../issues/pending/03-autoplay-runs-history-table.md)): remain separate pending issues.
+- **Per-tab Games** ([Open two Games in two browser tabs](../../issues/closed/01-per-tab-games.md)) and **the `autoplay_runs` history table** ([Keep a history of Autoplay runs](../../issues/pending/03-autoplay-runs-history-table.md)): remain separate pending issues.

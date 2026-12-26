@@ -14,3 +14,9 @@ The owner wants, later, two Games open in two browser tabs at the same time. Wha
 - The client polls (`/status/generating`, `/fragment/story-log`, `/fragment/games`) carry no Game id.
 - Direction (from the plan, section 7): the request carries its Game (a route segment or a header), `CurrentGame` reads it from the request, and the client polls carry the Game id.
 - Rules the Autoplay work kept: every application API takes its `GameId` as an argument, no new read of `ActiveGame` outside `GameCatalogue` and `CurrentGame`, and every per-Game fact comes from the request's `GameId`.
+
+## Comments
+
+### 2026-12-26: moved to the public-demo map
+
+The owner accepted this feature for the Go version. [Play a Game in each browser tab](../../wayfinder-maps/public-demo/issues/02-build-play-a-game-in-each-browser-tab.md) takes over, with a brief for the Go code.
