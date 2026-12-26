@@ -44,3 +44,17 @@ After the switch, does a trial or a replay test the prompts and the data of the 
 2. The same commands still work against Rust.
 3. The Python tests pass, and `docs/diataxis/reference/trials.md` tells how to choose the engine.
 4. The owner has approved the merge into this repo's `main`. This is the merge that item 5 of the owner list in [ticket 19](19-build-close-parity-and-switch.md) names.
+
+## Comments
+
+### 2026-12-26 — Built, waits for the owner's approval to merge
+
+Branch `origin/go-port/54-trial-tools`, on top of the branch of ticket 18. Evidence: `~/.local/share/chronicler-evidence/go-port/54/`.
+
+- **The setting:** `CHRONICLER_ENGINE` names the checkout of the engine (`scripts/engine_checkout.py`). It has no default. A missing or wrong path, and a database or saved export of the other engine, stop the run.
+- **Go export version 2:** the branch of ticket 18 read version 1 only and refused each current Game. It now reads Objectives, Narration counts and nudges.
+- **Real runs on Go:** a trial of 5 Cycles of The PK Girl (129,077 tokens, $0.012) and two replays ($0.007). A marker text that stood only in the Go checkout was in the stored requests. A replay of the shipped preset on five Narrations of that trial built each request exactly as Go had sent it.
+- **Real runs on Rust:** a trial of 2 Cycles ($0.005) and a replay ($0.0015), with the same commands.
+- **Two old faults of the replay, in both engines, fixed on the way:** it refused each Narration with an `<Objective>`, a `<Nudge>` or the closing sentence about secrets, so no case set of a current Game could be replayed with a preset. And a new case set did not hold the World's story frame and writing style, so a replay left them out in silence. A replay now warns about old sets that lack them.
+- **Not closed:** a reading pack does not name its engine. `docs/diataxis/reference/trials.md` says so, and new-worlds ticket 64 adds the field.
+- **Checks:** 1,645 Python tests, `build.py clippy`, one independent review with its ten findings handled.
