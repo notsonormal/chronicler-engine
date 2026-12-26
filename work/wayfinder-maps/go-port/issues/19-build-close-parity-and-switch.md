@@ -71,3 +71,16 @@ They waited for the switch so that nobody writes a Rust test for them first. Go 
 ### 2026-12-24 — The trial tools get a ticket of their own
 
 [Ticket 54](54-build-move-the-trial-tools-to-the-go-version.md) now holds the merge of `origin/go-port/18-trial-export`, which item 5 of the owner list above names. It also makes the replays read the Go data. Without it, a replay after the switch tests the presets of the archived repo in silence. Tickets [55](55-build-repair-the-go-tests-that-cannot-fail.md) and [56](56-build-the-go-gate-keeps-its-log-and-times.md) come from the same audit and do not hold up the switch.
+
+### 2026-12-26 — Final checks repeated on Go `aebea4f`; the owner's session is next
+
+Rust `main` has changed no shared file and no code since the catch-up (`8c4dbd92`).
+
+- **Release gate:** `scripts/gate.sh --release` passed in 371 s: no reused result, forced trace validation, all 256 browser tests on Chromium. No scenario is skipped (`internal/guardrails/skips.go` is empty).
+- **Bundles:** `scripts/release.sh` built Linux and Windows from `aebea4f`.
+- **Real-model session on the Linux bundle** (The PK Girl): Actions, an event, text check preview with the bundled `harper-ls`, Retry, a Rewrite put into the story, Options, Stop, and a kill of the program during a Narration. The story was whole after the restart, and the next turn worked. The page had no sideways scroll at 375 px. Pictures and database: `~/.local/share/chronicler-evidence/go-port/play/coordinator/`.
+- **Trial tools:** done, ticket 54.
+- **Public check:** no finding in the tracked files, 40 in the history of the first prototype. So the single clean first commit still applies.
+- **Open branch:** `new-worlds/start-and-chase` changes `data/` (three prompt presets and the three Worlds) and is not on Rust `main`. If it merges before the switch, Go needs one more sync. If not, it moves to the Go repo after the switch.
+
+**Left for the owner:** the play session of 30 minutes (`~/.local/share/chronicler-evidence/go-port/play/start.sh`, port 19441), the check on Windows, and the approval of the switch.
