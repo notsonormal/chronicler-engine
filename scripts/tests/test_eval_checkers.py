@@ -19,13 +19,16 @@ import unittest.mock
 from pathlib import Path
 
 EVAL = Path(__file__).resolve().parents[1] / "eval"
+sys.path.insert(0, str(EVAL.parent))
 sys.path.insert(0, str(EVAL))
 
+from engine_support import engine_at, fake_checkout, use_engine  # noqa: E402
 import case_sets  # noqa: E402
 import loop  # noqa: E402
 import scoring  # noqa: E402
 import trial_context  # noqa: E402
 from checkers import (  # noqa: E402
+
     _llm_judge,
     _options_judge,
     _story_text,
@@ -40,6 +43,11 @@ from checkers import (  # noqa: E402
     wrong_person,
     wrong_tense,
 )
+
+
+def setUpModule():
+    unittest.enterModuleContext(engine_at())
+
 
 NARRATION_CRITERIA = {
     "wrong_person",
@@ -890,13 +898,13 @@ class RealCheckerPackageTests(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         root = Path(directory.name)
-        settings = root / "settings.json"
-        settings.write_text(json.dumps({"connections": [{"id": "c", "provider": "OpenCodeGo", "model": "m"}]}), encoding="utf-8")
+        engine = fake_checkout(root / "engine")
+        (engine / "data" / "settings.json").write_text(json.dumps({"connections": [{"id": "c", "provider": "OpenCodeGo", "model": "m"}]}), encoding="utf-8")
         cases_root = root / "cases"
-        for target, value in ((case_sets, ("CASES_ROOT", cases_root)), (loop, ("SETTINGS", settings))):
-            patch = unittest.mock.patch.object(target, *value)
-            patch.start()
-            self.addCleanup(patch.stop)
+        use_engine(self, engine)
+        patch = unittest.mock.patch.object(case_sets, "CASES_ROOT", cases_root)
+        patch.start()
+        self.addCleanup(patch.stop)
         source = case_sets.CaseSetSource(None, "/x", "abc1234", "test", None)
         cases = [stored_case("narration-1", "narration", "Julian asks about the silver teapot."), stored_case("impersonate-1", "impersonate", None)]
         case_sets.write_case_set("set", "narration+impersonate", source, cases)

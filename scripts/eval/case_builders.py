@@ -41,9 +41,10 @@ from quantifier import map_of_request
 EVAL_DIR = Path(__file__).resolve().parent
 sys.path.append(str(EVAL_DIR.parent))
 
+import engine_checkout  # noqa: E402
+import game_export  # noqa: E402
 import trial  # noqa: E402
 
-PERSONAS = EVAL_DIR.parents[1] / "data/personas"
 DEFAULT_PACK_CASE_KINDS = ("narration", "impersonate")
 PACK_CASE_KINDS = ("narration", "impersonate", "options")
 CALL_CASE_KINDS = tuple(trial.CALL_KINDS)
@@ -89,8 +90,8 @@ def build_issue73_quantifier(cases_path):
     return [issue73_quantifier_case(stored) for stored in read_jsonl(cases_path)]
 
 
-def persona_name(persona_key, personas=PERSONAS):
-    personas = Path(personas)
+def persona_name(persona_key, personas=None):
+    personas = Path(personas or engine_checkout.data("personas"))
     candidates = [
         personas / f"{persona_key}.json",
         *sorted(personas.glob(f"*/{persona_key}.json")),
@@ -99,6 +100,15 @@ def persona_name(persona_key, personas=PERSONAS):
         if path.exists():
             return json.loads(path.read_text(encoding="utf-8")).get("name") or persona_key
     return persona_key
+
+
+def world_texts(world_key):
+    """The two World texts that a System preset places; none when the engine ships no such World."""
+    path = engine_checkout.data("worlds", str(world_key), "world.json")
+    if not path.is_file():
+        return {}
+    world = json.loads(path.read_text(encoding="utf-8"))
+    return {key: world.get(key) or "" for key in ("story_frame", "writing_style")}
 
 
 def spread_evenly(calls, points, skip=DEFAULT_SKIP):
@@ -138,7 +148,7 @@ def scene_of_options_call(call):
     return scene
 
 
-def story_case(pack, call, persona, story_name):
+def story_case(pack, call, persona, texts, story_name):
     index = next(i for i, entry in enumerate(pack.story) if entry["id"] == call["owner"])
     if call["kind"] == "narration":
         inputs = [i for i in range(index) if pack.story[i]["message_type"] == "Input"]
@@ -166,6 +176,7 @@ def story_case(pack, call, persona, story_name):
         "perspective": perspective,
         "tense": tense,
         "persona": persona,
+        **texts,
         "input": input_text,
         "previous": [{"kind": message_kind(entry), "text": entry["text"]} for entry in previous],
     }
@@ -200,10 +211,22 @@ def stored_calls_of_database(path):
     return calls, story
 
 
-def stored_calls_of(path):
+def stored_calls_of(path, binary=None, data_dir=None):
     path = Path(path)
     if path.suffix == ".jsonl":
         return read_jsonl(path), [], "/".join(path.resolve().parts[-4:-1])
+    try:
+        if path.suffix == ".json":
+            source = game_export.StaticExportSource(game_export.load_export_file(path))
+            calls, story = source.all_games_calls_and_story()
+            return calls, story, path.stem
+        if game_export.detect_db_kind(path, binary=binary) == "go":
+            go_bin = game_export.require_go_binary(binary)
+            source = game_export.GoExportSource(go_bin, path, data_dir=data_dir)
+            calls, story = source.all_games_calls_and_story()
+            return calls, story, path.stem
+    except game_export.ExportError as error:
+        raise CaseSetError(str(error)) from error
     calls, story = stored_calls_of_database(path)
     return calls, story, path.stem
 
@@ -221,13 +244,13 @@ def stored_call_case(call, kind, source_label):
     )
 
 
-def build_from_calls(sources, kinds=CALL_CASE_KINDS):
+def build_from_calls(sources, kinds=CALL_CASE_KINDS, binary=None, data_dir=None):
     unknown = set(kinds) - set(CALL_CASE_KINDS)
     if unknown:
         raise CaseSetError(f"stored calls give only {CALL_CASE_KINDS} cases, not {sorted(unknown)}")
     cases, seen = [], set()
     for source in sources:
-        calls, story, label = stored_calls_of(source)
+        calls, story, label = stored_calls_of(source, binary=binary, data_dir=data_dir)
         for call in calls:
             if not call.get("raw_request_json"):
                 continue
@@ -247,11 +270,11 @@ def build_from_calls(sources, kinds=CALL_CASE_KINDS):
     return cases
 
 
-def build_from_pack(pack_folder, kinds=DEFAULT_PACK_CASE_KINDS, points=20, call_ids=None, personas=PERSONAS):
+def build_from_pack(pack_folder, kinds=DEFAULT_PACK_CASE_KINDS, points=20, call_ids=None, personas=None):
     return pack_cases(load_pack(pack_folder), kinds, points, call_ids, personas)
 
 
-def pack_cases(pack, kinds=DEFAULT_PACK_CASE_KINDS, points=20, call_ids=None, personas=PERSONAS):
+def pack_cases(pack, kinds=DEFAULT_PACK_CASE_KINDS, points=20, call_ids=None, personas=None):
     unknown = set(kinds) - set(PACK_CASE_KINDS)
     if unknown:
         raise CaseSetError(f"a pack gives only {PACK_CASE_KINDS} cases, not {sorted(unknown)}")
@@ -276,7 +299,8 @@ def pack_cases(pack, kinds=DEFAULT_PACK_CASE_KINDS, points=20, call_ids=None, pe
             for kind in kinds
             for call in spread_evenly([c for c in usable if c["kind"] == kind], points)
         ]
-    return [story_case(pack, call, persona, story_name) for call in chosen]
+    texts = world_texts(pack.setup.get("world"))
+    return [story_case(pack, call, persona, texts, story_name) for call in chosen]
 
 
 @dataclass(frozen=True)

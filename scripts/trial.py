@@ -67,12 +67,14 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Callable, NamedTuple
 
-WORLDS_DIR = Path(__file__).resolve().parent.parent / "data" / "worlds"
+import engine_checkout
+import game_export
+
 
 DEFAULT_BASE = "http://127.0.0.1:3001"
 DEFAULT_DB = "db/chronicler_3001.db"
@@ -786,18 +788,20 @@ def game_header(game_id):
     return {GAME_HEADER: str(game_id)}
 
 
+def opening_swipe_request(conn, game_id, index):
+    opening_id = as_source(conn).opening_message_id(game_id)
+    if opening_id is None:
+        raise TrialError(f"the Game {game_id} holds no opening Message")
+    return TrialRequest("POST", f"/message/{opening_id}/swipe/{index}", {})
+
+
 def scenario_swipe_index(conn, setup):
     """The World's starting scenarios are the Swipes of the opening Message, in the order of
     the World. The index is read before any request goes out, so a scenario the World lacks
     leaves the DB untouched."""
     if setup["scenario"] is None:
         return None
-    scenarios = rows(
-        conn, "select scenarios from worlds where key = ?", (setup["world"],)
-    )
-    if not scenarios:
-        raise TrialError(f"the database holds no World `{setup['world']}`")
-    found = json.loads(scenarios[0]["scenarios"] or "[]")
+    found = as_source(conn).world_scenarios(setup["world"])
     index = next(
         (
             position
@@ -816,34 +820,24 @@ def scenario_swipe_index(conn, setup):
     return index
 
 
-def opening_swipe_request(conn, game_id, index):
-    opening = rows(
-        conn,
-        "select id from messages where game_id = ? order by id asc limit 1",
-        (game_id,),
-    )
-    if not opening:
-        raise TrialError(f"the Game {game_id} holds no opening Message")
-    return TrialRequest("POST", f"/message/{opening[0]['id']}/swipe/{index}", {})
-
-
 def apply_setup(client, setup, conn):
-    scenario_index = scenario_swipe_index(conn, setup)
+    source = as_source(conn)
+    scenario_index = scenario_swipe_index(source, setup)
     for request in connection_requests(setup):
         client.send(request)
     options_always_on = setup["options_always_on"]
     if options_always_on is None:
-        options_always_on = world_options_always_on(conn, setup["world"])
-    before = newest_game_id(conn)
+        options_always_on = source.world_options_always_on(setup["world"])
+    before = source.newest_game_id()
     client.send(create_game_request(setup, options_always_on))
-    game_id = newest_game_id(conn)
+    game_id = source.newest_game_id()
     if game_id <= before:
         raise TrialError(
             "POST /games answered 200, but the newest Game id did not rise"
         )
     client = client.for_game(game_id)
     if scenario_index is not None:
-        client.send(opening_swipe_request(conn, game_id, scenario_index))
+        client.send(opening_swipe_request(source, game_id, scenario_index))
     return client
 
 
@@ -899,6 +893,122 @@ def setup_snapshot(conn, setup, game_id):
     return snapshot
 
 
+class RustDBSource:
+    """Adapter over a legacy Rust SQLite connection."""
+
+    def __init__(self, conn):
+        self.conn = conn
+
+    def require_ready(self):
+        require_game_column(self.conn)
+
+    def newest_game_id(self):
+        return newest_game_id(self.conn)
+
+    def newest_call_id(self, game_id=None):
+        return newest_call_id(self.conn)
+
+    def stored_failure(self, game_id):
+        return stored_failure(self.conn, game_id)
+
+    def story_rows(self, game_id):
+        return story_rows(self.conn, game_id)
+
+    def game_story(self, game_id):
+        return game_story(self.conn, game_id)
+
+    def opening_message_id(self, game_id):
+        opening = rows(
+            self.conn,
+            "select id from messages where game_id = ? order by id asc limit 1",
+            (game_id,),
+        )
+        return opening[0]["id"] if opening else None
+
+    def new_calls(self, game_id, after_id):
+        return rows(
+            self.conn,
+            "select * from llm_messages where id > ? and game_id = ? order by id",
+            (after_id, game_id),
+        )
+
+    def all_calls(self, game_id):
+        return rows(
+            self.conn,
+            "select * from llm_messages where game_id = ? order by id",
+            (game_id,),
+        )
+
+    def world_options_always_on(self, world_key):
+        return world_options_always_on(self.conn, world_key)
+
+    def world_scenarios(self, world_key):
+        scenarios = rows(
+            self.conn, "select scenarios from worlds where key = ?", (world_key,)
+        )
+        if not scenarios:
+            raise TrialError(f"the database holds no World `{world_key}`")
+        return json.loads(scenarios[0]["scenarios"] or "[]")
+
+    def check_connections(self, setup, stored_slots=STORED_SLOTS):
+        return check_connections(self.conn, setup)
+
+    def set_history_size(self, setup, client=None, request_factory=TrialRequest):
+        set_history_size(self.conn, setup)
+
+    def setup_snapshot(self, setup, game_id):
+        return setup_snapshot(self.conn, setup, game_id)
+
+
+def as_source(db_or_source):
+    if isinstance(
+        db_or_source,
+        (RustDBSource, game_export.GoExportSource, game_export.StaticExportSource),
+    ):
+        return db_or_source
+    return RustDBSource(db_or_source)
+
+
+@contextlib.contextmanager
+def open_source(
+    db_path=None,
+    *,
+    binary=None,
+    data_dir=None,
+    export_path=None,
+    connect=sqlite3.connect,
+):
+    try:
+        if export_path is not None:
+            engine_checkout.require_kind("go")
+            yield game_export.StaticExportSource(game_export.load_export_file(export_path))
+            return
+        if db_path is None:
+            raise TrialError("pass --db <path> (or --export <file.json> for rebuild)")
+        db = Path(db_path)
+        if not db.is_file():
+            raise TrialError(
+                f"the database {db} does not exist; --db names the probe server's DB"
+            )
+        if binary is not None:
+            go_bin = game_export.require_go_binary(binary)
+            yield game_export.GoExportSource(go_bin, db, data_dir=data_dir)
+            return
+        if connect is not sqlite3.connect:
+            with contextlib.closing(connect(str(db))) as conn:
+                yield RustDBSource(conn)
+            return
+        if game_export.detect_db_kind(db) == "go":
+            go_bin = game_export.require_go_binary()
+            yield game_export.GoExportSource(go_bin, db, data_dir=data_dir)
+            return
+        engine_checkout.require_kind("rust")
+        with contextlib.closing(connect(str(db))) as conn:
+            yield RustDBSource(conn)
+    except game_export.ExportError as error:
+        raise TrialError(str(error)) from error
+
+
 class TrialState:
     def __init__(self, calls_path, last_call_id, token_limit, game_id):
         self.calls_path = calls_path
@@ -919,11 +1029,7 @@ class TrialState:
 
     def copy_new_calls(self, conn):
         """Copies new rows out before retention drops them from `llm_messages`."""
-        new_calls = rows(
-            conn,
-            "select * from llm_messages where id > ? and game_id = ? order by id",
-            (self.last_call_id, self.game_id),
-        )
+        new_calls = as_source(conn).new_calls(self.game_id, self.last_call_id)
         with self.calls_path.open("a", encoding="utf-8") as handle:
             for call in new_calls:
                 handle.write(json.dumps(call) + "\n")
@@ -946,16 +1052,17 @@ class TrialState:
 
 
 def poll_run(client, conn, state, deadline, clock):
+    source = as_source(conn)
     idle_polls = 0
     while True:
         clock.sleep(POLL_SECONDS)
-        state.copy_new_calls(conn)
+        state.copy_new_calls(source)
         if state.tokens > state.token_limit and not state.stopped_by_limit:
             print(
                 f"Token limit {state.token_limit:,} passed ({state.tokens:,}); "
                 "stopping the run"
             )
-            state.failure_line = stored_failure(conn, client.game_id)
+            state.failure_line = source.stored_failure(client.game_id)
             client.reset_busy()
             state.stopped_by_limit = True
         if client.is_busy():
@@ -966,7 +1073,7 @@ def poll_run(client, conn, state, deadline, clock):
                 return
         if clock.now() > deadline:
             print("Timeout; stopping the run")
-            state.failure_line = stored_failure(conn, client.game_id)
+            state.failure_line = source.stored_failure(client.game_id)
             client.reset_busy()
             state.timed_out = True
             return
@@ -1045,9 +1152,12 @@ def run_record(
 
 
 def play_game(client, conn, setup, pack, timeout, clock):
+    source = as_source(conn)
     game_id = client.game_id
     calls_path = pack / "calls.jsonl"
-    state = TrialState(calls_path, newest_call_id(conn), setup["token_limit"], game_id)
+    state = TrialState(
+        calls_path, source.newest_call_id(game_id), setup["token_limit"], game_id
+    )
 
     budget = setup["cycles"]
     started = clock.now()
@@ -1055,7 +1165,7 @@ def play_game(client, conn, setup, pack, timeout, clock):
     stop = None
     interruption = None
     while stop is None:
-        played = cycles_played(story_rows(conn, game_id))
+        played = cycles_played(source.story_rows(game_id))
         remaining = budget - played
         if remaining < 1:
             stop = StopDecision(False, Stop.BUDGET)
@@ -1063,7 +1173,7 @@ def play_game(client, conn, setup, pack, timeout, clock):
         state.begin_run()
         try:
             client.start_autoplay(remaining)
-            poll_run(client, conn, state, clock.now() + timeout, clock)
+            poll_run(client, source, state, clock.now() + timeout, clock)
         except RunInterrupted as interrupted:
             print(f"Run interrupted: {interrupted}")
             stop = StopDecision(False, interrupted.stop)
@@ -1072,7 +1182,7 @@ def play_game(client, conn, setup, pack, timeout, clock):
         if state.timed_out:
             stop = StopDecision(False, Stop.TIMEOUT)
             break
-        played = cycles_played(story_rows(conn, game_id))
+        played = cycles_played(source.story_rows(game_id))
         finish_reason = restart_reason(state.run_newest_call)
         decision = stop_decision(
             budget=budget,
@@ -1092,7 +1202,7 @@ def play_game(client, conn, setup, pack, timeout, clock):
             continue
         stop = decision
 
-    story = game_story(conn, game_id)
+    story = source.game_story(game_id)
     run = run_record(
         game_id=game_id,
         started=started,
@@ -1108,7 +1218,7 @@ def play_game(client, conn, setup, pack, timeout, clock):
         stop=stop.reason,
         detail=interruption,
         failed=state.run_failed_call,
-        game_failure=state.failure_line or stored_failure(conn, game_id),
+        game_failure=state.failure_line or source.stored_failure(game_id),
     )
     (pack / "story.json").write_text(json.dumps(story, indent=2), encoding="utf-8")
     (pack / "run.json").write_text(json.dumps(run, indent=2), encoding="utf-8")
@@ -1117,13 +1227,14 @@ def play_game(client, conn, setup, pack, timeout, clock):
 
 
 def play_trial(client, conn, setup, pack, timeout, clock):
+    source = as_source(conn)
     pack.mkdir(parents=True, exist_ok=True)
-    client = apply_setup(client, setup, conn)
+    client = apply_setup(client, setup, source)
     game_id = client.game_id
-    snapshot = setup_snapshot(conn, setup, game_id)
+    snapshot = source.setup_snapshot(setup, game_id)
     (pack / "setup.json").write_text(json.dumps(snapshot, indent=2), encoding="utf-8")
     (pack / "calls.jsonl").write_text("", encoding="utf-8")
-    return play_game(client, conn, setup, pack, timeout, clock)
+    return play_game(client, source, setup, pack, timeout, clock)
 
 
 def refuse_existing_packs(out, repeats):
@@ -1144,26 +1255,29 @@ def cmd_run(
     clock=Clock(time.sleep, time.time),
 ):
     setup = load_setup(args.setup, cycles_override=args.cycles)
-    db_path = Path(args.db)
-    if not db_path.is_file():
-        raise TrialError(
-            f"the database {db_path} does not exist; --db names the probe server's DB"
-        )
     out = Path(setup["out"])
     refuse_existing_packs(out, setup["repeats"])
-    with contextlib.closing(connect(str(db_path))) as conn:
-        require_game_column(conn)
-        check_connections(conn, setup)
-        set_history_size(conn, setup)
-        out.mkdir(parents=True, exist_ok=True)
-        client = ProbeClient(args.base, transport)
-        packs = []
-        trials = []
-        for repeat in range(1, setup["repeats"] + 1):
-            pack = out / f"trial-{repeat}"
-            print(f"Trial {repeat} of {setup['repeats']}: {pack}")
-            trials.append(play_trial(client, conn, setup, pack, args.timeout, clock))
-            packs.append(pack)
+    with open_source(
+        args.db,
+        binary=getattr(args, "binary", None),
+        data_dir=getattr(args, "data", None),
+        connect=connect,
+    ) as source:
+        try:
+            source.require_ready()
+            source.check_connections(setup, STORED_SLOTS)
+            client = ProbeClient(args.base, transport)
+            source.set_history_size(setup, client, TrialRequest)
+            out.mkdir(parents=True, exist_ok=True)
+            packs = []
+            trials = []
+            for repeat in range(1, setup["repeats"] + 1):
+                pack = out / f"trial-{repeat}"
+                print(f"Trial {repeat} of {setup['repeats']}: {pack}")
+                trials.append(play_trial(client, source, setup, pack, args.timeout, clock))
+                packs.append(pack)
+        except game_export.ExportError as error:
+            raise TrialError(str(error)) from error
         compare_packs(packs, out / "compare.md")
         for number, trial in enumerate(trials, start=1):
             print(f'trial-{number}: {trial["tokens_total"]:,} tokens')
@@ -1209,18 +1323,21 @@ def cmd_resume(
         "restarts": previous.get("restarts"),
         **previous_stop,
     }
-    db_path = Path(args.db)
-    if not db_path.is_file():
-        raise TrialError(
-            f"the database {db_path} does not exist; --db names the probe server's DB"
-        )
-    with contextlib.closing(connect(str(db_path))) as conn:
-        require_game_column(conn)
-        client = ProbeClient(args.base, transport)
-        client.send(TrialRequest("POST", f"/games/{game_id}/switch", {}))
-        client = client.for_game(game_id)
-        run = play_game(client, conn, setup, pack, args.timeout, clock)
-        merge_stored_calls(conn, pack, game_id)
+    with open_source(
+        args.db,
+        binary=getattr(args, "binary", None),
+        data_dir=getattr(args, "data", None),
+        connect=connect,
+    ) as source:
+        try:
+            source.require_ready()
+            client = ProbeClient(args.base, transport)
+            client.send(TrialRequest("POST", f"/games/{game_id}/switch", {}))
+            client = client.for_game(game_id)
+            run = play_game(client, source, setup, pack, args.timeout, clock)
+            merge_stored_calls(source, pack, game_id)
+        except game_export.ExportError as error:
+            raise TrialError(str(error)) from error
     run["resumed_after"] = [*previous.get("resumed_after", []), earlier_pass]
     run_path.write_text(json.dumps(run, indent=2), encoding="utf-8")
     export_pack(pack)
@@ -1299,6 +1416,13 @@ def call_kind(call, story):
     return "narration"
 
 
+def timestamp_key(value):
+    parsed = datetime.fromisoformat(value)
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
 def owner_entry(call, story):
     if call["agent_name"] == "quantifier":
         match = re.search(
@@ -1311,7 +1435,8 @@ def owner_entry(call, story):
         for entry in story:
             if probe in entry["text"]:
                 return entry["id"]
-    before = [entry for entry in story if entry["timestamp"] <= call["created_at"]]
+    call_time = timestamp_key(call["created_at"])
+    before = [entry for entry in story if timestamp_key(entry["timestamp"]) <= call_time]
     return before[-1]["id"] if before else None
 
 
@@ -1527,8 +1652,10 @@ def read_story(pack):
 
 
 def world_objective_keys(world_key):
-    path = WORLDS_DIR / str(world_key) / "objectives.json"
-    if not world_key or not path.is_file():
+    if not world_key:
+        return []
+    path = engine_checkout.data("worlds", str(world_key), "objectives.json")
+    if not path.is_file():
         return []
     return [objective["key"] for objective in json.loads(path.read_text(encoding="utf-8"))]
 
@@ -1996,11 +2123,13 @@ def load_pack(folder):
     calls = read_calls(folder)
     by_entry = {entry["id"]: [] for entry in story}
     trailing = []
+    story_times = [(entry, timestamp_key(entry["timestamp"])) for entry in story]
     for call in calls:
         read_prompts(call)
         call["kind"] = call_kind(call, story)
         call["usage"] = usage_of(call)
-        before = [entry for entry in story if entry["timestamp"] <= call["created_at"]]
+        call_time = timestamp_key(call["created_at"])
+        before = [entry for entry, entry_time in story_times if entry_time <= call_time]
         call["cover"] = (
             history_cover(call, before) if call["kind"] in STORY_KINDS else None
         )
@@ -2586,9 +2715,7 @@ def rebuilt_run(setup, story, calls):
 def merge_stored_calls(conn, pack, game_id):
     """The live `calls.jsonl` can hold rows that retention has dropped from the DB since."""
     live = read_calls(pack)
-    stored = rows(
-        conn, "select * from llm_messages where game_id = ? order by id", (game_id,)
-    )
+    stored = as_source(conn).all_calls(game_id)
     by_id = {call["id"]: call for call in live}
     by_id.update({call["id"]: call for call in stored})
     calls = [by_id[call_id] for call_id in sorted(by_id)]
@@ -2599,14 +2726,15 @@ def merge_stored_calls(conn, pack, game_id):
 
 
 def rebuild(conn, pack):
+    source = as_source(conn)
     pack = Path(pack)
     setup_path = pack / "setup.json"
     if not setup_path.is_file():
         raise TrialError(f"{setup_path} does not exist; the pack names no Game")
-    require_game_column(conn)
+    source.require_ready()
     setup = json.loads(setup_path.read_text(encoding="utf-8"))
-    calls = merge_stored_calls(conn, pack, setup["game_id"])
-    story = game_story(conn, setup["game_id"])
+    calls = merge_stored_calls(source, pack, setup["game_id"])
+    story = source.game_story(setup["game_id"])
     (pack / "story.json").write_text(json.dumps(story, indent=2), encoding="utf-8")
     (pack / "run.json").write_text(
         json.dumps(rebuilt_run(setup, story, calls), indent=2), encoding="utf-8"
@@ -2615,12 +2743,20 @@ def rebuild(conn, pack):
 
 
 def cmd_rebuild(args, connect=sqlite3.connect):
-    db_path = Path(args.db)
-    if not db_path.is_file():
-        raise TrialError(f"the database {db_path} does not exist")
-    with contextlib.closing(connect(str(db_path))) as conn:
-        pack = rebuild(conn, args.pack)
-    print(f"Rebuilt {pack.folder} from the database")
+    export_path = getattr(args, "export", None)
+    with open_source(
+        None if export_path else args.db,
+        binary=getattr(args, "binary", None),
+        data_dir=getattr(args, "data", None),
+        export_path=export_path,
+        connect=connect,
+    ) as source:
+        try:
+            pack = rebuild(source, args.pack)
+        except game_export.ExportError as error:
+            raise TrialError(str(error)) from error
+    origin = f"export {export_path}" if export_path else "the database"
+    print(f"Rebuilt {pack.folder} from {origin}")
 
 
 def main():
@@ -2637,6 +2773,16 @@ def main():
     )
     run_parser.add_argument(
         "--db", default=DEFAULT_DB, help=f"the probe server's DB ({DEFAULT_DB})"
+    )
+    run_parser.add_argument(
+        "--binary",
+        default=None,
+        help="path to a Go chronicler binary that supports `export` (avoids opening SQLite directly)",
+    )
+    run_parser.add_argument(
+        "--data",
+        default=None,
+        help="data directory passed to `chronicler export --data` (matches the probe server)",
     )
     run_parser.add_argument(
         "--cycles",
@@ -2672,6 +2818,16 @@ def main():
         "--db", default=DEFAULT_DB, help=f"the probe server's DB ({DEFAULT_DB})"
     )
     resume_parser.add_argument(
+        "--binary",
+        default=None,
+        help="path to a Go chronicler binary that supports `export`",
+    )
+    resume_parser.add_argument(
+        "--data",
+        default=None,
+        help="data directory passed to `chronicler export --data`",
+    )
+    resume_parser.add_argument(
         "--timeout",
         type=int,
         default=DEFAULT_TIMEOUT,
@@ -2692,6 +2848,21 @@ def main():
     rebuild_parser.add_argument(
         "--db", default=DEFAULT_DB, help=f"the probe server's DB ({DEFAULT_DB})"
     )
+    rebuild_parser.add_argument(
+        "--binary",
+        default=None,
+        help="path to a Go chronicler binary that supports `export`",
+    )
+    rebuild_parser.add_argument(
+        "--data",
+        default=None,
+        help="data directory passed to `chronicler export --data`",
+    )
+    rebuild_parser.add_argument(
+        "--export",
+        default=None,
+        help="saved `chronicler export` JSON file to rebuild from instead of --db",
+    )
     args = parser.parse_args()
     commands_by_name = {
         "run": cmd_run,
@@ -2702,7 +2873,7 @@ def main():
     }
     try:
         commands_by_name[args.cmd](args)
-    except TrialError as refusal:
+    except (TrialError, engine_checkout.EngineCheckoutError) as refusal:
         sys.exit(f"trial: {refusal}")
 
 

@@ -14,9 +14,11 @@ import unittest
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(SCRIPTS / "eval"))
 sys.path.insert(0, str(SCRIPTS / "tests"))
 
+from engine_support import engine_at  # noqa: E402
 import case_sets  # noqa: E402
 import files  # noqa: E402
 import full_story  # noqa: E402
@@ -27,6 +29,11 @@ import objective_request as request  # noqa: E402
 import objective_scoring as scoring  # noqa: E402
 import versions  # noqa: E402
 from test_eval_full_story import DATA, HEAD, make_pack, stored_case  # noqa: E402
+
+
+def setUpModule():
+    unittest.enterModuleContext(engine_at())
+
 
 ONE = ["Cassie is free."]
 SENTENCE = "Laurie has got away and found the way down, or Cassie is already free."

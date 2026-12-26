@@ -25,6 +25,7 @@ sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(SCRIPTS / "eval"))
 sys.path.insert(0, str(HERE))
 
+from engine_support import engine_at  # noqa: E402
 import blind_playtest  # noqa: E402
 import case_builders  # noqa: E402
 import trial  # noqa: E402
@@ -40,6 +41,11 @@ from test_trial import (  # noqa: E402
     write_setup,
 )
 from trial_context import TrialContext  # noqa: E402
+
+
+def setUpModule():
+    unittest.enterModuleContext(engine_at())
+
 
 CANARIES = {
     "secret": "CANARY-SECRET-OF-A-CARD",

@@ -7,7 +7,7 @@ evidence folder keeps only data: jobs, answers, labels and reports.
 A trial sends every case of a case set (``scripts/eval/cases/``), in the version
 ``base`` and in each version of a versions file, ``--repeats`` times, straight to
 OpenCode Go with the model and the reasoning effort of a Connection. A Connection is read
-from ``data/settings.json`` by its id; ``--reasoning-effort`` replaces its effort for the
+from ``data/settings.json`` of the engine checkout (``CHRONICLER_ENGINE``) by its id; ``--reasoning-effort`` replaces its effort for the
 trial, and ``trial.json`` records the effort that was sent. The trial stops at
 ``--budget`` dollars (default 2) and reports how far it got; the same command continues it.
 ``--repeats`` defaults to 1. Run 3 only when a decision depends on a difference of a few
@@ -100,6 +100,7 @@ sys.path.append(str(EVAL_DIR.parent))
 import agreement  # noqa: E402
 import case_builders  # noqa: E402
 import case_sets  # noqa: E402
+import engine_checkout  # noqa: E402
 import evidence  # noqa: E402
 import first_yes  # noqa: E402
 import full_story_quantifier  # noqa: E402
@@ -121,7 +122,6 @@ from provider import OpenCodeGo, read_key  # noqa: E402
 from trial_context import TrialContext  # noqa: E402
 import versions as version_files  # noqa: E402
 
-SETTINGS = EVAL_DIR.parents[1] / "data/settings.json"
 EVIDENCE = evidence.EVIDENCE_ROOT / "prompt-evals"
 DEFAULT_BUDGET = 2.0
 DEFAULT_REPEATS = 1
@@ -135,9 +135,9 @@ class LoopError(EvalError):
     pass
 
 
-def load_connection(connection_id, reasoning_effort=None, settings=None):
-    settings = settings or SETTINGS
-    connections = json.loads(Path(settings).read_text(encoding="utf-8")).get("connections", [])
+def load_connection(connection_id, reasoning_effort=None):
+    settings = engine_checkout.data("settings.json")
+    connections = json.loads(settings.read_text(encoding="utf-8")).get("connections", [])
     found = next((c for c in connections if c.get("id") == connection_id), None)
     if found is None:
         raise LoopError(f"{settings} has no Connection {connection_id}")
@@ -184,6 +184,23 @@ def refuse_preset_on_other_kinds(versions, cases):
             f"a version names a preset, and the cases hold the kinds {', '.join(unsupported)}; "
             f"a preset version takes only the kinds {supported}; use --kinds to replay those"
         )
+
+
+def missing_world_texts_warning(versions, case_set):
+    placed = {
+        name
+        for version in versions
+        if version.preset
+        for name in ("story_frame", "writing_style")
+        if f"{{{{{name}}}}}" in version.preset.rendered()
+    }
+    missing = [case["case_id"] for case in case_set.cases if placed - set(case.get("item") or {})]
+    if not missing:
+        return []
+    return [
+        f"warning: {len(missing)} cases of {case_set.name} do not hold the World's {' and '.join(sorted(placed))}, "
+        "which a preset version places; those requests leave the text out"
+    ]
 
 
 def cmd_run(args, make_ctx=make_context, out=print):
@@ -236,11 +253,12 @@ def cmd_run(args, make_ctx=make_context, out=print):
         "budget": args.budget,
         "session": session_name(args.trial, role),
         "checkout_commit": replay.checkout_commit(),
+        "engine": {"kind": engine_checkout.kind(), "commit": engine_checkout.commit()},
         "request_code_changed_since_set": staleness.commits,
         **({"request_code_check_error": staleness.error} if staleness.error else {}),
     }
     replay.start_trial(folder, setup, jobs)
-    for line in staleness.warning_lines():
+    for line in staleness.warning_lines() + missing_world_texts_warning(versions, case_set):
         out(line)
     ctx = make_ctx(args.trial, role, args.budget, spent_in(folder))
     report = replay.run_jobs(folder, jobs, ctx, connection, args.workers, chains=chains)
@@ -403,7 +421,12 @@ def cmd_cases_from_ticket03_reference(args, out=print):
 
 
 def cmd_cases_from_calls(args, out=print):
-    cases = case_builders.build_from_calls(args.sources, split_names(args.kinds))
+    cases = case_builders.build_from_calls(
+        args.sources,
+        split_names(args.kinds),
+        binary=getattr(args, "binary", None),
+        data_dir=getattr(args, "data", None),
+    )
     source = case_set_source(
         args,
         args.description or f"Stored calls of {', '.join(args.sources)}",
@@ -630,14 +653,29 @@ def parser():
     from_pack.add_argument("--description")
     from_pack.set_defaults(handler=cmd_cases_from_pack)
     from_calls = case_commands.add_parser(
-        "from-calls", help="make a case set of stored calls of any kind from databases or calls.jsonl files"
+        "from-calls",
+        help="make a case set of stored calls of any kind from databases, export JSON files, or calls.jsonl files",
     )
-    from_calls.add_argument("sources", nargs="+", help="engine databases, read-only, or calls.jsonl files of packs")
+    from_calls.add_argument(
+        "sources",
+        nargs="+",
+        help="engine databases, saved `chronicler export` JSON files, or calls.jsonl files of packs",
+    )
     from_calls.add_argument("--name", required=True)
     from_calls.add_argument("--source-commit", required=True, help="the commit the calls were made with")
     from_calls.add_argument("--source-commit-basis", default="named by the person who made the set")
     from_calls.add_argument("--kinds", default=",".join(case_builders.CALL_CASE_KINDS))
     from_calls.add_argument("--description")
+    from_calls.add_argument(
+        "--binary",
+        default=None,
+        help="path to a Go chronicler binary that supports `export`",
+    )
+    from_calls.add_argument(
+        "--data",
+        default=None,
+        help="data directory passed to `chronicler export --data`",
+    )
     from_calls.set_defaults(handler=cmd_cases_from_calls)
     issue73 = case_commands.add_parser(
         "from-issue73-quantifier", help="carry over the labelled Quantifier cases of issue 73 with their frozen labels"
@@ -727,7 +765,7 @@ def main(argv=None):
     args = parser().parse_args(argv)
     try:
         args.handler(args)
-    except EvalError as error:
+    except (EvalError, engine_checkout.EngineCheckoutError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     return 0

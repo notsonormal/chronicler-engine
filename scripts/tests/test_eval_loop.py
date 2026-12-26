@@ -16,6 +16,7 @@ import hashlib
 import io
 import json
 import shlex
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -28,8 +29,10 @@ import unittest.mock
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(SCRIPTS / "eval"))
 
+from engine_support import REPO_ROOT, engine_at, fake_checkout, use_engine  # noqa: E402
 import case_builders  # noqa: E402
 import case_sets  # noqa: E402
 import errors  # noqa: E402
@@ -51,6 +54,12 @@ import versions  # noqa: E402
 import workers  # noqa: E402
 from checkers._story_text import ends_on_question as text_ends_on_question  # noqa: E402
 
+
+def setUpModule():
+    unittest.enterModuleContext(engine_at())
+
+
+GO_REPO = Path("/workspace/chronicler-engine-go")
 SYSTEM = (
     "<role>scene quantifier</role>\nIMPORTANT: Base your decision ONLY on <LatestMessage>.\n\n"
     '<available_character_ids>\n  <Character id="carla" name="Carla"/>\n  <Character id="louise" name="Louise"/>\n'
@@ -182,11 +191,10 @@ def run_args(cases, out, **overrides):
 
 class FakeSettings:
     def __init__(self, test, directory):
-        path = Path(directory) / "settings.json"
-        path.write_text(json.dumps({"connections": [CONNECTION, {"id": "conn-or", "provider": "OpenRouter", "model": "x"}]}), encoding="utf-8")
-        patch = unittest.mock.patch.object(loop, "SETTINGS", path)
-        patch.start()
-        test.addCleanup(patch.stop)
+        engine = fake_checkout(Path(directory) / "engine")
+        (engine / "data" / "settings.json").write_text(json.dumps({"connections": [CONNECTION, {"id": "conn-or", "provider": "OpenRouter", "model": "x"}]}), encoding="utf-8")
+        shutil.copytree(REPO_ROOT / "data" / "prompt_presets", engine / "data" / "prompt_presets", dirs_exist_ok=True)
+        use_engine(test, engine)
 
 
 def context_maker(fake, budget_override=None, failure_limit=3):
@@ -435,6 +443,28 @@ class FromPackTests(unittest.TestCase):
         self.assertEqual(len(impersonate["previous"]), 3)
         self.assertEqual(by_id["narration-4"]["max_tokens"], 2048)
         self.assertEqual(by_id["narration-8"]["role"], "narrator")
+
+    def test_a_case_holds_the_world_texts_of_the_engine_and_a_replay_warns_about_a_set_without_them(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder, personas = write_pack(directory)
+            setup = json.loads((folder / "setup.json").read_text(encoding="utf-8"))
+            (folder / "setup.json").write_text(json.dumps({**setup, "world": "w"}), encoding="utf-8")
+            engine = fake_checkout(Path(directory) / "engine")
+            world = engine / "data" / "worlds" / "w"
+            world.mkdir(parents=True)
+            (world / "world.json").write_text(json.dumps({"story_frame": "A storm."}), encoding="utf-8")
+            use_engine(self, engine)
+
+            cases = case_builders.build_from_pack(folder, points=5, personas=personas)
+
+        self.assertEqual((cases[0]["item"]["story_frame"], cases[0]["item"]["writing_style"]), ("A storm.", ""))
+        preset = versions.Preset("p", {"role": "Narrate.\n{{story_frame}}"})
+        placing = [versions.BASE, versions.Version("p", preset=preset)]
+        with_texts = types.SimpleNamespace(name="s", cases=cases)
+        without = types.SimpleNamespace(name="s", cases=[{"case_id": "c", "item": {"persona": "Julian"}}])
+        self.assertEqual(loop.missing_world_texts_warning(placing, with_texts), [])
+        self.assertEqual(loop.missing_world_texts_warning([versions.BASE], without), [])
+        self.assertIn("1 cases of s do not hold the World's story_frame", loop.missing_world_texts_warning(placing, without)[0])
 
     def test_persona_name_reads_a_world_persona_in_a_world_folder(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -1207,8 +1237,7 @@ class RequestStalenessTests(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         FakeSettings(self, self.directory.name)
         use_cases_root(self)
-        self.repo = Path(self.directory.name) / "repo"
-        self.repo.mkdir()
+        self.repo = Path(self.directory.name) / "engine"
         subprocess.run(["git", "init"], cwd=self.repo, check=True, capture_output=True)
         subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=self.repo, check=True, capture_output=True)
         subprocess.run(["git", "config", "user.name", "Test"], cwd=self.repo, check=True, capture_output=True)
@@ -1232,12 +1261,11 @@ class RequestStalenessTests(unittest.TestCase):
             return quantifier_answer(payload)
 
         fake = AnsweringProvider(answer)
-        with unittest.mock.patch.object(request_staleness, "REPO_ROOT", self.repo):
-            report = loop.cmd_run(
-                run_args("stale", self.out, repeats=1),
-                make_ctx=context_maker(fake),
-                out=lambda line: events.append(("out", line)),
-            )
+        report = loop.cmd_run(
+            run_args("stale", self.out, repeats=1),
+            make_ctx=context_maker(fake),
+            out=lambda line: events.append(("out", line)),
+        )
 
         lines = [payload for kind, payload in events if kind == "out"]
         warning_index = next(i for i, (kind, payload) in enumerate(events) if kind == "out" and "warning:" in payload)
@@ -1258,12 +1286,11 @@ class RequestStalenessTests(unittest.TestCase):
                 self.write_quantifier_set(name, commit)
                 lines = []
                 out = Path(self.directory.name) / f"trial-{name}"
-                with unittest.mock.patch.object(request_staleness, "REPO_ROOT", self.repo):
-                    loop.cmd_run(
-                        run_args(name, out, repeats=1),
-                        make_ctx=context_maker(AnsweringProvider(quantifier_answer)),
-                        out=lines.append,
-                    )
+                loop.cmd_run(
+                    run_args(name, out, repeats=1),
+                    make_ctx=context_maker(AnsweringProvider(quantifier_answer)),
+                    out=lines.append,
+                )
 
                 self.assertFalse(any("warning:" in line for line in lines), lines)
                 trial = json.loads((out / replay.TRIAL_FILE).read_text(encoding="utf-8"))
@@ -1274,21 +1301,20 @@ class RequestStalenessTests(unittest.TestCase):
         self.write_quantifier_set("unknown", "deadbeef1234")
         lines = []
         fake = AnsweringProvider(quantifier_answer)
-        with unittest.mock.patch.object(request_staleness, "REPO_ROOT", self.repo):
-            report = loop.cmd_run(
-                run_args("unknown", self.out, repeats=1),
-                make_ctx=context_maker(fake),
-                out=lines.append,
-            )
+        report = loop.cmd_run(
+            run_args("unknown", self.out, repeats=1),
+            make_ctx=context_maker(fake),
+            out=lines.append,
+        )
 
         self.assertEqual(report.answered, 2)
-        self.assertTrue(any("git does not know source_commit deadbeef1234" in line for line in lines), lines)
+        self.assertTrue(any("the rust engine does not know source_commit deadbeef1234" in line for line in lines), lines)
         trial = json.loads((self.out / replay.TRIAL_FILE).read_text(encoding="utf-8"))
         self.assertIsNone(trial["request_code_changed_since_set"])
-        self.assertEqual(trial["request_code_check_error"], "git does not know source_commit deadbeef1234")
+        self.assertIn("does not know source_commit deadbeef1234", trial["request_code_check_error"])
 
     def test_warns_clearly_without_blocking_when_source_commit_is_missing(self):
-        staleness = request_staleness.check_request_staleness("missing-set", None, ["quantifier"], repo_root=self.repo)
+        staleness = request_staleness.check_request_staleness("missing-set", None, ["quantifier"])
 
         self.assertIsNone(staleness.commits)
         self.assertEqual(staleness.error, "missing source_commit")
@@ -1298,7 +1324,7 @@ class RequestStalenessTests(unittest.TestCase):
 
     def test_warns_once_when_all_active_kinds_are_unmapped(self):
         staleness = request_staleness.check_request_staleness(
-            "custom-set", self.head_commit, ["custom-kind"], repo_root=self.repo
+            "custom-set", self.head_commit, ["custom-kind"]
         )
 
         lines = staleness.warning_lines()
@@ -1308,7 +1334,7 @@ class RequestStalenessTests(unittest.TestCase):
 
     def test_mixed_mapped_and_unmapped_kinds_only_name_mapped_kinds_as_changed(self):
         changed = request_staleness.check_request_staleness(
-            "mixed-set", self.base_commit, ["quantifier", "custom-kind"], repo_root=self.repo
+            "mixed-set", self.base_commit, ["quantifier", "custom-kind"]
         )
         changed_lines = changed.warning_lines()
         self.assertEqual(
@@ -1322,7 +1348,7 @@ class RequestStalenessTests(unittest.TestCase):
         self.assertIn("add available rooms", changed_lines[2])
 
         missing = request_staleness.check_request_staleness(
-            "mixed-set", None, ["quantifier", "custom-kind"], repo_root=self.repo
+            "mixed-set", None, ["quantifier", "custom-kind"]
         )
         missing_lines = missing.warning_lines()
         self.assertEqual(
@@ -1334,21 +1360,25 @@ class RequestStalenessTests(unittest.TestCase):
         )
 
     def test_every_call_kind_and_repo_case_set_maps_to_existing_paths(self):
-        self.assertEqual(set(request_staleness.REQUEST_CODE_PATHS), set(trial_script.CALL_KINDS))
-        for kind, paths in request_staleness.REQUEST_CODE_PATHS.items():
-            self.assertTrue(paths, f"{kind} has no mapped paths")
-            for rel in paths:
-                self.assertTrue((request_staleness.REPO_ROOT / rel).exists(), f"{kind}: missing path {rel}")
+        for engine, checkout in (("rust", REPO_ROOT), ("go", GO_REPO)):
+            mapped = request_staleness.REQUEST_CODE_PATHS[engine]
+            self.assertEqual(set(mapped), set(trial_script.CALL_KINDS))
+            if not checkout.is_dir():
+                continue
+            for kind, paths in mapped.items():
+                self.assertTrue(paths, f"{engine} {kind} has no mapped paths")
+                for rel in paths:
+                    self.assertTrue((checkout / rel).exists(), f"{engine} {kind}: missing path {rel}")
         for set_file in sorted((SCRIPTS / "eval" / "cases").glob("*/set.json")):
             meta = json.loads(set_file.read_text(encoding="utf-8"))
             if meta["kind"] == reference_labels.KIND:
                 continue
             for kind in meta["kind"].split("+"):
                 if kind not in request_staleness.SCRIPT_BUILT_KINDS:
-                    self.assertIn(kind, request_staleness.REQUEST_CODE_PATHS, f"{set_file}: unmapped kind {kind}")
+                    self.assertIn(kind, request_staleness.RUST_REQUEST_CODE_PATHS, f"{set_file}: unmapped kind {kind}")
 
     def test_a_script_built_kind_has_no_request_code_to_compare(self):
-        staleness = request_staleness.check_request_staleness("objective-set", "72a3c7c8", ["objective"], repo_root=self.repo)
+        staleness = request_staleness.check_request_staleness("objective-set", "72a3c7c8", ["objective"])
 
         self.assertEqual((staleness.commits, staleness.error, staleness.warning_lines()), ([], None, []))
 

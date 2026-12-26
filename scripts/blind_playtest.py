@@ -43,7 +43,6 @@ that brings it back.
 from __future__ import annotations
 
 import argparse
-import contextlib
 import json
 import re
 import sqlite3
@@ -56,6 +55,8 @@ SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
 sys.path.append(str(SCRIPTS / "eval"))
 
+import engine_checkout  # noqa: E402
+import game_export  # noqa: E402
 import screen_text  # noqa: E402
 import trial  # noqa: E402
 from errors import EvalError, TrialStop  # noqa: E402
@@ -276,7 +277,7 @@ def read_player_screen(client, conn, game_id, include_options=False):
         screen = screen_text.read_screen(body, include_options=include_options)
     except screen_text.ScreenError as error:
         raise RunInterrupted(Stop.FAILED, str(error)) from error
-    stored = min(len(trial.story_rows(conn, game_id)), MAX_SCREEN_MESSAGES)
+    stored = min(len(trial.as_source(conn).story_rows(game_id)), MAX_SCREEN_MESSAGES)
     if screen.message_count != stored:
         raise RunInterrupted(
             Stop.FAILED,
@@ -287,7 +288,7 @@ def read_player_screen(client, conn, game_id, include_options=False):
 
 
 def check_game_is_ours(conn, game_id):
-    newest = trial.newest_game_id(conn)
+    newest = trial.as_source(conn).newest_game_id()
     if newest != game_id:
         raise RunInterrupted(
             Stop.GAME_CHANGED,
@@ -307,14 +308,15 @@ def send_action(client, action):
 
 def play_action(client, conn, setup, state, restarts, action, timeout, clock):
     """A failed Job saves no Input, so resending the Action on retry does not duplicate it."""
+    source = trial.as_source(conn)
     while True:
-        played = trial.cycles_played(trial.story_rows(conn, client.game_id))
+        played = trial.cycles_played(source.story_rows(client.game_id))
         state.begin_run()
         send_action(client, action)
-        trial.poll_run(client, conn, state, clock.now() + timeout, clock)
+        trial.poll_run(client, source, state, clock.now() + timeout, clock)
         if state.timed_out:
             raise RunInterrupted(Stop.TIMEOUT, "the Job of the Action passed the timeout")
-        after = trial.cycles_played(trial.story_rows(conn, client.game_id))
+        after = trial.cycles_played(source.story_rows(client.game_id))
         if state.stopped_by_limit:
             return trial.StopDecision(False, Stop.TOKEN_LIMIT)
         if after > played:
@@ -338,7 +340,7 @@ def play_action(client, conn, setup, state, restarts, action, timeout, clock):
             f'Restart {len(restarts)} of {setup["restart_limit"]}: Cycle {after + 1} met '
             f"finish_reason `{finish_reason}`"
         )
-        state.failure_line = trial.stored_failure(conn, client.game_id)
+        state.failure_line = source.stored_failure(client.game_id)
         client.reset_busy()
 
 
@@ -351,14 +353,15 @@ def failed_call_detail(call, cycle):
 
 
 def play_cycles(client, conn, setup, player, state, restarts, notes, cycle_options, timeout, clock):
+    source = trial.as_source(conn)
     noted_at = None
     include_options = setup["options_always_on"]
     while True:
-        played = trial.cycles_played(trial.story_rows(conn, client.game_id))
+        played = trial.cycles_played(source.story_rows(client.game_id))
         if played >= setup["cycles"]:
             return trial.StopDecision(False, Stop.BUDGET), None
-        check_game_is_ours(conn, client.game_id)
-        screen = read_player_screen(client, conn, client.game_id, include_options=include_options)
+        check_game_is_ours(source, client.game_id)
+        screen = read_player_screen(client, source, client.game_id, include_options=include_options)
         if played and played % NOTE_EVERY == 0 and noted_at != played:
             notes.append(player.next_note(played, notes, screen.text))
             noted_at = played
@@ -471,16 +474,19 @@ def write_blind_pack(pack, player_json):
 
 
 def play_blind_game(client, conn, setup, player, budget, pack, timeout, clock):
+    source = trial.as_source(conn)
     game_id = client.game_id
-    state = trial.TrialState(pack / "calls.jsonl", trial.newest_call_id(conn), setup["token_limit"], game_id)
+    state = trial.TrialState(
+        pack / "calls.jsonl", source.newest_call_id(game_id), setup["token_limit"], game_id
+    )
     started = clock.now()
     restarts, notes, cycle_options = [], [], []
     stop, detail = play_to_the_end(
-        client, conn, setup, player, state, restarts, notes, cycle_options, timeout, clock
+        client, source, setup, player, state, restarts, notes, cycle_options, timeout, clock
     )
-    played = trial.cycles_played(trial.story_rows(conn, game_id))
-    final_failure = write_final_note(client, conn, player, notes, played)
-    story = trial.game_story(conn, game_id)
+    played = trial.cycles_played(source.story_rows(game_id))
+    final_failure = write_final_note(client, source, player, notes, played)
+    story = source.game_story(game_id)
     run = trial.run_record(
         game_id=game_id,
         started=started,
@@ -496,7 +502,7 @@ def play_blind_game(client, conn, setup, player, budget, pack, timeout, clock):
         stop=stop.reason,
         detail=detail,
         failed=state.run_failed_call,
-        game_failure=state.failure_line or trial.stored_failure(conn, game_id),
+        game_failure=state.failure_line or source.stored_failure(game_id),
     )
     (pack / "story.json").write_text(json.dumps(story, indent=2), encoding="utf-8")
     (pack / "run.json").write_text(json.dumps(run, indent=2), encoding="utf-8")
@@ -514,13 +520,14 @@ def play_blind_game(client, conn, setup, player, budget, pack, timeout, clock):
 
 
 def play_blind_trial(client, conn, setup, player, budget, pack, timeout, clock):
+    source = trial.as_source(conn)
     pack.mkdir(parents=True, exist_ok=True)
-    client = trial.apply_setup(client, setup, conn)
-    snapshot = trial.setup_snapshot(conn, setup, client.game_id)
+    client = trial.apply_setup(client, setup, source)
+    snapshot = source.setup_snapshot(setup, client.game_id)
     (pack / "setup.json").write_text(json.dumps(snapshot, indent=2), encoding="utf-8")
     (pack / "calls.jsonl").write_text("", encoding="utf-8")
     (pack / "player.json").write_text(json.dumps(player_record(player, budget, setup), indent=2), encoding="utf-8")
-    return play_blind_game(client, conn, setup, player, budget, pack, timeout, clock)
+    return play_blind_game(client, source, setup, player, budget, pack, timeout, clock)
 
 
 def load_blind_setup(path, cycles_override):
@@ -555,28 +562,33 @@ def cmd_run(
     brief = load_style(args.style)
     setup = load_blind_setup(args.setup, args.cycles)
     connection = connection_loader(args.player_connection)
-    db_path = Path(args.db)
-    if not db_path.is_file():
-        raise TrialError(f"the database {db_path} does not exist; --db names the probe server's DB")
     pack = pack_folder(setup, args.style)
     if pack.exists():
         raise TrialError(f"{pack} already exists: `blind_playtest.py run` does not overwrite a pack")
     context = TrialContext(provider_factory(session_name(args.style)), args.budget)
-    with contextlib.closing(connect(str(db_path))) as conn:
-        trial.require_game_column(conn)
-        trial.check_connections(conn, setup)
-        trial.set_history_size(conn, setup)
-        player = Player(
-            args.style,
-            brief,
-            connection,
-            context,
-            pack / "player_calls.jsonl",
-            options_always_on=setup["options_always_on"],
-        )
-        client = trial.ProbeClient(args.base, transport)
-        print(f"Blind run, style {args.style}: {pack}")
-        run = play_blind_trial(client, conn, setup, player, args.budget, pack, args.timeout, clock)
+    with trial.open_source(
+        args.db,
+        binary=getattr(args, "binary", None),
+        data_dir=getattr(args, "data", None),
+        connect=connect,
+    ) as source:
+        try:
+            source.require_ready()
+            source.check_connections(setup, trial.STORED_SLOTS)
+            client = trial.ProbeClient(args.base, transport)
+            source.set_history_size(setup, client, TrialRequest)
+            player = Player(
+                args.style,
+                brief,
+                connection,
+                context,
+                pack / "player_calls.jsonl",
+                options_always_on=setup["options_always_on"],
+            )
+            print(f"Blind run, style {args.style}: {pack}")
+            run = play_blind_trial(client, source, setup, player, args.budget, pack, args.timeout, clock)
+        except game_export.ExportError as error:
+            raise TrialError(str(error)) from error
     print(f'{run["tokens_total"]:,} engine tokens; player ${player.spent:.4f} in {player.calls} calls')
     return run
 
@@ -596,6 +608,16 @@ def main():
     run_parser.add_argument("--style", required=True, help=f"one of {', '.join(style_names())}")
     run_parser.add_argument("--base", default=trial.DEFAULT_BASE, help=f"the probe server ({trial.DEFAULT_BASE})")
     run_parser.add_argument("--db", default=trial.DEFAULT_DB, help=f"the probe server's DB ({trial.DEFAULT_DB})")
+    run_parser.add_argument(
+        "--binary",
+        default=None,
+        help="path to a Go chronicler binary that supports `export` (avoids opening SQLite directly)",
+    )
+    run_parser.add_argument(
+        "--data",
+        default=None,
+        help="data directory passed to `chronicler export --data` (matches the probe server)",
+    )
     run_parser.add_argument("--cycles", type=int, default=None, help="the Budget, over the value of the setup file")
     run_parser.add_argument(
         "--player-connection",
@@ -619,7 +641,7 @@ def main():
     args = parser.parse_args()
     try:
         {"run": cmd_run, "export": cmd_export}[args.cmd](args)
-    except (TrialError, EvalError) as refusal:
+    except (TrialError, EvalError, engine_checkout.EngineCheckoutError) as refusal:
         sys.exit(f"blind_playtest: {refusal}")
 
 

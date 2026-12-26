@@ -19,12 +19,19 @@ import unittest.mock
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(SCRIPTS / "eval"))
 
+from engine_support import engine_at  # noqa: E402
 import case_sets  # noqa: E402
 import replay  # noqa: E402
 import quantifier  # noqa: E402
 import versions  # noqa: E402
+
+
+def setUpModule():
+    unittest.enterModuleContext(engine_at())
+
 
 OLD_HEAD = (
     "<role>\n    You are an old quantifier.\n</role>\n\n"
@@ -596,9 +603,10 @@ class NarrationPresetVersionTests(unittest.TestCase):
         )
         scene_with_note = (
             f"{NARRATION_SCENE_BEFORE}\n"
-            "<AuthorsNote>\nKeep the storm loud.\n</AuthorsNote>"
+            "<AuthorsNote>\nKeep the storm loud.\n</AuthorsNote>\n\n\n"
+            "<Objective>\nReach the door.\n</Objective>\n\n\n<Nudge>\nThe door creaks.\n</Nudge>"
         )
-        tail = "\n\n<PlayerInput>\nJulian taps the door.\n</PlayerInput>\n\n<Guide>\nKeep it tense.\n</Guide>"
+        tail = "\n\n<PlayerInput>\nJulian taps the door.\n</PlayerInput>\n\n\n<Guide>\nKeep it tense.\n</Guide>\n\n\n" + versions.CLOSING_LINE
         for length_key, length_prompt in lengths:
             with self.subTest(response_length=length_key):
                 preset = {

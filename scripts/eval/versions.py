@@ -9,11 +9,10 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
 
+import engine_checkout
 from errors import EvalError
 from files import sha256_of_text
 from full_story import GLOBAL_RULES_BLOCK, GLOBAL_RULES_MARKER
@@ -29,7 +28,6 @@ from objective_request import (
 )
 from quantifier import RequestShapeError, parse_quantifier_request
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
 GIT_SOURCE = "git:"
 PRESET_SECTIONS = ("role", "instructions", "writing_style", "output_format")
 SYSTEM_PROMPT_SECTIONS = ("role", "instructions")
@@ -59,7 +57,7 @@ SYSTEM_TEMPLATE_VARS = frozenset(
 )
 STORY_FRAME_LEAD_IN = "Follow this World's story frame:"
 TEMPLATE_VAR_PATTERN = re.compile(r"\{\{([^{}]*)\}\}")
-NARRATION_BEFORE_ENDINGS = ("</GameState>", "</CharactersPresent>", "</AuthorsNote>")
+NARRATION_BEFORE_ENDINGS = ("</GameState>", "</CharactersPresent>", "</AuthorsNote>", "</Objective>", "</Nudge>")
 
 
 def tag_alternation(field):
@@ -97,9 +95,15 @@ SYSTEM_HEAD_BLOCK = re.compile(
 POST_HISTORY_BLOCK = re.compile(
     rf"{tag_block('writing_style')}(?:\n\n{tag_block('output_format')})?|{tag_block('output_format')}"
 )
+# The last line of each Narrator request (`closingLine` in Go, `DRAMATIC_IRONY_CLOSING_LINE` in Rust).
+CLOSING_LINE = (
+    "Each Character speaks only from what she has seen or been told in the story. Secrets work as dramatic irony: "
+    "they shape how their owner acts, as subtext, until the story reveals them."
+)
 AFTER_POST_HISTORY = re.compile(
-    r"(?:\n\n<PlayerInput>\n(?:(?!</?PlayerInput>)[\s\S])*\n</PlayerInput>)?"
-    r"(?:\n\n<Guide>\n(?:(?!</?Guide>)[\s\S])*\n</Guide>)?"
+    r"(?:\n\n<PlayerInput>\n(?:(?!</?PlayerInput>)[\s\S])*\n</PlayerInput>\n?)?"
+    r"(?:\n\n<Guide>\n(?:(?!</?Guide>)[\s\S])*\n</Guide>\n?)?"
+    rf"(?:\n\n{re.escape(CLOSING_LINE)})?"
 )
 
 
@@ -198,16 +202,14 @@ def validate_preset_fields(source, content, preset):
 
 def load_preset(source):
     if source.startswith(GIT_SOURCE):
-        shown = subprocess.run(
-            ["git", "show", source[len(GIT_SOURCE) :]], cwd=REPO_ROOT, capture_output=True, text=True, check=False
-        )
+        shown = engine_checkout.git("show", source[len(GIT_SOURCE) :])
         if shown.returncode != 0:
-            raise VersionRefused(f"preset {source}: {shown.stderr.strip()}")
+            raise VersionRefused(f"preset {source}, read in {engine_checkout.root()}: {shown.stderr.strip()}")
         text = shown.stdout
     else:
-        path = REPO_ROOT / source
+        path = engine_checkout.root() / source
         if not path.is_file():
-            raise VersionRefused(f"preset {source}: no such file")
+            raise VersionRefused(f"preset {source}: no such file in {engine_checkout.root()}")
         text = path.read_text(encoding="utf-8")
     try:
         content = json.loads(text)

@@ -14,6 +14,20 @@ Two scripts start a trial:
 
 Both scripts write the same pack, and the same commands read it.
 
+## The Engine Under Test
+
+Two versions of the engine exist: this repo's, and the Go version in its own checkout. The variable `CHRONICLER_ENGINE` names the checkout of the one that a trial or a replay tests:
+
+```bash
+export CHRONICLER_ENGINE=/workspace/chronicler-engine-go    # or /workspace/chronicler-engine
+```
+
+The scripts read the engine's files from its `data/` folder, and each `git:` preset source from its history. The Connections of a trial come from the database of the probe server. Those of a replay and of a blind player come from `data/settings.json`.
+
+There is no default. A missing or wrong path stops the run, and so does a database or a saved export of the other engine. A reading pack does not name its engine, so set the variable to the engine that played it. A `git:` source with a commit of the other engine is refused: name that checkout to read it.
+
+A replay warns when the engine changed the code of a request after the case set was recorded. When the set was recorded on the other engine, it cannot know, and the warning says so. `trial.json` records the engine and its commit.
+
 ## The Setup File
 
 A setup file in `scripts/trial_setups/` fixes one trial. It names the World, the Persona, the Narrator Mode, the posture, the prompt presets, the two Connections and the Budget. The field list is in the docstring of `scripts/trial.py`. The script applies the setup through the HTTP routes of the probe server. A trial never changes a file under `data/`.
@@ -39,6 +53,21 @@ A trial needs its own server on its own database. It reads that database directl
 
 3. Stop the server when the trial ends.
 
+For the Go version, build the program first. The trial reads the Game through its `export` command, so it needs the path of the program:
+
+```bash
+export PATH=$HOME/.local/go/bin:$PATH
+(cd "$CHRONICLER_ENGINE" && go build -o /tmp/chronicler ./cmd/chronicler)
+/tmp/chronicler -addr 127.0.0.1:3003 -db /tmp/trial-3003.sqlite -data "$CHRONICLER_ENGINE/data" \
+    -world the_pk_girl -persona jake_calloway > tmp/trial-3003.out 2>&1 &
+curl -s --retry 20 --retry-connrefused -o /dev/null http://127.0.0.1:3003/
+python scripts/trial.py run scripts/trial_setups/pk_girl.json \
+    --base http://127.0.0.1:3003 --db /tmp/trial-3003.sqlite --binary /tmp/chronicler
+pkill -A -f "/tmp/chronicle[r] -addr 127.0.0.1:3003"
+```
+
+Start it in this repo's root: the server reads the API keys from the first `.env` of its working directory and the folders above it.
+
 The skill `chronicler-ui-investigator` says how to start a probe server in the background. Two trials that run together need two ports and two databases.
 
 ## What a Reading Pack Holds
@@ -56,7 +85,7 @@ A pack is the folder `trial-<repeat>/`. A blind playtest writes it as `<out>/<st
 | `objectives.json` | For each Objective of the World: its status, the Message where it became `current`, the Message where it ended, and its Narrations. A done Objective also has its `quote`, `quote_at` and `quote_age`. Only for a World with Objectives. |
 | pack.md | The report to read first: the setup, the summary, the Objectives, the failures and cuts, the waits, and the story. |
 
-The script reads the `objectives` map (`waiting`, `current`, `done`, `skipped`) from each Swipe state and reads the World's Objectives from `data/worlds/<world>/objectives.json`. An Objective ends at the first Message whose state marks it `done` or `skipped`. The script counts each Objective's Narrations while `current` and flags any count the state does not confirm. An event Narration is counted separately, because the engine does not count it.
+The script reads the `objectives` map (`waiting`, `current`, `done`, `skipped`) from each Swipe state and reads the World's Objectives from `data/worlds/<world>/objectives.json` of the engine checkout. An Objective ends at the first Message whose state marks it `done` or `skipped`. The script counts each Objective's Narrations while `current` and flags any count the state does not confirm. An event Narration is counted separately, because the engine does not count it.
 
 For a done Objective, `quote` is the completion quote of its Swipe state, and `quote_at` is the Message that best matches it. `quote_age` is how many Messages before the finish the quote came from, so a high value shows an Objective check that quoted old text. The pack report flags a stale one.
 
@@ -105,7 +134,7 @@ Choose `--cycles` from the question that the run must answer, not a fixed number
 
 So about 10 Cycles show whether an opening works, and a stall or a history cut needs about 50.
 
-The player Connection is read from `data/settings.json`. `--budget` caps the dollar cost of the player's calls. When it is spent, the run stops as `failed`, and the pack is still written.
+The player Connection is read from `data/settings.json` of the engine checkout. `--budget` caps the dollar cost of the player's calls. When it is spent, the run stops as `failed`, and the pack is still written.
 
 A blind run also stops as `failed` when an engine call fails in a Cycle whose Narration was saved. The engine does not try a failed call again. A failed event call loses its event and ends no Objective. A person can use Retrigger on the dashboard, and the blind player cannot. So the run is not a valid trial, and it must run again. `run.json` names the call.
 

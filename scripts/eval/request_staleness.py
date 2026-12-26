@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import subprocess
 from dataclasses import dataclass
-from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+import engine_checkout
 
 _NARRATOR_REQUEST_PATHS = (
     "src/application/narration/narrator.rs",
@@ -23,7 +21,7 @@ _NARRATOR_REQUEST_PATHS = (
 # sanitize_prompt mutates outgoing messages, whereas prompt_preset.rs, template.rs,
 # and settings.rs are excluded so shared plumbing/settings edits do not trigger false alarms
 # (preset text changes are already tracked under data/prompt_presets/).
-REQUEST_CODE_PATHS: dict[str, tuple[str, ...]] = {
+RUST_REQUEST_CODE_PATHS: dict[str, tuple[str, ...]] = {
     "quantifier": (
         "src/application/agents/quantifier/agent.rs",
         "src/application/agents/quantifier/prompt.rs",
@@ -83,6 +81,43 @@ REQUEST_CODE_PATHS: dict[str, tuple[str, ...]] = {
 }
 
 
+_GO_SHARED_PATHS = (
+    "internal/application/jobsteps/model.go",
+    "internal/application/jobsteps/storyview.go",
+    "internal/application/prompt/",
+    "internal/domain/story/history_cut.go",
+)
+
+GO_REQUEST_CODE_PATHS: dict[str, tuple[str, ...]] = {
+    "quantifier": (
+        "internal/application/jobsteps/model.go",
+        "internal/application/prompt/sanitize.go",
+        "internal/application/quantifier/",
+        "data/prompt_presets/quantifier/",
+    ),
+    "objective-check": (
+        *_GO_SHARED_PATHS,
+        "internal/application/jobsteps/objectivecheck.go",
+        "internal/application/objectivecheck/",
+        "data/prompt_presets/objective_check/",
+    ),
+    "options": (*_GO_SHARED_PATHS, "data/prompt_presets/options/"),
+    "memory": (
+        "internal/application/jobsteps/memory.go",
+        "internal/application/memory/agent.go",
+        "internal/application/prompt/budget.go",
+        "internal/application/prompt/layers.go",
+        "internal/application/prompt/sanitize.go",
+        "internal/application/prompt/story_memory.go",
+        "internal/domain/story/history_cut.go",
+    ),
+    "narration": (*_GO_SHARED_PATHS, "data/prompt_presets/system/"),
+    "impersonate": (*_GO_SHARED_PATHS, "data/prompt_presets/impersonate/"),
+    "event-narration": (*_GO_SHARED_PATHS, "data/prompt_presets/system/"),
+}
+
+REQUEST_CODE_PATHS = {"go": GO_REQUEST_CODE_PATHS, "rust": RUST_REQUEST_CODE_PATHS}
+
 SCRIPT_BUILT_KINDS = frozenset({"objective"})
 
 
@@ -110,7 +145,7 @@ class RequestStaleness:
             )
             return lines
         if self.commits:
-            mapped_kinds = [kind for kind in self.kinds if kind in REQUEST_CODE_PATHS]
+            mapped_kinds = [kind for kind in self.kinds if kind not in self.unmapped_kinds]
             kinds_label = ", ".join(mapped_kinds)
             lines.append(
                 f"warning: request code for {kinds_label} changed since case set "
@@ -120,10 +155,11 @@ class RequestStaleness:
         return lines
 
 
-def paths_for_kinds(kinds) -> tuple[list[str], tuple[str, ...]]:
+def paths_for_kinds(kinds, engine) -> tuple[list[str], tuple[str, ...]]:
     unique_kinds = sorted(set(kinds) - SCRIPT_BUILT_KINDS)
-    unmapped = tuple(kind for kind in unique_kinds if kind not in REQUEST_CODE_PATHS)
-    paths = sorted({path for kind in unique_kinds if kind in REQUEST_CODE_PATHS for path in REQUEST_CODE_PATHS[kind]})
+    mapped = REQUEST_CODE_PATHS[engine]
+    unmapped = tuple(kind for kind in unique_kinds if kind not in mapped)
+    paths = sorted({path for kind in unique_kinds if kind in mapped for path in mapped[kind]})
     return paths, unmapped
 
 
@@ -131,13 +167,11 @@ def check_request_staleness(
     case_set_name: str,
     source_commit: str | None,
     kinds,
-    repo_root: Path | None = None,
 ) -> RequestStaleness:
-    root = repo_root or REPO_ROOT
     unique_kinds = tuple(sorted(set(kinds)))
     if set(unique_kinds) <= SCRIPT_BUILT_KINDS:
         return RequestStaleness(case_set_name, source_commit, unique_kinds, commits=[])
-    paths, unmapped = paths_for_kinds(unique_kinds)
+    paths, unmapped = paths_for_kinds(unique_kinds, engine_checkout.kind())
     if not source_commit:
         return RequestStaleness(
             case_set_name=case_set_name,
@@ -156,28 +190,17 @@ def check_request_staleness(
             error=f"no request-code path map for kind(s) {', '.join(unmapped) or 'none'}",
             unmapped_kinds=unmapped,
         )
-    try:
-        result = subprocess.run(
-            ["git", "log", "--oneline", f"{source_commit}..HEAD", "--", *paths],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except OSError as exc:
-        return RequestStaleness(
-            case_set_name=case_set_name,
-            source_commit=source_commit,
-            kinds=unique_kinds,
-            commits=None,
-            error=f"git could not run ({exc})",
-            unmapped_kinds=unmapped,
-        )
+    result = engine_checkout.git(
+        "log", "--oneline", f"{source_commit}..HEAD", "--", *paths, ":(exclude)*_test.go"
+    )
     if result.returncode != 0:
         stderr = result.stderr.strip()
         lowered = stderr.lower()
         if "bad revision" in lowered or "unknown revision" in lowered:
-            error = f"git does not know source_commit {source_commit}"
+            error = (
+                f"the {engine_checkout.kind()} engine does not know source_commit {source_commit}, "
+                "so another engine or a lost branch made its requests"
+            )
         else:
             error = stderr or f"git exited with code {result.returncode}"
         return RequestStaleness(
@@ -198,10 +221,9 @@ def check_request_staleness(
     )
 
 
-def check_case_set(case_set, kinds, repo_root: Path | None = None) -> RequestStaleness:
+def check_case_set(case_set, kinds) -> RequestStaleness:
     return check_request_staleness(
         case_set.name,
         case_set.meta.get("source_commit"),
         kinds,
-        repo_root=repo_root,
     )

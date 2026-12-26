@@ -24,8 +24,14 @@ from unittest import mock
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
+from engine_support import engine_at, fake_checkout, use_engine  # noqa: E402
 import blind_playtest  # noqa: E402
 import trial  # noqa: E402
+
+
+def setUpModule():
+    unittest.enterModuleContext(engine_at())
+
 
 SCHEMA = SCRIPTS.parent / "src/adapters/driven/storage/utils/schema.sql"
 
@@ -2384,8 +2390,8 @@ def objective_entry(
 
 
 def write_world_objectives(directory, world, keys):
-    folder = Path(directory) / world
-    folder.mkdir()
+    folder = Path(directory) / "data/worlds" / world
+    folder.mkdir(parents=True)
     (folder / "objectives.json").write_text(
         json.dumps([{"key": key, "direction": "pressure", "done_when": "it happened"} for key in keys]),
         encoding="utf-8",
@@ -2414,7 +2420,7 @@ class ObjectiveRecordTests(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         write_world_objectives(directory.name, "w", keys)
-        with mock.patch.object(trial, "WORLDS_DIR", Path(directory.name)):
+        with engine_at(fake_checkout(directory.name)):
             return trial.objective_record({"world": "w"}, story)
 
     def rows(self, story, **options):
@@ -2510,7 +2516,7 @@ class ObjectiveRecordTests(unittest.TestCase):
     def test_a_world_without_objectives_has_no_record(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        with mock.patch.object(trial, "WORLDS_DIR", Path(directory.name)):
+        with engine_at(fake_checkout(directory.name)):
             self.assertIsNone(trial.objective_record({"world": "none"}, STORY_OF_THREE_OBJECTIVES))
 
     def test_skipped_and_concurrent_current_objectives_are_recorded(self):
@@ -2717,9 +2723,7 @@ class ObjectivePackTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         write_world_objectives(self.directory.name, "redmist_estate", ["meet", "run", "hide"])
-        patch = mock.patch.object(trial, "WORLDS_DIR", Path(self.directory.name))
-        patch.start()
-        self.addCleanup(patch.stop)
+        use_engine(self, fake_checkout(self.directory.name))
 
     def pack(self, folder):
         setup = trial.load_setup(write_setup(self.directory.name, cycles=3))
@@ -2770,7 +2774,7 @@ class ObjectivePackTests(unittest.TestCase):
         self.assertIn("## Blind playtest", report)
 
     def test_a_pack_of_a_world_without_objectives_writes_no_record(self):
-        (Path(self.directory.name) / "redmist_estate/objectives.json").unlink()
+        (Path(self.directory.name) / "data/worlds/redmist_estate/objectives.json").unlink()
 
         pack = self.pack(Path(self.directory.name) / "trial-1")
 
