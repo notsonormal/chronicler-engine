@@ -34,6 +34,51 @@ It learned each author from one book and then named the author of 400-word piece
 
 The Saffy change is half proven. In one replay the Trigger waited until the player looked into the side room. The later line that leaves her tied up is not tested: in the next replay the Movement step kept the player in the main cellar, so the Trigger did not fire.
 
+## Second trial: what sets the style (2026-12-26)
+
+The owner does not want to copy an author. He asked whether the opening text sets the style, and whether the Writing style section is in the right place or used for the wrong thing. Cost: about $0.16.
+
+**The opening text has some effect.** We played the same eight commands from four openings with the same facts, four times each. No other style text was in the prompt.
+
+| Opening | Sentence length, turns 5-8 | Words in a paragraph, turns 5-8 |
+|---|---|---|
+| Clipped (4 words in a sentence) | 11.1 | 27.6 |
+| Today's (15 words) | 11.9 | 32.8 |
+| Long (70 words) | 15.4 | 61.6 |
+
+So an extreme opening pulls the text. Today's opening is not the cause of the short sentences, because it is longer than they are.
+
+**The place has little effect.** We put one description of a voice in five places, on 15 real calls, three answers each. The description bans dashes, which is easy to count.
+
+| Place of the description | Answers with a dash |
+|---|---|
+| None | 67% |
+| System prompt | 30% |
+| Before a short Output Format | 20% |
+| After a short Output Format | 9% |
+| Before today's Output Format (the present place) | 18% |
+| After today's Output Format | 18% |
+
+The five places differ by a few answers of 45, so their order is not proven. The other counts were about equal in all places.
+
+**The content has a large effect.** The World's Writing style says little about how the text sounds. Two Worlds have the same sentence. The one of The PK Girl bans the narrator's asides, and the original game's narrator makes them all the time. Other style rules stand in the Output Format.
+
+**The distance to a reference text is not a measure of a voice.** With the description, dashes went from 12 to 0 in 1,000 words, and the narrator made dry remarks. The distance to the original game stayed at about 0.6. Use counts as limits (no dashes, sentence length, paragraph size), and let a person judge the voice.
+
+**An instruction must stay in the prompt.** When the description was removed after four turns, dashes began to come back.
+
+The version to play is [few-rules-world-style.json](prose-style-presets/few-rules-world-style.json), with this Writing style and an opening in the same voice:
+
+```text
+The narrator is a friendly storyteller who is slightly too formal for the occasion, and quietly amused by it.
+- Whole sentences of about 8 to 20 words, joined into paragraphs of two to five sentences. No fragments and no dashes.
+- Now and then the narrator makes one small, dry remark about something ordinary.
+- People talk in relaxed remarks of two or three sentences, each in a voice of their own. Speech is about half of the turn.
+- Trouble is told in the same calm voice, with one clear event after the other.
+```
+
+One Game of 13 commands had no dashes, 11.6 words in a sentence, 39.8 in a paragraph and 5% paragraphs of one sentence. Speech was 21%, not the half that we asked for.
+
 ## Limits
 
 - The numbers say which style a text has and whether it stays the same. They do not say whether it is good or fun.
