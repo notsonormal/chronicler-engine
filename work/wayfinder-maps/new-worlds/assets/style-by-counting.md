@@ -79,6 +79,25 @@ The narrator is a friendly storyteller who is slightly too formal for the occasi
 
 One Game of 13 commands had no dashes, 11.6 words in a sentence, 39.8 in a paragraph and 5% paragraphs of one sentence. Speech was 21%, not the half that we asked for.
 
+## Third trial: a plain narrator as the default (2026-12-26)
+
+The owner prefers a plain narrator: humor from the narrator depends on what a cheap model finds funny, and the plot, the Characters and the player's choices must carry the story. He asks if the Writing style can be an optional field that a World writes for itself. We used the same 15 calls, with three answers each. Cost: $0.06.
+
+| Style text | Sentence length | Sentences of 25 words or more | Answers where the narrator compares |
+|---|---|---|---|
+| None | 11.7 | 9% | 9% |
+| Plain narrator | 11.2 | 6% | 7% |
+| Plain narrator and today's line of The PK Girl | 10.6 | 5% | 7% |
+| A gothic World style alone | 18.3 | 29% | 40% |
+| Plain narrator, then the gothic World style | 18.5 | 26% | 36% |
+
+- **The model is already plain.** The text for a plain narrator changes little that we can count. Today's line of The PK Girl adds nothing that we can count.
+- **A World's style can stand after the default.** It works about as well as alone, also when the two disagree. So the engine does not have to replace the default.
+- **"Let them talk" did not add speech.** It was 27% in both cases.
+- **The Writing style also goes to calls that write no prose.** The Objective check gets it, and that call only answers if an outcome happened.
+
+The version to play is [plain-narrator.json](prose-style-presets/plain-narrator.json), with an empty Writing style in the World.
+
 ## Limits
 
 - The numbers say which style a text has and whether it stays the same. They do not say whether it is good or fun.
