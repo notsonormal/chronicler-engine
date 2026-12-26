@@ -20,6 +20,8 @@ pub enum CallKind {
     Event,
     /// A Quantifier check of Characters present and movement.
     Quantifier,
+    /// An Objective check reading the narrator's story for ended Objectives.
+    ObjectiveCheck,
     /// An Options generation call.
     Options,
     /// A story memory writer call.
@@ -35,6 +37,7 @@ impl CallKind {
             Self::Impersonate => "impersonate",
             Self::Event => "event",
             Self::Quantifier => "quantifier",
+            Self::ObjectiveCheck => "objective_check",
             Self::Options => "options",
             Self::StoryMemory => "story_memory",
             Self::Rewrite => "rewrite",
@@ -47,6 +50,7 @@ impl CallKind {
             Self::Impersonate => "Impersonate",
             Self::Event => "Event",
             Self::Quantifier => "Quantifier",
+            Self::ObjectiveCheck => "Objective check",
             Self::Options => "Options",
             Self::StoryMemory => "Story memory",
             Self::Rewrite => "Rewrite",
@@ -59,6 +63,7 @@ impl CallKind {
             "impersonate" => Ok(Self::Impersonate),
             "event" => Ok(Self::Event),
             "quantifier" => Ok(Self::Quantifier),
+            "objective_check" => Ok(Self::ObjectiveCheck),
             "options" => Ok(Self::Options),
             "story_memory" => Ok(Self::StoryMemory),
             "rewrite" => Ok(Self::Rewrite),

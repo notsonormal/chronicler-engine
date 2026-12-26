@@ -1,7 +1,7 @@
 # Task: stop a replay's questions about an Objective at its first "yes"
 
 Type: task (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -32,3 +32,12 @@ For example, take the replay of [ticket 24](24-task-check-split-parts-and-the-fu
 
 - Any change to `MAX_IN_FLIGHT`, the engine, or the case sets.
 - The scores for each call. With the option they cover fewer calls, and the docstring says so.
+
+## Answer
+
+Built on branch `new-worlds/26-50-trial-tools`.
+
+- Added `--stop-at-first-yes` to `scripts/eval/loop.py run`. It works only for `objective` cases, refuses other kinds and the `parts` form, and skips a job after the first "yes" of its Objective chain. A skipped job has a row in `outputs.jsonl` with `skipped: true`, no answer and cost 0; scoring and token use leave skipped rows out. A failed provider call holds its chain until the next replay. `ChainPlan.is_yes` (`scripts/eval/first_yes.py`) reads the answer with `scoring.invalid_reason` and `ObjectiveAnswer.yes`, so the chain rule matches the table of ends. The `loop.py` docstring names the option, says the scores cover only calls up to each first "yes", and explains the `CASSIE_FREE` id `2` chain of the early set.
+- Tests in `scripts/tests/test_eval_loop.py` cover stopping a chain and continuing others, provider failure holding a chain, version isolation, Message order, option refusal for another kind and for `parts`, a finished chained trial continuing with no call, changes to `stop_at_first_yes` being refused, and skipped rows in `score_trial`, `kind_use` and `trial_columns`.
+- **Outside check, no paid call:** replayed the stored `and-forms` answers through a fake provider for `base` and `list`. Without the option: 582 calls. With the option: 369 calls, 213 skipped. Both runs give the same table of ends for every Objective in `base` and `list`, matching the stored `and-forms` columns.
+- **Gate:** `python build.py` passed; log `logs/build_20261221_133409_483837.log`.

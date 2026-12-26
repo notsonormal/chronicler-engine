@@ -1,7 +1,7 @@
 # Decide the action area: Send, Autoplay and its budget
 
 Type: prototype
-Status: open
+Status: resolved
 Blocked by: 03
 
 ## Question
@@ -18,3 +18,7 @@ How do Send, Autoplay and the Autoplay budget sit in the action area, and is Aut
 - Show 2–3 versions in the chosen direction ([Choose the direction of the Game tab](03-choose-the-direction.md)).
 
 Done when the owner has picked a version, and the answer records it and the build tickets it needs.
+
+## Answer
+
+Closed on 2026-12-23 (owner): already fixed or settled. Built on other maps: Autoplay is in the More menu with a labelled Cycles field, and Send is the only primary button. One point was never decided: a cost line or a confirmation before a run. It is now in "Not yet specified" of the map. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-rest.md`.

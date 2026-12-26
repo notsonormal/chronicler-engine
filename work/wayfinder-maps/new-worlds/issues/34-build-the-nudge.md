@@ -1,7 +1,7 @@
 # Build: the nudge
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: [32](32-build-objectives-with-needs.md)
 
 ## Question
@@ -54,3 +54,11 @@ Give a Trigger a third effect, a nudge: a short note to the narrator that says w
 
 - **A nudge that the narrator pushes every time.** The playtest round reads whether the narrator forces a nudge on the player. If it does, the fixed sentence of step 3 is the place to change.
 - **A condition that holds for a long time with no `every`.** It shows once. This is the rule, not a fault.
+
+## Answer
+
+Built and merged into `new-worlds/integration` (commits `8b3e09ab` and `2a33aaa0`).
+
+- Added `nudge` and optional `every` fields to Triggers (mutually exclusive with `narration`), updated the JSON schema, `scripts/validate_data.py`, and Trigger editor preservation.
+- Added shared Trigger condition matching and `<Nudge>` prompt rendering after `<Objective>` for Narration, event Narration, Options, and Narration Rewrite (omitted for Impersonate and Input Drafts), with one-shot firing or every-N repetition and Retry stability.
+- Added `Nudge` to `CONTEXT.md` (removing it from Guided Generation's avoid list), updated specs and reference docs, and verified the gate model.

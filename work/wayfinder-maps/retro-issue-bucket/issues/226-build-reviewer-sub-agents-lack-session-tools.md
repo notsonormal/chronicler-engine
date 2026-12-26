@@ -1,7 +1,7 @@
 # Give the reviewer, strong-reviewer and scout sub-agents their session tools
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -21,3 +21,7 @@ Source: `/retro` 2026-12-17 of the character-and-persona-editor integration sess
 
 1. A `reviewer` sub-agent started on `wsl` can call `session_list`, and its answer has no "names tools this session has not registered" line.
 2. The cause is named in the ticket's Answer, with the fix in agent-extensions or in the machine settings.
+
+## Answer
+
+Closed on 2026-12-23 (owner): already fixed or settled. The warning was in the sub-agent results of each day from 2026-12-12 to 2026-12-17, and in none since. The cause was not named. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-retro.md`.

@@ -1,5 +1,7 @@
 # How a story moves on: the whole design
 
+> Historical design snapshot (2026-12-20). Tickets 27 to 41 built this design on `new-worlds/integration`, and ticket 38 replaced Open Point 2 Option B with active-frontier lookahead. See [the work-stream wiki](../../../wiki/work-streams/new-worlds.md) and [the map](../map.md) for current state.
+
 A draft for the owner, 2026-12-20. It puts the decisions of [ticket 21](../issues/21-grilling-how-a-story-moves-on.md) into one picture, and it lists every point that is still open, each with a recommendation. The owner decides the open points in one pass. No check runs before that. Then the build tickets follow, and one playtest round checks the build.
 
 A tag such as (d12) names decision 12 of ticket 21. Words are from `CONTEXT.md`.

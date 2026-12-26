@@ -15,10 +15,9 @@ enum SettingsWrite {
 }
 
 impl Storage {
-    /// Reused by `update_settings` so the read-modify-write path takes the connection lock once.
     fn read_settings(conn: &rusqlite::Connection) -> Result<AppSettings, EngineError> {
         let mut stmt = conn.prepare(
-            "SELECT id, connections, narration_connection_id, quantifier_connection_id, text_check, agents, mode_preset_registry, created_at, updated_at, impersonate_connection_id, options_connection_id FROM settings WHERE id = 1",
+            "SELECT id, connections, narration_connection_id, quantifier_connection_id, text_check, agents, mode_preset_registry, created_at, updated_at, objective_check_connection_id, impersonate_connection_id, options_connection_id FROM settings WHERE id = 1",
         ).db_context("Failed to prepare the settings read")?;
         let result = stmt.query_row([], DbSettings::from_row);
         match result {
@@ -51,8 +50,8 @@ impl Storage {
         };
         conn.execute(
             &format!(
-                "INSERT OR {verb} INTO settings (id, connections, narration_connection_id, quantifier_connection_id, text_check, agents, mode_preset_registry, created_at, updated_at, impersonate_connection_id, options_connection_id)
-                 VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                "INSERT OR {verb} INTO settings (id, connections, narration_connection_id, quantifier_connection_id, text_check, agents, mode_preset_registry, created_at, updated_at, objective_check_connection_id, impersonate_connection_id, options_connection_id)
+                 VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             ),
             rusqlite::params![
                 &connections_json,
@@ -63,6 +62,7 @@ impl Storage {
                 &mode_preset_registry_json,
                 &now,
                 &now,
+                &settings.objective_check_connection_id,
                 &settings.impersonate_connection_id,
                 &settings.options_connection_id,
             ],
@@ -82,8 +82,6 @@ impl Storage {
         })
     }
 
-    /// Read-modify-write under a single connection acquisition keeps concurrent edits atomic;
-    /// an `Err` from `f` aborts before any write.
     pub fn update_settings<T, F>(&self, f: F) -> Result<T, EngineError>
     where
         F: FnOnce(&mut AppSettings) -> Result<T, EngineError>,

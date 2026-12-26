@@ -100,7 +100,7 @@ Break each behaviour once and see its new test fail, then undo:
 
 ## Related
 
-- Issue 94 (`work/issues/pending/94-bug-rewrite-delete-other-game-browser-check-flakes-under-load.md`) still cites Scenario 48.33 and `tests/browser/rewrite.rs:1357-1390`, which `c3d0e7a9` deleted. That is a separate problem: issue 94 needs its references brought up to date.
+- Issue 94 (`work/issues/closed/94-bug-rewrite-delete-other-game-browser-check-flakes-under-load.md`) still cites Scenario 48.33 and `tests/browser/rewrite.rs:1357-1390`, which `c3d0e7a9` deleted. That is a separate problem: issue 94 needs its references brought up to date.
 
 ## Answer
 

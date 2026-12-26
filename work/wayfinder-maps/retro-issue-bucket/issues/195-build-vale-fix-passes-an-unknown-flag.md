@@ -1,7 +1,7 @@
 # `scripts/vale_lint.py --fix` passes `--mode=auto`, which the installed Vale rejects
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -19,3 +19,7 @@ Source: `/retro` 2026-12-15 of the `retro-fixes-1215` batch run (coordinator ses
 
 1. `python scripts/vale_lint.py --fix <file>` either runs Vale's fixer with a flag that Vale 3.25.1 accepts, or the `--fix` option and its help text are gone.
 2. A test in `scripts/tests/test_vale_lint.py` fails on the old code.
+
+## Answer
+
+Closed on 2026-12-23 (owner): only the Rust version has this problem, and the Go port replaces it. Go has no Vale step, and none is planned. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-retro.md`.

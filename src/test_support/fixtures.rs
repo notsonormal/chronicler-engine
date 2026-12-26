@@ -20,9 +20,7 @@ use crate::domain::model::state::message_types::{MessageKind, MessageType, Story
 use crate::domain::model::story_window::StoryWindowEntry;
 use crate::domain::model::tail::{LastMessageControls, Tail};
 use crate::adapters::driven::storage::TxToken;
-use crate::domain::model::trigger::{
-    ComparisonOperator, Trigger, TriggerLoads, TriggerNarration, TriggerRequirement,
-};
+use crate::domain::model::trigger::{ComparisonOperator, Trigger, TriggerNarration, TriggerRequirement};
 use crate::domain::model::scenario::StartingScenario;
 use crate::domain::model::world::{WorldCard, WorldManifest};
 use crate::adapters::driven::storage::Storage;
@@ -170,24 +168,20 @@ impl TestTrigger {
         narration_prompt: String,
         room_id: Option<String>,
     ) -> Trigger {
-        Trigger {
+        Trigger::event(
             key,
-            character_id: Some(character_id.to_string()),
-            requirement: Some(TriggerRequirement {
+            Some(character_id.to_string()),
+            Some(TriggerRequirement {
                 operator: op,
                 threshold: n,
             }),
-            narration: Some(TriggerNarration {
+            TriggerNarration {
                 name: header_name,
                 narration_prompt,
-            }),
-            repeat: false,
+            },
+            false,
             room_id,
-            region_id: None,
-            loads: TriggerLoads::default(),
-            objective: None,
-            after: None,
-        }
+        )
     }
 }
 
@@ -217,6 +211,27 @@ impl TestMap {
                     name: "Test Region".to_string(),
                     rooms: vec![Self::room(room_id)],
                 }],
+            },
+        }
+    }
+
+    pub fn two_regions() -> MapDef {
+        MapDef {
+            overworld: Overworld {
+                id: "ow".to_string(),
+                name: "World".to_string(),
+                regions: vec![
+                    Region {
+                        id: "mall".to_string(),
+                        name: "Mall".to_string(),
+                        rooms: vec![Self::room("fountain"), Self::room("bookstore")],
+                    },
+                    Region {
+                        id: "valley".to_string(),
+                        name: "Valley".to_string(),
+                        rooms: vec![Self::room("valley_road"), Self::room("rosa_gate")],
+                    },
+                ],
             },
         }
     }
@@ -296,6 +311,13 @@ impl TestPromptPreset {
         }
     }
 
+    pub fn objective_check(id: &str, name: &str) -> PromptPreset {
+        PromptPreset {
+            preset_type: PresetType::ObjectiveCheck,
+            ..Self::system(id, name)
+        }
+    }
+
     pub fn impersonate(id: &str, name: &str) -> PromptPreset {
         PromptPreset {
             preset_type: PresetType::Impersonate,
@@ -328,6 +350,8 @@ impl TestWorldManifest {
             name: "Test".to_string(),
             description: "A test world".to_string(),
             global_rules: vec![],
+            story_frame: String::new(),
+            writing_style: String::new(),
             map_file: "map.json".to_string(),
             characters_dir: "".to_string(),
             scenarios: vec![],
@@ -438,7 +462,7 @@ pub fn create_test_world_with_scenario() -> WorldCard {
             text: "You wake up in a cozy room.".to_string(),
             characters_present: vec![],
             fired_triggers: vec![],
-            objective: None,
+            objectives: vec![],
         }],
         ..Default::default()
     }
@@ -481,6 +505,7 @@ pub fn test_new_game(
             presets: crate::domain::model::game::PresetSelection::new(
                 "system_default",
                 "quantifier_default",
+                "objective_check_default",
                 "impersonate_default",
                 "options_default",
             ),
@@ -608,8 +633,7 @@ pub fn make_noop_save_fn() -> SaveLlmMessageFn {
     Arc::new(|_message: &LlmMessage| Ok(()))
 }
 
-/// `provider` plays the transport and sits under the Connection's workarounds, as in
-/// production, so a scripted answer with line-break tags reaches the application clean.
+/// Matches production layering so Connection workarounds strip line-break tags from scripted answers.
 pub fn fixed_provider(provider: Arc<dyn LlmProvider>) -> ProviderFactory {
     Arc::new(move |connection: &LlmConnection| {
         Ok(Arc::new(ProviderWithWorkarounds::new(

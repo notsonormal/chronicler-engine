@@ -285,7 +285,7 @@ fn connection_test_success(result: &ConnectionTestResult) -> Result<Html<String>
     .map(Html)
 }
 
-/// `LlmProvider::complete` uses blocking I/O, so run it on `spawn_blocking` to avoid stalling the async runtime.
+/// `LlmProvider::complete` uses blocking I/O.
 async fn run_connection_test<T>(
     test: impl FnOnce() -> Result<T, crate::application::errors::ApplicationError> + Send + 'static,
 ) -> Result<T, String>
@@ -299,8 +299,7 @@ where
     }
 }
 
-/// The dialog title falls back to the id when the settings cannot be read: the test then
-/// reads the settings itself, and its failure shows in the dialog.
+/// On a settings read error, `test_saved_connection` reads settings itself and shows the failure in the dialog.
 fn connection_title(app_state: &AppState, id: &str) -> String {
     match app_state.settings() {
         Ok(settings) => settings
@@ -417,6 +416,29 @@ pub async fn set_quantifier_handler(
 ) -> Response<Body> {
     set_role(&app_state, &form.connection_id, |settings, id| {
         settings.quantifier_connection_id = id.to_string();
+    })
+    .await
+}
+
+pub async fn set_objective_check_handler(
+    State(app_state): State<AppState>,
+    Form(form): Form<RoleForm>,
+) -> Response<Body> {
+    let connection_id = form.connection_id.trim();
+    if connection_id.is_empty() {
+        let outcome = app_state
+            .settings_service
+            .update_settings_checked(|settings| {
+                settings.objective_check_connection_id = None;
+                Ok(())
+            });
+        return match outcome {
+            Ok(()) => ok(""),
+            Err(e) => answer_for_error(e, None),
+        };
+    }
+    set_role(&app_state, connection_id, |settings, id| {
+        settings.objective_check_connection_id = Some(id.to_string());
     })
     .await
 }

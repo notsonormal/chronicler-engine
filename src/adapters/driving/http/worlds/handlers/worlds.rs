@@ -32,6 +32,10 @@ pub struct WorldForm {
     pub name: String,
     pub description: String,
     pub global_rules: String,
+    #[serde(default)]
+    pub story_frame: String,
+    #[serde(default)]
+    pub writing_style: String,
     pub default_room_image: Option<String>,
     pub map_json: String,
     pub scenarios_json: String,
@@ -87,6 +91,8 @@ impl WorldForm {
             name: self.name,
             description: self.description,
             global_rules,
+            story_frame: self.story_frame,
+            writing_style: self.writing_style,
             scenarios,
             triggers: Vec::new(),
             objectives: Vec::new(),
@@ -194,6 +200,8 @@ pub async fn update_world_handler(
         .filter(|id| scenarios.iter().any(|s| &s.id == id));
     world_card.scenarios = scenarios;
     world_card.global_rules = form.global_rules_list();
+    world_card.story_frame = form.story_frame;
+    world_card.writing_style = form.writing_style;
     world_card.name = form.name;
     world_card.description = form.description;
     world_card.default_room_image = form.default_room_image.filter(|s| !s.is_empty());

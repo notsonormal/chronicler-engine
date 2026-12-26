@@ -253,4 +253,3 @@ Then the last element of #story-log is the pending .log-entry.input[data-pending
 And #story-log is scrolled to its bottom, with the pending Input row in view
 And the saved entries are the ones it showed before
 ```
-

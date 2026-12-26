@@ -327,6 +327,10 @@ pub fn build_router(app_state: AppState) -> Router {
             post(settings::handlers::set_quantifier_handler),
         )
         .route(
+            "/connections/set-objective-check",
+            post(settings::handlers::set_objective_check_handler),
+        )
+        .route(
             "/settings/text-check",
             post(settings::handlers::save_text_check_handler),
         )

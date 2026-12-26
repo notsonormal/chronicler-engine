@@ -169,6 +169,39 @@ pub fn app_with_a_triggered_character(
         .build_with_state()
 }
 
+/// The app has posted nothing yet.
+pub fn app_with_an_event_that_moves_the_player() -> (axum::Router, AppState) {
+    moving_event_app(false)
+}
+
+pub fn app_with_an_event_that_moves_the_player_and_a_later_action() -> (axum::Router, AppState) {
+    moving_event_app(true)
+}
+
+fn moving_event_app(scripts_a_later_action: bool) -> (axum::Router, AppState) {
+    let shopkeeper = TestCharacter::named("shopkeeper", "Shopkeeper Sarah");
+    let trigger =
+        TestTrigger::times_met("shopkeeper", "Shopkeeper Sarah", ComparisonOperator::Eq, 0);
+    let model = ScriptedModel::new()
+        .narration("You wait by the door.")
+        .after_narration(analysis_report(&[], None))
+        .event_narration("Sarah leads you through to the back room.")
+        .after_narration(analysis_report(&["shopkeeper"], Some("room2")));
+    let model = if scripts_a_later_action {
+        model
+            .narration("You look around.")
+            .after_narration(analysis_report(&["shopkeeper"], None))
+    } else {
+        model
+    };
+    app_with_a_triggered_character(
+        TestMap::two_rooms("room_1", "room2"),
+        shopkeeper,
+        trigger,
+        model,
+    )
+}
+
 pub async fn app_after_an_impersonate_with_a_failed_event() -> (axum::Router, AppState) {
     impersonated_app_with_a_failed_event(false).await
 }

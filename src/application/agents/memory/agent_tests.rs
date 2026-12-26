@@ -17,6 +17,7 @@ use crate::domain::model::history_cut::LeavingMessages;
 use crate::domain::model::generation_parameters::CallSettings;
 use crate::domain::model::llm_message::{CallKind, LlmMessage, LlmMessagesFilter};
 use crate::domain::model::memory_entry::MemoryEntry;
+use crate::domain::model::settings::ReasoningEffort;
 use crate::domain::model::state::message_types::{MessageType, StoryRow};
 use crate::error::{EngineError, LlmFailure};
 use crate::test_support::fixtures::{default_story_row, TestCharacter, TestPersona};
@@ -90,6 +91,7 @@ fn settings() -> CallSettings {
     CallSettings {
         temperature: Some(0.3),
         max_tokens: 2_000,
+        reasoning_effort: Some(ReasoningEffort::Off),
         game: Some(GameId(7)),
         connection,
         ..CallSettings::default()
@@ -141,6 +143,8 @@ fn run_with(
         &cast,
         &characters,
         &persona,
+        "",
+        "",
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
     writer(Arc::clone(model)).run(&input, &settings())
@@ -176,6 +180,8 @@ fn recorded_run(model: ScriptedModel) -> Vec<LlmMessage> {
         &cast,
         &characters,
         &persona,
+        "",
+        "",
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
     let recorder = make_test_recorder_with_storage(Arc::new(model), Arc::clone(&storage));
@@ -347,6 +353,8 @@ fn test_a_persona_with_no_name_is_labelled_player_in_the_prompt() {
         &cast,
         &characters,
         &persona,
+        "",
+        "",
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
 
@@ -386,6 +394,8 @@ fn test_a_character_with_no_name_is_not_labelled_player_in_the_prompt() {
         &cast,
         &characters,
         &persona,
+        "",
+        "",
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
 
@@ -433,6 +443,7 @@ fn test_the_call_keeps_the_call_settings_it_gets() {
     assert_eq!(call.role, Role::StoryMemory);
     assert_eq!(call.settings.max_tokens, 2_000);
     assert_eq!(call.settings.temperature, Some(0.3));
+    assert_eq!(call.settings.reasoning_effort, Some(ReasoningEffort::Off));
     assert_eq!(call.settings.game, Some(GameId(7)));
 }
 
@@ -548,6 +559,8 @@ fn test_a_good_call_is_recorded_with_its_prompts() {
         &cast,
         &characters,
         &persona,
+        "",
+        "",
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
     StoryMemoryWriter::new(make_test_recorder_with_storage(model, Arc::clone(&storage)))
@@ -632,6 +645,8 @@ fn replay(measured: &MeasuredAnswer) -> Result<Vec<MemoryEntry>, EngineError> {
         &cast,
         &characters,
         &persona,
+        "",
+        "",
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
     writer(Arc::new(
@@ -730,6 +745,8 @@ fn test_missing_passage_fails_try1_then_retry_applies_card_change() {
         &cast,
         &characters,
         &persona,
+        "",
+        "",
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
     let model = Arc::new(ScriptedModel::new().story_memory(bad).story_memory(good));
@@ -790,6 +807,8 @@ fn test_try2_card_change_refusal_keeps_valid_entries_drops_changes_and_records_e
         &cast,
         &characters,
         &persona,
+        "",
+        "",
         LeavingMessages::new(&rows).expect("Messages leave"),
     );
     let recorder =
@@ -1029,6 +1048,8 @@ fn test_every_measured_card_change_answer_replays_over_redmist_cards() {
             &cast,
             &current.characters,
             &current.persona,
+            "",
+            "",
             LeavingMessages::new(&rows).expect("cut rows"),
         );
         let model = Arc::new(ScriptedModel::new().story_memory(cut.answer.clone()));
@@ -1080,5 +1101,60 @@ fn test_every_measured_card_change_answer_replays_over_redmist_cards() {
             with: "Julian".to_string(),
             static_text: cuts[4].changes[0].text.clone(),
         })
+    );
+}
+
+#[test]
+fn test_story_memory_prompt_includes_world_story_frame_and_writing_style_only_when_set() {
+    use crate::domain::model::template::STORY_FRAME_LEAD_IN;
+
+    let rows = leaving();
+    let cast = cast();
+    let characters = characters();
+    let persona = persona();
+
+    let filled_model = Arc::new(ScriptedModel::new().story_memory(answer(&[(12, 15)])));
+    let filled = StoryMemoryHookInput::new(
+        None,
+        &cast,
+        &characters,
+        &persona,
+        "Escalate threats around {{user}}.",
+        "Plain, dry prose.",
+        LeavingMessages::new(&rows).expect("Messages leave"),
+    );
+    writer(Arc::clone(&filled_model))
+        .run(&filled, &settings())
+        .expect("a good answer gives entries");
+    let filled_user = filled_model
+        .calls()
+        .into_iter()
+        .next()
+        .expect("one call")
+        .user_prompt();
+    let cards_end = filled_user.find("</CharacterCards>").unwrap();
+    let frame_pos = filled_user.find(STORY_FRAME_LEAD_IN).unwrap();
+    let style_pos = filled_user.find("<WorldWritingStyle>").unwrap();
+    let prev_pos = filled_user.find("<PreviousEntry>").unwrap();
+    assert!(
+        cards_end < frame_pos && frame_pos < style_pos && style_pos < prev_pos,
+        "{filled_user}"
+    );
+    assert!(
+        filled_user.contains("<StoryFrame>\nEscalate threats around Julian.\n</StoryFrame>"),
+        "{filled_user}"
+    );
+    assert!(
+        filled_user.contains("<WorldWritingStyle>\nPlain, dry prose.\n</WorldWritingStyle>"),
+        "{filled_user}"
+    );
+
+    let empty_user = first_user_prompt(None);
+    assert!(
+        !empty_user.contains("<StoryFrame>")
+            && !empty_user.contains(STORY_FRAME_LEAD_IN)
+            && !empty_user.contains("<WorldWritingStyle>")
+            && !empty_user.contains("</CharacterCards>\n\n\n"),
+        "empty World fields leave no tags, pointing line, or extra blank line: {empty_user}"
     );
 }

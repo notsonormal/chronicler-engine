@@ -1,7 +1,7 @@
 # Build: The PK Girl's data for the new design
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: [32](32-build-objectives-with-needs.md), [33](33-build-the-objective-call.md), [34](34-build-the-nudge.md), [35](35-build-the-story-frame-and-the-writing-style.md)
 
 ## Question
@@ -54,3 +54,11 @@ Write The PK Girl's data for the new design. It covers the `needs` and the mater
 
 - **A split Objective that a Trigger names.** Each Trigger that names a split Objective must name the right half. The validator catches an unknown key, but not the wrong half. List each such Trigger in the report.
 - **Lost material.** Every lore entry that a removed Trigger loaded is on some Objective's list. Show a check of this in the report.
+
+## Answer
+
+Built and merged into `new-worlds/integration` (commits `4c559bc4`, `bff9cc58`, and `035f7460`).
+
+- Replaced the 18 load-only material Triggers with Objective `material` lists, rewrote directions as standing situations, removed `"or ... already ..."` tails from `done_when` sentences, and added the first-night bedtime Nudge and morning backstop Event.
+- Added The PK Girl's `story_frame` and `writing_style`, rewrote material lorebook entries as static background with flavor and signature lines (decision 52), and added initial PK secrecy and aftermath rules (decision 54).
+- Later simplified in [ticket 40](40-build-simplify-the-pk-girl-flow.md) (16 Objectives with one freeform Day-2 Objective, `region_id` Events, and neutral early Wautomec Valley navigation). Remaining Round-2 World-data polish is tracked in [ticket 46](46-build-the-pk-girl-round-2-data-polish.md) and PK powers `secrets` framing in [ticket 47](47-build-the-pk-girl-pk-powers-secrets-and-reveal.md).

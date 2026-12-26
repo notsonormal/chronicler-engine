@@ -5,41 +5,43 @@ title: Agent System
 
 ## Overview
 
-An Agent implements one of the hook traits: `BeforeNarrationAgent`, `AfterNarrationAgent` or `EndOfJobAgent`. `AgentRunner` holds the optional Agents, which `AppSettings` names. The engine works with zero optional Agents.
+An Agent implements one of the hook traits: `BeforeNarrationAgent`, `AfterNarrationAgent`, `ObjectiveCheckAgent`, or `EndOfJobAgent`. `AgentRunner` holds the optional Agents, which `AppSettings` names. The engine works with zero optional Agents.
 
-Three Agents exist. The Quantifier (`QuantifierAgent`) finds the Characters present and any movement destination, and says whether the current Objective is done when it has a "done when" sentence. The Options agent (`OptionsGeneratorAgent`) writes the offered Options. The story memory writer (`StoryMemoryWriter`) writes the memory entries of the story memory. The story memory writer is always on. The wiring builds it next to the Narrator, outside `AppSettings`, and the Job holds it apart from `AgentRunner`.
+Four Agents exist. The Quantifier (`QuantifierAgent`) finds the Characters present and any movement destination. The Objective check (`ObjectiveCheckRunnerAgent`) reads the narrator's story to judge whether each askable Objective on the active frontier has happened. The Options agent (`OptionsGeneratorAgent`) writes the offered Options.
+
+The story memory writer (`StoryMemoryWriter`) writes the memory entries of the story memory. The story memory writer is always on. The wiring builds it next to the Narrator, outside `AppSettings`, and the Job holds it apart from `AgentRunner`.
 
 ## Hooks
 
 Each Agent gives one kind of result, and each kind of result has one landing:
 
 - **Before narration**: the story memory writer runs here. Its new memory entries and card changes show in the narrator call and save with the new Swipe in one transaction. The write ahead also runs the writer.
-- **After narration**: the Quantifier runs here, after the text save and before the state update. It answers with a `QuantifierResult`, and the game rules apply it. The Quantifier sees all map Rooms and added Rooms (without Regions) beside all World Character ids. A runner with no after-narration Agent keeps the Room and the Characters present of the previous state.
+- **After narration**: the Quantifier runs here, after the text save and before the state update. After a Narration, an event Narration, or a Retrigger, the Objective check runs concurrently with the Quantifier. It runs only when at least one Objective on the active frontier is askable. After an Impersonate, only the Quantifier runs. Both `QuantifierResult` and `ObjectiveCheckResult` go into one `game_rules::apply` call. A runner with no after-narration Agent keeps the Room and the Characters present of the previous state. A runner with no Objective check Agent keeps Objectives unchanged.
 - **End of the Job**: the Options agent runs here and answers with an `OfferedSet`. The hook holds at most one Agent. It runs at the two gated Options sites: after a Narration and on demand.
 
-The Quantifier and the story memory writer are state writers. When one of them fails, the Job keeps its part of the previous state and continues.
+The Quantifier, the Objective check, and the story memory writer are state writers. When one of them fails, the Job keeps its part of the previous state and continues.
 
 ## What an Agent gets
 
-An Agent reads values, never storage: the input of its hook and the settings of its call. The step that calls the hook owns every read and write, so an Agent writes no game record. The Quantifier receives its preset text and call settings through `AgentSettings`. The Options agent receives the Game's Options preset, call settings, and the narrator's story values. The instructions of the story memory writer are code, so it gets no preset.
+An Agent reads values, never storage: the input of its hook and the settings of its call. The step that calls the hook owns every read and write, so an Agent writes no game record. The Quantifier receives its preset text and call settings through `AgentSettings`. The Objective check receives the Game's Objective check preset, call settings, and the narrator's story values (`ObjectiveCheckHookInput`). The Options agent receives the Game's Options preset, call settings, and the narrator's story values. The instructions of the story memory writer are code, so it gets no preset.
 
-Each Agent receives a different view of the World and its people. The story memory writer receives `<CharacterCards>` for every Character in the World (regardless of Lorebook mode) and the changeable `<Cards>` of every Character and the Persona. It also receives the cast names and the leaving Messages.
+Each Agent receives a different view of the World and its people. The story memory writer receives `<CharacterCards>` for every Character in the World (regardless of Lorebook mode), plus the changeable `<Cards>` of every Character and the Persona. It also receives the cast names, the leaving Messages, and the World's non-empty Story frame and Writing style.
 
-The Quantifier receives `<PreviousCharactersPresent>` with who was present and each Character's updated `description`. It also receives `<AvailableCharacterIds>` and `<AvailableRooms>` without Regions, to track movement and presence. The Quantifier receives the World cards with the Game's stored card changes applied. The Options agent uses the narrator's prompt assembly and hold-back gate for memory entries and card changes.
+The Quantifier receives `<PreviousCharactersPresent>` with who was present and each Character's updated `description`. It also receives `<AvailableCharacterIds>` and `<AvailableRooms>`, to track movement and presence. The Quantifier also receives the Regions of the map and the Region of each Room, and it names the Region of a new place. The Quantifier receives the World cards with the Game's stored card changes applied. Both the Objective check and the Options agent use `PromptAssembler` and the hold-back gate for memory entries and card changes.
 
-The current Objective reaches the Quantifier in `WorldView` and Options in its hook input. The Quantifier sees only its "done when" sentence. `build_system_prompt` generates that block after the data block. The block is absent for an Impersonate and for an Objective that a Trigger ends. Options sees the direction. The story memory writer sees none.
+Options receives the `current` Objectives in World order in its hook input and sees their directions. Objective check receives each askable Objective on the active frontier in World order. That includes eligible Objectives (non-blank `done_when`, no `done_by` Trigger) that are `current` or `waiting` only on ended or eligible Objectives. Objective check receives the World's Story frame and Writing style, `<AuthorsNote>`, `<WorldLore>`, `<LoadedLore>`, `<StoryMemory>`, and `<Persona>`, and omits `<Objective>` directions and `<Nudge>`. The Quantifier tracks only Characters present and movement.
 
 ## Options
 
 The offered set of the Options agent lives in the dock record of the Game, apart from the story. "Generate options after each narration" is a setting of the Game. A create copies it from the World, and a reset keeps it.
 
-An Options call builds its prompt through `PromptAssembler` from the same story values as the next Narration (see Prompt System). Of the three Agents, only the Options agent sees `<AuthorsNote>`, `<WorldLore>`, `<LoadedLore>`, `<StoryMemory>`, and the `<Persona>` card.
+An Options call builds its prompt through `PromptAssembler` from the same story values as the next Narration (see Prompt System).
 
 ## The second try
 
-The three Agents call the model through `LlmCallRecorder::complete_and_read`, which gives each call one second try. It sends the same prompt once more when the call fails or when the parser of the Agent refuses the answer. Each try is stored as its own LLM message. When the parser refuses an answer, the LLM message of that try stores the parser's error. A refused answer counts as a failed call, so role health reports the Role as Degraded.
+The four Agents call the model through `LlmCallRecorder::complete_and_read`, which gives each call one second try. It sends the same prompt once more when the call fails or when the parser of the Agent refuses the answer. Each try is stored as its own LLM message. When the parser refuses an answer, the LLM message of that try stores the parser's error. A refused answer counts as a failed call, so role health reports the Role as Degraded.
 
 ## Document References
 
 - [`../../explanation/agent_system_design.md`](../../explanation/agent_system_design.md) — why the agent abstraction is shaped this way.
-- [`prompt_system.md`](prompt_system.md) — the `PromptAssembler` layers, fallback rules, and history cut for Options calls.
+- [`prompt_system.md`](prompt_system.md) — the `PromptAssembler` layers, fallback rules, and history cut for Objective check and Options calls.

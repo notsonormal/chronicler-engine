@@ -7,7 +7,8 @@ use crate::application::agents::quantifier::types::{
     QuantifierReading,
 };
 use crate::application::ports::llm_provider::LlmAnswer;
-use crate::application::prompting::sanitize::json_object_in;
+use crate::application::prompting::sanitize::{extract_json_from_code_fence, json_object_in};
+use crate::domain::model::quantifier::AddedRoomRegion;
 use crate::error::EngineError;
 
 const ROOM_REPORT_FORMAT: &str = "a room report";
@@ -19,24 +20,11 @@ struct QuantifierJsonResponse {
     characters_present: Vec<String>,
     #[serde(default)]
     movement: Option<MovementJson>,
-    /// A wrong type reads as false, so a bad answer to this question never costs the
-    /// Characters or the movement.
-    #[serde(default, deserialize_with = "bool_or_false")]
-    objective_done: bool,
-}
-
-fn bool_or_false<'de, D>(deserializer: D) -> Result<bool, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let value = serde_json::Value::deserialize(deserializer)?;
-    Ok(value.as_bool().unwrap_or(false))
 }
 
 struct JsonReport {
     character_ids: Vec<String>,
     movement: Option<MovementJson>,
-    objective_done: bool,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -45,6 +33,27 @@ pub(crate) struct MovementJson {
     movement_type: Option<String>,
     destination: Option<String>,
     new_room_description: Option<String>,
+    /// `None` when the answer leaves the field out, which `null` is not.
+    #[serde(default, deserialize_with = "present_value")]
+    new_room_region: Option<serde_json::Value>,
+}
+
+fn present_value<'de, D>(deserializer: D) -> Result<Option<serde_json::Value>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    serde_json::Value::deserialize(deserializer).map(Some)
+}
+
+/// A slip in this optional field never costs the Characters or the movement.
+fn added_room_region_of(value: Option<serde_json::Value>) -> AddedRoomRegion {
+    match value {
+        Some(serde_json::Value::Null) => AddedRoomRegion::Outside,
+        Some(serde_json::Value::String(region_id)) if !region_id.trim().is_empty() => {
+            AddedRoomRegion::Named(region_id.trim().to_string())
+        }
+        _ => AddedRoomRegion::OfTheCurrentRoom,
+    }
 }
 
 fn known_ids_among(character_ids: Vec<String>, known_character_ids: &[String]) -> Vec<String> {
@@ -71,10 +80,9 @@ fn read_character_ids_in_text(
 }
 
 fn try_parse_json_full(response: &str) -> Result<JsonReport, String> {
-    let fenced = extract_json_from_code_fence(response);
     let shapes = [
         ("Direct", Some(response)),
-        ("Code fence", fenced.as_deref()),
+        ("Code fence", extract_json_from_code_fence(response)),
         ("Extracted", json_object_in(response)),
     ];
     let mut last_error = String::new();
@@ -90,7 +98,6 @@ fn try_parse_json_full(response: &str) -> Result<JsonReport, String> {
                 return Ok(JsonReport {
                     character_ids: parsed.characters_present,
                     movement: parsed.movement,
-                    objective_done: parsed.objective_done,
                 });
             }
             Err(e) => {
@@ -120,18 +127,6 @@ pub(crate) fn read_room_report(
     ))
 }
 
-fn extract_json_from_code_fence(response: &str) -> Option<String> {
-    let start_marker = "```json";
-    let end_marker = "```";
-
-    let start_idx = response.find(start_marker)?;
-    let content_start = start_idx + start_marker.len();
-    let remaining = &response[content_start..];
-
-    let end_idx = remaining.find(end_marker)?;
-    Some(remaining[..end_idx].trim().to_string())
-}
-
 pub(crate) fn extract_character_ids_from_text(
     response: &str,
     known_character_ids: &[String],
@@ -148,7 +143,6 @@ pub(crate) fn extract_character_ids_from_text(
     found
 }
 
-/// Returns the reading and, when JSON parsing fell back to text scanning, the JSON error.
 pub(crate) fn read_answer(
     response: &str,
     known_character_ids: &[String],
@@ -163,7 +157,6 @@ pub(crate) fn read_answer(
         Ok(JsonReport {
             character_ids,
             movement: movement_json,
-            objective_done,
         }) => {
             let valid_ids = known_ids_among(character_ids, known_character_ids);
             tracing::debug!(
@@ -181,6 +174,7 @@ pub(crate) fn read_answer(
                 }),
                 destination: m.destination,
                 new_room_description: m.new_room_description,
+                new_room_region: added_room_region_of(m.new_room_region),
             });
             let reading = QuantifierReading {
                 characters: QuantifierParseResult {
@@ -188,7 +182,6 @@ pub(crate) fn read_answer(
                     confidence: QuantifierConfidence::High,
                 },
                 movement: movement.unwrap_or_default(),
-                objective_done,
             };
             return (reading, None);
         }
@@ -206,7 +199,6 @@ pub(crate) fn read_answer(
     let reading = QuantifierReading {
         characters,
         movement: MovementParseResult::default(),
-        objective_done: false,
     };
     (reading, Some(json_error))
 }

@@ -18,13 +18,14 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **Evidence is re-checked, not trusted.** A finding is a hypothesis, and the tree moves. Re-check the cited `file:line` before deciding.
 - **Concurrency.** Other efforts edit this checkout at the same time. The user decides the scope of each commit.
 - **Skills.** `/grilling` and `/domain-modeling` for every ticket. `/writing-for-agents` for any skill or `AGENTS.md` edit. `/code-review` for an implementation ticket.
-- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 236. Numbers are never reused or reordered.
-- **Audit.** [`audit.md`](./audit.md) (2026-10-25) sorts the open tickets by whether the fix changes what the next agent does. [`audit-2026-12-15.md`](./audit-2026-12-15.md) (2026-12-15) holds the ten groups the owner chose and the closes.
+- **Numbering.** A new ticket takes the next number after the highest number used. Closed tickets are deleted, so read the number here, and update this line when you file a ticket. The highest number used is 249. Numbers are never reused or reordered.
+- **Audit.** [`audit.md`](./audit.md) (2026-10-25) sorts the open tickets by whether the fix changes what the next agent does. [`audit-2026-12-15.md`](./audit-2026-12-15.md) (2026-12-15) holds the ten groups that the agent proposed and the closes. The owner did not take all ten: he rejected group 8, took group 2 out of the batch, and group 10 was dropped as too messy.
 
 ## Decisions so far
 
 <!-- one line per ticket whose fix landed: number and gist; the ticket file is deleted -->
 
+- **249 — the Go gate trims its build cache (2026-12-26).** Each edit, planted fault and worktree stores new output, and Go deletes it only after five days without use. The gate now deletes what no build used for 24 hours (`scripts/trim_go_cache.py` in the Go repo), and `-trimpath` lets worktrees share entries (Go `aebea4f`). Expected size after a heavy day: 10 to 15 GB. Unchecked: no such day since.
 - **03 — full gate once.** `python build.py --no-browser` is the iteration tier; the bare full gate runs once, at the end.
 - **22 — gate provenance.** A machine stamp: the journal records the tree and per-tier test counts, and the epilogue prints each tier's count change.
 - **30 — implementation of 03 and 22.** `build.py`, its tests, `AGENTS.md`, `tests/AGENTS.md`, `ENVIRONMENT.md`.
@@ -95,6 +96,8 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **221 — continue a stopped trial Game.** Owner chose option A (2026-12-17). `trial.py resume <pack>` continues the pack's Game to its Budget and appends each earlier stop to `resumed_after` in `run.json`; token and restart limits count per pass. `trial.py run` refuses an existing `trial-{repeat}` folder. Open: `resume` does not re-check the Connections or the history size.
 - **223 — scenarios numbered per spec file as plain whole numbers (2026-12-18).** The first version (a check that Feature numbers are unique across files) was rewritten in a grilling: it reversed the spec-to-test contract and its premise was false. Every spec file now numbers its scenarios 1, 2, 3 in file order; tags and references moved with them, and the before/after tag lists are identical (806 tags). `tests/STRATEGY.md` Numbering is "highest number in its file plus one"; "never reuse" is dropped. The one-off script and the old-to-new table are in [`assets/223-scenario-renumbering/`](./assets/223-scenario-renumbering/). Merged as `2ef1e026`. The ticket file is deleted.
 - **113 — the review checklist asks for defects (2026-12-18).** Option A: the Standards section of `docs/agents/review-checklist.md` gained point (c), each defect, whether or not a spec or a standard names it. The `/code-review` Standards reviewer and the slice reviewer read it. Comparison-research ticket 21 closed with it.
+
+- **Closed on 2026-12-23 (owner), from the retro of 2026-12-22.** Already fixed or settled: [122](issues/122-anthropic-only-roles-stall-at-usage-limit.md), [159](issues/159-document-review-reads-a-moving-tree.md), [209](issues/209-grilling-prompt-evals-reader-role-in-antigravity.md), [210](issues/210-grilling-trial-py-wall-clock-timeout-cuts-100-cycle-games.md), [212](issues/212-grilling-split-prompt-and-output-sanitization-for-staleness.md), [213](issues/213-build-fix-stale-sanitize-for-prompt-doc-name.md), [225](issues/225-build-static-route-shadows-key-route.md), [226](issues/226-build-reviewer-sub-agents-lack-session-tools.md), [232](issues/232-build-a-model-workaround-cites-a-recorded-answer.md), [237](issues/237-build-go-screen-handler-snapshot-engine-state.md), [238](issues/238-grilling-keep-tla-models-in-sync-with-engine-side-effects.md), [239](issues/239-build-go-gate-discover-trace-validation-tests-by-suffix.md); only in the Rust version, which the Go port replaces: [184](issues/184-deleted-spec-scenarios-in-skills-unchecked.md), [195](issues/195-build-vale-fix-passes-an-unknown-flag.md), [197](issues/197-build-prerequisites-text-disagrees-with-the-gate.md), [201](issues/201-build-duplicates-failure-hidden-behind-test-clones.md), [202](issues/202-build-comment-fixer-misses-duplicates-gate.md), [204](issues/204-browser-tests-poll-edit-dialog-open-directly.md), [205](issues/205-build-bootstrap-tee-tests-race-stdout-drain.md), [206](issues/206-build-validate-feature-spec-forbids-tags-in-exempt-files.md), [214](issues/214-build-guardrail-run-without-convergence-reason.md), [218](issues/218-grilling-schema-sql-vs-migration-steps-column-order-parity.md), [219](issues/219-grilling-trivial-enum-variant-docs-on-mixed-enums.md), [224](issues/224-build-http-routes-unknown-areas-fails.md). Each ticket's Answer has the reason.
 
 ## Won't do
 
@@ -211,6 +214,8 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 - **124 — A test that was weakened to pass gets through both reviews.** One case (2026-11-22) and no repeat. `CODING_STANDARDS.md` already says a test must be able to fail, and reviewers caught each loosened check they saw since.
 - **147 — A test of many carried-over values was red on one value only.** Two reviews found the gap, and they found the same-day repeats too. A check per asserted value costs every test for a rare fault.
 - **142 — A "fails before the fix" run is made on a hand-reverted tree, and is reported as the old code.** Option C, no tool and no rule. A fix's test often calls code that only the fix creates, so it cannot run on the old code. The false claim came from a rule that required the run: end condition 2 of the invariant-audit map, which no longer asks for it. In 31 bug fixes since 2026-10-19, only 1 shows a red run before the fix, and no count shows a fix's test that passes without its fix. A report says "not run" when it did not run the test on the old code.
+- **A command that shows where all work stands** (retro of 2026-12-22, dropped 2026-12-23). The owner asked how it would help. About 10 of the 70 questions behind it were ones that git and the work records can answer. The others asked what still runs, what is left in a session, or what the results mean.
+- **Six standing rules that the owner did not pick.** On 2026-12-18 an agent proposed nine rules from his repeated choices, and he answered "Do 1, 3, 5". Not picked: use `/lplan` for several decisions; push the branch before asking for a review; merge and clean up at once after approval; end with what is still open; no bare ticket numbers; no conversion of old rows.
 
 ## Not yet specified
 
@@ -225,9 +230,7 @@ Every retro finding about how agents work on this repo is dispositioned: decided
 
 Each ticket names its source session in its Context. Source evidence for 23: [`assets/reflect-2026-10-07/`](./assets/reflect-2026-10-07/README.md). Verdicts: [`audit.md`](./audit.md) and [`audit-2026-12-15.md`](./audit-2026-12-15.md).
 
-- [195 — `scripts/vale_lint.py --fix` passes `--mode=auto`, which the installed Vale rejects](./issues/195-build-vale-fix-passes-an-unknown-flag.md)
 - [196 — A passing `py-tests` run still prints script paths, request lines and `ResourceWarning`s](./issues/196-build-passing-py-tests-still-print-noise.md)
-- [197 — The prerequisites in `build.py` and `README.md` disagree with each other and with the gate](./issues/197-build-prerequisites-text-disagrees-with-the-gate.md)
 - [198 — `/implement-batch` leaves a slice's gate red on the map links, and its branch cleanup fails](./issues/198-build-implement-batch-skill-misses-two-steps.md)
 - [199 — `scripts/close_map.py` and `scripts/validate_work_records.py` ignore `work/wayfinder-maps/` paths in `scripts/`](./issues/199-build-close-map-and-validator-check-scripts-work-paths.md)
 - [200 — `build.py` skips `py-tests` when `work/` changes, even though `scripts/tests/` reads `work/` assets](./issues/200-grilling-py-tests-skip-on-work-changes.md)
@@ -237,35 +240,25 @@ Each ticket names its source session in its Context. Source evidence for 23: [`a
 - [110 — `test-pattern` cannot select the tests of a spec scenario](./issues/110-test-pattern-cannot-select-a-scenario.md)
 - [116 — The "Highest number used" line of this map has no check](./issues/116-highest-number-line-has-no-check.md)
 - [117 — A second review bundle of the same commit and mode fails on its default path](./issues/117-review-bundle-refuses-second-run.md)
-- [122 — Every writing and reviewing role runs on the Anthropic plan and stalls at its 5-hour limit](./issues/122-anthropic-only-roles-stall-at-usage-limit.md)
 - [131 — A five-part issue goes to one implementer, which runs 93 minutes with three compactions](./issues/131-five-part-issue-to-one-implementer.md)
 - [151 — A screenshot of a native confirm dialog hangs, and the browser notes do not say so](./issues/151-native-confirm-dialog-blocks-the-shot.md)
-- [159 — The document review reads a moving tree and a two-dot diff, so it reports work that is not in the change](./issues/159-document-review-reads-a-moving-tree.md)
 - [180 — Unused `pub fn` items and un-gated test-only wrappers in `src/` pass `clippy` silently](./issues/180-unused-pub-fn-in-src-passes-clippy.md)
-- [184 — Deleted spec scenario IDs cited in .agents/skills/ go unchecked by validators](./issues/184-deleted-spec-scenarios-in-skills-unchecked.md)
-- [201 — `build.py` `--- Failures ---` epilogue hides `duplicates` causes behind trailing test clones](./issues/201-build-duplicates-failure-hidden-behind-test-clones.md)
-- [202 — `/chronicler-comment-fixer` verifies `.rs` edits with `clippy` only and misses `duplicates` gate failures](./issues/202-build-comment-fixer-misses-duplicates-gate.md)
 - [203 — Build: fix pre-existing accuracy errors in `ENVIRONMENT.md` and `chronicler-ui-investigator/ENVIRONMENT.md`](./issues/203-build-environment-md-preexisting-accuracy.md)
-- [204 — Browser tests still poll `edit-dialog.open` directly instead of `support::wait_until_dialog_closed`](./issues/204-browser-tests-poll-edit-dialog-open-directly.md)
-- [205 — Bootstrap stdout-tee tests read the live tee file before the drain thread flushes the boot line](./issues/205-build-bootstrap-tee-tests-race-stdout-drain.md)
-- [206 — `scripts/validate_feature_spec.py` allows `SCENARIO:` tags inside `TAG_EXEMPT_FILES`](./issues/206-build-validate-feature-spec-forbids-tags-in-exempt-files.md)
 - [207 — `scripts/prepare_review_bundle.py` rejects `--branch`, breaking `/simple-after-plan`'s single-scope workflow](./issues/207-build-prepare-review-bundle-accepts-branch-flag.md)
 - [208 — `scripts/eval/versions.py` duplicates `ResponseLength::prompt_text()` without a Rust parity test](./issues/208-build-parity-check-response-length-prompt-text.md)
-- [209 — `prompt-evals-2` map requires `judge-sonnet`, which does not exist in Antigravity](./issues/209-grilling-prompt-evals-reader-role-in-antigravity.md)
-- [210 — `scripts/trial.py` `DEFAULT_TIMEOUT = 3600` cuts 100-Cycle Novel Games short at 99 Cycles](./issues/210-grilling-trial-py-wall-clock-timeout-cuts-100-cycle-games.md)
 - [211 — Commits merged to `origin/main` with Vale `SentenceLength` errors, blocking downstream `python build.py`](./issues/211-grilling-upstream-main-commits-bypass-vale-lint.md)
-- [212 — `src/application/prompting/sanitize.rs` mixes prompt and output sanitization, causing false eval staleness warnings](./issues/212-grilling-split-prompt-and-output-sanitization-for-staleness.md)
-- [213 — Fix stale `sanitize_for_prompt` function name in `docs/diataxis/explanation/prompt_system_design.md:62`](./issues/213-build-fix-stale-sanitize-for-prompt-doc-name.md)
 - [217 — Fix broken `DEFAULT_PACK` (`ROOT / "~..."` and archived `lt15` path) in `long-term-memory-and-state` probe scripts](./issues/217-build-fix-broken-default-pack-in-ltm-probe-scripts.md)
-- [218 — Decide how `plumbing_tests` prevents `schema.sql` vs `MIGRATION_STEPS` column-order drift](./issues/218-grilling-schema-sql-vs-migration-steps-column-order-parity.md)
-- [219 — Allow `/// [TRIVIAL_ENUM]` enums to carry variant docs on non-obvious variants only](./issues/219-grilling-trivial-enum-variant-docs-on-mixed-enums.md)
 - [222 — `.ruff.toml` sets Python lint rules, but no gate runs ruff](./issues/222-grilling-ruff-config-is-not-wired-into-the-gate.md)
-- [224 — `http_routes.md` puts new routes under Unknown areas, and nothing fails](./issues/224-build-http-routes-unknown-areas-fails.md)
-- [225 — a fixed route path can shadow a route with a key parameter](./issues/225-build-static-route-shadows-key-route.md)
-- [226 — reviewer, strong-reviewer and scout sub-agents start without their session tools](./issues/226-build-reviewer-sub-agents-lack-session-tools.md)
 - [227 — the Diátaxis citation check misses a spec file name followed by a number](./issues/227-build-diataxis-check-misses-spec-file-number-cites.md)
 - [228 — Vale errors reached main through a merge whose gate was reported green](./issues/228-grilling-vale-errors-reached-main-through-a-green-gate.md)
 - [233 — a message that continues a sub-agent is lost when the sub-agent compacts](./issues/233-build-a-continue-message-to-a-sub-agent-is-lost-at-compaction.md)
 - [234 — worktree subagents in Antigravity default to the main checkout working directory](./issues/234-grilling-worktree-subagents-default-to-main-checkout-cwd.md)
-- [235 — Go `scripts/gate.sh` `gofmt -l .` fails on untracked files in git-ignored `tmp/`](./issues/235-build-go-gate-gofmt-scans-gitignored-tmp.md)
-- [236 — Linked Go worktrees lack `tests/browser/node_modules`, and `.gitignore` does not ignore a symlinked `node_modules`](./issues/236-build-go-worktrees-link-browser-node-modules.md)
+- [240 — Fix removed `#screen-error` selector in `chronicler-ui-investigator` skill](./issues/240-build-fix-stale-screen-error-in-ui-investigator-skill.md)
+- [241 — `comment_finder.py` `--branch` and `--uncommitted` scan `work/**/*.html`](./issues/241-build-comment-finder-skips-work-artifacts.md)
+- [242 — `validate_work_records.py` ignores linked `Blocked by` numbers and open blockers on resolved tickets](./issues/242-build-validate-work-records-checks-linked-blockers.md)
+- [243 — `template_tests.rs` omits `OPTIONS_SEEDS[2]` from the knowledge-boundary check](./issues/243-build-knowledge-boundary-test-covers-all-options-seeds.md)
+- [244 — Browser checks fail when the dashboard page itself scrolls](./issues/244-build-browser-checks-fail-when-the-dashboard-page-scrolls.md)
+- [245 — `chronicler-ui-investigator` keeps the probe database of a play check](./issues/245-build-ui-investigator-keeps-the-probe-database-of-a-play-check.md)
+- [246 — Planting faults in the Go code takes one command, and the reviewer does it](./issues/246-build-planted-faults-in-go-without-a-hand-written-script.md)
+- [247 — The long comparison Game can compare two versions of the Go program](./issues/247-build-the-long-game-compares-two-versions-of-go.md)
+- [248 — The permission message says how to start a long command in the background](./issues/248-task-the-permission-message-names-the-background-form.md)

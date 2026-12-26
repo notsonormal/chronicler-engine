@@ -53,6 +53,8 @@ Each of the 53 invariants of [the audit](assets/REPORT.md) has a verdict, and th
 - [05](issues/05-task-read-the-active-game-once.md): each request reads the active Game once (`ActiveGameOfRequest`), and a reset of a Game that is no longer active is the `409` of screen.md I.4 (2026-12-05, `bad465e2`).
 - [06](issues/06-task-cut-provider-text-by-characters.md): both byte cuts that could panic are fixed (`1fa05a1c`, `38ae6aa8`), and no lint is added (2026-12-18).
 
+- **Closed on 2026-12-23 (owner), from the retro of 2026-12-22.** Already fixed or settled: [09](issues/09-task-empty-message-text.md), [10](issues/10-task-failure-line-after-a-panic.md), [07](issues/07-task-all-or-nothing-world-edit-and-reset.md), [08](issues/08-task-close-the-create-and-delete-races.md), [11](issues/11-grilling-story-record-writes.md), [12](issues/12-task-schema-group.md), [15](issues/15-task-http-and-js-contract-group.md), [17](issues/17-task-a-character-named-twice-is-present-twice.md), [18](issues/18-task-one-clean-pass-leaves-a-turn-marker.md); only in the Rust version, which the Go port replaces: [16](issues/16-research-outside-check.md). With 16 closed, the independent run that the Destination asks for does not happen on the Rust code. Each ticket's Answer has the reason.
+
 ## Not yet specified
 
 - **The task tickets of each grilling.** Each grilling ticket (01, 02, 03, 11) graduates its own tasks. The count is not known until its verdicts exist. Ticket 16 waits for all of them.

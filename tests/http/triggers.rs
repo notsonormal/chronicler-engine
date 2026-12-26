@@ -112,6 +112,8 @@ fn two_trigger_world_app() -> (axum::Router, AppState) {
                 loads: Default::default(),
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
             Trigger {
                 key: "second_trigger".to_string(),
@@ -130,6 +132,8 @@ fn two_trigger_world_app() -> (axum::Router, AppState) {
                 loads: Default::default(),
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
         ],
         ..Default::default()
@@ -557,6 +561,8 @@ async fn test_saving_trigger_with_missing_character_or_room_keeps_and_flags_it_h
             loads: Default::default(),
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         }],
         ..Default::default()
     };
@@ -629,6 +635,8 @@ async fn test_edited_one_time_trigger_that_already_fired_does_not_fire_again_htt
         loads: Default::default(),
         objective: None,
         after: None,
+        nudge: None,
+        every: None,
     };
     let data = TestDataBuilder::default_test()
         .characters(vec![character])
@@ -729,6 +737,8 @@ async fn test_moving_trigger_changes_which_trigger_fires_http() {
         loads: Default::default(),
         objective: None,
         after: None,
+        nudge: None,
+        every: None,
     };
     let second_match = Trigger {
         key: "second_match".to_string(),
@@ -747,6 +757,8 @@ async fn test_moving_trigger_changes_which_trigger_fires_http() {
         loads: Default::default(),
         objective: None,
         after: None,
+        nudge: None,
+        every: None,
     };
     let data = TestDataBuilder::default_test()
         .characters(vec![character])
@@ -827,6 +839,8 @@ async fn test_editing_a_trigger_keeps_its_objective_and_after_count_http() {
         loads: Default::default(),
         objective: Some("arrive".to_string()),
         after: Some(2),
+        nudge: None,
+        every: None,
     };
     let world = WorldCard {
         key: "manor".to_string(),
@@ -837,6 +851,8 @@ async fn test_editing_a_trigger_keeps_its_objective_and_after_count_http() {
             direction: "The storm presses.".to_string(),
             done_when: None,
             done_by: None,
+            needs: vec![],
+            material: vec![],
         }],
         ..Default::default()
     };
@@ -864,5 +880,264 @@ async fn test_editing_a_trigger_keeps_its_objective_and_after_count_http() {
         stored[0].narration.as_ref().map(|n| n.name.as_str()),
         Some("Edited knock"),
         "test setup: the edit landed"
+    );
+}
+
+// [docs/specs/triggers.md] SCENARIO: 10
+#[tokio::test]
+async fn test_editing_a_nudge_trigger_keeps_its_nudge_and_every_http() {
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .skip_seeding(true)
+        .build_with_state();
+    let trigger = Trigger {
+        key: "laurie_tired".to_string(),
+        character_id: Some("laurie".to_string()),
+        requirement: Some(TriggerRequirement {
+            operator: ComparisonOperator::Gte,
+            threshold: 0,
+        }),
+        narration: None,
+        repeat: false,
+        room_id: Some("living_room".to_string()),
+        region_id: None,
+        loads: Default::default(),
+        objective: Some("first_night".to_string()),
+        after: Some(1),
+        nudge: Some("Laurie yawns and asks about bed.".to_string()),
+        every: Some(3),
+    };
+    let world = WorldCard {
+        key: "house".to_string(),
+        name: "House".to_string(),
+        triggers: vec![trigger],
+        objectives: vec![chronicler_engine::domain::model::objective::Objective {
+            key: "first_night".to_string(),
+            direction: "Evening settles over the house.".to_string(),
+            done_when: None,
+            done_by: None,
+            needs: vec![],
+            material: vec![],
+        }],
+        ..Default::default()
+    };
+    storage
+        .seed_world(&world, &TestMap::single_room("living_room"))
+        .expect("seed house");
+
+    let body = trigger_form_body(TriggerBody {
+        key: "laurie_tired",
+        name: "Ignored Name",
+        character_id: "laurie",
+        operator: "Gte",
+        threshold: "1",
+        room_id: "living_room",
+        repeat: false,
+        narration_prompt: "Ignored prompt.",
+    });
+    assert_answers_nothing(post_form(&app, "/worlds/house/triggers/laurie_tired", &body).await)
+        .await;
+
+    let stored = world_triggers(&state, "house");
+    assert_eq!(stored.len(), 1);
+    assert_eq!(stored[0].narration, None);
+    assert_eq!(
+        stored[0].nudge.as_deref(),
+        Some("Laurie yawns and asks about bed.")
+    );
+    assert_eq!(stored[0].every, Some(3));
+    assert_eq!(stored[0].objective.as_deref(), Some("first_night"));
+    assert_eq!(stored[0].after, Some(1));
+    assert_eq!(
+        stored[0].requirement.as_ref().map(|req| req.threshold),
+        Some(1),
+        "test setup: the edit landed"
+    );
+}
+
+// [docs/specs/triggers.md] SCENARIO: 11
+#[tokio::test]
+async fn test_nudge_shows_once_repeats_every_three_retries_and_skips_impersonate_http() {
+    use chronicler_engine::domain::model::agent::Role;
+    use chronicler_engine::domain::model::objective::Objective;
+    use crate::support::http_requests::post_on_last_message;
+
+    let objective = Objective {
+        key: "first_night".to_string(),
+        direction: "The women linger in the living room as night deepens.".to_string(),
+        done_when: None,
+        done_by: None,
+        needs: vec![],
+        material: vec![],
+    };
+    let one_shot_nudge = Trigger {
+        key: "pour_tea".to_string(),
+        character_id: None,
+        requirement: None,
+        narration: None,
+        repeat: true,
+        room_id: None,
+        region_id: None,
+        loads: Default::default(),
+        objective: Some("first_night".to_string()),
+        after: None,
+        nudge: Some("Laurie offers {{user}} a mug of tea.".to_string()),
+        every: None,
+    };
+    let repeating_nudge = Trigger {
+        key: "tired_beat".to_string(),
+        character_id: None,
+        requirement: None,
+        narration: None,
+        repeat: false,
+        room_id: None,
+        region_id: None,
+        loads: Default::default(),
+        objective: Some("first_night".to_string()),
+        after: None,
+        nudge: Some("Laurie grows tired and wonders aloud about going to bed.".to_string()),
+        every: Some(3),
+    };
+    let world = WorldCard {
+        key: "house".to_string(),
+        name: "House".to_string(),
+        objectives: vec![objective],
+        triggers: vec![one_shot_nudge, repeating_nudge],
+        ..Default::default()
+    };
+    let data = TestDataBuilder::default_test().world(world).build();
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("First narration.")
+            .after_narration(analysis_report(&["character_1"], None))
+            .narration("First narration retry.")
+            .after_narration(analysis_report(&["character_1"], None))
+            .narration("Second narration.")
+            .after_narration(analysis_report(&["character_1"], None))
+            .narration("Third narration.")
+            .after_narration(analysis_report(&["character_1"], None))
+            .options(
+                "<Suggestion>Keep talking</Suggestion>\
+                 <Suggestion>Offer to clean up</Suggestion>\
+                 <Suggestion>Head to bed</Suggestion>",
+            )
+            .narration("Impersonated reply.")
+            .after_narration(analysis_report(&["character_1"], None))
+            .narration("Fourth narration.")
+            .after_narration(analysis_report(&["character_1"], None)),
+    );
+    let storage = Arc::new(empty_sqlite_storage());
+    let (app, state) = TestAppBuilder::default_test()
+        .storage(Arc::clone(&storage))
+        .data(data)
+        .model(Arc::clone(&model))
+        .build_with_state();
+
+    let narrator_calls = || {
+        model
+            .calls()
+            .into_iter()
+            .filter(|call| call.role == Role::Narrator)
+            .collect::<Vec<_>>()
+    };
+    let options_calls = || {
+        model
+            .calls()
+            .into_iter()
+            .filter(|call| call.role == Role::Options)
+            .collect::<Vec<_>>()
+    };
+    let lead_in = "The narrator may let the Characters or the world bring this up, and the player may decline it.";
+    let expected_first_nudge_block = format!(
+        "<Nudge>\n{lead_in}\nLaurie offers Test Player a mug of tea.\n\n\
+         Laurie grows tired and wonders aloud about going to bed.\n</Nudge>"
+    );
+    let expected_repeat_block = format!(
+        "<Nudge>\n{lead_in}\nLaurie grows tired and wonders aloud about going to bed.\n</Nudge>"
+    );
+
+    assert_answers_nothing(post_action(&app, "sit down").await).await;
+    assert!(wait_settled(&state, 2000).await);
+
+    let first_prompt = narrator_calls()[0].user_prompt();
+    let obj_pos = first_prompt
+        .find("</Objective>")
+        .unwrap_or_else(|| panic!("objective present: {first_prompt}"));
+    let nudge_pos = first_prompt
+        .find(&expected_first_nudge_block)
+        .unwrap_or_else(|| panic!("both nudges present on narration 1: {first_prompt}"));
+    let style_pos = first_prompt
+        .find("<WritingStyle>")
+        .unwrap_or_else(|| panic!("writing style present: {first_prompt}"));
+    assert!(
+        obj_pos < nudge_pos && nudge_pos < style_pos,
+        "nudge block stands after Objective and before WritingStyle: {first_prompt}"
+    );
+    let after_history = first_prompt
+        .split("</LatestMessage>")
+        .nth(1)
+        .unwrap_or(&first_prompt);
+    assert!(
+        after_history.contains(&expected_first_nudge_block),
+        "nudge block stands after history: {after_history}"
+    );
+
+    assert!(
+        post_on_last_message(&app, "/swipe/new")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(wait_settled(&state, 2000).await);
+    let retry_prompt = narrator_calls()[1].user_prompt();
+    assert!(
+        retry_prompt.contains(&expected_first_nudge_block),
+        "retry shows the same nudges: {retry_prompt}"
+    );
+
+    assert_answers_nothing(post_action(&app, "chat about work").await).await;
+    assert!(wait_settled(&state, 2000).await);
+    let second_prompt = narrator_calls()[2].user_prompt();
+    assert!(
+        !second_prompt.contains("<Nudge>"),
+        "narration 2 omits one-shot and non-due repeating nudges: {second_prompt}"
+    );
+
+    assert_answers_nothing(post_action(&app, "listen to the rain").await).await;
+    assert!(wait_settled(&state, 2000).await);
+    let third_prompt = narrator_calls()[3].user_prompt();
+    assert!(
+        !third_prompt.contains("<Nudge>"),
+        "narration 3 omits repeating nudge: {third_prompt}"
+    );
+
+    // After narration 3 settles, count is 3 so the repeating nudge is due for the next Narration and Options.
+    assert!(post_action(&app, "/options").await.status().is_success());
+    assert!(wait_settled(&state, 2000).await);
+    let opt_prompt = options_calls()[0].user_prompt();
+    assert!(
+        opt_prompt.contains(&expected_repeat_block),
+        "options receives due repeating nudge: {opt_prompt}"
+    );
+
+    assert_answers_nothing(post_action(&app, "/impersonate").await).await;
+    assert!(wait_settled(&state, 2000).await);
+    let impersonate_prompt = narrator_calls()[4].user_prompt();
+    assert!(
+        !impersonate_prompt.contains("<Nudge>") && !impersonate_prompt.contains("<Objective>"),
+        "impersonate omits Objective and Nudge: {impersonate_prompt}"
+    );
+
+    assert_answers_nothing(post_action(&app, "smile quietly").await).await;
+    assert!(wait_settled(&state, 2000).await);
+    let fourth_prompt = narrator_calls()[5].user_prompt();
+    assert!(
+        fourth_prompt.contains(&expected_repeat_block),
+        "narration 4 shows repeating nudge again: {fourth_prompt}"
+    );
+    assert!(
+        !fourth_prompt.contains("pour_tea") && !fourth_prompt.contains("mug of tea"),
+        "one-shot nudge never returns: {fourth_prompt}"
     );
 }

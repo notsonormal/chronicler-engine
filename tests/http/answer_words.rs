@@ -726,6 +726,11 @@ const PINNED_WORDS: &[(&str, &str, &str)] = &[
         "The Quantifier was not changed.",
     ),
     (
+        "/connections/set-objective-check",
+        "/connections/set-objective-check",
+        "The Objective check was not changed.",
+    ),
+    (
         "/settings/text-check",
         "/settings/text-check",
         "The text-check setting was not saved.",

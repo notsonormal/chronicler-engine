@@ -31,13 +31,7 @@ fn presets_template(
     settings: &AppSettings,
     active_game_presets: Option<&PresetSelection>,
 ) -> Result<PromptPresetsTemplate, ApplicationError> {
-    let presets = &app_state.prompt_preset_service;
-    let libraries = PresetLibraries {
-        system: presets.list_presets(PresetType::System)?,
-        quantifier: presets.list_presets(PresetType::Quantifier)?,
-        impersonate: presets.list_presets(PresetType::Impersonate)?,
-        options: presets.list_presets(PresetType::Options)?,
-    };
+    let libraries = PresetLibraries::load(&app_state.prompt_preset_service)?;
     PromptPresetsTemplate::new(&libraries, settings, active_game_presets)
         .map_err(|e| EngineError::Template(e.to_string()).into())
 }

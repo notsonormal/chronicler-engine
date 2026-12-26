@@ -25,19 +25,38 @@ A lasting direction that the player writes for one Game, outside the story. It i
 _Avoid_: Narrator Action, World alteration
 
 **World**:
-A static, authored template: its map of Rooms, its Characters, its Triggers, its Lorebook, its Scenarios and its Objectives. Many Games can share one World.
+A static, authored template with Rooms, Characters, Triggers, a Lorebook, Scenarios, Objectives, a Story frame and a Writing style. Many Games can share one World.
 _Avoid_: Setting, environment
 
+**Story frame**:
+A World field that names the World's kind of story, conflict source, and limits on what the narrator adds. An empty Story frame adds nothing to a prompt.
+
+**Writing style**:
+A World field that says how the story's prose sounds. It fills the Writing Style section of a prompt after perspective and tense, and an empty Writing style adds nothing.
+
 **Scenario**:
-A part of a World: the starting state of a new Game. It has its starting Room, its opening text and the Characters present. It also has the Triggers already fired at the start and the Objective that the story starts at. A scenario of `docs/specs/` is a spec scenario, not this term.
+A part of a World: the starting state of a new Game. It has its starting Room, its opening text and the Characters present. It also has the Triggers already fired at the start and the list of Objectives that start current. A scenario of `docs/specs/` is a spec scenario, not this term.
 _Avoid_: Campaign, module
 
 **Objective**:
-One step of the story of a World. A World has an ordered list of them, and one is current in a Game. The narrator sees only the direction of the current one. The direction is pressure from the world and the Characters, never a task for the Persona. The Quantifier says when an Objective is done, or a named Trigger ends it. Then the next one becomes current.
+One beat of the story of a World, giving pressure from the world and Characters rather than a task for the Persona. Each Objective can name prerequisite `needs`, keyed `material`, and a `done_when` sentence or `done_by` Trigger that ends it.
 _Avoid_: Quest, goal, mission, chapter
 
+**Needs**:
+The list of Objective keys that an Objective waits on before it becomes `current`. When an Objective becomes `done`, every unended Objective that it needs (directly or through others) becomes `skipped`.
+
+**Material**:
+The list of keyed Lore entry keys on an Objective.
+
+**Objective states**:
+The four states of an Objective in a Swipe state:
+- **`waiting`**: waiting for at least one Objective in its `needs` to end.
+- **`current`**: active now, with a count of Narrations since it started.
+- **`done`**: completed, or assumed completed at a Scenario start.
+- **`skipped`**: passed over without finishing because a later Objective that needed it became `done`.
+
 **Region**:
-A named area of a World's map that groups Rooms. An added Room inherits the Region of the Room the Persona moved from.
+A named area of a World's map that groups Rooms. An added Room takes the Region the Quantifier names for it.
 
 **Lorebook**:
 The World data that holds its lore entries and each Character's loading mode and key words.
@@ -118,7 +137,7 @@ _Avoid_: Roleplay as, pose as, pretend
 
 **Guided Generation**:
 A one-time direction from the player, given with `/guide`, that steers what the narrator writes in the next generation.
-_Avoid_: Hint, nudge
+_Avoid_: Hint
 
 **Options**:
 Pre-written Actions that the engine offers to the player to pick from. An optional one-time direction with `/options` steers what kind of Options the engine generates for that call.
@@ -152,15 +171,24 @@ _Avoid_: Busy flag, lock, generating state
 ### Triggers and model calls
 
 **Trigger**:
-A condition in a World that, when a Game's state meets it, loads entries and can cause an event Narration. A Trigger fires once unless it repeats. It can name an Objective and a count of Narrations to wait for. An Objective can name a Trigger that ends it.
+A condition in a World that, when a Game's state meets it, loads entries and can cause an event Narration or show a Nudge. A Trigger fires once unless it repeats. It can name an Objective and a count of Narrations to wait for. An Objective can name a Trigger that ends it.
 _Avoid_: Trigger event, hook, callback
 
+**Nudge**:
+A short note from a Trigger to the narrator saying where the story may go now. Characters or the world may bring it up, and the player may decline it.
+
+**Retrigger**:
+The player's redo of an event Narration. It writes a new event Narration from the stored event record of the last Message, as a new Message, and rolls back no state.
+
 **Quantifier**:
-The Agent that reads the new text of a generation and gives the Quantifier result. The result holds the Characters present and the Persona's destination, with a description when the destination is a new place. While the current Objective has a "done when" sentence, it also says whether that sentence is true.
+The Agent that reads the new text of a generation for the Characters present and the Persona's destination. It also writes a description for a new place and names the place's Region.
 _Avoid_: Scorer, evaluator
 
+**Objective check**:
+The Agent that reads the narrator's story after a Narration, event Narration, or Retrigger. It judges each `current` or immediate next Objective with a `done_when` sentence and quotes the proof.
+
 **Role**:
-A kind of model call that the engine makes, with its own health: Narrator, Quantifier, Options, Trigger or Story memory. Each Agent has a Role, but not every Role belongs to an Agent.
+A kind of model call that the engine makes, with its own health: Narrator, Quantifier, Objective check, Options, Trigger or Story memory. Each Agent has a Role, but not every Role belongs to an Agent.
 _Avoid_: Agent (for the Narrator)
 
 **Connection**:
@@ -171,8 +199,11 @@ _Avoid_: Backend, provider config
 The seconds that one Connection lets a call take, from the request to the last byte of the answer. A call past it fails with its own failure kind. The Connection form labels it Timeout (seconds).
 _Avoid_: Request timeout, deadline
 
+**Reasoning effort**:
+How much a Connection lets the model reason before it answers, from None to Max. Provider default sends no value, so the model decides. The Connection form labels it Reasoning effort.
+
 **Connection slot**:
-The setting that names the Connection of one kind of call: Narration, Impersonate, Quantifier or Options. A slot is not a Role, because Impersonate has a slot and no Role. An empty Impersonate or Options slot uses the Narration Connection.
+The setting that names the Connection of one kind of call: Narration, Impersonate, Quantifier, Objective check or Options. A slot is not a Role, because Impersonate has a slot and no Role. An empty Impersonate or Options slot uses the Narration Connection, and an empty Objective check slot uses the Quantifier Connection.
 _Avoid_: Role connection, backend selector
 
 **LLM message**:
@@ -216,7 +247,7 @@ _Avoid_: Limit, quota, count
 ### Agents and the Game rules
 
 **Agent**:
-An LLM helper that runs at a Hook and gives one kind of result. The Quantifier, the Options Agent and the story memory writer are Agents.
+An LLM helper that runs at a Hook and gives one kind of result. The Quantifier, the Objective check, the Options Agent and the story memory writer are Agents.
 _Avoid_: Bot, assistant, operator
 
 **Hook**:
@@ -224,10 +255,10 @@ A fixed point in a Job where its Agents run, named by its position. The hooks ar
 _Avoid_: Phase, stage, step, analysis hook, Options hook
 
 **State writer**:
-An Agent whose result decides one part of the state that the new Swipe holds: the Swipe state, or the memory entries. When it fails, the Job keeps that part of the previous state. The Quantifier and the story memory writer are state writers.
+An Agent whose result decides one part of the state that the new Swipe holds: the Swipe state, or the memory entries. When it fails, the Job keeps that part of the previous state. The Quantifier, the Objective check and the story memory writer are state writers.
 
 **Game rules**:
-The code that applies the Quantifier result of a generation to its Swipe state: movement, the Characters present, encounters, and which Trigger fires. It makes no model call.
+The code that updates a Swipe state from Quantifier and Objective check results: movement, Characters present, encounters, Objectives, Triggers, and Nudges. It makes no model call.
 _Avoid_: World rules, engine commit
 
 **Characters present**:
@@ -251,7 +282,7 @@ _Avoid_: History cap, history limit, history budget
 ### State
 
 **Swipe state**:
-The part of a Game's state that one Swipe holds. It has the Room, added Rooms, Characters present, encounters, fired Triggers, loaded entries, the current Objective with its count of Narrations and any event record. Every Swipe has one.
+The part of a Game's state that one Swipe holds. It has the Room, added Rooms, Characters present, encounters, fired Triggers, loaded entries, the state of every Objective (with its Narration count when `current`) and any event record. Every Swipe has one.
 _Avoid_: Snapshot, save, checkpoint
 
 **Current state**:

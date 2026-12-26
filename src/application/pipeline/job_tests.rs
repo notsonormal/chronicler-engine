@@ -33,14 +33,14 @@ use crate::test_support::{
 };
 
 fn seed_opening_narration(storage: &Storage, game_id: GameId, present: &[&str]) {
-    seed_opening_narration_with_objective(storage, game_id, present, None);
+    seed_opening_narration_with_objective(storage, game_id, present, ObjectiveProgress::new());
 }
 
 fn seed_opening_narration_with_objective(
     storage: &Storage,
     game_id: GameId,
     present: &[&str],
-    objective: Option<ObjectiveProgress>,
+    objectives: ObjectiveProgress,
 ) {
     let opening_state = SwipeState {
         movement: MovementState::at("room_1"),
@@ -52,7 +52,9 @@ fn seed_opening_narration_with_objective(
         event_record: None,
         loaded_entries: LoadedEntries::new(),
         held_by_repeating_triggers: BTreeSet::new(),
-        objective,
+        objectives,
+        narration_count: 0,
+        nudge_first_shown: Default::default(),
     };
     let opening = Message::new(
         MessageType::Narration,
@@ -215,6 +217,8 @@ fn save_text_resolves_real_sqlite_anchors_across_autoincrement_gap_continue_trig
         },
         objective: None,
         after: None,
+        nudge: None,
+        every: None,
     };
     let lorebook = Lorebook {
         character_modes: vec![
@@ -446,6 +450,8 @@ fn trigger_loads_reanchor_after_history_cut_for_one_shot_event_and_repeating_tri
             },
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         },
         Trigger {
             key: "vault_repeat".to_string(),
@@ -461,6 +467,8 @@ fn trigger_loads_reanchor_after_history_cut_for_one_shot_event_and_repeating_tri
             },
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         },
     ];
     let lorebook = Lorebook {
@@ -737,7 +745,9 @@ fn quantifier_and_options_calls_apply_stored_card_changes_over_world_and_persona
         event_record: None,
         loaded_entries: LoadedEntries::default(),
         held_by_repeating_triggers: BTreeSet::new(),
-        objective: None,
+        objectives: ObjectiveProgress::new(),
+        narration_count: 0,
+        nudge_first_shown: Default::default(),
     };
     let opening = Message::new(
         MessageType::Narration,
@@ -860,7 +870,9 @@ fn test_quantifier_sees_role_change_copied_on_used_draft() {
         event_record: None,
         loaded_entries: LoadedEntries::default(),
         held_by_repeating_triggers: BTreeSet::new(),
-        objective: None,
+        objectives: ObjectiveProgress::new(),
+        narration_count: 0,
+        nudge_first_shown: Default::default(),
     };
     let opening = Message::new(
         MessageType::Narration,
@@ -963,7 +975,9 @@ fn options_job_reads_story_memory_and_older_history_without_calling_memory_write
         event_record: None,
         loaded_entries: LoadedEntries::default(),
         held_by_repeating_triggers: BTreeSet::new(),
-        objective: None,
+        objectives: ObjectiveProgress::new(),
+        narration_count: 0,
+        nudge_first_shown: Default::default(),
     };
     storage
         .transaction(game_id, tx_token(), |tx| {
@@ -1067,6 +1081,8 @@ fn test_objective_lead_in_shows_in_narration_event_and_options_and_not_impersona
             direction: direction.to_string(),
             done_when: None,
             done_by: None,
+            needs: vec![],
+            material: vec![],
         }])
         .trigger(Trigger {
             key: "knock".to_string(),
@@ -1082,6 +1098,8 @@ fn test_objective_lead_in_shows_in_narration_event_and_options_and_not_impersona
             loads: TriggerLoads::default(),
             objective: Some("arrive".to_string()),
             after: None,
+            nudge: None,
+            every: None,
         })
         .build();
     let game_id = data.seed_into(&storage);
@@ -1089,7 +1107,7 @@ fn test_objective_lead_in_shows_in_narration_event_and_options_and_not_impersona
         &storage,
         game_id,
         &[],
-        ObjectiveProgress::starting(&data.world.objectives, None),
+        ObjectiveProgress::starting(&data.world.objectives, &[]),
     );
 
     let model = Arc::new(
@@ -1157,5 +1175,493 @@ fn test_objective_lead_in_shows_in_narration_event_and_options_and_not_impersona
     assert!(
         !impersonate_prompt.contains("<Objective>") && !impersonate_prompt.contains(lead_in),
         "Impersonate must hold neither <Objective> nor its lead-in: {impersonate_prompt}"
+    );
+}
+
+#[test]
+fn objective_check_runs_after_narration_event_and_retrigger_and_never_after_impersonate() {
+    use crate::domain::model::objective::Objective;
+    use crate::domain::model::state::objective_progress::ObjectiveState;
+
+    let pool = DbPool::new(":memory:").expect("in-memory db opens");
+    let storage = Arc::new(Storage::new_sqlite(pool));
+    seed_default_preset(&storage);
+    storage
+        .save_settings(&AppSettings::default())
+        .expect("settings save");
+
+    let data = TestDataBuilder::default_test()
+        .objectives(vec![
+            Objective {
+                key: "letter_found".to_string(),
+                direction: "Keep pressure around the desk.".to_string(),
+                done_when: Some("The player found the wax-sealed letter.".to_string()),
+                done_by: None,
+                needs: vec![],
+                material: vec![],
+            },
+            Objective {
+                key: "knock_ended".to_string(),
+                direction: "Wait for the knock.".to_string(),
+                done_when: None,
+                done_by: Some("knock_done".to_string()),
+                needs: vec![],
+                material: vec![],
+            },
+        ])
+        .trigger(Trigger {
+            key: "knock_done".to_string(),
+            character_id: None,
+            requirement: None,
+            narration: Some(TriggerNarration {
+                name: "Knock".to_string(),
+                narration_prompt: "Someone knocks.".to_string(),
+            }),
+            repeat: false,
+            room_id: None,
+            region_id: None,
+            loads: TriggerLoads::default(),
+            objective: None,
+            after: None,
+            nudge: None,
+            every: None,
+        })
+        .build();
+    let game_id = data.seed_into(&storage);
+    seed_opening_narration_with_objective(
+        &storage,
+        game_id,
+        &[],
+        ObjectiveProgress::starting(&data.world.objectives, &[]),
+    );
+
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("You glance at the empty desk.")
+            .after_narration(analysis_report(&[], None))
+            .objective_check(r#"[{"key":"letter_found","done":false}]"#)
+            .failed(Role::Trigger)
+            .event_narration("A heavy knock shakes the shutters.")
+            .after_narration(analysis_report(&[], None))
+            .objective_check(r#"[{"key":"letter_found","done":false}]"#)
+            .narration("You lift the wax-sealed letter from beneath the sill.")
+            .after_narration(analysis_report(&[], None))
+            .objective_check(
+                r#"[{"key":"letter_found","done":true,"quote":"You lift the wax-sealed letter from beneath the sill."}]"#,
+            )
+            .narration("I check the lock quietly.")
+            .after_narration(analysis_report(&[], None)),
+    );
+    let writer = GameWriter::new(Arc::clone(&storage));
+    let recorder = make_test_recorder_with_writer(
+        Arc::clone(&model) as _,
+        Arc::clone(&storage),
+        writer.clone(),
+    );
+    let deps = make_test_job_deps(
+        Arc::clone(&storage),
+        Arc::clone(&recorder),
+        configured_runner(recorder),
+    );
+
+    let action = writer
+        .accept(game_id, JobRequest::Action("search the room".to_string()))
+        .expect("action accepts");
+    assert_eq!(Job::run_accepted(action, &deps), JobEnd::Failed);
+
+    let messages = storage.stories().messages(game_id).expect("messages read");
+    let narration_id = messages.last().expect("narration message landed").id;
+
+    let calls_after_action = model.calls_of(Role::ObjectiveCheck);
+    assert_eq!(
+        calls_after_action.len(),
+        1,
+        "Objective check runs after Narration even when its follow-up Event Narration fails"
+    );
+    let narration_check_user = calls_after_action[0].user_prompt();
+    let saved_idx = narration_check_user
+        .find("You glance at the empty desk.")
+        .expect("Objective check reads newly saved Narration");
+    let question_idx = narration_check_user
+        .find("<ObjectiveCheck>")
+        .expect("Objective check question is present");
+    assert!(
+        saved_idx < question_idx,
+        "ObjectiveCheck question sits after story history: {narration_check_user}"
+    );
+    let question_block = &narration_check_user[question_idx..];
+    assert!(
+        !question_block.contains("knock_ended"),
+        "done_by-only Objective is not asked about: {question_block}"
+    );
+    assert!(
+        !narration_check_user.contains("<Objective>"),
+        "Objective check receives no narrator direction block: {narration_check_user}"
+    );
+
+    let retrigger = writer
+        .accept(game_id, JobRequest::Retrigger(narration_id))
+        .expect("retrigger accepts");
+    assert_eq!(Job::run_accepted(retrigger, &deps), JobEnd::Done);
+
+    let checks_after_retrigger = model.calls_of(Role::ObjectiveCheck);
+    assert_eq!(
+        checks_after_retrigger.len(),
+        2,
+        "Objective check runs after Retrigger / Event Narration"
+    );
+    assert!(
+        checks_after_retrigger[1]
+            .user_prompt()
+            .contains("A heavy knock shakes the shutters."),
+        "Retrigger Objective check reads the newly saved Event Narration"
+    );
+
+    let second_action = writer
+        .accept(game_id, JobRequest::Action("check the sill".to_string()))
+        .expect("second action accepts");
+    assert_eq!(Job::run_accepted(second_action, &deps), JobEnd::Done);
+
+    let tail_after_second = storage
+        .stories()
+        .tail(game_id)
+        .expect("tail reads")
+        .expect("tail exists");
+    assert_eq!(
+        model.calls_of(Role::ObjectiveCheck).len(),
+        3,
+        "Objective check runs after second Narration"
+    );
+    assert_eq!(
+        tail_after_second
+            .current_state()
+            .expect("current state exists")
+            .objectives
+            .get("letter_found"),
+        Some(&ObjectiveState::Done {
+            started_at: Some(0),
+            ended_at: Some(tail_after_second.last.id as i64),
+            quote: Some("You lift the wax-sealed letter from beneath the sill.".to_string()),
+        })
+    );
+
+    let impersonate = writer
+        .accept(game_id, JobRequest::Impersonate(None))
+        .expect("impersonate accepts");
+    assert_eq!(Job::run_accepted(impersonate, &deps), JobEnd::Done);
+
+    assert_eq!(
+        model.calls_of(Role::ObjectiveCheck).len(),
+        3,
+        "Impersonate must never run Objective check"
+    );
+}
+
+#[test]
+fn failure_of_quantifier_or_objective_check_does_not_lose_the_other_answer() {
+    use crate::domain::model::map::{MapDef, Overworld, Region};
+    use crate::domain::model::objective::Objective;
+    use crate::domain::model::state::objective_progress::ObjectiveState;
+
+    let pool = DbPool::new(":memory:").expect("in-memory db opens");
+    let storage = Arc::new(Storage::new_sqlite(pool));
+    seed_default_preset(&storage);
+    storage
+        .save_settings(&AppSettings::default())
+        .expect("settings save");
+
+    let map = MapDef {
+        overworld: Overworld {
+            id: "ow".to_string(),
+            name: "World".to_string(),
+            regions: vec![Region {
+                id: "house".to_string(),
+                name: "House".to_string(),
+                rooms: vec![TestMap::room("hall"), TestMap::room("kitchen")],
+            }],
+        },
+    };
+    let data = TestDataBuilder::default_test()
+        .map(map)
+        .characters(vec![TestCharacter::named("carla", "Carla")])
+        .objectives(vec![Objective {
+            key: "key_taken".to_string(),
+            direction: "Keep pressure around the key.".to_string(),
+            done_when: Some("The player took the brass key.".to_string()),
+            done_by: None,
+            needs: vec![],
+            material: vec![],
+        }])
+        .build();
+    let game_id = data.seed_into(&storage);
+    let opening_state = SwipeState {
+        movement: MovementState::at("hall"),
+        scene: SceneState {
+            characters_present: vec!["carla".to_string()],
+        },
+        encounters: Encounters::default(),
+        fired_triggers: BTreeSet::new(),
+        event_record: None,
+        loaded_entries: LoadedEntries::new(),
+        held_by_repeating_triggers: BTreeSet::new(),
+        objectives: ObjectiveProgress::starting(&data.world.objectives, &[]),
+        narration_count: 0,
+        nudge_first_shown: Default::default(),
+    };
+    storage
+        .transaction(game_id, tx_token(), |tx| {
+            tx.insert_message_with_swipes(&Message::new(
+                MessageType::Narration,
+                MessageKind::Narration,
+                Swipe::new(
+                    "You stand in the hall with Carla.",
+                    Maker::WorldOpening,
+                    opening_state,
+                ),
+            ))
+        })
+        .expect("opening seeds");
+
+    let model = Arc::new(
+        ScriptedModel::new()
+            .narration("You step into the kitchen alone.")
+            .after_narration(analysis_report(&[], Some("kitchen")))
+            .failed(Role::ObjectiveCheck)
+            .failed(Role::ObjectiveCheck)
+            .narration("You pocket the brass key.")
+            .failed(Role::Quantifier)
+            .failed(Role::Quantifier)
+            .objective_check(
+                r#"[{"key":"key_taken","done":true,"quote":"You pocket the brass key."}]"#,
+            ),
+    );
+    let writer = GameWriter::new(Arc::clone(&storage));
+    let recorder = make_test_recorder_with_writer(
+        Arc::clone(&model) as _,
+        Arc::clone(&storage),
+        writer.clone(),
+    );
+    let deps = make_test_job_deps(
+        Arc::clone(&storage),
+        Arc::clone(&recorder),
+        configured_runner(recorder),
+    );
+
+    let first = writer
+        .accept(
+            game_id,
+            JobRequest::Action("walk to the kitchen".to_string()),
+        )
+        .expect("first action accepts");
+    assert_eq!(Job::run_accepted(first, &deps), JobEnd::Done);
+
+    let after_first = storage
+        .stories()
+        .tail(game_id)
+        .expect("tail reads")
+        .expect("tail exists");
+    let first_state = after_first.current_state().expect("first state exists");
+    assert_eq!(
+        first_state.movement.current_room_id, "kitchen",
+        "Quantifier room change applies even when Objective check fails"
+    );
+    assert!(
+        first_state.scene.characters_present.is_empty(),
+        "Quantifier character update applies even when Objective check fails"
+    );
+    assert_eq!(
+        first_state.objectives.get("key_taken"),
+        Some(&ObjectiveState::Current {
+            narrations: 1,
+            started_at: 0,
+        }),
+        "failed Objective check leaves Objective current"
+    );
+
+    let second = writer
+        .accept(
+            game_id,
+            JobRequest::Action("take the brass key".to_string()),
+        )
+        .expect("second action accepts");
+    assert_eq!(Job::run_accepted(second, &deps), JobEnd::Done);
+
+    let after_second = storage
+        .stories()
+        .tail(game_id)
+        .expect("tail reads")
+        .expect("tail exists");
+    let second_state = after_second.current_state().expect("second state exists");
+    assert_eq!(
+        second_state.movement.current_room_id, "kitchen",
+        "failed Quantifier keeps the previous room"
+    );
+    assert_eq!(
+        second_state.objectives.get("key_taken"),
+        Some(&ObjectiveState::Done {
+            started_at: Some(0),
+            ended_at: Some(after_second.last.id as i64),
+            quote: Some("You pocket the brass key.".to_string()),
+        }),
+        "Objective check completion and quote apply even when Quantifier fails"
+    );
+}
+
+#[test]
+fn quantifier_and_objective_check_overlap_in_time() {
+    use std::sync::Condvar;
+    use std::time::{Duration, Instant};
+
+    use crate::application::ports::llm_provider::{CallPurpose, LlmCallFailure, LlmCallResult};
+    use crate::domain::model::generation_parameters::CallSettings;
+    use crate::domain::model::objective::Objective;
+    use crate::domain::model::prompt_part::PromptPart;
+
+    struct TimedOverlapModel {
+        entered: (Mutex<usize>, Condvar),
+        windows: Mutex<Vec<(Role, Instant, Instant)>>,
+    }
+
+    impl LlmProvider for TimedOverlapModel {
+        fn model(&self) -> &str {
+            "timed-overlap"
+        }
+
+        fn name(&self) -> &str {
+            "TimedOverlap"
+        }
+
+        fn complete(
+            &self,
+            purpose: CallPurpose,
+            _prompt: &[PromptPart],
+            _settings: &CallSettings,
+        ) -> Result<LlmCallResult, LlmCallFailure> {
+            let CallPurpose::Role(role) = purpose else {
+                panic!("unexpected call purpose: {purpose:?}");
+            };
+            let text = match role {
+                Role::Narrator => "You find the silver compass.".to_string(),
+                Role::Quantifier | Role::ObjectiveCheck => {
+                    let (count_lock, cv) = &self.entered;
+                    let mut count = count_lock.lock().expect("entered count lock");
+                    *count += 1;
+                    cv.notify_all();
+                    let (count, _) = cv
+                        .wait_timeout_while(count, Duration::from_secs(3), |c| *c < 2)
+                        .expect("overlap wait");
+                    assert!(
+                        *count >= 2,
+                        "expected Quantifier and ObjectiveCheck to enter concurrently; entered={}",
+                        *count
+                    );
+                    drop(count);
+
+                    let start = Instant::now();
+                    #[allow(clippy::disallowed_methods)]
+                    // Synchronous blocking stub inside a non-async test: hold both calls open to prove overlap.
+                    std::thread::sleep(Duration::from_millis(120));
+                    let end = Instant::now();
+                    self.windows
+                        .lock()
+                        .expect("windows lock")
+                        .push((role, start, end));
+
+                    if role == Role::Quantifier {
+                        analysis_report(&[], None)
+                    } else {
+                        r#"[{"key":"compass","done":true,"quote":"You find the silver compass."}]"#
+                            .to_string()
+                    }
+                }
+                other => panic!("unexpected role: {other:?}"),
+            };
+            Ok(LlmCallResult {
+                text: text.clone(),
+                stopped_at_limit: false,
+                raw_request_json: "{}".to_string(),
+                raw_response_json: format!("{{\"content\":\"{text}\"}}"),
+                backend_name: self.name().to_string(),
+                model_name: self.model().to_string(),
+                purpose,
+            })
+        }
+    }
+
+    let pool = DbPool::new(":memory:").expect("in-memory db opens");
+    let storage = Arc::new(Storage::new_sqlite(pool));
+    seed_default_preset(&storage);
+    storage
+        .save_settings(&AppSettings::default())
+        .expect("settings save");
+
+    let data = TestDataBuilder::default_test()
+        .objectives(vec![Objective {
+            key: "compass".to_string(),
+            direction: "Hint at the compass.".to_string(),
+            done_when: Some("The player found the silver compass.".to_string()),
+            done_by: None,
+            needs: vec![],
+            material: vec![],
+        }])
+        .build();
+    let game_id = data.seed_into(&storage);
+    seed_opening_narration_with_objective(
+        &storage,
+        game_id,
+        &[],
+        ObjectiveProgress::starting(&data.world.objectives, &[]),
+    );
+
+    let model = Arc::new(TimedOverlapModel {
+        entered: (Mutex::new(0), Condvar::new()),
+        windows: Mutex::new(Vec::new()),
+    });
+    let writer = GameWriter::new(Arc::clone(&storage));
+    let recorder = make_test_recorder_with_writer(
+        Arc::clone(&model) as _,
+        Arc::clone(&storage),
+        writer.clone(),
+    );
+    let deps = make_test_job_deps(
+        Arc::clone(&storage),
+        Arc::clone(&recorder),
+        configured_runner(recorder),
+    );
+
+    let accepted = writer
+        .accept(game_id, JobRequest::Action("search".to_string()))
+        .expect("action accepts");
+    let run_start = Instant::now();
+    assert_eq!(Job::run_accepted(accepted, &deps), JobEnd::Done);
+    let run_elapsed = run_start.elapsed();
+
+    let windows = model.windows.lock().expect("windows lock").clone();
+    assert_eq!(windows.len(), 2, "both analysis calls recorded timings");
+    let (_, q_start, q_end) = windows
+        .iter()
+        .find(|(role, _, _)| *role == Role::Quantifier)
+        .copied()
+        .expect("quantifier timing");
+    let (_, o_start, o_end) = windows
+        .iter()
+        .find(|(role, _, _)| *role == Role::ObjectiveCheck)
+        .copied()
+        .expect("objective check timing");
+
+    let overlap_start = q_start.max(o_start);
+    let overlap_end = q_end.min(o_end);
+    assert!(
+        overlap_start < overlap_end,
+        "Quantifier ({q_start:?}..{q_end:?}) and ObjectiveCheck ({o_start:?}..{o_end:?}) must overlap"
+    );
+    let overlap_ms = (overlap_end - overlap_start).as_millis();
+    eprintln!(
+        "OVERLAP_EVIDENCE q={:.1}ms..{:.1}ms o={:.1}ms..{:.1}ms overlap={overlap_ms}ms total={:.1}ms",
+        (q_start - run_start).as_secs_f64() * 1000.0,
+        (q_end - run_start).as_secs_f64() * 1000.0,
+        (o_start - run_start).as_secs_f64() * 1000.0,
+        (o_end - run_start).as_secs_f64() * 1000.0,
+        run_elapsed.as_secs_f64() * 1000.0,
     );
 }

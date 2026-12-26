@@ -86,6 +86,20 @@
           { "type": "integer", "minimum": 0 },
           { "type": "null" }
         ]
+      },
+      "nudge": {
+        "description": "Optional short note shown to the narrator when this Trigger matches. Mutually exclusive with narration.",
+        "oneOf": [
+          { "type": "string", "minLength": 1 },
+          { "type": "null" }
+        ]
+      },
+      "every": {
+        "description": "Optional repeat interval in Narrations for a nudge Trigger. Needs nudge and must be at least 1.",
+        "oneOf": [
+          { "type": "integer", "minimum": 1 },
+          { "type": "null" }
+        ]
       }
     },
     "required": ["key", "repeat"],
@@ -122,6 +136,31 @@
             "region_id": { "type": "string" }
           },
           "required": ["room_id", "region_id"]
+        }
+      },
+      {
+        "not": {
+          "properties": {
+            "narration": { "type": "object" },
+            "nudge": { "type": "string" }
+          },
+          "required": ["narration", "nudge"]
+        }
+      },
+      {
+        "not": {
+          "allOf": [
+            {
+              "properties": { "every": { "type": "integer" } },
+              "required": ["every"]
+            },
+            {
+              "not": {
+                "properties": { "nudge": { "type": "string" } },
+                "required": ["nudge"]
+              }
+            }
+          ]
         }
       }
     ],

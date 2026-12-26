@@ -27,7 +27,9 @@ fn state_in(room: &str, event_record: Option<EventRecord>) -> SwipeState {
         event_record,
         loaded_entries: LoadedEntries::new(),
         held_by_repeating_triggers: BTreeSet::new(),
-        objective: None,
+        objectives: crate::domain::model::state::objective_progress::ObjectiveProgress::new(),
+        narration_count: 0,
+        nudge_first_shown: Default::default(),
     }
 }
 
@@ -80,7 +82,13 @@ fn settings_with_options(options_always_on: bool) -> GameSettings {
         narrator_mode: NarratorMode::Novel,
         narrative_perspective: NarrativePerspective::Third,
         narrative_tense: NarrativeTense::Past,
-        presets: PresetSelection::new("system", "quantifier", "impersonate", "options"),
+        presets: PresetSelection::new(
+            "system",
+            "quantifier",
+            "objective_check",
+            "impersonate",
+            "options",
+        ),
         options_always_on,
         authors_note: String::new(),
     }

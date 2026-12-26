@@ -47,3 +47,7 @@ Put two changes in place (owner, 2026-11-10, D8 a and D9 of [the decisions](../d
 - Finding 4 of [the engine report](../assets/engine-defects-and-risks.md) and finding 8 of [the story report](../assets/story-damage-and-false-screen.md).
 - `docs/specs/swipe_new.md` has the Retry scenarios. The Retry of the opening has no scenario and no test today.
 - A closed design note says that the opening "cannot be retried" (`work/_closed/turn-state-model/assets/clean-design-glm.md:362`). D9 replaces that sentence.
+
+## Comments
+
+- 2026-12-23: **part 2 (D9) no longer holds.** The owner reversed it on 2026-12-19: a Retry of the opening runs the Quantifier and the game rules, so it can move the player ([go-port ticket 02](../../go-port/issues/02-task-design-the-job-and-busy-state.md), G5; `docs/specs/swipe_new.md` Scenario 31). Only part 1 (D8 a) is open.

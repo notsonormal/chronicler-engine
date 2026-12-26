@@ -1,15 +1,17 @@
 {
     "id": "the_pk_girl",
     "name": "The PK Girl",
-    "description": "Rittersburg is a mid-sized American city, a metropolis of a sort, with a mall, a river, a bridge, a plaza and a park. It is summer, and the nights are cool but not cold. You are a young man with a motorcycle who stopped at Majesty Mall for the best ice cream in town. In an evening a kidnapping drags you into a hunt for a hidden organization, R.O.S.A., and for the sisters it wants: Laurie, who can move things with her mind, and Cassie, who is learning to. Along the way there are other women whose paths cross yours, and a choice of whom to trust.",
+    "description": "Rittersburg is a mid-sized American city, a metropolis of a sort, with a mall, a river, a bridge, a plaza and a park. It is summer, early in the evening, and the air is cool but not cold. You have stopped your motorcycle at Majesty Mall for the best ice cream in town. Something is about to happen…",
     "global_rules": [
         "Rittersburg is a modern American city. The story is a thriller with romance, humor and some violence. It takes place over about three days in the summer, from an evening at Majesty Mall to a sunset at the end of the story, with an epilogue one week later.",
         "Everyone in the story is an adult: Laurie 21, Cassie 18, Monika 22, Ethan 21, Josie 18, Aileen 18, Saffy 18, Bengte 22, Katryn 25 to 30. The story has romance routes, which develop slowly through what {{user}} does and says, and never by default; keep intimate scenes non-explicit.",
-        "PK (psychokinesis) is real in this world and is kept secret by those who have it. R.O.S.A. kidnaps people who have it.",
+        "PK (psychokinesis) is real in this world and is deeply hidden, and R.O.S.A. kidnaps people who have it. The Characters' secrets say who holds it and who hides it. Before a reveal, those who hide it avoid using it in front of {{user}} or strangers unless the situation is truly dangerous or they are really stuck, and only subtle, ambiguous slips escape under sudden fear. An obvious use of PK in front of {{user}} is a shocking break in secrecy, with shock and fear of exposure, never an ordinary event. Afterward the bearer (or Monika, for her) brings it up herself, to explain, apologize, or ask {{user}} to keep the secret, even if {{user}} does not confront her. If PK never broke into the open, nothing is confessed.",
         "{{user}} rides a motorcycle. It cannot run out of gas, and it takes him between the places of the city.",
         "The characters have their own goals and voices. A character never knows what only the narrator knows, and a character's secrets stay hers until she has a reason to tell them.",
         "Do not make jokes about the story being a game, a film or a text adventure."
     ],
+    "story_frame": "This is a thriller about a hidden organization, R.O.S.A., that hunts people with psychokinetic (PK) powers. The conflict comes from R.O.S.A. and the men it hires. You may add R.O.S.A. officers, hired men, or places that serve R.O.S.A.'s goals, as Octal does. Another conspiracy, a murder mystery, organ trading, or a crime with no link to R.O.S.A. does not fit.",
+    "writing_style": "Light and quick. The humor comes from the Characters' banter, not from the narrator's asides. Action scenes are short and physical.",
     "map_file": "map.json",
     "characters_dir": "the_pk_girl",
     "default_room_image": null,
@@ -19,16 +21,16 @@
             "name": "An Evening of Incident (Chapter 1)",
             "description": "The game start: {{user}} stops his motorcycle at Majesty Mall for ice cream, and the kidnapping is about to happen.",
             "starting_room_id": "mall_front",
-            "text": "The tires of your motorcycle roll to a halt on pavement. As you switch off the engine, the hum decreases to a terminal choke that is replaced without interval by the sound of conversation and carefree laughter. Around you people are moving to and from an open double doorway up a ways to the north: the inviting entrance to Majesty Mall.\n\nIt is relatively early in the evening; the air is cool but not cold, and the night is not yet dark. This is that time when friends are wont to meet together and pursue wholesome recreation in and around the grounds of the mall. Having an atmosphere conducive to pleasant joviality, Majesty Mall has always been a popular hangout, especially among the youth of Rittersburg City. Your particular reason for stopping in tonight is to sample again the ice cream served by the best ice cream parlor in town. You came alone, and you know nobody here.",
+            "text": "The tires of your motorcycle roll to a halt on pavement. As you switch off the engine, the hum decreases to a terminal choke that is replaced without interval by the sound of conversation and carefree laughter. Around you people are moving to and from an open double doorway up a ways to the north: the inviting entrance to Majesty Mall.\n\nIt is relatively early in the evening; the air is cool but not cold, and the night is not yet dark. This is that time when friends are wont to meet together and pursue wholesome recreation in and around the grounds of the mall. Having an atmosphere conducive to pleasant joviality, Majesty Mall has always been a popular hangout, especially among the youth of Rittersburg City. Your particular reason for stopping in tonight is to sample again the ice cream served by the best ice cream parlor in town. You came alone, and you know nobody here.\n\nThree young women pass you on their way to the doors. The youngest, a white bow in her hair, tows the shorter of the other two along by the sleeve.\n\n\"Two scoops, Monika. You promised!\"\n\n\"I promised one, Cassie.\"\n\nThe third, golden-haired in a silky blue dress, laughs and follows them in.",
             "characters": [],
-            "objective": "an_evening_at_the_mall"
+            "objectives": ["an_evening_at_the_mall"]
         },
         {
             "id": "the_second_morning",
             "name": "Friends and Clues (Chapter 3)",
             "description": "The morning of day 2 at Monika's house: Cassie is safe, and the clues are Ethan and the plaza.",
             "starting_room_id": "living_room",
-            "text": "You become aware of the sounds and smells of breakfast. It is the second day. Last night you came to Monika's door with Laurie and Cassie, and Monika took you all in without asking a single question that could wait, and gave you her home. Cassie, free from the cellar but not yet from the fear, is awake early and hungry. Monika is in the kitchen, and the table is being laid. Laurie sits with her hands around a cup and thinks about the men who took her sister, and about what they are. She knows nothing about the organization behind them, but Ethan, an old friend from middle school who is good with computers, might be able to find out.",
+            "text": "You become aware of the sounds and smells of breakfast. It is the second day. Last night you came to Monika's door with Laurie and Cassie, and Monika took you all in without asking a single question that could wait, and gave you her home. Cassie, free from the cellar but not yet from the fear, is awake early and hungry. Monika is in the kitchen, and the table is being laid. Laurie sits with her hands around a cup and thinks about the men who took her sister, and about what they are. She knows nothing about the organization behind them, but Ethan, an old friend from middle school who is good with computers, might be able to find out. You know Laurie, Cassie and Monika by name now.",
             "characters": [
                 "laurie",
                 "cassie",
@@ -38,16 +40,20 @@
                 "cassie_taken",
                 "alarm_and_the_shots",
                 "cellar_rescue",
-                "saffy_in_the_side_room"
+                "saffy_in_the_side_room",
+                "second_morning_backstop"
             ],
-            "objective": "ethan_and_rosa"
+            "objectives": [
+                "ethan_and_rosa",
+                "the_plaza"
+            ]
         },
         {
             "id": "laurie_is_gone",
             "name": "Missing (Chapter 6)",
             "description": "Laurie has been taken, and Ethan lies hurt in his apartment: the hunt for the base of R.O.S.A. begins.",
             "starting_room_id": "ethans_den",
-            "text": "Early morning. Yes, things are not right. Coming down the stairs into Ethan's den, you see the chair by the monitor vacant and know immediately that something has happened. Now, in the clutter of the den, the hacker sits with a bandage over a blood-streaked gash on his forehead and another on his shoulder, not fatally serious, but not minor either. The night before, a man with PK powers beat Ethan and made off with Laurie, forcing some odd visor-like band onto her head. Laurie is gone. Cassie and Monika wait at Monika's house, afraid. You have a motorcycle, the name R.O.S.A., and no idea where to go.\n\n\"Keep looking for her,\" says Ethan. \"Please. That man made off with her. Make him regret it!\"",
+            "text": "Early morning. Yes, things are not right. Coming down the stairs into Ethan's den, you see the chair by the monitor vacant and know immediately that something has happened. Now, in the clutter of the den, the hacker sits with a bandage over a blood-streaked gash on his forehead and another on his shoulder, not fatally serious, but not minor either. The night before, a man with PK powers beat Ethan and made off with Laurie, forcing some odd visor-like band onto her head. Laurie is gone. Cassie and Monika wait at Monika's house, afraid. You know Laurie, Cassie, Monika and Ethan, and you have met Katryn, who gave you her name in the cafe, and Octal, who gave you his at the warehouse. You have a motorcycle, the name R.O.S.A., and no idea where to go.\n\n\"Keep looking for her,\" says Ethan. \"Please. That man made off with her. Make him regret it!\"",
             "characters": [
                 "ethan"
             ],
@@ -56,13 +62,16 @@
                 "alarm_and_the_shots",
                 "cellar_rescue",
                 "saffy_in_the_side_room",
+                "second_morning_backstop",
                 "saffy_and_the_drunks",
                 "card_in_the_crowd",
-                "dinner_knock",
+                "the_day_slips_by",
+                "the_evening_passes",
                 "octal_at_the_warehouse",
+                "second_night_backstop",
                 "laurie_gone_ethan_hurt"
             ],
-            "objective": "where_is_the_base"
+            "objectives": ["where_is_the_base"]
         }
     ],
     "default_scenario_id": "an_evening_at_the_mall",

@@ -1,0 +1,3 @@
+<Suggestion>Look closer at the stone wall.</Suggestion>
+<Suggestion>Ask Alec who put you here.</Suggestion>
+<Suggestion>Test the iron door quietly.</Suggestion>

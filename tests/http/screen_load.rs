@@ -387,6 +387,8 @@ async fn rich_screen_app() -> (axum::Router, u64) {
             loads: Default::default(),
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         },
         chronicler_engine::domain::model::trigger::Trigger {
             key: "second_trigger_b".to_string(),
@@ -409,6 +411,8 @@ async fn rich_screen_app() -> (axum::Router, u64) {
             loads: Default::default(),
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         },
     ];
     storage

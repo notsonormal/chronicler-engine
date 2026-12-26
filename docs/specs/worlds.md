@@ -95,7 +95,7 @@ Given a fresh app state
 When the client GET /fragment/worlds/new
 Then the response status is "200 OK"
 And the body is a form that posts to /worlds
-And the form holds an input named for each field that the create route reads: key, name, description, global_rules, default_room_image, map_json, scenarios_json and options_always_on
+And the form holds an input named for each field that the create route reads: key, name, description, global_rules, story_frame, writing_style, default_room_image, map_json, scenarios_json and options_always_on
 And the form holds the narrator_mode, narrative_perspective and narrative_tense selects
 And the form shows the hint "New Games in this World start with this Narrator Mode, Perspective and Tense."
 And the form holds no fieldset and no legend
@@ -334,12 +334,25 @@ Then the response is a 200 with an empty body
 And the stored World keeps its Triggers and its Lorebook
 ```
 
-#### Scenario 25: A World update keeps its Objectives and the Objective of a Scenario
+#### Scenario 25: A World update keeps its Objectives (with `needs` and `material`) and each Scenario's `objectives` list
 
 ```gherkin
-Given a seeded World with Objectives and a Scenario that names one of them
+Given a seeded World with Objectives carrying `needs` and `material`, and a Scenario whose `objectives` list names starting Objectives
 When the client POST /worlds/{key} with the full World form
 Then the response is a 200 with an empty body
-And the stored World keeps its Objectives
-And its Scenario still names the Objective
+And the stored World keeps its Objectives with their `needs` and `material`
+And its Scenario keeps its `objectives` list
+```
+
+#### Scenario 26: Story frame and Writing style save and show in the World edit form
+
+```gherkin
+Given a seeded World
+When the client POST /worlds/{key} with story_frame and writing_style text
+Then the response is a 200 with an empty body
+And the stored World holds both texts
+And GET /worlds/{key}/edit displays both texts in their textareas
+When the client POST /worlds with a new key and story_frame and writing_style text
+Then the response is a 200 with an empty body
+And the created World holds both texts
 ```

@@ -11,7 +11,7 @@ from ``data/settings.json`` by its id; ``--reasoning-effort`` replaces its effor
 trial, and ``trial.json`` records the effort that was sent. The trial stops at
 ``--budget`` dollars (default 2) and reports how far it got; the same command continues it.
 ``--repeats`` defaults to 1. Run 3 only when a decision depends on a difference of a few
-cases, because two answers to the same request differ by about that much (owner, 2026-12-19).
+cases, because two answers to the same request differ by about that much.
 
     python scripts/eval/loop.py run --cases quantifier-issue73 \\
         --connection opencode-go-deepseek-v4.1-flash --reasoning-effort none \\
@@ -54,6 +54,13 @@ labels of their source set, and ``cases freeze`` freezes the copy. ``score`` joi
 the ``parts`` form (``objective_scoring.py``). ``ends`` reads trials of an ``objective`` set and
 writes the end of each Objective in each version (``objective_ends.py``).
 
+``run --stop-at-first-yes`` stops asking about each Objective of an ``objective`` case set, in one
+version and one repeat, after its first "yes". Each Objective of a case forms a chain in Message
+order, keyed by pack, Objective id, sentence, version and repeat, so a yes in one chain never closes
+another. The cases after a chain's first yes are recorded as skipped, not answered. It refuses other
+kinds and the ``parts`` form. The scores for each call then cover only the calls up to each first
+"yes".
+
 ``agreement`` scores one checker against the frozen reference labels of a judge-reference
 case set and prints its row of judges.md (``agreement.py``); it replays nothing, and it
 judges each case ``--repeats`` times (default 3), because one run of a judge is noise.
@@ -94,6 +101,7 @@ import agreement  # noqa: E402
 import case_builders  # noqa: E402
 import case_sets  # noqa: E402
 import evidence  # noqa: E402
+import first_yes  # noqa: E402
 import full_story_quantifier  # noqa: E402
 import objective_cases  # noqa: E402
 import objective_ends  # noqa: E402
@@ -106,6 +114,7 @@ import token_use  # noqa: E402
 from errors import EvalError  # noqa: E402
 from full_story import pack_folder_of_case  # noqa: E402
 from files import jsonl_text, read_jsonl, write_jsonl, read_jsonl_if_present, sha256_of_text  # noqa: E402
+from objective_request import PARTS  # noqa: E402
 import ticket03_reference  # noqa: E402
 import ticket07_reference  # noqa: E402
 from provider import OpenCodeGo, read_key  # noqa: E402
@@ -192,7 +201,19 @@ def cmd_run(args, make_ctx=make_context, out=print):
     active_kinds = sorted({case["kind"] for case in case_set.cases})
     versions = version_files.load_versions(args.versions)
     refuse_preset_on_other_kinds(versions, case_set.cases)
+    stop_at_first_yes = args.stop_at_first_yes
+    if stop_at_first_yes:
+        if active_kinds != ["objective"]:
+            raise LoopError(
+                f"--stop-at-first-yes takes only objective cases; the cases hold the kinds {', '.join(active_kinds)}"
+            )
+        parts_versions = [version.name for version in versions if version.form == PARTS]
+        if parts_versions:
+            raise LoopError(
+                f"--stop-at-first-yes does not support the parts form (version {', '.join(parts_versions)})"
+            )
     jobs = replay.build_jobs(case_set, versions, args.repeats, args.seed, args.max_tokens)
+    chains = first_yes.build_plan(case_set, jobs) if stop_at_first_yes else None
     staleness = request_staleness.check_case_set(case_set, active_kinds)
     folder = trial_folder(args)
     role = case_set.cases[0]["role"]
@@ -209,6 +230,7 @@ def cmd_run(args, make_ctx=make_context, out=print):
         "connection": connection,
         "repeats": args.repeats,
         "max_tokens_replaced_by": args.max_tokens,
+        "stop_at_first_yes": stop_at_first_yes,
         "kinds": args.kinds,
         "seed": args.seed,
         "budget": args.budget,
@@ -221,7 +243,7 @@ def cmd_run(args, make_ctx=make_context, out=print):
     for line in staleness.warning_lines():
         out(line)
     ctx = make_ctx(args.trial, role, args.budget, spent_in(folder))
-    report = replay.run_jobs(folder, jobs, ctx, connection, args.workers)
+    report = replay.run_jobs(folder, jobs, ctx, connection, args.workers, chains=chains)
     out(f"trial folder: {folder}")
     for line in report.lines():
         out(line)
@@ -457,7 +479,6 @@ FULL_STORY_DESCRIPTION = (
 
 
 def derived_set_source(args, source_set, description):
-    """The source of a set built from another set: its commit and its source, unless the command names them."""
     args.source_commit = args.source_commit or source_set.meta["source_commit"]
     args.source_commit_basis = args.source_commit_basis or (
         f"inherited from {source_set.name}: {source_set.meta['source_commit_basis']}"
@@ -552,6 +573,11 @@ def parser():
     run.add_argument("--seed", type=int, default=replay.DEFAULT_SEED)
     run.add_argument("--kinds", help="replay only the cases of these comma-separated kinds")
     run.add_argument("--limit", type=int, help="replay only the first N cases, for a smoke replay")
+    run.add_argument(
+        "--stop-at-first-yes",
+        action="store_true",
+        help="stop asking about each Objective of an objective case set after its first yes",
+    )
     run.add_argument("--out", help="the trial folder; default the evidence folder of the trial")
     run.set_defaults(handler=cmd_run)
 

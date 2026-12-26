@@ -22,3 +22,13 @@ Source: new-worlds tickets 19 and 24. The owner accepted it on 2026-12-19 (propo
 
 - **A timeout for each kind of call.** A Narration needs much longer than a short JSON answer. The timeouts wait for the call times that this issue records.
 - **Rust now or the Go port.** The go-port map holds back features that change what the player sees until after the switch.
+
+## Comments
+
+### 2026-12-24 — More evidence, and two more causes
+
+The [test and trial audit](../../wiki/reports/test-and-trial-audit-2026-12-23.md) counted 9 of 92 stored Games that stopped early. Three stopped on a 429, two on a 503 and two on an empty answer. This issue covers the 429 only.
+
+- **Open:** does the same retry also cover a 503 and an empty answer? Recommended: yes, because they were as common as the 429 and a new try is the normal remedy.
+- `scripts/trial.py` gets no retry of its own. A retry in the engine serves the player and the trials.
+- Go has no retry either (known, `chronicler-engine-go@ad4735d`: `internal/adapters/llm/llm_test.go` expects one attempt).

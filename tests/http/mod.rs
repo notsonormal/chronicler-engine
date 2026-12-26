@@ -3,6 +3,7 @@ mod test_utils;
 pub use test_utils::TEST_PERSONA;
 
 mod actions;
+mod actions_rooms;
 mod answer_words;
 mod autoplay;
 mod changes;

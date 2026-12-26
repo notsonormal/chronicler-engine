@@ -31,7 +31,7 @@ A World with no Game gets one through
 
 ## Schema Files
 
-`validate-data` checks the World, map, Trigger, Lorebook, Character, Persona and settings files against the JSON Schema files under `data/schemas/`. The schemas name the fields of each file and refuse other fields. A Persona file uses the Character schema without the fields that only a Character has. Trigger files must keep unique keys within their World, and Lorebook files must keep unique Character mode and lore entry keys. `validate-data` fails on invalid Scenario fired Triggers, Lorebook Character modes, or Trigger entry loads. It warns on missing Trigger Character, Room, or Region references, unreachable keyed entries, or always-on entries in Trigger loads.
+`validate-data` checks the World, map, Trigger, Lorebook, Objectives, Character, Persona and settings files against the JSON Schema files under `data/schemas/`. The schemas name the fields of each file and refuse other fields. A Persona file uses the Character schema without the fields that only a Character has. Trigger files must keep unique keys within their World, and Lorebook files must keep unique Character mode and lore entry keys. `validate-data` fails on invalid Scenario fired Triggers, Lorebook Character modes, or Trigger entry loads. It warns on missing Trigger Character, Room, or Region references, unreachable keyed entries, or always-on entries in Trigger loads.
 
 ## Invariants Outside the Schemas
 

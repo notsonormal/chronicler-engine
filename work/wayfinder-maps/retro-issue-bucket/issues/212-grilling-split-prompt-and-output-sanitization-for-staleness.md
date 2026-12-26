@@ -1,7 +1,7 @@
 # `src/application/prompting/sanitize.rs` mixes prompt and output sanitization, causing false eval staleness warnings
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -19,3 +19,7 @@ Source: `/retro` 2026-12-16 of the `prompt-evals-2` tickets 05–06 session (`5a
 
 - **A.** Move `sanitize_llm_output` (and `json_object_in`) to its own module, keeping `src/application/prompting/sanitize.rs` for outgoing `sanitize_prompt` only.
 - **B.** Leave `sanitize.rs` as one file and accept occasional output-sanitization commits in `request_code_changed_since_set`.
+
+## Answer
+
+Closed on 2026-12-23 (owner): already fixed or settled. `sanitize_llm_output` has left the Rust file. In Go the two are in different packages. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-retro.md`.

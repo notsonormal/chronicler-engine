@@ -576,3 +576,14 @@ When the writer answers and the Job ends
 And the client sends POST /action with command="look"
 Then the Action is accepted
 ```
+
+#### Scenario 45: The story memory writer call turns reasoning off
+
+```gherkin
+Given a Game whose story is longer than the history space of its Connection
+And a Narration Connection whose reasoning effort is "low" and whose Max output tokens is 700
+When the client sends POST /action with command="look"
+Then the story memory writer call has reasoning turned off
+And the story memory writer call carries an output token limit of 700 tokens
+And the narrator call carries reasoning effort "low"
+```

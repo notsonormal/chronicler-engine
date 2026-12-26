@@ -168,7 +168,10 @@ class StoryTests(unittest.TestCase):
             "narration",
             "<p>A bell rings.</p>",
             2,
-            header='<span class="event-header">The bell</span><span class="event-timestamp">- 10:40</span>',
+            header=(
+                '<span class="header-end"><span class="event-header"><span class="visually-hidden">Event: </span>'
+                'The bell</span><span class="event-timestamp">- 10:40</span></span>'
+            ),
         )
 
         self.assertEqual(

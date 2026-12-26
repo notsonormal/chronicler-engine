@@ -1,7 +1,7 @@
 # Fix the four bad comments
 
 Type: task (AFK)
-Status: open
+Status: resolved
 Blocked by: none
 
 ## Question
@@ -22,3 +22,7 @@ The four findings, with evidence, are in the [report](../assets/REPORT.md) ("Sta
 - The four comments are fixed and the dead exemption entries are gone.
 - `python build.py guardrails` and `python build.py clippy` pass, and their log tails are pasted in the answer.
 - The owner approves the diff. Do not commit without that approval.
+
+## Answer
+
+Closed on 2026-12-23 (owner): only the Rust version has this problem, and the Go port replaces it. The named test file and the dead entries are already gone. The Cargo comment is left. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-rest.md`.

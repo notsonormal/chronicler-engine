@@ -6,18 +6,20 @@ The one wiki of this repo. `work-streams/` consolidates the maps, one-off issues
 
 - [Long-term memory](work-streams/long-term-memory.md): closed memory maps, follow-on card and memory issues, and core memory write boundaries.
 - [Test quality](work-streams/test-quality.md): open and closed test-quality maps, related reports, and the spec-first and mutation-testing rules.
-- [Build and test speed](work-streams/build-and-test-speed.md): the open `language-port` map (Port Chronicler to Go), `test-suite-lean`, open speed issues, closed slot/test/guardrail issues, and related reports.
+- [Build and test speed](work-streams/build-and-test-speed.md): the open `language-port` map (Port Chronicler to Go), the closed `go-gate-speed` map (Make the Go gate fast), `test-suite-lean`, open speed issues, closed slot/test/guardrail issues, and related reports.
 - [Future states](work-streams/future-states.md): the standing `future-states` map, graduated `rewrite` map, and initial exploration issues.
 - [State charts and state machines](work-streams/state-charts.md): the four TLA+ and state-machine maps, the `turn-flow` handoff, and the verification split by failure class.
-- [Agent workflow review](work-streams/agent-workflow.md): external Infinitary/Pocock comparison pointers, issue 90, and the 2026-12-14 owner directions on maps and wiki rulings.
 - [Turn flow and failure feedback](work-streams/turn-flow.md): the `turn-flow` map, ten consolidated closed issues, sibling boundaries, and the streaming seam.
 - [Prompt evals](work-streams/prompt-evals.md): the closed `prompt-evals` map, the open `prompt-evals-2` loose ends, the on-hold `jev-quantifier` map, closed issues 88 and 89, and open prompt issue 93.
+- [Implementer evals](work-streams/implementer-evals.md): the open `implementer-evals` map (compare models for the implementer roles), the trial of 2026-12-04 that it builds on, and the December comparison data.
 - [New worlds](work-streams/new-worlds.md): the open new-worlds map, its asset packs and The PK Girl evidence, related maps, and the lorebook design now in build.
 - [Dashboard UI](work-streams/dashboard-ui.md): the 2026-12-14 UI review and its fixes map, the `story-log`, `dashboard-design`, `rewrite` and `character-and-persona-editor` maps, and where each finding went.
+- [Code visualizer](work-streams/code-visualizer.md): the closed `code-visualizer` map, retired call-stack/benchmark lessons, unified 3-view app (`code-map@84ee3d5`: Package Map, Live Trace, TLA+ State Models), and two `chronicler-engine-go@ad4735d` structural findings.
 
 ## Reports
 
 - [Audits](reports/audits.md): every audit from 2026-08-12 to 2026-12-05, recurring problems across audits, and what waited on 2026-12-06.
+- [Test and trial audit, 2026-12-23](reports/test-and-trial-audit-2026-12-23.md): how the test runs, the story trials and the tests themselves did over two weeks, from raw logs. Runs are honest, the 171 s Go gate leaves out trace validation, whole-Game trials rest on too few Games, and 3 of 40 Go tests cannot fail.
 - [Oversight check, 2026-12-12](reports/oversight-check-2026-12-12.md): review coverage (86–97 % of Nov–Dec commits), comment-fixer yield, flat code-quality metrics, and cross-branch architecture drift.
 - [Harness calibration, 2026-12](reports/harness-calibration-2026-12.md): follow-up to "Unhobbling agent harnesses", issues 72 and 73, Prompt evals move (2026-12-10), the 2026-12-13 Opus quota audit plus `judge-hydrogen` calibration, and a 2026-12-15 update (map closed, reader now `judge-sonnet`).
 - [Integration and browser test review, 2026-12-13](reports/test-suite-review-2026-12-13.md): full inventory, runtime breakdown (`browser` 200–228 s across 49 Chromium spawns, `integration` 21–30 s uncontended), bloat findings, and `validate_feature_spec.py` ratchet diagnosis at `1ba2812b`.

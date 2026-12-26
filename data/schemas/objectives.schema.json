@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "World Objectives",
-  "description": "Ordered list of Objectives belonging to a World in Chronicler Engine. The first is current when a Game starts, unless its Scenario names another.",
+  "description": "List of Objectives belonging to a World in Chronicler Engine. Each Objective names the Objectives it needs before becoming current, and the lore entries in material that load when it becomes current. The list order sets the order of directions in the prompt.",
   "type": "array",
   "items": {
     "type": "object",
@@ -17,7 +17,7 @@
         "minLength": 1
       },
       "done_when": {
-        "description": "A sentence in the past tense that the Quantifier confirms or denies after a Narration. Exclusive with done_by.",
+        "description": "A sentence in the past tense that the Objective call confirms or denies after a Narration. Exclusive with done_by.",
         "type": "string",
         "minLength": 1
       },
@@ -25,6 +25,18 @@
         "description": "The key of a Trigger whose firing ends the Objective. Exclusive with done_when.",
         "type": "string",
         "minLength": 1
+      },
+      "needs": {
+        "description": "Keys of Objectives that must be done or skipped before this Objective becomes current.",
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 },
+        "default": []
+      },
+      "material": {
+        "description": "Keys of lore entries loaded when this Objective becomes current.",
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 },
+        "default": []
       }
     },
     "required": ["key", "direction"],

@@ -40,7 +40,7 @@ Three operations keep it alive:
 
 Write history, not live code state or binding rules. Leave code behaviour and active rules to the code, specs, standing docs, maps, and issues.
 
-- Date decisions, findings, and context entries: "On 2026-12-14, the owner decided..."
+- Date decisions, findings, and context entries.
 - When a claim concerns code, cite the commit it was true at, with its repo: "As of `chronicler-engine@9aa2eb1e`, `wayfinder` defines the `build` ticket type."
 - On `reports/`, when newer findings supersede earlier ones, add a dated update. Edit `work-streams/` pages in place, keeping only live pointers and durable cross-stream context, and leave commit and answer history to `git log` and the linked tickets.
 

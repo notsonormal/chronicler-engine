@@ -10,7 +10,9 @@ use chronicler_engine::domain::model::agent::Role;
 use chronicler_engine::domain::model::game::GameId;
 use chronicler_engine::domain::model::lorebook::{CharacterMode, EntryMode, LoreEntry, Lorebook};
 use chronicler_engine::domain::model::message::Message;
-use chronicler_engine::domain::model::settings::{LlmConnection, DEFAULT_MAX_OUTPUT_TOKENS};
+use chronicler_engine::domain::model::settings::{
+    LlmConnection, ReasoningEffort, DEFAULT_MAX_OUTPUT_TOKENS,
+};
 use chronicler_engine::domain::model::trigger::ComparisonOperator;
 use chronicler_engine::domain::model::world::WorldCard;
 use chronicler_engine::test_support::{
@@ -526,6 +528,49 @@ async fn test_a_writer_call_under_no_max_output_asks_for_the_default_of_a_wide_w
     assert_eq!(
         writer.settings.max_tokens, DEFAULT_MAX_OUTPUT_TOKENS,
         "no Max output and a wide window leave the writer the default Max output"
+    );
+}
+
+// [docs/specs/story_memory.md] SCENARIO: 45
+#[tokio::test]
+async fn test_the_writer_call_turns_reasoning_off() {
+    let model = Arc::new(
+        ScriptedModel::new()
+            .story_memory(scene(FIRST_ENTRY))
+            .turn("You look around."),
+    );
+    let connection = LlmConnection {
+        max_output_tokens: Some(700),
+        max_history_tokens: ONE_CUT.history,
+        reasoning_effort: Some(ReasoningEffort::Low),
+        ..story_connection(Some(ONE_CUT.window))
+    };
+    let (app, state, storage, game) = padded_story_app_over(
+        Arc::clone(&model),
+        connection,
+        TestDataBuilder::default_test().build(),
+        empty_sqlite_storage(),
+        ONE_CUT.padding,
+    );
+    let story = StoryApp::of(model, app, state, storage, game);
+
+    let calls = story.calls_of_action("look").await;
+    let writer = of_role(&calls, Role::StoryMemory);
+    let narrator = of_role(&calls, Role::Narrator);
+
+    assert_eq!(
+        writer.settings.reasoning_effort,
+        Some(ReasoningEffort::Off),
+        "the writer call turns reasoning off"
+    );
+    assert_eq!(
+        writer.settings.max_tokens, 700,
+        "the writer call keeps the Max output tokens of the Connection"
+    );
+    assert_eq!(
+        narrator.settings.reasoning_effort,
+        Some(ReasoningEffort::Low),
+        "the narrator call keeps the reasoning effort of the Connection"
     );
 }
 

@@ -1,7 +1,7 @@
 # Keep each Character present once, also when the Quantifier names it twice
 
 Type: task (AFK, decide and do)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -35,3 +35,5 @@ A model can write this answer at any time, so this is real play (inferred). The 
 ## Answer
 
 **Go port note (2026-12-20):** Closed for Go in [go-port ticket 04](../../go-port/issues/04-build-rework-the-first-slice.md) (S1, Go `main` `fa87eed`): `quantifier.Read` and `rules.Apply` deduplicate `CharactersPresent`, with unit tests verifying a repeated Character id increments `times_met` once. Rust remains untouched until the switch.
+
+Closed on 2026-12-23 (owner): already fixed or settled. The Quantifier reading and the rule step both drop a repeated Character. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-audits.md`.

@@ -43,10 +43,10 @@ fn test_quantifier_retry_on_low_confidence() {
             persona: &TestPersona::standard(),
         },
         all_known_characters: &all_characters,
+        all_regions: &[],
         all_rooms: &[],
         latest_message: "I look around.",
         quantifier_prompt_override: None,
-        objective_done_when: None,
     };
 
     let recorder = make_test_recorder(Arc::new(MockBackend::default().with_prompt_responses(
@@ -78,10 +78,10 @@ fn test_quantifier_no_retry_when_high_confidence() {
             persona: &TestPersona::standard(),
         },
         all_known_characters: &all_characters,
+        all_regions: &[],
         all_rooms: &[],
         latest_message: "I look around.",
         quantifier_prompt_override: None,
-        objective_done_when: None,
     };
 
     let recorder = make_test_recorder(Arc::new(MockBackend::default().with_prompt_responses(
@@ -169,7 +169,7 @@ fn determine_characters_with_settings(
         characters: &characters,
         present: scene_characters.to_vec(),
         loaded_entries: crate::domain::model::lorebook::LoadedEntries::none(),
-        objective: None,
+        current_objectives: vec![],
     };
     let input = HookInput {
         text: Some(latest_message),
@@ -331,10 +331,10 @@ fn test_quantifier_retry_on_llm_error() {
             persona: &TestPersona::standard(),
         },
         all_known_characters: &all_characters,
+        all_regions: &[],
         all_rooms: &[],
         latest_message: "I look around.",
         quantifier_prompt_override: None,
-        objective_done_when: None,
     };
 
     let recorder = recorder_with(Arc::new(
@@ -358,9 +358,10 @@ fn test_the_request_lists_the_added_rooms_after_the_map_rooms_in_id_order() {
         .into_iter()
         .map(|id| {
             let name = id.trim_start_matches("added_").replace('_', " ");
+            let region = (id == "added_b_cellar").then(|| "test_region".to_string());
             (
                 id.to_string(),
-                Room::added(id.to_string(), &name, "d", None),
+                Room::added(id.to_string(), &name, "d", region),
             )
         })
         .collect();
@@ -374,7 +375,7 @@ fn test_the_request_lists_the_added_rooms_after_the_map_rooms_in_id_order() {
         characters: &characters,
         present: vec![],
         loaded_entries: crate::domain::model::lorebook::LoadedEntries::none(),
-        objective: None,
+        current_objectives: vec![],
     };
     let story: Vec<StoryRow> = Vec::new();
     let input = HookInput {
@@ -405,6 +406,38 @@ fn test_the_request_lists_the_added_rooms_after_the_map_rooms_in_id_order() {
         ids,
         [room.id.as_str(), "added_a_chandlery", "added_b_cellar"]
     );
+    assert!(
+        system.contains(
+            "<AvailableRegions>\n  <Region id=\"test_region\" name=\"Test Region\"/>\n</AvailableRegions>"
+        ),
+        "the request lists the Regions of the map: {system}"
+    );
+    let room_line = |id: &str| {
+        rooms_block
+            .lines()
+            .find(|line| line.contains(&format!("id=\"{id}\"")))
+            .unwrap_or_else(|| panic!("a line for {id}: {rooms_block}"))
+            .trim()
+            .to_string()
+    };
+    assert_eq!(
+        room_line(&room.id),
+        format!(
+            "<Room id=\"{}\" name=\"{}\" region=\"test_region\"/>",
+            room.id, room.name
+        ),
+        "a map Room carries the Region that holds it"
+    );
+    assert_eq!(
+        room_line("added_b_cellar"),
+        "<Room id=\"added_b_cellar\" name=\"b cellar\" region=\"test_region\"/>",
+        "an added Room carries its own Region"
+    );
+    assert_eq!(
+        room_line("added_a_chandlery"),
+        "<Room id=\"added_a_chandlery\" name=\"a chandlery\"/>",
+        "an added Room outside every Region carries none"
+    );
 }
 
 #[test]
@@ -423,10 +456,10 @@ fn test_cut_quantifier_retries_then_degrades_and_empty_json_list_stays_valid() {
             persona: &TestPersona::standard(),
         },
         all_known_characters: &all_characters,
+        all_regions: &[],
         all_rooms: &[],
         latest_message: "I look around.",
         quantifier_prompt_override: None,
-        objective_done_when: None,
     };
 
     let storage = Arc::new(Storage::new_in_memory());

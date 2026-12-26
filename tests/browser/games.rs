@@ -11,7 +11,8 @@ async fn create_presets_named(page: &playwright_rs::Page, prefix: &str) {
             r#"async (prefix) => {
                 const answers = [];
                 for (const [type, label] of [['system', 'System'], ['quantifier', 'Quantifier'],
-                        ['impersonate', 'Impersonate'], ['options', 'Options']]) {
+                        ['objective_check', 'Objective check'], ['impersonate', 'Impersonate'],
+                        ['options', 'Options']]) {
                     const body = new URLSearchParams({
                         name: `${prefix} ${label}`,
                         instructions: 'Made by a Game settings check.',
@@ -51,7 +52,7 @@ struct FormValues<'a> {
     narrative_tense: &'a str,
     options_always_on: bool,
     authors_note: &'a str,
-    presets: [&'a str; 4],
+    presets: [&'a str; 5],
 }
 
 /// Narrator Mode goes first because its change sets Perspective and presets.
@@ -71,7 +72,7 @@ const FILL_FORM: &str = r#"(values) => {
     form.elements.authors_note.value = values.authors_note;
     const advanced = form.querySelector('details.game-settings-advanced');
     if (!advanced.open) advanced.querySelector('summary').click(); // settle-guard-exempt: the summary carries no hx attribute.
-    const names = ['system_preset_id', 'quantifier_preset_id', 'impersonate_preset_id', 'options_preset_id'];
+    const names = ['system_preset_id', 'quantifier_preset_id', 'objective_check_preset_id', 'impersonate_preset_id', 'options_preset_id'];
     for (const [index, name] of names.entries()) {
         const option = Array.from(form.elements[name].options)
             .find((each) => each.textContent.trim() === values.presets[index]);
@@ -91,7 +92,7 @@ const READ_FORM: &str = r#"() => {
         narrative_tense: form.elements.narrative_tense.value,
         options_always_on: form.elements.options_always_on.checked,
         authors_note: form.elements.authors_note.value,
-        presets: ['system_preset_id', 'quantifier_preset_id', 'impersonate_preset_id', 'options_preset_id'].map(label),
+        presets: ['system_preset_id', 'quantifier_preset_id', 'objective_check_preset_id', 'impersonate_preset_id', 'options_preset_id'].map(label),
     });
 }"#;
 
@@ -194,7 +195,7 @@ const WORLD_DEFAULTS: &str = r#"(world_key) => {
         narrative_tense: settings.narrative_tense,
         options_always_on: settings.options_always_on === 'true',
         authors_note: settings.authors_note ?? '',
-        presets: ['system_preset_id', 'quantifier_preset_id', 'impersonate_preset_id', 'options_preset_id']
+        presets: ['system_preset_id', 'quantifier_preset_id', 'objective_check_preset_id', 'impersonate_preset_id', 'options_preset_id']
             .map(name_of),
     });
 }"#;
@@ -262,6 +263,7 @@ async fn check_the_game_settings_dialog_shows_the_game_settings_and_a_save_write
         presets: [
             "First System",
             "First Quantifier",
+            "First Objective check",
             "First Impersonate",
             "First Options",
         ],
@@ -320,6 +322,7 @@ async fn check_the_game_settings_dialog_shows_the_game_settings_and_a_save_write
         presets: [
             "Second System",
             "Second Quantifier",
+            "Second Objective check",
             "Second Impersonate",
             "Second Options",
         ],
@@ -396,6 +399,7 @@ async fn check_start_new_game_makes_the_active_game_with_the_typed_name_and_the_
         presets: [
             "Chosen System",
             "Chosen Quantifier",
+            "Chosen Objective check",
             "Chosen Impersonate",
             "Chosen Options",
         ],

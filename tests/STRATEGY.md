@@ -165,7 +165,9 @@ To place a new UI test, ask these questions in order.
 **If two tiers fit, use the lower one.** **Check:** review-only.
 
 **Layout-only checks.** A check that asserts only computed style, size or
-position goes in `tests/browser/stub/layout.rs`. It has no spec scenario.
+position goes in `tests/browser/stub/layout.rs`, or in `layout_dialog.rs` when it
+measures the edit dialog. It has no spec scenario. Another input of the same rule
+extends the existing check.
 **Check:** review-only.
 
 **Stub-tier shape.** A tier-2 test is an `async fn check_*(page, stub)` that a
@@ -242,9 +244,9 @@ number and a line that names the wrong spec file are review-only.
 - a test under `tests/http/` or `tests/browser/` has no tag and no declared
   exemption. The script lists each exemption with its reason.
 
-Two stub-tier files carry no tag. `TAG_EXEMPT_FILES` lists them:
+Three stub-tier files carry no tag. `TAG_EXEMPT_FILES` lists them:
 
-- `layout.rs` holds the layout-only checks. They have no spec scenario and no
-  HTTP surface.
+- `layout.rs` and `layout_dialog.rs` hold the layout-only checks, the second
+  one those of the edit dialog. They have no spec scenario and no HTTP surface.
 - `htmx_events.rs` holds the probes of the vendored htmx event contract. They
   pin the library that the page relies on, not a scenario.

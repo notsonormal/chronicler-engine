@@ -59,12 +59,15 @@ All six tabs of the dashboard follow one chosen direction and one `DESIGN.md`. E
 
 <!-- the index — one line per closed ticket: enough to judge relevance, then zoom the link for the detail the ticket holds -->
 
+- **Closed on 2026-12-23 (owner), from the retro of 2026-12-22.** Already fixed or settled: [05](issues/05-find-the-generation-facts.md), [07](issues/07-the-action-area.md); only in the Rust version, which the Go port replaces: [01](issues/01-set-up-the-branch.md). Each ticket's Answer has the reason.
+
 ## Not yet specified
 
 - **The layouts of the five other tabs.** They graduate after [Score the five other tabs](issues/02-score-the-other-tabs.md) and [Decide the navigation and what a released player sees](issues/09-navigation.md): one ticket per tab or per group of tabs, from their scores and their place in the navigation.
 - **Reader settings.** Both reference apps let the reader set the text width and size. After [Write `DESIGN.md`](issues/04-write-design-md.md), decide whether one fixed default is enough.
 - **The first view of a new Game, and help for a stranger.** The critique did not see a new Game with only the opening Narration, and it scored help at 1 of 4. The navigation decision shows where help and the first-run state belong. On 2026-12-06 the owner kept the auto-made Game at first start, and [Game management](../../_closed/game-management/map.md) owns the default World of the New Game dialog. Where the Game management controls live came back to [the navigation ticket](issues/09-navigation.md) on 2026-12-08.
 - **A copy pass.** Player words for every label and message ("Enter an action…", "Retrigger Event", status lines), after the layouts settle (`/impeccable clarify`).
+- **A cost line or a confirmation before an Autoplay run.** One click starts 10 paid Cycles. Left over from [the action area ticket](issues/07-the-action-area.md), whose other parts are built.
 - **The final check.** Re-run `/impeccable critique` on all six tabs with the fixed method, and run the test with a person (Notes). Both become tickets when the last build ticket exists.
 
 ## Out of scope

@@ -1,7 +1,7 @@
 # Browser tests still poll `edit-dialog.open` directly instead of `support::wait_until_dialog_closed`
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -23,3 +23,7 @@ Source: `/retro` 2026-12-15 of the `wsl-build-slots` build (coordinator `5e62d89
 - **A.** Migrate post-close `edit-dialog` waits in `tests/browser/` to `wait_until_dialog_closed`, and add a guardrail in `tests/infrastructure/guardrails/structure.rs` banning raw `edit-dialog.open` checks (with an exemption comment where asserting "stays open") and local `fn wait_until_dialog_closed` definitions.
 - **B.** Migrate only post-close `edit-dialog.open` waits in `tests/browser/stub/` to `support::wait_until_dialog_closed` without adding a new guardrail.
 - **C.** Leave remaining files as-is until a check flakes (`Won't do` 92 pattern).
+
+## Answer
+
+Closed on 2026-12-23 (owner): only the Rust version has this problem, and the Go port replaces it. The Go Playwright tests read `.open` only for `<details>` elements, never for the dialog. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-retro.md`.

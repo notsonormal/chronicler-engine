@@ -3,7 +3,7 @@ use crate::application::agents::room_context::AgentRoomContext;
 use super::prompt::QuantifierPromptBuilder;
 use crate::test_support::fixtures::TestPersona;
 use crate::test_support::quantifier::{make_history, make_character, make_room};
-use super::types::{QuantifierPromptContext, RoomInfo};
+use super::types::{QuantifierPromptContext, RegionInfo, RoomInfo};
 
 #[test]
 fn test_quantifier_prompt_builder_basic() {
@@ -32,10 +32,10 @@ Rules:
             persona: &TestPersona::standard(),
         },
         all_known_characters: &all_characters,
+        all_regions: &[],
         all_rooms: &[],
         latest_message: "I walk into the entrance hall.",
         quantifier_prompt_override: Some(override_text.to_string()),
-        objective_done_when: None,
     };
 
     let builder = QuantifierPromptBuilder::new(&context);
@@ -67,10 +67,10 @@ fn system_prompt_with(override_text: Option<&str>) -> String {
             persona: &TestPersona::standard(),
         },
         all_known_characters: &all_characters,
+        all_regions: &[],
         all_rooms: &[],
         latest_message: "I look around.",
         quantifier_prompt_override: override_text.map(str::to_string),
-        objective_done_when: None,
     };
     QuantifierPromptBuilder::new(&context).build().0
 }
@@ -93,10 +93,12 @@ fn test_the_room_list_holds_the_rooms_in_the_order_given() {
         RoomInfo {
             id: "hall".to_string(),
             name: "Hall".to_string(),
+            region_id: Some("manor".to_string()),
         },
         RoomInfo {
             id: "added_widows_counter".to_string(),
             name: "The Widow's Counter".to_string(),
+            region_id: None,
         },
     ];
     let context = QuantifierPromptContext {
@@ -107,16 +109,47 @@ fn test_the_room_list_holds_the_rooms_in_the_order_given() {
             persona: &TestPersona::standard(),
         },
         all_known_characters: &[],
+        all_regions: &[],
         all_rooms: &rooms,
         latest_message: "I look around.",
         quantifier_prompt_override: None,
-        objective_done_when: None,
     };
 
     let system = QuantifierPromptBuilder::new(&context).build().0;
 
     assert!(system.ends_with(
-        "<AvailableRooms>\n  <Room id=\"hall\" name=\"Hall\"/>\n  \
+        "<AvailableRooms>\n  <Room id=\"hall\" name=\"Hall\" region=\"manor\"/>\n  \
          <Room id=\"added_widows_counter\" name=\"The Widow's Counter\"/>\n</AvailableRooms>\n"
     ));
+}
+
+#[test]
+fn test_the_region_list_comes_between_the_characters_and_the_rooms() {
+    let room = make_room();
+    let regions = vec![RegionInfo {
+        id: "manor".to_string(),
+        name: "The Manor".to_string(),
+    }];
+    let context = QuantifierPromptContext {
+        room_context: AgentRoomContext {
+            room: &room,
+            characters_present: &[],
+            recent_history: &[],
+            persona: &TestPersona::standard(),
+        },
+        all_known_characters: &[],
+        all_regions: &regions,
+        all_rooms: &[],
+        latest_message: "I look around.",
+        quantifier_prompt_override: None,
+    };
+
+    let system = QuantifierPromptBuilder::new(&context).build().0;
+
+    assert_eq!(
+        system,
+        "<AvailableCharacterIds>\n</AvailableCharacterIds>\n\n\
+         <AvailableRegions>\n  <Region id=\"manor\" name=\"The Manor\"/>\n</AvailableRegions>\n\n\
+         <AvailableRooms>\n</AvailableRooms>\n"
+    );
 }

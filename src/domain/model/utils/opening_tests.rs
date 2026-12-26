@@ -57,7 +57,7 @@ fn scenario_opening_text_loads_named_keyed_entries_at_message_zero() {
             text: "{{user}} and Laurie pass Katryn at the iron gate.".to_string(),
             characters_present: vec!["laurie".to_string()],
             fired_triggers: vec![],
-            objective: None,
+            objectives: vec![],
         }],
         ..Default::default()
     };
@@ -93,13 +93,15 @@ fn the_direction_of_the_objective_that_a_scenario_starts_at_loads_named_keyed_en
     use crate::domain::model::objective::Objective;
     use crate::domain::model::scenario::StartingScenario;
 
-    let objective = |key: &str, direction: &str| Objective {
+    let objective = |key: &str, direction: &str, needs: &[&str], material: &[&str]| Objective {
         key: key.to_string(),
         direction: direction.to_string(),
         done_when: None,
         done_by: None,
+        needs: needs.iter().map(|s| (*s).to_string()).collect(),
+        material: material.iter().map(|s| (*s).to_string()).collect(),
     };
-    let scenario = |id: &str, objective: Option<&str>| StartingScenario {
+    let scenario = |id: &str, objectives: &[&str]| StartingScenario {
         id: id.to_string(),
         name: id.to_string(),
         description: String::new(),
@@ -107,24 +109,38 @@ fn the_direction_of_the_objective_that_a_scenario_starts_at_loads_named_keyed_en
         text: "The inn is quiet.".to_string(),
         characters_present: vec![],
         fired_triggers: vec![],
-        objective: objective.map(str::to_string),
+        objectives: objectives.iter().map(|s| (*s).to_string()).collect(),
     };
     let world = WorldCard {
         name: "Test World".to_string(),
         lorebook: Lorebook {
             character_modes: vec![],
-            entries: vec![LoreEntry {
-                key: "vault".to_string(),
-                name: "Vault".to_string(),
-                text: "Hidden.".to_string(),
-                mode: EntryMode::Keyed,
-                keys: vec!["vault".to_string()],
-            }],
+            entries: vec![
+                LoreEntry {
+                    key: "vault".to_string(),
+                    name: "Vault".to_string(),
+                    text: "Hidden.".to_string(),
+                    mode: EntryMode::Keyed,
+                    keys: vec!["vault".to_string()],
+                },
+                LoreEntry {
+                    key: "secret_map".to_string(),
+                    name: "Secret Map".to_string(),
+                    text: "No keyword.".to_string(),
+                    mode: EntryMode::Keyed,
+                    keys: vec![],
+                },
+            ],
         },
-        scenarios: vec![scenario("early", None), scenario("late", Some("second"))],
+        scenarios: vec![scenario("early", &[]), scenario("late", &["second"])],
         objectives: vec![
-            objective("first", "The storm presses."),
-            objective("second", "The vault hums under the floor."),
+            objective("first", "The storm presses.", &[], &[]),
+            objective(
+                "second",
+                "The vault hums under the floor.",
+                &["first"],
+                &["secret_map"],
+            ),
         ],
         ..Default::default()
     };
@@ -132,6 +148,35 @@ fn the_direction_of_the_objective_that_a_scenario_starts_at_loads_named_keyed_en
     let opening = opening_message(&world, "Julian", &HashMap::new());
 
     let vault = LoadedEntryKey::Lore("vault".to_string());
+    let secret_map = LoadedEntryKey::Lore("secret_map".to_string());
     assert_eq!(opening.swipes[0].state.loaded_entries.get(&vault), None);
+    assert_eq!(
+        opening.swipes[0].state.loaded_entries.get(&secret_map),
+        None
+    );
     assert_eq!(opening.swipes[1].state.loaded_entries.get(&vault), Some(0));
+    assert_eq!(
+        opening.swipes[1].state.loaded_entries.get(&secret_map),
+        None,
+        "material renders in <ObjectiveStarted>, not loaded_entries"
+    );
+    assert_eq!(
+        opening.swipes[1].state.objectives.get("first"),
+        Some(
+            &crate::domain::model::state::objective_progress::ObjectiveState::Done {
+                started_at: None,
+                ended_at: None,
+                quote: None,
+            }
+        )
+    );
+    assert_eq!(
+        opening.swipes[1].state.objectives.get("second"),
+        Some(
+            &crate::domain::model::state::objective_progress::ObjectiveState::Current {
+                narrations: 0,
+                started_at: 0,
+            }
+        )
+    );
 }

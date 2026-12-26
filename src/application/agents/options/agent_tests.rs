@@ -5,7 +5,7 @@ use crate::adapters::driven::storage::Storage;
 use crate::application::agents::options::agent::OptionsGeneratorAgent;
 use crate::application::agents::trait_def::EndOfJobAgent;
 use crate::application::prompting::token_budget::{message_tokens, TokenBudget};
-use crate::domain::model::agent::OptionsHookInput;
+use crate::domain::model::agent::{OptionsHookInput, StoryHookInput};
 use crate::domain::model::card_change::CardChanges;
 use crate::domain::model::character::CharacterCard;
 use crate::domain::model::game::GameId;
@@ -89,23 +89,28 @@ impl Scene {
 
     fn input(&self) -> OptionsHookInput<'_> {
         OptionsHookInput {
-            world: &self.world,
-            narrative_perspective: Default::default(),
-            narrative_tense: Default::default(),
-            room: self
-                .map
-                .get_room_by_id("start")
-                .expect("single_room map has 'start'"),
-            all_characters: &self.all_characters,
-            characters_present: &self.present,
-            persona: &self.persona,
-            history: &self.story,
-            memory_entries: &self.memory_entries,
-            card_changes: &self.card_changes,
-            loaded_entries: &self.loaded_entries,
-            held_by_repeating_triggers: &self.held,
-            authors_note: "",
-            objective: None,
+            story: StoryHookInput {
+                world: &self.world,
+                narrative_perspective: Default::default(),
+                narrative_tense: Default::default(),
+                room: self
+                    .map
+                    .get_room_by_id("start")
+                    .expect("single_room map has 'start'"),
+                all_characters: &self.all_characters,
+                characters_present: &self.present,
+                persona: &self.persona,
+                history: &self.story,
+                memory_entries: &self.memory_entries,
+                card_changes: &self.card_changes,
+                loaded_entries: &self.loaded_entries,
+                held_by_repeating_triggers: &self.held,
+                authors_note: "",
+                objective_progress:
+                    crate::domain::model::state::objective_progress::ObjectiveProgress::none(),
+            },
+            current_objectives: &[],
+            due_nudges: &[],
             direction: None,
         }
     }
@@ -186,6 +191,27 @@ fn test_without_a_preset_the_fallback_prompt_renders_its_macros() {
         "the fallback prompt must name what it is: {}",
         call.system_prompt()
     );
+    for required in [
+        "narrator reference only",
+        "Persona card",
+        "established relationships with",
+        "unintroduced people",
+        "unseen places",
+        "unrevealed facts",
+    ] {
+        assert!(
+            call.system_prompt().contains(required),
+            "the fallback prompt must carry knowledge-boundary phrase {required:?}: {}",
+            call.system_prompt()
+        );
+    }
+    for forbidden_tag in ["<WorldLore>", "<LoadedLore>", "<GameState>", "<Objective>"] {
+        assert!(
+            !call.system_prompt().contains(forbidden_tag),
+            "the fallback prompt must not enumerate XML tag {forbidden_tag:?}: {}",
+            call.system_prompt()
+        );
+    }
     assert!(
         !call.system_prompt().contains("{{"),
         "no macro may reach the model: {}",

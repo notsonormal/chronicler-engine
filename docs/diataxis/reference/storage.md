@@ -86,7 +86,7 @@ The tables form three logical clusters:
 
 ### World catalogue cluster
 
-- **`worlds`** — world definitions, identified by a unique `key`, their ordered Triggers, their Lorebook, and their ordered Objectives (the JSON column `objectives`, `'[]'` for a World with none, added by migration step 55). Root of the world catalogue: `maps`, `characters` and World Personas belong to a world.
+- **`worlds`**: world definitions, identified by a unique `key`, with ordered Triggers, Lorebook, ordered Objectives, Story frame, and Writing style. Absent Objectives store an empty list, and an absent Story frame or Writing style stores empty text. Root of the world catalogue: `maps`, `characters`, and World Personas belong to a world.
 - **`maps`** — map data per world. See [The map and its Regions](#the-map-and-its-regions).
 - **`characters`** — Character definitions per world. Each Character has a unique `key` within its world. Deleting a Character works while Games of that World exist and keeps Triggers and other Characters' relationships in place.
 - **`personas`** — the Personas, identified by a unique `key`. A World Persona carries a foreign key to its World that cascades on delete, and a free Persona has none. Deleting a Persona is refused while any Game uses it, naming those Games.
@@ -100,7 +100,7 @@ A map is one overworld that holds Regions, and each Region holds Rooms. A Room b
 A Region groups Rooms for two uses:
 
 - A Trigger place condition can name a Region in place of a Room. The Trigger then matches in every Room of that Region, authored or added.
-- An added Room inherits the Region of the Room that the Persona moved from. The Quantifier does not choose a Region.
+- An added Room stores its own Region id on the Room. The rule that picks it is in game_flow.md.
 
 The Trigger editor also groups its Room choice by Region name.
 
@@ -108,6 +108,7 @@ The parts of the map reach these calls:
 
 - **Narrator:** the name and description of the current Room.
 - **Quantifier:** the id and name of every Room, authored and added. It also gets the name, description and navigation text of the current Room.
+- **Objective check:** the name and description of the current Room, like the Narrator.
 - **Options:** the name and description of the current Room, like the Narrator.
 - **Story memory writer:** no part of the map.
 

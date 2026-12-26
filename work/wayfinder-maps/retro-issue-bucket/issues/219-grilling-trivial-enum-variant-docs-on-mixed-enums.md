@@ -1,7 +1,7 @@
 # Allow `/// [TRIVIAL_ENUM]` enums to carry variant docs on non-obvious variants only
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -19,3 +19,7 @@ Source: `/retro` 2026-12-16 of the `character-and-persona-editor` batch (`91d5ab
 
 - **(A)** Relax `check_enum_variant_docs` so `/// [TRIVIAL_ENUM]` exempts undocumented variants while permitting `///` docs on individual non-obvious variants.
 - **(B)** Keep the strict guardrail rule and document the hoist-to-enum-doc pattern in `.agents/skills/chronicler-comment-fixer/SKILL.md`.
+
+## Answer
+
+Closed on 2026-12-23 (owner): only the Rust version has this problem, and the Go port replaces it. A Rust guardrail. Go has no such marker. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-retro.md`.

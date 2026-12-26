@@ -125,6 +125,12 @@ fn seed_library(storage: &Storage) {
             settings_defaults::default_allowed_modes(),
         ),
         (
+            "objective_check_default",
+            "Objective Check Default",
+            PresetType::ObjectiveCheck,
+            settings_defaults::default_allowed_modes(),
+        ),
+        (
             "impersonate_default",
             "Impersonate Default",
             PresetType::Impersonate,
@@ -194,6 +200,7 @@ fn test_save_game_settings_refuses_an_options_preset_that_the_mode_does_not_allo
                 presets: PresetSelection::new(
                     "system_if_default",
                     "quantifier_default",
+                    "objective_check_default",
                     "impersonate_if_default",
                     "options_novel_only",
                 ),

@@ -34,3 +34,9 @@ Source: `/retro` 2026-11-23 of [Share the retry of the Agent calls and keep the 
 - **known** The Spec reviewer found the gap because the coordinator's brief named it as point (1), "say whether it contradicts any spec or test scenario". The stock brief of `code-review/SKILL.md` step 4 has no such point.
 - **known** Fix 7 of `dfc4c3cd` added the banner step to both scenarios and an assertion to each test.
 - **inferred** This favours A, or B in a form that covers a silent scenario: "for each change a person can see, name the scenario that pins it, or add a step".
+
+## More evidence (2026-12-25, the Rust catch-up of the Go port)
+
+Source: `/retro` 2026-12-25 of [the Rust catch-up](../../go-port/issues/28-build-catch-up-with-rust-changes-since-the-last-sync.md), coordinator session `01a299f5-da2b-77a4-aa3b-9ea1088fc873`.
+
+- **known** Option B worked. The research report listed the scenarios whose meaning changed, and each brief said to rewrite their tests. Of the 22 scenarios whose text changed, 20 have a changed test. In the other two, the change of the text needs no change of the test. A script compared both at Go `ad4735d` and `1d6c58c`.

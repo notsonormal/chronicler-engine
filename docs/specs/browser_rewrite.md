@@ -198,3 +198,14 @@ Then #rewrite-panel is hidden, and .visual-sidebar shows
 When the client clicks the .rewrite-btn of the last Message
 Then #rewrite-panel shows the same request and Draft
 ```
+
+#### Scenario 15: Opening the panel keeps the end of the Message being rewritten in view
+
+```gherkin
+Given a story log whose content overflows its container, with a last Narration that is taller than the log
+And #story-log is scrolled to its bottom
+When the client clicks the .rewrite-btn of the last Message
+Then #rewrite-panel narrows #story-log
+And #story-log is scrolled to its bottom
+And the end of the last Message is in view
+```

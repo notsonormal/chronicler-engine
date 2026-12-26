@@ -41,33 +41,35 @@ impl<'a> QuantifierPromptBuilder<'a> {
                 character.id, character.sheet.name
             ));
         }
-        prompt.push_str("</AvailableCharacterIds>\n\n<AvailableRooms>\n");
+        prompt.push_str("</AvailableCharacterIds>\n\n");
 
+        if !self.context.all_regions.is_empty() {
+            prompt.push_str("<AvailableRegions>\n");
+            for region in self.context.all_regions {
+                prompt.push_str(&format!(
+                    "  <Region id=\"{}\" name=\"{}\"/>\n",
+                    region.id, region.name
+                ));
+            }
+            prompt.push_str("</AvailableRegions>\n\n");
+        }
+
+        prompt.push_str("<AvailableRooms>\n");
         for room in self.context.all_rooms {
+            let region = room
+                .region_id
+                .as_ref()
+                .map(|region_id| format!(" region=\"{region_id}\""))
+                .unwrap_or_default();
             prompt.push_str(&format!(
-                "  <Room id=\"{}\" name=\"{}\"/>\n",
+                "  <Room id=\"{}\" name=\"{}\"{region}/>\n",
                 room.id, room.name
             ));
         }
 
         prompt.push_str("</AvailableRooms>\n");
 
-        if let Some(done_when) = self.context.objective_done_when {
-            prompt.push_str(&Self::objective_question(&vars.render(done_when)));
-        }
-
         prompt
-    }
-
-    /// Generated here and not stored in the preset, so a World without Objectives sends no
-    /// extra words and no stored preset changes.
-    fn objective_question(done_when: &str) -> String {
-        format!(
-            "\n<Objective>\n  <DoneWhen>{done_when}</DoneWhen>\n</Objective>\n\n\
-             Also add \"objective_done\" to your JSON answer. Set it to true only if what \
-             <DoneWhen> says has happened by the end of <LatestMessage>, and to false \
-             otherwise.\n"
-        )
     }
 
     fn build_user_prompt(&self, vars: &TemplateVars) -> String {

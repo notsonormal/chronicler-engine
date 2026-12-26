@@ -38,7 +38,7 @@ impl TriggerLoads {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct Trigger {
     pub key: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -60,10 +60,34 @@ pub struct Trigger {
     /// The Trigger fires only once its Objective has been current for this many Narrations.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub after: Option<u32>,
+    /// Short note shown to the narrator when this Trigger matches. Mutually exclusive with `narration`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nudge: Option<String>,
+    /// Repeat interval in Narrations for a `nudge` Trigger. Needs `nudge` and must be at least 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub every: Option<u32>,
 }
 
 impl Trigger {
-    /// The name of the narration, or the key of a Trigger that narrates nothing.
+    pub fn event(
+        key: String,
+        character_id: Option<String>,
+        requirement: Option<TriggerRequirement>,
+        narration: TriggerNarration,
+        repeat: bool,
+        room_id: Option<String>,
+    ) -> Self {
+        Self {
+            key,
+            character_id,
+            requirement,
+            narration: Some(narration),
+            repeat,
+            room_id,
+            ..Self::default()
+        }
+    }
+
     pub fn display_name(&self) -> &str {
         self.narration
             .as_ref()
@@ -91,6 +115,22 @@ impl Trigger {
             && requirement.threshold == 0
         {
             return Err("Trigger condition 'fewer than 0 times' can never be true.".to_string());
+        }
+        if self.narration.is_some() && self.nudge.is_some() {
+            return Err("Trigger cannot have both a narration and a nudge.".to_string());
+        }
+        if let Some(nudge) = &self.nudge
+            && nudge.trim().is_empty()
+        {
+            return Err("Trigger nudge cannot be empty.".to_string());
+        }
+        if let Some(every) = self.every {
+            if self.nudge.is_none() {
+                return Err("Trigger 'every' needs a nudge.".to_string());
+            }
+            if every == 0 {
+                return Err("Trigger 'every' must be at least 1.".to_string());
+            }
         }
         if self.after.is_some() && self.objective.is_none() {
             return Err("Trigger 'after' needs an Objective.".to_string());

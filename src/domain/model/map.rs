@@ -18,10 +18,14 @@ pub struct Overworld {
 
 impl MapDef {
     pub fn rooms(&self) -> impl Iterator<Item = &Room> {
+        self.rooms_with_region().map(|(_, room)| room)
+    }
+
+    pub fn rooms_with_region(&self) -> impl Iterator<Item = (&Region, &Room)> {
         self.overworld
             .regions
             .iter()
-            .flat_map(|region| &region.rooms)
+            .flat_map(|region| region.rooms.iter().map(move |room| (region, room)))
     }
 
     pub fn get_room_by_id(&self, room_id: &str) -> Option<&Room> {

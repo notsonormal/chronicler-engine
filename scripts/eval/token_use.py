@@ -16,7 +16,7 @@ import math
 import statistics
 from dataclasses import dataclass
 
-from replay import failed_at_provider
+from replay import failed_at_provider, is_skipped
 
 
 def reasoning_and_answer_tokens(row):
@@ -66,7 +66,7 @@ def kind_use(case_set, outputs):
     cases = {case["case_id"]: case for case in case_set.cases}
     by_kind = {}
     for row in outputs:
-        if failed_at_provider(row):
+        if failed_at_provider(row) or is_skipped(row):
             continue
         by_kind.setdefault(cases[row["case_id"]]["kind"], []).append(row)
     uses = []

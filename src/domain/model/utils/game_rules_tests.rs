@@ -10,7 +10,7 @@ use crate::domain::model::lorebook::{LoadedEntries, Lorebook};
 use crate::domain::model::map::{MapDef, Room};
 use crate::domain::model::message::SwipeAt;
 use crate::domain::model::objective::Objective;
-use crate::domain::model::quantifier::QuantifierResult;
+use crate::domain::model::quantifier::{AddedRoomRegion, QuantifierResult};
 use crate::domain::model::state::event_record::EventRecord;
 use crate::domain::model::state::movement::MovementState;
 use crate::domain::model::state::scene_state::SceneState;
@@ -83,7 +83,9 @@ fn swipe_with_fired(
         fired_triggers,
         loaded_entries: LoadedEntries::new(),
         held_by_repeating_triggers: BTreeSet::new(),
-        objective: None,
+        objectives: crate::domain::model::state::objective_progress::ObjectiveProgress::new(),
+        narration_count: 0,
+        nudge_first_shown: Default::default(),
     }
 }
 
@@ -102,7 +104,7 @@ pub(super) fn quantifier(character_ids: &[&str], destination: Option<&str>) -> Q
         present: character_ids.iter().map(|id| id.to_string()).collect(),
         destination: destination.map(str::to_string),
         new_room_description: None,
-        objective_done: false,
+        new_room_region: AddedRoomRegion::OfTheCurrentRoom,
     }
 }
 
@@ -127,7 +129,7 @@ pub(super) fn rule_step_of(
         persona_name: &deps.persona.sheet.name,
         objectives: &deps.objectives,
     };
-    let outcome = apply(swipe.clone(), result, &world, kind, 0, 0)?;
+    let outcome = apply(swipe.clone(), result, &[], &world, kind, 0, 0)?;
     *swipe = outcome.state.clone();
     Ok(outcome)
 }
@@ -155,21 +157,17 @@ fn make_trigger(
     requirement: TriggerRequirement,
     repeat: bool,
 ) -> Trigger {
-    Trigger {
-        key: key.to_string(),
-        character_id: Some(character_id.to_string()),
-        requirement: Some(requirement),
-        narration: Some(TriggerNarration {
+    Trigger::event(
+        key.to_string(),
+        Some(character_id.to_string()),
+        Some(requirement),
+        TriggerNarration {
             name: "Test Event".to_string(),
             narration_prompt: "Test trigger".to_string(),
-        }),
+        },
         repeat,
-        room_id: None,
-        region_id: None,
-        loads: TriggerLoads::default(),
-        objective: None,
-        after: None,
-    }
+        None,
+    )
 }
 
 fn make_trigger_with_room(
@@ -179,21 +177,17 @@ fn make_trigger_with_room(
     repeat: bool,
     room_id: &str,
 ) -> Trigger {
-    Trigger {
-        key: key.to_string(),
-        character_id: Some(character_id.to_string()),
-        requirement: Some(requirement),
-        narration: Some(TriggerNarration {
+    Trigger::event(
+        key.to_string(),
+        Some(character_id.to_string()),
+        Some(requirement),
+        TriggerNarration {
             name: "Test Event".to_string(),
             narration_prompt: "Test trigger".to_string(),
-        }),
+        },
         repeat,
-        room_id: Some(room_id.to_string()),
-        region_id: None,
-        loads: TriggerLoads::default(),
-        objective: None,
-        after: None,
-    }
+        Some(room_id.to_string()),
+    )
 }
 
 fn always_met_trigger(key: &str, character_id: &str, name: &str) -> Trigger {
@@ -230,21 +224,17 @@ fn trigger_shapes() -> impl Strategy<Value = (Trigger, bool)> {
     )
         .prop_map(|(repeat, fired, room_id, (operator, threshold))| {
             (
-                Trigger {
-                    key: "test_event".to_string(),
-                    character_id: Some("gabriella".to_string()),
-                    requirement: Some(requirement(operator, threshold)),
-                    narration: Some(TriggerNarration {
+                Trigger::event(
+                    "test_event".to_string(),
+                    Some("gabriella".to_string()),
+                    Some(requirement(operator, threshold)),
+                    TriggerNarration {
                         name: "Test Event".to_string(),
                         narration_prompt: "Test trigger".to_string(),
-                    }),
+                    },
                     repeat,
-                    room_id: room_id.map(|room_id| room_id.to_string()),
-                    region_id: None,
-                    loads: TriggerLoads::default(),
-                    objective: None,
-                    after: None,
-                },
+                    room_id.map(|room_id| room_id.to_string()),
+                ),
                 fired,
             )
         })
@@ -905,7 +895,7 @@ fn game_rules_times_met_before_encounters() {
 }
 
 #[test]
-fn game_rules_event_no_movement() {
+fn game_rules_event_applies_the_movement_its_text_reports() {
     let deps = rules_deps(
         TestMap::two_rooms("room1", "room2"),
         vec![TestCharacter::named("carla", "Carla")],
@@ -920,11 +910,10 @@ fn game_rules_event_no_movement() {
     )
     .unwrap();
 
-    assert_eq!(swipe.movement.current_room_id, "room1");
-    assert!(swipe.movement.added_rooms.is_empty());
+    assert_eq!(swipe.movement.current_room_id, "room2");
     assert!(
         swipe.encounters.is_currently_meeting("carla"),
-        "an event still updates the Characters present"
+        "an event updates the Characters present too"
     );
 }
 
@@ -1312,28 +1301,6 @@ proptest! {
     }
 }
 
-fn two_region_map() -> MapDef {
-    use crate::domain::model::map::{Overworld, Region};
-    MapDef {
-        overworld: Overworld {
-            id: "ow".to_string(),
-            name: "World".to_string(),
-            regions: vec![
-                Region {
-                    id: "mall".to_string(),
-                    name: "Mall".to_string(),
-                    rooms: vec![TestMap::room("fountain"), TestMap::room("bookstore")],
-                },
-                Region {
-                    id: "valley".to_string(),
-                    name: "Valley".to_string(),
-                    rooms: vec![TestMap::room("valley_road"), TestMap::room("rosa_gate")],
-                },
-            ],
-        },
-    }
-}
-
 fn keyed_lorebook(chars: &[&str], lore: &[&str]) -> Lorebook {
     use crate::domain::model::lorebook::{CharacterMode, EntryMode, LoreEntry};
     Lorebook {
@@ -1387,6 +1354,7 @@ fn rule_step_at_floor(
     let outcome = apply(
         swipe.clone(),
         result,
+        &[],
         &world,
         kind,
         message_id,
@@ -1398,7 +1366,7 @@ fn rule_step_at_floor(
 
 #[test]
 fn test_added_room_inherits_starting_room_region_in_game_rules() {
-    let deps = rules_deps(two_region_map(), vec![]);
+    let deps = rules_deps(TestMap::two_regions(), vec![]);
     let mut swipe = swipe_in("valley_road");
 
     rule_step(
@@ -1430,11 +1398,30 @@ fn test_added_room_inherits_starting_room_region_in_game_rules() {
 }
 
 #[test]
+fn a_region_in_the_answer_does_not_change_a_destination_that_names_an_existing_room() {
+    let deps = rules_deps(TestMap::two_regions(), vec![]);
+    let mut swipe = swipe_in("fountain");
+
+    rule_step(
+        &mut swipe,
+        &QuantifierResult {
+            new_room_region: AddedRoomRegion::Outside,
+            ..quantifier(&[], Some("valley_road"))
+        },
+        &deps,
+    )
+    .unwrap();
+
+    assert_eq!(swipe.current_region_id(&deps.map), Some("valley"));
+    assert!(swipe.movement.added_rooms.is_empty());
+}
+
+#[test]
 fn test_region_scoped_trigger_fires_in_authored_and_added_rooms_of_its_region() {
     use crate::domain::model::lorebook::LoadedEntryKey;
 
     let mut deps = rules_deps_with_triggers(
-        two_region_map(),
+        TestMap::two_regions(),
         vec![TestCharacter::named("katryn", "Katryn")],
         vec![Trigger {
             key: "valley_arrival".to_string(),
@@ -1453,6 +1440,8 @@ fn test_region_scoped_trigger_fires_in_authored_and_added_rooms_of_its_region() 
             },
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         }],
     );
     deps.lorebook = keyed_lorebook(&["katryn"], &["rosa_complex"]);
@@ -1528,7 +1517,7 @@ fn test_load_only_trigger_loads_entries_and_marks_one_shot_fired_without_event()
     use crate::domain::model::lorebook::LoadedEntryKey;
 
     let mut deps = rules_deps_with_triggers(
-        two_region_map(),
+        TestMap::two_regions(),
         vec![TestCharacter::named("chadwick", "Chadwick")],
         vec![Trigger {
             key: "load_valley_lore".to_string(),
@@ -1544,6 +1533,8 @@ fn test_load_only_trigger_loads_entries_and_marks_one_shot_fired_without_event()
             },
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         }],
     );
     deps.lorebook = keyed_lorebook(&["chadwick"], &["rosa_complex"]);
@@ -1580,7 +1571,7 @@ fn test_multi_trigger_loads_all_matching_and_fires_only_first_event() {
     use crate::domain::model::lorebook::LoadedEntryKey;
 
     let mut deps = rules_deps_with_triggers(
-        two_region_map(),
+        TestMap::two_regions(),
         vec![
             TestCharacter::named("katryn", "Katryn"),
             TestCharacter::named("octal", "Octal"),
@@ -1601,6 +1592,8 @@ fn test_multi_trigger_loads_all_matching_and_fires_only_first_event() {
                 },
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
             Trigger {
                 key: "first_event".to_string(),
@@ -1619,6 +1612,8 @@ fn test_multi_trigger_loads_all_matching_and_fires_only_first_event() {
                 },
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
             Trigger {
                 key: "second_event".to_string(),
@@ -1637,6 +1632,8 @@ fn test_multi_trigger_loads_all_matching_and_fires_only_first_event() {
                 },
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
             Trigger {
                 key: "repeat_holder".to_string(),
@@ -1652,6 +1649,8 @@ fn test_multi_trigger_loads_all_matching_and_fires_only_first_event() {
                 },
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
         ],
     );
@@ -1728,7 +1727,7 @@ fn test_repeating_trigger_updates_hold_and_keeps_existing_anchor() {
     use crate::domain::model::lorebook::LoadedEntryKey;
 
     let mut deps = rules_deps_with_triggers(
-        two_region_map(),
+        TestMap::two_regions(),
         vec![TestCharacter::named("katryn", "Katryn")],
         vec![Trigger {
             key: "valley_repeat".to_string(),
@@ -1744,6 +1743,8 @@ fn test_repeating_trigger_updates_hold_and_keeps_existing_anchor() {
             },
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         }],
     );
     deps.lorebook = keyed_lorebook(&["katryn"], &["rosa_complex"]);
@@ -1804,7 +1805,7 @@ fn test_repeating_trigger_keeps_earlier_anchor_when_inside_kept_history() {
     use crate::domain::model::lorebook::LoadedEntryKey;
 
     let mut deps = rules_deps_with_triggers(
-        two_region_map(),
+        TestMap::two_regions(),
         vec![TestCharacter::named("katryn", "Katryn")],
         vec![Trigger {
             key: "valley_repeat".to_string(),
@@ -1820,6 +1821,8 @@ fn test_repeating_trigger_keeps_earlier_anchor_when_inside_kept_history() {
             },
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         }],
     );
     deps.lorebook = keyed_lorebook(&["katryn"], &["rosa_complex"]);
@@ -1849,7 +1852,7 @@ fn test_one_shot_trigger_reanchors_only_entries_outside_kept_history() {
     use crate::domain::model::lorebook::LoadedEntryKey;
 
     let mut deps = rules_deps_with_triggers(
-        two_region_map(),
+        TestMap::two_regions(),
         vec![
             TestCharacter::named("katryn", "Katryn"),
             TestCharacter::named("octal", "Octal"),
@@ -1871,6 +1874,8 @@ fn test_one_shot_trigger_reanchors_only_entries_outside_kept_history() {
             },
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         }],
     );
     deps.lorebook = keyed_lorebook(&["katryn", "octal"], &["rosa_complex"]);
@@ -1910,7 +1915,7 @@ fn test_repeating_trigger_reanchors_on_hold_entry_after_cut_and_keeps_held_acros
     use crate::domain::model::lorebook::LoadedEntryKey;
 
     let mut deps = rules_deps_with_triggers(
-        two_region_map(),
+        TestMap::two_regions(),
         vec![
             TestCharacter::named("katryn", "Katryn"),
             TestCharacter::named("octal", "Octal"),
@@ -1929,6 +1934,8 @@ fn test_repeating_trigger_reanchors_on_hold_entry_after_cut_and_keeps_held_acros
             },
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         }],
     );
     deps.lorebook = keyed_lorebook(&["katryn", "octal"], &["rosa_complex"]);
@@ -1999,7 +2006,7 @@ fn test_trigger_warns_and_skips_missing_references_and_skips_always_on_loads() {
     use crate::domain::model::lorebook::{CharacterMode, EntryMode, LoadedEntryKey, LoreEntry};
 
     let mut deps = rules_deps_with_triggers(
-        two_region_map(),
+        TestMap::two_regions(),
         vec![TestCharacter::named("laurie", "Laurie")],
         vec![
             Trigger {
@@ -2013,6 +2020,8 @@ fn test_trigger_warns_and_skips_missing_references_and_skips_always_on_loads() {
                 loads: TriggerLoads::default(),
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
             Trigger {
                 key: "unpaired_trigger".to_string(),
@@ -2025,6 +2034,8 @@ fn test_trigger_warns_and_skips_missing_references_and_skips_always_on_loads() {
                 loads: TriggerLoads::default(),
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
             Trigger {
                 key: "already_fired_stale".to_string(),
@@ -2037,6 +2048,8 @@ fn test_trigger_warns_and_skips_missing_references_and_skips_always_on_loads() {
                 loads: TriggerLoads::default(),
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
             Trigger {
                 key: "both_places".to_string(),
@@ -2049,6 +2062,8 @@ fn test_trigger_warns_and_skips_missing_references_and_skips_always_on_loads() {
                 loads: TriggerLoads::default(),
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
             Trigger {
                 key: "loads_mixed".to_string(),
@@ -2068,6 +2083,8 @@ fn test_trigger_warns_and_skips_missing_references_and_skips_always_on_loads() {
                 },
                 objective: None,
                 after: None,
+                nudge: None,
+                every: None,
             },
         ],
     );

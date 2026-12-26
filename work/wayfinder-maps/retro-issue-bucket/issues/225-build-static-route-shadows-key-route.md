@@ -1,7 +1,7 @@
 # Fail when a fixed route path shadows a route with a key parameter
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -21,6 +21,10 @@ Source: `/retro` 2026-12-17 of the character-and-persona-editor integration sess
 1. A check (in `extract_http_routes.py` or a guardrail) lists each pair of same-method routes where one has a fixed segment and the other a `:param` at the same position under the same prefix, and fails the gate.
 2. Pairs that are intended can be allowed by name, with a reason.
 3. `python build.py` passes on `main`.
+
+## Answer
+
+Closed on 2026-12-23 (owner): already fixed or settled. Go has the check, with tests. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-retro.md`.
 
 ## Comments
 

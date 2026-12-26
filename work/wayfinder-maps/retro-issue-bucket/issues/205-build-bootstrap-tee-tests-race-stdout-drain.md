@@ -1,7 +1,7 @@
 # Bootstrap stdout-tee tests read the live tee file before the drain thread flushes the boot line
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -18,7 +18,13 @@ Source: `/retro` 2026-12-16 of the Issues 88/89/95 session (`577e5ddf-e8cf-4553-
 - **More evidence (2026-12-17, lorebook build of new-worlds ticket 10).** `run_branches::test_failing_check_preserves_server_log_across_port_reuse` failed with `live tee should reflect the second server` in three separate worktree gates the same day (Slice 1 full gate, Slice 2 and Slice 3 `--no-browser`), each time while other worktrees built, and passed on rerun with no edit. Each failure cost one extra gate run.
 - **More evidence (2026-12-17, character-and-persona-editor integration, session `01a284c7-a900-707f-8198-7f3984f4eb29`).** The same test failed twice more while other worktrees built: once in the merge of `main` (`f5d5500c`) and once in the full gate of ticket 21 (`logs/build_20261217_174005_2367575.log` ran after the failed run). Each passed on rerun with no edit.
 
+- **More evidence (2026-12-21, new-worlds batch 2, session `01a29859-bb46-7201-a128-7c6de919b972`).** `run_branches::test_failing_check_preserves_server_log_across_port_reuse` failed once more in the full gate of `37884357` on `new-worlds/integration` while other worktrees built, and passed on rerun with no edit.
+
 ## Done when
 
 1. Both `test_engine_output_teed_to_file` and `test_failing_check_preserves_server_log_across_port_reuse` in `tests/bootstrap/run_branches.rs` wait with a bounded poll until the live tee file contains `"HTMX Dashboard running"` before asserting on its contents (while still asserting that the first server's marker is absent in the port-reuse test).
 2. `python build.py test-pattern "run_branches" --test-target bootstrap --repeat 10` passes without failure.
+
+## Answer
+
+Closed on 2026-12-23 (owner): only the Rust version has this problem, and the Go port replaces it. Go has no tee file: its browser launcher waits for the `msg=serving` line. Until the switch, the Rust test can still fail at random: run it again. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-retro.md`.

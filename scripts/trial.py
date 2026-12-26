@@ -32,9 +32,12 @@ them. ``rebuild`` writes both from the DB, adds the rows of the pack's Game that
 are still in the DB to ``calls.jsonl``, and exports the pack.
 
 For a World with ``objectives.json`` the pack also holds ``objectives.json``: for each
-Objective the Message where it became current and where it was done, and its Narrations,
-counted from the Messages and checked against the count in the Swipe state. ``export_pack``
-writes it, so ``run``, ``export``, ``rebuild`` and ``blind_playtest.py`` all do.
+Objective the Message where it became current and where it was done, its Narrations,
+counted from the Messages and checked against the count in the Swipe state, and for a done
+Objective its ``quote`` from the Swipe state, the Message that holds it (``quote_at``) and
+its age in Messages (``quote_age``). ``pack.md`` has a Quote column that flags a quote older
+than 4 Messages as stale and lists the quote texts under the table. ``export_pack`` writes
+it, so ``run``, ``export``, ``rebuild`` and ``blind_playtest.py`` all do.
 
 ``resume`` needs the probe server too, and a pack with ``run.json``: run
 ``rebuild`` first on a pack that a dead client left. It plays the stopped Game of
@@ -51,6 +54,8 @@ from __future__ import annotations
 import argparse
 import contextlib
 import copy
+import difflib
+import html
 import json
 import os
 import re
@@ -122,6 +127,7 @@ CALL_KINDS = {
     "impersonate": CallKind("narrator", True),
     "event-narration": CallKind("trigger", True),
     "quantifier": CallKind("quantifier", False),
+    "objective-check": CallKind("objective_check", False),
     "options": CallKind("options", False),
     "memory": CallKind("memory", False),
 }
@@ -1643,13 +1649,6 @@ def read_story(pack):
     return story
 
 
-class ObjectivePosition(NamedTuple):
-    """`index` is the place in the World's list, and the list length means that all are done."""
-
-    index: int
-    narrations: int | None
-
-
 def world_objective_keys(world_key):
     path = WORLDS_DIR / str(world_key) / "objectives.json"
     if not world_key or not path.is_file():
@@ -1657,23 +1656,88 @@ def world_objective_keys(world_key):
     return [objective["key"] for objective in json.loads(path.read_text(encoding="utf-8"))]
 
 
-def objective_position(entry, keys):
-    progress = (swipe_state(entry) or {}).get("objective")
-    if progress == "done":
-        return ObjectivePosition(len(keys), None)
-    current = progress.get("current") if isinstance(progress, dict) else None
-    if not current or current.get("key") not in keys:
-        return None
-    return ObjectivePosition(keys.index(current["key"]), current.get("narrations"))
+def objective_map(entry):
+    progress = (swipe_state(entry) or {}).get("objectives")
+    return progress if isinstance(progress, dict) else None
+
+
+def objective_state_of(progress_map, key):
+    value = progress_map.get(key) if progress_map else None
+    return value.get("state") if isinstance(value, dict) else None
 
 
 def is_counted_narration(entry):
     return entry["message_type"] == "Narration" and not entry.get("event_header")
 
 
+QUOTE_MATCH_RATIO = 0.85
+QUOTE_STALE_AGE = 4
+QUOTE_STRAIGHTENING = str.maketrans(
+    {
+        "\u2018": "'",
+        "\u2019": "'",
+        "\u201a": "'",
+        "\u201b": "'",
+        "\u2032": "'",
+        "\u02bc": "'",
+        "\u201c": '"',
+        "\u201d": '"',
+        "\u201e": '"',
+        "\u201f": '"',
+        "\u2033": '"',
+    }
+)
+QUOTE_DASHES = str.maketrans(
+    {
+        "\u2010": "-",
+        "\u2011": "-",
+        "\u2012": "-",
+        "\u2013": "-",
+        "\u2014": "-",
+        "\u2015": "-",
+        "\u2212": "-",
+    }
+)
+
+
+def normalize_quote_text(text):
+    straightened = html.unescape(text or "").translate(QUOTE_STRAIGHTENING).translate(QUOTE_DASHES)
+    return " ".join(straightened.split()).lower()
+
+
+def quote_match_ratio(needle, text):
+    matcher = difflib.SequenceMatcher(None, needle, text, autojunk=False)
+    matched = sum(block.size for block in matcher.get_matching_blocks())
+    return matched / len(needle)
+
+
+def quote_source_in(story, done_at, quote):
+    needle = normalize_quote_text(quote)
+    if not needle:
+        return None
+    candidates = sorted(
+        (
+            (entry["id"], normalize_quote_text(entry.get("text")))
+            for entry in story
+            if entry["id"] <= done_at
+        ),
+        reverse=True,
+    )
+    for entry_id, text in candidates:
+        if needle in text:
+            return entry_id
+    best_id, best_ratio = None, 0.0
+    for entry_id, text in candidates:
+        ratio = quote_match_ratio(needle, text)
+        if ratio > best_ratio:
+            best_id, best_ratio = entry_id, ratio
+    return best_id if best_ratio >= QUOTE_MATCH_RATIO else None
+
+
 def new_objective_row(key):
     return {
         "key": key,
+        "status": "waiting",
         "became_current": "not reached",
         "done_at": None,
         "done_at_position": None,
@@ -1681,58 +1745,79 @@ def new_objective_row(key):
         "event_narrations": 0,
         "state_narrations": None,
         "count_matches": None,
+        "quote": None,
+        "quote_at": None,
+        "quote_age": None,
     }
 
 
 def objective_rows(story, keys):
-    """One row per Objective of the World, read from the Swipe state of each Message.
-
-    A Narration belongs to the Objective that the Swipe state before it holds, because the
-    engine counts it before the Objective can end. The opening Message is no Narration of any
-    Objective. An event Narration is counted apart, as the engine does not count it.
-    """
+    """A Narration belongs to every Objective marked `current` in the previous Swipe state,
+    because the engine counts it before any Objective can end. The opening Message is skipped,
+    and event Narrations are counted apart because the engine does not count them."""
     rows_by_index = [new_objective_row(key) for key in keys]
-    positions = [objective_position(entry, keys) for entry in story]
+    maps = [objective_map(entry) for entry in story]
     previous = None
     finishing_counted = {}
-    for place, (entry, position) in enumerate(zip(story, positions)):
-        if position is None:
+    for place, (entry, progress_map) in enumerate(zip(story, maps)):
+        if progress_map is None:
             continue
-        if previous is None:
-            for row in rows_by_index[: position.index]:
-                row["became_current"] = "before the start"
-            if position.index < len(keys):
-                rows_by_index[position.index]["became_current"] = "start"
-        else:
-            row = rows_by_index[previous.index]
-            if is_counted_narration(entry):
-                row["narrations"] += 1
-            elif entry.get("event_header"):
-                row["event_narrations"] += 1
-            if position.index != previous.index:
-                row["done_at"] = entry["id"]
-                row["done_at_position"] = place
-                finishing_counted[previous.index] = is_counted_narration(entry)
-                if position.index < len(keys):
-                    rows_by_index[position.index]["became_current"] = entry["id"]
-        if position.narrations is not None:
-            rows_by_index[position.index]["state_narrations"] = position.narrations
-        previous = position
+        for index, key in enumerate(keys):
+            row = rows_by_index[index]
+            curr = progress_map.get(key)
+            curr_state = objective_state_of(progress_map, key)
+            if previous is None:
+                if curr_state == "current":
+                    row["became_current"] = "start"
+                elif curr_state in ("done", "skipped"):
+                    row["became_current"] = "before the start"
+            else:
+                prev_state = objective_state_of(previous, key)
+                if prev_state == "current":
+                    if is_counted_narration(entry):
+                        row["narrations"] += 1
+                    elif entry.get("event_header"):
+                        row["event_narrations"] += 1
+                if curr_state == "current" and prev_state != "current":
+                    row["became_current"] = entry["id"]
+                if curr_state in ("done", "skipped") and prev_state not in ("done", "skipped"):
+                    row["done_at"] = entry["id"]
+                    row["done_at_position"] = place
+                    finishing_counted[index] = prev_state == "current" and is_counted_narration(entry)
+                    if curr_state == "done" and isinstance(curr, dict):
+                        quote = curr.get("quote")
+                        if isinstance(quote, str) and quote.strip():
+                            row["quote"] = quote
+            if curr_state == "current" and isinstance(curr, dict) and curr.get("narrations") is not None:
+                row["state_narrations"] = curr["narrations"]
+            if curr_state is not None:
+                row["status"] = curr_state
+        previous = progress_map
     for index, row in enumerate(rows_by_index):
         if row["state_narrations"] is not None:
             expected = row["narrations"] - (1 if finishing_counted.get(index) else 0)
             row["count_matches"] = expected == row["state_narrations"]
-    return rows_by_index, positions
+        if row["quote"] is not None and row["done_at"] is not None:
+            quote_at = quote_source_in(story, row["done_at"], row["quote"])
+            row["quote_at"] = quote_at
+            if quote_at is not None:
+                row["quote_age"] = row["done_at"] - quote_at
+    return rows_by_index, maps
 
 
-def longest_stretch(story, positions):
-    """The longest run of Messages in which no Objective was done, or `None` without a state."""
-    known = [place for place, position in enumerate(positions) if position is not None]
+def _ended_keys(progress_map, keys):
+    return {
+        key for key in keys if objective_state_of(progress_map, key) in ("done", "skipped")
+    }
+
+
+def longest_stretch(story, maps, keys):
+    known = [place for place, progress_map in enumerate(maps) if progress_map is not None]
     if not known:
         return None
     boundaries = [known[0]]
     for before, after in zip(known, known[1:]):
-        if positions[after].index != positions[before].index:
+        if _ended_keys(maps[after], keys) != _ended_keys(maps[before], keys):
             boundaries.append(after)
     ends_on_progress = boundaries[-1] == known[-1]
     if not ends_on_progress:
@@ -1753,18 +1838,16 @@ def longest_stretch(story, positions):
 
 
 def objective_record(setup, story):
-    """The Message and the count of Narrations of each Objective, or `None` for a World with
-    no Objectives or a pack that no Swipe state of an Objective reaches."""
     keys = world_objective_keys(setup.get("world"))
     if not keys:
         return None
-    rows_by_index, positions = objective_rows(story, keys)
-    if all(position is None for position in positions):
+    rows_by_index, maps = objective_rows(story, keys)
+    if all(progress_map is None for progress_map in maps):
         return None
     return {
         "world": setup["world"],
         "objectives": rows_by_index,
-        "longest_stretch": longest_stretch(story, positions),
+        "longest_stretch": longest_stretch(story, maps, keys),
     }
 
 
@@ -1787,13 +1870,14 @@ def objective_lines(pack):
         return []
     lines = [
         "## Objectives\n",
-        "Each Message's Swipe state names the current Objective. An Objective is done at the "
-        "first Message whose state names a later one. Narrations are the Narrations of the "
-        "Objective, counted from the Messages as the engine counts them: an event Narration "
-        "does not add, and its own number is beside it. The opening Message counts for none. "
-        "`differs` marks a count that the Swipe state does not confirm.\n",
-        "| Objective | Became current | Done at | Narrations | Event Narrations |\n"
-        "|---|---|---|---|---|",
+        "Each Message's Swipe state tracks every Objective (`waiting`, `current`, `done`, or "
+        "`skipped`). An Objective ends at the first Message whose state marks it `done` or "
+        "`skipped`. Narrations are the Narrations while the Objective was `current`, counted "
+        "from the Messages as the engine counts them: an event Narration does not add, and its "
+        "own number is beside it. The opening Message counts for none. `differs` marks a count "
+        "that the Swipe state does not confirm.\n",
+        "| Objective | Became current | Done at | Narrations | Event Narrations | Quote |\n"
+        "|---|---|---|---|---|---|",
     ]
     for row in record["objectives"]:
         became = row["became_current"]
@@ -1803,7 +1887,22 @@ def objective_lines(pack):
         if row["count_matches"] is False:
             narrations += f' (differs: state says {row["state_narrations"]})'
         events = str(row["event_narrations"]) if row["became_current"] != "not reached" else "-"
-        lines.append(f'| `{row["key"]}` | {became} | {done} | {narrations} | {events} |')
+        quote_cell = "-"
+        if row["quote"] is not None and row["done_at"] is not None:
+            if row["quote_at"] is None:
+                quote_cell = "not found"
+            else:
+                age = row["quote_age"]
+                quote_cell = f'#{row["quote_at"]} ({age} old{", stale" if age > QUOTE_STALE_AGE else ""})'
+        lines.append(
+            f'| `{row["key"]}` | {became} | {done} | {narrations} | {events} | {quote_cell} |'
+        )
+    quoted = [row for row in record["objectives"] if row.get("quote")]
+    if quoted:
+        lines.append("\nQuotes:")
+        for row in quoted:
+            quote_text = " ".join(row["quote"].split())
+            lines.append(f'- `{row["key"]}`: {quote_text}')
     stretch = record["longest_stretch"]
     if stretch:
         lines.append(
@@ -2462,7 +2561,6 @@ def cmd_export(args):
 
 
 def pack_names(paths):
-    """Name each pack by its path under the folder that all the packs' parent folders share."""
     absolute = [Path(os.path.abspath(path)) for path in paths]
     common = Path(os.path.commonpath([str(path.parent) for path in absolute]))
     return [path.relative_to(common).as_posix() for path in absolute]

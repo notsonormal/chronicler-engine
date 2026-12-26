@@ -1,7 +1,7 @@
 # The prerequisites in `build.py` and `README.md` disagree with each other and with the gate
 
 Type: build (AFK)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -20,3 +20,7 @@ Source: `/retro` 2026-12-15 of the `retro-fixes-1215` batch run (coordinator ses
 
 1. One list of the tools the gate needs (`cargo-nextest`, Vale, Node 22, the pinned Rust toolchain), in the one place that owns it, and the other place points to it. No version in text that `rust-toolchain.toml` already pins.
 2. `python scripts/validate_docs.py` passes.
+
+## Answer
+
+Closed on 2026-12-23 (owner): only the Rust version has this problem, and the Go port replaces it. Go has one list, `mise.toml`, and the gate checks that each tool exists. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-retro.md`.

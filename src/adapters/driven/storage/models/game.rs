@@ -23,6 +23,7 @@ pub struct DbGame {
     pub narrative_tense: String,
     pub active_system_prompt_preset_id: String,
     pub active_quantifier_prompt_preset_id: String,
+    pub active_objective_check_prompt_preset_id: String,
     pub active_impersonate_prompt_preset_id: String,
     pub active_options_prompt_preset_id: String,
     pub options_always_on: bool,
@@ -35,9 +36,9 @@ impl DbGame {
     pub const COLUMNS: &'static str = "g.id, g.world_name, g.name, g.created_at, g.updated_at, \
         g.world_key, g.persona_key, COALESCE(p.name, '') AS persona_name, g.narrator_mode, \
         g.narrative_perspective, g.narrative_tense, g.active_system_prompt_preset_id, \
-        g.active_quantifier_prompt_preset_id, g.active_impersonate_prompt_preset_id, \
-        g.active_options_prompt_preset_id, g.options_always_on, g.display_name, g.failure, \
-        g.authors_note";
+        g.active_quantifier_prompt_preset_id, g.active_objective_check_prompt_preset_id, \
+        g.active_impersonate_prompt_preset_id, g.active_options_prompt_preset_id, \
+        g.options_always_on, g.display_name, g.failure, g.authors_note";
 
     pub fn from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Self> {
         Ok(DbGame {
@@ -54,6 +55,8 @@ impl DbGame {
             narrative_tense: row.get("narrative_tense")?,
             active_system_prompt_preset_id: row.get("active_system_prompt_preset_id")?,
             active_quantifier_prompt_preset_id: row.get("active_quantifier_prompt_preset_id")?,
+            active_objective_check_prompt_preset_id: row
+                .get("active_objective_check_prompt_preset_id")?,
             active_impersonate_prompt_preset_id: row.get("active_impersonate_prompt_preset_id")?,
             active_options_prompt_preset_id: row.get("active_options_prompt_preset_id")?,
             options_always_on: row.get::<_, i64>("options_always_on")? != 0,
@@ -82,6 +85,7 @@ impl DbGame {
                 presets: PresetSelection::new(
                     self.active_system_prompt_preset_id.clone(),
                     self.active_quantifier_prompt_preset_id.clone(),
+                    self.active_objective_check_prompt_preset_id.clone(),
                     self.active_impersonate_prompt_preset_id.clone(),
                     self.active_options_prompt_preset_id.clone(),
                 ),
@@ -94,7 +98,7 @@ impl DbGame {
     }
 
     /// Exhaustive destructure ensures adding a `GameSettings` field fails to compile until mapped here.
-    pub(crate) fn settings_columns(settings: &GameSettings) -> [(&'static str, Value); 9] {
+    pub(crate) fn settings_columns(settings: &GameSettings) -> [(&'static str, Value); 10] {
         let GameSettings {
             narrator_mode,
             narrative_perspective,
@@ -106,6 +110,7 @@ impl DbGame {
         let PresetSelection {
             system_id,
             quantifier_id,
+            objective_check_id,
             impersonate_id,
             options_id,
         } = presets;
@@ -129,6 +134,10 @@ impl DbGame {
             (
                 "active_quantifier_prompt_preset_id",
                 Value::from(quantifier_id.clone()),
+            ),
+            (
+                "active_objective_check_prompt_preset_id",
+                Value::from(objective_check_id.clone()),
             ),
             (
                 "active_impersonate_prompt_preset_id",

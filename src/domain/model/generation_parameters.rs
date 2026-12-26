@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::domain::model::game::GameId;
-use crate::domain::model::settings::LlmConnection;
+use crate::domain::model::settings::{LlmConnection, ReasoningEffort};
 
 /// The keys the engine writes into every request body.
 pub const ENGINE_KEYS: [&str; 4] = ["model", "messages", "stream", "max_tokens"];
@@ -18,7 +18,6 @@ const TYPED_KEYS: [&str; 2] = ["temperature", "top_p"];
 pub struct GenerationParameters {
     pub temperature: Option<f64>,
     pub top_p: Option<f64>,
-    /// Other samplers, written into the request body as they are.
     pub custom: Map<String, Value>,
 }
 
@@ -39,6 +38,9 @@ impl GenerationParameters {
 pub struct CallSettings {
     pub connection: LlmConnection,
     pub max_tokens: u32,
+    /// The reasoning effort of this call. `new` takes it from the Connection; `None` leaves it
+    /// to the model.
+    pub reasoning_effort: Option<ReasoningEffort>,
     pub temperature: Option<f64>,
     pub top_p: Option<f64>,
     pub custom: Map<String, Value>,
@@ -65,6 +67,7 @@ impl Default for CallSettings {
 impl CallSettings {
     pub fn new(connection: LlmConnection, max_tokens: u32) -> Self {
         Self {
+            reasoning_effort: connection.reasoning_effort,
             connection,
             max_tokens,
             temperature: None,

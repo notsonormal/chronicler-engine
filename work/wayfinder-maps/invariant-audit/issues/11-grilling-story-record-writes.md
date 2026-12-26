@@ -1,7 +1,7 @@
 # Decide the story record writes (tier 4)
 
 Type: grilling (HITL)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -35,6 +35,8 @@ The candidate mechanisms, from the reports:
 - Use `/grilling` and `/domain-modeling`. Read the findings in the code again first (map Notes).
 
 ## Answer
+
+Closed on 2026-12-23 (owner): already fixed or settled. A Message and its Swipe share one write, each update checks its row count, only `kind` is stored, and a Retry writes only on the last Message. A bad active index is an error and not a silent 0. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-audits.md`.
 
 ## Comments
 

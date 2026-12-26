@@ -4,4 +4,4 @@ pub mod dto;
 #[cfg(test)]
 mod dto_tests;
 
-pub use dto::{DebugStateView, DebugStatus};
+pub use dto::{DebugObjectiveState, DebugObjectiveView, DebugStateView, DebugStatus};

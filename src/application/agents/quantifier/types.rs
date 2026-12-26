@@ -2,9 +2,8 @@
 
 use crate::application::agents::room_context::AgentRoomContext;
 use crate::domain::model::character::CharacterCard;
-use crate::domain::model::quantifier::QuantifierResult;
+use crate::domain::model::quantifier::{AddedRoomRegion, QuantifierResult};
 
-/// Confidence stays inside the Quantifier: the retry and the fallback read it, and the Quantifier result does not carry it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum QuantifierConfidence {
     /// JSON parsed successfully and all Character IDs are valid.
@@ -41,13 +40,13 @@ pub(crate) struct MovementParseResult {
     pub movement_type: Option<MovementType>,
     pub destination: Option<String>,
     pub new_room_description: Option<String>,
+    pub new_room_region: AddedRoomRegion,
 }
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct QuantifierReading {
     pub characters: QuantifierParseResult,
     pub movement: MovementParseResult,
-    pub objective_done: bool,
 }
 
 impl QuantifierReading {
@@ -56,7 +55,7 @@ impl QuantifierReading {
             present: self.characters.character_ids,
             destination: self.movement.destination,
             new_room_description: self.movement.new_room_description,
-            objective_done: self.objective_done,
+            new_room_region: self.movement.new_room_region,
         }
     }
 }
@@ -64,15 +63,19 @@ impl QuantifierReading {
 pub struct RoomInfo {
     pub id: String,
     pub name: String,
+    pub region_id: Option<String>,
+}
+
+pub struct RegionInfo {
+    pub id: String,
+    pub name: String,
 }
 
 pub struct QuantifierPromptContext<'a> {
     pub room_context: AgentRoomContext<'a>,
     pub all_known_characters: &'a [CharacterCard],
+    pub all_regions: &'a [RegionInfo],
     pub all_rooms: &'a [RoomInfo],
     pub latest_message: &'a str,
     pub quantifier_prompt_override: Option<String>,
-    /// The "done when" sentence of the current Objective. The Quantifier is asked about it
-    /// only when this is set.
-    pub objective_done_when: Option<&'a str>,
 }

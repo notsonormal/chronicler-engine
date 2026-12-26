@@ -1,0 +1,180 @@
+{
+  "world": {
+    "id": "proof_triggers",
+    "name": "Proof Keep",
+    "narrative_perspective": "third",
+    "narrative_tense": "past",
+    "description": "A small keep built for deterministic trigger checks.",
+    "global_rules": [],
+    "map_file": "map.json",
+    "characters_dir": "proof_triggers",
+    "default_room_image": "",
+    "default_scenario_id": "start",
+    "scenarios": [
+      {
+        "id": "start",
+        "name": "Dawn",
+        "description": "Morning in the keep hall.",
+        "starting_room_id": "hall",
+        "text": "Dawn settles over the quiet keep hall.",
+        "characters": [
+          "aria"
+        ]
+      }
+    ]
+  },
+  "map": {
+    "overworld": {
+      "id": "proof_triggers",
+      "name": "Proof Keep",
+      "regions": [
+        {
+          "id": "reg_keep",
+          "name": "Keep",
+          "rooms": [
+            {
+              "id": "hall",
+              "name": "Great Hall",
+              "description": "Cold stone floor and tall narrow windows.",
+              "exits": {},
+              "items": []
+            }
+          ]
+        },
+        {
+          "id": "reg_vault",
+          "name": "Vault",
+          "rooms": [
+            {
+              "id": "vault",
+              "name": "Stone Vault",
+              "description": "A sealed chamber beneath the keep.",
+              "exits": {},
+              "items": []
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "lorebook": {
+    "character_modes": [
+      {
+        "character_id": "aria",
+        "mode": "always_on"
+      },
+      {
+        "character_id": "sera",
+        "mode": "keyed",
+        "keys": [
+          "Sera"
+        ]
+      }
+    ],
+    "entries": [
+      {
+        "key": "keep_lore",
+        "name": "Keep Lore",
+        "mode": "always_on",
+        "text": "Proof Keep stands on the western cliff."
+      },
+      {
+        "key": "bell_lore",
+        "name": "Iron Bell Lore",
+        "mode": "keyed",
+        "keys": [
+          "iron bell"
+        ],
+        "text": "The iron bell tolls only for sworn warnings."
+      },
+      {
+        "key": "vault_lore",
+        "name": "Obsidian Seal",
+        "mode": "keyed",
+        "keys": [
+          "obsidian seal"
+        ],
+        "text": "An obsidian seal locks the vault beneath the hall."
+      }
+    ]
+  },
+  "triggers": [
+    {
+      "key": "hold_bell",
+      "repeat": true,
+      "room_id": "hall",
+      "loads": {
+        "characters": [
+          "sera"
+        ],
+        "lore": [
+          "bell_lore"
+        ]
+      }
+    },
+    {
+      "key": "vault_omen",
+      "repeat": false,
+      "room_id": "hall",
+      "loads": {
+        "lore": [
+          "vault_lore"
+        ]
+      },
+      "narration": {
+        "name": "The Iron Bell",
+        "narration_prompt": "A heavy bell tolls above {{user}} as cold air sweeps through the hall."
+      }
+    }
+  ],
+  "characters": [
+    {
+      "id": "aria",
+      "name": "Aria",
+      "description": "Watch captain of the keep.",
+      "personality": "Steady and observant.",
+      "scenario": "Guards the gate for {{user}}.",
+      "secrets": "",
+      "example_dialogue": "",
+      "relationships": [
+        {
+          "with": "sera",
+          "static": "Aria trusts Sera with urgent dispatches."
+        }
+      ],
+      "inventory": []
+    },
+    {
+      "id": "sera",
+      "name": "Sera",
+      "description": "Secret courier.",
+      "personality": "Quiet and swift.",
+      "scenario": "Carries sealed letters through the valley.",
+      "secrets": "Reports directly to the duke.",
+      "example_dialogue": "",
+      "relationships": [],
+      "inventory": []
+    }
+  ],
+  "persona": {
+    "name": "Leon",
+    "description": "Envoy arriving from the capital.",
+    "personality": "Curious and calm.",
+    "scenario": "Arrives at dawn to inspect the keep.",
+    "secrets": "",
+    "example_dialogue": "",
+    "inventory": []
+  },
+  "action": "I pause beside the hearth.",
+  "replies": [
+    "Aria stops beside the tall window and listens to the silence.",
+    "{\"characters_present\": [\"aria\"], \"movement\": {\"destination\": null}}",
+    "Above Leon, the heavy iron bell swings once and lets out a low bronze note.",
+    "{\"characters_present\": [\"aria\"], \"movement\": {\"destination\": \"vault\"}}",
+    "A second tremor shakes the iron bell as dust drifts over the flagstones.",
+    "{\"characters_present\": [\"aria\"], \"movement\": {\"destination\": \"vault\"}}"
+  ],
+  "max_context_tokens": 8192,
+  "max_history_tokens": 4096,
+  "max_output_tokens": 256
+}

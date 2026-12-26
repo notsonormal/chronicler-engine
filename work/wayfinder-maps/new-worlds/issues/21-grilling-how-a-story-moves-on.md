@@ -1,7 +1,7 @@
 # Grilling: how a story moves on
 
 Type: grilling
-Status: claimed
+Status: resolved
 Blocked by:
 
 ## Question
@@ -132,14 +132,14 @@ The owner asked why a model as able as this one gets caught on the words of a se
 50. **Question D: D1 — no database upgrade step.** Start a new database after the design build. Refuse an old Swipe state shape with a clear error telling the player to start a new database, and leave untouched preset copies in old databases alone.
 51. **Character knowledge boundary and strangers (Options and Impersonate; [issue 108](../../../issues/pending/108-bug-a-game-does-not-say-whom-the-persona-knows-at-its-start.md)).** Do not strip minor NPC names or details out of Room descriptions or lore to hide them from Options or Impersonate, because the narrator needs them. Do not record "does not know X" in static World settings or static cards, because it creates competing facts once characters meet. State whom `{{user}}` already knows in the Scenario opening, and state one shared default rule in the Options and Impersonate presets. Under that rule, `<WorldLore>`, `<LoadedLore>`, `<GameState>`, Character cards and `<Objective>` are narrator reference material. `{{user}}` knows only what the story prose, Persona card, relationship lines with `{{user}}`, or Scenario opening establish, and treats everyone else as a stranger without using their card or Room-description name until introduced in prose.
 52. **Design Point 10B: material entries keep flavor and signature lines, not scripted scenes.** Rewrite The PK Girl's material entries in [ticket 36](36-build-the-pk-girl-data-for-the-new-design.md) to keep concrete setting details, character mannerisms and signature dialogue lines (especially for minor NPCs without Character cards), framed as what is there and how people tend to talk if met. Remove play-by-play narration of `{{user}}`'s actions and scripted event sequences that read as if they have already played out.
-53. **Standing rule: do not hide context to stop an LLM from referencing it (owner, 2026-12-20).** Stripping or hiding World, Character, lore, or Objective context from a call so the model will not mention it is a non-starter — it is a workaround, not a design. Keep the story context intact and solve unwanted references through prompt framing, knowledge boundaries, and narrative structure in the World data. Also recorded under `## Out of scope` in [the map](../map.md).
+53. **Do not hide context to stop an LLM from referencing it (owner, 2026-12-20; one exception on trial since 2026-12-22, [ticket 57](57-task-try-options-and-impersonate-without-the-objective-text.md)).** Stripping or hiding World, Character, lore, or Objective context from a call so the model will not mention it is a non-starter — it is a workaround, not a design. Keep the story context intact and solve unwanted references through prompt framing, knowledge boundaries, and narrative structure in the World data. Also recorded under `## Out of scope` in [the map](../map.md).
 54. **Narrative weight and reveal beats for secret powers (The PK Girl, owner, 2026-12-20).** In The PK Girl, PK powers currently lack a revelation point and narrative weight: when powers are used, the story treats them as normal instead of a dramatic break in secrecy. World data for hidden powers must establish three things: (a) bearers actively avoid using powers openly in front of `{{user}}` (at most subtle or ambiguous slips before a reveal), (b) an obvious use in front of `{{user}}` carries clear narrative weight and shock, and (c) after an obvious use, the Characters themselves feel compelled to address it — to explain themselves, apologize, or ask `{{user}}` to keep the secret — even if `{{user}}` does not confront them directly. Tracked for The PK Girl in [ticket 36](36-build-the-pk-girl-data-for-the-new-design.md).
 
 ### The build tickets (2026-12-20)
 
 The owner approved two tracks on 2026-12-20. The demo track comes first: tickets [27](27-build-options-read-the-narrators-story.md), [28](28-build-the-objective-block-says-that-it-is-a-plan.md), [29](29-task-jake-knows-no-one-at-the-mall.md), [30](30-build-blind-playtests-with-options-on.md) and [31](31-task-the-demo-check.md). The design track builds this ticket's decisions after the demo: tickets [32](32-build-objectives-with-needs.md), [33](33-build-the-objective-call.md), [34](34-build-the-nudge.md), [35](35-build-the-story-frame-and-the-writing-style.md), [36](36-build-the-pk-girl-data-for-the-new-design.md) and [37](37-task-the-playtest-round-of-the-new-design.md).
 
-**No more loops of quick fixes.** The data fixes of [the ticket 19 report](../assets/pk-girl-material-trial-report.md) do not go ahead as quick fixes, and neither does their rerun. A data change or a trial runs when a decided design or a build needs it (owner, 2026-12-19, reworded 2026-12-20). The coordinator's proposal to move the alarm Trigger is withdrawn, because it only moves a workaround. The question whether the engine may skip an Objective that already happened is part of decision 2.
+**Design first, before more quick fixes.** The owner was "not really sure" that he wanted to go on with quick fix-and-trial rounds (2026-12-19). The data fixes of [the ticket 19 report](../assets/pk-girl-material-trial-report.md) do not go ahead as quick fixes, and neither does their rerun. A data change or a trial runs when a decided design or a build needs it (owner, 2026-12-19, reworded 2026-12-20). The coordinator's proposal to move the alarm Trigger is withdrawn, because it only moves a workaround. The question whether the engine may skip an Objective that already happened is part of decision 2.
 
 ## Questions before the design build (asked 2026-12-20)
 
@@ -167,20 +167,15 @@ D. **What happens to an old database when the Swipe state changes shape?** Ticke
 
 ## Open questions for the later rounds
 
-The brief's section 8 gives the order.
+Most questions originally listed here were answered in decisions 1 to 54 and built in tickets 27 to 41. Remaining unbuilt items moved to their own tickets or to `## Not yet specified` in [the map](../map.md). This ticket is now closed rather than kept open as a living log.
 
-- How an Objective ends: done, skipped or with one of several outcomes. Decision 2's skip marks a needed Objective as done, which is wrong for an ally who never came or a clue never learned (Dragon Age and A Game of Thrones sketches).
-- Which Objectives a Scenario starts with done.
-- Which waiting Objectives the Objective call judges. With the narrator's text, the early question of decision 15 found 70 of 70 outcomes in ticket 24, so asking about more waiting Objectives may work. How a wrong "yes" is caught, now that the quote does not drop one (decision 33).
-- A Trigger condition on a done Objective or its outcome, on the Persona's action, or on several Characters. The order of one apply, and where an Objective's material loads.
-- Whether the list of fired Triggers stays beside the done Objectives.
-- Time: days, events at their time, and the end of a day. How this meets the Time Skip of [rooms and transitions](../../rooms-and-transitions/map.md).
-- "Needs enough of", an Objective that fails or expires, a Character who leaves for good, and state other than Objectives.
-- Which calls get the story frame and the writing style.
-- A failed event call still ends its Objective (known engine fault, the ticket 19 report).
-- How hard a story pulls, and what a free World with no Objectives gets.
-- ~~Whether to build in Rust now or in the Go port.~~ In Rust now. The new-worlds map goes on while the Go port runs (owner, 2026-12-19).
+## Answer
 
-## Output
+Closed on 2026-12-21 after decisions 1 to 54 were settled and built on `new-worlds/integration`.
 
-The decisions under `## Answer`, the changes to `docs/specs/` and `CONTEXT.md` that they ask for, the results of the checks of decision 6, and the build tickets.
+- **Built and verified on `new-worlds/integration`:**
+  - Demo track: [ticket 27](27-build-options-read-the-narrators-story.md), [ticket 28](28-build-the-objective-block-says-that-it-is-a-plan.md), [ticket 29](29-task-jake-knows-no-one-at-the-mall.md), [ticket 30](30-build-blind-playtests-with-options-on.md), and [ticket 31](31-task-the-demo-check.md).
+  - Design track: [ticket 32](32-build-objectives-with-needs.md), [ticket 33](33-build-the-objective-call.md), [ticket 34](34-build-the-nudge.md), [ticket 35](35-build-the-story-frame-and-the-writing-style.md), [ticket 36](36-build-the-pk-girl-data-for-the-new-design.md), and [ticket 37](37-task-the-playtest-round-of-the-new-design.md).
+  - Post-playtest hardening track: [ticket 38](38-build-objective-check-respects-needs-and-recent-proof.md), [ticket 39](39-build-quantifier-and-options-knowledge-boundaries.md), [ticket 40](40-build-simplify-the-pk-girl-flow.md), and [ticket 41](41-task-targeted-verification-across-chapters-1-to-7.md) (with the Round-2 overview saved in [pk-girl-round2-overview.html](../assets/pk-girl-round2-overview.html)).
+- **Moved to dedicated tickets:** [ticket 09](09-grilling-a-narration-that-names-an-entry-not-in-its-prompt.md), [ticket 18](18-grilling-a-card-change-from-a-trigger.md), [ticket 20](20-grilling-keep-a-loaded-entry-for-the-rest-of-the-game.md), [ticket 43](43-grilling-stop-options-and-impersonate-leaks-without-hiding-context.md), [ticket 44](44-grilling-guard-against-stale-objective-check-quotes.md), and [ticket 47](47-build-the-pk-girl-pk-powers-secrets-and-reveal.md).
+- **Deferred in `## Not yet specified` on [the map](../map.md) (decision 42):** Objective `region_id` and one-line `name`, multiple endings or failed Objectives, `"needs enough of"`, Trigger conditions on a done Objective or Persona action or multiple Characters, non-Objective World state (`game-rules`), and an engine clock (`rooms-and-transitions`).

@@ -721,6 +721,76 @@ async fn check_each_draft_shows_plain_text_and_show_changes_highlights_what_chan
     );
 }
 
+// [docs/specs/browser_rewrite.md] SCENARIO: 15
+async fn check_opening_the_panel_keeps_the_message_in_view(
+    page: playwright_rs::Page,
+    stub: StubServer,
+) {
+    let story = stub.story_log_handle();
+    story.set_long_story(true);
+    story.append_to_newest(&multi_paragraph_draft(20).replace(
+        "of the Draft.",
+        "of the last Narration, long enough to fill several lines of the story log when it is narrow.",
+    ));
+    load_screen_now(&page).await;
+    page.evaluate::<(), ()>(
+        "() => { const log = document.getElementById('story-log'); log.scrollTop = log.scrollHeight; }",
+        None,
+    )
+    .await
+    .unwrap();
+    let before = read_log_view(&page).await;
+    assert!(
+        before.entry_bottom_gap <= 1.0 && before.bottom_gap <= 1.0,
+        "the log starts at its bottom with the end of the last Message in view: {before:?}"
+    );
+
+    open_the_panel(&page).await;
+
+    let after = read_log_view(&page).await;
+    assert!(
+        after.width < before.width,
+        "the panel narrows the log: {before:?} then {after:?}"
+    );
+    assert!(
+        after.bottom_gap <= 1.0,
+        "the log stays at its bottom: {after:?}"
+    );
+    assert!(
+        after.entry_bottom_gap <= 1.0 && after.entry_bottom_gap > -after.height,
+        "the end of the Message being rewritten stays in view: {after:?}"
+    );
+}
+
+#[derive(Debug, Deserialize)]
+struct LogView {
+    width: f64,
+    height: f64,
+    bottom_gap: f64,
+    entry_bottom_gap: f64,
+}
+
+/// `entry_bottom_gap` is how far the end of the last Message lies below the log's view.
+async fn read_log_view(page: &playwright_rs::Page) -> LogView {
+    page.evaluate::<(), LogView>(
+        r#"() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => {
+            const log = document.getElementById('story-log');
+            const entries = log.querySelectorAll('.log-entry[data-id]');
+            const entry = entries[entries.length - 1].getBoundingClientRect();
+            const view = log.getBoundingClientRect();
+            resolve({
+                width: log.clientWidth,
+                height: log.clientHeight,
+                bottom_gap: log.scrollHeight - log.scrollTop - log.clientHeight,
+                entry_bottom_gap: entry.bottom - view.bottom,
+            });
+        })))"#,
+        None,
+    )
+    .await
+    .unwrap()
+}
+
 pub(super) async fn run_checks(runner: &mut StubRunner) {
     runner
         .run(
@@ -756,6 +826,12 @@ pub(super) async fn run_checks(runner: &mut StubRunner) {
         .run(
             StubActionOutcome::Pending,
             check_each_draft_shows_plain_text_and_show_changes_highlights_what_changed,
+        )
+        .await;
+    runner
+        .run(
+            StubActionOutcome::Pending,
+            check_opening_the_panel_keeps_the_message_in_view,
         )
         .await;
 }

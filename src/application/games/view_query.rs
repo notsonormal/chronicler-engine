@@ -5,7 +5,7 @@ use std::sync::Arc;
 use chrono::{DateTime, Utc};
 
 use crate::adapters::driven::storage::Storage;
-use crate::application::debug::{DebugStateView, DebugStatus};
+use crate::application::debug::{DebugObjectiveState, DebugObjectiveView, DebugStateView, DebugStatus};
 use crate::application::errors::ApplicationError;
 pub use crate::application::generation::gate::{ScreenSnapshot, Status};
 use crate::application::generation::gate::{Busy, GameWriter};
@@ -16,7 +16,7 @@ use crate::domain::model::game::GameId;
 use crate::domain::model::llm_message::{LlmMessage, LlmMessagesFilter};
 use crate::domain::model::message::Message;
 use crate::domain::model::rewrite::RewriteChat;
-use crate::domain::model::state::objective_progress::ObjectiveProgress;
+use crate::domain::model::state::objective_progress::ObjectiveState;
 use crate::domain::model::state::swipe_state::SwipeState;
 use crate::domain::model::story_window::{StoryWindow, StoryWindowEntry};
 use crate::domain::model::tail::Tail;
@@ -161,6 +161,8 @@ impl GameViewQuery {
     }
 
     pub fn get_debug_state(&self, game_id: GameId) -> Result<DebugStateView, ApplicationError> {
+        let game = self.storage.require_game(game_id.0)?;
+        let world = self.storage.require_world(&game.world_key)?;
         let state = self.current_state(game_id)?;
         let tail = self.storage.stories().tail(game_id)?;
         let count = tail.as_ref().map(|tail| tail.count).unwrap_or(0);
@@ -175,6 +177,31 @@ impl GameViewQuery {
             ),
             Status::Idle => (DebugStatus::Idle, None, None),
         };
+        let objectives = world
+            .world_card
+            .objectives
+            .iter()
+            .map(|objective| {
+                let (progress, quote) = match state.objectives.get(&objective.key) {
+                    Some(ObjectiveState::Current { narrations, .. }) => (
+                        DebugObjectiveState::Current {
+                            narrations: *narrations,
+                        },
+                        None,
+                    ),
+                    Some(ObjectiveState::Done { quote, .. }) => {
+                        (DebugObjectiveState::Done, quote.clone())
+                    }
+                    Some(ObjectiveState::Skipped { .. }) => (DebugObjectiveState::Skipped, None),
+                    Some(ObjectiveState::Waiting) | None => (DebugObjectiveState::Waiting, None),
+                };
+                DebugObjectiveView {
+                    key: objective.key.clone(),
+                    progress,
+                    quote,
+                }
+            })
+            .collect();
 
         Ok(DebugStateView {
             current_room_id: state.movement.current_room_id.clone(),
@@ -185,15 +212,7 @@ impl GameViewQuery {
             fired_triggers: state.fired_triggers.clone(),
             loaded_entries: state.loaded_entries.clone(),
             held_by_repeating_triggers: state.held_by_repeating_triggers.clone(),
-            objective: state
-                .objective
-                .as_ref()
-                .and_then(ObjectiveProgress::current_key)
-                .map(str::to_string),
-            objective_narrations: state
-                .objective
-                .as_ref()
-                .and_then(ObjectiveProgress::narrations),
+            objectives,
             narration_history_tail: history_tail,
             narration_history_length: count,
             added_rooms: state.movement.added_rooms.keys().cloned().collect(),

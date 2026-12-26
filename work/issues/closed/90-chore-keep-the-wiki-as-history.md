@@ -1,6 +1,6 @@
 # Keep the wiki as history
 
-Source: owner discussion on 2026-12-14, during the review of the agent workflow ([Agent workflow review](../../wiki/work-streams/agent-workflow.md)).
+Source: owner discussion on 2026-12-14, during the review of the agent workflow.
 
 ## Problem
 
@@ -29,7 +29,7 @@ The owner has answered for each statement on the list. Each one is a check, sits
 
 ## Handoff
 
-- [Agent workflow review](../../wiki/work-streams/agent-workflow.md) records the 2026-12-13 and 2026-12-14 sessions that led to this issue, including why the first framing ("move every live rule into a doc") was dropped.
+- The wiki page "Agent workflow review" (removed on 2026-12-22, last version at `2eb78bb6`) recorded the 2026-12-13 and 2026-12-14 sessions that led to this issue, including why the first framing ("move every live rule into a doc") was dropped.
 - `docs/AGENTS.md` §Where a fact lives says which layer owns which kind of fact.
 - `docs/agents/issue-tracker.md` describes the wiki and the other work records.
 

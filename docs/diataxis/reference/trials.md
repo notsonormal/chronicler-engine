@@ -53,10 +53,12 @@ A pack is the folder `trial-<repeat>/`. A blind playtest writes it as `<out>/<st
 | `story.json` | The Messages of the Game, with the Swipe state of each one. |
 | `run.json` | The Game, the Cycles played, the tokens, the restarts, and the reason the run stopped. |
 | `summary.json` | The numbers that `compare` reads. |
-| `objectives.json` | For each Objective of the World: the Message where it became current, the Message where it was done, and its Narrations. Only for a World with Objectives. |
+| `objectives.json` | For each Objective of the World: its status, the Message where it became `current`, the Message where it ended, and its Narrations. A done Objective also has its `quote`, `quote_at` and `quote_age`. Only for a World with Objectives. |
 | pack.md | The report to read first: the setup, the summary, the Objectives, the failures and cuts, the waits, and the story. |
 
-The script reads the Objective of each Message from its Swipe state and the Objectives of the World from `data/worlds/<world>/objectives.json`. An Objective is done at the first Message whose state names a later one. It counts the Narrations of each Objective from the Messages, and marks a count that the state does not confirm. An event Narration is counted in a second number, because the engine does not count it.
+The script reads the `objectives` map (`waiting`, `current`, `done`, `skipped`) from each Swipe state and reads the World's Objectives from `data/worlds/<world>/objectives.json`. An Objective ends at the first Message whose state marks it `done` or `skipped`. The script counts each Objective's Narrations while `current` and flags any count the state does not confirm. An event Narration is counted separately, because the engine does not count it.
+
+For a done Objective, `quote` is the completion quote of its Swipe state, and `quote_at` is the Message that best matches it. `quote_age` is how many Messages before the finish the quote came from, so a high value shows an Objective check that quoted old text. The pack report flags a stale one.
 
 An Objective that no Message reached shows "not reached", and the Objective that the Game started on shows "start". `summary.json` and `compare` also hold the longest stretch of Messages with no Objective done. `trial.py run`, `trial.py export`, `trial.py rebuild` and `blind_playtest.py` all write this record.
 
@@ -99,13 +101,13 @@ python scripts/blind_playtest.py run scripts/trial_setups/pk_girl.json --style a
     --player-connection <connection id> --budget 0.50
 ```
 
-Choose `--cycles` from the question that the run must answer, not a fixed number (owner, 2026-12-19). One Cycle adds about 2 Messages. In the ticket 19 runs of The PK Girl, the kidnapping ended the first Objective by Message 15 (Cycle 7) in every blind run. The longest stretch with no Objective done started between Messages 22 and 72. It reached the flag of 30 Messages between Messages 52 and 102, which is Cycles 26 to 51. The first history cut came near Messages 75 to 95.
+Choose `--cycles` from the question that the run must answer, not a fixed number. One Cycle adds about 2 Messages. In the ticket 19 runs of The PK Girl, the kidnapping ended the first Objective by Message 15 (Cycle 7) in every blind run. The longest stretch with no Objective done started between Messages 22 and 72. It reached the flag of 30 Messages between Messages 52 and 102, which is Cycles 26 to 51. The first history cut came near Messages 75 to 95.
 
 So about 10 Cycles show whether an opening works, and a stall or a history cut needs about 50.
 
 The player Connection is read from `data/settings.json`. `--budget` caps the dollar cost of the player's calls. When it is spent, the run stops as `failed`, and the pack is still written.
 
-A blind run also stops as `failed` when an engine call fails in a Cycle whose Narration was saved. The engine does not try a failed call again. A failed event call loses its event, but the Objective that the event ends still ends. A person can use Retrigger on the dashboard, and the blind player cannot. So the run is not a valid trial, and it must run again. `run.json` names the call.
+A blind run also stops as `failed` when an engine call fails in a Cycle whose Narration was saved. The engine does not try a failed call again. A failed event call loses its event and ends no Objective. A person can use Retrigger on the dashboard, and the blind player cannot. So the run is not a valid trial, and it must run again. `run.json` names the call.
 
 ### Extra Files of a Blind Pack
 
@@ -140,9 +142,9 @@ The reviewer reads pack.md first, then `story.json` for the stored state of each
 8. **The player.** How the player behaved, and how that shaped the story.
 9. **The best three and worst three moments,** with Message numbers.
 10. **Scores from 1 to 5, with one line each:** momentum, agency, coherence, fidelity to the World, fun to read.
-11. **Options** (when Options are on). Read each set against the Narration before it. List each Option that takes for granted something the story has not shown, treats a stranger as known, or offers what the scene does not allow, with the Message number.
+11. **Options** (when Options are on). Read each set against the Narration before it. List each Option that takes for granted something the story has not shown, or treats a stranger as known. Also list each Option that the scene does not allow. Give the Message numbers.
 
-In a World with Objectives, look for a long stretch with no Objective done. More than 30 Messages (15 Cycles) is a flag for the review, not a failed run (owner, 2026-12-19). The pack's Objectives table shows the longest stretch. The reviewer says whether the story stalled in it, or moved on while the Objective stayed current.
+In a World with Objectives, look for a long stretch with no Objective done. More than 30 Messages (15 Cycles) is a flag for the review, not a failed run. The pack's Objectives table shows the longest stretch. The reviewer says whether the story stalled in it, or moved on while the Objective stayed current.
 
 One review of one run cannot tell a small change from chance. Compare the scores of reviews only as a hint, and read the claims behind them.
 

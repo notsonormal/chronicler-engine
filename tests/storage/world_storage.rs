@@ -49,15 +49,15 @@ fn make_test_map(id: &str, name: &str) -> MapDef {
     }
 }
 
-/// A world whose every persisted column carries `tag`, so a re-seed that misses
-/// a column leaves the previous tag visible. `variant` flips the enum and bool
-/// columns so those are covered too.
+/// Flips enums/bools with `variant` and tags every column so a missed re-seed column leaves the prior value visible.
 fn make_tagged_world(key: &str, tag: &str, variant: bool) -> WorldCard {
     WorldCard {
         key: key.to_string(),
         name: format!("{tag} name"),
         description: format!("{tag} description"),
         global_rules: vec![format!("{tag} rule")],
+        story_frame: format!("{tag} story frame"),
+        writing_style: format!("{tag} writing style"),
         scenarios: vec![StartingScenario {
             id: format!("{tag}_scenario"),
             name: format!("{tag} scenario"),
@@ -66,7 +66,7 @@ fn make_tagged_world(key: &str, tag: &str, variant: bool) -> WorldCard {
             text: format!("{tag} opening"),
             characters_present: vec![],
             fired_triggers: vec![format!("{tag}_trigger")],
-            objective: None,
+            objectives: vec![],
         }],
         default_scenario_id: Some(format!("{tag}_scenario")),
         default_room_image: Some(format!("/images/{tag}.png")),
@@ -106,6 +106,8 @@ fn make_tagged_world(key: &str, tag: &str, variant: bool) -> WorldCard {
             },
             objective: None,
             after: None,
+            nudge: None,
+            every: None,
         }],
         lorebook: Lorebook {
             character_modes: vec![CharacterMode {
@@ -134,6 +136,8 @@ fn make_tagged_world(key: &str, tag: &str, variant: bool) -> WorldCard {
             direction: format!("{tag} direction"),
             done_when: variant.then(|| format!("{tag} done when")),
             done_by: (!variant).then(|| format!("{tag}_trigger")),
+            needs: vec![],
+            material: vec![],
         }],
     }
 }
@@ -143,6 +147,8 @@ fn assert_tagged_card(card: &WorldCard, key: &str, tag: &str, variant: bool) {
     assert_eq!(card.name, format!("{tag} name"));
     assert_eq!(card.description, format!("{tag} description"));
     assert_eq!(card.global_rules, vec![format!("{tag} rule")]);
+    assert_eq!(card.story_frame, format!("{tag} story frame"));
+    assert_eq!(card.writing_style, format!("{tag} writing style"));
     assert_eq!(
         card.scenarios.len(),
         1,
@@ -212,6 +218,8 @@ fn assert_tagged_card(card: &WorldCard, key: &str, tag: &str, variant: bool) {
             direction: format!("{tag} direction"),
             done_when: variant.then(|| format!("{tag} done when")),
             done_by: (!variant).then(|| format!("{tag}_trigger")),
+            needs: vec![],
+            material: vec![],
         }],
         "the Objectives must survive the re-seed, in order"
     );
@@ -678,7 +686,9 @@ fn test_world_bundle_view_resolves_present_ids_in_order_and_skips_missing_with_w
         event_record: None,
         loaded_entries: LoadedEntries::new(),
         held_by_repeating_triggers: BTreeSet::new(),
-        objective: None,
+        objectives: Default::default(),
+        narration_count: 0,
+        nudge_first_shown: Default::default(),
     };
 
     let mut present_ids = Vec::new();

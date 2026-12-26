@@ -515,7 +515,7 @@ Source: the 332 timed events (`events.md`) and the named tasks (`chapters.md`). 
 | 44 | The aftermath at Ethan's; records are deleted | T2190-T2199 | Epilogue | l.179495-179743 |
 | 45 | The ending is chosen | T73, T2201 | End | l.37388, l.179813 |
 
-**Walking characters (known).** Characters follow timed walks between rooms: Laurie has 12 walks, Monika 13, Cassie 12 and others fewer (`characters.md`, lines with `WALK`). A walk starts from a task or a time and sets who is where at a given turn (for example Laurie to Front of Mall at task T185, l.203207).
+**Walking characters (known, corrected 2026-12-21).** 67 walks over 16 characters: Cassie has 15, Laurie 14, Monika 13 and others fewer. Katryn, Octal and Chadwick have none. A story task starts a walk, not a clock (for example, T185 starts the walk in which Laurie follows the player, l.203207). After that, the walk moves on by counting turns. The room names of the walks in `characters.md` are wrong, because room code 1 means "follow the player". The right list is in `~/.local/share/chronicler-evidence/new-worlds/pk-girl-extracts/walks.out`.
 
 **Flavor events (known).** The plaza and the bridge have repeating flavor events (T1027-T1031, T972-T974) that print short lines of ambience. They are in `events.md`.
 

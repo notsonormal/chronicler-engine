@@ -24,6 +24,8 @@ A decided set of changes to the comment rules: the `## Code comments` section of
 
 <!-- the index — one line per closed ticket: enough to judge relevance, then zoom the link for the detail the ticket holds -->
 
+- **Closed on 2026-12-23 (owner), from the retro of 2026-12-22.** Already fixed or settled: [02](issues/02-grill-how-strict-is-the-target.md); only in the Rust version, which the Go port replaces: [01](issues/01-task-fix-the-four-bad-comments.md), [05](issues/05-grill-enum-variant-doc-guardrail.md), [06](issues/06-grill-what-a-module-summary-says.md), [08](issues/08-task-check-the-decided-rules.md). Each ticket's Answer has the reason.
+
 ## Not yet specified
 
 - **The final wording of `## Code comments`.** This depends on [Decide how strict the comment target is](issues/02-grill-how-strict-is-the-target.md) and on the guardrail decisions.

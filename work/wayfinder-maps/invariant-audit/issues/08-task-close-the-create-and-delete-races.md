@@ -1,7 +1,7 @@
 # Close the two create and delete races
 
 Type: task (AFK, decide and do)
-Status: open
+Status: resolved
 Blocked by: —
 
 ## Question
@@ -19,3 +19,7 @@ Close two races between overlapping requests. Choose each fix under the enforcem
 - The six end conditions of the map Notes apply.
 
 ## Answer
+
+- **Go port note (2026-12-21, S10 `27330c5`):** `storage-10` (deleted-preset / dangling-preset race) is closed atomically in Go inside a single write transaction across `DeletePreset`, `CreateGame`, `UpdateGameSettings`, `SaveSettings`, `SavePreset`, and `SetModeDefault` in both `sqlite` and `memstore`, proved by concurrent `testPresetDeleteRace` in `storesuite`. `storage-07` (`UNIQUE(games.name)`) remains open.
+
+Closed on 2026-12-23 (owner): already fixed or settled. `games.name` is `UNIQUE`, and the preset check is in the transaction that creates the Game. Evidence: `~/.local/share/chronicler-evidence/retro-issue-bucket/retro-2026-12-22/findings/tickets-audits.md`.
