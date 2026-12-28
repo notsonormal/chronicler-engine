@@ -3,7 +3,7 @@
 
     scripts/tla_verify.py                  fast model check (~2 min), then the TLC tests
     scripts/tla_verify.py <model>          fast check for models/<model> only (skips TLC tests)
-    scripts/tla_verify.py --full           all 11 exhaustive configurations, then the TLC tests
+    scripts/tla_verify.py --full           all 12 exhaustive configurations, then the TLC tests
     scripts/tla_verify.py --full <model>   exhaustive configurations for models/<model> only (skips TLC tests)
 
 Env: `TLC_HEAP` (default `-Xmx2g`), `TLC_WORKERS` (default `auto`). Logs stay under `tmp/tlc/`.
@@ -105,7 +105,7 @@ def _collect_configs(full: bool) -> list[tuple[str, str, Path]]:
             if cfg.name != "Trace.cfg":
                 configs.append(("d1", "JobBusy.tla", cfg))
         if len(configs) != 11:
-            die(f"expected 11 exhaustive model configurations, found {len(configs)}")
+            die(f"expected 12 exhaustive model configurations, found {len(configs)}")
     else:
         fast_cfgs = sorted((ROOT / "models" / "d1" / "fast").glob("*.cfg"))
         if not fast_cfgs:
@@ -167,9 +167,9 @@ def _step_tlc_tests() -> bool:
 def _parse_args(argv: list[str]) -> tuple[bool, str]:
     parser = argparse.ArgumentParser(
         prog="scripts/tla_verify.py",
-        description="TLA+ model checking (fast by default, --full for all 11 exhaustive configs) and trace tests.",
+        description="TLA+ model checking (fast by default, --full for all 12 exhaustive configs) and trace tests.",
     )
-    parser.add_argument("--full", action="store_true", help="Run all 11 exhaustive model configurations.")
+    parser.add_argument("--full", action="store_true", help="Run all 12 exhaustive model configurations.")
     parser.add_argument(
         "model",
         nargs="?",

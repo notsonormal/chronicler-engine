@@ -128,7 +128,7 @@ AddMsgs(ng, ks) == [ng EXCEPT !.story = @ \o ks,
 \* Add a Swipe to the last Message. The new Swipe has an empty chat and becomes active.
 IncSwipes(ng) == [ng EXCEPT !.swipes = [@ EXCEPT ![Len(ng.story)] = @ + 1],
                               !.chats = [@ EXCEPT ![Len(ng.story)] = Append(@, "none")],
-                              !.actives = [@ EXCEPT ![Len(ng.story)] = @ + 1]]
+                              !.actives = [@ EXCEPT ![Len(ng.story)] = ng.swipes[Len(ng.story)] + 1]]
 \* Set the chat of the active Swipe of the last Message.
 SetChat(ng, c) == [ng EXCEPT !.chats = [@ EXCEPT ![Len(ng.story)][ng.actives[Len(ng.story)]] = c]]
 \* the pending Input row of the story log
@@ -860,11 +860,12 @@ DeleteGivesEarlierChatBack ==
 \* [docs/specs/rewrite.md] SCENARIO: 10, 34, 48
 RetryAndUseGiveNewSwipeEmptyChat ==
     [][\A g \in Games :
+         LET li == Len(G'[g].story) IN
          /\ ((\E s \in Stamps : Live(s) /\ jb[s].g = g /\ jb[s].kind = "Retry"
-                               /\ jb[s].step = "Write" /\ WriteOk(s))
-             => G'[g].chats[Len(G'[g].story)][Len(G'[g].chats[Len(G'[g].story)])] = "none")
-         /\ (UseAccept(g) =>
-             G'[g].chats[Len(G'[g].story)][Len(G'[g].chats[Len(G'[g].story)])] = "none")]_vars
+                               /\ ((jb[s].step = "Write" /\ WriteOk(s))
+                                   \/ (jb[s].step = "Event" /\ EventOk(s))))
+             => G'[g].chats[li][G'[g].actives[li]] = "none")
+         /\ (UseAccept(g) => G'[g].chats[li][G'[g].actives[li]] = "none")]_vars
 
 UseMarksOldSwipeChatUsed ==
     [][\A g \in Games : UseAccept(g) =>

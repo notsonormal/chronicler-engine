@@ -1,0 +1,9 @@
+{"step":"Start","fields":{"games":["g1","g2"],"active":"g1","toggles":[false,false]}}
+{"step":"DraftAccept","fields":{"game":"g1","job":"job-1","again":false}}
+{"step":"WriteOk","fields":{"job":"job-1"}}
+{"step":"RetryAccept","fields":{"game":"g1","job":"job-2","writeAhead":false}}
+{"step":"WriteOk","fields":{"job":"job-2"}}
+{"step":"QuantifyOk","fields":{"job":"job-2","fires":false,"degraded":false,"checkFailed":false}}
+{"step":"SwipeSwitch","fields":{"game":"g1","swipe":1,"offersRetrigger":false}}
+{"step":"UseAccept","fields":{"game":"g1","job":"job-3","writeAhead":false}}
+{"step":"QuantifyOk","fields":{"job":"job-3","fires":false,"degraded":false,"checkFailed":false}}

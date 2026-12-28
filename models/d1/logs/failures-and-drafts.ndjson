@@ -11,7 +11,7 @@
 {"step":"EventOk","fields":{"job":"j2"}}
 {"step":"QuantifyOk","fields":{"job":"j2","fires":false,"degraded":false,"checkFailed":false}}
 {"step":"OptionsDone","fields":{"job":"j2","ok":true}}
-{"step":"SwipeSwitch","fields":{"game":"g1","offersRetrigger":false}}
+{"step":"SwipeSwitch","fields":{"game":"g1","swipe":1,"offersRetrigger":false}}
 {"step":"DraftAccept","fields":{"game":"g1","job":"j3","again":false}}
 {"step":"StopFails","fields":{"game":"g1"}}
 {"step":"WriteOk","fields":{"job":"j3"}}
