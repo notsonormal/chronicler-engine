@@ -184,19 +184,18 @@ func loadChats(ctx context.Context, q queryer, id ident.GameID) (map[ident.Messa
 	}
 	chats := map[ident.MessageID]*story.RewriteChat{}
 	reqs := map[ident.RequestID]loc{}
-	err := eachRow(ctx, q, `SELECT r.message_id,r.swipe_idx,r.id,r.text,r.shown_draft
+	err := eachRow(ctx, q, `SELECT r.message_id,r.id,r.text,r.shown_draft
 FROM rewrite_requests r JOIN messages m ON m.id=r.message_id
 WHERE m.game_id=? AND r.swipe_idx=m.active_swipe_index
 ORDER BY r.message_id, r.seq`, []any{id}, func(rows *sql.Rows) error {
 		var mid ident.MessageID
-		var swipe int
 		rq := story.RewriteRequest{Drafts: []story.Draft{}}
-		if err := rows.Scan(&mid, &swipe, &rq.ID, &rq.Text, &rq.ShownDraft); err != nil {
+		if err := rows.Scan(&mid, &rq.ID, &rq.Text, &rq.ShownDraft); err != nil {
 			return err
 		}
 		c := chats[mid]
 		if c == nil {
-			c = &story.RewriteChat{MessageID: mid, SwipeIndex: swipe}
+			c = &story.RewriteChat{MessageID: mid}
 			chats[mid] = c
 		}
 		c.Requests = append(c.Requests, rq)

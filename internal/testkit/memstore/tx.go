@@ -269,10 +269,9 @@ func (t *playTx) activeChat(msgID ident.MessageID) (chatKey, story.RewriteChat, 
 	k := chatKey{message: msgID, swipe: m.ActiveSwipeIndex}
 	c, ok := t.game.Chats[k]
 	if !ok {
-		c = story.RewriteChat{MessageID: msgID, SwipeIndex: m.ActiveSwipeIndex}
+		c = story.RewriteChat{MessageID: msgID}
 	}
 	c.MessageID = msgID
-	c.SwipeIndex = m.ActiveSwipeIndex
 	return k, c, nil
 }
 

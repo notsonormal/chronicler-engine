@@ -322,7 +322,7 @@ func testRewriteChatPerSwipeAndRemove(t *testing.T, design memstore.Design) {
 			return e
 		}))
 
-		activeChat := func(label string, wantSwipe int) story.RewriteChat {
+		activeChat := func(label string) story.RewriteChat {
 			t.Helper()
 			chats, err := env.Store.RewriteChats(ctx, gid)
 			memstore.WantOK(t, label, err)
@@ -330,20 +330,17 @@ func testRewriteChatPerSwipeAndRemove(t *testing.T, design memstore.Design) {
 			if !ok {
 				t.Fatalf("%s: no active chat in %+v", label, chats)
 			}
-			if chat.SwipeIndex != wantSwipe {
-				t.Fatalf("%s: chat SwipeIndex = %d, want %d", label, chat.SwipeIndex, wantSwipe)
-			}
 			return chat
 		}
 		chats, err := env.Store.RewriteChats(ctx, gid)
 		memstore.WantOK(t, "RewriteChats swipe 0", err)
-		if c := chats[msgID]; c.SwipeIndex != 0 || len(c.Requests) != 3 || c.Requests[0].Text != "on-swipe-0" || c.Requests[2].ID != reqB2 {
+		if c := chats[msgID]; len(c.Requests) != 3 || c.Requests[0].Text != "on-swipe-0" || c.Requests[2].ID != reqB2 {
 			t.Fatalf("swipe 0 chat = %+v", c)
 		}
 		memstore.WantOK(t, "switch to swipe A", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.SwitchSwipe(msgID, swipeA)
 		}))
-		if c := activeChat("swipe A", swipeA); len(c.Requests) != 1 || c.Requests[0].ID != reqA || len(c.Requests[0].Drafts) != 1 || c.Requests[0].Drafts[0].ID != draftA {
+		if c := activeChat("swipe A"); len(c.Requests) != 1 || c.Requests[0].ID != reqA || len(c.Requests[0].Drafts) != 1 || c.Requests[0].Drafts[0].ID != draftA {
 			t.Fatalf("swipe 1 chat = %+v", c)
 		}
 		memstore.WantErr(t, "StoreDraft with request of another swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
@@ -370,7 +367,7 @@ func testRewriteChatPerSwipeAndRemove(t *testing.T, design memstore.Design) {
 		memstore.WantOK(t, "remove middle request and later", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.RemoveChatRequest(msgID, reqB1)
 		}))
-		if c := activeChat("after remove middle", 0); len(c.Requests) != 1 || c.Requests[0].ID != reqB0 || len(c.Requests[0].Drafts) != 1 || c.Requests[0].Drafts[0].ID != draftB0 {
+		if c := activeChat("after remove middle"); len(c.Requests) != 1 || c.Requests[0].ID != reqB0 || len(c.Requests[0].Drafts) != 1 || c.Requests[0].Drafts[0].ID != draftB0 {
 			t.Fatalf("chat after removing middle = %+v", c)
 		}
 		memstore.WantOK(t, "remove first request clears chat", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
@@ -387,7 +384,7 @@ func testRewriteChatPerSwipeAndRemove(t *testing.T, design memstore.Design) {
 		memstore.WantOK(t, "switch to swipe A after reopen", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.SwitchSwipe(msgID, swipeA)
 		}))
-		if c := activeChat("swipe A after reopen", swipeA); len(c.Requests) != 1 || c.Requests[0].ID != reqA {
+		if c := activeChat("swipe A after reopen"); len(c.Requests) != 1 || c.Requests[0].ID != reqA {
 			t.Fatalf("swipe A chat after reopen = %+v", c)
 		}
 

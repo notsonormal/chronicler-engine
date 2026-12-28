@@ -169,7 +169,7 @@ func cloneRewriteChat(c story.RewriteChat) story.RewriteChat {
 		}
 		reqs[i] = story.RewriteRequest{ID: r.ID, Text: r.Text, ShownDraft: r.ShownDraft, Drafts: drafts}
 	}
-	return story.RewriteChat{MessageID: c.MessageID, SwipeIndex: c.SwipeIndex, Requests: reqs}
+	return story.RewriteChat{MessageID: c.MessageID, Requests: reqs}
 }
 
 func cloneMemoryEntry(e story.MemoryEntry) story.MemoryEntry {

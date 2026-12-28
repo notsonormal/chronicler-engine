@@ -74,9 +74,9 @@ type GameTx interface {
 	// SwitchSwipe sets the active Swipe on the last Message, empties the dock, clears the Game's
 	// failure line and bumps UpdatedAt.
 	SwitchSwipe(msgID ident.MessageID, swipeIndex int) error
-	// DeleteLast deletes the last Message, its Rewrite chat and cascaded Swipes, Memory entries
-	// and Card changes, empties the dock, clears the failure line and bumps UpdatedAt. Refuses
-	// with ErrCannotDeleteOpening if only one Message exists.
+	// DeleteLast deletes the last Message, the Rewrite chats of all its Swipes, and its cascaded
+	// Swipes, Memory entries and Card changes, empties the dock, clears the failure line and
+	// bumps UpdatedAt. Refuses with ErrCannotDeleteOpening if only one Message exists.
 	DeleteLast() error
 	// SetFailure writes or clears (when nil) the Game's failure line.
 	SetFailure(line *failure.Failure) error

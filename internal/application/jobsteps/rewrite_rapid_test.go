@@ -125,9 +125,6 @@ func (e *rewriteEnv) assertInvariants(rt fataler, step string) {
 		if !ok {
 			rt.Fatalf("%s: RewriteChat exists for missing message %d", step, mid)
 		}
-		if chat.SwipeIndex != m.ActiveSwipeIndex {
-			rt.Fatalf("%s: msg %d chat SwipeIndex=%d, want active %d", step, mid, chat.SwipeIndex, m.ActiveSwipeIndex)
-		}
 		wantReqs := e.chatModel[swipeKey{msg: mid, swipe: m.ActiveSwipeIndex}]
 		if len(chat.Requests) != len(wantReqs) {
 			rt.Fatalf("%s: msg %d requests = %d, want %d", step, mid, len(chat.Requests), len(wantReqs))

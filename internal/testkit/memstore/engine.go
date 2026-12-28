@@ -284,7 +284,6 @@ func (g *gameRec) chatsCopy() map[ident.MessageID]story.RewriteChat {
 			continue
 		}
 		c.MessageID = m.ID
-		c.SwipeIndex = m.ActiveSwipeIndex
 		out[m.ID] = cloneRewriteChat(c)
 	}
 	return out
