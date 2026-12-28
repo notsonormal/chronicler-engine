@@ -17,7 +17,7 @@ An interactive fiction engine in Go: an HTTP server with an HTMX dashboard, LLM-
 - `scripts/gate.py [--no-browser]` runs the full gate inside `scripts/gate_slot.py` so only one full gate runs at a time. `scripts/gate.py --release` runs every step again with all browser tests on Chromium: run it before a release.
 - The normal gate does not build for Windows. After a change of a file that only Windows compiles (`*_windows.go`, or a build tag that names it), run `GOOS=windows CGO_ENABLED=0 go build ./...`.
 - `scripts/changed.py [go test flags]` tests packages changed against `HEAD` and their dependents without taking a slot. For one package, run `go test ./internal/<package>/...` and `golangci-lint run ./internal/<package>/...`.
-- `scripts/tla_verify.py` runs the fast TLA+ model checks and TLC trace tests (`--full` runs all 11 exhaustive configs). Run it only when editing `models/` or modelled Go rules, following the `verify-models` skill. For Go-only edits, `scripts/gate.py` already runs trace validation.
+- `scripts/tla_verify.py` runs the fast TLA+ model checks and TLC trace tests (`--full` runs every exhaustive config). Run it only when editing `models/` or modelled Go rules, following the `verify-models` skill. For Go-only edits, `scripts/gate.py` already runs trace validation.
 - Run browser tests only with `python3 tests/browser/run.py [playwright args]`, which acquires `scripts/browser_slot.py` (shared across checkouts on the same host).
 
 ## Comments and docs
