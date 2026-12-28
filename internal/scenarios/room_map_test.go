@@ -653,16 +653,16 @@ func TestRoomMapLayoutFollowsExitsInsertsAClashAndKeepsAGroupWithNoWayApart(t *t
 	dRoom, _ := rmRoomByID(m, "d")
 	eRoom, _ := rmRoomByID(m, "e")
 	loose, _ := rmRoomByID(m, "loose")
-	if !(bRoom.Column > aRoom.Column) {
+	if bRoom.Column <= aRoom.Column {
 		t.Errorf("east exit not to the right: a=%+v b=%+v", aRoom, bRoom)
 	}
-	if !(cRoom.Row > aRoom.Row) {
+	if cRoom.Row <= aRoom.Row {
 		t.Errorf("south exit not below: a=%+v c=%+v", aRoom, cRoom)
 	}
-	if !(dRoom.Row > bRoom.Row) {
+	if dRoom.Row <= bRoom.Row {
 		t.Errorf("south exit not below: b=%+v d=%+v", bRoom, dRoom)
 	}
-	if !(eRoom.Column > cRoom.Column) {
+	if eRoom.Column <= cRoom.Column {
 		t.Errorf("clashing east exit lost order: c=%+v e=%+v", cRoom, eRoom)
 	}
 	for _, r := range m.Rooms {
