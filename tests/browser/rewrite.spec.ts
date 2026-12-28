@@ -6,6 +6,7 @@ import {
   askNow,
   bumpRevision,
   holdRoutes,
+  holdScreenLoads,
   pollUntilContainText,
   pollUntilCount,
   pollUntilReady,
@@ -720,6 +721,7 @@ test("after a delete of the Message, the panel moves to the last Message of the 
   await sendRewriteRequest(page, "Shorter");
   await pollUntilVisible(page, page.locator("#rewrite-panel .rewrite-draft"));
   await pollUntilReady(page);
+  await page.locator("#rewrite-request").fill("Keep this");
 
   await acceptDialogs(page, { once: true });
   await lastEntry.locator(".delete-btn").click();
@@ -732,6 +734,7 @@ test("after a delete of the Message, the panel moves to the last Message of the 
   await expect(page.locator("#rewrite-panel .rewrite-body")).toHaveAttribute("data-message", newLastId ?? "");
   await expect(page.locator("#rewrite-panel .rewrite-title")).toHaveText("Rewrite");
   await expect(page.locator("#rewrite-panel .rewrite-current")).toHaveText("look");
+  await expect(page.locator("#rewrite-request")).toHaveValue("Keep this");
   await expect(page.locator("#rewrite-panel .rewrite-composer")).toBeVisible();
   await expect(page.locator(".visual-sidebar")).toBeHidden();
 
@@ -1005,12 +1008,14 @@ test("every Draft has a label, and an older Draft opens and closes with a keyboa
   await expect(changes).toBeVisible();
   await expect(changes).toContainText("Long first filler line 45.");
   expect(await changes.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  await expect(more).toBeHidden();
 
+  await first.locator(".rewrite-diff-toggle").click();
+  await expect(firstText).toBeVisible();
+  await expect(more).toBeVisible();
   await more.click();
   await expect(more).toHaveAttribute("aria-expanded", "false");
   await expect(more).toHaveText("Show more");
-  await first.locator(".rewrite-diff-toggle").click();
-  await expect(firstText).toBeVisible();
   await expect.poll(() => firstText.evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(true);
 
   await sendRewriteRequest(page, "Third");
@@ -1230,4 +1235,183 @@ test("a slow answer for the old Message does not overwrite the panel after it op
   await pollUntilContainText(page, page.locator("#rewrite-panel .rewrite-current"), "New narration.");
   await expect(page.locator("#rewrite-panel .rewrite-body")).toHaveAttribute("data-message", newId ?? "");
   await expect(page.locator("#rewrite-panel .rewrite-turn")).toHaveCount(0);
+});
+
+// [docs/specs/browser_rewrite.md] SCENARIO: 23
+test("an old load that started with the panel closed does not hide the panel's new load", async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  const lastId = await page.locator(ENTRIES).last().getAttribute("data-id");
+
+  let releaseOld!: () => void;
+  let releaseNew!: () => void;
+  const oldGate = new Promise<void>((resolve) => {
+    releaseOld = resolve;
+  });
+  const newGate = new Promise<void>((resolve) => {
+    releaseNew = resolve;
+  });
+  const seen = { old: false, new: false };
+  await page.route("**/screen?*", async (route) => {
+    const url = new URL(route.request().url());
+    const message = url.searchParams.get("rewrite_message");
+    if (message === null) {
+      seen.old = true;
+      await oldGate;
+    } else if (message === lastId) {
+      seen.new = true;
+      await newGate;
+    }
+    await route.continue();
+  });
+
+  await bumpRevision(page, engine);
+  const oldLoad = page.evaluate(() => (window as unknown as { askNow(): Promise<void> }).askNow());
+  await expect.poll(() => seen.old).toBe(true);
+
+  await page.locator(ENTRIES).last().locator(".rewrite-btn").click();
+  releaseOld();
+  await oldLoad;
+  await expect.poll(() => seen.new).toBe(true);
+
+  releaseNew();
+  await pollUntilVisible(page, page.locator("#rewrite-panel .rewrite-body"));
+  await expect(page.locator("#rewrite-panel .rewrite-current")).toHaveText(
+    (await page.locator(ENTRIES).last().getAttribute("data-raw-text")) ?? "",
+  );
+});
+
+// [docs/specs/browser_rewrite.md] SCENARIO: 24
+test("a control whose htmx route changes is replaced and posts only its own action", needsRealClicks, async ({ page, launch }) => {
+  const validQuantifier = JSON.stringify({ characters_present: [], movement: { destination: null } });
+  const engine = await launch({
+    narration: [{ text: "Draft one." }, { text: "Draft two." }],
+    quantifier: [{ text: validQuantifier }],
+  });
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+
+  const posts: string[] = [];
+  page.on("request", (req) => {
+    if (req.method() !== "GET") posts.push(new URL(req.url()).pathname);
+  });
+
+  const panel = page.locator("#rewrite-panel");
+  await page.locator(ENTRIES).last().locator(".rewrite-btn").click();
+  await expect(panel.locator(".rewrite-body")).toBeVisible();
+  await sendRewriteRequest(page, "First");
+  await pollUntilVisible(page, panel.locator(".rewrite-draft"));
+  await pollUntilReady(page);
+  await sendRewriteRequest(page, "Second");
+  await expect(panel.locator(".rewrite-turn")).toHaveCount(2);
+  await pollUntilVisible(page, panel.locator(".rewrite-turn").nth(1).locator(".rewrite-draft"));
+  await pollUntilReady(page);
+
+  const beforeChanges = posts.length;
+  const first = panel.locator(".rewrite-turn").nth(0);
+  await first.locator(".rewrite-diff-toggle").click();
+  await page.waitForTimeout(200);
+  expect(posts.slice(beforeChanges)).not.toContain("/rewrite/use");
+  await expect(page.locator("#notice")).toBeHidden();
+  await expect(panel.locator(".rewrite-refusal")).toBeHidden();
+  await expect(first.locator(".rewrite-changes")).toBeVisible();
+
+  await panel.locator(".rewrite-turn").nth(1).locator(".rewrite-use").click();
+  await pollUntilContainText(page, page.locator(ENTRIES).last().locator(".swipe-counter"), "2 / 2");
+  await pollUntilReady(page);
+  const beforeClose = posts.length;
+  await panel.locator(".rewrite-close").click();
+  await page.waitForTimeout(200);
+  expect(posts.slice(beforeClose)).not.toContain("/rewrite/clear");
+  await expect(panel).toBeHidden();
+  await expect(page.locator("#notice")).toBeHidden();
+  await expect(panel.locator(".rewrite-refusal")).toBeHidden();
+});
+
+// [docs/specs/browser_rewrite.md] SCENARIO: 25
+test("close stays available while the panel loads and after a failed screen load", needsRealClicks, async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+
+  const loads = holdScreenLoads(page);
+  await loads.start();
+  await page.locator(ENTRIES).last().locator(".rewrite-btn").click();
+  await loads.waitForHeld();
+  await expect(page.locator("#rewrite-panel")).toBeVisible();
+  await expect(page.locator("#rewrite-panel .rewrite-close")).toBeVisible();
+
+  await page.locator("#rewrite-panel .rewrite-close").click();
+  await expect(page.locator("#rewrite-panel")).toBeHidden();
+  await expect(page.locator(".visual-sidebar")).toBeVisible();
+  await loads.release();
+  await page.waitForFunction(() => !document.documentElement.hasAttribute("data-screen-busy"));
+
+  await page.route("**/screen?*", (route) => route.fulfill({ status: 500, body: "read failed" }), { times: 1 });
+  await page.locator(ENTRIES).last().locator(".rewrite-btn").click();
+  await expect(page.locator("#notice")).toBeVisible();
+  await expect(page.locator("#rewrite-panel")).toBeVisible();
+  await expect(page.locator("#rewrite-panel .rewrite-close")).toBeVisible();
+  await page.locator("#rewrite-panel .rewrite-close").click();
+  await expect(page.locator("#rewrite-panel")).toBeHidden();
+});
+
+// [docs/specs/browser_rewrite.md] SCENARIO: 26
+test("the panel uses the approved look", needsLayout, async ({ page, launch }) => {
+  const engine = await launch({
+    narration: [{ text: longDraft("Long first") }, { text: "Brief." }],
+  });
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+
+  const panel = page.locator("#rewrite-panel");
+  await page.locator(ENTRIES).last().locator(".rewrite-btn").click();
+  await expect(panel.locator(".rewrite-body")).toBeVisible();
+  await sendRewriteRequest(page, "First");
+  await pollUntilVisible(page, panel.locator(".rewrite-draft"));
+  await pollUntilReady(page);
+
+  const look = await page.evaluate(() => {
+    const root = document.getElementById("rewrite-panel")!;
+    const clear = root.querySelector<HTMLElement>(".rewrite-clear")!;
+    const label = root.querySelector<HTMLElement>(".rewrite-draft-label")!;
+    const remove = root.querySelector<HTMLElement>(".rewrite-remove")!;
+    const probe = (token: string, property: "color" | "backgroundColor") => {
+      const probe = document.createElement("span");
+      probe.style.setProperty(property === "color" ? "color" : "background-color", `var(${token})`);
+      document.body.appendChild(probe);
+      const value = getComputedStyle(probe)[property];
+      probe.remove();
+      return value;
+    };
+    const box = (el: Element) => el.getBoundingClientRect();
+    return {
+      clearHeight: box(clear).height,
+      clearBackground: getComputedStyle(clear).backgroundColor,
+      orangeTint: probe("--color-tint-orange", "backgroundColor"),
+      labelColor: getComputedStyle(label).color,
+      green: probe("--color-accent-green-bright", "color"),
+      removeWidth: box(remove).width,
+      removeHeight: box(remove).height,
+    };
+  });
+  expect(look.clearHeight).toBeCloseTo(28, 1);
+  expect(look.clearBackground).toBe(look.orangeTint);
+  expect(look.labelColor).toBe(look.green);
+  expect(look.removeWidth).toBeGreaterThanOrEqual(28);
+  expect(look.removeHeight).toBeGreaterThanOrEqual(28);
+
+  await sendRewriteRequest(page, "Second");
+  await expect(panel.locator(".rewrite-turn")).toHaveCount(2);
+  await pollUntilVisible(page, panel.locator(".rewrite-turn").nth(1).locator(".rewrite-draft"));
+  await pollUntilReady(page);
+  const first = panel.locator(".rewrite-turn").nth(0);
+  const more = first.locator(".rewrite-draft-more");
+  await expect(more).toBeVisible();
+  await first.locator(".rewrite-diff-toggle").click();
+  await expect(first.locator(".rewrite-changes")).toBeVisible();
+  await expect(more).toBeHidden();
+  await first.locator(".rewrite-diff-toggle").click();
+  await expect(more).toBeVisible();
 });

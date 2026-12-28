@@ -2152,10 +2152,14 @@ input[type="checkbox"]:focus {
     min-width: 0;
     display: flex;
     flex-direction: column;
+    position: relative;
     background: var(--color-bg-tertiary);
     border: 1px solid var(--color-border);
     border-left: none;
     overflow: hidden;
+    --rewrite-panel-pad: var(--spacing-md);
+    --rewrite-close-size: 26px;
+    --rewrite-close-gap: var(--spacing-sm);
 }
 
 .rewrite-header {
@@ -2163,7 +2167,11 @@ input[type="checkbox"]:focus {
     display: flex;
     align-items: center;
     gap: var(--spacing-sm);
-    padding: var(--spacing-sm) var(--spacing-md);
+    min-height: calc(var(--rewrite-close-size) + 2 * var(--spacing-sm));
+    padding: var(--spacing-sm)
+        calc(var(--rewrite-panel-pad) + var(--rewrite-close-size) + var(--rewrite-close-gap))
+        var(--spacing-sm)
+        var(--rewrite-panel-pad);
     border-bottom: 1px solid var(--color-border);
 }
 
@@ -2180,19 +2188,23 @@ input[type="checkbox"]:focus {
 
 .rewrite-clear {
     flex: none;
-    background: transparent;
+    display: inline-flex;
+    align-items: center;
+    height: 28px;
+    box-sizing: border-box;
+    background: var(--color-tint-orange);
     border: 1px solid var(--color-accent-orange);
     border-radius: 4px;
     color: var(--color-accent-orange);
     font-family: inherit;
     font-size: var(--font-size-small);
-    padding: 2px var(--spacing-sm);
+    padding: 0 var(--spacing-sm);
     cursor: pointer;
     transition: border-color var(--transition-fast), color var(--transition-fast), background var(--transition-fast);
 }
 
 .rewrite-clear:hover:not(:disabled) {
-    background: var(--color-tint-orange);
+    background: var(--color-tint-orange-edge);
 }
 
 .rewrite-clear:disabled {
@@ -2202,12 +2214,16 @@ input[type="checkbox"]:focus {
 
 .rewrite-close {
     flex: none;
+    position: absolute;
+    top: calc(var(--spacing-sm) + 1px);
+    right: var(--rewrite-panel-pad);
+    z-index: 1;
     background: transparent;
     border: 1px solid var(--color-border);
     border-radius: 4px;
     color: var(--color-text-muted);
-    width: 26px;
-    height: 26px;
+    width: var(--rewrite-close-size);
+    height: var(--rewrite-close-size);
     padding: 0;
     display: inline-flex;
     align-items: center;
@@ -2287,10 +2303,14 @@ input[type="checkbox"]:focus {
 }
 
 .rewrite-turn {
+    display: block;
+    margin-top: var(--spacing-md);
+}
+
+.rewrite-turn-entry {
     display: flex;
     flex-direction: column;
     gap: var(--spacing-sm);
-    margin-top: var(--spacing-md);
 }
 
 .rewrite-request-row {
@@ -2314,9 +2334,9 @@ input[type="checkbox"]:focus {
 
 .rewrite-remove {
     flex-shrink: 0;
-    width: 22px;
-    height: 22px;
-    margin-top: 2px;
+    width: 28px;
+    height: 28px;
+    margin-top: 0;
     padding: 0;
     display: inline-flex;
     align-items: center;
@@ -2363,7 +2383,7 @@ input[type="checkbox"]:focus {
     font-size: var(--font-size-xs);
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: var(--color-text-muted);
+    color: var(--color-accent-green-bright);
 }
 
 .rewrite-draft-text,
@@ -2627,13 +2647,17 @@ input[type="checkbox"]:focus {
         min-width: min(340px, calc(100vw - 2 * var(--spacing-md)));
     }
 
+    .rewrite-panel {
+        --rewrite-panel-pad: var(--spacing-sm);
+        --rewrite-close-gap: 6px;
+    }
+
     .rewrite-header {
         gap: 6px;
-        padding: var(--spacing-sm);
     }
 
     .rewrite-clear {
-        padding: 2px 6px;
+        padding: 0 6px;
     }
 }
 .llm-messages-panel {

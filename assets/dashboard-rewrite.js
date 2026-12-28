@@ -143,6 +143,11 @@ function syncDraftMoreButton(button) {
   if (!text) return;
   const expanded = button.getAttribute("aria-expanded") === "true";
   button.textContent = expanded ? "Show less" : "Show more";
+  const changes = draft.querySelector(".rewrite-diff-toggle");
+  if (changes && changes.getAttribute("aria-pressed") === "true") {
+    button.hidden = true;
+    return;
+  }
   if (text.getClientRects().length === 0) return;
   const lineHeight = parseFloat(getComputedStyle(text).lineHeight) || 20;
   button.hidden = text.scrollHeight <= 2 * lineHeight + 1;
@@ -366,8 +371,6 @@ function syncRewritePanelTarget() {
   if (!rendered || rendered === current) return;
   part.dataset.rewriteMessage = rendered;
   form.elements.message.value = rendered;
-  const request = rewriteRequest();
-  if (request) request.value = "";
   clearRewriteRefusal();
 }
 

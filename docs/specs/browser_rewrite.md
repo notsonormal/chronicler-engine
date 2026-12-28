@@ -4,7 +4,7 @@ Endpoint: browser DOM.
 
 The HTTP side of the panel is in [rewrite.md](rewrite.md).
 
-The Rewrite panel is `#rewrite-panel`. Its `rewrite-panel` part renders the panel header and the chat of the Message whose Rewrite control opened it. The header holds the title, Clear chat when the active Swipe's chat holds a request, and `.rewrite-close`. The title reads "Rewrite · Swipe X of Y", or "Rewrite" when the Message has one Swipe.
+The Rewrite panel is `#rewrite-panel`. Its `rewrite-panel` part renders the panel header and the chat of the Message whose Rewrite control opened it. The server renders the title and Clear chat in the header; Clear chat shows when the active Swipe's chat holds a request. The title reads "Rewrite · Swipe X of Y", or "Rewrite" when the Message has one Swipe. The shell holds `.rewrite-close`, so Close stays available while the part loads or after a failed load, and Clear chat sits directly to its left.
 
 The panel closes only with `.rewrite-close`, or when no Game is active. When its Message is no longer in the story of the active Game, it moves to the last Message of that story. Requests sit on one side and Drafts on the other. Any refusal from the panel's controls shows its first line in `.rewrite-refusal`, with the chat still on screen.
 
@@ -199,10 +199,12 @@ And #rewrite-panel still shows the same chat
 
 ```gherkin
 Given #rewrite-panel is open on the last Narration, and its chat holds the request "Shorter"
+And #rewrite-request holds "Keep this"
 When the client deletes the Narration with its Delete control
 Then #rewrite-panel is still open
 And it shows the chat of the new last Message, with .rewrite-current its text
 And the panel holds no request
+And #rewrite-request still holds "Keep this"
 And .visual-sidebar is still hidden
 When the client clicks .rewrite-close
 Then #rewrite-panel is hidden, and .visual-sidebar shows again
@@ -278,6 +280,9 @@ When a screen load arrives for another part
 Then the first Draft stays open
 When the client clicks .rewrite-diff-toggle of the first Draft
 Then .rewrite-changes of the first Draft shows its changes in full
+And .rewrite-draft-more is hidden
+When the client clicks .rewrite-diff-toggle of the first Draft again
+Then .rewrite-draft-more is visible again
 When the client activates .rewrite-draft-more again
 Then the first Draft is shortened again
 And the button has the text "Show more"
@@ -335,4 +340,56 @@ When the client opens the panel on the new last Message, and the old load answer
 Then the panel does not show the chat of the older Narration
 When the new load answers
 Then the panel shows the chat of the new last Message
+```
+
+```gherkin
+Given #rewrite-panel is closed, and a screen load is in flight
+When the client opens the panel on the last Message, and the old load answers
+Then the client asks for the panel on that Message
+When the new load answers
+Then the panel shows the chat of that Message
+```
+
+#### Scenario 24: A control whose htmx route changes is replaced and posts only its own action
+
+```gherkin
+Given #rewrite-panel is open, and its chat holds a request and its Draft
+When the client sends another request and its Draft arrives
+And the client clicks the .rewrite-diff-toggle of the first Draft
+Then the client sends no POST /rewrite/use
+And #notice and .rewrite-refusal are hidden
+And the first Draft shows its changes
+When the client clicks the .rewrite-use of the second Draft and the new Swipe becomes active
+And the client clicks .rewrite-close
+Then the client sends no POST /rewrite/clear
+And #rewrite-panel is hidden
+And #notice and .rewrite-refusal are hidden
+```
+
+#### Scenario 25: Close stays available while the panel loads and after a failed screen load
+
+```gherkin
+Given #rewrite-panel is closed, and the next GET /screen is held
+When the client clicks the .rewrite-btn of the last Message
+Then #rewrite-panel is visible and .rewrite-close is visible
+When the client clicks .rewrite-close while the load is held
+Then #rewrite-panel is hidden
+When the load answers and the next GET /screen answers 500
+And the client clicks the .rewrite-btn of the last Message
+Then #rewrite-panel is visible and .rewrite-close is visible
+When the client clicks .rewrite-close
+Then #rewrite-panel is hidden
+```
+
+#### Scenario 26: The panel uses the approved look
+
+```gherkin
+Given #rewrite-panel is open with a request and its Draft
+Then .rewrite-clear is 28 px high with the light orange fill
+And .rewrite-draft-label is the green accent
+And .rewrite-remove is a target of at least 28 px
+When the chat holds a second request, and the client turns on Show changes of the first Draft
+Then .rewrite-draft-more of that Draft is hidden
+When the client turns Show changes off
+Then .rewrite-draft-more is visible again
 ```
