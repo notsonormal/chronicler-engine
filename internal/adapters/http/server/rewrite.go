@@ -68,3 +68,31 @@ func (s *server) useDraft(w http.ResponseWriter, r *http.Request, game ident.Gam
 	ref := gameRefOf(game)
 	s.writeReply(w, ref, useDraftWords, s.Engine.DraftUse(r.Context(), ref, msgID, draftID))
 }
+
+func (s *server) removeRequest(w http.ResponseWriter, r *http.Request, game ident.GameID) {
+	if !s.parseForm(w, r, chatRemoveWords) {
+		return
+	}
+	msgID, ok := s.parseOptionalLastMessage(w, r, chatRemoveWords)
+	if !ok {
+		return
+	}
+	requestRaw, ok := s.parseOptionalFieldID(w, r, "request", chatRemoveWords)
+	if !ok {
+		return
+	}
+	ref := gameRefOf(game)
+	s.writeReply(w, ref, chatRemoveWords, s.Engine.RemoveChatRequest(r.Context(), ref, msgID, jobspec.RequestID(requestRaw)))
+}
+
+func (s *server) clearChat(w http.ResponseWriter, r *http.Request, game ident.GameID) {
+	if !s.parseForm(w, r, chatClearWords) {
+		return
+	}
+	msgID, ok := s.parseOptionalLastMessage(w, r, chatClearWords)
+	if !ok {
+		return
+	}
+	ref := gameRefOf(game)
+	s.writeReply(w, ref, chatClearWords, s.Engine.ClearChat(r.Context(), ref, msgID))
+}

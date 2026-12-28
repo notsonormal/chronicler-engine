@@ -7,6 +7,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/observe"
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -436,6 +437,61 @@ func (e *Engine) DraftUse(ctx context.Context, ref jobspec.GameRef, last jobspec
 		e.reportGameLife(observe.ActJobStart, observe.Fields{observe.FieldGame: g.id.String()})
 	}
 	e.start(j)
+	return e.answer()
+}
+
+// RemoveChatRequest removes a request and every later request of the active Swipe's chat (R21b).
+func (e *Engine) RemoveChatRequest(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID, request jobspec.RequestID) jobspec.Reply {
+	const r = jobspec.RequestRewriteRemove
+	if request == 0 {
+		return e.invalid(r, noRequest)
+	}
+	g, _, msg, rep := e.idleLastMsg(ctx, ref, last, 0, false, r)
+	if rep != nil {
+		return *rep
+	}
+	defer e.mu.Unlock()
+	found := false
+	for _, req := range msg.Chat {
+		if req.ID == request {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return e.refuse(400, jobspec.ReasonInvalid, jobspec.ChatRemoveNotFound)
+	}
+	if err := e.update(ctx, g, func(tx jobspec.Tx) error {
+		return tx.RemoveChatRequest(ctx, g.id, msg.ID, request)
+	}); err != nil {
+		if errors.Is(err, errtext.ErrNotFound) {
+			return e.refuse(400, jobspec.ReasonInvalid, jobspec.ChatRemoveNotFound)
+		}
+		return e.notSaved(r, err)
+	}
+	return e.answer()
+}
+
+// ClearChat removes every request of the active Swipe's chat through RemoveChatRequest (R21b).
+func (e *Engine) ClearChat(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID) jobspec.Reply {
+	const r = jobspec.RequestRewriteClear
+	g, _, msg, rep := e.idleLastMsg(ctx, ref, last, 0, false, r)
+	if rep != nil {
+		return *rep
+	}
+	defer e.mu.Unlock()
+	if len(msg.Chat) == 0 {
+		return e.refuse(400, jobspec.ReasonInvalid, jobspec.ChatClearEmpty)
+	}
+	first := msg.Chat[0].ID
+	if err := e.update(ctx, g, func(tx jobspec.Tx) error {
+		return tx.RemoveChatRequest(ctx, g.id, msg.ID, first)
+	}); err != nil {
+		if errors.Is(err, errtext.ErrNotFound) {
+			return e.refuse(400, jobspec.ReasonInvalid, jobspec.ChatClearEmpty)
+		}
+		return e.notSaved(r, err)
+	}
 	return e.answer()
 }
 

@@ -583,9 +583,17 @@ func TestUseDraftMakesSwipeActiveWhileQuantifierRunsAndMarksUsed(t *testing.T) {
 	if msgAfter.Swipes[0].Text != "The door creaks open." {
 		t.Errorf("first swipe altered: %+v", msgAfter.Swipes[0])
 	}
+	if len(msgAfter.Swipes) != 2 || msgAfter.ActiveSwipeIndex != 1 {
+		t.Fatalf("swipes after use = %+v", msgAfter)
+	}
 	panel := rewritePanelHTML(t, a, narr.ID)
-	if !strings.Contains(panel, "rewrite-used") || !strings.Contains(panel, `<span class="rewrite-used-label">Used</span>`) {
-		t.Errorf("panel did not mark Draft as used: %s", panel)
+	if strings.Contains(panel, "rewrite-used") || strings.Contains(panel, "rewrite-request") {
+		t.Errorf("new Swipe shows the old chat: %s", panel)
+	}
+	switchSwipe(t, a, narr.ID, 0)
+	oldPanel := rewritePanelHTML(t, a, narr.ID)
+	if !strings.Contains(oldPanel, "rewrite-used") || !strings.Contains(oldPanel, `<span class="rewrite-used-label">Used</span>`) {
+		t.Errorf("panel did not mark Draft as used on the Swipe it came from: %s", oldPanel)
 	}
 }
 
@@ -851,8 +859,11 @@ func TestUseDraftCanFireTriggerAndRefusesNewRequestOnSupersededNarration(t *test
 		lines[1] != "The page showed a Message that is no longer the last one." {
 		t.Fatalf("409 lines = %q", lines)
 	}
-	if chat := rewriteChatOf(t, a, narr.ID); len(chat.Requests) != 1 {
-		t.Fatalf("superseded chat mutated: %+v", chat)
+	if chat := rewriteChatOf(t, a, narr.ID); len(chat.Requests) != 0 {
+		t.Fatalf("refused rewrite mutated the active Swipe chat: %+v", chat)
+	}
+	if msg := storedMessage(t, a, narr.ID); len(msg.Swipes) != 2 || msg.ActiveSwipeIndex != 1 {
+		t.Fatalf("superseded narration Swipes changed: %+v", msg)
 	}
 }
 
@@ -878,8 +889,13 @@ func TestRewriteAfterUseRevisesFromUsedDraftText(t *testing.T) {
 		t.Fatalf("<CurrentText> = %q, want Draft one.", cur)
 	}
 	turns := rewriteTurns(html.UnescapeString(rewritePanelHTML(t, a, narr.ID)))
-	if len(turns) != 2 || !strings.Contains(turns[0], "rewrite-used") {
-		t.Fatalf("first draft no longer marked used: %+v", turns)
+	if len(turns) != 1 || strings.Contains(turns[0], "rewrite-used") {
+		t.Fatalf("new Swipe chat after use should hold only the new Draft: %+v", turns)
+	}
+	switchSwipe(t, a, narr.ID, 0)
+	oldTurns := rewriteTurns(html.UnescapeString(rewritePanelHTML(t, a, narr.ID)))
+	if len(oldTurns) != 1 || !strings.Contains(oldTurns[0], "rewrite-used") {
+		t.Fatalf("first Swipe lost its used Draft mark: %+v", oldTurns)
 	}
 }
 
@@ -897,6 +913,21 @@ func TestUseDraftAlreadyUsedIsRefusedWith400(t *testing.T) {
 	draftID := firstDraftID(t, a, narr.ID)
 	postUseDraftOK(t, a, narr.ID, draftID)
 
+	active := a.Post("/rewrite/use", url.Values{
+		"message": {fmt.Sprint(narr.ID)},
+		"draft":   {fmt.Sprint(draftID)},
+	})
+	if active.Code != 400 {
+		t.Fatalf("use of old Draft on new Swipe = %d %s", active.Code, active.Body)
+	}
+	if lines := errorLines(t, active.Body.String()); len(lines) != 1 ||
+		lines[0] != "The Draft was not used: Draft not found." {
+		t.Fatalf("new Swipe use lines = %q", lines)
+	}
+	if chat := rewriteChatOf(t, a, narr.ID); len(chat.Requests) != 0 {
+		t.Fatalf("new Swipe chat = %+v, want empty", chat)
+	}
+	switchSwipe(t, a, narr.ID, 0)
 	rec := a.Post("/rewrite/use", url.Values{
 		"message": {fmt.Sprint(narr.ID)},
 		"draft":   {fmt.Sprint(draftID)},

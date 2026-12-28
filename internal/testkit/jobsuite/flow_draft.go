@@ -52,6 +52,9 @@ func draftScenarios() []scenario {
 			current := c.Draft(g)
 			c.Accepted("use", c.DraftUse(current))
 			c.Settle()
+			c.Refused("show of a Draft of another Swipe", c.DraftShow(current), 400, jobspec.ReasonInvalid, jobspec.DraftNotShown)
+			c.Refused("use of a Draft of another Swipe", c.DraftUse(current), 400, jobspec.ReasonInvalid, jobspec.DraftNotUsed)
+			c.Accepted("switch back to the first Swipe", c.SwitchSwipe(1))
 			c.Refused("use of a used Draft", c.DraftUse(current), 400, jobspec.ReasonInvalid, jobspec.DraftAlreadySwipe)
 		}},
 		{Name: "a_failed_or_empty_draft_keeps_the_request_and_writes_no_draft", Covers: "R20, R20a", Run: func(c *check) {
@@ -94,8 +97,8 @@ func draftScenarios() []scenario {
 			c.Accepted("DraftUse", c.DraftUse(d))
 			c.Settle()
 			m := c.LastMessage(g)
-			if m.Swipes != 2 || m.Active != 2 || !c.DraftOf(m).Used {
-				c.T.Errorf("after a use: swipes %d active %d used %v", m.Swipes, m.Active, c.DraftOf(m).Used)
+			if m.Swipes != 2 || m.Active != 2 || len(m.Chat) != 0 {
+				c.T.Errorf("after a use: swipes %d active %d chat %+v", m.Swipes, m.Active, m.Chat)
 			}
 			if got := c.Text(g, 2); got != text {
 				c.T.Errorf("the Swipe holds %q, want the Draft %q", got, text)
@@ -105,6 +108,10 @@ func draftScenarios() []scenario {
 			c.Settle()
 			c.Idle(g)
 			c.Offered(g, "Look around", "Wait")
+			c.Accepted("switch back", c.SwitchSwipe(1))
+			if m := c.LastMessage(g); len(m.Chat) != 1 || len(m.Chat[0].Drafts) != 1 || !m.Chat[0].Drafts[0].Used {
+				c.T.Errorf("the first Swipe lost its used Draft chat: %+v", m.Chat)
+			}
 		}},
 		{Name: "use_of_a_draft_on_the_opening_narration", Covers: "R21", Run: func(c *check) {
 			g := c.A()
@@ -157,14 +164,71 @@ func draftScenarios() []scenario {
 			}
 			c.Status(g, jobspec.StatusFailed, "")
 		}},
-		{Name: "a_rewrite_chat_belongs_to_its_message", Covers: "R21a", Run: func(c *check) {
+		{Name: "a_draft_lands_on_the_swipe_active_at_its_request", Covers: "R20, R19", Run: func(c *check) {
+			g := c.A()
+			c.Accepted("Retry", c.Retry())
+			c.Settle()
+			c.HoldNext(RoleDraft)
+			c.Accepted("Rewrite", c.Rewrite("shorter"))
+			c.Settle()
+			c.Busy("SwitchSwipe during the Draft", c.SwitchSwipe(1), "")
+			c.Held(RoleDraft).Default()
+			c.Settle()
+			c.Idle(g)
+			m := c.LastMessage(g)
+			if m.Swipes != 2 || m.Active != 2 || len(m.Chat) != 1 || len(m.Chat[0].Drafts) != 1 {
+				c.T.Errorf("Draft did not land on the Swipe active at its request: %+v", m)
+			}
+			c.Accepted("switch to first Swipe", c.SwitchSwipe(1))
+			if len(c.LastMessage(g).Chat) != 0 {
+				c.T.Errorf("the first Swipe got the Draft chat")
+			}
+			c.Accepted("switch to second Swipe", c.SwitchSwipe(2))
+			if m := c.LastMessage(g); len(m.Chat) != 1 || len(m.Chat[0].Drafts) != 1 {
+				c.T.Errorf("the active Swipe lost its Draft chat: %+v", m.Chat)
+			}
+		}},
+		{Name: "a_late_draft_after_a_stop_and_removed_request_writes_nothing", Covers: "R27, R20a, R21b", Run: func(c *check) {
+			g := c.A()
+			c.Model.Next(RoleDraft, Plan{Hold: true, IgnoreCancel: true})
+			c.Accepted("Rewrite", c.Rewrite("shorter"))
+			c.Settle()
+			held := c.Held(RoleDraft)
+			c.Accepted("Stop", c.Stop())
+			c.Settle()
+			c.Idle(g)
+			chat := c.LastMessage(g).Chat
+			if len(chat) != 1 {
+				c.T.Fatalf("chat before remove = %+v", chat)
+			}
+			c.Accepted("RemoveChatRequest", c.RemoveRequest(chat[0].ID))
+			c.Settle()
+			before := c.Store.Digest()
+			rev := c.Revision()
+			held.Default()
+			c.Settle()
+			c.Same("late Draft after removed request", before)
+			c.RevisionIs("late Draft after removed request", rev)
+			if _, ok := c.Eng.Failure(c.T.Context(), g); ok {
+				c.T.Errorf("the late Draft showed a failure line")
+			}
+			if m := c.LastMessage(g); len(m.Chat) != 0 {
+				c.T.Errorf("the late Draft wrote into the chat: %+v", m.Chat)
+			}
+			c.Idle(g)
+		}},
+		{Name: "a_rewrite_chat_belongs_to_its_swipe", Covers: "R21a", Run: func(c *check) {
 			g := c.A()
 			c.SendTyped("go")
 			c.RewriteOK("shorter")
 			c.Accepted("Retry", c.Retry())
 			c.Settle()
+			if m := c.LastMessage(g); m.Swipes != 2 || m.Active != 2 || len(m.Chat) != 0 {
+				c.T.Errorf("a Retry gave the new Swipe a chat: %+v", m)
+			}
+			c.Accepted("switch back", c.SwitchSwipe(1))
 			if c.ChatRequests(g) != 1 {
-				c.T.Errorf("a Retry dropped the chat")
+				c.T.Errorf("the first Swipe lost the chat")
 			}
 			c.Accepted("Edit", c.Edit(c.Last(), "changed text"))
 			if c.ChatRequests(g) != 1 {
@@ -181,6 +245,48 @@ func draftScenarios() []scenario {
 			active, _, _ := c.Store.Active(c.T.Context())
 			if c.ChatRequests(active) != 0 || c.Store.Peek(active).Kinds() != "Narr" {
 				c.T.Errorf("a reset leaves a chat or a story: %q", c.Store.Peek(active).Kinds())
+			}
+		}},
+		{Name: "remove_and_clear_take_requests_off_the_active_swipe_only", Covers: "R21b", Run: func(c *check) {
+			g := c.A()
+			c.SendTyped("go")
+			c.RewriteOK("one")
+			c.RewriteOK("two")
+			c.RewriteOK("three")
+			chat := c.LastMessage(g).Chat
+			first, second := chat[0].ID, chat[1].ID
+			text := c.Text(g, 1)
+			rev := c.Revision()
+			calls := len(c.Model.Calls())
+			c.Accepted("RemoveChatRequest", c.RemoveRequest(second))
+			c.Settle()
+			if m := c.LastMessage(g); len(m.Chat) != 1 || m.Chat[0].ID != first || c.Text(g, 1) != text {
+				c.T.Errorf("after removing the second request: %+v", m)
+			}
+			c.RevisionAbove("RemoveChatRequest", rev)
+			if len(c.Model.Calls()) != calls {
+				c.T.Errorf("RemoveChatRequest called the model")
+			}
+			c.Refused("remove of a gone request", c.RemoveRequest(second), 400, jobspec.ReasonInvalid, jobspec.ChatRemoveNotFound)
+			c.Accepted("ClearChat", c.ClearChat())
+			c.Settle()
+			if m := c.LastMessage(g); len(m.Chat) != 0 || c.Text(g, 1) != text {
+				c.T.Errorf("after clearing the chat: %+v", m)
+			}
+			c.Refused("clear of an empty chat", c.ClearChat(), 400, jobspec.ReasonInvalid, jobspec.ChatClearEmpty)
+			if len(c.Model.Calls()) != calls {
+				c.T.Errorf("ClearChat called the model")
+			}
+			c.Accepted("Retry", c.Retry())
+			c.Settle()
+			if m := c.LastMessage(g); m.Swipes != 2 || m.Active != 2 || len(m.Chat) != 0 {
+				c.T.Errorf("after Retry: %+v", m)
+			}
+			c.Accepted("switch back", c.SwitchSwipe(1))
+			c.RewriteOK("on first swipe")
+			c.Accepted("switch to second swipe", c.SwitchSwipe(2))
+			if len(c.LastMessage(g).Chat) != 0 {
+				c.T.Errorf("a request from the first Swipe showed on the second")
 			}
 		}},
 	}

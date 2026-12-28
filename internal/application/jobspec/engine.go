@@ -19,6 +19,9 @@ type MessageID = ident.MessageID
 // DraftID names a Draft of a Rewrite chat.
 type DraftID = ident.DraftID
 
+// RequestID names a player request in a Rewrite chat.
+type RequestID = ident.RequestID
+
 // RoomID names a Room of a World.
 type RoomID = ident.RoomID
 
@@ -86,6 +89,8 @@ const (
 	RequestAnotherDraft     Request = "AnotherDraft"
 	RequestDraftShow        Request = "DraftShow"
 	RequestDraftUse         Request = "DraftUse"
+	RequestRewriteRemove    Request = "RewriteRemove"
+	RequestRewriteClear     Request = "RewriteClear"
 	RequestEdit             Request = "Edit"
 	RequestDelete           Request = "Delete" // a delete of a Message
 	RequestSwipeSwitch      Request = "SwipeSwitch"
@@ -142,6 +147,8 @@ const (
 	WordsDraftStart    = "the Draft was not started" // a Rewrite request, Another Draft
 	WordsDraftShow     = "the Draft was not shown"
 	WordsDraftUse      = "the Draft was not used"
+	WordsChatRemove    = "the request was not removed"
+	WordsChatClear     = "the chat was not cleared"
 	WordsEdit          = "the edit was not saved"
 	WordsSaveSettings  = "the Game settings were not saved"
 	WordsChangeRoom    = "the Room was not changed"
@@ -161,6 +168,8 @@ const (
 	DraftNotUsed       = "The Draft was not used: Draft not found."
 	DraftOldRequest    = "The Draft was not shown: Only a Draft of the last request can be shown."
 	DraftAlreadySwipe  = "The Draft was not used: The Draft is already a Swipe of the Message."
+	ChatRemoveNotFound = "The request was not removed: Request not found."
+	ChatClearEmpty     = "The chat was not cleared: The chat has no request yet."
 	DeleteActiveLead   = `The Game "` // then the Display name, then DeleteActiveTail
 	DeleteActiveTail   = `" was not deleted: Cannot delete the active game.`
 	DefaultAutoplayRun = 10 // the Budget when `cycles` is missing (R23)
@@ -196,6 +205,12 @@ type Engine interface {
 	// starts a Job only when its write ahead may run (R21, G35). On any other Message it starts a
 	// Job at Quantify. It reports UseAccept, or UseAcceptFails when it fails before its save.
 	DraftUse(ctx context.Context, game GameRef, last MessageID, draft DraftID) Reply
+	// RemoveChatRequest removes requestID and every later request of the active Swipe's chat
+	// on the last Message. It changes no Swipe and starts no Job (R21b).
+	RemoveChatRequest(ctx context.Context, game GameRef, last MessageID, request RequestID) Reply
+	// ClearChat removes every request of the active Swipe's chat on the last Message through
+	// RemoveChatRequest from the first request. It changes no Swipe and starts no Job (R21b).
+	ClearChat(ctx context.Context, game GameRef, last MessageID) Reply
 	// Edit saves new text of a Message (R26). Not a model action: it reports nothing when accepted.
 	Edit(ctx context.Context, game GameRef, message MessageID, text string) Reply
 	// Delete deletes the last Message, with its Rewrite chat (R5a, R19, R21a, R35). It reports

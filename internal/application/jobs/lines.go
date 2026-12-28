@@ -25,6 +25,7 @@ const (
 	lastIsEvent         = "The last Message is an event Narration."
 	noEventRecord       = "The Game has no event record."
 	noDraft             = "The request names no Draft."
+	noRequest           = "The request names no request."
 	msgNotFound         = "Message not found."
 	editEmpty           = "Message text cannot be empty."
 	keepOpening         = "The story keeps its last message"
@@ -40,6 +41,8 @@ var requestWords = map[jobspec.Request]string{
 	jobspec.RequestAnotherDraft:     jobspec.WordsDraftStart,
 	jobspec.RequestDraftShow:        jobspec.WordsDraftShow,
 	jobspec.RequestDraftUse:         jobspec.WordsDraftUse,
+	jobspec.RequestRewriteRemove:    jobspec.WordsChatRemove,
+	jobspec.RequestRewriteClear:     jobspec.WordsChatClear,
 	jobspec.RequestEdit:             jobspec.WordsEdit,
 	jobspec.RequestDelete:           "the Message was not deleted",
 	jobspec.RequestSwipeSwitch:      "the swipe was not switched",

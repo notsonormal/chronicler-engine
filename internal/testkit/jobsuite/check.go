@@ -326,6 +326,8 @@ func writeCalls() []busyCall {
 		{"AnotherDraft", jobspec.WordsDraftStart, func(c *check) jobspec.Reply { return c.AnotherDraft() }},
 		{"DraftShow", jobspec.WordsDraftShow, func(c *check) jobspec.Reply { return c.DraftShow(1) }},
 		{"DraftUse", jobspec.WordsDraftUse, func(c *check) jobspec.Reply { return c.DraftUse(1) }},
+		{"RemoveChatRequest", jobspec.WordsChatRemove, func(c *check) jobspec.Reply { return c.RemoveRequest(1) }},
+		{"ClearChat", jobspec.WordsChatClear, func(c *check) jobspec.Reply { return c.ClearChat() }},
 		{"Edit", jobspec.WordsEdit, func(c *check) jobspec.Reply { return c.Edit(c.Last(), "changed") }},
 		{"Delete", "", func(c *check) jobspec.Reply { return c.Delete() }},
 		{"SwitchSwipe", "", func(c *check) jobspec.Reply { return c.SwitchSwipe(1) }},
@@ -377,7 +379,7 @@ func (c *check) Draft(g jobspec.GameID) jobspec.DraftID {
 	return ids[0]
 }
 
-// draftOf is the first Draft of the last request of the chat of the Message. A missing one ends
+// draftOf is the first Draft of the last request of the active Swipe's chat of the Message. A missing one ends
 // the scenario.
 func (c *check) DraftOf(m jobspec.Message) jobspec.Draft {
 	c.T.Helper()

@@ -101,6 +101,8 @@ func TestEveryPostRouteAnswersWithRevisionStamp(t *testing.T) {
 		{"/rewrite/new-draft", "/rewrite/new-draft", url.Values{"message": {fmt.Sprint(lastID)}}},
 		{"/rewrite/show", "/rewrite/show", url.Values{"message": {fmt.Sprint(lastID)}, "draft": {"999"}}},
 		{"/rewrite/use", "/rewrite/use", url.Values{"message": {fmt.Sprint(lastID)}, "draft": {"999"}}},
+		{"/rewrite/remove", "/rewrite/remove", url.Values{"message": {fmt.Sprint(lastID)}, "request": {"999"}}},
+		{"/rewrite/clear", "/rewrite/clear", url.Values{"message": {fmt.Sprint(lastID)}}},
 		{"/status/reset-busy", "/status/reset-busy", nil},
 		{"/games", "/games", harness.CreateForm(t, a, "tower", "amy")},
 		{"/games/{id}/settings", fmt.Sprintf("/games/%d/settings", a.Game), url.Values{"display_name": {"Updated"}}},
@@ -178,6 +180,8 @@ func TestEveryPostRouteAnswersWithRevisionStamp(t *testing.T) {
 		{"/rewrite/new-draft", "/rewrite/new-draft", url.Values{"message": {fmt.Sprint(bLast)}}},
 		{"/rewrite/show", "/rewrite/show", url.Values{"message": {fmt.Sprint(bLast)}, "draft": {"999"}}},
 		{"/rewrite/use", "/rewrite/use", url.Values{"message": {fmt.Sprint(bLast)}, "draft": {"999"}}},
+		{"/rewrite/remove", "/rewrite/remove", url.Values{"message": {fmt.Sprint(bLast)}, "request": {"999"}}},
+		{"/rewrite/clear", "/rewrite/clear", url.Values{"message": {fmt.Sprint(bLast)}}},
 	} {
 		rec := b.Post(tc.uri, tc.form)
 		if rec.Code != 409 {
@@ -245,6 +249,8 @@ func TestBusyRefusalAnswers409WithWaitLineAndWritesNothing(t *testing.T) {
 		{"/rewrite/new-draft", url.Values{"message": {"1"}}, "the Draft was not started"},
 		{"/rewrite/show", url.Values{"message": {"1"}, "draft": {"999"}}, "the Draft was not shown"},
 		{"/rewrite/use", url.Values{"message": {"1"}, "draft": {"999"}}, "the Draft was not used"},
+		{"/rewrite/remove", url.Values{"message": {"1"}, "request": {"999"}}, "the request was not removed"},
+		{"/rewrite/clear", url.Values{"message": {"1"}}, "the chat was not cleared"},
 	}
 
 	idle := harness.New(t)
@@ -484,6 +490,8 @@ func TestRefusalNamesWhatWasNotDone(t *testing.T) {
 		{"/rewrite/new-draft", url.Values{"message": {"1"}}, "the Draft was not started"},
 		{"/rewrite/show", url.Values{"message": {"1"}, "draft": {"1"}}, "the Draft was not shown"},
 		{"/rewrite/use", url.Values{"message": {"1"}, "draft": {"1"}}, "the Draft was not used"},
+		{"/rewrite/remove", url.Values{"message": {"1"}, "request": {"1"}}, "the request was not removed"},
+		{"/rewrite/clear", url.Values{"message": {"1"}}, "the chat was not cleared"},
 	} {
 		rec := a.Post(tc.uri, tc.form)
 		lines := errorLines(t, rec.Body.String())
@@ -522,8 +530,8 @@ func TestEachRowOfWordsTableWordsItsRoute(t *testing.T) {
 			t.Errorf("%s %s body = %q, want [%q]", wrongMethod, r.Pattern, lines, r.Words.Sentence())
 		}
 	}
-	if checked != 76 {
-		t.Fatalf("expected 76 words-table routes, checked %d", checked)
+	if checked != 78 {
+		t.Fatalf("expected 78 words-table routes, checked %d", checked)
 	}
 }
 
@@ -944,6 +952,8 @@ func TestLastMessageRoutesRefuseOlderAndDeletedMessage(t *testing.T) {
 			{"/rewrite/new-draft", url.Values{"message": {msgStr}}, "the Draft was not started"},
 			{"/rewrite/show", url.Values{"message": {msgStr}, "draft": {fmt.Sprint(draftID)}}, "the Draft was not shown"},
 			{"/rewrite/use", url.Values{"message": {msgStr}, "draft": {fmt.Sprint(draftID)}}, "the Draft was not used"},
+			{"/rewrite/remove", url.Values{"message": {msgStr}, "request": {"1"}}, "the request was not removed"},
+			{"/rewrite/clear", url.Values{"message": {msgStr}}, "the chat was not cleared"},
 		} {
 			rec := a.Post(tc.uri, tc.form)
 			if rec.Code != http.StatusConflict {

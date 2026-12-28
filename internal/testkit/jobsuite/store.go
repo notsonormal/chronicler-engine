@@ -36,6 +36,7 @@ const (
 	OpShowDraft            Op = "ShowDraft"
 	OpDraftUse             Op = "DraftUse"
 	OpAddChatRequest       Op = "AddChatRequest"
+	OpRemoveChatRequest    Op = "RemoveChatRequest"
 	OpStoreDraft           Op = "StoreDraft"
 	OpSaveMemory           Op = "SaveMemory"
 	OpSaveSettings         Op = "SaveSettings"
@@ -110,6 +111,7 @@ type draftRec struct {
 }
 
 type requestRec struct {
+	id     jobspec.RequestID
 	text   string
 	drafts []*draftRec
 	shown  int
@@ -122,6 +124,7 @@ type swipeRec struct {
 	analysed bool
 	fired    *jobspec.Fired
 	done     []story.CompletedObjective
+	chat     []*requestRec
 }
 
 type messageRec struct {
@@ -129,7 +132,6 @@ type messageRec struct {
 	kind   jobspec.StoryKind
 	swipes []*swipeRec
 	active int // index into swipes
-	chat   []*requestRec
 }
 
 type gameRec struct {
@@ -151,17 +153,17 @@ func (g *gameRec) clone() *gameRec {
 		for j, s := range m.swipes {
 			sc := *s
 			sc.present = slices.Clone(s.present)
-			mc.swipes[j] = &sc
-		}
-		mc.chat = make([]*requestRec, len(m.chat))
-		for j, r := range m.chat {
-			rc := *r
-			rc.drafts = make([]*draftRec, len(r.drafts))
-			for k, d := range r.drafts {
-				dc := *d
-				rc.drafts[k] = &dc
+			sc.chat = make([]*requestRec, len(s.chat))
+			for k, r := range s.chat {
+				rc := *r
+				rc.drafts = make([]*draftRec, len(r.drafts))
+				for l, d := range r.drafts {
+					dc := *d
+					rc.drafts[l] = &dc
+				}
+				sc.chat[k] = &rc
 			}
-			mc.chat[j] = &rc
+			mc.swipes[j] = &sc
 		}
 		c.story[i] = &mc
 	}
@@ -306,8 +308,8 @@ func (g *gameRec) messages() jobspec.Story {
 			ID: m.id, Kind: m.kind, Swipes: len(m.swipes), Active: m.active + 1,
 			HasEvent: m.swipes[m.active].fired != nil,
 		}
-		for _, r := range m.chat {
-			req := jobspec.RewriteRequest{Text: r.text}
+		for _, r := range m.swipes[m.active].chat {
+			req := jobspec.RewriteRequest{ID: r.id, Text: r.text}
 			for _, d := range r.drafts {
 				req.Drafts = append(req.Drafts, jobspec.Draft{ID: d.id, Text: d.text, Used: d.used})
 			}
@@ -609,10 +611,11 @@ func (t *tx) ShowDraft(ctx context.Context, id jobspec.GameID, message jobspec.M
 	if err != nil {
 		return err
 	}
-	if len(m.chat) == 0 {
+	sw := m.swipes[m.active]
+	if len(sw.chat) == 0 {
 		return errors.New("the chat has no request")
 	}
-	last := m.chat[len(m.chat)-1]
+	last := sw.chat[len(sw.chat)-1]
 	for i, d := range last.drafts {
 		if d.id == draft {
 			last.shown = i
@@ -631,7 +634,8 @@ func (t *tx) DraftUse(ctx context.Context, id jobspec.GameID, message jobspec.Me
 	if err != nil {
 		return err
 	}
-	for _, r := range m.chat {
+	sw := m.swipes[m.active]
+	for _, r := range sw.chat {
 		for _, d := range r.drafts {
 			if d.id != draft {
 				continue
@@ -661,8 +665,28 @@ func (t *tx) AddChatRequest(ctx context.Context, id jobspec.GameID, message jobs
 	if err != nil {
 		return err
 	}
-	m.chat = append(m.chat, &requestRec{text: text})
+	sw := m.swipes[m.active]
+	sw.chat = append(sw.chat, &requestRec{id: jobspec.RequestID(t.s.nextID()), text: text})
 	return nil
+}
+
+func (t *tx) RemoveChatRequest(ctx context.Context, id jobspec.GameID, message jobspec.MessageID, request jobspec.RequestID) error {
+	g, err := t.write(ctx, id, OpRemoveChatRequest)
+	if err != nil {
+		return err
+	}
+	m, err := g.message(message)
+	if err != nil {
+		return err
+	}
+	sw := m.swipes[m.active]
+	for i, r := range sw.chat {
+		if r.id == request {
+			sw.chat = sw.chat[:i]
+			return nil
+		}
+	}
+	return fmt.Errorf("no request %d", request)
 }
 
 func (t *tx) StoreDraft(ctx context.Context, id jobspec.GameID, message jobspec.MessageID, text string) (jobspec.DraftID, error) {
@@ -674,11 +698,12 @@ func (t *tx) StoreDraft(ctx context.Context, id jobspec.GameID, message jobspec.
 	if err != nil {
 		return 0, err
 	}
-	if len(m.chat) == 0 {
+	sw := m.swipes[m.active]
+	if len(sw.chat) == 0 {
 		return 0, errors.New("the chat has no request")
 	}
 	d := &draftRec{id: jobspec.DraftID(t.s.nextID()), text: text}
-	last := m.chat[len(m.chat)-1]
+	last := sw.chat[len(sw.chat)-1]
 	last.drafts = append(last.drafts, d)
 	return d.id, nil
 }
@@ -992,6 +1017,26 @@ func (n *Snapshot) Present(i int) []string {
 	return nil
 }
 
+// ChatAt is the Rewrite chat of one Swipe of the Message at index i (counted from 0).
+func (n *Snapshot) ChatAt(i, swipe int) []jobspec.RewriteRequest {
+	if n == nil || i < 0 || i >= len(n.g.story) {
+		return nil
+	}
+	m := n.g.story[i]
+	if swipe < 0 || swipe >= len(m.swipes) {
+		return nil
+	}
+	var out []jobspec.RewriteRequest
+	for _, r := range m.swipes[swipe].chat {
+		req := jobspec.RewriteRequest{ID: r.id, Text: r.text}
+		for _, d := range r.drafts {
+			req.Drafts = append(req.Drafts, jobspec.Draft{ID: d.id, Text: d.text, Used: d.used})
+		}
+		out = append(out, req)
+	}
+	return out
+}
+
 // Digest is one string of everything that a Game holds, so a test can say that a request
 // changed nothing.
 func (s *Store) Digest() string {
@@ -1010,14 +1055,15 @@ func (s *Store) Digest() string {
 		for _, m := range g.story {
 			fmt.Fprintf(&b, " [%d %s act=%d", m.id, shortKind(m.kind), m.active)
 			for _, sw := range m.swipes {
-				fmt.Fprintf(&b, " (%q %s %v %v %v)", sw.text, sw.room, sw.present, sw.analysed, sw.fired != nil)
-			}
-			for _, r := range m.chat {
-				fmt.Fprintf(&b, " <%q", r.text)
-				for _, d := range r.drafts {
-					fmt.Fprintf(&b, " %d:%q:%v", d.id, d.text, d.used)
+				fmt.Fprintf(&b, " (%q %s %v %v %v", sw.text, sw.room, sw.present, sw.analysed, sw.fired != nil)
+				for _, r := range sw.chat {
+					fmt.Fprintf(&b, " <%q", r.text)
+					for _, d := range r.drafts {
+						fmt.Fprintf(&b, " %d:%q:%v", d.id, d.text, d.used)
+					}
+					b.WriteString(">")
 				}
-				b.WriteString(">")
+				b.WriteString(")")
 			}
 			b.WriteString("]")
 		}

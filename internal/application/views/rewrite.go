@@ -28,6 +28,7 @@ type DraftView struct {
 
 // RequestView is one player request row inside the Rewrite panel.
 type RequestView struct {
+	ID       ident.RequestID
 	Text     string
 	Draft    *DraftView
 	Arrows   *DraftArrows
@@ -42,8 +43,11 @@ type RewritePanel struct {
 	Found       bool
 	MessageID   ident.MessageID
 	CurrentText string
-	Requests    []RequestView
-	Busy        bool
+	// Swipe is the active Swipe number, 1-based, and SwipeCount is the Message's Swipe count.
+	Swipe      int
+	SwipeCount int
+	Requests   []RequestView
+	Busy       bool
 }
 
 // RewritePanel builds the Rewrite chat view for one Message of a Game.
@@ -83,6 +87,7 @@ func (r *Reader) RewritePanel(ctx context.Context, gameID ident.GameID, messageI
 		writing := isLastReq && writingPanel
 		noDraft := len(req.Drafts) == 0 && !writing
 		rv := RequestView{
+			ID:       req.ID,
 			Text:     req.Text,
 			Writing:  writing,
 			NoDraft:  noDraft,
@@ -118,6 +123,8 @@ func (r *Reader) RewritePanel(ctx context.Context, gameID ident.GameID, messageI
 		Found:       true,
 		MessageID:   messageID,
 		CurrentText: currentText,
+		Swipe:       target.ActiveSwipeIndex + 1,
+		SwipeCount:  len(target.Swipes),
 		Requests:    requests,
 		Busy:        st.Busy,
 	}, nil

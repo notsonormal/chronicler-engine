@@ -42,6 +42,8 @@ var (
 	rewriteWords           = httpkit.Words{Noun: "Draft", Predicate: "was not started"}
 	showDraftWords         = httpkit.Words{Noun: "Draft", Predicate: "was not shown"}
 	useDraftWords          = httpkit.Words{Noun: "Draft", Predicate: "was not used"}
+	chatRemoveWords        = httpkit.Words{Noun: "request", Predicate: "was not removed"}
+	chatClearWords         = httpkit.Words{Noun: "chat", Predicate: "was not cleared"}
 	stopWords              = httpkit.Words{Noun: "Generation", Predicate: "was not stopped"}
 	busyWords              = httpkit.Words{Noun: "busy state", Predicate: "was not read"}
 	gameWords              = httpkit.Words{Noun: "Game", Predicate: "was not started"}
@@ -124,6 +126,8 @@ func (s *server) routeTable() []routeEntry {
 		gameRoute("POST", "/rewrite/new-draft", rewriteWords, s.newDraft),
 		gameRoute("POST", "/rewrite/show", showDraftWords, s.showDraft),
 		gameRoute("POST", "/rewrite/use", useDraftWords, s.useDraft),
+		gameRoute("POST", "/rewrite/remove", chatRemoveWords, s.removeRequest),
+		gameRoute("POST", "/rewrite/clear", chatClearWords, s.clearChat),
 		gameRoute("POST", "/reset", resetGameWords, s.resetGame),
 		gameRoute("POST", "/status/reset-busy", stopWords, s.reset),
 		gameRoute("GET", "/debug/is_busy", busyWords, s.isBusy),

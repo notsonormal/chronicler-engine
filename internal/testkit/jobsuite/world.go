@@ -255,6 +255,18 @@ func (w *World) DraftUse(d jobspec.DraftID) jobspec.Reply {
 	return w.Eng.DraftUse(context.Background(), w.ref(), w.Last(), d)
 }
 
+// RemoveRequest removes a request and every later one of the active Swipe's chat.
+func (w *World) RemoveRequest(id jobspec.RequestID) jobspec.Reply {
+	w.T.Helper()
+	return w.Eng.RemoveChatRequest(context.Background(), w.ref(), w.Last(), id)
+}
+
+// ClearChat removes every request of the active Swipe's chat.
+func (w *World) ClearChat() jobspec.Reply {
+	w.T.Helper()
+	return w.Eng.ClearChat(context.Background(), w.ref(), w.Last())
+}
+
 // Edit edits a Message.
 func (w *World) Edit(m jobspec.MessageID, text string) jobspec.Reply {
 	w.T.Helper()
