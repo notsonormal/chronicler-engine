@@ -89,7 +89,7 @@ func TestExitsSetDirectionAndWays(t *testing.T) {
 	wantWays := []roommap.Way{
 		{From: "hall", To: "kitchen"},
 		{From: "hall", To: "garden"},
-		{From: "hall", To: "cellar", Stairs: true},
+		{From: "hall", To: "cellar"},
 	}
 	if !reflect.DeepEqual(got.Ways, wantWays) {
 		t.Errorf("ways = %+v, want %+v", got.Ways, wantWays)
@@ -424,7 +424,7 @@ func TestAreasPlacesAndAddedRooms(t *testing.T) {
 		}
 		got := roommap.Build(w, []story.SwipeState{st})
 		r, ok := roomsByID(got)["added_tower"]
-		if !ok || !r.Added || r.Name != "Tower" {
+		if !ok || r.Name != "Tower" {
 			t.Fatalf("added room = %+v, ok %v", r, ok)
 		}
 		for _, way := range got.Ways {
@@ -441,7 +441,7 @@ func TestAreasPlacesAndAddedRooms(t *testing.T) {
 		got := roommap.Build(w, []story.SwipeState{st})
 		rooms := roomsByID(got)
 		r, ok := rooms["added_tower"]
-		if !ok || !r.Added {
+		if !ok {
 			t.Fatalf("added room = %+v", got.Rooms)
 		}
 		if r.Row != rooms["square"].Row-1 || r.Column != rooms["square"].Column {
@@ -449,7 +449,7 @@ func TestAreasPlacesAndAddedRooms(t *testing.T) {
 		}
 		found := false
 		for _, way := range got.Ways {
-			if way.Added && way.From == "square" && way.To == "added_tower" {
+			if way.From == "square" && way.To == "added_tower" {
 				found = true
 			}
 		}

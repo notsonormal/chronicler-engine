@@ -1,268 +1,165 @@
 package roommap
 
-import "sort"
+import "slices"
 
-type block struct {
-	nodes []int
-	pos   map[int]point
+// link says that a Room lies at a side of another. A side that is not a compass side or a
+// stair says only that they join.
+type link struct {
+	from, to int
+	side     string
 }
 
-type pendingBlockEntry struct {
-	from int
-	to   int
-	dir  string
+var compass = map[string]point{"north": {0, -1}, "south": {0, 1}, "east": {1, 0}, "west": {-1, 0}}
+
+// stairs have a wanted side on a flat map, not a fixed one.
+var stairs = map[string]point{"up": {0, -1}, "down": {0, 1}}
+
+// drawing holds the cell of each Room that has one.
+type drawing struct {
+	links []link
+	ways  [][2]int
+	cells []point
+	on    []bool
 }
 
-// blocks splits the local Rooms into fixed shapes joined by compass exits. A Room
-// that would take a used cell or put a way through a Room starts a later block.
-func (m mapModel) blocks(local []int) []block {
-	localSet := make(map[int]bool, len(local))
-	for _, idx := range local {
-		localSet[idx] = true
+func newDrawing(rooms int, links []link) *drawing {
+	return &drawing{links: links, ways: pairs(links), cells: make([]point, rooms), on: make([]bool, rooms)}
+}
+
+// pairs lists each pair of joined Rooms once, in the order of the Rooms.
+func pairs(links []link) [][2]int {
+	var out [][2]int
+	for _, l := range links {
+		if p := [2]int{min(l.from, l.to), max(l.from, l.to)}; !slices.Contains(out, p) {
+			out = append(out, p)
+		}
 	}
-	assigned := make(map[int]bool, len(local))
+	slices.SortFunc(out, func(p, q [2]int) int { return slices.Compare(p[:], q[:]) })
+	return out
+}
+
+// layout gives the visible Rooms their cells. The Rooms of the World go first and the added
+// Rooms follow one by one, and hidden Rooms keep their place until the end. So a Room that
+// appears never changes the order of the others.
+func (d *drawing) layout(fixed, added, visible []int) []point {
+	blocks := d.blocks(fixed)
+	for len(blocks) > 0 {
+		next := max(0, slices.IndexFunc(blocks, d.joinsPlaced))
+		d.place(blocks[next])
+		blocks = slices.Delete(blocks, next, next+1)
+	}
+	for _, room := range added {
+		d.place(block{rooms: []int{room}, cells: []point{{}}})
+	}
+	for i := range d.on {
+		d.on[i] = slices.Contains(visible, i)
+	}
+	d.trim(visible)
+	return d.cells
+}
+
+// block is a group of Rooms with a fixed shape.
+type block struct {
+	rooms []int
+	cells []point
+}
+
+// blocks follows the compass exits. A Room whose cell is taken, or whose ways would cross
+// another Room, starts a block of its own.
+func (d *drawing) blocks(rooms []int) []block {
 	var out []block
-	for _, start := range local {
-		if assigned[start] {
+	done := map[int]bool{}
+	for _, start := range rooms {
+		if done[start] {
 			continue
 		}
-		b := m.buildBlock(start, localSet)
-		for _, idx := range b.nodes {
-			assigned[idx] = true
+		shape := &drawing{ways: d.ways, cells: make([]point, len(d.cells)), on: make([]bool, len(d.on))}
+		b := block{rooms: []int{start}, cells: []point{{}}}
+		shape.put(b, point{})
+		done[start] = true
+		for i := 0; i < len(b.rooms); i++ {
+			for _, l := range d.links {
+				to, step := l.to, compass[l.side]
+				if l.to == b.rooms[i] {
+					to, step = l.from, point{-step.x, -step.y}
+				} else if l.from != b.rooms[i] {
+					continue
+				}
+				if step == (point{}) || done[to] || !slices.Contains(rooms, to) {
+					continue
+				}
+				one := block{rooms: []int{to}, cells: []point{b.cells[i].plus(step)}}
+				if !shape.fits(one, point{}) {
+					continue
+				}
+				shape.put(one, point{})
+				done[to] = true
+				b.rooms, b.cells = append(b.rooms, to), append(b.cells, one.cells[0])
+			}
 		}
 		out = append(out, b)
 	}
 	return out
 }
 
-func (m mapModel) buildBlock(start int, localSet map[int]bool) block {
-	coords := map[int]point{start: {0, 0}}
-	occupied := map[point]int{{0, 0}: start}
-	rejected := map[int]bool{}
-	queue := []int{start}
-	var pending []pendingBlockEntry
-	pendingAt := 0
-	tryAdd := func(from int, to int, dir string) bool {
-		if !localSet[to] || to == from {
-			return false
-		}
-		if _, placed := coords[to]; placed || rejected[to] {
-			return false
-		}
-		p := addPoint(coords[from], deltaFor(dir))
-		if _, used := occupied[p]; used {
-			rejected[to] = true
-			return false
-		}
-		coords[to] = p
-		if !m.clearHard(coords) {
-			delete(coords, to)
-			rejected[to] = true
-			return false
-		}
-		occupied[p] = to
-		queue = append(queue, to)
-		return true
-	}
-	for {
-		for len(queue) > 0 {
-			u := queue[0]
-			queue = queue[1:]
-			for _, e := range m.compAdj[u] {
-				if !localSet[e.to] {
-					continue
-				}
-				if _, placed := coords[e.to]; placed || rejected[e.to] {
-					continue
-				}
-				if e.agreed {
-					tryAdd(u, e.to, e.dir)
-				} else {
-					pending = append(pending, pendingBlockEntry{from: u, to: e.to, dir: e.dir})
-				}
-			}
-		}
-		placed := false
-		for pendingAt < len(pending) {
-			pe := pending[pendingAt]
-			pendingAt++
-			if _, ok := coords[pe.to]; ok || rejected[pe.to] {
-				continue
-			}
-			if tryAdd(pe.from, pe.to, pe.dir) {
-				placed = true
-				break
-			}
-		}
-		if !placed && len(queue) == 0 {
-			break
-		}
-	}
-	minX, _, minY, _ := bounds(coords)
-	nodes := make([]int, 0, len(coords))
-	normalized := make(map[int]point, len(coords))
-	for idx, p := range coords {
-		nodes = append(nodes, idx)
-		normalized[idx] = point{p.x - minX, p.y - minY}
-	}
-	sort.Ints(nodes)
-	return block{nodes: nodes, pos: normalized}
+func (d *drawing) joinsPlaced(b block) bool {
+	return slices.ContainsFunc(d.ways, func(w [2]int) bool {
+		return d.on[w[0]] && slices.Contains(b.rooms, w[1]) || d.on[w[1]] && slices.Contains(b.rooms, w[0])
+	})
 }
 
-// layoutArea places all Rooms of one area, hidden ones included, then drops hidden
-// Rooms and removes an empty row or column when the hard rule still holds after it.
-func (m mapModel) layoutArea(local []int, visible []bool) map[int]point {
-	bs := m.blocks(local)
-	if len(bs) == 0 {
-		return map[int]point{}
+func (d *drawing) put(b block, offset point) {
+	for i, room := range b.rooms {
+		d.cells[room], d.on[room] = b.cells[i].plus(offset), true
 	}
-	placed := make(map[int]point, len(local))
-	placedBlocks := make([]bool, len(bs))
-	for _, idx := range bs[0].nodes {
-		placed[idx] = bs[0].pos[idx]
-	}
-	placedBlocks[0] = true
-	remaining := len(bs) - 1
-	for remaining > 0 {
-		bi, hasWay := -1, false
-		for i, b := range bs {
-			if !placedBlocks[i] && m.blockHasWayToPlaced(b, placed) {
-				bi, hasWay = i, true
-				break
-			}
-		}
-		if bi < 0 {
-			for i := range bs {
-				if !placedBlocks[i] {
-					bi = i
-					break
-				}
-			}
-		}
-		b := bs[bi]
-		off := m.placeBlock(b, placed, hasWay)
-		for _, idx := range b.nodes {
-			placed[idx] = addPoint(b.pos[idx], off)
-		}
-		placedBlocks[bi] = true
-		remaining--
-	}
-
-	visCoords := make(map[int]point, len(local))
-	for _, idx := range local {
-		if visible[idx] {
-			visCoords[idx] = placed[idx]
-		}
-	}
-	if len(visCoords) == 0 {
-		return visCoords
-	}
-	minX, _, minY, _ := bounds(visCoords)
-	for idx, p := range visCoords {
-		visCoords[idx] = point{p.x - minX, p.y - minY}
-	}
-	return m.trim(visCoords)
 }
 
-func (m mapModel) blockHasWayToPlaced(b block, placed map[int]point) bool {
-	inBlock := make(map[int]bool, len(b.nodes))
-	for _, idx := range b.nodes {
-		inBlock[idx] = true
+func (d *drawing) lift(b block) {
+	for _, room := range b.rooms {
+		d.on[room] = false
 	}
-	for _, e := range m.edges {
-		aIn, bIn := inBlock[e.a], inBlock[e.b]
-		if aIn == bIn {
-			continue
-		}
-		if aIn {
-			if _, ok := placed[e.b]; ok {
-				return true
-			}
-		} else if _, ok := placed[e.a]; ok {
-			return true
-		}
-	}
-	return false
 }
 
-func combinedCoords(placed map[int]point, b block, off point) map[int]point {
-	out := make(map[int]point, len(placed)+len(b.nodes))
-	for idx, p := range placed {
-		out[idx] = p
+// place puts a block at the cheapest offset that fits. On equal cost, the top and then the
+// right wins. The search ends: only finitely many slopes lead from one Room through
+// another, so far enough out there is an offset whose ways use none of them.
+func (d *drawing) place(b block) {
+	if !slices.Contains(d.on, true) {
+		d.put(b, point{})
+		return
 	}
-	for _, idx := range b.nodes {
-		out[idx] = addPoint(b.pos[idx], off)
-	}
-	return out
-}
-
-type placement struct {
-	offset point
-	cost   layoutCost
-	minX   int
-	maxX   int
-	minY   int
-}
-
-func (m mapModel) placeBlock(b block, placed map[int]point, hasWay bool) point {
-	_, blockMaxX, _, blockMaxY := bounds(b.pos)
-	minPX, maxPX, minPY, maxPY := bounds(placed)
-	// This loop ends: with a larger margin an offset far enough along a fresh
-	// slope keeps every cross way clear of other Rooms and never shares a cell,
-	// so a valid offset always exists for a finite set of Rooms.
+	joined := d.joinsPlaced(b)
+	around, shape := d.box(), boxOf(b.cells)
 	for margin := 1; ; margin++ {
-		minDX := minPX - blockMaxX - margin
-		maxDX := maxPX + margin
-		minDY := minPY - blockMaxY - margin
-		maxDY := maxPY + margin
-		var best placement
-		found := false
-		for y := minDY; y <= maxDY; y++ {
-			for x := minDX; x <= maxDX; x++ {
-				off := point{x, y}
-				coords := combinedCoords(placed, b, off)
-				occupied := make(map[point]bool, len(coords))
-				shared := false
-				for _, p := range coords {
-					if occupied[p] {
-						shared = true
-						break
-					}
-					occupied[p] = true
-				}
-				if shared || !m.clearHard(coords) {
+		var best point
+		var bestCost []int
+		for y := around.min.y - shape.max.y - margin; y <= around.max.y-shape.min.y+margin; y++ {
+			for x := around.max.x - shape.min.x + margin; x >= around.min.x-shape.max.x-margin; x-- {
+				offset := point{x, y}
+				if !joined && !d.apart(b, offset, around) || !d.fits(b, offset) {
 					continue
 				}
-				if !hasWay {
-					if !outsideBoxAndApart(b, off, placed, minPX, maxPX, minPY, maxPY) {
-						continue
-					}
-				}
-				c := layoutCost{mapSize: mapSizeCost(coords)}
-				if hasWay {
-					c = m.cost(coords)
-				}
-				cand := placement{offset: off, cost: c}
-				cand.minX, cand.maxX, cand.minY, _ = bounds(coords)
-				if !found || placementLess(cand, best) {
-					best, found = cand, true
+				if cost := d.cost(b, offset); bestCost == nil || slices.Compare(cost, bestCost) < 0 {
+					best, bestCost = offset, cost
 				}
 			}
 		}
-		if found {
-			return best.offset
+		if bestCost != nil {
+			d.put(b, best)
+			return
 		}
 	}
 }
 
-func outsideBoxAndApart(b block, off point, placed map[int]point, minX, maxX, minY, maxY int) bool {
-	for _, idx := range b.nodes {
-		p := addPoint(b.pos[idx], off)
-		if p.x >= minX && p.x <= maxX && p.y >= minY && p.y <= maxY {
+// apart is true when a block without a way lies outside the other Rooms and beside none.
+func (d *drawing) apart(b block, offset point, around box) bool {
+	for _, cell := range b.cells {
+		cell = cell.plus(offset)
+		if around.holds(cell) {
 			return false
 		}
-		for _, q := range placed {
-			if absInt(p.x-q.x)+absInt(p.y-q.y) == 1 {
+		for room, on := range d.on {
+			if on && abs(d.cells[room].x-cell.x)+abs(d.cells[room].y-cell.y) == 1 {
 				return false
 			}
 		}
@@ -270,73 +167,108 @@ func outsideBoxAndApart(b block, off point, placed map[int]point, minX, maxX, mi
 	return true
 }
 
-func placementLess(a, b placement) bool {
-	if d := compareCost(a.cost, b.cost); d != 0 {
-		return d < 0
-	}
-	// Fixed tie-break: top first, then right, then left-to-right and top-to-bottom
-	// offset order. For a block without a way its cost is the map size alone.
-	if a.minY != b.minY {
-		return a.minY < b.minY
-	}
-	if a.maxX != b.maxX {
-		return a.maxX > b.maxX
-	}
-	if a.minX != b.minX {
-		return a.minX > b.minX
-	}
-	if a.offset.y != b.offset.y {
-		return a.offset.y < b.offset.y
-	}
-	return a.offset.x < b.offset.x
-}
-
-func (m mapModel) trim(coords map[int]point) map[int]point {
-	for {
-		changed := false
-		for _, row := range []bool{true, false} {
-			for v := 0; ; v++ {
-				axisMax := 0
-				occupied := false
-				for _, p := range coords {
-					val := p.x
-					if row {
-						val = p.y
-					}
-					axisMax = max(axisMax, val)
-					if val == v {
-						occupied = true
-					}
-				}
-				if v > axisMax {
-					break
-				}
-				if occupied {
-					continue
-				}
-				trial := make(map[int]point, len(coords))
-				for idx, p := range coords {
-					val := p.x
-					if row {
-						val = p.y
-					}
-					if val > v {
-						if row {
-							p.y--
-						} else {
-							p.x--
-						}
-					}
-					trial[idx] = p
-				}
-				if m.clearHard(trial) {
-					coords = trial
-					changed = true
-				}
+// fits is true when the block shares no cell, and no way runs through a Room it does not join.
+func (d *drawing) fits(b block, offset point) bool {
+	for i, cell := range b.cells {
+		for room, on := range d.on {
+			if on && d.cells[room] == cell.plus(offset) && room != b.rooms[i] {
+				return false
 			}
 		}
-		if !changed {
-			return coords
+	}
+	d.put(b, offset)
+	defer d.lift(b)
+	return d.countHits(b, through) == 0
+}
+
+// cost orders the offsets of a block. The first number that differs decides.
+func (d *drawing) cost(b block, offset point) []int {
+	d.put(b, offset)
+	defer d.lift(b)
+	wrongSides, wrongStairs, length := 0, 0, 0
+	for _, l := range d.links {
+		if !d.on[l.from] || !d.on[l.to] || !slices.Contains(b.rooms, l.from) && !slices.Contains(b.rooms, l.to) {
+			continue
+		}
+		dx, dy := d.cells[l.to].x-d.cells[l.from].x, d.cells[l.to].y-d.cells[l.from].y
+		length += abs(dx) + abs(dy)
+		if side, ok := compass[l.side]; ok && dx*side.x+dy*side.y <= 0 {
+			wrongSides++
+		}
+		if side, ok := stairs[l.side]; ok {
+			switch {
+			case dx != 0:
+				wrongStairs += 2
+			case dy*side.y < 0:
+				wrongStairs++
+			}
 		}
 	}
+	size := d.box()
+	// A column is about 1.6 rows wide.
+	area := max((size.max.x-size.min.x+1)*16, (size.max.y-size.min.y+1)*10)
+	return []int{wrongSides, wrongStairs, d.countHits(b, closeTo), length, area}
+}
+
+// countHits counts the Rooms that a way they do not join hits, where the way or the Room is
+// in the block. All other pairs stand already.
+func (d *drawing) countHits(b block, hits func(cell, a, z point) bool) int {
+	count := 0
+	for _, w := range d.ways {
+		if !d.on[w[0]] || !d.on[w[1]] {
+			continue
+		}
+		check := func(room int) {
+			if d.on[room] && room != w[0] && room != w[1] && hits(d.cells[room], d.cells[w[0]], d.cells[w[1]]) {
+				count++
+			}
+		}
+		if slices.Contains(b.rooms, w[0]) || slices.Contains(b.rooms, w[1]) {
+			for room := range d.on {
+				check(room)
+			}
+			continue
+		}
+		for _, room := range b.rooms {
+			check(room)
+		}
+	}
+	return count
+}
+
+// trim moves the map to the origin and removes each empty row and column, unless a way
+// would then run through a Room.
+func (d *drawing) trim(visible []int) {
+	all := block{rooms: visible}
+	around := d.box()
+	for _, room := range visible {
+		d.cells[room] = point{d.cells[room].x - around.min.x, d.cells[room].y - around.min.y}
+	}
+	for _, axis := range []point{{1, 0}, {0, 1}} {
+		along := func(room int) int { return d.cells[room].x*axis.x + d.cells[room].y*axis.y }
+		for line := (around.max.x-around.min.x)*axis.x + (around.max.y-around.min.y)*axis.y; line >= 0; line-- {
+			if slices.ContainsFunc(visible, func(room int) bool { return along(room) == line }) {
+				continue
+			}
+			before := slices.Clone(d.cells)
+			for _, room := range visible {
+				if along(room) > line {
+					d.cells[room] = point{d.cells[room].x - axis.x, d.cells[room].y - axis.y}
+				}
+			}
+			if d.countHits(all, through) > 0 {
+				d.cells = before
+			}
+		}
+	}
+}
+
+func (d *drawing) box() box {
+	var cells []point
+	for room, on := range d.on {
+		if on {
+			cells = append(cells, d.cells[room])
+		}
+	}
+	return boxOf(cells)
 }

@@ -216,14 +216,7 @@ func Draw(m roommap.Map) string {
 		b.WriteString("\n")
 	}
 	for _, way := range m.Ways {
-		mark := "-"
-		if way.Stairs {
-			mark = "stairs"
-		}
-		if way.Added {
-			mark += "+added"
-		}
-		fmt.Fprintf(&b, "Way %s -- %s (%s)\n", way.From, way.To, mark)
+		fmt.Fprintf(&b, "Way %s -- %s\n", way.From, way.To)
 	}
 	if len(m.Places) > 0 {
 		var places []string

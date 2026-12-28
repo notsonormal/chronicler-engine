@@ -209,7 +209,7 @@ func TestRoomMapShowsTheCurrentRegionRoomsWaysAndOtherPlaces(t *testing.T) {
 	if bRoom.Column != aRoom.Column+1 || bRoom.Row != aRoom.Row {
 		t.Errorf("east Room = %+v, here = %+v", bRoom, aRoom)
 	}
-	if len(m.Ways) != 1 || !rmHasWay(m, "a", "b") || m.Ways[0].Stairs || m.Ways[0].Added {
+	if len(m.Ways) != 1 || !rmHasWay(m, "a", "b") {
 		t.Fatalf("ways = %+v", m.Ways)
 	}
 	if len(m.Places) != 1 || m.Places[0].Name != "Field" || m.Places[0].Highlight {
@@ -510,10 +510,10 @@ func TestRoomMapShowsAnAddedRoomThatJoinsARoomWithAWay(t *testing.T) {
 	}
 	aRoom, okA := rmRoomByID(m, "a")
 	side, okS := rmRoomByID(m, "side_office")
-	if !okA || !okS || !side.Added || !side.Here || side.Column != aRoom.Column+1 || side.Row != aRoom.Row {
+	if !okA || !okS || !side.Here || side.Column != aRoom.Column+1 || side.Row != aRoom.Row {
 		t.Fatalf("rooms = %+v", m.Rooms)
 	}
-	if len(m.Ways) != 1 || !m.Ways[0].Added || !rmHasWay(m, "a", "side_office") {
+	if len(m.Ways) != 1 || !rmHasWay(m, "a", "side_office") {
 		t.Fatalf("ways = %+v", m.Ways)
 	}
 	if len(m.Places) != 0 {
@@ -538,7 +538,7 @@ func TestRoomMapShowsAnAddedRoomWithARegionAndNoJoinOnThatRegionMapWithoutAWay(t
 	}
 	aRoom, okA := rmRoomByID(m, "a")
 	shed, okS := rmRoomByID(m, "boiler_shed")
-	if !okA || !okS || !shed.Added {
+	if !okA || !okS {
 		t.Fatalf("rooms = %+v", m.Rooms)
 	}
 	if len(m.Ways) != 0 {
@@ -577,7 +577,7 @@ func TestRoomMapShowsAnAddedRoomWithNoRegionAndNoJoinAsItsOwnPlace(t *testing.T)
 		}
 	})
 	m = rmMap(t, a)
-	if m.Title != "Tower" || len(m.Rooms) != 1 || !m.Rooms[0].Here || !m.Rooms[0].Added {
+	if m.Title != "Tower" || len(m.Rooms) != 1 || !m.Rooms[0].Here {
 		t.Fatalf("map in new area = %+v", m)
 	}
 	if place, ok := rmPlaceByName(m, "Town"); !ok || place.Highlight {

@@ -1,23 +1,43 @@
 package roommap
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
-func TestTrimKeepsAnEmptyRowThatWouldPutAWayThroughARoom(t *testing.T) {
+func TestTrimRemovesAnEmptyRowUnlessAWayWouldRunThroughARoom(t *testing.T) {
 	t.Parallel()
-	m := mapModel{edges: []edge{{a: 0, b: 1}}}
-	coords := map[int]point{0: {0, 0}, 1: {2, 3}, 2: {1, 2}}
-	got := m.trim(coords)
-	if got[0] != (point{0, 0}) || got[1] != (point{2, 3}) || got[2] != (point{1, 2}) {
-		t.Fatalf("trim changed a needed row: %+v", got)
+	for name, c := range map[string]struct {
+		links []link
+		want  []point
+	}{
+		"a way would run through a Room": {[]link{{from: 0, to: 1}}, []point{{0, 0}, {2, 3}, {1, 2}}},
+		"no way":                         {nil, []point{{0, 0}, {2, 2}, {1, 1}}},
+	} {
+		d := newDrawing(3, c.links)
+		d.put(block{rooms: []int{0, 1, 2}, cells: []point{{0, 0}, {2, 3}, {1, 2}}}, point{})
+		d.trim([]int{0, 1, 2})
+		if !slices.Equal(d.cells, c.want) {
+			t.Errorf("%s: %v, want %v", name, d.cells, c.want)
+		}
 	}
 }
 
-func TestTrimRemovesAnEmptyRowWhenTheHardRuleHolds(t *testing.T) {
-	t.Parallel()
-	m := mapModel{}
-	coords := map[int]point{0: {0, 0}, 1: {2, 3}, 2: {1, 2}}
-	got := m.trim(coords)
-	if got[0] != (point{0, 0}) || got[1] != (point{2, 2}) || got[2] != (point{1, 1}) {
-		t.Fatalf("trim left the empty row: %+v", got)
+// A long free Game adds many Rooms, and the dashboard asks for the map after every change.
+func BenchmarkLayoutWithManyAddedRooms(b *testing.B) {
+	const count = 100
+	var links []link
+	var added, visible []int
+	for i := range count {
+		visible = append(visible, i)
+		if i > 0 {
+			added = append(added, i)
+		}
+		if i > 0 && i%2 == 0 {
+			links = append(links, link{from: i / 2, to: i})
+		}
+	}
+	for b.Loop() {
+		newDrawing(count, links).layout([]int{0}, added, visible)
 	}
 }

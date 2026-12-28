@@ -1,10 +1,12 @@
 package roommap_test
 
 import (
+	"cmp"
 	"fmt"
+	"maps"
 	"reflect"
 	"runtime"
-	"strings"
+	"slices"
 	"testing"
 	"time"
 
@@ -136,154 +138,90 @@ func TestPropertyNoWayPassesThroughARoomItDoesNotJoin(t *testing.T) {
 	})
 }
 
-func TestPropertyOrderKeptWhenExitsAgree(t *testing.T) {
+// A World drawn on a grid, with exits only between neighbours, comes back as it was drawn.
+func TestPropertyAGridComesBackAsDrawn(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(rt *rapid.T) {
-		g := randomMap(rt)
-		constraints, acyclic := agreedOrders(g.world)
-		if !acyclic {
-			// Contradicting exits can make the agreed orders impossible to all hold.
-			return
+		steps := map[string][2]int{"north": {0, -1}, "south": {0, 1}, "east": {1, 0}, "west": {-1, 0}}
+		opposite := map[string]string{"north": "south", "south": "north", "east": "west", "west": "east"}
+		cells := [][2]int{{0, 0}}
+		rooms := []world.Room{{ID: "r0", Name: "R0", Exits: map[string]ident.RoomID{}}}
+		for range rapid.IntRange(1, 14).Draw(rt, "steps") {
+			from := rapid.IntRange(0, len(cells)-1).Draw(rt, "from")
+			side := rapid.SampledFrom(propertyDirections[:4]).Draw(rt, "side")
+			cell := [2]int{cells[from][0] + steps[side][0], cells[from][1] + steps[side][1]}
+			to := slices.Index(cells, cell)
+			if to < 0 {
+				to = len(cells)
+				cells = append(cells, cell)
+				id := fmt.Sprintf("r%d", to)
+				rooms = append(rooms, world.Room{ID: ident.RoomID(id), Name: id, Exits: map[string]ident.RoomID{}})
+			}
+			rooms[from].Exits[side] = rooms[to].ID
+			if rapid.Bool().Draw(rt, "both ways") {
+				rooms[to].Exits[opposite[side]] = rooms[from].ID
+			}
 		}
-		m := roommap.Build(g.world, g.states)
-		rooms := roomsByID(m)
-		for _, c := range constraints {
-			a, okA := rooms[c.less]
-			b, okB := rooms[c.greater]
-			if !okA || !okB {
-				continue
-			}
-			if c.axis == 0 && a.Column >= b.Column {
-				t.Fatalf("%s must stay left of %s; a=%+v b=%+v all=%+v", c.less, c.greater, a, b, g.world.Map)
-			}
-			if c.axis == 1 && a.Row >= b.Row {
-				t.Fatalf("%s must stay above %s; a=%+v b=%+v all=%+v", c.less, c.greater, a, b, g.world.Map)
+		m := roommap.Build(testWorld(region("reg", "Grid", false, rooms...)), []story.SwipeState{state("r0")})
+		left, top := cells[0][0], cells[0][1]
+		for _, c := range cells {
+			left, top = min(left, c[0]), min(top, c[1])
+		}
+		for i, r := range m.Rooms {
+			if want := [2]int{cells[i][0] - left, cells[i][1] - top}; want != [2]int{r.Column, r.Row} {
+				rt.Fatalf("%s is at %d,%d, want %v", r.ID, r.Column, r.Row, want)
 			}
 		}
 	})
 }
 
-type testConstraint struct {
-	less, greater ident.RoomID
-	axis          int
-}
-
-// agreedOrders returns the cardinal orders that both exits of a Room pair state, and
-// whether those orders can all hold at once.
-func agreedOrders(w world.World) ([]testConstraint, bool) {
-	byID := map[ident.RoomID]world.Room{}
-	for _, r := range w.Map.Rooms() {
-		byID[r.ID] = r
-	}
-	dirOf := func(from ident.RoomID, to ident.RoomID) []string {
-		var out []string
-		for d, target := range byID[from].Exits {
-			if target == to {
-				out = append(out, strings.ToLower(d))
+// A Room that appears, because it was hidden or because the story added it, never changes
+// the order of the Rooms that were there.
+func TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers(t *testing.T) {
+	t.Parallel()
+	rapid.Check(t, func(rt *rapid.T) {
+		g := randomMap(rt)
+		here := g.states[0].CurrentRoomID
+		var before, after []story.SwipeState
+		if rapid.Bool().Draw(rt, "the story adds it") {
+			later := state(string(here))
+			later.AddedRooms = maps.Clone(g.states[0].AddedRooms)
+			if later.AddedRooms == nil {
+				later.AddedRooms = map[ident.RoomID]story.AddedRoom{}
 			}
-		}
-		return out
-	}
-	var constraints []testConstraint
-	seen := map[testConstraint]bool{}
-	for _, source := range byID {
-		for dir, target := range source.Exits {
-			if source.ID == target {
-				continue
+			var home ident.RegionID
+			if r, ok := g.states[0].Room(g.world.Map); ok {
+				home = r.RegionID
 			}
-			if _, ok := byID[target]; !ok {
-				continue
+			added := story.AddedRoom{ID: "a_new_one", Name: "A New One", RegionID: home}
+			if rapid.Bool().Draw(rt, "it joins") {
+				added.Joins = here
+				added.Direction = rapid.SampledFrom(append([]string{""}, propertyDirections...)).Draw(rt, "side")
 			}
-			rev := reverseTestDirection(dir)
-			if rev == "" {
-				continue
-			}
-			found := false
-			for _, back := range dirOf(target, source.ID) {
-				if back == rev {
-					found = true
+			later.AddedRooms[added.ID] = added
+			before, after = g.states, append(slices.Clone(g.states), later)
+		} else {
+			ids := g.world.Map.Rooms()
+			appears := rapid.SampledFrom(ids).Draw(rt, "appears").ID
+			for i := range g.world.Map.Regions {
+				for j := range g.world.Map.Regions[i].Rooms {
+					g.world.Map.Regions[i].Rooms[j].Hidden = rapid.Bool().Draw(rt, "hidden")
 				}
 			}
-			if !found {
-				continue
-			}
-			var c testConstraint
-			switch strings.ToLower(dir) {
-			case "east":
-				c = testConstraint{less: source.ID, greater: target, axis: 0}
-			case "west":
-				c = testConstraint{less: target, greater: source.ID, axis: 0}
-			case "south":
-				c = testConstraint{less: source.ID, greater: target, axis: 1}
-			case "north":
-				c = testConstraint{less: target, greater: source.ID, axis: 1}
-			default:
-				continue
-			}
-			if !seen[c] {
-				seen[c] = true
-				constraints = append(constraints, c)
+			seen := g.states[0]
+			seen.CurrentRoomID = appears
+			before, after = g.states, append([]story.SwipeState{seen}, g.states...)
+		}
+		old, now := roommap.Build(g.world, before), roomsByID(roommap.Build(g.world, after))
+		for _, p := range old.Rooms {
+			for _, q := range old.Rooms {
+				if cmp.Compare(p.Column, q.Column) != cmp.Compare(now[p.ID].Column, now[q.ID].Column) ||
+					cmp.Compare(p.Row, q.Row) != cmp.Compare(now[p.ID].Row, now[q.ID].Row) {
+					rt.Fatalf("%s and %s changed their order:\n%+v\n%+v", p.ID, q.ID, old.Rooms, now)
+				}
 			}
 		}
-	}
-	for axis := 0; axis < 2; axis++ {
-		if !testAcyclic(byID, constraints, axis) {
-			return constraints, false
-		}
-	}
-	return constraints, true
-}
-
-func testAcyclic(byID map[ident.RoomID]world.Room, constraints []testConstraint, axis int) bool {
-	indeg := map[ident.RoomID]int{}
-	out := map[ident.RoomID][]ident.RoomID{}
-	for id := range byID {
-		indeg[id] = 0
-	}
-	for _, c := range constraints {
-		if c.axis != axis {
-			continue
-		}
-		out[c.less] = append(out[c.less], c.greater)
-		indeg[c.greater]++
-	}
-	var queue []ident.RoomID
-	for id, d := range indeg {
-		if d == 0 {
-			queue = append(queue, id)
-		}
-	}
-	seen := 0
-	for len(queue) > 0 {
-		id := queue[0]
-		queue = queue[1:]
-		seen++
-		for _, next := range out[id] {
-			indeg[next]--
-			if indeg[next] == 0 {
-				queue = append(queue, next)
-			}
-		}
-	}
-	return seen == len(byID)
-}
-
-func reverseTestDirection(dir string) string {
-	switch strings.ToLower(dir) {
-	case "north":
-		return "south"
-	case "south":
-		return "north"
-	case "east":
-		return "west"
-	case "west":
-		return "east"
-	case "up":
-		return "down"
-	case "down":
-		return "up"
-	}
-	return ""
+	})
 }
 
 func TestPropertySameInputGivesTheSameMap(t *testing.T) {
