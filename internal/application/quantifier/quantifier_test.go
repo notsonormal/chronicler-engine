@@ -231,3 +231,33 @@ func TestThePromptIsTwoMessages(t *testing.T) {
 		t.Fatalf("%+v", m)
 	}
 }
+
+func TestStartPremisePlacementInQuantifierPrompt(t *testing.T) {
+	t.Parallel()
+	base := input()
+	baseSys, baseUser := base.Prompt()
+
+	blank := input()
+	blank.StartPremise = "  \n\t "
+	blankSys, blankUser := blank.Prompt()
+	if blankSys != baseSys || blankUser != baseUser {
+		t.Fatalf("blank StartPremise changed quantifier prompt:\nwant: %q\ngot:  %q", baseUser, blankUser)
+	}
+
+	withRecent := input()
+	withRecent.StartPremise = "  Amy arrived alone.  "
+	_, recentUser := withRecent.Prompt()
+	wantBlock := "<StartPremise>\nHow things stood when the story began. The player does not see this note.\nAmy arrived alone.\n</StartPremise>\n\n<RecentHistory>"
+	if !strings.Contains(recentUser, wantBlock) {
+		t.Fatalf("StartPremise must appear right before <RecentHistory>:\n%s", recentUser)
+	}
+
+	noRecent := input()
+	noRecent.Recent = nil
+	noRecent.StartPremise = "Amy arrived alone."
+	_, latestUser := noRecent.Prompt()
+	wantLatest := "<StartPremise>\nHow things stood when the story began. The player does not see this note.\nAmy arrived alone.\n</StartPremise>\n\n<LatestMessage>"
+	if !strings.Contains(latestUser, wantLatest) {
+		t.Fatalf("StartPremise must appear right before <LatestMessage> when Recent is empty:\n%s", latestUser)
+	}
+}

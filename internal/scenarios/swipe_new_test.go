@@ -236,3 +236,24 @@ func TestTheQuantifierOfAnOpeningRetryReadsTheScenarioThatTheRetryStartsFrom(t *
 		t.Fatalf("after a failed Quantifier the Characters present are %v, want ann", present)
 	}
 }
+
+// [docs/specs/swipe_new.md] SCENARIO: 33
+func TestRetryOfOpeningNarrationKeepsStartPremise(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
+		s.Worlds[0].Scenarios[0].StartPremise = "The guard expects a password."
+	}))
+	a.Model.Queue("narration", mock.Reply{Text: "Retried opening text."})
+	retryLast(t, a)
+
+	reqs := a.RequestTexts("narration")
+	if len(reqs) != 1 || !strings.Contains(reqs[0], "The guard expects a password.") {
+		t.Fatalf("opening retry lacked StartPremise: %v", reqs)
+	}
+	a.Act("look")
+	a.Done()
+	reqs = a.RequestTexts("narration")
+	if len(reqs) != 2 || !strings.Contains(reqs[1], "The guard expects a password.") {
+		t.Fatalf("follow-up narration lacked StartPremise after opening retry: %v", reqs)
+	}
+}

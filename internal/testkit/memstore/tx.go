@@ -362,6 +362,7 @@ func (t *playTx) UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, er
 	base := m.Swipes[prior]
 	m.Swipes = append(m.Swipes, storedSwipe(next, story.NewSwipe{
 		Text:                 draft.Text,
+		StartPremise:         base.StartPremise,
 		EventRecord:          base.EventRecord,
 		GuideDirection:       base.GuideDirection,
 		ImpersonateDirection: base.ImpersonateDirection,

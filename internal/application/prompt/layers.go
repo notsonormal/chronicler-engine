@@ -25,6 +25,23 @@ func nonBlankLayer(open, body, closing string) string {
 	return open + "\n" + body + "\n" + closing + "\n"
 }
 
+// RenderStartPremise renders a Scenario's Start premise block, or returns "" when blank.
+func RenderStartPremise(premise string) string {
+	trimmed := strings.TrimSpace(premise)
+	if trimmed == "" {
+		return ""
+	}
+	return "<StartPremise>\nHow things stood when the story began. The player does not see this note.\n" + trimmed + "\n</StartPremise>"
+}
+
+func startPremiseLayer(premise string) string {
+	block := RenderStartPremise(premise)
+	if block == "" {
+		return ""
+	}
+	return block + "\n"
+}
+
 func namedDescriptionLayer(tag, label, name, description string, v preset.Vars) string {
 	return "<" + tag + ">\n" + label + ": " + name + "\n\n" + v.Render(description) + "\n\n</" + tag + ">\n"
 }

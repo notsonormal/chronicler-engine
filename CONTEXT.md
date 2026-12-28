@@ -35,8 +35,11 @@ A World field that names the World's kind of story, conflict source, and limits 
 A World field that says how the story's prose sounds. It stands in the Writing Style section of a prompt after the preset's own style rules, and an empty Writing style adds nothing.
 
 **Scenario**:
-A part of a World: the starting state of a new Game. It has its starting Room, its opening text and the Characters present. It also has the Triggers already fired at the start and the list of Objectives that start current. A scenario of `docs/specs/` is a spec scenario, not this term.
+A part of a World: the starting state of a new Game. It has its starting Room, its opening text, an optional Start premise and the Characters present. It also has the Triggers already fired at the start and the list of Objectives that start current. A scenario of `docs/specs/` is a spec scenario, not this term.
 _Avoid_: Campaign, module
+
+**Start premise**:
+An optional Scenario note that only the models see, saying how things stood when the story began. An empty Start premise adds nothing to a prompt.
 
 **Objective**:
 One beat of the story of a World, giving pressure from the world and Characters rather than a task for the Persona. Each Objective can name prerequisite `needs`, keyed `material`, and a `done_when` sentence or `done_by` Trigger that ends it.

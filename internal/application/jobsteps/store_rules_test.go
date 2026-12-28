@@ -1074,6 +1074,58 @@ func TestDraftUseClearsStateAndRecordsLoreAndTrigger(t *testing.T) {
 			t.Fatalf("bell-lore anchor = %d, want draft message %d", got, msgID)
 		}
 	})
+	t.Run("opening narration preserves StartPremise across AddSwipe and DraftUse", func(t *testing.T) {
+		t.Parallel()
+		ctx := t.Context()
+		env := newBridgeEnv(t, nil)
+		w := alphaWorld(t, env)
+		w.Lorebook.Entries = append(w.Lorebook.Entries, world.LoreEntry{
+			Key: "bell-lore", Name: "Bell", Text: "Old bell.", Mode: world.LoadKeyed, Keys: []string{"bell"},
+		})
+		w.Scenarios = []world.Scenario{{
+			ID: "s1", Name: "S1", StartingRoomID: "yard", Text: "Opening yard.",
+			StartPremise: "The bell hangs above.",
+		}}
+		w.Key = "alpha-prem"
+		memstore.WantOK(t, "SaveWorld", env.store.SaveWorld(ctx, w.WorldMeta))
+		memstore.WantOK(t, "SavePersona", env.store.SavePersona(ctx, world.Persona{Key: "p-prem", WorldKey: "alpha-prem", CardSheet: world.CardSheet{Name: "Hero"}}))
+		gid, err := env.store.CreateGame(ctx, story.NewGame{
+			WorldKey: "alpha-prem", PersonaKey: "p-prem", Name: "g-prem", DisplayName: "Prem", Settings: memstore.SampleGameSettings(),
+		})
+		memstore.WantOK(t, "CreateGame", err)
+		msgs, err := env.store.Story(ctx, gid)
+		memstore.WantOK(t, "Story", err)
+		openID := msgs[0].ID
+
+		memstore.WantOK(t, "AddSwipe opening", env.jstore.Update(ctx, gid, func(tx jobspec.Tx) error {
+			return tx.AddSwipe(ctx, gid, openID, nil, w, "Retried opening.")
+		}))
+		msgs, err = env.store.Story(ctx, gid)
+		memstore.WantOK(t, "Story after AddSwipe", err)
+		retried := msgs[0].Swipes[1]
+		if retried.StartPremise != "The bell hangs above." || retried.State.LoadedEntries.Lore["bell-lore"] != 0 {
+			t.Fatalf("retried opening = %+v", retried)
+		}
+
+		var draftID ident.DraftID
+		memstore.WantOK(t, "seed opening draft", env.store.Update(ctx, gid, func(tx ports.GameTx) error {
+			reqID, e := tx.AddChatRequest(openID, "Rewrite")
+			if e != nil {
+				return e
+			}
+			draftID, e = tx.StoreDraft(openID, reqID, "Drafted opening.")
+			return e
+		}))
+		memstore.WantOK(t, "DraftUse opening", env.jstore.Update(ctx, gid, func(tx jobspec.Tx) error {
+			return tx.DraftUse(ctx, gid, openID, draftID, w)
+		}))
+		msgs, err = env.store.Story(ctx, gid)
+		memstore.WantOK(t, "Story after DraftUse", err)
+		drafted := msgs[0].Swipes[2]
+		if drafted.StartPremise != "The bell hangs above." || drafted.State.LoadedEntries.Lore["bell-lore"] != 0 {
+			t.Fatalf("drafted opening = %+v", drafted)
+		}
+	})
 	t.Run("refused draft changes nothing", func(t *testing.T) {
 		t.Parallel()
 		ctx := t.Context()

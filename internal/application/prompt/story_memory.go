@@ -145,6 +145,7 @@ type StoryMemoryWriterInput struct {
 	Persona       world.Persona
 	StoryFrame    string
 	WritingStyle  string
+	StartPremise  string
 	Leaving       story.LeavingMessages
 }
 
@@ -177,6 +178,9 @@ func BuildStoryMemoryWriterPrompt(in StoryMemoryWriterInput) (system, user strin
 	entries := make([]string, len(rows))
 	for i, row := range rows {
 		entries[i] = fmt.Sprintf("[#%d %s]\n%s", row.ID, transcriptLabel(row, pLabel), strings.TrimSpace(row.Text))
+	}
+	if block := RenderStartPremise(in.StartPremise); block != "" && len(entries) > 0 {
+		entries[0] = block + "\n\n" + entries[0]
 	}
 	user = fmt.Sprintf(
 		"The cast: %s. %s is the player character.\n\n"+

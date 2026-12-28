@@ -126,8 +126,8 @@ func (t *gtx) UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, error
 	if err != nil {
 		return 0, err
 	}
-	res, err := t.q.ExecContext(t.ctx, `INSERT INTO swipes(message_id,idx,text,has_event,event_repeat,event_trigger_key,event_name,event_direction,guide_direction,impersonate_direction,state)
-SELECT message_id, ?, ?, has_event, event_repeat, event_trigger_key, event_name, event_direction, guide_direction, impersonate_direction, state
+	res, err := t.q.ExecContext(t.ctx, `INSERT INTO swipes(message_id,idx,text,start_premise,has_event,event_repeat,event_trigger_key,event_name,event_direction,guide_direction,impersonate_direction,state)
+SELECT message_id, ?, ?, start_premise, has_event, event_repeat, event_trigger_key, event_name, event_direction, guide_direction, impersonate_direction, state
 FROM swipes WHERE message_id=? AND idx=?`, n, text, msgID, prior)
 	if err != nil {
 		return 0, err

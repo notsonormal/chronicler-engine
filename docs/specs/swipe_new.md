@@ -446,6 +446,17 @@ Then the model received no Options call
 And the dock renders no options strip
 ```
 
+#### Scenario 33: A Retry of the opening Narration keeps the Scenario's Start premise
+
+```gherkin
+Given a Game whose default Scenario carries a Start premise
+When the client sends POST /swipe/new on the opening Narration
+And the Game is no longer busy
+Then the Retry narrator prompt holds the Scenario's <StartPremise> block
+When the client sends POST /action with command="look"
+Then the narrator prompt still holds the Scenario's <StartPremise> block
+```
+
 ## Properties
 
 These properties hold across every `POST /swipe/new` and are observable

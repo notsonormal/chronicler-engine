@@ -35,6 +35,7 @@ type storedScenario struct {
 	Description    string   `json:"description"`
 	StartingRoomID string   `json:"starting_room_id"`
 	Text           string   `json:"text"`
+	StartPremise   string   `json:"start_premise,omitempty"`
 	Characters     []string `json:"characters"`
 	FiredTriggers  []string `json:"fired_triggers"`
 	Objectives     []string `json:"objectives"`
@@ -164,6 +165,7 @@ func encodeScenarios(in []world.Scenario) (string, error) {
 			Description:    s.Description,
 			StartingRoomID: string(s.StartingRoomID),
 			Text:           s.Text,
+			StartPremise:   s.StartPremise,
 			Characters:     toStrings(s.Characters),
 			FiredTriggers:  toStrings(s.FiredTriggers),
 			Objectives:     toStrings(s.Objectives),
@@ -185,6 +187,7 @@ func decodeScenarios(raw string) ([]world.Scenario, error) {
 			Description:    s.Description,
 			StartingRoomID: ident.RoomID(s.StartingRoomID),
 			Text:           s.Text,
+			StartPremise:   s.StartPremise,
 			Characters:     fromStrings[ident.CharacterID](s.Characters),
 			FiredTriggers:  fromStrings[ident.TriggerKey](s.FiredTriggers),
 			Objectives:     fromStrings[ident.ObjectiveKey](s.Objectives),

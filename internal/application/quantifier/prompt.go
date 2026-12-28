@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -22,8 +23,9 @@ type Input struct {
 	Present    []world.Character
 	AddedRooms []world.Room
 	// Recent are the last Messages before the Narration, oldest first.
-	Recent []story.Row
-	Latest string
+	Recent       []story.Row
+	Latest       string
+	StartPremise string
 }
 
 func inIDOrder(characters []world.Character) []world.Character {
@@ -108,6 +110,9 @@ func (in Input) roomContext(vars preset.Vars) string {
 			b.WriteString("  <Character id=\"" + string(c.ID) + "\" name=\"" + c.Name + "\">" + vars.Render(c.Description) + "</Character>\n")
 		}
 		b.WriteString("</PreviousCharactersPresent>\n\n")
+	}
+	if block := prompt.RenderStartPremise(in.StartPremise); block != "" {
+		b.WriteString(block + "\n\n")
 	}
 	if len(in.Recent) > 0 {
 		b.WriteString("<RecentHistory>\n")

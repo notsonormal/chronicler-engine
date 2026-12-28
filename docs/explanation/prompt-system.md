@@ -32,7 +32,7 @@ Reasoning tokens count against the output token limit, so one Max output tokens 
 
 ## Story memory before history
 
-`<StoryMemory>` sits before history, after Layer 3 in the first `user` message. Memory entries grow only at history cuts, which already shift the history start, so between cuts the cache still reaches into history.
+`<StoryMemory>` sits before history, after Layer 3 (and any `<StartPremise>`) in the first `user` message. A Scenario's `<StartPremise>` stands outside `<StoryMemory>` and `<Opening>`: `<Opening>` holds only what the player read, while `<StartPremise>` holds what only the models see. Placing `<StartPremise>` before `<StoryMemory>` keeps it right beside Message 1 before a cut and right beside `<Opening>` after a cut, includes it in `fixedTokens` so `MemorySpace` cannot trim it away, and keeps it present on a Retry or Draft of Message 1. `newLoreScan` also scans `StartPremise` into `openingMatches` so keyed Character cards and Lore entries named only in `start_premise` survive history cuts via `postCutKeys`. Memory entries grow only at history cuts, which already shift the history start, so between cuts the cache still reaches into history.
 
 Because the cut runs before the writer calls, it cannot measure entries the writer has not produced yet. When a cut drops Messages, the cut reserves half of the unreserved History space for `<StoryMemory>` and post-cut `<LoadedLore>`. The renderer drops the oldest Memory entries until `<StoryMemory>`, post-cut `<LoadedLore>`, and any extra relationship lines unlocked on later kept cards all fit within that share. While history fits without any drop, no space is reserved—even if entries were written ahead—so short stories keep their full history.
 

@@ -41,6 +41,7 @@
         "description": "World.WorldMeta.Scenarios[0].Description",
         "starting_room_id": "World.WorldMeta.Scenarios[0].StartingRoomID",
         "text": "World.WorldMeta.Scenarios[0].Text",
+        "start_premise": "World.WorldMeta.Scenarios[0].StartPremise",
         "characters": [
           "World.WorldMeta.Scenarios[0].Characters[0]"
         ],
@@ -121,6 +122,7 @@
           "index": 0,
           "active": true,
           "text": "Story[0].Swipes[0].Text",
+          "start_premise": "Story[0].Swipes[0].StartPremise",
           "authored": true,
           "event_record": {
             "trigger_key": "Story[0].Swipes[0].EventRecord.TriggerKey",

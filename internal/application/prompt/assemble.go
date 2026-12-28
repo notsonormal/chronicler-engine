@@ -4,6 +4,7 @@ package prompt
 
 import (
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -37,9 +38,10 @@ type Narration struct {
 	Room        world.Room
 	Present     []world.Character
 	// Action is the Player Input of this call, already free of `{{user}}`.
-	Action      string
-	History     []HistoryMessage
-	AuthorsNote string
+	Action       string
+	StartPremise string
+	History      []HistoryMessage
+	AuthorsNote  string
 	// ObjectiveProgress places the blocks of the Objectives in the history, and names the current
 	// ones for <Objective>. Calls that speak for the player omit them.
 	ObjectiveProgress story.ObjectiveProgress
@@ -277,8 +279,9 @@ func (r *renderer) cutWithReserve(
 
 func (r *renderer) fixedTokens(cards resolvedCards) int {
 	tags := historyOpen + historyClose + lastMessageOpen + lastMessageClose
+	before := append(slices.Clone(cards.beforeLayers), startPremiseLayer(r.n.StartPremise))
 	after := append(r.fixedAfterLayers(cards), closingLine)
-	return EstimateTokens(joinLayers(cards.beforeLayers)) + EstimateTokens(joinLayers(after)) +
+	return EstimateTokens(joinLayers(before)) + EstimateTokens(joinLayers(after)) +
 		EstimateTokens(tags) + fixedUserParts*messageOverhead
 }
 
@@ -388,6 +391,7 @@ func (r *renderer) renderPromptInner(
 		))
 	}
 	before = append(before, objectives.atOpening...)
+	before = append(before, startPremiseLayer(r.n.StartPremise))
 	before = append(before, storyMemory)
 	if len(handledBeforeKept) > 0 {
 		extendVisiblePartnersMap(visiblePartners, handledBeforeKept)

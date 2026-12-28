@@ -38,15 +38,23 @@ type memoryWriterPlan struct {
 	landAt *jobspec.MemoryTarget
 }
 
-func memoryWriterInput(w world.World, prev *story.MemoryEntry, chars []world.Character, per world.Persona, leaving story.LeavingMessages) memory.Input {
+func memoryWriterInput(w world.World, prev *story.MemoryEntry, chars []world.Character, per world.Persona, startPremise string, leaving story.LeavingMessages) memory.Input {
 	return memory.Input{
 		PreviousEntry: prev,
 		Characters:    chars,
 		Persona:       per,
 		StoryFrame:    w.StoryFrame,
 		WritingStyle:  w.WritingStyle,
+		StartPremise:  startPremise,
 		Leaving:       leaving,
 	}
+}
+
+func leavingStartPremise(rows []story.Row, startPremise string, leaving story.LeavingMessages) string {
+	if startPremise == "" || len(rows) == 0 || leaving.Oldest() != rows[0].ID {
+		return ""
+	}
+	return startPremise
 }
 
 type storyMemoryAdapter struct{ b *Steps }
@@ -104,7 +112,7 @@ func (s *storyMemoryAdapter) Cut(ctx context.Context, call jobspec.Call, _ jobsp
 		Messages: messageIDsOf(leaving),
 		State:    state,
 		Writer: memoryWriterPlan{
-			input:  memoryWriterInput(w, prev, chars, per, leaving),
+			input:  memoryWriterInput(w, prev, chars, per, leavingStartPremise(collected.rows, narration.StartPremise, leaving), leaving),
 			conn:   memConn,
 			landAt: landAt,
 		},
@@ -158,13 +166,15 @@ func (s *storyMemoryAdapter) WriteAhead(ctx context.Context, call jobspec.Call, 
 	}
 	var firstKept *ident.MessageID
 	var leavingCalls []story.LeavingMessages
+	startPremise := openingStartPremise(msgs)
 	if ws, pinned := call.MemoryState.(writeAheadState); pinned {
 		firstKept = ws.firstKept
 		leavingCalls = ws.chunks
 	} else {
 		view := storyView{
 			world: w, persona: persona, settings: call.Settings, room: room, state: state,
-			history: historyOf(rows), memory: memEntries, cards: cardChanges,
+			startPremise: startPremise,
+			history:      historyOf(rows), memory: memEntries, cards: cardChanges,
 		}
 		reserved, fk, found, err := planWriteAheadCut(ctx, s.b.store, cfg, view, last)
 		if err != nil {
@@ -197,7 +207,7 @@ func (s *storyMemoryAdapter) WriteAhead(ctx context.Context, call jobspec.Call, 
 		Messages: messageIDsOf(leaving),
 		State:    writeAheadState{firstKept: firstKept, chunks: leavingCalls[1:]},
 		Writer: memoryWriterPlan{
-			input:  memoryWriterInput(w, prev, chars, per, leaving),
+			input:  memoryWriterInput(w, prev, chars, per, leavingStartPremise(rows, startPremise, leaving), leaving),
 			conn:   memConn,
 			landAt: landAt,
 		},

@@ -110,6 +110,7 @@ func (s SwipeState) Room(m world.Map) (world.Room, bool) {
 type Swipe struct {
 	Index                int
 	Text                 string
+	StartPremise         string
 	Authored             bool // the World's author wrote the text: it is the opening of a Scenario
 	EventRecord          *EventRecord
 	GuideDirection       string
@@ -119,6 +120,7 @@ type Swipe struct {
 
 type NewSwipe struct {
 	Text                 string
+	StartPremise         string
 	Authored             bool
 	EventRecord          *EventRecord
 	GuideDirection       string
