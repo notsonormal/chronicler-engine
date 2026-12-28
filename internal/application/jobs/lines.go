@@ -25,7 +25,7 @@ const (
 	lastIsEvent         = "The last Message is an event Narration."
 	noEventRecord       = "The Game has no event record."
 	noDraft             = "The request names no Draft."
-	noRequest           = "The request names no request."
+	noRequest           = "No request id was given."
 	msgNotFound         = "Message not found."
 	editEmpty           = "Message text cannot be empty."
 	keepOpening         = "The story keeps its last message"

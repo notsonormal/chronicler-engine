@@ -155,8 +155,9 @@ var recShapes = map[string]recShape{
 		jobspec.FieldJob: str, jobspec.FieldAgain: boolean})},
 	jobspec.ActUseAccept: {required: recGame,
 		optional: map[string]recKind{jobspec.FieldJob: str, jobspec.FieldWriteAhead: boolean}},
-	jobspec.ActUseAcceptFails:    {required: recWith(recGame, map[string]recKind{jobspec.FieldKind: str})},
-	jobspec.ActSwipeSwitch:       {required: recWith(recGame, map[string]recKind{jobspec.FieldOffersRetrigger: boolean})},
+	jobspec.ActUseAcceptFails: {required: recWith(recGame, map[string]recKind{jobspec.FieldKind: str})},
+	jobspec.ActSwipeSwitch: {required: recWith(recGame, map[string]recKind{
+		jobspec.FieldSwipe: integer, jobspec.FieldOffersRetrigger: boolean})},
 	jobspec.ActRemoveLastMessage: {required: recWith(recGame, map[string]recKind{jobspec.FieldOffersRetrigger: boolean})},
 	jobspec.ActEditClearDock:     {required: recGame},
 	jobspec.ActSaveGameSettings:  {required: recWith(recGame, map[string]recKind{jobspec.FieldToggle: boolean})},

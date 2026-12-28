@@ -223,13 +223,6 @@ Code, tests, docs and specs use these names. These names change with the design.
 The requests of the player on one Swipe of a Message and the Drafts that answer each request, in order. One Swipe has at most one Rewrite chat, and a new Swipe starts with none. A delete of a Message deletes the chats of all its Swipes.
 _Avoid_: Chat row
 
-**Used Draft**:
-A Draft that the player already made a Swipe of. Its request and Draft stay in the Rewrite chat of the Swipe they came from, marked used. A used Draft cannot be used or called a Draft of another Swipe.
-_Avoid_: Sent draft, spent draft
-
-**Clear chat**:
-Removing every request of the active Swipe's Rewrite chat through the same removal that removes one request from its first request. It changes no Swipe and touches no failure line.
-
 **Job**:
 The background work of one accepted request, such as an Action or a Retry. A player or an Autoplay run starts it, and while it runs its Game is busy.
 _Avoid_: Turn

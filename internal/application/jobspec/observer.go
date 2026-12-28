@@ -70,8 +70,9 @@ const (
 	// ActUseAcceptFails: game, kind, one of FailRoom, FailMissing or FailInternal. The use of a
 	// Draft failed before its save: no Swipe, the Draft unused, a failure line (R21).
 	ActUseAcceptFails = "UseAcceptFails"
-	// ActSwipeSwitch: game, offersRetrigger. A swipe switch (R19, R35). offersRetrigger is true
-	// when the story log offers Retrigger on the Message after the switch (HasEvent).
+	// ActSwipeSwitch: game, swipe, offersRetrigger. A swipe switch (R19, R35). swipe is the
+	// 1-based number of the Swipe that became active. offersRetrigger is true when the story log
+	// offers Retrigger on the Message after the switch (HasEvent).
 	ActSwipeSwitch = "SwipeSwitch"
 	// ActRemoveLastMessage: game, offersRetrigger, as for ActSwipeSwitch, for the Message that
 	// is last after the delete (R5a, R21a, R35).
@@ -159,9 +160,11 @@ const (
 	FieldCheckFailed     = "checkFailed"
 	FieldOK              = "ok"
 	FieldOffersRetrigger = "offersRetrigger"
-	FieldToggle          = "toggle"
-	FieldBudget          = "budget"
-	FieldInto            = "into"
+	// FieldSwipe is the 1-based number of the active Swipe after a swipe switch.
+	FieldSwipe  = "swipe"
+	FieldToggle = "toggle"
+	FieldBudget = "budget"
+	FieldInto   = "into"
 	// FieldLineSaved is false when the step ended a Job with a failure and the failure line
 	// could not be saved (R38). It is true, or missing, otherwise.
 	FieldLineSaved = "lineSaved"

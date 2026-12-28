@@ -7,7 +7,6 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/observe"
-	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -440,6 +439,18 @@ func (e *Engine) DraftUse(ctx context.Context, ref jobspec.GameRef, last jobspec
 	return e.answer()
 }
 
+// removeChatRequest writes the removal under e.mu. The caller checked that request is in the
+// active Swipe's chat while e.mu was held, and every engine write takes e.mu, so the store
+// cannot lose it before this update.
+func (e *Engine) removeChatRequest(ctx context.Context, g *gameState, msg jobspec.Message, r jobspec.Request, request jobspec.RequestID) jobspec.Reply {
+	if err := e.update(ctx, g, func(tx jobspec.Tx) error {
+		return tx.RemoveChatRequest(ctx, g.id, msg.ID, request)
+	}); err != nil {
+		return e.notSaved(r, err)
+	}
+	return e.answer()
+}
+
 // RemoveChatRequest removes a request and every later request of the active Swipe's chat (R21b).
 func (e *Engine) RemoveChatRequest(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID, request jobspec.RequestID) jobspec.Reply {
 	const r = jobspec.RequestRewriteRemove
@@ -461,15 +472,7 @@ func (e *Engine) RemoveChatRequest(ctx context.Context, ref jobspec.GameRef, las
 	if !found {
 		return e.refuse(400, jobspec.ReasonInvalid, jobspec.ChatRemoveNotFound)
 	}
-	if err := e.update(ctx, g, func(tx jobspec.Tx) error {
-		return tx.RemoveChatRequest(ctx, g.id, msg.ID, request)
-	}); err != nil {
-		if errors.Is(err, errtext.ErrNotFound) {
-			return e.refuse(400, jobspec.ReasonInvalid, jobspec.ChatRemoveNotFound)
-		}
-		return e.notSaved(r, err)
-	}
-	return e.answer()
+	return e.removeChatRequest(ctx, g, msg, r, request)
 }
 
 // ClearChat removes every request of the active Swipe's chat through RemoveChatRequest (R21b).
@@ -483,16 +486,7 @@ func (e *Engine) ClearChat(ctx context.Context, ref jobspec.GameRef, last jobspe
 	if len(msg.Chat) == 0 {
 		return e.refuse(400, jobspec.ReasonInvalid, jobspec.ChatClearEmpty)
 	}
-	first := msg.Chat[0].ID
-	if err := e.update(ctx, g, func(tx jobspec.Tx) error {
-		return tx.RemoveChatRequest(ctx, g.id, msg.ID, first)
-	}); err != nil {
-		if errors.Is(err, errtext.ErrNotFound) {
-			return e.refuse(400, jobspec.ReasonInvalid, jobspec.ChatClearEmpty)
-		}
-		return e.notSaved(r, err)
-	}
-	return e.answer()
+	return e.removeChatRequest(ctx, g, msg, r, msg.Chat[0].ID)
 }
 
 // Edit saves new text of a Message (R26).
@@ -539,7 +533,7 @@ func (e *Engine) Edit(ctx context.Context, ref jobspec.GameRef, message jobspec.
 	return e.answer()
 }
 
-func (e *Engine) clearDock(ctx context.Context, g *gameState, r jobspec.Request, act string, change func(jobspec.Tx) error) jobspec.Reply {
+func (e *Engine) clearDock(ctx context.Context, g *gameState, r jobspec.Request, act string, extra observe.Fields, change func(jobspec.Tx) error) jobspec.Reply {
 	var offers bool
 	err := e.update(ctx, g, func(tx jobspec.Tx) error {
 		if err := change(tx); err != nil {
@@ -559,11 +553,15 @@ func (e *Engine) clearDock(ctx context.Context, g *gameState, r jobspec.Request,
 		return e.notSaved(r, err)
 	}
 	g.dockSeq = 0
-	e.report(act, observe.Fields{jobspec.FieldGame: g.id.String(), jobspec.FieldOffersRetrigger: offers})
+	fields := observe.Fields{jobspec.FieldGame: g.id.String(), jobspec.FieldOffersRetrigger: offers}
+	for k, v := range extra {
+		fields[k] = v
+	}
+	e.report(act, fields)
 	return e.answer()
 }
 
-// Delete deletes the last Message with its Rewrite chat (R5a, R19, R21a, R35).
+// Delete deletes the last Message with the Rewrite chats of all its Swipes (R5a, R19, R21a, R35).
 func (e *Engine) Delete(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID) jobspec.Reply {
 	const r = jobspec.RequestDelete
 	g, story, _, rep := e.idleLastMsg(ctx, ref, last, 0, false, r)
@@ -574,7 +572,7 @@ func (e *Engine) Delete(ctx context.Context, ref jobspec.GameRef, last jobspec.M
 	if len(story) < 2 {
 		return e.invalid(r, keepOpening)
 	}
-	return e.clearDock(ctx, g, r, jobspec.ActRemoveLastMessage, func(tx jobspec.Tx) error { return tx.DeleteLast(ctx, g.id) })
+	return e.clearDock(ctx, g, r, jobspec.ActRemoveLastMessage, nil, func(tx jobspec.Tx) error { return tx.DeleteLast(ctx, g.id) })
 }
 
 // SwitchSwipe makes another Swipe of the last Message the active one (R19, R35).
@@ -588,7 +586,8 @@ func (e *Engine) SwitchSwipe(ctx context.Context, ref jobspec.GameRef, last jobs
 	if msg.Swipes < 2 || swipe < 1 || swipe > msg.Swipes {
 		return e.invalid(r, jobspec.LineNoSuchSwipe)
 	}
-	return e.clearDock(ctx, g, r, jobspec.ActSwipeSwitch, func(tx jobspec.Tx) error { return tx.SwitchSwipe(ctx, g.id, msg.ID, swipe) })
+	return e.clearDock(ctx, g, r, jobspec.ActSwipeSwitch, observe.Fields{jobspec.FieldSwipe: swipe},
+		func(tx jobspec.Tx) error { return tx.SwitchSwipe(ctx, g.id, msg.ID, swipe) })
 }
 
 // ChangeRoom moves the last Message to a Room that the player chose (R25, R25a). It runs no model

@@ -1060,6 +1060,13 @@ func TestShowAndUseRefuseUnknownOrMissingDraftWith400(t *testing.T) {
 			t.Fatalf("%s no draft lines = %q", tc.route, lines)
 		}
 	}
+	noRequest := a.Post("/rewrite/remove", msgForm(narr.ID))
+	if noRequest.Code != 400 {
+		t.Fatalf("remove no request = %d %s", noRequest.Code, noRequest.Body)
+	}
+	if lines := errorLines(t, noRequest.Body.String()); len(lines) != 1 || lines[0] != "The request was not removed: No request id was given." {
+		t.Fatalf("remove no request lines = %q", lines)
+	}
 }
 
 // [docs/specs/rewrite.md] SCENARIO: 25

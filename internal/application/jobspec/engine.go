@@ -213,8 +213,8 @@ type Engine interface {
 	ClearChat(ctx context.Context, game GameRef, last MessageID) Reply
 	// Edit saves new text of a Message (R26). Not a model action: it reports nothing when accepted.
 	Edit(ctx context.Context, game GameRef, message MessageID, text string) Reply
-	// Delete deletes the last Message, with its Rewrite chat (R5a, R19, R21a, R35). It reports
-	// RemoveLastMessage.
+	// Delete deletes the last Message, with the Rewrite chats of all its Swipes (R5a, R19,
+	// R21a, R35). It reports RemoveLastMessage.
 	Delete(ctx context.Context, game GameRef, last MessageID) Reply
 	// SwitchSwipe makes another Swipe of the last Message the active one (R19, R35). It reports
 	// SwipeSwitch.

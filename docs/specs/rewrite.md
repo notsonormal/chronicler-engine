@@ -350,6 +350,9 @@ And the bodies are "The Draft was not shown: Draft not found." and "The Draft wa
 When the client sends the same two routes with no field draft
 Then each response is 400
 And each body ends with "The request names no Draft."
+When the client POST /rewrite/remove for that Narration with no field request
+Then the response is 400
+And the body is one line, "The request was not removed: No request id was given."
 ```
 
 #### Scenario 25: A show of a Draft of an earlier request is refused
@@ -467,14 +470,14 @@ When the client changes that Narration in one of the ways of the Examples table
 And the client POST /rewrite for that Narration with request="Darker"
 Then the response is 200
 And the <CurrentText> of the Draft prompt is the text of the row
-And the Swipe that the change gave an empty chat shows the request "Darker" and its Draft
-And the earlier Swipe still shows the request "Shorter" with its Draft "Draft one."
+And the active Swipe after the change shows the request "Darker" with its Draft
+And the chat holding "Shorter" and "Draft one." is on the Swipe of the row
 
 Examples:
-| Change | Text in <CurrentText> | Swipe of the new chat | Swipe of the original chat |
+| Change | Text in <CurrentText> | Active Swipe that shows Darker | Swipe that holds the Shorter chat |
 | POST /swipe/new, whose Retry writes "Retry text." | Retry text. | the new third Swipe | the second Swipe |
 | POST /message/:id/swipe/0 | Swipe zero text. | the first Swipe | the second Swipe |
-| POST /history/:id with text="Edited text." | Edited text. | the second Swipe, which keeps the chat | the second Swipe |
+| POST /history/:id with text="Edited text." | Edited text. | the second Swipe, which keeps its chat | the second Swipe |
 ```
 
 #### Scenario 35: After an Action the panel part still shows the chat of the old Message, and its routes are refused

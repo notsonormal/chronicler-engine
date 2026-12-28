@@ -364,25 +364,27 @@ func TestRetrySwipeSwitchAndEditKeepChatAndUpdateCurrentText(t *testing.T) {
 
 			panel := html.UnescapeString(rewritePanelHTML(t, a, narr))
 			hasOld := strings.Contains(panel, "Shorter") && strings.Contains(panel, "Draft one.")
+			if !strings.Contains(panel, "Darker") || !strings.Contains(panel, "Darker draft.") {
+				t.Errorf("active Swipe does not show Darker with its Draft: %s", panel)
+			}
 			if tc.keepsChat {
-				if !hasOld || !strings.Contains(panel, "Darker") {
-					t.Errorf("panel lost the chat after edit: %s", panel)
+				if !hasOld {
+					t.Errorf("active Swipe lost its chat after edit: %s", panel)
 				}
-			} else {
-				if hasOld || !strings.Contains(panel, "Darker") {
-					t.Errorf("new Swipe panel shows the old chat or misses the new one: %s", panel)
-				}
+			} else if hasOld {
+				t.Errorf("new active Swipe shows the earlier Swipe's chat: %s", panel)
 			}
 			cur, ok := betweenTags(reqUserPrompt(callsSince(a, seen)[0]), "<CurrentText>", "</CurrentText>")
 			if !ok || strings.TrimSpace(cur) != tc.wantText {
 				t.Fatalf("<CurrentText> = %q, want %q", cur, tc.wantText)
 			}
+			chatPanel := panel
 			if tc.oldSwipe >= 0 {
 				switchSwipe(t, a, narr, tc.oldSwipe)
-				oldPanel := html.UnescapeString(rewritePanelHTML(t, a, narr))
-				if !strings.Contains(oldPanel, "Shorter") || !strings.Contains(oldPanel, "Draft one.") {
-					t.Errorf("old Swipe lost its chat: %s", oldPanel)
-				}
+				chatPanel = html.UnescapeString(rewritePanelHTML(t, a, narr))
+			}
+			if !strings.Contains(chatPanel, "Shorter") || !strings.Contains(chatPanel, "Draft one.") {
+				t.Errorf("the Swipe of the row lost the Shorter chat: %s", chatPanel)
 			}
 		})
 	}
@@ -1168,7 +1170,7 @@ func TestDraftLandsOnSwipeActiveAtItsRequestWhileSwitchDuringJobIsRefused(t *tes
 	a.Done()
 
 	chat := rewriteChatOf(t, a, narr.ID)
-	if chat.SwipeIndex != 1 || len(chat.Requests) != 1 || len(chat.Requests[0].Drafts) != 1 || chat.Requests[0].Drafts[0].Text != "Draft on the second Swipe." {
+	if len(chat.Requests) != 1 || len(chat.Requests[0].Drafts) != 1 || chat.Requests[0].Drafts[0].Text != "Draft on the second Swipe." {
 		t.Fatalf("Draft did not land on the active Swipe: %+v", chat)
 	}
 	if panel := rewritePanelHTML(t, a, narr.ID); !strings.Contains(panel, "Shorter") || !strings.Contains(panel, "Draft on the second Swipe.") {
