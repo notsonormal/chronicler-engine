@@ -154,10 +154,10 @@ func TestPropertyOrderKeptWhenExitsAgree(t *testing.T) {
 			if !okA || !okB {
 				continue
 			}
-			if c.axis == 0 && !(a.Column < b.Column) {
+			if c.axis == 0 && a.Column >= b.Column {
 				t.Fatalf("%s must stay left of %s; a=%+v b=%+v all=%+v", c.less, c.greater, a, b, g.world.Map)
 			}
-			if c.axis == 1 && !(a.Row < b.Row) {
+			if c.axis == 1 && a.Row >= b.Row {
 				t.Fatalf("%s must stay above %s; a=%+v b=%+v all=%+v", c.less, c.greater, a, b, g.world.Map)
 			}
 		}
@@ -267,15 +267,6 @@ func testAcyclic(byID map[ident.RoomID]world.Room, constraints []testConstraint,
 		}
 	}
 	return seen == len(byID)
-}
-
-func exitsTo(exits map[string]ident.RoomID, dir string, target ident.RoomID) bool {
-	for d, to := range exits {
-		if strings.EqualFold(d, dir) && to == target {
-			return true
-		}
-	}
-	return false
 }
 
 func reverseTestDirection(dir string) string {

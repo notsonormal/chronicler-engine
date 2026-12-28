@@ -57,7 +57,8 @@ func rmProgress(objectives []world.Objective, states map[ident.ObjectiveKey]stor
 	return p
 }
 
-func rmCurrent(at ident.MessageID) story.ObjectiveState {
+func rmCurrent() story.ObjectiveState {
+	at := ident.MessageID(1)
 	return story.ObjectiveState{Status: story.ObjectiveCurrent, StartedAt: &at}
 }
 
@@ -382,7 +383,7 @@ func TestRoomMapShowsAndHighlightsAnObjectivePlaceWhileCurrent(t *testing.T) {
 	if m := rmMap(t, a); func() bool { _, ok := rmRoomByID(m, "h"); return ok }() {
 		t.Fatal("waiting Objective showed its place")
 	}
-	rmSetObjectives(t, a, objectives, map[ident.ObjectiveKey]story.ObjectiveState{"spot": rmCurrent(1)})
+	rmSetObjectives(t, a, objectives, map[ident.ObjectiveKey]story.ObjectiveState{"spot": rmCurrent()})
 	m := rmMap(t, a)
 	h, ok := rmRoomByID(m, "h")
 	if !ok || !h.Highlight {
@@ -431,7 +432,7 @@ func TestRoomMapRegionPlaceShowsOpenRoomsAndNoHighlightWhileInsideIt(t *testing.
 			rmRoom("c3", "Cave: Side", false, nil),
 		),
 	}, caveObjective...))
-	rmSetObjectives(t, a, caveObjective, map[ident.ObjectiveKey]story.ObjectiveState{"cave": rmCurrent(1)})
+	rmSetObjectives(t, a, caveObjective, map[ident.ObjectiveKey]story.ObjectiveState{"cave": rmCurrent()})
 	m := rmMap(t, a)
 	c1, ok1 := rmRoomByID(m, "c1")
 	c3, ok3 := rmRoomByID(m, "c3")
@@ -447,7 +448,7 @@ func TestRoomMapRegionPlaceShowsOpenRoomsAndNoHighlightWhileInsideIt(t *testing.
 	// Move into the Region: its Rooms stay visible without a highlight.
 	a.PutState(func(st *story.SwipeState) {
 		st.CurrentRoomID = "c1"
-		st.Objectives = rmProgress(caveObjective, map[ident.ObjectiveKey]story.ObjectiveState{"cave": rmCurrent(1)})
+		st.Objectives = rmProgress(caveObjective, map[ident.ObjectiveKey]story.ObjectiveState{"cave": rmCurrent()})
 	})
 	m = rmMap(t, a)
 	c1, _ = rmRoomByID(m, "c1")
@@ -478,7 +479,7 @@ func TestRoomMapHighlightsOnlyCurrentPlacesAndNeverTheCurrentRoomAndOrdersPlaces
 		),
 	}, objectives...))
 	rmSetObjectives(t, a, objectives, map[ident.ObjectiveKey]story.ObjectiveState{
-		"here": rmCurrent(1), "shop": rmCurrent(1), "hill": rmCurrent(1),
+		"here": rmCurrent(), "shop": rmCurrent(), "hill": rmCurrent(),
 	})
 	m := rmMap(t, a)
 	aRoom, _ := rmRoomByID(m, "a")
@@ -597,7 +598,7 @@ func TestRoomMapOnTheRoadHasNoRoomsAndStillShowsTheLineOfPlaces(t *testing.T) {
 		st.AddedRooms = map[ident.RoomID]story.AddedRoom{
 			"added_on_the_road": story.OnTheRoad(),
 		}
-		st.Objectives = rmProgress(objectives, map[ident.ObjectiveKey]story.ObjectiveState{"cave": rmCurrent(1)})
+		st.Objectives = rmProgress(objectives, map[ident.ObjectiveKey]story.ObjectiveState{"cave": rmCurrent()})
 	})
 	m := rmMap(t, a)
 	if !m.OnTheRoad || m.Title != "On the Road" || len(m.Rooms) != 0 || len(m.Ways) != 0 {
@@ -618,7 +619,7 @@ func TestRoomMapIgnoresAnUnknownObjectivePlace(t *testing.T) {
 			rmRoom("h", "Town: Hidden", true, nil),
 		),
 	}, objectives...))
-	rmSetObjectives(t, a, objectives, map[ident.ObjectiveKey]story.ObjectiveState{"gone": rmCurrent(1)})
+	rmSetObjectives(t, a, objectives, map[ident.ObjectiveKey]story.ObjectiveState{"gone": rmCurrent()})
 	m := rmMap(t, a)
 	if m.Title != "Town" || len(m.Rooms) != 1 || m.Rooms[0].ID != "a" || m.Rooms[0].Highlight {
 		t.Fatalf("map with unknown place = %+v", m)

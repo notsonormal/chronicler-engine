@@ -41,18 +41,18 @@ func isStairs(dir string) bool {
 	return dir == "up" || dir == "down"
 }
 
-func deltaFor(dir string) (point, bool) {
+func deltaFor(dir string) point {
 	switch normalizeDirection(dir) {
 	case "north", "up":
-		return point{0, -1}, true
+		return point{0, -1}
 	case "south", "down":
-		return point{0, 1}, true
+		return point{0, 1}
 	case "east":
-		return point{1, 0}, true
+		return point{1, 0}
 	case "west":
-		return point{-1, 0}, true
+		return point{-1, 0}
 	}
-	return point{}, false
+	return point{}
 }
 
 func compareDirection(a, b string) int {
@@ -171,16 +171,16 @@ func placeRoom(coords map[int]point, occupied map[point]int, origin point, dir s
 	d := normalizeDirection(dir)
 	if d == "" {
 		for _, free := range []string{"east", "west", "south", "north"} {
-			delta, _ := deltaFor(free)
+			delta := deltaFor(free)
 			target := addPoint(origin, delta)
 			if _, taken := occupied[target]; !taken {
 				return target
 			}
 		}
-		delta, _ := deltaFor("east")
+		delta := deltaFor("east")
 		return insertRoom(coords, occupied, addPoint(origin, delta), delta)
 	}
-	delta, _ := deltaFor(d)
+	delta := deltaFor(d)
 	target := addPoint(origin, delta)
 	if _, taken := occupied[target]; !taken {
 		return target
@@ -193,7 +193,7 @@ func placeRoom(coords map[int]point, occupied map[point]int, origin point, dir s
 			alts = append(alts, "north")
 		}
 		for _, alt := range alts {
-			ad, _ := deltaFor(alt)
+			ad := deltaFor(alt)
 			p := addPoint(origin, ad)
 			if _, taken := occupied[p]; !taken {
 				return p
@@ -289,10 +289,10 @@ func satisfiesConstraints(coords map[int]point, constraints []orderConstraint) b
 	for _, c := range constraints {
 		a, b := coords[c.less], coords[c.greater]
 		if c.axis == 0 {
-			if !(a.x < b.x) {
+			if a.x >= b.x {
 				return false
 			}
-		} else if !(a.y < b.y) {
+		} else if a.y >= b.y {
 			return false
 		}
 	}
