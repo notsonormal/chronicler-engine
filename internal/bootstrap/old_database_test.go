@@ -70,6 +70,7 @@ func TestAnOlderDatabaseOpensWithItsGamesAndPlays(t *testing.T) {
 	kept := []string{
 		"SELECT * FROM presets ORDER BY id",
 		"SELECT id, game_id, role, kind, connection_name, provider, model, called_at, raw_request, raw_response, parsed_text, error_text, unprompted_entries FROM llm_messages WHERE id<=20 ORDER BY id",
+		"SELECT world_key, name, description, default_room_image, default_scenario_id, narrator_mode, perspective, tense, options_always_on, map_json, triggers, lorebook FROM worlds ORDER BY world_key",
 	}
 	before := make([][]string, len(kept))
 	for i, query := range kept {

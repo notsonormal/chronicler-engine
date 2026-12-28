@@ -256,7 +256,7 @@ CREATE INDEX llm_messages_game ON llm_messages(game_id, id DESC);
 CREATE INDEX llm_messages_role ON llm_messages(role, id DESC);
 `
 
-// SQLite cannot alter a CHECK constraint in place, so these tables are rebuilt and their rows moved by the conversion.
+// SQLite cannot alter a CHECK constraint in place.
 const objectiveCheckSQL = `
 ALTER TABLE settings ADD COLUMN slot_objective_check TEXT NOT NULL DEFAULT '';
 ALTER TABLE mode_defaults ADD COLUMN objective_check_preset TEXT NOT NULL DEFAULT 'objective_check_default';

@@ -14,30 +14,25 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// Clock supplies deterministic UTC timestamps that advance on demand or per call.
 type Clock struct {
 	mu  sync.Mutex
 	cur time.Time
 }
 
-// NewClock returns a Clock starting at start (normalized to UTC).
 func NewClock(start time.Time) *Clock {
 	return &Clock{cur: start.UTC()}
 }
 
-// BaseTime is a fixed UTC timestamp with nanosecond precision for deterministic storage tests.
 func BaseTime() time.Time {
 	return time.Date(2026, 3, 14, 15, 9, 26, 123456789, time.UTC)
 }
 
-// Now returns the current clock instant.
 func (c *Clock) Now() time.Time {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.cur
 }
 
-// Advance adds d to the clock and returns the new instant.
 func (c *Clock) Advance(d time.Duration) time.Time {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -45,25 +40,21 @@ func (c *Clock) Advance(d time.Duration) time.Time {
 	return c.cur
 }
 
-// Set replaces the clock instant (preserving whatever location was passed so callers can test
-// UTC normalization).
+// Set preserves ts's location so callers can test UTC normalization.
 func (c *Clock) Set(ts time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.cur = ts
 }
 
-// Commits counts Options.OnCommit calls safely across goroutines.
 type Commits struct {
 	mu    sync.Mutex
 	count int
 	hook  func()
 }
 
-// NewCommits returns a fresh commit counter.
 func NewCommits() *Commits { return &Commits{} }
 
-// Inc increments the counter and invokes any installed hook after releasing its lock.
 func (c *Commits) Inc() {
 	c.mu.Lock()
 	c.count++
@@ -74,21 +65,18 @@ func (c *Commits) Inc() {
 	}
 }
 
-// SetHook installs an optional function invoked on each commit callback.
 func (c *Commits) SetHook(fn func()) {
 	c.mu.Lock()
 	c.hook = fn
 	c.mu.Unlock()
 }
 
-// Count returns the total commits observed so far.
 func (c *Commits) Count() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.count
 }
 
-// Reset zeroes the counter and returns the previous count.
 func (c *Commits) Reset() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -97,13 +85,11 @@ func (c *Commits) Reset() int {
 	return prev
 }
 
-// HashBytes returns the lowercase hex SHA-256 digest of data.
 func HashBytes(data []byte) string {
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
 }
 
-// MakeImage builds a valid content-addressed Image from raw payload bytes.
 func MakeImage(mime string, payload []byte) world.Image {
 	cp := append([]byte(nil), payload...)
 	return world.Image{
@@ -113,13 +99,10 @@ func MakeImage(mime string, payload []byte) world.Image {
 	}
 }
 
-// IntPtr returns a pointer to v.
 func IntPtr(v int) *int { return &v }
 
-// GameIDPtr returns a pointer to v.
 func GameIDPtr(v ident.GameID) *ident.GameID { return &v }
 
-// DefaultPresetBundle returns the built-in preset IDs in DefaultShipped.
 func DefaultPresetBundle() settings.ModePresetBundle {
 	return settings.ModePresetBundle{
 		System:         "sys-default",
@@ -130,7 +113,6 @@ func DefaultPresetBundle() settings.ModePresetBundle {
 	}
 }
 
-// DefaultSettings returns valid app-wide Settings referencing DefaultPresetBundle.
 func DefaultSettings() settings.Settings {
 	b := DefaultPresetBundle()
 	return settings.Settings{
@@ -177,8 +159,6 @@ func DefaultSettings() settings.Settings {
 	}
 }
 
-// DefaultShipped returns a rich, deterministic Shipped fixture covering two Worlds, World and Free
-// Personas, built-in Presets for every slot, and valid DefaultSettings.
 func DefaultShipped() ports.Shipped {
 	return ports.Shipped{
 		Worlds: []world.World{
@@ -290,8 +270,6 @@ func DefaultShipped() ports.Shipped {
 	}
 }
 
-// ShippedWorldAlpha returns the primary shipped World with two Scenarios, Triggers, Lorebook and
-// Objectives.
 func ShippedWorldAlpha() world.World {
 	return world.World{
 		WorldMeta: world.WorldMeta{
@@ -388,7 +366,6 @@ func ShippedWorldAlpha() world.World {
 	}
 }
 
-// ShippedWorldBeta returns a second shipped World with no Scenarios or Objectives.
 func ShippedWorldBeta() world.World {
 	return world.World{
 		WorldMeta: world.WorldMeta{
@@ -404,7 +381,6 @@ func ShippedWorldBeta() world.World {
 	}
 }
 
-// SampleGameSettings returns valid GameSettings matching DefaultPresetBundle.
 func SampleGameSettings() story.GameSettings {
 	return story.GameSettings{
 		NarratorMode:    world.ModeInteractiveFiction,
@@ -416,7 +392,6 @@ func SampleGameSettings() story.GameSettings {
 	}
 }
 
-// SampleSwipeState returns a non-empty SwipeState with initialized maps and slices.
 func SampleSwipeState(room ident.RoomID) story.SwipeState {
 	return story.SwipeState{
 		CurrentRoomID:     room,

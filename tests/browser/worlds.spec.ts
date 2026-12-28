@@ -199,7 +199,6 @@ test("a selection click during a screen load drops the stale answer", async ({ p
   await expect(page.locator(".world-pane-head h2")).not.toHaveText("Death Flag: Your Family's Full of Villains");
 });
 
-// Real clicks: New, Edit and Delete of a World.
 // [docs/specs/browser_worlds.md] SCENARIO: 4
 test("creating, editing and deleting a World from the tree updates the tree and preview", needsRealClicks, async ({ page, launch }) => {
   const engine = await launch();

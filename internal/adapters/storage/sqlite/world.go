@@ -16,7 +16,6 @@ import (
 
 const worldCols = "world_key,name,description,default_room_image,default_scenario_id,narrator_mode,perspective,tense,options_always_on,map_json,scenarios,triggers,lorebook,objectives,story_frame,writing_style"
 
-// worldRow is the private stored form of a World.
 type worldRow struct {
 	key, name, desc, roomImg, defScn, mode, persp, tense    string
 	optAlways                                               bool
@@ -99,8 +98,6 @@ func userWorld(ctx context.Context, q queryer, key ident.WorldKey) (world.World,
 	return w, true, nil
 }
 
-// resolve reads one visible record inside an open transaction: the stored one, or the shipped one
-// that no tombstone hides.
 func resolve[K ~string, T interface{ Clone() T }](
 	ctx context.Context, q queryer, record failure.Record, tombstoneKind string, key K, shipped map[K]T,
 	stored func(context.Context, queryer, K) (T, bool, error),
@@ -149,8 +146,6 @@ func (c *catalogStore) notTombed(ctx context.Context, q queryer, key ident.World
 	return nil
 }
 
-// requireWorld checks that key is a visible World for a write: ErrKeyReserved if tombstoned,
-// ErrNotFound if missing.
 func (c *catalogStore) requireWorld(ctx context.Context, q queryer, key ident.WorldKey) error {
 	if err := c.notTombed(ctx, q, key); err != nil {
 		return err
@@ -165,7 +160,6 @@ func (c *catalogStore) requireWorld(ctx context.Context, q queryer, key ident.Wo
 	return nil
 }
 
-// Worlds lists visible Worlds ordered by Key.
 func (c *catalogStore) Worlds(ctx context.Context) ([]world.World, error) {
 	out, err := view(ctx, c.db, func(q queryer) ([]world.World, error) {
 		tomb, err := tombSet(ctx, q, "world", "")
@@ -203,12 +197,10 @@ func (c *catalogStore) Worlds(ctx context.Context) ([]world.World, error) {
 	return out, wrapRead(failure.RecordWorld, err)
 }
 
-// World returns one visible World.
 func (c *catalogStore) World(ctx context.Context, key ident.WorldKey) (world.World, error) {
 	return view(ctx, c.db, func(q queryer) (world.World, error) { return c.worldQ(ctx, q, key) })
 }
 
-// CreateWorld atomically inserts a new World when key is neither tombstoned nor already visible.
 func (c *catalogStore) CreateWorld(ctx context.Context, meta world.WorldMeta) error {
 	if meta.Key == "" {
 		return bad("world key is empty")
@@ -241,8 +233,6 @@ func (c *catalogStore) CreateWorld(ctx context.Context, meta world.WorldMeta) er
 	})
 }
 
-// SaveWorld creates or updates a World's metadata, Scenarios and Map without rewriting
-// its Triggers, Lorebook or Objectives columns.
 func (c *catalogStore) SaveWorld(ctx context.Context, meta world.WorldMeta) error {
 	if meta.Key == "" {
 		return bad("world key is empty")
@@ -270,7 +260,7 @@ story_frame=?, writing_style=? WHERE world_key=?`,
 		}
 		var seed world.World
 		if sw, has := c.worlds[meta.Key]; has {
-			seed = sw // first user copy of a shipped World: seed sections from shipped
+			seed = sw
 		}
 		trig, lore, obj, err := encodeWorldSections(seed)
 		if err != nil {
@@ -288,7 +278,6 @@ story_frame=excluded.story_frame, writing_style=excluded.writing_style`,
 	})
 }
 
-// SaveTriggers replaces only the Triggers of a World. A shipped World gets its copy first.
 func (c *catalogStore) SaveTriggers(ctx context.Context, key ident.WorldKey, triggers []world.Trigger) error {
 	raw, err := encodeTriggers(triggers)
 	if err != nil {
@@ -326,7 +315,6 @@ func (c *catalogStore) SaveTriggers(ctx context.Context, key ident.WorldKey, tri
 	})
 }
 
-// DeleteWorld removes a World with its Characters and World Personas, tombstoning shipped ones.
 func (c *catalogStore) DeleteWorld(ctx context.Context, key ident.WorldKey) error {
 	return c.db.write(ctx, func(q queryer) (bool, error) {
 		if used, err := exists(ctx, q, "SELECT 1 FROM games WHERE world_key=?", key); err != nil {

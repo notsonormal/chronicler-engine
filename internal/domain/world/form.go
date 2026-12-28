@@ -13,8 +13,6 @@ type mapEnvelope struct {
 	Overworld Map `json:"overworld"`
 }
 
-// ParseMapJSON decodes the {"overworld": {"id": ..., "name": ..., "regions": [...]}} JSON used
-// by World forms and map.json files.
 func ParseMapJSON(raw string) (Map, error) {
 	var top map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(raw), &top); err != nil || top == nil {
@@ -49,7 +47,6 @@ func ParseMapJSON(raw string) (Map, error) {
 	return env.Overworld, nil
 }
 
-// FormatMapJSON encodes m wrapped in {"overworld": ...} with two-space indentation.
 func FormatMapJSON(m Map) (string, error) {
 	if m.Regions == nil {
 		m.Regions = []Region{}
@@ -61,7 +58,6 @@ func FormatMapJSON(m Map) (string, error) {
 	return string(raw), nil
 }
 
-// ParseScenariosJSON decodes a JSON array of Scenarios, defaulting omitted starting_room_id to "start".
 func ParseScenariosJSON(raw string) ([]Scenario, error) {
 	trimmed := bytes.TrimSpace([]byte(raw))
 	if len(trimmed) == 0 || trimmed[0] != '[' {
@@ -87,7 +83,6 @@ func ParseScenariosJSON(raw string) ([]Scenario, error) {
 	return scenarios, nil
 }
 
-// FormatScenariosJSON encodes scenarios with two-space indentation, or "[]" when empty.
 func FormatScenariosJSON(scenarios []Scenario) (string, error) {
 	if len(scenarios) == 0 {
 		return "[]", nil

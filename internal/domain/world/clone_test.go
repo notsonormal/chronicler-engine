@@ -7,7 +7,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// A new field that holds a list, a map or a pointer fails this test until Clone copies it.
 func TestACloneIsEqualAndSharesNothing(t *testing.T) {
 	t.Parallel()
 	var w world.World
@@ -35,7 +34,6 @@ func TestACloneTurnsAMissingListIntoAnEmptyOne(t *testing.T) {
 	}
 }
 
-// fill sets every field of v to something that is not its zero value.
 func fill(v reflect.Value) {
 	switch v.Kind() { //nolint:exhaustive // the default names a kind that a World does not have yet
 	case reflect.Struct:

@@ -125,13 +125,11 @@ func TestWorldsCatalogueCreateUpdateDeleteAndPreserveSections(t *testing.T) {
 	store := openTestStore(t, baseShipped())
 	worlds := catalogue.NewWorlds(store)
 
-	// Duplicate create fails loudly.
 	err := worlds.Create(ctx, world.WorldMeta{Key: "keep", Name: "Dup"})
 	if !errors.Is(err, errtext.ErrDuplicateName) || !strings.Contains(err.Error(), "keep") || !strings.Contains(err.Error(), "already exists") {
 		t.Fatalf("duplicate Create err = %v", err)
 	}
 
-	// Update preserves Triggers, Lorebook, Objectives and keeps DefaultScenarioID while present.
 	meta := world.WorldMeta{
 		Key:              "keep",
 		Name:             "Alpha Keep Updated",
@@ -153,7 +151,6 @@ func TestWorldsCatalogueCreateUpdateDeleteAndPreserveSections(t *testing.T) {
 		t.Fatalf("update did not preserve sections: %+v", got)
 	}
 
-	// Removing the default Scenario clears DefaultScenarioID.
 	meta.Scenarios = []world.Scenario{{ID: "other", Name: "Other"}}
 	if err := worlds.Update(ctx, "keep", meta); err != nil {
 		t.Fatal(err)
@@ -162,12 +159,10 @@ func TestWorldsCatalogueCreateUpdateDeleteAndPreserveSections(t *testing.T) {
 		t.Fatalf("expected DefaultScenarioID cleared, got %q", got.DefaultScenarioID)
 	}
 
-	// Deleting a missing World is a no-op.
 	if err := worlds.Delete(ctx, "nonexistent"); err != nil {
 		t.Fatalf("delete missing err = %v", err)
 	}
 
-	// Deleting a World with 1 then 2 Games pluralises the message.
 	_, err = store.CreateGame(ctx, story.NewGame{WorldKey: "keep", PersonaKey: "knight", Name: "g1", DisplayName: "G1"})
 	if err != nil {
 		t.Fatal(err)
@@ -183,7 +178,6 @@ func TestWorldsCatalogueCreateUpdateDeleteAndPreserveSections(t *testing.T) {
 		t.Fatalf("delete 2 games err = %v", err)
 	}
 
-	// Deleting harbor tombstones it so recreating fails with ErrKeyReserved.
 	if err := worlds.Delete(ctx, "harbor"); err != nil {
 		t.Fatal(err)
 	}
@@ -207,8 +201,6 @@ func TestCharactersPersonasTriggersAndImagesCatalogues(t *testing.T) {
 	triggers := catalogue.NewTriggers(store)
 	images := catalogue.NewImages(store)
 
-	// Delete shipped harbor/aria to tombstone "aria", then copy keep/aria into harbor:
-	// copy skips the reserved key "aria" and picks "aria_2".
 	if err := chars.Delete(ctx, "harbor", "aria"); err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +220,6 @@ func TestCharactersPersonasTriggersAndImagesCatalogues(t *testing.T) {
 		t.Fatalf("impact = %+v", impact)
 	}
 
-	// Copy persona skips tombstoned key and always suffixes.
 	if _, err := personas.Create(ctx, "", world.Persona{Key: "knight_2", CardSheet: world.CardSheet{Name: "Knight Two"}}, catalogue.PortraitUploads{}); err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +231,6 @@ func TestCharactersPersonasTriggersAndImagesCatalogues(t *testing.T) {
 		t.Fatalf("copied persona = (%q, %q), want (knight_3, \"\")", pCopy.WorldKey, pCopy.Key)
 	}
 
-	// Deleting a Persona in use names the Games using it.
 	if _, err := store.CreateGame(ctx, story.NewGame{WorldKey: "keep", PersonaKey: "drifter", Name: "g-drifter", DisplayName: "Drifter Quest"}); err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +238,6 @@ func TestCharactersPersonasTriggersAndImagesCatalogues(t *testing.T) {
 		t.Fatalf("personas.Delete in use err = %v", err)
 	}
 
-	// Triggers save/list round trip.
 	nextTriggers := []world.Trigger{{Key: "t2", RoomID: "gate"}}
 	if err := triggers.Save(ctx, "keep", nextTriggers); err != nil {
 		t.Fatal(err)
@@ -257,7 +246,6 @@ func TestCharactersPersonasTriggersAndImagesCatalogues(t *testing.T) {
 		t.Fatalf("Triggers = (%+v, %v)", w.Triggers, err)
 	}
 
-	// Images get and path helper.
 	payload := []byte("png-bytes")
 	sum := sha256.Sum256(payload)
 	hash := hex.EncodeToString(sum[:])
@@ -272,7 +260,6 @@ func TestCharactersPersonasTriggersAndImagesCatalogues(t *testing.T) {
 		t.Fatalf("PathFor = %q", got)
 	}
 
-	// GamesPerWorld surfaces store errors directly.
 	failing := failingIDsStore{Store: store, err: errors.New("games unreadable")}
 	if _, err := catalogue.NewWorlds(failing).GamesPerWorld(ctx); err == nil || !strings.Contains(err.Error(), "games unreadable") {
 		t.Fatalf("expected GamesPerWorld error, got %v", err)
@@ -368,7 +355,6 @@ func TestFailedCardSaveOrPartialUploadLeavesImageHashesUnchanged(t *testing.T) {
 	}
 	wantHashes := []string{sharedHash}
 
-	// Faulted SaveCharacter on Create (with shared image + new image) leaves ListImageHashes unchanged.
 	fake := &faultPortraitStore{Store: base, failSaveCharErr: errors.New("save char failed")}
 	chars := catalogue.NewCharacters(fake)
 	if _, err := chars.Create(ctx, "keep", world.Character{
@@ -384,7 +370,6 @@ func TestFailedCardSaveOrPartialUploadLeavesImageHashesUnchanged(t *testing.T) {
 		t.Fatalf("ListImageHashes after failed char Create = (%v, %v), want %v", got, err, wantHashes)
 	}
 
-	// Faulted SaveCharacter on Update leaves ListImageHashes unchanged.
 	if _, err := chars.Update(ctx, "keep", "aria", world.Character{
 		CardSheet: world.CardSheet{Name: "Aria Updated"},
 	}, catalogue.PortraitUploads{
@@ -396,7 +381,6 @@ func TestFailedCardSaveOrPartialUploadLeavesImageHashesUnchanged(t *testing.T) {
 		t.Fatalf("ListImageHashes after failed char Update = (%v, %v), want %v", got, err, wantHashes)
 	}
 
-	// Faulted SavePersona on Create and Update leaves ListImageHashes unchanged.
 	fake = &faultPortraitStore{Store: base, failSavePersErr: errors.New("save persona failed")}
 	personas := catalogue.NewPersonas(fake)
 	if _, err := personas.Create(ctx, "keep", world.Persona{
@@ -418,7 +402,6 @@ func TestFailedCardSaveOrPartialUploadLeavesImageHashesUnchanged(t *testing.T) {
 		t.Fatalf("ListImageHashes after failed persona Create/Update = (%v, %v), want %v", got, err, wantHashes)
 	}
 
-	// Faulted second PutImage after first PutImage succeeds cleans up first upload.
 	fake = &faultPortraitStore{Store: base, failPutOnCall: 2, putErr: errors.New("second put failed")}
 	chars = catalogue.NewCharacters(fake)
 	if _, err := chars.Create(ctx, "keep", world.Character{

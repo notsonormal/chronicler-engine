@@ -19,7 +19,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
 )
 
-// overlayGroup returns scenarios covering S9 through S15 on both Memory and SQLite.
 func overlayGroup() group {
 	return group{
 		Name: "overlay",
@@ -100,7 +99,6 @@ func testShippedIsolation(t *testing.T, design memstore.Design) {
 			t.Fatalf("shipped preset mutated: %+v", pr)
 		}
 
-		// Empty character list for beta world (has aria); delete aria then expect non-nil empty slice.
 		memstore.WantOK(t, "DeleteCharacter beta/aria", env.Store.DeleteCharacter(ctx, "beta", "aria"))
 		empty, err := env.Store.Characters(ctx, "beta")
 		memstore.WantOK(t, "Characters beta empty", err)
@@ -115,7 +113,6 @@ func testWorldSections(t *testing.T, design memstore.Design) {
 	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
 		memstore.WantErr(t, "SaveWorld empty key", env.Store.SaveWorld(ctx, world.WorldMeta{}), errtext.ErrInvalidInput)
 
-		// SaveWorld on shipped world seeds Triggers, Lorebook, Objectives on first copy.
 		shippedAlpha := memstore.ShippedWorldAlpha()
 		meta := shippedAlpha.WorldMeta
 		meta.Name = "Alpha Edited"
@@ -131,7 +128,6 @@ func testWorldSections(t *testing.T, design memstore.Design) {
 			t.Fatalf("first SaveWorld did not seed sections or fields: %+v", w)
 		}
 
-		// SaveTriggers keeps the Lorebook and the Objectives, and SaveWorld keeps all three.
 		newTrigs := []world.Trigger{{
 			Key: "t-custom", CharacterID: "aria", Nudge: "Mention the bell.", Every: memstore.IntPtr(3),
 		}}
@@ -147,7 +143,6 @@ func testWorldSections(t *testing.T, design memstore.Design) {
 			t.Fatalf("SaveWorld overwrote sections or fields: %+v", w)
 		}
 
-		// SaveTriggers on an uncopied shipped world materializes its full user copy.
 		shippedBeta := memstore.ShippedWorldBeta()
 		memstore.WantOK(t, "SaveTriggers beta", env.Store.SaveTriggers(ctx, "beta", newTrigs))
 		beta, err := env.Store.World(ctx, "beta")
@@ -157,7 +152,6 @@ func testWorldSections(t *testing.T, design memstore.Design) {
 			t.Fatalf("SaveTriggers did not materialize shipped meta: %+v", beta)
 		}
 
-		// Brand-new non-shipped world starts with empty sections and keeps its own fields.
 		gammaMeta := world.WorldMeta{Key: "gamma", Name: "Gamma", StoryFrame: "Gamma frame.", WritingStyle: "Gamma style."}
 		memstore.WantOK(t, "SaveWorld gamma", env.Store.SaveWorld(ctx, gammaMeta))
 		gamma, err := env.Store.World(ctx, "gamma")
@@ -167,7 +161,6 @@ func testWorldSections(t *testing.T, design memstore.Design) {
 			t.Fatalf("new world sections not empty or fields lost: %+v", gamma)
 		}
 
-		// Missing world checks for section writers.
 		memstore.WantReadErr(t, "SaveTriggers missing", env.Store.SaveTriggers(ctx, "nope", nil), failure.RecordWorld, errtext.ErrNotFound)
 	})
 }
@@ -177,7 +170,6 @@ func testCreateWorldAtomicAndConcurrent(t *testing.T, design memstore.Design) {
 	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
 		memstore.WantErr(t, "CreateWorld empty key", env.Store.CreateWorld(ctx, world.WorldMeta{}), errtext.ErrInvalidInput)
 
-		// Shipped key must fail with ErrDuplicateName without overwriting shipped data.
 		memstore.WantErr(t, "CreateWorld shipped key", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "alpha", Name: "Overwrite"}), errtext.ErrDuplicateName)
 		alpha, err := env.Store.World(ctx, "alpha")
 		memstore.WantOK(t, "World alpha intact", err)
@@ -185,16 +177,13 @@ func testCreateWorldAtomicAndConcurrent(t *testing.T, design memstore.Design) {
 			t.Fatalf("CreateWorld overwrote shipped world: %+v", alpha)
 		}
 
-		// Tombstoned shipped key must fail with ErrKeyReserved.
 		memstore.WantOK(t, "DeleteWorld alpha", env.Store.DeleteWorld(ctx, "alpha"))
 		memstore.WantErr(t, "CreateWorld reserved", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "alpha", Name: "Revived"}), errtext.ErrKeyReserved)
 
-		// Deleted user-only key may be created again.
 		memstore.WantOK(t, "CreateWorld user", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "tmp-create", Name: "First"}))
 		memstore.WantOK(t, "DeleteWorld user", env.Store.DeleteWorld(ctx, "tmp-create"))
 		memstore.WantOK(t, "CreateWorld user reused", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "tmp-create", Name: "Second"}))
 
-		// Concurrent CreateWorld for the same key allows strictly one winner and never overwrites it.
 		const workers = 16
 		for round := range 10 {
 			key := ident.WorldKey(fmt.Sprintf("race-world-%d", round))
@@ -255,28 +244,24 @@ func testCreateWorldAtomicAndConcurrent(t *testing.T, design memstore.Design) {
 func testDeleteWorldAndTombstones(t *testing.T, design memstore.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, b memstore.Backend) {
-		// Create a Game using alpha so DeleteWorld fails with ErrInUse.
 		gid, err := env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-alpha", DisplayName: "Alpha Run", Settings: memstore.SampleGameSettings(),
 		})
 		memstore.WantOK(t, "CreateGame", err)
 		memstore.WantErr(t, "DeleteWorld in use", env.Store.DeleteWorld(ctx, "alpha"), errtext.ErrInUse)
 
-		// Move active game off alpha by creating a beta game, then delete alpha's game.
 		_, err = env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "beta", PersonaKey: "traveler-free", Name: "g-beta", DisplayName: "Beta Run", Settings: memstore.SampleGameSettings(),
 		})
 		memstore.WantOK(t, "CreateGame beta", err)
 		memstore.WantOK(t, "DeleteGame g-alpha", env.Store.DeleteGame(ctx, gid))
 
-		// Edit one character (aria) and leave bram unedited; add a user character too.
 		memstore.WantOK(t, "SaveCharacter aria", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "aria", CardSheet: world.CardSheet{Name: "Aria v2"}}))
 		memstore.WantOK(t, "SaveCharacter userc", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "userc", CardSheet: world.CardSheet{Name: "User Char"}}))
 
 		memstore.WantOK(t, "DeleteWorld alpha", env.Store.DeleteWorld(ctx, "alpha"))
 		memstore.WantErr(t, "DeleteWorld alpha again", env.Store.DeleteWorld(ctx, "alpha"), errtext.ErrNotFound)
 
-		// Verify SQLite persistence across close+reopen.
 		if b.SQLite {
 			env.Reopen(ctx, t)
 		}
@@ -284,13 +269,11 @@ func testDeleteWorldAndTombstones(t *testing.T, design memstore.Design) {
 		memstore.WantReadErr(t, "World alpha", func() error { _, e := env.Store.World(ctx, "alpha"); return e }(), failure.RecordWorld, errtext.ErrNotFound)
 		memstore.WantReadErr(t, "Characters alpha", func() error { _, e := env.Store.Characters(ctx, "alpha"); return e }(), failure.RecordWorld, errtext.ErrNotFound)
 		memstore.WantReadErr(t, "Persona hero-alpha", func() error { _, e := env.Store.Persona(ctx, "hero-alpha"); return e }(), failure.RecordPersona, errtext.ErrNotFound)
-		// Free persona survives DeleteWorld.
 		free, err := env.Store.Persona(ctx, "traveler-free")
 		memstore.WantOK(t, "Free persona survives", err)
 		if free.Key != "traveler-free" {
 			t.Fatalf("free persona = %+v", free)
 		}
-		// All shipped alpha keys are reserved; beta/aria is unaffected by alpha/aria tombstone.
 		memstore.WantErr(t, "SaveWorld reserved", env.Store.SaveWorld(ctx, world.WorldMeta{Key: "alpha", Name: "X"}), errtext.ErrKeyReserved)
 		memstore.WantErr(t, "SaveTriggers reserved", env.Store.SaveTriggers(ctx, "alpha", nil), errtext.ErrKeyReserved)
 		memstore.WantErr(t, "SavePersona hero-alpha reserved", env.Store.SavePersona(ctx, world.Persona{Key: "hero-alpha", WorldKey: "beta"}), errtext.ErrKeyReserved)
@@ -303,7 +286,6 @@ func testDeleteWorldAndTombstones(t *testing.T, design memstore.Design) {
 			t.Fatalf("beta/aria = %+v", betaAria)
 		}
 
-		// User-only world deletion leaves no tombstone so its key may be reused.
 		memstore.WantOK(t, "SaveWorld tmp", env.Store.SaveWorld(ctx, world.WorldMeta{Key: "tmp-world", Name: "Tmp"}))
 		memstore.WantOK(t, "DeleteWorld tmp", env.Store.DeleteWorld(ctx, "tmp-world"))
 		memstore.WantOK(t, "SaveWorld tmp reused", env.Store.SaveWorld(ctx, world.WorldMeta{Key: "tmp-world", Name: "Tmp 2"}))
@@ -321,15 +303,12 @@ func testCardTombstones(t *testing.T, design memstore.Design) {
 			env.Reopen(ctx, t)
 		}
 		memstore.WantErr(t, "SaveCharacter alpha/aria reserved", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "aria"}), errtext.ErrKeyReserved)
-		// Same CharacterID in beta is still usable.
 		memstore.WantOK(t, "SaveCharacter beta/aria", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "beta", ID: "aria", CardSheet: world.CardSheet{Name: "Updated"}}))
 
-		// User-only character key is reusable after delete.
 		memstore.WantOK(t, "SaveCharacter user", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "u1", CardSheet: world.CardSheet{Name: "U1"}}))
 		memstore.WantOK(t, "DeleteCharacter user", env.Store.DeleteCharacter(ctx, "alpha", "u1"))
 		memstore.WantOK(t, "SaveCharacter user reused", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "u1", CardSheet: world.CardSheet{Name: "U2"}}))
 
-		// Persona validation, InUse, tombstone, and user-only reuse.
 		memstore.WantErr(t, "SavePersona empty", env.Store.SavePersona(ctx, world.Persona{}), errtext.ErrInvalidInput)
 		memstore.WantErr(t, "SavePersona missing world", env.Store.SavePersona(ctx, world.Persona{Key: "p1", WorldKey: "nope"}), errtext.ErrNotFound)
 		_, err := env.Store.CreateGame(ctx, story.NewGame{
@@ -351,12 +330,10 @@ func testCardTombstones(t *testing.T, design memstore.Design) {
 func testPresets(t *testing.T, design memstore.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
-		// ErrReadOnly MUST be checked before ErrInvalidInput.
 		memstore.WantErr(t, "SavePreset IsDefault with invalid fields", env.Store.SavePreset(ctx, preset.Preset{IsDefault: true}), errtext.ErrReadOnly)
 		memstore.WantErr(t, "SavePreset shipped ID with IsDefault false", env.Store.SavePreset(ctx, preset.Preset{ID: "sys-default", IsDefault: false}), errtext.ErrReadOnly)
 		memstore.WantErr(t, "DeletePreset shipped", env.Store.DeletePreset(ctx, "sys-default"), errtext.ErrReadOnly)
 
-		// Validation on custom presets.
 		memstore.WantErr(t, "empty ID", env.Store.SavePreset(ctx, preset.Preset{Type: preset.System, AllowedModes: []world.NarratorMode{world.ModeNovel}}), errtext.ErrInvalidInput)
 		memstore.WantErr(t, "bad Kind", env.Store.SavePreset(ctx, preset.Preset{ID: "c1", Type: "bad", AllowedModes: []world.NarratorMode{world.ModeNovel}}), errtext.ErrInvalidInput)
 		memstore.WantErr(t, "empty AllowedModes", env.Store.SavePreset(ctx, preset.Preset{ID: "c1", Type: preset.System}), errtext.ErrInvalidInput)
@@ -387,19 +364,16 @@ func testPresets(t *testing.T, design memstore.Design) {
 			Parameters:   preset.GenerationParameters{Custom: map[string]any{"max_tokens": float64(100)}},
 		}), errtext.ErrInvalidInput)
 
-		// Referenced by Mode default -> ErrInUse with ModeDefault message.
 		memstore.WantOK(t, "SetModeDefault custom", env.Store.SetModeDefault(ctx, world.ModeNovel, "custom-sys"))
 		var inUse *ports.PresetInUseError
 		if err := env.Store.DeletePreset(ctx, "custom-sys"); !errors.Is(err, errtext.ErrInUse) || !errors.As(err, &inUse) || !inUse.ModeDefault {
 			t.Fatalf("DeletePreset in ModeDefault = %v, want ModeDefault PresetInUseError", err)
 		}
-		// Narrowing allowed modes to drop a mode default is refused.
 		narrowed := custom
 		narrowed.AllowedModes = []world.NarratorMode{world.ModeInteractiveFiction}
 		memstore.WantErr(t, "SavePreset drop mode default", env.Store.SavePreset(ctx, narrowed), errtext.ErrInUse)
 		memstore.WantOK(t, "restore ModeDefault", env.Store.SetModeDefault(ctx, world.ModeNovel, "sys-default"))
 
-		// Referenced by 1 and then 2 Games -> exact GameCount; mode default takes precedence.
 		gs := memstore.SampleGameSettings()
 		gs.NarratorMode = world.ModeNovel
 		gs.Presets.System = "custom-sys"
@@ -418,14 +392,12 @@ func testPresets(t *testing.T, design memstore.Design) {
 		if err := env.Store.DeletePreset(ctx, "custom-sys"); !errors.Is(err, errtext.ErrInUse) || !errors.As(err, &inUse) || inUse.GameCount != 2 {
 			t.Fatalf("DeletePreset in 2 Games = %v, want GameCount=2 PresetInUseError", err)
 		}
-		// Mode default refusal wins over game count when both apply.
 		memstore.WantOK(t, "SetModeDefault with games", env.Store.SetModeDefault(ctx, world.ModeNovel, "custom-sys"))
 		if err := env.Store.DeletePreset(ctx, "custom-sys"); !errors.As(err, &inUse) || !inUse.ModeDefault {
 			t.Fatalf("DeletePreset mode+games = %v, want ModeDefault precedence", err)
 		}
 		memstore.WantOK(t, "restore ModeDefault 2", env.Store.SetModeDefault(ctx, world.ModeNovel, "sys-default"))
 
-		// Name uniqueness (trimmed, case-insensitive) within same type, allowed across types and self.
 		memstore.WantErr(t, "duplicate name same type", env.Store.SavePreset(ctx, preset.Preset{
 			ID: "dup-sys", Name: "  custom  ", Type: preset.System, AllowedModes: []world.NarratorMode{world.ModeNovel},
 		}), errtext.ErrDuplicateName)
@@ -435,12 +407,10 @@ func testPresets(t *testing.T, design memstore.Design) {
 		self := custom
 		self.Instructions = "Updated"
 		memstore.WantOK(t, "self rename kept", env.Store.SavePreset(ctx, self))
-		// Cannot change type of existing custom preset.
 		wrongType := custom
 		wrongType.Type = preset.Options
 		memstore.WantErr(t, "change preset type", env.Store.SavePreset(ctx, wrongType), errtext.ErrInvalidInput)
 
-		// Validation for non-System ResponseLength and OptionCount.
 		zero := 0
 		two := 2
 		memstore.WantErr(t, "non-system ResponseLength", env.Store.SavePreset(ctx, preset.Preset{
@@ -453,7 +423,6 @@ func testPresets(t *testing.T, design memstore.Design) {
 			ID: "s-opt", Name: "SOpt", Type: preset.System, AllowedModes: []world.NarratorMode{world.ModeNovel}, OptionCount: &two,
 		}), errtext.ErrInvalidInput)
 
-		// CreateGame and UpdateGameSettings reject missing, wrong-type, and disallowed-mode presets.
 		badGS := memstore.SampleGameSettings()
 		badGS.Presets.System = "missing-preset"
 		_, err = env.Store.CreateGame(ctx, story.NewGame{WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-miss", DisplayName: "Miss", Settings: badGS})
@@ -468,7 +437,6 @@ func testPresets(t *testing.T, design memstore.Design) {
 		_, err = env.Store.CreateGame(ctx, story.NewGame{WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-mode", DisplayName: "Mode", Settings: badGS})
 		memstore.WantErr(t, "CreateGame disallowed mode", err, errtext.ErrPresetModeNotAllowed)
 
-		// Free game references, delete succeeds.
 		gs.Presets.System = "sys-default"
 		memstore.WantOK(t, "UpdateGameSettings 1", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.UpdateGameSettings("Pre", gs)
@@ -484,7 +452,6 @@ func testPresets(t *testing.T, design memstore.Design) {
 		}
 	})
 
-	// Shipped presets with IsDefault: false in caller input are normalized to IsDefault: true at open.
 	for _, b := range memstore.BothBackends() {
 		t.Run("shipped_is_default_normalized/"+b.Name, func(t *testing.T) {
 			shipped := memstore.DefaultShipped()
@@ -509,8 +476,6 @@ func testPresets(t *testing.T, design memstore.Design) {
 	}
 }
 
-// The Objective check preset of a Game or of a Mode default is stored, checked for its type and
-// Narrator Mode, and protected like the other presets.
 func testObjectiveCheckPreset(t *testing.T, design memstore.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
@@ -576,7 +541,6 @@ func testObjectiveCheckPreset(t *testing.T, design memstore.Design) {
 func testPresetDeleteRace(t *testing.T, design memstore.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
-		// Create a baseline Game for UpdateGameSettings races.
 		baseID, err := env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-base", DisplayName: "Base", Settings: memstore.SampleGameSettings(),
 		})
@@ -618,7 +582,6 @@ func testPresetDeleteRace(t *testing.T, design memstore.Design) {
 			close(start)
 			wg.Wait()
 
-			// Invariant: if DeletePreset succeeded, no Game may reference pid; otherwise DeletePreset failed with ErrInUse.
 			switch {
 			case delErr == nil:
 				if createErr == nil || updateErr == nil {
@@ -638,7 +601,6 @@ func testPresetDeleteRace(t *testing.T, design memstore.Design) {
 			case createErr != nil && updateErr != nil:
 				t.Fatalf("iter %d: DeletePreset returned ErrInUse while both CreateGame (%v) and UpdateGameSettings (%v) failed", i, createErr, updateErr)
 			}
-			// Clean up base game reference before next iteration.
 			memstore.WantOK(t, "reset base game", env.Store.Update(ctx, baseID, func(tx ports.GameTx) error {
 				return tx.UpdateGameSettings("Base", memstore.SampleGameSettings())
 			}))

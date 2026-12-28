@@ -50,13 +50,11 @@ func TestPrepareCardSheetValidatesNameAndUniqueness(t *testing.T) {
 		t.Fatalf("dup name err = %v, want CardPrepareAlreadyExists in Keep", err)
 	}
 
-	// Updating the same card keeps its own name.
 	got, err := world.PrepareCardSheet("aria", world.CardSheet{Name: "  Aria Vale  "}, existing, "Character", world.CardScopePhrase("Keep"))
 	if err != nil || got.Name != "Aria Vale" {
 		t.Fatalf("same-card update = (%+v, %v)", got, err)
 	}
 
-	// Free Persona scope phrase.
 	_, err = world.PrepareCardSheet("", world.CardSheet{Name: "ARIA VALE"}, existing, "Persona", world.CardScopePhrase(""))
 	if !errors.As(err, &prep) || !strings.Contains(prep.Message, "among Free Personas") {
 		t.Fatalf("free persona scope err = %v", err)

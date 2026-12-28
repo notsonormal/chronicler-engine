@@ -1,4 +1,3 @@
-// Package preset holds the prompt presets and the template variables that fill them.
 package preset
 
 import (
@@ -21,10 +20,8 @@ const (
 	Options        Type = "Options"
 )
 
-// AllTypes lists the prompt preset categories in panel order.
 var AllTypes = []Type{System, Quantifier, ObjectiveCheck, Impersonate, Options}
 
-// WireName returns the lowercase wire identifier used by forms and error messages.
 func (t Type) WireName() string {
 	switch t {
 	case System:
@@ -42,7 +39,6 @@ func (t Type) WireName() string {
 	}
 }
 
-// Label is the name of the type on the screen.
 func (t Type) Label() string {
 	if t == ObjectiveCheck {
 		return "Objective check"
@@ -50,7 +46,6 @@ func (t Type) Label() string {
 	return string(t)
 }
 
-// ParseType reads the wire name of a prompt preset type.
 func ParseType(raw string) (Type, error) {
 	for _, t := range AllTypes {
 		if t.WireName() == raw {
@@ -60,7 +55,6 @@ func ParseType(raw string) (Type, error) {
 	return "", errtext.New("Invalid preset type")
 }
 
-// ResponseLength is a System preset's narration length rule.
 type ResponseLength string
 
 const (
@@ -70,10 +64,8 @@ const (
 	LengthLong     ResponseLength = "long"
 )
 
-// AllResponseLengths lists the System preset length choices in form order.
 var AllResponseLengths = []ResponseLength{LengthFlexible, LengthShort, LengthModerate, LengthLong}
 
-// Label returns the human-readable option label for a ResponseLength.
 func (r ResponseLength) Label() string {
 	switch r {
 	case LengthShort:
@@ -89,7 +81,6 @@ func (r ResponseLength) Label() string {
 	}
 }
 
-// ParseResponseLength parses an optional response length. Empty returns "".
 func ParseResponseLength(raw string) (ResponseLength, error) {
 	switch raw {
 	case "":
@@ -107,25 +98,20 @@ func ParseResponseLength(raw string) (ResponseLength, error) {
 	}
 }
 
-// engineKeys are written into every model request body by the engine.
 var engineKeys = []string{"model", "messages", "stream", "max_tokens"}
 
-// typedKeys have dedicated fields on GenerationParameters so Custom cannot duplicate them.
 var typedKeys = []string{"temperature", "top_p"}
 
-// GenerationParameters holds optional per-preset model samplers and extra request keys.
 type GenerationParameters struct {
 	Temperature *float64       `json:"temperature,omitempty"`
 	TopP        *float64       `json:"top_p,omitempty"`
 	Custom      map[string]any `json:"custom,omitempty"`
 }
 
-// IsZero reports whether no sampler or custom parameter is set.
 func (g GenerationParameters) IsZero() bool {
 	return g.Temperature == nil && g.TopP == nil && len(g.Custom) == 0
 }
 
-// RefusedCustomKey returns the first engine-owned or typed sampler key found in Custom.
 func (g GenerationParameters) RefusedCustomKey() string {
 	for _, key := range engineKeys {
 		if _, ok := g.Custom[key]; ok {
@@ -140,7 +126,6 @@ func (g GenerationParameters) RefusedCustomKey() string {
 	return ""
 }
 
-// Clone returns a deep copy of GenerationParameters, normalizing an empty Custom map to nil.
 func (g GenerationParameters) Clone() GenerationParameters {
 	var out GenerationParameters
 	if g.Temperature != nil {
@@ -194,8 +179,7 @@ type Preset struct {
 	ResponseLength ResponseLength       `json:"response_length,omitempty"`
 }
 
-// Clone returns a copy of p that shares nothing with it. Missing AllowedModes become an empty list,
-// as they are when a store reads them back.
+// Missing AllowedModes becomes an empty slice, as when a store reads p back.
 func (p Preset) Clone() Preset {
 	p.AllowedModes = append([]world.NarratorMode{}, p.AllowedModes...)
 	p.Parameters = p.Parameters.Clone()
@@ -206,11 +190,8 @@ func (p Preset) Clone() Preset {
 	return p
 }
 
-// Allows is true when the preset may serve a Game in the Narrator Mode.
 func (p Preset) Allows(mode world.NarratorMode) bool { return slices.Contains(p.AllowedModes, mode) }
 
-// NameAvailable reports whether candidate is unique among siblings of kind after trimming and
-// folding case, ignoring exceptID when non-empty.
 func NameAvailable(siblings []Preset, kind Type, candidate string, exceptID ident.PresetID) bool {
 	normalized := strings.ToLower(strings.TrimSpace(candidate))
 	for _, s := range siblings {
@@ -224,7 +205,6 @@ func NameAvailable(siblings []Preset, kind Type, candidate string, exceptID iden
 	return true
 }
 
-// Validate checks preset type, allowed modes, response length, and option count invariants.
 func (p Preset) Validate() error {
 	switch p.Type {
 	case System, Quantifier, ObjectiveCheck, Impersonate, Options:
@@ -273,7 +253,6 @@ const flexibleLength = "flexible, based on the current scene:\n" +
 	"  - To progress (transitions, establishing shots, developments) or introduce an introspective moment " +
 	"(memories, internal musings, planning), build content (above 150 words)."
 
-// Vars are the `{{name}}` variables of a preset or of World text.
 type Vars struct {
 	User                 string
 	PersonaDescription   string
@@ -287,7 +266,6 @@ type Vars struct {
 	WritingStyle         string
 }
 
-// NewVars gives the defaults of the engine: third person, past tense, three options.
 func NewVars(user string) Vars {
 	return Vars{
 		User:                 user,
@@ -298,9 +276,6 @@ func NewVars(user string) Vars {
 	}
 }
 
-// Render expands the World blocks first and renders their text like preset text, then fills the
-// base variables. Empty World texts disappear with their placeholders and the blank line that
-// follows a standalone placeholder line.
 func (v Vars) Render(text string) string {
 	withStoryFrame := replaceOptionalBlock(text, "{{story_frame}}", v.storyFrameBlock())
 	withWorldBlocks := replaceOptionalBlock(withStoryFrame, "{{writing_style}}", v.writingStyleBlock())
@@ -373,8 +348,6 @@ func replaceOptionalBlock(text, placeholder, block string) string {
 	return strings.Join(out, "\n")
 }
 
-// ResponseLengthText is the text that `{{response_length}}` stands for. An unknown name,
-// and no name, is the flexible length.
 func ResponseLengthText(name ResponseLength) string {
 	switch name {
 	case LengthShort:
@@ -389,7 +362,6 @@ func ResponseLengthText(name ResponseLength) string {
 	return flexibleLength
 }
 
-// Field texts, each wrapped in its tag the way the prompt shows it.
 func wrapXML(content, tag string) string {
 	lines := strings.Split(strings.TrimSuffix(content, "\n"), "\n")
 	for i, line := range lines {
@@ -402,7 +374,6 @@ func wrapXML(content, tag string) string {
 	return "<" + tag + ">\n" + strings.Join(lines, "\n") + "\n</" + tag + ">"
 }
 
-// SystemText is the part of the preset that leads the prompt: role and instructions.
 func (p Preset) SystemText(v Vars) string {
 	var parts []string
 	if p.Role != "" {
@@ -414,8 +385,6 @@ func (p Preset) SystemText(v Vars) string {
 	return strings.Join(parts, "\n\n")
 }
 
-// PostHistoryText is the part of the preset that closes the prompt: writing style and
-// output format.
 func (p Preset) PostHistoryText(v Vars) string {
 	var parts []string
 	if p.WritingStyle != "" {
@@ -427,8 +396,6 @@ func (p Preset) PostHistoryText(v Vars) string {
 	return strings.Join(parts, "\n\n")
 }
 
-// AssembledText is every field of the preset in one text: the form that a Quantifier or
-// an Options preset takes as the system prompt of its call.
 func (p Preset) AssembledText(v *Vars) string {
 	render := func(s string) string { return s }
 	if v != nil {
@@ -446,8 +413,6 @@ func (p Preset) AssembledText(v *Vars) string {
 	return strings.Join(parts, "\n\n")
 }
 
-// ReplaceUserPlaceholder fills `{{user}}` in an Action with the name of the Persona. A
-// Persona with no name leaves the text as it is.
 func ReplaceUserPlaceholder(text, personaName string) string {
 	if strings.TrimSpace(personaName) == "" {
 		return text
