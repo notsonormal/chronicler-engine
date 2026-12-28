@@ -73,10 +73,6 @@
 <button type="button" class="world-tile" data-worlds-sel="{{.GroupSelections.Triggers}}"><strong>{{.TriggerCount}}</strong><span>Triggers</span></button>
 <div class="world-tile world-tile-static"><strong>{{.RoomCount}}</strong><span>Rooms</span></div>
 </div>
-<section class="world-block">
-<h4>Global Rules</h4>
-<p class="muted">{{.GlobalRulesCount}} {{if eq .GlobalRulesCount 1}}rule{{else}}rules{{end}}. Edit them in Edit World.</p>
-</section>
 </div>{{end}}
 {{else if .Preview.CardList}}{{with .Preview.CardList}}<header class="world-pane-head">
 <div>

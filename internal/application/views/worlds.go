@@ -278,16 +278,15 @@ type FreePersonasNode struct {
 }
 
 type WorldPreview struct {
-	Key              string
-	GroupSelections  WorldGroupSelections
-	Name             string
-	Description      string
-	GameCount        int
-	CharacterCount   int
-	PersonaCount     int
-	TriggerCount     int
-	RoomCount        int
-	GlobalRulesCount int
+	Key             string
+	GroupSelections WorldGroupSelections
+	Name            string
+	Description     string
+	GameCount       int
+	CharacterCount  int
+	PersonaCount    int
+	TriggerCount    int
+	RoomCount       int
 }
 
 type CardListItem struct {
@@ -421,7 +420,6 @@ type WorldForm struct {
 	Key                  string
 	Name                 string
 	Description          string
-	GlobalRules          string
 	StoryFrame           string
 	WritingStyle         string
 	DefaultRoomImage     string
@@ -509,7 +507,6 @@ func BuildWorldForm(w *world.World) (WorldForm, error) {
 		Key:              string(val.Key),
 		Name:             val.Name,
 		Description:      val.Description,
-		GlobalRules:      strings.Join(val.GlobalRules, "\n"),
 		StoryFrame:       val.StoryFrame,
 		WritingStyle:     val.WritingStyle,
 		DefaultRoomImage: val.DefaultRoomImage,
@@ -762,16 +759,15 @@ func buildWorldItemPreview(entry preparedWorld, gamesPerWorld map[ident.WorldKey
 func worldPreview(entry preparedWorld, gamesPerWorld map[ident.WorldKey]int) *WorldPreview {
 	wk := entry.world.Key
 	return &WorldPreview{
-		Key:              string(wk),
-		GroupSelections:  groupSelectionsFor(wk),
-		Name:             entry.world.Name,
-		Description:      entry.world.Description,
-		GameCount:        gamesPerWorld[wk],
-		CharacterCount:   len(entry.characters),
-		PersonaCount:     len(entry.personas),
-		TriggerCount:     len(entry.world.Triggers),
-		RoomCount:        len(entry.world.Map.Rooms()),
-		GlobalRulesCount: len(entry.world.GlobalRules),
+		Key:             string(wk),
+		GroupSelections: groupSelectionsFor(wk),
+		Name:            entry.world.Name,
+		Description:     entry.world.Description,
+		GameCount:       gamesPerWorld[wk],
+		CharacterCount:  len(entry.characters),
+		PersonaCount:    len(entry.personas),
+		TriggerCount:    len(entry.world.Triggers),
+		RoomCount:       len(entry.world.Map.Rooms()),
 	}
 }
 

@@ -57,7 +57,7 @@ func (in Input) Prompt() (system, user string) {
 	vars.PersonaBackground = in.Persona.Scenario
 
 	var s strings.Builder
-	s.WriteString(vars.Render(in.Preset.AssembledText(nil, nil)))
+	s.WriteString(vars.Render(in.Preset.AssembledText(nil)))
 	if s.Len() > 0 {
 		s.WriteString("\n\n")
 	}

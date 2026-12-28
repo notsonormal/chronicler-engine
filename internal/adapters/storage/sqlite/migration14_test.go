@@ -13,7 +13,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
 )
 
-func TestMigration13MovesEachChatToTheActiveSwipeOfItsMessage(t *testing.T) {
+func TestMigration14MovesEachChatToTheActiveSwipeOfItsMessage(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "old.db")
@@ -53,7 +53,7 @@ func TestMigration13MovesEachChatToTheActiveSwipeOfItsMessage(t *testing.T) {
 	raw, err := sql.Open("sqlite", path)
 	memstore.WantOK(t, "open raw", err)
 	raw.SetMaxOpenConns(1)
-	ageSchema(t, raw, 12)
+	ageSchema(t, raw, 13)
 	execAll(t, raw,
 		"INSERT INTO rewrite_chats(message_id) VALUES("+itoa(int(openingID))+"), ("+itoa(int(secondID))+")",
 		`INSERT INTO rewrite_requests(id,message_id,seq,text,shown_draft) VALUES
@@ -117,8 +117,8 @@ func TestMigration13MovesEachChatToTheActiveSwipeOfItsMessage(t *testing.T) {
 	raw.SetMaxOpenConns(1)
 	var version int
 	memstore.WantOK(t, "read version", raw.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version))
-	if version != 13 {
-		t.Fatalf("user_version = %d, want 13", version)
+	if version != 14 {
+		t.Fatalf("user_version = %d, want 14", version)
 	}
 	if got := lines(t, raw, "SELECT name FROM sqlite_master WHERE name='rewrite_chats'"); len(got) != 0 {
 		t.Fatalf("old rewrite_chats table remains: %v", got)

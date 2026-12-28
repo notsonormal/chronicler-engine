@@ -147,7 +147,6 @@ function writeTestWorld(
       narrative_perspective: opts.narrative_perspective,
       narrative_tense: opts.narrative_tense,
       options_always_on: opts.options_always_on,
-      global_rules: [],
       scenarios: [
         {
           id: "start",
@@ -356,7 +355,6 @@ test("Cancelling the New Game dialog discards the choice", async ({ page, launch
   ).toBe(0);
 });
 
-// Real clicks: Previous and Next of the Games list.
 // [docs/specs/browser_games.md] SCENARIO: 3
 test("Next and Previous move between the pages of saved Games", needsRealClicks, async ({ page, launch }) => {
   const engine = await launch();
@@ -557,7 +555,6 @@ test("The Game settings dialog of the active Game shows its Game settings, and a
   });
   await openDashboard(page, engine);
 
-  // Death Flag defaults: novel, second, past, options_always_on=false, authors_note="".
   const initial: FormValues = {
     display_name: "The First Road",
     narrator_mode: "interactive_fiction",
@@ -874,7 +871,6 @@ test("The Game settings dialog sends no Save with an empty Display name", async 
   await expect(form).toBeVisible();
 });
 
-// Real clicks: Switch and Reset of a Game, New Game and Start New Game.
 // [docs/specs/browser_games.md] SCENARIO: 12
 test("Switch, Reset, and Start New Game show the Game tab after the engine answers 200", needsRealClicks, async ({ page, launch }) => {
   const engine = await launch();

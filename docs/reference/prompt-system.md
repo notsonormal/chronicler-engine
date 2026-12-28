@@ -23,7 +23,7 @@ Prompt parts are emitted in this order:
 
 | Layer | Name | Part | XML / Content |
 |---|---|---|---|
-| 0 | System | `system` | `<Role>`, `<Instructions>` (with built-in fallback role for empty `Options` presets), and `<GlobalRules>` from the World |
+| 0 | System | `system` | `<Role>` and `<Instructions>` (with built-in fallback role for empty `Options` presets) |
 | 1 | Character Cards | first `user` | `<CharacterCards>` for every always-on Character (after active Card changes), with Secrets, relationships to always-on Characters (and non-World partners such as the Persona), and example dialogue |
 | 2 | Player | first `user` | `<Persona>` card (after active Card changes). On Impersonate and Draft of an Input, `<Persona>` includes **only** non-empty `Secrets`, `Relationships`, and `ExampleDialogue` (omitted if all three are empty) |
 | 3 | World Info | first `user` | `<WorldLore>` with World name, description, and every always-on Lore entry |
@@ -111,7 +111,6 @@ Only entries whose `FirstMessageID` is strictly less than the first kept Message
 |---|---|---|---|
 | **Role** | Preset `Role` | `<Role>` | `system` |
 | **Instructions** | Preset `Instructions` | `<Instructions>` | `system` |
-| **Global Rules** | World `GlobalRules` | `<GlobalRules>` | `system` |
 | **Writing Style** | Preset `WritingStyle` | `<WritingStyle>` | `user` (post-history splice) |
 | **World Writing Style** | World `WritingStyle` | `<WorldWritingStyle>` inside `<WritingStyle>` | `user` (post-history splice) |
 | **Story Frame** | World `StoryFrame` | `<StoryFrame>` inside `<Instructions>` | `system` |

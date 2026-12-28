@@ -14,31 +14,27 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-const worldCols = "world_key,name,description,global_rules,default_room_image,default_scenario_id,narrator_mode,perspective,tense,options_always_on,map_json,scenarios,triggers,lorebook,objectives,story_frame,writing_style"
+const worldCols = "world_key,name,description,default_room_image,default_scenario_id,narrator_mode,perspective,tense,options_always_on,map_json,scenarios,triggers,lorebook,objectives,story_frame,writing_style"
 
-// worldRow is the private stored form of a World.
 type worldRow struct {
-	key, name, desc, rules, roomImg, defScn, mode, persp, tense string
-	optAlways                                                   bool
-	mapJSON, scn, trig, lore, obj, storyFrame, writingStyle     string
+	key, name, desc, roomImg, defScn, mode, persp, tense    string
+	optAlways                                               bool
+	mapJSON, scn, trig, lore, obj, storyFrame, writingStyle string
 }
 
 func (r *worldRow) dests() []any {
-	return []any{&r.key, &r.name, &r.desc, &r.rules, &r.roomImg, &r.defScn, &r.mode, &r.persp, &r.tense,
+	return []any{&r.key, &r.name, &r.desc, &r.roomImg, &r.defScn, &r.mode, &r.persp, &r.tense,
 		&r.optAlways, &r.mapJSON, &r.scn, &r.trig, &r.lore, &r.obj, &r.storyFrame, &r.writingStyle}
 }
 
-func encodeWorldMetaCols(meta world.WorldMeta) (rules, mapJSON, scn string, err error) {
-	if rules, err = encodeJSON(nonNilStrings(meta.GlobalRules)); err != nil {
-		return "", "", "", err
-	}
+func encodeWorldMetaCols(meta world.WorldMeta) (mapJSON, scn string, err error) {
 	if mapJSON, err = encodeMap(meta.Map); err != nil {
-		return "", "", "", err
+		return "", "", err
 	}
 	if scn, err = encodeScenarios(meta.Scenarios); err != nil {
-		return "", "", "", err
+		return "", "", err
 	}
-	return rules, mapJSON, scn, nil
+	return mapJSON, scn, nil
 }
 
 func encodeWorldSections(w world.World) (trig, lore, obj string, err error) {
@@ -67,11 +63,6 @@ func (r worldRow) world() (world.World, error) {
 	w.Perspective = world.Perspective(r.persp)
 	w.Tense = world.Tense(r.tense)
 	w.OptionsAlwaysOn = r.optAlways
-	var rules []string
-	if err := decodeJSON(r.rules, &rules); err != nil {
-		return world.World{}, err
-	}
-	w.GlobalRules = nonNilStrings(rules)
 	var err error
 	if w.Map, err = decodeMap(r.mapJSON); err != nil {
 		return world.World{}, err
@@ -107,8 +98,6 @@ func userWorld(ctx context.Context, q queryer, key ident.WorldKey) (world.World,
 	return w, true, nil
 }
 
-// resolve reads one visible record inside an open transaction: the stored one, or the shipped one
-// that no tombstone hides.
 func resolve[K ~string, T interface{ Clone() T }](
 	ctx context.Context, q queryer, record failure.Record, tombstoneKind string, key K, shipped map[K]T,
 	stored func(context.Context, queryer, K) (T, bool, error),
@@ -157,8 +146,6 @@ func (c *catalogStore) notTombed(ctx context.Context, q queryer, key ident.World
 	return nil
 }
 
-// requireWorld checks that key is a visible World for a write: ErrKeyReserved if tombstoned,
-// ErrNotFound if missing.
 func (c *catalogStore) requireWorld(ctx context.Context, q queryer, key ident.WorldKey) error {
 	if err := c.notTombed(ctx, q, key); err != nil {
 		return err
@@ -173,7 +160,6 @@ func (c *catalogStore) requireWorld(ctx context.Context, q queryer, key ident.Wo
 	return nil
 }
 
-// Worlds lists visible Worlds ordered by Key.
 func (c *catalogStore) Worlds(ctx context.Context) ([]world.World, error) {
 	out, err := view(ctx, c.db, func(q queryer) ([]world.World, error) {
 		tomb, err := tombSet(ctx, q, "world", "")
@@ -211,17 +197,15 @@ func (c *catalogStore) Worlds(ctx context.Context) ([]world.World, error) {
 	return out, wrapRead(failure.RecordWorld, err)
 }
 
-// World returns one visible World.
 func (c *catalogStore) World(ctx context.Context, key ident.WorldKey) (world.World, error) {
 	return view(ctx, c.db, func(q queryer) (world.World, error) { return c.worldQ(ctx, q, key) })
 }
 
-// CreateWorld atomically inserts a new World when key is neither tombstoned nor already visible.
 func (c *catalogStore) CreateWorld(ctx context.Context, meta world.WorldMeta) error {
 	if meta.Key == "" {
 		return bad("world key is empty")
 	}
-	rules, mapJSON, scn, err := encodeWorldMetaCols(meta)
+	mapJSON, scn, err := encodeWorldMetaCols(meta)
 	if err != nil {
 		return err
 	}
@@ -238,8 +222,8 @@ func (c *catalogStore) CreateWorld(ctx context.Context, meta world.WorldMeta) er
 		} else if vis {
 			return false, fmt.Errorf("%w: world %q already exists", errtext.ErrDuplicateName, meta.Key)
 		}
-		_, err := q.ExecContext(ctx, `INSERT INTO worlds(`+worldCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			meta.Key, meta.Name, meta.Description, rules, meta.DefaultRoomImage, meta.DefaultScenarioID,
+		_, err := q.ExecContext(ctx, `INSERT INTO worlds(`+worldCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			meta.Key, meta.Name, meta.Description, meta.DefaultRoomImage, meta.DefaultScenarioID,
 			meta.NarratorMode, meta.Perspective, meta.Tense, boolInt(meta.OptionsAlwaysOn), mapJSON, scn, trig, lore, obj,
 			meta.StoryFrame, meta.WritingStyle)
 		if isUnique(err, "worlds.world_key") {
@@ -249,13 +233,11 @@ func (c *catalogStore) CreateWorld(ctx context.Context, meta world.WorldMeta) er
 	})
 }
 
-// SaveWorld creates or updates a World's metadata, Scenarios and Map without rewriting
-// its Triggers, Lorebook or Objectives columns.
 func (c *catalogStore) SaveWorld(ctx context.Context, meta world.WorldMeta) error {
 	if meta.Key == "" {
 		return bad("world key is empty")
 	}
-	rules, mapJSON, scn, err := encodeWorldMetaCols(meta)
+	mapJSON, scn, err := encodeWorldMetaCols(meta)
 	if err != nil {
 		return err
 	}
@@ -268,35 +250,34 @@ func (c *catalogStore) SaveWorld(ctx context.Context, meta world.WorldMeta) erro
 			return false, err
 		}
 		if exists {
-			_, err = q.ExecContext(ctx, `UPDATE worlds SET name=?, description=?, global_rules=?, default_room_image=?,
+			_, err = q.ExecContext(ctx, `UPDATE worlds SET name=?, description=?, default_room_image=?,
 default_scenario_id=?, narrator_mode=?, perspective=?, tense=?, options_always_on=?, map_json=?, scenarios=?,
 story_frame=?, writing_style=? WHERE world_key=?`,
-				meta.Name, meta.Description, rules, meta.DefaultRoomImage, meta.DefaultScenarioID,
+				meta.Name, meta.Description, meta.DefaultRoomImage, meta.DefaultScenarioID,
 				meta.NarratorMode, meta.Perspective, meta.Tense, boolInt(meta.OptionsAlwaysOn), mapJSON, scn,
 				meta.StoryFrame, meta.WritingStyle, meta.Key)
 			return err == nil, err
 		}
 		var seed world.World
 		if sw, has := c.worlds[meta.Key]; has {
-			seed = sw // first user copy of a shipped World: seed sections from shipped
+			seed = sw
 		}
 		trig, lore, obj, err := encodeWorldSections(seed)
 		if err != nil {
 			return false, err
 		}
-		_, err = q.ExecContext(ctx, `INSERT INTO worlds(`+worldCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-ON CONFLICT(world_key) DO UPDATE SET name=excluded.name, description=excluded.description, global_rules=excluded.global_rules,
+		_, err = q.ExecContext(ctx, `INSERT INTO worlds(`+worldCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+ON CONFLICT(world_key) DO UPDATE SET name=excluded.name, description=excluded.description,
 default_room_image=excluded.default_room_image, default_scenario_id=excluded.default_scenario_id, narrator_mode=excluded.narrator_mode,
 perspective=excluded.perspective, tense=excluded.tense, options_always_on=excluded.options_always_on, map_json=excluded.map_json, scenarios=excluded.scenarios,
 story_frame=excluded.story_frame, writing_style=excluded.writing_style`,
-			meta.Key, meta.Name, meta.Description, rules, meta.DefaultRoomImage, meta.DefaultScenarioID,
+			meta.Key, meta.Name, meta.Description, meta.DefaultRoomImage, meta.DefaultScenarioID,
 			meta.NarratorMode, meta.Perspective, meta.Tense, boolInt(meta.OptionsAlwaysOn), mapJSON, scn, trig, lore, obj,
 			meta.StoryFrame, meta.WritingStyle)
 		return err == nil, err
 	})
 }
 
-// SaveTriggers replaces only the Triggers of a World. A shipped World gets its copy first.
 func (c *catalogStore) SaveTriggers(ctx context.Context, key ident.WorldKey, triggers []world.Trigger) error {
 	raw, err := encodeTriggers(triggers)
 	if err != nil {
@@ -318,7 +299,7 @@ func (c *catalogStore) SaveTriggers(ctx context.Context, key ident.WorldKey, tri
 		if !has {
 			return false, &ports.ReadError{Record: failure.RecordWorld, Err: errtext.ErrNotFound}
 		}
-		rules, mapJSON, scn, err := encodeWorldMetaCols(sw.WorldMeta)
+		mapJSON, scn, err := encodeWorldMetaCols(sw.WorldMeta)
 		if err != nil {
 			return false, err
 		}
@@ -326,15 +307,14 @@ func (c *catalogStore) SaveTriggers(ctx context.Context, key ident.WorldKey, tri
 		if err != nil {
 			return false, err
 		}
-		_, err = q.ExecContext(ctx, "INSERT INTO worlds("+worldCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-			sw.Key, sw.Name, sw.Description, rules, sw.DefaultRoomImage, sw.DefaultScenarioID,
+		_, err = q.ExecContext(ctx, "INSERT INTO worlds("+worldCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+			sw.Key, sw.Name, sw.Description, sw.DefaultRoomImage, sw.DefaultScenarioID,
 			sw.NarratorMode, sw.Perspective, sw.Tense, boolInt(sw.OptionsAlwaysOn), mapJSON, scn, raw, lore, obj,
 			sw.StoryFrame, sw.WritingStyle)
 		return err == nil, err
 	})
 }
 
-// DeleteWorld removes a World with its Characters and World Personas, tombstoning shipped ones.
 func (c *catalogStore) DeleteWorld(ctx context.Context, key ident.WorldKey) error {
 	return c.db.write(ctx, func(q queryer) (bool, error) {
 		if used, err := exists(ctx, q, "SELECT 1 FROM games WHERE world_key=?", key); err != nil {

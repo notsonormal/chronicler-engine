@@ -16,11 +16,6 @@
       "type": "string",
       "description": "Lore or description of the world, in Markdown. Narrator, Impersonate, Draft, and Options calls read it on every call, and a new Game shows it above the opening Narration. Prompt sanitization strips every ![alt](<path or https address>) image before reaching any model, while standalone image lines show in the story log."
     },
-    "global_rules": {
-      "type": "array",
-      "items": { "type": "string" },
-      "description": "Global prompt rules applied to Narrator, Impersonate, Draft, and Options calls."
-    },
     "story_frame": {
       "type": "string",
       "default": "",
@@ -109,6 +104,6 @@
       "default": false
     }
   },
-  "required": ["id", "name", "description", "global_rules"],
+  "required": ["id", "name", "description"],
   "additionalProperties": false
 }

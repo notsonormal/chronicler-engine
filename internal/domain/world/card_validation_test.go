@@ -50,13 +50,11 @@ func TestPrepareCardSheetValidatesNameAndUniqueness(t *testing.T) {
 		t.Fatalf("dup name err = %v, want CardPrepareAlreadyExists in Keep", err)
 	}
 
-	// Updating the same card keeps its own name.
 	got, err := world.PrepareCardSheet("aria", world.CardSheet{Name: "  Aria Vale  "}, existing, "Character", world.CardScopePhrase("Keep"))
 	if err != nil || got.Name != "Aria Vale" {
 		t.Fatalf("same-card update = (%+v, %v)", got, err)
 	}
 
-	// Free Persona scope phrase.
 	_, err = world.PrepareCardSheet("", world.CardSheet{Name: "ARIA VALE"}, existing, "Persona", world.CardScopePhrase(""))
 	if !errors.As(err, &prep) || !strings.Contains(prep.Message, "among Free Personas") {
 		t.Fatalf("free persona scope err = %v", err)
@@ -103,7 +101,7 @@ func TestCleanInventoryAndRelationshipsValidation(t *testing.T) {
 	}
 }
 
-func TestMapAndScenariosJSONAndGlobalRules(t *testing.T) {
+func TestMapAndScenariosJSON(t *testing.T) {
 	t.Parallel()
 	m, err := world.ParseMapJSON(`{"overworld":{"id":"overworld","name":"Overworld","regions":[]}}`)
 	if err != nil || m.ID != "overworld" || m.Name != "Overworld" || len(m.Regions) != 0 {
@@ -130,9 +128,6 @@ func TestMapAndScenariosJSONAndGlobalRules(t *testing.T) {
 	}
 	if emptyScns, err := world.FormatScenariosJSON(nil); err != nil || emptyScns != "[]" {
 		t.Fatalf("FormatScenariosJSON(nil) = (%q, %v), want []", emptyScns, err)
-	}
-	if got := world.CleanGlobalRules("a\n\n  b  \n"); !reflect.DeepEqual(got, []string{"a", "b"}) {
-		t.Fatalf("CleanGlobalRules = %#v", got)
 	}
 	if got := (world.Trigger{Key: ident.TriggerKey("k")}).DisplayName(); got != "k" {
 		t.Fatalf("DisplayName fallback = %q", got)

@@ -23,7 +23,8 @@ func Migrations() []ports.Migration {
 		{Version: 10, Name: "objective_check", SQL: objectiveCheckSQL},
 		{Version: 11, Name: "llm_message_duration_ms", SQL: llmDurationSQL},
 		{Version: 12, Name: "swipe_start_premise", SQL: "ALTER TABLE swipes ADD COLUMN start_premise TEXT NOT NULL DEFAULT '';"},
-		{Version: 13, Name: "rewrite_chat_per_swipe", SQL: rewriteChatPerSwipeSQL},
+		{Version: 13, Name: "drop_world_global_rules", SQL: dropWorldGlobalRulesSQL},
+		{Version: 14, Name: "rewrite_chat_per_swipe", SQL: rewriteChatPerSwipeSQL},
 	}
 }
 

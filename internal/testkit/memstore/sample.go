@@ -10,11 +10,8 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// Now is the fixed starting timestamp used by test clocks.
 var Now = time.Date(2026, 5, 17, 9, 30, 0, 0, time.UTC)
 
-// SampleShipped is a small shipped dataset: two Worlds, a free and a World Persona, and
-// default presets and settings configured for the Mock provider.
 func SampleShipped() ports.Shipped {
 	ann := world.Character{
 		ID: "ann", WorldKey: "tower",
@@ -30,7 +27,6 @@ func SampleShipped() ports.Shipped {
 	w := world.World{
 		WorldMeta: world.WorldMeta{
 			Key: "tower", Name: "The Tower", Description: "A tall tower, {{user}}.",
-			GlobalRules:      []string{"No flying."},
 			DefaultRoomImage: "data/images/tower.png",
 			NarratorMode:     world.ModeNovel,
 			Perspective:      world.PerspectiveSecond,

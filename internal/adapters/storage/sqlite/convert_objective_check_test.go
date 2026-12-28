@@ -22,7 +22,7 @@ import (
 
 func ageSchema(t *testing.T, raw *sql.DB, version int) {
 	t.Helper()
-	if version < 13 {
+	if version < 14 {
 		execAll(t, raw,
 			"ALTER TABLE rewrite_drafts RENAME TO rewrite_drafts_per_swipe",
 			"ALTER TABLE rewrite_requests RENAME TO rewrite_requests_per_swipe",
