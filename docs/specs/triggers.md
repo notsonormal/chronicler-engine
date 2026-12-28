@@ -14,7 +14,7 @@ An edit keeps the stored loads, Objective, `after` count, `nudge`, and `every` i
 
 A Trigger can hold an event `narration` or a `nudge` with an optional `every` interval (at least 1), never both. A nudge Trigger shows its note in `<Nudge>` after `<Objective>` when a Narration's starting Swipe state matches its condition. Without `every`, it shows once and records its key in the fired Triggers. With `every` N, it shows on the first matching Narration and on every Nth Narration of its Objective (or of the Game when no Objective is named) after that while the condition holds.
 
-A Retry starts from the same starting Swipe state and keeps the same nudges. Options receives due nudges. Impersonate and a Draft of an Input omit `<Nudge>`.
+A Retry starts from the same starting Swipe state and keeps the same nudges. Calls that speak for the player—Options, Impersonate, and a Draft of an Input—omit `<Nudge>`.
 
 A Trigger's `objective` condition requires that Objective to be `current`, and `after` counts that Objective's own Narrations. When a `done_by` Trigger carries an event Narration, its Objective ends in the event Narration's Swipe state, so a failed event call ends nothing.
 
@@ -155,7 +155,7 @@ Then the response is a 200 with an empty body
 And the stored Trigger keeps its `nudge`, its `every` interval of 3, its Objective, its `after` count, and no event `narration`
 ```
 
-#### Scenario 11: A nudge shows once or every N Narrations, repeats on Retry, reaches Options, and stays out of Impersonate
+#### Scenario 11: A nudge shows once or every N Narrations, repeats on Retry, and stays out of Options and Impersonate
 
 ```gherkin
 Given a Game in a World with a current Objective, a one-shot nudge Trigger without `every`, and a repeating nudge Trigger with `every` 3
@@ -170,7 +170,7 @@ And the Game is no longer busy
 Then neither prompt holds <Nudge>
 When the client POST /action with command="/options"
 And the Game is no longer busy
-Then the Options prompt holds the repeating nudge and not the one-shot nudge
+Then the Options prompt holds no <Nudge> and no <Objective>
 When the client POST /action with command="/impersonate"
 And the Game is no longer busy
 Then the Impersonate prompt holds no <Nudge> and no <Objective>
@@ -216,10 +216,12 @@ When the client POST /action
 Then GET /debug/state no longer reports the entry as held by a repeating Trigger
 ```
 
-#### Scenario 15: A call that writes for the player holds no direction and no nudge
+#### Scenario 15: A call that speaks for the player holds no direction and no nudge
 
 ```gherkin
 Given a Game with a current Objective and a due nudge
+When the client POST /action with command="/options"
+Then the Options call holds no <Objective> and no <Nudge>
 When the client POST /action with command="/impersonate"
 Then the Impersonate call holds no <Objective> and no <Nudge>
 When the client asks for a Rewrite of that Input

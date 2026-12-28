@@ -2,7 +2,7 @@
 
 A World can hold Objectives that name the Objectives they need and the lore entries that serve as their material. Every Objective whose needed Objectives have ended can be current at the same time. The Swipe state stores each Objective's state (`waiting`, `current`, `done`, or `skipped`) and a Narration count for each current Objective.
 
-When an Objective becomes current at a Message, `<ObjectiveStarted>` (naming the Objective and its keyed material) appends to the history stream at that Message. When an Objective ends (`done` or `skipped`) at a Message, `<ObjectiveEnded>` appends at that Message. After a history cut, `<ObjectiveStarted>` returns only while its Objective stays current and has keyed material. The directions of all current Objectives show in World order in an `<Objective>` block after the Author's Note under the plan lead-in. Due Trigger nudges follow `<Objective>` in a `<Nudge>` block. When a nudge Trigger names an Objective, its `every` repeat interval counts that Objective's Narrations.
+When an Objective becomes current at a Message, `<ObjectiveStarted>` (naming the Objective and its keyed material) appends to the history stream at that Message. When an Objective ends (`done` or `skipped`) at a Message, `<ObjectiveEnded>` appends at that Message. After a history cut, `<ObjectiveStarted>` returns only while its Objective stays current and has keyed material. The directions of all current Objectives show in World order in an `<Objective>` block after the Author's Note under the plan lead-in. Due Trigger nudges follow `<Objective>` in a `<Nudge>` block. Calls that speak for the player (Options, Impersonate, and a Draft of an Input) omit `<Objective>`, `<Nudge>`, `<ObjectiveStarted>`, and `<ObjectiveEnded>`. When a nudge Trigger names an Objective, its `every` repeat interval counts that Objective's Narrations.
 
 An Objective ends through its `done_when` sentence (checked by the Objective check call) or through a named `done_by` Trigger. After a Narration, an event Narration, or a Retrigger, the Objective check runs concurrently with the Quantifier. It checks each `current` Objective with a `done_when` sentence. It also checks each `waiting` Objective with non-empty `needs` when every needed Objective is ended or `current` with a `done_when` sentence. An Objective behind a `waiting` Objective or a `current` `done_by` Objective stays unasked.
 
@@ -30,13 +30,13 @@ And no Objective check call is made
 And no Quantifier call holds a direction
 ```
 
-#### Scenario 2: An Impersonate shows no direction, makes no Objective check call, and adds nothing to the count
+#### Scenario 2: An Impersonate shows no Objective blocks, makes no Objective check call, and adds nothing to the count
 
 ```gherkin
-Given a Game in a World whose current Objective is "arrive"
+Given a Game in a World whose current Objective is "arrive" with keyed material
 When the client POST /action with command="/impersonate"
 And the Game is no longer busy
-Then the Impersonate call holds no <Objective> block and no plan lead-in
+Then the Impersonate call holds no <Objective>, <ObjectiveStarted>, or <ObjectiveEnded> block, no plan lead-in, and no Objective material
 And no Objective check call is made
 And the debug state shows "arrive" as current with 0 Narrations, "leave" waiting, and "end" waiting
 When the client POST /action with command="look"

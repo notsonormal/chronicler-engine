@@ -64,7 +64,7 @@ func TestEditingNudgeTriggerKeepsNudgeEveryObjectiveAndAfter(t *testing.T) {
 }
 
 // [docs/specs/triggers.md] SCENARIO: 11
-func TestNudgeShowsOnItsTurnsInRetryOptionsAndStaysOutOfImpersonate(t *testing.T) {
+func TestNudgeShowsOnItsTurnsInRetryAndStaysOutOfOptionsAndImpersonate(t *testing.T) {
 	t.Parallel()
 	every := 3
 	one := world.Trigger{
@@ -145,8 +145,8 @@ func TestNudgeShowsOnItsTurnsInRetryOptionsAndStaysOutOfImpersonate(t *testing.T
 		}
 	}
 	optUser := reqUserPrompt(options[0])
-	if !strings.Contains(optUser, every3NudgeText) || strings.Contains(optUser, oneShotNudgeText) {
-		t.Fatalf("Options prompt held the wrong nudges:\n%s", optUser)
+	if strings.Contains(optUser, "<Nudge>") || strings.Contains(optUser, "<Objective>") {
+		t.Fatalf("Options prompt held Nudge or Objective:\n%s", optUser)
 	}
 	impUser := reqUserPrompt(narrations[4])
 	if strings.Contains(impUser, "<Nudge>") || strings.Contains(impUser, "<Objective>") {

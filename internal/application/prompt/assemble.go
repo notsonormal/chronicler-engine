@@ -41,10 +41,10 @@ type Narration struct {
 	History     []HistoryMessage
 	AuthorsNote string
 	// ObjectiveProgress places the blocks of the Objectives in the history, and names the current
-	// ones for <Objective>.
+	// ones for <Objective>. Calls that speak for the player omit them.
 	ObjectiveProgress story.ObjectiveProgress
-	// Nudges are the due nudge texts, in World Trigger order. Impersonate, a Draft of a typed
-	// Input and the Objective check show none.
+	// Nudges are the due nudge texts, in World Trigger order. Calls that speak for the player
+	// and the Objective check show none.
 	Nudges []string
 	Guide  string
 	// When Impersonate is true, the impersonate preset supplies the Persona's profile and scene
@@ -95,7 +95,7 @@ const (
 		"do next in the current scene. Write only what {{user}} says, thinks, or does, in " +
 		"{{narrative_perspective}} person and {{narrative_tense}} tense. Everything outside the story " +
 		"prose, {{user}}'s Persona card, and established relationships with {{user}} is narrator reference " +
-		"only — including lore, map data, Character cards, Objectives, and nudges. Write only from what " +
+		"only — including lore, map data, and Character cards. Write only from what " +
 		"{{user}} has directly seen, heard, or already knows in the story: refer to unintroduced people " +
 		"and unseen places only by what the prose shows, never by reference names or unrevealed facts. " +
 		"Output ONLY exactly {{option_count}} `<Suggestion>...</Suggestion>` blocks, one per option, with " +
@@ -293,19 +293,25 @@ func (r *renderer) fixedAfterLayers(cards resolvedCards) []string {
 	}
 }
 
-// currentObjectives are the Objectives that <Objective> names. Impersonate writes the Persona,
-// whom no direction of the author steers, and the Objective check only reads the story.
+// speaksForPlayer reports whether this call writes or offers words for the Persona:
+// Options, Impersonate, or a Draft of an Input.
+func (r *renderer) speaksForPlayer() bool {
+	return r.n.Impersonate || (r.n.Rewrite != nil && r.n.Rewrite.Of == story.DraftOfInput) || r.n.Options != nil
+}
+
+// currentObjectives are the Objectives that <Objective> names. Calls that speak for the
+// player omit the author's plan, and the Objective check only reads the story.
 func (r *renderer) currentObjectives() []world.Objective {
-	if r.n.Impersonate || r.n.ObjectiveCheck != "" {
+	if r.speaksForPlayer() || r.n.ObjectiveCheck != "" {
 		return nil
 	}
 	return r.n.ObjectiveProgress.Current(r.n.World.Objectives)
 }
 
-// currentNudges are the due nudges <Nudge> shows. A call that writes the Persona sees none, nor
-// does the Objective check.
+// currentNudges are the due nudges <Nudge> shows. Calls that speak for the player omit
+// them, and the Objective check only reads the story.
 func (r *renderer) currentNudges() []string {
-	if r.n.Impersonate || r.n.ObjectiveCheck != "" {
+	if r.speaksForPlayer() || r.n.ObjectiveCheck != "" {
 		return nil
 	}
 	return r.n.Nudges

@@ -39,6 +39,9 @@ type objectiveStream struct {
 }
 
 func (r *renderer) placeObjectives(vars preset.Vars, keptFrom int) objectivePlacements {
+	if r.speaksForPlayer() {
+		return objectivePlacements{}
+	}
 	keptFrom = min(keptFrom, len(r.n.History))
 	keptRows := r.n.History[keptFrom:]
 	s := objectiveStream{

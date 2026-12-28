@@ -30,7 +30,7 @@ Prompt parts are emitted in this order:
 | 4 | History | one part per entry | Wrapped history entries plus per-entry `<LoadedLore>` blocks |
 | 5 | Game State | last `user` | `<GameState>` current Room name and description |
 | 6 | Characters Present | last `user` | `<CharactersPresent>` comma-separated names in Character id order, or `nobody` |
-| 7 | Author's Note, Objective & Nudge | last `user` | `<AuthorsNote>` and `<Objective>` (plan lead-in + the `Direction` of each current Objective, in World order), then `<Nudge>` (lead-in + one line per due nudge Trigger in World order, blank line between them). Each block is omitted when its text is absent; `<Objective>` and `<Nudge>` are omitted on Impersonate, a Draft or Rewrite of a typed Input, and the Objective check |
+| 7 | Author's Note, Objective & Nudge | last `user` | `<AuthorsNote>` and `<Objective>` (plan lead-in + the `Direction` of each current Objective, in World order), then `<Nudge>` (lead-in + one line per due nudge Trigger in World order, blank line between them). Each block is omitted when its text is absent; `<Objective>` and `<Nudge>` are omitted on Options, Impersonate, a Draft of an Input, and the Objective check |
 | — | Post-history splice | last `user` | `<WritingStyle>` and `<OutputFormat>` from the preset |
 | 8 | Player Input | last `user` | `<PlayerInput>` sanitized text; omitted when blank or identical to the last kept history entry |
 | 9 | Guide | last `user` | `<Guide>` transient direction on Guided Generation; omitted on Impersonate, Draft, Options, or when blank |
@@ -43,10 +43,10 @@ On a Draft call, `<Rewrite>` (containing `<CurrentText>` and `<Chat>` with `<Req
 |---|---|---|---|---|---|---|---|
 | Narration | Yes | Yes | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
 | event Narration | Yes | Yes | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
-| Impersonate | No | No | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
+| Impersonate | No | No | No | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
 | Draft of a Narration | Yes | Yes | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
-| Draft or Rewrite of a typed Input | No | No | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
-| Options | Yes | Yes | Yes | Yes | Yes | Applied, cut-gated | Capped at stored Memory (`FirstUncovered`) |
+| Draft of an Input | No | No | No | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
+| Options | No | No | No | Yes | Yes | Applied, cut-gated | Capped at stored Memory (`FirstUncovered`) |
 | Quantifier | No | No | No | No | No | Applied, no cut gate | Up to 4 recent Messages and latest |
 | Objective check | No | No | Yes | Yes | Story frame only | Applied, cut-gated | Capped at stored Memory (`FirstUncovered`) |
 | Story memory writer | No | No | No | No | Yes | Applied, cut-gated; asks for changes | Leaving Messages only |
@@ -74,7 +74,7 @@ Before any history cut (`keptFrom == 0`), pre-opening entries render in `<Loaded
 
 ## Objective Blocks
 
-`prompt/objective_stream.go` places the start and the end of each Objective in the history, as `<LoadedLore>` is placed, so the text above a block never changes. A block stands after the Message at which the Objective started or ended:
+`prompt/objective_stream.go` places the start and the end of each Objective in the history, as `<LoadedLore>` is placed, so the text above a block never changes. Calls that speak for the player (Options, Impersonate, and a Draft of an Input) omit `<ObjectiveStarted>` and `<ObjectiveEnded>`. For all other calls, a block stands after the Message at which the Objective started or ended:
 
 - `<ObjectiveStarted>` names the Objective and holds the keyed Lore entries of its `Material`, whether or not a key word names them. A `Material` entry that is always on, or not in the Lorebook, adds nothing here.
 - `<ObjectiveEnded>` names the Objective and its status, `done` or `skipped`. A start and an end at the same Message stand in that order.
