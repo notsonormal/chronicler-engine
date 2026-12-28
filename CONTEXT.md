@@ -42,8 +42,11 @@ _Avoid_: Campaign, module
 An optional Scenario note that only the models see, saying how things stood when the story began. An empty Start premise adds nothing to a prompt.
 
 **Objective**:
-One beat of the story of a World, giving pressure from the world and Characters rather than a task for the Persona. Each Objective can name prerequisite `needs`, keyed `material`, and a `done_when` sentence or `done_by` Trigger that ends it.
+One beat of the story of a World, giving pressure from the world and Characters rather than a task for the Persona. Each Objective can name prerequisite `needs`, keyed `material`, an optional `place` on the World's map, and a `done_when` sentence or `done_by` Trigger that ends it.
 _Avoid_: Quest, goal, mission, chapter
+
+**Place**:
+An optional Objective field that names the id of a Room or Region of the World's map. The Room map reveals it while the Objective is or was current or is done, and highlights it while the Objective is current. An unknown id shows and highlights nothing.
 
 **Needs**:
 The list of Objective keys that an Objective waits on before it becomes `current`. When an Objective becomes `done`, every unended Objective that it needs (directly or through others) becomes `skipped`.
@@ -61,6 +64,9 @@ The four states of an Objective in a Swipe state:
 **Region**:
 A named area of a World's map that groups Rooms.
 
+**Hidden**:
+A mark on a Region or a Room of a World's map that keeps it off the Room map until it becomes visible. A hidden Region hides every Room of the Region.
+
 **Lorebook**:
 The World data that holds its lore entries and each Character's loading mode and key words.
 
@@ -71,6 +77,25 @@ A named piece of World lore in a Lorebook that enters the prompt always on or wh
 A place on the map of a World.
 A Game can add Rooms that the map of its World does not have. The Quantifier adds one when the Persona goes to a new place, and the player can add one by hand. An added Room has a name and a description, and its id is `added_` and the words of its name. It can join another Room, with or without a side, or stand on its own. A Persona who is still travelling when a Narration ends is in the added Room "On the Road", which has no Region.
 _Avoid_: Location, area
+
+**Room map**:
+The local map of Rooms in the visual sidebar, built from a World and the active Swipe states of a Game. It has Rooms at grid cells, the ways between them, the other places with a visible Room, and the line of places. A Game stores nothing for it.
+_Avoid_: Mini-map, map panel
+
+**Visible**:
+A Room of a World's map is visible on a Room map when it and its Region are not hidden, when the Persona has been in it in an active Swipe state, when an Objective that is or was current or is done names it or its Region, or when it is an added Room of the current Swipe state other than On the Road. A Region as a place does not show a Room that has its own hidden mark.
+_Avoid_: Revealed, unlocked
+
+**Way**:
+A line on the Room map between two visible Rooms joined by an exit in either direction or by the join of an added Room. A way is drawn even when the Persona has not used it.
+_Avoid_: Edge, connection
+
+**Highlight**:
+The mark on a visible Room or other place that a current Objective names. The Room the Persona is in never has it, and a Region as the place has no highlight while the Persona is in that Region.
+_Avoid_: Marker, pulse
+
+**Other place**:
+A map other than the current Room map that has a visible Room, named after the Region of its first visible Room or that Room's name if it has no Region. Other places with a highlight come first in the line of places.
 
 ### Persona and Characters
 

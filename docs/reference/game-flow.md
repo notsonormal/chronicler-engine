@@ -105,6 +105,8 @@ The other fields of the answer count in every case.
 
 The destination "On the Road" gives the fixed Room `story.OnTheRoad`, unless a Room of that name exists. The engine ignores the other `new_room` fields there: a model that leaves the Region out would keep the Region of the Room before the ride, and the Triggers of that Region would fire on the way.
 
+A Region or a Room of the World's map can carry `"hidden": true`, and an Objective can carry `"place"` with the id of a Room or a Region. These fields change no game rule. They only shape the Room map described in [Visual Sidebar](../specs/visual_sidebar.md): a hidden place stays off it until the Persona visits it or an Objective names it, and a current Objective highlights its place. An unknown place id is ignored.
+
 The player's Room form (`rules.ApplyRoomChoice`) either picks an existing Room id or always creates a new added Room with validated name (max 120 chars) and description (max 2000 chars), setting `PlayerChosenRoom = true` without calling a model or evaluating Triggers.
 
 ### Order of `rules.Apply`

@@ -15,6 +15,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/roommap"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
@@ -262,6 +263,7 @@ type Sidebar struct {
 	RoomImage  string // empty for none
 	RoomName   string
 	Characters []Portrait
+	RoomMap    roommap.Map
 }
 
 func (r *Reader) Sidebar(ctx context.Context, id ident.GameID) (Sidebar, error) {
@@ -290,7 +292,11 @@ func (r *Reader) Sidebar(ctx context.Context, id ident.GameID) (Sidebar, error) 
 	if !ok {
 		return Sidebar{}, errors.New("the current Room is not in the map: " + string(state.CurrentRoomID))
 	}
-	out := Sidebar{RoomImage: room.ImagePath, RoomName: room.Name}
+	states := make([]story.SwipeState, 0, len(msgs))
+	for _, msg := range msgs {
+		states = append(states, activeSwipe(msg).State)
+	}
+	out := Sidebar{RoomImage: room.ImagePath, RoomName: room.Name, RoomMap: roommap.Build(w, states)}
 	if out.RoomImage == "" {
 		out.RoomImage = w.DefaultRoomImage
 	}
